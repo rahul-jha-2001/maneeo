@@ -2,14 +2,27 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:unknown/core/errors/app_exception.dart';
 import 'package:unknown/core/models/money.dart';
 import 'package:unknown/core/providers/repository_providers.dart';
 import 'package:unknown/features/inventory/domain/product.dart';
 import 'package:unknown/features/inventory/presentation/product_form_page.dart';
 import 'package:unknown/features/inventory/presentation/stock_entry_sheet.dart';
+import 'package:unknown/features/scanner/presentation/barcode_scanner_view.dart';
 
 const inventorySearchKey = ValueKey('inventory-search');
 const addProductButtonKey = ValueKey('add-product');
+const inventoryScanButtonKey = ValueKey('scan-product');
+
+typedef InventoryScannerBuilder = Widget Function(
+  ValueChanged<String> onDetected,
+);
+
+final inventoryScannerBuilderProvider = Provider<InventoryScannerBuilder>((
+  ref,
+) {
+  return (onDetected) => BarcodeScannerView(onDetected: onDetected);
+});
 
 class InventoryPage extends ConsumerStatefulWidget {
   const InventoryPage({super.key});
@@ -45,6 +58,13 @@ class _InventoryPageState extends ConsumerState<InventoryPage> {
                   ),
                 ),
                 const SizedBox(width: 12),
+                IconButton.filledTonal(
+                  key: inventoryScanButtonKey,
+                  tooltip: 'Scan product',
+                  onPressed: () => _openScanner(context),
+                  icon: const Icon(Icons.qr_code_scanner),
+                ),
+                const SizedBox(width: 8),
                 FilledButton.icon(
                   key: addProductButtonKey,
                   onPressed: () => _openProductForm(context),
@@ -83,11 +103,81 @@ class _InventoryPageState extends ConsumerState<InventoryPage> {
         .push<void>(MaterialPageRoute(builder: (_) => const ProductFormPage()));
   }
 
+  Future<void> _openScanner(BuildContext context) async {
+    final scannerBuilder = ref.read(inventoryScannerBuilderProvider);
+    final barcode = await Navigator.of(context).push<String>(
+      MaterialPageRoute(
+        builder: (_) => _InventoryScannerPage(scannerBuilder: scannerBuilder),
+      ),
+    );
+    if (!mounted || barcode == null) return;
+    await _resolveBarcode(barcode);
+  }
+
+  Future<void> _resolveBarcode(String barcode) async {
+    try {
+      final product = await ref
+          .read(productRepositoryProvider)
+          .findByBarcode(barcode);
+      if (!mounted) return;
+      if (product != null) {
+        await _openStockEntry(context, product);
+      } else {
+        await Navigator.of(context).push<void>(
+          MaterialPageRoute(
+            builder: (_) => ProductFormPage(initialBarcode: barcode),
+          ),
+        );
+      }
+    } on AppException catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(error.message),
+          action: SnackBarAction(
+            label: 'Retry',
+            onPressed: () => _resolveBarcode(barcode),
+          ),
+        ),
+      );
+    }
+  }
+
   Future<void> _openStockEntry(BuildContext context, Product product) async {
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       builder: (_) => StockEntrySheet(product: product),
+    );
+  }
+}
+
+class _InventoryScannerPage extends StatefulWidget {
+  const _InventoryScannerPage({required this.scannerBuilder});
+
+  final InventoryScannerBuilder scannerBuilder;
+
+  @override
+  State<_InventoryScannerPage> createState() => _InventoryScannerPageState();
+}
+
+class _InventoryScannerPageState extends State<_InventoryScannerPage> {
+  var _handled = false;
+
+  void _handleScan(String value) {
+    if (_handled) return;
+    _handled = true;
+    Navigator.of(context).pop(value);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Scan product')),
+      body: Padding(
+        padding: const EdgeInsets.all(16),
+        child: widget.scannerBuilder(_handleScan),
+      ),
     );
   }
 }

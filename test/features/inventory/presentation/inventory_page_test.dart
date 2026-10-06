@@ -144,6 +144,80 @@ void main() {
     expect(repository.adjustments.single.type, StockTransactionType.addition);
   });
 
+  testWidgets('routes an existing scanned barcode to stock entry', (
+    tester,
+  ) async {
+    final repository = FakeProductRepository([
+      product(name: 'Soap', barcode: '222', stock: 4),
+    ]);
+    await tester.pumpInventory(
+      repository,
+      scannerBuilder: (onDetected) => FilledButton(
+        key: const ValueKey('emit-scan'),
+        onPressed: () => onDetected('222'),
+        child: const Text('Emit scan'),
+      ),
+    );
+
+    await tester.tap(find.byKey(inventoryScanButtonKey));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('emit-scan')));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(stockDeltaKey), findsOneWidget);
+    expect(find.textContaining('Adjust Soap stock'), findsOneWidget);
+  });
+
+  testWidgets('prefills product entry for an unknown scanned barcode', (
+    tester,
+  ) async {
+    final repository = FakeProductRepository();
+    await tester.pumpInventory(
+      repository,
+      scannerBuilder: (onDetected) => FilledButton(
+        key: const ValueKey('emit-scan'),
+        onPressed: () => onDetected('999'),
+        child: const Text('Emit scan'),
+      ),
+    );
+
+    await tester.tap(find.byKey(inventoryScanButtonKey));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('emit-scan')));
+    await tester.pumpAndSettle();
+
+    final barcodeField = tester.widget<TextFormField>(
+      find.byKey(productBarcodeKey),
+    );
+    expect(barcodeField.controller!.text, '999');
+  });
+
+  testWidgets('ignores a repeated scan while routing the first result', (
+    tester,
+  ) async {
+    final repository = FakeProductRepository([
+      product(name: 'Soap', barcode: '222', stock: 4),
+    ]);
+    await tester.pumpInventory(
+      repository,
+      scannerBuilder: (onDetected) => FilledButton(
+        key: const ValueKey('emit-scan-twice'),
+        onPressed: () {
+          onDetected('222');
+          onDetected('222');
+        },
+        child: const Text('Emit twice'),
+      ),
+    );
+
+    await tester.tap(find.byKey(inventoryScanButtonKey));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('emit-scan-twice')));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(stockDeltaKey), findsOneWidget);
+  });
+
   testWidgets('validates required name and non-negative prices', (
     tester,
   ) async {
@@ -224,10 +298,17 @@ extension on WidgetTester {
     await tap(find.byKey(saveProductKey));
   }
 
-  Future<void> pumpInventory(FakeProductRepository repository) async {
+  Future<void> pumpInventory(
+    FakeProductRepository repository, {
+    Widget Function(ValueChanged<String>)? scannerBuilder,
+  }) async {
     await pumpWidget(
       ProviderScope(
-        overrides: [productRepositoryProvider.overrideWithValue(repository)],
+        overrides: [
+          productRepositoryProvider.overrideWithValue(repository),
+          if (scannerBuilder != null)
+            inventoryScannerBuilderProvider.overrideWithValue(scannerBuilder),
+        ],
         child: const MaterialApp(home: InventoryPage()),
       ),
     );
@@ -308,7 +389,12 @@ final class FakeProductRepository implements ProductRepository {
   }
 
   @override
-  Future<Product?> findByBarcode(String barcode) async => null;
+  Future<Product?> findByBarcode(String barcode) async {
+    for (final item in products) {
+      if (item.barcode == barcode.trim()) return item;
+    }
+    return null;
+  }
 
   @override
   Future<Product?> getById(String id) async {

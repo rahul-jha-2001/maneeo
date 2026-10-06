@@ -15,7 +15,9 @@ const pickProductPhotoKey = ValueKey('pick-product-photo');
 const saveProductKey = ValueKey('save-product');
 
 class ProductFormPage extends ConsumerStatefulWidget {
-  const ProductFormPage({super.key});
+  const ProductFormPage({this.initialBarcode, super.key});
+
+  final String? initialBarcode;
 
   @override
   ConsumerState<ProductFormPage> createState() => _ProductFormPageState();
@@ -24,7 +26,7 @@ class ProductFormPage extends ConsumerStatefulWidget {
 class _ProductFormPageState extends ConsumerState<ProductFormPage> {
   final _formKey = GlobalKey<FormState>();
   final _name = TextEditingController();
-  final _barcode = TextEditingController();
+  late final TextEditingController _barcode;
   final _category = TextEditingController();
   final _costPrice = TextEditingController();
   final _sellingPrice = TextEditingController();
@@ -35,6 +37,12 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
   String? _selectedImagePath;
   String? _error;
   var _saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _barcode = TextEditingController(text: widget.initialBarcode);
+  }
 
   @override
   void dispose() {
