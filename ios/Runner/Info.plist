@@ -26,6 +26,10 @@
 	<string>$(FLUTTER_BUILD_NUMBER)</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<key>NSCameraUsageDescription</key>
+	<string>Unknown uses the camera to scan product barcodes for inventory and billing.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Unknown uses selected product photos to make products easier to find.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>
