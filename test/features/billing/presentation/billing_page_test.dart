@@ -1,0 +1,311 @@
+import 'package:drift/native.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:unknown/core/database/app_database.dart';
+import 'package:unknown/core/models/quantity.dart';
+import 'package:unknown/core/providers/repository_providers.dart';
+import 'package:unknown/features/billing/data/billing_repository.dart';
+import 'package:unknown/features/billing/domain/bill.dart';
+import 'package:unknown/features/billing/presentation/billing_page.dart';
+import 'package:unknown/features/billing/presentation/quantity_sheet.dart';
+import 'package:unknown/features/inventory/data/product_repository.dart';
+import 'package:unknown/features/inventory/domain/product.dart';
+
+void main() {
+  late AppDatabase database;
+  late DriftProductRepository products;
+  late DriftBillingRepository bills;
+
+  setUp(() {
+    database = AppDatabase(NativeDatabase.memory());
+    products = DriftProductRepository(database);
+    bills = DriftBillingRepository(database);
+  });
+
+  tearDown(() => database.close());
+
+  billingTestWidgets('creates the first bill from the no-draft state', (
+    tester,
+  ) async {
+    await tester.pumpBilling(products, bills);
+
+    expect(find.text('No active bills'), findsOneWidget);
+    await tester.tap(find.byKey(createDraftButtonKey));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Bill #1'), findsWidgets);
+    expect(await bills.watchDrafts().first, hasLength(1));
+  });
+
+  billingTestWidgets('switches between independent draft bills', (
+    tester,
+  ) async {
+    await bills.createDraft();
+    await bills.createDraft();
+    await tester.pumpBilling(products, bills);
+
+    expect(find.text('Bill #2'), findsWidgets);
+    await tester.tap(find.byKey(draftBillSwitcherKey));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Bill #1').last);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Active bill #1'), findsOneWidget);
+  });
+
+  billingTestWidgets('adds a whole product from a barcode scan once', (
+    tester,
+  ) async {
+    final soap = await products.createProduct(pieceDraft(stock: 10));
+    final draft = await bills.createDraft();
+    await tester.pumpBilling(products, bills, scanValue: 'soap-code');
+
+    await tester.tap(find.byKey(emitBillingScanKey));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Soap'), findsOneWidget);
+    expect(find.text('₹10.00'), findsWidgets);
+    expect((await bills.getById(draft.id))!.lines.single.baseQuantity, 1);
+
+    await tester.tap(find.byKey(emitBillingScanTwiceKey));
+    await tester.pumpAndSettle();
+
+    expect((await bills.getById(draft.id))!.lines.single.baseQuantity, 2);
+    expect(soap.stockBaseQuantity, 10);
+  });
+
+  billingTestWidgets(
+    'prompts for loose quantity and reports invalid precision',
+    (tester) async {
+      await products.createProduct(riceDraft(stock: 10000));
+      final draft = await bills.createDraft();
+      await tester.pumpBilling(products, bills, scanValue: 'rice-code');
+
+      await tester.tap(find.byKey(emitBillingScanKey));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(quantityInputKey), '0.0001');
+      await tester.tap(find.byKey(addQuantityKey));
+      await tester.pump();
+
+      expect(
+        find.text('Quantity is smaller than the base unit'),
+        findsOneWidget,
+      );
+
+      await tester.enterText(find.byKey(quantityInputKey), '0.5');
+      await tester.tap(find.byKey(addQuantityKey));
+      await tester.pumpAndSettle();
+
+      final bill = await bills.getById(draft.id);
+      expect(bill!.lines.single.baseQuantity, 500);
+      expect(bill.totalPaise, 2650);
+      expect(find.text('₹26.50'), findsWidgets);
+    },
+  );
+
+  billingTestWidgets('shows recovery when a scanned barcode is unknown', (
+    tester,
+  ) async {
+    await bills.createDraft();
+    await tester.pumpBilling(products, bills, scanValue: 'missing');
+
+    await tester.tap(find.byKey(emitBillingScanKey));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Product not found'), findsOneWidget);
+    expect(find.byKey(searchBillingProductKey), findsOneWidget);
+  });
+
+  billingTestWidgets('searches and adds a product without a barcode', (
+    tester,
+  ) async {
+    await products.createProduct(
+      pieceDraft(name: 'Loose sweets', barcode: null, stock: 20),
+    );
+    final draft = await bills.createDraft();
+    await tester.pumpBilling(products, bills);
+
+    await tester.tap(find.byKey(searchBillingProductKey));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(billingProductSearchInputKey), 'sweet');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Loose sweets').last);
+    await tester.pumpAndSettle();
+
+    expect(
+      (await bills.getById(draft.id))!.lines.single.productName,
+      'Loose sweets',
+    );
+  });
+
+  billingTestWidgets('removes a line and updates the running total', (
+    tester,
+  ) async {
+    final soap = await products.createProduct(pieceDraft(stock: 10));
+    final draft = await bills.createDraft();
+    final withLine = await bills.addLine(
+      AddBillLine(
+        billId: draft.id,
+        product: soap,
+        sellingOption: soap.sellingOptions.single,
+        baseQuantity: 2,
+      ),
+    );
+    await tester.pumpBilling(products, bills);
+
+    expect(find.text('₹20.00'), findsWidgets);
+    await tester.tap(
+      find.byKey(ValueKey('remove-line-${withLine.lines.single.id}')),
+    );
+    await tester.pumpAndSettle();
+
+    expect((await bills.getById(draft.id))!.lines, isEmpty);
+    expect(find.text('₹0.00'), findsWidgets);
+  });
+
+  billingTestWidgets(
+    'keeps a draft intact when completion has insufficient stock',
+    (tester) async {
+      final soap = await products.createProduct(pieceDraft(stock: 0));
+      final draft = await bills.createDraft();
+      await bills.addLine(
+        AddBillLine(
+          billId: draft.id,
+          product: soap,
+          sellingOption: soap.sellingOptions.single,
+          baseQuantity: 1,
+        ),
+      );
+      await tester.pumpBilling(products, bills);
+
+      await tester.tap(find.byKey(completeBillButtonKey));
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('Insufficient stock'), findsOneWidget);
+      expect((await bills.getById(draft.id))!.status.name, 'draft');
+    },
+  );
+
+  billingTestWidgets(
+    'completes one bill and leaves the neighboring draft active',
+    (tester) async {
+      final soap = await products.createProduct(pieceDraft(stock: 10));
+      final neighboring = await bills.createDraft();
+      final active = await bills.createDraft();
+      await bills.addLine(
+        AddBillLine(
+          billId: active.id,
+          product: soap,
+          sellingOption: soap.sellingOptions.single,
+          baseQuantity: 2,
+        ),
+      );
+      await tester.pumpBilling(products, bills);
+
+      await tester.tap(find.byKey(completeBillButtonKey));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Bill #2 completed'), findsOneWidget);
+      expect(find.text('Active bill #1'), findsOneWidget);
+      expect((await bills.getById(active.id))!.status.name, 'completed');
+      expect((await bills.getById(neighboring.id))!.lines, isEmpty);
+      expect((await products.getById(soap.id))!.stockBaseQuantity, 8);
+    },
+  );
+}
+
+void billingTestWidgets(String description, WidgetTesterCallback callback) {
+  testWidgets(description, (tester) async {
+    try {
+      await callback(tester);
+    } finally {
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(milliseconds: 1));
+      await tester.pump(const Duration(milliseconds: 1));
+    }
+  });
+}
+
+extension on WidgetTester {
+  Future<void> pumpBilling(
+    ProductRepository products,
+    BillingRepository bills, {
+    String scanValue = 'unused',
+  }) async {
+    await pumpWidget(
+      ProviderScope(
+        overrides: [
+          productRepositoryProvider.overrideWithValue(products),
+          billingRepositoryProvider.overrideWithValue(bills),
+          billingScannerBuilderProvider.overrideWithValue(
+            (onDetected) => Column(
+              children: [
+                FilledButton(
+                  key: emitBillingScanKey,
+                  onPressed: () => onDetected(scanValue),
+                  child: const Text('Emit scan'),
+                ),
+                FilledButton(
+                  key: emitBillingScanTwiceKey,
+                  onPressed: () {
+                    onDetected(scanValue);
+                    onDetected(scanValue);
+                  },
+                  child: const Text('Emit twice'),
+                ),
+              ],
+            ),
+          ),
+        ],
+        child: const MaterialApp(home: Scaffold(body: BillingPage())),
+      ),
+    );
+    await pumpAndSettle();
+  }
+}
+
+const emitBillingScanKey = ValueKey('emit-billing-scan');
+const emitBillingScanTwiceKey = ValueKey('emit-billing-scan-twice');
+
+ProductDraft pieceDraft({
+  String name = 'Soap',
+  String? barcode = 'soap-code',
+  int stock = 0,
+}) {
+  return ProductDraft(
+    barcode: barcode,
+    name: name,
+    costPricePaise: 800,
+    defaultSellingPricePaise: 1000,
+    baseUnit: BaseUnit.piece,
+    openingStockBaseQuantity: stock,
+    sellingOptions: const [
+      SellingOptionDraft(
+        label: 'piece',
+        baseUnitsPerInputUnit: 1,
+        pricePaise: 1000,
+        pricedBaseQuantity: 1,
+      ),
+    ],
+  );
+}
+
+ProductDraft riceDraft({int stock = 0}) {
+  return ProductDraft(
+    barcode: 'rice-code',
+    name: 'Rice',
+    costPricePaise: 4000,
+    defaultSellingPricePaise: 5300,
+    baseUnit: BaseUnit.gram,
+    openingStockBaseQuantity: stock,
+    sellingOptions: const [
+      SellingOptionDraft(
+        label: 'kg',
+        baseUnitsPerInputUnit: 1000,
+        pricePaise: 5300,
+        pricedBaseQuantity: 1000,
+      ),
+    ],
+  );
+}

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:unknown/features/billing/presentation/billing_page.dart';
 import 'package:unknown/features/inventory/presentation/inventory_page.dart';
 
 class UnknownApp extends ConsumerWidget {
@@ -36,10 +37,7 @@ class _HomePageState extends State<_HomePage> {
       appBar: AppBar(title: Text(_titles[_selectedIndex])),
       body: IndexedStack(
         index: _selectedIndex,
-        children: const [
-          InventoryPage(),
-          Center(child: Text('Billing workspace')),
-        ],
+        children: const [InventoryPage(), BillingPage()],
       ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _selectedIndex,

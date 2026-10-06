@@ -3,6 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:unknown/app.dart';
 import 'package:unknown/core/providers/repository_providers.dart';
+import 'package:unknown/features/billing/data/billing_repository.dart';
+import 'package:unknown/features/billing/domain/bill.dart';
+import 'package:unknown/features/billing/presentation/billing_page.dart';
 import 'package:unknown/features/inventory/data/product_repository.dart';
 import 'package:unknown/features/inventory/domain/product.dart';
 
@@ -16,6 +19,12 @@ void main() {
           productRepositoryProvider.overrideWithValue(
             _EmptyProductRepository(),
           ),
+          billingRepositoryProvider.overrideWithValue(
+            _EmptyBillingRepository(),
+          ),
+          billingScannerBuilderProvider.overrideWithValue(
+            (_) => const SizedBox.shrink(),
+          ),
         ],
         child: const UnknownApp(),
       ),
@@ -28,8 +37,35 @@ void main() {
     await tester.tap(find.text('Billing'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Billing workspace'), findsOneWidget);
+    expect(find.text('No active bills'), findsOneWidget);
   });
+}
+
+final class _EmptyBillingRepository implements BillingRepository {
+  @override
+  Stream<List<Bill>> watchDrafts() => Stream.value(const []);
+
+  @override
+  Future<Bill?> getById(String id) async => null;
+
+  @override
+  Future<Bill> addLine(AddBillLine input) =>
+      throw UnsupportedError('Not used by this test');
+
+  @override
+  Future<Bill> cancelDraft(String billId) =>
+      throw UnsupportedError('Not used by this test');
+
+  @override
+  Future<Bill> completeBill(String billId) =>
+      throw UnsupportedError('Not used by this test');
+
+  @override
+  Future<Bill> createDraft() => throw UnsupportedError('Not used by this test');
+
+  @override
+  Future<Bill> removeLine(String lineId) =>
+      throw UnsupportedError('Not used by this test');
 }
 
 final class _EmptyProductRepository implements ProductRepository {
