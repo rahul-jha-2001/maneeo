@@ -1,0 +1,386 @@
+import 'package:drift/drift.dart';
+import 'package:unknown/core/database/app_database.dart';
+import 'package:unknown/core/errors/app_exception.dart';
+import 'package:unknown/core/models/quantity.dart';
+import 'package:unknown/features/inventory/domain/product.dart';
+import 'package:uuid/uuid.dart';
+
+abstract interface class ProductRepository {
+  Stream<List<Product>> watchProducts({String query = ''});
+
+  Future<Product?> findByBarcode(String barcode);
+
+  Future<Product?> getById(String id);
+
+  Future<Product> createProduct(ProductDraft draft);
+
+  Future<Product> updateProduct(Product product);
+
+  Future<Product> adjustStock(StockAdjustment adjustment);
+
+  Future<List<StockTransaction>> listStockTransactions(String productId);
+}
+
+final class DriftProductRepository implements ProductRepository {
+  DriftProductRepository(this._database, {Uuid? uuid, DateTime Function()? now})
+    : _uuid = uuid ?? const Uuid(),
+      _now = now ?? (() => DateTime.now().toUtc());
+
+  final AppDatabase _database;
+  final Uuid _uuid;
+  final DateTime Function() _now;
+
+  @override
+  Stream<List<Product>> watchProducts({String query = ''}) {
+    final normalized = query.trim().toLowerCase();
+    final statement = _database.select(_database.products)
+      ..orderBy([(table) => OrderingTerm.asc(table.name)]);
+    if (normalized.isNotEmpty) {
+      statement.where((table) => table.name.lower().contains(normalized));
+    }
+
+    return statement.watch().asyncMap(
+      (rows) => Future.wait(rows.map(_loadProduct)),
+    );
+  }
+
+  @override
+  Future<Product?> findByBarcode(String barcode) async {
+    final normalized = _normalizeOptional(barcode);
+    if (normalized == null) return null;
+
+    final row = await (_database.select(
+      _database.products,
+    )..where((table) => table.barcode.equals(normalized))).getSingleOrNull();
+    return row == null ? null : _loadProduct(row);
+  }
+
+  @override
+  Future<Product?> getById(String id) async {
+    final row = await (_database.select(
+      _database.products,
+    )..where((table) => table.id.equals(id))).getSingleOrNull();
+    return row == null ? null : _loadProduct(row);
+  }
+
+  @override
+  Future<Product> createProduct(ProductDraft draft) async {
+    _validateDraft(draft);
+    final barcode = _normalizeOptional(draft.barcode);
+    await _ensureBarcodeAvailable(barcode);
+
+    final productId = _uuid.v4();
+    final timestamp = _now();
+    await _database.transaction(() async {
+      await _database
+          .into(_database.products)
+          .insert(
+            ProductsCompanion.insert(
+              id: productId,
+              barcode: Value(barcode),
+              name: draft.name.trim(),
+              imagePath: Value(_normalizeOptional(draft.imagePath)),
+              category: Value(_normalizeOptional(draft.category)),
+              costPricePaise: draft.costPricePaise,
+              defaultSellingPricePaise: draft.defaultSellingPricePaise,
+              baseUnit: draft.baseUnit.name,
+              stockBaseQuantity: Value(draft.openingStockBaseQuantity),
+              lowStockThresholdBaseQuantity: Value(
+                draft.lowStockThresholdBaseQuantity,
+              ),
+              createdAt: timestamp,
+              updatedAt: timestamp,
+            ),
+          );
+      await _replaceSellingOptions(productId, draft.sellingOptions);
+      if (draft.openingStockBaseQuantity > 0) {
+        await _database
+            .into(_database.stockTransactions)
+            .insert(
+              StockTransactionsCompanion.insert(
+                id: _uuid.v4(),
+                productId: productId,
+                deltaBaseQuantity: draft.openingStockBaseQuantity,
+                type: StockTransactionType.opening.name,
+                reason: const Value('Opening stock'),
+                createdAt: timestamp,
+              ),
+            );
+      }
+    });
+
+    return (await getById(productId))!;
+  }
+
+  @override
+  Future<Product> updateProduct(Product product) async {
+    _validateProduct(product);
+    final existing = await getById(product.id);
+    if (existing == null) {
+      throw const NotFoundException('Product not found');
+    }
+    final barcode = _normalizeOptional(product.barcode);
+    await _ensureBarcodeAvailable(barcode, exceptProductId: product.id);
+
+    await _database.transaction(() async {
+      await (_database.update(
+        _database.products,
+      )..where((table) => table.id.equals(product.id))).write(
+        ProductsCompanion(
+          barcode: Value(barcode),
+          name: Value(product.name.trim()),
+          imagePath: Value(_normalizeOptional(product.imagePath)),
+          category: Value(_normalizeOptional(product.category)),
+          costPricePaise: Value(product.costPricePaise),
+          defaultSellingPricePaise: Value(product.defaultSellingPricePaise),
+          baseUnit: Value(product.baseUnit.name),
+          lowStockThresholdBaseQuantity: Value(
+            product.lowStockThresholdBaseQuantity,
+          ),
+          updatedAt: Value(_now()),
+        ),
+      );
+      await _replaceSellingOptions(
+        product.id,
+        product.sellingOptions
+            .map(
+              (option) => SellingOptionDraft(
+                label: option.label,
+                baseUnitsPerInputUnit: option.baseUnitsPerInputUnit,
+                pricePaise: option.pricePaise,
+                pricedBaseQuantity: option.pricedBaseQuantity,
+              ),
+            )
+            .toList(),
+      );
+    });
+
+    return (await getById(product.id))!;
+  }
+
+  @override
+  Future<Product> adjustStock(StockAdjustment adjustment) async {
+    if (adjustment.deltaBaseQuantity == 0) {
+      throw const ValidationException('Stock change must not be zero');
+    }
+    if (adjustment.type != StockTransactionType.addition &&
+        adjustment.type != StockTransactionType.correction) {
+      throw const ValidationException(
+        'Manual stock changes must be additions or corrections',
+      );
+    }
+    if (adjustment.deltaBaseQuantity < 0 &&
+        _normalizeOptional(adjustment.reason) == null) {
+      throw const ValidationException(
+        'A reason is required when reducing stock',
+      );
+    }
+
+    await _database.transaction(() async {
+      final row =
+          await (_database.select(_database.products)
+                ..where((table) => table.id.equals(adjustment.productId)))
+              .getSingleOrNull();
+      if (row == null) {
+        throw const NotFoundException('Product not found');
+      }
+      final updatedStock = row.stockBaseQuantity + adjustment.deltaBaseQuantity;
+      if (updatedStock < 0) {
+        throw const InsufficientStockException(
+          'Stock cannot be reduced below zero',
+        );
+      }
+      final timestamp = _now();
+      await (_database.update(
+        _database.products,
+      )..where((table) => table.id.equals(adjustment.productId))).write(
+        ProductsCompanion(
+          stockBaseQuantity: Value(updatedStock),
+          updatedAt: Value(timestamp),
+        ),
+      );
+      await _database
+          .into(_database.stockTransactions)
+          .insert(
+            StockTransactionsCompanion.insert(
+              id: _uuid.v4(),
+              productId: adjustment.productId,
+              deltaBaseQuantity: adjustment.deltaBaseQuantity,
+              type: adjustment.type.name,
+              reason: Value(_normalizeOptional(adjustment.reason)),
+              createdAt: timestamp,
+            ),
+          );
+    });
+
+    return (await getById(adjustment.productId))!;
+  }
+
+  @override
+  Future<List<StockTransaction>> listStockTransactions(String productId) async {
+    final rows =
+        await (_database.select(_database.stockTransactions)
+              ..where((table) => table.productId.equals(productId))
+              ..orderBy([(table) => OrderingTerm.asc(table.createdAt)]))
+            .get();
+    return rows
+        .map(
+          (row) => StockTransaction(
+            id: row.id,
+            productId: row.productId,
+            deltaBaseQuantity: row.deltaBaseQuantity,
+            type: StockTransactionType.values.byName(row.type),
+            reason: row.reason,
+            createdAt: row.createdAt.toUtc(),
+          ),
+        )
+        .toList(growable: false);
+  }
+
+  Future<Product> _loadProduct(ProductRow row) async {
+    final optionRows =
+        await (_database.select(_database.sellingOptions)
+              ..where((table) => table.productId.equals(row.id))
+              ..orderBy([(table) => OrderingTerm.asc(table.sortOrder)]))
+            .get();
+    return Product(
+      id: row.id,
+      barcode: row.barcode,
+      name: row.name,
+      imagePath: row.imagePath,
+      category: row.category,
+      costPricePaise: row.costPricePaise,
+      defaultSellingPricePaise: row.defaultSellingPricePaise,
+      baseUnit: BaseUnit.values.byName(row.baseUnit),
+      stockBaseQuantity: row.stockBaseQuantity,
+      lowStockThresholdBaseQuantity: row.lowStockThresholdBaseQuantity,
+      sellingOptions: optionRows
+          .map(
+            (option) => SellingOption(
+              id: option.id,
+              productId: option.productId,
+              label: option.label,
+              baseUnitsPerInputUnit: option.baseUnitsPerInputUnit,
+              pricePaise: option.pricePaise,
+              pricedBaseQuantity: option.pricedBaseQuantity,
+              sortOrder: option.sortOrder,
+            ),
+          )
+          .toList(growable: false),
+      createdAt: row.createdAt.toUtc(),
+      updatedAt: row.updatedAt.toUtc(),
+    );
+  }
+
+  Future<void> _replaceSellingOptions(
+    String productId,
+    List<SellingOptionDraft> options,
+  ) async {
+    await (_database.delete(
+      _database.sellingOptions,
+    )..where((table) => table.productId.equals(productId))).go();
+    for (var index = 0; index < options.length; index++) {
+      final option = options[index];
+      await _database
+          .into(_database.sellingOptions)
+          .insert(
+            SellingOptionsCompanion.insert(
+              id: _uuid.v4(),
+              productId: productId,
+              label: option.label.trim(),
+              baseUnitsPerInputUnit: option.baseUnitsPerInputUnit,
+              pricePaise: option.pricePaise,
+              pricedBaseQuantity: option.pricedBaseQuantity,
+              sortOrder: index,
+            ),
+          );
+    }
+  }
+
+  Future<void> _ensureBarcodeAvailable(
+    String? barcode, {
+    String? exceptProductId,
+  }) async {
+    if (barcode == null) return;
+    final existing = await (_database.select(
+      _database.products,
+    )..where((table) => table.barcode.equals(barcode))).getSingleOrNull();
+    if (existing != null && existing.id != exceptProductId) {
+      throw const ValidationException('Barcode is already in use');
+    }
+  }
+
+  void _validateDraft(ProductDraft draft) {
+    _validateCommon(
+      name: draft.name,
+      costPricePaise: draft.costPricePaise,
+      defaultSellingPricePaise: draft.defaultSellingPricePaise,
+      stockBaseQuantity: draft.openingStockBaseQuantity,
+      lowStockThresholdBaseQuantity: draft.lowStockThresholdBaseQuantity,
+      options: draft.sellingOptions,
+    );
+  }
+
+  void _validateProduct(Product product) {
+    _validateCommon(
+      name: product.name,
+      costPricePaise: product.costPricePaise,
+      defaultSellingPricePaise: product.defaultSellingPricePaise,
+      stockBaseQuantity: product.stockBaseQuantity,
+      lowStockThresholdBaseQuantity: product.lowStockThresholdBaseQuantity,
+      options: product.sellingOptions
+          .map(
+            (option) => SellingOptionDraft(
+              label: option.label,
+              baseUnitsPerInputUnit: option.baseUnitsPerInputUnit,
+              pricePaise: option.pricePaise,
+              pricedBaseQuantity: option.pricedBaseQuantity,
+            ),
+          )
+          .toList(),
+    );
+  }
+
+  void _validateCommon({
+    required String name,
+    required int costPricePaise,
+    required int defaultSellingPricePaise,
+    required int stockBaseQuantity,
+    required int? lowStockThresholdBaseQuantity,
+    required List<SellingOptionDraft> options,
+  }) {
+    if (name.trim().isEmpty) {
+      throw const ValidationException('Product name is required');
+    }
+    if (costPricePaise < 0 || defaultSellingPricePaise < 0) {
+      throw const ValidationException('Prices must not be negative');
+    }
+    if (stockBaseQuantity < 0) {
+      throw const ValidationException('Opening stock must not be negative');
+    }
+    if (lowStockThresholdBaseQuantity != null &&
+        lowStockThresholdBaseQuantity < 0) {
+      throw const ValidationException(
+        'Low-stock threshold must not be negative',
+      );
+    }
+    if (options.isEmpty) {
+      throw const ValidationException(
+        'At least one selling option is required',
+      );
+    }
+    for (final option in options) {
+      if (option.label.trim().isEmpty ||
+          option.baseUnitsPerInputUnit <= 0 ||
+          option.pricePaise < 0 ||
+          option.pricedBaseQuantity <= 0) {
+        throw const ValidationException('Selling option is invalid');
+      }
+    }
+  }
+}
+
+String? _normalizeOptional(String? value) {
+  final normalized = value?.trim();
+  return normalized == null || normalized.isEmpty ? null : normalized;
+}
