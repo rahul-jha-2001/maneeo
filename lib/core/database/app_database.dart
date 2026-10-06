@@ -49,15 +49,56 @@ class StockTransactions extends Table {
   Set<Column<Object>> get primaryKey => {id};
 }
 
-@DriftDatabase(tables: [Products, SellingOptions, StockTransactions])
+@DataClassName('BillRow')
+class Bills extends Table {
+  TextColumn get id => text()();
+  IntColumn get number => integer().unique()();
+  TextColumn get status => text()();
+  DateTimeColumn get createdAt => dateTime()();
+  DateTimeColumn get updatedAt => dateTime()();
+  DateTimeColumn get completedAt => dateTime().nullable()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+}
+
+@DataClassName('BillLineRow')
+class BillLines extends Table {
+  TextColumn get id => text()();
+  TextColumn get billId =>
+      text().references(Bills, #id, onDelete: KeyAction.cascade)();
+  TextColumn get productId => text().references(Products, #id)();
+  TextColumn get productName => text()();
+  TextColumn get sellingOptionId => text()();
+  TextColumn get sellingOptionLabel => text()();
+  IntColumn get baseUnitsPerInputUnit => integer()();
+  IntColumn get baseQuantity => integer()();
+  IntColumn get unitPricePaise => integer()();
+  IntColumn get pricedBaseQuantity => integer()();
+  IntColumn get lineTotalPaise => integer()();
+  DateTimeColumn get createdAt => dateTime()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+}
+
+@DriftDatabase(
+  tables: [Products, SellingOptions, StockTransactions, Bills, BillLines],
+)
 class AppDatabase extends _$AppDatabase {
   AppDatabase(super.executor);
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
+    onUpgrade: (migrator, from, to) async {
+      if (from < 2) {
+        await migrator.createTable(bills);
+        await migrator.createTable(billLines);
+      }
+    },
     beforeOpen: (details) async {
       await customStatement('PRAGMA foreign_keys = ON');
     },
