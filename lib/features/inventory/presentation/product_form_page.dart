@@ -1,0 +1,419 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:unknown/core/errors/app_exception.dart';
+import 'package:unknown/core/models/quantity.dart';
+import 'package:unknown/core/providers/repository_providers.dart';
+import 'package:unknown/features/inventory/application/inventory_controller.dart';
+
+const productNameKey = ValueKey('product-name');
+const productBarcodeKey = ValueKey('product-barcode');
+const productCostPriceKey = ValueKey('product-cost-price');
+const productSellingPriceKey = ValueKey('product-selling-price');
+const productOpeningStockKey = ValueKey('product-opening-stock');
+const productBaseUnitKey = ValueKey('product-base-unit');
+const pickProductPhotoKey = ValueKey('pick-product-photo');
+const saveProductKey = ValueKey('save-product');
+
+class ProductFormPage extends ConsumerStatefulWidget {
+  const ProductFormPage({super.key});
+
+  @override
+  ConsumerState<ProductFormPage> createState() => _ProductFormPageState();
+}
+
+class _ProductFormPageState extends ConsumerState<ProductFormPage> {
+  final _formKey = GlobalKey<FormState>();
+  final _name = TextEditingController();
+  final _barcode = TextEditingController();
+  final _category = TextEditingController();
+  final _costPrice = TextEditingController();
+  final _sellingPrice = TextEditingController();
+  final _openingStock = TextEditingController(text: '0');
+  final _lowStock = TextEditingController();
+  final List<_OptionControllers> _options = [_OptionControllers.piece()];
+  BaseUnit _baseUnit = BaseUnit.piece;
+  String? _selectedImagePath;
+  String? _error;
+  var _saving = false;
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _barcode.dispose();
+    _category.dispose();
+    _costPrice.dispose();
+    _sellingPrice.dispose();
+    _openingStock.dispose();
+    _lowStock.dispose();
+    for (final option in _options) {
+      option.dispose();
+    }
+    super.dispose();
+  }
+
+  Future<void> _pickPhoto() async {
+    final selected = await ref.read(productPhotoPickerProvider)();
+    if (selected != null && mounted) {
+      setState(() => _selectedImagePath = selected);
+    }
+  }
+
+  Future<void> _save() async {
+    if (!_formKey.currentState!.validate()) return;
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    try {
+      await ref
+          .read(inventoryControllerProvider)
+          .createProduct(
+            ProductFormInput(
+              name: _name.text,
+              barcode: _barcode.text,
+              category: _category.text,
+              costPrice: _costPrice.text,
+              defaultSellingPrice: _sellingPrice.text,
+              baseUnit: _baseUnit,
+              openingStock: _openingStock.text,
+              lowStockThreshold: _lowStock.text,
+              selectedImagePath: _selectedImagePath,
+              sellingOptions: [
+                for (var index = 0; index < _options.length; index++)
+                  SellingOptionInput(
+                    label: _options[index].label.text,
+                    baseUnitsPerInputUnit: _options[index].conversion.text,
+                    price: index == 0
+                        ? _sellingPrice.text
+                        : _options[index].price.text,
+                    pricedBaseQuantity: _options[index].pricedQuantity.text,
+                  ),
+              ],
+            ),
+          );
+      if (mounted && Navigator.of(context).canPop()) {
+        Navigator.of(context).pop();
+      }
+    } on AppException catch (error) {
+      if (mounted) setState(() => _error = error.message);
+    } on Object catch (error) {
+      if (mounted) setState(() => _error = 'Could not save product: $error');
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Add product')),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.all(16),
+        child: Form(
+          key: _formKey,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              TextFormField(
+                key: productNameKey,
+                controller: _name,
+                decoration: const InputDecoration(
+                  labelText: 'Product name',
+                  border: OutlineInputBorder(),
+                ),
+                validator: (value) => value == null || value.trim().isEmpty
+                    ? 'Name is required'
+                    : null,
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                key: productBarcodeKey,
+                controller: _barcode,
+                decoration: const InputDecoration(
+                  labelText: 'Barcode (optional)',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: _category,
+                decoration: const InputDecoration(
+                  labelText: 'Category (optional)',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 12),
+              OutlinedButton.icon(
+                key: pickProductPhotoKey,
+                onPressed: _pickPhoto,
+                icon: const Icon(Icons.add_a_photo_outlined),
+                label: Text(
+                  _selectedImagePath == null
+                      ? 'Add product photo'
+                      : 'Photo selected',
+                ),
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextFormField(
+                      key: productCostPriceKey,
+                      controller: _costPrice,
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
+                      decoration: const InputDecoration(
+                        labelText: 'Cost price (₹)',
+                        border: OutlineInputBorder(),
+                      ),
+                      validator: _amountValidator,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: TextFormField(
+                      key: productSellingPriceKey,
+                      controller: _sellingPrice,
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
+                      decoration: const InputDecoration(
+                        labelText: 'Selling price (₹)',
+                        border: OutlineInputBorder(),
+                      ),
+                      validator: _amountValidator,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              DropdownButtonFormField<BaseUnit>(
+                key: productBaseUnitKey,
+                initialValue: _baseUnit,
+                decoration: const InputDecoration(
+                  labelText: 'Stock base unit',
+                  border: OutlineInputBorder(),
+                ),
+                items: [
+                  for (final unit in BaseUnit.values)
+                    DropdownMenuItem(
+                      value: unit,
+                      child: Text(_unitLabel(unit)),
+                    ),
+                ],
+                onChanged: (unit) {
+                  if (unit == null) return;
+                  setState(() {
+                    final oldDefault = _unitLabel(_baseUnit).toLowerCase();
+                    _baseUnit = unit;
+                    if (_options.first.label.text == oldDefault) {
+                      _options.first.label.text = _unitLabel(unit)
+                          .toLowerCase();
+                    }
+                  });
+                },
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                key: productOpeningStockKey,
+                controller: _openingStock,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(
+                  labelText: 'Opening stock in base units',
+                  border: OutlineInputBorder(),
+                ),
+                validator: _wholeNumberValidator,
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: _lowStock,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(
+                  labelText: 'Low-stock threshold (optional)',
+                  border: OutlineInputBorder(),
+                ),
+                validator: (value) => value == null || value.trim().isEmpty
+                    ? null
+                    : _wholeNumberValidator(value),
+              ),
+              const SizedBox(height: 20),
+              Text(
+                'Selling options',
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+              const SizedBox(height: 8),
+              for (var index = 0; index < _options.length; index++)
+                _SellingOptionFields(
+                  index: index,
+                  controllers: _options[index],
+                  useDefaultPrice: index == 0,
+                  onRemove: index == 0
+                      ? null
+                      : () => setState(() {
+                          _options.removeAt(index).dispose();
+                        }),
+                ),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  onPressed: () => setState(
+                    () => _options.add(_OptionControllers.additional()),
+                  ),
+                  icon: const Icon(Icons.add),
+                  label: const Text('Add selling option'),
+                ),
+              ),
+              if (_error case final error?) ...[
+                const SizedBox(height: 8),
+                Text(
+                  error,
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                ),
+              ],
+              const SizedBox(height: 16),
+              FilledButton(
+                key: saveProductKey,
+                onPressed: _saving ? null : _save,
+                child: Text(_saving ? 'Saving…' : 'Save product'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SellingOptionFields extends StatelessWidget {
+  const _SellingOptionFields({
+    required this.index,
+    required this.controllers,
+    required this.useDefaultPrice,
+    required this.onRemove,
+  });
+
+  final int index;
+  final _OptionControllers controllers;
+  final bool useDefaultPrice;
+  final VoidCallback? onRemove;
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      margin: const EdgeInsets.only(bottom: 8),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: TextFormField(
+                    key: ValueKey('option-label-$index'),
+                    controller: controllers.label,
+                    decoration: const InputDecoration(labelText: 'Label'),
+                    validator: (value) => value == null || value.trim().isEmpty
+                        ? 'Label is required'
+                        : null,
+                  ),
+                ),
+                if (onRemove != null)
+                  IconButton(
+                    onPressed: onRemove,
+                    icon: const Icon(Icons.delete_outline),
+                  ),
+              ],
+            ),
+            TextFormField(
+              key: ValueKey('option-conversion-$index'),
+              controller: controllers.conversion,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(
+                labelText: 'Base units per entered unit',
+              ),
+              validator: _positiveWholeNumberValidator,
+            ),
+            TextFormField(
+              key: ValueKey('option-priced-quantity-$index'),
+              controller: controllers.pricedQuantity,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(
+                labelText: 'Base quantity covered by price',
+              ),
+              validator: _positiveWholeNumberValidator,
+            ),
+            if (!useDefaultPrice)
+              TextFormField(
+                controller: controllers.price,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                decoration: const InputDecoration(
+                  labelText: 'Option price (₹)',
+                ),
+                validator: _amountValidator,
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _OptionControllers {
+  _OptionControllers({
+    required String label,
+    required String conversion,
+    required String pricedQuantity,
+    String price = '',
+  }) : label = TextEditingController(text: label),
+       conversion = TextEditingController(text: conversion),
+       pricedQuantity = TextEditingController(text: pricedQuantity),
+       price = TextEditingController(text: price);
+
+  factory _OptionControllers.piece() =>
+      _OptionControllers(label: 'piece', conversion: '1', pricedQuantity: '1');
+
+  factory _OptionControllers.additional() =>
+      _OptionControllers(label: '', conversion: '1', pricedQuantity: '1');
+
+  final TextEditingController label;
+  final TextEditingController conversion;
+  final TextEditingController pricedQuantity;
+  final TextEditingController price;
+
+  void dispose() {
+    label.dispose();
+    conversion.dispose();
+    pricedQuantity.dispose();
+    price.dispose();
+  }
+}
+
+String? _amountValidator(String? value) {
+  if (value == null || !RegExp(r'^\d+(?:\.\d{1,2})?$').hasMatch(value.trim())) {
+    return 'Enter a non-negative amount';
+  }
+  return null;
+}
+
+String? _wholeNumberValidator(String? value) {
+  final parsed = int.tryParse(value?.trim() ?? '');
+  return parsed == null || parsed < 0
+      ? 'Enter a non-negative whole number'
+      : null;
+}
+
+String? _positiveWholeNumberValidator(String? value) {
+  final parsed = int.tryParse(value?.trim() ?? '');
+  return parsed == null || parsed <= 0 ? 'Enter a positive whole number' : null;
+}
+
+String _unitLabel(BaseUnit unit) {
+  return switch (unit) {
+    BaseUnit.piece => 'Piece',
+    BaseUnit.gram => 'Gram',
+    BaseUnit.millilitre => 'Millilitre',
+  };
+}

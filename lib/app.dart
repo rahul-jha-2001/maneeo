@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:unknown/features/inventory/presentation/inventory_page.dart';
 
 class UnknownApp extends ConsumerWidget {
   const UnknownApp({super.key});
@@ -29,13 +30,17 @@ class _HomePageState extends State<_HomePage> {
   var _selectedIndex = 0;
 
   static const _titles = ['Inventory', 'Billing'];
-  static const _workspaces = ['Inventory workspace', 'Billing workspace'];
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: Text(_titles[_selectedIndex])),
-      body: Center(child: Text(_workspaces[_selectedIndex])),
+      body: IndexedStack(
+        index: _selectedIndex,
+        children: const [
+          InventoryPage(),
+          Center(child: Text('Billing workspace')),
+        ],
+      ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _selectedIndex,
         onDestinationSelected: (index) {

@@ -1,0 +1,176 @@
+import 'package:unknown/core/errors/app_exception.dart';
+import 'package:unknown/core/models/quantity.dart';
+import 'package:unknown/core/storage/product_image_store.dart';
+import 'package:unknown/features/inventory/data/product_repository.dart';
+import 'package:unknown/features/inventory/domain/product.dart';
+
+final class SellingOptionInput {
+  const SellingOptionInput({
+    required this.label,
+    required this.baseUnitsPerInputUnit,
+    required this.price,
+    required this.pricedBaseQuantity,
+  });
+
+  final String label;
+  final String baseUnitsPerInputUnit;
+  final String price;
+  final String pricedBaseQuantity;
+}
+
+final class ProductFormInput {
+  const ProductFormInput({
+    required this.name,
+    required this.barcode,
+    required this.category,
+    required this.costPrice,
+    required this.defaultSellingPrice,
+    required this.baseUnit,
+    required this.openingStock,
+    required this.lowStockThreshold,
+    required this.sellingOptions,
+    this.selectedImagePath,
+  });
+
+  final String name;
+  final String barcode;
+  final String category;
+  final String costPrice;
+  final String defaultSellingPrice;
+  final BaseUnit baseUnit;
+  final String openingStock;
+  final String lowStockThreshold;
+  final List<SellingOptionInput> sellingOptions;
+  final String? selectedImagePath;
+}
+
+final class InventoryController {
+  InventoryController({
+    required this.repository,
+    required this.imageStore,
+    required this.invalidateProducts,
+  });
+
+  final ProductRepository repository;
+  final ProductImageStore imageStore;
+  final void Function() invalidateProducts;
+
+  Future<Product> createProduct(ProductFormInput input) async {
+    if (input.name.trim().isEmpty) {
+      throw const ValidationException('Name is required');
+    }
+    final options = input.sellingOptions
+        .map(
+          (option) => SellingOptionDraft(
+            label: option.label.trim(),
+            baseUnitsPerInputUnit: _parsePositiveInteger(
+              option.baseUnitsPerInputUnit,
+              'Selling-unit conversion',
+            ),
+            pricePaise: _parsePaise(option.price, 'Selling price'),
+            pricedBaseQuantity: _parsePositiveInteger(
+              option.pricedBaseQuantity,
+              'Priced quantity',
+            ),
+          ),
+        )
+        .toList(growable: false);
+    if (options.isEmpty) {
+      throw const ValidationException('Add at least one selling option');
+    }
+
+    String? imagePath;
+    if (input.selectedImagePath case final selected?) {
+      imagePath = await imageStore.persistSelected(selected);
+    }
+    final created = await repository.createProduct(
+      ProductDraft(
+        barcode: _optional(input.barcode),
+        name: input.name.trim(),
+        imagePath: imagePath,
+        category: _optional(input.category),
+        costPricePaise: _parsePaise(input.costPrice, 'Cost price'),
+        defaultSellingPricePaise: _parsePaise(
+          input.defaultSellingPrice,
+          'Selling price',
+        ),
+        baseUnit: input.baseUnit,
+        openingStockBaseQuantity: _parseNonNegativeInteger(
+          input.openingStock,
+          'Opening stock',
+        ),
+        lowStockThresholdBaseQuantity: input.lowStockThreshold.trim().isEmpty
+            ? null
+            : _parseNonNegativeInteger(
+                input.lowStockThreshold,
+                'Low-stock threshold',
+              ),
+        sellingOptions: options,
+      ),
+    );
+    invalidateProducts();
+    return created;
+  }
+
+  Future<Product> adjustStock({
+    required String productId,
+    required String delta,
+    required String reason,
+  }) async {
+    final parsed = int.tryParse(delta.trim());
+    if (parsed == null || parsed == 0) {
+      throw const ValidationException('Enter a non-zero whole quantity');
+    }
+    if (parsed < 0 && reason.trim().isEmpty) {
+      throw const ValidationException(
+        'A reason is required when reducing stock',
+      );
+    }
+    final updated = await repository.adjustStock(
+      StockAdjustment(
+        productId: productId,
+        deltaBaseQuantity: parsed,
+        type: parsed > 0
+            ? StockTransactionType.addition
+            : StockTransactionType.correction,
+        reason: _optional(reason),
+      ),
+    );
+    invalidateProducts();
+    return updated;
+  }
+}
+
+int _parsePaise(String input, String label) {
+  final normalized = input.trim();
+  final match = RegExp(r'^(\d+)(?:\.(\d{1,2}))?$').firstMatch(normalized);
+  if (match == null) {
+    throw ValidationException('$label must be a non-negative amount');
+  }
+  final whole = int.parse(match.group(1)!);
+  final fractional = (match.group(2) ?? '').padRight(2, '0');
+  return whole * 100 + (fractional.isEmpty ? 0 : int.parse(fractional));
+}
+
+int _parsePositiveInteger(String input, String label) {
+  final parsed = int.tryParse(input.trim());
+  if (parsed == null || parsed <= 0) {
+    throw ValidationException('$label must be a positive whole number');
+  }
+  return parsed;
+}
+
+int _parseNonNegativeInteger(String input, String label) {
+  final normalized = input.trim();
+  if (normalized.isEmpty) return 0;
+  final parsed = int.tryParse(normalized);
+  if (parsed == null || parsed < 0) {
+    throw ValidationException('$label must be a non-negative whole number');
+  }
+  return parsed;
+}
+
+String? _optional(String input) {
+  final normalized = input.trim();
+  return normalized.isEmpty ? null : normalized;
+}

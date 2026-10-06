@@ -1,0 +1,359 @@
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:unknown/core/errors/app_exception.dart';
+import 'package:unknown/core/models/quantity.dart';
+import 'package:unknown/core/providers/repository_providers.dart';
+import 'package:unknown/core/storage/product_image_store.dart';
+import 'package:unknown/features/inventory/data/product_repository.dart';
+import 'package:unknown/features/inventory/domain/product.dart';
+import 'package:unknown/features/inventory/presentation/inventory_page.dart';
+import 'package:unknown/features/inventory/presentation/product_form_page.dart';
+import 'package:unknown/features/inventory/presentation/stock_entry_sheet.dart';
+
+void main() {
+  testWidgets('shows empty state and filters products by search text', (
+    tester,
+  ) async {
+    final repository = FakeProductRepository([
+      product(name: 'Rice', barcode: '111'),
+      product(name: 'Bath Soap', barcode: '222'),
+    ]);
+    await tester.pumpInventory(repository);
+
+    expect(find.text('Rice'), findsOneWidget);
+    expect(find.text('Bath Soap'), findsOneWidget);
+
+    await tester.enterText(find.byKey(inventorySearchKey), 'rice');
+    await tester.pumpAndSettle();
+
+    expect(find.text('Rice'), findsOneWidget);
+    expect(find.text('Bath Soap'), findsNothing);
+  });
+
+  testWidgets('shows a useful empty inventory state', (tester) async {
+    await tester.pumpInventory(FakeProductRepository());
+
+    expect(find.text('No products yet'), findsOneWidget);
+    expect(find.text('Add your first product'), findsOneWidget);
+  });
+
+  testWidgets('creates a whole-item product', (tester) async {
+    final repository = FakeProductRepository();
+    await tester.pumpForm(repository);
+
+    await tester.enterText(find.byKey(productNameKey), 'Soap');
+    await tester.enterText(find.byKey(productBarcodeKey), '8901');
+    await tester.enterText(find.byKey(productCostPriceKey), '8.00');
+    await tester.enterText(find.byKey(productSellingPriceKey), '10.00');
+    await tester.enterText(find.byKey(productOpeningStockKey), '12');
+    await tester.tapSaveProduct();
+    await tester.pumpAndSettle();
+
+    final draft = repository.createdDrafts.single;
+    expect(draft.name, 'Soap');
+    expect(draft.barcode, '8901');
+    expect(draft.baseUnit, BaseUnit.piece);
+    expect(draft.costPricePaise, 800);
+    expect(draft.defaultSellingPricePaise, 1000);
+    expect(draft.openingStockBaseQuantity, 12);
+    expect(draft.sellingOptions.single.baseUnitsPerInputUnit, 1);
+  });
+
+  testWidgets('configures rice for loose kilogram sales in gram stock', (
+    tester,
+  ) async {
+    final repository = FakeProductRepository();
+    await tester.pumpForm(repository);
+
+    await tester.enterText(find.byKey(productNameKey), 'Rice');
+    await tester.enterText(find.byKey(productCostPriceKey), '40.00');
+    await tester.enterText(find.byKey(productSellingPriceKey), '53.00');
+    await tester.enterText(find.byKey(productOpeningStockKey), '25000');
+    await tester.tap(find.byKey(productBaseUnitKey));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Gram').last);
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('option-label-0')),
+      250,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.enterText(find.byKey(const ValueKey('option-label-0')), 'kg');
+    await tester.enterText(
+      find.byKey(const ValueKey('option-conversion-0')),
+      '1000',
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('option-priced-quantity-0')),
+      '1000',
+    );
+    await tester.tapSaveProduct();
+    await tester.pumpAndSettle();
+
+    final draft = repository.createdDrafts.single;
+    expect(draft.baseUnit, BaseUnit.gram);
+    expect(draft.sellingOptions.single.label, 'kg');
+    expect(draft.sellingOptions.single.baseUnitsPerInputUnit, 1000);
+    expect(draft.sellingOptions.single.pricePaise, 5300);
+    expect(draft.sellingOptions.single.pricedBaseQuantity, 1000);
+  });
+
+  testWidgets('persists a selected photo for a no-barcode product', (
+    tester,
+  ) async {
+    final repository = FakeProductRepository();
+    final imageStore = FakeProductImageStore('/stable/products/photo.jpg');
+    await tester.pumpForm(
+      repository,
+      imageStore: imageStore,
+      pickPhoto: () async => '/temporary/camera.jpg',
+    );
+
+    await tester.enterText(find.byKey(productNameKey), 'Loose sweets');
+    await tester.enterText(find.byKey(productCostPriceKey), '1');
+    await tester.enterText(find.byKey(productSellingPriceKey), '2');
+    await tester.tap(find.byKey(pickProductPhotoKey));
+    await tester.pumpAndSettle();
+    await tester.tapSaveProduct();
+    await tester.pumpAndSettle();
+
+    expect(imageStore.sources, ['/temporary/camera.jpg']);
+    expect(repository.createdDrafts.single.barcode, isNull);
+    expect(
+      repository.createdDrafts.single.imagePath,
+      '/stable/products/photo.jpg',
+    );
+  });
+
+  testWidgets('adds stock to an existing product', (tester) async {
+    final existing = product(name: 'Soap', barcode: '222', stock: 4);
+    final repository = FakeProductRepository([existing]);
+    await tester.pumpInventory(repository);
+
+    await tester.tap(find.byKey(ValueKey('add-stock-${existing.id}')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(stockDeltaKey), '6');
+    await tester.tap(find.byKey(submitStockAdjustmentKey));
+    await tester.pumpAndSettle();
+
+    expect(repository.adjustments.single.productId, existing.id);
+    expect(repository.adjustments.single.deltaBaseQuantity, 6);
+    expect(repository.adjustments.single.type, StockTransactionType.addition);
+  });
+
+  testWidgets('validates required name and non-negative prices', (
+    tester,
+  ) async {
+    final repository = FakeProductRepository();
+    await tester.pumpForm(repository);
+
+    await tester.enterText(find.byKey(productCostPriceKey), '0');
+    await tester.enterText(find.byKey(productSellingPriceKey), '-1');
+    await tester.tapSaveProduct();
+    await tester.pump();
+    await tester.scrollUntilVisible(
+      find.byKey(productNameKey),
+      -300,
+      scrollable: find.byType(Scrollable).first,
+    );
+
+    expect(find.text('Name is required'), findsOneWidget);
+    expect(find.text('Enter a non-negative amount'), findsOneWidget);
+    expect(repository.createdDrafts, isEmpty);
+  });
+
+  testWidgets('retains entered values after repository failure', (
+    tester,
+  ) async {
+    final repository = FakeProductRepository()
+      ..createError = const ValidationException('Barcode is already in use');
+    await tester.pumpForm(repository);
+
+    await tester.enterText(find.byKey(productNameKey), 'Soap');
+    await tester.enterText(find.byKey(productBarcodeKey), 'duplicate');
+    await tester.enterText(find.byKey(productCostPriceKey), '8');
+    await tester.enterText(find.byKey(productSellingPriceKey), '10');
+    await tester.tapSaveProduct();
+    await tester.pumpAndSettle();
+
+    expect(find.text('Barcode is already in use'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.byKey(productNameKey),
+      -300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(
+      tester.widget<TextFormField>(find.byKey(productNameKey)).controller!.text,
+      'Soap',
+    );
+    expect(
+      tester
+          .widget<TextFormField>(find.byKey(productBarcodeKey))
+          .controller!
+          .text,
+      'duplicate',
+    );
+  });
+
+  test('copies selected images into an app-owned directory', () async {
+    final root = await Directory.systemTemp.createTemp('product-images-test');
+    addTearDown(() => root.delete(recursive: true));
+    final source = File('${root.path}/temporary.jpg');
+    await source.writeAsBytes([1, 2, 3, 4]);
+    final documents = Directory('${root.path}/documents');
+    final store = ProductImageStore(documentsDirectory: () async => documents);
+
+    final storedPath = await store.persistSelected(source.path);
+
+    expect(storedPath, startsWith('${documents.path}/product_images/'));
+    expect(await File(storedPath).readAsBytes(), [1, 2, 3, 4]);
+    expect(storedPath, isNot(source.path));
+  });
+}
+
+extension on WidgetTester {
+  Future<void> tapSaveProduct() async {
+    await scrollUntilVisible(
+      find.byKey(saveProductKey),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tap(find.byKey(saveProductKey));
+  }
+
+  Future<void> pumpInventory(FakeProductRepository repository) async {
+    await pumpWidget(
+      ProviderScope(
+        overrides: [productRepositoryProvider.overrideWithValue(repository)],
+        child: const MaterialApp(home: InventoryPage()),
+      ),
+    );
+    await pump();
+  }
+
+  Future<void> pumpForm(
+    FakeProductRepository repository, {
+    ProductImageStore? imageStore,
+    Future<String?> Function()? pickPhoto,
+  }) async {
+    await pumpWidget(
+      ProviderScope(
+        overrides: [
+          productRepositoryProvider.overrideWithValue(repository),
+          if (imageStore != null)
+            productImageStoreProvider.overrideWithValue(imageStore),
+          if (pickPhoto != null)
+            productPhotoPickerProvider.overrideWithValue(pickPhoto),
+        ],
+        child: const MaterialApp(home: ProductFormPage()),
+      ),
+    );
+    await pump();
+  }
+}
+
+final class FakeProductImageStore extends ProductImageStore {
+  FakeProductImageStore(this.result);
+
+  final String result;
+  final List<String> sources = [];
+
+  @override
+  Future<String> persistSelected(String sourcePath) async {
+    sources.add(sourcePath);
+    return result;
+  }
+}
+
+final class FakeProductRepository implements ProductRepository {
+  FakeProductRepository([List<Product>? products]) : products = [...?products];
+
+  final List<Product> products;
+  final List<ProductDraft> createdDrafts = [];
+  final List<StockAdjustment> adjustments = [];
+  AppException? createError;
+
+  @override
+  Stream<List<Product>> watchProducts({String query = ''}) {
+    final normalized = query.trim().toLowerCase();
+    return Stream.value(
+      products
+          .where((item) => item.name.toLowerCase().contains(normalized))
+          .toList(),
+    );
+  }
+
+  @override
+  Future<Product> createProduct(ProductDraft draft) async {
+    createdDrafts.add(draft);
+    if (createError case final error?) throw error;
+    final created = product(
+      name: draft.name,
+      barcode: draft.barcode,
+      stock: draft.openingStockBaseQuantity,
+      imagePath: draft.imagePath,
+      baseUnit: draft.baseUnit,
+    );
+    products.add(created);
+    return created;
+  }
+
+  @override
+  Future<Product> adjustStock(StockAdjustment adjustment) async {
+    adjustments.add(adjustment);
+    return products.firstWhere((item) => item.id == adjustment.productId);
+  }
+
+  @override
+  Future<Product?> findByBarcode(String barcode) async => null;
+
+  @override
+  Future<Product?> getById(String id) async {
+    return products.where((item) => item.id == id).firstOrNull;
+  }
+
+  @override
+  Future<List<StockTransaction>> listStockTransactions(String productId) async {
+    return const [];
+  }
+
+  @override
+  Future<Product> updateProduct(Product product) async => product;
+}
+
+Product product({
+  required String name,
+  String? barcode,
+  int stock = 0,
+  String? imagePath,
+  BaseUnit baseUnit = BaseUnit.piece,
+}) {
+  final id = '${name.toLowerCase().replaceAll(' ', '-')}-id';
+  final now = DateTime.utc(2026, 10, 6);
+  return Product(
+    id: id,
+    barcode: barcode,
+    name: name,
+    imagePath: imagePath,
+    costPricePaise: 800,
+    defaultSellingPricePaise: 1000,
+    baseUnit: baseUnit,
+    stockBaseQuantity: stock,
+    sellingOptions: [
+      SellingOption(
+        id: '$id-option',
+        productId: id,
+        label: 'piece',
+        baseUnitsPerInputUnit: 1,
+        pricePaise: 1000,
+        pricedBaseQuantity: 1,
+        sortOrder: 0,
+      ),
+    ],
+    createdAt: now,
+    updatedAt: now,
+  );
+}
