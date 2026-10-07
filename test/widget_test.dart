@@ -71,6 +71,12 @@ final class _EmptyBillingRepository implements BillingRepository {
   Future<Bill> createDraft() => throw UnsupportedError('Not used by this test');
 
   @override
+  Future<Bill> updateLineQuantity({
+    required String lineId,
+    required int baseQuantity,
+  }) => throw UnsupportedError('Not used by this test');
+
+  @override
   Future<Bill> removeLine(String lineId) =>
       throw UnsupportedError('Not used by this test');
 }

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:unknown/core/errors/app_exception.dart';
 import 'package:unknown/core/models/money.dart';
+import 'package:unknown/core/models/quantity.dart' show formatQuantity;
 import 'package:unknown/core/providers/repository_providers.dart';
 import 'package:unknown/features/billing/domain/bill.dart';
 import 'package:unknown/features/billing/presentation/draft_bill_switcher.dart';
@@ -17,6 +18,8 @@ const searchBillingProductKey = ValueKey('search-billing-product');
 const billingProductSearchInputKey = ValueKey('billing-product-search-input');
 const completeBillButtonKey = ValueKey('complete-bill');
 const cancelBillButtonKey = ValueKey('cancel-bill');
+const editLineQuantityInputKey = ValueKey('edit-line-quantity-input');
+const editLineQuantitySaveKey = ValueKey('edit-line-quantity-save');
 
 typedef BillingScannerBuilder = Widget Function(
   ValueChanged<String> onDetected,
@@ -133,20 +136,113 @@ class _BillingPageState extends ConsumerState<BillingPage> {
                     separatorBuilder: (_, _) => const Divider(height: 1),
                     itemBuilder: (context, index) {
                       final line = active.lines[index];
-                      return ListTile(
-                        title: Text(line.productName),
-                        subtitle: Text(
-                          '${line.baseQuantity} base units • '
-                          '${line.sellingOptionLabel}',
+                      return Padding(
+                        padding: const EdgeInsets.symmetric(
+                          vertical: 8,
+                          horizontal: 4,
                         ),
-                        trailing: Row(
-                          mainAxisSize: MainAxisSize.min,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(Money.fromPaise(line.lineTotalPaise).format()),
-                            IconButton(
-                              key: ValueKey('remove-line-${line.id}'),
-                              onPressed: () => _removeLine(line.id),
-                              icon: const Icon(Icons.close),
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        line.productName,
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .titleMedium
+                                            ?.copyWith(
+                                              fontWeight: FontWeight.w600,
+                                            ),
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        '${line.sellingOptionLabel} • ${Money.fromPaise(line.unitPricePaise).format()}',
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .bodySmall
+                                            ?.copyWith(
+                                              color: Theme.of(context)
+                                                  .colorScheme
+                                                  .onSurfaceVariant,
+                                            ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Text(
+                                  Money.fromPaise(line.lineTotalPaise).format(),
+                                  style: Theme.of(context).textTheme.titleMedium
+                                      ?.copyWith(fontWeight: FontWeight.bold),
+                                ),
+                                const SizedBox(width: 4),
+                                IconButton(
+                                  key: ValueKey('remove-line-${line.id}'),
+                                  onPressed: () => _removeLine(line.id),
+                                  icon: const Icon(Icons.close, size: 20),
+                                  visualDensity: VisualDensity.compact,
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 4),
+                            Row(
+                              children: [
+                                IconButton.filledTonal(
+                                  key: ValueKey('decrement-line-${line.id}'),
+                                  onPressed: () => _decrementLine(line),
+                                  icon: const Icon(Icons.remove, size: 18),
+                                  visualDensity: VisualDensity.compact,
+                                ),
+                                const SizedBox(width: 8),
+                                InkWell(
+                                  key: ValueKey(
+                                    'edit-quantity-line-${line.id}',
+                                  ),
+                                  onTap: () => _showEditQuantityDialog(line),
+                                  borderRadius: BorderRadius.circular(8),
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 14,
+                                      vertical: 6,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      border: Border.all(
+                                        color: Theme.of(context)
+                                            .colorScheme
+                                            .outlineVariant,
+                                      ),
+                                      borderRadius: BorderRadius.circular(8),
+                                    ),
+                                    child: Text(
+                                      formatQuantity(
+                                        baseQuantity: line.baseQuantity,
+                                        baseUnitsPerInputUnit:
+                                            line.baseUnitsPerInputUnit,
+                                      ),
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .titleSmall
+                                          ?.copyWith(
+                                            fontWeight: FontWeight.bold,
+                                          ),
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                IconButton.filledTonal(
+                                  key: ValueKey('increment-line-${line.id}'),
+                                  onPressed: () => _incrementLine(line),
+                                  icon: const Icon(Icons.add, size: 18),
+                                  visualDensity: VisualDensity.compact,
+                                ),
+                              ],
                             ),
                           ],
                         ),
@@ -267,6 +363,97 @@ class _BillingPageState extends ConsumerState<BillingPage> {
     } finally {
       if (mounted) setState(() => _promptingQuantity = false);
     }
+  }
+
+  Future<void> _incrementLine(BillLine line) async {
+    try {
+      await ref.read(billingControllerProvider).incrementLine(line);
+    } on AppException catch (error) {
+      if (mounted) _showMessage(error.message);
+    }
+  }
+
+  Future<void> _decrementLine(BillLine line) async {
+    try {
+      await ref.read(billingControllerProvider).decrementLine(line);
+    } on AppException catch (error) {
+      if (mounted) _showMessage(error.message);
+    }
+  }
+
+  Future<void> _updateLineQuantity(String lineId, int baseQuantity) async {
+    try {
+      await ref
+          .read(billingControllerProvider)
+          .updateLineQuantity(lineId: lineId, baseQuantity: baseQuantity);
+    } on AppException catch (error) {
+      if (mounted) _showMessage(error.message);
+    }
+  }
+
+  Future<void> _showEditQuantityDialog(BillLine line) async {
+    final currentFormatted = formatQuantity(
+      baseQuantity: line.baseQuantity,
+      baseUnitsPerInputUnit: line.baseUnitsPerInputUnit,
+    );
+    final controller = TextEditingController(text: currentFormatted);
+    controller.selection = TextSelection(
+      baseOffset: 0,
+      extentOffset: currentFormatted.length,
+    );
+    String? errorText;
+
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) {
+        return StatefulBuilder(
+          builder: (context, setDialogState) {
+            Future<void> submit() async {
+              try {
+                final newBaseQuantity = ref
+                    .read(billingControllerProvider)
+                    .parseLineBaseQuantity(line, controller.text);
+                Navigator.of(dialogContext).pop();
+                await _updateLineQuantity(line.id, newBaseQuantity);
+              } on AppException catch (e) {
+                setDialogState(() {
+                  errorText = e.message;
+                });
+              }
+            }
+
+            return AlertDialog(
+              title: Text('Edit quantity for ${line.productName}'),
+              content: TextField(
+                key: editLineQuantityInputKey,
+                controller: controller,
+                autofocus: true,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                decoration: InputDecoration(
+                  labelText: 'Quantity (${line.sellingOptionLabel})',
+                  border: const OutlineInputBorder(),
+                  errorText: errorText,
+                ),
+                onSubmitted: (_) => submit(),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.of(dialogContext).pop(),
+                  child: const Text('Cancel'),
+                ),
+                FilledButton(
+                  key: editLineQuantitySaveKey,
+                  onPressed: submit,
+                  child: const Text('Update'),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
   }
 
   Future<void> _removeLine(String lineId) async {

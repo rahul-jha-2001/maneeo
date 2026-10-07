@@ -288,6 +288,49 @@ void main() {
       throwsA(isA<ValidationException>()),
     );
   });
+
+  test('updates line quantity and recalculates line total', () async {
+    final soap = await products.createProduct(pieceDraft(stock: 10));
+    final draft = await bills.createDraft();
+    final withLine = await bills.addLine(
+      AddBillLine(
+        billId: draft.id,
+        product: soap,
+        sellingOption: soap.sellingOptions.single,
+        baseQuantity: 1,
+      ),
+    );
+
+    final updated = await bills.updateLineQuantity(
+      lineId: withLine.lines.single.id,
+      baseQuantity: 4,
+    );
+
+    expect(updated.lines.single.baseQuantity, 4);
+    expect(updated.lines.single.lineTotalPaise, 4000);
+    expect(updated.totalPaise, 4000);
+  });
+
+  test('updating line quantity to zero or less removes the line', () async {
+    final soap = await products.createProduct(pieceDraft(stock: 10));
+    final draft = await bills.createDraft();
+    final withLine = await bills.addLine(
+      AddBillLine(
+        billId: draft.id,
+        product: soap,
+        sellingOption: soap.sellingOptions.single,
+        baseQuantity: 2,
+      ),
+    );
+
+    final updated = await bills.updateLineQuantity(
+      lineId: withLine.lines.single.id,
+      baseQuantity: 0,
+    );
+
+    expect(updated.lines, isEmpty);
+    expect(updated.totalPaise, 0);
+  });
 }
 
 ProductDraft pieceDraft({int stock = 0}) {

@@ -4,6 +4,8 @@ import 'package:unknown/features/inventory/domain/product.dart';
 
 const quantityInputKey = ValueKey('quantity-input');
 const addQuantityKey = ValueKey('add-quantity');
+const quantityDecrementKey = ValueKey('quantity-decrement');
+const quantityIncrementKey = ValueKey('quantity-increment');
 
 final class QuantitySelection {
   const QuantitySelection({
@@ -46,6 +48,28 @@ class _QuantitySheetState extends State<_QuantitySheet> {
   void dispose() {
     _quantity.dispose();
     super.dispose();
+  }
+
+  void _decrement() {
+    final current = double.tryParse(_quantity.text.trim()) ?? 1.0;
+    if (current > 1.0) {
+      final newVal = current - 1.0;
+      _quantity.text = newVal == newVal.roundToDouble()
+          ? newVal.toInt().toString()
+          : newVal.toString();
+    } else {
+      _quantity.text = '1';
+    }
+    setState(() => _error = null);
+  }
+
+  void _increment() {
+    final current = double.tryParse(_quantity.text.trim()) ?? 0.0;
+    final newVal = current + 1.0;
+    _quantity.text = newVal == newVal.roundToDouble()
+        ? newVal.toInt().toString()
+        : newVal.toString();
+    setState(() => _error = null);
   }
 
   void _submit() {
@@ -96,18 +120,37 @@ class _QuantitySheetState extends State<_QuantitySheet> {
               },
             ),
             const SizedBox(height: 12),
-            TextField(
-              key: quantityInputKey,
-              controller: _quantity,
-              autofocus: true,
-              keyboardType: const TextInputType.numberWithOptions(
-                decimal: true,
-              ),
-              decoration: InputDecoration(
-                labelText: 'Quantity (${_selected.label})',
-                border: const OutlineInputBorder(),
-                errorText: _error,
-              ),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                IconButton.filledTonal(
+                  key: quantityDecrementKey,
+                  onPressed: _decrement,
+                  icon: const Icon(Icons.remove),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: TextField(
+                    key: quantityInputKey,
+                    controller: _quantity,
+                    autofocus: true,
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                    decoration: InputDecoration(
+                      labelText: 'Quantity (${_selected.label})',
+                      border: const OutlineInputBorder(),
+                      errorText: _error,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                IconButton.filledTonal(
+                  key: quantityIncrementKey,
+                  onPressed: _increment,
+                  icon: const Icon(Icons.add),
+                ),
+              ],
             ),
             const SizedBox(height: 16),
             FilledButton(

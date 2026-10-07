@@ -221,6 +221,103 @@ void main() {
   });
 
   billingTestWidgets(
+    'increments and decrements line quantity using stepper buttons',
+    (tester) async {
+      final soap = await products.createProduct(pieceDraft(stock: 10));
+      final draft = await bills.createDraft();
+      final withLine = await bills.addLine(
+        AddBillLine(
+          billId: draft.id,
+          product: soap,
+          sellingOption: soap.sellingOptions.single,
+          baseQuantity: 1,
+        ),
+      );
+      final lineId = withLine.lines.single.id;
+      await tester.pumpBilling(products, bills);
+
+      expect(find.text('1'), findsWidgets);
+      expect(find.text('₹10.00'), findsWidgets);
+
+      // Increment
+      await tester.tap(find.byKey(ValueKey('increment-line-$lineId')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('2'), findsWidgets);
+      expect(find.text('₹20.00'), findsWidgets);
+      expect((await bills.getById(draft.id))!.lines.single.baseQuantity, 2);
+
+      // Decrement
+      await tester.tap(find.byKey(ValueKey('decrement-line-$lineId')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('1'), findsWidgets);
+      expect(find.text('₹10.00'), findsWidgets);
+      expect((await bills.getById(draft.id))!.lines.single.baseQuantity, 1);
+    },
+  );
+
+  billingTestWidgets('edits line quantity directly from edit dialog', (
+    tester,
+  ) async {
+    final soap = await products.createProduct(pieceDraft(stock: 10));
+    final draft = await bills.createDraft();
+    final withLine = await bills.addLine(
+      AddBillLine(
+        billId: draft.id,
+        product: soap,
+        sellingOption: soap.sellingOptions.single,
+        baseQuantity: 1,
+      ),
+    );
+    final lineId = withLine.lines.single.id;
+    await tester.pumpBilling(products, bills);
+
+    // Tap the editable quantity chip
+    await tester.tap(find.byKey(ValueKey('edit-quantity-line-$lineId')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Edit quantity for Soap'), findsOneWidget);
+    await tester.enterText(find.byKey(editLineQuantityInputKey), '5');
+    await tester.tap(find.byKey(editLineQuantitySaveKey));
+    await tester.pumpAndSettle();
+
+    expect(find.text('5'), findsWidgets);
+    expect(find.text('₹50.00'), findsWidgets);
+    expect((await bills.getById(draft.id))!.lines.single.baseQuantity, 5);
+  });
+
+  billingTestWidgets(
+    'uses stepper buttons in quantity sheet to adjust quantity before adding',
+    (tester) async {
+      await products.createProduct(riceDraft(stock: 10000));
+      final draft = await bills.createDraft();
+      await tester.pumpBilling(products, bills, scanValue: 'rice-code');
+
+      await tester.tap(find.byKey(emitBillingScanKey));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Add Rice'), findsOneWidget);
+      await tester.tap(find.byKey(quantityIncrementKey));
+      await tester.pumpAndSettle();
+      expect(find.text('1'), findsOneWidget);
+
+      await tester.tap(find.byKey(quantityIncrementKey));
+      await tester.pumpAndSettle();
+      expect(find.text('2'), findsOneWidget);
+
+      await tester.tap(find.byKey(quantityDecrementKey));
+      await tester.pumpAndSettle();
+      expect(find.text('1'), findsOneWidget);
+
+      await tester.tap(find.byKey(addQuantityKey));
+      await tester.pumpAndSettle();
+
+      expect((await bills.getById(draft.id))!.lines.single.baseQuantity, 1000);
+    },
+  );
+
+  billingTestWidgets(
     'keeps a draft intact when completion has insufficient stock',
     (tester) async {
       final soap = await products.createProduct(pieceDraft(stock: 0));
@@ -342,6 +439,12 @@ final class _FailingCreateBillingRepository implements BillingRepository {
 
   @override
   Future<Bill> completeBill(String billId) => throw UnsupportedError('unused');
+
+  @override
+  Future<Bill> updateLineQuantity({
+    required String lineId,
+    required int baseQuantity,
+  }) => throw UnsupportedError('unused');
 
   @override
   Future<Bill> removeLine(String lineId) => throw UnsupportedError('unused');

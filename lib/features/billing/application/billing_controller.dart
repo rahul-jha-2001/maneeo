@@ -72,6 +72,56 @@ final class BillingController {
     );
   }
 
+  Future<Bill> updateLineQuantity({
+    required String lineId,
+    required int baseQuantity,
+  }) {
+    return billingRepository.updateLineQuantity(
+      lineId: lineId,
+      baseQuantity: baseQuantity,
+    );
+  }
+
+  Future<Bill> incrementLine(BillLine line) {
+    final step = line.baseUnitsPerInputUnit > 0
+        ? line.baseUnitsPerInputUnit
+        : 1;
+    return billingRepository.updateLineQuantity(
+      lineId: line.id,
+      baseQuantity: line.baseQuantity + step,
+    );
+  }
+
+  Future<Bill> decrementLine(BillLine line) {
+    final step = line.baseUnitsPerInputUnit > 0
+        ? line.baseUnitsPerInputUnit
+        : 1;
+    final newQuantity = line.baseQuantity - step;
+    if (newQuantity <= 0) {
+      return billingRepository.removeLine(line.id);
+    }
+    return billingRepository.updateLineQuantity(
+      lineId: line.id,
+      baseQuantity: newQuantity,
+    );
+  }
+
+  int parseLineBaseQuantity(BillLine line, String input) {
+    try {
+      return quantity.parseBaseQuantity(
+        input: input,
+        baseUnitsPerInputUnit: line.baseUnitsPerInputUnit,
+      );
+    } on ArgumentError catch (error) {
+      if (error.message.toString().contains('cannot be represented')) {
+        throw const ValidationException(
+          'Quantity is smaller than the base unit',
+        );
+      }
+      throw const ValidationException('Enter a positive quantity');
+    }
+  }
+
   Future<Bill> removeLine(String lineId) {
     return billingRepository.removeLine(lineId);
   }

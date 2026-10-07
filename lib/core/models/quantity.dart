@@ -80,6 +80,18 @@ int parseBaseQuantity({
   return scaledQuantity ~/ scale;
 }
 
+String formatQuantity({
+  required int baseQuantity,
+  required int baseUnitsPerInputUnit,
+}) {
+  if (baseUnitsPerInputUnit <= 0) return baseQuantity.toString();
+  if (baseQuantity % baseUnitsPerInputUnit == 0) {
+    return (baseQuantity ~/ baseUnitsPerInputUnit).toString();
+  }
+  final value = baseQuantity / baseUnitsPerInputUnit;
+  return value.toStringAsFixed(3).replaceFirst(RegExp(r'\.?0+$'), '');
+}
+
 int priceForBaseQuantity({
   required int baseQuantity,
   required int pricePaise,

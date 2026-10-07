@@ -15,6 +15,11 @@ abstract interface class BillingRepository {
 
   Future<Bill> addLine(AddBillLine input);
 
+  Future<Bill> updateLineQuantity({
+    required String lineId,
+    required int baseQuantity,
+  });
+
   Future<Bill> removeLine(String lineId);
 
   Future<Bill> completeBill(String billId);
@@ -153,6 +158,43 @@ final class DriftBillingRepository implements BillingRepository {
       await _touchBill(bill.id);
     });
     return (await getById(input.billId))!;
+  }
+
+  @override
+  Future<Bill> updateLineQuantity({
+    required String lineId,
+    required int baseQuantity,
+  }) async {
+    if (baseQuantity <= 0) {
+      return removeLine(lineId);
+    }
+    late String billId;
+    await _database.transaction(() async {
+      final line = await (_database.select(
+        _database.billLines,
+      )..where((table) => table.id.equals(lineId))).getSingleOrNull();
+      if (line == null) {
+        throw const NotFoundException('Bill line not found');
+      }
+      billId = line.billId;
+      await _requireDraft(billId);
+      await (_database.update(
+        _database.billLines,
+      )..where((table) => table.id.equals(lineId))).write(
+        BillLinesCompanion(
+          baseQuantity: Value(baseQuantity),
+          lineTotalPaise: Value(
+            priceForBaseQuantity(
+              baseQuantity: baseQuantity,
+              pricePaise: line.unitPricePaise,
+              pricedBaseQuantity: line.pricedBaseQuantity,
+            ),
+          ),
+        ),
+      );
+      await _touchBill(billId);
+    });
+    return (await getById(billId))!;
   }
 
   @override

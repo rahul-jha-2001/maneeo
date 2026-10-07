@@ -39,6 +39,31 @@ void main() {
     });
   });
 
+  group('formatQuantity', () {
+    test('formats whole numbers without decimal points', () {
+      expect(formatQuantity(baseQuantity: 2, baseUnitsPerInputUnit: 1), '2');
+      expect(
+        formatQuantity(baseQuantity: 2000, baseUnitsPerInputUnit: 1000),
+        '2',
+      );
+    });
+
+    test('formats fractional values stripping trailing zeroes', () {
+      expect(
+        formatQuantity(baseQuantity: 500, baseUnitsPerInputUnit: 1000),
+        '0.5',
+      );
+      expect(
+        formatQuantity(baseQuantity: 250, baseUnitsPerInputUnit: 1000),
+        '0.25',
+      );
+      expect(
+        formatQuantity(baseQuantity: 1500, baseUnitsPerInputUnit: 1000),
+        '1.5',
+      );
+    });
+  });
+
   group('priceForBaseQuantity', () {
     test('calculates a proportional loose-sale price', () {
       expect(
