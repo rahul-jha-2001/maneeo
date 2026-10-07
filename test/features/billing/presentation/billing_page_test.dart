@@ -67,11 +67,8 @@ void main() {
     expect(find.text('Soap'), findsOneWidget);
     expect(find.text('₹10.00'), findsWidgets);
     expect((await bills.getById(draft.id))!.lines.single.baseQuantity, 1);
-    expect(find.byKey(emitBillingScanKey), findsNothing);
-    expect(find.byKey(const ValueKey('scan-next-item')), findsOneWidget);
+    expect(find.byKey(emitBillingScanKey), findsOneWidget);
 
-    await tester.tap(find.byKey(const ValueKey('scan-next-item')));
-    await tester.pumpAndSettle();
     await tester.tap(find.byKey(emitBillingScanTwiceKey));
     await tester.pumpAndSettle();
 

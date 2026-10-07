@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:unknown/features/scanner/application/scan_gate.dart';
 
@@ -24,6 +25,8 @@ class _BarcodeScannerViewState extends State<BarcodeScannerView> {
     for (final barcode in capture.barcodes) {
       final value = barcode.rawValue;
       if (value != null && _gate.accept(value, DateTime.now().toUtc())) {
+        HapticFeedback.mediumImpact();
+        SystemSound.play(SystemSoundType.click);
         widget.onDetected(value.trim());
         return;
       }

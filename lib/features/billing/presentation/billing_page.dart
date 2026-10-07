@@ -38,7 +38,7 @@ class _BillingPageState extends ConsumerState<BillingPage> {
   String? _selectedBillId;
   var _processingScan = false;
   var _searching = false;
-  var _waitingForNextScan = false;
+  var _promptingQuantity = false;
 
   @override
   Widget build(BuildContext context) {
@@ -101,10 +101,7 @@ class _BillingPageState extends ConsumerState<BillingPage> {
                     DraftBillSwitcher(
                       drafts: drafts,
                       selectedBillId: active.id,
-                      onSelected: (id) => setState(() {
-                        _selectedBillId = id;
-                        _waitingForNextScan = false;
-                      }),
+                      onSelected: (id) => setState(() => _selectedBillId = id),
                     ),
                   ],
                 ),
@@ -123,15 +120,8 @@ class _BillingPageState extends ConsumerState<BillingPage> {
             ],
           ),
           const SizedBox(height: 8),
-          if (_searching)
+          if (_searching || _promptingQuantity)
             const SizedBox.shrink()
-          else if (_waitingForNextScan)
-            OutlinedButton.icon(
-              key: const ValueKey('scan-next-item'),
-              onPressed: () => setState(() => _waitingForNextScan = false),
-              icon: const Icon(Icons.qr_code_scanner),
-              label: const Text('Scan next item'),
-            )
           else
             scannerBuilder((value) => _handleScan(active, value)),
           const SizedBox(height: 8),
@@ -231,10 +221,7 @@ class _BillingPageState extends ConsumerState<BillingPage> {
         _showMessage('Product not found');
         return;
       }
-      final added = await _addProduct(bill, product);
-      if (added && mounted) {
-        setState(() => _waitingForNextScan = true);
-      }
+      await _addProduct(bill, product);
     } on AppException catch (error) {
       if (mounted) _showMessage(error.message);
     } finally {
@@ -262,19 +249,24 @@ class _BillingPageState extends ConsumerState<BillingPage> {
       await controller.addWholeProduct(billId: bill.id, product: product);
       return true;
     }
-    final selection = await showQuantitySheet(
-      context: context,
-      product: product,
-      validate: controller.parseBaseQuantity,
-    );
-    if (selection == null) return false;
-    await controller.addProduct(
-      billId: bill.id,
-      product: product,
-      sellingOption: selection.sellingOption,
-      quantityInput: selection.quantityInput,
-    );
-    return true;
+    setState(() => _promptingQuantity = true);
+    try {
+      final selection = await showQuantitySheet(
+        context: context,
+        product: product,
+        validate: controller.parseBaseQuantity,
+      );
+      if (selection == null) return false;
+      await controller.addProduct(
+        billId: bill.id,
+        product: product,
+        sellingOption: selection.sellingOption,
+        quantityInput: selection.quantityInput,
+      );
+      return true;
+    } finally {
+      if (mounted) setState(() => _promptingQuantity = false);
+    }
   }
 
   Future<void> _removeLine(String lineId) async {
@@ -289,10 +281,7 @@ class _BillingPageState extends ConsumerState<BillingPage> {
     try {
       await ref.read(billingControllerProvider).completeBill(bill.id);
       if (!mounted) return;
-      setState(() {
-        _selectedBillId = null;
-        _waitingForNextScan = false;
-      });
+      setState(() => _selectedBillId = null);
       _showMessage('Bill #${bill.number} completed');
       final remaining = await ref
           .read(billingRepositoryProvider)
@@ -308,10 +297,7 @@ class _BillingPageState extends ConsumerState<BillingPage> {
     try {
       await ref.read(billingControllerProvider).cancelDraft(bill.id);
       if (!mounted) return;
-      setState(() {
-        _selectedBillId = null;
-        _waitingForNextScan = false;
-      });
+      setState(() => _selectedBillId = null);
       _showMessage('Bill #${bill.number} cancelled');
       final remaining = await ref
           .read(billingRepositoryProvider)

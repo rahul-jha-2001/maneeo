@@ -20,11 +20,30 @@ void main() {
     );
   });
 
-  test('rejects a continuously visible value until explicitly reset', () {
-    final gate = ScanGate(debounceWindow: const Duration(seconds: 1));
+  test(
+    'rejects a continuously visible value as long as frames keep arriving',
+    () {
+      final gate = ScanGate(coolOffDuration: const Duration(seconds: 1));
+
+      expect(gate.accept('123', start), isTrue);
+      for (var i = 1; i <= 30; i++) {
+        expect(
+          gate.accept('123', start.add(Duration(milliseconds: i * 200))),
+          isFalse,
+        );
+      }
+    },
+  );
+
+  test('accepts the same value after it has left the frame for the cool-off duration', () {
+    final gate = ScanGate(coolOffDuration: const Duration(seconds: 1));
 
     expect(gate.accept('123', start), isTrue);
-    expect(gate.accept('123', start.add(const Duration(seconds: 30))), isFalse);
+    // Item leaves the frame: no frames arrive for 1.5 seconds
+    expect(
+      gate.accept('123', start.add(const Duration(milliseconds: 1500))),
+      isTrue,
+    );
   });
 
   test('accepts a different value immediately', () {
