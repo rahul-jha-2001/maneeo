@@ -1,5 +1,3 @@
-import hashlib
-import json
 import uuid
 
 from sqlalchemy import select
@@ -13,11 +11,10 @@ from src.inventory.schemas import (
     StockAdjustmentResponse,
 )
 from src.shared.errors import (
-    IdempotencyConflictException,
     NotFoundException,
     ValidationException,
 )
-from src.shared.idempotency_models import IdempotencyRecord
+from src.shared.idempotency import ScopedIdempotency, canonical_hash
 from src.stores.dependencies import TenantContext
 
 
@@ -28,38 +25,24 @@ class InventoryService:
         tenant: TenantContext,
         product_id: uuid.UUID,
         request: StockAdjustmentRequest,
-        idempotency_key_str: str | None = None,
+        idempotency_key: uuid.UUID,
     ) -> StockAdjustmentResponse:
-        if not idempotency_key_str:
-            raise ValidationException("Missing required Idempotency-Key header for stock mutation")
-
-        try:
-            idempotency_key = uuid.UUID(idempotency_key_str.strip())
-        except ValueError:
-            raise ValidationException("Invalid Idempotency-Key UUID format") from None
-
-        # Compute hash of request
-        payload_bytes = json.dumps(
-            {"delta": request.delta_base_quantity, "type": request.type, "reason": request.reason},
-            sort_keys=True,
-        ).encode()
-        request_hash = hashlib.sha256(payload_bytes).hexdigest()
-
-        # Check existing idempotency record
-        existing_record = await db.scalar(
-            select(IdempotencyRecord).where(
-                IdempotencyRecord.store_id == tenant.store_id,
-                IdempotencyRecord.idempotency_key == idempotency_key,
-            )
+        request_hash = canonical_hash(
+            {"delta": request.delta_base_quantity, "type": request.type, "reason": request.reason}
         )
-        if existing_record:
-            if existing_record.request_hash != request_hash:
-                raise IdempotencyConflictException(
-                    "Idempotency key has already been used with a different request payload"
-                )
-            # Replay stored response
-            cached_data = json.loads(existing_record.response_body)
-            return StockAdjustmentResponse(**cached_data)
+
+        # Check scoped idempotency
+        cached_body = await ScopedIdempotency.check(
+            db=db,
+            scope_type="store_user",
+            scope_id=f"{tenant.store_id}:{tenant.user_id}",
+            http_method="POST",
+            route_template="/api/v1/products/{id}/stock-adjustments",
+            idempotency_key=idempotency_key,
+            request_hash=request_hash,
+        )
+        if cached_body is not None:
+            return StockAdjustmentResponse.model_validate_json(cached_body)
 
         # Lock product row
         product = await db.scalar(
@@ -108,14 +91,19 @@ class InventoryService:
             ),
         )
 
-        idemp_record = IdempotencyRecord(
-            store_id=tenant.store_id,
+        ScopedIdempotency.record(
+            db=db,
+            scope_type="store_user",
+            scope_id=f"{tenant.store_id}:{tenant.user_id}",
+            http_method="POST",
+            route_template="/api/v1/products/{id}/stock-adjustments",
             idempotency_key=idempotency_key,
             request_hash=request_hash,
             response_code=200,
             response_body=response.model_dump_json(),
+            user_id=tenant.user_id,
+            store_id=tenant.store_id,
         )
-        db.add(idemp_record)
 
         await db.commit()
         return response

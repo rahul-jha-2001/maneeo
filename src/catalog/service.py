@@ -19,6 +19,7 @@ from src.shared.errors import (
     ValidationException,
     VersionConflictException,
 )
+from src.shared.idempotency import ScopedIdempotency, canonical_hash
 from src.stores.dependencies import TenantContext
 
 
@@ -59,8 +60,21 @@ class CatalogService:
         db: AsyncSession,
         tenant: TenantContext,
         request: ProductCreateRequest,
-        idempotency_key: uuid.UUID | None = None,
+        idempotency_key: uuid.UUID,
     ) -> ProductResponse:
+        request_hash = canonical_hash(request.model_dump())
+        cached = await ScopedIdempotency.check(
+            db=db,
+            scope_type="store_user",
+            scope_id=f"{tenant.store_id}:{tenant.user_id}",
+            http_method="POST",
+            route_template="/api/v1/products",
+            idempotency_key=idempotency_key,
+            request_hash=request_hash,
+        )
+        if cached:
+            return ProductResponse.model_validate_json(cached)
+
         cleaned_barcode = (
             request.barcode.strip() if request.barcode and request.barcode.strip() else None
         )
@@ -118,7 +132,7 @@ class CatalogService:
             )
             db.add(ledger_entry)
 
-        await db.commit()
+        await db.flush()
 
         # Reload with options
         loaded = await db.scalar(
@@ -127,7 +141,23 @@ class CatalogService:
             .where(Product.id == product.id)
         )
         assert loaded is not None
-        return _to_product_response(loaded)
+        resp = _to_product_response(loaded)
+
+        ScopedIdempotency.record(
+            db=db,
+            scope_type="store_user",
+            scope_id=f"{tenant.store_id}:{tenant.user_id}",
+            http_method="POST",
+            route_template="/api/v1/products",
+            idempotency_key=idempotency_key,
+            request_hash=request_hash,
+            response_code=201,
+            response_body=resp.model_dump_json(),
+            user_id=tenant.user_id,
+            store_id=tenant.store_id,
+        )
+        await db.commit()
+        return resp
 
     @staticmethod
     async def get_product(
@@ -157,7 +187,7 @@ class CatalogService:
             .where(Product.barcode == cleaned, Product.store_id == tenant.store_id)
         )
         if not product:
-            raise NotFoundException("Product not found")
+            raise NotFoundException("Product with specified barcode not found")
         return _to_product_response(product)
 
     @staticmethod
@@ -189,8 +219,22 @@ class CatalogService:
         tenant: TenantContext,
         product_id: uuid.UUID,
         request: ProductUpdateRequest,
-        if_match: str | None = None,
+        expected_version: int,
+        idempotency_key: uuid.UUID,
     ) -> ProductResponse:
+        request_hash = canonical_hash(request.model_dump())
+        cached = await ScopedIdempotency.check(
+            db=db,
+            scope_type="store_user",
+            scope_id=f"{tenant.store_id}:{tenant.user_id}",
+            http_method="PATCH",
+            route_template="/api/v1/products/{id}",
+            idempotency_key=idempotency_key,
+            request_hash=request_hash,
+        )
+        if cached:
+            return ProductResponse.model_validate_json(cached)
+
         product = await db.scalar(
             select(Product)
             .options(selectinload(Product.selling_options))
@@ -200,46 +244,38 @@ class CatalogService:
         if not product:
             raise NotFoundException("Product not found")
 
-        # Optimistic locking
-        if if_match is not None:
-            clean_etag = if_match.strip().strip('"')
-            try:
-                expected_version = int(clean_etag)
-                if product.version != expected_version:
-                    raise VersionConflictException(
-                        message="Version conflict. Product has been modified by another request.",
-                        details={"current_version": product.version},
-                    )
-            except ValueError:
-                raise ValidationException(
-                    "Invalid If-Match header value. Must be integer version."
-                ) from None
+        # Mandatory optimistic locking check
+        if product.version != expected_version:
+            raise VersionConflictException(
+                message="Version conflict. Product has been modified by another request.",
+                details={"current_version": product.version},
+            )
 
         # Base unit immutability check
         if request.base_unit and request.base_unit != product.base_unit:
             has_ledger = await db.scalar(
-                select(InventoryLedgerEntry.id)
-                .where(InventoryLedgerEntry.product_id == product.id)
-                .limit(1)
+                select(InventoryLedgerEntry.id).where(
+                    InventoryLedgerEntry.product_id == product.id,
+                    InventoryLedgerEntry.store_id == tenant.store_id,
+                )
             )
-            if has_ledger is not None:
+            if has_ledger:
                 raise ValidationException(
-                    "Cannot change product base unit after stock ledger entries exist"
+                    "Cannot change base unit for a product that already has ledger entries"
                 )
             product.base_unit = request.base_unit
 
-        # Barcode uniqueness
         if request.barcode is not None:
             cleaned_barcode = request.barcode.strip() if request.barcode.strip() else None
             if cleaned_barcode and cleaned_barcode != product.barcode:
-                dup = await db.scalar(
-                    select(Product.id).where(
+                existing = await db.scalar(
+                    select(Product).where(
                         Product.store_id == tenant.store_id,
                         Product.barcode == cleaned_barcode,
                         Product.id != product.id,
                     )
                 )
-                if dup:
+                if existing:
                     raise ConflictException(
                         code="duplicate_barcode",
                         message=f"Barcode '{cleaned_barcode}' already exists in this store",
@@ -248,23 +284,19 @@ class CatalogService:
 
         if request.name is not None:
             product.name = request.name.strip()
-        if request.image_key is not None:
-            product.image_key = request.image_key
         if request.category is not None:
-            product.category = request.category
+            product.category = request.category.strip() if request.category.strip() else None
         if request.cost_price_paise is not None:
             product.cost_price_paise = request.cost_price_paise
         if request.default_selling_price_paise is not None:
             product.default_selling_price_paise = request.default_selling_price_paise
         if request.low_stock_threshold is not None:
             product.low_stock_threshold = request.low_stock_threshold
+        if request.image_key is not None:
+            product.image_key = request.image_key
 
         if request.selling_options is not None:
-            if len(request.selling_options) == 0:
-                raise ValidationException("Product must have at least one selling option")
-            # Replace selling options
             product.selling_options.clear()
-            await db.flush()
             for idx, opt in enumerate(request.selling_options):
                 selling_opt = SellingOption(
                     id=opt.id or uuid.uuid4(),
@@ -279,6 +311,28 @@ class CatalogService:
                 product.selling_options.append(selling_opt)
 
         product.version += 1
+        await db.flush()
+
+        loaded = await db.scalar(
+            select(Product)
+            .options(selectinload(Product.selling_options))
+            .where(Product.id == product.id)
+        )
+        assert loaded is not None
+        resp = _to_product_response(loaded)
+
+        ScopedIdempotency.record(
+            db=db,
+            scope_type="store_user",
+            scope_id=f"{tenant.store_id}:{tenant.user_id}",
+            http_method="PATCH",
+            route_template="/api/v1/products/{id}",
+            idempotency_key=idempotency_key,
+            request_hash=request_hash,
+            response_code=200,
+            response_body=resp.model_dump_json(),
+            user_id=tenant.user_id,
+            store_id=tenant.store_id,
+        )
         await db.commit()
-        await db.refresh(product)
-        return _to_product_response(product)
+        return resp

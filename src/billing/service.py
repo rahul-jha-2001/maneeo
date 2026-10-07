@@ -1,5 +1,3 @@
-import hashlib
-import json
 import uuid
 from collections import defaultdict
 
@@ -19,13 +17,12 @@ from src.catalog.models import Product, SellingOption
 from src.inventory.models import InventoryLedgerEntry
 from src.shared.errors import (
     ConflictException,
-    IdempotencyConflictException,
     InsufficientStockException,
     NotFoundException,
     ValidationException,
     VersionConflictException,
 )
-from src.shared.idempotency_models import IdempotencyRecord
+from src.shared.idempotency import ScopedIdempotency, canonical_hash
 from src.shared.models import utc_now
 from src.shared.money import price_for_base_quantity
 from src.stores.dependencies import TenantContext
@@ -71,50 +68,31 @@ def _to_bill_response(bill: Bill) -> BillResponse:
     )
 
 
-def _check_if_match(current_version: int, if_match: str | None) -> None:
-    if if_match is not None:
-        clean = if_match.strip().strip('"')
-        try:
-            expected = int(clean)
-            if current_version != expected:
-                raise VersionConflictException(
-                    message="Resource version conflict",
-                    details={"current_version": current_version},
-                )
-        except ValueError:
-            raise ValidationException(
-                "Invalid If-Match header value. Must be integer version."
-            ) from None
-
-
 class BillingService:
     @staticmethod
     async def create_draft(
         db: AsyncSession,
         tenant: TenantContext,
-        idempotency_key_str: str | None = None,
+        idempotency_key: uuid.UUID,
     ) -> BillResponse:
-        idempotency_key: uuid.UUID | None = None
-        request_hash = "empty"
-        if idempotency_key_str:
-            try:
-                idempotency_key = uuid.UUID(idempotency_key_str.strip())
-            except ValueError:
-                raise ValidationException("Invalid Idempotency-Key UUID format") from None
+        request_hash = canonical_hash("create_draft")
 
-            existing = await db.scalar(
-                select(IdempotencyRecord).where(
-                    IdempotencyRecord.store_id == tenant.store_id,
-                    IdempotencyRecord.idempotency_key == idempotency_key,
-                )
-            )
-            if existing:
-                if existing.request_hash != request_hash:
-                    raise IdempotencyConflictException()
-                return BillResponse(**json.loads(existing.response_body))
+        cached = await ScopedIdempotency.check(
+            db=db,
+            scope_type="store_user",
+            scope_id=f"{tenant.store_id}:{tenant.user_id}",
+            http_method="POST",
+            route_template="/api/v1/bills",
+            idempotency_key=idempotency_key,
+            request_hash=request_hash,
+        )
+        if cached:
+            return BillResponse.model_validate_json(cached)
 
         # Lock store to serialize bill number allocation within store
-        store = await db.scalar(select(Store).where(Store.id == tenant.store_id).with_for_update())
+        store = await db.scalar(
+            select(Store).where(Store.id == tenant.store_id).with_for_update()
+        )
         if not store:
             raise NotFoundException("Store not found")
 
@@ -137,15 +115,19 @@ class BillingService:
         await db.flush()
 
         response = _to_bill_response(bill)
-        if idempotency_key:
-            rec = IdempotencyRecord(
-                store_id=tenant.store_id,
-                idempotency_key=idempotency_key,
-                request_hash=request_hash,
-                response_code=201,
-                response_body=response.model_dump_json(),
-            )
-            db.add(rec)
+        ScopedIdempotency.record(
+            db=db,
+            scope_type="store_user",
+            scope_id=f"{tenant.store_id}:{tenant.user_id}",
+            http_method="POST",
+            route_template="/api/v1/bills",
+            idempotency_key=idempotency_key,
+            request_hash=request_hash,
+            response_code=201,
+            response_body=response.model_dump_json(),
+            user_id=tenant.user_id,
+            store_id=tenant.store_id,
+        )
 
         await db.commit()
         return response
@@ -175,7 +157,9 @@ class BillingService:
     ) -> BillListResponse:
         limit = min(max(1, limit), 100)
         stmt = (
-            select(Bill).options(selectinload(Bill.lines)).where(Bill.store_id == tenant.store_id)
+            select(Bill)
+            .options(selectinload(Bill.lines))
+            .where(Bill.store_id == tenant.store_id)
         )
         if status:
             stmt = stmt.where(Bill.status == status)
@@ -202,37 +186,22 @@ class BillingService:
         tenant: TenantContext,
         bill_id: uuid.UUID,
         request: AddBillLineRequest,
-        if_match: str | None = None,
-        idempotency_key_str: str | None = None,
+        expected_version: int,
+        idempotency_key: uuid.UUID,
     ) -> BillResponse:
-        idempotency_key: uuid.UUID | None = None
-        request_hash = hashlib.sha256(
-            json.dumps(
-                {
-                    "selling_option_id": str(request.selling_option_id),
-                    "base_quantity": request.base_quantity,
-                    "product_id": str(request.product_id) if request.product_id else None,
-                },
-                sort_keys=True,
-            ).encode()
-        ).hexdigest()
+        request_hash = canonical_hash(request.model_dump())
 
-        if idempotency_key_str:
-            try:
-                idempotency_key = uuid.UUID(idempotency_key_str.strip())
-            except ValueError:
-                raise ValidationException("Invalid Idempotency-Key UUID format") from None
-
-            existing = await db.scalar(
-                select(IdempotencyRecord).where(
-                    IdempotencyRecord.store_id == tenant.store_id,
-                    IdempotencyRecord.idempotency_key == idempotency_key,
-                )
-            )
-            if existing:
-                if existing.request_hash != request_hash:
-                    raise IdempotencyConflictException()
-                return BillResponse(**json.loads(existing.response_body))
+        cached = await ScopedIdempotency.check(
+            db=db,
+            scope_type="store_user",
+            scope_id=f"{tenant.store_id}:{tenant.user_id}",
+            http_method="POST",
+            route_template="/api/v1/bills/{id}/lines",
+            idempotency_key=idempotency_key,
+            request_hash=request_hash,
+        )
+        if cached:
+            return BillResponse.model_validate_json(cached)
 
         # Lock bill
         bill = await db.scalar(
@@ -249,7 +218,11 @@ class BillingService:
                 message=f"Cannot add lines to bill in status '{bill.status}'",
             )
 
-        _check_if_match(bill.version, if_match)
+        if bill.version != expected_version:
+            raise VersionConflictException(
+                message="Resource version conflict",
+                details={"current_version": bill.version},
+            )
 
         # Lookup selling option
         selling_opt = await db.scalar(
@@ -277,12 +250,12 @@ class BillingService:
         # Check if line with same selling option and pricing already exists on bill
         existing_line = next(
             (
-                line
-                for line in bill.lines
-                if line.product_id == product.id
-                and line.selling_option_id == selling_opt.id
-                and line.unit_price_paise == selling_opt.price_paise
-                and line.priced_base_quantity == selling_opt.priced_base_quantity
+                item
+                for item in bill.lines
+                if item.product_id == product.id
+                and item.selling_option_id == selling_opt.id
+                and item.unit_price_paise == selling_opt.price_paise
+                and item.priced_base_quantity == selling_opt.priced_base_quantity
             ),
             None,
         )
@@ -324,15 +297,19 @@ class BillingService:
         await db.flush()
 
         response = _to_bill_response(bill)
-        if idempotency_key:
-            rec = IdempotencyRecord(
-                store_id=tenant.store_id,
-                idempotency_key=idempotency_key,
-                request_hash=request_hash,
-                response_code=200,
-                response_body=response.model_dump_json(),
-            )
-            db.add(rec)
+        ScopedIdempotency.record(
+            db=db,
+            scope_type="store_user",
+            scope_id=f"{tenant.store_id}:{tenant.user_id}",
+            http_method="POST",
+            route_template="/api/v1/bills/{id}/lines",
+            idempotency_key=idempotency_key,
+            request_hash=request_hash,
+            response_code=200,
+            response_body=response.model_dump_json(),
+            user_id=tenant.user_id,
+            store_id=tenant.store_id,
+        )
 
         await db.commit()
         return response
@@ -344,30 +321,22 @@ class BillingService:
         bill_id: uuid.UUID,
         line_id: uuid.UUID,
         request: UpdateBillLineRequest,
-        if_match: str | None = None,
-        idempotency_key_str: str | None = None,
+        expected_version: int,
+        idempotency_key: uuid.UUID,
     ) -> BillResponse:
-        idempotency_key: uuid.UUID | None = None
-        request_hash = hashlib.sha256(
-            json.dumps({"base_quantity": request.base_quantity}, sort_keys=True).encode()
-        ).hexdigest()
+        request_hash = canonical_hash({"base_quantity": request.base_quantity})
 
-        if idempotency_key_str:
-            try:
-                idempotency_key = uuid.UUID(idempotency_key_str.strip())
-            except ValueError:
-                raise ValidationException("Invalid Idempotency-Key UUID format") from None
-
-            existing = await db.scalar(
-                select(IdempotencyRecord).where(
-                    IdempotencyRecord.store_id == tenant.store_id,
-                    IdempotencyRecord.idempotency_key == idempotency_key,
-                )
-            )
-            if existing:
-                if existing.request_hash != request_hash:
-                    raise IdempotencyConflictException()
-                return BillResponse(**json.loads(existing.response_body))
+        cached = await ScopedIdempotency.check(
+            db=db,
+            scope_type="store_user",
+            scope_id=f"{tenant.store_id}:{tenant.user_id}",
+            http_method="PATCH",
+            route_template="/api/v1/bills/{id}/lines/{line_id}",
+            idempotency_key=idempotency_key,
+            request_hash=request_hash,
+        )
+        if cached:
+            return BillResponse.model_validate_json(cached)
 
         bill = await db.scalar(
             select(Bill)
@@ -383,7 +352,11 @@ class BillingService:
                 message=f"Cannot update lines on bill in status '{bill.status}'",
             )
 
-        _check_if_match(bill.version, if_match)
+        if bill.version != expected_version:
+            raise VersionConflictException(
+                message="Resource version conflict",
+                details={"current_version": bill.version},
+            )
 
         line = next((item for item in bill.lines if item.id == line_id), None)
         if not line:
@@ -406,15 +379,19 @@ class BillingService:
         await db.flush()
 
         response = _to_bill_response(bill)
-        if idempotency_key:
-            rec = IdempotencyRecord(
-                store_id=tenant.store_id,
-                idempotency_key=idempotency_key,
-                request_hash=request_hash,
-                response_code=200,
-                response_body=response.model_dump_json(),
-            )
-            db.add(rec)
+        ScopedIdempotency.record(
+            db=db,
+            scope_type="store_user",
+            scope_id=f"{tenant.store_id}:{tenant.user_id}",
+            http_method="PATCH",
+            route_template="/api/v1/bills/{id}/lines/{line_id}",
+            idempotency_key=idempotency_key,
+            request_hash=request_hash,
+            response_code=200,
+            response_body=response.model_dump_json(),
+            user_id=tenant.user_id,
+            store_id=tenant.store_id,
+        )
 
         await db.commit()
         return response
@@ -425,8 +402,8 @@ class BillingService:
         tenant: TenantContext,
         bill_id: uuid.UUID,
         line_id: uuid.UUID,
-        if_match: str | None = None,
-        idempotency_key_str: str | None = None,
+        expected_version: int,
+        idempotency_key: uuid.UUID,
     ) -> BillResponse:
         return await BillingService.update_line_quantity(
             db=db,
@@ -434,8 +411,8 @@ class BillingService:
             bill_id=bill_id,
             line_id=line_id,
             request=UpdateBillLineRequest(base_quantity=0),
-            if_match=if_match,
-            idempotency_key_str=idempotency_key_str,
+            expected_version=expected_version,
+            idempotency_key=idempotency_key,
         )
 
     @staticmethod
@@ -443,28 +420,22 @@ class BillingService:
         db: AsyncSession,
         tenant: TenantContext,
         bill_id: uuid.UUID,
-        if_match: str | None = None,
-        idempotency_key_str: str | None = None,
+        expected_version: int,
+        idempotency_key: uuid.UUID,
     ) -> BillResponse:
-        idempotency_key: uuid.UUID | None = None
-        request_hash = "cancel"
+        request_hash = canonical_hash("cancel")
 
-        if idempotency_key_str:
-            try:
-                idempotency_key = uuid.UUID(idempotency_key_str.strip())
-            except ValueError:
-                raise ValidationException("Invalid Idempotency-Key UUID format") from None
-
-            existing = await db.scalar(
-                select(IdempotencyRecord).where(
-                    IdempotencyRecord.store_id == tenant.store_id,
-                    IdempotencyRecord.idempotency_key == idempotency_key,
-                )
-            )
-            if existing:
-                if existing.request_hash != request_hash:
-                    raise IdempotencyConflictException()
-                return BillResponse(**json.loads(existing.response_body))
+        cached = await ScopedIdempotency.check(
+            db=db,
+            scope_type="store_user",
+            scope_id=f"{tenant.store_id}:{tenant.user_id}",
+            http_method="POST",
+            route_template="/api/v1/bills/{id}/cancel",
+            idempotency_key=idempotency_key,
+            request_hash=request_hash,
+        )
+        if cached:
+            return BillResponse.model_validate_json(cached)
 
         bill = await db.scalar(
             select(Bill)
@@ -483,7 +454,11 @@ class BillingService:
                 message=f"Cannot cancel bill in status '{bill.status}'",
             )
 
-        _check_if_match(bill.version, if_match)
+        if bill.version != expected_version:
+            raise VersionConflictException(
+                message="Resource version conflict",
+                details={"current_version": bill.version},
+            )
 
         bill.status = "cancelled"
         bill.version += 1
@@ -491,15 +466,19 @@ class BillingService:
         await db.flush()
 
         response = _to_bill_response(bill)
-        if idempotency_key:
-            rec = IdempotencyRecord(
-                store_id=tenant.store_id,
-                idempotency_key=idempotency_key,
-                request_hash=request_hash,
-                response_code=200,
-                response_body=response.model_dump_json(),
-            )
-            db.add(rec)
+        ScopedIdempotency.record(
+            db=db,
+            scope_type="store_user",
+            scope_id=f"{tenant.store_id}:{tenant.user_id}",
+            http_method="POST",
+            route_template="/api/v1/bills/{id}/cancel",
+            idempotency_key=idempotency_key,
+            request_hash=request_hash,
+            response_code=200,
+            response_body=response.model_dump_json(),
+            user_id=tenant.user_id,
+            store_id=tenant.store_id,
+        )
 
         await db.commit()
         return response
@@ -509,28 +488,22 @@ class BillingService:
         db: AsyncSession,
         tenant: TenantContext,
         bill_id: uuid.UUID,
-        if_match: str | None = None,
-        idempotency_key_str: str | None = None,
+        expected_version: int,
+        idempotency_key: uuid.UUID,
     ) -> BillResponse:
-        idempotency_key: uuid.UUID | None = None
-        request_hash = "complete"
+        request_hash = canonical_hash("complete")
 
-        if idempotency_key_str:
-            try:
-                idempotency_key = uuid.UUID(idempotency_key_str.strip())
-            except ValueError:
-                raise ValidationException("Invalid Idempotency-Key UUID format") from None
-
-            existing = await db.scalar(
-                select(IdempotencyRecord).where(
-                    IdempotencyRecord.store_id == tenant.store_id,
-                    IdempotencyRecord.idempotency_key == idempotency_key,
-                )
-            )
-            if existing:
-                if existing.request_hash != request_hash:
-                    raise IdempotencyConflictException()
-                return BillResponse(**json.loads(existing.response_body))
+        cached = await ScopedIdempotency.check(
+            db=db,
+            scope_type="store_user",
+            scope_id=f"{tenant.store_id}:{tenant.user_id}",
+            http_method="POST",
+            route_template="/api/v1/bills/{id}/complete",
+            idempotency_key=idempotency_key,
+            request_hash=request_hash,
+        )
+        if cached:
+            return BillResponse.model_validate_json(cached)
 
         # 1. Lock bill row
         bill = await db.scalar(
@@ -553,7 +526,11 @@ class BillingService:
                 message=f"Cannot complete bill in status '{bill.status}'",
             )
 
-        _check_if_match(bill.version, if_match)
+        if bill.version != expected_version:
+            raise VersionConflictException(
+                message="Resource version conflict",
+                details={"current_version": bill.version},
+            )
 
         if not bill.lines:
             raise ValidationException("Cannot complete an empty bill")
@@ -619,15 +596,19 @@ class BillingService:
         await db.flush()
 
         response = _to_bill_response(bill)
-        if idempotency_key:
-            rec = IdempotencyRecord(
-                store_id=tenant.store_id,
-                idempotency_key=idempotency_key,
-                request_hash=request_hash,
-                response_code=200,
-                response_body=response.model_dump_json(),
-            )
-            db.add(rec)
+        ScopedIdempotency.record(
+            db=db,
+            scope_type="store_user",
+            scope_id=f"{tenant.store_id}:{tenant.user_id}",
+            http_method="POST",
+            route_template="/api/v1/bills/{id}/complete",
+            idempotency_key=idempotency_key,
+            request_hash=request_hash,
+            response_code=200,
+            response_body=response.model_dump_json(),
+            user_id=tenant.user_id,
+            store_id=tenant.store_id,
+        )
 
         await db.commit()
         return response

@@ -1,4 +1,3 @@
-import json
 import uuid
 from collections import defaultdict
 
@@ -18,7 +17,7 @@ from src.shared.errors import (
     ConflictException,
     ValidationException,
 )
-from src.shared.idempotency_models import IdempotencyRecord
+from src.shared.idempotency import ScopedIdempotency, canonical_hash
 from src.shared.models import utc_now
 from src.shared.money import price_for_base_quantity
 from src.stores.dependencies import TenantContext
@@ -30,16 +29,21 @@ class ImportService:
         db: AsyncSession,
         tenant: TenantContext,
         request: MobileSnapshotImportRequest,
+        idempotency_key: uuid.UUID,
     ) -> MobileSnapshotImportResponse:
-        # 1. Idempotency Check: if already imported with this import_id, return cached response
-        existing_record = await db.scalar(
-            select(IdempotencyRecord).where(
-                IdempotencyRecord.store_id == tenant.store_id,
-                IdempotencyRecord.idempotency_key == request.import_id,
-            )
+        request_hash = canonical_hash(str(request.import_id))
+
+        cached = await ScopedIdempotency.check(
+            db=db,
+            scope_type="store_user",
+            scope_id=f"{tenant.store_id}:{tenant.user_id}",
+            http_method="POST",
+            route_template="/api/v1/imports/mobile-snapshot",
+            idempotency_key=idempotency_key,
+            request_hash=request_hash,
         )
-        if existing_record:
-            return MobileSnapshotImportResponse(**json.loads(existing_record.response_body))
+        if cached:
+            return MobileSnapshotImportResponse.model_validate_json(cached)
 
         # 2. Check store is completely empty
         prod_count = await db.scalar(
@@ -241,14 +245,19 @@ class ImportService:
             imported_at=now,
         )
 
-        idemp_record = IdempotencyRecord(
-            store_id=tenant.store_id,
-            idempotency_key=request.import_id,
-            request_hash="snapshot_import",
+        ScopedIdempotency.record(
+            db=db,
+            scope_type="store_user",
+            scope_id=f"{tenant.store_id}:{tenant.user_id}",
+            http_method="POST",
+            route_template="/api/v1/imports/mobile-snapshot",
+            idempotency_key=idempotency_key,
+            request_hash=request_hash,
             response_code=200,
             response_body=response.model_dump_json(),
+            user_id=tenant.user_id,
+            store_id=tenant.store_id,
         )
-        db.add(idemp_record)
 
         await db.commit()
         return response

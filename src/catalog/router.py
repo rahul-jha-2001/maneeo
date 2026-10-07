@@ -1,7 +1,6 @@
 import uuid
-from typing import Annotated
 
-from fastapi import APIRouter, Depends, Header, Response, status
+from fastapi import APIRouter, Depends, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.catalog.schemas import (
@@ -12,6 +11,7 @@ from src.catalog.schemas import (
 )
 from src.catalog.service import CatalogService
 from src.shared.database import get_db_session
+from src.shared.dependencies import require_idempotency_key, require_if_match
 from src.stores.dependencies import TenantContext, get_current_tenant
 
 catalog_router = APIRouter(prefix="/api/v1/products", tags=["catalog"])
@@ -25,18 +25,13 @@ catalog_router = APIRouter(prefix="/api/v1/products", tags=["catalog"])
 async def create_product(
     request: ProductCreateRequest,
     response: Response,
-    idempotency_key: Annotated[str | None, Header(alias="Idempotency-Key")] = None,
+    idempotency_key: uuid.UUID = Depends(require_idempotency_key),
     tenant: TenantContext = Depends(get_current_tenant),
     db: AsyncSession = Depends(get_db_session),
 ) -> ProductResponse:
-    key_uuid = None
-    if idempotency_key:
-        try:
-            key_uuid = uuid.UUID(idempotency_key.strip())
-        except ValueError:
-            pass
-
-    product = await CatalogService.create_product(db, tenant, request, idempotency_key=key_uuid)
+    product = await CatalogService.create_product(
+        db, tenant, request, idempotency_key=idempotency_key
+    )
     response.headers["ETag"] = f'"{product.version}"'
     return product
 
@@ -80,12 +75,18 @@ async def update_product(
     product_id: uuid.UUID,
     request: ProductUpdateRequest,
     response: Response,
-    if_match: Annotated[str | None, Header(alias="If-Match")] = None,
+    expected_version: int = Depends(require_if_match),
+    idempotency_key: uuid.UUID = Depends(require_idempotency_key),
     tenant: TenantContext = Depends(get_current_tenant),
     db: AsyncSession = Depends(get_db_session),
 ) -> ProductResponse:
     product = await CatalogService.update_product(
-        db, tenant, product_id, request, if_match=if_match
+        db,
+        tenant,
+        product_id,
+        request,
+        expected_version=expected_version,
+        idempotency_key=idempotency_key,
     )
     response.headers["ETag"] = f'"{product.version}"'
     return product

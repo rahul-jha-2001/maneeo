@@ -12,7 +12,7 @@ from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoin
 
 from src.billing.router import billing_router
 from src.catalog.router import catalog_router
-from src.identity.router import auth_router, sessions_router
+from src.identity.router import auth_router
 from src.imports.router import imports_router
 from src.inventory.router import inventory_router
 from src.shared.config import get_settings
@@ -124,7 +124,6 @@ async def health_ready() -> JSONResponse:
 
 
 app.include_router(auth_router)
-app.include_router(sessions_router)
 app.include_router(stores_router)
 app.include_router(catalog_router)
 app.include_router(inventory_router)

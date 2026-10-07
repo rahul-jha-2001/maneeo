@@ -4,48 +4,37 @@ import pytest
 from httpx import ASGITransport, AsyncClient
 
 from src.main import app
+from tests.conftest import bootstrap_test_store
 
 
 @pytest.mark.asyncio
 async def test_tenant_isolation_and_store_context() -> None:
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-        # Register Store 1
-        res1 = await client.post(
-            "/api/v1/auth/register",
-            json={
-                "phone_number": "+919111111111",
-                "password": "Password12345!",
-                "store_name": "Store Alpha",
-            },
+        # Bootstrap Store 1
+        token1, store1_id, _ = await bootstrap_test_store(
+            client=client,
+            uid="user-store-1",
+            phone="+919111111111",
+            store_name="Store Alpha",
         )
-        assert res1.status_code == 201
-        data1 = res1.json()
-        token1 = data1["access_token"]
-        store1_id = data1["store"]["id"]
 
-        # Register Store 2
-        res2 = await client.post(
-            "/api/v1/auth/register",
-            json={
-                "phone_number": "+919222222222",
-                "password": "Password12345!",
-                "store_name": "Store Beta",
-            },
+        # Bootstrap Store 2
+        token2, store2_id, _ = await bootstrap_test_store(
+            client=client,
+            uid="user-store-2",
+            phone="+919222222222",
+            store_name="Store Beta",
         )
-        assert res2.status_code == 201
-        data2 = res2.json()
-        token2 = data2["access_token"]
-        store2_id = data2["store"]["id"]
 
-        # 1. Missing X-Store-ID
+        # 1. Missing X-Store-ID -> 400 invalid_store_context
         res_missing = await client.get(
             "/api/v1/stores/current",
             headers={"Authorization": f"Bearer {token1}"},
         )
-        assert res_missing.status_code == 422
-        assert res_missing.json()["error"]["code"] == "validation_error"
+        assert res_missing.status_code == 400
+        assert res_missing.json()["error"]["code"] == "invalid_store_context"
 
-        # 2. Malformed X-Store-ID
+        # 2. Malformed X-Store-ID -> 400 invalid_store_context
         res_malformed = await client.get(
             "/api/v1/stores/current",
             headers={
@@ -53,10 +42,10 @@ async def test_tenant_isolation_and_store_context() -> None:
                 "X-Store-ID": "not-a-uuid",
             },
         )
-        assert res_malformed.status_code == 422
-        assert "Invalid X-Store-ID UUID format" in res_malformed.json()["error"]["message"]
+        assert res_malformed.status_code == 400
+        assert res_malformed.json()["error"]["code"] == "invalid_store_context"
 
-        # 3. Cross-store access: User 1 tries to access Store 2 -> 403 Forbidden
+        # 3. Cross-store access: User 1 tries to access Store 2 -> 404 store_not_found
         res_cross = await client.get(
             "/api/v1/stores/current",
             headers={
@@ -64,10 +53,10 @@ async def test_tenant_isolation_and_store_context() -> None:
                 "X-Store-ID": store2_id,
             },
         )
-        assert res_cross.status_code == 403
-        assert res_cross.json()["error"]["code"] == "forbidden"
+        assert res_cross.status_code == 404
+        assert res_cross.json()["error"]["code"] == "store_not_found"
 
-        # 4. Non-existent store ID -> 403 Forbidden
+        # 4. Non-existent store ID -> 404 store_not_found
         res_random = await client.get(
             "/api/v1/stores/current",
             headers={
@@ -75,7 +64,8 @@ async def test_tenant_isolation_and_store_context() -> None:
                 "X-Store-ID": str(uuid.uuid4()),
             },
         )
-        assert res_random.status_code == 403
+        assert res_random.status_code == 404
+        assert res_random.json()["error"]["code"] == "store_not_found"
 
         # 5. User 1 accessing Store 1 -> 200 OK
         res_store1 = await client.get(

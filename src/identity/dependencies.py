@@ -1,51 +1,74 @@
 import uuid
-from typing import Annotated
+from dataclasses import dataclass
 
 from fastapi import Depends, Header
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.identity.models import DeviceSession, User
+from src.identity.firebase import DecodedFirebaseToken, get_token_verifier
+from src.identity.models import User
 from src.shared.database import get_db_session
-from src.shared.errors import UnauthorizedException
-from src.shared.models import utc_now
-from src.shared.security import decode_access_token
+from src.shared.errors import (
+    AuthenticationRequiredException,
+    InvalidAuthTokenException,
+    PhoneNumberConflictException,
+    UserDisabledException,
+)
 
 
-class AuthenticatedContext:
-    def __init__(self, user: User, session: DeviceSession) -> None:
-        self.user = user
-        self.session = session
-        self.user_id = user.id
-        self.session_id = session.id
+@dataclass(frozen=True)
+class AuthenticatedUser:
+    id: uuid.UUID
+    firebase_uid: str
+    phone_number: str
 
 
-async def get_current_auth(
-    authorization: Annotated[str | None, Header()] = None,
-    db: AsyncSession = Depends(get_db_session),
-) -> AuthenticatedContext:
+def get_bearer_token(
+    authorization: str | None = Header(None, alias="Authorization"),
+) -> str:
     if not authorization or not authorization.startswith("Bearer "):
-        raise UnauthorizedException("Missing or invalid Authorization header")
-
+        raise AuthenticationRequiredException()
     token = authorization.split(" ", 1)[1].strip()
-    payload = decode_access_token(token)
+    if not token:
+        raise AuthenticationRequiredException()
+    return token
 
-    user_id_str = payload.get("sub")
-    session_id_str = payload.get("sid")
-    if not user_id_str or not session_id_str:
-        raise UnauthorizedException("Invalid token claims")
 
-    try:
-        user_id = uuid.UUID(user_id_str)
-        session_id = uuid.UUID(session_id_str)
-    except ValueError:
-        raise UnauthorizedException("Malformed token subject or session ID") from None
+def get_verified_firebase_token(
+    token: str = Depends(get_bearer_token),
+) -> DecodedFirebaseToken:
+    verifier = get_token_verifier()
+    return verifier.verify_token(token)
 
-    session = await db.get(DeviceSession, session_id)
-    if not session or session.revoked_at is not None or session.expires_at < utc_now():
-        raise UnauthorizedException("Session has been revoked or expired")
 
-    user = await db.get(User, user_id)
-    if not user or not user.is_active:
-        raise UnauthorizedException("User account is inactive or not found")
+async def get_current_user(
+    token_data: DecodedFirebaseToken = Depends(get_verified_firebase_token),
+    db: AsyncSession = Depends(get_db_session),
+) -> AuthenticatedUser:
+    user = await db.scalar(select(User).where(User.firebase_uid == token_data.uid))
+    if not user:
+        raise InvalidAuthTokenException(
+            "User account does not exist. Please bootstrap your account."
+        )
 
-    return AuthenticatedContext(user=user, session=session)
+    if not user.is_active:
+        raise UserDisabledException()
+
+    # Synchronize phone number if changed in Firebase
+    if user.phone_number != token_data.phone_number:
+        conflict = await db.scalar(
+            select(User.id).where(
+                User.phone_number == token_data.phone_number,
+                User.id != user.id,
+            )
+        )
+        if conflict:
+            raise PhoneNumberConflictException()
+        user.phone_number = token_data.phone_number
+        await db.commit()
+
+    return AuthenticatedUser(
+        id=user.id,
+        firebase_uid=user.firebase_uid,
+        phone_number=user.phone_number,
+    )

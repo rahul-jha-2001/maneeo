@@ -1,7 +1,6 @@
 import uuid
-from typing import Annotated
 
-from fastapi import APIRouter, Depends, Header
+from fastapi import APIRouter, Depends
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.inventory.schemas import (
@@ -11,6 +10,7 @@ from src.inventory.schemas import (
 )
 from src.inventory.service import InventoryService
 from src.shared.database import get_db_session
+from src.shared.dependencies import require_idempotency_key
 from src.stores.dependencies import TenantContext, get_current_tenant
 
 inventory_router = APIRouter(prefix="/api/v1/products", tags=["inventory"])
@@ -23,12 +23,16 @@ inventory_router = APIRouter(prefix="/api/v1/products", tags=["inventory"])
 async def adjust_stock(
     product_id: uuid.UUID,
     request: StockAdjustmentRequest,
-    idempotency_key: Annotated[str | None, Header(alias="Idempotency-Key")] = None,
+    idempotency_key: uuid.UUID = Depends(require_idempotency_key),
     tenant: TenantContext = Depends(get_current_tenant),
     db: AsyncSession = Depends(get_db_session),
 ) -> StockAdjustmentResponse:
     return await InventoryService.adjust_stock(
-        db, tenant, product_id, request, idempotency_key_str=idempotency_key
+        db,
+        tenant,
+        product_id,
+        request,
+        idempotency_key=idempotency_key,
     )
 
 

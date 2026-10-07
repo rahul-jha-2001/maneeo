@@ -1,53 +1,46 @@
 import uuid
 from datetime import datetime
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 
-class UserResponse(BaseModel):
+class StoreMembershipSummary(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    store_id: uuid.UUID
+    store_name: str
+    role: str
+    created_at: datetime
+
+
+class UserProfileResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     id: uuid.UUID
+    firebase_uid: str
     phone_number: str
     is_active: bool
     created_at: datetime
+    updated_at: datetime
 
 
-class StoreResponse(BaseModel):
-    id: uuid.UUID
-    name: str
-    currency_code: str
+class BootstrapRequest(BaseModel):
+    store_name: str | None = Field(
+        default=None,
+        description="Initial store name for a new user (required for new user)",
+    )
 
 
-class RegisterRequest(BaseModel):
-    phone_number: str = Field(..., description="Phone number in E.164 format")
-    password: str = Field(..., min_length=10, description="Password >= 10 chars")
-    store_name: str = Field(..., min_length=1, max_length=255, description="Initial store name")
+class BootstrapResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    user: UserProfileResponse
+    stores: list[StoreMembershipSummary]
+    is_new_user: bool = False
 
 
-class LoginRequest(BaseModel):
-    phone_number: str
-    password: str
+class MeResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
 
-
-class RefreshRequest(BaseModel):
-    refresh_token: str
-
-
-class TokenResponse(BaseModel):
-    access_token: str
-    refresh_token: str
-    token_type: str = "bearer"
-    user: UserResponse
-    store: StoreResponse
-
-
-class RefreshTokenResponse(BaseModel):
-    access_token: str
-    refresh_token: str
-    token_type: str = "bearer"
-
-
-class SessionResponse(BaseModel):
-    id: uuid.UUID
-    created_at: datetime
-    expires_at: datetime
-    is_current: bool
+    user: UserProfileResponse
+    stores: list[StoreMembershipSummary]

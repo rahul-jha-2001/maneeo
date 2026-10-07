@@ -4,27 +4,19 @@ import pytest
 from httpx import ASGITransport, AsyncClient
 
 from src.main import app
+from tests.conftest import bootstrap_test_store
 
 
 @pytest.mark.asyncio
 async def test_mobile_snapshot_import_lifecycle() -> None:
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-        # 1. Register new owner with fresh empty store
-        unique_phone = f"+9198{uuid.uuid4().int % 100000000:08d}"
-        reg_res = await client.post(
-            "/api/v1/auth/register",
-            headers={"Idempotency-Key": str(uuid.uuid4())},
-            json={
-                "phone_number": unique_phone,
-                "password": "Password12345!",
-                "name": "Snapshot Owner",
-                "store_name": "Imported Store",
-            },
+        # 1. Bootstrap new owner with fresh empty store
+        _, _, headers = await bootstrap_test_store(
+            client=client,
+            uid="snapshot-owner",
+            phone="+919876540003",
+            store_name="Imported Store",
         )
-        assert reg_res.status_code == 201
-        token = reg_res.json()["access_token"]
-        store_id = reg_res.json()["store"]["id"]
-        headers = {"Authorization": f"Bearer {token}", "X-Store-ID": store_id}
 
         # 2. Prepare valid mobile snapshot payload
         import_id = str(uuid.uuid4())
@@ -103,10 +95,19 @@ async def test_mobile_snapshot_import_lifecycle() -> None:
             ],
         }
 
-        # 3. Post snapshot import
-        import_res = await client.post(
+        # 3a. Missing Idempotency-Key -> 400
+        res_no_key = await client.post(
             "/api/v1/imports/mobile-snapshot",
             headers=headers,
+            json=valid_payload,
+        )
+        assert res_no_key.status_code == 400
+        assert res_no_key.json()["error"]["code"] == "idempotency_key_required"
+
+        # 3b. Post snapshot import
+        import_res = await client.post(
+            "/api/v1/imports/mobile-snapshot",
+            headers={**headers, "Idempotency-Key": import_id},
             json=valid_payload,
         )
         assert import_res.status_code == 200, import_res.text
@@ -136,17 +137,18 @@ async def test_mobile_snapshot_import_lifecycle() -> None:
         # 5. Idempotent replay with same import_id
         replay_res = await client.post(
             "/api/v1/imports/mobile-snapshot",
-            headers=headers,
+            headers={**headers, "Idempotency-Key": import_id},
             json=valid_payload,
         )
         assert replay_res.status_code == 200
         assert replay_res.json()["import_id"] == import_id
 
         # 6. Rejection with new import_id on populated store
-        different_payload = {**valid_payload, "import_id": str(uuid.uuid4())}
+        new_import_id = str(uuid.uuid4())
+        different_payload = {**valid_payload, "import_id": new_import_id}
         conflict_res = await client.post(
             "/api/v1/imports/mobile-snapshot",
-            headers=headers,
+            headers={**headers, "Idempotency-Key": new_import_id},
             json=different_payload,
         )
         assert conflict_res.status_code == 409
@@ -156,28 +158,20 @@ async def test_mobile_snapshot_import_lifecycle() -> None:
 @pytest.mark.asyncio
 async def test_mobile_snapshot_import_validation_rejection() -> None:
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-        # Register new empty store
-        unique_phone = f"+9198{uuid.uuid4().int % 100000000:08d}"
-        reg_res = await client.post(
-            "/api/v1/auth/register",
-            headers={"Idempotency-Key": str(uuid.uuid4())},
-            json={
-                "phone_number": unique_phone,
-                "password": "Password12345!",
-                "name": "Invalid Snapshot Owner",
-                "store_name": "Invalid Mart",
-            },
+        # Bootstrap new empty store
+        _, _, headers = await bootstrap_test_store(
+            client=client,
+            uid="invalid-snapshot-owner",
+            phone="+919876540004",
+            store_name="Invalid Mart",
         )
-        headers = {
-            "Authorization": f"Bearer {reg_res.json()['access_token']}",
-            "X-Store-ID": reg_res.json()["store"]["id"],
-        }
 
         # Snapshot with mismatching balance (claims 1000, ledger deltas sum to 800)
         prod_id = str(uuid.uuid4())
         opt_id = str(uuid.uuid4())
+        import_id = str(uuid.uuid4())
         mismatched_payload = {
-            "import_id": str(uuid.uuid4()),
+            "import_id": import_id,
             "products": [
                 {
                     "id": prod_id,
@@ -212,7 +206,7 @@ async def test_mobile_snapshot_import_validation_rejection() -> None:
 
         res = await client.post(
             "/api/v1/imports/mobile-snapshot",
-            headers=headers,
+            headers={**headers, "Idempotency-Key": import_id},
             json=mismatched_payload,
         )
         assert res.status_code == 422

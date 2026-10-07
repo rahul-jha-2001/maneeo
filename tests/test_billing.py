@@ -4,32 +4,24 @@ import pytest
 from httpx import ASGITransport, AsyncClient
 
 from src.main import app
+from tests.conftest import bootstrap_test_store
 
 
 @pytest.mark.asyncio
 async def test_billing_draft_lifecycle_and_snapshots() -> None:
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-        # 1. Register & setup store
-        unique_phone = f"+9198{uuid.uuid4().int % 100000000:08d}"
-        reg_res = await client.post(
-            "/api/v1/auth/register",
-            headers={"Idempotency-Key": str(uuid.uuid4())},
-            json={
-                "phone_number": unique_phone,
-                "password": "SecurePassword123!",
-                "name": "Billing Owner",
-                "store_name": "Billing Mart",
-            },
+        # 1. Bootstrap store
+        _, _, headers = await bootstrap_test_store(
+            client=client,
+            uid="billing-owner",
+            phone="+919811223344",
+            store_name="Billing Mart",
         )
-        assert reg_res.status_code == 201
-        token = reg_res.json()["access_token"]
-        store_id = reg_res.json()["store"]["id"]
-        headers = {"Authorization": f"Bearer {token}", "X-Store-ID": store_id}
 
         # 2. Create catalog product
         prod_res = await client.post(
             "/api/v1/products",
-            headers=headers,
+            headers={**headers, "Idempotency-Key": str(uuid.uuid4())},
             json={
                 "name": "Alphonso Mango",
                 "barcode": "8901111222333",
@@ -97,7 +89,7 @@ async def test_billing_draft_lifecycle_and_snapshots() -> None:
         # 5. Modify Product in Catalog to verify line snapshot immutability
         patch_prod = await client.patch(
             f"/api/v1/products/{prod_id}",
-            headers={**headers, "If-Match": '"1"'},
+            headers={**headers, "If-Match": '"1"', "Idempotency-Key": str(uuid.uuid4())},
             json={"name": "Organic Alphonso Mango (Renamed)"},
         )
         assert patch_prod.status_code == 200
@@ -127,7 +119,7 @@ async def test_billing_draft_lifecycle_and_snapshots() -> None:
         # Stale version check on line update
         stale_res = await client.patch(
             f"/api/v1/bills/{bill_id}/lines/{line_id}",
-            headers={**headers, "If-Match": '"2"'},
+            headers={**headers, "If-Match": '"2"', "Idempotency-Key": str(uuid.uuid4())},
             json={"base_quantity": 1000},
         )
         assert stale_res.status_code == 409
@@ -160,7 +152,7 @@ async def test_billing_draft_lifecycle_and_snapshots() -> None:
         # Same idempotency key -> returns 200 with completed bill
         replay_complete = await client.post(
             f"/api/v1/bills/{bill_id}/complete",
-            headers={**headers, "Idempotency-Key": complete_key},
+            headers={**headers, "If-Match": '"3"', "Idempotency-Key": complete_key},
         )
         assert replay_complete.status_code == 200
         assert replay_complete.json()["status"] == "completed"
@@ -168,7 +160,7 @@ async def test_billing_draft_lifecycle_and_snapshots() -> None:
         # Different idempotency key -> returns 409 bill_not_draft
         second_complete = await client.post(
             f"/api/v1/bills/{bill_id}/complete",
-            headers={**headers, "Idempotency-Key": str(uuid.uuid4())},
+            headers={**headers, "If-Match": '"3"', "Idempotency-Key": str(uuid.uuid4())},
         )
         assert second_complete.status_code == 409
         assert second_complete.json()["error"]["code"] == "bill_not_draft"
@@ -192,7 +184,7 @@ async def test_billing_draft_lifecycle_and_snapshots() -> None:
         # Cannot complete a cancelled bill
         complete_cancelled = await client.post(
             f"/api/v1/bills/{draft2_id}/complete",
-            headers={**headers, "Idempotency-Key": str(uuid.uuid4())},
+            headers={**headers, "If-Match": '"2"', "Idempotency-Key": str(uuid.uuid4())},
         )
         assert complete_cancelled.status_code == 409
         assert complete_cancelled.json()["error"]["code"] == "bill_not_draft"

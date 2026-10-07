@@ -18,21 +18,68 @@ class AppException(Exception):
 
 class NotFoundException(AppException):
     def __init__(
-        self, message: str = "Resource not found", details: dict[str, Any] | None = None
+        self,
+        message: str = "Resource not found",
+        details: dict[str, Any] | None = None,
+        code: str = "not_found",
     ) -> None:
-        super().__init__(code="not_found", message=message, status_code=404, details=details)
+        super().__init__(code=code, message=message, status_code=404, details=details)
+
+
+class StoreNotFoundException(NotFoundException):
+    def __init__(
+        self,
+        message: str = "Store not found",
+        details: dict[str, Any] | None = None,
+    ) -> None:
+        super().__init__(code="store_not_found", message=message, details=details)
 
 
 class UnauthorizedException(AppException):
     def __init__(
-        self, message: str = "Unauthorized", details: dict[str, Any] | None = None
+        self,
+        message: str = "Unauthorized",
+        details: dict[str, Any] | None = None,
+        code: str = "unauthorized",
     ) -> None:
-        super().__init__(code="unauthorized", message=message, status_code=401, details=details)
+        super().__init__(code=code, message=message, status_code=401, details=details)
+
+
+class AuthenticationRequiredException(UnauthorizedException):
+    def __init__(
+        self,
+        message: str = "Authentication required",
+        details: dict[str, Any] | None = None,
+    ) -> None:
+        super().__init__(code="authentication_required", message=message, details=details)
+
+
+class InvalidAuthTokenException(UnauthorizedException):
+    def __init__(
+        self,
+        message: str = "Authentication token is invalid, expired, or revoked",
+        details: dict[str, Any] | None = None,
+    ) -> None:
+        super().__init__(code="invalid_auth_token", message=message, details=details)
 
 
 class ForbiddenException(AppException):
-    def __init__(self, message: str = "Forbidden", details: dict[str, Any] | None = None) -> None:
-        super().__init__(code="forbidden", message=message, status_code=403, details=details)
+    def __init__(
+        self,
+        message: str = "Forbidden",
+        details: dict[str, Any] | None = None,
+        code: str = "forbidden",
+    ) -> None:
+        super().__init__(code=code, message=message, status_code=403, details=details)
+
+
+class UserDisabledException(ForbiddenException):
+    def __init__(
+        self,
+        message: str = "User account is disabled",
+        details: dict[str, Any] | None = None,
+    ) -> None:
+        super().__init__(code="user_disabled", message=message, details=details)
 
 
 class ConflictException(AppException):
@@ -47,7 +94,9 @@ class ConflictException(AppException):
 
 class VersionConflictException(ConflictException):
     def __init__(
-        self, message: str = "Resource version conflict", details: dict[str, Any] | None = None
+        self,
+        message: str = "Resource version conflict",
+        details: dict[str, Any] | None = None,
     ) -> None:
         super().__init__(code="version_conflict", message=message, details=details)
 
@@ -61,15 +110,96 @@ class IdempotencyConflictException(ConflictException):
         super().__init__(code="idempotency_conflict", message=message, details=details)
 
 
+class PhoneNumberConflictException(ConflictException):
+    def __init__(
+        self,
+        message: str = "Verified phone number belongs to another internal user",
+        details: dict[str, Any] | None = None,
+    ) -> None:
+        super().__init__(code="phone_number_conflict", message=message, details=details)
+
+
 class InsufficientStockException(ConflictException):
     def __init__(
-        self, message: str = "Insufficient stock", details: dict[str, Any] | None = None
+        self,
+        message: str = "Insufficient stock",
+        details: dict[str, Any] | None = None,
     ) -> None:
         super().__init__(code="insufficient_stock", message=message, details=details)
 
 
 class ValidationException(AppException):
     def __init__(
-        self, message: str = "Validation failed", details: dict[str, Any] | None = None
+        self,
+        message: str = "Validation failed",
+        details: dict[str, Any] | None = None,
+        code: str = "validation_error",
     ) -> None:
-        super().__init__(code="validation_error", message=message, status_code=422, details=details)
+        super().__init__(code=code, message=message, status_code=422, details=details)
+
+
+class InvalidStoreContextException(AppException):
+    def __init__(
+        self,
+        message: str = "Missing or malformed X-Store-ID header",
+        details: dict[str, Any] | None = None,
+    ) -> None:
+        super().__init__(
+            code="invalid_store_context",
+            message=message,
+            status_code=400,
+            details=details,
+        )
+
+
+class IdempotencyKeyRequiredException(AppException):
+    def __init__(
+        self,
+        message: str = "Idempotency-Key header is required",
+        details: dict[str, Any] | None = None,
+    ) -> None:
+        super().__init__(
+            code="idempotency_key_required", message=message, status_code=400, details=details
+        )
+
+
+class InvalidIdempotencyKeyException(AppException):
+    def __init__(
+        self,
+        message: str = "Idempotency-Key header must be a valid UUID",
+        details: dict[str, Any] | None = None,
+    ) -> None:
+        super().__init__(
+            code="invalid_idempotency_key", message=message, status_code=400, details=details
+        )
+
+
+class InvalidIfMatchException(AppException):
+    def __init__(
+        self,
+        message: str = "If-Match header must be an integer version",
+        details: dict[str, Any] | None = None,
+    ) -> None:
+        super().__init__(code="invalid_if_match", message=message, status_code=400, details=details)
+
+
+class PreconditionRequiredException(AppException):
+    def __init__(
+        self,
+        message: str = "If-Match header is required for this operation",
+        details: dict[str, Any] | None = None,
+    ) -> None:
+        super().__init__(
+            code="precondition_required", message=message, status_code=428, details=details
+        )
+
+
+class IdentityProviderUnavailableException(AppException):
+    def __init__(
+        self,
+        message: str = "Identity provider is temporarily unavailable",
+        details: dict[str, Any] | None = None,
+    ) -> None:
+        super().__init__(
+            code="identity_provider_unavailable", message=message, status_code=503, details=details
+        )

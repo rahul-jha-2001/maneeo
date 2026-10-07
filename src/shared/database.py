@@ -12,9 +12,10 @@ settings = get_settings()
 
 engine = create_async_engine(
     settings.DATABASE_URL,
-    echo=(settings.ENVIRONMENT == "development_debug"),
+    echo=False,
     future=True,
     pool_pre_ping=True,
+    connect_args={"connect_timeout": int(settings.DB_TIMEOUT_SECONDS)},
 )
 
 async_session_factory = async_sessionmaker(

@@ -5,32 +5,24 @@ import pytest
 from httpx import ASGITransport, AsyncClient
 
 from src.main import app
+from tests.conftest import bootstrap_test_store
 
 
 @pytest.mark.asyncio
 async def test_concurrent_checkout_insufficient_stock_prevents_overselling() -> None:
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-        # 1. Register & setup store
-        unique_phone = f"+9198{uuid.uuid4().int % 100000000:08d}"
-        reg_res = await client.post(
-            "/api/v1/auth/register",
-            headers={"Idempotency-Key": str(uuid.uuid4())},
-            json={
-                "phone_number": unique_phone,
-                "password": "Password12345!",
-                "name": "Concurrency Owner",
-                "store_name": "Race Mart",
-            },
+        # 1. Bootstrap store
+        token, store_id, headers = await bootstrap_test_store(
+            client=client,
+            uid="concurrency-owner",
+            phone="+919876540001",
+            store_name="Race Mart",
         )
-        assert reg_res.status_code == 201
-        token = reg_res.json()["access_token"]
-        store_id = reg_res.json()["store"]["id"]
-        headers = {"Authorization": f"Bearer {token}", "X-Store-ID": store_id}
 
         # 2. Create product with EXACTLY 1 unit of stock
         prod_res = await client.post(
             "/api/v1/products",
-            headers=headers,
+            headers={**headers, "Idempotency-Key": str(uuid.uuid4())},
             json={
                 "name": "Limited Edition Watch",
                 "cost_price_paise": 50000,
@@ -53,37 +45,56 @@ async def test_concurrent_checkout_insufficient_stock_prevents_overselling() -> 
         opt_id = prod_data["selling_options"][0]["id"]
 
         # 3. Create two independent draft bills, each requesting 1 piece
-        b1_res = await client.post("/api/v1/bills", headers=headers)
-        b1_id = b1_res.json()["id"]
-        await client.post(
+        b1_res = await client.post(
+            "/api/v1/bills",
+            headers={**headers, "Idempotency-Key": str(uuid.uuid4())},
+        )
+        b1 = b1_res.json()
+        b1_id = b1["id"]
+        b1_add = await client.post(
             f"/api/v1/bills/{b1_id}/lines",
-            headers=headers,
+            headers={
+                **headers,
+                "If-Match": f'"{b1["version"]}"',
+                "Idempotency-Key": str(uuid.uuid4()),
+            },
             json={"selling_option_id": opt_id, "base_quantity": 1},
         )
+        b1_version = b1_add.json()["version"]
 
-        b2_res = await client.post("/api/v1/bills", headers=headers)
-        b2_id = b2_res.json()["id"]
-        await client.post(
+        b2_res = await client.post(
+            "/api/v1/bills",
+            headers={**headers, "Idempotency-Key": str(uuid.uuid4())},
+        )
+        b2 = b2_res.json()
+        b2_id = b2["id"]
+        b2_add = await client.post(
             f"/api/v1/bills/{b2_id}/lines",
-            headers=headers,
+            headers={
+                **headers,
+                "If-Match": f'"{b2["version"]}"',
+                "Idempotency-Key": str(uuid.uuid4()),
+            },
             json={"selling_option_id": opt_id, "base_quantity": 1},
         )
+        b2_version = b2_add.json()["version"]
 
         # 4. Concurrently attempt to complete both bills
-        async def complete_checkout(bill_id: str):
+        async def complete_checkout(bill_id: str, version: int):
             async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as c:
                 return await c.post(
                     f"/api/v1/bills/{bill_id}/complete",
                     headers={
                         "Authorization": f"Bearer {token}",
                         "X-Store-ID": store_id,
+                        "If-Match": f'"{version}"',
                         "Idempotency-Key": str(uuid.uuid4()),
                     },
                 )
 
         resp1, resp2 = await asyncio.gather(
-            complete_checkout(b1_id),
-            complete_checkout(b2_id),
+            complete_checkout(b1_id, b1_version),
+            complete_checkout(b2_id, b2_version),
         )
 
         status_codes = sorted([resp1.status_code, resp2.status_code])
@@ -108,27 +119,18 @@ async def test_concurrent_checkout_insufficient_stock_prevents_overselling() -> 
 @pytest.mark.asyncio
 async def test_concurrent_checkout_deadlock_prevention() -> None:
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-        # 1. Register & setup store
-        unique_phone = f"+9198{uuid.uuid4().int % 100000000:08d}"
-        reg_res = await client.post(
-            "/api/v1/auth/register",
-            headers={"Idempotency-Key": str(uuid.uuid4())},
-            json={
-                "phone_number": unique_phone,
-                "password": "Password12345!",
-                "name": "Deadlock Owner",
-                "store_name": "Deadlock Mart",
-            },
+        # 1. Bootstrap store
+        token, store_id, headers = await bootstrap_test_store(
+            client=client,
+            uid="deadlock-owner",
+            phone="+919876540002",
+            store_name="Deadlock Mart",
         )
-        assert reg_res.status_code == 201
-        token = reg_res.json()["access_token"]
-        store_id = reg_res.json()["store"]["id"]
-        headers = {"Authorization": f"Bearer {token}", "X-Store-ID": store_id}
 
         # 2. Create two products with ample stock
         p1_res = await client.post(
             "/api/v1/products",
-            headers=headers,
+            headers={**headers, "Idempotency-Key": str(uuid.uuid4())},
             json={
                 "name": "Item Alpha",
                 "cost_price_paise": 100,
@@ -149,7 +151,7 @@ async def test_concurrent_checkout_deadlock_prevention() -> None:
 
         p2_res = await client.post(
             "/api/v1/products",
-            headers=headers,
+            headers={**headers, "Idempotency-Key": str(uuid.uuid4())},
             json={
                 "name": "Item Beta",
                 "cost_price_paise": 100,
@@ -169,48 +171,75 @@ async def test_concurrent_checkout_deadlock_prevention() -> None:
         opt2_id = p2_res.json()["selling_options"][0]["id"]
 
         # 3. Create Bill 1 adding Alpha then Beta
-        b1_res = await client.post("/api/v1/bills", headers=headers)
-        b1_id = b1_res.json()["id"]
-        await client.post(
+        b1_res = await client.post(
+            "/api/v1/bills",
+            headers={**headers, "Idempotency-Key": str(uuid.uuid4())},
+        )
+        b1 = b1_res.json()
+        b1_id = b1["id"]
+        b1_line1 = await client.post(
             f"/api/v1/bills/{b1_id}/lines",
-            headers=headers,
+            headers={
+                **headers,
+                "If-Match": f'"{b1["version"]}"',
+                "Idempotency-Key": str(uuid.uuid4()),
+            },
             json={"selling_option_id": opt1_id, "base_quantity": 5},
         )
-        await client.post(
+        b1_line2 = await client.post(
             f"/api/v1/bills/{b1_id}/lines",
-            headers=headers,
+            headers={
+                **headers,
+                "If-Match": f'"{b1_line1.json()["version"]}"',
+                "Idempotency-Key": str(uuid.uuid4()),
+            },
             json={"selling_option_id": opt2_id, "base_quantity": 5},
         )
+        b1_version = b1_line2.json()["version"]
 
         # 4. Create Bill 2 adding Beta then Alpha (opposite order in lines)
-        b2_res = await client.post("/api/v1/bills", headers=headers)
-        b2_id = b2_res.json()["id"]
-        await client.post(
+        b2_res = await client.post(
+            "/api/v1/bills",
+            headers={**headers, "Idempotency-Key": str(uuid.uuid4())},
+        )
+        b2 = b2_res.json()
+        b2_id = b2["id"]
+        b2_line1 = await client.post(
             f"/api/v1/bills/{b2_id}/lines",
-            headers=headers,
+            headers={
+                **headers,
+                "If-Match": f'"{b2["version"]}"',
+                "Idempotency-Key": str(uuid.uuid4()),
+            },
             json={"selling_option_id": opt2_id, "base_quantity": 5},
         )
-        await client.post(
+        b2_line2 = await client.post(
             f"/api/v1/bills/{b2_id}/lines",
-            headers=headers,
+            headers={
+                **headers,
+                "If-Match": f'"{b2_line1.json()["version"]}"',
+                "Idempotency-Key": str(uuid.uuid4()),
+            },
             json={"selling_option_id": opt1_id, "base_quantity": 5},
         )
+        b2_version = b2_line2.json()["version"]
 
         # 5. Complete both bills concurrently
-        async def complete_checkout(bill_id: str):
+        async def complete_checkout(bill_id: str, version: int):
             async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as c:
                 return await c.post(
                     f"/api/v1/bills/{bill_id}/complete",
                     headers={
                         "Authorization": f"Bearer {token}",
                         "X-Store-ID": store_id,
+                        "If-Match": f'"{version}"',
                         "Idempotency-Key": str(uuid.uuid4()),
                     },
                 )
 
         resp1, resp2 = await asyncio.gather(
-            complete_checkout(b1_id),
-            complete_checkout(b2_id),
+            complete_checkout(b1_id, b1_version),
+            complete_checkout(b2_id, b2_version),
         )
 
         assert resp1.status_code == 200

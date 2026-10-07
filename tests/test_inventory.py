@@ -4,30 +4,24 @@ import pytest
 from httpx import ASGITransport, AsyncClient
 
 from src.main import app
+from tests.conftest import bootstrap_test_store
 
 
 @pytest.mark.asyncio
 async def test_stock_adjustments_and_idempotency() -> None:
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-        # Register owner
-        res = await client.post(
-            "/api/v1/auth/register",
-            json={
-                "phone_number": "+919777777777",
-                "password": "Password12345!",
-                "store_name": "Inventory Test Store",
-            },
+        # Bootstrap owner & store
+        _, _, headers = await bootstrap_test_store(
+            client=client,
+            uid="inv-owner",
+            phone="+919777777777",
+            store_name="Inventory Test Store",
         )
-        data = res.json()
-        headers = {
-            "Authorization": f"Bearer {data['access_token']}",
-            "X-Store-ID": data["store"]["id"],
-        }
 
         # Create product with 10 pieces opening stock
         prod_res = await client.post(
             "/api/v1/products",
-            headers=headers,
+            headers={**headers, "Idempotency-Key": str(uuid.uuid4())},
             json={
                 "name": "Organic Soap",
                 "barcode": "SOAP001",
@@ -47,6 +41,32 @@ async def test_stock_adjustments_and_idempotency() -> None:
         )
         assert prod_res.status_code == 201
         prod_id = prod_res.json()["id"]
+
+        # Missing Idempotency-Key -> 400
+        no_key_res = await client.post(
+            f"/api/v1/products/{prod_id}/stock-adjustments",
+            headers=headers,
+            json={
+                "delta_base_quantity": 5,
+                "type": "addition",
+                "reason": "Restocked shipment",
+            },
+        )
+        assert no_key_res.status_code == 400
+        assert no_key_res.json()["error"]["code"] == "idempotency_key_required"
+
+        # Invalid Idempotency-Key -> 400
+        bad_key_res = await client.post(
+            f"/api/v1/products/{prod_id}/stock-adjustments",
+            headers={**headers, "Idempotency-Key": "not-a-uuid"},
+            json={
+                "delta_base_quantity": 5,
+                "type": "addition",
+                "reason": "Restocked shipment",
+            },
+        )
+        assert bad_key_res.status_code == 400
+        assert bad_key_res.json()["error"]["code"] == "invalid_idempotency_key"
 
         # 1. Addition of 5 pieces with Idempotency Key 1
         key1 = str(uuid.uuid4())
