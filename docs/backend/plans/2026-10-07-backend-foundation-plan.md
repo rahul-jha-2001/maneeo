@@ -429,9 +429,9 @@ Expected: `PASSED`
 - `bills`: `id`, `store_id`, `number`, `status` (`draft`, `completed`, `cancelled`), `total_paise`, `version`, `creator_user_id`, `completed_at`.
 - `bill_lines`: `id`, `store_id`, `bill_id`, `product_id`, `product_name`, `selling_option_id`, `selling_option_label`, `base_units_per_input_unit`, `base_quantity`, `unit_price_paise`, `priced_base_quantity`, `line_total_paise`.
 
-- [ ] Step 1: Define models in `src/billing/models.py`.
-- [ ] Step 2: Generate migration `0003_billing.py`.
-- [ ] Step 3: Run `uv run alembic upgrade head`.
+- [x] Step 1: Define models in `src/billing/models.py`.
+- [x] Step 2: Generate migration `0003_billing.py`.
+- [x] Step 3: Run `uv run alembic upgrade head`.
 
 **Acceptance criteria:**
 - Tables `bills` and `bill_lines` created with correct indices.
@@ -462,10 +462,10 @@ Expected: `Running upgrade 0002 -> 0003_billing`
 - `POST /api/v1/bills/{id}/cancel`: Marks draft cancelled.
 - Editing a product in the catalog after adding to a bill does NOT alter the historical snapshot on the bill line.
 
-- [ ] Step 1: Write tests in `tests/test_billing.py` for draft lifecycle, line snapshot immutability after catalog edits, cancellation, and exact half-up pricing parity.
-- [ ] Step 2: Implement schemas and `BillingService` draft methods.
-- [ ] Step 3: Implement draft endpoints in `src/billing/router.py`.
-- [ ] Step 4: Run tests.
+- [x] Step 1: Write tests in `tests/test_billing.py` for draft lifecycle, line snapshot immutability after catalog edits, cancellation, and exact half-up pricing parity.
+- [x] Step 2: Implement schemas and `BillingService` draft methods.
+- [x] Step 3: Implement draft endpoints in `src/billing/router.py`.
+- [x] Step 4: Run tests.
 
 **Acceptance criteria:**
 - Editing product price or name does not alter existing draft bill lines.
@@ -501,10 +501,10 @@ Expected: `PASSED`
 - Replaying completion with same idempotency key returns completed bill without double deduction.
 - Two concurrent checkouts competing for the same stock cannot both succeed.
 
-- [ ] Step 1: Write concurrency tests in `tests/test_concurrency.py` using `asyncio.gather` for competing checkouts and deadlock prevention.
-- [ ] Step 2: Implement `complete_bill` in `BillingService` following the exact row-locking sequence.
-- [ ] Step 3: Implement endpoint `POST /api/v1/bills/{id}/complete`.
-- [ ] Step 4: Run tests and verify concurrent checkout safety.
+- [x] Step 1: Write concurrency tests in `tests/test_concurrency.py` using `asyncio.gather` for competing checkouts and deadlock prevention.
+- [x] Step 2: Implement `complete_bill` in `BillingService` following the exact row-locking sequence.
+- [x] Step 3: Implement endpoint `POST /api/v1/bills/{id}/complete`.
+- [x] Step 4: Run tests and verify concurrent checkout safety.
 
 **Acceptance criteria:**
 - When stock is 1 and two concurrent bills attempt to buy 1, exactly one succeeds and the other receives 409/422 `insufficient_stock`.
@@ -538,10 +538,10 @@ Expected: `PASSED`
   - Inserts all entities with their existing client UUIDs in a single ACID transaction.
   - Replaying with the same import ID returns the original response.
 
-- [ ] Step 1: Write tests in `tests/test_imports.py` for valid snapshot import, non-empty store rejection, invalid payload rollback, and replay idempotency.
-- [ ] Step 2: Implement schemas and `ImportService` in `src/imports/service.py`.
-- [ ] Step 3: Implement router in `src/imports/router.py`.
-- [ ] Step 4: Run tests.
+- [x] Step 1: Write tests in `tests/test_imports.py` for valid snapshot import, non-empty store rejection, invalid payload rollback, and replay idempotency.
+- [x] Step 2: Implement schemas and `ImportService` in `src/imports/service.py`.
+- [x] Step 3: Implement router in `src/imports/router.py`.
+- [x] Step 4: Run tests.
 
 **Acceptance criteria:**
 - Valid Drift snapshot imports cleanly into empty store.
@@ -563,10 +563,10 @@ Expected: `PASSED`
 **Files:**
 - Test: Full test suite in `backend/tests/`
 
-- [ ] Step 1: Run `uv run ruff format --check .` and `uv run ruff check .`.
-- [ ] Step 2: Run `uv run mypy src`.
-- [ ] Step 3: Run `uv run pytest -v`.
-- [ ] Step 4: Record results in progress record.
+- [x] Step 1: Run `uv run ruff format --check .` and `uv run ruff check .`.
+- [x] Step 2: Run `uv run mypy src`.
+- [x] Step 3: Run `uv run pytest -v`.
+- [x] Step 4: Record results in progress record.
 
 **Acceptance criteria:**
 - 0 lint or formatting errors.

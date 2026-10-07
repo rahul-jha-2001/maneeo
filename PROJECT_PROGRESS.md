@@ -133,3 +133,57 @@ All features are covered by automated unit and widget tests:
   - Daily sales summaries and cash drawer reconciliation.
   - Customer phone number capture & optional WhatsApp receipt dispatch.
   - Cloud synchronization and multi-device support.
+
+---
+
+## 8. Backend Foundation Service (Python 3.13 / FastAPI / PostgreSQL 17)
+
+> **Generated**: October 7, 2026  
+> **Repository**: `backend` (Standalone backend service)  
+> **Stack**: Python 3.13.3, FastAPI, SQLAlchemy 2 Async, Alembic, PostgreSQL 17 (Docker host port 5434), Pydantic 2, Pwdlib (Argon2id), PyJWT
+
+### Implemented Architecture & Capabilities
+
+1. **Scaffolding & Infrastructure (Milestone 1)**:
+   - Python 3.13 isolated virtual environment managed via `uv`.
+   - PostgreSQL 17 containerized on port 5434 (`retail-backend-db`).
+   - Shared configuration with Pydantic Settings, async SQLAlchemy engine, and Alembic migrations.
+   - Observability middleware (`X-Request-ID`) and health probes (`/health/live`, `/health/ready`).
+   - Exact integer paise pricing arithmetic (`price_for_base_quantity`) parity-tested with Flutter mobile calculations.
+
+2. **Multi-Tenant Identity & Device Sessions (Milestone 1)**:
+   - Normalized E.164 phone number authentication with Argon2id password hashing.
+   - Short-lived JWT access tokens (15m) and cryptographically secure rotating refresh tokens (30d).
+   - Replay attack detection revoking session families upon reuse of invalidated refresh tokens.
+   - Multi-tenant isolation enforced via `X-Store-ID` header and tenant membership resolution on every store endpoint.
+
+3. **Catalog & Inventory Ledger (Milestone 2)**:
+   - Store-scoped unique barcodes with support for multiple selling options per product.
+   - Optimistic concurrency control via `If-Match: "{version}"` ETags on product updates.
+   - Immutable inventory ledger (`opening`, `addition`, `correction`, `sale`, `import`) with row-level locking (`SELECT ... FOR UPDATE`).
+   - Balance cached in `products.stock_base_quantity` transactionally maintained in PostgreSQL.
+   - Idempotency key conflict detection and response replaying.
+
+4. **Billing & Atomic Checkout (Milestone 3)**:
+   - Server-allocated store-scoped sequential bill numbers.
+   - Complete draft bill lifecycle: adding lines, updating quantities (decrementing to 0 removes line), draft cancellation.
+   - Historical line snapshots: product name and selling option unit price frozen at addition time, preserving historical fidelity against catalog edits.
+   - Atomic checkout service:
+     - Locks bill row with `SELECT ... FOR UPDATE`.
+     - Locks product rows in **ascending UUID order** to guarantee deadlock freedom.
+     - Validates stock availability; rolls back atomically on insufficient stock with 409 `insufficient_stock`.
+     - Appends sale ledger entries, decrements cached stock balances, and marks bill completed.
+   - Concurrency tests verifying parallel competing checkouts cannot oversell and multiple product checkouts cannot deadlock.
+
+5. **One-Time Mobile Drift Snapshot Ingestion (Milestone 4)**:
+   - Atomic ingestion endpoint `POST /api/v1/imports/mobile-snapshot` accepting exported Drift tables.
+   - Validates that target store is completely empty before ingestion; rejects populated stores with 409 `store_not_empty`.
+   - Recomputes and validates entire payload: products, options, stock ledger deltas, bills, and bill line totals.
+   - Inserts all entities retaining original mobile client UUIDs in a single ACID transaction.
+   - Idempotent replay with same `import_id`.
+
+### Test & Code Health Verification
+
+- **Automated Tests**: **18 passing tests** in Pytest covering health, identity, tenant isolation, catalog, inventory ledger, billing draft lifecycle, snapshots, concurrent overselling prevention, deadlock-free checkout, and mobile snapshot import.
+- **Linter & Formatter**: Clean execution with Ruff (`ruff check --fix .` and `ruff format .`).
+- **Static Typing**: Clean execution with Mypy (`mypy src`, 0 type errors across 35 source files).
