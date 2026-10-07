@@ -1,0 +1,96 @@
+import uuid
+from datetime import datetime
+from typing import Any, Literal
+
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+
+class SnapshotSellingOption(BaseModel):
+    id: uuid.UUID
+    product_id: uuid.UUID
+    label: str
+    base_units_per_input_unit: int = Field(gt=0)
+    price_paise: int = Field(ge=0)
+    priced_base_quantity: int = Field(gt=0)
+    sort_order: int = 0
+
+
+class SnapshotProduct(BaseModel):
+    id: uuid.UUID
+    name: str
+    barcode: str | None = None
+    category: str | None = None
+    cost_price_paise: int = Field(ge=0, default=0)
+    default_selling_price_paise: int = Field(ge=0, default=0)
+    base_unit: Literal["piece", "gram", "millilitre"]
+    stock_base_quantity: int = Field(ge=0, default=0)
+    low_stock_threshold: int | None = Field(ge=0, default=None)
+    created_at: datetime | None = None
+    updated_at: datetime | None = None
+    version: int = 1
+
+
+class SnapshotLedgerEntry(BaseModel):
+    id: uuid.UUID
+    product_id: uuid.UUID
+    delta_base_quantity: int
+    type: Literal["opening", "addition", "correction", "sale", "import"]
+    reason: str | None = None
+    bill_id: uuid.UUID | None = None
+    created_at: datetime | None = None
+
+
+class SnapshotBillLine(BaseModel):
+    id: uuid.UUID
+    bill_id: uuid.UUID
+    product_id: uuid.UUID
+    product_name: str
+    selling_option_id: uuid.UUID
+    selling_option_label: str
+    base_units_per_input_unit: int = Field(gt=0)
+    base_quantity: int = Field(gt=0)
+    unit_price_paise: int = Field(ge=0)
+    priced_base_quantity: int = Field(gt=0)
+    line_total_paise: int = Field(ge=0)
+    created_at: datetime | None = None
+
+
+class SnapshotBill(BaseModel):
+    id: uuid.UUID
+    number: int
+    status: Literal["draft", "completed", "cancelled"]
+    total_paise: int = Field(ge=0, default=0)
+    version: int = 1
+    created_at: datetime | None = None
+    updated_at: datetime | None = None
+    completed_at: datetime | None = None
+
+
+class MobileSnapshotImportRequest(BaseModel):
+    import_id: uuid.UUID
+    products: list[SnapshotProduct] = Field(default_factory=list)
+    selling_options: list[SnapshotSellingOption] = Field(default_factory=list)
+    ledger_entries: list[SnapshotLedgerEntry] = Field(default_factory=list)
+    bills: list[SnapshotBill] = Field(default_factory=list)
+    bill_lines: list[SnapshotBillLine] = Field(default_factory=list)
+
+    @model_validator(mode="before")
+    @classmethod
+    def map_drift_fields(cls, data: Any) -> Any:
+        if isinstance(data, dict):
+            if "stock_transactions" in data and "ledger_entries" not in data:
+                data["ledger_entries"] = data["stock_transactions"]
+        return data
+
+
+class MobileSnapshotImportResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    import_id: uuid.UUID
+    store_id: uuid.UUID
+    products_count: int
+    selling_options_count: int
+    ledger_entries_count: int
+    bills_count: int
+    bill_lines_count: int
+    imported_at: datetime

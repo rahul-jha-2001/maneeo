@@ -1,0 +1,173 @@
+import uuid
+
+from fastapi import APIRouter, Depends, Header, Response, status
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from src.billing.schemas import (
+    AddBillLineRequest,
+    BillListResponse,
+    BillResponse,
+    UpdateBillLineRequest,
+)
+from src.billing.service import BillingService
+from src.shared.database import get_db_session
+from src.stores.dependencies import TenantContext, get_current_tenant
+
+billing_router = APIRouter(prefix="/api/v1/bills", tags=["billing"])
+
+
+@billing_router.post("", response_model=BillResponse, status_code=status.HTTP_201_CREATED)
+async def create_draft(
+    response: Response,
+    db: AsyncSession = Depends(get_db_session),
+    tenant: TenantContext = Depends(get_current_tenant),
+    idempotency_key: str | None = Header(None, alias="Idempotency-Key"),
+) -> BillResponse:
+    res = await BillingService.create_draft(
+        db=db,
+        tenant=tenant,
+        idempotency_key_str=idempotency_key,
+    )
+    response.headers["ETag"] = f'"{res.version}"'
+    return res
+
+
+@billing_router.get("", response_model=BillListResponse)
+async def list_bills(
+    status: str | None = None,
+    limit: int = 50,
+    cursor: str | None = None,
+    db: AsyncSession = Depends(get_db_session),
+    tenant: TenantContext = Depends(get_current_tenant),
+) -> BillListResponse:
+    return await BillingService.list_bills(
+        db=db,
+        tenant=tenant,
+        status=status,
+        limit=limit,
+        cursor=cursor,
+    )
+
+
+@billing_router.get("/{bill_id}", response_model=BillResponse)
+async def get_bill(
+    bill_id: uuid.UUID,
+    response: Response,
+    db: AsyncSession = Depends(get_db_session),
+    tenant: TenantContext = Depends(get_current_tenant),
+) -> BillResponse:
+    res = await BillingService.get_bill(
+        db=db,
+        tenant=tenant,
+        bill_id=bill_id,
+    )
+    response.headers["ETag"] = f'"{res.version}"'
+    return res
+
+
+@billing_router.post("/{bill_id}/lines", response_model=BillResponse)
+async def add_line(
+    bill_id: uuid.UUID,
+    payload: AddBillLineRequest,
+    response: Response,
+    db: AsyncSession = Depends(get_db_session),
+    tenant: TenantContext = Depends(get_current_tenant),
+    if_match: str | None = Header(None, alias="If-Match"),
+    idempotency_key: str | None = Header(None, alias="Idempotency-Key"),
+) -> BillResponse:
+    res = await BillingService.add_line(
+        db=db,
+        tenant=tenant,
+        bill_id=bill_id,
+        request=payload,
+        if_match=if_match,
+        idempotency_key_str=idempotency_key,
+    )
+    response.headers["ETag"] = f'"{res.version}"'
+    return res
+
+
+@billing_router.patch("/{bill_id}/lines/{line_id}", response_model=BillResponse)
+async def update_line_quantity(
+    bill_id: uuid.UUID,
+    line_id: uuid.UUID,
+    payload: UpdateBillLineRequest,
+    response: Response,
+    db: AsyncSession = Depends(get_db_session),
+    tenant: TenantContext = Depends(get_current_tenant),
+    if_match: str | None = Header(None, alias="If-Match"),
+    idempotency_key: str | None = Header(None, alias="Idempotency-Key"),
+) -> BillResponse:
+    res = await BillingService.update_line_quantity(
+        db=db,
+        tenant=tenant,
+        bill_id=bill_id,
+        line_id=line_id,
+        request=payload,
+        if_match=if_match,
+        idempotency_key_str=idempotency_key,
+    )
+    response.headers["ETag"] = f'"{res.version}"'
+    return res
+
+
+@billing_router.delete("/{bill_id}/lines/{line_id}", response_model=BillResponse)
+async def delete_line(
+    bill_id: uuid.UUID,
+    line_id: uuid.UUID,
+    response: Response,
+    db: AsyncSession = Depends(get_db_session),
+    tenant: TenantContext = Depends(get_current_tenant),
+    if_match: str | None = Header(None, alias="If-Match"),
+    idempotency_key: str | None = Header(None, alias="Idempotency-Key"),
+) -> BillResponse:
+    res = await BillingService.delete_line(
+        db=db,
+        tenant=tenant,
+        bill_id=bill_id,
+        line_id=line_id,
+        if_match=if_match,
+        idempotency_key_str=idempotency_key,
+    )
+    response.headers["ETag"] = f'"{res.version}"'
+    return res
+
+
+@billing_router.post("/{bill_id}/cancel", response_model=BillResponse)
+async def cancel_bill(
+    bill_id: uuid.UUID,
+    response: Response,
+    db: AsyncSession = Depends(get_db_session),
+    tenant: TenantContext = Depends(get_current_tenant),
+    if_match: str | None = Header(None, alias="If-Match"),
+    idempotency_key: str | None = Header(None, alias="Idempotency-Key"),
+) -> BillResponse:
+    res = await BillingService.cancel_bill(
+        db=db,
+        tenant=tenant,
+        bill_id=bill_id,
+        if_match=if_match,
+        idempotency_key_str=idempotency_key,
+    )
+    response.headers["ETag"] = f'"{res.version}"'
+    return res
+
+
+@billing_router.post("/{bill_id}/complete", response_model=BillResponse)
+async def complete_bill(
+    bill_id: uuid.UUID,
+    response: Response,
+    db: AsyncSession = Depends(get_db_session),
+    tenant: TenantContext = Depends(get_current_tenant),
+    if_match: str | None = Header(None, alias="If-Match"),
+    idempotency_key: str | None = Header(None, alias="Idempotency-Key"),
+) -> BillResponse:
+    res = await BillingService.complete_bill(
+        db=db,
+        tenant=tenant,
+        bill_id=bill_id,
+        if_match=if_match,
+        idempotency_key_str=idempotency_key,
+    )
+    response.headers["ETag"] = f'"{res.version}"'
+    return res

@@ -3,13 +3,18 @@ from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request, Response, status
+from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy import text
 from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
 
+from src.billing.router import billing_router
+from src.catalog.router import catalog_router
 from src.identity.router import auth_router, sessions_router
+from src.imports.router import imports_router
+from src.inventory.router import inventory_router
 from src.shared.config import get_settings
 from src.shared.database import async_session_factory
 from src.shared.errors import AppException
@@ -72,12 +77,12 @@ async def validation_exception_handler(
 ) -> JSONResponse:
     req_id = getattr(request.state, "request_id", str(uuid.uuid4()))
     return JSONResponse(
-        status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+        status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
         content={
             "error": {
                 "code": "validation_error",
                 "message": "Validation failed",
-                "details": {"errors": exc.errors()},
+                "details": {"errors": jsonable_encoder(exc.errors())},
             }
         },
         headers={"X-Request-ID": req_id},
@@ -121,3 +126,7 @@ async def health_ready() -> JSONResponse:
 app.include_router(auth_router)
 app.include_router(sessions_router)
 app.include_router(stores_router)
+app.include_router(catalog_router)
+app.include_router(inventory_router)
+app.include_router(billing_router)
+app.include_router(imports_router)
