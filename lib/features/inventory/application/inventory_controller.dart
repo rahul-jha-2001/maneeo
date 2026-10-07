@@ -112,6 +112,75 @@ final class InventoryController {
     return created;
   }
 
+  Future<Product> updateProduct({
+    required Product existing,
+    required ProductFormInput input,
+  }) async {
+    if (input.name.trim().isEmpty) {
+      throw const ValidationException('Name is required');
+    }
+    final options = <SellingOption>[];
+    for (var index = 0; index < input.sellingOptions.length; index++) {
+      final option = input.sellingOptions[index];
+      options.add(
+        SellingOption(
+          id: index < existing.sellingOptions.length
+              ? existing.sellingOptions[index].id
+              : '${existing.id}-option-$index',
+          productId: existing.id,
+          label: option.label.trim(),
+          baseUnitsPerInputUnit: _parsePositiveInteger(
+            option.baseUnitsPerInputUnit,
+            'Selling-unit conversion',
+          ),
+          pricePaise: _parsePaise(
+            index == 0 ? input.defaultSellingPrice : option.price,
+            'Selling price',
+          ),
+          pricedBaseQuantity: _parsePositiveInteger(
+            option.pricedBaseQuantity,
+            'Priced quantity',
+          ),
+          sortOrder: index,
+        ),
+      );
+    }
+    if (options.isEmpty) {
+      throw const ValidationException('Add at least one selling option');
+    }
+
+    String? imagePath = existing.imagePath;
+    if (input.selectedImagePath case final selected?) {
+      if (selected != existing.imagePath) {
+        imagePath = await imageStore.persistSelected(selected);
+      }
+    }
+
+    final updated = await repository.updateProduct(
+      existing.copyWith(
+        name: input.name.trim(),
+        barcode: _optional(input.barcode),
+        category: _optional(input.category),
+        costPricePaise: _parsePaise(input.costPrice, 'Cost price'),
+        defaultSellingPricePaise: _parsePaise(
+          input.defaultSellingPrice,
+          'Selling price',
+        ),
+        baseUnit: input.baseUnit,
+        imagePath: imagePath,
+        lowStockThresholdBaseQuantity: input.lowStockThreshold.trim().isEmpty
+            ? null
+            : _parseNonNegativeInteger(
+                input.lowStockThreshold,
+                'Low-stock threshold',
+              ),
+        sellingOptions: options,
+      ),
+    );
+    invalidateProducts();
+    return updated;
+  }
+
   Future<Product> adjustStock({
     required String productId,
     required String delta,

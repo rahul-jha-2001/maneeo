@@ -144,6 +144,53 @@ void main() {
     expect(repository.adjustments.single.type, StockTransactionType.addition);
   });
 
+  testWidgets('edits product details without changing stock or identity', (
+    tester,
+  ) async {
+    final existing = product(name: 'Soap', barcode: '222', stock: 4);
+    final repository = FakeProductRepository([existing]);
+    await tester.pumpInventory(repository);
+
+    await tester.tap(find.text('Soap'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Edit product'), findsOneWidget);
+    expect(
+      tester.widget<TextFormField>(find.byKey(productNameKey)).controller!.text,
+      'Soap',
+    );
+    await tester.enterText(find.byKey(productNameKey), 'Updated Soap');
+    await tester.enterText(find.byKey(productSellingPriceKey), '12');
+    await tester.tapSaveProduct();
+    await tester.pumpAndSettle();
+
+    final updated = repository.updatedProducts.single;
+    expect(updated.id, existing.id);
+    expect(updated.name, 'Updated Soap');
+    expect(updated.defaultSellingPricePaise, 1200);
+    expect(updated.stockBaseQuantity, 4);
+  });
+
+  testWidgets('reports photo picker failures without losing form values', (
+    tester,
+  ) async {
+    final repository = FakeProductRepository();
+    await tester.pumpForm(
+      repository,
+      pickPhoto: () => throw StateError('camera unavailable'),
+    );
+    await tester.enterText(find.byKey(productNameKey), 'Soap');
+
+    await tester.tap(find.byKey(pickProductPhotoKey));
+    await tester.pump();
+
+    expect(find.textContaining('Could not select photo'), findsOneWidget);
+    expect(
+      tester.widget<TextFormField>(find.byKey(productNameKey)).controller!.text,
+      'Soap',
+    );
+  });
+
   testWidgets('routes an existing scanned barcode to stock entry', (
     tester,
   ) async {
@@ -355,6 +402,7 @@ final class FakeProductRepository implements ProductRepository {
   final List<Product> products;
   final List<ProductDraft> createdDrafts = [];
   final List<StockAdjustment> adjustments = [];
+  final List<Product> updatedProducts = [];
   AppException? createError;
 
   @override
@@ -407,7 +455,12 @@ final class FakeProductRepository implements ProductRepository {
   }
 
   @override
-  Future<Product> updateProduct(Product product) async => product;
+  Future<Product> updateProduct(Product product) async {
+    updatedProducts.add(product);
+    final index = products.indexWhere((item) => item.id == product.id);
+    if (index >= 0) products[index] = product;
+    return product;
+  }
 }
 
 Product product({

@@ -83,6 +83,8 @@ class _InventoryPageState extends ConsumerState<InventoryPage> {
                         separatorBuilder: (_, _) => const SizedBox(height: 8),
                         itemBuilder: (context, index) => _ProductTile(
                           product: items[index],
+                          onTap: () =>
+                              _openProductForm(context, product: items[index]),
                           onAddStock: () =>
                               _openStockEntry(context, items[index]),
                         ),
@@ -98,9 +100,13 @@ class _InventoryPageState extends ConsumerState<InventoryPage> {
     );
   }
 
-  Future<void> _openProductForm(BuildContext context) async {
-    await Navigator.of(context)
-        .push<void>(MaterialPageRoute(builder: (_) => const ProductFormPage()));
+  Future<void> _openProductForm(
+    BuildContext context, {
+    Product? product,
+  }) async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(builder: (_) => ProductFormPage(product: product)),
+    );
   }
 
   Future<void> _openScanner(BuildContext context) async {
@@ -203,9 +209,14 @@ class _EmptyInventory extends StatelessWidget {
 }
 
 class _ProductTile extends StatelessWidget {
-  const _ProductTile({required this.product, required this.onAddStock});
+  const _ProductTile({
+    required this.product,
+    required this.onTap,
+    required this.onAddStock,
+  });
 
   final Product product;
+  final VoidCallback onTap;
   final VoidCallback onAddStock;
 
   @override
@@ -213,6 +224,7 @@ class _ProductTile extends StatelessWidget {
     final imagePath = product.imagePath;
     return Card(
       child: ListTile(
+        onTap: onTap,
         leading: imagePath != null && File(imagePath).existsSync()
             ? ClipRRect(
                 borderRadius: BorderRadius.circular(8),

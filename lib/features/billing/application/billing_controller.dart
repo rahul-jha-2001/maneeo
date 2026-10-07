@@ -21,6 +21,7 @@ final class BillingController {
   }
 
   bool requiresQuantity(Product product) {
+    if (product.baseUnit != quantity.BaseUnit.piece) return true;
     if (product.sellingOptions.length != 1) return true;
     final option = product.sellingOptions.single;
     return option.baseUnitsPerInputUnit != 1 || option.pricedBaseQuantity != 1;

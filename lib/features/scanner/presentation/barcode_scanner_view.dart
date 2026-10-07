@@ -17,39 +17,8 @@ class BarcodeScannerView extends StatefulWidget {
 }
 
 class _BarcodeScannerViewState extends State<BarcodeScannerView> {
-  late final MobileScannerController _controller;
   final _gate = ScanGate();
-
-  @override
-  void initState() {
-    super.initState();
-    _controller = MobileScannerController(
-      detectionSpeed: DetectionSpeed.normal,
-      detectionTimeoutMs: 500,
-      formats: const [
-        BarcodeFormat.ean13,
-        BarcodeFormat.ean8,
-        BarcodeFormat.upcA,
-        BarcodeFormat.upcE,
-        BarcodeFormat.code128,
-        BarcodeFormat.code39,
-        BarcodeFormat.code93,
-        BarcodeFormat.codabar,
-        BarcodeFormat.itf14,
-        BarcodeFormat.dataMatrix,
-        BarcodeFormat.qrCode,
-        BarcodeFormat.dataBar,
-        BarcodeFormat.dataBarExpanded,
-        BarcodeFormat.dataBarLimited,
-      ],
-    );
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
+  var _scannerGeneration = 0;
 
   void _handleCapture(BarcodeCapture capture) {
     for (final barcode in capture.barcodes) {
@@ -66,7 +35,7 @@ class _BarcodeScannerViewState extends State<BarcodeScannerView> {
     final scanner = ClipRRect(
       borderRadius: BorderRadius.circular(widget.compact ? 16 : 24),
       child: MobileScanner(
-        controller: _controller,
+        key: ValueKey(_scannerGeneration),
         onDetect: _handleCapture,
         tapToFocus: true,
         placeholderBuilder: (_) => const ColoredBox(
@@ -81,9 +50,9 @@ class _BarcodeScannerViewState extends State<BarcodeScannerView> {
         errorBuilder: (context, error) => _ScannerError(
           permissionDenied:
               error.errorCode == MobileScannerErrorCode.permissionDenied,
-          onRetry: () async {
+          onRetry: () {
             _gate.reset();
-            await _controller.start();
+            setState(() => _scannerGeneration++);
           },
         ),
         overlayBuilder: (context, constraints) => IgnorePointer(

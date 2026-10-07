@@ -35,10 +35,7 @@ class _HomePageState extends State<_HomePage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: Text(_titles[_selectedIndex])),
-      body: IndexedStack(
-        index: _selectedIndex,
-        children: const [InventoryPage(), BillingPage()],
-      ),
+      body: _selectedIndex == 0 ? const InventoryPage() : const BillingPage(),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _selectedIndex,
         onDestinationSelected: (index) {

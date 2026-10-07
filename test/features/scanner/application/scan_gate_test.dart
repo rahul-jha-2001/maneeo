@@ -20,11 +20,11 @@ void main() {
     );
   });
 
-  test('accepts the same value when the debounce window has elapsed', () {
+  test('rejects a continuously visible value until explicitly reset', () {
     final gate = ScanGate(debounceWindow: const Duration(seconds: 1));
 
     expect(gate.accept('123', start), isTrue);
-    expect(gate.accept('123', start.add(const Duration(seconds: 1))), isTrue);
+    expect(gate.accept('123', start.add(const Duration(seconds: 30))), isFalse);
   });
 
   test('accepts a different value immediately', () {

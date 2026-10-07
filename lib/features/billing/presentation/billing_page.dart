@@ -37,6 +37,8 @@ class BillingPage extends ConsumerStatefulWidget {
 class _BillingPageState extends ConsumerState<BillingPage> {
   String? _selectedBillId;
   var _processingScan = false;
+  var _searching = false;
+  var _waitingForNextScan = false;
 
   @override
   Widget build(BuildContext context) {
@@ -99,7 +101,10 @@ class _BillingPageState extends ConsumerState<BillingPage> {
                     DraftBillSwitcher(
                       drafts: drafts,
                       selectedBillId: active.id,
-                      onSelected: (id) => setState(() => _selectedBillId = id),
+                      onSelected: (id) => setState(() {
+                        _selectedBillId = id;
+                        _waitingForNextScan = false;
+                      }),
                     ),
                   ],
                 ),
@@ -118,7 +123,17 @@ class _BillingPageState extends ConsumerState<BillingPage> {
             ],
           ),
           const SizedBox(height: 8),
-          scannerBuilder((value) => _handleScan(active, value)),
+          if (_searching)
+            const SizedBox.shrink()
+          else if (_waitingForNextScan)
+            OutlinedButton.icon(
+              key: const ValueKey('scan-next-item'),
+              onPressed: () => setState(() => _waitingForNextScan = false),
+              icon: const Icon(Icons.qr_code_scanner),
+              label: const Text('Scan next item'),
+            )
+          else
+            scannerBuilder((value) => _handleScan(active, value)),
           const SizedBox(height: 8),
           Expanded(
             child: active.lines.isEmpty
@@ -191,8 +206,17 @@ class _BillingPageState extends ConsumerState<BillingPage> {
   }
 
   Future<void> _createDraft() async {
-    final created = await ref.read(billingControllerProvider).createDraft();
-    if (mounted) setState(() => _selectedBillId = created.id);
+    try {
+      final created = await ref.read(billingControllerProvider).createDraft();
+      if (mounted) setState(() => _selectedBillId = created.id);
+    } on Object catch (error) {
+      if (mounted) {
+        final message = error is AppException
+            ? error.message
+            : error.toString();
+        _showMessage('Could not start bill: $message');
+      }
+    }
   }
 
   Future<void> _handleScan(Bill bill, String barcode) async {
@@ -207,7 +231,10 @@ class _BillingPageState extends ConsumerState<BillingPage> {
         _showMessage('Product not found');
         return;
       }
-      await _addProduct(bill, product);
+      final added = await _addProduct(bill, product);
+      if (added && mounted) {
+        setState(() => _waitingForNextScan = true);
+      }
     } on AppException catch (error) {
       if (mounted) _showMessage(error.message);
     } finally {
@@ -216,32 +243,38 @@ class _BillingPageState extends ConsumerState<BillingPage> {
   }
 
   Future<void> _searchForProduct(Bill bill) async {
-    final product = await showModalBottomSheet<Product>(
-      context: context,
-      isScrollControlled: true,
-      builder: (_) => const _ProductSearchSheet(),
-    );
-    if (product != null && mounted) await _addProduct(bill, product);
+    setState(() => _searching = true);
+    try {
+      final product = await showModalBottomSheet<Product>(
+        context: context,
+        isScrollControlled: true,
+        builder: (_) => const _ProductSearchSheet(),
+      );
+      if (product != null && mounted) await _addProduct(bill, product);
+    } finally {
+      if (mounted) setState(() => _searching = false);
+    }
   }
 
-  Future<void> _addProduct(Bill bill, Product product) async {
+  Future<bool> _addProduct(Bill bill, Product product) async {
     final controller = ref.read(billingControllerProvider);
     if (!controller.requiresQuantity(product)) {
       await controller.addWholeProduct(billId: bill.id, product: product);
-      return;
+      return true;
     }
     final selection = await showQuantitySheet(
       context: context,
       product: product,
       validate: controller.parseBaseQuantity,
     );
-    if (selection == null) return;
+    if (selection == null) return false;
     await controller.addProduct(
       billId: bill.id,
       product: product,
       sellingOption: selection.sellingOption,
       quantityInput: selection.quantityInput,
     );
+    return true;
   }
 
   Future<void> _removeLine(String lineId) async {
@@ -256,7 +289,10 @@ class _BillingPageState extends ConsumerState<BillingPage> {
     try {
       await ref.read(billingControllerProvider).completeBill(bill.id);
       if (!mounted) return;
-      _selectedBillId = null;
+      setState(() {
+        _selectedBillId = null;
+        _waitingForNextScan = false;
+      });
       _showMessage('Bill #${bill.number} completed');
       final remaining = await ref
           .read(billingRepositoryProvider)
@@ -272,7 +308,10 @@ class _BillingPageState extends ConsumerState<BillingPage> {
     try {
       await ref.read(billingControllerProvider).cancelDraft(bill.id);
       if (!mounted) return;
-      _selectedBillId = null;
+      setState(() {
+        _selectedBillId = null;
+        _waitingForNextScan = false;
+      });
       _showMessage('Bill #${bill.number} cancelled');
       final remaining = await ref
           .read(billingRepositoryProvider)

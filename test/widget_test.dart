@@ -33,11 +33,18 @@ void main() {
     expect(find.text('Inventory'), findsWidgets);
     expect(find.text('Billing'), findsOneWidget);
     expect(find.byType(NavigationDestination), findsNWidgets(2));
+    expect(find.byType(BillingPage), findsNothing);
 
     await tester.tap(find.text('Billing'));
     await tester.pumpAndSettle();
 
     expect(find.text('No active bills'), findsOneWidget);
+    expect(find.byType(BillingPage), findsOneWidget);
+
+    await tester.tap(find.text('Inventory').last);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(BillingPage), findsNothing);
   });
 }
 

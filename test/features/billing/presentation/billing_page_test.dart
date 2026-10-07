@@ -67,12 +67,71 @@ void main() {
     expect(find.text('Soap'), findsOneWidget);
     expect(find.text('₹10.00'), findsWidgets);
     expect((await bills.getById(draft.id))!.lines.single.baseQuantity, 1);
+    expect(find.byKey(emitBillingScanKey), findsNothing);
+    expect(find.byKey(const ValueKey('scan-next-item')), findsOneWidget);
 
+    await tester.tap(find.byKey(const ValueKey('scan-next-item')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(emitBillingScanTwiceKey));
     await tester.pumpAndSettle();
 
     expect((await bills.getById(draft.id))!.lines.single.baseQuantity, 2);
     expect(soap.stockBaseQuantity, 10);
+  });
+
+  billingTestWidgets('pauses scanner callbacks while product search is open', (
+    tester,
+  ) async {
+    await products.createProduct(pieceDraft(stock: 10));
+    await bills.createDraft();
+    await tester.pumpBilling(products, bills);
+
+    await tester.tap(find.byKey(searchBillingProductKey));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(emitBillingScanKey), findsNothing);
+    expect(find.byKey(billingProductSearchInputKey), findsOneWidget);
+  });
+
+  billingTestWidgets('asks quantity for a single-option gram product', (
+    tester,
+  ) async {
+    await products.createProduct(
+      ProductDraft(
+        barcode: 'spice-code',
+        name: 'Spice',
+        costPricePaise: 1,
+        defaultSellingPricePaise: 2,
+        baseUnit: BaseUnit.gram,
+        openingStockBaseQuantity: 100,
+        sellingOptions: const [
+          SellingOptionDraft(
+            label: 'gram',
+            baseUnitsPerInputUnit: 1,
+            pricePaise: 2,
+            pricedBaseQuantity: 1,
+          ),
+        ],
+      ),
+    );
+    await bills.createDraft();
+    await tester.pumpBilling(products, bills, scanValue: 'spice-code');
+
+    await tester.tap(find.byKey(emitBillingScanKey));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(quantityInputKey), findsOneWidget);
+  });
+
+  testWidgets('shows a recoverable message when draft creation fails', (
+    tester,
+  ) async {
+    await tester.pumpBilling(products, _FailingCreateBillingRepository());
+
+    await tester.tap(find.byKey(createDraftButtonKey));
+    await tester.pump();
+
+    expect(find.textContaining('Could not start bill'), findsOneWidget);
   });
 
   billingTestWidgets(
@@ -267,6 +326,29 @@ extension on WidgetTester {
 
 const emitBillingScanKey = ValueKey('emit-billing-scan');
 const emitBillingScanTwiceKey = ValueKey('emit-billing-scan-twice');
+
+final class _FailingCreateBillingRepository implements BillingRepository {
+  @override
+  Stream<List<Bill>> watchDrafts() => Stream.value(const []);
+
+  @override
+  Future<Bill> createDraft() => throw StateError('database unavailable');
+
+  @override
+  Future<Bill?> getById(String id) async => null;
+
+  @override
+  Future<Bill> addLine(AddBillLine input) => throw UnsupportedError('unused');
+
+  @override
+  Future<Bill> cancelDraft(String billId) => throw UnsupportedError('unused');
+
+  @override
+  Future<Bill> completeBill(String billId) => throw UnsupportedError('unused');
+
+  @override
+  Future<Bill> removeLine(String lineId) => throw UnsupportedError('unused');
+}
 
 ProductDraft pieceDraft({
   String name = 'Soap',

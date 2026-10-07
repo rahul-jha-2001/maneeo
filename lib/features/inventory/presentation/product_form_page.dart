@@ -4,6 +4,7 @@ import 'package:unknown/core/errors/app_exception.dart';
 import 'package:unknown/core/models/quantity.dart';
 import 'package:unknown/core/providers/repository_providers.dart';
 import 'package:unknown/features/inventory/application/inventory_controller.dart';
+import 'package:unknown/features/inventory/domain/product.dart';
 
 const productNameKey = ValueKey('product-name');
 const productBarcodeKey = ValueKey('product-barcode');
@@ -15,9 +16,10 @@ const pickProductPhotoKey = ValueKey('pick-product-photo');
 const saveProductKey = ValueKey('save-product');
 
 class ProductFormPage extends ConsumerStatefulWidget {
-  const ProductFormPage({this.initialBarcode, super.key});
+  const ProductFormPage({this.initialBarcode, this.product, super.key});
 
   final String? initialBarcode;
+  final Product? product;
 
   @override
   ConsumerState<ProductFormPage> createState() => _ProductFormPageState();
@@ -41,7 +43,36 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
   @override
   void initState() {
     super.initState();
-    _barcode = TextEditingController(text: widget.initialBarcode);
+    final product = widget.product;
+    if (product != null) {
+      _name.text = product.name;
+      _barcode = TextEditingController(
+        text: product.barcode ?? widget.initialBarcode,
+      );
+      _category.text = product.category ?? '';
+      _costPrice.text = _formatPaise(product.costPricePaise);
+      _sellingPrice.text = _formatPaise(product.defaultSellingPricePaise);
+      _openingStock.text = product.stockBaseQuantity.toString();
+      _lowStock.text = product.lowStockThresholdBaseQuantity?.toString() ?? '';
+      _baseUnit = product.baseUnit;
+      _selectedImagePath = product.imagePath;
+      if (product.sellingOptions.isNotEmpty) {
+        _options
+          ..clear()
+          ..addAll(
+            product.sellingOptions.map(
+              (option) => _OptionControllers(
+                label: option.label,
+                conversion: option.baseUnitsPerInputUnit.toString(),
+                pricedQuantity: option.pricedBaseQuantity.toString(),
+                price: _formatPaise(option.pricePaise),
+              ),
+            ),
+          );
+      }
+    } else {
+      _barcode = TextEditingController(text: widget.initialBarcode);
+    }
   }
 
   @override
@@ -60,9 +91,19 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
   }
 
   Future<void> _pickPhoto() async {
-    final selected = await ref.read(productPhotoPickerProvider)();
-    if (selected != null && mounted) {
-      setState(() => _selectedImagePath = selected);
+    try {
+      final selected = await ref.read(productPhotoPickerProvider)();
+      if (selected != null && mounted) {
+        setState(() => _selectedImagePath = selected);
+      }
+    } on Object catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(content: Text('Could not select photo: $error')),
+          );
+      }
     }
   }
 
@@ -73,32 +114,35 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
       _error = null;
     });
     try {
-      await ref
-          .read(inventoryControllerProvider)
-          .createProduct(
-            ProductFormInput(
-              name: _name.text,
-              barcode: _barcode.text,
-              category: _category.text,
-              costPrice: _costPrice.text,
-              defaultSellingPrice: _sellingPrice.text,
-              baseUnit: _baseUnit,
-              openingStock: _openingStock.text,
-              lowStockThreshold: _lowStock.text,
-              selectedImagePath: _selectedImagePath,
-              sellingOptions: [
-                for (var index = 0; index < _options.length; index++)
-                  SellingOptionInput(
-                    label: _options[index].label.text,
-                    baseUnitsPerInputUnit: _options[index].conversion.text,
-                    price: index == 0
-                        ? _sellingPrice.text
-                        : _options[index].price.text,
-                    pricedBaseQuantity: _options[index].pricedQuantity.text,
-                  ),
-              ],
+      final input = ProductFormInput(
+        name: _name.text,
+        barcode: _barcode.text,
+        category: _category.text,
+        costPrice: _costPrice.text,
+        defaultSellingPrice: _sellingPrice.text,
+        baseUnit: _baseUnit,
+        openingStock: _openingStock.text,
+        lowStockThreshold: _lowStock.text,
+        selectedImagePath: _selectedImagePath,
+        sellingOptions: [
+          for (var index = 0; index < _options.length; index++)
+            SellingOptionInput(
+              label: _options[index].label.text,
+              baseUnitsPerInputUnit: _options[index].conversion.text,
+              price: index == 0
+                  ? _sellingPrice.text
+                  : _options[index].price.text,
+              pricedBaseQuantity: _options[index].pricedQuantity.text,
             ),
-          );
+        ],
+      );
+      if (widget.product case final existing?) {
+        await ref
+            .read(inventoryControllerProvider)
+            .updateProduct(existing: existing, input: input);
+      } else {
+        await ref.read(inventoryControllerProvider).createProduct(input);
+      }
       if (mounted && Navigator.of(context).canPop()) {
         Navigator.of(context).pop();
       }
@@ -114,7 +158,9 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Add product')),
+      appBar: AppBar(
+        title: Text(widget.product == null ? 'Add product' : 'Edit product'),
+      ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
         child: Form(
@@ -222,18 +268,19 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
                   });
                 },
               ),
-              const SizedBox(height: 12),
-              TextFormField(
-                key: productOpeningStockKey,
-                controller: _openingStock,
-                keyboardType: TextInputType.number,
-                decoration: const InputDecoration(
-                  labelText: 'Opening stock in base units',
-                  border: OutlineInputBorder(),
+              if (widget.product == null) ...[
+                TextFormField(
+                  key: productOpeningStockKey,
+                  controller: _openingStock,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(
+                    labelText: 'Opening stock in base units',
+                    border: OutlineInputBorder(),
+                  ),
+                  validator: _wholeNumberValidator,
                 ),
-                validator: _wholeNumberValidator,
-              ),
-              const SizedBox(height: 12),
+                const SizedBox(height: 12),
+              ],
               TextFormField(
                 controller: _lowStock,
                 keyboardType: TextInputType.number,
@@ -416,6 +463,13 @@ String? _wholeNumberValidator(String? value) {
 String? _positiveWholeNumberValidator(String? value) {
   final parsed = int.tryParse(value?.trim() ?? '');
   return parsed == null || parsed <= 0 ? 'Enter a positive whole number' : null;
+}
+
+String _formatPaise(int paise) {
+  if (paise % 100 == 0) {
+    return (paise ~/ 100).toString();
+  }
+  return (paise / 100).toStringAsFixed(2);
 }
 
 String _unitLabel(BaseUnit unit) {
