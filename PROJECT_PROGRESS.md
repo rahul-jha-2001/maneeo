@@ -150,24 +150,33 @@ All features are covered by automated unit and widget tests:
    - Shared configuration with Pydantic Settings, async SQLAlchemy engine, and Alembic migrations.
    - Observability middleware (`X-Request-ID`) and health probes (`/health/live`, `/health/ready`).
    - Exact integer paise pricing arithmetic (`price_for_base_quantity`) parity-tested with Flutter mobile calculations.
+   - Production-safe environment guards preventing wildcard CORS and requiring `FIREBASE_PROJECT_ID` in production.
 
-2. **Multi-Tenant Identity & Device Sessions (Milestone 1)**:
-   - Normalized E.164 phone number authentication with Argon2id password hashing.
-   - Short-lived JWT access tokens (15m) and cryptographically secure rotating refresh tokens (30d).
-   - Replay attack detection revoking session families upon reuse of invalidated refresh tokens.
-   - Multi-tenant isolation enforced via `X-Store-ID` header and tenant membership resolution on every store endpoint.
+2. **Firebase Phone Identity & Scoped Membership (Milestone 1)**:
+   - Migrated identity from local password/device-session tables to Firebase Phone Authentication Bearer tokens.
+   - Pluggable `FirebaseTokenVerifier` protocol with production `AdminSdkTokenVerifier` and local deterministic `FakeFirebaseTokenVerifier` (`fake-token:<uid>:<phone>`).
+   - Account bootstrap endpoint `POST /api/v1/auth/bootstrap` creating users, default stores, and `owner` memberships.
+   - Endpoint `GET /api/v1/auth/me` returning active profile and store memberships.
+   - Dynamic phone number synchronization with conflict detection (409 `phone_number_conflict`).
+   - Multi-tenant isolation enforced via `X-Store-ID` header (400 `invalid_store_context` if missing/malformed, 404 `store_not_found` if store does not exist or user lacks membership).
 
-3. **Catalog & Inventory Ledger (Milestone 2)**:
+3. **Universal Mutation Safety & Idempotency Engine**:
+   - Mandatory `Idempotency-Key` (UUID) across all mutating HTTP endpoints (400 `idempotency_key_required` / `invalid_idempotency_key`).
+   - Scoped idempotency engine (`ScopedIdempotency`) with canonical request hashing:
+     - `firebase_user` scope for pre-membership bootstrap operations.
+     - `store_user` (`{store_id}:{user_id}`) scope for tenant mutations.
+   - Mandatory `If-Match` version precondition headers on resource updates (428 `precondition_required`, 400 `invalid_if_match`, 409 `version_conflict`).
+
+4. **Catalog & Inventory Ledger (Milestone 2)**:
    - Store-scoped unique barcodes with support for multiple selling options per product.
    - Optimistic concurrency control via `If-Match: "{version}"` ETags on product updates.
    - Immutable inventory ledger (`opening`, `addition`, `correction`, `sale`, `import`) with row-level locking (`SELECT ... FOR UPDATE`).
    - Balance cached in `products.stock_base_quantity` transactionally maintained in PostgreSQL.
-   - Idempotency key conflict detection and response replaying.
 
-4. **Billing & Atomic Checkout (Milestone 3)**:
+5. **Billing & Atomic Checkout (Milestone 3)**:
    - Server-allocated store-scoped sequential bill numbers.
-   - Complete draft bill lifecycle: adding lines, updating quantities (decrementing to 0 removes line), draft cancellation.
-   - Historical line snapshots: product name and selling option unit price frozen at addition time, preserving historical fidelity against catalog edits.
+   - Complete draft bill lifecycle: adding lines, updating quantities, draft cancellation.
+   - Historical line snapshots: product name and selling option unit price frozen at addition time.
    - Atomic checkout service:
      - Locks bill row with `SELECT ... FOR UPDATE`.
      - Locks product rows in **ascending UUID order** to guarantee deadlock freedom.
@@ -175,15 +184,15 @@ All features are covered by automated unit and widget tests:
      - Appends sale ledger entries, decrements cached stock balances, and marks bill completed.
    - Concurrency tests verifying parallel competing checkouts cannot oversell and multiple product checkouts cannot deadlock.
 
-5. **One-Time Mobile Drift Snapshot Ingestion (Milestone 4)**:
-   - Atomic ingestion endpoint `POST /api/v1/imports/mobile-snapshot` accepting exported Drift tables.
-   - Validates that target store is completely empty before ingestion; rejects populated stores with 409 `store_not_empty`.
+6. **One-Time Mobile Drift Snapshot Ingestion (Milestone 4)**:
+   - Atomic ingestion endpoint `POST /api/v1/imports/mobile-snapshot` with scoped idempotency.
+   - Validates target store emptiness (409 `store_not_empty` on populated stores).
    - Recomputes and validates entire payload: products, options, stock ledger deltas, bills, and bill line totals.
    - Inserts all entities retaining original mobile client UUIDs in a single ACID transaction.
-   - Idempotent replay with same `import_id`.
 
 ### Test & Code Health Verification
 
-- **Automated Tests**: **18 passing tests** in Pytest covering health, identity, tenant isolation, catalog, inventory ledger, billing draft lifecycle, snapshots, concurrent overselling prevention, deadlock-free checkout, and mobile snapshot import.
-- **Linter & Formatter**: Clean execution with Ruff (`ruff check --fix .` and `ruff format .`).
-- **Static Typing**: Clean execution with Mypy (`mypy src`, 0 type errors across 35 source files).
+- **Automated Tests**: **25 passing tests** across 10 test suites covering Firebase identity, bootstrap, phone sync, tenant isolation, preconditions (428), idempotency keys, config safety, catalog, inventory ledger, billing lifecycle, concurrency deadlock freedom, overselling prevention, and mobile snapshot import.
+- **Linter & Formatter**: Clean execution with Ruff (`ruff check src tests` and `ruff format src tests`).
+- **Static Typing**: Clean execution with Mypy (`mypy src`, 0 type errors across 38 source files).
+- **Reproducible Runner**: Added `backend/scripts/run_tests.sh` to execute the full quality pipeline in isolated environment.
