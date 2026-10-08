@@ -19,7 +19,8 @@ from src.shared.errors import (
     ValidationException,
     VersionConflictException,
 )
-from src.shared.idempotency import ScopedIdempotency, canonical_hash
+from src.shared.idempotency import ScopedIdempotency
+from src.shared.request_hash import canonical_request_hash
 from src.stores.dependencies import TenantContext
 
 
@@ -62,8 +63,11 @@ class CatalogService:
         request: ProductCreateRequest,
         idempotency_key: uuid.UUID,
     ) -> ProductResponse:
-        request_hash = canonical_hash(request.model_dump())
-        cached = await ScopedIdempotency.check(
+        request_hash = canonical_request_hash(
+            path_params={},
+            body=request.model_dump(mode="json"),
+        )
+        claim = await ScopedIdempotency.claim(
             db=db,
             scope_type="store_user",
             scope_id=f"{tenant.store_id}:{tenant.user_id}",
@@ -71,9 +75,12 @@ class CatalogService:
             route_template="/api/v1/products",
             idempotency_key=idempotency_key,
             request_hash=request_hash,
+            user_id=tenant.user_id,
+            store_id=tenant.store_id,
         )
-        if cached:
-            return ProductResponse.model_validate_json(cached)
+        if not claim.is_owner:
+            assert claim.response_body is not None
+            return ProductResponse.model_validate_json(claim.response_body)
 
         cleaned_barcode = (
             request.barcode.strip() if request.barcode and request.barcode.strip() else None
@@ -143,18 +150,11 @@ class CatalogService:
         assert loaded is not None
         resp = _to_product_response(loaded)
 
-        ScopedIdempotency.record(
+        await ScopedIdempotency.complete(
             db=db,
-            scope_type="store_user",
-            scope_id=f"{tenant.store_id}:{tenant.user_id}",
-            http_method="POST",
-            route_template="/api/v1/products",
-            idempotency_key=idempotency_key,
-            request_hash=request_hash,
+            claim=claim,
             response_code=201,
             response_body=resp.model_dump_json(),
-            user_id=tenant.user_id,
-            store_id=tenant.store_id,
         )
         await db.commit()
         return resp
@@ -222,8 +222,12 @@ class CatalogService:
         expected_version: int,
         idempotency_key: uuid.UUID,
     ) -> ProductResponse:
-        request_hash = canonical_hash(request.model_dump())
-        cached = await ScopedIdempotency.check(
+        request_hash = canonical_request_hash(
+            path_params={"product_id": product_id},
+            body=request.model_dump(mode="json"),
+            preconditions={"if_match": expected_version},
+        )
+        claim = await ScopedIdempotency.claim(
             db=db,
             scope_type="store_user",
             scope_id=f"{tenant.store_id}:{tenant.user_id}",
@@ -231,9 +235,12 @@ class CatalogService:
             route_template="/api/v1/products/{id}",
             idempotency_key=idempotency_key,
             request_hash=request_hash,
+            user_id=tenant.user_id,
+            store_id=tenant.store_id,
         )
-        if cached:
-            return ProductResponse.model_validate_json(cached)
+        if not claim.is_owner:
+            assert claim.response_body is not None
+            return ProductResponse.model_validate_json(claim.response_body)
 
         product = await db.scalar(
             select(Product)
@@ -321,18 +328,11 @@ class CatalogService:
         assert loaded is not None
         resp = _to_product_response(loaded)
 
-        ScopedIdempotency.record(
+        await ScopedIdempotency.complete(
             db=db,
-            scope_type="store_user",
-            scope_id=f"{tenant.store_id}:{tenant.user_id}",
-            http_method="PATCH",
-            route_template="/api/v1/products/{id}",
-            idempotency_key=idempotency_key,
-            request_hash=request_hash,
+            claim=claim,
             response_code=200,
             response_body=resp.model_dump_json(),
-            user_id=tenant.user_id,
-            store_id=tenant.store_id,
         )
         await db.commit()
         return resp

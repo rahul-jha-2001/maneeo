@@ -17,9 +17,10 @@ from src.shared.errors import (
     ConflictException,
     ValidationException,
 )
-from src.shared.idempotency import ScopedIdempotency, canonical_hash
+from src.shared.idempotency import ScopedIdempotency
 from src.shared.models import utc_now
 from src.shared.money import price_for_base_quantity
+from src.shared.request_hash import canonical_request_hash
 from src.stores.dependencies import TenantContext
 
 
@@ -31,9 +32,12 @@ class ImportService:
         request: MobileSnapshotImportRequest,
         idempotency_key: uuid.UUID,
     ) -> MobileSnapshotImportResponse:
-        request_hash = canonical_hash(str(request.import_id))
+        request_hash = canonical_request_hash(
+            path_params={},
+            body=request.model_dump(mode="json"),
+        )
 
-        cached = await ScopedIdempotency.check(
+        claim = await ScopedIdempotency.claim(
             db=db,
             scope_type="store_user",
             scope_id=f"{tenant.store_id}:{tenant.user_id}",
@@ -41,9 +45,12 @@ class ImportService:
             route_template="/api/v1/imports/mobile-snapshot",
             idempotency_key=idempotency_key,
             request_hash=request_hash,
+            user_id=tenant.user_id,
+            store_id=tenant.store_id,
         )
-        if cached:
-            return MobileSnapshotImportResponse.model_validate_json(cached)
+        if not claim.is_owner:
+            assert claim.response_body is not None
+            return MobileSnapshotImportResponse.model_validate_json(claim.response_body)
 
         # 2. Check store is completely empty
         prod_count = await db.scalar(
@@ -245,18 +252,11 @@ class ImportService:
             imported_at=now,
         )
 
-        ScopedIdempotency.record(
+        await ScopedIdempotency.complete(
             db=db,
-            scope_type="store_user",
-            scope_id=f"{tenant.store_id}:{tenant.user_id}",
-            http_method="POST",
-            route_template="/api/v1/imports/mobile-snapshot",
-            idempotency_key=idempotency_key,
-            request_hash=request_hash,
+            claim=claim,
             response_code=200,
             response_body=response.model_dump_json(),
-            user_id=tenant.user_id,
-            store_id=tenant.store_id,
         )
 
         await db.commit()

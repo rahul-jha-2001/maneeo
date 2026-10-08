@@ -14,7 +14,8 @@ from src.shared.errors import (
     NotFoundException,
     ValidationException,
 )
-from src.shared.idempotency import ScopedIdempotency, canonical_hash
+from src.shared.idempotency import ScopedIdempotency
+from src.shared.request_hash import canonical_request_hash
 from src.stores.dependencies import TenantContext
 
 
@@ -27,12 +28,12 @@ class InventoryService:
         request: StockAdjustmentRequest,
         idempotency_key: uuid.UUID,
     ) -> StockAdjustmentResponse:
-        request_hash = canonical_hash(
-            {"delta": request.delta_base_quantity, "type": request.type, "reason": request.reason}
+        request_hash = canonical_request_hash(
+            path_params={"product_id": product_id},
+            body=request.model_dump(mode="json"),
         )
 
-        # Check scoped idempotency
-        cached_body = await ScopedIdempotency.check(
+        claim = await ScopedIdempotency.claim(
             db=db,
             scope_type="store_user",
             scope_id=f"{tenant.store_id}:{tenant.user_id}",
@@ -40,9 +41,12 @@ class InventoryService:
             route_template="/api/v1/products/{id}/stock-adjustments",
             idempotency_key=idempotency_key,
             request_hash=request_hash,
+            user_id=tenant.user_id,
+            store_id=tenant.store_id,
         )
-        if cached_body is not None:
-            return StockAdjustmentResponse.model_validate_json(cached_body)
+        if not claim.is_owner:
+            assert claim.response_body is not None
+            return StockAdjustmentResponse.model_validate_json(claim.response_body)
 
         # Lock product row
         product = await db.scalar(
@@ -91,18 +95,11 @@ class InventoryService:
             ),
         )
 
-        ScopedIdempotency.record(
+        await ScopedIdempotency.complete(
             db=db,
-            scope_type="store_user",
-            scope_id=f"{tenant.store_id}:{tenant.user_id}",
-            http_method="POST",
-            route_template="/api/v1/products/{id}/stock-adjustments",
-            idempotency_key=idempotency_key,
-            request_hash=request_hash,
+            claim=claim,
             response_code=200,
             response_body=response.model_dump_json(),
-            user_id=tenant.user_id,
-            store_id=tenant.store_id,
         )
 
         await db.commit()
