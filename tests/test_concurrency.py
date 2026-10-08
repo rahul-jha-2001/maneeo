@@ -246,3 +246,69 @@ async def test_concurrent_checkout_deadlock_prevention() -> None:
         assert resp2.status_code == 200
         assert resp1.json()["status"] == "completed"
         assert resp2.json()["status"] == "completed"
+
+
+@pytest.mark.asyncio
+async def test_concurrent_bootstrap_same_uid_different_keys_serializes_cleanly() -> None:
+    uid = f"concurrent-user-{uuid.uuid4().hex[:8]}"
+    phone = f"+9198{uuid.uuid4().int % 100000000:08d}"
+    store_name = "Serialized Bootstrap Mart"
+
+    async def do_bootstrap(key: uuid.UUID):
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as c:
+            return await c.post(
+                "/api/v1/auth/bootstrap",
+                headers={
+                    "Authorization": f"Bearer fake-token:{uid}:{phone}",
+                    "Idempotency-Key": str(key),
+                },
+                json={"store_name": store_name},
+            )
+
+    k1, k2 = uuid.uuid4(), uuid.uuid4()
+    r1, r2 = await asyncio.gather(do_bootstrap(k1), do_bootstrap(k2))
+
+    assert r1.status_code == 200
+    assert r2.status_code == 200
+
+    u1 = r1.json()["user"]
+    u2 = r2.json()["user"]
+    assert u1["id"] == u2["id"]
+    assert u1["firebase_uid"] == uid
+
+    assert len(r1.json()["stores"]) == 1
+    assert len(r2.json()["stores"]) == 1
+    assert r1.json()["stores"][0]["store_id"] == r2.json()["stores"][0]["store_id"]
+
+    new_user_flags = sorted([r1.json()["is_new_user"], r2.json()["is_new_user"]])
+    assert new_user_flags == [False, True]
+
+
+@pytest.mark.asyncio
+async def test_concurrent_bootstrap_different_uids_same_phone_yields_conflict() -> None:
+    uid_a = f"concurrent-a-{uuid.uuid4().hex[:8]}"
+    uid_b = f"concurrent-b-{uuid.uuid4().hex[:8]}"
+    same_phone = f"+9198{uuid.uuid4().int % 100000000:08d}"
+
+    async def do_bootstrap(uid: str, store_name: str):
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as c:
+            return await c.post(
+                "/api/v1/auth/bootstrap",
+                headers={
+                    "Authorization": f"Bearer fake-token:{uid}:{same_phone}",
+                    "Idempotency-Key": str(uuid.uuid4()),
+                },
+                json={"store_name": store_name},
+            )
+
+    r1, r2 = await asyncio.gather(
+        do_bootstrap(uid_a, "Store A"),
+        do_bootstrap(uid_b, "Store B"),
+    )
+
+    statuses = sorted([r1.status_code, r2.status_code])
+    assert statuses == [200, 409], f"Unexpected statuses: {r1.status_code}, {r2.status_code}"
+
+    failed = r1 if r1.status_code == 409 else r2
+    assert failed.json()["error"]["code"] == "phone_number_conflict"
+

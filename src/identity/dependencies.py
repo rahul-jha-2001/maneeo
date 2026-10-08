@@ -3,6 +3,7 @@ from dataclasses import dataclass
 
 from fastapi import Depends, Header
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.identity.firebase import (
@@ -18,6 +19,7 @@ from src.shared.errors import (
     PhoneNumberConflictException,
     UserDisabledException,
 )
+from src.shared.transaction_locks import acquire_text_advisory_locks
 
 
 @dataclass(frozen=True)
@@ -60,6 +62,8 @@ async def get_current_user(
 
     # Synchronize phone number if changed in Firebase
     if user.phone_number != token_data.phone_number:
+        if token_data.phone_number:
+            await acquire_text_advisory_locks(db, [f"user:phone:{token_data.phone_number}"])
         conflict = await db.scalar(
             select(User.id).where(
                 User.phone_number == token_data.phone_number,
@@ -69,7 +73,11 @@ async def get_current_user(
         if conflict:
             raise PhoneNumberConflictException()
         user.phone_number = token_data.phone_number
-        await db.commit()
+        try:
+            await db.commit()
+        except IntegrityError:
+            await db.rollback()
+            raise PhoneNumberConflictException()
 
     return AuthenticatedUser(
         id=user.id,

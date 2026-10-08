@@ -101,15 +101,22 @@ class ScopedIdempotency:
         claim: IdempotencyClaim,
         response_code: int,
         response_body: str,
+        user_id: uuid.UUID | None = None,
+        store_id: uuid.UUID | None = None,
     ) -> None:
+        values: dict[str, Any] = {
+            "status": "completed",
+            "response_code": response_code,
+            "response_body": response_body,
+        }
+        if user_id is not None:
+            values["user_id"] = user_id
+        if store_id is not None:
+            values["store_id"] = store_id
         await db.execute(
             update(IdempotencyRecord)
             .where(IdempotencyRecord.id == claim.record_id)
-            .values(
-                status="completed",
-                response_code=response_code,
-                response_body=response_body,
-            )
+            .values(**values)
         )
 
     @staticmethod

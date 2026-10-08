@@ -1,6 +1,7 @@
 import uuid
 
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.identity.dependencies import AuthenticatedUser
@@ -18,7 +19,9 @@ from src.shared.errors import (
     PhoneNumberConflictException,
     ValidationException,
 )
-from src.shared.idempotency import ScopedIdempotency, canonical_hash
+from src.shared.idempotency import ScopedIdempotency
+from src.shared.request_hash import canonical_request_hash
+from src.shared.transaction_locks import acquire_text_advisory_locks
 from src.stores.models import Store, StoreMembership
 
 
@@ -31,10 +34,12 @@ class IdentityService:
         idempotency_key: uuid.UUID,
     ) -> BootstrapResponse:
         normalized_name = request.store_name.strip() if request.store_name else None
-        request_hash = canonical_hash({"store_name": normalized_name})
+        request_hash = canonical_request_hash(
+            path_params={},
+            body=request.model_dump(mode="json"),
+        )
 
-        # Check scoped idempotency
-        cached_body = await ScopedIdempotency.check(
+        claim = await ScopedIdempotency.claim(
             db=db,
             scope_type="firebase_user",
             scope_id=token_data.uid,
@@ -43,8 +48,15 @@ class IdentityService:
             idempotency_key=idempotency_key,
             request_hash=request_hash,
         )
-        if cached_body is not None:
-            return BootstrapResponse.model_validate_json(cached_body)
+        if not claim.is_owner:
+            assert claim.response_body is not None
+            return BootstrapResponse.model_validate_json(claim.response_body)
+
+        # Acquire transactional advisory locks to serialize bootstrap by UID and phone
+        lock_keys = [f"user:firebase_uid:{token_data.uid}"]
+        if token_data.phone_number:
+            lock_keys.append(f"user:phone:{token_data.phone_number}")
+        await acquire_text_advisory_locks(db, lock_keys)
 
         # Check if user already exists
         user = await db.scalar(
@@ -92,19 +104,18 @@ class IdentityService:
                 is_new_user=False,
             )
 
-            ScopedIdempotency.record(
+            await ScopedIdempotency.complete(
                 db=db,
-                scope_type="firebase_user",
-                scope_id=token_data.uid,
-                http_method="POST",
-                route_template="/api/v1/auth/bootstrap",
-                idempotency_key=idempotency_key,
-                request_hash=request_hash,
+                claim=claim,
                 response_code=200,
                 response_body=resp.model_dump_json(),
                 user_id=user.id,
             )
-            await db.commit()
+            try:
+                await db.commit()
+            except IntegrityError:
+                await db.rollback()
+                raise PhoneNumberConflictException()
             return resp
 
         # New user flow
@@ -156,20 +167,19 @@ class IdentityService:
             is_new_user=True,
         )
 
-        ScopedIdempotency.record(
+        await ScopedIdempotency.complete(
             db=db,
-            scope_type="firebase_user",
-            scope_id=token_data.uid,
-            http_method="POST",
-            route_template="/api/v1/auth/bootstrap",
-            idempotency_key=idempotency_key,
-            request_hash=request_hash,
+            claim=claim,
             response_code=200,
             response_body=resp.model_dump_json(),
             user_id=new_user.id,
             store_id=new_store.id,
         )
-        await db.commit()
+        try:
+            await db.commit()
+        except IntegrityError:
+            await db.rollback()
+            raise PhoneNumberConflictException()
         return resp
 
     @staticmethod
