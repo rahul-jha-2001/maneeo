@@ -1,5 +1,10 @@
 # Backend Foundation Design
 
+> [!WARNING]
+> **SUPERSEDED SPECIFICATION**
+> This design document has been superseded by [Firebase Backend Foundation Design](2026-10-07-backend-foundation-firebase-design.md).
+> All authentication and session flows use Firebase Phone Auth ID tokens, and idempotency is enforced with atomic claim-and-wait locking. Do not implement the custom phone/password or JWT refresh mechanics described in this document.
+
 ## Purpose
 
 Introduce a Python backend that becomes the authoritative source of truth for store data while preserving the behavior already proven by the Flutter MVP. The first backend release supports an owner using multiple authenticated phones for one store, with a schema that can later support multiple stores, staff roles, payments, reporting, AI product matching, and WhatsApp ordering.

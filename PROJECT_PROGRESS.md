@@ -138,61 +138,44 @@ All features are covered by automated unit and widget tests:
 
 ## 8. Backend Foundation Service (Python 3.13 / FastAPI / PostgreSQL 17)
 
-> **Generated**: October 7, 2026  
+> **Updated**: October 8, 2026  
 > **Repository**: `backend` (Standalone backend service)  
-> **Stack**: Python 3.13.3, FastAPI, SQLAlchemy 2 Async, Alembic, PostgreSQL 17 (Docker host port 5434), Pydantic 2, Pwdlib (Argon2id), PyJWT
+> **Stack**: Python 3.13.3, FastAPI, SQLAlchemy 2 Async, Alembic, PostgreSQL 17 (Docker host port 5434), Pydantic 2, Firebase Admin SDK
 
-### Implemented Architecture & Capabilities
+### Implemented Architecture & Remediations
 
-1. **Scaffolding & Infrastructure (Milestone 1)**:
-   - Python 3.13 isolated virtual environment managed via `uv`.
-   - PostgreSQL 17 containerized on port 5434 (`retail-backend-db`).
-   - Shared configuration with Pydantic Settings, async SQLAlchemy engine, and Alembic migrations.
-   - Observability middleware (`X-Request-ID`) and health probes (`/health/live`, `/health/ready`).
+1. **Production-Grade Firebase Authentication**:
+   - Production `AdminSdkTokenVerifier` active by default; tests use explicit pytest dependency overrides.
+   - Provider exceptions sanitized to protect internal error details; provider reachability errors cleanly mapped to 503 `identity_provider_unavailable`.
+   - Opt-in Firebase Auth emulator smoke test (`tests/smoke/test_firebase_emulator.py`) and launcher (`scripts/run_firebase_emulator_smoke.sh`).
+
+2. **Safe Database Migration Mechanics**:
+   - Migration `917d80b304a7` contains an explicit pre-check `DO` block refusing populated legacy password/session databases with an actionable error.
+   - Truncates removed; downgrade explicitly raises `RuntimeError` preventing silent data loss.
+
+3. **Atomic Claim-and-Wait Idempotency Engine**:
+   - `IdempotencyClaim` backed by PostgreSQL `INSERT ... ON CONFLICT DO NOTHING RETURNING id`.
+   - The winning request acquires ownership and completes in the same ACID transaction.
+   - Concurrent duplicate waiters block on database locks and receive the winner's committed response; winner failure permits waiters to take over cleanly.
+
+4. **Resource-Exact Canonical Request Hashing**:
+   - All URL path parameters (`product_id`, `bill_id`, `line_id`), request bodies, and preconditions (`If-Match`) are hashed into canonical SHA-256 strings.
+   - Distinct `DELETE` route handling for bill lines separated from `PATCH` updates.
+
+5. **Serialized Account Bootstrap**:
+   - Transactional PostgreSQL advisory locks (`acquire_text_advisory_locks`) serialize bootstrap calls by `firebase_uid` and verified `phone_number`.
+   - Concurrent bootstrap attempts with identical credentials or conflicting phone numbers resolve deterministically without race conditions.
+
+6. **Catalog, Inventory & Atomic Billing**:
    - Exact integer paise pricing arithmetic (`price_for_base_quantity`) parity-tested with Flutter mobile calculations.
-   - Production-safe environment guards preventing wildcard CORS and requiring `FIREBASE_PROJECT_ID` in production.
-
-2. **Firebase Phone Identity & Scoped Membership (Milestone 1)**:
-   - Migrated identity from local password/device-session tables to Firebase Phone Authentication Bearer tokens.
-   - Pluggable `FirebaseTokenVerifier` protocol with production `AdminSdkTokenVerifier` and local deterministic `FakeFirebaseTokenVerifier` (`fake-token:<uid>:<phone>`).
-   - Account bootstrap endpoint `POST /api/v1/auth/bootstrap` creating users, default stores, and `owner` memberships.
-   - Endpoint `GET /api/v1/auth/me` returning active profile and store memberships.
-   - Dynamic phone number synchronization with conflict detection (409 `phone_number_conflict`).
-   - Multi-tenant isolation enforced via `X-Store-ID` header (400 `invalid_store_context` if missing/malformed, 404 `store_not_found` if store does not exist or user lacks membership).
-
-3. **Universal Mutation Safety & Idempotency Engine**:
-   - Mandatory `Idempotency-Key` (UUID) across all mutating HTTP endpoints (400 `idempotency_key_required` / `invalid_idempotency_key`).
-   - Scoped idempotency engine (`ScopedIdempotency`) with canonical request hashing:
-     - `firebase_user` scope for pre-membership bootstrap operations.
-     - `store_user` (`{store_id}:{user_id}`) scope for tenant mutations.
-   - Mandatory `If-Match` version precondition headers on resource updates (428 `precondition_required`, 400 `invalid_if_match`, 409 `version_conflict`).
-
-4. **Catalog & Inventory Ledger (Milestone 2)**:
-   - Store-scoped unique barcodes with support for multiple selling options per product.
-   - Optimistic concurrency control via `If-Match: "{version}"` ETags on product updates.
-   - Immutable inventory ledger (`opening`, `addition`, `correction`, `sale`, `import`) with row-level locking (`SELECT ... FOR UPDATE`).
-   - Balance cached in `products.stock_base_quantity` transactionally maintained in PostgreSQL.
-
-5. **Billing & Atomic Checkout (Milestone 3)**:
-   - Server-allocated store-scoped sequential bill numbers.
-   - Complete draft bill lifecycle: adding lines, updating quantities, draft cancellation.
-   - Historical line snapshots: product name and selling option unit price frozen at addition time.
-   - Atomic checkout service:
-     - Locks bill row with `SELECT ... FOR UPDATE`.
-     - Locks product rows in **ascending UUID order** to guarantee deadlock freedom.
-     - Validates stock availability; rolls back atomically on insufficient stock with 409 `insufficient_stock`.
-     - Appends sale ledger entries, decrements cached stock balances, and marks bill completed.
-   - Concurrency tests verifying parallel competing checkouts cannot oversell and multiple product checkouts cannot deadlock.
-
-6. **One-Time Mobile Drift Snapshot Ingestion (Milestone 4)**:
-   - Atomic ingestion endpoint `POST /api/v1/imports/mobile-snapshot` with scoped idempotency.
-   - Validates target store emptiness (409 `store_not_empty` on populated stores).
-   - Recomputes and validates entire payload: products, options, stock ledger deltas, bills, and bill line totals.
-   - Inserts all entities retaining original mobile client UUIDs in a single ACID transaction.
+   - Immutable inventory ledger (`opening`, `addition`, `correction`, `sale`, `import`) with optimistic and row-level locking.
+   - Deadlock-free checkout locking bills first, then products in ascending UUID order.
+   - Mobile Drift snapshot ingestion retaining original client UUIDs in a single ACID transaction.
 
 ### Test & Code Health Verification
 
-- **Automated Tests**: **25 passing tests** across 10 test suites covering Firebase identity, bootstrap, phone sync, tenant isolation, preconditions (428), idempotency keys, config safety, catalog, inventory ledger, billing lifecycle, concurrency deadlock freedom, overselling prevention, and mobile snapshot import.
-- **Linter & Formatter**: Clean execution with Ruff (`ruff check src tests` and `ruff format src tests`).
-- **Static Typing**: Clean execution with Mypy (`mypy src`, 0 type errors across 38 source files).
-- **Reproducible Runner**: Added `backend/scripts/run_tests.sh` to execute the full quality pipeline in isolated environment.
+- **Automated Tests**: **42 passing tests**, 1 skipped (opt-in Firebase emulator smoke test) across all backend modules.
+- **Linter & Formatter**: Clean execution with Ruff (`ruff check src tests` and `ruff format --check src tests`).
+- **Static Typing**: Strict Mypy compliance (`mypy src tests`, 0 type errors across 58 source files).
+- **Schema Parity**: Verified with `alembic check` against `retail_db_test`.
+- **Reproducible Runner**: Hardened `./scripts/run_tests.sh` managing PostgreSQL containers, migrations, linters, types, and the complete test suite.

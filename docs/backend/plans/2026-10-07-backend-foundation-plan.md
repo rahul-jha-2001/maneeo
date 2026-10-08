@@ -1,7 +1,12 @@
 # Backend Foundation Implementation Plan
 
+> [!WARNING]
+> **SUPERSEDED IMPLEMENTATION PLAN**
+> This implementation plan has been superseded by [Firebase Backend Remediation Plan](2026-10-08-firebase-backend-remediation-plan.md).
+> Custom phone/password authentication and legacy idempotency mechanisms have been replaced with Firebase Phone Auth and atomic claim-and-wait idempotency.
+
 > **Design Specification:** `docs/backend/specs/2026-10-07-backend-foundation-design.md`  
-> **Status:** Approved for Implementation  
+> **Status:** Superseded  
 > **Target Subsystem:** Authoritative Python / FastAPI / PostgreSQL Backend  
 > **Execution Location:** `/home/rahul/some-shit/backend`
 
