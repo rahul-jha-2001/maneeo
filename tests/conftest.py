@@ -1,9 +1,13 @@
 import uuid
+from collections.abc import Iterator
 
+import pytest
 import pytest_asyncio
 from httpx import AsyncClient
 from sqlalchemy import text
 
+from src.identity.firebase import FakeFirebaseTokenVerifier, get_token_verifier
+from src.main import app
 from src.shared.database import async_session_factory
 
 
@@ -14,6 +18,14 @@ async def clean_database() -> None:
             text("TRUNCATE TABLE store_memberships, idempotency_records, stores, users CASCADE")
         )
         await session.commit()
+
+
+@pytest.fixture(autouse=True)
+def fake_firebase_verifier() -> Iterator[FakeFirebaseTokenVerifier]:
+    fake = FakeFirebaseTokenVerifier()
+    app.dependency_overrides[get_token_verifier] = lambda: fake
+    yield fake
+    app.dependency_overrides.pop(get_token_verifier, None)
 
 
 async def bootstrap_test_store(

@@ -5,7 +5,11 @@ from fastapi import Depends, Header
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.identity.firebase import DecodedFirebaseToken, get_token_verifier
+from src.identity.firebase import (
+    DecodedFirebaseToken,
+    FirebaseTokenVerifier,
+    get_token_verifier,
+)
 from src.identity.models import User
 from src.shared.database import get_db_session
 from src.shared.errors import (
@@ -36,8 +40,8 @@ def get_bearer_token(
 
 def get_verified_firebase_token(
     token: str = Depends(get_bearer_token),
+    verifier: FirebaseTokenVerifier = Depends(get_token_verifier),
 ) -> DecodedFirebaseToken:
-    verifier = get_token_verifier()
     return verifier.verify_token(token)
 
 

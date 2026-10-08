@@ -1,3 +1,4 @@
+import logging
 from dataclasses import dataclass
 from typing import Any, Protocol
 
@@ -6,6 +7,8 @@ from src.shared.errors import (
     IdentityProviderUnavailableException,
     InvalidAuthTokenException,
 )
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -49,30 +52,37 @@ class AdminSdkTokenVerifier:
 
         try:
             decoded = auth.verify_id_token(token, check_revoked=True)
+        except auth.CertificateFetchError as err:
+            logger.warning("CertificateFetchError verifying Firebase ID token: %s", type(err))
+            raise IdentityProviderUnavailableException(
+                message="Identity provider is temporarily unavailable"
+            ) from None
         except (
             auth.InvalidIdTokenError,
             auth.ExpiredIdTokenError,
             auth.RevokedIdTokenError,
-            auth.CertificateFetchError,
             ValueError,
         ) as err:
+            logger.info("Firebase ID token verification failed: %s", type(err))
             raise InvalidAuthTokenException(
-                message=f"Firebase ID token verification failed: {err}"
+                message="Authentication token is invalid or expired"
             ) from None
         except FirebaseError as err:
+            logger.warning("FirebaseError verifying token: %s", type(err))
             raise IdentityProviderUnavailableException(
-                message=f"Firebase identity service error: {err}"
+                message="Identity provider is temporarily unavailable"
             ) from None
         except Exception as err:
+            logger.error("Unexpected error verifying Firebase ID token: %s", type(err))
             raise IdentityProviderUnavailableException(
-                message=f"Unexpected error communicating with identity provider: {err}"
+                message="Identity provider is temporarily unavailable"
             ) from None
 
         uid = decoded.get("uid")
         phone_number = decoded.get("phone_number")
         if not uid or not phone_number:
             raise InvalidAuthTokenException(
-                message="Verified token must contain non-empty uid and phone_number claims"
+                message="Authentication token is missing required identity claims"
             )
 
         return DecodedFirebaseToken(
@@ -93,9 +103,11 @@ class FakeFirebaseTokenVerifier:
 
     def verify_token(self, token: str) -> DecodedFirebaseToken:
         if token == "expired" or token == "revoked" or token == "invalid":
-            raise InvalidAuthTokenException("Token is invalid or expired")
+            raise InvalidAuthTokenException("Authentication token is invalid or expired")
         if token == "unavailable":
-            raise IdentityProviderUnavailableException("Identity provider is unavailable")
+            raise IdentityProviderUnavailableException(
+                "Identity provider is temporarily unavailable"
+            )
         if token in self.preset_tokens:
             return self.preset_tokens[token]
 
@@ -106,30 +118,28 @@ class FakeFirebaseTokenVerifier:
                 uid = parts[1]
                 phone = parts[2]
                 if not phone:
-                    raise InvalidAuthTokenException("Missing phone claim")
+                    raise InvalidAuthTokenException(
+                        "Authentication token is missing required identity claims"
+                    )
                 return DecodedFirebaseToken(
                     uid=uid,
                     phone_number=phone,
                     claims={"uid": uid, "phone_number": phone},
                 )
 
-        raise InvalidAuthTokenException("Unknown fake token")
+        raise InvalidAuthTokenException("Authentication token is invalid or expired")
 
 
-_global_verifier: FirebaseTokenVerifier | None = None
+_default_verifier: FirebaseTokenVerifier | None = None
 
 
 def get_token_verifier() -> FirebaseTokenVerifier:
-    global _global_verifier
-    if _global_verifier is None:
-        settings = get_settings()
-        if settings.ENVIRONMENT in ("test", "development"):
-            _global_verifier = FakeFirebaseTokenVerifier()
-        else:
-            _global_verifier = AdminSdkTokenVerifier()
-    return _global_verifier
+    global _default_verifier
+    if _default_verifier is None:
+        _default_verifier = AdminSdkTokenVerifier()
+    return _default_verifier
 
 
 def set_token_verifier(verifier: FirebaseTokenVerifier | None) -> None:
-    global _global_verifier
-    _global_verifier = verifier
+    global _default_verifier
+    _default_verifier = verifier
