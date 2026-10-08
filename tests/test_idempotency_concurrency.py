@@ -1,6 +1,6 @@
 import asyncio
 import uuid
-from typing import Any
+from typing import Any, cast
 
 import pytest
 from httpx import ASGITransport, AsyncClient, Response
@@ -40,7 +40,7 @@ class ApiHarness:
             },
         )
         assert res.status_code == 201, res.text
-        return res.json()
+        return cast(dict[str, Any], res.json())
 
     async def create_product_response(self, name: str, key: uuid.UUID) -> Response:
         return await self.client.post(
@@ -77,7 +77,7 @@ class ApiHarness:
     async def stock(self, product_id: str) -> int:
         res = await self.client.get(f"/api/v1/products/{product_id}", headers=self.headers)
         assert res.status_code == 200
-        return res.json()["stock_base_quantity"]
+        return cast(int, res.json()["stock_base_quantity"])
 
     async def product_count(self, name: str) -> int:
         async with async_session_factory() as session:
@@ -349,4 +349,3 @@ async def test_delete_line_records_delete_route_not_patch(
             preconditions={"if_match": 2},
         )
         assert record.request_hash == expected_hash
-

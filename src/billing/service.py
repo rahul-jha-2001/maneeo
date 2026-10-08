@@ -94,9 +94,7 @@ class BillingService:
             return BillResponse.model_validate_json(claim.response_body)
 
         # Lock store to serialize bill number allocation within store
-        store = await db.scalar(
-            select(Store).where(Store.id == tenant.store_id).with_for_update()
-        )
+        store = await db.scalar(select(Store).where(Store.id == tenant.store_id).with_for_update())
         if not store:
             raise NotFoundException("Store not found")
 
@@ -154,9 +152,7 @@ class BillingService:
     ) -> BillListResponse:
         limit = min(max(1, limit), 100)
         stmt = (
-            select(Bill)
-            .options(selectinload(Bill.lines))
-            .where(Bill.store_id == tenant.store_id)
+            select(Bill).options(selectinload(Bill.lines)).where(Bill.store_id == tenant.store_id)
         )
         if status:
             stmt = stmt.where(Bill.status == status)

@@ -2,7 +2,7 @@ import asyncio
 import uuid
 
 import pytest
-from httpx import ASGITransport, AsyncClient
+from httpx import ASGITransport, AsyncClient, Response
 
 from src.main import app
 from tests.conftest import bootstrap_test_store
@@ -80,7 +80,7 @@ async def test_concurrent_checkout_insufficient_stock_prevents_overselling() -> 
         b2_version = b2_add.json()["version"]
 
         # 4. Concurrently attempt to complete both bills
-        async def complete_checkout(bill_id: str, version: int):
+        async def complete_checkout(bill_id: str, version: int) -> Response:
             async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as c:
                 return await c.post(
                     f"/api/v1/bills/{bill_id}/complete",
@@ -225,7 +225,7 @@ async def test_concurrent_checkout_deadlock_prevention() -> None:
         b2_version = b2_line2.json()["version"]
 
         # 5. Complete both bills concurrently
-        async def complete_checkout(bill_id: str, version: int):
+        async def complete_checkout(bill_id: str, version: int) -> Response:
             async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as c:
                 return await c.post(
                     f"/api/v1/bills/{bill_id}/complete",
@@ -254,7 +254,7 @@ async def test_concurrent_bootstrap_same_uid_different_keys_serializes_cleanly()
     phone = f"+9198{uuid.uuid4().int % 100000000:08d}"
     store_name = "Serialized Bootstrap Mart"
 
-    async def do_bootstrap(key: uuid.UUID):
+    async def do_bootstrap(key: uuid.UUID) -> Response:
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as c:
             return await c.post(
                 "/api/v1/auth/bootstrap",
@@ -290,7 +290,7 @@ async def test_concurrent_bootstrap_different_uids_same_phone_yields_conflict() 
     uid_b = f"concurrent-b-{uuid.uuid4().hex[:8]}"
     same_phone = f"+9198{uuid.uuid4().int % 100000000:08d}"
 
-    async def do_bootstrap(uid: str, store_name: str):
+    async def do_bootstrap(uid: str, store_name: str) -> Response:
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as c:
             return await c.post(
                 "/api/v1/auth/bootstrap",
@@ -311,4 +311,3 @@ async def test_concurrent_bootstrap_different_uids_same_phone_yields_conflict() 
 
     failed = r1 if r1.status_code == 409 else r2
     assert failed.json()["error"]["code"] == "phone_number_conflict"
-

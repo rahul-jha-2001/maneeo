@@ -15,13 +15,33 @@ if [ ! -d "${VENV_DIR}" ]; then
   exit 1
 fi
 
-echo "Running ruff check..."
+echo "==> Ensuring PostgreSQL container is running and healthy..."
+docker compose up -d --wait postgres
+
+echo "==> Ensuring retail_db_test database exists..."
+docker compose exec -T postgres psql -U postgres -d postgres -tc "SELECT 1 FROM pg_database WHERE datname = 'retail_db_test'" | grep -q 1 || \
+  docker compose exec -T postgres psql -U postgres -d postgres -c "CREATE DATABASE retail_db_test;"
+
+TEST_DB_URL="postgresql+psycopg://postgres:postgres@localhost:5434/retail_db_test"
+
+echo "==> Running migrations on test database..."
+DATABASE_URL="${TEST_DB_URL}" "${VENV_DIR}/bin/alembic" upgrade head
+
+echo "==> Checking for ungenerated Alembic migrations..."
+DATABASE_URL="${TEST_DB_URL}" "${VENV_DIR}/bin/alembic" check
+
+echo "==> Checking code formatting (ruff format --check)..."
+"${VENV_DIR}/bin/ruff" format --check src tests
+
+echo "==> Checking code linter (ruff check)..."
 "${VENV_DIR}/bin/ruff" check src tests
 
-echo "Running mypy..."
-"${VENV_DIR}/bin/mypy" src
+echo "==> Checking static types (mypy src tests)..."
+"${VENV_DIR}/bin/mypy" src tests
 
-echo "Running pytest..."
-"${VENV_DIR}/bin/pytest" -v "$@"
+echo "==> Running pytest test suite..."
+PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 \
+DATABASE_URL="${TEST_DB_URL}" \
+"${VENV_DIR}/bin/pytest" -p asyncio -p anyio -v "$@"
 
-echo "All checks and tests passed successfully!"
+echo "==> All checks and tests passed successfully!"

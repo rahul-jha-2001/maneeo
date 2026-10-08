@@ -3,6 +3,7 @@ import subprocess
 import uuid
 from collections.abc import Iterator
 from dataclasses import dataclass
+from typing import Any
 
 import psycopg
 import pytest
@@ -25,12 +26,12 @@ class MigrationDatabase:
             text=True,
         )
 
-    def execute(self, sql: str, params: tuple = ()) -> None:
+    def execute(self, sql: str, params: tuple[Any, ...] = ()) -> None:
         with psycopg.connect(self.url, autocommit=True) as conn:
             with conn.cursor() as cur:
                 cur.execute(sql, params)
 
-    def scalar(self, sql: str, params: tuple = ()) -> object:
+    def scalar(self, sql: str, params: tuple[Any, ...] = ()) -> object:
         with psycopg.connect(self.url) as conn:
             with conn.cursor() as cur:
                 cur.execute(sql, params)

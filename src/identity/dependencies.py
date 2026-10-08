@@ -77,7 +77,7 @@ async def get_current_user(
             await db.commit()
         except IntegrityError:
             await db.rollback()
-            raise PhoneNumberConflictException()
+            raise PhoneNumberConflictException() from None
 
     return AuthenticatedUser(
         id=user.id,

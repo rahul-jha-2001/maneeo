@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 def text_to_advisory_lock_id(value: str) -> int:
     digest = hashlib.sha256(value.encode("utf-8")).digest()[:8]
     (val,) = struct.unpack(">q", digest)
-    return val
+    return int(val)
 
 
 async def acquire_text_advisory_locks(db: AsyncSession, values: Iterable[str]) -> None:

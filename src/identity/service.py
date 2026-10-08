@@ -115,7 +115,7 @@ class IdentityService:
                 await db.commit()
             except IntegrityError:
                 await db.rollback()
-                raise PhoneNumberConflictException()
+                raise PhoneNumberConflictException() from None
             return resp
 
         # New user flow
@@ -179,7 +179,7 @@ class IdentityService:
             await db.commit()
         except IntegrityError:
             await db.rollback()
-            raise PhoneNumberConflictException()
+            raise PhoneNumberConflictException() from None
         return resp
 
     @staticmethod
