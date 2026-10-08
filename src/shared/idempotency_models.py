@@ -1,7 +1,15 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import DateTime, ForeignKey, Integer, String, Text, UniqueConstraint
+from sqlalchemy import (
+    CheckConstraint,
+    DateTime,
+    ForeignKey,
+    Integer,
+    String,
+    Text,
+    UniqueConstraint,
+)
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -18,6 +26,10 @@ class IdempotencyRecord(Base, UUIDPrimaryKeyMixin):
             "route_template",
             "idempotency_key",
             name="uq_idempotency_scoped_key",
+        ),
+        CheckConstraint(
+            "status IN ('in_progress', 'completed')",
+            name="ck_idempotency_status",
         ),
     )
 
@@ -60,13 +72,18 @@ class IdempotencyRecord(Base, UUIDPrimaryKeyMixin):
         String(64),
         nullable=False,
     )
-    response_code: Mapped[int] = mapped_column(
-        Integer,
+    status: Mapped[str] = mapped_column(
+        String(16),
         nullable=False,
+        default="in_progress",
     )
-    response_body: Mapped[str] = mapped_column(
+    response_code: Mapped[int | None] = mapped_column(
+        Integer,
+        nullable=True,
+    )
+    response_body: Mapped[str | None] = mapped_column(
         Text,
-        nullable=False,
+        nullable=True,
     )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
