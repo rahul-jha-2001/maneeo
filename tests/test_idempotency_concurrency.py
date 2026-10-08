@@ -190,3 +190,163 @@ async def test_same_import_id_and_key_with_changed_snapshot_conflicts(
     assert first.status_code == 200
     assert second.status_code == 409
     assert second.json()["error"]["code"] == "idempotency_conflict"
+
+
+@pytest.mark.asyncio
+async def test_same_key_cannot_complete_two_different_bills(
+    api_harness: ApiHarness,
+) -> None:
+    # Create product with stock
+    prod = await api_harness.create_product("Apple", opening_stock=100)
+    opt_id = prod["selling_options"][0]["id"]
+
+    # Create bill 1 and add line
+    b1_res = await api_harness.client.post(
+        "/api/v1/bills",
+        headers={**api_harness.headers, "Idempotency-Key": str(uuid.uuid4())},
+    )
+    assert b1_res.status_code == 201
+    b1_id = b1_res.json()["id"]
+
+    l1_res = await api_harness.client.post(
+        f"/api/v1/bills/{b1_id}/lines",
+        headers={**api_harness.headers, "If-Match": '"1"', "Idempotency-Key": str(uuid.uuid4())},
+        json={"selling_option_id": opt_id, "base_quantity": 5},
+    )
+    assert l1_res.status_code == 200
+
+    # Create bill 2 and add line
+    b2_res = await api_harness.client.post(
+        "/api/v1/bills",
+        headers={**api_harness.headers, "Idempotency-Key": str(uuid.uuid4())},
+    )
+    assert b2_res.status_code == 201
+    b2_id = b2_res.json()["id"]
+
+    l2_res = await api_harness.client.post(
+        f"/api/v1/bills/{b2_id}/lines",
+        headers={**api_harness.headers, "If-Match": '"1"', "Idempotency-Key": str(uuid.uuid4())},
+        json={"selling_option_id": opt_id, "base_quantity": 5},
+    )
+    assert l2_res.status_code == 200
+
+    complete_key = uuid.uuid4()
+    # Complete bill 1
+    c1 = await api_harness.client.post(
+        f"/api/v1/bills/{b1_id}/complete",
+        headers={**api_harness.headers, "If-Match": '"2"', "Idempotency-Key": str(complete_key)},
+    )
+    assert c1.status_code == 200
+    assert c1.json()["status"] == "completed"
+
+    # Attempt to complete bill 2 with same key
+    c2 = await api_harness.client.post(
+        f"/api/v1/bills/{b2_id}/complete",
+        headers={**api_harness.headers, "If-Match": '"2"', "Idempotency-Key": str(complete_key)},
+    )
+    assert c2.status_code == 409
+    assert c2.json()["error"]["code"] == "idempotency_conflict"
+
+    # Bill 2 must still be draft
+    b2_check = await api_harness.client.get(
+        f"/api/v1/bills/{b2_id}",
+        headers=api_harness.headers,
+    )
+    assert b2_check.json()["status"] == "draft"
+
+
+@pytest.mark.asyncio
+async def test_concurrent_same_key_line_addition_executes_once(
+    api_harness: ApiHarness,
+) -> None:
+    prod = await api_harness.create_product("Banana", opening_stock=100)
+    opt_id = prod["selling_options"][0]["id"]
+
+    b_res = await api_harness.client.post(
+        "/api/v1/bills",
+        headers={**api_harness.headers, "Idempotency-Key": str(uuid.uuid4())},
+    )
+    assert b_res.status_code == 201
+    bill_id = b_res.json()["id"]
+
+    line_key = uuid.uuid4()
+    payload = {"selling_option_id": opt_id, "base_quantity": 5}
+
+    first, second = await asyncio.gather(
+        api_harness.client.post(
+            f"/api/v1/bills/{bill_id}/lines",
+            headers={**api_harness.headers, "If-Match": '"1"', "Idempotency-Key": str(line_key)},
+            json=payload,
+        ),
+        api_harness.client.post(
+            f"/api/v1/bills/{bill_id}/lines",
+            headers={**api_harness.headers, "If-Match": '"1"', "Idempotency-Key": str(line_key)},
+            json=payload,
+        ),
+    )
+
+    assert first.status_code == second.status_code == 200
+    b1_body = first.json()
+    b2_body = second.json()
+    assert b1_body["version"] == b2_body["version"] == 2
+    assert len(b1_body["lines"]) == len(b2_body["lines"]) == 1
+    assert b1_body["lines"][0]["base_quantity"] == 5
+
+    # Check bill from API
+    b_check = await api_harness.client.get(
+        f"/api/v1/bills/{bill_id}",
+        headers=api_harness.headers,
+    )
+    bill = b_check.json()
+    assert bill["version"] == 2
+    assert len(bill["lines"]) == 1
+    assert bill["lines"][0]["base_quantity"] == 5
+
+
+@pytest.mark.asyncio
+async def test_delete_line_records_delete_route_not_patch(
+    api_harness: ApiHarness,
+) -> None:
+    from src.shared.idempotency_models import IdempotencyRecord
+    from src.shared.request_hash import canonical_request_hash
+
+    prod = await api_harness.create_product("Orange", opening_stock=100)
+    opt_id = prod["selling_options"][0]["id"]
+
+    b_res = await api_harness.client.post(
+        "/api/v1/bills",
+        headers={**api_harness.headers, "Idempotency-Key": str(uuid.uuid4())},
+    )
+    assert b_res.status_code == 201
+    bill_id = b_res.json()["id"]
+
+    l_res = await api_harness.client.post(
+        f"/api/v1/bills/{bill_id}/lines",
+        headers={**api_harness.headers, "If-Match": '"1"', "Idempotency-Key": str(uuid.uuid4())},
+        json={"selling_option_id": opt_id, "base_quantity": 5},
+    )
+    assert l_res.status_code == 200
+    line_id = l_res.json()["lines"][0]["id"]
+
+    del_key = uuid.uuid4()
+    del_res = await api_harness.client.delete(
+        f"/api/v1/bills/{bill_id}/lines/{line_id}",
+        headers={**api_harness.headers, "If-Match": '"2"', "Idempotency-Key": str(del_key)},
+    )
+    assert del_res.status_code == 200
+    assert len(del_res.json()["lines"]) == 0
+
+    async with async_session_factory() as session:
+        record = await session.scalar(
+            select(IdempotencyRecord).where(IdempotencyRecord.idempotency_key == del_key)
+        )
+        assert record is not None
+        assert record.http_method == "DELETE"
+        assert record.route_template == "/api/v1/bills/{bill_id}/lines/{line_id}"
+        expected_hash = canonical_request_hash(
+            path_params={"bill_id": bill_id, "line_id": line_id},
+            body={},
+            preconditions={"if_match": 2},
+        )
+        assert record.request_hash == expected_hash
+

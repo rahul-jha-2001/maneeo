@@ -22,9 +22,10 @@ from src.shared.errors import (
     ValidationException,
     VersionConflictException,
 )
-from src.shared.idempotency import ScopedIdempotency, canonical_hash
+from src.shared.idempotency import ScopedIdempotency
 from src.shared.models import utc_now
 from src.shared.money import price_for_base_quantity
+from src.shared.request_hash import canonical_request_hash
 from src.stores.dependencies import TenantContext
 from src.stores.models import Store
 
@@ -75,9 +76,9 @@ class BillingService:
         tenant: TenantContext,
         idempotency_key: uuid.UUID,
     ) -> BillResponse:
-        request_hash = canonical_hash("create_draft")
+        request_hash = canonical_request_hash(path_params={}, body={})
 
-        cached = await ScopedIdempotency.check(
+        claim = await ScopedIdempotency.claim(
             db=db,
             scope_type="store_user",
             scope_id=f"{tenant.store_id}:{tenant.user_id}",
@@ -85,9 +86,12 @@ class BillingService:
             route_template="/api/v1/bills",
             idempotency_key=idempotency_key,
             request_hash=request_hash,
+            user_id=tenant.user_id,
+            store_id=tenant.store_id,
         )
-        if cached:
-            return BillResponse.model_validate_json(cached)
+        if not claim.is_owner:
+            assert claim.response_body is not None
+            return BillResponse.model_validate_json(claim.response_body)
 
         # Lock store to serialize bill number allocation within store
         store = await db.scalar(
@@ -115,18 +119,11 @@ class BillingService:
         await db.flush()
 
         response = _to_bill_response(bill)
-        ScopedIdempotency.record(
+        await ScopedIdempotency.complete(
             db=db,
-            scope_type="store_user",
-            scope_id=f"{tenant.store_id}:{tenant.user_id}",
-            http_method="POST",
-            route_template="/api/v1/bills",
-            idempotency_key=idempotency_key,
-            request_hash=request_hash,
+            claim=claim,
             response_code=201,
             response_body=response.model_dump_json(),
-            user_id=tenant.user_id,
-            store_id=tenant.store_id,
         )
 
         await db.commit()
@@ -189,19 +186,26 @@ class BillingService:
         expected_version: int,
         idempotency_key: uuid.UUID,
     ) -> BillResponse:
-        request_hash = canonical_hash(request.model_dump())
+        request_hash = canonical_request_hash(
+            path_params={"bill_id": bill_id},
+            body=request.model_dump(mode="json"),
+            preconditions={"if_match": expected_version},
+        )
 
-        cached = await ScopedIdempotency.check(
+        claim = await ScopedIdempotency.claim(
             db=db,
             scope_type="store_user",
             scope_id=f"{tenant.store_id}:{tenant.user_id}",
             http_method="POST",
-            route_template="/api/v1/bills/{id}/lines",
+            route_template="/api/v1/bills/{bill_id}/lines",
             idempotency_key=idempotency_key,
             request_hash=request_hash,
+            user_id=tenant.user_id,
+            store_id=tenant.store_id,
         )
-        if cached:
-            return BillResponse.model_validate_json(cached)
+        if not claim.is_owner:
+            assert claim.response_body is not None
+            return BillResponse.model_validate_json(claim.response_body)
 
         # Lock bill
         bill = await db.scalar(
@@ -297,18 +301,11 @@ class BillingService:
         await db.flush()
 
         response = _to_bill_response(bill)
-        ScopedIdempotency.record(
+        await ScopedIdempotency.complete(
             db=db,
-            scope_type="store_user",
-            scope_id=f"{tenant.store_id}:{tenant.user_id}",
-            http_method="POST",
-            route_template="/api/v1/bills/{id}/lines",
-            idempotency_key=idempotency_key,
-            request_hash=request_hash,
+            claim=claim,
             response_code=200,
             response_body=response.model_dump_json(),
-            user_id=tenant.user_id,
-            store_id=tenant.store_id,
         )
 
         await db.commit()
@@ -324,19 +321,26 @@ class BillingService:
         expected_version: int,
         idempotency_key: uuid.UUID,
     ) -> BillResponse:
-        request_hash = canonical_hash({"base_quantity": request.base_quantity})
+        request_hash = canonical_request_hash(
+            path_params={"bill_id": bill_id, "line_id": line_id},
+            body=request.model_dump(mode="json"),
+            preconditions={"if_match": expected_version},
+        )
 
-        cached = await ScopedIdempotency.check(
+        claim = await ScopedIdempotency.claim(
             db=db,
             scope_type="store_user",
             scope_id=f"{tenant.store_id}:{tenant.user_id}",
             http_method="PATCH",
-            route_template="/api/v1/bills/{id}/lines/{line_id}",
+            route_template="/api/v1/bills/{bill_id}/lines/{line_id}",
             idempotency_key=idempotency_key,
             request_hash=request_hash,
+            user_id=tenant.user_id,
+            store_id=tenant.store_id,
         )
-        if cached:
-            return BillResponse.model_validate_json(cached)
+        if not claim.is_owner:
+            assert claim.response_body is not None
+            return BillResponse.model_validate_json(claim.response_body)
 
         bill = await db.scalar(
             select(Bill)
@@ -379,18 +383,11 @@ class BillingService:
         await db.flush()
 
         response = _to_bill_response(bill)
-        ScopedIdempotency.record(
+        await ScopedIdempotency.complete(
             db=db,
-            scope_type="store_user",
-            scope_id=f"{tenant.store_id}:{tenant.user_id}",
-            http_method="PATCH",
-            route_template="/api/v1/bills/{id}/lines/{line_id}",
-            idempotency_key=idempotency_key,
-            request_hash=request_hash,
+            claim=claim,
             response_code=200,
             response_body=response.model_dump_json(),
-            user_id=tenant.user_id,
-            store_id=tenant.store_id,
         )
 
         await db.commit()
@@ -405,15 +402,69 @@ class BillingService:
         expected_version: int,
         idempotency_key: uuid.UUID,
     ) -> BillResponse:
-        return await BillingService.update_line_quantity(
-            db=db,
-            tenant=tenant,
-            bill_id=bill_id,
-            line_id=line_id,
-            request=UpdateBillLineRequest(base_quantity=0),
-            expected_version=expected_version,
-            idempotency_key=idempotency_key,
+        request_hash = canonical_request_hash(
+            path_params={"bill_id": bill_id, "line_id": line_id},
+            body={},
+            preconditions={"if_match": expected_version},
         )
+
+        claim = await ScopedIdempotency.claim(
+            db=db,
+            scope_type="store_user",
+            scope_id=f"{tenant.store_id}:{tenant.user_id}",
+            http_method="DELETE",
+            route_template="/api/v1/bills/{bill_id}/lines/{line_id}",
+            idempotency_key=idempotency_key,
+            request_hash=request_hash,
+            user_id=tenant.user_id,
+            store_id=tenant.store_id,
+        )
+        if not claim.is_owner:
+            assert claim.response_body is not None
+            return BillResponse.model_validate_json(claim.response_body)
+
+        bill = await db.scalar(
+            select(Bill)
+            .options(selectinload(Bill.lines))
+            .where(Bill.id == bill_id, Bill.store_id == tenant.store_id)
+            .with_for_update()
+        )
+        if not bill:
+            raise NotFoundException("Bill not found")
+        if bill.status != "draft":
+            raise ConflictException(
+                code="bill_not_draft",
+                message=f"Cannot delete lines on bill in status '{bill.status}'",
+            )
+
+        if bill.version != expected_version:
+            raise VersionConflictException(
+                message="Resource version conflict",
+                details={"current_version": bill.version},
+            )
+
+        line = next((item for item in bill.lines if item.id == line_id), None)
+        if not line:
+            raise NotFoundException("Bill line not found")
+
+        bill.lines.remove(line)
+        await db.delete(line)
+
+        bill.total_paise = sum(item.line_total_paise for item in bill.lines)
+        bill.version += 1
+        bill.updated_at = utc_now()
+        await db.flush()
+
+        response = _to_bill_response(bill)
+        await ScopedIdempotency.complete(
+            db=db,
+            claim=claim,
+            response_code=200,
+            response_body=response.model_dump_json(),
+        )
+
+        await db.commit()
+        return response
 
     @staticmethod
     async def cancel_bill(
@@ -423,19 +474,26 @@ class BillingService:
         expected_version: int,
         idempotency_key: uuid.UUID,
     ) -> BillResponse:
-        request_hash = canonical_hash("cancel")
+        request_hash = canonical_request_hash(
+            path_params={"bill_id": bill_id},
+            body={},
+            preconditions={"if_match": expected_version},
+        )
 
-        cached = await ScopedIdempotency.check(
+        claim = await ScopedIdempotency.claim(
             db=db,
             scope_type="store_user",
             scope_id=f"{tenant.store_id}:{tenant.user_id}",
             http_method="POST",
-            route_template="/api/v1/bills/{id}/cancel",
+            route_template="/api/v1/bills/{bill_id}/cancel",
             idempotency_key=idempotency_key,
             request_hash=request_hash,
+            user_id=tenant.user_id,
+            store_id=tenant.store_id,
         )
-        if cached:
-            return BillResponse.model_validate_json(cached)
+        if not claim.is_owner:
+            assert claim.response_body is not None
+            return BillResponse.model_validate_json(claim.response_body)
 
         bill = await db.scalar(
             select(Bill)
@@ -447,7 +505,16 @@ class BillingService:
             raise NotFoundException("Bill not found")
 
         if bill.status == "cancelled":
-            return _to_bill_response(bill)
+            response = _to_bill_response(bill)
+            await ScopedIdempotency.complete(
+                db=db,
+                claim=claim,
+                response_code=200,
+                response_body=response.model_dump_json(),
+            )
+            await db.commit()
+            return response
+
         if bill.status != "draft":
             raise ConflictException(
                 code="bill_not_draft",
@@ -466,18 +533,11 @@ class BillingService:
         await db.flush()
 
         response = _to_bill_response(bill)
-        ScopedIdempotency.record(
+        await ScopedIdempotency.complete(
             db=db,
-            scope_type="store_user",
-            scope_id=f"{tenant.store_id}:{tenant.user_id}",
-            http_method="POST",
-            route_template="/api/v1/bills/{id}/cancel",
-            idempotency_key=idempotency_key,
-            request_hash=request_hash,
+            claim=claim,
             response_code=200,
             response_body=response.model_dump_json(),
-            user_id=tenant.user_id,
-            store_id=tenant.store_id,
         )
 
         await db.commit()
@@ -491,19 +551,26 @@ class BillingService:
         expected_version: int,
         idempotency_key: uuid.UUID,
     ) -> BillResponse:
-        request_hash = canonical_hash("complete")
+        request_hash = canonical_request_hash(
+            path_params={"bill_id": bill_id},
+            body={},
+            preconditions={"if_match": expected_version},
+        )
 
-        cached = await ScopedIdempotency.check(
+        claim = await ScopedIdempotency.claim(
             db=db,
             scope_type="store_user",
             scope_id=f"{tenant.store_id}:{tenant.user_id}",
             http_method="POST",
-            route_template="/api/v1/bills/{id}/complete",
+            route_template="/api/v1/bills/{bill_id}/complete",
             idempotency_key=idempotency_key,
             request_hash=request_hash,
+            user_id=tenant.user_id,
+            store_id=tenant.store_id,
         )
-        if cached:
-            return BillResponse.model_validate_json(cached)
+        if not claim.is_owner:
+            assert claim.response_body is not None
+            return BillResponse.model_validate_json(claim.response_body)
 
         # 1. Lock bill row
         bill = await db.scalar(
@@ -596,18 +663,11 @@ class BillingService:
         await db.flush()
 
         response = _to_bill_response(bill)
-        ScopedIdempotency.record(
+        await ScopedIdempotency.complete(
             db=db,
-            scope_type="store_user",
-            scope_id=f"{tenant.store_id}:{tenant.user_id}",
-            http_method="POST",
-            route_template="/api/v1/bills/{id}/complete",
-            idempotency_key=idempotency_key,
-            request_hash=request_hash,
+            claim=claim,
             response_code=200,
             response_body=response.model_dump_json(),
-            user_id=tenant.user_id,
-            store_id=tenant.store_id,
         )
 
         await db.commit()
