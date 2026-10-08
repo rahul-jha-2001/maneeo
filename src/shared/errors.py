@@ -203,3 +203,17 @@ class IdentityProviderUnavailableException(AppException):
         super().__init__(
             code="identity_provider_unavailable", message=message, status_code=503, details=details
         )
+
+
+class IdempotencyIncompleteException(AppException):
+    def __init__(
+        self,
+        message: str = "A concurrent request with this Idempotency-Key did not complete",
+        details: dict[str, Any] | None = None,
+    ) -> None:
+        super().__init__(
+            code="idempotency_incomplete",
+            message=message,
+            status_code=503,
+            details=details,
+        )
