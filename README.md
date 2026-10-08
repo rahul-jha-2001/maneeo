@@ -1,0 +1,28 @@
+# Project Documentation
+
+This directory is the single canonical location for project documentation. Do not create duplicate documentation trees inside `backend/` or `unknown/`.
+
+## Current Status
+
+- [Project progress](PROJECT_PROGRESS.md)
+- Backend foundation and Firebase remediation are implemented through backend commit `0bf8113`.
+- The Firebase Auth Emulator smoke test remains pending local Firebase tooling setup.
+
+## Product and Mobile
+
+- [Retail inventory and billing design](2026-10-06-retail-inventory-billing-design.md)
+- [Mobile inventory and billing MVP plan](plans/2026-10-06-mobile-inventory-billing-mvp.md)
+- [Long-term product roadmap](plans/2026-10-06-long-term-product-roadmap.md)
+- [Mobile smoke-test record](mobile-smoke-test.md)
+
+## Backend
+
+- [Firebase backend foundation design](backend/specs/2026-10-07-backend-foundation-firebase-design.md) — current design
+- [Firebase backend remediation plan](backend/plans/2026-10-08-firebase-backend-remediation-plan.md) — implemented
+- [Original backend foundation design](backend/specs/2026-10-07-backend-foundation-design.md) — superseded
+- [Original backend implementation plan](backend/plans/2026-10-07-backend-foundation-plan.md) — superseded
+
+## Audits
+
+- [Backend changes audit](audits/backend/2026-10-07-backend-changes-audit.md)
+- [Firebase implementation review](audits/backend/2026-10-08-firebase-implementation-review.md)
