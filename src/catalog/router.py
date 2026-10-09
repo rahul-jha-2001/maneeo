@@ -12,7 +12,7 @@ from src.catalog.schemas import (
 from src.catalog.service import CatalogService
 from src.shared.database import get_db_session
 from src.shared.dependencies import require_idempotency_key, require_if_match
-from src.stores.dependencies import TenantContext, get_current_tenant
+from src.stores.dependencies import TenantContext, require_permission
 
 catalog_router = APIRouter(prefix="/api/v1/products", tags=["catalog"])
 
@@ -26,7 +26,7 @@ async def create_product(
     request: ProductCreateRequest,
     response: Response,
     idempotency_key: uuid.UUID = Depends(require_idempotency_key),
-    tenant: TenantContext = Depends(get_current_tenant),
+    tenant: TenantContext = Depends(require_permission("catalog.write")),
     db: AsyncSession = Depends(get_db_session),
 ) -> ProductResponse:
     product = await CatalogService.create_product(
@@ -42,7 +42,7 @@ async def list_products(
     limit: int = Query(default=50, ge=1, le=100),
     offset: int = Query(default=0, ge=0),
     cursor: str | None = None,
-    tenant: TenantContext = Depends(get_current_tenant),
+    tenant: TenantContext = Depends(require_permission("catalog.read")),
     db: AsyncSession = Depends(get_db_session),
 ) -> ProductListResponse:
     eff_offset = int(cursor) if cursor and cursor.isdigit() and int(cursor) >= 0 else offset
@@ -55,7 +55,7 @@ async def list_products(
 async def get_by_barcode(
     barcode: str,
     response: Response,
-    tenant: TenantContext = Depends(get_current_tenant),
+    tenant: TenantContext = Depends(require_permission("catalog.read")),
     db: AsyncSession = Depends(get_db_session),
 ) -> ProductResponse:
     product = await CatalogService.get_by_barcode(db, tenant, barcode)
@@ -67,7 +67,7 @@ async def get_by_barcode(
 async def get_product(
     product_id: uuid.UUID,
     response: Response,
-    tenant: TenantContext = Depends(get_current_tenant),
+    tenant: TenantContext = Depends(require_permission("catalog.read")),
     db: AsyncSession = Depends(get_db_session),
 ) -> ProductResponse:
     product = await CatalogService.get_product(db, tenant, product_id)
@@ -82,7 +82,7 @@ async def update_product(
     response: Response,
     expected_version: int = Depends(require_if_match),
     idempotency_key: uuid.UUID = Depends(require_idempotency_key),
-    tenant: TenantContext = Depends(get_current_tenant),
+    tenant: TenantContext = Depends(require_permission("catalog.write")),
     db: AsyncSession = Depends(get_db_session),
 ) -> ProductResponse:
     product = await CatalogService.update_product(

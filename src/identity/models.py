@@ -21,6 +21,10 @@ class User(Base, UUIDPrimaryKeyMixin, TimestampMixin):
         unique=True,
         nullable=False,
     )
+    display_name: Mapped[str] = mapped_column(
+        Text,
+        nullable=False,
+    )
     is_active: Mapped[bool] = mapped_column(
         Boolean,
         default=True,

@@ -92,3 +92,135 @@ def test_firebase_migration_is_explicitly_irreversible(
     downgrade = migration_db.run_alembic("downgrade", "-1")
     assert downgrade.returncode != 0
     assert "intentionally irreversible" in downgrade.stdout + downgrade.stderr
+
+
+def test_migration_succeeds_with_single_owner(migration_db: MigrationDatabase) -> None:
+    assert migration_db.run_alembic("upgrade", "917d80b304a7").returncode == 0
+
+    user_id = uuid.uuid4()
+    store_id = uuid.uuid4()
+    membership_id = uuid.uuid4()
+
+    migration_db.execute(
+        "INSERT INTO users (id, firebase_uid, phone_number, is_active, created_at, updated_at) "
+        "VALUES (%s, %s, %s, TRUE, now(), now())",
+        (user_id, "fb-test-owner", "+919988776655"),
+    )
+    migration_db.execute(
+        "INSERT INTO stores (id, name, currency_code, created_at, updated_at) "
+        "VALUES (%s, %s, %s, now(), now())",
+        (store_id, "Test Retail Store", "INR"),
+    )
+    migration_db.execute(
+        "INSERT INTO store_memberships (id, store_id, user_id, role, created_at, updated_at) "
+        "VALUES (%s, %s, %s, %s, now(), now())",
+        (membership_id, store_id, user_id, "owner"),
+    )
+
+    upgrade = migration_db.run_alembic("upgrade", "head")
+    assert upgrade.returncode == 0, upgrade.stderr
+
+    # Verify backfilled display_name
+    display_name = migration_db.scalar("SELECT display_name FROM users WHERE id = %s", (user_id,))
+    assert display_name is not None
+    assert str(display_name).startswith("User ")
+
+    # Verify join_code generated
+    join_code = migration_db.scalar("SELECT join_code FROM stores WHERE id = %s", (store_id,))
+    assert join_code is not None
+    assert len(str(join_code)) == 6
+
+    # Verify membership converted
+    m_type = migration_db.scalar(
+        "SELECT membership_type FROM store_memberships WHERE id = %s", (membership_id,)
+    )
+    assert m_type == "owner"
+
+    # Verify roles seeded
+    role_count = migration_db.scalar("SELECT count(*) FROM roles")
+    assert role_count == 2
+    perm_count = migration_db.scalar("SELECT count(*) FROM permissions")
+    assert perm_count == 12
+
+
+def test_migration_refuses_store_without_owner(migration_db: MigrationDatabase) -> None:
+    assert migration_db.run_alembic("upgrade", "917d80b304a7").returncode == 0
+
+    store_id = uuid.uuid4()
+    migration_db.execute(
+        "INSERT INTO stores (id, name, currency_code, created_at, updated_at) "
+        "VALUES (%s, %s, %s, now(), now())",
+        (store_id, "Ownerless Store", "INR"),
+    )
+
+    upgrade = migration_db.run_alembic("upgrade", "head")
+    assert upgrade.returncode != 0
+    assert (
+        "Every existing store must have exactly one owner membership"
+        in upgrade.stdout + upgrade.stderr
+    )
+
+
+def test_migration_refuses_store_with_multiple_owners(migration_db: MigrationDatabase) -> None:
+    assert migration_db.run_alembic("upgrade", "917d80b304a7").returncode == 0
+
+    user1_id = uuid.uuid4()
+    user2_id = uuid.uuid4()
+    store_id = uuid.uuid4()
+
+    migration_db.execute(
+        "INSERT INTO users (id, firebase_uid, phone_number, is_active, created_at, updated_at) "
+        "VALUES (%s, %s, %s, TRUE, now(), now())",
+        (user1_id, "fb-u1", "+919988776651"),
+    )
+    migration_db.execute(
+        "INSERT INTO users (id, firebase_uid, phone_number, is_active, created_at, updated_at) "
+        "VALUES (%s, %s, %s, TRUE, now(), now())",
+        (user2_id, "fb-u2", "+919988776652"),
+    )
+    migration_db.execute(
+        "INSERT INTO stores (id, name, currency_code, created_at, updated_at) "
+        "VALUES (%s, %s, %s, now(), now())",
+        (store_id, "Multi Owner Store", "INR"),
+    )
+    migration_db.execute(
+        "INSERT INTO store_memberships (id, store_id, user_id, role, created_at, updated_at) "
+        "VALUES (%s, %s, %s, %s, now(), now())",
+        (uuid.uuid4(), store_id, user1_id, "owner"),
+    )
+    migration_db.execute(
+        "INSERT INTO store_memberships (id, store_id, user_id, role, created_at, updated_at) "
+        "VALUES (%s, %s, %s, %s, now(), now())",
+        (uuid.uuid4(), store_id, user2_id, "owner"),
+    )
+
+    upgrade = migration_db.run_alembic("upgrade", "head")
+    assert upgrade.returncode != 0
+    assert (
+        "Every existing store must have exactly one owner membership"
+        in upgrade.stdout + upgrade.stderr
+    )
+
+
+def test_join_code_generation_format() -> None:
+    from src.stores.join_code import (
+        JOIN_CODE_ALPHABET,
+        generate_join_code,
+        is_valid_join_code,
+        normalize_join_code,
+    )
+
+    for _ in range(50):
+        code = generate_join_code()
+        assert len(code) == 6
+        assert all(c in JOIN_CODE_ALPHABET for c in code)
+        # Ensure no ambiguous characters
+        for forbidden in ("0", "O", "1", "I"):
+            assert forbidden not in code
+        assert is_valid_join_code(code)
+
+    assert normalize_join_code(" 7k3m9q ") == "7K3M9Q"
+    assert is_valid_join_code("7K3M9Q")
+    assert not is_valid_join_code("7K3M9")
+    assert not is_valid_join_code("7K3M9QZ1")
+    assert not is_valid_join_code("7K3M90")  # contains 0

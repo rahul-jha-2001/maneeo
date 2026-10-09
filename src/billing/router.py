@@ -12,7 +12,7 @@ from src.billing.schemas import (
 from src.billing.service import BillingService
 from src.shared.database import get_db_session
 from src.shared.dependencies import require_idempotency_key, require_if_match
-from src.stores.dependencies import TenantContext, get_current_tenant
+from src.stores.dependencies import TenantContext, require_permission
 
 billing_router = APIRouter(prefix="/api/v1/bills", tags=["billing"])
 
@@ -21,7 +21,7 @@ billing_router = APIRouter(prefix="/api/v1/bills", tags=["billing"])
 async def create_draft(
     response: Response,
     db: AsyncSession = Depends(get_db_session),
-    tenant: TenantContext = Depends(get_current_tenant),
+    tenant: TenantContext = Depends(require_permission("billing.create")),
     idempotency_key: uuid.UUID = Depends(require_idempotency_key),
 ) -> BillResponse:
     res = await BillingService.create_draft(
@@ -39,7 +39,7 @@ async def list_bills(
     limit: int = 50,
     cursor: str | None = None,
     db: AsyncSession = Depends(get_db_session),
-    tenant: TenantContext = Depends(get_current_tenant),
+    tenant: TenantContext = Depends(require_permission("billing.read")),
 ) -> BillListResponse:
     return await BillingService.list_bills(
         db=db,
@@ -55,7 +55,7 @@ async def get_bill(
     bill_id: uuid.UUID,
     response: Response,
     db: AsyncSession = Depends(get_db_session),
-    tenant: TenantContext = Depends(get_current_tenant),
+    tenant: TenantContext = Depends(require_permission("billing.read")),
 ) -> BillResponse:
     res = await BillingService.get_bill(
         db=db,
@@ -72,7 +72,7 @@ async def add_line(
     payload: AddBillLineRequest,
     response: Response,
     db: AsyncSession = Depends(get_db_session),
-    tenant: TenantContext = Depends(get_current_tenant),
+    tenant: TenantContext = Depends(require_permission("billing.update")),
     expected_version: int = Depends(require_if_match),
     idempotency_key: uuid.UUID = Depends(require_idempotency_key),
 ) -> BillResponse:
@@ -95,7 +95,7 @@ async def update_line_quantity(
     payload: UpdateBillLineRequest,
     response: Response,
     db: AsyncSession = Depends(get_db_session),
-    tenant: TenantContext = Depends(get_current_tenant),
+    tenant: TenantContext = Depends(require_permission("billing.update")),
     expected_version: int = Depends(require_if_match),
     idempotency_key: uuid.UUID = Depends(require_idempotency_key),
 ) -> BillResponse:
@@ -118,7 +118,7 @@ async def delete_line(
     line_id: uuid.UUID,
     response: Response,
     db: AsyncSession = Depends(get_db_session),
-    tenant: TenantContext = Depends(get_current_tenant),
+    tenant: TenantContext = Depends(require_permission("billing.update")),
     expected_version: int = Depends(require_if_match),
     idempotency_key: uuid.UUID = Depends(require_idempotency_key),
 ) -> BillResponse:
@@ -139,7 +139,7 @@ async def cancel_bill(
     bill_id: uuid.UUID,
     response: Response,
     db: AsyncSession = Depends(get_db_session),
-    tenant: TenantContext = Depends(get_current_tenant),
+    tenant: TenantContext = Depends(require_permission("billing.cancel")),
     expected_version: int = Depends(require_if_match),
     idempotency_key: uuid.UUID = Depends(require_idempotency_key),
 ) -> BillResponse:
@@ -159,7 +159,7 @@ async def complete_bill(
     bill_id: uuid.UUID,
     response: Response,
     db: AsyncSession = Depends(get_db_session),
-    tenant: TenantContext = Depends(get_current_tenant),
+    tenant: TenantContext = Depends(require_permission("billing.complete")),
     expected_version: int = Depends(require_if_match),
     idempotency_key: uuid.UUID = Depends(require_idempotency_key),
 ) -> BillResponse:

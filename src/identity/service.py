@@ -3,6 +3,7 @@ import uuid
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
 
 from src.identity.dependencies import AuthenticatedUser
 from src.identity.firebase import DecodedFirebaseToken
@@ -11,18 +12,21 @@ from src.identity.schemas import (
     BootstrapRequest,
     BootstrapResponse,
     MeResponse,
+    PendingAccessRequestSummary,
     StoreMembershipSummary,
     UserProfileResponse,
 )
 from src.shared.errors import (
-    InitialStoreRequiredException,
+    DisplayNameRequiredException,
     NotFoundException,
     PhoneNumberConflictException,
+    ValidationException,
 )
 from src.shared.idempotency import ScopedIdempotency
 from src.shared.request_hash import canonical_request_hash
 from src.shared.transaction_locks import acquire_text_advisory_locks
-from src.stores.models import Store, StoreMembership
+from src.stores.dependencies import ALL_PERMISSIONS
+from src.stores.models import Role, Store, StoreAccessRequest, StoreMembership
 
 
 class IdentityService:
@@ -33,7 +37,6 @@ class IdentityService:
         request: BootstrapRequest,
         idempotency_key: uuid.UUID,
     ) -> BootstrapResponse:
-        normalized_name = request.store_name.strip() if request.store_name else None
         request_hash = canonical_request_hash(
             path_params={},
             body=request.model_dump(mode="json"),
@@ -64,6 +67,13 @@ class IdentityService:
         )
 
         if user:
+            # Update display name if supplied
+            if request.display_name and request.display_name.strip():
+                clean_name = request.display_name.strip()
+                if len(clean_name) > 100:
+                    raise ValidationException("display_name must not exceed 100 characters")
+                user.display_name = clean_name
+
             # Sync phone number if changed in Firebase
             if user.phone_number != token_data.phone_number:
                 conflict = await db.scalar(
@@ -76,31 +86,13 @@ class IdentityService:
                     raise PhoneNumberConflictException()
                 user.phone_number = token_data.phone_number
 
-            # Load existing memberships
-            memberships = (
-                await db.scalars(
-                    select(StoreMembership)
-                    .where(StoreMembership.user_id == user.id)
-                    .order_by(StoreMembership.created_at.asc())
-                )
-            ).all()
-
-            stores_summary: list[StoreMembershipSummary] = []
-            for m in memberships:
-                store = await db.get(Store, m.store_id)
-                if store:
-                    stores_summary.append(
-                        StoreMembershipSummary(
-                            store_id=store.id,
-                            store_name=store.name,
-                            role=m.role,
-                            created_at=m.created_at,
-                        )
-                    )
+            stores_summary = await IdentityService._get_stores_summary(db, user.id)
+            pending_requests = await IdentityService._get_pending_requests(db, user.id)
 
             resp = BootstrapResponse(
                 user=UserProfileResponse.model_validate(user),
                 stores=stores_summary,
+                pending_access_requests=pending_requests,
                 is_new_user=False,
             )
 
@@ -118,9 +110,13 @@ class IdentityService:
                 raise PhoneNumberConflictException() from None
             return resp
 
-        # New user flow
-        if not normalized_name:
-            raise InitialStoreRequiredException()
+        # New user flow requires display_name
+        if not request.display_name or not request.display_name.strip():
+            raise DisplayNameRequiredException()
+
+        clean_name = request.display_name.strip()
+        if len(clean_name) > 100:
+            raise ValidationException("display_name must not exceed 100 characters")
 
         # Check phone number uniqueness
         conflict = await db.scalar(
@@ -133,37 +129,17 @@ class IdentityService:
             id=uuid.uuid4(),
             firebase_uid=token_data.uid,
             phone_number=token_data.phone_number,
+            display_name=clean_name,
             is_active=True,
         )
         db.add(new_user)
         await db.flush()
 
-        new_store = Store(
-            id=uuid.uuid4(),
-            name=normalized_name,
-            currency_code="INR",
-        )
-        db.add(new_store)
-        await db.flush()
-
-        membership = StoreMembership(
-            store_id=new_store.id,
-            user_id=new_user.id,
-            role="owner",
-        )
-        db.add(membership)
-        await db.flush()
-
+        # No store created on bootstrap for new user
         resp = BootstrapResponse(
             user=UserProfileResponse.model_validate(new_user),
-            stores=[
-                StoreMembershipSummary(
-                    store_id=new_store.id,
-                    store_name=new_store.name,
-                    role="owner",
-                    created_at=membership.created_at,
-                )
-            ],
+            stores=[],
+            pending_access_requests=[],
             is_new_user=True,
         )
 
@@ -173,7 +149,6 @@ class IdentityService:
             response_code=200,
             response_body=resp.model_dump_json(),
             user_id=new_user.id,
-            store_id=new_store.id,
         )
         try:
             await db.commit()
@@ -191,10 +166,24 @@ class IdentityService:
         if not user:
             raise NotFoundException("User not found")
 
+        stores_summary = await IdentityService._get_stores_summary(db, user.id)
+        return MeResponse(
+            user=UserProfileResponse.model_validate(user),
+            stores=stores_summary,
+        )
+
+    @staticmethod
+    async def _get_stores_summary(
+        db: AsyncSession, user_id: uuid.UUID
+    ) -> list[StoreMembershipSummary]:
         memberships = (
             await db.scalars(
                 select(StoreMembership)
-                .where(StoreMembership.user_id == user.id)
+                .options(selectinload(StoreMembership.roles).selectinload(Role.permissions))
+                .where(
+                    StoreMembership.user_id == user_id,
+                    StoreMembership.status == "active",
+                )
                 .order_by(StoreMembership.created_at.asc())
             )
         ).all()
@@ -202,17 +191,53 @@ class IdentityService:
         stores_summary: list[StoreMembershipSummary] = []
         for m in memberships:
             store = await db.get(Store, m.store_id)
-            if store:
-                stores_summary.append(
-                    StoreMembershipSummary(
-                        store_id=store.id,
-                        store_name=store.name,
-                        role=m.role,
-                        created_at=m.created_at,
-                    )
-                )
+            if not store:
+                continue
+            is_owner = m.membership_type == "owner"
+            if is_owner:
+                roles: list[str] = []
+                permissions = sorted(ALL_PERMISSIONS)
+            else:
+                roles = sorted([r.code for r in m.roles])
+                permissions = sorted({p.code for r in m.roles for p in r.permissions})
 
-        return MeResponse(
-            user=UserProfileResponse.model_validate(user),
-            stores=stores_summary,
-        )
+            stores_summary.append(
+                StoreMembershipSummary(
+                    store_id=store.id,
+                    store_name=store.name,
+                    is_owner=is_owner,
+                    roles=roles,
+                    permissions=permissions,
+                    membership_status=m.status,
+                    membership_version=m.version,
+                    created_at=m.created_at,
+                )
+            )
+        return stores_summary
+
+    @staticmethod
+    async def _get_pending_requests(
+        db: AsyncSession, user_id: uuid.UUID
+    ) -> list[PendingAccessRequestSummary]:
+        requests = (
+            await db.scalars(
+                select(StoreAccessRequest)
+                .options(selectinload(StoreAccessRequest.store))
+                .where(
+                    StoreAccessRequest.user_id == user_id,
+                    StoreAccessRequest.status == "pending",
+                )
+                .order_by(StoreAccessRequest.requested_at.desc())
+            )
+        ).all()
+
+        return [
+            PendingAccessRequestSummary(
+                id=r.id,
+                store_name=r.store.name,
+                status=r.status,
+                version=r.version,
+                requested_at=r.requested_at,
+            )
+            for r in requests
+        ]

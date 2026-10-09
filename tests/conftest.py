@@ -33,6 +33,7 @@ async def bootstrap_test_store(
     uid: str = "test-owner-uid",
     phone: str = "+919876543210",
     store_name: str = "Test Supermarket",
+    display_name: str = "Test Owner",
 ) -> tuple[str, str, dict[str, str]]:
     token = f"fake-token:{uid}:{phone}"
     idem_key = str(uuid.uuid4())
@@ -42,11 +43,21 @@ async def bootstrap_test_store(
             "Authorization": f"Bearer {token}",
             "Idempotency-Key": idem_key,
         },
-        json={"store_name": store_name},
+        json={"display_name": display_name},
     )
     assert res.status_code in (200, 201), res.text
-    data = res.json()
-    store_id = data["stores"][0]["store_id"]
+
+    store_idem_key = str(uuid.uuid4())
+    res_store = await client.post(
+        "/api/v1/stores",
+        headers={
+            "Authorization": f"Bearer {token}",
+            "Idempotency-Key": store_idem_key,
+        },
+        json={"name": store_name},
+    )
+    assert res_store.status_code in (200, 201), res_store.text
+    store_id = str(res_store.json()["id"])
     headers = {
         "Authorization": f"Bearer {token}",
         "X-Store-ID": store_id,

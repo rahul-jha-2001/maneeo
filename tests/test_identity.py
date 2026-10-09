@@ -47,7 +47,7 @@ async def test_identity_and_bootstrap_flow() -> None:
         res_no_key = await client.post(
             "/api/v1/auth/bootstrap",
             headers={"Authorization": f"Bearer {token1}"},
-            json={"store_name": "My Super Store"},
+            json={"display_name": "Owner One"},
         )
         assert res_no_key.status_code == 400
         assert res_no_key.json()["error"]["code"] == "idempotency_key_required"
@@ -59,13 +59,13 @@ async def test_identity_and_bootstrap_flow() -> None:
                 "Authorization": f"Bearer {token1}",
                 "Idempotency-Key": "invalid-uuid",
             },
-            json={"store_name": "My Super Store"},
+            json={"display_name": "Owner One"},
         )
         assert res_invalid_key.status_code == 400
         assert res_invalid_key.json()["error"]["code"] == "invalid_idempotency_key"
 
-        # 6b. Bootstrap new user without store_name -> returns 422 initial_store_required
-        res_no_store = await client.post(
+        # 6b. Bootstrap new user without display_name -> returns 422 display_name_required
+        res_no_name = await client.post(
             "/api/v1/auth/bootstrap",
             headers={
                 "Authorization": f"Bearer {token1}",
@@ -73,8 +73,8 @@ async def test_identity_and_bootstrap_flow() -> None:
             },
             json={},
         )
-        assert res_no_store.status_code == 422
-        assert res_no_store.json()["error"]["code"] == "initial_store_required"
+        assert res_no_name.status_code == 422
+        assert res_no_name.json()["error"]["code"] == "display_name_required"
 
         # 7. Valid Bootstrap
         key1 = str(uuid.uuid4())
@@ -84,16 +84,15 @@ async def test_identity_and_bootstrap_flow() -> None:
                 "Authorization": f"Bearer {token1}",
                 "Idempotency-Key": key1,
             },
-            json={"store_name": "My Super Store"},
+            json={"display_name": "Owner One"},
         )
         assert res_bootstrap.status_code == 200
         boot_data = res_bootstrap.json()
+        assert boot_data["user"]["display_name"] == "Owner One"
         assert boot_data["user"]["phone_number"] == "+919876543210"
         assert boot_data["is_new_user"] is True
-        assert len(boot_data["stores"]) == 1
-        assert boot_data["stores"][0]["store_name"] == "My Super Store"
-        assert boot_data["stores"][0]["role"] == "owner"
-        store_id = boot_data["stores"][0]["store_id"]
+        assert boot_data["stores"] == []
+        assert boot_data["pending_access_requests"] == []
 
         # 8. Replay identical bootstrap request -> Returns identical response
         res_replay = await client.post(
@@ -102,7 +101,7 @@ async def test_identity_and_bootstrap_flow() -> None:
                 "Authorization": f"Bearer {token1}",
                 "Idempotency-Key": key1,
             },
-            json={"store_name": "My Super Store"},
+            json={"display_name": "Owner One"},
         )
         assert res_replay.status_code == 200
         assert res_replay.json() == boot_data
@@ -114,12 +113,29 @@ async def test_identity_and_bootstrap_flow() -> None:
                 "Authorization": f"Bearer {token1}",
                 "Idempotency-Key": key1,
             },
-            json={"store_name": "Different Name"},
+            json={"display_name": "Different Name"},
         )
         assert res_conflict.status_code == 409
         assert res_conflict.json()["error"]["code"] == "idempotency_conflict"
 
-        # 10. GET /api/v1/auth/me works now
+        # 10. Create store via POST /api/v1/stores
+        store_key = str(uuid.uuid4())
+        res_create_store = await client.post(
+            "/api/v1/stores",
+            headers={
+                "Authorization": f"Bearer {token1}",
+                "Idempotency-Key": store_key,
+            },
+            json={"name": "My Super Store"},
+        )
+        assert res_create_store.status_code == 201
+        store_data = res_create_store.json()
+        assert store_data["name"] == "My Super Store"
+        assert store_data["currency_code"] == "INR"
+        assert len(store_data["join_code"]) == 6
+        store_id = store_data["id"]
+
+        # 11. GET /api/v1/auth/me works now
         res_me = await client.get(
             "/api/v1/auth/me",
             headers={"Authorization": f"Bearer {token1}"},
@@ -127,11 +143,13 @@ async def test_identity_and_bootstrap_flow() -> None:
         assert res_me.status_code == 200
         me_data = res_me.json()
         assert me_data["user"]["phone_number"] == "+919876543210"
+        assert me_data["user"]["display_name"] == "Owner One"
         assert len(me_data["stores"]) == 1
         assert me_data["stores"][0]["store_id"] == store_id
-        assert me_data["stores"][0]["role"] == "owner"
+        assert me_data["stores"][0]["is_owner"] is True
+        assert "store.users.manage" in me_data["stores"][0]["permissions"]
 
-        # 11. Synchronize phone number update
+        # 12. Synchronize phone number update
         token1_updated_phone = "fake-token:fb-uid-1:+919876543299"
         res_phone_sync = await client.get(
             "/api/v1/auth/me",
@@ -140,7 +158,7 @@ async def test_identity_and_bootstrap_flow() -> None:
         assert res_phone_sync.status_code == 200
         assert res_phone_sync.json()["user"]["phone_number"] == "+919876543299"
 
-        # 12. Phone number collision with another user
+        # 13. Phone number collision with another user
         token2 = "fake-token:fb-uid-2:+919111111111"
         res_boot2 = await client.post(
             "/api/v1/auth/bootstrap",
@@ -148,7 +166,7 @@ async def test_identity_and_bootstrap_flow() -> None:
                 "Authorization": f"Bearer {token2}",
                 "Idempotency-Key": str(uuid.uuid4()),
             },
-            json={"store_name": "Second Store"},
+            json={"display_name": "Second User"},
         )
         assert res_boot2.status_code == 200
 
@@ -161,7 +179,7 @@ async def test_identity_and_bootstrap_flow() -> None:
         assert res_phone_collision.status_code == 409
         assert res_phone_collision.json()["error"]["code"] == "phone_number_conflict"
 
-        # 13. Disabled user (403 user_disabled)
+        # 14. Disabled user (403 user_disabled)
         async with async_session_factory() as session:
             await session.execute(
                 update(User).where(User.firebase_uid == "fb-uid-2").values(is_active=False)

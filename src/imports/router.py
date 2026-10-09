@@ -10,7 +10,7 @@ from src.imports.schemas import (
 from src.imports.service import ImportService
 from src.shared.database import get_db_session
 from src.shared.dependencies import require_idempotency_key
-from src.stores.dependencies import TenantContext, get_current_tenant
+from src.stores.dependencies import TenantContext, require_permission
 
 imports_router = APIRouter(prefix="/api/v1/imports", tags=["imports"])
 
@@ -23,7 +23,7 @@ imports_router = APIRouter(prefix="/api/v1/imports", tags=["imports"])
 async def import_mobile_snapshot(
     payload: MobileSnapshotImportRequest,
     db: AsyncSession = Depends(get_db_session),
-    tenant: TenantContext = Depends(get_current_tenant),
+    tenant: TenantContext = Depends(require_permission("imports.execute")),
     idempotency_key: uuid.UUID = Depends(require_idempotency_key),
 ) -> MobileSnapshotImportResponse:
     return await ImportService.import_mobile_snapshot(

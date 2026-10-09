@@ -18,7 +18,7 @@ from src.inventory.router import inventory_router
 from src.shared.config import get_settings
 from src.shared.database import async_session_factory
 from src.shared.errors import AppException
-from src.stores.router import stores_router
+from src.stores.router import store_access_requests_router, stores_router
 
 settings = get_settings()
 
@@ -125,6 +125,7 @@ async def health_ready() -> JSONResponse:
 
 app.include_router(auth_router)
 app.include_router(stores_router)
+app.include_router(store_access_requests_router)
 app.include_router(catalog_router)
 app.include_router(inventory_router)
 app.include_router(billing_router)

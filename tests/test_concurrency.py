@@ -252,7 +252,7 @@ async def test_concurrent_checkout_deadlock_prevention() -> None:
 async def test_concurrent_bootstrap_same_uid_different_keys_serializes_cleanly() -> None:
     uid = f"concurrent-user-{uuid.uuid4().hex[:8]}"
     phone = f"+9198{uuid.uuid4().int % 100000000:08d}"
-    store_name = "Serialized Bootstrap Mart"
+    display_name = "Serialized Bootstrap User"
 
     async def do_bootstrap(key: uuid.UUID) -> Response:
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as c:
@@ -262,7 +262,7 @@ async def test_concurrent_bootstrap_same_uid_different_keys_serializes_cleanly()
                     "Authorization": f"Bearer fake-token:{uid}:{phone}",
                     "Idempotency-Key": str(key),
                 },
-                json={"store_name": store_name},
+                json={"display_name": display_name},
             )
 
     k1, k2 = uuid.uuid4(), uuid.uuid4()
@@ -276,10 +276,6 @@ async def test_concurrent_bootstrap_same_uid_different_keys_serializes_cleanly()
     assert u1["id"] == u2["id"]
     assert u1["firebase_uid"] == uid
 
-    assert len(r1.json()["stores"]) == 1
-    assert len(r2.json()["stores"]) == 1
-    assert r1.json()["stores"][0]["store_id"] == r2.json()["stores"][0]["store_id"]
-
     new_user_flags = sorted([r1.json()["is_new_user"], r2.json()["is_new_user"]])
     assert new_user_flags == [False, True]
 
@@ -290,7 +286,7 @@ async def test_concurrent_bootstrap_different_uids_same_phone_yields_conflict() 
     uid_b = f"concurrent-b-{uuid.uuid4().hex[:8]}"
     same_phone = f"+9198{uuid.uuid4().int % 100000000:08d}"
 
-    async def do_bootstrap(uid: str, store_name: str) -> Response:
+    async def do_bootstrap(uid: str, display_name: str) -> Response:
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as c:
             return await c.post(
                 "/api/v1/auth/bootstrap",
@@ -298,12 +294,12 @@ async def test_concurrent_bootstrap_different_uids_same_phone_yields_conflict() 
                     "Authorization": f"Bearer fake-token:{uid}:{same_phone}",
                     "Idempotency-Key": str(uuid.uuid4()),
                 },
-                json={"store_name": store_name},
+                json={"display_name": display_name},
             )
 
     r1, r2 = await asyncio.gather(
-        do_bootstrap(uid_a, "Store A"),
-        do_bootstrap(uid_b, "Store B"),
+        do_bootstrap(uid_a, "User A"),
+        do_bootstrap(uid_b, "User B"),
     )
 
     statuses = sorted([r1.status_code, r2.status_code])

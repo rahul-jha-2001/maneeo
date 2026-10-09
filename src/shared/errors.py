@@ -231,3 +231,84 @@ class IdempotencyIncompleteException(AppException):
             status_code=503,
             details=details,
         )
+
+
+class PermissionDeniedException(ForbiddenException):
+    def __init__(
+        self,
+        message: str = "Permission denied",
+        details: dict[str, Any] | None = None,
+    ) -> None:
+        super().__init__(code="permission_denied", message=message, details=details)
+
+
+class InvalidJoinCodeException(NotFoundException):
+    def __init__(
+        self,
+        message: str = "No store matches the provided join code",
+        details: dict[str, Any] | None = None,
+    ) -> None:
+        super().__init__(code="invalid_join_code", message=message, details=details)
+
+
+class AlreadyStoreMemberException(ConflictException):
+    def __init__(
+        self,
+        message: str = "User is already a member of this store",
+        details: dict[str, Any] | None = None,
+    ) -> None:
+        super().__init__(code="already_store_member", message=message, details=details)
+
+
+class AccessRequestPendingException(ConflictException):
+    def __init__(
+        self,
+        message: str = "An access request for this store is already pending",
+        details: dict[str, Any] | None = None,
+    ) -> None:
+        super().__init__(code="access_request_pending", message=message, details=details)
+
+
+class AccessRequestDecidedException(ConflictException):
+    def __init__(
+        self,
+        message: str = "This access request has already been decided",
+        details: dict[str, Any] | None = None,
+    ) -> None:
+        super().__init__(code="access_request_decided", message=message, details=details)
+
+
+class OwnerMembershipImmutableException(ConflictException):
+    def __init__(
+        self,
+        message: str = "Owner membership cannot be modified or suspended",
+        details: dict[str, Any] | None = None,
+    ) -> None:
+        super().__init__(code="owner_membership_immutable", message=message, details=details)
+
+
+class DisplayNameRequiredException(ValidationException):
+    def __init__(
+        self,
+        message: str = "display_name is required for new user profile",
+        details: dict[str, Any] | None = None,
+    ) -> None:
+        super().__init__(code="display_name_required", message=message, details=details)
+
+
+class RoleRequiredException(ValidationException):
+    def __init__(
+        self,
+        message: str = "At least one role is required for staff membership",
+        details: dict[str, Any] | None = None,
+    ) -> None:
+        super().__init__(code="role_required", message=message, details=details)
+
+
+class InvalidRoleException(ValidationException):
+    def __init__(
+        self,
+        message: str = "One or more role codes are invalid",
+        details: dict[str, Any] | None = None,
+    ) -> None:
+        super().__init__(code="invalid_role", message=message, details=details)
