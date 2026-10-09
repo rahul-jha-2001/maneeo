@@ -2,6 +2,7 @@ import datetime
 import uuid
 
 from sqlalchemy import delete, select
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -76,29 +77,38 @@ class StoreService:
             assert claim.response_body is not None
             return StoreCreateResponse.model_validate_json(claim.response_body)
 
-        # Generate unique join code with retry on conflict
+        # Generate unique join code with atomic insert retry on collision
+        now = datetime.datetime.now(datetime.UTC)
+        created_store_id: uuid.UUID | None = None
         join_code = ""
         for _ in range(10):
             candidate = generate_join_code()
-            exists = await db.scalar(select(Store.id).where(Store.join_code == candidate))
-            if not exists:
+            candidate_id = uuid.uuid4()
+            stmt = (
+                insert(Store)
+                .values(
+                    id=candidate_id,
+                    name=name,
+                    currency_code="INR",
+                    join_code=candidate,
+                    created_at=now,
+                    updated_at=now,
+                )
+                .on_conflict_do_nothing(index_elements=[Store.join_code])
+                .returning(Store.id)
+            )
+            inserted_id = await db.scalar(stmt)
+            if inserted_id is not None:
+                created_store_id = inserted_id
                 join_code = candidate
                 break
-        if not join_code:
-            raise ValidationException("Could not generate a unique join code, please retry")
 
-        new_store = Store(
-            id=uuid.uuid4(),
-            name=name,
-            currency_code="INR",
-            join_code=join_code,
-        )
-        db.add(new_store)
-        await db.flush()
+        if created_store_id is None:
+            raise ValidationException("Could not generate a unique join code, please retry")
 
         membership = StoreMembership(
             id=uuid.uuid4(),
-            store_id=new_store.id,
+            store_id=created_store_id,
             user_id=auth_user.id,
             membership_type="owner",
             status="active",
@@ -108,11 +118,11 @@ class StoreService:
         await db.flush()
 
         resp = StoreCreateResponse(
-            id=new_store.id,
-            name=new_store.name,
-            currency_code=new_store.currency_code,
-            join_code=new_store.join_code,
-            created_at=new_store.created_at,
+            id=created_store_id,
+            name=name,
+            currency_code="INR",
+            join_code=join_code,
+            created_at=now,
         )
 
         await ScopedIdempotency.complete(
@@ -121,7 +131,7 @@ class StoreService:
             response_code=201,
             response_body=resp.model_dump_json(),
             user_id=auth_user.id,
-            store_id=new_store.id,
+            store_id=created_store_id,
         )
         await db.commit()
         return resp
@@ -309,6 +319,7 @@ class StoreService:
         request_hash = canonical_request_hash(
             path_params={"request_id": str(request_id)},
             body=payload.model_dump(mode="json"),
+            preconditions={"if_match": expected_version},
         )
 
         claim = await ScopedIdempotency.claim(
@@ -438,6 +449,7 @@ class StoreService:
         request_hash = canonical_request_hash(
             path_params={"request_id": str(request_id)},
             body={},
+            preconditions={"if_match": expected_version},
         )
 
         claim = await ScopedIdempotency.claim(
@@ -573,6 +585,7 @@ class StoreService:
         request_hash = canonical_request_hash(
             path_params={"membership_id": str(membership_id)},
             body=payload.model_dump(mode="json"),
+            preconditions={"if_match": expected_version},
         )
 
         claim = await ScopedIdempotency.claim(
