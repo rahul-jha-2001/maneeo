@@ -5,6 +5,8 @@ import 'package:unknown/core/models/quantity.dart';
 import 'package:unknown/core/providers/repository_providers.dart';
 import 'package:unknown/features/inventory/application/inventory_controller.dart';
 import 'package:unknown/features/inventory/domain/product.dart';
+import 'package:unknown/features/inventory/presentation/stock_ledger_sheet.dart';
+import 'package:uuid/uuid.dart';
 
 const productNameKey = ValueKey('product-name');
 const productBarcodeKey = ValueKey('product-barcode');
@@ -39,44 +41,92 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
   String? _selectedImagePath;
   String? _error;
   var _saving = false;
+  String? _idempotencyKey;
+  String? _submittedPayloadSignature;
+  Product? _currentProduct;
 
   @override
   void initState() {
     super.initState();
-    final product = widget.product;
-    if (product != null) {
-      _name.text = product.name;
-      _barcode = TextEditingController(
-        text: product.barcode ?? widget.initialBarcode,
-      );
-      _category.text = product.category ?? '';
-      _costPrice.text = _formatPaise(product.costPricePaise);
-      _sellingPrice.text = _formatPaise(product.defaultSellingPricePaise);
-      _openingStock.text = product.stockBaseQuantity.toString();
-      _lowStock.text = product.lowStockThresholdBaseQuantity?.toString() ?? '';
-      _baseUnit = product.baseUnit;
-      _selectedImagePath = product.imagePath;
-      if (product.sellingOptions.isNotEmpty) {
-        _options
-          ..clear()
-          ..addAll(
-            product.sellingOptions.map(
-              (option) => _OptionControllers(
-                label: option.label,
-                conversion: option.baseUnitsPerInputUnit.toString(),
-                pricedQuantity: option.pricedBaseQuantity.toString(),
-                price: _formatPaise(option.pricePaise),
-              ),
-            ),
-          );
-      }
+    _currentProduct = widget.product;
+    if (_currentProduct != null) {
+      _populateFromProduct(_currentProduct!);
     } else {
       _barcode = TextEditingController(text: widget.initialBarcode);
+    }
+    _attachInputListeners();
+  }
+
+  void _attachInputListeners() {
+    _name.addListener(_onInputChanged);
+    _barcode.addListener(_onInputChanged);
+    _category.addListener(_onInputChanged);
+    _costPrice.addListener(_onInputChanged);
+    _sellingPrice.addListener(_onInputChanged);
+    _openingStock.addListener(_onInputChanged);
+    _lowStock.addListener(_onInputChanged);
+  }
+
+  void _onInputChanged() {
+    if (_idempotencyKey != null) {
+      _idempotencyKey = null;
+      _submittedPayloadSignature = null;
+    }
+  }
+
+  String _computePayloadSignature() {
+    final optionsSig = _options
+        .map(
+          (o) =>
+              '${o.label.text}:${o.conversion.text}:${o.price.text}:${o.pricedQuantity.text}',
+        )
+        .join(';');
+    return '${_name.text.trim()}|${_barcode.text.trim()}|${_category.text.trim()}|'
+        '${_costPrice.text.trim()}|${_sellingPrice.text.trim()}|${_openingStock.text.trim()}|'
+        '${_lowStock.text.trim()}|${_baseUnit.name}|${_selectedImagePath ?? ''}|$optionsSig';
+  }
+
+  void _populateFromProduct(Product product) {
+    _currentProduct = product;
+    _name.text = product.name;
+    _barcode = TextEditingController(
+      text: product.barcode ?? widget.initialBarcode,
+    );
+    _category.text = product.category ?? '';
+    _costPrice.text = _formatPaise(product.costPricePaise);
+    _sellingPrice.text = _formatPaise(product.defaultSellingPricePaise);
+    _openingStock.text = product.stockBaseQuantity.toString();
+    _lowStock.text = product.lowStockThresholdBaseQuantity?.toString() ?? '';
+    _baseUnit = product.baseUnit;
+    _selectedImagePath = product.imagePath;
+    if (product.sellingOptions.isNotEmpty) {
+      for (final option in _options) {
+        option.dispose();
+      }
+      _options
+        ..clear()
+        ..addAll(
+          product.sellingOptions.map(
+            (option) => _OptionControllers(
+              label: option.label,
+              conversion: option.baseUnitsPerInputUnit.toString(),
+              pricedQuantity: option.pricedBaseQuantity.toString(),
+              price: _formatPaise(option.pricePaise),
+            ),
+          ),
+        );
     }
   }
 
   @override
   void dispose() {
+    _name.removeListener(_onInputChanged);
+    _barcode.removeListener(_onInputChanged);
+    _category.removeListener(_onInputChanged);
+    _costPrice.removeListener(_onInputChanged);
+    _sellingPrice.removeListener(_onInputChanged);
+    _openingStock.removeListener(_onInputChanged);
+    _lowStock.removeListener(_onInputChanged);
     _name.dispose();
     _barcode.dispose();
     _category.dispose();
@@ -91,10 +141,16 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
   }
 
   Future<void> _pickPhoto() async {
+    final picker = ref.read(productPhotoPickerProvider);
+    if (picker == null) return;
     try {
-      final selected = await ref.read(productPhotoPickerProvider)();
+      final selected = await picker();
       if (selected != null && mounted) {
-        setState(() => _selectedImagePath = selected);
+        setState(() {
+          _selectedImagePath = selected;
+          _idempotencyKey = null; // Input changed, reset key
+          _submittedPayloadSignature = null;
+        });
       }
     } on Object catch (error) {
       if (mounted) {
@@ -113,6 +169,12 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
       _saving = true;
       _error = null;
     });
+    final currentSig = _computePayloadSignature();
+    if (_submittedPayloadSignature != currentSig) {
+      _idempotencyKey = const Uuid().v4();
+      _submittedPayloadSignature = currentSig;
+    }
+    final key = _idempotencyKey!;
     try {
       final input = ProductFormInput(
         name: _name.text,
@@ -136,17 +198,52 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
             ),
         ],
       );
-      if (widget.product case final existing?) {
+      if (_currentProduct case final existing?) {
         await ref
             .read(inventoryControllerProvider)
-            .updateProduct(existing: existing, input: input);
+            .updateProduct(
+              existing: existing,
+              input: input,
+              idempotencyKey: key,
+            );
       } else {
-        await ref.read(inventoryControllerProvider).createProduct(input);
+        await ref
+            .read(inventoryControllerProvider)
+            .createProduct(input, idempotencyKey: key);
       }
+      _idempotencyKey = null;
+      _submittedPayloadSignature = null;
       if (mounted && Navigator.of(context).canPop()) {
         Navigator.of(context).pop();
       }
+    } on VersionConflictException {
+      _idempotencyKey = null;
+      _submittedPayloadSignature = null;
+      if (_currentProduct != null) {
+        try {
+          final latest = await ref
+              .read(productRepositoryProvider)
+              .getById(_currentProduct!.id);
+          if (latest != null && mounted) {
+            setState(() {
+              _populateFromProduct(latest);
+              _error = 'This product was modified elsewhere. Form reloaded with latest version.';
+            });
+            return;
+          }
+        } catch (_) {}
+      }
+      if (mounted) {
+        setState(() {
+          _error = 'This product was modified elsewhere. Please reload.';
+        });
+      }
+    } on ValidationException catch (error) {
+      _idempotencyKey = null;
+      _submittedPayloadSignature = null;
+      if (mounted) setState(() => _error = error.message);
     } on AppException catch (error) {
+      // Retain _idempotencyKey for uncertain failure retry
       if (mounted) setState(() => _error = error.message);
     } on Object catch (error) {
       if (mounted) setState(() => _error = 'Could not save product: $error');
@@ -160,6 +257,18 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
     return Scaffold(
       appBar: AppBar(
         title: Text(widget.product == null ? 'Add product' : 'Edit product'),
+        actions: [
+          if (_currentProduct != null)
+            IconButton(
+              key: const ValueKey('product-stock-history'),
+              icon: const Icon(Icons.history),
+              tooltip: 'Stock history',
+              onPressed: () => showStockLedgerSheet(
+                context: context,
+                product: _currentProduct!,
+              ),
+            ),
+        ],
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
@@ -196,17 +305,19 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
                   border: OutlineInputBorder(),
                 ),
               ),
-              const SizedBox(height: 12),
-              OutlinedButton.icon(
-                key: pickProductPhotoKey,
-                onPressed: _pickPhoto,
-                icon: const Icon(Icons.add_a_photo_outlined),
-                label: Text(
-                  _selectedImagePath == null
-                      ? 'Add product photo'
-                      : 'Photo selected',
+              if (ref.watch(productPhotoPickerProvider) != null) ...[
+                const SizedBox(height: 12),
+                OutlinedButton.icon(
+                  key: pickProductPhotoKey,
+                  onPressed: _pickPhoto,
+                  icon: const Icon(Icons.add_a_photo_outlined),
+                  label: Text(
+                    _selectedImagePath == null
+                        ? 'Add product photo'
+                        : 'Photo selected',
+                  ),
                 ),
-              ),
+              ],
               const SizedBox(height: 12),
               Row(
                 children: [

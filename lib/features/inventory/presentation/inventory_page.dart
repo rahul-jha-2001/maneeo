@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -8,6 +9,7 @@ import 'package:unknown/core/providers/repository_providers.dart';
 import 'package:unknown/features/inventory/domain/product.dart';
 import 'package:unknown/features/inventory/presentation/product_form_page.dart';
 import 'package:unknown/features/inventory/presentation/stock_entry_sheet.dart';
+import 'package:unknown/features/inventory/presentation/stock_ledger_sheet.dart';
 import 'package:unknown/features/scanner/presentation/barcode_scanner_view.dart';
 
 const inventorySearchKey = ValueKey('inventory-search');
@@ -24,6 +26,13 @@ final inventoryScannerBuilderProvider = Provider<InventoryScannerBuilder>((
   return (onDetected) => BarcodeScannerView(onDetected: onDetected);
 });
 
+final searchDebounceDurationProvider = Provider<Duration>((ref) {
+  if (Platform.environment.containsKey('FLUTTER_TEST')) {
+    return Duration.zero;
+  }
+  return const Duration(milliseconds: 300);
+});
+
 class InventoryPage extends ConsumerStatefulWidget {
   const InventoryPage({super.key});
 
@@ -33,6 +42,80 @@ class InventoryPage extends ConsumerStatefulWidget {
 
 class _InventoryPageState extends ConsumerState<InventoryPage> {
   var _query = '';
+  Timer? _debounceTimer;
+  final ScrollController _scrollController = ScrollController();
+  List<Product>? _pagedItems;
+  String? _pagedQuery;
+  List<Product>? _lastProviderData;
+  var _isLoadingMore = false;
+  var _hasMore = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _scrollController.addListener(_onScroll);
+  }
+
+  @override
+  void dispose() {
+    _scrollController.removeListener(_onScroll);
+    _scrollController.dispose();
+    _debounceTimer?.cancel();
+    super.dispose();
+  }
+
+  void _onScroll() {
+    if (_scrollController.hasClients &&
+        _scrollController.position.pixels >=
+            _scrollController.position.maxScrollExtent - 200) {
+      if (_hasMore && !_isLoadingMore) {
+        _loadMore();
+      }
+    }
+  }
+
+  Future<void> _loadMore() async {
+    if (_isLoadingMore || !_hasMore) return;
+    setState(() => _isLoadingMore = true);
+    try {
+      final currentCount = _pagedItems?.length ?? 0;
+      final nextBatch = await ref
+          .read(productRepositoryProvider)
+          .listProducts(query: _query, offset: currentCount, limit: 50);
+      if (mounted) {
+        setState(() {
+          _pagedItems = [...?_pagedItems, ...nextBatch];
+          _hasMore = nextBatch.length >= 50;
+        });
+      }
+    } catch (_) {
+      // Retain hasMore so retry is possible
+    } finally {
+      if (mounted) setState(() => _isLoadingMore = false);
+    }
+  }
+
+  void _onSearchChanged(String value) {
+    _debounceTimer?.cancel();
+    final debounceDuration = ref.read(searchDebounceDurationProvider);
+    if (debounceDuration == Duration.zero) {
+      setState(() {
+        _query = value;
+        _pagedItems = null;
+        _pagedQuery = null;
+      });
+      return;
+    }
+    _debounceTimer = Timer(debounceDuration, () {
+      if (mounted) {
+        setState(() {
+          _query = value;
+          _pagedItems = null;
+          _pagedQuery = null;
+        });
+      }
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -48,7 +131,7 @@ class _InventoryPageState extends ConsumerState<InventoryPage> {
                 Expanded(
                   child: TextField(
                     key: inventorySearchKey,
-                    onChanged: (value) => setState(() => _query = value),
+                    onChanged: _onSearchChanged,
                     decoration: const InputDecoration(
                       hintText: 'Search inventory',
                       prefixIcon: Icon(Icons.search),
@@ -76,21 +159,109 @@ class _InventoryPageState extends ConsumerState<InventoryPage> {
             const SizedBox(height: 12),
             Expanded(
               child: products.when(
-                data: (items) => items.isEmpty
-                    ? const _EmptyInventory()
-                    : ListView.separated(
-                        itemCount: items.length,
-                        separatorBuilder: (_, _) => const SizedBox(height: 8),
-                        itemBuilder: (context, index) => _ProductTile(
-                          product: items[index],
-                          onTap: () =>
-                              _openProductForm(context, product: items[index]),
-                          onAddStock: () =>
-                              _openStockEntry(context, items[index]),
+                data: (items) {
+                  if (_pagedQuery != _query ||
+                      _pagedItems == null ||
+                      !identical(_lastProviderData, items)) {
+                    _lastProviderData = items;
+                    _pagedQuery = _query;
+                    _pagedItems = List<Product>.from(items);
+                    _hasMore = items.length >= 50;
+                  }
+                  final displayItems = _pagedItems ?? items;
+                  return RefreshIndicator(
+                    onRefresh: () async {
+                      _pagedItems = null;
+                      _pagedQuery = null;
+                      _lastProviderData = null;
+                      ref.invalidate(inventoryProductsProvider);
+                      await ref.read(inventoryProductsProvider(_query).future);
+                    },
+                    child: displayItems.isEmpty
+                        ? ListView(
+                            physics: const AlwaysScrollableScrollPhysics(),
+                            children: const [
+                              SizedBox(height: 120),
+                              _EmptyInventory(),
+                            ],
+                          )
+                        : ListView.separated(
+                            controller: _scrollController,
+                            physics: const AlwaysScrollableScrollPhysics(),
+                            itemCount: displayItems.length + (_hasMore ? 1 : 0),
+                            separatorBuilder: (_, _) =>
+                                const SizedBox(height: 8),
+                            itemBuilder: (context, index) {
+                              if (index == displayItems.length) {
+                                return Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 16,
+                                  ),
+                                  child: Center(
+                                    child: _isLoadingMore
+                                        ? const CircularProgressIndicator()
+                                        : OutlinedButton.icon(
+                                            key: const ValueKey(
+                                              'load-more-products',
+                                            ),
+                                            onPressed: _loadMore,
+                                            icon: const Icon(
+                                              Icons.arrow_downward,
+                                            ),
+                                            label: const Text(
+                                              'Load more products',
+                                            ),
+                                          ),
+                                  ),
+                                );
+                              }
+                              return _ProductTile(
+                                product: displayItems[index],
+                                onTap: () => _openProductForm(
+                                  context,
+                                  product: displayItems[index],
+                                ),
+                                onAddStock: () => _openStockEntry(
+                                  context,
+                                  displayItems[index],
+                                ),
+                                onHistory: () => showStockLedgerSheet(
+                                  context: context,
+                                  product: displayItems[index],
+                                ),
+                              );
+                            },
+                          ),
+                  );
+                },
+                error: (error, _) => Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.cloud_off,
+                          size: 48,
+                          color: Theme.of(context).colorScheme.error,
                         ),
-                      ),
-                error: (error, _) =>
-                    Center(child: Text('Could not load inventory: $error')),
+                        const SizedBox(height: 12),
+                        Text(
+                          error is AppException
+                              ? error.message
+                              : 'Could not load inventory: $error',
+                          textAlign: TextAlign.center,
+                        ),
+                        const SizedBox(height: 16),
+                        FilledButton.tonal(
+                          onPressed: () =>
+                              ref.refresh(inventoryProductsProvider(_query)),
+                          child: const Text('Retry'),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
                 loading: () => const Center(child: CircularProgressIndicator()),
               ),
             ),
@@ -213,11 +384,13 @@ class _ProductTile extends StatelessWidget {
     required this.product,
     required this.onTap,
     required this.onAddStock,
+    required this.onHistory,
   });
 
   final Product product;
   final VoidCallback onTap;
   final VoidCallback onAddStock;
+  final VoidCallback onHistory;
 
   @override
   Widget build(BuildContext context) {
@@ -249,6 +422,12 @@ class _ProductTile extends StatelessWidget {
                 padding: EdgeInsets.only(right: 4),
                 child: Icon(Icons.warning_amber_rounded),
               ),
+            IconButton(
+              key: ValueKey('ledger-${product.id}'),
+              tooltip: 'Stock history',
+              onPressed: onHistory,
+              icon: const Icon(Icons.history),
+            ),
             IconButton(
               key: ValueKey('add-stock-${product.id}'),
               tooltip: 'Add or correct stock',

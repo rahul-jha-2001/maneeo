@@ -8,15 +8,24 @@ import 'package:uuid/uuid.dart';
 abstract interface class ProductRepository {
   Stream<List<Product>> watchProducts({String query = ''});
 
+  Future<List<Product>> listProducts({
+    String query = '',
+    int limit = 50,
+    int offset = 0,
+  });
+
   Future<Product?> findByBarcode(String barcode);
 
   Future<Product?> getById(String id);
 
-  Future<Product> createProduct(ProductDraft draft);
+  Future<Product> createProduct(ProductDraft draft, {String? idempotencyKey});
 
-  Future<Product> updateProduct(Product product);
+  Future<Product> updateProduct(Product product, {String? idempotencyKey});
 
-  Future<Product> adjustStock(StockAdjustment adjustment);
+  Future<Product> adjustStock(
+    StockAdjustment adjustment, {
+    String? idempotencyKey,
+  });
 
   Future<List<StockTransaction>> listStockTransactions(String productId);
 }
@@ -29,6 +38,23 @@ final class DriftProductRepository implements ProductRepository {
   final AppDatabase _database;
   final Uuid _uuid;
   final DateTime Function() _now;
+
+  @override
+  Future<List<Product>> listProducts({
+    String query = '',
+    int limit = 50,
+    int offset = 0,
+  }) async {
+    final normalized = query.trim().toLowerCase();
+    final statement = _database.select(_database.products)
+      ..orderBy([(table) => OrderingTerm.asc(table.name)])
+      ..limit(limit, offset: offset);
+    if (normalized.isNotEmpty) {
+      statement.where((table) => table.name.lower().contains(normalized));
+    }
+    final rows = await statement.get();
+    return Future.wait(rows.map(_loadProduct));
+  }
 
   @override
   Stream<List<Product>> watchProducts({String query = ''}) {
@@ -64,7 +90,10 @@ final class DriftProductRepository implements ProductRepository {
   }
 
   @override
-  Future<Product> createProduct(ProductDraft draft) async {
+  Future<Product> createProduct(
+    ProductDraft draft, {
+    String? idempotencyKey,
+  }) async {
     _validateDraft(draft);
     final barcode = _normalizeOptional(draft.barcode);
     await _ensureBarcodeAvailable(barcode);
@@ -113,7 +142,10 @@ final class DriftProductRepository implements ProductRepository {
   }
 
   @override
-  Future<Product> updateProduct(Product product) async {
+  Future<Product> updateProduct(
+    Product product, {
+    String? idempotencyKey,
+  }) async {
     _validateProduct(product);
     final existing = await getById(product.id);
     if (existing == null) {
@@ -159,7 +191,10 @@ final class DriftProductRepository implements ProductRepository {
   }
 
   @override
-  Future<Product> adjustStock(StockAdjustment adjustment) async {
+  Future<Product> adjustStock(
+    StockAdjustment adjustment, {
+    String? idempotencyKey,
+  }) async {
     if (adjustment.deltaBaseQuantity == 0) {
       throw const ValidationException('Stock change must not be zero');
     }

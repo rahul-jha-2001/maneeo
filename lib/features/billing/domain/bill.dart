@@ -11,6 +11,7 @@ final class Bill {
     required this.createdAt,
     required this.updatedAt,
     this.completedAt,
+    this.version = 1,
   });
 
   final String id;
@@ -20,6 +21,7 @@ final class Bill {
   final DateTime createdAt;
   final DateTime updatedAt;
   final DateTime? completedAt;
+  final int version;
 
   int get totalPaise =>
       lines.fold(0, (total, line) => total + line.lineTotalPaise);

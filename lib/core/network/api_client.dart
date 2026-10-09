@@ -1,0 +1,281 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:http/http.dart' as http;
+import 'package:unknown/core/config/app_config.dart';
+import 'package:unknown/core/errors/app_exception.dart';
+
+typedef TokenProvider = Future<String?> Function({bool forceRefresh});
+typedef StoreIdProvider = String? Function();
+typedef SessionExpiredCallback = void Function();
+
+class ApiClient {
+  ApiClient({
+    required this.config,
+    required this.tokenProvider,
+    required this.storeIdProvider,
+    this.onSessionExpired,
+    http.Client? httpClient,
+    this.timeout = const Duration(seconds: 15),
+  }) : _httpClient = httpClient ?? http.Client();
+
+  final AppConfig config;
+  final TokenProvider tokenProvider;
+  final StoreIdProvider storeIdProvider;
+  final SessionExpiredCallback? onSessionExpired;
+  final http.Client _httpClient;
+  final Duration timeout;
+
+  Future<dynamic> get(
+    String path, {
+    Map<String, String>? queryParams,
+    Map<String, String>? headers,
+    bool includeStoreContext = true,
+  }) async {
+    return _sendWithRetry(
+      method: 'GET',
+      path: path,
+      queryParams: queryParams,
+      headers: headers,
+      includeStoreContext: includeStoreContext,
+    );
+  }
+
+  Future<dynamic> post(
+    String path, {
+    dynamic body,
+    String? idempotencyKey,
+    int? ifMatch,
+    Map<String, String>? headers,
+    bool includeStoreContext = true,
+  }) async {
+    return _sendWithRetry(
+      method: 'POST',
+      path: path,
+      body: body,
+      idempotencyKey: idempotencyKey,
+      ifMatch: ifMatch,
+      headers: headers,
+      includeStoreContext: includeStoreContext,
+    );
+  }
+
+  Future<dynamic> patch(
+    String path, {
+    dynamic body,
+    String? idempotencyKey,
+    int? ifMatch,
+    Map<String, String>? headers,
+    bool includeStoreContext = true,
+  }) async {
+    return _sendWithRetry(
+      method: 'PATCH',
+      path: path,
+      body: body,
+      idempotencyKey: idempotencyKey,
+      ifMatch: ifMatch,
+      headers: headers,
+      includeStoreContext: includeStoreContext,
+    );
+  }
+
+  Future<dynamic> delete(
+    String path, {
+    dynamic body,
+    String? idempotencyKey,
+    int? ifMatch,
+    Map<String, String>? headers,
+    bool includeStoreContext = true,
+  }) async {
+    return _sendWithRetry(
+      method: 'DELETE',
+      path: path,
+      body: body,
+      idempotencyKey: idempotencyKey,
+      ifMatch: ifMatch,
+      headers: headers,
+      includeStoreContext: includeStoreContext,
+    );
+  }
+
+  Future<dynamic> _sendWithRetry({
+    required String method,
+    required String path,
+    Map<String, String>? queryParams,
+    dynamic body,
+    String? idempotencyKey,
+    int? ifMatch,
+    Map<String, String>? headers,
+    bool includeStoreContext = true,
+    bool isRetry = false,
+  }) async {
+    final token = await tokenProvider(forceRefresh: isRetry);
+    final requestHeaders = <String, String>{'Accept': 'application/json'};
+    if (body != null) {
+      requestHeaders['Content-Type'] = 'application/json';
+    }
+    if (token != null) {
+      requestHeaders['Authorization'] = 'Bearer $token';
+    }
+    if (idempotencyKey != null) {
+      requestHeaders['Idempotency-Key'] = idempotencyKey;
+    }
+    if (ifMatch != null) {
+      requestHeaders['If-Match'] = ifMatch.toString();
+    }
+    if (headers != null) {
+      requestHeaders.addAll(headers);
+    }
+
+    if (includeStoreContext) {
+      final storeId = storeIdProvider();
+      if (storeId != null && !requestHeaders.containsKey('X-Store-ID')) {
+        requestHeaders['X-Store-ID'] = storeId;
+      }
+    }
+
+    final uri = _buildUri(path, queryParams);
+
+    http.Response response;
+    try {
+      final request = http.Request(method, uri);
+      request.headers.addAll(requestHeaders);
+      if (body != null) {
+        request.body = jsonEncode(body);
+      }
+
+      final streamedResponse = await _httpClient.send(request).timeout(timeout);
+      response = await http.Response.fromStream(streamedResponse);
+    } on SocketException {
+      throw const NetworkUnavailableException();
+    } on http.ClientException {
+      throw const NetworkUnavailableException();
+    } on TimeoutException {
+      throw const NetworkUnavailableException(
+        'Request timed out. Please try again.',
+      );
+    } catch (e) {
+      if (e is AppException) rethrow;
+      throw NetworkUnavailableException(e.toString());
+    }
+
+    if (response.statusCode == 401) {
+      if (!isRetry) {
+        // Force refresh token once and retry
+        return _sendWithRetry(
+          method: method,
+          path: path,
+          queryParams: queryParams,
+          body: body,
+          idempotencyKey: idempotencyKey,
+          ifMatch: ifMatch,
+          headers: headers,
+          includeStoreContext: includeStoreContext,
+          isRetry: true,
+        );
+      }
+      onSessionExpired?.call();
+      throw const AuthRequiredException();
+    }
+
+    if (response.statusCode >= 200 && response.statusCode < 300) {
+      if (response.statusCode == 204 || response.body.isEmpty) {
+        return null;
+      }
+      try {
+        return jsonDecode(utf8.decode(response.bodyBytes));
+      } catch (e) {
+        throw const UnexpectedServerException(
+          'Invalid JSON response received from server.',
+        );
+      }
+    }
+
+    _handleErrorResponse(response);
+  }
+
+  Uri _buildUri(String path, Map<String, String>? queryParams) {
+    final base = Uri.parse(config.apiBaseUrl);
+    final normalizedPath = path.startsWith('/') ? path : '/$path';
+    return base.replace(
+      path: '${base.path}$normalizedPath'.replaceAll('//', '/'),
+      queryParameters: queryParams?.isNotEmpty == true ? queryParams : null,
+    );
+  }
+
+  void _handleErrorResponse(http.Response response) {
+    String? code;
+    String message = 'Server error (${response.statusCode})';
+    Map<String, dynamic>? details;
+
+    try {
+      final decoded = jsonDecode(utf8.decode(response.bodyBytes));
+      if (decoded is Map<String, dynamic> &&
+          decoded['error'] is Map<String, dynamic>) {
+        final err = decoded['error'] as Map<String, dynamic>;
+        code = err['code'] as String?;
+        message = err['message'] as String? ?? message;
+        if (err['details'] is Map<String, dynamic>) {
+          details = err['details'] as Map<String, dynamic>;
+        }
+      } else if (decoded is Map<String, dynamic> && decoded['detail'] != null) {
+        message = decoded['detail'].toString();
+      }
+    } catch (_) {
+      // Body was not JSON, keep generic status message to avoid leaking raw HTML/traces
+      message = 'Server error (${response.statusCode})';
+    }
+
+    switch (response.statusCode) {
+      case 400:
+        if (code == 'idempotency_key_required' ||
+            code == 'invalid_idempotency_key') {
+          throw ValidationException(message, code: code, details: details);
+        }
+        throw ValidationException(
+          message,
+          code: code ?? 'bad_request',
+          details: details,
+        );
+      case 401:
+        throw AuthRequiredException(message, code);
+      case 403:
+        throw StoreAccessDeniedException(message);
+      case 404:
+        throw NotFoundException(message, code: code, details: details);
+      case 409:
+        if (code == 'version_conflict') {
+          throw VersionConflictException(message);
+        } else if (code == 'idempotency_conflict') {
+          throw IdempotencyConflictException(message);
+        } else if (code == 'phone_number_conflict') {
+          throw PhoneNumberConflictException(message);
+        } else if (code == 'insufficient_stock') {
+          throw InsufficientStockException(
+            message,
+            code: code,
+            details: details,
+          );
+        }
+        throw VersionConflictException(message);
+      case 422:
+        if (code == 'initial_store_required') {
+          throw InitialStoreRequiredException(message);
+        }
+        throw ValidationException(
+          message,
+          code: code ?? 'validation_error',
+          details: details,
+        );
+      case 503:
+        throw ServerUnavailableException(message);
+      default:
+        throw UnexpectedServerException(message, code, details);
+    }
+  }
+
+  void close() {
+    _httpClient.close();
+  }
+}

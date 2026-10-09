@@ -319,6 +319,164 @@ void main() {
     );
   });
 
+  testWidgets(
+    'retains idempotency key on network failure and generates new key on payload edit',
+    (tester) async {
+      final repository = FakeProductRepository()
+        ..createError = const NetworkUnavailableException('Connection dropped');
+      await tester.pumpForm(repository);
+
+      await tester.enterText(find.byKey(productNameKey), 'Rice');
+      await tester.enterText(find.byKey(productCostPriceKey), '40.00');
+      await tester.enterText(find.byKey(productSellingPriceKey), '50.00');
+      await tester.tapSaveProduct();
+      await tester.pumpAndSettle();
+
+      expect(repository.createKeys, hasLength(1));
+      final firstKey = repository.createKeys.single;
+      expect(firstKey, isNotNull);
+      expect(find.textContaining('Connection dropped'), findsOneWidget);
+
+      // Retry without editing any field: same idempotency key must be reused
+      await tester.tapSaveProduct();
+      await tester.pumpAndSettle();
+
+      expect(repository.createKeys, hasLength(2));
+      expect(repository.createKeys[1], equals(firstKey));
+
+      // Now alter the name: payload has changed, a new idempotency key must be generated
+      await tester.scrollUntilVisible(
+        find.byKey(productNameKey),
+        -300,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.enterText(find.byKey(productNameKey), 'Premium Rice');
+      await tester.tapSaveProduct();
+      await tester.pumpAndSettle();
+
+      expect(repository.createKeys, hasLength(3));
+      final thirdKey = repository.createKeys[2];
+      expect(thirdKey, isNotNull);
+      expect(thirdKey, isNot(equals(firstKey)));
+    },
+  );
+
+  testWidgets(
+    'refreshes inventory display automatically after mutation without pull-to-refresh',
+    (tester) async {
+      final repository = FakeProductRepository([
+        product(name: 'Initial Product'),
+      ]);
+      late WidgetRef capturedRef;
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [productRepositoryProvider.overrideWithValue(repository)],
+          child: Consumer(
+            builder: (context, ref, child) {
+              capturedRef = ref;
+              return const MaterialApp(home: InventoryPage());
+            },
+          ),
+        ),
+      );
+      await tester.pump();
+
+      expect(find.text('Initial Product'), findsOneWidget);
+      expect(find.text('Brand New Item'), findsNothing);
+
+      // Simulate product created via InventoryController or elsewhere
+      repository.products.add(product(name: 'Brand New Item'));
+      capturedRef.invalidate(inventoryProductsProvider);
+      await tester.pumpAndSettle();
+
+      // Verified: _pagedItems synchronized immediately without pull-to-refresh!
+      expect(find.text('Brand New Item'), findsOneWidget);
+      expect(find.text('Initial Product'), findsOneWidget);
+    },
+  );
+
+  testWidgets('paginates products and loads more on button press', (
+    tester,
+  ) async {
+    // 55 products: first page (50 items) leaves 5 items on next page
+    final items = List.generate(
+      55,
+      (i) => product(name: 'Product ${i.toString().padLeft(2, '0')}'),
+    );
+    final repository = FakeProductRepository(items);
+    await tester.pumpInventory(repository);
+
+    expect(find.text('Product 00'), findsOneWidget);
+    expect(find.text('Product 54'), findsNothing);
+
+    // Scroll down: triggers infinite scroll pagination
+    for (var i = 0; i < 25 && find.text('Product 54').evaluate().isEmpty; i++) {
+      await tester.drag(find.byType(ListView), const Offset(0, -300));
+      await tester.pumpAndSettle();
+    }
+
+    // Remaining items are fetched and Product 54 is now visible
+    expect(find.text('Product 54'), findsOneWidget);
+  });
+
+  testWidgets(
+    'displays stock ledger movements, empty state, and handles errors with retry',
+    (tester) async {
+      final p1 = product(name: 'Widget Alpha', stock: 10);
+      final repository = FakeProductRepository([p1]);
+      await tester.pumpInventory(repository);
+
+      // Open ledger: empty state
+      await tester.tap(find.byKey(ValueKey('ledger-${p1.id}')));
+      await tester.pumpAndSettle();
+      expect(find.text('No stock movements recorded yet'), findsOneWidget);
+      expect(find.text('Current stock: 10 piece'), findsOneWidget);
+
+      // Close bottom sheet
+      Navigator.of(tester.element(find.text('No stock movements recorded yet')))
+          .pop();
+      await tester.pumpAndSettle();
+
+      // Configure movements
+      repository.transactionsByProduct[p1.id] = [
+        StockTransaction(
+          id: 'tx-1',
+          productId: p1.id,
+          deltaBaseQuantity: 10,
+          type: StockTransactionType.addition,
+          reason: 'Supplier restock',
+          createdAt: DateTime.utc(2026, 10, 8, 10, 30),
+        ),
+      ];
+
+      await tester.tap(find.byKey(ValueKey('ledger-${p1.id}')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Refresh ledger'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('+10 piece'), findsOneWidget);
+      expect(find.text('addition'), findsOneWidget);
+      expect(find.text('Supplier restock'), findsOneWidget);
+
+      // Test error and retry
+      repository.transactionsError = const UnexpectedServerException(
+        'Ledger sync failed',
+      );
+      await tester.tap(find.byTooltip('Refresh ledger'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Ledger sync failed'), findsOneWidget);
+      expect(find.text('Retry'), findsOneWidget);
+
+      // Clear error and tap retry
+      repository.transactionsError = null;
+      await tester.tap(find.text('Retry'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('+10 piece'), findsOneWidget);
+    },
+  );
+
   test('copies selected images into an app-owned directory', () async {
     final root = await Directory.systemTemp.createTemp('product-images-test');
     addTearDown(() => root.delete(recursive: true));
@@ -401,9 +559,27 @@ final class FakeProductRepository implements ProductRepository {
 
   final List<Product> products;
   final List<ProductDraft> createdDrafts = [];
+  final List<String?> createKeys = [];
   final List<StockAdjustment> adjustments = [];
   final List<Product> updatedProducts = [];
+  final List<String?> updateKeys = [];
+  final Map<String, List<StockTransaction>> transactionsByProduct = {};
   AppException? createError;
+  AppException? transactionsError;
+
+  @override
+  Future<List<Product>> listProducts({
+    String query = '',
+    int limit = 50,
+    int offset = 0,
+  }) async {
+    final normalized = query.trim().toLowerCase();
+    return products
+        .where((item) => item.name.toLowerCase().contains(normalized))
+        .skip(offset)
+        .take(limit)
+        .toList();
+  }
 
   @override
   Stream<List<Product>> watchProducts({String query = ''}) {
@@ -416,8 +592,12 @@ final class FakeProductRepository implements ProductRepository {
   }
 
   @override
-  Future<Product> createProduct(ProductDraft draft) async {
+  Future<Product> createProduct(
+    ProductDraft draft, {
+    String? idempotencyKey,
+  }) async {
     createdDrafts.add(draft);
+    createKeys.add(idempotencyKey);
     if (createError case final error?) throw error;
     final created = product(
       name: draft.name,
@@ -431,7 +611,10 @@ final class FakeProductRepository implements ProductRepository {
   }
 
   @override
-  Future<Product> adjustStock(StockAdjustment adjustment) async {
+  Future<Product> adjustStock(
+    StockAdjustment adjustment, {
+    String? idempotencyKey,
+  }) async {
     adjustments.add(adjustment);
     return products.firstWhere((item) => item.id == adjustment.productId);
   }
@@ -451,12 +634,17 @@ final class FakeProductRepository implements ProductRepository {
 
   @override
   Future<List<StockTransaction>> listStockTransactions(String productId) async {
-    return const [];
+    if (transactionsError case final error?) throw error;
+    return transactionsByProduct[productId] ?? const [];
   }
 
   @override
-  Future<Product> updateProduct(Product product) async {
+  Future<Product> updateProduct(
+    Product product, {
+    String? idempotencyKey,
+  }) async {
     updatedProducts.add(product);
+    updateKeys.add(idempotencyKey);
     final index = products.indexWhere((item) => item.id == product.id);
     if (index >= 0) products[index] = product;
     return product;

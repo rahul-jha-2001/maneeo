@@ -55,7 +55,10 @@ final class InventoryController {
   final ProductImageStore imageStore;
   final void Function() invalidateProducts;
 
-  Future<Product> createProduct(ProductFormInput input) async {
+  Future<Product> createProduct(
+    ProductFormInput input, {
+    String? idempotencyKey,
+  }) async {
     if (input.name.trim().isEmpty) {
       throw const ValidationException('Name is required');
     }
@@ -107,6 +110,7 @@ final class InventoryController {
               ),
         sellingOptions: options,
       ),
+      idempotencyKey: idempotencyKey,
     );
     invalidateProducts();
     return created;
@@ -115,6 +119,7 @@ final class InventoryController {
   Future<Product> updateProduct({
     required Product existing,
     required ProductFormInput input,
+    String? idempotencyKey,
   }) async {
     if (input.name.trim().isEmpty) {
       throw const ValidationException('Name is required');
@@ -126,7 +131,7 @@ final class InventoryController {
         SellingOption(
           id: index < existing.sellingOptions.length
               ? existing.sellingOptions[index].id
-              : '${existing.id}-option-$index',
+              : '',
           productId: existing.id,
           label: option.label.trim(),
           baseUnitsPerInputUnit: _parsePositiveInteger(
@@ -156,35 +161,42 @@ final class InventoryController {
       }
     }
 
-    final updated = await repository.updateProduct(
-      existing.copyWith(
-        name: input.name.trim(),
-        barcode: _optional(input.barcode),
-        category: _optional(input.category),
-        costPricePaise: _parsePaise(input.costPrice, 'Cost price'),
-        defaultSellingPricePaise: _parsePaise(
-          input.defaultSellingPrice,
-          'Selling price',
+    try {
+      final updated = await repository.updateProduct(
+        existing.copyWith(
+          name: input.name.trim(),
+          barcode: _optional(input.barcode),
+          category: _optional(input.category),
+          costPricePaise: _parsePaise(input.costPrice, 'Cost price'),
+          defaultSellingPricePaise: _parsePaise(
+            input.defaultSellingPrice,
+            'Selling price',
+          ),
+          baseUnit: input.baseUnit,
+          imagePath: imagePath,
+          lowStockThresholdBaseQuantity: input.lowStockThreshold.trim().isEmpty
+              ? null
+              : _parseNonNegativeInteger(
+                  input.lowStockThreshold,
+                  'Low-stock threshold',
+                ),
+          sellingOptions: options,
         ),
-        baseUnit: input.baseUnit,
-        imagePath: imagePath,
-        lowStockThresholdBaseQuantity: input.lowStockThreshold.trim().isEmpty
-            ? null
-            : _parseNonNegativeInteger(
-                input.lowStockThreshold,
-                'Low-stock threshold',
-              ),
-        sellingOptions: options,
-      ),
-    );
-    invalidateProducts();
-    return updated;
+        idempotencyKey: idempotencyKey,
+      );
+      invalidateProducts();
+      return updated;
+    } on VersionConflictException {
+      invalidateProducts();
+      rethrow;
+    }
   }
 
   Future<Product> adjustStock({
     required String productId,
     required String delta,
     required String reason,
+    String? idempotencyKey,
   }) async {
     final parsed = int.tryParse(delta.trim());
     if (parsed == null || parsed == 0) {
@@ -204,6 +216,7 @@ final class InventoryController {
             : StockTransactionType.correction,
         reason: _optional(reason),
       ),
+      idempotencyKey: idempotencyKey,
     );
     invalidateProducts();
     return updated;

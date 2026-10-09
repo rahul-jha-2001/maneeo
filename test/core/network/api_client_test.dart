@@ -1,0 +1,193 @@
+import 'dart:convert';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:unknown/core/config/app_config.dart';
+import 'package:unknown/core/errors/app_exception.dart';
+import 'package:unknown/core/network/api_client.dart';
+
+void main() {
+  group('ApiClient', () {
+    const config = AppConfig(apiBaseUrl: 'http://test-server:8000');
+
+    test('attaches Bearer token, X-Store-ID, Idempotency-Key, and If-Match headers', () async {
+      late http.Request capturedRequest;
+
+      final mockClient = MockClient((request) async {
+        capturedRequest = request;
+        return http.Response(jsonEncode({'status': 'ok'}), 200);
+      });
+
+      final apiClient = ApiClient(
+        config: config,
+        httpClient: mockClient,
+        tokenProvider: ({forceRefresh = false}) async => 'test-firebase-token',
+        storeIdProvider: () => 'store-123',
+      );
+
+      final result = await apiClient.post(
+        '/api/v1/test',
+        body: {'key': 'value'},
+        idempotencyKey: 'idemp-uuid-1',
+        ifMatch: 3,
+      );
+
+      expect(result, {'status': 'ok'});
+      expect(
+        capturedRequest.headers['Authorization'],
+        'Bearer test-firebase-token',
+      );
+      expect(capturedRequest.headers['X-Store-ID'], 'store-123');
+      expect(capturedRequest.headers['Idempotency-Key'], 'idemp-uuid-1');
+      expect(capturedRequest.headers['If-Match'], '3');
+      expect(capturedRequest.headers['Content-Type'], 'application/json');
+      expect(capturedRequest.headers['Accept'], 'application/json');
+    });
+
+    test('retries on 401 with force-refreshed token once', () async {
+      var callCount = 0;
+      var tokenRefreshed = false;
+
+      final mockClient = MockClient((request) async {
+        callCount++;
+        if (callCount == 1) {
+          return http.Response(
+            jsonEncode({
+              'error': {'code': 'unauthorized', 'message': 'Token expired'},
+            }),
+            401,
+          );
+        }
+        return http.Response(jsonEncode({'result': 'success'}), 200);
+      });
+
+      final apiClient = ApiClient(
+        config: config,
+        httpClient: mockClient,
+        tokenProvider: ({forceRefresh = false}) async {
+          if (forceRefresh) tokenRefreshed = true;
+          return forceRefresh ? 'fresh-token' : 'stale-token';
+        },
+        storeIdProvider: () => 'store-123',
+      );
+
+      final response = await apiClient.get('/api/v1/resource');
+      expect(response, {'result': 'success'});
+      expect(callCount, 2);
+      expect(tokenRefreshed, isTrue);
+    });
+
+    test('throws AuthRequiredException on persistent 401 and calls onSessionExpired', () async {
+      var sessionExpiredCalled = false;
+
+      final mockClient = MockClient((request) async {
+        return http.Response(
+          jsonEncode({
+            'error': {'code': 'unauthorized', 'message': 'Invalid token'},
+          }),
+          401,
+        );
+      });
+
+      final apiClient = ApiClient(
+        config: config,
+        httpClient: mockClient,
+        tokenProvider: ({forceRefresh = false}) async => 'bad-token',
+        storeIdProvider: () => 'store-123',
+        onSessionExpired: () => sessionExpiredCalled = true,
+      );
+
+      expect(
+        () => apiClient.get('/api/v1/resource'),
+        throwsA(isA<AuthRequiredException>()),
+      );
+      // Wait for future to complete
+      try {
+        await apiClient.get('/api/v1/resource');
+      } catch (_) {}
+      expect(sessionExpiredCalled, isTrue);
+    });
+
+    test(
+      'maps 422 initial_store_required to InitialStoreRequiredException',
+      () async {
+        final mockClient = MockClient((request) async {
+          return http.Response(
+            jsonEncode({
+              'error': {
+                'code': 'initial_store_required',
+                'message': 'store_name is required for initial store creation',
+              },
+            }),
+            422,
+          );
+        });
+
+        final apiClient = ApiClient(
+          config: config,
+          httpClient: mockClient,
+          tokenProvider: ({forceRefresh = false}) async => 'token',
+          storeIdProvider: () => null,
+        );
+
+        expect(
+          () => apiClient.post('/api/v1/auth/bootstrap'),
+          throwsA(isA<InitialStoreRequiredException>()),
+        );
+      },
+    );
+
+    test('maps 409 version_conflict to VersionConflictException', () async {
+      final mockClient = MockClient((request) async {
+        return http.Response(
+          jsonEncode({
+            'error': {
+              'code': 'version_conflict',
+              'message': 'Target resource was modified concurrently',
+            },
+          }),
+          409,
+        );
+      });
+
+      final apiClient = ApiClient(
+        config: config,
+        httpClient: mockClient,
+        tokenProvider: ({forceRefresh = false}) async => 'token',
+        storeIdProvider: () => 'store-1',
+      );
+
+      expect(
+        () => apiClient.patch('/api/v1/products/p1'),
+        throwsA(isA<VersionConflictException>()),
+      );
+    });
+
+    test('maps 409 insufficient_stock to InsufficientStockException', () async {
+      final mockClient = MockClient((request) async {
+        return http.Response(
+          jsonEncode({
+            'error': {
+              'code': 'insufficient_stock',
+              'message': 'Insufficient stock for product',
+            },
+          }),
+          409,
+        );
+      });
+
+      final apiClient = ApiClient(
+        config: config,
+        httpClient: mockClient,
+        tokenProvider: ({forceRefresh = false}) async => 'token',
+        storeIdProvider: () => 'store-1',
+      );
+
+      expect(
+        () => apiClient.post('/api/v1/bills/b1/complete'),
+        throwsA(isA<InsufficientStockException>()),
+      );
+    });
+  });
+}

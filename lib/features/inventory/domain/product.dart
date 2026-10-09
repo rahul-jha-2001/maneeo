@@ -51,6 +51,7 @@ final class SellingOption {
     required this.pricePaise,
     required this.pricedBaseQuantity,
     required this.sortOrder,
+    this.version = 1,
   });
 
   final String id;
@@ -60,6 +61,7 @@ final class SellingOption {
   final int pricePaise;
   final int pricedBaseQuantity;
   final int sortOrder;
+  final int version;
 }
 
 final class Product {
@@ -77,6 +79,7 @@ final class Product {
     required this.sellingOptions,
     required this.createdAt,
     required this.updatedAt,
+    this.version = 1,
   });
 
   final String id;
@@ -92,6 +95,7 @@ final class Product {
   final List<SellingOption> sellingOptions;
   final DateTime createdAt;
   final DateTime updatedAt;
+  final int version;
 
   bool get isLowStock {
     final threshold = lowStockThresholdBaseQuantity;
@@ -110,6 +114,7 @@ final class Product {
     int? lowStockThresholdBaseQuantity,
     List<SellingOption>? sellingOptions,
     DateTime? updatedAt,
+    int? version,
   }) {
     return Product(
       id: id,
@@ -127,6 +132,7 @@ final class Product {
       sellingOptions: sellingOptions ?? this.sellingOptions,
       createdAt: createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
+      version: version ?? this.version,
     );
   }
 }

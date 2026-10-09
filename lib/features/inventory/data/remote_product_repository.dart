@@ -1,0 +1,301 @@
+import 'dart:async';
+
+import 'package:unknown/core/errors/app_exception.dart';
+import 'package:unknown/core/models/quantity.dart';
+import 'package:unknown/core/network/api_client.dart';
+import 'package:unknown/features/inventory/data/product_repository.dart';
+import 'package:unknown/features/inventory/domain/product.dart';
+import 'package:uuid/uuid.dart';
+
+class RemoteProductRepository implements ProductRepository {
+  RemoteProductRepository({required this.apiClient, Uuid? uuid})
+    : _uuid = uuid ?? const Uuid();
+
+  final ApiClient apiClient;
+  final Uuid _uuid;
+
+  static final _uuidRegex = RegExp(
+    r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$',
+  );
+
+  static bool _isValidUuid(String? id) {
+    if (id == null) return false;
+    return _uuidRegex.hasMatch(id.trim());
+  }
+
+  @override
+  Stream<List<Product>> watchProducts({String query = ''}) {
+    // For backwards compatibility if any legacy code calls watchProducts,
+    // though the UI will use listProducts / FutureProvider.
+    return Stream.fromFuture(listProducts(query: query));
+  }
+
+  @override
+  Future<List<Product>> listProducts({
+    String query = '',
+    int limit = 50,
+    int offset = 0,
+  }) async {
+    final queryParams = <String, String>{
+      'limit': limit.toString(),
+      'offset': offset.toString(),
+      if (query.trim().isNotEmpty) 'query': query.trim(),
+    };
+
+    final response = await apiClient.get(
+      '/api/v1/products',
+      queryParams: queryParams,
+    );
+    if (response is Map<String, dynamic> && response['items'] is List) {
+      final items = response['items'] as List<dynamic>;
+      return items
+          .map((json) => _mapProductFromJson(json as Map<String, dynamic>))
+          .toList();
+    }
+    return [];
+  }
+
+  @override
+  Future<Product?> findByBarcode(String barcode) async {
+    final normalized = barcode.trim();
+    if (normalized.isEmpty) return null;
+
+    try {
+      final response = await apiClient.get(
+        '/api/v1/products/by-barcode/$normalized',
+      );
+      if (response is Map<String, dynamic>) {
+        return _mapProductFromJson(response);
+      }
+      return null;
+    } on NotFoundException {
+      return null;
+    }
+  }
+
+  @override
+  Future<Product?> getById(String id) async {
+    try {
+      final response = await apiClient.get('/api/v1/products/$id');
+      if (response is Map<String, dynamic>) {
+        return _mapProductFromJson(response);
+      }
+      return null;
+    } on NotFoundException {
+      return null;
+    }
+  }
+
+  @override
+  Future<Product> createProduct(
+    ProductDraft draft, {
+    String? idempotencyKey,
+  }) async {
+    final key = idempotencyKey ?? _uuid.v4();
+    final body = {
+      'name': draft.name,
+      'barcode': draft.barcode?.trim().isEmpty == true
+          ? null
+          : draft.barcode?.trim(),
+      'image_key': null, // Photo upload deferred per spec section 3.4
+      'category': draft.category?.trim().isEmpty == true
+          ? null
+          : draft.category?.trim(),
+      'cost_price_paise': draft.costPricePaise,
+      'default_selling_price_paise': draft.defaultSellingPricePaise,
+      'base_unit': draft.baseUnit.name,
+      'opening_stock_base_quantity': draft.openingStockBaseQuantity,
+      'low_stock_threshold': draft.lowStockThresholdBaseQuantity,
+      'selling_options': draft.sellingOptions
+          .asMap()
+          .entries
+          .map(
+            (entry) => {
+              'label': entry.value.label,
+              'base_units_per_input_unit': entry.value.baseUnitsPerInputUnit,
+              'price_paise': entry.value.pricePaise,
+              'priced_base_quantity': entry.value.pricedBaseQuantity,
+              'sort_order': entry.key,
+            },
+          )
+          .toList(),
+    };
+
+    final response = await apiClient.post(
+      '/api/v1/products',
+      body: body,
+      idempotencyKey: key,
+    );
+    return _mapProductFromJson(response as Map<String, dynamic>);
+  }
+
+  @override
+  Future<Product> updateProduct(
+    Product product, {
+    String? idempotencyKey,
+  }) async {
+    final key = idempotencyKey ?? _uuid.v4();
+    final body = {
+      'name': product.name,
+      'barcode': product.barcode?.trim().isEmpty == true
+          ? null
+          : product.barcode?.trim(),
+      'image_key': null,
+      'category': product.category?.trim().isEmpty == true
+          ? null
+          : product.category?.trim(),
+      'cost_price_paise': product.costPricePaise,
+      'default_selling_price_paise': product.defaultSellingPricePaise,
+      'base_unit': product.baseUnit.name,
+      'low_stock_threshold': product.lowStockThresholdBaseQuantity,
+      'selling_options': product.sellingOptions
+          .map(
+            (option) => {
+              'id': _isValidUuid(option.id) ? option.id : null,
+              'label': option.label,
+              'base_units_per_input_unit': option.baseUnitsPerInputUnit,
+              'price_paise': option.pricePaise,
+              'priced_base_quantity': option.pricedBaseQuantity,
+              'sort_order': option.sortOrder,
+            },
+          )
+          .toList(),
+    };
+
+    try {
+      final response = await apiClient.patch(
+        '/api/v1/products/${product.id}',
+        body: body,
+        idempotencyKey: key,
+        ifMatch: product.version,
+      );
+      return _mapProductFromJson(response as Map<String, dynamic>);
+    } on VersionConflictException {
+      try {
+        await getById(product.id);
+      } catch (_) {}
+      rethrow;
+    }
+  }
+
+  @override
+  Future<Product> adjustStock(
+    StockAdjustment adjustment, {
+    String? idempotencyKey,
+  }) async {
+    final key = idempotencyKey ?? _uuid.v4();
+    final body = {
+      'delta_base_quantity': adjustment.deltaBaseQuantity,
+      'type': adjustment.type == StockTransactionType.addition
+          ? 'addition'
+          : 'correction',
+      'reason': adjustment.reason?.trim().isEmpty == true
+          ? null
+          : adjustment.reason?.trim(),
+    };
+
+    final response = await apiClient.post(
+      '/api/v1/products/${adjustment.productId}/stock-adjustments',
+      body: body,
+      idempotencyKey: key,
+    );
+
+    // Stock adjustment endpoint returns StockAdjustmentResponse.
+    // Fetch latest product representation per section 6.3.
+    final updatedProduct = await getById(adjustment.productId);
+    if (updatedProduct != null) {
+      return updatedProduct;
+    }
+
+    // Fallback if fetch fails
+    final resp = response as Map<String, dynamic>;
+    final newStock = resp['new_stock_base_quantity'] as int;
+    final current = await getById(adjustment.productId);
+    if (current != null) {
+      return current.copyWith(stockBaseQuantity: newStock);
+    }
+    throw const NotFoundException('Product not found after stock adjustment');
+  }
+
+  @override
+  Future<List<StockTransaction>> listStockTransactions(String productId) async {
+    final response = await apiClient.get('/api/v1/products/$productId/ledger');
+    if (response is List) {
+      return response
+          .map((json) => _mapLedgerEntryFromJson(json as Map<String, dynamic>))
+          .toList();
+    }
+    return [];
+  }
+
+  Product _mapProductFromJson(Map<String, dynamic> json) {
+    final baseUnitStr = json['base_unit'] as String;
+    final baseUnit = BaseUnit.values.firstWhere(
+      (u) => u.name == baseUnitStr,
+      orElse: () => BaseUnit.piece,
+    );
+
+    final rawOptions = json['selling_options'] as List<dynamic>? ?? [];
+    final options = rawOptions
+        .map(
+          (optJson) => _mapSellingOptionFromJson(
+            optJson as Map<String, dynamic>,
+            json['id'] as String,
+          ),
+        )
+        .toList();
+
+    return Product(
+      id: json['id'] as String,
+      barcode: json['barcode'] as String?,
+      name: json['name'] as String,
+      imagePath: null,
+      category: json['category'] as String?,
+      costPricePaise: json['cost_price_paise'] as int,
+      defaultSellingPricePaise: json['default_selling_price_paise'] as int,
+      baseUnit: baseUnit,
+      stockBaseQuantity: json['stock_base_quantity'] as int,
+      lowStockThresholdBaseQuantity: json['low_stock_threshold'] as int?,
+      sellingOptions: options,
+      createdAt: DateTime.parse(json['created_at'] as String),
+      updatedAt: DateTime.parse(json['updated_at'] as String),
+      version: json['version'] as int? ?? 1,
+    );
+  }
+
+  SellingOption _mapSellingOptionFromJson(
+    Map<String, dynamic> json,
+    String productId,
+  ) {
+    return SellingOption(
+      id: json['id'] as String,
+      productId: productId,
+      label: json['label'] as String,
+      baseUnitsPerInputUnit: json['base_units_per_input_unit'] as int,
+      pricePaise: json['price_paise'] as int,
+      pricedBaseQuantity: json['priced_base_quantity'] as int,
+      sortOrder: json['sort_order'] as int? ?? 0,
+      version: json['version'] as int? ?? 1,
+    );
+  }
+
+  StockTransaction _mapLedgerEntryFromJson(Map<String, dynamic> json) {
+    final typeStr = json['type'] as String;
+    final type = switch (typeStr) {
+      'opening' => StockTransactionType.opening,
+      'addition' => StockTransactionType.addition,
+      'correction' => StockTransactionType.correction,
+      'sale' => StockTransactionType.sale,
+      _ => StockTransactionType.correction,
+    };
+
+    return StockTransaction(
+      id: json['id'] as String,
+      productId: json['product_id'] as String,
+      deltaBaseQuantity: json['delta_base_quantity'] as int,
+      type: type,
+      reason: json['reason'] as String?,
+      createdAt: DateTime.parse(json['created_at'] as String),
+    );
+  }
+}

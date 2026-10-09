@@ -9,22 +9,25 @@ import 'package:uuid/uuid.dart';
 abstract interface class BillingRepository {
   Stream<List<Bill>> watchDrafts();
 
+  Future<List<Bill>> listDrafts();
+
   Future<Bill?> getById(String id);
 
-  Future<Bill> createDraft();
+  Future<Bill> createDraft({String? idempotencyKey});
 
-  Future<Bill> addLine(AddBillLine input);
+  Future<Bill> addLine(AddBillLine input, {String? idempotencyKey});
 
   Future<Bill> updateLineQuantity({
     required String lineId,
     required int baseQuantity,
+    String? idempotencyKey,
   });
 
-  Future<Bill> removeLine(String lineId);
+  Future<Bill> removeLine(String lineId, {String? idempotencyKey});
 
-  Future<Bill> completeBill(String billId);
+  Future<Bill> completeBill(String billId, {String? idempotencyKey});
 
-  Future<Bill> cancelDraft(String billId);
+  Future<Bill> cancelDraft(String billId, {String? idempotencyKey});
 }
 
 final class DriftBillingRepository implements BillingRepository {
@@ -35,6 +38,15 @@ final class DriftBillingRepository implements BillingRepository {
   final AppDatabase _database;
   final Uuid _uuid;
   final DateTime Function() _now;
+
+  @override
+  Future<List<Bill>> listDrafts() async {
+    final statement = _database.select(_database.bills)
+      ..where((table) => table.status.equals(BillStatus.draft.name))
+      ..orderBy([(table) => OrderingTerm.desc(table.number)]);
+    final rows = await statement.get();
+    return Future.wait(rows.map(_loadBill));
+  }
 
   @override
   Stream<List<Bill>> watchDrafts() {
@@ -55,7 +67,7 @@ final class DriftBillingRepository implements BillingRepository {
   }
 
   @override
-  Future<Bill> createDraft() async {
+  Future<Bill> createDraft({String? idempotencyKey}) async {
     final id = _uuid.v4();
     await _database.transaction(() async {
       final maximum = _database.bills.number.max();
@@ -80,7 +92,7 @@ final class DriftBillingRepository implements BillingRepository {
   }
 
   @override
-  Future<Bill> addLine(AddBillLine input) async {
+  Future<Bill> addLine(AddBillLine input, {String? idempotencyKey}) async {
     if (input.baseQuantity <= 0) {
       throw const ValidationException('Bill quantity must be positive');
     }
@@ -164,6 +176,7 @@ final class DriftBillingRepository implements BillingRepository {
   Future<Bill> updateLineQuantity({
     required String lineId,
     required int baseQuantity,
+    String? idempotencyKey,
   }) async {
     if (baseQuantity <= 0) {
       return removeLine(lineId);
@@ -198,7 +211,7 @@ final class DriftBillingRepository implements BillingRepository {
   }
 
   @override
-  Future<Bill> removeLine(String lineId) async {
+  Future<Bill> removeLine(String lineId, {String? idempotencyKey}) async {
     late String billId;
     await _database.transaction(() async {
       final line = await (_database.select(
@@ -218,7 +231,7 @@ final class DriftBillingRepository implements BillingRepository {
   }
 
   @override
-  Future<Bill> completeBill(String billId) async {
+  Future<Bill> completeBill(String billId, {String? idempotencyKey}) async {
     await _database.transaction(() async {
       final bill = await _requireDraft(billId);
       final lines = await (_database.select(
@@ -294,7 +307,7 @@ final class DriftBillingRepository implements BillingRepository {
   }
 
   @override
-  Future<Bill> cancelDraft(String billId) async {
+  Future<Bill> cancelDraft(String billId, {String? idempotencyKey}) async {
     await _database.transaction(() async {
       await _requireDraft(billId);
       await (_database.update(
