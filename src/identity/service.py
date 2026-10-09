@@ -15,9 +15,9 @@ from src.identity.schemas import (
     UserProfileResponse,
 )
 from src.shared.errors import (
+    InitialStoreRequiredException,
     NotFoundException,
     PhoneNumberConflictException,
-    ValidationException,
 )
 from src.shared.idempotency import ScopedIdempotency
 from src.shared.request_hash import canonical_request_hash
@@ -120,7 +120,7 @@ class IdentityService:
 
         # New user flow
         if not normalized_name:
-            raise ValidationException("store_name is required for initial store creation")
+            raise InitialStoreRequiredException()
 
         # Check phone number uniqueness
         conflict = await db.scalar(

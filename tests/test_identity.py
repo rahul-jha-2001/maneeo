@@ -64,6 +64,18 @@ async def test_identity_and_bootstrap_flow() -> None:
         assert res_invalid_key.status_code == 400
         assert res_invalid_key.json()["error"]["code"] == "invalid_idempotency_key"
 
+        # 6b. Bootstrap new user without store_name -> returns 422 initial_store_required
+        res_no_store = await client.post(
+            "/api/v1/auth/bootstrap",
+            headers={
+                "Authorization": f"Bearer {token1}",
+                "Idempotency-Key": str(uuid.uuid4()),
+            },
+            json={},
+        )
+        assert res_no_store.status_code == 422
+        assert res_no_store.json()["error"]["code"] == "initial_store_required"
+
         # 7. Valid Bootstrap
         key1 = str(uuid.uuid4())
         res_bootstrap = await client.post(

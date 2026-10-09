@@ -42,6 +42,44 @@ def test_default_verifier_is_admin_sdk(monkeypatch: pytest.MonkeyPatch) -> None:
     assert isinstance(get_token_verifier(), AdminSdkTokenVerifier)
 
 
+def test_revoked_id_token_raises_invalid_auth_token(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import firebase_admin.auth
+
+    verifier = AdminSdkTokenVerifier()
+    verifier._initialized = True
+    monkeypatch.setattr(
+        firebase_admin.auth,
+        "verify_id_token",
+        lambda *_args, **_kwargs: (_ for _ in ()).throw(
+            firebase_admin.auth.RevokedIdTokenError("Token has been revoked")
+        ),
+    )
+    with pytest.raises(InvalidAuthTokenException) as exc:
+        verifier.verify_token("revoked-token")
+    assert exc.value.code == "invalid_auth_token"
+
+
+def test_user_disabled_error_raises_invalid_auth_token(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import firebase_admin.auth
+
+    verifier = AdminSdkTokenVerifier()
+    verifier._initialized = True
+    monkeypatch.setattr(
+        firebase_admin.auth,
+        "verify_id_token",
+        lambda *_args, **_kwargs: (_ for _ in ()).throw(
+            firebase_admin.auth.UserDisabledError("User account is disabled")
+        ),
+    )
+    with pytest.raises(InvalidAuthTokenException) as exc:
+        verifier.verify_token("disabled-user-token")
+    assert exc.value.code == "invalid_auth_token"
+
+
 def test_certificate_fetch_failure_is_sanitized_as_503(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -77,3 +115,110 @@ async def test_fake_token_rejected_when_no_dependency_override() -> None:
     finally:
         if override is not None:
             app.dependency_overrides[get_token_verifier] = override
+
+
+def test_check_revoked_is_true_in_production(monkeypatch: pytest.MonkeyPatch) -> None:
+    import firebase_admin.auth
+
+    monkeypatch.setenv("ENVIRONMENT", "production")
+    monkeypatch.setenv("FIREBASE_PROJECT_ID", "prod-proj")
+    monkeypatch.setenv("DATABASE_URL", "postgresql+psycopg://user:pass@prod-host:5432/retail_db")
+    monkeypatch.setenv("CORS_ORIGINS", '["https://example.com"]')
+    monkeypatch.delenv("FIREBASE_CREDENTIALS_PATH", raising=False)
+    monkeypatch.delenv("GOOGLE_APPLICATION_CREDENTIALS", raising=False)
+    get_settings.cache_clear()
+
+    verifier = AdminSdkTokenVerifier()
+    verifier._initialized = True
+
+    called_kwargs: dict[str, object] = {}
+
+    def mock_verify(_token: str, **kwargs: object) -> dict[str, object]:
+        called_kwargs.update(kwargs)
+        return {"uid": "uid-prod", "phone_number": "+919876543210"}
+
+    monkeypatch.setattr(firebase_admin.auth, "verify_id_token", mock_verify)
+
+    decoded = verifier.verify_token("test-token")
+    assert decoded.uid == "uid-prod"
+    assert called_kwargs.get("check_revoked") is True
+    get_settings.cache_clear()
+
+
+def test_check_revoked_is_true_with_adc(monkeypatch: pytest.MonkeyPatch) -> None:
+    import firebase_admin.auth
+
+    monkeypatch.setenv("ENVIRONMENT", "development")
+    monkeypatch.setenv("GOOGLE_APPLICATION_CREDENTIALS", "/etc/adc/credentials.json")
+    monkeypatch.delenv("FIREBASE_CREDENTIALS_PATH", raising=False)
+    get_settings.cache_clear()
+
+    verifier = AdminSdkTokenVerifier()
+    verifier._initialized = True
+
+    called_kwargs: dict[str, object] = {}
+
+    def mock_verify(_token: str, **kwargs: object) -> dict[str, object]:
+        called_kwargs.update(kwargs)
+        return {"uid": "uid-adc", "phone_number": "+919876543210"}
+
+    monkeypatch.setattr(firebase_admin.auth, "verify_id_token", mock_verify)
+
+    decoded = verifier.verify_token("test-token")
+    assert decoded.uid == "uid-adc"
+    assert called_kwargs.get("check_revoked") is True
+    get_settings.cache_clear()
+
+
+def test_check_revoked_is_true_with_credentials_path(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import firebase_admin.auth
+
+    monkeypatch.setenv("ENVIRONMENT", "development")
+    monkeypatch.setenv("FIREBASE_CREDENTIALS_PATH", "/tmp/service-account.json")
+    monkeypatch.delenv("GOOGLE_APPLICATION_CREDENTIALS", raising=False)
+    get_settings.cache_clear()
+
+    verifier = AdminSdkTokenVerifier()
+    verifier._initialized = True
+
+    called_kwargs: dict[str, object] = {}
+
+    def mock_verify(_token: str, **kwargs: object) -> dict[str, object]:
+        called_kwargs.update(kwargs)
+        return {"uid": "uid-path", "phone_number": "+919876543210"}
+
+    monkeypatch.setattr(firebase_admin.auth, "verify_id_token", mock_verify)
+
+    decoded = verifier.verify_token("test-token")
+    assert decoded.uid == "uid-path"
+    assert called_kwargs.get("check_revoked") is True
+    get_settings.cache_clear()
+
+
+def test_check_revoked_is_false_in_development_without_credentials(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import firebase_admin.auth
+
+    monkeypatch.setenv("ENVIRONMENT", "development")
+    monkeypatch.delenv("FIREBASE_CREDENTIALS_PATH", raising=False)
+    monkeypatch.delenv("GOOGLE_APPLICATION_CREDENTIALS", raising=False)
+    get_settings.cache_clear()
+
+    verifier = AdminSdkTokenVerifier()
+    verifier._initialized = True
+
+    called_kwargs: dict[str, object] = {}
+
+    def mock_verify(_token: str, **kwargs: object) -> dict[str, object]:
+        called_kwargs.update(kwargs)
+        return {"uid": "uid-dev", "phone_number": "+919876543210"}
+
+    monkeypatch.setattr(firebase_admin.auth, "verify_id_token", mock_verify)
+
+    decoded = verifier.verify_token("test-token")
+    assert decoded.uid == "uid-dev"
+    assert called_kwargs.get("check_revoked") is False
+    get_settings.cache_clear()

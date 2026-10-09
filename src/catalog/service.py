@@ -196,6 +196,7 @@ class CatalogService:
         tenant: TenantContext,
         query: str | None = None,
         limit: int = 50,
+        offset: int = 0,
     ) -> ProductListResponse:
         stmt = (
             select(Product)
@@ -206,11 +207,14 @@ class CatalogService:
             term = f"%{query.strip()}%"
             stmt = stmt.where(or_(Product.name.ilike(term), Product.barcode == query.strip()))
 
-        stmt = stmt.order_by(Product.created_at.desc(), Product.id.desc()).limit(limit)
+        stmt = (
+            stmt.order_by(Product.created_at.desc(), Product.id.desc()).offset(offset).limit(limit)
+        )
         items = (await db.scalars(stmt)).all()
+        next_cursor = str(offset + len(items)) if len(items) == limit else None
         return ProductListResponse(
             items=[_to_product_response(p) for p in items],
-            next_cursor=None,
+            next_cursor=next_cursor,
         )
 
     @staticmethod

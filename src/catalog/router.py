@@ -1,6 +1,6 @@
 import uuid
 
-from fastapi import APIRouter, Depends, Response, status
+from fastapi import APIRouter, Depends, Query, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.catalog.schemas import (
@@ -39,11 +39,16 @@ async def create_product(
 @catalog_router.get("", response_model=ProductListResponse)
 async def list_products(
     query: str | None = None,
-    limit: int = 50,
+    limit: int = Query(default=50, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
+    cursor: str | None = None,
     tenant: TenantContext = Depends(get_current_tenant),
     db: AsyncSession = Depends(get_db_session),
 ) -> ProductListResponse:
-    return await CatalogService.list_products(db, tenant, query=query, limit=limit)
+    eff_offset = int(cursor) if cursor and cursor.isdigit() and int(cursor) >= 0 else offset
+    return await CatalogService.list_products(
+        db, tenant, query=query, limit=limit, offset=eff_offset
+    )
 
 
 @catalog_router.get("/by-barcode/{barcode}", response_model=ProductResponse)

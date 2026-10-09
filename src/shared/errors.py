@@ -138,6 +138,20 @@ class ValidationException(AppException):
         super().__init__(code=code, message=message, status_code=422, details=details)
 
 
+class InitialStoreRequiredException(AppException):
+    def __init__(
+        self,
+        message: str = "store_name is required for initial store creation",
+        details: dict[str, Any] | None = None,
+    ) -> None:
+        super().__init__(
+            code="initial_store_required",
+            message=message,
+            status_code=422,
+            details=details,
+        )
+
+
 class InvalidStoreContextException(AppException):
     def __init__(
         self,

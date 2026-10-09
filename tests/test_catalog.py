@@ -157,3 +157,73 @@ async def test_catalog_lifecycle_and_optimistic_concurrency() -> None:
         assert updated_prod["cost_price_paise"] == 4200
         assert updated_prod["version"] == 2
         assert update_res.headers["etag"] == '"2"'
+
+
+@pytest.mark.asyncio
+async def test_catalog_pagination_and_validation() -> None:
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        _, _, headers = await bootstrap_test_store(
+            client=client,
+            uid="pag-owner",
+            phone="+919111222333",
+            store_name="Pagination Mart",
+        )
+
+        # Create 3 products
+        for i in range(3):
+            prod_res = await client.post(
+                "/api/v1/products",
+                headers={**headers, "Idempotency-Key": str(uuid.uuid4())},
+                json={
+                    "name": f"Item {i}",
+                    "barcode": f"890100000000{i}",
+                    "cost_price_paise": 100,
+                    "default_selling_price_paise": 200,
+                    "base_unit": "piece",
+                    "opening_stock_base_quantity": 10,
+                    "selling_options": [
+                        {
+                            "label": "piece",
+                            "base_units_per_input_unit": 1,
+                            "price_paise": 200,
+                            "priced_base_quantity": 1,
+                        }
+                    ],
+                },
+            )
+            assert prod_res.status_code == 201
+
+        # Test valid pagination limit=2, offset=0
+        page1 = await client.get("/api/v1/products?limit=2&offset=0", headers=headers)
+        assert page1.status_code == 200
+        p1_data = page1.json()
+        assert len(p1_data["items"]) == 2
+        assert p1_data["next_cursor"] == "2"
+
+        # Test next page limit=2, offset=2
+        page2 = await client.get("/api/v1/products?limit=2&offset=2", headers=headers)
+        assert page2.status_code == 200
+        p2_data = page2.json()
+        assert len(p2_data["items"]) == 1
+        assert p2_data["next_cursor"] is None
+
+        # Test cursor query param
+        page_cursor = await client.get("/api/v1/products?limit=2&cursor=2", headers=headers)
+        assert page_cursor.status_code == 200
+        assert len(page_cursor.json()["items"]) == 1
+
+        # Validation: negative offset -> 422
+        bad_offset = await client.get("/api/v1/products?offset=-1", headers=headers)
+        assert bad_offset.status_code == 422
+
+        # Validation: limit = 0 -> 422
+        bad_limit_zero = await client.get("/api/v1/products?limit=0", headers=headers)
+        assert bad_limit_zero.status_code == 422
+
+        # Validation: limit > 100 -> 422
+        bad_limit_high = await client.get("/api/v1/products?limit=101", headers=headers)
+        assert bad_limit_high.status_code == 422
+
+        # Validation: negative limit -> 422
+        bad_limit_neg = await client.get("/api/v1/products?limit=-5", headers=headers)
+        assert bad_limit_neg.status_code == 422

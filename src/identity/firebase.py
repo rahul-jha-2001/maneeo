@@ -1,4 +1,5 @@
 import logging
+import os
 from dataclasses import dataclass
 from typing import Any, Protocol
 
@@ -50,22 +51,29 @@ class AdminSdkTokenVerifier:
         from firebase_admin import auth
         from firebase_admin.exceptions import FirebaseError
 
+        settings = get_settings()
+        check_revoked = (
+            settings.ENVIRONMENT == "production"
+            or bool(settings.FIREBASE_CREDENTIALS_PATH)
+            or bool(os.environ.get("GOOGLE_APPLICATION_CREDENTIALS"))
+        )
         try:
-            decoded = auth.verify_id_token(token, check_revoked=True)
-        except auth.CertificateFetchError as err:
-            logger.warning("CertificateFetchError verifying Firebase ID token: %s", type(err))
-            raise IdentityProviderUnavailableException(
-                message="Identity provider is temporarily unavailable"
-            ) from None
+            decoded = auth.verify_id_token(token, check_revoked=check_revoked)
         except (
             auth.InvalidIdTokenError,
             auth.ExpiredIdTokenError,
             auth.RevokedIdTokenError,
+            auth.UserDisabledError,
             ValueError,
         ) as err:
             logger.info("Firebase ID token verification failed: %s", type(err))
             raise InvalidAuthTokenException(
                 message="Authentication token is invalid or expired"
+            ) from None
+        except auth.CertificateFetchError as err:
+            logger.warning("CertificateFetchError verifying Firebase ID token: %s", type(err))
+            raise IdentityProviderUnavailableException(
+                message="Identity provider is temporarily unavailable"
             ) from None
         except FirebaseError as err:
             logger.warning("FirebaseError verifying token: %s", type(err))
