@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:unknown/core/errors/app_exception.dart';
 import 'package:unknown/core/providers/repository_providers.dart';
 import 'package:unknown/features/auth/data/store_users_repository.dart';
 import 'package:unknown/features/auth/domain/auth_models.dart';
@@ -16,6 +17,9 @@ class _FakeStoreUsersRepository implements StoreUsersRepository {
   String joinCode;
   List<StoreAccessRequestItem> requests;
   List<StaffMembershipItem> memberships;
+
+  List<String> idempotencyKeys = [];
+  Exception? failWith;
 
   String? approvedRequestId;
   List<String>? approvedRoles;
@@ -39,6 +43,12 @@ class _FakeStoreUsersRepository implements StoreUsersRepository {
     required int version,
     required String idempotencyKey,
   }) async {
+    idempotencyKeys.add(idempotencyKey);
+    if (failWith != null) {
+      final err = failWith!;
+      failWith = null;
+      throw err;
+    }
     approvedRequestId = requestId;
     approvedRoles = roleCodes;
     requests.removeWhere((r) => r.id == requestId);
@@ -248,6 +258,82 @@ void main() {
 
       expect(fakeRepo.updatedMembershipId, 'mem-staff-2');
       expect(fakeRepo.updatedStatus, 'active');
+    },
+  );
+
+  testWidgets(
+    'UsersPage generates fresh idempotency key per attempt and notifies owner to refresh on network error',
+    (tester) async {
+      final fakeRepo = _FakeStoreUsersRepository(
+        joinCode: '7K3M9Q',
+        requests: [
+          StoreAccessRequestItem(
+            id: 'req-net',
+            userId: 'u-net',
+            displayName: 'Ramu Net',
+            phoneNumber: '+919800000001',
+            status: 'pending',
+            version: 1,
+            requestedAt: DateTime.now(),
+          ),
+        ],
+        memberships: [
+          StaffMembershipItem(
+            id: 'mem-owner',
+            userId: 'u-owner',
+            displayName: 'Boss Owner',
+            phoneNumber: '+919800000000',
+            membershipType: 'owner',
+            status: 'active',
+            version: 1,
+            roles: const {},
+            permissions: const {'store.users.manage'},
+            createdAt: DateTime.now(),
+            updatedAt: DateTime.now(),
+          ),
+        ],
+      );
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [storeUsersRepositoryProvider.overrideWithValue(fakeRepo)],
+          child: const MaterialApp(home: Scaffold(body: UsersPage())),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // First attempt fails due to network error
+      fakeRepo.failWith = const NetworkUnavailableException();
+
+      await tester.tap(find.byKey(approveRequestButtonKey('req-net')));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(confirmApprovalButtonKey));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text('Network error. Please refresh before trying again.'),
+        findsOneWidget,
+      );
+      expect(fakeRepo.idempotencyKeys.length, 1);
+      final firstKey = fakeRepo.idempotencyKeys.first;
+
+      ScaffoldMessenger.of(tester.element(find.byType(UsersPage)))
+          .clearSnackBars();
+      await tester.pumpAndSettle();
+
+      // Second explicit attempt succeeds with a NEW idempotency key
+      await tester.tap(find.byKey(approveRequestButtonKey('req-net')));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(confirmApprovalButtonKey));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Approved Ramu Net'), findsOneWidget);
+      expect(fakeRepo.idempotencyKeys.length, 2);
+      final secondKey = fakeRepo.idempotencyKeys.last;
+
+      expect(firstKey != secondKey, isTrue);
     },
   );
 }

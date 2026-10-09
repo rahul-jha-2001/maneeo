@@ -7,6 +7,8 @@ import 'package:unknown/core/errors/app_exception.dart';
 import 'package:unknown/core/models/quantity.dart';
 import 'package:unknown/core/providers/repository_providers.dart';
 import 'package:unknown/core/storage/product_image_store.dart';
+import 'package:unknown/features/auth/application/session_controller.dart';
+import 'package:unknown/features/auth/domain/auth_models.dart';
 import 'package:unknown/features/inventory/data/product_repository.dart';
 import 'package:unknown/features/inventory/domain/product.dart';
 import 'package:unknown/features/inventory/presentation/inventory_page.dart';
@@ -14,6 +16,27 @@ import 'package:unknown/features/inventory/presentation/product_form_page.dart';
 import 'package:unknown/features/inventory/presentation/stock_entry_sheet.dart';
 
 void main() {
+  testWidgets('fails closed when store/session info is absent', (tester) async {
+    final repository = FakeProductRepository([
+      product(name: 'Rice', barcode: '111', stock: 10),
+    ]);
+    await tester.pumpInventory(
+      repository,
+      sessionState: const SessionInitializing(),
+    );
+
+    // Add product button is not shown
+    expect(find.byKey(addProductButtonKey), findsNothing);
+
+    // Stock adjustment button is not shown
+    expect(find.byKey(const ValueKey('add-stock-rice-id')), findsNothing);
+
+    // Product tile tap does not navigate to product form
+    await tester.tap(find.text('Rice'));
+    await tester.pumpAndSettle();
+    expect(find.byType(ProductFormPage), findsNothing);
+  });
+
   testWidgets('shows empty state and filters products by search text', (
     tester,
   ) async {
@@ -556,13 +579,54 @@ extension on WidgetTester {
   Future<void> pumpInventory(
     FakeProductRepository repository, {
     Widget Function(ValueChanged<String>)? scannerBuilder,
+    SessionState? sessionState,
   }) async {
+    final effectiveSession =
+        sessionState ??
+        SessionReady(
+          user: UserProfile(
+            id: 'u-owner',
+            firebaseUid: 'fb-owner',
+            phoneNumber: '+919800000000',
+            displayName: 'Owner User',
+            isActive: true,
+            createdAt: DateTime.now(),
+            updatedAt: DateTime.now(),
+          ),
+          selectedStore: StoreMembershipSummary(
+            storeId: 's-test',
+            storeName: 'Test Store',
+            isOwner: true,
+            roles: const {},
+            permissions: const {
+              'store.read',
+              'catalog.read',
+              'catalog.write',
+              'inventory.read',
+              'inventory.adjust',
+              'billing.read',
+              'billing.create',
+              'billing.update',
+              'billing.complete',
+              'billing.cancel',
+              'store.users.manage',
+            },
+            membershipStatus: 'active',
+            membershipVersion: 1,
+            createdAt: DateTime.now(),
+          ),
+          allStores: const [],
+        );
+
     await pumpWidget(
       ProviderScope(
         overrides: [
           productRepositoryProvider.overrideWithValue(repository),
           if (scannerBuilder != null)
             inventoryScannerBuilderProvider.overrideWithValue(scannerBuilder),
+          sessionControllerProvider.overrideWith(
+            () => _TestInventorySessionController(effectiveSession),
+          ),
         ],
         child: const MaterialApp(home: InventoryPage()),
       ),
@@ -733,4 +797,13 @@ Product product({
     createdAt: now,
     updatedAt: now,
   );
+}
+
+class _TestInventorySessionController extends SessionController {
+  _TestInventorySessionController(this._state);
+
+  final SessionState _state;
+
+  @override
+  SessionState build() => _state;
 }

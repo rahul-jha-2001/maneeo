@@ -125,8 +125,8 @@ class _InventoryPageState extends ConsumerState<InventoryPage> {
     final currentStore = sessionState is SessionReady
         ? sessionState.selectedStore
         : null;
-    final canWriteCatalog = currentStore?.can('catalog.write') ?? true;
-    final canAdjustStock = currentStore?.can('inventory.adjust') ?? true;
+    final canWriteCatalog = currentStore?.can('catalog.write') ?? false;
+    final canAdjustStock = currentStore?.can('inventory.adjust') ?? false;
 
     return Material(
       color: Colors.transparent,

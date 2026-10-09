@@ -35,7 +35,6 @@ class UsersPage extends ConsumerStatefulWidget {
 
 class _UsersPageState extends ConsumerState<UsersPage> {
   final Uuid _uuid = const Uuid();
-  final Map<String, String> _idempotencyKeys = {};
 
   String? _joinCode;
   List<StoreAccessRequestItem>? _accessRequests;
@@ -167,8 +166,7 @@ class _UsersPageState extends ConsumerState<UsersPage> {
     if (confirmed != true) return;
 
     final actionKey = 'approve-${req.id}';
-    _idempotencyKeys[actionKey] ??= _uuid.v4();
-    final idemKey = _idempotencyKeys[actionKey]!;
+    final idemKey = _uuid.v4();
 
     setState(() => _inFlightActions.add(actionKey));
 
@@ -180,14 +178,32 @@ class _UsersPageState extends ConsumerState<UsersPage> {
         version: req.version,
         idempotencyKey: idemKey,
       );
-      _idempotencyKeys.remove(actionKey);
       await _loadData();
       if (mounted) {
         ScaffoldMessenger.of(
           context,
         ).showSnackBar(SnackBar(content: Text('Approved ${req.displayName}')));
       }
+    } on NetworkUnavailableException {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Network error. Please refresh before trying again.'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    } on ServerUnavailableException {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Network error. Please refresh before trying again.'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
     } on AppException catch (e) {
+      await _loadData();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(e.message), backgroundColor: Colors.red),
@@ -223,8 +239,7 @@ class _UsersPageState extends ConsumerState<UsersPage> {
     if (confirmed != true) return;
 
     final actionKey = 'reject-${req.id}';
-    _idempotencyKeys[actionKey] ??= _uuid.v4();
-    final idemKey = _idempotencyKeys[actionKey]!;
+    final idemKey = _uuid.v4();
 
     setState(() => _inFlightActions.add(actionKey));
 
@@ -235,14 +250,32 @@ class _UsersPageState extends ConsumerState<UsersPage> {
         version: req.version,
         idempotencyKey: idemKey,
       );
-      _idempotencyKeys.remove(actionKey);
       await _loadData();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('Rejected request from ${req.displayName}')),
         );
       }
+    } on NetworkUnavailableException {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Network error. Please refresh before trying again.'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    } on ServerUnavailableException {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Network error. Please refresh before trying again.'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
     } on AppException catch (e) {
+      await _loadData();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(e.message), backgroundColor: Colors.red),
@@ -327,8 +360,7 @@ class _UsersPageState extends ConsumerState<UsersPage> {
     if (confirmed != true) return;
 
     final actionKey = 'edit-roles-${mem.id}';
-    _idempotencyKeys[actionKey] ??= _uuid.v4();
-    final idemKey = _idempotencyKeys[actionKey]!;
+    final idemKey = _uuid.v4();
 
     setState(() => _inFlightActions.add(actionKey));
 
@@ -340,14 +372,32 @@ class _UsersPageState extends ConsumerState<UsersPage> {
         version: mem.version,
         idempotencyKey: idemKey,
       );
-      _idempotencyKeys.remove(actionKey);
       await _loadData();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('Updated roles for ${mem.displayName}')),
         );
       }
+    } on NetworkUnavailableException {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Network error. Please refresh before trying again.'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    } on ServerUnavailableException {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Network error. Please refresh before trying again.'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
     } on AppException catch (e) {
+      await _loadData();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(e.message), backgroundColor: Colors.red),
@@ -383,8 +433,7 @@ class _UsersPageState extends ConsumerState<UsersPage> {
     if (confirmed != true) return;
 
     final actionKey = 'suspend-${mem.id}';
-    _idempotencyKeys[actionKey] ??= _uuid.v4();
-    final idemKey = _idempotencyKeys[actionKey]!;
+    final idemKey = _uuid.v4();
 
     setState(() => _inFlightActions.add(actionKey));
 
@@ -396,14 +445,32 @@ class _UsersPageState extends ConsumerState<UsersPage> {
         version: mem.version,
         idempotencyKey: idemKey,
       );
-      _idempotencyKeys.remove(actionKey);
       await _loadData();
       if (mounted) {
         ScaffoldMessenger.of(
           context,
         ).showSnackBar(SnackBar(content: Text('Suspended ${mem.displayName}')));
       }
+    } on NetworkUnavailableException {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Network error. Please refresh before trying again.'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    } on ServerUnavailableException {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Network error. Please refresh before trying again.'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
     } on AppException catch (e) {
+      await _loadData();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(e.message), backgroundColor: Colors.red),
@@ -416,8 +483,7 @@ class _UsersPageState extends ConsumerState<UsersPage> {
 
   Future<void> _reactivate(StaffMembershipItem mem) async {
     final actionKey = 'reactivate-${mem.id}';
-    _idempotencyKeys[actionKey] ??= _uuid.v4();
-    final idemKey = _idempotencyKeys[actionKey]!;
+    final idemKey = _uuid.v4();
 
     setState(() => _inFlightActions.add(actionKey));
 
@@ -429,14 +495,32 @@ class _UsersPageState extends ConsumerState<UsersPage> {
         version: mem.version,
         idempotencyKey: idemKey,
       );
-      _idempotencyKeys.remove(actionKey);
       await _loadData();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('Reactivated ${mem.displayName}')),
         );
       }
+    } on NetworkUnavailableException {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Network error. Please refresh before trying again.'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    } on ServerUnavailableException {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Network error. Please refresh before trying again.'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
     } on AppException catch (e) {
+      await _loadData();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(e.message), backgroundColor: Colors.red),

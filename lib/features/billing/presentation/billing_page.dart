@@ -317,8 +317,9 @@ class _BillingPageState extends ConsumerState<BillingPage> {
               final currentStore = sessionState is SessionReady
                   ? sessionState.selectedStore
                   : null;
-              final canComplete = currentStore?.can('billing.complete') ?? true;
-              final canCancel = currentStore?.can('billing.cancel') ?? true;
+              final canComplete =
+                  currentStore?.can('billing.complete') ?? false;
+              final canCancel = currentStore?.can('billing.cancel') ?? false;
 
               if (!canComplete && !canCancel) {
                 return const SizedBox.shrink();

@@ -8,6 +8,8 @@ import 'package:unknown/core/database/app_database.dart';
 import 'package:unknown/core/errors/app_exception.dart';
 import 'package:unknown/core/models/quantity.dart';
 import 'package:unknown/core/providers/repository_providers.dart';
+import 'package:unknown/features/auth/application/session_controller.dart';
+import 'package:unknown/features/auth/domain/auth_models.dart';
 import 'package:unknown/features/billing/data/billing_repository.dart';
 import 'package:unknown/features/billing/domain/bill.dart';
 import 'package:unknown/features/billing/presentation/billing_page.dart';
@@ -27,6 +29,21 @@ void main() {
   });
 
   tearDown(() => database.close());
+
+  billingTestWidgets(
+    'fails closed when store/session info is absent: complete and cancel buttons are not shown',
+    (tester) async {
+      await bills.createDraft();
+      await tester.pumpBilling(
+        products,
+        bills,
+        sessionState: const SessionInitializing(),
+      );
+
+      expect(find.byKey(completeBillButtonKey), findsNothing);
+      expect(find.byKey(cancelBillButtonKey), findsNothing);
+    },
+  );
 
   billingTestWidgets('creates the first bill from the no-draft state', (
     tester,
@@ -655,12 +672,53 @@ extension on WidgetTester {
     ProductRepository products,
     BillingRepository bills, {
     String scanValue = 'unused',
+    SessionState? sessionState,
   }) async {
+    final effectiveSession =
+        sessionState ??
+        SessionReady(
+          user: UserProfile(
+            id: 'u-owner',
+            firebaseUid: 'fb-owner',
+            phoneNumber: '+919800000000',
+            displayName: 'Owner User',
+            isActive: true,
+            createdAt: DateTime.now(),
+            updatedAt: DateTime.now(),
+          ),
+          selectedStore: StoreMembershipSummary(
+            storeId: 's-test',
+            storeName: 'Test Store',
+            isOwner: true,
+            roles: const {},
+            permissions: const {
+              'store.read',
+              'catalog.read',
+              'catalog.write',
+              'inventory.read',
+              'inventory.adjust',
+              'billing.read',
+              'billing.create',
+              'billing.update',
+              'billing.complete',
+              'billing.cancel',
+              'store.users.manage',
+            },
+            membershipStatus: 'active',
+            membershipVersion: 1,
+            createdAt: DateTime.now(),
+          ),
+          allStores: const [],
+        );
+
     await pumpWidget(
       ProviderScope(
         overrides: [
           productRepositoryProvider.overrideWithValue(products),
           billingRepositoryProvider.overrideWithValue(bills),
+          sessionControllerProvider.overrideWith(
+            () => _TestBillingSessionController(effectiveSession),
+          ),
           billingScannerBuilderProvider.overrideWithValue(
             (onDetected) => Column(
               children: [
@@ -686,6 +744,15 @@ extension on WidgetTester {
     );
     await pumpAndSettle();
   }
+}
+
+class _TestBillingSessionController extends SessionController {
+  _TestBillingSessionController(this._state);
+
+  final SessionState _state;
+
+  @override
+  SessionState build() => _state;
 }
 
 const emitBillingScanKey = ValueKey('emit-billing-scan');
