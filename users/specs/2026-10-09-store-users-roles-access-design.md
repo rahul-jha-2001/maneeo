@@ -575,7 +575,7 @@ Owner-only screen sections:
 - suspended staff;
 - edit roles, suspend, and reactivate actions.
 
-At least one role checkbox is required for approval or active staff updates. All mutation buttons disable while submitting and retain idempotency keys across network-uncertain retries.
+At least one role checkbox is required for approval or active staff updates. All mutation buttons disable while submitting and follow the refresh-before-retry policy: a fresh idempotency key is generated per operation and discarded upon completion or failure. If a network-uncertain failure occurs, the owner is instructed to refresh before trying again, with any later attempt generating a new key.
 
 ### 12.5 Permission-aware existing screens
 
@@ -647,7 +647,7 @@ The backend and Flutter response contract changes are coordinated and intentiona
 - navigation for every permission combination;
 - forbidden controls are absent;
 - permission-denied refresh moves the user to an allowed destination;
-- idempotency keys are retained for uncertain staff-management retries;
+- staff-management operations generate a fresh idempotency key per attempt, discard it on finish, and follow the refresh-before-retry policy on network failure;
 - multiple memberships continue through existing store selection.
 
 ### 15.3 Physical-device acceptance
