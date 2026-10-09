@@ -4,6 +4,7 @@ import 'package:unknown/core/network/api_client.dart';
 import 'package:unknown/core/storage/product_image_store.dart';
 import 'package:unknown/features/auth/application/session_controller.dart';
 import 'package:unknown/features/auth/data/auth_gateway.dart';
+import 'package:unknown/features/auth/data/store_users_repository.dart';
 import 'package:unknown/features/billing/application/billing_controller.dart';
 import 'package:unknown/features/billing/data/billing_repository.dart';
 import 'package:unknown/features/billing/data/remote_billing_repository.dart';
@@ -51,7 +52,14 @@ final apiClientProvider = Provider<ApiClient>((ref) {
     onSessionExpired: () {
       ref.read(sessionControllerProvider.notifier).signOut();
     },
+    onPermissionDenied: () {
+      ref.read(sessionControllerProvider.notifier).bootstrap();
+    },
   );
+});
+
+final storeUsersRepositoryProvider = Provider<StoreUsersRepository>((ref) {
+  return RemoteStoreUsersRepository(apiClient: ref.watch(apiClientProvider));
 });
 
 final productRepositoryProvider = Provider<ProductRepository>((ref) {

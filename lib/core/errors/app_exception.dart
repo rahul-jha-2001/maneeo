@@ -53,6 +53,60 @@ final class StoreAccessDeniedException extends AppException {
   ]) : super(code: 'forbidden');
 }
 
+final class PermissionDeniedException extends AppException {
+  const PermissionDeniedException([
+    super.message = 'You do not have permission to perform this action.',
+  ]) : super(code: 'permission_denied');
+}
+
+final class InvalidJoinCodeException extends AppException {
+  const InvalidJoinCodeException([
+    super.message = 'No store matches this join code.',
+  ]) : super(code: 'invalid_join_code');
+}
+
+final class AlreadyStoreMemberException extends AppException {
+  const AlreadyStoreMemberException([
+    super.message = 'You are already a member of this store.',
+  ]) : super(code: 'already_store_member');
+}
+
+final class AccessRequestPendingException extends AppException {
+  const AccessRequestPendingException([
+    super.message = 'A join request is already pending for this store.',
+  ]) : super(code: 'access_request_pending');
+}
+
+final class AccessRequestDecidedException extends AppException {
+  const AccessRequestDecidedException([
+    super.message =
+        'This access request has already been approved or rejected.',
+  ]) : super(code: 'access_request_decided');
+}
+
+final class OwnerMembershipImmutableException extends AppException {
+  const OwnerMembershipImmutableException([
+    super.message = 'Store owner membership cannot be modified or suspended.',
+  ]) : super(code: 'owner_membership_immutable');
+}
+
+final class DisplayNameRequiredException extends AppException {
+  const DisplayNameRequiredException([
+    super.message = 'Display name is required to complete profile setup.',
+  ]) : super(code: 'display_name_required');
+}
+
+final class RoleRequiredException extends AppException {
+  const RoleRequiredException([
+    super.message = 'At least one role is required.',
+  ]) : super(code: 'role_required');
+}
+
+final class InvalidRoleException extends AppException {
+  const InvalidRoleException([super.message = 'Selected role is invalid.'])
+    : super(code: 'invalid_role');
+}
+
 final class PhoneNumberConflictException extends AppException {
   const PhoneNumberConflictException([
     super.message = 'This phone number is associated with another account.',

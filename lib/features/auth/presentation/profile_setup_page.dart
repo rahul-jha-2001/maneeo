@@ -3,26 +3,29 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:unknown/core/providers/repository_providers.dart';
 import 'package:unknown/features/auth/application/session_controller.dart';
 
-class InitialStorePage extends ConsumerStatefulWidget {
-  const InitialStorePage({super.key});
+const profileNameInputKey = ValueKey('profile-name-input');
+const submitProfileButtonKey = ValueKey('submit-profile');
+
+class ProfileSetupPage extends ConsumerStatefulWidget {
+  const ProfileSetupPage({super.key});
 
   @override
-  ConsumerState<InitialStorePage> createState() => _InitialStorePageState();
+  ConsumerState<ProfileSetupPage> createState() => _ProfileSetupPageState();
 }
 
-class _InitialStorePageState extends ConsumerState<InitialStorePage> {
-  final _storeNameController = TextEditingController();
+class _ProfileSetupPageState extends ConsumerState<ProfileSetupPage> {
+  final _nameController = TextEditingController();
 
   @override
   void dispose() {
-    _storeNameController.dispose();
+    _nameController.dispose();
     super.dispose();
   }
 
   void _submit() {
-    final name = _storeNameController.text.trim();
+    final name = _nameController.text.trim();
     if (name.isEmpty) return;
-    ref.read(sessionControllerProvider.notifier).createInitialStore(name);
+    ref.read(sessionControllerProvider.notifier).submitProfile(name);
   }
 
   @override
@@ -30,14 +33,14 @@ class _InitialStorePageState extends ConsumerState<InitialStorePage> {
     final theme = Theme.of(context);
     final sessionState = ref.watch(sessionControllerProvider);
     final isSubmitting =
-        sessionState is SessionNeedsInitialStore && sessionState.isSubmitting;
-    final errorMessage = sessionState is SessionNeedsInitialStore
+        sessionState is SessionNeedsProfile && sessionState.isSubmitting;
+    final errorMessage = sessionState is SessionNeedsProfile
         ? sessionState.error?.message
         : null;
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Store Setup'),
+        title: const Text('Profile Setup'),
         actions: [
           IconButton(
             icon: const Icon(Icons.logout),
@@ -58,13 +61,13 @@ class _InitialStorePageState extends ConsumerState<InitialStorePage> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Icon(
-                    Icons.add_business_rounded,
+                    Icons.person_pin_rounded,
                     size: 64,
                     color: theme.colorScheme.primary,
                   ),
                   const SizedBox(height: 16),
                   Text(
-                    'Create Your Store',
+                    'What should we call you?',
                     textAlign: TextAlign.center,
                     style: theme.textTheme.headlineMedium?.copyWith(
                       fontWeight: FontWeight.bold,
@@ -72,7 +75,7 @@ class _InitialStorePageState extends ConsumerState<InitialStorePage> {
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    'Welcome! To start managing inventory and billing, enter a name for your store.',
+                    'Please enter your display name to complete profile setup.',
                     textAlign: TextAlign.center,
                     style: theme.textTheme.bodyMedium?.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,
@@ -107,19 +110,21 @@ class _InitialStorePageState extends ConsumerState<InitialStorePage> {
                     const SizedBox(height: 16),
                   ],
                   TextField(
-                    controller: _storeNameController,
+                    key: profileNameInputKey,
+                    controller: _nameController,
                     autofocus: true,
                     textCapitalization: TextCapitalization.words,
                     decoration: const InputDecoration(
-                      labelText: 'Store Name',
-                      hintText: 'e.g. My Kirana Store',
+                      labelText: 'Your Name',
+                      hintText: 'e.g. Ramesh Kumar',
                       border: OutlineInputBorder(),
-                      prefixIcon: Icon(Icons.storefront_outlined),
+                      prefixIcon: Icon(Icons.badge_outlined),
                     ),
                     onSubmitted: (_) => _submit(),
                   ),
                   const SizedBox(height: 24),
                   FilledButton(
+                    key: submitProfileButtonKey,
                     onPressed: isSubmitting ? null : _submit,
                     style: FilledButton.styleFrom(
                       padding: const EdgeInsets.symmetric(vertical: 16),
@@ -131,7 +136,7 @@ class _InitialStorePageState extends ConsumerState<InitialStorePage> {
                             child: CircularProgressIndicator(strokeWidth: 2),
                           )
                         : const Text(
-                            'Create Store & Continue',
+                            'Continue',
                             style: TextStyle(fontSize: 16),
                           ),
                   ),

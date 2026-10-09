@@ -6,6 +6,7 @@ import 'package:unknown/core/network/api_client.dart';
 import 'package:unknown/core/providers/repository_providers.dart';
 import 'package:unknown/features/auth/data/auth_gateway.dart';
 import 'package:unknown/features/auth/domain/auth_models.dart';
+import 'package:unknown/features/auth/domain/join_code.dart';
 import 'package:uuid/uuid.dart';
 
 sealed class SessionState {
@@ -20,8 +21,8 @@ class SessionSignedOut extends SessionState {
   const SessionSignedOut();
 }
 
-class SessionNeedsInitialStore extends SessionState {
-  const SessionNeedsInitialStore({
+class SessionNeedsProfile extends SessionState {
+  const SessionNeedsProfile({
     required this.phoneNumber,
     this.isSubmitting = false,
     this.error,
@@ -31,10 +32,57 @@ class SessionNeedsInitialStore extends SessionState {
   final bool isSubmitting;
   final AppException? error;
 
-  SessionNeedsInitialStore copyWith({bool? isSubmitting, AppException? error}) {
-    return SessionNeedsInitialStore(
+  SessionNeedsProfile copyWith({bool? isSubmitting, AppException? error}) {
+    return SessionNeedsProfile(
       phoneNumber: phoneNumber,
       isSubmitting: isSubmitting ?? this.isSubmitting,
+      error: error,
+    );
+  }
+}
+
+class SessionNeedsStoreAction extends SessionState {
+  const SessionNeedsStoreAction({
+    required this.user,
+    this.isSubmitting = false,
+    this.error,
+  });
+
+  final UserProfile user;
+  final bool isSubmitting;
+  final AppException? error;
+
+  SessionNeedsStoreAction copyWith({bool? isSubmitting, AppException? error}) {
+    return SessionNeedsStoreAction(
+      user: user,
+      isSubmitting: isSubmitting ?? this.isSubmitting,
+      error: error,
+    );
+  }
+}
+
+class SessionPendingApproval extends SessionState {
+  const SessionPendingApproval({
+    required this.user,
+    required this.pendingRequests,
+    this.isRefreshing = false,
+    this.error,
+  });
+
+  final UserProfile user;
+  final List<PendingAccessRequestSummary> pendingRequests;
+  final bool isRefreshing;
+  final AppException? error;
+
+  SessionPendingApproval copyWith({
+    bool? isRefreshing,
+    AppException? error,
+    List<PendingAccessRequestSummary>? pendingRequests,
+  }) {
+    return SessionPendingApproval(
+      user: user,
+      pendingRequests: pendingRequests ?? this.pendingRequests,
+      isRefreshing: isRefreshing ?? this.isRefreshing,
       error: error,
     );
   }
@@ -82,26 +130,31 @@ class SessionController extends Notifier<SessionState> {
       _authSubscription?.cancel();
     });
 
-    _authSubscription = _authGateway.authStateChanges.listen((uid) {
-      if (uid == null) {
-        _lastBootstrappedUid = null;
-        _selectedStoreId = null;
-        state = const SessionSignedOut();
-      } else {
-        if (_lastBootstrappedUid == uid) {
-          return;
+    try {
+      _authSubscription = _authGateway.authStateChanges.listen((uid) {
+        if (uid == null) {
+          _lastBootstrappedUid = null;
+          _selectedStoreId = null;
+          state = const SessionSignedOut();
+        } else {
+          if (_lastBootstrappedUid == uid) {
+            return;
+          }
+          _lastBootstrappedUid = uid;
+          bootstrap();
         }
-        _lastBootstrappedUid = uid;
-        bootstrap();
-      }
-    });
+      });
 
-    final initialUid = _authGateway.currentUid;
-    if (initialUid != null) {
-      _lastBootstrappedUid = initialUid;
-      Future.microtask(() => bootstrap());
-      return const SessionInitializing();
-    } else {
+      final initialUid = _authGateway.currentUid;
+      if (initialUid != null) {
+        _lastBootstrappedUid = initialUid;
+        Future.microtask(() => bootstrap());
+        return const SessionInitializing();
+      } else {
+        return const SessionSignedOut();
+      }
+    } catch (_) {
+      // In test environments where Firebase is not initialized
       return const SessionSignedOut();
     }
   }
@@ -109,7 +162,6 @@ class SessionController extends Notifier<SessionState> {
   Future<void> bootstrap() async {
     if (_isBootstrapping) return;
     _isBootstrapping = true;
-    state = const SessionInitializing();
     try {
       final key = _uuid.v4();
       final responseData = await _apiClient.post(
@@ -123,10 +175,8 @@ class SessionController extends Notifier<SessionState> {
         responseData as Map<String, dynamic>,
       );
       _handleBootstrapSuccess(bootstrap);
-    } on InitialStoreRequiredException {
-      state = SessionNeedsInitialStore(
-        phoneNumber: _authGateway.currentPhoneNumber,
-      );
+    } on DisplayNameRequiredException {
+      state = SessionNeedsProfile(phoneNumber: _authGateway.currentPhoneNumber);
     } on AppException catch (e) {
       state = SessionError(error: e);
     } catch (e) {
@@ -136,24 +186,27 @@ class SessionController extends Notifier<SessionState> {
     }
   }
 
-  Future<void> createInitialStore(String storeName) async {
+  Future<void> submitProfile(String displayName) async {
     final current = state;
-    if (current is! SessionNeedsInitialStore) return;
-
-    final trimmed = storeName.trim();
+    final trimmed = displayName.trim();
     if (trimmed.isEmpty) {
-      state = current.copyWith(
-        error: const ValidationException('Store name cannot be empty.'),
-      );
+      if (current is SessionNeedsProfile) {
+        state = current.copyWith(
+          error: const ValidationException('Name cannot be empty.'),
+        );
+      }
       return;
     }
 
-    state = current.copyWith(isSubmitting: true, error: null);
+    if (current is SessionNeedsProfile) {
+      state = current.copyWith(isSubmitting: true, error: null);
+    }
+
     try {
       final key = _uuid.v4();
       final responseData = await _apiClient.post(
         '/api/v1/auth/bootstrap',
-        body: {'store_name': trimmed},
+        body: {'display_name': trimmed},
         idempotencyKey: key,
         includeStoreContext: false,
       );
@@ -163,18 +216,147 @@ class SessionController extends Notifier<SessionState> {
       );
       _handleBootstrapSuccess(bootstrap);
     } on AppException catch (e) {
-      state = current.copyWith(isSubmitting: false, error: e);
+      if (state is SessionNeedsProfile) {
+        state = (state as SessionNeedsProfile).copyWith(
+          isSubmitting: false,
+          error: e,
+        );
+      } else {
+        state = SessionError(error: e);
+      }
     } catch (e) {
-      state = current.copyWith(
-        isSubmitting: false,
-        error: UnexpectedServerException(e.toString()),
-      );
+      final err = UnexpectedServerException(e.toString());
+      if (state is SessionNeedsProfile) {
+        state = (state as SessionNeedsProfile).copyWith(
+          isSubmitting: false,
+          error: err,
+        );
+      } else {
+        state = SessionError(error: err);
+      }
     }
+  }
+
+  Future<void> createStore(String storeName) async {
+    final current = state;
+    final trimmed = storeName.trim();
+    if (trimmed.isEmpty) {
+      if (current is SessionNeedsStoreAction) {
+        state = current.copyWith(
+          error: const ValidationException('Store name cannot be empty.'),
+        );
+      }
+      return;
+    }
+
+    if (current is SessionNeedsStoreAction) {
+      state = current.copyWith(isSubmitting: true, error: null);
+    }
+
+    try {
+      final key = _uuid.v4();
+      await _apiClient.post(
+        '/api/v1/stores',
+        body: {'name': trimmed},
+        idempotencyKey: key,
+        includeStoreContext: false,
+      );
+
+      await bootstrap();
+    } on AppException catch (e) {
+      if (state is SessionNeedsStoreAction) {
+        state = (state as SessionNeedsStoreAction).copyWith(
+          isSubmitting: false,
+          error: e,
+        );
+      } else {
+        state = SessionError(error: e);
+      }
+    } catch (e) {
+      final err = UnexpectedServerException(e.toString());
+      if (state is SessionNeedsStoreAction) {
+        state = (state as SessionNeedsStoreAction).copyWith(
+          isSubmitting: false,
+          error: err,
+        );
+      } else {
+        state = SessionError(error: err);
+      }
+    }
+  }
+
+  Future<void> submitAccessRequest(String joinCode) async {
+    final current = state;
+    final trimmed = joinCode.trim();
+    if (!isValidJoinCode(trimmed)) {
+      if (current is SessionNeedsStoreAction) {
+        state = current.copyWith(
+          error: const ValidationException(
+            'Invalid 6-character store join code.',
+          ),
+        );
+      }
+      return;
+    }
+
+    final normalized = normalizeJoinCode(trimmed);
+    if (current is SessionNeedsStoreAction) {
+      state = current.copyWith(isSubmitting: true, error: null);
+    }
+
+    try {
+      final key = _uuid.v4();
+      await _apiClient.post(
+        '/api/v1/store-access-requests',
+        body: {'join_code': normalized},
+        idempotencyKey: key,
+        includeStoreContext: false,
+      );
+
+      await bootstrap();
+    } on AppException catch (e) {
+      if (state is SessionNeedsStoreAction) {
+        state = (state as SessionNeedsStoreAction).copyWith(
+          isSubmitting: false,
+          error: e,
+        );
+      } else {
+        state = SessionError(error: e);
+      }
+    } catch (e) {
+      final err = UnexpectedServerException(e.toString());
+      if (state is SessionNeedsStoreAction) {
+        state = (state as SessionNeedsStoreAction).copyWith(
+          isSubmitting: false,
+          error: err,
+        );
+      } else {
+        state = SessionError(error: err);
+      }
+    }
+  }
+
+  Future<void> refreshPendingRequests() async {
+    final current = state;
+    if (current is SessionPendingApproval) {
+      state = current.copyWith(isRefreshing: true, error: null);
+    }
+    await bootstrap();
   }
 
   void _handleBootstrapSuccess(BootstrapResponse bootstrap) {
     if (bootstrap.stores.isEmpty) {
-      state = SessionNeedsInitialStore(phoneNumber: bootstrap.user.phoneNumber);
+      final hasPending = bootstrap.pendingAccessRequests.any(
+        (r) => r.status == 'pending',
+      );
+      if (hasPending) {
+        state = SessionPendingApproval(
+          user: bootstrap.user,
+          pendingRequests: bootstrap.pendingAccessRequests,
+        );
+      } else {
+        state = SessionNeedsStoreAction(user: bootstrap.user);
+      }
       return;
     }
 

@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:unknown/core/errors/app_exception.dart';
 import 'package:unknown/core/models/money.dart';
 import 'package:unknown/core/providers/repository_providers.dart';
+import 'package:unknown/features/auth/application/session_controller.dart';
 import 'package:unknown/features/inventory/domain/product.dart';
 import 'package:unknown/features/inventory/presentation/product_form_page.dart';
 import 'package:unknown/features/inventory/presentation/stock_entry_sheet.dart';
@@ -120,6 +121,13 @@ class _InventoryPageState extends ConsumerState<InventoryPage> {
   @override
   Widget build(BuildContext context) {
     final products = ref.watch(inventoryProductsProvider(_query));
+    final sessionState = ref.watch(sessionControllerProvider);
+    final currentStore = sessionState is SessionReady
+        ? sessionState.selectedStore
+        : null;
+    final canWriteCatalog = currentStore?.can('catalog.write') ?? true;
+    final canAdjustStock = currentStore?.can('inventory.adjust') ?? true;
+
     return Material(
       color: Colors.transparent,
       child: Padding(
@@ -147,13 +155,15 @@ class _InventoryPageState extends ConsumerState<InventoryPage> {
                   onPressed: () => _openScanner(context),
                   icon: const Icon(Icons.qr_code_scanner),
                 ),
-                const SizedBox(width: 8),
-                FilledButton.icon(
-                  key: addProductButtonKey,
-                  onPressed: () => _openProductForm(context),
-                  icon: const Icon(Icons.add),
-                  label: const Text('Add product'),
-                ),
+                if (canWriteCatalog) ...[
+                  const SizedBox(width: 8),
+                  FilledButton.icon(
+                    key: addProductButtonKey,
+                    onPressed: () => _openProductForm(context),
+                    icon: const Icon(Icons.add),
+                    label: const Text('Add product'),
+                  ),
+                ],
               ],
             ),
             const SizedBox(height: 12),
@@ -217,14 +227,18 @@ class _InventoryPageState extends ConsumerState<InventoryPage> {
                               }
                               return _ProductTile(
                                 product: displayItems[index],
-                                onTap: () => _openProductForm(
-                                  context,
-                                  product: displayItems[index],
-                                ),
-                                onAddStock: () => _openStockEntry(
-                                  context,
-                                  displayItems[index],
-                                ),
+                                onTap: canWriteCatalog
+                                    ? () => _openProductForm(
+                                        context,
+                                        product: displayItems[index],
+                                      )
+                                    : null,
+                                onAddStock: canAdjustStock
+                                    ? () => _openStockEntry(
+                                        context,
+                                        displayItems[index],
+                                      )
+                                    : null,
                                 onHistory: () => showStockLedgerSheet(
                                   context: context,
                                   product: displayItems[index],
@@ -382,14 +396,14 @@ class _EmptyInventory extends StatelessWidget {
 class _ProductTile extends StatelessWidget {
   const _ProductTile({
     required this.product,
-    required this.onTap,
-    required this.onAddStock,
+    this.onTap,
+    this.onAddStock,
     required this.onHistory,
   });
 
   final Product product;
-  final VoidCallback onTap;
-  final VoidCallback onAddStock;
+  final VoidCallback? onTap;
+  final VoidCallback? onAddStock;
   final VoidCallback onHistory;
 
   @override
@@ -428,12 +442,13 @@ class _ProductTile extends StatelessWidget {
               onPressed: onHistory,
               icon: const Icon(Icons.history),
             ),
-            IconButton(
-              key: ValueKey('add-stock-${product.id}'),
-              tooltip: 'Add or correct stock',
-              onPressed: onAddStock,
-              icon: const Icon(Icons.add_box_outlined),
-            ),
+            if (onAddStock != null)
+              IconButton(
+                key: ValueKey('add-stock-${product.id}'),
+                tooltip: 'Add or correct stock',
+                onPressed: onAddStock,
+                icon: const Icon(Icons.add_box_outlined),
+              ),
           ],
         ),
       ),

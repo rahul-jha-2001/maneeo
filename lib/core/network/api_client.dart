@@ -9,6 +9,7 @@ import 'package:unknown/core/errors/app_exception.dart';
 typedef TokenProvider = Future<String?> Function({bool forceRefresh});
 typedef StoreIdProvider = String? Function();
 typedef SessionExpiredCallback = void Function();
+typedef PermissionDeniedCallback = void Function();
 
 class ApiClient {
   ApiClient({
@@ -16,6 +17,7 @@ class ApiClient {
     required this.tokenProvider,
     required this.storeIdProvider,
     this.onSessionExpired,
+    this.onPermissionDenied,
     http.Client? httpClient,
     this.timeout = const Duration(seconds: 15),
   }) : _httpClient = httpClient ?? http.Client();
@@ -24,6 +26,7 @@ class ApiClient {
   final TokenProvider tokenProvider;
   final StoreIdProvider storeIdProvider;
   final SessionExpiredCallback? onSessionExpired;
+  final PermissionDeniedCallback? onPermissionDenied;
   final http.Client _httpClient;
   final Duration timeout;
 
@@ -241,8 +244,12 @@ class ApiClient {
       case 401:
         throw AuthRequiredException(message, code);
       case 403:
-        throw StoreAccessDeniedException(message);
+        onPermissionDenied?.call();
+        throw const PermissionDeniedException();
       case 404:
+        if (code == 'invalid_join_code') {
+          throw const InvalidJoinCodeException();
+        }
         throw NotFoundException(message, code: code, details: details);
       case 409:
         if (code == 'version_conflict') {
@@ -251,6 +258,14 @@ class ApiClient {
           throw IdempotencyConflictException(message);
         } else if (code == 'phone_number_conflict') {
           throw PhoneNumberConflictException(message);
+        } else if (code == 'already_store_member') {
+          throw const AlreadyStoreMemberException();
+        } else if (code == 'access_request_pending') {
+          throw const AccessRequestPendingException();
+        } else if (code == 'access_request_decided') {
+          throw const AccessRequestDecidedException();
+        } else if (code == 'owner_membership_immutable') {
+          throw const OwnerMembershipImmutableException();
         } else if (code == 'insufficient_stock') {
           throw InsufficientStockException(
             message,
@@ -262,6 +277,12 @@ class ApiClient {
       case 422:
         if (code == 'initial_store_required') {
           throw InitialStoreRequiredException(message);
+        } else if (code == 'display_name_required') {
+          throw const DisplayNameRequiredException();
+        } else if (code == 'role_required') {
+          throw const RoleRequiredException();
+        } else if (code == 'invalid_role') {
+          throw const InvalidRoleException();
         }
         throw ValidationException(
           message,

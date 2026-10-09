@@ -26,9 +26,11 @@ abstract interface class AuthGateway {
 
 class FirebaseAuthGateway implements AuthGateway {
   FirebaseAuthGateway({fb.FirebaseAuth? firebaseAuth})
-    : _auth = firebaseAuth ?? fb.FirebaseAuth.instance;
+    : _customAuth = firebaseAuth;
 
-  final fb.FirebaseAuth _auth;
+  final fb.FirebaseAuth? _customAuth;
+
+  fb.FirebaseAuth get _auth => _customAuth ?? fb.FirebaseAuth.instance;
 
   @override
   Stream<String?> get authStateChanges =>

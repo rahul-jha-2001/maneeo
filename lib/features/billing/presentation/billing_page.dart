@@ -5,6 +5,7 @@ import 'package:unknown/core/errors/app_exception.dart';
 import 'package:unknown/core/models/money.dart';
 import 'package:unknown/core/models/quantity.dart' show formatQuantity;
 import 'package:unknown/core/providers/repository_providers.dart';
+import 'package:unknown/features/auth/application/session_controller.dart';
 import 'package:unknown/features/billing/domain/bill.dart';
 import 'package:unknown/features/billing/presentation/draft_bill_switcher.dart';
 import 'package:unknown/features/billing/presentation/quantity_sheet.dart';
@@ -310,27 +311,48 @@ class _BillingPageState extends ConsumerState<BillingPage> {
               ],
             ),
           ),
-          SafeArea(
-            top: false,
-            child: Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton(
-                    key: cancelBillButtonKey,
-                    onPressed: _isSubmitting ? null : () => _cancel(active),
-                    child: const Text('Cancel bill'),
-                  ),
+          Builder(
+            builder: (context) {
+              final sessionState = ref.watch(sessionControllerProvider);
+              final currentStore = sessionState is SessionReady
+                  ? sessionState.selectedStore
+                  : null;
+              final canComplete = currentStore?.can('billing.complete') ?? true;
+              final canCancel = currentStore?.can('billing.cancel') ?? true;
+
+              if (!canComplete && !canCancel) {
+                return const SizedBox.shrink();
+              }
+
+              return SafeArea(
+                top: false,
+                child: Row(
+                  children: [
+                    if (canCancel)
+                      Expanded(
+                        child: OutlinedButton(
+                          key: cancelBillButtonKey,
+                          onPressed: _isSubmitting
+                              ? null
+                              : () => _cancel(active),
+                          child: const Text('Cancel bill'),
+                        ),
+                      ),
+                    if (canCancel && canComplete) const SizedBox(width: 12),
+                    if (canComplete)
+                      Expanded(
+                        child: FilledButton(
+                          key: completeBillButtonKey,
+                          onPressed: _isSubmitting
+                              ? null
+                              : () => _complete(active),
+                          child: const Text('Complete bill'),
+                        ),
+                      ),
+                  ],
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: FilledButton(
-                    key: completeBillButtonKey,
-                    onPressed: _isSubmitting ? null : () => _complete(active),
-                    child: const Text('Complete bill'),
-                  ),
-                ),
-              ],
-            ),
+              );
+            },
           ),
         ],
       ),

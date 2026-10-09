@@ -11,7 +11,7 @@ import 'package:unknown/features/billing/presentation/billing_page.dart';
 import 'package:unknown/features/inventory/data/product_repository.dart';
 import 'package:unknown/features/inventory/domain/product.dart';
 
-class _ReadySessionController extends SessionController {
+class _ReadyStaffSessionController extends SessionController {
   @override
   SessionState build() {
     return SessionReady(
@@ -19,6 +19,7 @@ class _ReadySessionController extends SessionController {
         id: 'u1',
         firebaseUid: 'fb1',
         phoneNumber: '+919977636633',
+        displayName: 'Test Staff',
         isActive: true,
         createdAt: DateTime.now(),
         updatedAt: DateTime.now(),
@@ -26,14 +27,69 @@ class _ReadySessionController extends SessionController {
       selectedStore: StoreMembershipSummary(
         storeId: 's1',
         storeName: 'Test Store',
-        role: 'owner',
+        isOwner: false,
+        roles: const {'inventory', 'cashier'},
+        permissions: const {'inventory.read', 'billing.read'},
+        membershipStatus: 'active',
+        membershipVersion: 1,
         createdAt: DateTime.now(),
       ),
       allStores: [
         StoreMembershipSummary(
           storeId: 's1',
           storeName: 'Test Store',
-          role: 'owner',
+          isOwner: false,
+          roles: const {'inventory', 'cashier'},
+          permissions: const {'inventory.read', 'billing.read'},
+          membershipStatus: 'active',
+          membershipVersion: 1,
+          createdAt: DateTime.now(),
+        ),
+      ],
+    );
+  }
+}
+
+class _ReadyOwnerSessionController extends SessionController {
+  @override
+  SessionState build() {
+    return SessionReady(
+      user: UserProfile(
+        id: 'u1',
+        firebaseUid: 'fb1',
+        phoneNumber: '+919977636633',
+        displayName: 'Test Owner',
+        isActive: true,
+        createdAt: DateTime.now(),
+        updatedAt: DateTime.now(),
+      ),
+      selectedStore: StoreMembershipSummary(
+        storeId: 's1',
+        storeName: 'Test Store',
+        isOwner: true,
+        roles: const {},
+        permissions: const {
+          'inventory.read',
+          'billing.read',
+          'store.users.manage',
+        },
+        membershipStatus: 'active',
+        membershipVersion: 1,
+        createdAt: DateTime.now(),
+      ),
+      allStores: [
+        StoreMembershipSummary(
+          storeId: 's1',
+          storeName: 'Test Store',
+          isOwner: true,
+          roles: const {},
+          permissions: const {
+            'inventory.read',
+            'billing.read',
+            'store.users.manage',
+          },
+          membershipStatus: 'active',
+          membershipVersion: 1,
           createdAt: DateTime.now(),
         ),
       ],
@@ -42,7 +98,49 @@ class _ReadySessionController extends SessionController {
 }
 
 void main() {
-  testWidgets('home navigation exposes inventory and billing destinations', (
+  testWidgets(
+    'home navigation exposes inventory and billing destinations for staff with both roles',
+    (tester) async {
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            productRepositoryProvider.overrideWithValue(
+              _EmptyProductRepository(),
+            ),
+            billingRepositoryProvider.overrideWithValue(
+              _EmptyBillingRepository(),
+            ),
+            billingScannerBuilderProvider.overrideWithValue(
+              (_) => const SizedBox.shrink(),
+            ),
+            sessionControllerProvider.overrideWith(
+              _ReadyStaffSessionController.new,
+            ),
+          ],
+          child: const UnknownApp(),
+        ),
+      );
+
+      expect(find.text('Inventory'), findsWidgets);
+      expect(find.text('Billing'), findsOneWidget);
+      expect(find.byType(NavigationDestination), findsNWidgets(2));
+      expect(find.text('INVENTORY + CASHIER'), findsOneWidget);
+      expect(find.byType(BillingPage), findsNothing);
+
+      await tester.tap(find.text('Billing'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('No active bills'), findsOneWidget);
+      expect(find.byType(BillingPage), findsOneWidget);
+
+      await tester.tap(find.text('Inventory').last);
+      await tester.pumpAndSettle();
+
+      expect(find.byType(BillingPage), findsNothing);
+    },
+  );
+
+  testWidgets('home navigation exposes users tab and OWNER badge for owner', (
     tester,
   ) async {
     await tester.pumpWidget(
@@ -57,27 +155,17 @@ void main() {
           billingScannerBuilderProvider.overrideWithValue(
             (_) => const SizedBox.shrink(),
           ),
-          sessionControllerProvider.overrideWith(_ReadySessionController.new),
+          sessionControllerProvider.overrideWith(
+            _ReadyOwnerSessionController.new,
+          ),
         ],
         child: const UnknownApp(),
       ),
     );
 
-    expect(find.text('Inventory'), findsWidgets);
-    expect(find.text('Billing'), findsOneWidget);
-    expect(find.byType(NavigationDestination), findsNWidgets(2));
-    expect(find.byType(BillingPage), findsNothing);
-
-    await tester.tap(find.text('Billing'));
-    await tester.pumpAndSettle();
-
-    expect(find.text('No active bills'), findsOneWidget);
-    expect(find.byType(BillingPage), findsOneWidget);
-
-    await tester.tap(find.text('Inventory').last);
-    await tester.pumpAndSettle();
-
-    expect(find.byType(BillingPage), findsNothing);
+    expect(find.text('OWNER'), findsOneWidget);
+    expect(find.text('Users'), findsOneWidget);
+    expect(find.byType(NavigationDestination), findsNWidgets(3));
   });
 }
 

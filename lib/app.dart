@@ -2,9 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:unknown/core/providers/repository_providers.dart';
 import 'package:unknown/features/auth/application/session_controller.dart';
-import 'package:unknown/features/auth/presentation/initial_store_page.dart';
+import 'package:unknown/features/auth/domain/auth_models.dart';
+import 'package:unknown/features/auth/presentation/pending_approval_page.dart';
 import 'package:unknown/features/auth/presentation/phone_sign_in_page.dart';
+import 'package:unknown/features/auth/presentation/profile_setup_page.dart';
+import 'package:unknown/features/auth/presentation/store_action_page.dart';
 import 'package:unknown/features/auth/presentation/store_selection_page.dart';
+import 'package:unknown/features/auth/presentation/users_page.dart';
 import 'package:unknown/features/billing/presentation/billing_page.dart';
 import 'package:unknown/features/inventory/presentation/inventory_page.dart';
 
@@ -46,7 +50,10 @@ class _AppRoot extends ConsumerWidget {
         ),
       ),
       SessionSignedOut() => const PhoneSignInPage(),
-      SessionNeedsInitialStore() => const InitialStorePage(),
+      SessionNeedsProfile() => const ProfileSetupPage(),
+      SessionNeedsStoreAction() => const StoreActionPage(),
+      SessionPendingApproval(:final user, :final pendingRequests) =>
+        PendingApprovalPage(user: user, pendingRequests: pendingRequests),
       SessionNeedsStoreSelection(:final stores) => StoreSelectionPage(
         stores: stores,
       ),
@@ -82,23 +89,34 @@ class _AppRoot extends ConsumerWidget {
         ),
       ),
       SessionReady(:final selectedStore, :final allStores) => _HomePage(
-        selectedStoreName: selectedStore.storeName,
-        selectedStoreRole: selectedStore.role,
+        selectedStore: selectedStore,
         hasMultipleStores: allStores.length > 1,
       ),
     };
   }
 }
 
+class _AppDestination {
+  const _AppDestination({
+    required this.title,
+    required this.icon,
+    required this.selectedIcon,
+    required this.page,
+  });
+
+  final String title;
+  final IconData icon;
+  final IconData selectedIcon;
+  final Widget page;
+}
+
 class _HomePage extends StatefulWidget {
   const _HomePage({
-    required this.selectedStoreName,
-    required this.selectedStoreRole,
+    required this.selectedStore,
     required this.hasMultipleStores,
   });
 
-  final String selectedStoreName;
-  final String selectedStoreRole;
+  final StoreMembershipSummary selectedStore;
   final bool hasMultipleStores;
 
   @override
@@ -108,10 +126,53 @@ class _HomePage extends StatefulWidget {
 class _HomePageState extends State<_HomePage> {
   var _selectedIndex = 0;
 
-  static const _titles = ['Inventory', 'Billing'];
+  List<_AppDestination> _getDestinations() {
+    final store = widget.selectedStore;
+    final destinations = <_AppDestination>[];
+
+    if (store.can('inventory.read')) {
+      destinations.add(
+        const _AppDestination(
+          title: 'Inventory',
+          icon: Icons.inventory_2_outlined,
+          selectedIcon: Icons.inventory_2,
+          page: InventoryPage(),
+        ),
+      );
+    }
+
+    if (store.can('billing.read')) {
+      destinations.add(
+        const _AppDestination(
+          title: 'Billing',
+          icon: Icons.receipt_long_outlined,
+          selectedIcon: Icons.receipt_long,
+          page: BillingPage(),
+        ),
+      );
+    }
+
+    if (store.can('store.users.manage')) {
+      destinations.add(
+        const _AppDestination(
+          title: 'Users',
+          icon: Icons.people_outline,
+          selectedIcon: Icons.people,
+          page: UsersPage(),
+        ),
+      );
+    }
+
+    return destinations;
+  }
 
   @override
   Widget build(BuildContext context) {
+    final destinations = _getDestinations();
+    final effectiveIndex = destinations.isEmpty
+        ? 0
+        : (_selectedIndex >= destinations.length ? 0 : _selectedIndex);
+
     return Consumer(
       builder: (context, ref, child) {
         return Scaffold(
@@ -122,7 +183,10 @@ class _HomePageState extends State<_HomePage> {
                 Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text(_titles[_selectedIndex]),
+                    if (destinations.isNotEmpty)
+                      Text(destinations[effectiveIndex].title)
+                    else
+                      const Text('Store'),
                     const SizedBox(width: 8),
                     Container(
                       padding: const EdgeInsets.symmetric(
@@ -134,7 +198,7 @@ class _HomePageState extends State<_HomePage> {
                         borderRadius: BorderRadius.circular(12),
                       ),
                       child: Text(
-                        widget.selectedStoreRole.toUpperCase(),
+                        widget.selectedStore.roleBadgeLabel,
                         style: Theme.of(context).textTheme.labelSmall?.copyWith(
                           color: Theme.of(context)
                               .colorScheme
@@ -147,7 +211,7 @@ class _HomePageState extends State<_HomePage> {
                   ],
                 ),
                 Text(
-                  widget.selectedStoreName,
+                  widget.selectedStore.storeName,
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
                     color: Theme.of(context).colorScheme.onSurfaceVariant,
                   ),
@@ -198,27 +262,28 @@ class _HomePageState extends State<_HomePage> {
               ),
             ],
           ),
-          body: _selectedIndex == 0
-              ? const InventoryPage()
-              : const BillingPage(),
-          bottomNavigationBar: NavigationBar(
-            selectedIndex: _selectedIndex,
-            onDestinationSelected: (index) {
-              setState(() => _selectedIndex = index);
-            },
-            destinations: const [
-              NavigationDestination(
-                icon: Icon(Icons.inventory_2_outlined),
-                selectedIcon: Icon(Icons.inventory_2),
-                label: 'Inventory',
-              ),
-              NavigationDestination(
-                icon: Icon(Icons.receipt_long_outlined),
-                selectedIcon: Icon(Icons.receipt_long),
-                label: 'Billing',
-              ),
-            ],
-          ),
+          body: destinations.isNotEmpty
+              ? destinations[effectiveIndex].page
+              : const Center(
+                  child: Text(
+                    'No features accessible with current permissions.',
+                  ),
+                ),
+          bottomNavigationBar: destinations.length >= 2
+              ? NavigationBar(
+                  selectedIndex: effectiveIndex,
+                  onDestinationSelected: (index) {
+                    setState(() => _selectedIndex = index);
+                  },
+                  destinations: destinations.map((d) {
+                    return NavigationDestination(
+                      icon: Icon(d.icon),
+                      selectedIcon: Icon(d.selectedIcon),
+                      label: d.title,
+                    );
+                  }).toList(),
+                )
+              : null,
         );
       },
     );
