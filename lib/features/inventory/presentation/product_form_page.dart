@@ -54,36 +54,6 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
     } else {
       _barcode = TextEditingController(text: widget.initialBarcode);
     }
-    _attachInputListeners();
-  }
-
-  void _attachInputListeners() {
-    _name.addListener(_onInputChanged);
-    _barcode.addListener(_onInputChanged);
-    _category.addListener(_onInputChanged);
-    _costPrice.addListener(_onInputChanged);
-    _sellingPrice.addListener(_onInputChanged);
-    _openingStock.addListener(_onInputChanged);
-    _lowStock.addListener(_onInputChanged);
-  }
-
-  void _onInputChanged() {
-    if (_idempotencyKey != null) {
-      _idempotencyKey = null;
-      _submittedPayloadSignature = null;
-    }
-  }
-
-  String _computePayloadSignature() {
-    final optionsSig = _options
-        .map(
-          (o) =>
-              '${o.label.text}:${o.conversion.text}:${o.price.text}:${o.pricedQuantity.text}',
-        )
-        .join(';');
-    return '${_name.text.trim()}|${_barcode.text.trim()}|${_category.text.trim()}|'
-        '${_costPrice.text.trim()}|${_sellingPrice.text.trim()}|${_openingStock.text.trim()}|'
-        '${_lowStock.text.trim()}|${_baseUnit.name}|${_selectedImagePath ?? ''}|$optionsSig';
   }
 
   void _populateFromProduct(Product product) {
@@ -120,13 +90,6 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
 
   @override
   void dispose() {
-    _name.removeListener(_onInputChanged);
-    _barcode.removeListener(_onInputChanged);
-    _category.removeListener(_onInputChanged);
-    _costPrice.removeListener(_onInputChanged);
-    _sellingPrice.removeListener(_onInputChanged);
-    _openingStock.removeListener(_onInputChanged);
-    _lowStock.removeListener(_onInputChanged);
     _name.dispose();
     _barcode.dispose();
     _category.dispose();
@@ -169,47 +132,50 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
       _saving = true;
       _error = null;
     });
-    final currentSig = _computePayloadSignature();
+    final input = ProductFormInput(
+      name: _name.text,
+      barcode: _barcode.text,
+      category: _category.text,
+      costPrice: _costPrice.text,
+      defaultSellingPrice: _sellingPrice.text,
+      baseUnit: _baseUnit,
+      openingStock: _openingStock.text,
+      lowStockThreshold: _lowStock.text,
+      selectedImagePath: _selectedImagePath,
+      sellingOptions: [
+        for (var index = 0; index < _options.length; index++)
+          SellingOptionInput(
+            label: _options[index].label.text,
+            baseUnitsPerInputUnit: _options[index].conversion.text,
+            price: index == 0 ? _sellingPrice.text : _options[index].price.text,
+            pricedBaseQuantity: _options[index].pricedQuantity.text,
+          ),
+      ],
+    );
+    final controller = ref.read(inventoryControllerProvider);
+    String currentSig;
+    try {
+      currentSig = controller.productMutationIdentity(
+        input: input,
+        existing: _currentProduct,
+      );
+    } catch (_) {
+      currentSig = const Uuid().v4();
+    }
     if (_submittedPayloadSignature != currentSig) {
       _idempotencyKey = const Uuid().v4();
       _submittedPayloadSignature = currentSig;
     }
     final key = _idempotencyKey!;
     try {
-      final input = ProductFormInput(
-        name: _name.text,
-        barcode: _barcode.text,
-        category: _category.text,
-        costPrice: _costPrice.text,
-        defaultSellingPrice: _sellingPrice.text,
-        baseUnit: _baseUnit,
-        openingStock: _openingStock.text,
-        lowStockThreshold: _lowStock.text,
-        selectedImagePath: _selectedImagePath,
-        sellingOptions: [
-          for (var index = 0; index < _options.length; index++)
-            SellingOptionInput(
-              label: _options[index].label.text,
-              baseUnitsPerInputUnit: _options[index].conversion.text,
-              price: index == 0
-                  ? _sellingPrice.text
-                  : _options[index].price.text,
-              pricedBaseQuantity: _options[index].pricedQuantity.text,
-            ),
-        ],
-      );
       if (_currentProduct case final existing?) {
-        await ref
-            .read(inventoryControllerProvider)
-            .updateProduct(
-              existing: existing,
-              input: input,
-              idempotencyKey: key,
-            );
+        await controller.updateProduct(
+          existing: existing,
+          input: input,
+          idempotencyKey: key,
+        );
       } else {
-        await ref
-            .read(inventoryControllerProvider)
-            .createProduct(input, idempotencyKey: key);
+        await controller.createProduct(input, idempotencyKey: key);
       }
       _idempotencyKey = null;
       _submittedPayloadSignature = null;

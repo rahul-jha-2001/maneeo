@@ -457,8 +457,12 @@ class _BillingPageState extends ConsumerState<BillingPage> {
       );
       if (selection == null) return false;
       setState(() => _isSubmitting = true);
+      final baseQuantity = controller.parseBaseQuantity(
+        selection.sellingOption,
+        selection.quantityInput,
+      );
       final payloadKey =
-          '${bill.id}-${product.id}-${selection.sellingOption.id}-${selection.quantityInput.trim()}';
+          'add-${bill.id}-${product.id}-${selection.sellingOption.id}-$baseQuantity';
       final key = _addProductKeys[payloadKey] ?? const Uuid().v4();
       _addProductKeys[payloadKey] = key;
       try {

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -463,6 +465,107 @@ void main() {
       expect(tester.widget<IconButton>(incButtonFinder).onPressed, isNotNull);
     },
   );
+
+  billingTestWidgets(
+    'reuses add-line idempotency key for equivalent loose inputs like 1 and 1.0',
+    (tester) async {
+      await products.createProduct(riceDraft(stock: 100000));
+      await bills.createDraft();
+      final tracking = _TrackingBillingRepository(
+        bills,
+      )..addLineError = const NetworkUnavailableException('Connection dropped');
+      await tester.pumpBilling(products, tracking, scanValue: 'rice-code');
+
+      // 1 kg
+      await tester.tap(find.byKey(emitBillingScanKey));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(quantityInputKey), '1');
+      await tester.tap(find.byKey(addQuantityKey));
+      await tester.pumpAndSettle();
+
+      expect(tracking.addLineKeys, hasLength(1));
+      final firstKey = tracking.addLineKeys.single;
+      expect(firstKey, isNotNull);
+
+      // 1.0 kg should parse to the same base grams and reuse the key
+      await tester.tap(find.byKey(emitBillingScanKey));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(quantityInputKey), '1.0');
+      await tester.tap(find.byKey(addQuantityKey));
+      await tester.pumpAndSettle();
+
+      expect(tracking.addLineKeys, hasLength(2));
+      expect(tracking.addLineKeys[1], equals(firstKey));
+
+      // 2 kg should generate a new key
+      await tester.tap(find.byKey(emitBillingScanKey));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(quantityInputKey), '2');
+      await tester.tap(find.byKey(addQuantityKey));
+      await tester.pumpAndSettle();
+
+      expect(tracking.addLineKeys, hasLength(3));
+      expect(tracking.addLineKeys[2], isNot(equals(firstKey)));
+    },
+  );
+
+  billingTestWidgets(
+    'blocks duplicate in-flight taps and uses distinct key when switching from inc to dec',
+    (tester) async {
+      final soap = await products.createProduct(pieceDraft(stock: 10));
+      final draft = await bills.createDraft();
+      final line = (await bills.addLine(
+        AddBillLine(
+          billId: draft.id,
+          product: soap,
+          sellingOption: soap.sellingOptions.single,
+          baseQuantity: 2,
+        ),
+      )).lines.single;
+
+      final tracking = _TrackingBillingRepository(bills);
+      final completer = Completer<Bill>();
+      tracking.onUpdateLine = (lineId, qty, key) => completer.future;
+
+      await tester.pumpBilling(products, tracking);
+
+      final incButtonFinder = find.byKey(ValueKey('increment-line-${line.id}'));
+      final decButtonFinder = find.byKey(ValueKey('decrement-line-${line.id}'));
+
+      // Tap to submit
+      await tester.tap(incButtonFinder);
+      await tester.pump();
+
+      // While in flight, button is disabled and tapping it does not invoke repository again
+      expect(tester.widget<IconButton>(incButtonFinder).onPressed, isNull);
+      await tester.tap(incButtonFinder, warnIfMissed: false);
+      expect(tracking.updateLineKeys, hasLength(1));
+
+      // Complete the in-flight request
+      completer.complete(
+        bills.updateLineQuantity(lineId: line.id, baseQuantity: 3),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.widget<IconButton>(incButtonFinder).onPressed, isNotNull);
+
+      // Now fail an increment
+      tracking.onUpdateLine = null;
+      tracking.updateLineError = const NetworkUnavailableException(
+        'Connection dropped',
+      );
+      await tester.tap(incButtonFinder);
+      await tester.pumpAndSettle();
+      final incKey = tracking.updateLineKeys.last;
+
+      // Tap decrement instead: must generate a different key
+      tracking.updateLineError = null;
+      await tester.tap(decButtonFinder);
+      await tester.pumpAndSettle();
+      final decKey = tracking.updateLineKeys.last;
+
+      expect(decKey, isNot(equals(incKey)));
+    },
+  );
 }
 
 final class _TrackingBillingRepository implements BillingRepository {
@@ -473,6 +576,13 @@ final class _TrackingBillingRepository implements BillingRepository {
   final List<String?> updateLineKeys = [];
   final List<String?> removeLineKeys = [];
   AppException? updateLineError;
+  AppException? addLineError;
+  Future<Bill>? Function(
+    String lineId,
+    int baseQuantity,
+    String? idempotencyKey,
+  )?
+  onUpdateLine;
 
   @override
   Stream<List<Bill>> watchDrafts() => _inner.watchDrafts();
@@ -490,6 +600,7 @@ final class _TrackingBillingRepository implements BillingRepository {
   @override
   Future<Bill> addLine(AddBillLine input, {String? idempotencyKey}) {
     addLineKeys.add(idempotencyKey);
+    if (addLineError case final error?) throw error;
     return _inner.addLine(input, idempotencyKey: idempotencyKey);
   }
 
@@ -509,6 +620,10 @@ final class _TrackingBillingRepository implements BillingRepository {
   }) {
     updateLineKeys.add(idempotencyKey);
     if (updateLineError case final error?) throw error;
+    if (onUpdateLine != null) {
+      final res = onUpdateLine!(lineId, baseQuantity, idempotencyKey);
+      if (res != null) return res;
+    }
     return _inner.updateLineQuantity(
       lineId: lineId,
       baseQuantity: baseQuantity,

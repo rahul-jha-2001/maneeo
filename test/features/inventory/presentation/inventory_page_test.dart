@@ -362,6 +362,56 @@ void main() {
   );
 
   testWidgets(
+    'retains idempotency key across equivalent numeric formatting and renews on price change',
+    (tester) async {
+      final repository = FakeProductRepository()
+        ..createError = const NetworkUnavailableException('Connection dropped');
+      await tester.pumpForm(repository);
+
+      Future<void> submit({
+        required String costPrice,
+        required String sellingPrice,
+        required String openingStock,
+      }) async {
+        await tester.scrollUntilVisible(
+          find.byKey(productNameKey),
+          -300,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.enterText(find.byKey(productNameKey), 'Rice');
+        await tester.enterText(find.byKey(productCostPriceKey), costPrice);
+        await tester.enterText(
+          find.byKey(productSellingPriceKey),
+          sellingPrice,
+        );
+        await tester.enterText(
+          find.byKey(productOpeningStockKey),
+          openingStock,
+        );
+        await tester.tapSaveProduct();
+        await tester.pumpAndSettle();
+      }
+
+      // Same serialized paise/base quantities: retain the key.
+      await submit(costPrice: '40', sellingPrice: '50', openingStock: '01');
+      await submit(
+        costPrice: '40.00',
+        sellingPrice: '50.00',
+        openingStock: '1',
+      );
+      expect(repository.createKeys[1], repository.createKeys[0]);
+
+      // Different serialized price: generate a new key.
+      await submit(
+        costPrice: '40.00',
+        sellingPrice: '51.00',
+        openingStock: '1',
+      );
+      expect(repository.createKeys[2], isNot(repository.createKeys[0]));
+    },
+  );
+
+  testWidgets(
     'refreshes inventory display automatically after mutation without pull-to-refresh',
     (tester) async {
       final repository = FakeProductRepository([

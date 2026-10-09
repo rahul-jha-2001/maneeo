@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:unknown/core/errors/app_exception.dart';
 import 'package:unknown/core/models/quantity.dart';
 import 'package:unknown/core/storage/product_image_store.dart';
@@ -54,6 +56,59 @@ final class InventoryController {
   final ProductRepository repository;
   final ProductImageStore imageStore;
   final void Function() invalidateProducts;
+
+  String productMutationIdentity({
+    required ProductFormInput input,
+    Product? existing,
+  }) {
+    return jsonEncode(<String, Object?>{
+      'operation': existing == null ? 'create' : 'update',
+      'product_id': existing?.id,
+      'name': input.name.trim(),
+      'barcode': _optional(input.barcode),
+      'category': _optional(input.category),
+      'cost_price_paise': _parsePaise(input.costPrice, 'Cost price'),
+      'default_selling_price_paise': _parsePaise(
+        input.defaultSellingPrice,
+        'Selling price',
+      ),
+      'base_unit': input.baseUnit.name,
+      'opening_stock_base_quantity': existing == null
+          ? _parseNonNegativeInteger(input.openingStock, 'Opening stock')
+          : null,
+      'low_stock_threshold_base_quantity':
+          input.lowStockThreshold.trim().isEmpty
+          ? null
+          : _parseNonNegativeInteger(
+              input.lowStockThreshold,
+              'Low-stock threshold',
+            ),
+      'selling_options': <Object?>[
+        for (var index = 0; index < input.sellingOptions.length; index++)
+          <String, Object?>{
+            'id': existing != null && index < existing.sellingOptions.length
+                ? existing.sellingOptions[index].id
+                : null,
+            'label': input.sellingOptions[index].label.trim(),
+            'base_units_per_input_unit': _parsePositiveInteger(
+              input.sellingOptions[index].baseUnitsPerInputUnit,
+              'Selling-unit conversion',
+            ),
+            'price_paise': _parsePaise(
+              index == 0
+                  ? input.defaultSellingPrice
+                  : input.sellingOptions[index].price,
+              'Selling price',
+            ),
+            'priced_base_quantity': _parsePositiveInteger(
+              input.sellingOptions[index].pricedBaseQuantity,
+              'Priced quantity',
+            ),
+            'sort_order': index,
+          },
+      ],
+    });
+  }
 
   Future<Product> createProduct(
     ProductFormInput input, {
