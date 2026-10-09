@@ -13,7 +13,7 @@ This directory is the single canonical location for project documentation. Do no
 - [Retail inventory and billing design](2026-10-06-retail-inventory-billing-design.md)
 - [Mobile inventory and billing MVP plan](plans/2026-10-06-mobile-inventory-billing-mvp.md)
 - [Long-term product roadmap](plans/2026-10-06-long-term-product-roadmap.md)
-- [Production readiness and physical-device E2E plan](plans/2026-10-09-production-readiness-and-device-e2e.md) — ready for review; implementation not started
+- [Connected MVP local-device plan](plans/2026-10-09-connected-mvp-local-device-plan.md) — ready for review; implementation not started
 - [Mobile smoke-test record](mobile-smoke-test.md)
 
 ## Backend
