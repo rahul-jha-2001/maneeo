@@ -61,6 +61,17 @@ def test_checkout_schema_validation_and_method_discrimination() -> None:
             }
         )
 
+    # 5a. UPI reference containing only whitespace rejected
+    with pytest.raises(ValidationError):
+        CheckoutRequestAdapter.validate_python(
+            {
+                "method": "upi",
+                "upi_confirmation": "manual",
+                "upi_reference": "   ",
+                "customer": None,
+            }
+        )
+
     # 6. Valid Credit request
     credit_req = CheckoutRequestAdapter.validate_python(
         {
@@ -372,7 +383,19 @@ async def test_upi_checkout_lifecycle() -> None:
         )
         assert prof_res.status_code == 200
 
-        # 3. Successful UPI checkout
+        # 3. UPI checkout with blank/whitespace reference rejected -> 422
+        upi_blank = await client.post(
+            f"/api/v1/bills/{bill_id}/checkout",
+            headers={**headers, "If-Match": '"2"', "Idempotency-Key": str(uuid.uuid4())},
+            json={
+                "method": "upi",
+                "upi_confirmation": "manual",
+                "upi_reference": "    ",
+            },
+        )
+        assert upi_blank.status_code == 422
+
+        # 4. Successful UPI checkout
         upi_ok = await client.post(
             f"/api/v1/bills/{bill_id}/checkout",
             headers={**headers, "If-Match": '"2"', "Idempotency-Key": str(uuid.uuid4())},

@@ -1,8 +1,8 @@
 import uuid
 from datetime import date, datetime
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, TypeAdapter
+from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, field_validator
 
 from src.customers.schemas import CustomerInput, CustomerResponse
 
@@ -103,8 +103,15 @@ class UpiCheckoutRequest(BaseModel):
     upi_reference: str = Field(min_length=1, max_length=100)
     customer: CustomerInput | None = None
 
-    def model_post_init(self, __context: object) -> None:
-        self.upi_reference = self.upi_reference.strip()
+    @field_validator("upi_reference", mode="before")
+    @classmethod
+    def validate_upi_reference(cls, v: Any) -> Any:
+        if isinstance(v, str):
+            trimmed = v.strip()
+            if not trimmed:
+                raise ValueError("upi_reference cannot be blank or whitespace only")
+            return trimmed
+        return v
 
 
 class CreditCheckoutRequest(BaseModel):
