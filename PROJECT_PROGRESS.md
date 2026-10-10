@@ -188,3 +188,58 @@ All features are covered by automated unit and widget tests:
 - A production Firebase project has not yet been configured; no real SMS authentication has been claimed as verified.
 - The opt-in Firebase Auth Emulator smoke test remains pending until the Firebase CLI/emulator tooling is configured locally.
 - The next separately planned phase is Flutter Firebase phone authentication, bearer-token API integration, bootstrap, and store selection.
+
+---
+
+## 9. Billing Workspace, Customer Lookup, Store Payment Profile & Atomic Checkout
+
+> **Updated**: October 10, 2026  
+> **Repository**: `backend` (Branch: `feat/billing-checkout`)  
+> **Specification**: `docs/billing/specs/2026-10-10-billing-backend-implementation-spec.md`  
+> **Implementation Plan**: `docs/billing/plans/2026-10-10-billing-backend-implementation-plan.md`  
+> **Migration Revision**: `f4c8a21d9b70_billing_workspace_and_settlement.py`  
+> **Status**: Complete & Verified (77 passed, 1 skipped emulator smoke test)
+
+### Completed Tasks & Commit History
+
+1. **Task 1: Add Billing Workspace and Settlement Schema** (Commit `443de39`):
+   - Created `src/customers/models.py` (`Customer` model with unique constraint on `(store_id, phone_number)`).
+   - Created `src/payments/models.py` (`StorePaymentProfile` model with VPA/payee invariants).
+   - Updated `src/billing/models.py` with `display_name`, `ix_bills_store_status_updated_id`, scalar `settlement` relationship, and `BillSettlement` model with comprehensive check constraints for Cash, UPI, and Credit settlement invariants.
+   - Migration `f4c8a21d9b70` with data safety guards.
+2. **Task 2: Named Drafts and Stable Recency Pagination** (Commit `6dbc09c`):
+   - Added `UpdateBillRequest` and draft rename route `PATCH /api/v1/bills/{bill_id}`.
+   - Added stable `sort=updated_at_desc` keyset pagination with base64 opaque cursor token.
+   - Rigorous test coverage in `tests/test_billing_workspace.py`.
+3. **Task 3: Store-Scoped Customer Lookup and Checkout Upsert** (Commit `a6b87dd`):
+   - Added `CustomerService.lookup_by_phone` and `CustomerService.upsert_for_checkout`.
+   - Exposed `GET /api/v1/customers/lookup?phone_number=...`.
+   - Advisory locking by `customer:{store_id}:{phone}` ensuring concurrency safety.
+4. **Task 4: Versioned Store UPI Profile** (Commit `300960f`):
+   - Added `GET /api/v1/store-payment-profile` (cashier/owner) and `PUT /api/v1/store-payment-profile` (owner-only).
+   - Versioned updates with VPA regex and length validations.
+5. **Task 5: Typed Checkout Contracts** (Commit `a872ccd`):
+   - Added `CheckoutRequest` discriminated Pydantic union (`CashCheckoutRequest`, `UpiCheckoutRequest`, `CreditCheckoutRequest`).
+   - Expanded `BillResponse` with optional `settlement` and `customer` objects without lazy-load issues.
+6. **Tasks 6 & 7: Atomic Checkout Engine** (Commit `2dc5722`):
+   - Created `CheckoutService.checkout()` executing the entire financial transaction in one ACID transaction.
+   - Implemented Cash (exact tender, change computation), UPI (requires configured profile, manual confirmation), and Credit (requires customer, validates due date in `Asia/Kolkata`).
+   - Idempotency claim and completion with canonical request hashing including `If-Match`.
+7. **Task 8: Removal of Legacy Completion & Failure Safety** (Commit `579d8a5`):
+   - Removed legacy `POST /api/v1/bills/{bill_id}/complete` and `complete_bill()` service method.
+   - Updated existing integration tests to use `/checkout` and verified `/complete` returns 404.
+   - Created `tests/test_checkout_concurrency.py` proving concurrent same-phone customer upsert, concurrent same-bill race resolution, and complete rollback on injected server failure.
+
+### Verified Test Summary
+
+```bash
+./scripts/run_tests.sh
+```
+- **Alembic**: Migrations up-to-date (`alembic check` clean).
+- **Ruff**: Format and linter clean (78 source files).
+- **Mypy**: Strict type-checking passed (0 errors in 78 source files).
+- **Pytest**: **77 passed**, 1 skipped (emulator smoke) in 28.13s.
+
+### Deferred Work & Next Steps
+- Deferred: Third-party Payment Service Provider (PSP) dynamic QR verification, customer credit repayments/ledger, physical thermal printer receipts, offline mutation synchronization.
+- **Next Action**: Create and execute the Flutter Billing Workspace & Checkout implementation plan to connect the mobile app to the new backend contracts.
