@@ -83,13 +83,14 @@ async def test_concurrent_checkout_insufficient_stock_prevents_overselling() -> 
         async def complete_checkout(bill_id: str, version: int) -> Response:
             async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as c:
                 return await c.post(
-                    f"/api/v1/bills/{bill_id}/complete",
+                    f"/api/v1/bills/{bill_id}/checkout",
                     headers={
                         "Authorization": f"Bearer {token}",
                         "X-Store-ID": store_id,
                         "If-Match": f'"{version}"',
                         "Idempotency-Key": str(uuid.uuid4()),
                     },
+                    json={"method": "cash", "amount_tendered_paise": 100000},
                 )
 
         resp1, resp2 = await asyncio.gather(
@@ -228,13 +229,14 @@ async def test_concurrent_checkout_deadlock_prevention() -> None:
         async def complete_checkout(bill_id: str, version: int) -> Response:
             async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as c:
                 return await c.post(
-                    f"/api/v1/bills/{bill_id}/complete",
+                    f"/api/v1/bills/{bill_id}/checkout",
                     headers={
                         "Authorization": f"Bearer {token}",
                         "X-Store-ID": store_id,
                         "If-Match": f'"{version}"',
                         "Idempotency-Key": str(uuid.uuid4()),
                     },
+                    json={"method": "cash", "amount_tendered_paise": 100000},
                 )
 
         resp1, resp2 = await asyncio.gather(

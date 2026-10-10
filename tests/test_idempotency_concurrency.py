@@ -231,18 +231,21 @@ async def test_same_key_cannot_complete_two_different_bills(
     assert l2_res.status_code == 200
 
     complete_key = uuid.uuid4()
+    checkout_payload = {"method": "cash", "amount_tendered_paise": 50000}
     # Complete bill 1
     c1 = await api_harness.client.post(
-        f"/api/v1/bills/{b1_id}/complete",
+        f"/api/v1/bills/{b1_id}/checkout",
         headers={**api_harness.headers, "If-Match": '"2"', "Idempotency-Key": str(complete_key)},
+        json=checkout_payload,
     )
     assert c1.status_code == 200
     assert c1.json()["status"] == "completed"
 
     # Attempt to complete bill 2 with same key
     c2 = await api_harness.client.post(
-        f"/api/v1/bills/{b2_id}/complete",
+        f"/api/v1/bills/{b2_id}/checkout",
         headers={**api_harness.headers, "If-Match": '"2"', "Idempotency-Key": str(complete_key)},
+        json=checkout_payload,
     )
     assert c2.status_code == 409
     assert c2.json()["error"]["code"] == "idempotency_conflict"

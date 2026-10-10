@@ -140,18 +140,20 @@ async def test_mutation_safety_preconditions_and_idempotency_headers() -> None:
         assert res.status_code == 428
         assert res.json()["error"]["code"] == "precondition_required"
 
-        # 8. Complete bill missing If-Match -> 428
+        # 8. Checkout bill missing If-Match -> 428
         res = await client.post(
-            f"/api/v1/bills/{bill_id}/complete",
+            f"/api/v1/bills/{bill_id}/checkout",
             headers={**headers, "Idempotency-Key": str(uuid.uuid4())},
+            json={"method": "cash", "amount_tendered_paise": 50000},
         )
         assert res.status_code == 428
         assert res.json()["error"]["code"] == "precondition_required"
 
-        # 9. Complete bill with valid If-Match -> 200
+        # 9. Checkout bill with valid If-Match -> 200
         res = await client.post(
-            f"/api/v1/bills/{bill_id}/complete",
+            f"/api/v1/bills/{bill_id}/checkout",
             headers={**headers, "If-Match": f'"{v2}"', "Idempotency-Key": str(uuid.uuid4())},
+            json={"method": "cash", "amount_tendered_paise": 50000},
         )
         assert res.status_code == 200
         assert res.json()["status"] == "completed"

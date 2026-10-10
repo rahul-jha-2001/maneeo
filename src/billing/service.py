@@ -1,7 +1,6 @@
 import base64
 import json
 import uuid
-from collections import defaultdict
 from datetime import datetime
 
 from sqlalchemy import func, select, tuple_
@@ -20,10 +19,8 @@ from src.billing.schemas import (
 )
 from src.catalog.models import Product, SellingOption
 from src.customers.schemas import CustomerResponse
-from src.inventory.models import InventoryLedgerEntry
 from src.shared.errors import (
     ConflictException,
-    InsufficientStockException,
     NotFoundException,
     ValidationException,
     VersionConflictException,
@@ -668,136 +665,6 @@ class BillingService:
             )
 
         bill.status = "cancelled"
-        bill.version += 1
-        bill.updated_at = utc_now()
-        await db.flush()
-
-        response = _to_bill_response(bill)
-        await ScopedIdempotency.complete(
-            db=db,
-            claim=claim,
-            response_code=200,
-            response_body=response.model_dump_json(),
-        )
-
-        await db.commit()
-        return response
-
-    @staticmethod
-    async def complete_bill(
-        db: AsyncSession,
-        tenant: TenantContext,
-        bill_id: uuid.UUID,
-        expected_version: int,
-        idempotency_key: uuid.UUID,
-    ) -> BillResponse:
-        request_hash = canonical_request_hash(
-            path_params={"bill_id": bill_id},
-            body={},
-            preconditions={"if_match": expected_version},
-        )
-
-        claim = await ScopedIdempotency.claim(
-            db=db,
-            scope_type="store_user",
-            scope_id=f"{tenant.store_id}:{tenant.user_id}",
-            http_method="POST",
-            route_template="/api/v1/bills/{bill_id}/complete",
-            idempotency_key=idempotency_key,
-            request_hash=request_hash,
-            user_id=tenant.user_id,
-            store_id=tenant.store_id,
-        )
-        if not claim.is_owner:
-            assert claim.response_body is not None
-            return BillResponse.model_validate_json(claim.response_body)
-
-        # 1. Lock bill row
-        bill = await db.scalar(
-            select(Bill)
-            .options(selectinload(Bill.lines))
-            .where(Bill.id == bill_id, Bill.store_id == tenant.store_id)
-            .with_for_update()
-        )
-        if not bill:
-            raise NotFoundException("Bill not found")
-
-        if bill.status == "completed":
-            raise ConflictException(
-                code="bill_not_draft",
-                message="Bill is already completed and cannot be completed again",
-            )
-        if bill.status != "draft":
-            raise ConflictException(
-                code="bill_not_draft",
-                message=f"Cannot complete bill in status '{bill.status}'",
-            )
-
-        if bill.version != expected_version:
-            raise VersionConflictException(
-                message="Resource version conflict",
-                details={"current_version": bill.version},
-            )
-
-        if not bill.lines:
-            raise ValidationException("Cannot complete an empty bill")
-
-        # 2. Aggregate required quantity by product
-        required_by_product: dict[uuid.UUID, int] = defaultdict(int)
-        for line in bill.lines:
-            required_by_product[line.product_id] += line.base_quantity
-
-        # 3. Lock product rows in ascending UUID order to prevent deadlocks
-        sorted_product_ids = sorted(required_by_product.keys())
-        products = (
-            await db.scalars(
-                select(Product)
-                .where(Product.id.in_(sorted_product_ids), Product.store_id == tenant.store_id)
-                .order_by(Product.id.asc())
-                .with_for_update()
-            )
-        ).all()
-
-        prod_map = {p.id: p for p in products}
-        if len(prod_map) != len(sorted_product_ids):
-            raise NotFoundException("One or more products on the bill were not found")
-
-        # 4. Validate stock for each product
-        for pid in sorted_product_ids:
-            prod = prod_map[pid]
-            required_qty = required_by_product[pid]
-            if prod.stock_base_quantity < required_qty:
-                raise InsufficientStockException(
-                    message=f"Insufficient stock for {prod.name}",
-                    details={
-                        "product_id": str(prod.id),
-                        "available": prod.stock_base_quantity,
-                        "required": required_qty,
-                    },
-                )
-
-        # 5. Append sale ledger entries & deduct stock
-        for pid in sorted_product_ids:
-            prod = prod_map[pid]
-            required_qty = required_by_product[pid]
-            prod.stock_base_quantity -= required_qty
-            prod.version += 1
-
-            ledger_entry = InventoryLedgerEntry(
-                store_id=tenant.store_id,
-                product_id=prod.id,
-                delta_base_quantity=-required_qty,
-                type="sale",
-                reason=f"Sale on bill #{bill.number}",
-                bill_id=bill.id,
-                actor_user_id=tenant.user_id,
-            )
-            db.add(ledger_entry)
-
-        # 6. Mark bill completed
-        bill.total_paise = sum(item.line_total_paise for item in bill.lines)
-        bill.status = "completed"
-        bill.completed_at = utc_now()
         bill.version += 1
         bill.updated_at = utc_now()
         await db.flush()

@@ -202,23 +202,3 @@ async def checkout_bill(
     )
     response.headers["ETag"] = f'"{res.version}"'
     return res
-
-
-@billing_router.post("/{bill_id}/complete", response_model=BillResponse)
-async def complete_bill(
-    bill_id: uuid.UUID,
-    response: Response,
-    db: AsyncSession = Depends(get_db_session),
-    tenant: TenantContext = Depends(require_permission("billing.complete")),
-    expected_version: int = Depends(require_if_match),
-    idempotency_key: uuid.UUID = Depends(require_idempotency_key),
-) -> BillResponse:
-    res = await BillingService.complete_bill(
-        db=db,
-        tenant=tenant,
-        bill_id=bill_id,
-        expected_version=expected_version,
-        idempotency_key=idempotency_key,
-    )
-    response.headers["ETag"] = f'"{res.version}"'
-    return res

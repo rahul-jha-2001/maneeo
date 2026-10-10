@@ -125,17 +125,29 @@ async def test_billing_draft_lifecycle_and_snapshots() -> None:
         assert stale_res.status_code == 409
         assert stale_res.json()["error"]["code"] == "version_conflict"
 
-        # 7. Complete the Bill
-        complete_key = str(uuid.uuid4())
-        complete_res = await client.post(
+        # 7. Verify legacy complete returns 404
+        legacy_res = await client.post(
             f"/api/v1/bills/{bill_id}/complete",
+            headers={**headers, "If-Match": '"3"', "Idempotency-Key": str(uuid.uuid4())},
+        )
+        assert legacy_res.status_code == 404
+
+        # Checkout the Bill via Cash
+        complete_key = str(uuid.uuid4())
+        checkout_payload = {"method": "cash", "amount_tendered_paise": 30000}
+        complete_res = await client.post(
+            f"/api/v1/bills/{bill_id}/checkout",
             headers={**headers, "If-Match": '"3"', "Idempotency-Key": complete_key},
+            json=checkout_payload,
         )
         assert complete_res.status_code == 200
         completed_bill = complete_res.json()
         assert completed_bill["status"] == "completed"
         assert completed_bill["completed_at"] is not None
         assert completed_bill["total_paise"] == 30000
+        assert completed_bill["settlement"] is not None
+        assert completed_bill["settlement"]["method"] == "cash"
+        assert completed_bill["settlement"]["status"] == "paid"
 
         # Verify stock deducted: was 10000g, sold 2000g -> now 8000g
         refreshed_prod = await client.get(f"/api/v1/products/{prod_id}", headers=headers)
@@ -148,19 +160,21 @@ async def test_billing_draft_lifecycle_and_snapshots() -> None:
             e["type"] == "sale" and e["delta_base_quantity"] == -2000 for e in ledger_entries
         )
 
-        # 8. Complete Bill Idempotency & Conflict
+        # 8. Checkout Idempotency & Conflict
         # Same idempotency key -> returns 200 with completed bill
         replay_complete = await client.post(
-            f"/api/v1/bills/{bill_id}/complete",
+            f"/api/v1/bills/{bill_id}/checkout",
             headers={**headers, "If-Match": '"3"', "Idempotency-Key": complete_key},
+            json=checkout_payload,
         )
         assert replay_complete.status_code == 200
         assert replay_complete.json()["status"] == "completed"
 
         # Different idempotency key -> returns 409 bill_not_draft
         second_complete = await client.post(
-            f"/api/v1/bills/{bill_id}/complete",
-            headers={**headers, "If-Match": '"3"', "Idempotency-Key": str(uuid.uuid4())},
+            f"/api/v1/bills/{bill_id}/checkout",
+            headers={**headers, "If-Match": '"4"', "Idempotency-Key": str(uuid.uuid4())},
+            json={"method": "cash", "amount_tendered_paise": 30000},
         )
         assert second_complete.status_code == 409
         assert second_complete.json()["error"]["code"] == "bill_not_draft"
@@ -181,10 +195,11 @@ async def test_billing_draft_lifecycle_and_snapshots() -> None:
         assert cancel_res.status_code == 200
         assert cancel_res.json()["status"] == "cancelled"
 
-        # Cannot complete a cancelled bill
-        complete_cancelled = await client.post(
-            f"/api/v1/bills/{draft2_id}/complete",
+        # Cannot checkout a cancelled bill
+        checkout_cancelled = await client.post(
+            f"/api/v1/bills/{draft2_id}/checkout",
             headers={**headers, "If-Match": '"2"', "Idempotency-Key": str(uuid.uuid4())},
+            json={"method": "cash", "amount_tendered_paise": 1000},
         )
-        assert complete_cancelled.status_code == 409
-        assert complete_cancelled.json()["error"]["code"] == "bill_not_draft"
+        assert checkout_cancelled.status_code == 409
+        assert checkout_cancelled.json()["error"]["code"] == "bill_not_draft"
