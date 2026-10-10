@@ -1,3 +1,136 @@
 # Retail Inventory & Billing Backend
 
-FastAPI & PostgreSQL backend foundation for store inventory and billing.
+FastAPI & PostgreSQL backend service for retail store inventory management, billing workspace, customer lookup, and settlement checkout.
+
+Canonical specification: [docs/billing/specs/2026-10-10-billing-backend-implementation-spec.md](../../docs/billing/specs/2026-10-10-billing-backend-implementation-spec.md)  
+Implementation plan: [docs/billing/plans/2026-10-10-billing-backend-implementation-plan.md](../../docs/billing/plans/2026-10-10-billing-backend-implementation-plan.md)
+
+---
+
+## Architecture & Financial Invariants
+
+- **Exact Integer Math**: All monetary amounts are integer **paise** (`1 INR = 100 paise`), eliminating floating-point rounding errors.
+- **Stock Deductions & Ledgers**: Stock deductions occur strictly at checkout in ascending product UUID order to eliminate deadlocks.
+- **Single ACID Checkout**: Bill locking, customer upsert under advisory locks, product locking, stock deduction, sale ledger creation, bill settlement creation, bill completion, and idempotency completion execute in one database transaction.
+- **No Settlement Bypass**: Legacy `POST /api/v1/bills/{bill_id}/complete` has been removed. All bill completions require `POST /api/v1/bills/{bill_id}/checkout`.
+
+---
+
+## API Routes & Endpoints
+
+### 1. Billing Workspace & Drafts
+
+- `POST /api/v1/bills`
+  - **Permission**: `billing.create`
+  - Creates a new draft bill.
+  - Requires `Idempotency-Key` header.
+- `GET /api/v1/bills`
+  - **Permission**: `billing.view`
+  - Query parameters:
+    - `status`: Filter by status (`draft`, `completed`, `cancelled`).
+    - `sort`: `updated_at_desc` (stable recency ordering) or default ascending id.
+    - `cursor`: Base64 opaque cursor token for keyset pagination.
+    - `limit`: Page limit (default 50, max 100).
+- `GET /api/v1/bills/{bill_id}`
+  - **Permission**: `billing.view`
+  - Fetches bill with line snapshots, settlement, and customer.
+- `PATCH /api/v1/bills/{bill_id}`
+  - **Permission**: `billing.create`
+  - Renames draft (`display_name: str | None`).
+  - Requires `If-Match` version and `Idempotency-Key` headers.
+- `POST /api/v1/bills/{bill_id}/lines`
+  - **Permission**: `billing.create`
+  - Adds a priced line snapshot. Requires `If-Match` and `Idempotency-Key`.
+- `PATCH /api/v1/bills/{bill_id}/lines/{line_id}`
+  - **Permission**: `billing.create`
+  - Updates line quantity. Requires `If-Match` and `Idempotency-Key`.
+- `DELETE /api/v1/bills/{bill_id}/lines/{line_id}`
+  - **Permission**: `billing.create`
+  - Deletes line from draft. Requires `If-Match` and `Idempotency-Key`.
+- `POST /api/v1/bills/{bill_id}/cancel`
+  - **Permission**: `billing.create`
+  - Cancels an uncompleted draft bill. Requires `If-Match` and `Idempotency-Key`.
+
+### 2. Atomic Checkout
+
+- `POST /api/v1/bills/{bill_id}/checkout`
+  - **Permission**: `billing.complete`
+  - Requires `If-Match: "<version>"` and `Idempotency-Key: <uuid>`.
+  - Discriminated union request body on `method`:
+    - **Cash**:
+      ```json
+      {
+        "method": "cash",
+        "amount_tendered_paise": 25000,
+        "customer": {"phone_number": "+919876543210", "display_name": "Anita"} // optional
+      }
+      ```
+    - **UPI**:
+      ```json
+      {
+        "method": "upi",
+        "upi_confirmation": "manual",
+        "upi_reference": "UPI-REF-12345",
+        "customer": null // optional
+      }
+      ```
+    - **Credit**:
+      ```json
+      {
+        "method": "credit",
+        "customer": {"phone_number": "+919876543210", "display_name": "Rohan"}, // required
+        "credit_due_date": "2026-10-31", // optional (must be >= today in Asia/Kolkata)
+        "note": "Payment promised on payday" // optional
+      }
+      ```
+  - **Response**: Completed `BillResponse` with scalar `settlement` and `customer` objects and updated `ETag`.
+
+### 3. Customers
+
+- `GET /api/v1/customers/lookup?phone_number={e164_or_standard_phone}`
+  - **Permission**: `billing.view`
+  - Returns `CustomerResponse` if found, or 404 `customer_not_found`.
+  - Customer upsert occurs automatically inside the checkout transaction.
+
+### 4. Store Payment Profile
+
+- `GET /api/v1/store-payment-profile`
+  - **Permission**: `billing.complete` or `store.manage`
+  - Returns current store UPI configuration (`upi_vpa`, `upi_payee_name`).
+- `PUT /api/v1/store-payment-profile`
+  - **Permission**: `store.manage` (Store Owner only)
+  - Requires `If-Match` and `Idempotency-Key`.
+  - Updates UPI VPA and payee name.
+
+---
+
+## Domain Error Codes
+
+All errors return `{"error": {"code": "...", "message": "...", "details": {...}}}`.
+
+| HTTP Status | Error Code | Description |
+|---|---|---|
+| 400 | `empty_bill` | Attempted checkout on a draft with no lines |
+| 400 | `cash_received_too_low` | Amount tendered is less than locked bill total |
+| 400 | `upi_not_configured` | Store has not configured UPI payment profile |
+| 400 | `invalid_checkout` | Cross-field invariant validation failure |
+| 404 | `customer_not_found` | Customer does not exist for this store |
+| 404 | `not_found` | Bill or product not found in current store tenant |
+| 409 | `bill_not_draft` | Attempted mutation or checkout on completed/cancelled bill |
+| 409 | `version_conflict` | Precondition `If-Match` failed (stale version) |
+| 409 | `idempotency_conflict` | Reused `Idempotency-Key` with different payload or headers |
+| 409 | `customer_phone_conflict` | Concurrency race on same-store customer phone |
+| 409 | `insufficient_stock` | One or more items do not have enough stock to fulfill bill |
+| 422 | `invalid_credit_due_date` | Credit due date is earlier than today in `Asia/Kolkata` |
+| 422 | `invalid_cursor` | Keyset pagination cursor is malformed or invalid |
+| 428 | `precondition_required` | Required `If-Match` header is missing |
+
+---
+
+## Development & Test Execution
+
+Run the full verification gate (migrations, formatting, linting, type checks, and unit/concurrency tests):
+
+```bash
+./scripts/run_tests.sh
+```
