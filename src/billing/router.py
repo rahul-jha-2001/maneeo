@@ -1,4 +1,5 @@
 import uuid
+from typing import Literal
 
 from fastapi import APIRouter, Depends, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -8,6 +9,7 @@ from src.billing.schemas import (
     BillListResponse,
     BillResponse,
     UpdateBillLineRequest,
+    UpdateBillRequest,
 )
 from src.billing.service import BillingService
 from src.shared.database import get_db_session
@@ -36,6 +38,7 @@ async def create_draft(
 @billing_router.get("", response_model=BillListResponse)
 async def list_bills(
     status: str | None = None,
+    sort: Literal["number_desc", "updated_at_desc"] = "number_desc",
     limit: int = 50,
     cursor: str | None = None,
     db: AsyncSession = Depends(get_db_session),
@@ -45,6 +48,7 @@ async def list_bills(
         db=db,
         tenant=tenant,
         status=status,
+        sort=sort,
         limit=limit,
         cursor=cursor,
     )
@@ -61,6 +65,28 @@ async def get_bill(
         db=db,
         tenant=tenant,
         bill_id=bill_id,
+    )
+    response.headers["ETag"] = f'"{res.version}"'
+    return res
+
+
+@billing_router.patch("/{bill_id}", response_model=BillResponse)
+async def rename_draft(
+    bill_id: uuid.UUID,
+    payload: UpdateBillRequest,
+    response: Response,
+    db: AsyncSession = Depends(get_db_session),
+    tenant: TenantContext = Depends(require_permission("billing.update")),
+    expected_version: int = Depends(require_if_match),
+    idempotency_key: uuid.UUID = Depends(require_idempotency_key),
+) -> BillResponse:
+    res = await BillingService.update_draft(
+        db=db,
+        tenant=tenant,
+        bill_id=bill_id,
+        request=payload,
+        expected_version=expected_version,
+        idempotency_key=idempotency_key,
     )
     response.headers["ETag"] = f'"{res.version}"'
     return res

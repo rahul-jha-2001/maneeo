@@ -21,6 +21,15 @@ class BillLineResponse(BaseModel):
     created_at: datetime
 
 
+class UpdateBillRequest(BaseModel):
+    display_name: str | None = Field(default=None, max_length=80)
+
+    def model_post_init(self, __context: object) -> None:
+        if self.display_name is not None:
+            trimmed = self.display_name.strip()
+            self.display_name = trimmed if trimmed else None
+
+
 class BillResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -28,6 +37,7 @@ class BillResponse(BaseModel):
     store_id: uuid.UUID
     number: int
     status: str
+    display_name: str | None = None
     total_paise: int
     version: int
     creator_user_id: uuid.UUID

@@ -1,7 +1,10 @@
+import base64
+import json
 import uuid
 from collections import defaultdict
+from datetime import datetime
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, tuple_
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -12,6 +15,7 @@ from src.billing.schemas import (
     BillListResponse,
     BillResponse,
     UpdateBillLineRequest,
+    UpdateBillRequest,
 )
 from src.catalog.models import Product, SellingOption
 from src.inventory.models import InventoryLedgerEntry
@@ -28,6 +32,32 @@ from src.shared.money import price_for_base_quantity
 from src.shared.request_hash import canonical_request_hash
 from src.stores.dependencies import TenantContext
 from src.stores.models import Store
+
+
+def _encode_updated_cursor(updated_at: datetime, bill_id: uuid.UUID) -> str:
+    payload = {
+        "sort": "updated_at_desc",
+        "updated_at": updated_at.isoformat(),
+        "id": str(bill_id),
+    }
+    raw_json = json.dumps(payload, separators=(",", ":"))
+    return base64.urlsafe_b64encode(raw_json.encode("utf-8")).decode("utf-8").rstrip("=")
+
+
+def _decode_updated_cursor(cursor: str) -> tuple[datetime, uuid.UUID]:
+    try:
+        padded = cursor + "=" * (-len(cursor) % 4)
+        raw_json = base64.urlsafe_b64decode(padded.encode("utf-8")).decode("utf-8")
+        data = json.loads(raw_json)
+        if not isinstance(data, dict):
+            raise ValueError("Cursor must be a JSON object")
+        if data.get("sort") != "updated_at_desc":
+            raise ValueError("Incompatible sort in cursor")
+        cursor_time = datetime.fromisoformat(data["updated_at"])
+        cursor_id = uuid.UUID(data["id"])
+        return cursor_time, cursor_id
+    except Exception as err:
+        raise ValidationException("Invalid billing cursor", code="invalid_cursor") from err
 
 
 def _to_bill_response(bill: Bill) -> BillResponse:
@@ -59,6 +89,7 @@ def _to_bill_response(bill: Bill) -> BillResponse:
         store_id=bill.store_id,
         number=bill.number,
         status=bill.status,
+        display_name=bill.display_name,
         total_paise=bill.total_paise,
         version=bill.version,
         creator_user_id=bill.creator_user_id,
@@ -147,6 +178,7 @@ class BillingService:
         db: AsyncSession,
         tenant: TenantContext,
         status: str | None = None,
+        sort: str = "number_desc",
         limit: int = 50,
         cursor: str | None = None,
     ) -> BillListResponse:
@@ -156,22 +188,111 @@ class BillingService:
         )
         if status:
             stmt = stmt.where(Bill.status == status)
-        if cursor:
-            try:
-                cursor_number = int(cursor)
-                stmt = stmt.where(Bill.number < cursor_number)
-            except ValueError:
-                pass
 
-        stmt = stmt.order_by(Bill.number.desc()).limit(limit + 1)
-        bills = (await db.scalars(stmt)).all()
-        has_next = len(bills) > limit
-        items = bills[:limit]
-        next_cursor = str(items[-1].number) if has_next and items else None
-        return BillListResponse(
-            items=[_to_bill_response(b) for b in items],
-            next_cursor=next_cursor,
+        if sort == "updated_at_desc":
+            if cursor:
+                cursor_time, cursor_id = _decode_updated_cursor(cursor)
+                stmt = stmt.where(tuple_(Bill.updated_at, Bill.id) < (cursor_time, cursor_id))
+            stmt = stmt.order_by(Bill.updated_at.desc(), Bill.id.desc()).limit(limit + 1)
+            bills = (await db.scalars(stmt)).all()
+            has_next = len(bills) > limit
+            items = bills[:limit]
+            next_cursor = (
+                _encode_updated_cursor(items[-1].updated_at, items[-1].id)
+                if has_next and items
+                else None
+            )
+            return BillListResponse(
+                items=[_to_bill_response(b) for b in items],
+                next_cursor=next_cursor,
+            )
+        elif sort == "number_desc":
+            if cursor:
+                try:
+                    cursor_number = int(cursor)
+                    if cursor_number < 0:
+                        raise ValueError("Cursor number cannot be negative")
+                except ValueError as err:
+                    raise ValidationException(
+                        "Invalid billing cursor", code="invalid_cursor"
+                    ) from err
+                stmt = stmt.where(Bill.number < cursor_number)
+
+            stmt = stmt.order_by(Bill.number.desc()).limit(limit + 1)
+            bills = (await db.scalars(stmt)).all()
+            has_next = len(bills) > limit
+            items = bills[:limit]
+            next_cursor = str(items[-1].number) if has_next and items else None
+            return BillListResponse(
+                items=[_to_bill_response(b) for b in items],
+                next_cursor=next_cursor,
+            )
+        else:
+            raise ValidationException(f"Unsupported sort: {sort}", code="invalid_sort")
+
+    @staticmethod
+    async def update_draft(
+        db: AsyncSession,
+        tenant: TenantContext,
+        bill_id: uuid.UUID,
+        request: UpdateBillRequest,
+        expected_version: int,
+        idempotency_key: uuid.UUID,
+    ) -> BillResponse:
+        request_hash = canonical_request_hash(
+            path_params={"bill_id": bill_id},
+            body=request.model_dump(mode="json"),
+            preconditions={"if_match": expected_version},
         )
+
+        claim = await ScopedIdempotency.claim(
+            db=db,
+            scope_type="store_user",
+            scope_id=f"{tenant.store_id}:{tenant.user_id}",
+            http_method="PATCH",
+            route_template="/api/v1/bills/{bill_id}",
+            idempotency_key=idempotency_key,
+            request_hash=request_hash,
+            user_id=tenant.user_id,
+            store_id=tenant.store_id,
+        )
+        if not claim.is_owner:
+            assert claim.response_body is not None
+            return BillResponse.model_validate_json(claim.response_body)
+
+        bill = await db.scalar(
+            select(Bill)
+            .options(selectinload(Bill.lines))
+            .where(Bill.id == bill_id, Bill.store_id == tenant.store_id)
+            .with_for_update()
+        )
+        if not bill:
+            raise NotFoundException("Bill not found")
+        if bill.status != "draft":
+            raise ConflictException(
+                code="bill_not_draft",
+                message=f"Cannot rename bill in status '{bill.status}'",
+            )
+        if bill.version != expected_version:
+            raise VersionConflictException(
+                message="Resource version conflict",
+                details={"current_version": bill.version},
+            )
+
+        bill.display_name = request.display_name
+        bill.version += 1
+        bill.updated_at = utc_now()
+        await db.flush()
+
+        response = _to_bill_response(bill)
+        await ScopedIdempotency.complete(
+            db=db,
+            claim=claim,
+            response_code=200,
+            response_body=response.model_dump_json(),
+        )
+        await db.commit()
+        return response
 
     @staticmethod
     async def add_line(
