@@ -80,9 +80,8 @@ final class BillingController {
     String? idempotencyKey,
   }) async {
     final baseQuantity = parseBaseQuantity(sellingOption, quantityInput);
-    final version = billVersion ??
-        (await billingRepository.getById(billId))?.version ??
-        1;
+    final version =
+        billVersion ?? (await billingRepository.getById(billId))?.version ?? 1;
     final bill = await billingRepository.addLine(
       AddBillLine(
         billId: billId,
@@ -104,9 +103,8 @@ final class BillingController {
     int? billVersion,
     String? idempotencyKey,
   }) async {
-    final version = billVersion ??
-        (await billingRepository.getById(billId))?.version ??
-        1;
+    final version =
+        billVersion ?? (await billingRepository.getById(billId))?.version ?? 1;
     final bill = await billingRepository.updateLineQuantity(
       billId: billId,
       billVersion: version,
@@ -123,8 +121,9 @@ final class BillingController {
     int? billVersion,
     String? idempotencyKey,
   }) {
-    final step =
-        line.baseUnitsPerInputUnit > 0 ? line.baseUnitsPerInputUnit : 1;
+    final step = line.baseUnitsPerInputUnit > 0
+        ? line.baseUnitsPerInputUnit
+        : 1;
     return updateLineQuantity(
       billId: line.billId,
       billVersion: billVersion,
@@ -139,8 +138,9 @@ final class BillingController {
     int? billVersion,
     String? idempotencyKey,
   }) {
-    final step =
-        line.baseUnitsPerInputUnit > 0 ? line.baseUnitsPerInputUnit : 1;
+    final step = line.baseUnitsPerInputUnit > 0
+        ? line.baseUnitsPerInputUnit
+        : 1;
     final newQuantity = line.baseQuantity - step;
     if (newQuantity <= 0) {
       return removeLine(
@@ -181,9 +181,8 @@ final class BillingController {
     int? billVersion,
     String? idempotencyKey,
   }) async {
-    final version = billVersion ??
-        (await billingRepository.getById(billId))?.version ??
-        1;
+    final version =
+        billVersion ?? (await billingRepository.getById(billId))?.version ?? 1;
     final bill = await billingRepository.removeLine(
       billId: billId,
       billVersion: version,
@@ -200,9 +199,8 @@ final class BillingController {
     int? billVersion,
     String? idempotencyKey,
   }) async {
-    final version = billVersion ??
-        (await billingRepository.getById(billId))?.version ??
-        1;
+    final version =
+        billVersion ?? (await billingRepository.getById(billId))?.version ?? 1;
     final bill = await billingRepository.checkout(
       billId: billId,
       billVersion: version,
@@ -218,9 +216,8 @@ final class BillingController {
     int? billVersion,
     String? idempotencyKey,
   }) async {
-    final version = billVersion ??
-        (await billingRepository.getById(billId))?.version ??
-        1;
+    final version =
+        billVersion ?? (await billingRepository.getById(billId))?.version ?? 1;
     final bill = await billingRepository.cancelDraft(
       billId: billId,
       billVersion: version,

@@ -1,0 +1,379 @@
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:unknown/core/models/quantity.dart';
+import 'package:unknown/features/billing/application/billing_workspace_controller.dart';
+import 'package:unknown/features/billing/application/billing_workspace_state.dart';
+import 'package:unknown/features/billing/data/billing_repository.dart';
+import 'package:unknown/features/billing/domain/bill.dart';
+import 'package:unknown/features/billing/domain/checkout.dart';
+import 'package:unknown/features/inventory/data/product_repository.dart';
+import 'package:unknown/features/inventory/domain/product.dart';
+
+void main() {
+  late _FakeBillingRepository fakeBillingRepo;
+  late _FakeProductRepository fakeProductRepo;
+  late BillingWorkspaceController controller;
+
+  late ProviderContainer container;
+
+  setUp(() {
+    fakeBillingRepo = _FakeBillingRepository();
+    fakeProductRepo = _FakeProductRepository();
+    container = ProviderContainer(
+      overrides: [
+        billingWorkspaceControllerProvider.overrideWith(
+          () => BillingWorkspaceController(
+            billingRepository: fakeBillingRepo,
+            productRepository: fakeProductRepo,
+          ),
+        ),
+      ],
+    );
+    controller = container.read(billingWorkspaceControllerProvider.notifier);
+  });
+
+  tearDown(() => container.dispose());
+
+  test('loadInitial selects active draft or creates first draft', () async {
+    final b1 = _createBill(id: 'bill-1', number: 1);
+    final b2 = _createBill(id: 'bill-2', number: 2);
+    fakeBillingRepo.drafts = [b2, b1];
+
+    await controller.loadInitial();
+
+    expect(controller.state.drafts, [b2, b1]);
+    expect(controller.state.activeBillId, 'bill-2');
+    expect(controller.state.scannerStatus, ScannerStatus.ready);
+  });
+
+  test(
+    'switching bill before lookup completes discards the detection session',
+    () async {
+      final b1 = _createBill(id: 'bill-1', number: 1);
+      final b2 = _createBill(id: 'bill-2', number: 2);
+      fakeBillingRepo.drafts = [b1, b2];
+      await controller.loadInitial();
+      expect(controller.state.activeBillId, 'bill-1');
+
+      final lookupCompleter = Completer<Product?>();
+      fakeProductRepo.customLookup = (barcode) => lookupCompleter.future;
+
+      final resolutionFuture = controller.acceptDetection('8901234567890');
+      expect(controller.state.scannerStatus, ScannerStatus.lookingUp);
+
+      // Switch to bill-2 while lookup is pending
+      await controller.activateBill('bill-2');
+      expect(controller.state.activeBillId, 'bill-2');
+
+      // Complete product lookup
+      final soap = _createPieceProduct(
+        id: 'p-1',
+        barcode: '8901234567890',
+        name: 'Soap',
+      );
+      lookupCompleter.complete(soap);
+
+      final resolution = await resolutionFuture;
+      expect(resolution, isA<ScanResolutionDiscarded>());
+      expect(fakeBillingRepo.addCalls, isEmpty);
+      expect(controller.state.activeBillId, 'bill-2');
+    },
+  );
+
+  test('if submission began, addLine completes against captured bill and updates only that bill', () async {
+    final b1 = _createBill(id: 'bill-1', number: 1, version: 1);
+    final b2 = _createBill(id: 'bill-2', number: 2, version: 1);
+    fakeBillingRepo.drafts = [b1, b2];
+    await controller.loadInitial();
+    expect(controller.state.activeBillId, 'bill-1');
+
+    final soap = _createPieceProduct(
+      id: 'p-1',
+      barcode: '8901234567890',
+      name: 'Soap',
+    );
+    fakeProductRepo.products['8901234567890'] = soap;
+
+    final addCompleter = Completer<Bill>();
+    fakeBillingRepo.customAdd = (input, v, k) => addCompleter.future;
+
+    final resolutionFuture = controller.acceptDetection('8901234567890');
+
+    // Verify submission began against bill-1
+    await Future<void>.delayed(Duration.zero);
+    expect(fakeBillingRepo.addCalls, hasLength(1));
+    expect(fakeBillingRepo.addCalls.single.billId, 'bill-1');
+
+    // User switches to bill-2 while addLine is in flight
+    await controller.activateBill('bill-2');
+    expect(controller.state.activeBillId, 'bill-2');
+
+    // addLine completes
+    final updatedB1 = _createBill(
+      id: 'bill-1',
+      number: 1,
+      version: 2,
+      lines: [
+        BillLine(
+          id: 'line-1',
+          billId: 'bill-1',
+          productId: soap.id,
+          productName: soap.name,
+          sellingOptionId: soap.sellingOptions.single.id,
+          sellingOptionLabel: 'piece',
+          baseUnitsPerInputUnit: 1,
+          baseQuantity: 1,
+          unitPricePaise: 1000,
+          pricedBaseQuantity: 1,
+          lineTotalPaise: 1000,
+          createdAt: DateTime.now().toUtc(),
+        ),
+      ],
+    );
+    addCompleter.complete(updatedB1);
+
+    final resolution = await resolutionFuture;
+    expect(resolution, isA<ScanResolutionSuccess>());
+    // Bill-1 was updated in drafts list, but activeBill remains bill-2!
+    final bill1InState = controller.state.drafts.firstWhere(
+      (b) => b.id == 'bill-1',
+    );
+    expect(bill1InState.lines, hasLength(1));
+    expect(controller.state.activeBillId, 'bill-2');
+  });
+
+  test('scanner pauses during sheet and discards detections', () async {
+    final b1 = _createBill(id: 'bill-1', number: 1);
+    fakeBillingRepo.drafts = [b1];
+    await controller.loadInitial();
+
+    controller.pauseScanner(ScannerPauseReason.sheetOpen);
+    expect(controller.state.isScannerPaused, isTrue);
+
+    final res = await controller.acceptDetection('8901234567890');
+    expect(res, isA<ScanResolutionDiscarded>());
+
+    controller.resumeScanner(ScannerPauseReason.sheetOpen);
+    expect(controller.state.isScannerPaused, isFalse);
+    expect(controller.state.scannerStatus, ScannerStatus.ready);
+  });
+
+  test('createOrReuseEmptyDraft reuses existing empty draft instead of creating new', () async {
+    final emptyDraft = _createBill(id: 'bill-empty', number: 1, lines: []);
+    final fullDraft = _createBill(
+      id: 'bill-full',
+      number: 2,
+      lines: [
+        BillLine(
+          id: 'l-1',
+          billId: 'bill-full',
+          productId: 'p-1',
+          productName: 'Soap',
+          sellingOptionId: 'opt-1',
+          sellingOptionLabel: 'piece',
+          baseUnitsPerInputUnit: 1,
+          baseQuantity: 1,
+          unitPricePaise: 1000,
+          pricedBaseQuantity: 1,
+          lineTotalPaise: 1000,
+          createdAt: DateTime.now().toUtc(),
+        ),
+      ],
+    );
+    fakeBillingRepo.drafts = [fullDraft, emptyDraft];
+    await controller.loadInitial();
+
+    expect(controller.state.activeBillId, 'bill-full');
+
+    final reused = await controller.createOrReuseEmptyDraft();
+    expect(reused.id, 'bill-empty');
+    expect(controller.state.activeBillId, 'bill-empty');
+    expect(fakeBillingRepo.createCalls, 0); // No new bill created!
+  });
+
+  test('cancelling active bill activates the next remaining draft or creates new if empty', () async {
+    final b1 = _createBill(id: 'bill-1', number: 1);
+    final b2 = _createBill(id: 'bill-2', number: 2);
+    fakeBillingRepo.drafts = [b1, b2];
+    await controller.loadInitial();
+
+    expect(controller.state.activeBillId, 'bill-1');
+
+    await controller.cancelActiveBill();
+    expect(controller.state.drafts.map((b) => b.id), ['bill-2']);
+    expect(controller.state.activeBillId, 'bill-2');
+
+    // Cancel last remaining draft
+    await controller.cancelActiveBill();
+    expect(controller.state.drafts, isNotEmpty); // Created fallback empty draft
+    expect(fakeBillingRepo.createCalls, 1);
+  });
+}
+
+Bill _createBill({
+  required String id,
+  required int number,
+  int version = 1,
+  List<BillLine> lines = const [],
+}) {
+  return Bill(
+    id: id,
+    number: number,
+    status: BillStatus.draft,
+    lines: lines,
+    createdAt: DateTime.utc(2026, 10, 1),
+    updatedAt: DateTime.utc(2026, 10, 1),
+    version: version,
+  );
+}
+
+Product _createPieceProduct({
+  required String id,
+  required String barcode,
+  required String name,
+}) {
+  return Product(
+    id: id,
+    barcode: barcode,
+    name: name,
+    costPricePaise: 500,
+    defaultSellingPricePaise: 1000,
+    baseUnit: BaseUnit.piece,
+    stockBaseQuantity: 50,
+    createdAt: DateTime.utc(2026, 10, 1),
+    updatedAt: DateTime.utc(2026, 10, 1),
+    sellingOptions: const [
+      SellingOption(
+        id: 'opt-piece',
+        productId: 'p-1',
+        label: 'piece',
+        baseUnitsPerInputUnit: 1,
+        pricePaise: 1000,
+        pricedBaseQuantity: 1,
+        sortOrder: 0,
+      ),
+    ],
+  );
+}
+
+class _FakeProductRepository implements ProductRepository {
+  final Map<String, Product> products = {};
+  Future<Product?> Function(String barcode)? customLookup;
+
+  @override
+  Future<Product?> findByBarcode(String barcode) {
+    if (customLookup != null) return customLookup!(barcode);
+    return Future.value(products[barcode]);
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _FakeBillingRepository implements BillingRepository {
+  List<Bill> drafts = [];
+  final List<AddBillLine> addCalls = [];
+  int createCalls = 0;
+  Future<Bill> Function(
+    AddBillLine input,
+    int billVersion,
+    String idempotencyKey,
+  )?
+  customAdd;
+
+  @override
+  Future<BillPage> listDrafts({int limit = 50, String? cursor}) async {
+    return BillPage(items: drafts);
+  }
+
+  @override
+  Future<Bill> createDraft({required String idempotencyKey}) async {
+    createCalls++;
+    final newBill = _createBill(
+      id: 'created-$createCalls',
+      number: 100 + createCalls,
+    );
+    drafts.insert(0, newBill);
+    return newBill;
+  }
+
+  @override
+  Future<Bill> addLine(
+    AddBillLine input, {
+    required int billVersion,
+    required String idempotencyKey,
+  }) async {
+    addCalls.add(input);
+    if (customAdd != null) {
+      return customAdd!(input, billVersion, idempotencyKey);
+    }
+    return drafts.firstWhere((b) => b.id == input.billId);
+  }
+
+  @override
+  Future<Bill> cancelDraft({
+    required String billId,
+    required int billVersion,
+    required String idempotencyKey,
+  }) async {
+    final bill = drafts.firstWhere((b) => b.id == billId);
+    drafts.removeWhere((b) => b.id == billId);
+    return bill.copyWith(
+      status: BillStatus.cancelled,
+      version: billVersion + 1,
+    );
+  }
+
+  @override
+  Future<Bill> checkout({
+    required String billId,
+    required int billVersion,
+    required CheckoutRequest request,
+    required String idempotencyKey,
+  }) async {
+    final bill = drafts.firstWhere((b) => b.id == billId);
+    drafts.removeWhere((b) => b.id == billId);
+    return bill.copyWith(
+      status: BillStatus.completed,
+      version: billVersion + 1,
+    );
+  }
+
+  @override
+  Future<Bill?> getById(String billId) async {
+    return drafts.where((b) => b.id == billId).firstOrNull;
+  }
+
+  @override
+  Future<Bill> removeLine({
+    required String billId,
+    required int billVersion,
+    required String lineId,
+    required String idempotencyKey,
+  }) async {
+    return drafts.firstWhere((b) => b.id == billId);
+  }
+
+  @override
+  Future<Bill> renameDraft({
+    required String billId,
+    required int billVersion,
+    required String? displayName,
+    required String idempotencyKey,
+  }) async {
+    return drafts.firstWhere((b) => b.id == billId);
+  }
+
+  @override
+  Future<Bill> updateLineQuantity({
+    required String billId,
+    required int billVersion,
+    required String lineId,
+    required int baseQuantity,
+    required String idempotencyKey,
+  }) async {
+    return drafts.firstWhere((b) => b.id == billId);
+  }
+}
