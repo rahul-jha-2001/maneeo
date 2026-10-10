@@ -57,6 +57,8 @@ class Bills extends Table {
   DateTimeColumn get createdAt => dateTime()();
   DateTimeColumn get updatedAt => dateTime()();
   DateTimeColumn get completedAt => dateTime().nullable()();
+  TextColumn get displayName => text().nullable()();
+  IntColumn get version => integer().withDefault(const Constant(1))();
 
   @override
   Set<Column<Object>> get primaryKey => {id};
@@ -82,14 +84,69 @@ class BillLines extends Table {
   Set<Column<Object>> get primaryKey => {id};
 }
 
+@DataClassName('CustomerRow')
+class Customers extends Table {
+  TextColumn get id => text()();
+  TextColumn get phoneNumber => text().unique()();
+  TextColumn get displayName => text()();
+  DateTimeColumn get createdAt => dateTime()();
+  DateTimeColumn get updatedAt => dateTime()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+}
+
+@DataClassName('BillSettlementRow')
+class BillSettlements extends Table {
+  TextColumn get id => text()();
+  TextColumn get billId =>
+      text().unique().references(Bills, #id, onDelete: KeyAction.cascade)();
+  TextColumn get method => text()();
+  TextColumn get status => text()();
+  IntColumn get amountDuePaise => integer()();
+  IntColumn get amountTenderedPaise => integer()();
+  IntColumn get changeDuePaise => integer()();
+  TextColumn get recordedByUserId => text()();
+  DateTimeColumn get createdAt => dateTime()();
+  TextColumn get customerId => text().nullable().references(Customers, #id)();
+  TextColumn get upiConfirmation => text().nullable()();
+  TextColumn get upiReference => text().nullable()();
+  DateTimeColumn get creditDueDate => dateTime().nullable()();
+  TextColumn get note => text().nullable()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+}
+
+@DataClassName('StorePaymentProfileRow')
+class StorePaymentProfiles extends Table {
+  TextColumn get id => text()();
+  IntColumn get version => integer().withDefault(const Constant(0))();
+  TextColumn get upiVpa => text().nullable()();
+  TextColumn get upiPayeeName => text().nullable()();
+  DateTimeColumn get updatedAt => dateTime()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+}
+
 @DriftDatabase(
-  tables: [Products, SellingOptions, StockTransactions, Bills, BillLines],
+  tables: [
+    Products,
+    SellingOptions,
+    StockTransactions,
+    Bills,
+    BillLines,
+    Customers,
+    BillSettlements,
+    StorePaymentProfiles,
+  ],
 )
 class AppDatabase extends _$AppDatabase {
   AppDatabase(super.executor);
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -97,6 +154,13 @@ class AppDatabase extends _$AppDatabase {
       if (from < 2) {
         await migrator.createTable(bills);
         await migrator.createTable(billLines);
+      }
+      if (from < 3) {
+        await migrator.addColumn(bills, bills.displayName);
+        await migrator.addColumn(bills, bills.version);
+        await migrator.createTable(customers);
+        await migrator.createTable(billSettlements);
+        await migrator.createTable(storePaymentProfiles);
       }
     },
     beforeOpen: (details) async {
