@@ -1,7 +1,10 @@
 import uuid
-from datetime import datetime
+from datetime import date, datetime
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, TypeAdapter
+
+from src.customers.schemas import CustomerInput, CustomerResponse
 
 
 class BillLineResponse(BaseModel):
@@ -30,6 +33,26 @@ class UpdateBillRequest(BaseModel):
             self.display_name = trimmed if trimmed else None
 
 
+class BillSettlementResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    store_id: uuid.UUID
+    bill_id: uuid.UUID
+    method: Literal["cash", "upi", "credit"]
+    status: Literal["paid", "outstanding"]
+    amount_due_paise: int
+    amount_tendered_paise: int
+    change_due_paise: int
+    customer_id: uuid.UUID | None = None
+    upi_confirmation: str | None = None
+    upi_reference: str | None = None
+    credit_due_date: date | None = None
+    note: str | None = None
+    recorded_by_user_id: uuid.UUID
+    created_at: datetime
+
+
 class BillResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -45,6 +68,8 @@ class BillResponse(BaseModel):
     updated_at: datetime
     completed_at: datetime | None = None
     lines: list[BillLineResponse] = []
+    customer: CustomerResponse | None = None
+    settlement: BillSettlementResponse | None = None
 
 
 class BillListResponse(BaseModel):
@@ -60,3 +85,44 @@ class AddBillLineRequest(BaseModel):
 
 class UpdateBillLineRequest(BaseModel):
     base_quantity: int = Field(ge=0, description="Base quantity (0 deletes the line)")
+
+
+class CashCheckoutRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    method: Literal["cash"]
+    amount_tendered_paise: int = Field(ge=0)
+    customer: CustomerInput | None = None
+
+
+class UpiCheckoutRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    method: Literal["upi"]
+    upi_confirmation: Literal["manual"]
+    upi_reference: str = Field(min_length=1, max_length=100)
+    customer: CustomerInput | None = None
+
+    def model_post_init(self, __context: object) -> None:
+        self.upi_reference = self.upi_reference.strip()
+
+
+class CreditCheckoutRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    method: Literal["credit"]
+    customer: CustomerInput
+    credit_due_date: date | None = None
+    note: str | None = Field(default=None, max_length=500)
+
+    def model_post_init(self, __context: object) -> None:
+        if self.note is not None:
+            trimmed = self.note.strip()
+            self.note = trimmed if trimmed else None
+
+
+CheckoutRequest = Annotated[
+    CashCheckoutRequest | UpiCheckoutRequest | CreditCheckoutRequest,
+    Field(discriminator="method"),
+]
+CheckoutRequestAdapter: TypeAdapter[CheckoutRequest] = TypeAdapter(CheckoutRequest)

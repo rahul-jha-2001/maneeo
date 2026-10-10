@@ -8,16 +8,18 @@ from sqlalchemy import func, select, tuple_
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from src.billing.models import Bill, BillLine
+from src.billing.models import Bill, BillLine, BillSettlement
 from src.billing.schemas import (
     AddBillLineRequest,
     BillLineResponse,
     BillListResponse,
     BillResponse,
+    BillSettlementResponse,
     UpdateBillLineRequest,
     UpdateBillRequest,
 )
 from src.catalog.models import Product, SellingOption
+from src.customers.schemas import CustomerResponse
 from src.inventory.models import InventoryLedgerEntry
 from src.shared.errors import (
     ConflictException,
@@ -84,6 +86,17 @@ def _to_bill_response(bill: Bill) -> BillResponse:
         )
         for line in lines_sorted
     ]
+    settlement_resp: BillSettlementResponse | None = None
+    customer_resp: CustomerResponse | None = None
+    try:
+        settlement = bill.settlement
+        if settlement is not None:
+            settlement_resp = BillSettlementResponse.model_validate(settlement)
+            if settlement.customer is not None:
+                customer_resp = CustomerResponse.model_validate(settlement.customer)
+    except Exception:
+        pass
+
     return BillResponse(
         id=bill.id,
         store_id=bill.store_id,
@@ -97,6 +110,8 @@ def _to_bill_response(bill: Bill) -> BillResponse:
         updated_at=bill.updated_at,
         completed_at=bill.completed_at,
         lines=lines,
+        customer=customer_resp,
+        settlement=settlement_resp,
     )
 
 
@@ -166,7 +181,10 @@ class BillingService:
     ) -> BillResponse:
         bill = await db.scalar(
             select(Bill)
-            .options(selectinload(Bill.lines))
+            .options(
+                selectinload(Bill.lines),
+                selectinload(Bill.settlement).selectinload(BillSettlement.customer),
+            )
             .where(Bill.id == bill_id, Bill.store_id == tenant.store_id)
         )
         if not bill:
@@ -184,7 +202,12 @@ class BillingService:
     ) -> BillListResponse:
         limit = min(max(1, limit), 100)
         stmt = (
-            select(Bill).options(selectinload(Bill.lines)).where(Bill.store_id == tenant.store_id)
+            select(Bill)
+            .options(
+                selectinload(Bill.lines),
+                selectinload(Bill.settlement).selectinload(BillSettlement.customer),
+            )
+            .where(Bill.store_id == tenant.store_id)
         )
         if status:
             stmt = stmt.where(Bill.status == status)
