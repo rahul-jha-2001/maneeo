@@ -16,6 +16,8 @@ This directory is the single canonical location for project documentation. Do no
 - [Billing workspace, checkout, and settlement design](billing/specs/2026-10-10-billing-checkout-and-settlement-design.md) — approved design
 - [Billing backend implementation specification](billing/specs/2026-10-10-billing-backend-implementation-spec.md) — database, API, transaction, concurrency, and migration contract; implemented and verified
 - [Billing backend implementation plan](billing/plans/2026-10-10-billing-backend-implementation-plan.md) — agent-readable, test-first execution sequence; complete
+- [Flutter billing workspace and checkout implementation specification](billing/specs/2026-10-10-flutter-billing-workspace-and-checkout-implementation-spec.md) — approved mobile architecture, state, API, UX, recovery, and verification contract; Tasks 1–9 implemented
+- [Flutter billing workspace and checkout implementation plan](billing/plans/2026-10-10-flutter-billing-workspace-and-checkout-implementation-plan.md) — Tasks 1–9 complete; connected physical-device verification remains in Task 10
 - [Mobile inventory and billing MVP plan](plans/2026-10-06-mobile-inventory-billing-mvp.md)
 - [Long-term product roadmap](plans/2026-10-06-long-term-product-roadmap.md)
 - [Connected MVP local-device plan](plans/2026-10-09-connected-mvp-local-device-plan.md) — ready for review; implementation not started
