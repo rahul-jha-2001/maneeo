@@ -83,6 +83,25 @@ class ApiClient {
     );
   }
 
+  Future<dynamic> put(
+    String path, {
+    dynamic body,
+    String? idempotencyKey,
+    int? ifMatch,
+    Map<String, String>? headers,
+    bool includeStoreContext = true,
+  }) async {
+    return _sendWithRetry(
+      method: 'PUT',
+      path: path,
+      body: body,
+      idempotencyKey: idempotencyKey,
+      ifMatch: ifMatch,
+      headers: headers,
+      includeStoreContext: includeStoreContext,
+    );
+  }
+
   Future<dynamic> delete(
     String path, {
     dynamic body,
@@ -232,7 +251,15 @@ class ApiClient {
 
     switch (response.statusCode) {
       case 400:
-        if (code == 'idempotency_key_required' ||
+        if (code == 'empty_bill') {
+          throw EmptyBillException(message, details);
+        } else if (code == 'cash_received_too_low') {
+          throw CashReceivedTooLowException(message, details);
+        } else if (code == 'upi_not_configured') {
+          throw UpiNotConfiguredException(message, details);
+        } else if (code == 'invalid_checkout') {
+          throw InvalidCheckoutException(message, details);
+        } else if (code == 'idempotency_key_required' ||
             code == 'invalid_idempotency_key') {
           throw ValidationException(message, code: code, details: details);
         }
@@ -247,13 +274,19 @@ class ApiClient {
         onPermissionDenied?.call();
         throw const PermissionDeniedException();
       case 404:
-        if (code == 'invalid_join_code') {
+        if (code == 'customer_not_found') {
+          throw CustomerNotFoundException(message, details);
+        } else if (code == 'invalid_join_code') {
           throw const InvalidJoinCodeException();
         }
         throw NotFoundException(message, code: code, details: details);
       case 409:
         if (code == 'version_conflict') {
           throw VersionConflictException(message);
+        } else if (code == 'customer_phone_conflict') {
+          throw CustomerPhoneConflictException(message, details);
+        } else if (code == 'bill_not_draft') {
+          throw BillNotDraftException(message, details);
         } else if (code == 'idempotency_conflict') {
           throw IdempotencyConflictException(message);
         } else if (code == 'phone_number_conflict') {
@@ -273,9 +306,13 @@ class ApiClient {
             details: details,
           );
         }
+        throw ConflictException(message, code, details);
+      case 412:
         throw VersionConflictException(message);
       case 422:
-        if (code == 'initial_store_required') {
+        if (code == 'invalid_credit_due_date') {
+          throw InvalidCreditDueDateException(message, details);
+        } else if (code == 'initial_store_required') {
           throw InitialStoreRequiredException(message);
         } else if (code == 'display_name_required') {
           throw const DisplayNameRequiredException();

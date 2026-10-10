@@ -7,7 +7,11 @@ import 'package:unknown/features/auth/data/auth_gateway.dart';
 import 'package:unknown/features/auth/data/store_users_repository.dart';
 import 'package:unknown/features/billing/application/billing_controller.dart';
 import 'package:unknown/features/billing/data/billing_repository.dart';
+import 'package:unknown/features/billing/data/customer_repository.dart';
+import 'package:unknown/features/billing/data/payment_profile_repository.dart';
 import 'package:unknown/features/billing/data/remote_billing_repository.dart';
+import 'package:unknown/features/billing/data/remote_customer_repository.dart';
+import 'package:unknown/features/billing/data/remote_payment_profile_repository.dart';
 import 'package:unknown/features/billing/domain/bill.dart';
 import 'package:unknown/features/inventory/application/inventory_controller.dart';
 import 'package:unknown/features/inventory/data/product_repository.dart';
@@ -70,9 +74,22 @@ final billingRepositoryProvider = Provider<BillingRepository>((ref) {
   return RemoteBillingRepository(apiClient: ref.watch(apiClientProvider));
 });
 
+final customerRepositoryProvider = Provider<CustomerRepository>((ref) {
+  return RemoteCustomerRepository(apiClient: ref.watch(apiClientProvider));
+});
+
+final paymentProfileRepositoryProvider = Provider<PaymentProfileRepository>((
+  ref,
+) {
+  return RemotePaymentProfileRepository(
+    apiClient: ref.watch(apiClientProvider),
+  );
+});
+
 final billingDraftsProvider = FutureProvider<List<Bill>>((ref) async {
   ref.watch(selectedStoreIdProvider);
-  return ref.watch(billingRepositoryProvider).listDrafts();
+  final page = await ref.watch(billingRepositoryProvider).listDrafts();
+  return page.items;
 });
 
 final billingControllerProvider = Provider<BillingController>((ref) {

@@ -2,23 +2,27 @@ import 'package:unknown/core/errors/app_exception.dart';
 import 'package:unknown/core/models/quantity.dart' as quantity;
 import 'package:unknown/features/billing/data/billing_repository.dart';
 import 'package:unknown/features/billing/domain/bill.dart';
+import 'package:unknown/features/billing/domain/checkout.dart';
 import 'package:unknown/features/inventory/data/product_repository.dart';
 import 'package:unknown/features/inventory/domain/product.dart';
+import 'package:uuid/uuid.dart';
 
 final class BillingController {
   BillingController({
     required this.billingRepository,
     required this.productRepository,
     this.invalidateDrafts,
-  });
+    Uuid? uuid,
+  }) : _uuid = uuid ?? const Uuid();
 
   final BillingRepository billingRepository;
   final ProductRepository productRepository;
   final void Function()? invalidateDrafts;
+  final Uuid _uuid;
 
   Future<Bill> createDraft({String? idempotencyKey}) async {
     final draft = await billingRepository.createDraft(
-      idempotencyKey: idempotencyKey,
+      idempotencyKey: idempotencyKey ?? _uuid.v4(),
     );
     invalidateDrafts?.call();
     return draft;
@@ -54,10 +58,12 @@ final class BillingController {
   Future<Bill> addWholeProduct({
     required String billId,
     required Product product,
+    int? billVersion,
     String? idempotencyKey,
   }) {
     return addProduct(
       billId: billId,
+      billVersion: billVersion,
       product: product,
       sellingOption: product.sellingOptions.single,
       quantityInput: '1',
@@ -70,9 +76,13 @@ final class BillingController {
     required Product product,
     required SellingOption sellingOption,
     required String quantityInput,
+    int? billVersion,
     String? idempotencyKey,
   }) async {
     final baseQuantity = parseBaseQuantity(sellingOption, quantityInput);
+    final version = billVersion ??
+        (await billingRepository.getById(billId))?.version ??
+        1;
     final bill = await billingRepository.addLine(
       AddBillLine(
         billId: billId,
@@ -80,46 +90,69 @@ final class BillingController {
         sellingOption: sellingOption,
         baseQuantity: baseQuantity,
       ),
-      idempotencyKey: idempotencyKey,
+      billVersion: version,
+      idempotencyKey: idempotencyKey ?? _uuid.v4(),
     );
     invalidateDrafts?.call();
     return bill;
   }
 
   Future<Bill> updateLineQuantity({
+    required String billId,
     required String lineId,
     required int baseQuantity,
+    int? billVersion,
     String? idempotencyKey,
   }) async {
+    final version = billVersion ??
+        (await billingRepository.getById(billId))?.version ??
+        1;
     final bill = await billingRepository.updateLineQuantity(
+      billId: billId,
+      billVersion: version,
       lineId: lineId,
       baseQuantity: baseQuantity,
-      idempotencyKey: idempotencyKey,
+      idempotencyKey: idempotencyKey ?? _uuid.v4(),
     );
     invalidateDrafts?.call();
     return bill;
   }
 
-  Future<Bill> incrementLine(BillLine line, {String? idempotencyKey}) {
-    final step = line.baseUnitsPerInputUnit > 0
-        ? line.baseUnitsPerInputUnit
-        : 1;
+  Future<Bill> incrementLine(
+    BillLine line, {
+    int? billVersion,
+    String? idempotencyKey,
+  }) {
+    final step =
+        line.baseUnitsPerInputUnit > 0 ? line.baseUnitsPerInputUnit : 1;
     return updateLineQuantity(
+      billId: line.billId,
+      billVersion: billVersion,
       lineId: line.id,
       baseQuantity: line.baseQuantity + step,
       idempotencyKey: idempotencyKey,
     );
   }
 
-  Future<Bill> decrementLine(BillLine line, {String? idempotencyKey}) {
-    final step = line.baseUnitsPerInputUnit > 0
-        ? line.baseUnitsPerInputUnit
-        : 1;
+  Future<Bill> decrementLine(
+    BillLine line, {
+    int? billVersion,
+    String? idempotencyKey,
+  }) {
+    final step =
+        line.baseUnitsPerInputUnit > 0 ? line.baseUnitsPerInputUnit : 1;
     final newQuantity = line.baseQuantity - step;
     if (newQuantity <= 0) {
-      return removeLine(line.id, idempotencyKey: idempotencyKey);
+      return removeLine(
+        billId: line.billId,
+        billVersion: billVersion,
+        lineId: line.id,
+        idempotencyKey: idempotencyKey,
+      );
     }
     return updateLineQuantity(
+      billId: line.billId,
+      billVersion: billVersion,
       lineId: line.id,
       baseQuantity: newQuantity,
       idempotencyKey: idempotencyKey,
@@ -142,28 +175,56 @@ final class BillingController {
     }
   }
 
-  Future<Bill> removeLine(String lineId, {String? idempotencyKey}) async {
+  Future<Bill> removeLine({
+    required String billId,
+    required String lineId,
+    int? billVersion,
+    String? idempotencyKey,
+  }) async {
+    final version = billVersion ??
+        (await billingRepository.getById(billId))?.version ??
+        1;
     final bill = await billingRepository.removeLine(
-      lineId,
-      idempotencyKey: idempotencyKey,
+      billId: billId,
+      billVersion: version,
+      lineId: lineId,
+      idempotencyKey: idempotencyKey ?? _uuid.v4(),
     );
     invalidateDrafts?.call();
     return bill;
   }
 
-  Future<Bill> completeBill(String billId, {String? idempotencyKey}) async {
-    final bill = await billingRepository.completeBill(
-      billId,
-      idempotencyKey: idempotencyKey,
+  Future<Bill> checkout({
+    required String billId,
+    required CheckoutRequest request,
+    int? billVersion,
+    String? idempotencyKey,
+  }) async {
+    final version = billVersion ??
+        (await billingRepository.getById(billId))?.version ??
+        1;
+    final bill = await billingRepository.checkout(
+      billId: billId,
+      billVersion: version,
+      request: request,
+      idempotencyKey: idempotencyKey ?? _uuid.v4(),
     );
     invalidateDrafts?.call();
     return bill;
   }
 
-  Future<Bill> cancelDraft(String billId, {String? idempotencyKey}) async {
+  Future<Bill> cancelDraft(
+    String billId, {
+    int? billVersion,
+    String? idempotencyKey,
+  }) async {
+    final version = billVersion ??
+        (await billingRepository.getById(billId))?.version ??
+        1;
     final bill = await billingRepository.cancelDraft(
-      billId,
-      idempotencyKey: idempotencyKey,
+      billId: billId,
+      billVersion: version,
+      idempotencyKey: idempotencyKey ?? _uuid.v4(),
     );
     invalidateDrafts?.call();
     return bill;

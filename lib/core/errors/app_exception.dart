@@ -147,6 +147,14 @@ final class UnexpectedServerException extends AppException {
   ]) : super(code: code ?? 'internal_server_error', details: details);
 }
 
+final class ConflictException extends AppException {
+  const ConflictException([
+    super.message = 'A conflict occurred.',
+    String? code,
+    Map<String, dynamic>? details,
+  ]) : super(code: code ?? 'conflict', details: details);
+}
+
 final class EmptyBillException extends AppException {
   const EmptyBillException([
     super.message = 'Cannot checkout an empty bill.',

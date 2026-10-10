@@ -1,0 +1,202 @@
+import 'dart:convert';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:unknown/core/config/app_config.dart';
+import 'package:unknown/core/network/api_client.dart';
+import 'package:unknown/features/billing/data/remote_billing_repository.dart';
+import 'package:unknown/features/billing/domain/bill.dart';
+import 'package:unknown/features/billing/domain/checkout.dart';
+
+void main() {
+  const config = AppConfig(apiBaseUrl: 'http://test-server:8000');
+  final recordedRequests = <http.Request>[];
+
+  late ApiClient apiClient;
+  late RemoteBillingRepository repository;
+
+  setUp(() {
+    recordedRequests.clear();
+    final mockClient = MockClient((request) async {
+      recordedRequests.add(request as http.Request);
+
+      final path = request.url.path;
+      if (path == '/api/v1/bills' && request.method == 'GET') {
+        return http.Response(
+          jsonEncode({
+            'items': [
+              {
+                'id': 'bill-1',
+                'number': 101,
+                'status': 'draft',
+                'display_name': 'Counter 1',
+                'version': 3,
+                'total_paise': 5000,
+                'creator_user_id': 'u-1',
+                'created_at': '2026-10-10T10:00:00Z',
+                'updated_at': '2026-10-10T10:05:00Z',
+                'completed_at': null,
+                'lines': [],
+                'customer': null,
+                'settlement': null,
+              },
+            ],
+            'next_cursor': 'cursor-xyz-123',
+          }),
+          200,
+        );
+      }
+
+      if (path.startsWith('/api/v1/bills/') && request.method == 'PATCH') {
+        return http.Response(
+          jsonEncode({
+            'id': 'bill-1',
+            'number': 101,
+            'status': 'draft',
+            'display_name': 'Renamed Bill',
+            'version': 4,
+            'total_paise': 0,
+            'creator_user_id': 'u-1',
+            'created_at': '2026-10-10T10:00:00Z',
+            'updated_at': '2026-10-10T10:06:00Z',
+            'lines': [],
+          }),
+          200,
+        );
+      }
+
+      if (path.endsWith('/checkout') && request.method == 'POST') {
+        return http.Response(
+          jsonEncode({
+            'id': 'bill-1',
+            'number': 101,
+            'status': 'completed',
+            'display_name': null,
+            'version': 5,
+            'total_paise': 4500,
+            'creator_user_id': 'u-1',
+            'created_at': '2026-10-10T10:00:00Z',
+            'updated_at': '2026-10-10T10:10:00Z',
+            'completed_at': '2026-10-10T10:10:00Z',
+            'lines': [],
+            'customer': {
+              'id': 'c-1',
+              'phone_number': '+919876543210',
+              'display_name': 'Anita',
+            },
+            'settlement': {
+              'id': 's-1',
+              'store_id': 'st-1',
+              'bill_id': 'bill-1',
+              'method': 'cash',
+              'status': 'paid',
+              'amount_due_paise': 4500,
+              'amount_tendered_paise': 5000,
+              'change_due_paise': 500,
+              'customer_id': 'c-1',
+              'recorded_by_user_id': 'u-1',
+              'created_at': '2026-10-10T10:10:00Z',
+            },
+          }),
+          200,
+        );
+      }
+
+      return http.Response(jsonEncode({'detail': 'Not found'}), 404);
+    });
+
+    apiClient = ApiClient(
+      config: config,
+      httpClient: mockClient,
+      tokenProvider: ({forceRefresh = false}) async => 'test-token',
+      storeIdProvider: () => 'store-1',
+    );
+    repository = RemoteBillingRepository(apiClient: apiClient);
+  });
+
+  test(
+    'listDrafts sends query params and returns BillPage with nextCursor',
+    () async {
+      final page = await repository.listDrafts(limit: 50, cursor: 'prev-token');
+
+      expect(recordedRequests, hasLength(1));
+      final req = recordedRequests.single;
+      expect(req.method, 'GET');
+      expect(req.url.path, '/api/v1/bills');
+      expect(req.url.queryParameters['status'], 'draft');
+      expect(req.url.queryParameters['sort'], 'updated_at_desc');
+      expect(req.url.queryParameters['limit'], '50');
+      expect(req.url.queryParameters['cursor'], 'prev-token');
+
+      expect(page.items, hasLength(1));
+      expect(page.items.single.id, 'bill-1');
+      expect(page.items.single.displayName, 'Counter 1');
+      expect(page.items.single.version, 3);
+      expect(page.nextCursor, 'cursor-xyz-123');
+    },
+  );
+
+  test('renameDraft sends PATCH with If-Match and Idempotency-Key', () async {
+    final updated = await repository.renameDraft(
+      billId: 'bill-1',
+      billVersion: 3,
+      displayName: ' Renamed Bill ',
+      idempotencyKey: 'idemp-rename-1',
+    );
+
+    expect(recordedRequests, hasLength(1));
+    final req = recordedRequests.single;
+    expect(req.method, 'PATCH');
+    expect(req.url.path, '/api/v1/bills/bill-1');
+    expect(req.headers['If-Match'], '3');
+    expect(req.headers['Idempotency-Key'], 'idemp-rename-1');
+    expect(jsonDecode(req.body), {'display_name': 'Renamed Bill'});
+
+    expect(updated.displayName, 'Renamed Bill');
+    expect(updated.version, 4);
+  });
+
+  test('checkout sends POST /checkout with If-Match, Idempotency-Key and maps expanded bill', () async {
+    final checkedOut = await repository.checkout(
+      billId: 'bill-1',
+      billVersion: 4,
+      request: const CashCheckoutRequest(
+        amountTenderedPaise: 5000,
+        customer: CustomerInput(
+          phoneNumber: '+919876543210',
+          displayName: 'Anita',
+        ),
+      ),
+      idempotencyKey: 'idemp-checkout-1',
+    );
+
+    expect(recordedRequests, hasLength(1));
+    final req = recordedRequests.single;
+    expect(req.method, 'POST');
+    expect(req.url.path, '/api/v1/bills/bill-1/checkout');
+    expect(req.headers['If-Match'], '4');
+    expect(req.headers['Idempotency-Key'], 'idemp-checkout-1');
+    expect(jsonDecode(req.body), {
+      'method': 'cash',
+      'amount_tendered_paise': 5000,
+      'customer': {'phone_number': '+919876543210', 'display_name': 'Anita'},
+    });
+
+    expect(checkedOut.status, BillStatus.completed);
+    expect(checkedOut.customer, isNotNull);
+    expect(checkedOut.customer!.displayName, 'Anita');
+    expect(checkedOut.settlement, isNotNull);
+    expect(checkedOut.settlement!.method, SettlementMethod.cash);
+    expect(checkedOut.settlement!.status, SettlementStatus.paid);
+    expect(checkedOut.settlement!.amountDuePaise, 4500);
+    expect(checkedOut.settlement!.amountTenderedPaise, 5000);
+    expect(checkedOut.settlement!.changeDuePaise, 500);
+
+    // Verify no request path ends with /complete
+    expect(
+      recordedRequests.any((r) => r.url.path.endsWith('/complete')),
+      isFalse,
+    );
+  });
+}
