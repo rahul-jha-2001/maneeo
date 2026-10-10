@@ -10,7 +10,7 @@ class RecentBillBar extends StatelessWidget {
     required this.activeBillId,
     required this.onSelectBill,
     required this.onOpenAllBills,
-    required this.onNewBill,
+    this.onNewBill,
     super.key,
   });
 
@@ -18,7 +18,7 @@ class RecentBillBar extends StatelessWidget {
   final String? activeBillId;
   final ValueChanged<String> onSelectBill;
   final VoidCallback onOpenAllBills;
-  final VoidCallback onNewBill;
+  final VoidCallback? onNewBill;
 
   @override
   Widget build(BuildContext context) {

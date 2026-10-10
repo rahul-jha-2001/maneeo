@@ -40,11 +40,10 @@ export 'package:unknown/features/billing/presentation/workspace/unknown_barcode_
         unknownBarcodeRetryKey,
         unknownBarcodeSearchKey;
 export 'package:unknown/features/billing/presentation/workspace/billing_header.dart'
-    show billingOverflowMenuKey;
+    show billingOverflowMenuKey, cancelBillButtonKey;
 export 'package:unknown/features/billing/presentation/workspace/recent_bill_bar.dart'
     show allBillsButtonKey, createDraftButtonKey;
 
-const cancelBillButtonKey = ValueKey('cancel-bill');
 const billingProductSearchInputKey = ValueKey('billing-product-search-input');
 const editLineQuantityInputKey = ValueKey('edit-line-quantity-input');
 const editLineQuantitySaveKey = ValueKey('edit-line-quantity-save');
@@ -59,28 +58,61 @@ final billingScannerBuilderProvider = Provider<BillingScannerBuilder>((ref) {
 });
 
 class BillingPage extends ConsumerStatefulWidget {
-  const BillingPage({super.key, this.onPay});
+  const BillingPage({super.key, this.onPay, this.onNavigateWorkspace});
 
   final VoidCallback? onPay;
+  final ValueChanged<String>? onNavigateWorkspace;
 
   @override
   ConsumerState<BillingPage> createState() => _BillingPageState();
 }
 
-class _BillingPageState extends ConsumerState<BillingPage> {
+class _BillingPageState extends ConsumerState<BillingPage>
+    with WidgetsBindingObserver {
   var _searching = false;
   var _promptingQuantity = false;
+  final Set<Route<dynamic>> _transientRoutes = {};
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       ref.read(billingWorkspaceControllerProvider.notifier).loadInitial();
     });
   }
 
   @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    final controller = ref.read(billingWorkspaceControllerProvider.notifier);
+    if (state == AppLifecycleState.inactive ||
+        state == AppLifecycleState.paused ||
+        state == AppLifecycleState.detached) {
+      controller.pauseScanner(ScannerPauseReason.backgrounded);
+      // Dismiss any open temporary sheets to prevent stale UI on resume
+      _dismissTransientRoutes();
+    } else if (state == AppLifecycleState.resumed) {
+      controller.resumeScanner(ScannerPauseReason.backgrounded);
+      controller.refresh();
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
+    ref.listen(selectedStoreIdProvider, (prev, next) {
+      if (prev != next) {
+        // Dismiss any open sheets before loading new store data
+        _dismissTransientRoutes();
+        ref.read(billingWorkspaceControllerProvider.notifier).loadInitial();
+      }
+    });
+
     ref.listen(billingWorkspaceControllerProvider, (prev, next) {
       if (next.errorMessage != null &&
           next.errorMessage != prev?.errorMessage) {
@@ -94,6 +126,7 @@ class _BillingPageState extends ConsumerState<BillingPage> {
         ? sessionState.selectedStore
         : null;
 
+    final canWrite = currentStore?.can('billing.write') ?? false;
     final canComplete = currentStore?.can('billing.complete') ?? false;
     final active = state.activeBill ?? state.drafts.firstOrNull;
 
@@ -115,6 +148,7 @@ class _BillingPageState extends ConsumerState<BillingPage> {
                   : null,
               onCancelBill: () =>
                   active != null ? _showCancelDialog(active) : null,
+              onNavigateWorkspace: widget.onNavigateWorkspace,
               onSwitchStore: () => _showSwitchStoreDialog(sessionState),
               onSignOut: () =>
                   ref.read(sessionControllerProvider.notifier).signOut(),
@@ -122,7 +156,7 @@ class _BillingPageState extends ConsumerState<BillingPage> {
           if (state.isLoading && state.drafts.isEmpty)
             const Expanded(child: Center(child: CircularProgressIndicator()))
           else if (state.drafts.isEmpty)
-            Expanded(child: _buildEmptyState())
+            Expanded(child: _buildEmptyState(canWrite: canWrite))
           else ...[
             if (active != null)
               BillingScannerPanel(
@@ -130,9 +164,13 @@ class _BillingPageState extends ConsumerState<BillingPage> {
                 status: state.scannerStatus,
                 isCollapsed: state.isCameraCollapsed,
                 isPaused:
-                    _searching || _promptingQuantity || state.isScannerPaused,
+                    !canWrite ||
+                    _searching ||
+                    _promptingQuantity ||
+                    state.isScannerPaused,
                 scannerBuilder: ref.watch(billingScannerBuilderProvider),
-                onScan: (barcode) => _handleScan(active, barcode),
+                onScan: (barcode) =>
+                    canWrite ? _handleScan(active, barcode) : null,
                 onToggleCollapse: () => ref
                     .read(billingWorkspaceControllerProvider.notifier)
                     .toggleCameraCollapsed(),
@@ -146,8 +184,13 @@ class _BillingPageState extends ConsumerState<BillingPage> {
               onSelectBill: (id) => ref
                   .read(billingWorkspaceControllerProvider.notifier)
                   .activateBill(id),
-              onOpenAllBills: () => _showAllBillsSheet(context, state, active!),
-              onNewBill: _startBill,
+              onOpenAllBills: () => _showAllBillsSheet(
+                context,
+                state,
+                active!,
+                canWrite: canWrite,
+              ),
+              onNewBill: canWrite ? _startBill : null,
             ),
             if (state.mutationInFlight)
               const LinearProgressIndicator(minHeight: 2),
@@ -156,6 +199,7 @@ class _BillingPageState extends ConsumerState<BillingPage> {
                 child: BillCart(
                   bill: active,
                   isBusy: state.mutationInFlight,
+                  canEdit: canWrite,
                   highlightedLineId: state.lastAddedLineId,
                   onIncrementLine: (line) => ref
                       .read(billingWorkspaceControllerProvider.notifier)
@@ -174,7 +218,9 @@ class _BillingPageState extends ConsumerState<BillingPage> {
                 BillingActionBar(
                   bill: active,
                   canCheckout: canComplete,
-                  onSearchItem: () => _searchForProduct(active),
+                  onSearchItem: canWrite
+                      ? () => _searchForProduct(active)
+                      : null,
                   onPay: () => _handlePay(active),
                 ),
             ],
@@ -184,7 +230,45 @@ class _BillingPageState extends ConsumerState<BillingPage> {
     );
   }
 
+  bool get _canWrite {
+    final session = ref.read(sessionControllerProvider);
+    return session is SessionReady &&
+        session.selectedStore.can('billing.write');
+  }
+
+  /// Dismisses every temporary route above this workspace without relying on
+  /// a counter that can drift when routes are nested or dismissed externally.
+  void _dismissTransientRoutes() {
+    if (!mounted) return;
+    for (final route in _transientRoutes.toList().reversed) {
+      final navigator = route.navigator;
+      if (route.isActive && navigator != null) {
+        navigator.removeRoute(route);
+      }
+    }
+    _transientRoutes.clear();
+    ref.read(checkoutControllerProvider.notifier).close();
+    _searching = false;
+    _promptingQuantity = false;
+    ref
+        .read(billingWorkspaceControllerProvider.notifier)
+        .resumeScanner(ScannerPauseReason.sheetOpen);
+  }
+
+  T _trackTransientRoute<T extends Widget>(BuildContext routeContext, T child) {
+    _trackTransientRouteContext(routeContext);
+    return child;
+  }
+
+  void _trackTransientRouteContext(BuildContext routeContext) {
+    final route = ModalRoute.of(routeContext);
+    if (route != null) {
+      _transientRoutes.add(route);
+    }
+  }
+
   Future<void> _startBill() async {
+    if (!_canWrite) return;
     try {
       await ref
           .read(billingWorkspaceControllerProvider.notifier)
@@ -194,7 +278,7 @@ class _BillingPageState extends ConsumerState<BillingPage> {
     }
   }
 
-  Widget _buildEmptyState() {
+  Widget _buildEmptyState({required bool canWrite}) {
     return Center(
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -205,7 +289,7 @@ class _BillingPageState extends ConsumerState<BillingPage> {
           const SizedBox(height: 12),
           FilledButton.icon(
             key: createDraftButtonKey,
-            onPressed: _startBill,
+            onPressed: canWrite ? _startBill : null,
             icon: const Icon(Icons.add),
             label: const Text('Start a bill'),
           ),
@@ -215,6 +299,7 @@ class _BillingPageState extends ConsumerState<BillingPage> {
   }
 
   void _decrementLine(BillLine line) {
+    if (!_canWrite) return;
     final controller = ref.read(billingWorkspaceControllerProvider.notifier);
     if (line.baseQuantity <= line.baseUnitsPerInputUnit) {
       controller.removeActiveBillLine(line.id);
@@ -227,6 +312,7 @@ class _BillingPageState extends ConsumerState<BillingPage> {
   }
 
   Future<void> _handleScan(Bill bill, String barcode) async {
+    if (!_canWrite) return;
     final controller = ref.read(billingWorkspaceControllerProvider.notifier);
     final resolution = await controller.acceptDetection(barcode);
     if (!mounted) return;
@@ -242,6 +328,7 @@ class _BillingPageState extends ConsumerState<BillingPage> {
           context: context,
           product: resolution.product,
           billNumber: bill.number,
+          onRouteBuilt: _trackTransientRouteContext,
           validate: (option, input) {
             try {
               return quantity.parseBaseQuantity(
@@ -297,41 +384,54 @@ class _BillingPageState extends ConsumerState<BillingPage> {
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      builder: (_) => UnknownBarcodeSheet(
-        barcode: barcode,
-        hasCatalogWrite: canWriteCatalog,
-        onCreateProduct: () async {
-          final created = await Navigator.of(context).push<Product>(
-            MaterialPageRoute(
-              builder: (_) => ProductFormPage(initialBarcode: barcode),
-            ),
-          );
-          if (created != null && mounted) {
-            await _addProductFromSearch(bill, created);
-          }
-        },
-        onAssignBarcode: () async {
-          final selected = await showModalBottomSheet<Product>(
-            context: context,
-            isScrollControlled: true,
-            builder: (_) => const ProductSearchSheet(),
-          );
-          if (selected != null && mounted) {
-            final updated = await Navigator.of(context).push<Product>(
+      builder: (routeContext) => _trackTransientRoute(
+        routeContext,
+        UnknownBarcodeSheet(
+          barcode: barcode,
+          hasCatalogWrite: canWriteCatalog,
+          onCreateProduct: () async {
+            final created = await Navigator.of(context).push<Product>(
               MaterialPageRoute(
-                builder: (_) =>
-                    ProductFormPage(product: selected, initialBarcode: barcode),
+                builder: (routeContext) => _trackTransientRoute(
+                  routeContext,
+                  ProductFormPage(initialBarcode: barcode),
+                ),
               ),
             );
-            if (updated != null && mounted) {
-              await _addProductFromSearch(bill, updated);
+            if (created != null && mounted) {
+              await _addProductFromSearch(bill, created);
             }
-          }
-        },
-        onSearchItem: () => _searchForProduct(bill),
-        onScanAgain: () {
-          ref.read(billingWorkspaceControllerProvider.notifier).resetScanner();
-        },
+          },
+          onAssignBarcode: () async {
+            final selected = await showModalBottomSheet<Product>(
+              context: context,
+              isScrollControlled: true,
+              builder: (routeContext) => _trackTransientRoute(
+                routeContext,
+                const ProductSearchSheet(),
+              ),
+            );
+            if (selected != null && mounted) {
+              final updated = await Navigator.of(context).push<Product>(
+                MaterialPageRoute(
+                  builder: (routeContext) => _trackTransientRoute(
+                    routeContext,
+                    ProductFormPage(product: selected, initialBarcode: barcode),
+                  ),
+                ),
+              );
+              if (updated != null && mounted) {
+                await _addProductFromSearch(bill, updated);
+              }
+            }
+          },
+          onSearchItem: () => _searchForProduct(bill),
+          onScanAgain: () {
+            ref
+                .read(billingWorkspaceControllerProvider.notifier)
+                .resetScanner();
+          },
+        ),
       ),
     ).whenComplete(() {
       controller.resumeScanner(ScannerPauseReason.sheetOpen);
@@ -339,6 +439,7 @@ class _BillingPageState extends ConsumerState<BillingPage> {
   }
 
   Future<void> _searchForProduct(Bill bill) async {
+    if (!_canWrite) return;
     final controller = ref.read(billingWorkspaceControllerProvider.notifier);
     setState(() => _searching = true);
     controller.pauseScanner(ScannerPauseReason.sheetOpen);
@@ -346,7 +447,8 @@ class _BillingPageState extends ConsumerState<BillingPage> {
       final product = await showModalBottomSheet<Product>(
         context: context,
         isScrollControlled: true,
-        builder: (_) => const ProductSearchSheet(),
+        builder: (routeContext) =>
+            _trackTransientRoute(routeContext, const ProductSearchSheet()),
       );
       if (product != null && mounted) {
         await _addProductFromSearch(bill, product);
@@ -358,6 +460,7 @@ class _BillingPageState extends ConsumerState<BillingPage> {
   }
 
   Future<void> _addProductFromSearch(Bill bill, Product product) async {
+    if (!_canWrite) return;
     final controller = ref.read(billingWorkspaceControllerProvider.notifier);
     if (!requiresQuantity(product)) {
       final session = ScanSession(
@@ -367,6 +470,7 @@ class _BillingPageState extends ConsumerState<BillingPage> {
         barcode: product.barcode ?? '',
         detectedAt: DateTime.now().toUtc(),
         generation: ref.read(billingWorkspaceControllerProvider).generation,
+        storeId: ref.read(billingWorkspaceControllerProvider).storeId,
       );
       await controller.addResolvedProduct(
         session: session,
@@ -383,6 +487,7 @@ class _BillingPageState extends ConsumerState<BillingPage> {
       final selection = await showQuantitySheet(
         context: context,
         product: product,
+        onRouteBuilt: _trackTransientRouteContext,
         validate: (option, input) {
           try {
             return quantity.parseBaseQuantity(
@@ -411,6 +516,7 @@ class _BillingPageState extends ConsumerState<BillingPage> {
           barcode: product.barcode ?? '',
           detectedAt: DateTime.now().toUtc(),
           generation: ref.read(billingWorkspaceControllerProvider).generation,
+          storeId: ref.read(billingWorkspaceControllerProvider).storeId,
         );
         await controller.addResolvedProduct(
           session: session,
@@ -426,6 +532,7 @@ class _BillingPageState extends ConsumerState<BillingPage> {
   }
 
   Future<void> _showEditQuantityDialog(BillLine line) async {
+    if (!_canWrite) return;
     final currentFormatted = formatQuantity(
       baseQuantity: line.baseQuantity,
       baseUnitsPerInputUnit: line.baseUnitsPerInputUnit,
@@ -440,58 +547,61 @@ class _BillingPageState extends ConsumerState<BillingPage> {
     await showDialog<void>(
       context: context,
       builder: (dialogContext) {
-        return StatefulBuilder(
-          builder: (context, setDialogState) {
-            Future<void> submit() async {
-              try {
-                final newBaseQuantity = quantity.parseBaseQuantity(
-                  input: controller.text,
-                  baseUnitsPerInputUnit: line.baseUnitsPerInputUnit,
-                );
-                Navigator.of(dialogContext).pop();
-                await ref
-                    .read(billingWorkspaceControllerProvider.notifier)
-                    .updateActiveBillLineQuantity(line.id, newBaseQuantity);
-              } on AppException catch (e) {
-                setDialogState(() {
-                  errorText = e.message;
-                });
-              } on ArgumentError {
-                setDialogState(() {
-                  errorText = 'Enter a valid quantity';
-                });
+        return _trackTransientRoute(
+          dialogContext,
+          StatefulBuilder(
+            builder: (context, setDialogState) {
+              Future<void> submit() async {
+                try {
+                  final newBaseQuantity = quantity.parseBaseQuantity(
+                    input: controller.text,
+                    baseUnitsPerInputUnit: line.baseUnitsPerInputUnit,
+                  );
+                  Navigator.of(dialogContext).pop();
+                  await ref
+                      .read(billingWorkspaceControllerProvider.notifier)
+                      .updateActiveBillLineQuantity(line.id, newBaseQuantity);
+                } on AppException catch (e) {
+                  setDialogState(() {
+                    errorText = e.message;
+                  });
+                } on ArgumentError {
+                  setDialogState(() {
+                    errorText = 'Enter a valid quantity';
+                  });
+                }
               }
-            }
 
-            return AlertDialog(
-              title: Text('Edit quantity for ${line.productName}'),
-              content: TextField(
-                key: editLineQuantityInputKey,
-                controller: controller,
-                autofocus: true,
-                keyboardType: const TextInputType.numberWithOptions(
-                  decimal: true,
+              return AlertDialog(
+                title: Text('Edit quantity for ${line.productName}'),
+                content: TextField(
+                  key: editLineQuantityInputKey,
+                  controller: controller,
+                  autofocus: true,
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  decoration: InputDecoration(
+                    labelText: 'Quantity (${line.sellingOptionLabel})',
+                    border: const OutlineInputBorder(),
+                    errorText: errorText,
+                  ),
+                  onSubmitted: (_) => submit(),
                 ),
-                decoration: InputDecoration(
-                  labelText: 'Quantity (${line.sellingOptionLabel})',
-                  border: const OutlineInputBorder(),
-                  errorText: errorText,
-                ),
-                onSubmitted: (_) => submit(),
-              ),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.of(dialogContext).pop(),
-                  child: const Text('Cancel'),
-                ),
-                FilledButton(
-                  key: editLineQuantitySaveKey,
-                  onPressed: submit,
-                  child: const Text('Update'),
-                ),
-              ],
-            );
-          },
+                actions: [
+                  TextButton(
+                    onPressed: () => Navigator.of(dialogContext).pop(),
+                    child: const Text('Cancel'),
+                  ),
+                  FilledButton(
+                    key: editLineQuantitySaveKey,
+                    onPressed: submit,
+                    child: const Text('Update'),
+                  ),
+                ],
+              );
+            },
+          ),
         );
       },
     );
@@ -502,33 +612,36 @@ class _BillingPageState extends ConsumerState<BillingPage> {
     final countLabel = '$count ${count == 1 ? 'item' : 'items'}';
     await showDialog<void>(
       context: context,
-      builder: (dialogCtx) => AlertDialog(
-        title: const Text('Cancel Bill?'),
-        content: Text(
-          'Are you sure you want to cancel Bill #${bill.number} ($countLabel)? This action cannot be undone.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogCtx).pop(),
-            child: const Text('Keep Bill'),
+      builder: (dialogCtx) => _trackTransientRoute(
+        dialogCtx,
+        AlertDialog(
+          title: const Text('Cancel Bill?'),
+          content: Text(
+            'Are you sure you want to cancel Bill #${bill.number} ($countLabel)? This action cannot be undone.',
           ),
-          FilledButton(
-            key: cancelBillButtonKey,
-            style: FilledButton.styleFrom(
-              backgroundColor: Theme.of(context).colorScheme.error,
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogCtx).pop(),
+              child: const Text('Keep Bill'),
             ),
-            onPressed: () async {
-              Navigator.of(dialogCtx).pop();
-              await ref
-                  .read(billingWorkspaceControllerProvider.notifier)
-                  .cancelActiveBill();
-              if (mounted) {
-                _showMessage('Bill #${bill.number} cancelled');
-              }
-            },
-            child: const Text('Cancel Bill'),
-          ),
-        ],
+            FilledButton(
+              key: cancelBillButtonKey,
+              style: FilledButton.styleFrom(
+                backgroundColor: Theme.of(context).colorScheme.error,
+              ),
+              onPressed: () async {
+                Navigator.of(dialogCtx).pop();
+                await ref
+                    .read(billingWorkspaceControllerProvider.notifier)
+                    .cancelActiveBill();
+                if (mounted) {
+                  _showMessage('Bill #${bill.number} cancelled');
+                }
+              },
+              child: const Text('Cancel Bill'),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -536,23 +649,27 @@ class _BillingPageState extends ConsumerState<BillingPage> {
   void _showAllBillsSheet(
     BuildContext context,
     BillingWorkspaceState state,
-    Bill active,
-  ) {
+    Bill active, {
+    required bool canWrite,
+  }) {
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      builder: (_) => AllBillsSheet(
-        drafts: state.drafts,
-        activeBillId: active.id,
-        isLoadingMore: state.isLoadingMore,
-        nextCursor: state.nextCursor,
-        onSelectBill: (id) => ref
-            .read(billingWorkspaceControllerProvider.notifier)
-            .activateBill(id),
-        onLoadMore: () => ref
-            .read(billingWorkspaceControllerProvider.notifier)
-            .loadMoreDrafts(),
-        onNewBill: _startBill,
+      builder: (routeContext) => _trackTransientRoute(
+        routeContext,
+        AllBillsSheet(
+          drafts: state.drafts,
+          activeBillId: active.id,
+          isLoadingMore: state.isLoadingMore,
+          nextCursor: state.nextCursor,
+          onSelectBill: (id) => ref
+              .read(billingWorkspaceControllerProvider.notifier)
+              .activateBill(id),
+          onLoadMore: () => ref
+              .read(billingWorkspaceControllerProvider.notifier)
+              .loadMoreDrafts(),
+          onNewBill: canWrite ? _startBill : null,
+        ),
       ),
     );
   }
@@ -563,31 +680,34 @@ class _BillingPageState extends ConsumerState<BillingPage> {
     }
     showDialog<void>(
       context: context,
-      builder: (dialogCtx) => AlertDialog(
-        title: const Text('Switch Store'),
-        content: SizedBox(
-          width: double.maxFinite,
-          child: ListView.builder(
-            shrinkWrap: true,
-            itemCount: sessionState.allStores.length,
-            itemBuilder: (context, index) {
-              final store = sessionState.allStores[index];
-              final isCurrent =
-                  store.storeId == sessionState.selectedStore.storeId;
-              return ListTile(
-                title: Text(store.storeName),
-                subtitle: Text(store.roleBadgeLabel),
-                trailing: isCurrent ? const Icon(Icons.check) : null,
-                onTap: () {
-                  Navigator.of(dialogCtx).pop();
-                  if (!isCurrent) {
-                    ref
-                        .read(sessionControllerProvider.notifier)
-                        .selectStore(store.storeId);
-                  }
-                },
-              );
-            },
+      builder: (dialogCtx) => _trackTransientRoute(
+        dialogCtx,
+        AlertDialog(
+          title: const Text('Switch Store'),
+          content: SizedBox(
+            width: double.maxFinite,
+            child: ListView.builder(
+              shrinkWrap: true,
+              itemCount: sessionState.allStores.length,
+              itemBuilder: (context, index) {
+                final store = sessionState.allStores[index];
+                final isCurrent =
+                    store.storeId == sessionState.selectedStore.storeId;
+                return ListTile(
+                  title: Text(store.storeName),
+                  subtitle: Text(store.roleBadgeLabel),
+                  trailing: isCurrent ? const Icon(Icons.check) : null,
+                  onTap: () {
+                    Navigator.of(dialogCtx).pop();
+                    if (!isCurrent) {
+                      ref
+                          .read(sessionControllerProvider.notifier)
+                          .selectStore(store.storeId);
+                    }
+                  },
+                );
+              },
+            ),
           ),
         ),
       ),
@@ -606,7 +726,10 @@ class _BillingPageState extends ConsumerState<BillingPage> {
     try {
       await ref.read(checkoutControllerProvider.notifier).open(bill);
       if (!mounted) return;
-      await showCheckoutSheet(context: context);
+      await showCheckoutSheet(
+        context: context,
+        onRouteBuilt: _trackTransientRouteContext,
+      );
       if (!mounted) return;
       final checkoutState = ref.read(checkoutControllerProvider);
       if (checkoutState.status == CheckoutStatus.closed &&

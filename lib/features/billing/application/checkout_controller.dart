@@ -44,17 +44,32 @@ class CheckoutController extends Notifier<CheckoutState> {
   Timer? _lookupDebounce;
   CheckoutStatus _lastEditableStatus = CheckoutStatus.selectingMethod;
   String? _lastPayloadKey;
+  int _storeEpoch = 0;
 
   @override
   CheckoutState build() {
+    ref.watch(selectedStoreIdProvider);
+    _storeEpoch++;
+    _lookupDebounce?.cancel();
+    _mutationKeys.clear();
+    _lastPayloadKey = null;
     ref.onDispose(() {
       _lookupDebounce?.cancel();
     });
     return const CheckoutState();
   }
 
+  ({int epoch, String? storeId}) _captureStoreOperation() =>
+      (epoch: _storeEpoch, storeId: ref.read(selectedStoreIdProvider));
+
+  bool _isCurrentStoreOperation(({int epoch, String? storeId}) operation) {
+    return operation.epoch == _storeEpoch &&
+        operation.storeId == ref.read(selectedStoreIdProvider);
+  }
+
   Future<void> open(Bill bill) async {
     _lookupDebounce?.cancel();
+    final operation = _captureStoreOperation();
     final total = bill.totalPaise;
     final totalRupeesStr = (total / 100).toStringAsFixed(2);
     final upiRef = generateUpiReference(bill.number);
@@ -70,6 +85,7 @@ class CheckoutController extends Notifier<CheckoutState> {
 
     try {
       final profile = await _profileRepo.getProfile();
+      if (!_isCurrentStoreOperation(operation)) return;
       String upiPayload = '';
       if (profile.isConfigured) {
         upiPayload = buildUpiPayload(
@@ -86,6 +102,7 @@ class CheckoutController extends Notifier<CheckoutState> {
         isProfileLoading: false,
       );
     } catch (_) {
+      if (!_isCurrentStoreOperation(operation)) return;
       state = state.copyWith(isProfileLoading: false);
     }
   }
@@ -168,11 +185,14 @@ class CheckoutController extends Notifier<CheckoutState> {
     final digits = input.replaceAll(RegExp(r'\D'), '');
     if (digits.length == 10 ||
         (digits.length == 12 && digits.startsWith('91'))) {
+      final operation = _captureStoreOperation();
       _lookupDebounce = Timer(const Duration(milliseconds: 300), () async {
+        if (!_isCurrentStoreOperation(operation)) return;
         final normalized = normalizeIndianMobile(input);
         state = state.copyWith(isCustomerLookupInProgress: true);
         try {
           final customer = await _customerRepo.lookupByPhone(normalized);
+          if (!_isCurrentStoreOperation(operation)) return;
           if (customer != null) {
             state = state.copyWith(
               matchedCustomer: () => customer,
@@ -188,6 +208,7 @@ class CheckoutController extends Notifier<CheckoutState> {
             );
           }
         } catch (_) {
+          if (!_isCurrentStoreOperation(operation)) return;
           state = state.copyWith(
             matchedCustomer: () => null,
             isCustomerLookupInProgress: false,
@@ -229,6 +250,7 @@ class CheckoutController extends Notifier<CheckoutState> {
   Future<void> submit() async {
     final bill = state.bill;
     if (bill == null) return;
+    final operation = _captureStoreOperation();
 
     final CheckoutRequest request;
     final String payloadKey;
@@ -301,6 +323,7 @@ class CheckoutController extends Notifier<CheckoutState> {
         request: request,
         idempotencyKey: key,
       );
+      if (!_isCurrentStoreOperation(operation)) return;
 
       _mutationKeys.remove(payloadKey);
       _lastPayloadKey = null;
@@ -319,6 +342,7 @@ class CheckoutController extends Notifier<CheckoutState> {
         errorMessage: () => null,
       );
     } on VersionConflictException {
+      if (!_isCurrentStoreOperation(operation)) return;
       _mutationKeys.remove(payloadKey);
       _lastPayloadKey = null;
       state = state.copyWith(
@@ -326,6 +350,7 @@ class CheckoutController extends Notifier<CheckoutState> {
         errorMessage: () => 'Bill changed. Review the new total.',
       );
     } on InsufficientStockException catch (e) {
+      if (!_isCurrentStoreOperation(operation)) return;
       _mutationKeys.remove(payloadKey);
       _lastPayloadKey = null;
       state = state.copyWith(
@@ -333,11 +358,13 @@ class CheckoutController extends Notifier<CheckoutState> {
         errorMessage: () => e.message,
       );
     } on NetworkUnavailableException catch (e) {
+      if (!_isCurrentStoreOperation(operation)) return;
       state = state.copyWith(
         status: CheckoutStatus.recoverableFailure,
         errorMessage: () => e.message,
       );
     } on AppException catch (e) {
+      if (!_isCurrentStoreOperation(operation)) return;
       _mutationKeys.remove(payloadKey);
       _lastPayloadKey = null;
       state = state.copyWith(
@@ -345,6 +372,7 @@ class CheckoutController extends Notifier<CheckoutState> {
         errorMessage: () => e.message,
       );
     } catch (e) {
+      if (!_isCurrentStoreOperation(operation)) return;
       _mutationKeys.remove(payloadKey);
       _lastPayloadKey = null;
       state = state.copyWith(
@@ -360,6 +388,7 @@ class CheckoutController extends Notifier<CheckoutState> {
 
     final bill = state.bill;
     if (bill == null) return;
+    final operation = _captureStoreOperation();
 
     final key = _mutationKeys[payloadKey] ?? _uuid.v4();
     _mutationKeys[payloadKey] = key;
@@ -392,6 +421,7 @@ class CheckoutController extends Notifier<CheckoutState> {
         request: request,
         idempotencyKey: key,
       );
+      if (!_isCurrentStoreOperation(operation)) return;
 
       _mutationKeys.remove(payloadKey);
       _lastPayloadKey = null;
@@ -410,6 +440,7 @@ class CheckoutController extends Notifier<CheckoutState> {
         errorMessage: () => null,
       );
     } on VersionConflictException {
+      if (!_isCurrentStoreOperation(operation)) return;
       _mutationKeys.remove(payloadKey);
       _lastPayloadKey = null;
       state = state.copyWith(
@@ -417,6 +448,7 @@ class CheckoutController extends Notifier<CheckoutState> {
         errorMessage: () => 'Bill changed. Review the new total.',
       );
     } on InsufficientStockException catch (e) {
+      if (!_isCurrentStoreOperation(operation)) return;
       _mutationKeys.remove(payloadKey);
       _lastPayloadKey = null;
       state = state.copyWith(
@@ -424,11 +456,13 @@ class CheckoutController extends Notifier<CheckoutState> {
         errorMessage: () => e.message,
       );
     } on NetworkUnavailableException catch (e) {
+      if (!_isCurrentStoreOperation(operation)) return;
       state = state.copyWith(
         status: CheckoutStatus.recoverableFailure,
         errorMessage: () => e.message,
       );
     } on AppException catch (e) {
+      if (!_isCurrentStoreOperation(operation)) return;
       _mutationKeys.remove(payloadKey);
       _lastPayloadKey = null;
       state = state.copyWith(
@@ -436,6 +470,7 @@ class CheckoutController extends Notifier<CheckoutState> {
         errorMessage: () => e.message,
       );
     } catch (e) {
+      if (!_isCurrentStoreOperation(operation)) return;
       _mutationKeys.remove(payloadKey);
       _lastPayloadKey = null;
       state = state.copyWith(

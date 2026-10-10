@@ -18,12 +18,18 @@ const checkoutCloseKey = ValueKey('checkout-close');
 const checkoutBackKey = ValueKey('checkout-back');
 const checkoutRetryKey = ValueKey('checkout-retry');
 
-Future<void> showCheckoutSheet({required BuildContext context}) {
+Future<void> showCheckoutSheet({
+  required BuildContext context,
+  ValueChanged<BuildContext>? onRouteBuilt,
+}) {
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
-    builder: (_) => const CheckoutSheet(),
+    builder: (routeContext) {
+      onRouteBuilt?.call(routeContext);
+      return const CheckoutSheet();
+    },
   );
 }
 

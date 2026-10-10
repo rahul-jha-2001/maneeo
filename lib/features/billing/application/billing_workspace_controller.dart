@@ -32,6 +32,7 @@ class BillingWorkspaceController extends Notifier<BillingWorkspaceState> {
   final ProductRepository? _injectedProductRepository;
   final Uuid _uuid;
   final Map<String, String> _mutationKeys = {};
+  int _storeEpoch = 0;
 
   BillingRepository get _billingRepo =>
       _injectedBillingRepository ?? ref.read(billingRepositoryProvider);
@@ -41,13 +42,34 @@ class BillingWorkspaceController extends Notifier<BillingWorkspaceState> {
 
   @override
   BillingWorkspaceState build() {
-    return const BillingWorkspaceState(isLoading: true);
+    final storeId = ref.watch(selectedStoreIdProvider);
+    _storeEpoch++;
+    _mutationKeys.clear();
+    return BillingWorkspaceState(isLoading: true, storeId: storeId);
+  }
+
+  ({int epoch, String? storeId}) _captureStoreOperation() =>
+      (epoch: _storeEpoch, storeId: ref.read(selectedStoreIdProvider));
+
+  bool _isCurrentStoreOperation(({int epoch, String? storeId}) operation) {
+    return operation.epoch == _storeEpoch &&
+        operation.storeId == ref.read(selectedStoreIdProvider);
   }
 
   Future<void> loadInitial() async {
-    state = state.copyWith(isLoading: true, errorMessage: () => null);
+    final operation = _captureStoreOperation();
+    final storeId = operation.storeId;
+    state = state.copyWith(
+      isLoading: true,
+      errorMessage: () => null,
+      storeId: () => storeId,
+    );
     try {
       final page = await _billingRepo.listDrafts(limit: 50);
+
+      // Guard: discard if the store changed while we were loading
+      if (!_isCurrentStoreOperation(operation)) return;
+
       List<Bill> drafts = List.of(page.items);
       String? activeId = state.activeBillId;
 
@@ -66,8 +88,12 @@ class BillingWorkspaceController extends Notifier<BillingWorkspaceState> {
         nextCursor: () => page.nextCursor,
         isLoading: false,
         scannerStatus: ScannerStatus.ready,
+        storeId: () => storeId,
       );
     } catch (e) {
+      // Guard: discard if the store changed while we were loading
+      if (!_isCurrentStoreOperation(operation)) return;
+
       state = state.copyWith(
         isLoading: false,
         errorMessage: () => e.toString(),
@@ -77,12 +103,12 @@ class BillingWorkspaceController extends Notifier<BillingWorkspaceState> {
 
   Future<void> loadMoreDrafts() async {
     if (state.isLoadingMore || state.nextCursor == null) return;
+    final operation = _captureStoreOperation();
+    final cursor = state.nextCursor;
     state = state.copyWith(isLoadingMore: true);
     try {
-      final page = await _billingRepo.listDrafts(
-        limit: 50,
-        cursor: state.nextCursor,
-      );
+      final page = await _billingRepo.listDrafts(limit: 50, cursor: cursor);
+      if (!_isCurrentStoreOperation(operation)) return;
       final existingIds = state.drafts.map((b) => b.id).toSet();
       final newItems = page.items.where((b) => !existingIds.contains(b.id));
 
@@ -92,18 +118,26 @@ class BillingWorkspaceController extends Notifier<BillingWorkspaceState> {
         isLoadingMore: false,
       );
     } catch (_) {
+      if (!_isCurrentStoreOperation(operation)) return;
       state = state.copyWith(isLoadingMore: false);
     }
   }
 
   Future<void> refresh() async {
+    final operation = _captureStoreOperation();
     state = state.copyWith(isRefreshing: true);
     try {
       final page = await _billingRepo.listDrafts(limit: 50);
+
+      // Guard: discard if the store changed while we were refreshing
+      if (!_isCurrentStoreOperation(operation)) return;
+
       final currentActiveId = state.activeBillId;
       var activeId = currentActiveId;
 
-      if (page.items.isNotEmpty && !page.items.any((b) => b.id == activeId)) {
+      if (page.items.isEmpty) {
+        activeId = null;
+      } else if (!page.items.any((b) => b.id == activeId)) {
         activeId = page.items.first.id;
       }
 
@@ -114,6 +148,9 @@ class BillingWorkspaceController extends Notifier<BillingWorkspaceState> {
         isRefreshing: false,
       );
     } catch (_) {
+      // Guard: discard if the store changed while we were refreshing
+      if (!_isCurrentStoreOperation(operation)) return;
+
       state = state.copyWith(isRefreshing: false);
     }
   }
@@ -140,11 +177,13 @@ class BillingWorkspaceController extends Notifier<BillingWorkspaceState> {
       return emptyDraft;
     }
 
+    final operation = _captureStoreOperation();
     state = state.copyWith(mutationInFlight: true);
     try {
       final newDraft = await _billingRepo.createDraft(
         idempotencyKey: _uuid.v4(),
       );
+      if (!_isCurrentStoreOperation(operation)) return newDraft;
       final updatedDrafts = [newDraft, ...state.drafts];
       state = state.copyWith(
         drafts: updatedDrafts,
@@ -158,14 +197,13 @@ class BillingWorkspaceController extends Notifier<BillingWorkspaceState> {
       );
       return newDraft;
     } catch (e) {
+      if (!_isCurrentStoreOperation(operation)) rethrow;
       state = state.copyWith(
         mutationInFlight: false,
         errorMessage: () =>
             'Could not start bill: ${e is AppException ? e.message : e.toString()}',
       );
       rethrow;
-    } finally {
-      state = state.copyWith(mutationInFlight: false);
     }
   }
 
@@ -179,6 +217,7 @@ class BillingWorkspaceController extends Notifier<BillingWorkspaceState> {
       return const ScanResolutionDiscarded();
     }
 
+    final operation = _captureStoreOperation();
     final session = ScanSession(
       id: _uuid.v4(),
       billId: activeBill.id,
@@ -186,6 +225,7 @@ class BillingWorkspaceController extends Notifier<BillingWorkspaceState> {
       barcode: rawBarcode,
       detectedAt: DateTime.now().toUtc(),
       generation: state.generation,
+      storeId: operation.storeId,
     );
 
     state = state.copyWith(
@@ -197,7 +237,8 @@ class BillingWorkspaceController extends Notifier<BillingWorkspaceState> {
     try {
       product = await _productRepo.findByBarcode(rawBarcode);
     } catch (e) {
-      if (session.generation != state.generation ||
+      if (!_isCurrentStoreOperation(operation) ||
+          session.generation != state.generation ||
           session.billId != state.activeBillId) {
         return const ScanResolutionDiscarded();
       }
@@ -209,7 +250,8 @@ class BillingWorkspaceController extends Notifier<BillingWorkspaceState> {
       return ScanResolutionRejected(e.toString());
     }
 
-    if (session.generation != state.generation ||
+    if (!_isCurrentStoreOperation(operation) ||
+        session.generation != state.generation ||
         session.billId != state.activeBillId) {
       return const ScanResolutionDiscarded();
     }
@@ -245,6 +287,9 @@ class BillingWorkspaceController extends Notifier<BillingWorkspaceState> {
         billVersion: session.billVersion,
         idempotencyKey: key,
       );
+      if (!_isCurrentStoreOperation(operation)) {
+        return const ScanResolutionDiscarded();
+      }
       _mutationKeys.remove(payloadKey);
 
       _updateDraftInList(updatedBill);
@@ -260,6 +305,9 @@ class BillingWorkspaceController extends Notifier<BillingWorkspaceState> {
       );
       return ScanResolutionSuccess(product, updatedBill);
     } on VersionConflictException {
+      if (!_isCurrentStoreOperation(operation)) {
+        return const ScanResolutionDiscarded();
+      }
       _mutationKeys.remove(payloadKey);
       await refresh();
       state = state.copyWith(
@@ -268,6 +316,9 @@ class BillingWorkspaceController extends Notifier<BillingWorkspaceState> {
       );
       return const ScanResolutionDiscarded();
     } on NetworkUnavailableException catch (e) {
+      if (!_isCurrentStoreOperation(operation)) {
+        return const ScanResolutionDiscarded();
+      }
       state = state.copyWith(
         scannerStatus: ScannerStatus.ready,
         currentSession: () => null,
@@ -275,6 +326,9 @@ class BillingWorkspaceController extends Notifier<BillingWorkspaceState> {
       );
       return ScanResolutionRejected(e.message);
     } catch (e) {
+      if (!_isCurrentStoreOperation(operation)) {
+        return const ScanResolutionDiscarded();
+      }
       _mutationKeys.remove(payloadKey);
       state = state.copyWith(
         scannerStatus: ScannerStatus.ready,
@@ -291,6 +345,8 @@ class BillingWorkspaceController extends Notifier<BillingWorkspaceState> {
     required SellingOption sellingOption,
     required int baseQuantity,
   }) async {
+    if (session.storeId != null && session.storeId != state.storeId) return;
+    final operation = _captureStoreOperation();
     final payloadKey =
         'add-${session.billId}-${product.id}-${sellingOption.id}-$baseQuantity';
     final key = _mutationKeys[payloadKey] ?? _uuid.v4();
@@ -308,6 +364,7 @@ class BillingWorkspaceController extends Notifier<BillingWorkspaceState> {
         billVersion: session.billVersion,
         idempotencyKey: key,
       );
+      if (!_isCurrentStoreOperation(operation)) return;
       _mutationKeys.remove(payloadKey);
 
       _updateDraftInList(updatedBill);
@@ -321,6 +378,7 @@ class BillingWorkspaceController extends Notifier<BillingWorkspaceState> {
         lastAddedProductName: () => product.name,
       );
     } on VersionConflictException {
+      if (!_isCurrentStoreOperation(operation)) return;
       _mutationKeys.remove(payloadKey);
       await refresh();
       state = state.copyWith(
@@ -329,11 +387,13 @@ class BillingWorkspaceController extends Notifier<BillingWorkspaceState> {
         currentSession: () => null,
       );
     } on NetworkUnavailableException catch (e) {
+      if (!_isCurrentStoreOperation(operation)) return;
       state = state.copyWith(
         mutationInFlight: false,
         errorMessage: () => e.message,
       );
     } catch (e) {
+      if (!_isCurrentStoreOperation(operation)) return;
       _mutationKeys.remove(payloadKey);
       state = state.copyWith(
         mutationInFlight: false,
@@ -349,6 +409,7 @@ class BillingWorkspaceController extends Notifier<BillingWorkspaceState> {
   ) async {
     final active = state.activeBill;
     if (active == null) return;
+    final operation = _captureStoreOperation();
 
     final payloadKey = 'set-$lineId-$baseQuantity';
     final key = _mutationKeys[payloadKey] ?? _uuid.v4();
@@ -363,10 +424,12 @@ class BillingWorkspaceController extends Notifier<BillingWorkspaceState> {
         baseQuantity: baseQuantity,
         idempotencyKey: key,
       );
+      if (!_isCurrentStoreOperation(operation)) return;
       _mutationKeys.remove(payloadKey);
       _updateDraftInList(updated);
       state = state.copyWith(mutationInFlight: false);
     } on VersionConflictException {
+      if (!_isCurrentStoreOperation(operation)) return;
       _mutationKeys.remove(payloadKey);
       await refresh();
       state = state.copyWith(
@@ -374,11 +437,13 @@ class BillingWorkspaceController extends Notifier<BillingWorkspaceState> {
         errorMessage: () => 'Bill was modified elsewhere. Reloaded latest.',
       );
     } on NetworkUnavailableException catch (e) {
+      if (!_isCurrentStoreOperation(operation)) return;
       state = state.copyWith(
         mutationInFlight: false,
         errorMessage: () => e.message,
       );
     } catch (e) {
+      if (!_isCurrentStoreOperation(operation)) return;
       _mutationKeys.remove(payloadKey);
       state = state.copyWith(
         mutationInFlight: false,
@@ -391,6 +456,7 @@ class BillingWorkspaceController extends Notifier<BillingWorkspaceState> {
   Future<void> removeActiveBillLine(String lineId) async {
     final active = state.activeBill;
     if (active == null) return;
+    final operation = _captureStoreOperation();
 
     final payloadKey = 'del-$lineId';
     final key = _mutationKeys[payloadKey] ?? _uuid.v4();
@@ -404,19 +470,23 @@ class BillingWorkspaceController extends Notifier<BillingWorkspaceState> {
         lineId: lineId,
         idempotencyKey: key,
       );
+      if (!_isCurrentStoreOperation(operation)) return;
       _mutationKeys.remove(payloadKey);
       _updateDraftInList(updated);
       state = state.copyWith(mutationInFlight: false);
     } on VersionConflictException {
+      if (!_isCurrentStoreOperation(operation)) return;
       _mutationKeys.remove(payloadKey);
       await refresh();
       state = state.copyWith(mutationInFlight: false);
     } on NetworkUnavailableException catch (e) {
+      if (!_isCurrentStoreOperation(operation)) return;
       state = state.copyWith(
         mutationInFlight: false,
         errorMessage: () => e.message,
       );
     } catch (e) {
+      if (!_isCurrentStoreOperation(operation)) return;
       _mutationKeys.remove(payloadKey);
       state = state.copyWith(
         mutationInFlight: false,
@@ -429,6 +499,7 @@ class BillingWorkspaceController extends Notifier<BillingWorkspaceState> {
   Future<void> renameActiveBill(String? name) async {
     final active = state.activeBill;
     if (active == null) return;
+    final operation = _captureStoreOperation();
 
     state = state.copyWith(mutationInFlight: true);
     try {
@@ -438,12 +509,15 @@ class BillingWorkspaceController extends Notifier<BillingWorkspaceState> {
         displayName: name,
         idempotencyKey: _uuid.v4(),
       );
+      if (!_isCurrentStoreOperation(operation)) return;
       _updateDraftInList(updated);
       state = state.copyWith(mutationInFlight: false);
     } on VersionConflictException {
+      if (!_isCurrentStoreOperation(operation)) return;
       await refresh();
       state = state.copyWith(mutationInFlight: false);
     } catch (e) {
+      if (!_isCurrentStoreOperation(operation)) return;
       state = state.copyWith(
         mutationInFlight: false,
         errorMessage: () => e.toString(),
@@ -455,6 +529,7 @@ class BillingWorkspaceController extends Notifier<BillingWorkspaceState> {
   Future<void> cancelActiveBill() async {
     final active = state.activeBill;
     if (active == null) return;
+    final operation = _captureStoreOperation();
 
     state = state.copyWith(mutationInFlight: true);
     try {
@@ -463,6 +538,7 @@ class BillingWorkspaceController extends Notifier<BillingWorkspaceState> {
         billVersion: active.version,
         idempotencyKey: _uuid.v4(),
       );
+      if (!_isCurrentStoreOperation(operation)) return;
 
       final remaining = state.drafts.where((b) => b.id != active.id).toList();
       String? nextActiveId;
@@ -481,9 +557,11 @@ class BillingWorkspaceController extends Notifier<BillingWorkspaceState> {
         await createOrReuseEmptyDraft();
       }
     } on VersionConflictException {
+      if (!_isCurrentStoreOperation(operation)) return;
       await refresh();
       state = state.copyWith(mutationInFlight: false);
     } catch (e) {
+      if (!_isCurrentStoreOperation(operation)) return;
       state = state.copyWith(
         mutationInFlight: false,
         errorMessage: () => e.toString(),
@@ -497,6 +575,7 @@ class BillingWorkspaceController extends Notifier<BillingWorkspaceState> {
     if (active == null) {
       throw const ValidationException('No active bill to checkout');
     }
+    final operation = _captureStoreOperation();
 
     state = state.copyWith(mutationInFlight: true);
     try {
@@ -506,6 +585,7 @@ class BillingWorkspaceController extends Notifier<BillingWorkspaceState> {
         request: request,
         idempotencyKey: _uuid.v4(),
       );
+      if (!_isCurrentStoreOperation(operation)) return completed;
 
       final remaining = state.drafts.where((b) => b.id != active.id).toList();
       String? nextActiveId = remaining.firstOrNull?.id;
@@ -523,6 +603,7 @@ class BillingWorkspaceController extends Notifier<BillingWorkspaceState> {
 
       return completed;
     } catch (e) {
+      if (!_isCurrentStoreOperation(operation)) rethrow;
       state = state.copyWith(
         mutationInFlight: false,
         errorMessage: () => e.toString(),
@@ -532,6 +613,7 @@ class BillingWorkspaceController extends Notifier<BillingWorkspaceState> {
   }
 
   void handleBillCheckedOut(String billId) {
+    if (!state.drafts.any((bill) => bill.id == billId)) return;
     final remaining = state.drafts.where((b) => b.id != billId).toList();
     String? nextActiveId = remaining.firstOrNull?.id;
     state = state.copyWith(

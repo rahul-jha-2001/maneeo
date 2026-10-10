@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:unknown/core/models/quantity.dart';
+import 'package:unknown/core/providers/repository_providers.dart';
 import 'package:unknown/features/billing/application/billing_workspace_controller.dart';
 import 'package:unknown/features/billing/application/billing_workspace_state.dart';
 import 'package:unknown/features/billing/data/billing_repository.dart';
@@ -46,6 +47,94 @@ void main() {
     expect(controller.state.drafts, [b2, b1]);
     expect(controller.state.activeBillId, 'bill-2');
     expect(controller.state.scannerStatus, ScannerStatus.ready);
+  });
+
+  test(
+    'refresh preserves the active bill when present and falls back safely',
+    () async {
+      final b1 = _createBill(id: 'bill-1', number: 1);
+      final b2 = _createBill(id: 'bill-2', number: 2);
+      fakeBillingRepo.drafts = [b1, b2];
+      await controller.loadInitial();
+      await controller.activateBill(b2.id);
+
+      fakeBillingRepo.drafts = [b2, b1];
+      await controller.refresh();
+      expect(controller.state.activeBillId, b2.id);
+
+      fakeBillingRepo.drafts = [b1];
+      await controller.refresh();
+      expect(controller.state.activeBillId, b1.id);
+
+      fakeBillingRepo.drafts = [];
+      await controller.refresh();
+      expect(controller.state.activeBillId, isNull);
+    },
+  );
+
+  test(
+    'store switch discards a delayed load from the previous store',
+    () async {
+      container.read(selectedStoreIdProvider.notifier).setStoreId('store-a');
+
+      final oldStoreLoad = Completer<BillPage>();
+      fakeBillingRepo.customList = (_, _) => oldStoreLoad.future;
+      final pendingLoad = controller.loadInitial();
+      await Future<void>.delayed(Duration.zero);
+
+      container.read(selectedStoreIdProvider.notifier).setStoreId('store-b');
+      fakeBillingRepo.customList = null;
+      final storeBBill = _createBill(id: 'store-b-bill', number: 2);
+      fakeBillingRepo.drafts = [storeBBill];
+      final storeBController = container.read(
+        billingWorkspaceControllerProvider.notifier,
+      );
+      await storeBController.loadInitial();
+
+      oldStoreLoad.complete(
+        BillPage(items: [_createBill(id: 'store-a-bill', number: 1)]),
+      );
+      await pendingLoad;
+
+      final currentState = container.read(billingWorkspaceControllerProvider);
+      expect(currentState.storeId, 'store-b');
+      expect(currentState.drafts, [storeBBill]);
+    },
+  );
+
+  test('store switch discards a delayed draft creation result', () async {
+    container.read(selectedStoreIdProvider.notifier).setStoreId('store-a');
+    fakeBillingRepo.drafts = [
+      _createBill(
+        id: 'store-a-full',
+        number: 1,
+        lines: [_createLine(billId: 'store-a-full')],
+      ),
+    ];
+    await controller.loadInitial();
+
+    final oldStoreCreate = Completer<Bill>();
+    fakeBillingRepo.customCreate = (_) => oldStoreCreate.future;
+    final pendingCreate = controller.createOrReuseEmptyDraft();
+    await Future<void>.delayed(Duration.zero);
+
+    container.read(selectedStoreIdProvider.notifier).setStoreId('store-b');
+    fakeBillingRepo.customList = null;
+    final storeBBill = _createBill(id: 'store-b-bill', number: 2);
+    fakeBillingRepo.drafts = [storeBBill];
+    final storeBController = container.read(
+      billingWorkspaceControllerProvider.notifier,
+    );
+    await storeBController.loadInitial();
+
+    final createdForStoreA = _createBill(id: 'store-a-created', number: 3);
+    oldStoreCreate.complete(createdForStoreA);
+    expect(await pendingCreate, createdForStoreA);
+
+    final currentState = container.read(billingWorkspaceControllerProvider);
+    expect(currentState.storeId, 'store-b');
+    expect(currentState.drafts, [storeBBill]);
+    expect(currentState.activeBillId, storeBBill.id);
   });
 
   test(
@@ -258,6 +347,23 @@ Product _createPieceProduct({
   );
 }
 
+BillLine _createLine({required String billId}) {
+  return BillLine(
+    id: 'line-$billId',
+    billId: billId,
+    productId: 'p-1',
+    productName: 'Soap',
+    sellingOptionId: 'opt-1',
+    sellingOptionLabel: 'piece',
+    baseUnitsPerInputUnit: 1,
+    baseQuantity: 1,
+    unitPricePaise: 1000,
+    pricedBaseQuantity: 1,
+    lineTotalPaise: 1000,
+    createdAt: DateTime.utc(2026, 10, 1),
+  );
+}
+
 class _FakeProductRepository implements ProductRepository {
   final Map<String, Product> products = {};
   Future<Product?> Function(String barcode)? customLookup;
@@ -282,15 +388,19 @@ class _FakeBillingRepository implements BillingRepository {
     String idempotencyKey,
   )?
   customAdd;
+  Future<BillPage> Function(int limit, String? cursor)? customList;
+  Future<Bill> Function(String idempotencyKey)? customCreate;
 
   @override
   Future<BillPage> listDrafts({int limit = 50, String? cursor}) async {
+    if (customList != null) return customList!(limit, cursor);
     return BillPage(items: drafts);
   }
 
   @override
   Future<Bill> createDraft({required String idempotencyKey}) async {
     createCalls++;
+    if (customCreate != null) return customCreate!(idempotencyKey);
     final newBill = _createBill(
       id: 'created-$createCalls',
       number: 100 + createCalls,

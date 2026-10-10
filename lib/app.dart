@@ -143,11 +143,20 @@ class _HomePageState extends State<_HomePage> {
 
     if (store.can('billing.read')) {
       destinations.add(
-        const _AppDestination(
+        _AppDestination(
           title: 'Billing',
           icon: Icons.receipt_long_outlined,
           selectedIcon: Icons.receipt_long,
-          page: BillingPage(),
+          page: BillingPage(
+            onNavigateWorkspace: (target) {
+              final idx = destinations.indexWhere((d) => d.title == target);
+              if (idx != -1) {
+                setState(() {
+                  _selectedIndex = idx;
+                });
+              }
+            },
+          ),
         ),
       );
     }

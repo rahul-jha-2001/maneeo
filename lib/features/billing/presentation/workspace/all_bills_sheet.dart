@@ -9,7 +9,7 @@ class AllBillsSheet extends StatelessWidget {
     required this.drafts,
     required this.activeBillId,
     required this.onSelectBill,
-    required this.onNewBill,
+    this.onNewBill,
     this.nextCursor,
     this.onLoadMore,
     this.isLoadingMore = false,
@@ -19,7 +19,7 @@ class AllBillsSheet extends StatelessWidget {
   final List<Bill> drafts;
   final String? activeBillId;
   final ValueChanged<String> onSelectBill;
-  final VoidCallback onNewBill;
+  final VoidCallback? onNewBill;
   final String? nextCursor;
   final VoidCallback? onLoadMore;
   final bool isLoadingMore;
@@ -147,18 +147,20 @@ class AllBillsSheet extends StatelessWidget {
               ),
             ),
           ),
-          const Divider(height: 24),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20),
-            child: FilledButton.icon(
-              onPressed: () {
-                Navigator.of(context).pop();
-                onNewBill();
-              },
-              icon: const Icon(Icons.add),
-              label: const Text('Create New Bill'),
+          if (onNewBill != null) ...[
+            const Divider(height: 24),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              child: FilledButton.icon(
+                onPressed: () {
+                  Navigator.of(context).pop();
+                  onNewBill!();
+                },
+                icon: const Icon(Icons.add),
+                label: const Text('Create New Bill'),
+              ),
             ),
-          ),
+          ],
         ],
       ),
     );

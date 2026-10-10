@@ -30,6 +30,7 @@ final class ScanSession {
     required this.barcode,
     required this.detectedAt,
     required this.generation,
+    this.storeId,
   });
 
   final String id;
@@ -38,6 +39,7 @@ final class ScanSession {
   final String barcode;
   final DateTime detectedAt;
   final int generation;
+  final String? storeId;
 }
 
 sealed class ScanResolution {
@@ -76,6 +78,7 @@ final class BillingWorkspaceState {
     this.drafts = const [],
     this.nextCursor,
     this.activeBillId,
+    this.storeId,
     this.isLoading = false,
     this.isRefreshing = false,
     this.isLoadingMore = false,
@@ -94,6 +97,7 @@ final class BillingWorkspaceState {
   final List<Bill> drafts;
   final String? nextCursor;
   final String? activeBillId;
+  final String? storeId;
   final bool isLoading;
   final bool isRefreshing;
   final bool isLoadingMore;
@@ -126,6 +130,7 @@ final class BillingWorkspaceState {
     List<Bill>? drafts,
     String? Function()? nextCursor,
     String? Function()? activeBillId,
+    String? Function()? storeId,
     bool? isLoading,
     bool? isRefreshing,
     bool? isLoadingMore,
@@ -144,6 +149,7 @@ final class BillingWorkspaceState {
       drafts: drafts ?? this.drafts,
       nextCursor: nextCursor != null ? nextCursor() : this.nextCursor,
       activeBillId: activeBillId != null ? activeBillId() : this.activeBillId,
+      storeId: storeId != null ? storeId() : this.storeId,
       isLoading: isLoading ?? this.isLoading,
       isRefreshing: isRefreshing ?? this.isRefreshing,
       isLoadingMore: isLoadingMore ?? this.isLoadingMore,

@@ -9,14 +9,14 @@ class BillingActionBar extends StatelessWidget {
   const BillingActionBar({
     required this.bill,
     required this.canCheckout,
-    required this.onSearchItem,
+    this.onSearchItem,
     required this.onPay,
     super.key,
   });
 
   final Bill? bill;
   final bool canCheckout;
-  final VoidCallback onSearchItem;
+  final VoidCallback? onSearchItem;
   final VoidCallback onPay;
 
   @override

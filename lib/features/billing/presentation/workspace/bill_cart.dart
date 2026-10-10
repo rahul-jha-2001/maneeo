@@ -14,6 +14,7 @@ class BillCart extends StatelessWidget {
     required this.onDeleteLine,
     this.highlightedLineId,
     this.isBusy = false,
+    this.canEdit = true,
     super.key,
   });
 
@@ -24,6 +25,7 @@ class BillCart extends StatelessWidget {
   final ValueChanged<BillLine> onDeleteLine;
   final String? highlightedLineId;
   final bool isBusy;
+  final bool canEdit;
 
   @override
   Widget build(BuildContext context) {
@@ -136,11 +138,15 @@ class BillCart extends StatelessWidget {
                       key: ValueKey('decrement-line-${line.id}'),
                       icon: const Icon(Icons.remove, size: 18),
                       visualDensity: VisualDensity.compact,
-                      onPressed: isBusy ? null : () => onDecrementLine(line),
+                      onPressed: (isBusy || !canEdit)
+                          ? null
+                          : () => onDecrementLine(line),
                     ),
                     InkWell(
                       key: ValueKey('edit-quantity-line-${line.id}'),
-                      onTap: isBusy ? null : () => onEditQuantity(line),
+                      onTap: (isBusy || !canEdit)
+                          ? null
+                          : () => onEditQuantity(line),
                       borderRadius: BorderRadius.circular(4),
                       child: Padding(
                         padding: const EdgeInsets.symmetric(
@@ -159,7 +165,9 @@ class BillCart extends StatelessWidget {
                       key: ValueKey('increment-line-${line.id}'),
                       icon: const Icon(Icons.add, size: 18),
                       visualDensity: VisualDensity.compact,
-                      onPressed: isBusy ? null : () => onIncrementLine(line),
+                      onPressed: (isBusy || !canEdit)
+                          ? null
+                          : () => onIncrementLine(line),
                     ),
                   ],
                 ),
@@ -179,7 +187,9 @@ class BillCart extends StatelessWidget {
                 key: ValueKey('remove-line-${line.id}'),
                 icon: const Icon(Icons.close, size: 18),
                 visualDensity: VisualDensity.compact,
-                onPressed: isBusy ? null : () => onDeleteLine(line),
+                onPressed: (isBusy || !canEdit)
+                    ? null
+                    : () => onDeleteLine(line),
               ),
             ],
           ),

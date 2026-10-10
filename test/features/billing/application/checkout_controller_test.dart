@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:unknown/core/errors/app_exception.dart';
+import 'package:unknown/core/providers/repository_providers.dart';
 import 'package:unknown/features/billing/application/checkout_controller.dart';
 import 'package:unknown/features/billing/application/checkout_state.dart';
 import 'package:unknown/features/billing/data/billing_repository.dart';
@@ -77,6 +80,73 @@ void main() {
       expect(billingRepo.checkoutCalls, isEmpty);
     },
   );
+
+  test('store switch discards a delayed payment profile response', () async {
+    container.read(selectedStoreIdProvider.notifier).setStoreId('store-a');
+    final profileCompleter = Completer<StorePaymentProfile>();
+    profileRepo.customGet = () => profileCompleter.future;
+
+    final pendingOpen = controller.open(testBill);
+    await Future<void>.delayed(Duration.zero);
+    container.read(selectedStoreIdProvider.notifier).setStoreId('store-b');
+
+    profileCompleter.complete(
+      const StorePaymentProfile(
+        version: 1,
+        upiVpa: 'old-store@upi',
+        upiPayeeName: 'Old Store',
+      ),
+    );
+    await pendingOpen;
+
+    expect(controller.state.status, CheckoutStatus.closed);
+    expect(controller.state.paymentProfile, isNull);
+  });
+
+  test('store switch discards a delayed customer lookup response', () async {
+    container.read(selectedStoreIdProvider.notifier).setStoreId('store-a');
+    await controller.open(testBill);
+    controller.selectCredit();
+
+    final lookupCompleter = Completer<Customer?>();
+    customerRepo.customLookup = (_) => lookupCompleter.future;
+    await controller.updateCreditPhone('9876543210');
+    await Future<void>.delayed(const Duration(milliseconds: 350));
+
+    container.read(selectedStoreIdProvider.notifier).setStoreId('store-b');
+    lookupCompleter.complete(
+      const Customer(
+        id: 'old-customer',
+        phoneNumber: '+919876543210',
+        displayName: 'Old Store Customer',
+      ),
+    );
+    await Future<void>.delayed(Duration.zero);
+
+    expect(controller.state.status, CheckoutStatus.closed);
+    expect(controller.state.matchedCustomer, isNull);
+    expect(controller.state.creditName, isEmpty);
+  });
+
+  test('store switch discards a delayed checkout completion', () async {
+    container.read(selectedStoreIdProvider.notifier).setStoreId('store-a');
+    await controller.open(testBill);
+    controller.selectCash();
+
+    final checkoutCompleter = Completer<Bill>();
+    billingRepo.customCheckout = () => checkoutCompleter.future;
+    final pendingSubmit = controller.submit();
+    await Future<void>.delayed(Duration.zero);
+
+    container.read(selectedStoreIdProvider.notifier).setStoreId('store-b');
+    checkoutCompleter.complete(
+      testBill.copyWith(status: BillStatus.completed, version: 2),
+    );
+    await pendingSubmit;
+
+    expect(controller.state.status, CheckoutStatus.closed);
+    expect(controller.state.completedBill, isNull);
+  });
 
   test(
     'cash editing pre-fills total and computes change due correctly',
@@ -232,6 +302,7 @@ class _MockBillingRepo implements BillingRepository {
   bool throwNetworkError = false;
   bool throwVersionConflict = false;
   bool throwInsufficientStock = false;
+  Future<Bill> Function()? customCheckout;
 
   @override
   Future<Bill> checkout({
@@ -247,6 +318,8 @@ class _MockBillingRepo implements BillingRepository {
       key: idempotencyKey,
     ));
     checkoutKeys.add(idempotencyKey);
+
+    if (customCheckout != null) return customCheckout!();
 
     if (throwNetworkError) {
       throw const NetworkUnavailableException('Connection timed out');
@@ -275,9 +348,13 @@ class _MockBillingRepo implements BillingRepository {
 
 class _MockCustomerRepo implements CustomerRepository {
   Customer? customer;
+  Future<Customer?> Function(String phone)? customLookup;
 
   @override
-  Future<Customer?> lookupByPhone(String e164Phone) async => customer;
+  Future<Customer?> lookupByPhone(String e164Phone) async {
+    if (customLookup != null) return customLookup!(e164Phone);
+    return customer;
+  }
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -285,10 +362,13 @@ class _MockCustomerRepo implements CustomerRepository {
 
 class _MockPaymentProfileRepo implements PaymentProfileRepository {
   StorePaymentProfile? profile;
+  Future<StorePaymentProfile> Function()? customGet;
 
   @override
-  Future<StorePaymentProfile> getProfile() async =>
-      profile ?? const StorePaymentProfile(version: 0);
+  Future<StorePaymentProfile> getProfile() async {
+    if (customGet != null) return customGet!();
+    return profile ?? const StorePaymentProfile(version: 0);
+  }
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);

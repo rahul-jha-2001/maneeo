@@ -3,6 +3,7 @@ import 'package:unknown/features/auth/domain/auth_models.dart';
 import 'package:unknown/features/billing/domain/bill.dart';
 
 const billingOverflowMenuKey = ValueKey('billing-overflow-menu');
+const cancelBillButtonKey = ValueKey('cancel-bill');
 
 class BillingHeader extends StatelessWidget {
   const BillingHeader({
@@ -147,34 +148,38 @@ class BillingHeader extends StatelessWidget {
               },
               itemBuilder: (context) => [
                 if (activeBill != null) ...[
-                  const PopupMenuItem(
-                    value: 'rename',
-                    child: Row(
-                      children: [
-                        Icon(Icons.edit_outlined, size: 20),
-                        SizedBox(width: 12),
-                        Text('Rename Bill'),
-                      ],
+                  if (selectedStore.can('billing.write'))
+                    const PopupMenuItem(
+                      value: 'rename',
+                      child: Row(
+                        children: [
+                          Icon(Icons.edit_outlined, size: 20),
+                          SizedBox(width: 12),
+                          Text('Rename Bill'),
+                        ],
+                      ),
                     ),
-                  ),
-                  const PopupMenuItem(
-                    value: 'cancel',
-                    child: Row(
-                      children: [
-                        Icon(
-                          Icons.cancel_outlined,
-                          size: 20,
-                          color: Colors.red,
-                        ),
-                        SizedBox(width: 12),
-                        Text(
-                          'Cancel Bill',
-                          style: TextStyle(color: Colors.red),
-                        ),
-                      ],
+                  if (selectedStore.can('billing.cancel'))
+                    const PopupMenuItem(
+                      value: 'cancel',
+                      child: Row(
+                        children: [
+                          Icon(
+                            Icons.cancel_outlined,
+                            size: 20,
+                            color: Colors.red,
+                          ),
+                          SizedBox(width: 12),
+                          Text(
+                            'Cancel Bill',
+                            style: TextStyle(color: Colors.red),
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                  const PopupMenuDivider(),
+                  if (selectedStore.can('billing.write') ||
+                      selectedStore.can('billing.cancel'))
+                    const PopupMenuDivider(),
                 ],
                 if (selectedStore.can('inventory.read'))
                   const PopupMenuItem(
@@ -277,6 +282,7 @@ class BillingHeader extends StatelessWidget {
             child: const Text('Keep Bill'),
           ),
           FilledButton(
+            key: cancelBillButtonKey,
             style: FilledButton.styleFrom(backgroundColor: Colors.red),
             onPressed: () {
               Navigator.of(dialogCtx).pop();

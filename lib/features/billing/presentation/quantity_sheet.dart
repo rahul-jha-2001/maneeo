@@ -23,15 +23,19 @@ Future<QuantitySelection?> showQuantitySheet({
   required Product product,
   required int Function(SellingOption option, String input) validate,
   int? billNumber,
+  ValueChanged<BuildContext>? onRouteBuilt,
 }) {
   return showModalBottomSheet<QuantitySelection>(
     context: context,
     isScrollControlled: true,
-    builder: (_) => _QuantitySheet(
-      product: product,
-      validate: validate,
-      billNumber: billNumber,
-    ),
+    builder: (routeContext) {
+      onRouteBuilt?.call(routeContext);
+      return _QuantitySheet(
+        product: product,
+        validate: validate,
+        billNumber: billNumber,
+      );
+    },
   );
 }
 
