@@ -6,6 +6,7 @@ import 'package:unknown/core/providers/repository_providers.dart';
 import 'package:unknown/features/auth/application/session_controller.dart';
 import 'package:unknown/features/auth/domain/auth_models.dart';
 import 'package:unknown/features/billing/application/billing_workspace_controller.dart';
+import 'package:unknown/features/billing/application/billing_workspace_state.dart';
 import 'package:unknown/features/billing/data/billing_repository.dart';
 import 'package:unknown/features/billing/domain/bill.dart';
 import 'package:unknown/features/billing/presentation/billing_page.dart';
@@ -95,6 +96,39 @@ void main() {
       expect(find.byKey(resumeScanningButtonKey), findsNothing);
     },
   );
+
+  testWidgets('collapsed scanner fits a narrow screen with enlarged text', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context)
+              .copyWith(textScaler: const TextScaler.linear(1.3)),
+          child: child!,
+        ),
+        home: Scaffold(
+          body: BillingScannerPanel(
+            activeBill: _makeBill(id: 'b-1', number: 1),
+            status: ScannerStatus.ready,
+            isCollapsed: true,
+            isPaused: true,
+            scannerBuilder: (_) => const SizedBox.shrink(),
+            onScan: (_) {},
+            onToggleCollapse: () {},
+          ),
+        ),
+      ),
+    );
+
+    expect(tester.takeException(), isNull);
+    expect(find.byKey(resumeScanningButtonKey), findsOneWidget);
+  });
 
   testWidgets(
     'shows unknown barcode recovery sheet with catalog.write actions',

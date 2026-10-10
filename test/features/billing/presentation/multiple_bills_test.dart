@@ -149,6 +149,21 @@ void main() {
     expect(find.textContaining('Bill #1'), findsWidgets);
   });
 
+  testWidgets('+ button confirms the active empty bill is ready for scanning', (
+    tester,
+  ) async {
+    final emptyBill = _makeBill(id: 'b-empty', number: 4, lines: []);
+
+    await tester.pumpWidget(buildTestApp(drafts: [emptyBill]));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(createDraftButtonKey));
+    await tester.pump();
+
+    expect(find.text('Scanning into Bill #4'), findsOneWidget);
+    expect(billingRepo.createCount, 0);
+  });
+
   testWidgets(
     'sticky action bar exposes Search item and Pay button disabled when bill is empty',
     (tester) async {

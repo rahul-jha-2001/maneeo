@@ -270,9 +270,12 @@ class _BillingPageState extends ConsumerState<BillingPage>
   Future<void> _startBill() async {
     if (!_canWrite) return;
     try {
-      await ref
+      final bill = await ref
           .read(billingWorkspaceControllerProvider.notifier)
           .createOrReuseEmptyDraft();
+      if (mounted) {
+        _showMessage('Scanning into Bill #${bill.number}');
+      }
     } catch (_) {
       // Handled and displayed via controller error state
     }

@@ -40,16 +40,20 @@ class BillingScannerPanel extends StatelessWidget {
           children: [
             const Icon(Icons.qr_code_scanner, size: 20),
             const SizedBox(width: 8),
-            Text(
-              'Scanning paused for Bill #${activeBill.number}',
-              style: theme.textTheme.bodyMedium,
+            Expanded(
+              child: Text(
+                'Scanning paused for Bill #${activeBill.number}',
+                style: theme.textTheme.bodyMedium,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
             ),
-            const Spacer(),
-            FilledButton.tonalIcon(
+            const SizedBox(width: 8),
+            IconButton.filledTonal(
               key: resumeScanningButtonKey,
               onPressed: onToggleCollapse,
-              icon: const Icon(Icons.camera_alt_outlined, size: 18),
-              label: const Text('Resume scanning'),
+              tooltip: 'Resume scanning',
+              icon: const Icon(Icons.camera_alt_outlined, size: 20),
             ),
           ],
         ),
