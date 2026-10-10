@@ -99,7 +99,7 @@
 - Produces: `Customer`, `StorePaymentProfile`, `BillSettlement`, `Bill.display_name`, `Bill.settlement`.
 - Preserves: Existing rows, bill numbers, statuses, lines, imports, and completed bills without settlements.
 
-- [ ] **Step 1: Write failing metadata and migration tests**
+- [x] **Step 1: Write failing metadata and migration tests**
 
 Add assertions that metadata exposes the new tables, column, uniqueness, and compound index:
 
@@ -122,7 +122,7 @@ def test_billing_settlement_metadata_is_registered() -> None:
 
 Extend the downgrade safety test to insert one settlement, run downgrade, and assert a clear database exception rather than silent deletion.
 
-- [ ] **Step 2: Run the focused tests and confirm failure**
+- [x] **Step 2: Run the focused tests and confirm failure**
 
 Run:
 
@@ -133,7 +133,7 @@ PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 DATABASE_URL=postgresql+psycopg://postgres:post
 
 Expected: FAIL because the new models and migration do not exist.
 
-- [ ] **Step 3: Implement models and relationships**
+- [x] **Step 3: Implement models and relationships**
 
 Use these model shapes:
 
@@ -162,7 +162,7 @@ class StorePaymentProfile(Base, TimestampMixin, VersionMixin):
 
 Add `BillSettlement` fields and the method-specific PostgreSQL checks exactly as specified. Add `display_name = mapped_column(String(80), nullable=True)` and a scalar `settlement` relationship to `Bill`.
 
-- [ ] **Step 4: Generate and harden the migration**
+- [x] **Step 4: Generate and harden the migration**
 
 Run:
 
@@ -174,7 +174,7 @@ Edit the generated revision so upgrade is additive and downgrade begins with a P
 
 Import `src.customers.models` and `src.payments.models` in `alembic/env.py`.
 
-- [ ] **Step 5: Run migration and focused tests**
+- [x] **Step 5: Run migration and focused tests**
 
 Run:
 
@@ -186,7 +186,7 @@ PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 DATABASE_URL=postgresql+psycopg://postgres:post
 
 Expected: upgrade succeeds, `alembic check` reports no new operations, and migration tests pass.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add src/billing/models.py src/customers src/payments/models.py src/payments/__init__.py alembic/env.py alembic/versions tests/test_migrations.py
@@ -217,7 +217,7 @@ git commit -m "feat: add billing settlement schema"
 - Produces: `UpdateBillRequest`, `PATCH /api/v1/bills/{bill_id}`, `sort=updated_at_desc`, opaque cursor helpers.
 - Preserves: Numeric `number_desc` cursor compatibility and all existing line endpoints.
 
-- [ ] **Step 1: Write failing route tests**
+- [x] **Step 1: Write failing route tests**
 
 Cover trim, clear, version increment, `updated_at`, stale version, non-draft rejection, idempotent replay, cross-store 404, invalid cursor, and equal-timestamp keyset pagination. Representative assertions:
 
@@ -247,13 +247,13 @@ next_page = await client.get(
 assert set(first_ids).isdisjoint(item["id"] for item in next_page.json()["items"])
 ```
 
-- [ ] **Step 2: Confirm focused failure**
+- [x] **Step 2: Confirm focused failure**
 
 Run the new file with the direct Pytest command from Task 1.
 
 Expected: FAIL with missing `display_name`, unsupported sort, and 405 on bill PATCH.
 
-- [ ] **Step 3: Add schemas and cursor helpers**
+- [x] **Step 3: Add schemas and cursor helpers**
 
 Add:
 
@@ -268,7 +268,7 @@ Implement `_encode_updated_cursor(updated_at: datetime, bill_id: UUID) -> str` a
 ValidationException("Invalid billing cursor", code="invalid_cursor")
 ```
 
-- [ ] **Step 4: Implement service and route behavior**
+- [x] **Step 4: Implement service and route behavior**
 
 Add `BillingService.update_draft(...)` with the same claim-lock-version-update-complete-commit sequence as line mutations. For recency sorting use:
 
@@ -281,7 +281,7 @@ if decoded_cursor:
 
 Expose `sort: Literal["number_desc", "updated_at_desc"] = "number_desc"` in the list route and include `display_name` in `_to_bill_response()`.
 
-- [ ] **Step 5: Run focused and billing regression tests**
+- [x] **Step 5: Run focused and billing regression tests**
 
 ```bash
 PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 DATABASE_URL=postgresql+psycopg://postgres:postgres@localhost:5434/retail_db_test .venv/bin/pytest -p asyncio -p anyio tests/test_billing_workspace.py tests/test_billing.py tests/test_mutation_safety.py -v
@@ -289,7 +289,7 @@ PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 DATABASE_URL=postgresql+psycopg://postgres:post
 
 Expected: all selected tests pass.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add src/billing/schemas.py src/billing/service.py src/billing/router.py src/shared/errors.py tests/test_billing_workspace.py
@@ -321,7 +321,7 @@ git commit -m "feat: add named recent draft bills"
 - Produces: `CustomerInput`, `CustomerResponse`, `CustomerService.upsert_for_checkout()`, lookup route.
 - Preserves: The caller owns commit/rollback for checkout upsert.
 
-- [ ] **Step 1: Write failing lookup and unit-of-work tests**
+- [x] **Step 1: Write failing lookup and unit-of-work tests**
 
 Test normalized Indian input, explicit E.164, missing customer code, cross-store isolation, same phone across stores, name update, and absence of helper commits.
 
@@ -336,19 +336,19 @@ assert lookup.json()["phone_number"] == "+919876543210"
 
 Patch `AsyncSession.commit` in the helper unit test and assert it was never awaited.
 
-- [ ] **Step 2: Confirm failure**
+- [x] **Step 2: Confirm failure**
 
 Run `tests/test_customers.py` with the direct PostgreSQL Pytest command.
 
 Expected: import or 404 route failures.
 
-- [ ] **Step 3: Implement schemas, errors, and service**
+- [x] **Step 3: Implement schemas, errors, and service**
 
 Define `CustomerInput` and `CustomerResponse`. Add `CustomerNotFoundException(code="customer_not_found")` and `CustomerPhoneConflictException(code="customer_phone_conflict")`.
 
 Implement exact lookup by normalized phone and tenant store. Implement the specified `upsert_for_checkout()` signature, advisory lock key, trimmed name update, `flush()`, and no commit.
 
-- [ ] **Step 4: Register the router and run tests**
+- [x] **Step 4: Register the router and run tests**
 
 Register `customers_router` in `src/main.py`. Run:
 
@@ -358,7 +358,7 @@ PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 DATABASE_URL=postgresql+psycopg://postgres:post
 
 Expected: customer and identity regressions pass.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add src/customers src/shared/errors.py src/main.py tests/test_customers.py
@@ -390,7 +390,7 @@ git commit -m "feat: add checkout customer lookup"
 - Produces: `GET/PUT /api/v1/store-payment-profile`, `PaymentProfileResponse`.
 - Preserves: Profile reads for `billing.complete`; writes for active owner only.
 
-- [ ] **Step 1: Write failing API tests**
+- [x] **Step 1: Write failing API tests**
 
 Test absent response/version 0, owner create with `If-Match: "0"`, replay, update, clear, stale version, partial configuration, invalid VPA, non-owner denial, and tenant isolation.
 
@@ -403,17 +403,17 @@ assert empty.json() == {
 }
 ```
 
-- [ ] **Step 2: Confirm failure**
+- [x] **Step 2: Confirm failure**
 
 Run `tests/test_payment_profile.py`.
 
 Expected: route not found.
 
-- [ ] **Step 3: Implement validation and service**
+- [x] **Step 3: Implement validation and service**
 
 Use one anchored full-match pattern for allowed VPA characters and an after-validator enforcing both-null or both-present. The create path locks the store row and requires expected version 0. The update path locks the profile and requires its current version. Both paths use canonical hash body plus precondition.
 
-- [ ] **Step 4: Register route and run permission regressions**
+- [x] **Step 4: Register route and run permission regressions**
 
 ```bash
 PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 DATABASE_URL=postgresql+psycopg://postgres:postgres@localhost:5434/retail_db_test .venv/bin/pytest -p asyncio -p anyio tests/test_payment_profile.py tests/test_store_access_and_rbac.py -v
@@ -421,7 +421,7 @@ PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 DATABASE_URL=postgresql+psycopg://postgres:post
 
 Expected: selected tests pass and non-owner receives 403.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add src/payments src/main.py src/stores/dependencies.py tests/test_payment_profile.py
@@ -451,7 +451,7 @@ git commit -m "feat: add store UPI payment profile"
 - Produces: `CheckoutRequest` discriminated union and `BillSettlementResponse`; expanded `BillResponse`.
 - Preserves: Draft and legacy completed responses serialize null customer/settlement.
 
-- [ ] **Step 1: Write failing schema and serialization tests**
+- [x] **Step 1: Write failing schema and serialization tests**
 
 Assert valid Cash/UPI/Credit parsing, method-inapplicable field rejection, amount/note/reference bounds, draft nulls, and legacy-completed null settlement.
 
@@ -469,19 +469,19 @@ with pytest.raises(ValidationError):
     )
 ```
 
-- [ ] **Step 2: Confirm failure**
+- [x] **Step 2: Confirm failure**
 
 Run `tests/test_checkout.py` and the existing billing test.
 
 Expected: missing schema types and response fields.
 
-- [ ] **Step 3: Implement exact schemas**
+- [x] **Step 3: Implement exact schemas**
 
 Use `Annotated[CashCheckoutRequest | UpiCheckoutRequest | CreditCheckoutRequest, Field(discriminator="method")]` and a `TypeAdapter` for direct schema tests. Set every method model to `ConfigDict(extra="forbid")`.
 
 Add response conversion that reads the scalar settlement and its optional customer without lazy-loading during serialization. Billing queries that return expanded responses must eager-load `Bill.settlement` and `BillSettlement.customer`.
 
-- [ ] **Step 4: Run focused regressions**
+- [x] **Step 4: Run focused regressions**
 
 ```bash
 PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 DATABASE_URL=postgresql+psycopg://postgres:postgres@localhost:5434/retail_db_test .venv/bin/pytest -p asyncio -p anyio tests/test_checkout.py tests/test_billing.py tests/test_imports.py -v
@@ -489,7 +489,7 @@ PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 DATABASE_URL=postgresql+psycopg://postgres:post
 
 Expected: all selected tests pass; snapshots remain compatible.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add src/billing/schemas.py src/billing/service.py tests/test_checkout.py tests/test_billing.py
@@ -520,7 +520,7 @@ git commit -m "feat: define typed billing checkout contracts"
 - Produces: `CheckoutService.checkout()`, `POST /api/v1/bills/{bill_id}/checkout` Cash behavior.
 - Preserves: One transaction, one settlement, one stock deduction, same idempotent response.
 
-- [ ] **Step 1: Write failing Cash integration tests**
+- [x] **Step 1: Write failing Cash integration tests**
 
 Cover exact tender, change, too-low tender, empty bill, optional customer, stale version, insufficient stock, cancelled/completed bill, store isolation, successful replay, and a different-key second attempt.
 
@@ -537,7 +537,7 @@ assert checkout.json()["settlement"]["change_due_paise"] == 5000
 
 Verify product stock and sale-ledger count after replay remain unchanged from the first success.
 
-- [ ] **Step 2: Confirm failure**
+- [x] **Step 2: Confirm failure**
 
 Run the Cash subset:
 
@@ -547,19 +547,19 @@ PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 DATABASE_URL=postgresql+psycopg://postgres:post
 
 Expected: 404 for checkout route.
 
-- [ ] **Step 3: Implement shared checkout transaction and Cash branch**
+- [x] **Step 3: Implement shared checkout transaction and Cash branch**
 
 Implement `CheckoutService.checkout(db, tenant, bill_id, request, expected_version, idempotency_key)`. Claim idempotency before row locks. Lock and validate bill. Aggregate quantities by product, lock products sorted by UUID, validate every balance, then mutate stock and add ledger rows. Create Cash settlement, complete bill, build response, complete idempotency, and commit once.
 
 Do not call the existing `complete_bill()` because it commits and cannot create settlement/customer atomically.
 
-- [ ] **Step 4: Expose route and run Cash tests**
+- [x] **Step 4: Expose route and run Cash tests**
 
 Add the checkout route with `billing.complete`, `If-Match`, and idempotency dependencies. Run Cash tests plus inventory and mutation-safety regressions.
 
 Expected: all pass.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add src/billing/checkout_service.py src/billing/router.py src/shared/errors.py tests/test_checkout.py tests/conftest.py
@@ -589,19 +589,19 @@ git commit -m "feat: add atomic cash checkout"
 - Produces: Paid manual-UPI and outstanding-Credit settlements.
 - Preserves: Cash behavior and common transaction/lock order.
 
-- [ ] **Step 1: Write failing UPI tests**
+- [x] **Step 1: Write failing UPI tests**
 
 Cover configured and unconfigured profile, manual confirmation, persisted stable reference, optional customer, invalid extra fields, replay, and cross-store profile isolation.
 
-- [ ] **Step 2: Write failing Credit tests**
+- [x] **Step 2: Write failing Credit tests**
 
 Cover required customer, new and existing customer, name update, same phone in two stores, due date today/future/past, blank-note normalization, outstanding status, and zero tender/change.
 
-- [ ] **Step 3: Write failing concurrent customer test**
+- [x] **Step 3: Write failing concurrent customer test**
 
 Use two independent sessions and simultaneous checkout requests for two bills in the same store with the same phone. Assert both requests complete according to bill state, exactly one customer exists, and each completed bill references that customer. Do not share one `AsyncSession` across concurrent tasks.
 
-- [ ] **Step 4: Confirm failures**
+- [x] **Step 4: Confirm failures**
 
 Run:
 
@@ -612,17 +612,17 @@ PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 DATABASE_URL=postgresql+psycopg://postgres:post
 
 Expected: service rejects unsupported branches.
 
-- [ ] **Step 5: Implement both branches**
+- [x] **Step 5: Implement both branches**
 
 UPI reads the store profile before customer/product locks, requires both configured values, trims reference, and records manual confirmation. Credit validates `due_date >= datetime.now(ZoneInfo("Asia/Kolkata")).date()`, normalizes note, calls customer upsert, and creates outstanding settlement. Cash and UPI call customer upsert only when optional customer input is present.
 
-- [ ] **Step 6: Run all checkout tests**
+- [x] **Step 6: Run all checkout tests**
 
 Run both checkout test files.
 
 Expected: all method and customer concurrency tests pass.
 
-- [ ] **Step 7: Commit**
+- [x] **Step 7: Commit**
 
 ```bash
 git add src/billing/checkout_service.py src/shared/errors.py tests/test_checkout.py tests/test_checkout_concurrency.py
@@ -653,7 +653,7 @@ git commit -m "feat: add UPI and credit checkout"
 - Produces: No public settlement-bypassing completion operation.
 - Preserves: Historical bill reads and draft cancellation.
 
-- [ ] **Step 1: Replace legacy lifecycle tests with checkout**
+- [x] **Step 1: Replace legacy lifecycle tests with checkout**
 
 Update `tests/test_billing.py` so completion uses Cash checkout and asserts settlement. Add:
 
@@ -665,11 +665,11 @@ legacy = await client.post(
 assert legacy.status_code == 404
 ```
 
-- [ ] **Step 2: Add concurrent same-bill checkout test**
+- [x] **Step 2: Add concurrent same-bill checkout test**
 
 Submit two independent requests with different idempotency keys and the same version. Assert exactly one 200, the other 409, one settlement row, one set of ledger rows, and one stock decrement.
 
-- [ ] **Step 3: Add injected rollback test**
+- [x] **Step 3: Add injected rollback test**
 
 Inject an exception after ledger rows and settlement are flushed but before idempotency completion. After rollback assert:
 
@@ -683,11 +683,11 @@ assert customer_count == original_customer_count
 
 Retry with the same request/key in a fresh transaction and assert it succeeds once.
 
-- [ ] **Step 4: Remove the legacy route and service method**
+- [x] **Step 4: Remove the legacy route and service method**
 
 Delete the router function and `BillingService.complete_bill()`. Remove imports and tests that directly depend on it. Do not replace it with a deprecated alias.
 
-- [ ] **Step 5: Run concurrency, RBAC, and billing tests**
+- [x] **Step 5: Run concurrency, RBAC, and billing tests**
 
 ```bash
 PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 DATABASE_URL=postgresql+psycopg://postgres:postgres@localhost:5434/retail_db_test .venv/bin/pytest -p asyncio -p anyio tests/test_checkout_concurrency.py tests/test_billing.py tests/test_store_access_and_rbac.py tests/test_mutation_safety.py -v
@@ -695,7 +695,7 @@ PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 DATABASE_URL=postgresql+psycopg://postgres:post
 
 Expected: all pass; legacy route returns 404.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add src/billing/router.py src/billing/service.py tests/test_billing.py tests/test_checkout_concurrency.py tests/test_store_access_and_rbac.py
@@ -724,11 +724,11 @@ git commit -m "refactor: require settlement-aware checkout"
 - Produces: Verified handoff with routes, configuration, commands, commit, and known deferred work.
 - Preserves: Canonical documentation remains under `/home/rahul/some-shit/docs`.
 
-- [ ] **Step 1: Update backend API documentation**
+- [x] **Step 1: Update backend API documentation**
 
 Document draft list sort/cursor, bill rename, customer lookup, profile read/update, checkout payloads, ETags, permissions, domain errors, and removal of `/complete`. Do not copy the entire design narrative into the README; link the canonical spec.
 
-- [ ] **Step 2: Run format repair once**
+- [x] **Step 2: Run format repair once**
 
 ```bash
 cd /home/rahul/some-shit/backend
@@ -738,7 +738,7 @@ cd /home/rahul/some-shit/backend
 
 Expected: commands complete without unresolved lint errors.
 
-- [ ] **Step 3: Run the full verification gate**
+- [x] **Step 3: Run the full verification gate**
 
 ```bash
 ./scripts/run_tests.sh
@@ -754,7 +754,7 @@ Expected:
 - all non-opt-in Pytest tests pass;
 - Firebase emulator smoke may be skipped.
 
-- [ ] **Step 4: Inspect the final change set**
+- [x] **Step 4: Inspect the final change set**
 
 ```bash
 git status --short
@@ -764,7 +764,7 @@ git diff --stat
 
 Expected: only in-scope backend files are changed, no whitespace errors, and no `.env`, credentials, caches, or generated database files are staged.
 
-- [ ] **Step 5: Update the canonical progress handoff**
+- [x] **Step 5: Update the canonical progress handoff**
 
 Record:
 
@@ -777,7 +777,7 @@ Record:
 - deferred PSP verification, repayments, receipts, images, and offline sync;
 - next action: create/execute the Flutter Billing implementation plan.
 
-- [ ] **Step 6: Commit documentation and final integration changes**
+- [x] **Step 6: Commit documentation and final integration changes**
 
 ```bash
 git add README.md

@@ -11,6 +11,11 @@ This directory is the single canonical location for project documentation. Do no
 ## Product and Mobile
 
 - [Retail inventory and billing design](2026-10-06-retail-inventory-billing-design.md)
+- [Mobile POS checkout UX research](billing/research/2026-10-10-mobile-pos-checkout-ux-research.md) — evidence and validation criteria for the Billing checkout design
+- [Billing workspace, scanning, and multiple-bill UX research](billing/research/2026-10-10-billing-workspace-scanning-and-multiple-bills-ux-research.md) — accepted evidence and validation criteria for the everyday counter workflow
+- [Billing workspace, checkout, and settlement design](billing/specs/2026-10-10-billing-checkout-and-settlement-design.md) — approved design
+- [Billing backend implementation specification](billing/specs/2026-10-10-billing-backend-implementation-spec.md) — database, API, transaction, concurrency, and migration contract; implemented and verified
+- [Billing backend implementation plan](billing/plans/2026-10-10-billing-backend-implementation-plan.md) — agent-readable, test-first execution sequence; complete
 - [Mobile inventory and billing MVP plan](plans/2026-10-06-mobile-inventory-billing-mvp.md)
 - [Long-term product roadmap](plans/2026-10-06-long-term-product-roadmap.md)
 - [Connected MVP local-device plan](plans/2026-10-09-connected-mvp-local-device-plan.md) — ready for review; implementation not started
