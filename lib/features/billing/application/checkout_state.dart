@@ -35,6 +35,7 @@ class CheckoutState {
     this.matchedCustomer,
     // Success result
     this.completedBill,
+    this.completedMethod,
   });
 
   final CheckoutStatus status;
@@ -61,6 +62,7 @@ class CheckoutState {
 
   // Completed result
   final Bill? completedBill;
+  final String? completedMethod;
 
   bool get isOpen => status != CheckoutStatus.closed;
   bool get isSubmitting => status == CheckoutStatus.submitting;
@@ -112,6 +114,7 @@ class CheckoutState {
     bool? isCustomerLookupInProgress,
     Customer? Function()? matchedCustomer,
     Bill? Function()? completedBill,
+    String? Function()? completedMethod,
   }) {
     return CheckoutState(
       status: status ?? this.status,
@@ -139,6 +142,9 @@ class CheckoutState {
       completedBill: completedBill != null
           ? completedBill()
           : this.completedBill,
+      completedMethod: completedMethod != null
+          ? completedMethod()
+          : this.completedMethod,
     );
   }
 }

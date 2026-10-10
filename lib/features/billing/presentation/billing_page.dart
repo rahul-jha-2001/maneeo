@@ -6,11 +6,12 @@ import 'package:unknown/core/models/quantity.dart' as quantity;
 import 'package:unknown/core/models/quantity.dart' show formatQuantity;
 import 'package:unknown/core/providers/repository_providers.dart';
 import 'package:unknown/features/auth/application/session_controller.dart';
-import 'package:unknown/features/auth/domain/auth_models.dart';
 import 'package:unknown/features/billing/application/billing_workspace_controller.dart';
 import 'package:unknown/features/billing/application/billing_workspace_state.dart';
+import 'package:unknown/features/billing/application/checkout_controller.dart';
+import 'package:unknown/features/billing/application/checkout_state.dart';
 import 'package:unknown/features/billing/domain/bill.dart';
-import 'package:unknown/features/billing/domain/checkout.dart';
+import 'package:unknown/features/billing/presentation/checkout/checkout_sheet.dart';
 import 'package:unknown/features/billing/presentation/quantity_sheet.dart';
 import 'package:unknown/features/billing/presentation/workspace/all_bills_sheet.dart';
 import 'package:unknown/features/billing/presentation/workspace/bill_cart.dart';
@@ -496,40 +497,6 @@ class _BillingPageState extends ConsumerState<BillingPage> {
     );
   }
 
-  Future<void> _showRenameDialog(Bill bill) async {
-    final controller = TextEditingController(text: bill.displayName ?? '');
-    await showDialog<void>(
-      context: context,
-      builder: (dialogCtx) => AlertDialog(
-        title: const Text('Rename Bill'),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          decoration: const InputDecoration(
-            labelText: 'Bill Name',
-            hintText: 'e.g. VIP Counter',
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogCtx).pop(),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () async {
-              final trimmed = controller.text.trim();
-              Navigator.of(dialogCtx).pop();
-              await ref
-                  .read(billingWorkspaceControllerProvider.notifier)
-                  .renameActiveBill(trimmed.isEmpty ? null : trimmed);
-            },
-            child: const Text('Save'),
-          ),
-        ],
-      ),
-    );
-  }
-
   Future<void> _showCancelDialog(Bill bill) async {
     final count = bill.lines.length;
     final countLabel = '$count ${count == 1 ? 'item' : 'items'}';
@@ -632,23 +599,23 @@ class _BillingPageState extends ConsumerState<BillingPage> {
       widget.onPay!();
       return;
     }
+    final workspaceController = ref.read(
+      billingWorkspaceControllerProvider.notifier,
+    );
+    workspaceController.pauseScanner(ScannerPauseReason.sheetOpen);
     try {
-      await ref
-          .read(billingWorkspaceControllerProvider.notifier)
-          .checkoutActiveBill(
-            CashCheckoutRequest(amountTenderedPaise: bill.totalPaise),
-          );
-      if (mounted) {
-        _showMessage('Bill #${bill.number} completed');
+      await ref.read(checkoutControllerProvider.notifier).open(bill);
+      if (!mounted) return;
+      await showCheckoutSheet(context: context);
+      if (!mounted) return;
+      final checkoutState = ref.read(checkoutControllerProvider);
+      if (checkoutState.status == CheckoutStatus.closed &&
+          checkoutState.errorMessage != null) {
+        _showMessage(checkoutState.errorMessage!);
+        await workspaceController.refresh();
       }
-    } on AppException catch (e) {
-      if (mounted) {
-        _showMessage(e.message);
-      }
-    } catch (e) {
-      if (mounted) {
-        _showMessage(e.toString());
-      }
+    } finally {
+      workspaceController.resumeScanner(ScannerPauseReason.sheetOpen);
     }
   }
 

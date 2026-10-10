@@ -2,8 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:unknown/core/models/money.dart';
 import 'package:unknown/core/providers/repository_providers.dart';
-import 'package:unknown/features/inventory/application/inventory_controller.dart';
-import 'package:unknown/features/inventory/domain/product.dart';
 
 const billingProductSearchInputKey = ValueKey('billing-product-search-input');
 

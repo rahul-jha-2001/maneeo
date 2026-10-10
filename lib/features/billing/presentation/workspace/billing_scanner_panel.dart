@@ -160,8 +160,6 @@ class BillingScannerPanel extends StatelessWidget {
   }
 
   Widget _buildStatusBanner(BuildContext context) {
-    final theme = Theme.of(context);
-
     Color bg;
     Widget icon;
     String label;

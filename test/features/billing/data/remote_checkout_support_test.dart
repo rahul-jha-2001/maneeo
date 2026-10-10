@@ -17,7 +17,7 @@ void main() {
     test('CustomerRepository lookup returns customer on 200 and null on customer_not_found 404', () async {
       recordedRequests.clear();
       final mockClient = MockClient((request) async {
-        recordedRequests.add(request as http.Request);
+        recordedRequests.add(request);
         if (request.url.queryParameters['phone_number'] == '+919876543210') {
           return http.Response(
             jsonEncode({
@@ -75,7 +75,7 @@ void main() {
       () async {
         recordedRequests.clear();
         final mockClient = MockClient((request) async {
-          recordedRequests.add(request as http.Request);
+          recordedRequests.add(request);
           if (request.method == 'GET') {
             return http.Response(
               jsonEncode({

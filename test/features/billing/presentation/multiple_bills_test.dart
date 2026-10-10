@@ -14,7 +14,6 @@ import 'package:unknown/features/billing/presentation/workspace/billing_action_b
 import 'package:unknown/features/billing/presentation/workspace/billing_header.dart';
 import 'package:unknown/features/billing/presentation/workspace/recent_bill_bar.dart';
 import 'package:unknown/features/inventory/data/product_repository.dart';
-import 'package:unknown/features/inventory/domain/product.dart';
 
 void main() {
   late _MockBillingRepo billingRepo;

@@ -9,6 +9,7 @@ import 'package:unknown/features/billing/data/customer_repository.dart';
 import 'package:unknown/features/billing/data/payment_profile_repository.dart';
 import 'package:unknown/features/billing/domain/bill.dart';
 import 'package:unknown/features/billing/domain/checkout.dart';
+import 'package:unknown/features/billing/domain/payment_profile.dart';
 import 'package:unknown/features/billing/domain/phone_number.dart';
 import 'package:unknown/features/billing/domain/upi_payment.dart';
 import 'package:uuid/uuid.dart';
@@ -102,6 +103,32 @@ class CheckoutController extends Notifier<CheckoutState> {
     state = state.copyWith(
       status: CheckoutStatus.upiWaiting,
       errorMessage: () => null,
+    );
+  }
+
+  void backToSelection() {
+    _lastEditableStatus = CheckoutStatus.selectingMethod;
+    state = state.copyWith(
+      status: CheckoutStatus.selectingMethod,
+      errorMessage: () => null,
+    );
+  }
+
+  void updatePaymentProfile(StorePaymentProfile profile) {
+    final bill = state.bill;
+    String upiPayload = '';
+    if (bill != null && profile.isConfigured) {
+      upiPayload = buildUpiPayload(
+        upiId: profile.upiVpa!,
+        payeeName: profile.upiPayeeName!,
+        amountPaise: bill.totalPaise,
+        reference: state.upiReference,
+        billNumber: bill.number,
+      );
+    }
+    state = state.copyWith(
+      paymentProfile: () => profile,
+      upiPayload: upiPayload,
     );
   }
 
@@ -281,10 +308,14 @@ class CheckoutController extends Notifier<CheckoutState> {
       final successStatus = previousStatus == CheckoutStatus.creditEditing
           ? CheckoutStatus.creditSuccess
           : CheckoutStatus.paidSuccess;
+      final methodStr = previousStatus == CheckoutStatus.creditEditing
+          ? 'credit'
+          : (previousStatus == CheckoutStatus.upiWaiting ? 'upi' : 'cash');
 
       state = state.copyWith(
         status: successStatus,
         completedBill: () => completed,
+        completedMethod: () => methodStr,
         errorMessage: () => null,
       );
     } on VersionConflictException {
@@ -368,10 +399,14 @@ class CheckoutController extends Notifier<CheckoutState> {
       final successStatus = payloadKey.startsWith('credit-')
           ? CheckoutStatus.creditSuccess
           : CheckoutStatus.paidSuccess;
+      final methodStr = payloadKey.startsWith('credit-')
+          ? 'credit'
+          : (payloadKey.startsWith('upi-') ? 'upi' : 'cash');
 
       state = state.copyWith(
         status: successStatus,
         completedBill: () => completed,
+        completedMethod: () => methodStr,
         errorMessage: () => null,
       );
     } on VersionConflictException {

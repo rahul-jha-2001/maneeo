@@ -531,6 +531,19 @@ class BillingWorkspaceController extends Notifier<BillingWorkspaceState> {
     }
   }
 
+  void handleBillCheckedOut(String billId) {
+    final remaining = state.drafts.where((b) => b.id != billId).toList();
+    String? nextActiveId = remaining.firstOrNull?.id;
+    state = state.copyWith(
+      drafts: remaining,
+      activeBillId: () => nextActiveId,
+      generation: state.generation + 1,
+    );
+    if (remaining.isEmpty) {
+      unawaited(createOrReuseEmptyDraft());
+    }
+  }
+
   void pauseScanner(ScannerPauseReason reason) {
     final updatedReasons = Set<ScannerPauseReason>.from(
       state.scannerPauseReasons,

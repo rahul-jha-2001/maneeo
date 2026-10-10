@@ -12,7 +12,9 @@ String normalizeIndianMobile(String input) {
   } else if (!cleaned.startsWith('+')) {
     nationalNumber = cleaned;
   } else {
-    throw ValidationException('Only Indian mobile numbers (+91) are supported: $input');
+    throw ValidationException(
+      'Only Indian mobile numbers (+91) are supported: $input',
+    );
   }
 
   final tenDigitRegex = RegExp(r'^[6-9]\d{9}$');

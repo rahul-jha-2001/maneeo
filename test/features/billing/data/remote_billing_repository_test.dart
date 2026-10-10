@@ -19,7 +19,7 @@ void main() {
   setUp(() {
     recordedRequests.clear();
     final mockClient = MockClient((request) async {
-      recordedRequests.add(request as http.Request);
+      recordedRequests.add(request);
 
       final path = request.url.path;
       if (path == '/api/v1/bills' && request.method == 'GET') {

@@ -54,10 +54,10 @@ final class Customer {
   }
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'phone_number': phoneNumber,
-        'display_name': displayName,
-      };
+    'id': id,
+    'phone_number': phoneNumber,
+    'display_name': displayName,
+  };
 
   @override
   bool operator ==(Object other) =>
@@ -124,22 +124,22 @@ final class BillSettlement {
   }
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'method': method.value,
-        'status': status.value,
-        'amount_due_paise': amountDuePaise,
-        'amount_tendered_paise': amountTenderedPaise,
-        'change_due_paise': changeDuePaise,
-        'recorded_by_user_id': recordedByUserId,
-        'created_at': createdAt.toIso8601String(),
-        if (customerId != null) 'customer_id': customerId,
-        if (upiConfirmation != null) 'upi_confirmation': upiConfirmation,
-        if (upiReference != null) 'upi_reference': upiReference,
-        if (creditDueDate != null)
-          'credit_due_date':
-              '${creditDueDate!.year.toString().padLeft(4, '0')}-${creditDueDate!.month.toString().padLeft(2, '0')}-${creditDueDate!.day.toString().padLeft(2, '0')}',
-        if (note != null) 'note': note,
-      };
+    'id': id,
+    'method': method.value,
+    'status': status.value,
+    'amount_due_paise': amountDuePaise,
+    'amount_tendered_paise': amountTenderedPaise,
+    'change_due_paise': changeDuePaise,
+    'recorded_by_user_id': recordedByUserId,
+    'created_at': createdAt.toIso8601String(),
+    if (customerId != null) 'customer_id': customerId,
+    if (upiConfirmation != null) 'upi_confirmation': upiConfirmation,
+    if (upiReference != null) 'upi_reference': upiReference,
+    if (creditDueDate != null)
+      'credit_due_date':
+          '${creditDueDate!.year.toString().padLeft(4, '0')}-${creditDueDate!.month.toString().padLeft(2, '0')}-${creditDueDate!.day.toString().padLeft(2, '0')}',
+    if (note != null) 'note': note,
+  };
 
   @override
   bool operator ==(Object other) =>
@@ -161,19 +161,19 @@ final class BillSettlement {
 
   @override
   int get hashCode => Object.hash(
-        id,
-        method,
-        status,
-        amountDuePaise,
-        amountTenderedPaise,
-        changeDuePaise,
-        recordedByUserId,
-        customerId,
-        upiConfirmation,
-        upiReference,
-        creditDueDate,
-        note,
-      );
+    id,
+    method,
+    status,
+    amountDuePaise,
+    amountTenderedPaise,
+    changeDuePaise,
+    recordedByUserId,
+    customerId,
+    upiConfirmation,
+    upiReference,
+    creditDueDate,
+    note,
+  );
 }
 
 final class BillPage {

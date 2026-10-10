@@ -24,10 +24,10 @@ final class StorePaymentProfile {
   }
 
   Map<String, dynamic> toJson() => {
-        'version': version,
-        'upi_vpa': upiVpa,
-        'upi_payee_name': upiPayeeName,
-      };
+    'version': version,
+    'upi_vpa': upiVpa,
+    'upi_payee_name': upiPayeeName,
+  };
 
   @override
   bool operator ==(Object other) =>

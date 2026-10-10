@@ -11,9 +11,15 @@ import 'package:unknown/core/providers/repository_providers.dart';
 import 'package:unknown/features/auth/application/session_controller.dart';
 import 'package:unknown/features/auth/domain/auth_models.dart';
 import 'package:unknown/features/billing/data/billing_repository.dart';
+import 'package:unknown/features/billing/data/customer_repository.dart';
+import 'package:unknown/features/billing/data/payment_profile_repository.dart';
 import 'package:unknown/features/billing/domain/bill.dart';
 import 'package:unknown/features/billing/domain/checkout.dart';
+import 'package:unknown/features/billing/domain/payment_profile.dart';
 import 'package:unknown/features/billing/presentation/billing_page.dart';
+import 'package:unknown/features/billing/presentation/checkout/cash_checkout_view.dart';
+import 'package:unknown/features/billing/presentation/checkout/checkout_success_view.dart';
+import 'package:unknown/features/billing/presentation/checkout/payment_selection_view.dart';
 import 'package:unknown/features/billing/presentation/quantity_sheet.dart';
 import 'package:unknown/features/inventory/data/product_repository.dart';
 import 'package:unknown/features/inventory/domain/product.dart';
@@ -369,6 +375,12 @@ void main() {
       await tester.tap(find.byKey(completeBillButtonKey));
       await tester.pumpAndSettle();
 
+      await tester.tap(find.byKey(payByCashKey));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(confirmCashPaymentKey));
+      await tester.pumpAndSettle();
+
       expect(find.textContaining('Insufficient stock'), findsOneWidget);
       expect((await bills.getById(draft.id))!.status.name, 'draft');
     },
@@ -393,7 +405,15 @@ void main() {
       await tester.tap(find.byKey(completeBillButtonKey));
       await tester.pumpAndSettle();
 
-      expect(find.text('Bill #2 completed'), findsOneWidget);
+      await tester.tap(find.byKey(payByCashKey));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(confirmCashPaymentKey));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(doneNextBillKey));
+      await tester.pumpAndSettle();
+
       expect(find.textContaining('Bill #1'), findsWidgets);
       expect((await bills.getById(active.id))!.status.name, 'completed');
       expect((await bills.getById(neighboring.id))!.lines, isEmpty);
@@ -785,6 +805,12 @@ extension on WidgetTester {
         overrides: [
           productRepositoryProvider.overrideWithValue(products),
           billingRepositoryProvider.overrideWithValue(bills),
+          customerRepositoryProvider.overrideWithValue(
+            _FakeCustomerRepository(),
+          ),
+          paymentProfileRepositoryProvider.overrideWithValue(
+            _FakePaymentProfileRepository(),
+          ),
           sessionControllerProvider.overrideWith(
             () => _TestBillingSessionController(effectiveSession),
           ),
@@ -826,6 +852,32 @@ class _TestBillingSessionController extends SessionController {
 
 const emitBillingScanKey = ValueKey('emit-billing-scan');
 const emitBillingScanTwiceKey = ValueKey('emit-billing-scan-twice');
+
+class _FakePaymentProfileRepository implements PaymentProfileRepository {
+  @override
+  Future<StorePaymentProfile> getProfile() async => const StorePaymentProfile(
+    version: 1,
+    upiVpa: 'test@upi',
+    upiPayeeName: 'Test Store',
+  );
+
+  @override
+  Future<StorePaymentProfile> updateProfile({
+    required int expectedVersion,
+    required String? upiVpa,
+    required String? upiPayeeName,
+    required String idempotencyKey,
+  }) async => StorePaymentProfile(
+    version: expectedVersion + 1,
+    upiVpa: upiVpa,
+    upiPayeeName: upiPayeeName,
+  );
+}
+
+class _FakeCustomerRepository implements CustomerRepository {
+  @override
+  Future<Customer?> lookupByPhone(String e164Phone) async => null;
+}
 
 final class _FailingCreateBillingRepository implements BillingRepository {
   @override

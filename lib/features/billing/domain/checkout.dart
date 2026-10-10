@@ -1,10 +1,7 @@
 import 'package:unknown/features/billing/domain/phone_number.dart';
 
 final class CustomerInput {
-  const CustomerInput({
-    required this.phoneNumber,
-    required this.displayName,
-  });
+  const CustomerInput({required this.phoneNumber, required this.displayName});
 
   final String phoneNumber;
   final String displayName;
@@ -13,9 +10,9 @@ final class CustomerInput {
   String get trimmedDisplayName => displayName.trim();
 
   Map<String, dynamic> toJson() => {
-        'phone_number': normalizedPhoneNumber,
-        'display_name': trimmedDisplayName,
-      };
+    'phone_number': normalizedPhoneNumber,
+    'display_name': trimmedDisplayName,
+  };
 
   @override
   bool operator ==(Object other) =>
@@ -37,20 +34,17 @@ sealed class CheckoutRequest {
 }
 
 final class CashCheckoutRequest extends CheckoutRequest {
-  const CashCheckoutRequest({
-    required this.amountTenderedPaise,
-    this.customer,
-  });
+  const CashCheckoutRequest({required this.amountTenderedPaise, this.customer});
 
   final int amountTenderedPaise;
   final CustomerInput? customer;
 
   @override
   Map<String, dynamic> toJson() => {
-        'method': 'cash',
-        'amount_tendered_paise': amountTenderedPaise,
-        if (customer != null) 'customer': customer!.toJson(),
-      };
+    'method': 'cash',
+    'amount_tendered_paise': amountTenderedPaise,
+    if (customer != null) 'customer': customer!.toJson(),
+  };
 
   @override
   String get canonicalIdentity =>
@@ -69,21 +63,18 @@ final class CashCheckoutRequest extends CheckoutRequest {
 }
 
 final class UpiCheckoutRequest extends CheckoutRequest {
-  const UpiCheckoutRequest({
-    required this.upiReference,
-    this.customer,
-  });
+  const UpiCheckoutRequest({required this.upiReference, this.customer});
 
   final String upiReference;
   final CustomerInput? customer;
 
   @override
   Map<String, dynamic> toJson() => {
-        'method': 'upi',
-        'upi_confirmation': 'manual',
-        'upi_reference': upiReference.trim(),
-        if (customer != null) 'customer': customer!.toJson(),
-      };
+    'method': 'upi',
+    'upi_confirmation': 'manual',
+    'upi_reference': upiReference.trim(),
+    if (customer != null) 'customer': customer!.toJson(),
+  };
 
   @override
   String get canonicalIdentity =>
@@ -120,12 +111,12 @@ final class CreditCheckoutRequest extends CheckoutRequest {
 
   @override
   Map<String, dynamic> toJson() => {
-        'method': 'credit',
-        'customer': customer.toJson(),
-        if (formattedCreditDueDate != null)
-          'credit_due_date': formattedCreditDueDate,
-        if (note != null && note!.trim().isNotEmpty) 'note': note!.trim(),
-      };
+    'method': 'credit',
+    'customer': customer.toJson(),
+    if (formattedCreditDueDate != null)
+      'credit_due_date': formattedCreditDueDate,
+    if (note != null && note!.trim().isNotEmpty) 'note': note!.trim(),
+  };
 
   @override
   String get canonicalIdentity =>
