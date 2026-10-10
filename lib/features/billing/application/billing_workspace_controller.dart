@@ -568,6 +568,16 @@ class BillingWorkspaceController extends Notifier<BillingWorkspaceState> {
     );
   }
 
+  void resetScanner() {
+    state = state.copyWith(
+      generation: state.generation + 1,
+      currentSession: () => null,
+      scannerPauseReasons: const {},
+      scannerStatus: ScannerStatus.ready,
+      isCameraAvailable: true,
+    );
+  }
+
   void clearHighlight() {
     state = state.copyWith(
       lastAddedLineId: () => null,

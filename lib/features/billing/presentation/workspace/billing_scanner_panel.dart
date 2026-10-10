@@ -1,0 +1,246 @@
+import 'package:flutter/material.dart';
+import 'package:unknown/features/billing/application/billing_workspace_state.dart';
+import 'package:unknown/features/billing/domain/bill.dart';
+
+const reviewBillButtonKey = ValueKey('review-bill-button');
+const resumeScanningButtonKey = ValueKey('resume-scanning-button');
+const scannerStatusBadgeKey = ValueKey('scanner-status-badge');
+
+class BillingScannerPanel extends StatelessWidget {
+  const BillingScannerPanel({
+    required this.activeBill,
+    required this.status,
+    required this.isCollapsed,
+    required this.isPaused,
+    required this.scannerBuilder,
+    required this.onScan,
+    required this.onToggleCollapse,
+    this.onRetryCamera,
+    super.key,
+  });
+
+  final Bill activeBill;
+  final ScannerStatus status;
+  final bool isCollapsed;
+  final bool isPaused;
+  final Widget Function(ValueChanged<String> onDetected) scannerBuilder;
+  final ValueChanged<String> onScan;
+  final VoidCallback onToggleCollapse;
+  final VoidCallback? onRetryCamera;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
+    if (isCollapsed) {
+      return Container(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        color: theme.colorScheme.surfaceContainerLow,
+        child: Row(
+          children: [
+            const Icon(Icons.qr_code_scanner, size: 20),
+            const SizedBox(width: 8),
+            Text(
+              'Scanning paused for Bill #${activeBill.number}',
+              style: theme.textTheme.bodyMedium,
+            ),
+            const Spacer(),
+            FilledButton.tonalIcon(
+              key: resumeScanningButtonKey,
+              onPressed: onToggleCollapse,
+              icon: const Icon(Icons.camera_alt_outlined, size: 18),
+              label: const Text('Resume scanning'),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return Container(
+      height: 200,
+      width: double.infinity,
+      color: Colors.black,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          if (!isPaused && status != ScannerStatus.cameraUnavailable)
+            scannerBuilder(onScan)
+          else
+            ColoredBox(
+              color: theme.colorScheme.surfaceContainerHighest,
+              child: Center(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      status == ScannerStatus.cameraUnavailable
+                          ? Icons.no_photography_outlined
+                          : Icons.pause_circle_outline,
+                      size: 36,
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      status == ScannerStatus.cameraUnavailable
+                          ? 'Camera unavailable'
+                          : 'Scanner paused',
+                      style: theme.textTheme.bodyMedium,
+                    ),
+                    if (onRetryCamera != null &&
+                        status == ScannerStatus.cameraUnavailable) ...[
+                      const SizedBox(height: 8),
+                      OutlinedButton.icon(
+                        onPressed: onRetryCamera,
+                        icon: const Icon(Icons.refresh, size: 16),
+                        label: const Text('Retry'),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+
+          // Header Overlay Controls
+          Positioned(
+            top: 8,
+            left: 12,
+            right: 12,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: Colors.black.withValues(alpha: 0.6),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Text(
+                    'Bill #${activeBill.number}',
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+                FilledButton.tonalIcon(
+                  key: reviewBillButtonKey,
+                  style: FilledButton.styleFrom(
+                    backgroundColor: Colors.black.withValues(alpha: 0.6),
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 4,
+                    ),
+                    visualDensity: VisualDensity.compact,
+                  ),
+                  onPressed: onToggleCollapse,
+                  icon: const Icon(Icons.keyboard_arrow_up, size: 18),
+                  label: const Text(
+                    'Review bill',
+                    style: TextStyle(fontSize: 12),
+                  ),
+                ),
+              ],
+            ),
+          ),
+
+          // Scanner Status Feedback Banner
+          Positioned(
+            bottom: 8,
+            left: 16,
+            right: 16,
+            child: _buildStatusBanner(context),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildStatusBanner(BuildContext context) {
+    final theme = Theme.of(context);
+
+    Color bg;
+    Widget icon;
+    String label;
+
+    switch (status) {
+      case ScannerStatus.lookingUp:
+        bg = Colors.black.withValues(alpha: 0.7);
+        icon = const SizedBox(
+          width: 14,
+          height: 14,
+          child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+        );
+        label = 'Looking up product…';
+        break;
+      case ScannerStatus.adding:
+        bg = Colors.black.withValues(alpha: 0.7);
+        icon = const SizedBox(
+          width: 14,
+          height: 14,
+          child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+        );
+        label = 'Adding to bill…';
+        break;
+      case ScannerStatus.added:
+        bg = Colors.green.shade800.withValues(alpha: 0.9);
+        icon = const Icon(Icons.check_circle, color: Colors.white, size: 16);
+        label = 'Item added';
+        break;
+      case ScannerStatus.rejected:
+        bg = Colors.red.shade800.withValues(alpha: 0.9);
+        icon = const Icon(Icons.error_outline, color: Colors.white, size: 16);
+        label = 'Could not add item';
+        break;
+      case ScannerStatus.needsQuantity:
+        bg = Colors.amber.shade900.withValues(alpha: 0.9);
+        icon = const Icon(Icons.scale, color: Colors.white, size: 16);
+        label = 'Select quantity';
+        break;
+      case ScannerStatus.notFound:
+        bg = Colors.deepOrange.shade800.withValues(alpha: 0.9);
+        icon = const Icon(Icons.help_outline, color: Colors.white, size: 16);
+        label = 'Barcode not found';
+        break;
+      case ScannerStatus.ready:
+      default:
+        bg = Colors.black.withValues(alpha: 0.55);
+        icon = const Icon(
+          Icons.center_focus_weak,
+          color: Colors.white,
+          size: 16,
+        );
+        label = 'Point camera at barcode';
+        break;
+    }
+
+    return Center(
+      child: Container(
+        key: scannerStatusBadgeKey,
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        decoration: BoxDecoration(
+          color: bg,
+          borderRadius: BorderRadius.circular(20),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            icon,
+            const SizedBox(width: 8),
+            Text(
+              label,
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

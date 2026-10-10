@@ -168,19 +168,23 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
     }
     final key = _idempotencyKey!;
     try {
+      final Product savedProduct;
       if (_currentProduct case final existing?) {
-        await controller.updateProduct(
+        savedProduct = await controller.updateProduct(
           existing: existing,
           input: input,
           idempotencyKey: key,
         );
       } else {
-        await controller.createProduct(input, idempotencyKey: key);
+        savedProduct = await controller.createProduct(
+          input,
+          idempotencyKey: key,
+        );
       }
       _idempotencyKey = null;
       _submittedPayloadSignature = null;
       if (mounted && Navigator.of(context).canPop()) {
-        Navigator.of(context).pop();
+        Navigator.of(context).pop(savedProduct);
       }
     } on VersionConflictException {
       _idempotencyKey = null;

@@ -7,11 +7,15 @@ class BarcodeScannerView extends StatefulWidget {
   const BarcodeScannerView({
     required this.onDetected,
     this.compact = false,
+    this.enableFeedback = false,
+    this.onPermissionDenied,
     super.key,
   });
 
   final ValueChanged<String> onDetected;
   final bool compact;
+  final bool enableFeedback;
+  final VoidCallback? onPermissionDenied;
 
   @override
   State<BarcodeScannerView> createState() => _BarcodeScannerViewState();
@@ -25,8 +29,10 @@ class _BarcodeScannerViewState extends State<BarcodeScannerView> {
     for (final barcode in capture.barcodes) {
       final value = barcode.rawValue;
       if (value != null && _gate.accept(value, DateTime.now().toUtc())) {
-        HapticFeedback.mediumImpact();
-        SystemSound.play(SystemSoundType.click);
+        if (widget.enableFeedback) {
+          HapticFeedback.mediumImpact();
+          SystemSound.play(SystemSoundType.click);
+        }
         widget.onDetected(value.trim());
         return;
       }
@@ -50,14 +56,22 @@ class _BarcodeScannerViewState extends State<BarcodeScannerView> {
             ),
           ),
         ),
-        errorBuilder: (context, error) => _ScannerError(
-          permissionDenied:
-              error.errorCode == MobileScannerErrorCode.permissionDenied,
-          onRetry: () {
-            _gate.reset();
-            setState(() => _scannerGeneration++);
-          },
-        ),
+        errorBuilder: (context, error) {
+          final isDenied =
+              error.errorCode == MobileScannerErrorCode.permissionDenied;
+          if (isDenied && widget.onPermissionDenied != null) {
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              widget.onPermissionDenied?.call();
+            });
+          }
+          return _ScannerError(
+            permissionDenied: isDenied,
+            onRetry: () {
+              _gate.reset();
+              setState(() => _scannerGeneration++);
+            },
+          );
+        },
         overlayBuilder: (context, constraints) => IgnorePointer(
           child: Center(
             child: Container(

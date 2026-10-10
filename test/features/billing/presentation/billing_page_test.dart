@@ -653,10 +653,10 @@ final class _TrackingBillingRepository implements BillingRepository {
     required int billVersion,
     required String idempotencyKey,
   }) => _inner.cancelDraft(
-        billId: billId,
-        billVersion: billVersion,
-        idempotencyKey: idempotencyKey,
-      );
+    billId: billId,
+    billVersion: billVersion,
+    idempotencyKey: idempotencyKey,
+  );
 
   @override
   Future<Bill> renameDraft({
@@ -665,11 +665,11 @@ final class _TrackingBillingRepository implements BillingRepository {
     required String? displayName,
     required String idempotencyKey,
   }) => _inner.renameDraft(
-        billId: billId,
-        billVersion: billVersion,
-        displayName: displayName,
-        idempotencyKey: idempotencyKey,
-      );
+    billId: billId,
+    billVersion: billVersion,
+    displayName: displayName,
+    idempotencyKey: idempotencyKey,
+  );
 
   @override
   Future<Bill> checkout({
@@ -678,11 +678,11 @@ final class _TrackingBillingRepository implements BillingRepository {
     required CheckoutRequest request,
     required String idempotencyKey,
   }) => _inner.checkout(
-        billId: billId,
-        billVersion: billVersion,
-        request: request,
-        idempotencyKey: idempotencyKey,
-      );
+    billId: billId,
+    billVersion: billVersion,
+    request: request,
+    idempotencyKey: idempotencyKey,
+  );
 
   @override
   Future<Bill> updateLineQuantity({

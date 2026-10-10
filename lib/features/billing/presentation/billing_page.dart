@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:unknown/core/errors/app_exception.dart';
 import 'package:unknown/core/models/quantity.dart' as quantity;
@@ -15,13 +16,28 @@ import 'package:unknown/features/billing/presentation/workspace/all_bills_sheet.
 import 'package:unknown/features/billing/presentation/workspace/bill_cart.dart';
 import 'package:unknown/features/billing/presentation/workspace/billing_action_bar.dart';
 import 'package:unknown/features/billing/presentation/workspace/billing_header.dart';
+import 'package:unknown/features/billing/presentation/workspace/billing_scanner_panel.dart';
+import 'package:unknown/features/billing/presentation/workspace/product_search_sheet.dart';
 import 'package:unknown/features/billing/presentation/workspace/recent_bill_bar.dart';
+import 'package:unknown/features/billing/presentation/workspace/unknown_barcode_sheet.dart';
 import 'package:unknown/features/inventory/domain/product.dart';
+import 'package:unknown/features/inventory/presentation/product_form_page.dart';
 import 'package:unknown/features/scanner/presentation/barcode_scanner_view.dart';
 import 'package:uuid/uuid.dart';
 
 export 'package:unknown/features/billing/presentation/workspace/billing_action_bar.dart'
     show completeBillButtonKey, searchBillingProductKey;
+export 'package:unknown/features/billing/presentation/workspace/billing_scanner_panel.dart'
+    show resumeScanningButtonKey, reviewBillButtonKey, scannerStatusBadgeKey;
+export 'package:unknown/features/billing/presentation/workspace/product_search_sheet.dart'
+    show billingProductSearchInputKey;
+export 'package:unknown/features/billing/presentation/workspace/unknown_barcode_sheet.dart'
+    show
+        unknownBarcodeAskOwnerKey,
+        unknownBarcodeAssignKey,
+        unknownBarcodeCreateKey,
+        unknownBarcodeRetryKey,
+        unknownBarcodeSearchKey;
 export 'package:unknown/features/billing/presentation/workspace/billing_header.dart'
     show billingOverflowMenuKey;
 export 'package:unknown/features/billing/presentation/workspace/recent_bill_bar.dart'
@@ -93,8 +109,8 @@ class _BillingPageState extends ConsumerState<BillingPage> {
                   sessionState.allStores.length > 1,
               onRenameBill: (name) => active != null
                   ? ref
-                      .read(billingWorkspaceControllerProvider.notifier)
-                      .renameActiveBill(name)
+                        .read(billingWorkspaceControllerProvider.notifier)
+                        .renameActiveBill(name)
                   : null,
               onCancelBill: () =>
                   active != null ? _showCancelDialog(active) : null,
@@ -103,12 +119,26 @@ class _BillingPageState extends ConsumerState<BillingPage> {
                   ref.read(sessionControllerProvider.notifier).signOut(),
             ),
           if (state.isLoading && state.drafts.isEmpty)
-            const Expanded(
-              child: Center(child: CircularProgressIndicator()),
-            )
+            const Expanded(child: Center(child: CircularProgressIndicator()))
           else if (state.drafts.isEmpty)
             Expanded(child: _buildEmptyState())
           else ...[
+            if (active != null)
+              BillingScannerPanel(
+                activeBill: active,
+                status: state.scannerStatus,
+                isCollapsed: state.isCameraCollapsed,
+                isPaused:
+                    _searching || _promptingQuantity || state.isScannerPaused,
+                scannerBuilder: ref.watch(billingScannerBuilderProvider),
+                onScan: (barcode) => _handleScan(active, barcode),
+                onToggleCollapse: () => ref
+                    .read(billingWorkspaceControllerProvider.notifier)
+                    .toggleCameraCollapsed(),
+                onRetryCamera: () => ref
+                    .read(billingWorkspaceControllerProvider.notifier)
+                    .resetScanner(),
+              ),
             RecentBillBar(
               drafts: state.drafts,
               activeBillId: active?.id,
@@ -120,12 +150,6 @@ class _BillingPageState extends ConsumerState<BillingPage> {
             ),
             if (state.mutationInFlight)
               const LinearProgressIndicator(minHeight: 2),
-            if (_searching || _promptingQuantity || state.isScannerPaused)
-              const SizedBox.shrink()
-            else if (active != null)
-              ref.watch(billingScannerBuilderProvider)(
-                (barcode) => _handleScan(active, barcode),
-              ),
             if (active != null) ...[
               Expanded(
                 child: BillCart(
@@ -208,6 +232,7 @@ class _BillingPageState extends ConsumerState<BillingPage> {
 
     if (resolution is ScanResolutionNotFound) {
       _showMessage('Product not found');
+      _showUnknownBarcodeSheet(barcode, bill);
     } else if (resolution is ScanResolutionNeedsQuantity) {
       setState(() => _promptingQuantity = true);
       controller.pauseScanner(ScannerPauseReason.sheetOpen);
@@ -215,6 +240,7 @@ class _BillingPageState extends ConsumerState<BillingPage> {
         final selection = await showQuantitySheet(
           context: context,
           product: resolution.product,
+          billNumber: bill.number,
           validate: (option, input) {
             try {
               return quantity.parseBaseQuantity(
@@ -234,7 +260,8 @@ class _BillingPageState extends ConsumerState<BillingPage> {
         if (selection != null) {
           final baseQuantity = quantity.parseBaseQuantity(
             input: selection.quantityInput,
-            baseUnitsPerInputUnit: selection.sellingOption.baseUnitsPerInputUnit,
+            baseUnitsPerInputUnit:
+                selection.sellingOption.baseUnitsPerInputUnit,
           );
           await controller.addResolvedProduct(
             session: resolution.session,
@@ -242,14 +269,72 @@ class _BillingPageState extends ConsumerState<BillingPage> {
             sellingOption: selection.sellingOption,
             baseQuantity: baseQuantity,
           );
+          HapticFeedback.lightImpact();
+          SystemSound.play(SystemSoundType.click);
         }
       } finally {
         controller.resumeScanner(ScannerPauseReason.sheetOpen);
         if (mounted) setState(() => _promptingQuantity = false);
       }
+    } else if (resolution is ScanResolutionSuccess) {
+      HapticFeedback.lightImpact();
+      SystemSound.play(SystemSoundType.click);
     } else if (resolution is ScanResolutionRejected) {
       _showMessage(resolution.reason);
     }
+  }
+
+  void _showUnknownBarcodeSheet(String barcode, Bill bill) {
+    final controller = ref.read(billingWorkspaceControllerProvider.notifier);
+    controller.pauseScanner(ScannerPauseReason.sheetOpen);
+
+    final sessionState = ref.read(sessionControllerProvider);
+    final canWriteCatalog =
+        sessionState is SessionReady &&
+        sessionState.selectedStore.can('catalog.write');
+
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (_) => UnknownBarcodeSheet(
+        barcode: barcode,
+        hasCatalogWrite: canWriteCatalog,
+        onCreateProduct: () async {
+          final created = await Navigator.of(context).push<Product>(
+            MaterialPageRoute(
+              builder: (_) => ProductFormPage(initialBarcode: barcode),
+            ),
+          );
+          if (created != null && mounted) {
+            await _addProductFromSearch(bill, created);
+          }
+        },
+        onAssignBarcode: () async {
+          final selected = await showModalBottomSheet<Product>(
+            context: context,
+            isScrollControlled: true,
+            builder: (_) => const ProductSearchSheet(),
+          );
+          if (selected != null && mounted) {
+            final updated = await Navigator.of(context).push<Product>(
+              MaterialPageRoute(
+                builder: (_) =>
+                    ProductFormPage(product: selected, initialBarcode: barcode),
+              ),
+            );
+            if (updated != null && mounted) {
+              await _addProductFromSearch(bill, updated);
+            }
+          }
+        },
+        onSearchItem: () => _searchForProduct(bill),
+        onScanAgain: () {
+          ref.read(billingWorkspaceControllerProvider.notifier).resetScanner();
+        },
+      ),
+    ).whenComplete(() {
+      controller.resumeScanner(ScannerPauseReason.sheetOpen);
+    });
   }
 
   Future<void> _searchForProduct(Bill bill) async {
@@ -260,7 +345,7 @@ class _BillingPageState extends ConsumerState<BillingPage> {
       final product = await showModalBottomSheet<Product>(
         context: context,
         isScrollControlled: true,
-        builder: (_) => const _ProductSearchSheet(),
+        builder: (_) => const ProductSearchSheet(),
       );
       if (product != null && mounted) {
         await _addProductFromSearch(bill, product);
@@ -571,68 +656,5 @@ class _BillingPageState extends ConsumerState<BillingPage> {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(message)));
-  }
-}
-
-class _ProductSearchSheet extends ConsumerStatefulWidget {
-  const _ProductSearchSheet();
-
-  @override
-  ConsumerState<_ProductSearchSheet> createState() =>
-      _ProductSearchSheetState();
-}
-
-class _ProductSearchSheetState extends ConsumerState<_ProductSearchSheet> {
-  var _query = '';
-
-  @override
-  Widget build(BuildContext context) {
-    final products = ref.watch(inventoryProductsProvider(_query));
-    return SafeArea(
-      child: Padding(
-        padding: EdgeInsets.only(
-          left: 16,
-          right: 16,
-          top: 16,
-          bottom: MediaQuery.viewInsetsOf(context).bottom + 16,
-        ),
-        child: SizedBox(
-          height: MediaQuery.sizeOf(context).height * 0.65,
-          child: Column(
-            children: [
-              TextField(
-                key: billingProductSearchInputKey,
-                autofocus: true,
-                onChanged: (value) => setState(() => _query = value),
-                decoration: const InputDecoration(
-                  labelText: 'Search products',
-                  prefixIcon: Icon(Icons.search),
-                  border: OutlineInputBorder(),
-                ),
-              ),
-              const SizedBox(height: 8),
-              Expanded(
-                child: products.when(
-                  data: (items) => ListView.builder(
-                    itemCount: items.length,
-                    itemBuilder: (context, index) {
-                      final product = items[index];
-                      return ListTile(
-                        title: Text(product.name),
-                        subtitle: Text('${product.stockBaseQuantity} in stock'),
-                        onTap: () => Navigator.of(context).pop(product),
-                      );
-                    },
-                  ),
-                  error: (error, _) => Center(child: Text('$error')),
-                  loading: () =>
-                      const Center(child: CircularProgressIndicator()),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
   }
 }

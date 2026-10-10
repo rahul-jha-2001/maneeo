@@ -32,9 +32,10 @@ class BillingHeader extends StatelessWidget {
     final colorScheme = theme.colorScheme;
 
     final billTitle = activeBill != null
-        ? (activeBill!.displayName != null && activeBill!.displayName!.isNotEmpty
-            ? '${activeBill!.displayName} (Bill #${activeBill!.number})'
-            : 'Bill #${activeBill!.number}')
+        ? (activeBill!.displayName != null &&
+                  activeBill!.displayName!.isNotEmpty
+              ? '${activeBill!.displayName} (Bill #${activeBill!.number})'
+              : 'Bill #${activeBill!.number}')
         : 'Billing';
 
     final itemCount = activeBill?.lines.length ?? 0;
@@ -44,9 +45,7 @@ class BillingHeader extends StatelessWidget {
       decoration: BoxDecoration(
         color: colorScheme.surface,
         border: Border(
-          bottom: BorderSide(
-            color: colorScheme.outlineVariant.withAlpha(80),
-          ),
+          bottom: BorderSide(color: colorScheme.outlineVariant.withAlpha(80)),
         ),
       ),
       child: SafeArea(
@@ -162,9 +161,16 @@ class BillingHeader extends StatelessWidget {
                     value: 'cancel',
                     child: Row(
                       children: [
-                        Icon(Icons.cancel_outlined, size: 20, color: Colors.red),
+                        Icon(
+                          Icons.cancel_outlined,
+                          size: 20,
+                          color: Colors.red,
+                        ),
                         SizedBox(width: 12),
-                        Text('Cancel Bill', style: TextStyle(color: Colors.red)),
+                        Text(
+                          'Cancel Bill',
+                          style: TextStyle(color: Colors.red),
+                        ),
                       ],
                     ),
                   ),

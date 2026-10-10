@@ -27,7 +27,11 @@ void main() {
 
   Widget buildTestApp({
     required List<Bill> drafts,
-    List<String> permissions = const ['billing.read', 'billing.write', 'billing.complete'],
+    List<String> permissions = const [
+      'billing.read',
+      'billing.write',
+      'billing.complete',
+    ],
     VoidCallback? onPayPressed,
   }) {
     billingRepo.drafts = List.of(drafts);
@@ -45,77 +49,84 @@ void main() {
           () => _MockSessionController(permissions: permissions),
         ),
       ],
-      child: const MaterialApp(
-        home: Scaffold(
-          body: BillingPage(),
-        ),
-      ),
+      child: const MaterialApp(home: Scaffold(body: BillingPage())),
     );
   }
 
-  testWidgets('renders active bill identity before the scanner, exactly 3 recent bill chips plus All and +', (tester) async {
-    final bills = [
-      _makeBill(id: 'b-1', number: 1),
-      _makeBill(id: 'b-2', number: 2),
-      _makeBill(id: 'b-3', number: 3),
-      _makeBill(id: 'b-4', number: 4),
-      _makeBill(id: 'b-5', number: 5),
-    ];
+  testWidgets(
+    'renders active bill identity before the scanner, exactly 3 recent bill chips plus All and +',
+    (tester) async {
+      final bills = [
+        _makeBill(id: 'b-1', number: 1),
+        _makeBill(id: 'b-2', number: 2),
+        _makeBill(id: 'b-3', number: 3),
+        _makeBill(id: 'b-4', number: 4),
+        _makeBill(id: 'b-5', number: 5),
+      ];
 
-    await tester.pumpWidget(buildTestApp(drafts: bills));
-    await tester.pumpAndSettle();
+      await tester.pumpWidget(buildTestApp(drafts: bills));
+      await tester.pumpAndSettle();
 
-    // Active bill identity in header
-    expect(find.byType(BillingHeader), findsOneWidget);
-    expect(find.textContaining('Bill #1'), findsWidgets);
+      // Active bill identity in header
+      expect(find.byType(BillingHeader), findsOneWidget);
+      expect(find.textContaining('Bill #1'), findsWidgets);
 
-    // Recent bill bar
-    expect(find.byType(RecentBillBar), findsOneWidget);
+      // Recent bill bar
+      expect(find.byType(RecentBillBar), findsOneWidget);
 
-    // Exactly 3 bill chips rendered directly
-    final chips = find.byType(ChoiceChip);
-    expect(chips, findsNWidgets(3));
+      // Exactly 3 bill chips rendered directly
+      final chips = find.byType(ChoiceChip);
+      expect(chips, findsNWidgets(3));
 
-    // Followed by All and +
-    expect(find.byKey(allBillsButtonKey), findsOneWidget);
-    expect(find.byKey(createDraftButtonKey), findsOneWidget);
-  });
+      // Followed by All and +
+      expect(find.byKey(allBillsButtonKey), findsOneWidget);
+      expect(find.byKey(createDraftButtonKey), findsOneWidget);
+    },
+  );
 
-  testWidgets('All bills button opens AllBillsSheet with recency, totals, and active marker', (tester) async {
-    final bills = [
-      _makeBill(id: 'b-1', number: 1, totalPaise: 1500),
-      _makeBill(id: 'b-2', number: 2, displayName: 'VIP Counter', totalPaise: 4500),
-    ];
+  testWidgets(
+    'All bills button opens AllBillsSheet with recency, totals, and active marker',
+    (tester) async {
+      final bills = [
+        _makeBill(id: 'b-1', number: 1, totalPaise: 1500),
+        _makeBill(
+          id: 'b-2',
+          number: 2,
+          displayName: 'VIP Counter',
+          totalPaise: 4500,
+        ),
+      ];
 
-    await tester.pumpWidget(buildTestApp(drafts: bills));
-    await tester.pumpAndSettle();
+      await tester.pumpWidget(buildTestApp(drafts: bills));
+      await tester.pumpAndSettle();
 
-    await tester.tap(find.byKey(allBillsButtonKey));
-    await tester.pumpAndSettle();
+      await tester.tap(find.byKey(allBillsButtonKey));
+      await tester.pumpAndSettle();
 
-    expect(find.byType(AllBillsSheet), findsOneWidget);
-    expect(
-      find.descendant(
-        of: find.byType(AllBillsSheet),
-        matching: find.text('VIP Counter'),
-      ),
-      findsOneWidget,
-    );
-    expect(
-      find.descendant(
-        of: find.byType(AllBillsSheet),
-        matching: find.text('₹15.00'),
-      ),
-      findsOneWidget,
-    );
-    expect(
-      find.descendant(
-        of: find.byType(AllBillsSheet),
-        matching: find.text('₹45.00'),
-      ),
-      findsOneWidget,
-    );
-  });
+      expect(find.byType(AllBillsSheet), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(AllBillsSheet),
+          matching: find.text('VIP Counter'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: find.byType(AllBillsSheet),
+          matching: find.text('₹15.00'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: find.byType(AllBillsSheet),
+          matching: find.text('₹45.00'),
+        ),
+        findsOneWidget,
+      );
+    },
+  );
 
   testWidgets('+ button reuses existing empty draft', (tester) async {
     final emptyBill = _makeBill(id: 'b-empty', number: 1, lines: []);
@@ -138,65 +149,78 @@ void main() {
     expect(find.textContaining('Bill #1'), findsWidgets);
   });
 
-  testWidgets('sticky action bar exposes Search item and Pay button disabled when bill is empty', (tester) async {
-    final emptyBill = _makeBill(id: 'b-1', number: 1, lines: []);
+  testWidgets(
+    'sticky action bar exposes Search item and Pay button disabled when bill is empty',
+    (tester) async {
+      final emptyBill = _makeBill(id: 'b-1', number: 1, lines: []);
 
-    await tester.pumpWidget(buildTestApp(drafts: [emptyBill]));
-    await tester.pumpAndSettle();
+      await tester.pumpWidget(buildTestApp(drafts: [emptyBill]));
+      await tester.pumpAndSettle();
 
-    expect(find.byType(BillingActionBar), findsOneWidget);
-    expect(find.byKey(searchBillingProductKey), findsOneWidget);
-    expect(find.byKey(completeBillButtonKey), findsOneWidget);
+      expect(find.byType(BillingActionBar), findsOneWidget);
+      expect(find.byKey(searchBillingProductKey), findsOneWidget);
+      expect(find.byKey(completeBillButtonKey), findsOneWidget);
 
-    final payButton = tester.widget<FilledButton>(find.byKey(completeBillButtonKey));
-    expect(payButton.onPressed, isNull); // Disabled for empty bill
-  });
+      final payButton = tester.widget<FilledButton>(
+        find.byKey(completeBillButtonKey),
+      );
+      expect(payButton.onPressed, isNull); // Disabled for empty bill
+    },
+  );
 
-  testWidgets('Pay button is disabled if user lacks billing.complete permission', (tester) async {
-    final fullBill = _makeBill(
-      id: 'b-1',
-      number: 1,
-      lines: [_makeLine(id: 'l-1', billId: 'b-1')],
-    );
+  testWidgets(
+    'Pay button is disabled if user lacks billing.complete permission',
+    (tester) async {
+      final fullBill = _makeBill(
+        id: 'b-1',
+        number: 1,
+        lines: [_makeLine(id: 'l-1', billId: 'b-1')],
+      );
 
-    // Permission missing billing.complete
-    await tester.pumpWidget(
-      buildTestApp(
-        drafts: [fullBill],
-        permissions: const ['billing.read', 'billing.write'],
-      ),
-    );
-    await tester.pumpAndSettle();
+      // Permission missing billing.complete
+      await tester.pumpWidget(
+        buildTestApp(
+          drafts: [fullBill],
+          permissions: const ['billing.read', 'billing.write'],
+        ),
+      );
+      await tester.pumpAndSettle();
 
-    final payButton = tester.widget<FilledButton>(find.byKey(completeBillButtonKey));
-    expect(payButton.onPressed, isNull);
-  });
+      final payButton = tester.widget<FilledButton>(
+        find.byKey(completeBillButtonKey),
+      );
+      expect(payButton.onPressed, isNull);
+    },
+  );
 
-  testWidgets('cancel is overflow-only and confirms bill number and item count', (tester) async {
-    final fullBill = _makeBill(
-      id: 'b-1',
-      number: 101,
-      lines: [_makeLine(id: 'l-1', billId: 'b-1')],
-    );
+  testWidgets(
+    'cancel is overflow-only and confirms bill number and item count',
+    (tester) async {
+      final fullBill = _makeBill(
+        id: 'b-1',
+        number: 101,
+        lines: [_makeLine(id: 'l-1', billId: 'b-1')],
+      );
 
-    await tester.pumpWidget(buildTestApp(drafts: [fullBill]));
-    await tester.pumpAndSettle();
+      await tester.pumpWidget(buildTestApp(drafts: [fullBill]));
+      await tester.pumpAndSettle();
 
-    // Cancel is not directly on screen
-    expect(find.byKey(cancelBillButtonKey), findsNothing);
+      // Cancel is not directly on screen
+      expect(find.byKey(cancelBillButtonKey), findsNothing);
 
-    // Open overflow menu
-    await tester.tap(find.byKey(billingOverflowMenuKey));
-    await tester.pumpAndSettle();
+      // Open overflow menu
+      await tester.tap(find.byKey(billingOverflowMenuKey));
+      await tester.pumpAndSettle();
 
-    // Tap Cancel Bill item
-    await tester.tap(find.text('Cancel Bill'));
-    await tester.pumpAndSettle();
+      // Tap Cancel Bill item
+      await tester.tap(find.text('Cancel Bill'));
+      await tester.pumpAndSettle();
 
-    // Confirmation dialog appears naming bill number and item count
-    expect(find.textContaining('101'), findsWidgets);
-    expect(find.textContaining('1 item'), findsWidgets);
-  });
+      // Confirmation dialog appears naming bill number and item count
+      expect(find.textContaining('101'), findsWidgets);
+      expect(find.textContaining('1 item'), findsWidgets);
+    },
+  );
 }
 
 Bill _makeBill({
@@ -209,23 +233,23 @@ Bill _makeBill({
   final effectiveLines = lines.isNotEmpty
       ? lines
       : (totalPaise > 0
-          ? [
-              BillLine(
-                id: 'l-$id',
-                billId: id,
-                productId: 'p-synthetic',
-                productName: 'Item',
-                sellingOptionId: 'opt-1',
-                sellingOptionLabel: 'piece',
-                baseUnitsPerInputUnit: 1,
-                baseQuantity: 1,
-                unitPricePaise: totalPaise,
-                pricedBaseQuantity: 1,
-                lineTotalPaise: totalPaise,
-                createdAt: DateTime.utc(2026, 10, 1),
-              ),
-            ]
-          : const <BillLine>[]);
+            ? [
+                BillLine(
+                  id: 'l-$id',
+                  billId: id,
+                  productId: 'p-synthetic',
+                  productName: 'Item',
+                  sellingOptionId: 'opt-1',
+                  sellingOptionLabel: 'piece',
+                  baseUnitsPerInputUnit: 1,
+                  baseQuantity: 1,
+                  unitPricePaise: totalPaise,
+                  pricedBaseQuantity: 1,
+                  lineTotalPaise: totalPaise,
+                  createdAt: DateTime.utc(2026, 10, 1),
+                ),
+              ]
+            : const <BillLine>[]);
   return Bill(
     id: id,
     number: number,
@@ -299,7 +323,10 @@ class _MockBillingRepo implements BillingRepository {
   @override
   Future<Bill> createDraft({required String idempotencyKey}) async {
     createCount++;
-    final newBill = _makeBill(id: 'created-$createCount', number: 100 + createCount);
+    final newBill = _makeBill(
+      id: 'created-$createCount',
+      number: 100 + createCount,
+    );
     drafts.insert(0, newBill);
     return newBill;
   }
@@ -310,36 +337,65 @@ class _MockBillingRepo implements BillingRepository {
   }
 
   @override
-  Future<Bill> addLine(AddBillLine input, {required int billVersion, required String idempotencyKey}) async {
+  Future<Bill> addLine(
+    AddBillLine input, {
+    required int billVersion,
+    required String idempotencyKey,
+  }) async {
     return drafts.firstWhere((b) => b.id == input.billId);
   }
 
   @override
-  Future<Bill> cancelDraft({required String billId, required int billVersion, required String idempotencyKey}) async {
+  Future<Bill> cancelDraft({
+    required String billId,
+    required int billVersion,
+    required String idempotencyKey,
+  }) async {
     final b = drafts.firstWhere((x) => x.id == billId);
     drafts.removeWhere((x) => x.id == billId);
     return b;
   }
 
   @override
-  Future<Bill> checkout({required String billId, required int billVersion, required CheckoutRequest request, required String idempotencyKey}) async {
+  Future<Bill> checkout({
+    required String billId,
+    required int billVersion,
+    required CheckoutRequest request,
+    required String idempotencyKey,
+  }) async {
     final b = drafts.firstWhere((x) => x.id == billId);
     drafts.removeWhere((x) => x.id == billId);
     return b;
   }
 
   @override
-  Future<Bill> removeLine({required String billId, required int billVersion, required String lineId, required String idempotencyKey}) async {
+  Future<Bill> removeLine({
+    required String billId,
+    required int billVersion,
+    required String lineId,
+    required String idempotencyKey,
+  }) async {
     return drafts.firstWhere((b) => b.id == billId);
   }
 
   @override
-  Future<Bill> renameDraft({required String billId, required int billVersion, required String? displayName, required String idempotencyKey}) async {
+  Future<Bill> renameDraft({
+    required String billId,
+    required int billVersion,
+    required String? displayName,
+    required String idempotencyKey,
+  }) async {
     return drafts.firstWhere((b) => b.id == billId);
   }
 
   @override
-  Future<Bill> updateLineQuantity({required String billId, required int billVersion, required String lineId, required int baseQuantity, required String idempotencyKey}) async {
+  Future<Bill> updateLineQuantity({
+    required String billId,
+    required int billVersion,
+    required String lineId,
+    required int baseQuantity,
+    required String idempotencyKey,
+  }) async {
     return drafts.firstWhere((b) => b.id == billId);
   }
 }

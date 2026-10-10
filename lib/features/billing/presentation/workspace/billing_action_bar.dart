@@ -32,9 +32,7 @@ class BillingActionBar extends StatelessWidget {
       decoration: BoxDecoration(
         color: colorScheme.surface,
         border: Border(
-          top: BorderSide(
-            color: colorScheme.outlineVariant.withAlpha(80),
-          ),
+          top: BorderSide(color: colorScheme.outlineVariant.withAlpha(80)),
         ),
         boxShadow: [
           BoxShadow(
@@ -80,7 +78,10 @@ class BillingActionBar extends StatelessWidget {
               key: completeBillButtonKey,
               onPressed: isPayEnabled ? onPay : null,
               style: FilledButton.styleFrom(
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 20,
+                  vertical: 12,
+                ),
               ),
               child: Text(
                 'Pay ${Money.fromPaise(totalPaise).format()}',

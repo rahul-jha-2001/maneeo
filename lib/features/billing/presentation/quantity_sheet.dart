@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:unknown/core/errors/app_exception.dart';
+import 'package:unknown/core/models/money.dart';
 import 'package:unknown/features/inventory/domain/product.dart';
 
 const quantityInputKey = ValueKey('quantity-input');
@@ -21,19 +22,29 @@ Future<QuantitySelection?> showQuantitySheet({
   required BuildContext context,
   required Product product,
   required int Function(SellingOption option, String input) validate,
+  int? billNumber,
 }) {
   return showModalBottomSheet<QuantitySelection>(
     context: context,
     isScrollControlled: true,
-    builder: (_) => _QuantitySheet(product: product, validate: validate),
+    builder: (_) => _QuantitySheet(
+      product: product,
+      validate: validate,
+      billNumber: billNumber,
+    ),
   );
 }
 
 class _QuantitySheet extends StatefulWidget {
-  const _QuantitySheet({required this.product, required this.validate});
+  const _QuantitySheet({
+    required this.product,
+    required this.validate,
+    this.billNumber,
+  });
 
   final Product product;
   final int Function(SellingOption option, String input) validate;
+  final int? billNumber;
 
   @override
   State<_QuantitySheet> createState() => _QuantitySheetState();
@@ -43,6 +54,12 @@ class _QuantitySheetState extends State<_QuantitySheet> {
   final _quantity = TextEditingController();
   late SellingOption _selected = widget.product.sellingOptions.first;
   String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _quantity.addListener(() => setState(() {}));
+  }
 
   @override
   void dispose() {
@@ -86,8 +103,25 @@ class _QuantitySheetState extends State<_QuantitySheet> {
     }
   }
 
+  int get _computedTotalPaise {
+    final qty = double.tryParse(_quantity.text.trim());
+    if (qty == null || qty <= 0) return 0;
+    return (qty * _selected.pricePaise).round();
+  }
+
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final unitPriceStr = Money.fromPaise(_selected.pricePaise).format();
+    final totalPaise = _computedTotalPaise;
+    final totalStr = totalPaise > 0
+        ? Money.fromPaise(totalPaise).format()
+        : null;
+
+    final targetLabel = widget.billNumber != null
+        ? 'Bill #${widget.billNumber}'
+        : 'Bill';
+
     return SafeArea(
       child: Padding(
         padding: EdgeInsets.only(
@@ -100,20 +134,52 @@ class _QuantitySheetState extends State<_QuantitySheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(
-              'Add ${widget.product.name}',
-              style: Theme.of(context).textTheme.titleLarge,
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Add ${widget.product.name}',
+                        style: theme.textTheme.titleLarge?.copyWith(
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        'Target: $targetLabel • Stock: ${widget.product.stockBaseQuantity} ${widget.product.baseUnit.name}',
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                IconButton(
+                  icon: const Icon(Icons.close),
+                  onPressed: () => Navigator.of(context).pop(),
+                ),
+              ],
             ),
             const SizedBox(height: 16),
             DropdownButtonFormField<SellingOption>(
               initialValue: _selected,
-              decoration: const InputDecoration(
+              decoration: InputDecoration(
                 labelText: 'Selling option',
-                border: OutlineInputBorder(),
+                border: const OutlineInputBorder(),
+                helperText: 'Unit price: $unitPriceStr per ${_selected.label}',
               ),
               items: [
                 for (final option in widget.product.sellingOptions)
-                  DropdownMenuItem(value: option, child: Text(option.label)),
+                  DropdownMenuItem(
+                    value: option,
+                    child: Text(
+                      '${option.label} (${Money.fromPaise(option.pricePaise).format()})',
+                    ),
+                  ),
               ],
               onChanged: (option) {
                 if (option != null) setState(() => _selected = option);
@@ -141,6 +207,7 @@ class _QuantitySheetState extends State<_QuantitySheet> {
                       labelText: 'Quantity (${_selected.label})',
                       border: const OutlineInputBorder(),
                       errorText: _error,
+                      suffixText: _selected.label,
                     ),
                   ),
                 ),
@@ -152,11 +219,46 @@ class _QuantitySheetState extends State<_QuantitySheet> {
                 ),
               ],
             ),
+            if (totalStr != null) ...[
+              const SizedBox(height: 12),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 10,
+                ),
+                decoration: BoxDecoration(
+                  color: theme.colorScheme.surfaceContainerHighest,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      'Calculated Line Total:',
+                      style: theme.textTheme.bodyMedium,
+                    ),
+                    Text(
+                      totalStr,
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.bold,
+                        color: theme.colorScheme.primary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
             const SizedBox(height: 16),
             FilledButton(
               key: addQuantityKey,
               onPressed: _submit,
-              child: const Text('Add to bill'),
+              child: Text(
+                widget.billNumber != null
+                    ? (totalStr != null
+                          ? 'Add $totalStr to $targetLabel'
+                          : 'Add to $targetLabel')
+                    : 'Add to bill',
+              ),
             ),
           ],
         ),

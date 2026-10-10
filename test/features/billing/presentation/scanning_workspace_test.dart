@@ -1,0 +1,398 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:unknown/core/models/quantity.dart' show BaseUnit;
+import 'package:unknown/core/providers/repository_providers.dart';
+import 'package:unknown/features/auth/application/session_controller.dart';
+import 'package:unknown/features/auth/domain/auth_models.dart';
+import 'package:unknown/features/billing/application/billing_workspace_controller.dart';
+import 'package:unknown/features/billing/data/billing_repository.dart';
+import 'package:unknown/features/billing/domain/bill.dart';
+import 'package:unknown/features/billing/domain/checkout.dart';
+import 'package:unknown/features/billing/presentation/billing_page.dart';
+import 'package:unknown/features/billing/presentation/quantity_sheet.dart';
+import 'package:unknown/features/billing/presentation/workspace/billing_scanner_panel.dart';
+import 'package:unknown/features/billing/presentation/workspace/product_search_sheet.dart';
+import 'package:unknown/features/billing/presentation/workspace/unknown_barcode_sheet.dart';
+import 'package:unknown/features/inventory/data/product_repository.dart';
+import 'package:unknown/features/inventory/domain/product.dart';
+import 'package:unknown/features/inventory/presentation/product_form_page.dart';
+
+void main() {
+  late _MockBillingRepo billingRepo;
+  late _MockProductRepo productRepo;
+  String currentScanCode = '890123';
+
+  setUp(() {
+    billingRepo = _MockBillingRepo();
+    productRepo = _MockProductRepo();
+    currentScanCode = '890123';
+  });
+
+  Widget buildTestApp({
+    required List<Bill> drafts,
+    List<String> permissions = const [
+      'billing.read',
+      'billing.write',
+      'billing.complete',
+      'catalog.write',
+    ],
+  }) {
+    billingRepo.drafts = List.of(drafts);
+    return ProviderScope(
+      overrides: [
+        billingRepositoryProvider.overrideWithValue(billingRepo),
+        productRepositoryProvider.overrideWithValue(productRepo),
+        inventoryProductsProvider.overrideWith(
+          (ref, query) async => productRepo.searchProducts(query),
+        ),
+        billingWorkspaceControllerProvider.overrideWith(
+          () => BillingWorkspaceController(
+            billingRepository: billingRepo,
+            productRepository: productRepo,
+          ),
+        ),
+        sessionControllerProvider.overrideWith(
+          () => _MockSessionController(permissions: permissions),
+        ),
+        billingScannerBuilderProvider.overrideWithValue(
+          (onDetected) => ElevatedButton(
+            key: const ValueKey('emit-scan'),
+            onPressed: () => onDetected(currentScanCode),
+            child: const Text('Scan'),
+          ),
+        ),
+      ],
+      child: const MaterialApp(home: Scaffold(body: BillingPage())),
+    );
+  }
+
+  testWidgets(
+    'renders camera panel with active bill context and collapsible toggle',
+    (tester) async {
+      final bill = _makeBill(id: 'b-1', number: 1);
+      await tester.pumpWidget(buildTestApp(drafts: [bill]));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(BillingScannerPanel), findsOneWidget);
+      expect(find.byKey(reviewBillButtonKey), findsOneWidget);
+
+      // Tap review bill button to collapse camera
+      await tester.tap(find.byKey(reviewBillButtonKey));
+      await tester.pumpAndSettle();
+
+      // Verify collapsed panel with resume button
+      expect(find.byKey(resumeScanningButtonKey), findsOneWidget);
+      expect(
+        find.textContaining('Scanning paused for Bill #1'),
+        findsOneWidget,
+      );
+
+      // Tap resume to restore camera
+      await tester.tap(find.byKey(resumeScanningButtonKey));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(reviewBillButtonKey), findsOneWidget);
+      expect(find.byKey(resumeScanningButtonKey), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'shows unknown barcode recovery sheet with catalog.write actions',
+    (tester) async {
+      final bill = _makeBill(id: 'b-1', number: 1);
+      currentScanCode = '999888';
+
+      await tester.pumpWidget(
+        buildTestApp(
+          drafts: [bill],
+          permissions: ['billing.read', 'billing.write', 'catalog.write'],
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Scan an unknown barcode
+      await tester.tap(find.byKey(const ValueKey('emit-scan')));
+      await tester.pumpAndSettle();
+
+      // Verify recovery sheet is displayed
+      expect(find.byType(UnknownBarcodeSheet), findsOneWidget);
+      expect(find.text('Barcode: 999888'), findsOneWidget);
+      expect(find.byKey(unknownBarcodeCreateKey), findsOneWidget);
+      expect(find.byKey(unknownBarcodeAssignKey), findsOneWidget);
+      expect(find.byKey(unknownBarcodeSearchKey), findsOneWidget);
+      expect(find.byKey(unknownBarcodeRetryKey), findsOneWidget);
+      expect(find.byKey(unknownBarcodeAskOwnerKey), findsNothing);
+
+      // Tap Create New Product opens ProductFormPage with initial barcode
+      await tester.tap(find.byKey(unknownBarcodeCreateKey));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(ProductFormPage), findsOneWidget);
+      expect(find.byKey(productBarcodeKey), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'hides catalog mutation actions when lacking catalog.write and shows ask owner',
+    (tester) async {
+      final bill = _makeBill(id: 'b-1', number: 1);
+      currentScanCode = '777666';
+
+      await tester.pumpWidget(
+        buildTestApp(
+          drafts: [bill],
+          permissions: ['billing.read', 'billing.write'], // Lacks catalog.write
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Scan an unknown barcode
+      await tester.tap(find.byKey(const ValueKey('emit-scan')));
+      await tester.pumpAndSettle();
+
+      // Verify recovery sheet is displayed without write permissions
+      expect(find.byType(UnknownBarcodeSheet), findsOneWidget);
+      expect(find.byKey(unknownBarcodeCreateKey), findsNothing);
+      expect(find.byKey(unknownBarcodeAssignKey), findsNothing);
+      expect(find.byKey(unknownBarcodeAskOwnerKey), findsOneWidget);
+      expect(find.byKey(unknownBarcodeSearchKey), findsOneWidget);
+      expect(find.byKey(unknownBarcodeRetryKey), findsOneWidget);
+    },
+  );
+
+  testWidgets('product search sheet finds and returns items', (tester) async {
+    final bill = _makeBill(id: 'b-1', number: 1);
+    final p1 = Product(
+      id: 'p-1',
+      name: 'Organic Rice',
+      barcode: '111222',
+      category: 'Grains',
+      costPricePaise: 5000,
+      defaultSellingPricePaise: 6500,
+      stockBaseQuantity: 100,
+      baseUnit: BaseUnit.piece,
+      sellingOptions: const [
+        SellingOption(
+          id: 'opt-1',
+          productId: 'p-1',
+          label: '1 Pack',
+          baseUnitsPerInputUnit: 1,
+          pricePaise: 6500,
+          pricedBaseQuantity: 1,
+          sortOrder: 0,
+        ),
+      ],
+      createdAt: DateTime.utc(2026, 10, 1),
+      updatedAt: DateTime.utc(2026, 10, 1),
+    );
+    productRepo.products = [p1];
+
+    await tester.pumpWidget(buildTestApp(drafts: [bill]));
+    await tester.pumpAndSettle();
+
+    // Open search item from sticky action bar
+    await tester.tap(find.byKey(searchBillingProductKey));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(ProductSearchSheet), findsOneWidget);
+    expect(find.text('Organic Rice'), findsOneWidget);
+
+    // Select the product
+    await tester.tap(find.text('Organic Rice'));
+    await tester.pumpAndSettle();
+
+    // Verify product added to draft
+    expect(billingRepo.addedLines, hasLength(1));
+    expect(billingRepo.addedLines.first.product.name, 'Organic Rice');
+  });
+
+  testWidgets(
+    'quantity sheet displays bill context, unit price, stock, and computed total',
+    (tester) async {
+      final bill = _makeBill(id: 'b-1', number: 42);
+      final looseProduct = Product(
+        id: 'p-2',
+        name: 'Basmati Rice',
+        barcode: '333444',
+        category: 'Grains',
+        costPricePaise: 80,
+        defaultSellingPricePaise: 120,
+        stockBaseQuantity: 5000,
+        baseUnit: BaseUnit.gram,
+        sellingOptions: const [
+          SellingOption(
+            id: 'opt-kg',
+            productId: 'p-2',
+            label: 'kg',
+            baseUnitsPerInputUnit: 1000,
+            pricePaise: 120,
+            pricedBaseQuantity: 1000,
+            sortOrder: 0,
+          ),
+        ],
+        createdAt: DateTime.utc(2026, 10, 1),
+        updatedAt: DateTime.utc(2026, 10, 1),
+      );
+      productRepo.products = [looseProduct];
+      currentScanCode = '333444';
+
+      await tester.pumpWidget(buildTestApp(drafts: [bill]));
+      await tester.pumpAndSettle();
+
+      // Scan loose product to trigger quantity sheet
+      await tester.tap(find.byKey(const ValueKey('emit-scan')));
+      await tester.pumpAndSettle();
+
+      // Verify quantity sheet elements
+      expect(find.text('Add Basmati Rice'), findsOneWidget);
+      expect(find.textContaining('Target: Bill #42'), findsOneWidget);
+      expect(find.textContaining('Stock: 5000 gram'), findsOneWidget);
+      expect(find.byKey(quantityInputKey), findsOneWidget);
+
+      // Enter quantity 5
+      await tester.enterText(find.byKey(quantityInputKey), '5');
+      await tester.pumpAndSettle();
+
+      // Check computed line total (5 * 120 paise = 600 paise = ₹6.00)
+      expect(find.text('₹6.00'), findsWidgets);
+
+      // Add to bill
+      await tester.tap(find.byKey(addQuantityKey));
+      await tester.pumpAndSettle();
+
+      expect(billingRepo.addedLines, hasLength(1));
+      expect(billingRepo.addedLines.first.baseQuantity, 5000);
+    },
+  );
+}
+
+Bill _makeBill({
+  required String id,
+  required int number,
+  List<BillLine> lines = const [],
+}) {
+  return Bill(
+    id: id,
+    number: number,
+    status: BillStatus.draft,
+    version: 1,
+    lines: lines,
+    createdAt: DateTime.utc(2026, 10, 1),
+    updatedAt: DateTime.utc(2026, 10, 1),
+  );
+}
+
+class _MockBillingRepo implements BillingRepository {
+  List<Bill> drafts = [];
+  final List<AddBillLine> addedLines = [];
+
+  @override
+  Future<BillPage> listDrafts({int limit = 50, String? cursor}) async {
+    return BillPage(items: drafts);
+  }
+
+  @override
+  Future<Bill?> getById(String billId) async {
+    return drafts.where((b) => b.id == billId).firstOrNull;
+  }
+
+  @override
+  Future<Bill> createDraft({required String idempotencyKey}) async {
+    final nextNumber = drafts.length + 1;
+    final b = _makeBill(id: 'bill-$nextNumber', number: nextNumber);
+    drafts.insert(0, b);
+    return b;
+  }
+
+  @override
+  Future<Bill> addLine(
+    AddBillLine input, {
+    required int billVersion,
+    required String idempotencyKey,
+  }) async {
+    addedLines.add(input);
+    final idx = drafts.indexWhere((b) => b.id == input.billId);
+    final current = idx >= 0
+        ? drafts[idx]
+        : _makeBill(id: input.billId, number: 1);
+    final line = BillLine(
+      id: 'line-${current.lines.length + 1}',
+      billId: current.id,
+      productId: input.product.id,
+      productName: input.product.name,
+      sellingOptionId: input.sellingOption.id,
+      sellingOptionLabel: input.sellingOption.label,
+      baseQuantity: input.baseQuantity,
+      baseUnitsPerInputUnit: input.sellingOption.baseUnitsPerInputUnit,
+      unitPricePaise: input.sellingOption.pricePaise,
+      pricedBaseQuantity: input.sellingOption.pricedBaseQuantity,
+      lineTotalPaise: input.sellingOption.pricePaise * input.baseQuantity,
+      createdAt: DateTime.utc(2026, 10, 1),
+    );
+    final updated = current.copyWith(
+      lines: [...current.lines, line],
+      version: current.version + 1,
+    );
+    if (idx >= 0) drafts[idx] = updated;
+    return updated;
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _MockProductRepo implements ProductRepository {
+  List<Product> products = [];
+
+  @override
+  Future<Product?> findByBarcode(String barcode) async {
+    return products.where((p) => p.barcode == barcode).firstOrNull;
+  }
+
+  Future<List<Product>> searchProducts(String query) async {
+    if (query.trim().isEmpty) return products;
+    return products
+        .where((p) => p.name.toLowerCase().contains(query.toLowerCase()))
+        .toList();
+  }
+
+  @override
+  Future<Product?> getById(String id) async =>
+      products.where((p) => p.id == id).firstOrNull;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _MockSessionController extends SessionController {
+  _MockSessionController({this.permissions = const []});
+
+  final List<String> permissions;
+
+  @override
+  SessionState build() {
+    return SessionReady(
+      user: UserProfile(
+        id: 'user-1',
+        firebaseUid: 'uid-1',
+        phoneNumber: '+919876543210',
+        displayName: 'Cashier',
+        isActive: true,
+        createdAt: DateTime.utc(2026, 1, 1),
+        updatedAt: DateTime.utc(2026, 1, 1),
+      ),
+      selectedStore: StoreMembershipSummary(
+        storeId: 'store-1',
+        storeName: 'Test Store',
+        isOwner: false,
+        roles: const {'cashier'},
+        permissions: permissions.toSet(),
+        membershipStatus: 'active',
+        membershipVersion: 1,
+        createdAt: DateTime.utc(2026, 1, 1),
+      ),
+      allStores: const [],
+    );
+  }
+}
