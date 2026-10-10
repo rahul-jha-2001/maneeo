@@ -128,3 +128,352 @@ def test_bill_response_serialization_with_null_settlement() -> None:
     completed_resp = _to_bill_response(completed_bill)
     assert completed_resp.customer is None
     assert completed_resp.settlement is None
+
+
+@pytest.mark.asyncio
+async def test_cash_checkout_lifecycle() -> None:
+    from httpx import ASGITransport, AsyncClient
+
+    from src.main import app
+    from tests.conftest import bootstrap_test_store
+
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        _, _, headers = await bootstrap_test_store(
+            client=client,
+            uid="cash-owner",
+            phone="+919811002201",
+            store_name="Cash Superstore",
+        )
+
+        # 1. Create product
+        prod_res = await client.post(
+            "/api/v1/products",
+            headers={**headers, "Idempotency-Key": str(uuid.uuid4())},
+            json={
+                "name": "Basmati Rice",
+                "barcode": "8901234567890",
+                "cost_price_paise": 6000,
+                "default_selling_price_paise": 10000,
+                "base_unit": "gram",
+                "opening_stock_base_quantity": 10000,
+                "selling_options": [
+                    {
+                        "label": "1 kg",
+                        "base_units_per_input_unit": 1000,
+                        "price_paise": 10000,
+                        "priced_base_quantity": 1000,
+                    }
+                ],
+            },
+        )
+        assert prod_res.status_code == 201
+        prod_data = prod_res.json()
+        prod_id = prod_data["id"]
+        opt_id = prod_data["selling_options"][0]["id"]
+
+        # 2. Create Draft Bill
+        draft_res = await client.post(
+            "/api/v1/bills",
+            headers={**headers, "Idempotency-Key": str(uuid.uuid4())},
+        )
+        assert draft_res.status_code == 201
+        bill = draft_res.json()
+        bill_id = bill["id"]
+        assert bill["version"] == 1
+
+        # 3. Checkout empty draft -> 400 empty_bill
+        empty_chk = await client.post(
+            f"/api/v1/bills/{bill_id}/checkout",
+            headers={**headers, "If-Match": '"1"', "Idempotency-Key": str(uuid.uuid4())},
+            json={"method": "cash", "amount_tendered_paise": 10000},
+        )
+        assert empty_chk.status_code == 400
+        assert empty_chk.json()["error"]["code"] == "empty_bill"
+
+        # 4. Add Line (2000g -> 20000 paise)
+        line_res = await client.post(
+            f"/api/v1/bills/{bill_id}/lines",
+            headers={**headers, "If-Match": '"1"', "Idempotency-Key": str(uuid.uuid4())},
+            json={"selling_option_id": opt_id, "base_quantity": 2000},
+        )
+        assert line_res.status_code == 200
+        bill_v2 = line_res.json()
+        assert bill_v2["version"] == 2
+        assert bill_v2["total_paise"] == 20000
+
+        # 5. Tender too low -> 400 cash_received_too_low
+        low_chk = await client.post(
+            f"/api/v1/bills/{bill_id}/checkout",
+            headers={**headers, "If-Match": '"2"', "Idempotency-Key": str(uuid.uuid4())},
+            json={"method": "cash", "amount_tendered_paise": 15000},
+        )
+        assert low_chk.status_code == 400
+        assert low_chk.json()["error"]["code"] == "cash_received_too_low"
+
+        # 6. Stale If-Match -> 409 version_conflict
+        stale_chk = await client.post(
+            f"/api/v1/bills/{bill_id}/checkout",
+            headers={**headers, "If-Match": '"1"', "Idempotency-Key": str(uuid.uuid4())},
+            json={"method": "cash", "amount_tendered_paise": 25000},
+        )
+        assert stale_chk.status_code == 409
+        assert stale_chk.json()["error"]["code"] == "version_conflict"
+        assert stale_chk.json()["error"]["details"]["current_version"] == 2
+
+        # 7. Valid Cash checkout with customer and change
+        chk_key = str(uuid.uuid4())
+        checkout_payload = {
+            "method": "cash",
+            "amount_tendered_paise": 25000,
+            "customer": {
+                "phone_number": "+919876543210",
+                "display_name": "Anita Sharma",
+            },
+        }
+        chk_res = await client.post(
+            f"/api/v1/bills/{bill_id}/checkout",
+            headers={**headers, "If-Match": '"2"', "Idempotency-Key": chk_key},
+            json=checkout_payload,
+        )
+        assert chk_res.status_code == 200
+        assert chk_res.headers["ETag"] == '"3"'
+        chk_data = chk_res.json()
+        assert chk_data["status"] == "completed"
+        assert chk_data["version"] == 3
+        assert chk_data["total_paise"] == 20000
+        assert chk_data["completed_at"] is not None
+
+        # Verify settlement in response
+        settlement = chk_data["settlement"]
+        assert settlement is not None
+        assert settlement["method"] == "cash"
+        assert settlement["status"] == "paid"
+        assert settlement["amount_due_paise"] == 20000
+        assert settlement["amount_tendered_paise"] == 25000
+        assert settlement["change_due_paise"] == 5000
+        assert settlement["upi_confirmation"] is None
+        assert settlement["credit_due_date"] is None
+
+        # Verify customer in response
+        customer = chk_data["customer"]
+        assert customer is not None
+        assert customer["phone_number"] == "+919876543210"
+        assert customer["display_name"] == "Anita Sharma"
+
+        # 8. Stock deduction & ledger
+        prod_after = await client.get(f"/api/v1/products/{prod_id}", headers=headers)
+        assert prod_after.json()["stock_base_quantity"] == 8000
+
+        ledger_res = await client.get(f"/api/v1/products/{prod_id}/ledger", headers=headers)
+        entries = ledger_res.json()
+        assert any(
+            e["type"] == "sale" and e["delta_base_quantity"] == -2000 and e["bill_id"] == bill_id
+            for e in entries
+        )
+
+        # 9. Idempotent replay of checkout
+        replay_res = await client.post(
+            f"/api/v1/bills/{bill_id}/checkout",
+            headers={**headers, "If-Match": '"2"', "Idempotency-Key": chk_key},
+            json=checkout_payload,
+        )
+        assert replay_res.status_code == 200
+        assert replay_res.json()["id"] == bill_id
+        assert replay_res.json()["version"] == 3
+
+        # 10. Idempotency conflict with modified payload
+        conflict_res = await client.post(
+            f"/api/v1/bills/{bill_id}/checkout",
+            headers={**headers, "If-Match": '"2"', "Idempotency-Key": chk_key},
+            json={"method": "cash", "amount_tendered_paise": 30000},
+        )
+        assert conflict_res.status_code == 409
+        assert conflict_res.json()["error"]["code"] == "idempotency_conflict"
+
+        # 11. Checkout already completed bill with new key -> 409 bill_not_draft
+        second_chk = await client.post(
+            f"/api/v1/bills/{bill_id}/checkout",
+            headers={**headers, "If-Match": '"3"', "Idempotency-Key": str(uuid.uuid4())},
+            json={"method": "cash", "amount_tendered_paise": 20000},
+        )
+        assert second_chk.status_code == 409
+        assert second_chk.json()["error"]["code"] == "bill_not_draft"
+
+
+@pytest.mark.asyncio
+async def test_upi_checkout_lifecycle() -> None:
+    from httpx import ASGITransport, AsyncClient
+
+    from src.main import app
+    from tests.conftest import bootstrap_test_store
+
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        _, _, headers = await bootstrap_test_store(
+            client=client,
+            uid="upi-owner",
+            phone="+919811002202",
+            store_name="UPI Superstore",
+        )
+
+        # Create product & draft
+        prod_res = await client.post(
+            "/api/v1/products",
+            headers={**headers, "Idempotency-Key": str(uuid.uuid4())},
+            json={
+                "name": "Tea Powder",
+                "barcode": "8902233445566",
+                "cost_price_paise": 4000,
+                "default_selling_price_paise": 5000,
+                "base_unit": "piece",
+                "opening_stock_base_quantity": 50,
+                "selling_options": [
+                    {
+                        "label": "Pack",
+                        "base_units_per_input_unit": 1,
+                        "price_paise": 5000,
+                        "priced_base_quantity": 1,
+                    }
+                ],
+            },
+        )
+        opt_id = prod_res.json()["selling_options"][0]["id"]
+
+        draft_res = await client.post(
+            "/api/v1/bills",
+            headers={**headers, "Idempotency-Key": str(uuid.uuid4())},
+        )
+        bill_id = draft_res.json()["id"]
+
+        # Add line (1 piece -> 5000 paise)
+        await client.post(
+            f"/api/v1/bills/{bill_id}/lines",
+            headers={**headers, "If-Match": '"1"', "Idempotency-Key": str(uuid.uuid4())},
+            json={"selling_option_id": opt_id, "base_quantity": 1},
+        )
+
+        # 1. UPI checkout before profile configured -> 400 upi_not_configured
+        upi_fail = await client.post(
+            f"/api/v1/bills/{bill_id}/checkout",
+            headers={**headers, "If-Match": '"2"', "Idempotency-Key": str(uuid.uuid4())},
+            json={
+                "method": "upi",
+                "upi_confirmation": "manual",
+                "upi_reference": "TXN12345",
+            },
+        )
+        assert upi_fail.status_code == 400
+        assert upi_fail.json()["error"]["code"] == "upi_not_configured"
+
+        # 2. Configure payment profile
+        prof_res = await client.put(
+            "/api/v1/store-payment-profile",
+            headers={**headers, "If-Match": '"0"', "Idempotency-Key": str(uuid.uuid4())},
+            json={"upi_vpa": "store@upi", "upi_payee_name": "UPI Mart"},
+        )
+        assert prof_res.status_code == 200
+
+        # 3. Successful UPI checkout
+        upi_ok = await client.post(
+            f"/api/v1/bills/{bill_id}/checkout",
+            headers={**headers, "If-Match": '"2"', "Idempotency-Key": str(uuid.uuid4())},
+            json={
+                "method": "upi",
+                "upi_confirmation": "manual",
+                "upi_reference": "  UPI-REF-8899  ",
+            },
+        )
+        assert upi_ok.status_code == 200
+        upi_data = upi_ok.json()
+        assert upi_data["status"] == "completed"
+        assert upi_data["settlement"]["method"] == "upi"
+        assert upi_data["settlement"]["status"] == "paid"
+        assert upi_data["settlement"]["upi_confirmation"] == "manual"
+        assert upi_data["settlement"]["upi_reference"] == "UPI-REF-8899"
+        assert upi_data["settlement"]["amount_tendered_paise"] == 5000
+        assert upi_data["settlement"]["change_due_paise"] == 0
+
+
+@pytest.mark.asyncio
+async def test_credit_checkout_lifecycle() -> None:
+    from httpx import ASGITransport, AsyncClient
+
+    from src.main import app
+    from tests.conftest import bootstrap_test_store
+
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        _, _, headers = await bootstrap_test_store(
+            client=client,
+            uid="credit-owner",
+            phone="+919811002203",
+            store_name="Credit Superstore",
+        )
+
+        prod_res = await client.post(
+            "/api/v1/products",
+            headers={**headers, "Idempotency-Key": str(uuid.uuid4())},
+            json={
+                "name": "Coffee Pack",
+                "barcode": "8903344556677",
+                "cost_price_paise": 8000,
+                "default_selling_price_paise": 12000,
+                "base_unit": "piece",
+                "opening_stock_base_quantity": 20,
+                "selling_options": [
+                    {
+                        "label": "Pack",
+                        "base_units_per_input_unit": 1,
+                        "price_paise": 12000,
+                        "priced_base_quantity": 1,
+                    }
+                ],
+            },
+        )
+        opt_id = prod_res.json()["selling_options"][0]["id"]
+
+        draft_res = await client.post(
+            "/api/v1/bills",
+            headers={**headers, "Idempotency-Key": str(uuid.uuid4())},
+        )
+        bill_id = draft_res.json()["id"]
+
+        await client.post(
+            f"/api/v1/bills/{bill_id}/lines",
+            headers={**headers, "If-Match": '"1"', "Idempotency-Key": str(uuid.uuid4())},
+            json={"selling_option_id": opt_id, "base_quantity": 1},
+        )
+
+        # 1. Past due date -> 422 invalid_credit_due_date
+        past_res = await client.post(
+            f"/api/v1/bills/{bill_id}/checkout",
+            headers={**headers, "If-Match": '"2"', "Idempotency-Key": str(uuid.uuid4())},
+            json={
+                "method": "credit",
+                "customer": {"phone_number": "+919876543211", "display_name": "Rohan"},
+                "credit_due_date": "2020-01-01",
+            },
+        )
+        assert past_res.status_code == 422
+        assert past_res.json()["error"]["code"] == "invalid_credit_due_date"
+
+        # 2. Valid credit checkout
+        credit_ok = await client.post(
+            f"/api/v1/bills/{bill_id}/checkout",
+            headers={**headers, "If-Match": '"2"', "Idempotency-Key": str(uuid.uuid4())},
+            json={
+                "method": "credit",
+                "customer": {"phone_number": "+919876543211", "display_name": "Rohan"},
+                "credit_due_date": "2029-12-31",
+                "note": "  Pay by year end  ",
+            },
+        )
+        assert credit_ok.status_code == 200
+        credit_data = credit_ok.json()
+        assert credit_data["status"] == "completed"
+        assert credit_data["settlement"]["method"] == "credit"
+        assert credit_data["settlement"]["status"] == "outstanding"
+        assert credit_data["settlement"]["amount_tendered_paise"] == 0
+        assert credit_data["settlement"]["change_due_paise"] == 0
+        assert credit_data["settlement"]["credit_due_date"] == "2029-12-31"
+        assert credit_data["settlement"]["note"] == "Pay by year end"
+        assert credit_data["customer"]["display_name"] == "Rohan"
+        assert credit_data["customer"]["phone_number"] == "+919876543211"

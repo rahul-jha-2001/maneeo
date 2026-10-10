@@ -146,6 +146,61 @@ class InsufficientStockException(ConflictException):
         super().__init__(code="insufficient_stock", message=message, details=details)
 
 
+class BillNotDraftException(ConflictException):
+    def __init__(
+        self,
+        message: str = "Bill is not in draft status",
+        details: dict[str, Any] | None = None,
+    ) -> None:
+        super().__init__(code="bill_not_draft", message=message, details=details)
+
+
+class EmptyBillException(AppException):
+    def __init__(
+        self,
+        message: str = "Cannot checkout an empty bill",
+        details: dict[str, Any] | None = None,
+    ) -> None:
+        super().__init__(code="empty_bill", message=message, status_code=400, details=details)
+
+
+class CashReceivedTooLowException(AppException):
+    def __init__(
+        self,
+        message: str = "Amount tendered is less than bill total",
+        details: dict[str, Any] | None = None,
+    ) -> None:
+        super().__init__(
+            code="cash_received_too_low",
+            message=message,
+            status_code=400,
+            details=details,
+        )
+
+
+class UpiNotConfiguredException(AppException):
+    def __init__(
+        self,
+        message: str = "Store UPI payment profile is not configured",
+        details: dict[str, Any] | None = None,
+    ) -> None:
+        super().__init__(
+            code="upi_not_configured",
+            message=message,
+            status_code=400,
+            details=details,
+        )
+
+
+class InvalidCheckoutException(AppException):
+    def __init__(
+        self,
+        message: str = "Invalid checkout request",
+        details: dict[str, Any] | None = None,
+    ) -> None:
+        super().__init__(code="invalid_checkout", message=message, status_code=400, details=details)
+
+
 class ValidationException(AppException):
     def __init__(
         self,
@@ -154,6 +209,15 @@ class ValidationException(AppException):
         code: str = "validation_error",
     ) -> None:
         super().__init__(code=code, message=message, status_code=422, details=details)
+
+
+class InvalidCreditDueDateException(ValidationException):
+    def __init__(
+        self,
+        message: str = "Credit due date cannot be in the past",
+        details: dict[str, Any] | None = None,
+    ) -> None:
+        super().__init__(code="invalid_credit_due_date", message=message, details=details)
 
 
 class InitialStoreRequiredException(AppException):
