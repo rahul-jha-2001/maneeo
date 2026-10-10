@@ -185,7 +185,7 @@ void main() {
       );
 
       expect(
-        () => apiClient.post('/api/v1/bills/b1/complete'),
+        () => apiClient.post('/api/v1/bills/b1/checkout'),
         throwsA(isA<InsufficientStockException>()),
       );
     });

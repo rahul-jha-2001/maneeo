@@ -1,6 +1,5 @@
 import 'dart:io';
 
-import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqlite3/sqlite3.dart';
@@ -88,7 +87,7 @@ void main() {
       VALUES ('line-1', 'b-draft', 'p-1', 'Old Biscuit', 'opt-1', 'piece', 1, 2, 1000, 1, 2000, $nowSec);
     ''');
 
-      rawSqlite.dispose();
+      rawSqlite.close();
 
       // Open through AppDatabase which should run migration to v3
       final appDb = AppDatabase(NativeDatabase(dbFile));

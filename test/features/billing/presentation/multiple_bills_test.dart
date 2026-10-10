@@ -30,6 +30,7 @@ void main() {
       'billing.read',
       'billing.write',
       'billing.complete',
+      'billing.cancel',
     ],
     VoidCallback? onPayPressed,
   }) {

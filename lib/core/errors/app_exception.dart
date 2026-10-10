@@ -210,4 +210,3 @@ final class CustomerNotFoundException extends AppException {
     Map<String, dynamic>? details,
   ]) : super(code: 'customer_not_found', details: details);
 }
-

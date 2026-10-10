@@ -102,7 +102,7 @@ class _ProductSearchSheetState extends ConsumerState<ProductSearchSheet> {
                     }
                     return ListView.separated(
                       itemCount: items.length,
-                      separatorBuilder: (_, __) => const Divider(height: 1),
+                      separatorBuilder: (_, _) => const Divider(height: 1),
                       itemBuilder: (context, index) {
                         final product = items[index];
                         final priceStr = Money.fromPaise(

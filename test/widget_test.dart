@@ -7,6 +7,7 @@ import 'package:unknown/features/auth/application/session_controller.dart';
 import 'package:unknown/features/auth/domain/auth_models.dart';
 import 'package:unknown/features/billing/data/billing_repository.dart';
 import 'package:unknown/features/billing/domain/bill.dart';
+import 'package:unknown/features/billing/domain/checkout.dart';
 import 'package:unknown/features/billing/presentation/billing_page.dart';
 import 'package:unknown/features/inventory/data/product_repository.dart';
 import 'package:unknown/features/inventory/domain/product.dart';
@@ -133,7 +134,10 @@ void main() {
       expect(find.text('No active bills'), findsOneWidget);
       expect(find.byType(BillingPage), findsOneWidget);
 
-      await tester.tap(find.text('Inventory').last);
+      await tester.tap(find.byKey(billingOverflowMenuKey));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Inventory'));
       await tester.pumpAndSettle();
 
       expect(find.byType(BillingPage), findsNothing);
@@ -171,40 +175,62 @@ void main() {
 
 final class _EmptyBillingRepository implements BillingRepository {
   @override
-  Stream<List<Bill>> watchDrafts() => Stream.value(const []);
+  Future<BillPage> listDrafts({int limit = 50, String? cursor}) async =>
+      const BillPage(items: []);
 
   @override
-  Future<List<Bill>> listDrafts() async => const [];
+  Future<Bill?> getById(String billId) async => null;
 
   @override
-  Future<Bill?> getById(String id) async => null;
-
-  @override
-  Future<Bill> addLine(AddBillLine input, {String? idempotencyKey}) =>
+  Future<Bill> createDraft({required String idempotencyKey}) =>
       throw UnsupportedError('Not used by this test');
 
   @override
-  Future<Bill> cancelDraft(String billId, {String? idempotencyKey}) =>
-      throw UnsupportedError('Not used by this test');
-
-  @override
-  Future<Bill> completeBill(String billId, {String? idempotencyKey}) =>
-      throw UnsupportedError('Not used by this test');
-
-  @override
-  Future<Bill> createDraft({String? idempotencyKey}) =>
-      throw UnsupportedError('Not used by this test');
-
-  @override
-  Future<Bill> updateLineQuantity({
-    required String lineId,
-    required int baseQuantity,
-    String? idempotencyKey,
+  Future<Bill> renameDraft({
+    required String billId,
+    required int billVersion,
+    required String? displayName,
+    required String idempotencyKey,
   }) => throw UnsupportedError('Not used by this test');
 
   @override
-  Future<Bill> removeLine(String lineId, {String? idempotencyKey}) =>
-      throw UnsupportedError('Not used by this test');
+  Future<Bill> addLine(
+    AddBillLine input, {
+    required int billVersion,
+    required String idempotencyKey,
+  }) => throw UnsupportedError('Not used by this test');
+
+  @override
+  Future<Bill> updateLineQuantity({
+    required String billId,
+    required int billVersion,
+    required String lineId,
+    required int baseQuantity,
+    required String idempotencyKey,
+  }) => throw UnsupportedError('Not used by this test');
+
+  @override
+  Future<Bill> removeLine({
+    required String billId,
+    required int billVersion,
+    required String lineId,
+    required String idempotencyKey,
+  }) => throw UnsupportedError('Not used by this test');
+
+  @override
+  Future<Bill> cancelDraft({
+    required String billId,
+    required int billVersion,
+    required String idempotencyKey,
+  }) => throw UnsupportedError('Not used by this test');
+
+  @override
+  Future<Bill> checkout({
+    required String billId,
+    required int billVersion,
+    required CheckoutRequest request,
+    required String idempotencyKey,
+  }) => throw UnsupportedError('Not used by this test');
 }
 
 final class _EmptyProductRepository implements ProductRepository {

@@ -72,79 +72,79 @@ class AllBillsSheet extends StatelessWidget {
           ),
           const Divider(height: 24),
           Flexible(
-            child: ListView.separated(
-              shrinkWrap: true,
-              itemCount: drafts.length + (nextCursor != null ? 1 : 0),
-              separatorBuilder: (_, __) => const Divider(height: 1),
-              itemBuilder: (context, index) {
-                if (index == drafts.length) {
-                  return Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Center(
-                      child: isLoadingMore
-                          ? const CircularProgressIndicator()
-                          : TextButton.icon(
-                              onPressed: onLoadMore,
-                              icon: const Icon(Icons.arrow_downward),
-                              label: const Text('Load More Bills'),
-                            ),
-                    ),
-                  );
+            child: RadioGroup<String>(
+              groupValue: activeBillId,
+              onChanged: (val) {
+                if (val != null) {
+                  Navigator.of(context).pop();
+                  onSelectBill(val);
                 }
-
-                final bill = drafts[index];
-                final isActive = bill.id == activeBillId;
-                final itemCount = bill.lines.length;
-                final total = Money.fromPaise(bill.totalPaise).format();
-
-                return ListTile(
-                  key: ValueKey('all-bills-item-${bill.id}'),
-                  selected: isActive,
-                  leading: Radio<String>(
-                    value: bill.id,
-                    groupValue: activeBillId,
-                    onChanged: (val) {
-                      if (val != null) {
-                        Navigator.of(context).pop();
-                        onSelectBill(val);
-                      }
-                    },
-                  ),
-                  title: Row(
-                    children: [
-                      Text(
-                        'Bill #${bill.number}',
-                        style: const TextStyle(fontWeight: FontWeight.bold),
-                      ),
-                      if (bill.displayName != null &&
-                          bill.displayName!.isNotEmpty) ...[
-                        const SizedBox(width: 8),
-                        Text(
-                          bill.displayName!,
-                          style: TextStyle(
-                            color: colorScheme.onSurfaceVariant,
-                            fontWeight: FontWeight.normal,
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
-                  subtitle: Text(
-                    '$itemCount ${itemCount == 1 ? 'item' : 'items'}',
-                  ),
-                  trailing: Text(
-                    total,
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.bold,
-                      color: isActive ? colorScheme.primary : null,
-                    ),
-                  ),
-                  onTap: () {
-                    Navigator.of(context).pop();
-                    onSelectBill(bill.id);
-                  },
-                );
               },
+              child: ListView.separated(
+                shrinkWrap: true,
+                itemCount: drafts.length + (nextCursor != null ? 1 : 0),
+                separatorBuilder: (_, _) => const Divider(height: 1),
+                itemBuilder: (context, index) {
+                  if (index == drafts.length) {
+                    return Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Center(
+                        child: isLoadingMore
+                            ? const CircularProgressIndicator()
+                            : TextButton.icon(
+                                onPressed: onLoadMore,
+                                icon: const Icon(Icons.arrow_downward),
+                                label: const Text('Load More Bills'),
+                              ),
+                      ),
+                    );
+                  }
+
+                  final bill = drafts[index];
+                  final isActive = bill.id == activeBillId;
+                  final itemCount = bill.lines.length;
+                  final total = Money.fromPaise(bill.totalPaise).format();
+
+                  return ListTile(
+                    key: ValueKey('all-bills-item-${bill.id}'),
+                    selected: isActive,
+                    leading: Radio<String>(value: bill.id),
+                    title: Row(
+                      children: [
+                        Text(
+                          'Bill #${bill.number}',
+                          style: const TextStyle(fontWeight: FontWeight.bold),
+                        ),
+                        if (bill.displayName != null &&
+                            bill.displayName!.isNotEmpty) ...[
+                          const SizedBox(width: 8),
+                          Text(
+                            bill.displayName!,
+                            style: TextStyle(
+                              color: colorScheme.onSurfaceVariant,
+                              fontWeight: FontWeight.normal,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                    subtitle: Text(
+                      '$itemCount ${itemCount == 1 ? 'item' : 'items'}',
+                    ),
+                    trailing: Text(
+                      total,
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.bold,
+                        color: isActive ? colorScheme.primary : null,
+                      ),
+                    ),
+                    onTap: () {
+                      Navigator.of(context).pop();
+                      onSelectBill(bill.id);
+                    },
+                  );
+                },
+              ),
             ),
           ),
           const Divider(height: 24),

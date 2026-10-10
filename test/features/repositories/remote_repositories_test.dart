@@ -4,6 +4,7 @@ import 'package:unknown/core/models/quantity.dart';
 import 'package:unknown/core/network/api_client.dart';
 import 'package:unknown/features/billing/data/remote_billing_repository.dart';
 import 'package:unknown/features/billing/domain/bill.dart';
+import 'package:unknown/features/billing/domain/checkout.dart';
 import 'package:unknown/features/inventory/data/remote_product_repository.dart';
 import 'package:unknown/features/inventory/domain/product.dart';
 
@@ -242,7 +243,7 @@ void main() {
       expect(draft.version, 1);
     });
 
-    test('completeBill sends If-Match version and idempotency key', () async {
+    test('checkout sends If-Match version and idempotency key', () async {
       var ifMatchCaptured = 0;
 
       final mock = MockApiClient(
@@ -259,7 +260,10 @@ void main() {
           };
         },
         postHandler: (path, body, key, ifMatch) async {
-          expect(path, '/api/v1/bills/bill-1/complete');
+          expect(path, '/api/v1/bills/bill-1/checkout');
+          expect(body?['method'], 'cash');
+          expect(body?['amount_tendered_paise'], 500);
+          expect(key, 'comp-1');
           ifMatchCaptured = ifMatch ?? 0;
           return {
             'id': 'bill-1',
@@ -276,9 +280,10 @@ void main() {
       );
 
       final repo = RemoteBillingRepository(apiClient: mock);
-      final completed = await repo.completeBill(
-        'bill-1',
+      final completed = await repo.checkout(
+        billId: 'bill-1',
         billVersion: 4,
+        request: const CashCheckoutRequest(amountTenderedPaise: 500),
         idempotencyKey: 'comp-1',
       );
 

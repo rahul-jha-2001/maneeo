@@ -166,7 +166,6 @@ class _HomePageState extends State<_HomePage> {
     return destinations;
   }
 
-  @override
   int? _previousNonBillingIndex;
 
   @override
@@ -176,7 +175,8 @@ class _HomePageState extends State<_HomePage> {
         ? 0
         : (_selectedIndex >= destinations.length ? 0 : _selectedIndex);
 
-    final isBillingActive = destinations.isNotEmpty &&
+    final isBillingActive =
+        destinations.isNotEmpty &&
         destinations[effectiveIndex].title == 'Billing';
 
     return Consumer(
@@ -220,9 +220,7 @@ class _HomePageState extends State<_HomePage> {
                               ),
                               child: Text(
                                 widget.selectedStore.roleBadgeLabel,
-                                style: Theme.of(context)
-                                    .textTheme
-                                    .labelSmall
+                                style: Theme.of(context).textTheme.labelSmall
                                     ?.copyWith(
                                       color: Theme.of(context)
                                           .colorScheme
@@ -236,12 +234,12 @@ class _HomePageState extends State<_HomePage> {
                         ),
                         Text(
                           widget.selectedStore.storeName,
-                          style:
-                              Theme.of(context).textTheme.bodySmall?.copyWith(
-                                    color: Theme.of(context)
-                                        .colorScheme
-                                        .onSurfaceVariant,
-                                  ),
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .onSurfaceVariant,
+                              ),
                         ),
                       ],
                     ),
@@ -250,13 +248,13 @@ class _HomePageState extends State<_HomePage> {
                         icon: const Icon(Icons.more_vert),
                         onSelected: (value) {
                           if (value == 'switch_store') {
-                            final session =
-                                ref.read(sessionControllerProvider);
+                            final session = ref.read(sessionControllerProvider);
                             if (session is SessionReady) {
                               Navigator.of(context).push(
                                 MaterialPageRoute(
                                   builder: (_) => StoreSelectionPage(
-                                      stores: session.allStores),
+                                    stores: session.allStores,
+                                  ),
                                 ),
                               );
                             }

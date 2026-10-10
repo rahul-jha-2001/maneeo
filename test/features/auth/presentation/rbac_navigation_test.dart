@@ -225,8 +225,9 @@ void main() {
       await tester.pumpAndSettle();
 
       // Complete is disabled and Cancel is not present as a direct screen button
-      final payButton =
-          tester.widget<FilledButton>(find.byKey(completeBillButtonKey));
+      final payButton = tester.widget<FilledButton>(
+        find.byKey(completeBillButtonKey),
+      );
       expect(payButton.onPressed, isNull);
       expect(find.byKey(cancelBillButtonKey), findsNothing);
     },
