@@ -16,6 +16,7 @@ from src.customers.router import customers_router
 from src.identity.router import auth_router
 from src.imports.router import imports_router
 from src.inventory.router import inventory_router
+from src.payments.router import payments_router
 from src.shared.config import get_settings
 from src.shared.database import async_session_factory
 from src.shared.errors import AppException
@@ -131,4 +132,5 @@ app.include_router(catalog_router)
 app.include_router(inventory_router)
 app.include_router(billing_router)
 app.include_router(customers_router)
+app.include_router(payments_router)
 app.include_router(imports_router)

@@ -139,3 +139,11 @@ def require_permission(
         return tenant
 
     return _permission_dependency
+
+
+async def require_store_owner(
+    tenant: TenantContext = Depends(get_current_tenant),
+) -> TenantContext:
+    if not tenant.is_owner:
+        raise PermissionDeniedException("Only the store owner can perform this operation")
+    return tenant
