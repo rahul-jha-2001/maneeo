@@ -35,6 +35,15 @@ class StoreNotFoundException(NotFoundException):
         super().__init__(code="store_not_found", message=message, details=details)
 
 
+class CustomerNotFoundException(NotFoundException):
+    def __init__(
+        self,
+        message: str = "Customer not found",
+        details: dict[str, Any] | None = None,
+    ) -> None:
+        super().__init__(code="customer_not_found", message=message, details=details)
+
+
 class UnauthorizedException(AppException):
     def __init__(
         self,
@@ -117,6 +126,15 @@ class PhoneNumberConflictException(ConflictException):
         details: dict[str, Any] | None = None,
     ) -> None:
         super().__init__(code="phone_number_conflict", message=message, details=details)
+
+
+class CustomerPhoneConflictException(ConflictException):
+    def __init__(
+        self,
+        message: str = "Customer phone number conflict",
+        details: dict[str, Any] | None = None,
+    ) -> None:
+        super().__init__(code="customer_phone_conflict", message=message, details=details)
 
 
 class InsufficientStockException(ConflictException):

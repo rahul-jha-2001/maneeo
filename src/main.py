@@ -12,6 +12,7 @@ from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoin
 
 from src.billing.router import billing_router
 from src.catalog.router import catalog_router
+from src.customers.router import customers_router
 from src.identity.router import auth_router
 from src.imports.router import imports_router
 from src.inventory.router import inventory_router
@@ -129,4 +130,5 @@ app.include_router(store_access_requests_router)
 app.include_router(catalog_router)
 app.include_router(inventory_router)
 app.include_router(billing_router)
+app.include_router(customers_router)
 app.include_router(imports_router)
