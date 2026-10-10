@@ -167,123 +167,159 @@ class _HomePageState extends State<_HomePage> {
   }
 
   @override
+  int? _previousNonBillingIndex;
+
+  @override
   Widget build(BuildContext context) {
     final destinations = _getDestinations();
     final effectiveIndex = destinations.isEmpty
         ? 0
         : (_selectedIndex >= destinations.length ? 0 : _selectedIndex);
 
+    final isBillingActive = destinations.isNotEmpty &&
+        destinations[effectiveIndex].title == 'Billing';
+
     return Consumer(
       builder: (context, ref, child) {
-        return Scaffold(
-          appBar: AppBar(
-            title: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (destinations.isNotEmpty)
-                      Text(destinations[effectiveIndex].title)
-                    else
-                      const Text('Store'),
-                    const SizedBox(width: 8),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 2,
-                      ),
-                      decoration: BoxDecoration(
-                        color: Theme.of(context).colorScheme.primaryContainer,
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Text(
-                        widget.selectedStore.roleBadgeLabel,
-                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                          color: Theme.of(context)
-                              .colorScheme
-                              .onPrimaryContainer,
-                          fontWeight: FontWeight.bold,
-                          letterSpacing: 0.5,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                Text(
-                  widget.selectedStore.storeName,
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                  ),
-                ),
-              ],
-            ),
-            actions: [
-              PopupMenuButton<String>(
-                icon: const Icon(Icons.more_vert),
-                onSelected: (value) {
-                  if (value == 'switch_store') {
-                    final session = ref.read(sessionControllerProvider);
-                    if (session is SessionReady) {
-                      Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) =>
-                              StoreSelectionPage(stores: session.allStores),
-                        ),
-                      );
-                    }
-                  } else if (value == 'sign_out') {
-                    ref.read(sessionControllerProvider.notifier).signOut();
-                  }
-                },
-                itemBuilder: (context) => [
-                  if (widget.hasMultipleStores)
-                    const PopupMenuItem(
-                      value: 'switch_store',
-                      child: Row(
-                        children: [
-                          Icon(Icons.swap_horiz, size: 20),
-                          SizedBox(width: 8),
-                          Text('Switch Store'),
-                        ],
-                      ),
-                    ),
-                  const PopupMenuItem(
-                    value: 'sign_out',
-                    child: Row(
+        return PopScope(
+          canPop: !isBillingActive || _previousNonBillingIndex == null,
+          onPopInvokedWithResult: (didPop, result) {
+            if (didPop) return;
+            if (isBillingActive && _previousNonBillingIndex != null) {
+              setState(() {
+                _selectedIndex = _previousNonBillingIndex!;
+                _previousNonBillingIndex = null;
+              });
+            }
+          },
+          child: Scaffold(
+            appBar: isBillingActive
+                ? null
+                : AppBar(
+                    title: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Icon(Icons.logout, size: 20),
-                        SizedBox(width: 8),
-                        Text('Sign Out'),
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (destinations.isNotEmpty)
+                              Text(destinations[effectiveIndex].title)
+                            else
+                              const Text('Store'),
+                            const SizedBox(width: 8),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 2,
+                              ),
+                              decoration: BoxDecoration(
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .primaryContainer,
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: Text(
+                                widget.selectedStore.roleBadgeLabel,
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .labelSmall
+                                    ?.copyWith(
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .onPrimaryContainer,
+                                      fontWeight: FontWeight.bold,
+                                      letterSpacing: 0.5,
+                                    ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        Text(
+                          widget.selectedStore.storeName,
+                          style:
+                              Theme.of(context).textTheme.bodySmall?.copyWith(
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .onSurfaceVariant,
+                                  ),
+                        ),
                       ],
                     ),
+                    actions: [
+                      PopupMenuButton<String>(
+                        icon: const Icon(Icons.more_vert),
+                        onSelected: (value) {
+                          if (value == 'switch_store') {
+                            final session =
+                                ref.read(sessionControllerProvider);
+                            if (session is SessionReady) {
+                              Navigator.of(context).push(
+                                MaterialPageRoute(
+                                  builder: (_) => StoreSelectionPage(
+                                      stores: session.allStores),
+                                ),
+                              );
+                            }
+                          } else if (value == 'sign_out') {
+                            ref
+                                .read(sessionControllerProvider.notifier)
+                                .signOut();
+                          }
+                        },
+                        itemBuilder: (context) => [
+                          if (widget.hasMultipleStores)
+                            const PopupMenuItem(
+                              value: 'switch_store',
+                              child: Row(
+                                children: [
+                                  Icon(Icons.swap_horiz, size: 20),
+                                  SizedBox(width: 8),
+                                  Text('Switch Store'),
+                                ],
+                              ),
+                            ),
+                          const PopupMenuItem(
+                            value: 'sign_out',
+                            child: Row(
+                              children: [
+                                Icon(Icons.logout, size: 20),
+                                SizedBox(width: 8),
+                                Text('Sign Out'),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
                   ),
-                ],
-              ),
-            ],
+            body: destinations.isNotEmpty
+                ? destinations[effectiveIndex].page
+                : const Center(
+                    child: Text(
+                      'No features accessible with current permissions.',
+                    ),
+                  ),
+            bottomNavigationBar: (!isBillingActive && destinations.length >= 2)
+                ? NavigationBar(
+                    selectedIndex: effectiveIndex,
+                    onDestinationSelected: (index) {
+                      setState(() {
+                        if (!isBillingActive) {
+                          _previousNonBillingIndex = _selectedIndex;
+                        }
+                        _selectedIndex = index;
+                      });
+                    },
+                    destinations: destinations.map((d) {
+                      return NavigationDestination(
+                        icon: Icon(d.icon),
+                        selectedIcon: Icon(d.selectedIcon),
+                        label: d.title,
+                      );
+                    }).toList(),
+                  )
+                : null,
           ),
-          body: destinations.isNotEmpty
-              ? destinations[effectiveIndex].page
-              : const Center(
-                  child: Text(
-                    'No features accessible with current permissions.',
-                  ),
-                ),
-          bottomNavigationBar: destinations.length >= 2
-              ? NavigationBar(
-                  selectedIndex: effectiveIndex,
-                  onDestinationSelected: (index) {
-                    setState(() => _selectedIndex = index);
-                  },
-                  destinations: destinations.map((d) {
-                    return NavigationDestination(
-                      icon: Icon(d.icon),
-                      selectedIcon: Icon(d.selectedIcon),
-                      label: d.title,
-                    );
-                  }).toList(),
-                )
-              : null,
         );
       },
     );

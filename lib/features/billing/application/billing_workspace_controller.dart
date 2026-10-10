@@ -31,6 +31,7 @@ class BillingWorkspaceController extends Notifier<BillingWorkspaceState> {
   final BillingRepository? _injectedBillingRepository;
   final ProductRepository? _injectedProductRepository;
   final Uuid _uuid;
+  final Map<String, String> _mutationKeys = {};
 
   BillingRepository get _billingRepo =>
       _injectedBillingRepository ?? ref.read(billingRepositoryProvider);
@@ -51,11 +52,7 @@ class BillingWorkspaceController extends Notifier<BillingWorkspaceState> {
       String? activeId = state.activeBillId;
 
       if (drafts.isEmpty) {
-        final newDraft = await _billingRepo.createDraft(
-          idempotencyKey: _uuid.v4(),
-        );
-        drafts = [newDraft];
-        activeId = newDraft.id;
+        activeId = null;
       } else {
         final stillExists = drafts.any((b) => b.id == activeId);
         if (!stillExists) {
@@ -160,6 +157,13 @@ class BillingWorkspaceController extends Notifier<BillingWorkspaceState> {
         currentSession: () => null,
       );
       return newDraft;
+    } catch (e) {
+      state = state.copyWith(
+        mutationInFlight: false,
+        errorMessage: () =>
+            'Could not start bill: ${e is AppException ? e.message : e.toString()}',
+      );
+      rethrow;
     } finally {
       state = state.copyWith(mutationInFlight: false);
     }
@@ -227,6 +231,9 @@ class BillingWorkspaceController extends Notifier<BillingWorkspaceState> {
     }
 
     state = state.copyWith(scannerStatus: ScannerStatus.adding);
+    final payloadKey = '${session.billId}-${product.id}-whole-1';
+    final key = _mutationKeys[payloadKey] ?? _uuid.v4();
+    _mutationKeys[payloadKey] = key;
     try {
       final updatedBill = await _billingRepo.addLine(
         AddBillLine(
@@ -236,8 +243,9 @@ class BillingWorkspaceController extends Notifier<BillingWorkspaceState> {
           baseQuantity: 1,
         ),
         billVersion: session.billVersion,
-        idempotencyKey: _uuid.v4(),
+        idempotencyKey: key,
       );
+      _mutationKeys.remove(payloadKey);
 
       _updateDraftInList(updatedBill);
 
@@ -252,13 +260,22 @@ class BillingWorkspaceController extends Notifier<BillingWorkspaceState> {
       );
       return ScanResolutionSuccess(product, updatedBill);
     } on VersionConflictException {
+      _mutationKeys.remove(payloadKey);
       await refresh();
       state = state.copyWith(
         scannerStatus: ScannerStatus.ready,
         currentSession: () => null,
       );
       return const ScanResolutionDiscarded();
+    } on NetworkUnavailableException catch (e) {
+      state = state.copyWith(
+        scannerStatus: ScannerStatus.ready,
+        currentSession: () => null,
+        errorMessage: () => e.message,
+      );
+      return ScanResolutionRejected(e.message);
     } catch (e) {
+      _mutationKeys.remove(payloadKey);
       state = state.copyWith(
         scannerStatus: ScannerStatus.ready,
         currentSession: () => null,
@@ -274,6 +291,11 @@ class BillingWorkspaceController extends Notifier<BillingWorkspaceState> {
     required SellingOption sellingOption,
     required int baseQuantity,
   }) async {
+    final payloadKey =
+        'add-${session.billId}-${product.id}-${sellingOption.id}-$baseQuantity';
+    final key = _mutationKeys[payloadKey] ?? _uuid.v4();
+    _mutationKeys[payloadKey] = key;
+
     state = state.copyWith(mutationInFlight: true);
     try {
       final updatedBill = await _billingRepo.addLine(
@@ -284,8 +306,9 @@ class BillingWorkspaceController extends Notifier<BillingWorkspaceState> {
           baseQuantity: baseQuantity,
         ),
         billVersion: session.billVersion,
-        idempotencyKey: _uuid.v4(),
+        idempotencyKey: key,
       );
+      _mutationKeys.remove(payloadKey);
 
       _updateDraftInList(updatedBill);
       state = state.copyWith(
@@ -298,13 +321,20 @@ class BillingWorkspaceController extends Notifier<BillingWorkspaceState> {
         lastAddedProductName: () => product.name,
       );
     } on VersionConflictException {
+      _mutationKeys.remove(payloadKey);
       await refresh();
       state = state.copyWith(
         mutationInFlight: false,
         scannerStatus: ScannerStatus.ready,
         currentSession: () => null,
       );
+    } on NetworkUnavailableException catch (e) {
+      state = state.copyWith(
+        mutationInFlight: false,
+        errorMessage: () => e.message,
+      );
     } catch (e) {
+      _mutationKeys.remove(payloadKey);
       state = state.copyWith(
         mutationInFlight: false,
         errorMessage: () => e.toString(),
@@ -320,6 +350,10 @@ class BillingWorkspaceController extends Notifier<BillingWorkspaceState> {
     final active = state.activeBill;
     if (active == null) return;
 
+    final payloadKey = 'set-$lineId-$baseQuantity';
+    final key = _mutationKeys[payloadKey] ?? _uuid.v4();
+    _mutationKeys[payloadKey] = key;
+
     state = state.copyWith(mutationInFlight: true);
     try {
       final updated = await _billingRepo.updateLineQuantity(
@@ -327,14 +361,25 @@ class BillingWorkspaceController extends Notifier<BillingWorkspaceState> {
         billVersion: active.version,
         lineId: lineId,
         baseQuantity: baseQuantity,
-        idempotencyKey: _uuid.v4(),
+        idempotencyKey: key,
       );
+      _mutationKeys.remove(payloadKey);
       _updateDraftInList(updated);
       state = state.copyWith(mutationInFlight: false);
     } on VersionConflictException {
+      _mutationKeys.remove(payloadKey);
       await refresh();
-      state = state.copyWith(mutationInFlight: false);
+      state = state.copyWith(
+        mutationInFlight: false,
+        errorMessage: () => 'Bill was modified elsewhere. Reloaded latest.',
+      );
+    } on NetworkUnavailableException catch (e) {
+      state = state.copyWith(
+        mutationInFlight: false,
+        errorMessage: () => e.message,
+      );
     } catch (e) {
+      _mutationKeys.remove(payloadKey);
       state = state.copyWith(
         mutationInFlight: false,
         errorMessage: () => e.toString(),
@@ -347,20 +392,32 @@ class BillingWorkspaceController extends Notifier<BillingWorkspaceState> {
     final active = state.activeBill;
     if (active == null) return;
 
+    final payloadKey = 'del-$lineId';
+    final key = _mutationKeys[payloadKey] ?? _uuid.v4();
+    _mutationKeys[payloadKey] = key;
+
     state = state.copyWith(mutationInFlight: true);
     try {
       final updated = await _billingRepo.removeLine(
         billId: active.id,
         billVersion: active.version,
         lineId: lineId,
-        idempotencyKey: _uuid.v4(),
+        idempotencyKey: key,
       );
+      _mutationKeys.remove(payloadKey);
       _updateDraftInList(updated);
       state = state.copyWith(mutationInFlight: false);
     } on VersionConflictException {
+      _mutationKeys.remove(payloadKey);
       await refresh();
       state = state.copyWith(mutationInFlight: false);
+    } on NetworkUnavailableException catch (e) {
+      state = state.copyWith(
+        mutationInFlight: false,
+        errorMessage: () => e.message,
+      );
     } catch (e) {
+      _mutationKeys.remove(payloadKey);
       state = state.copyWith(
         mutationInFlight: false,
         errorMessage: () => e.toString(),

@@ -1,25 +1,34 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:uuid/uuid.dart';
 import 'package:unknown/core/errors/app_exception.dart';
-import 'package:unknown/core/models/money.dart';
+import 'package:unknown/core/models/quantity.dart' as quantity;
 import 'package:unknown/core/models/quantity.dart' show formatQuantity;
 import 'package:unknown/core/providers/repository_providers.dart';
 import 'package:unknown/features/auth/application/session_controller.dart';
+import 'package:unknown/features/auth/domain/auth_models.dart';
+import 'package:unknown/features/billing/application/billing_workspace_controller.dart';
+import 'package:unknown/features/billing/application/billing_workspace_state.dart';
 import 'package:unknown/features/billing/domain/bill.dart';
-import 'package:unknown/features/billing/presentation/draft_bill_switcher.dart';
+import 'package:unknown/features/billing/domain/checkout.dart';
 import 'package:unknown/features/billing/presentation/quantity_sheet.dart';
+import 'package:unknown/features/billing/presentation/workspace/all_bills_sheet.dart';
+import 'package:unknown/features/billing/presentation/workspace/bill_cart.dart';
+import 'package:unknown/features/billing/presentation/workspace/billing_action_bar.dart';
+import 'package:unknown/features/billing/presentation/workspace/billing_header.dart';
+import 'package:unknown/features/billing/presentation/workspace/recent_bill_bar.dart';
 import 'package:unknown/features/inventory/domain/product.dart';
 import 'package:unknown/features/scanner/presentation/barcode_scanner_view.dart';
+import 'package:uuid/uuid.dart';
 
-export 'package:unknown/features/billing/presentation/draft_bill_switcher.dart'
-    show draftBillSwitcherKey;
+export 'package:unknown/features/billing/presentation/workspace/billing_action_bar.dart'
+    show completeBillButtonKey, searchBillingProductKey;
+export 'package:unknown/features/billing/presentation/workspace/billing_header.dart'
+    show billingOverflowMenuKey;
+export 'package:unknown/features/billing/presentation/workspace/recent_bill_bar.dart'
+    show allBillsButtonKey, createDraftButtonKey;
 
-const createDraftButtonKey = ValueKey('create-draft');
-const searchBillingProductKey = ValueKey('search-billing-product');
-const billingProductSearchInputKey = ValueKey('billing-product-search-input');
-const completeBillButtonKey = ValueKey('complete-bill');
 const cancelBillButtonKey = ValueKey('cancel-bill');
+const billingProductSearchInputKey = ValueKey('billing-product-search-input');
 const editLineQuantityInputKey = ValueKey('edit-line-quantity-input');
 const editLineQuantitySaveKey = ValueKey('edit-line-quantity-save');
 
@@ -33,73 +42,131 @@ final billingScannerBuilderProvider = Provider<BillingScannerBuilder>((ref) {
 });
 
 class BillingPage extends ConsumerStatefulWidget {
-  const BillingPage({super.key});
+  const BillingPage({super.key, this.onPay});
+
+  final VoidCallback? onPay;
 
   @override
   ConsumerState<BillingPage> createState() => _BillingPageState();
 }
 
 class _BillingPageState extends ConsumerState<BillingPage> {
-  String? _selectedBillId;
-  var _isSubmitting = false;
-  var _processingScan = false;
   var _searching = false;
   var _promptingQuantity = false;
 
-  String? _draftIdempotencyKey;
-  final Map<String, String> _completeKeys = {};
-  final Map<String, String> _cancelKeys = {};
-  final Map<String, String> _lineMutationKeys = {};
-  final Map<String, String> _addProductKeys = {};
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      ref.read(billingWorkspaceControllerProvider.notifier).loadInitial();
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
-    final drafts = ref.watch(billingDraftsProvider);
+    ref.listen(billingWorkspaceControllerProvider, (prev, next) {
+      if (next.errorMessage != null &&
+          next.errorMessage != prev?.errorMessage) {
+        _showMessage(next.errorMessage!);
+      }
+    });
+
+    final state = ref.watch(billingWorkspaceControllerProvider);
+    final sessionState = ref.watch(sessionControllerProvider);
+    final currentStore = sessionState is SessionReady
+        ? sessionState.selectedStore
+        : null;
+
+    final canComplete = currentStore?.can('billing.complete') ?? false;
+    final active = state.activeBill ?? state.drafts.firstOrNull;
+
     return Material(
-      color: Colors.transparent,
-      child: drafts.when(
-        data: (items) {
-          if (items.isEmpty) return _buildEmptyState();
-          final active = _activeBill(items);
-          return _buildBillingWorkspace(items, active);
-        },
-        error: (error, _) => Center(
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  Icons.cloud_off,
-                  size: 48,
-                  color: Theme.of(context).colorScheme.error,
-                ),
-                const SizedBox(height: 12),
-                Text(
-                  error is AppException
-                      ? error.message
-                      : 'Could not load bills: $error',
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: 16),
-                FilledButton.tonal(
-                  onPressed: () => ref.refresh(billingDraftsProvider),
-                  child: const Text('Retry'),
-                ),
-              ],
+      color: Theme.of(context).colorScheme.surface,
+      child: Column(
+        children: [
+          if (currentStore != null)
+            BillingHeader(
+              selectedStore: currentStore,
+              activeBill: active,
+              hasMultipleStores:
+                  sessionState is SessionReady &&
+                  sessionState.allStores.length > 1,
+              onRenameBill: (name) => active != null
+                  ? ref
+                      .read(billingWorkspaceControllerProvider.notifier)
+                      .renameActiveBill(name)
+                  : null,
+              onCancelBill: () =>
+                  active != null ? _showCancelDialog(active) : null,
+              onSwitchStore: () => _showSwitchStoreDialog(sessionState),
+              onSignOut: () =>
+                  ref.read(sessionControllerProvider.notifier).signOut(),
             ),
-          ),
-        ),
-        loading: () => const Center(child: CircularProgressIndicator()),
+          if (state.isLoading && state.drafts.isEmpty)
+            const Expanded(
+              child: Center(child: CircularProgressIndicator()),
+            )
+          else if (state.drafts.isEmpty)
+            Expanded(child: _buildEmptyState())
+          else ...[
+            RecentBillBar(
+              drafts: state.drafts,
+              activeBillId: active?.id,
+              onSelectBill: (id) => ref
+                  .read(billingWorkspaceControllerProvider.notifier)
+                  .activateBill(id),
+              onOpenAllBills: () => _showAllBillsSheet(context, state, active!),
+              onNewBill: _startBill,
+            ),
+            if (state.mutationInFlight)
+              const LinearProgressIndicator(minHeight: 2),
+            if (_searching || _promptingQuantity || state.isScannerPaused)
+              const SizedBox.shrink()
+            else if (active != null)
+              ref.watch(billingScannerBuilderProvider)(
+                (barcode) => _handleScan(active, barcode),
+              ),
+            if (active != null) ...[
+              Expanded(
+                child: BillCart(
+                  bill: active,
+                  isBusy: state.mutationInFlight,
+                  highlightedLineId: state.lastAddedLineId,
+                  onIncrementLine: (line) => ref
+                      .read(billingWorkspaceControllerProvider.notifier)
+                      .updateActiveBillLineQuantity(
+                        line.id,
+                        line.baseQuantity + line.baseUnitsPerInputUnit,
+                      ),
+                  onDecrementLine: (line) => _decrementLine(line),
+                  onDeleteLine: (line) => ref
+                      .read(billingWorkspaceControllerProvider.notifier)
+                      .removeActiveBillLine(line.id),
+                  onEditQuantity: (line) => _showEditQuantityDialog(line),
+                ),
+              ),
+              if (currentStore != null)
+                BillingActionBar(
+                  bill: active,
+                  canCheckout: canComplete,
+                  onSearchItem: () => _searchForProduct(active),
+                  onPay: () => _handlePay(active),
+                ),
+            ],
+          ],
+        ],
       ),
     );
   }
 
-  Bill _activeBill(List<Bill> drafts) {
-    for (final bill in drafts) {
-      if (bill.id == _selectedBillId) return bill;
+  Future<void> _startBill() async {
+    try {
+      await ref
+          .read(billingWorkspaceControllerProvider.notifier)
+          .createOrReuseEmptyDraft();
+    } catch (_) {
+      // Handled and displayed via controller error state
     }
-    return drafts.first;
   }
 
   Widget _buildEmptyState() {
@@ -113,7 +180,7 @@ class _BillingPageState extends ConsumerState<BillingPage> {
           const SizedBox(height: 12),
           FilledButton.icon(
             key: createDraftButtonKey,
-            onPressed: _isSubmitting ? null : _createDraft,
+            onPressed: _startBill,
             icon: const Icon(Icons.add),
             label: const Text('Start a bill'),
           ),
@@ -122,514 +189,153 @@ class _BillingPageState extends ConsumerState<BillingPage> {
     );
   }
 
-  Widget _buildBillingWorkspace(List<Bill> drafts, Bill active) {
-    final scannerBuilder = ref.watch(billingScannerBuilderProvider);
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-      child: Column(
-        children: [
-          if (_isSubmitting) const LinearProgressIndicator(minHeight: 2),
-          Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('Active bill #${active.number}'),
-                    DraftBillSwitcher(
-                      drafts: drafts,
-                      selectedBillId: active.id,
-                      onSelected: _isSubmitting
-                          ? (_) {}
-                          : (id) => setState(() => _selectedBillId = id),
-                    ),
-                  ],
-                ),
-              ),
-              IconButton(
-                key: searchBillingProductKey,
-                tooltip: 'Search products',
-                onPressed: _isSubmitting
-                    ? null
-                    : () => _searchForProduct(active),
-                icon: const Icon(Icons.search),
-              ),
-              IconButton.filledTonal(
-                tooltip: 'New bill',
-                onPressed: _isSubmitting ? null : _createDraft,
-                icon: const Icon(Icons.add),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          if (_searching || _promptingQuantity)
-            const SizedBox.shrink()
-          else
-            scannerBuilder((value) => _handleScan(active, value)),
-          const SizedBox(height: 8),
-          Expanded(
-            child: active.lines.isEmpty
-                ? const Center(child: Text('Scan or search to add a product'))
-                : ListView.separated(
-                    itemCount: active.lines.length,
-                    separatorBuilder: (_, _) => const Divider(height: 1),
-                    itemBuilder: (context, index) {
-                      final line = active.lines[index];
-                      return Padding(
-                        padding: const EdgeInsets.symmetric(
-                          vertical: 8,
-                          horizontal: 4,
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        line.productName,
-                                        style: Theme.of(context)
-                                            .textTheme
-                                            .titleMedium
-                                            ?.copyWith(
-                                              fontWeight: FontWeight.w600,
-                                            ),
-                                      ),
-                                      const SizedBox(height: 2),
-                                      Text(
-                                        '${line.sellingOptionLabel} • ${Money.fromPaise(line.unitPricePaise).format()}',
-                                        style: Theme.of(context)
-                                            .textTheme
-                                            .bodySmall
-                                            ?.copyWith(
-                                              color: Theme.of(context)
-                                                  .colorScheme
-                                                  .onSurfaceVariant,
-                                            ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                Text(
-                                  Money.fromPaise(line.lineTotalPaise).format(),
-                                  style: Theme.of(context).textTheme.titleMedium
-                                      ?.copyWith(fontWeight: FontWeight.bold),
-                                ),
-                                const SizedBox(width: 4),
-                                IconButton(
-                                  key: ValueKey('remove-line-${line.id}'),
-                                  onPressed: _isSubmitting
-                                      ? null
-                                      : () => _removeLine(line.id),
-                                  icon: const Icon(Icons.close, size: 20),
-                                  visualDensity: VisualDensity.compact,
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 4),
-                            Row(
-                              children: [
-                                IconButton.filledTonal(
-                                  key: ValueKey('decrement-line-${line.id}'),
-                                  onPressed: _isSubmitting
-                                      ? null
-                                      : () => _decrementLine(line),
-                                  icon: const Icon(Icons.remove, size: 18),
-                                  visualDensity: VisualDensity.compact,
-                                ),
-                                const SizedBox(width: 8),
-                                InkWell(
-                                  key: ValueKey(
-                                    'edit-quantity-line-${line.id}',
-                                  ),
-                                  onTap: _isSubmitting
-                                      ? null
-                                      : () => _showEditQuantityDialog(line),
-                                  borderRadius: BorderRadius.circular(8),
-                                  child: Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 14,
-                                      vertical: 6,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      border: Border.all(
-                                        color: Theme.of(context)
-                                            .colorScheme
-                                            .outlineVariant,
-                                      ),
-                                      borderRadius: BorderRadius.circular(8),
-                                    ),
-                                    child: Text(
-                                      formatQuantity(
-                                        baseQuantity: line.baseQuantity,
-                                        baseUnitsPerInputUnit:
-                                            line.baseUnitsPerInputUnit,
-                                      ),
-                                      style: Theme.of(context)
-                                          .textTheme
-                                          .titleSmall
-                                          ?.copyWith(
-                                            fontWeight: FontWeight.bold,
-                                          ),
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                IconButton.filledTonal(
-                                  key: ValueKey('increment-line-${line.id}'),
-                                  onPressed: _isSubmitting
-                                      ? null
-                                      : () => _incrementLine(line),
-                                  icon: const Icon(Icons.add, size: 18),
-                                  visualDensity: VisualDensity.compact,
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
-                      );
-                    },
-                  ),
-          ),
-          const Divider(height: 1),
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 12),
-            child: Row(
-              children: [
-                Text('Total', style: Theme.of(context).textTheme.titleLarge),
-                const Spacer(),
-                Text(
-                  Money.fromPaise(active.totalPaise).format(),
-                  style: Theme.of(context).textTheme.headlineSmall,
-                ),
-              ],
-            ),
-          ),
-          Builder(
-            builder: (context) {
-              final sessionState = ref.watch(sessionControllerProvider);
-              final currentStore = sessionState is SessionReady
-                  ? sessionState.selectedStore
-                  : null;
-              final canComplete =
-                  currentStore?.can('billing.complete') ?? false;
-              final canCancel = currentStore?.can('billing.cancel') ?? false;
-
-              if (!canComplete && !canCancel) {
-                return const SizedBox.shrink();
-              }
-
-              return SafeArea(
-                top: false,
-                child: Row(
-                  children: [
-                    if (canCancel)
-                      Expanded(
-                        child: OutlinedButton(
-                          key: cancelBillButtonKey,
-                          onPressed: _isSubmitting
-                              ? null
-                              : () => _cancel(active),
-                          child: const Text('Cancel bill'),
-                        ),
-                      ),
-                    if (canCancel && canComplete) const SizedBox(width: 12),
-                    if (canComplete)
-                      Expanded(
-                        child: FilledButton(
-                          key: completeBillButtonKey,
-                          onPressed: _isSubmitting
-                              ? null
-                              : () => _complete(active),
-                          child: const Text('Complete bill'),
-                        ),
-                      ),
-                  ],
-                ),
-              );
-            },
-          ),
-        ],
-      ),
-    );
-  }
-
-  Future<void> _createDraft() async {
-    if (_isSubmitting) return;
-    setState(() => _isSubmitting = true);
-    _draftIdempotencyKey ??= const Uuid().v4();
-    try {
-      final created = await ref
-          .read(billingControllerProvider)
-          .createDraft(idempotencyKey: _draftIdempotencyKey);
-      _draftIdempotencyKey = null;
-      if (mounted) setState(() => _selectedBillId = created.id);
-    } on VersionConflictException {
-      _draftIdempotencyKey = null;
-      ref.invalidate(billingDraftsProvider);
-      if (mounted) {
-        _showMessage('Bills updated elsewhere. Reloading...');
-      }
-    } on NetworkUnavailableException catch (error) {
-      if (mounted) {
-        _showMessage('Network error: ${error.message}. Please retry.');
-      }
-    } on Object catch (error) {
-      _draftIdempotencyKey = null;
-      if (mounted) {
-        final message = error is AppException
-            ? error.message
-            : error.toString();
-        _showMessage('Could not start bill: $message');
-      }
-    } finally {
-      if (mounted) setState(() => _isSubmitting = false);
+  void _decrementLine(BillLine line) {
+    final controller = ref.read(billingWorkspaceControllerProvider.notifier);
+    if (line.baseQuantity <= line.baseUnitsPerInputUnit) {
+      controller.removeActiveBillLine(line.id);
+    } else {
+      controller.updateActiveBillLineQuantity(
+        line.id,
+        line.baseQuantity - line.baseUnitsPerInputUnit,
+      );
     }
   }
 
   Future<void> _handleScan(Bill bill, String barcode) async {
-    if (_processingScan || _isSubmitting) return;
-    _processingScan = true;
-    try {
-      final product = await ref
-          .read(billingControllerProvider)
-          .findByBarcode(barcode);
-      if (!mounted) return;
-      if (product == null) {
-        _showMessage('Product not found');
-        return;
+    final controller = ref.read(billingWorkspaceControllerProvider.notifier);
+    final resolution = await controller.acceptDetection(barcode);
+    if (!mounted) return;
+
+    if (resolution is ScanResolutionNotFound) {
+      _showMessage('Product not found');
+    } else if (resolution is ScanResolutionNeedsQuantity) {
+      setState(() => _promptingQuantity = true);
+      controller.pauseScanner(ScannerPauseReason.sheetOpen);
+      try {
+        final selection = await showQuantitySheet(
+          context: context,
+          product: resolution.product,
+          validate: (option, input) {
+            try {
+              return quantity.parseBaseQuantity(
+                input: input,
+                baseUnitsPerInputUnit: option.baseUnitsPerInputUnit,
+              );
+            } on ArgumentError catch (error) {
+              if (error.message.toString().contains('cannot be represented')) {
+                throw const ValidationException(
+                  'Quantity is smaller than the base unit',
+                );
+              }
+              throw const ValidationException('Enter a positive quantity');
+            }
+          },
+        );
+        if (selection != null) {
+          final baseQuantity = quantity.parseBaseQuantity(
+            input: selection.quantityInput,
+            baseUnitsPerInputUnit: selection.sellingOption.baseUnitsPerInputUnit,
+          );
+          await controller.addResolvedProduct(
+            session: resolution.session,
+            product: resolution.product,
+            sellingOption: selection.sellingOption,
+            baseQuantity: baseQuantity,
+          );
+        }
+      } finally {
+        controller.resumeScanner(ScannerPauseReason.sheetOpen);
+        if (mounted) setState(() => _promptingQuantity = false);
       }
-      await _addProduct(bill, product);
-    } on AppException catch (error) {
-      if (mounted) _showMessage(error.message);
-    } finally {
-      _processingScan = false;
+    } else if (resolution is ScanResolutionRejected) {
+      _showMessage(resolution.reason);
     }
   }
 
   Future<void> _searchForProduct(Bill bill) async {
-    if (_isSubmitting) return;
+    final controller = ref.read(billingWorkspaceControllerProvider.notifier);
     setState(() => _searching = true);
+    controller.pauseScanner(ScannerPauseReason.sheetOpen);
     try {
       final product = await showModalBottomSheet<Product>(
         context: context,
         isScrollControlled: true,
         builder: (_) => const _ProductSearchSheet(),
       );
-      if (product != null && mounted) await _addProduct(bill, product);
+      if (product != null && mounted) {
+        await _addProductFromSearch(bill, product);
+      }
     } finally {
+      controller.resumeScanner(ScannerPauseReason.sheetOpen);
       if (mounted) setState(() => _searching = false);
     }
   }
 
-  Future<bool> _addProduct(Bill bill, Product product) async {
-    final controller = ref.read(billingControllerProvider);
-    if (!controller.requiresQuantity(product)) {
-      if (_isSubmitting) return false;
-      setState(() => _isSubmitting = true);
-      final payloadKey = '${bill.id}-${product.id}-whole-1';
-      final key = _addProductKeys[payloadKey] ?? const Uuid().v4();
-      _addProductKeys[payloadKey] = key;
-      try {
-        await controller.addWholeProduct(
-          billId: bill.id,
-          product: product,
-          idempotencyKey: key,
-        );
-        _addProductKeys.remove(payloadKey);
-        return true;
-      } on VersionConflictException {
-        _addProductKeys.remove(payloadKey);
-        ref.invalidate(billingDraftsProvider);
-        if (mounted) {
-          _showMessage(
-            'Bill #${bill.number} was modified elsewhere. Reloaded.',
-          );
-        }
-        return false;
-      } on NetworkUnavailableException catch (error) {
-        if (mounted) {
-          _showMessage('Network error: ${error.message}. Please retry.');
-        }
-        return false;
-      } on AppException catch (error) {
-        _addProductKeys.remove(payloadKey);
-        if (mounted) {
-          _showMessage(error.message);
-        }
-        return false;
-      } finally {
-        if (mounted) {
-          setState(() => _isSubmitting = false);
-        }
-      }
+  Future<void> _addProductFromSearch(Bill bill, Product product) async {
+    final controller = ref.read(billingWorkspaceControllerProvider.notifier);
+    if (!requiresQuantity(product)) {
+      final session = ScanSession(
+        id: const Uuid().v4(),
+        billId: bill.id,
+        billVersion: bill.version,
+        barcode: product.barcode ?? '',
+        detectedAt: DateTime.now().toUtc(),
+        generation: ref.read(billingWorkspaceControllerProvider).generation,
+      );
+      await controller.addResolvedProduct(
+        session: session,
+        product: product,
+        sellingOption: product.sellingOptions.single,
+        baseQuantity: 1,
+      );
+      return;
     }
 
     setState(() => _promptingQuantity = true);
+    controller.pauseScanner(ScannerPauseReason.sheetOpen);
     try {
       final selection = await showQuantitySheet(
         context: context,
         product: product,
-        validate: controller.parseBaseQuantity,
+        validate: (option, input) {
+          try {
+            return quantity.parseBaseQuantity(
+              input: input,
+              baseUnitsPerInputUnit: option.baseUnitsPerInputUnit,
+            );
+          } on ArgumentError catch (error) {
+            if (error.message.toString().contains('cannot be represented')) {
+              throw const ValidationException(
+                'Quantity is smaller than the base unit',
+              );
+            }
+            throw const ValidationException('Enter a positive quantity');
+          }
+        },
       );
-      if (selection == null) return false;
-      setState(() => _isSubmitting = true);
-      final baseQuantity = controller.parseBaseQuantity(
-        selection.sellingOption,
-        selection.quantityInput,
-      );
-      final payloadKey =
-          'add-${bill.id}-${product.id}-${selection.sellingOption.id}-$baseQuantity';
-      final key = _addProductKeys[payloadKey] ?? const Uuid().v4();
-      _addProductKeys[payloadKey] = key;
-      try {
-        await controller.addProduct(
+      if (selection != null) {
+        final baseQuantity = quantity.parseBaseQuantity(
+          input: selection.quantityInput,
+          baseUnitsPerInputUnit: selection.sellingOption.baseUnitsPerInputUnit,
+        );
+        final session = ScanSession(
+          id: const Uuid().v4(),
           billId: bill.id,
+          billVersion: bill.version,
+          barcode: product.barcode ?? '',
+          detectedAt: DateTime.now().toUtc(),
+          generation: ref.read(billingWorkspaceControllerProvider).generation,
+        );
+        await controller.addResolvedProduct(
+          session: session,
           product: product,
           sellingOption: selection.sellingOption,
-          quantityInput: selection.quantityInput,
-          idempotencyKey: key,
+          baseQuantity: baseQuantity,
         );
-        _addProductKeys.remove(payloadKey);
-        return true;
-      } on VersionConflictException {
-        _addProductKeys.remove(payloadKey);
-        ref.invalidate(billingDraftsProvider);
-        if (mounted) {
-          _showMessage(
-            'Bill #${bill.number} was modified elsewhere. Reloaded.',
-          );
-        }
-        return false;
-      } on NetworkUnavailableException catch (error) {
-        if (mounted) {
-          _showMessage('Network error: ${error.message}. Please retry.');
-        }
-        return false;
-      } on AppException catch (error) {
-        _addProductKeys.remove(payloadKey);
-        if (mounted) {
-          _showMessage(error.message);
-        }
-        return false;
-      } finally {
-        if (mounted) {
-          setState(() => _isSubmitting = false);
-        }
       }
     } finally {
-      if (mounted) {
-        setState(() => _promptingQuantity = false);
-      }
-    }
-  }
-
-  Future<void> _incrementLine(BillLine line) async {
-    if (_isSubmitting) return;
-    setState(() => _isSubmitting = true);
-    final payloadKey = 'inc-${line.id}-${line.baseQuantity}';
-    final key = _lineMutationKeys[payloadKey] ?? const Uuid().v4();
-    _lineMutationKeys[payloadKey] = key;
-    try {
-      await ref
-          .read(billingControllerProvider)
-          .incrementLine(line, idempotencyKey: key);
-      _lineMutationKeys.remove(payloadKey);
-    } on VersionConflictException {
-      _lineMutationKeys.remove(payloadKey);
-      ref.invalidate(billingDraftsProvider);
-      if (mounted) {
-        _showMessage('Bill was modified elsewhere. Reloaded latest.');
-      }
-    } on NetworkUnavailableException catch (error) {
-      if (mounted) {
-        _showMessage('Network error: ${error.message}. Please retry.');
-      }
-    } on AppException catch (error) {
-      _lineMutationKeys.remove(payloadKey);
-      if (mounted) {
-        _showMessage(error.message);
-      }
-    } finally {
-      if (mounted) {
-        setState(() => _isSubmitting = false);
-      }
-    }
-  }
-
-  Future<void> _decrementLine(BillLine line) async {
-    if (_isSubmitting) return;
-    setState(() => _isSubmitting = true);
-    final payloadKey = 'dec-${line.id}-${line.baseQuantity}';
-    final key = _lineMutationKeys[payloadKey] ?? const Uuid().v4();
-    _lineMutationKeys[payloadKey] = key;
-    try {
-      await ref
-          .read(billingControllerProvider)
-          .decrementLine(line, idempotencyKey: key);
-      _lineMutationKeys.remove(payloadKey);
-    } on VersionConflictException {
-      _lineMutationKeys.remove(payloadKey);
-      ref.invalidate(billingDraftsProvider);
-      if (mounted) {
-        _showMessage('Bill was modified elsewhere. Reloaded latest.');
-      }
-    } on NetworkUnavailableException catch (error) {
-      if (mounted) {
-        _showMessage('Network error: ${error.message}. Please retry.');
-      }
-    } on AppException catch (error) {
-      _lineMutationKeys.remove(payloadKey);
-      if (mounted) {
-        _showMessage(error.message);
-      }
-    } finally {
-      if (mounted) {
-        setState(() => _isSubmitting = false);
-      }
-    }
-  }
-
-  Future<void> _updateLineQuantity(String lineId, int baseQuantity) async {
-    if (_isSubmitting) return;
-    setState(() => _isSubmitting = true);
-    final payloadKey = 'set-$lineId-$baseQuantity';
-    final key = _lineMutationKeys[payloadKey] ?? const Uuid().v4();
-    _lineMutationKeys[payloadKey] = key;
-    try {
-      await ref
-          .read(billingControllerProvider)
-          .updateLineQuantity(
-            lineId: lineId,
-            baseQuantity: baseQuantity,
-            idempotencyKey: key,
-          );
-      _lineMutationKeys.remove(payloadKey);
-    } on VersionConflictException {
-      _lineMutationKeys.remove(payloadKey);
-      ref.invalidate(billingDraftsProvider);
-      if (mounted) {
-        _showMessage('Bill was modified elsewhere. Reloaded latest.');
-      }
-    } on NetworkUnavailableException catch (error) {
-      if (mounted) {
-        _showMessage('Network error: ${error.message}. Please retry.');
-      }
-    } on AppException catch (error) {
-      _lineMutationKeys.remove(payloadKey);
-      if (mounted) {
-        _showMessage(error.message);
-      }
-    } finally {
-      if (mounted) {
-        setState(() => _isSubmitting = false);
-      }
+      controller.resumeScanner(ScannerPauseReason.sheetOpen);
+      if (mounted) setState(() => _promptingQuantity = false);
     }
   }
 
@@ -652,14 +358,21 @@ class _BillingPageState extends ConsumerState<BillingPage> {
           builder: (context, setDialogState) {
             Future<void> submit() async {
               try {
-                final newBaseQuantity = ref
-                    .read(billingControllerProvider)
-                    .parseLineBaseQuantity(line, controller.text);
+                final newBaseQuantity = quantity.parseBaseQuantity(
+                  input: controller.text,
+                  baseUnitsPerInputUnit: line.baseUnitsPerInputUnit,
+                );
                 Navigator.of(dialogContext).pop();
-                await _updateLineQuantity(line.id, newBaseQuantity);
+                await ref
+                    .read(billingWorkspaceControllerProvider.notifier)
+                    .updateActiveBillLineQuantity(line.id, newBaseQuantity);
               } on AppException catch (e) {
                 setDialogState(() {
                   errorText = e.message;
+                });
+              } on ArgumentError {
+                setDialogState(() {
+                  errorText = 'Enter a valid quantity';
                 });
               }
             }
@@ -698,113 +411,158 @@ class _BillingPageState extends ConsumerState<BillingPage> {
     );
   }
 
-  Future<void> _removeLine(String lineId) async {
-    if (_isSubmitting) return;
-    setState(() => _isSubmitting = true);
-    final payloadKey = 'del-$lineId';
-    final key = _lineMutationKeys[payloadKey] ?? const Uuid().v4();
-    _lineMutationKeys[payloadKey] = key;
-    try {
-      await ref
-          .read(billingControllerProvider)
-          .removeLine(lineId, idempotencyKey: key);
-      _lineMutationKeys.remove(payloadKey);
-    } on VersionConflictException {
-      _lineMutationKeys.remove(payloadKey);
-      ref.invalidate(billingDraftsProvider);
-      if (mounted) {
-        _showMessage('Bill was modified elsewhere. Reloaded latest.');
-      }
-    } on NetworkUnavailableException catch (error) {
-      if (mounted) {
-        _showMessage('Network error: ${error.message}. Please retry.');
-      }
-    } on AppException catch (error) {
-      _lineMutationKeys.remove(payloadKey);
-      if (mounted) {
-        _showMessage(error.message);
-      }
-    } finally {
-      if (mounted) {
-        setState(() => _isSubmitting = false);
-      }
-    }
+  Future<void> _showRenameDialog(Bill bill) async {
+    final controller = TextEditingController(text: bill.displayName ?? '');
+    await showDialog<void>(
+      context: context,
+      builder: (dialogCtx) => AlertDialog(
+        title: const Text('Rename Bill'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          decoration: const InputDecoration(
+            labelText: 'Bill Name',
+            hintText: 'e.g. VIP Counter',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogCtx).pop(),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () async {
+              final trimmed = controller.text.trim();
+              Navigator.of(dialogCtx).pop();
+              await ref
+                  .read(billingWorkspaceControllerProvider.notifier)
+                  .renameActiveBill(trimmed.isEmpty ? null : trimmed);
+            },
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
   }
 
-  Future<void> _complete(Bill bill) async {
-    if (_isSubmitting) return;
-    setState(() => _isSubmitting = true);
-    _completeKeys[bill.id] ??= const Uuid().v4();
-    try {
-      await ref
-          .read(billingControllerProvider)
-          .completeBill(bill.id, idempotencyKey: _completeKeys[bill.id]);
-      _completeKeys.remove(bill.id);
-      if (!mounted) return;
-      setState(() => _selectedBillId = null);
-      _showMessage('Bill #${bill.number} completed');
-      final remaining = await ref
-          .read(billingRepositoryProvider)
-          .watchDrafts()
-          .first;
-      if (remaining.isEmpty) await _createDraft();
-    } on VersionConflictException {
-      _completeKeys.remove(bill.id);
-      ref.invalidate(billingDraftsProvider);
-      if (mounted) {
-        _showMessage('Bill #${bill.number} was modified elsewhere. Reloaded.');
-      }
-    } on NetworkUnavailableException catch (error) {
-      if (mounted) {
-        _showMessage('Network error: ${error.message}. Please retry.');
-      }
-    } on AppException catch (error) {
-      _completeKeys.remove(bill.id);
-      if (mounted) {
-        _showMessage(error.message);
-      }
-    } finally {
-      if (mounted) {
-        setState(() => _isSubmitting = false);
-      }
-    }
+  Future<void> _showCancelDialog(Bill bill) async {
+    final count = bill.lines.length;
+    final countLabel = '$count ${count == 1 ? 'item' : 'items'}';
+    await showDialog<void>(
+      context: context,
+      builder: (dialogCtx) => AlertDialog(
+        title: const Text('Cancel Bill?'),
+        content: Text(
+          'Are you sure you want to cancel Bill #${bill.number} ($countLabel)? This action cannot be undone.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogCtx).pop(),
+            child: const Text('Keep Bill'),
+          ),
+          FilledButton(
+            key: cancelBillButtonKey,
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(context).colorScheme.error,
+            ),
+            onPressed: () async {
+              Navigator.of(dialogCtx).pop();
+              await ref
+                  .read(billingWorkspaceControllerProvider.notifier)
+                  .cancelActiveBill();
+              if (mounted) {
+                _showMessage('Bill #${bill.number} cancelled');
+              }
+            },
+            child: const Text('Cancel Bill'),
+          ),
+        ],
+      ),
+    );
   }
 
-  Future<void> _cancel(Bill bill) async {
-    if (_isSubmitting) return;
-    setState(() => _isSubmitting = true);
-    _cancelKeys[bill.id] ??= const Uuid().v4();
+  void _showAllBillsSheet(
+    BuildContext context,
+    BillingWorkspaceState state,
+    Bill active,
+  ) {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (_) => AllBillsSheet(
+        drafts: state.drafts,
+        activeBillId: active.id,
+        isLoadingMore: state.isLoadingMore,
+        nextCursor: state.nextCursor,
+        onSelectBill: (id) => ref
+            .read(billingWorkspaceControllerProvider.notifier)
+            .activateBill(id),
+        onLoadMore: () => ref
+            .read(billingWorkspaceControllerProvider.notifier)
+            .loadMoreDrafts(),
+        onNewBill: _startBill,
+      ),
+    );
+  }
+
+  void _showSwitchStoreDialog(SessionState sessionState) {
+    if (sessionState is! SessionReady || sessionState.allStores.length <= 1) {
+      return;
+    }
+    showDialog<void>(
+      context: context,
+      builder: (dialogCtx) => AlertDialog(
+        title: const Text('Switch Store'),
+        content: SizedBox(
+          width: double.maxFinite,
+          child: ListView.builder(
+            shrinkWrap: true,
+            itemCount: sessionState.allStores.length,
+            itemBuilder: (context, index) {
+              final store = sessionState.allStores[index];
+              final isCurrent =
+                  store.storeId == sessionState.selectedStore.storeId;
+              return ListTile(
+                title: Text(store.storeName),
+                subtitle: Text(store.roleBadgeLabel),
+                trailing: isCurrent ? const Icon(Icons.check) : null,
+                onTap: () {
+                  Navigator.of(dialogCtx).pop();
+                  if (!isCurrent) {
+                    ref
+                        .read(sessionControllerProvider.notifier)
+                        .selectStore(store.storeId);
+                  }
+                },
+              );
+            },
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _handlePay(Bill bill) async {
+    if (widget.onPay != null) {
+      widget.onPay!();
+      return;
+    }
     try {
       await ref
-          .read(billingControllerProvider)
-          .cancelDraft(bill.id, idempotencyKey: _cancelKeys[bill.id]);
-      _cancelKeys.remove(bill.id);
-      if (!mounted) return;
-      setState(() => _selectedBillId = null);
-      _showMessage('Bill #${bill.number} cancelled');
-      final remaining = await ref
-          .read(billingRepositoryProvider)
-          .watchDrafts()
-          .first;
-      if (remaining.isEmpty) await _createDraft();
-    } on VersionConflictException {
-      _cancelKeys.remove(bill.id);
-      ref.invalidate(billingDraftsProvider);
+          .read(billingWorkspaceControllerProvider.notifier)
+          .checkoutActiveBill(
+            CashCheckoutRequest(amountTenderedPaise: bill.totalPaise),
+          );
       if (mounted) {
-        _showMessage('Bill #${bill.number} was modified elsewhere. Reloaded.');
+        _showMessage('Bill #${bill.number} completed');
       }
-    } on NetworkUnavailableException catch (error) {
+    } on AppException catch (e) {
       if (mounted) {
-        _showMessage('Network error: ${error.message}. Please retry.');
+        _showMessage(e.message);
       }
-    } on AppException catch (error) {
-      _cancelKeys.remove(bill.id);
+    } catch (e) {
       if (mounted) {
-        _showMessage(error.message);
-      }
-    } finally {
-      if (mounted) {
-        setState(() => _isSubmitting = false);
+        _showMessage(e.toString());
       }
     }
   }

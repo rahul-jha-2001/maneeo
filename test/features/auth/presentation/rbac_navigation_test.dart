@@ -224,8 +224,10 @@ void main() {
 
       await tester.pumpAndSettle();
 
-      // Complete and Cancel buttons must NOT be present
-      expect(find.byKey(completeBillButtonKey), findsNothing);
+      // Complete is disabled and Cancel is not present as a direct screen button
+      final payButton =
+          tester.widget<FilledButton>(find.byKey(completeBillButtonKey));
+      expect(payButton.onPressed, isNull);
       expect(find.byKey(cancelBillButtonKey), findsNothing);
     },
   );
@@ -312,40 +314,18 @@ final class _SingleProductRepository implements ProductRepository {
 
 final class _EmptyBillingRepository implements BillingRepository {
   @override
-  Stream<List<Bill>> watchDrafts() => Stream.value(const []);
+  Future<BillPage> listDrafts({int limit = 50, String? cursor}) async =>
+      const BillPage(items: []);
 
   @override
-  Future<List<Bill>> listDrafts() async => const [];
+  Future<Bill?> getById(String billId) async => null;
 
   @override
-  Future<Bill?> getById(String id) async => null;
-
-  @override
-  Future<Bill> addLine(AddBillLine input, {String? idempotencyKey}) =>
+  Future<Bill> createDraft({required String idempotencyKey}) =>
       throw UnsupportedError('Not used');
 
   @override
-  Future<Bill> cancelDraft(String billId, {String? idempotencyKey}) =>
-      throw UnsupportedError('Not used');
-
-  @override
-  Future<Bill> completeBill(String billId, {String? idempotencyKey}) =>
-      throw UnsupportedError('Not used');
-
-  @override
-  Future<Bill> createDraft({String? idempotencyKey}) =>
-      throw UnsupportedError('Not used');
-
-  @override
-  Future<Bill> updateLineQuantity({
-    required String lineId,
-    required int baseQuantity,
-    String? idempotencyKey,
-  }) => throw UnsupportedError('Not used');
-
-  @override
-  Future<Bill> removeLine(String lineId, {String? idempotencyKey}) =>
-      throw UnsupportedError('Not used');
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 final class _SingleBillRepository implements BillingRepository {
@@ -353,38 +333,16 @@ final class _SingleBillRepository implements BillingRepository {
   final Bill bill;
 
   @override
-  Stream<List<Bill>> watchDrafts() => Stream.value([bill]);
+  Future<BillPage> listDrafts({int limit = 50, String? cursor}) async =>
+      BillPage(items: [bill]);
 
   @override
-  Future<List<Bill>> listDrafts() async => [bill];
+  Future<Bill?> getById(String billId) async => bill;
 
   @override
-  Future<Bill?> getById(String id) async => bill;
-
-  @override
-  Future<Bill> addLine(AddBillLine input, {String? idempotencyKey}) =>
+  Future<Bill> createDraft({required String idempotencyKey}) =>
       throw UnsupportedError('Not used');
 
   @override
-  Future<Bill> cancelDraft(String billId, {String? idempotencyKey}) =>
-      throw UnsupportedError('Not used');
-
-  @override
-  Future<Bill> completeBill(String billId, {String? idempotencyKey}) =>
-      throw UnsupportedError('Not used');
-
-  @override
-  Future<Bill> createDraft({String? idempotencyKey}) =>
-      throw UnsupportedError('Not used');
-
-  @override
-  Future<Bill> updateLineQuantity({
-    required String lineId,
-    required int baseQuantity,
-    String? idempotencyKey,
-  }) => throw UnsupportedError('Not used');
-
-  @override
-  Future<Bill> removeLine(String lineId, {String? idempotencyKey}) =>
-      throw UnsupportedError('Not used');
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

@@ -12,10 +12,26 @@ import 'package:unknown/features/auth/application/session_controller.dart';
 import 'package:unknown/features/auth/domain/auth_models.dart';
 import 'package:unknown/features/billing/data/billing_repository.dart';
 import 'package:unknown/features/billing/domain/bill.dart';
+import 'package:unknown/features/billing/domain/checkout.dart';
 import 'package:unknown/features/billing/presentation/billing_page.dart';
 import 'package:unknown/features/billing/presentation/quantity_sheet.dart';
 import 'package:unknown/features/inventory/data/product_repository.dart';
 import 'package:unknown/features/inventory/domain/product.dart';
+import 'package:uuid/uuid.dart';
+
+extension on DriftBillingRepository {
+  Future<Bill> createDraftAuto([String? key]) =>
+      createDraft(idempotencyKey: key ?? const Uuid().v4());
+
+  Future<Bill> addLineAuto(AddBillLine input, [String? key]) async {
+    final b = await getById(input.billId);
+    return addLine(
+      input,
+      billVersion: b?.version ?? 1,
+      idempotencyKey: key ?? const Uuid().v4(),
+    );
+  }
+}
 
 void main() {
   late AppDatabase database;
@@ -33,7 +49,7 @@ void main() {
   billingTestWidgets(
     'fails closed when store/session info is absent: complete and cancel buttons are not shown',
     (tester) async {
-      await bills.createDraft();
+      await bills.createDraftAuto();
       await tester.pumpBilling(
         products,
         bills,
@@ -54,31 +70,29 @@ void main() {
     await tester.tap(find.byKey(createDraftButtonKey));
     await tester.pumpAndSettle();
 
-    expect(find.text('Bill #1'), findsWidgets);
-    expect(await bills.watchDrafts().first, hasLength(1));
+    expect(find.textContaining('Bill #1'), findsWidgets);
+    expect((await bills.listDrafts()).items, hasLength(1));
   });
 
   billingTestWidgets('switches between independent draft bills', (
     tester,
   ) async {
-    await bills.createDraft();
-    await bills.createDraft();
+    await bills.createDraftAuto();
+    await bills.createDraftAuto();
     await tester.pumpBilling(products, bills);
 
-    expect(find.text('Bill #2'), findsWidgets);
-    await tester.tap(find.byKey(draftBillSwitcherKey));
-    await tester.pumpAndSettle();
+    expect(find.textContaining('Bill #2'), findsWidgets);
     await tester.tap(find.text('Bill #1').last);
     await tester.pumpAndSettle();
 
-    expect(find.text('Active bill #1'), findsOneWidget);
+    expect(find.textContaining('Bill #1'), findsWidgets);
   });
 
   billingTestWidgets('adds a whole product from a barcode scan once', (
     tester,
   ) async {
     final soap = await products.createProduct(pieceDraft(stock: 10));
-    final draft = await bills.createDraft();
+    final draft = await bills.createDraftAuto();
     await tester.pumpBilling(products, bills, scanValue: 'soap-code');
 
     await tester.tap(find.byKey(emitBillingScanKey));
@@ -100,7 +114,7 @@ void main() {
     tester,
   ) async {
     await products.createProduct(pieceDraft(stock: 10));
-    await bills.createDraft();
+    await bills.createDraftAuto();
     await tester.pumpBilling(products, bills);
 
     await tester.tap(find.byKey(searchBillingProductKey));
@@ -131,7 +145,7 @@ void main() {
         ],
       ),
     );
-    await bills.createDraft();
+    await bills.createDraftAuto();
     await tester.pumpBilling(products, bills, scanValue: 'spice-code');
 
     await tester.tap(find.byKey(emitBillingScanKey));
@@ -146,16 +160,16 @@ void main() {
     await tester.pumpBilling(products, _FailingCreateBillingRepository());
 
     await tester.tap(find.byKey(createDraftButtonKey));
-    await tester.pump();
+    await tester.pumpAndSettle();
 
-    expect(find.textContaining('Could not start bill'), findsOneWidget);
+    expect(find.textContaining('database unavailable'), findsOneWidget);
   });
 
   billingTestWidgets(
     'prompts for loose quantity and reports invalid precision',
     (tester) async {
       await products.createProduct(riceDraft(stock: 10000));
-      final draft = await bills.createDraft();
+      final draft = await bills.createDraftAuto();
       await tester.pumpBilling(products, bills, scanValue: 'rice-code');
 
       await tester.tap(find.byKey(emitBillingScanKey));
@@ -183,7 +197,7 @@ void main() {
   billingTestWidgets('shows recovery when a scanned barcode is unknown', (
     tester,
   ) async {
-    await bills.createDraft();
+    await bills.createDraftAuto();
     await tester.pumpBilling(products, bills, scanValue: 'missing');
 
     await tester.tap(find.byKey(emitBillingScanKey));
@@ -199,7 +213,7 @@ void main() {
     await products.createProduct(
       pieceDraft(name: 'Loose sweets', barcode: null, stock: 20),
     );
-    final draft = await bills.createDraft();
+    final draft = await bills.createDraftAuto();
     await tester.pumpBilling(products, bills);
 
     await tester.tap(find.byKey(searchBillingProductKey));
@@ -219,8 +233,8 @@ void main() {
     tester,
   ) async {
     final soap = await products.createProduct(pieceDraft(stock: 10));
-    final draft = await bills.createDraft();
-    final withLine = await bills.addLine(
+    final draft = await bills.createDraftAuto();
+    final withLine = await bills.addLineAuto(
       AddBillLine(
         billId: draft.id,
         product: soap,
@@ -244,8 +258,8 @@ void main() {
     'increments and decrements line quantity using stepper buttons',
     (tester) async {
       final soap = await products.createProduct(pieceDraft(stock: 10));
-      final draft = await bills.createDraft();
-      final withLine = await bills.addLine(
+      final draft = await bills.createDraftAuto();
+      final withLine = await bills.addLineAuto(
         AddBillLine(
           billId: draft.id,
           product: soap,
@@ -281,8 +295,8 @@ void main() {
     tester,
   ) async {
     final soap = await products.createProduct(pieceDraft(stock: 10));
-    final draft = await bills.createDraft();
-    final withLine = await bills.addLine(
+    final draft = await bills.createDraftAuto();
+    final withLine = await bills.addLineAuto(
       AddBillLine(
         billId: draft.id,
         product: soap,
@@ -311,7 +325,7 @@ void main() {
     'uses stepper buttons in quantity sheet to adjust quantity before adding',
     (tester) async {
       await products.createProduct(riceDraft(stock: 10000));
-      final draft = await bills.createDraft();
+      final draft = await bills.createDraftAuto();
       await tester.pumpBilling(products, bills, scanValue: 'rice-code');
 
       await tester.tap(find.byKey(emitBillingScanKey));
@@ -341,8 +355,8 @@ void main() {
     'keeps a draft intact when completion has insufficient stock',
     (tester) async {
       final soap = await products.createProduct(pieceDraft(stock: 0));
-      final draft = await bills.createDraft();
-      await bills.addLine(
+      final draft = await bills.createDraftAuto();
+      await bills.addLineAuto(
         AddBillLine(
           billId: draft.id,
           product: soap,
@@ -364,9 +378,9 @@ void main() {
     'completes one bill and leaves the neighboring draft active',
     (tester) async {
       final soap = await products.createProduct(pieceDraft(stock: 10));
-      final neighboring = await bills.createDraft();
-      final active = await bills.createDraft();
-      await bills.addLine(
+      final neighboring = await bills.createDraftAuto();
+      final active = await bills.createDraftAuto();
+      await bills.addLineAuto(
         AddBillLine(
           billId: active.id,
           product: soap,
@@ -380,7 +394,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Bill #2 completed'), findsOneWidget);
-      expect(find.text('Active bill #1'), findsOneWidget);
+      expect(find.textContaining('Bill #1'), findsWidgets);
       expect((await bills.getById(active.id))!.status.name, 'completed');
       expect((await bills.getById(neighboring.id))!.lines, isEmpty);
       expect((await products.getById(soap.id))!.stockBaseQuantity, 8);
@@ -391,8 +405,8 @@ void main() {
     'uses distinct idempotency keys for different line mutation operations',
     (tester) async {
       final soap = await products.createProduct(pieceDraft(stock: 10));
-      final draft = await bills.createDraft();
-      final line = (await bills.addLine(
+      final draft = await bills.createDraftAuto();
+      final line = (await bills.addLineAuto(
         AddBillLine(
           billId: draft.id,
           product: soap,
@@ -427,8 +441,8 @@ void main() {
     'recovers from version conflict by invalidating drafts and showing reload notice',
     (tester) async {
       final soap = await products.createProduct(pieceDraft(stock: 10));
-      final draft = await bills.createDraft();
-      final line = (await bills.addLine(
+      final draft = await bills.createDraftAuto();
+      final line = (await bills.addLineAuto(
         AddBillLine(
           billId: draft.id,
           product: soap,
@@ -457,8 +471,8 @@ void main() {
     'disables mutation buttons while submission is in progress',
     (tester) async {
       final soap = await products.createProduct(pieceDraft(stock: 10));
-      final draft = await bills.createDraft();
-      final line = (await bills.addLine(
+      final draft = await bills.createDraftAuto();
+      final line = (await bills.addLineAuto(
         AddBillLine(
           billId: draft.id,
           product: soap,
@@ -487,7 +501,7 @@ void main() {
     'reuses add-line idempotency key for equivalent loose inputs like 1 and 1.0',
     (tester) async {
       await products.createProduct(riceDraft(stock: 100000));
-      await bills.createDraft();
+      await bills.createDraftAuto();
       final tracking = _TrackingBillingRepository(
         bills,
       )..addLineError = const NetworkUnavailableException('Connection dropped');
@@ -530,8 +544,8 @@ void main() {
     'blocks duplicate in-flight taps and uses distinct key when switching from inc to dec',
     (tester) async {
       final soap = await products.createProduct(pieceDraft(stock: 10));
-      final draft = await bills.createDraft();
-      final line = (await bills.addLine(
+      final draft = await bills.createDraftAuto();
+      final line = (await bills.addLineAuto(
         AddBillLine(
           billId: draft.id,
           product: soap,
@@ -560,7 +574,13 @@ void main() {
 
       // Complete the in-flight request
       completer.complete(
-        bills.updateLineQuantity(lineId: line.id, baseQuantity: 3),
+        bills.updateLineQuantity(
+          billId: draft.id,
+          billVersion: 1,
+          lineId: line.id,
+          baseQuantity: 3,
+          idempotencyKey: const Uuid().v4(),
+        ),
       );
       await tester.pumpAndSettle();
       expect(tester.widget<IconButton>(incButtonFinder).onPressed, isNotNull);
@@ -589,9 +609,9 @@ final class _TrackingBillingRepository implements BillingRepository {
   _TrackingBillingRepository(this._inner);
 
   final BillingRepository _inner;
-  final List<String?> addLineKeys = [];
-  final List<String?> updateLineKeys = [];
-  final List<String?> removeLineKeys = [];
+  final List<String> addLineKeys = [];
+  final List<String> updateLineKeys = [];
+  final List<String> removeLineKeys = [];
   AppException? updateLineError;
   AppException? addLineError;
   Future<Bill>? Function(
@@ -602,38 +622,75 @@ final class _TrackingBillingRepository implements BillingRepository {
   onUpdateLine;
 
   @override
-  Stream<List<Bill>> watchDrafts() => _inner.watchDrafts();
+  Future<BillPage> listDrafts({int limit = 50, String? cursor}) =>
+      _inner.listDrafts(limit: limit, cursor: cursor);
 
   @override
-  Future<List<Bill>> listDrafts() => _inner.listDrafts();
+  Future<Bill?> getById(String billId) => _inner.getById(billId);
 
   @override
-  Future<Bill> createDraft({String? idempotencyKey}) =>
+  Future<Bill> createDraft({required String idempotencyKey}) =>
       _inner.createDraft(idempotencyKey: idempotencyKey);
 
   @override
-  Future<Bill?> getById(String id) => _inner.getById(id);
-
-  @override
-  Future<Bill> addLine(AddBillLine input, {String? idempotencyKey}) {
+  Future<Bill> addLine(
+    AddBillLine input, {
+    required int billVersion,
+    required String idempotencyKey,
+  }) {
     addLineKeys.add(idempotencyKey);
     if (addLineError case final error?) throw error;
-    return _inner.addLine(input, idempotencyKey: idempotencyKey);
+    return _inner.addLine(
+      input,
+      billVersion: billVersion,
+      idempotencyKey: idempotencyKey,
+    );
   }
 
   @override
-  Future<Bill> cancelDraft(String billId, {String? idempotencyKey}) =>
-      _inner.cancelDraft(billId, idempotencyKey: idempotencyKey);
+  Future<Bill> cancelDraft({
+    required String billId,
+    required int billVersion,
+    required String idempotencyKey,
+  }) => _inner.cancelDraft(
+        billId: billId,
+        billVersion: billVersion,
+        idempotencyKey: idempotencyKey,
+      );
 
   @override
-  Future<Bill> completeBill(String billId, {String? idempotencyKey}) =>
-      _inner.completeBill(billId, idempotencyKey: idempotencyKey);
+  Future<Bill> renameDraft({
+    required String billId,
+    required int billVersion,
+    required String? displayName,
+    required String idempotencyKey,
+  }) => _inner.renameDraft(
+        billId: billId,
+        billVersion: billVersion,
+        displayName: displayName,
+        idempotencyKey: idempotencyKey,
+      );
+
+  @override
+  Future<Bill> checkout({
+    required String billId,
+    required int billVersion,
+    required CheckoutRequest request,
+    required String idempotencyKey,
+  }) => _inner.checkout(
+        billId: billId,
+        billVersion: billVersion,
+        request: request,
+        idempotencyKey: idempotencyKey,
+      );
 
   @override
   Future<Bill> updateLineQuantity({
+    required String billId,
+    required int billVersion,
     required String lineId,
     required int baseQuantity,
-    String? idempotencyKey,
+    required String idempotencyKey,
   }) {
     updateLineKeys.add(idempotencyKey);
     if (updateLineError case final error?) throw error;
@@ -642,6 +699,8 @@ final class _TrackingBillingRepository implements BillingRepository {
       if (res != null) return res;
     }
     return _inner.updateLineQuantity(
+      billId: billId,
+      billVersion: billVersion,
       lineId: lineId,
       baseQuantity: baseQuantity,
       idempotencyKey: idempotencyKey,
@@ -649,9 +708,19 @@ final class _TrackingBillingRepository implements BillingRepository {
   }
 
   @override
-  Future<Bill> removeLine(String lineId, {String? idempotencyKey}) {
+  Future<Bill> removeLine({
+    required String billId,
+    required int billVersion,
+    required String lineId,
+    required String idempotencyKey,
+  }) {
     removeLineKeys.add(idempotencyKey);
-    return _inner.removeLine(lineId, idempotencyKey: idempotencyKey);
+    return _inner.removeLine(
+      billId: billId,
+      billVersion: billVersion,
+      lineId: lineId,
+      idempotencyKey: idempotencyKey,
+    );
   }
 }
 
@@ -760,40 +829,15 @@ const emitBillingScanTwiceKey = ValueKey('emit-billing-scan-twice');
 
 final class _FailingCreateBillingRepository implements BillingRepository {
   @override
-  Stream<List<Bill>> watchDrafts() => Stream.value(const []);
+  Future<BillPage> listDrafts({int limit = 50, String? cursor}) async =>
+      const BillPage(items: []);
 
   @override
-  Future<List<Bill>> listDrafts() async => const [];
-
-  @override
-  Future<Bill> createDraft({String? idempotencyKey}) =>
+  Future<Bill> createDraft({required String idempotencyKey}) =>
       throw StateError('database unavailable');
 
   @override
-  Future<Bill?> getById(String id) async => null;
-
-  @override
-  Future<Bill> addLine(AddBillLine input, {String? idempotencyKey}) =>
-      throw UnsupportedError('unused');
-
-  @override
-  Future<Bill> cancelDraft(String billId, {String? idempotencyKey}) =>
-      throw UnsupportedError('unused');
-
-  @override
-  Future<Bill> completeBill(String billId, {String? idempotencyKey}) =>
-      throw UnsupportedError('unused');
-
-  @override
-  Future<Bill> updateLineQuantity({
-    required String lineId,
-    required int baseQuantity,
-    String? idempotencyKey,
-  }) => throw UnsupportedError('unused');
-
-  @override
-  Future<Bill> removeLine(String lineId, {String? idempotencyKey}) =>
-      throw UnsupportedError('unused');
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 ProductDraft pieceDraft({

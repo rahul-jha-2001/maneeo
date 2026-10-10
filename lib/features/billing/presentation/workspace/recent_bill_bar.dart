@@ -1,0 +1,72 @@
+import 'package:flutter/material.dart';
+import 'package:unknown/features/billing/domain/bill.dart';
+
+const allBillsButtonKey = ValueKey('all-bills-button');
+const createDraftButtonKey = ValueKey('create-draft');
+
+class RecentBillBar extends StatelessWidget {
+  const RecentBillBar({
+    required this.drafts,
+    required this.activeBillId,
+    required this.onSelectBill,
+    required this.onOpenAllBills,
+    required this.onNewBill,
+    super.key,
+  });
+
+  final List<Bill> drafts;
+  final String? activeBillId;
+  final ValueChanged<String> onSelectBill;
+  final VoidCallback onOpenAllBills;
+  final VoidCallback onNewBill;
+
+  @override
+  Widget build(BuildContext context) {
+    final recentDrafts = drafts.take(3).toList();
+
+    return Container(
+      height: 52,
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      child: Row(
+        children: [
+          Expanded(
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              children: [
+                for (final bill in recentDrafts) ...[
+                  ChoiceChip(
+                    key: ValueKey('bill-chip-${bill.id}'),
+                    selected: bill.id == activeBillId,
+                    label: Text(
+                      bill.displayName != null && bill.displayName!.isNotEmpty
+                          ? bill.displayName!
+                          : 'Bill #${bill.number}',
+                      style: const TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                    onSelected: (selected) {
+                      if (selected) onSelectBill(bill.id);
+                    },
+                  ),
+                  const SizedBox(width: 8),
+                ],
+                ActionChip(
+                  key: allBillsButtonKey,
+                  avatar: const Icon(Icons.list, size: 18),
+                  label: Text('All (${drafts.length})'),
+                  onPressed: onOpenAllBills,
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          IconButton.filledTonal(
+            key: createDraftButtonKey,
+            icon: const Icon(Icons.add),
+            tooltip: 'New Bill',
+            onPressed: onNewBill,
+          ),
+        ],
+      ),
+    );
+  }
+}
