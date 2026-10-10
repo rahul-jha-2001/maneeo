@@ -7,8 +7,10 @@ from sqlalchemy.ext.asyncio import async_engine_from_config
 
 import src.billing.models  # noqa: F401
 import src.catalog.models  # noqa: F401
+import src.customers.models  # noqa: F401
 import src.identity.models  # noqa: F401
 import src.inventory.models  # noqa: F401
+import src.payments.models  # noqa: F401
 import src.shared.idempotency_models  # noqa: F401
 import src.stores.models  # noqa: F401
 from alembic import context

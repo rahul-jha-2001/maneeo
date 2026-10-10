@@ -88,7 +88,7 @@ def test_populated_legacy_database_refuses_firebase_upgrade_without_deleting_dat
 def test_firebase_migration_is_explicitly_irreversible(
     migration_db: MigrationDatabase,
 ) -> None:
-    assert migration_db.run_alembic("upgrade", "head").returncode == 0
+    assert migration_db.run_alembic("upgrade", "d1e4c82b09a1").returncode == 0
     downgrade = migration_db.run_alembic("downgrade", "-1")
     assert downgrade.returncode != 0
     assert "intentionally irreversible" in downgrade.stdout + downgrade.stderr
@@ -224,3 +224,70 @@ def test_join_code_generation_format() -> None:
     assert not is_valid_join_code("7K3M9")
     assert not is_valid_join_code("7K3M9QZ1")
     assert not is_valid_join_code("7K3M90")  # contains 0
+
+
+def test_billing_settlement_metadata_is_registered() -> None:
+    from sqlalchemy import Table
+
+    from src.billing.models import Bill, BillSettlement
+    from src.customers.models import Customer
+    from src.payments.models import StorePaymentProfile
+
+    assert "display_name" in Bill.__table__.columns
+    assert Customer.__tablename__ == "customers"
+    assert StorePaymentProfile.__tablename__ == "store_payment_profiles"
+    assert BillSettlement.__tablename__ == "bill_settlements"
+    assert BillSettlement.__table__.columns["bill_id"].unique is True
+    assert isinstance(Bill.__table__, Table)
+    assert "ix_bills_store_status_updated_id" in {index.name for index in Bill.__table__.indexes}
+
+
+def test_billing_migration_downgrade_refuses_when_data_exists(
+    migration_db: MigrationDatabase,
+) -> None:
+    assert migration_db.run_alembic("upgrade", "head").returncode == 0
+
+    user_id = uuid.uuid4()
+    store_id = uuid.uuid4()
+    bill_id = uuid.uuid4()
+    settlement_id = uuid.uuid4()
+
+    migration_db.execute(
+        "INSERT INTO users (id, firebase_uid, phone_number, display_name, "
+        "is_active, created_at, updated_at) "
+        "VALUES (%s, %s, %s, %s, TRUE, now(), now())",
+        (user_id, "fb-test-user", "+919988776600", "Test User"),
+    )
+    migration_db.execute(
+        "INSERT INTO stores (id, name, currency_code, join_code, created_at, updated_at) "
+        "VALUES (%s, %s, %s, %s, now(), now())",
+        (store_id, "Settlement Store", "INR", "7K3M9Q"),
+    )
+    migration_db.execute(
+        "INSERT INTO bills (id, store_id, number, status, total_paise, "
+        "creator_user_id, version, created_at, updated_at) "
+        "VALUES (%s, %s, %s, %s, %s, %s, 1, now(), now())",
+        (bill_id, store_id, 1, "completed", 1000, user_id),
+    )
+    migration_db.execute(
+        "INSERT INTO bill_settlements (id, store_id, bill_id, method, status, "
+        "amount_due_paise, amount_tendered_paise, change_due_paise, "
+        "recorded_by_user_id, created_at) "
+        "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, now())",
+        (settlement_id, store_id, bill_id, "cash", "paid", 1000, 1000, 0, user_id),
+    )
+
+    downgrade = migration_db.run_alembic("downgrade", "d1e4c82b09a1")
+    assert downgrade.returncode != 0
+    assert (
+        "contains data" in downgrade.stdout + downgrade.stderr
+        or "Cannot downgrade" in downgrade.stdout + downgrade.stderr
+    )
+
+
+def test_billing_migration_downgrade_succeeds_when_empty(
+    migration_db: MigrationDatabase,
+) -> None:
+    assert migration_db.run_alembic("upgrade", "head").returncode == 0
+    downgrade = migration_db.run_alembic("downgrade", "d1e4c82b09a1")
+    assert downgrade.returncode == 0, downgrade.stderr
