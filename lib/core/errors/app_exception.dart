@@ -146,3 +146,60 @@ final class UnexpectedServerException extends AppException {
     Map<String, dynamic>? details,
   ]) : super(code: code ?? 'internal_server_error', details: details);
 }
+
+final class EmptyBillException extends AppException {
+  const EmptyBillException([
+    super.message = 'Cannot checkout an empty bill.',
+    Map<String, dynamic>? details,
+  ]) : super(code: 'empty_bill', details: details);
+}
+
+final class CashReceivedTooLowException extends AppException {
+  const CashReceivedTooLowException([
+    super.message = 'Amount tendered is less than total due.',
+    Map<String, dynamic>? details,
+  ]) : super(code: 'cash_received_too_low', details: details);
+}
+
+final class UpiNotConfiguredException extends AppException {
+  const UpiNotConfiguredException([
+    super.message = 'Store UPI is not configured.',
+    Map<String, dynamic>? details,
+  ]) : super(code: 'upi_not_configured', details: details);
+}
+
+final class BillNotDraftException extends AppException {
+  const BillNotDraftException([
+    super.message = 'Bill is not in draft status.',
+    Map<String, dynamic>? details,
+  ]) : super(code: 'bill_not_draft', details: details);
+}
+
+final class CustomerPhoneConflictException extends AppException {
+  const CustomerPhoneConflictException([
+    super.message = 'Customer phone number conflicts with existing record.',
+    Map<String, dynamic>? details,
+  ]) : super(code: 'customer_phone_conflict', details: details);
+}
+
+final class InvalidCreditDueDateException extends AppException {
+  const InvalidCreditDueDateException([
+    super.message = 'Credit due date cannot be in the past.',
+    Map<String, dynamic>? details,
+  ]) : super(code: 'invalid_credit_due_date', details: details);
+}
+
+final class InvalidCheckoutException extends AppException {
+  const InvalidCheckoutException([
+    super.message = 'Invalid checkout request.',
+    Map<String, dynamic>? details,
+  ]) : super(code: 'invalid_checkout', details: details);
+}
+
+final class CustomerNotFoundException extends AppException {
+  const CustomerNotFoundException([
+    super.message = 'Customer not found.',
+    Map<String, dynamic>? details,
+  ]) : super(code: 'customer_not_found', details: details);
+}
+
