@@ -73,12 +73,8 @@ void main() {
     });
 
     test('upi checkout identity trims reference', () {
-      final a = const UpiCheckoutRequest(
-        upiReference: '  UPI-REF-12345  ',
-      );
-      final b = const UpiCheckoutRequest(
-        upiReference: 'UPI-REF-12345',
-      );
+      final a = const UpiCheckoutRequest(upiReference: '  UPI-REF-12345  ');
+      final b = const UpiCheckoutRequest(upiReference: 'UPI-REF-12345');
       expect(a.canonicalIdentity, b.canonicalIdentity);
     });
   });
@@ -104,23 +100,26 @@ void main() {
       );
     });
 
-    test('bill supports nullable settlement and customer for historical bills', () {
-      final bill = Bill(
-        id: 'bill-1',
-        number: 1,
-        status: BillStatus.completed,
-        lines: const [],
-        createdAt: DateTime.utc(2026, 10, 1),
-        updatedAt: DateTime.utc(2026, 10, 1),
-        completedAt: DateTime.utc(2026, 10, 1),
-        displayName: null,
-        customer: null,
-        settlement: null,
-      );
-      expect(bill.settlement, isNull);
-      expect(bill.customer, isNull);
-      expect(bill.displayName, isNull);
-    });
+    test(
+      'bill supports nullable settlement and customer for historical bills',
+      () {
+        final bill = Bill(
+          id: 'bill-1',
+          number: 1,
+          status: BillStatus.completed,
+          lines: const [],
+          createdAt: DateTime.utc(2026, 10, 1),
+          updatedAt: DateTime.utc(2026, 10, 1),
+          completedAt: DateTime.utc(2026, 10, 1),
+          displayName: null,
+          customer: null,
+          settlement: null,
+        );
+        expect(bill.settlement, isNull);
+        expect(bill.customer, isNull);
+        expect(bill.displayName, isNull);
+      },
+    );
 
     test('bill page holds items and opaque nextCursor', () {
       const page = BillPage(items: [], nextCursor: 'opaque-token');
