@@ -1,0 +1,245 @@
+# Retail Inventory & Billing Mobile App — Implementation Record
+
+> **Generated**: October 7, 2026  
+> **Repository**: `unknown`  
+> **Active Target**: Android (Tested & Verified on Physical Device: **Motorola moto g31**)  
+> **Tech Stack**: Flutter (Material 3), Dart, Drift (SQLite), Riverpod, Mobile Scanner
+
+---
+
+## 1. Executive Summary
+
+This document records the full implementation progress of the Retail Inventory & Billing Mobile App (Milestone 0 MVP). The application enables shopkeepers to manage store inventory, capture barcodes, handle whole and loose-weight sales, maintain concurrent draft bills, and finalize sales with atomic inventory deduction—all running locally and durably with zero data loss.
+
+---
+
+## 2. Architecture & Data Foundation
+
+### Exact Integer Math
+- **Money (`Money`)**: All prices, unit costs, and totals are represented as integer **paise** (`1 INR = 100 paise`), completely eliminating IEEE 754 floating-point rounding errors.
+- **Quantity (`BaseUnit`, `Quantity`)**: All stock is tracked in exact integer base units:
+  - `piece`: unit count (1 piece = 1)
+  - `gram`: weight (1 kg = 1000 grams)
+  - `millilitre`: volume (1 L = 1000 ml)
+- **Proportional Pricing**: Proportional calculation (`priceForBaseQuantity`) accurately prices loose fractional sales with half-paise upward rounding.
+- **Quantity Formatting (`formatQuantity`)**: Clean string formatting that automatically trims superfluous trailing decimal zeroes (e.g., `0.5`, `1.25`, `2`).
+
+### Local Persistence & Concurrency (Drift / SQLite)
+- **Atomic Operations**: All state mutations (creating bills, adjusting stock, completing transactions) run in transactional Drift operations.
+- **Historical Snapshots**: Bill lines snapshot the product name, unit price, and selling options at the time of addition. Later edits to product details do not alter past transactions.
+- **Draft Safety**: Draft bills do not reserve stock. Stock is atomically validated and deducted only when a bill is marked **Completed**.
+
+---
+
+## 3. Implemented Features
+
+### A. Inventory Management
+1. **Product Creation & Catalog**:
+   - Products can have barcodes (optional, validated unique) or no barcode.
+   - Supports single and multiple selling options (e.g. piece, 100g, 500g, 1kg).
+   - Cost price and default selling price tracking.
+2. **Stock Tracking & Adjustments**:
+   - Initial opening stock recorded on product creation.
+   - Explicit stock additions and signed corrections with audit history via `StockTransaction`.
+   - Products with 0 stock cannot be sold, preventing negative inventory.
+3. **Product Editing & Image Storage**:
+   - Full product editing screen (`product_form_page.dart`) allows modifying name, prices, barcode, and selling options.
+   - Selected images are copied safely into app-owned persistent storage (`ProductImageStore`) with graceful fallback if the camera or picker fails.
+
+### B. Barcode Scanner & Continuous "Leave Frame" Debouncing
+1. **Camera Scanner View**:
+   - Powered by `mobile_scanner` with continuous camera feed and overlay guidelines.
+2. **ScanGate Debouncing**:
+   - Solved continuous scan loops where holding a barcode in camera frame triggered multiple unwanted additions.
+   - Tracks barcode bounding boxes and timestamps. A barcode must leave the camera frame or cool off before it can be scanned again.
+   - Haptic vibration feedback (`HapticFeedback.lightImpact()`) and audio chirp feedback upon detection.
+3. **Lifecycle Pause & Resume**:
+   - The camera scanner automatically halts processing when modal sheets (like product search or quantity inputs) are open, preventing background scans.
+
+### C. Billing & Draft Management
+1. **Multiple Concurrent Drafts**:
+   - Shopkeepers can handle multiple customers simultaneously.
+   - `DraftBillSwitcher` allows quick switching between open draft bills, starting new bills, or canceling drafts.
+2. **Product Addition**:
+   - Whole-item products (1 piece = 1 unit) add immediately upon scan or selection.
+   - Products requiring loose quantity (e.g., loose grains, vegetables, fabric) pop up a `QuantitySheet` to select the unit and enter quantity.
+   - Manual search sheet (`_ProductSearchSheet`) allows finding products by name or barcode without scanning.
+3. **Interactive Stepper & Editable Line Quantity** *(Latest Feature)*:
+   - **`[-]` Button**: Decrements the item's quantity by 1 input unit. Decrementing to 0 cleanly removes the line.
+   - **Direct Editable Quantity Chip**: Tapping the quantity badge pops up the **Edit Quantity Dialog** pre-filled with the current value and focused on the numeric keyboard. Any custom amount (e.g., `5`, `0.75`) can be typed directly.
+   - **`[+]` Button**: Increments the item quantity by 1 input unit.
+   - **`QuantitySheet` Stepper**: Flanking `[-]` and `[+]` buttons around the quantity text input for quick pre-add adjustments.
+   - Automatic line total and grand total recalculation.
+4. **Bill Completion**:
+   - Validates live stock availability for all items in the bill.
+   - Atomically updates inventory levels and records `StockTransactionType.sale`.
+   - Clears the draft and auto-creates a new bill for fast continuous cashiering.
+
+---
+
+## 4. Test Coverage & Quality Verification
+
+All features are covered by automated unit and widget tests:
+- **Total Tests**: **82 passing tests** (`flutter test`)
+- **Core Models**: Exact paise formatting, integer arithmetic, decimal quantity parsing, rounding, and quantity string formatting.
+- **Repositories**: Product CRUD, stock adjustments, transaction recording, bill line merging, multi-draft isolation, atomic checkout, and line quantity updates.
+- **UI / Widget Tests**:
+  - Home tab navigation.
+  - Inventory search, creation, editing, and photo selection.
+  - Billing draft creation, draft switching, scan-to-bill, manual product search.
+  - Stepper increment/decrement and direct quantity editing dialog.
+  - Bill completion and cancellation workflows.
+- **Code Health**:
+  - `flutter analyze`: **0 issues found** (clean lint).
+  - `dart format`: Code formatted according to standard Dart style guidelines.
+
+---
+
+## 5. Physical Device Deployment
+
+- **Device**: Motorola moto g31 (`Android 12`, `API 31`)
+- **Connection**: Wireless ADB (`adb-ZD2225KVSK-sdSHOK._adb-tls-connect._tcp`)
+- **Deployment Status**: Debug APK built and installed via streamed install; verified running on hardware.
+
+---
+
+## 6. Commit History Summary
+
+| Commit Hash | Message |
+|-------------|---------|
+| `011f97c` | `feat(billing): add plus/minus quantity stepper and editable quantity dialog` |
+| `9715dc7` | `feat: implement leave-frame continuous barcode scanning with haptic feedback` |
+| `36c4bac` | `fix: handle product edits, scanner pause states, and draft errors` |
+| `c7abdeb` | `test: verify inventory and billing MVP on device` |
+| `177b1c8` | `feat: add barcode billing and draft switching` |
+| `12d21a6` | `feat: persist draft bills and atomic sales` |
+| `52e8a53` | `feat: scan products into inventory` |
+| `540c16b` | `feat: add reusable barcode scanner` |
+| `201dc63` | `test: provide inventory dependencies to app shell` |
+| `771085e` | `feat: add inventory entry and browsing` |
+| `7c5d4d3` | `feat: persist products and stock transactions` |
+| `486ce6f` | `feat: add exact money and quantity models` |
+| `1360ea6` | `feat: scaffold Flutter mobile app` |
+| `f142e5e` | `chore: ignore implementation workspaces` |
+| `95cef40` | `docs: plan mobile MVP and product roadmap` |
+| `62a53df` | `docs: define retail inventory and billing app` |
+
+---
+
+## 7. Next Steps & Future Capabilities
+
+- **Post-MVP Enhancements**:
+  - Bill printing / receipt sharing (PDF or thermal printer Bluetooth integration).
+  - Daily sales summaries and cash drawer reconciliation.
+  - Customer phone number capture & optional WhatsApp receipt dispatch.
+  - Cloud synchronization and multi-device support.
+
+---
+
+## 8. Backend Foundation Service (Python 3.13 / FastAPI / PostgreSQL 17)
+
+> **Updated**: October 8, 2026  
+> **Repository**: `backend` (Standalone backend service)  
+> **Stack**: Python 3.13.3, FastAPI, SQLAlchemy 2 Async, Alembic, PostgreSQL 17 (Docker host port 5434), Pydantic 2, Firebase Admin SDK
+> **Status**: Backend foundation and Firebase remediation implemented through commit `0bf8113`
+> **Documentation**: Recorded in commit `7b6b7bd`
+
+### Implemented Architecture & Remediations
+
+1. **Production-Grade Firebase Authentication**:
+   - Production `AdminSdkTokenVerifier` active by default; tests use explicit pytest dependency overrides.
+   - Provider exceptions sanitized to protect internal error details; provider reachability errors cleanly mapped to 503 `identity_provider_unavailable`.
+   - Opt-in Firebase Auth emulator smoke test (`tests/smoke/test_firebase_emulator.py`) and launcher (`scripts/run_firebase_emulator_smoke.sh`).
+
+2. **Safe Database Migration Mechanics**:
+   - Migration `917d80b304a7` contains an explicit pre-check `DO` block refusing populated legacy password/session databases with an actionable error.
+   - Truncates removed; downgrade explicitly raises `RuntimeError` preventing silent data loss.
+
+3. **Atomic Claim-and-Wait Idempotency Engine**:
+   - `IdempotencyClaim` backed by PostgreSQL `INSERT ... ON CONFLICT DO NOTHING RETURNING id`.
+   - The winning request acquires ownership and completes in the same ACID transaction.
+   - Concurrent duplicate waiters block on database locks and receive the winner's committed response; winner failure permits waiters to take over cleanly.
+
+4. **Resource-Exact Canonical Request Hashing**:
+   - All URL path parameters (`product_id`, `bill_id`, `line_id`), request bodies, and preconditions (`If-Match`) are hashed into canonical SHA-256 strings.
+   - Distinct `DELETE` route handling for bill lines separated from `PATCH` updates.
+
+5. **Serialized Account Bootstrap**:
+   - Transactional PostgreSQL advisory locks (`acquire_text_advisory_locks`) serialize bootstrap calls by `firebase_uid` and verified `phone_number`.
+   - Concurrent bootstrap attempts with identical credentials or conflicting phone numbers resolve deterministically without race conditions.
+
+6. **Catalog, Inventory & Atomic Billing**:
+   - Exact integer paise pricing arithmetic (`price_for_base_quantity`) parity-tested with Flutter mobile calculations.
+   - Immutable inventory ledger (`opening`, `addition`, `correction`, `sale`, `import`) with optimistic and row-level locking.
+   - Deadlock-free checkout locking bills first, then products in ascending UUID order.
+   - Mobile Drift snapshot ingestion retaining original client UUIDs in a single ACID transaction.
+
+### Test & Code Health Verification
+
+- **Automated Tests**: **42 passing tests**, 1 skipped (opt-in Firebase emulator smoke test) across all backend modules.
+- **Linter & Formatter**: Clean execution with Ruff (`ruff check src tests` and `ruff format --check src tests`).
+- **Static Typing**: Strict Mypy compliance (`mypy src tests`, 0 type errors across 58 source files).
+- **Schema Parity**: Verified with `alembic check` against `retail_db_test`.
+- **Reproducible Runner**: Hardened `./scripts/run_tests.sh` managing PostgreSQL containers, migrations, linters, types, and the complete test suite.
+
+### Remaining External Setup
+
+- The backend implementation is complete for continued local development.
+- A production Firebase project has not yet been configured; no real SMS authentication has been claimed as verified.
+- The opt-in Firebase Auth Emulator smoke test remains pending until the Firebase CLI/emulator tooling is configured locally.
+- The next separately planned phase is Flutter Firebase phone authentication, bearer-token API integration, bootstrap, and store selection.
+
+---
+
+## 9. Billing Workspace, Customer Lookup, Store Payment Profile & Atomic Checkout
+
+> **Updated**: October 10, 2026  
+> **Repository**: `backend` (Branch: `feat/billing-checkout`)  
+> **Specification**: `docs/billing/specs/2026-10-10-billing-backend-implementation-spec.md`  
+> **Implementation Plan**: `docs/billing/plans/2026-10-10-billing-backend-implementation-plan.md`  
+> **Migration Revision**: `f4c8a21d9b70_billing_workspace_and_settlement.py`  
+> **Status**: Complete & Verified (77 passed, 1 skipped emulator smoke test)
+
+### Completed Tasks & Commit History
+
+1. **Task 1: Add Billing Workspace and Settlement Schema** (Commit `443de39`):
+   - Created `src/customers/models.py` (`Customer` model with unique constraint on `(store_id, phone_number)`).
+   - Created `src/payments/models.py` (`StorePaymentProfile` model with VPA/payee invariants).
+   - Updated `src/billing/models.py` with `display_name`, `ix_bills_store_status_updated_id`, scalar `settlement` relationship, and `BillSettlement` model with comprehensive check constraints for Cash, UPI, and Credit settlement invariants.
+   - Migration `f4c8a21d9b70` with data safety guards.
+2. **Task 2: Named Drafts and Stable Recency Pagination** (Commit `6dbc09c`):
+   - Added `UpdateBillRequest` and draft rename route `PATCH /api/v1/bills/{bill_id}`.
+   - Added stable `sort=updated_at_desc` keyset pagination with base64 opaque cursor token.
+   - Rigorous test coverage in `tests/test_billing_workspace.py`.
+3. **Task 3: Store-Scoped Customer Lookup and Checkout Upsert** (Commit `a6b87dd`):
+   - Added `CustomerService.lookup_by_phone` and `CustomerService.upsert_for_checkout`.
+   - Exposed `GET /api/v1/customers/lookup?phone_number=...`.
+   - Advisory locking by `customer:{store_id}:{phone}` ensuring concurrency safety.
+4. **Task 4: Versioned Store UPI Profile** (Commit `300960f`):
+   - Added `GET /api/v1/store-payment-profile` (cashier/owner) and `PUT /api/v1/store-payment-profile` (owner-only).
+   - Versioned updates with VPA regex and length validations.
+5. **Task 5: Typed Checkout Contracts** (Commit `a872ccd`):
+   - Added `CheckoutRequest` discriminated Pydantic union (`CashCheckoutRequest`, `UpiCheckoutRequest`, `CreditCheckoutRequest`).
+   - Expanded `BillResponse` with optional `settlement` and `customer` objects without lazy-load issues.
+6. **Tasks 6 & 7: Atomic Checkout Engine** (Commit `2dc5722`):
+   - Created `CheckoutService.checkout()` executing the entire financial transaction in one ACID transaction.
+   - Implemented Cash (exact tender, change computation), UPI (requires configured profile, manual confirmation), and Credit (requires customer, validates due date in `Asia/Kolkata`).
+   - Idempotency claim and completion with canonical request hashing including `If-Match`.
+7. **Task 8: Removal of Legacy Completion & Failure Safety** (Commit `579d8a5`):
+   - Removed legacy `POST /api/v1/bills/{bill_id}/complete` and `complete_bill()` service method.
+   - Updated existing integration tests to use `/checkout` and verified `/complete` returns 404.
+   - Created `tests/test_checkout_concurrency.py` proving concurrent same-phone customer upsert, concurrent same-bill race resolution, and complete rollback on injected server failure.
+
+### Verified Test Summary
+
+```bash
+./scripts/run_tests.sh
+```
+- **Alembic**: Migrations up-to-date (`alembic check` clean).
+- **Ruff**: Format and linter clean (78 source files).
+- **Mypy**: Strict type-checking passed (0 errors in 78 source files).
+- **Pytest**: **77 passed**, 1 skipped (emulator smoke) in 28.13s.
+
+### Deferred Work & Next Steps
+- Deferred: Third-party Payment Service Provider (PSP) dynamic QR verification, customer credit repayments/ledger, physical thermal printer receipts, offline mutation synchronization.
+- **Next Action**: Create and execute the Flutter Billing Workspace & Checkout implementation plan to connect the mobile app to the new backend contracts.
