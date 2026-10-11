@@ -1,0 +1,457 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:unknown/core/errors/app_exception.dart';
+import 'package:unknown/core/models/money.dart';
+import 'package:unknown/core/providers/repository_providers.dart';
+import 'package:unknown/features/auth/application/session_controller.dart';
+import 'package:unknown/features/inventory/domain/product.dart';
+import 'package:unknown/features/inventory/presentation/product_form_page.dart';
+import 'package:unknown/features/inventory/presentation/stock_entry_sheet.dart';
+import 'package:unknown/features/inventory/presentation/stock_ledger_sheet.dart';
+import 'package:unknown/features/scanner/presentation/barcode_scanner_view.dart';
+
+const inventorySearchKey = ValueKey('inventory-search');
+const addProductButtonKey = ValueKey('add-product');
+const inventoryScanButtonKey = ValueKey('scan-product');
+
+typedef InventoryScannerBuilder = Widget Function(
+  ValueChanged<String> onDetected,
+);
+
+final inventoryScannerBuilderProvider = Provider<InventoryScannerBuilder>((
+  ref,
+) {
+  return (onDetected) => BarcodeScannerView(onDetected: onDetected);
+});
+
+final searchDebounceDurationProvider = Provider<Duration>((ref) {
+  if (Platform.environment.containsKey('FLUTTER_TEST')) {
+    return Duration.zero;
+  }
+  return const Duration(milliseconds: 300);
+});
+
+class InventoryPage extends ConsumerStatefulWidget {
+  const InventoryPage({super.key});
+
+  @override
+  ConsumerState<InventoryPage> createState() => _InventoryPageState();
+}
+
+class _InventoryPageState extends ConsumerState<InventoryPage> {
+  var _query = '';
+  Timer? _debounceTimer;
+  final ScrollController _scrollController = ScrollController();
+  List<Product>? _pagedItems;
+  String? _pagedQuery;
+  List<Product>? _lastProviderData;
+  var _isLoadingMore = false;
+  var _hasMore = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _scrollController.addListener(_onScroll);
+  }
+
+  @override
+  void dispose() {
+    _scrollController.removeListener(_onScroll);
+    _scrollController.dispose();
+    _debounceTimer?.cancel();
+    super.dispose();
+  }
+
+  void _onScroll() {
+    if (_scrollController.hasClients &&
+        _scrollController.position.pixels >=
+            _scrollController.position.maxScrollExtent - 200) {
+      if (_hasMore && !_isLoadingMore) {
+        _loadMore();
+      }
+    }
+  }
+
+  Future<void> _loadMore() async {
+    if (_isLoadingMore || !_hasMore) return;
+    setState(() => _isLoadingMore = true);
+    try {
+      final currentCount = _pagedItems?.length ?? 0;
+      final nextBatch = await ref
+          .read(productRepositoryProvider)
+          .listProducts(query: _query, offset: currentCount, limit: 50);
+      if (mounted) {
+        setState(() {
+          _pagedItems = [...?_pagedItems, ...nextBatch];
+          _hasMore = nextBatch.length >= 50;
+        });
+      }
+    } catch (_) {
+      // Retain hasMore so retry is possible
+    } finally {
+      if (mounted) setState(() => _isLoadingMore = false);
+    }
+  }
+
+  void _onSearchChanged(String value) {
+    _debounceTimer?.cancel();
+    final debounceDuration = ref.read(searchDebounceDurationProvider);
+    if (debounceDuration == Duration.zero) {
+      setState(() {
+        _query = value;
+        _pagedItems = null;
+        _pagedQuery = null;
+      });
+      return;
+    }
+    _debounceTimer = Timer(debounceDuration, () {
+      if (mounted) {
+        setState(() {
+          _query = value;
+          _pagedItems = null;
+          _pagedQuery = null;
+        });
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final products = ref.watch(inventoryProductsProvider(_query));
+    final sessionState = ref.watch(sessionControllerProvider);
+    final currentStore = sessionState is SessionReady
+        ? sessionState.selectedStore
+        : null;
+    final canWriteCatalog = currentStore?.can('catalog.write') ?? false;
+    final canAdjustStock = currentStore?.can('inventory.adjust') ?? false;
+
+    return Material(
+      color: Colors.transparent,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+        child: Column(
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    key: inventorySearchKey,
+                    onChanged: _onSearchChanged,
+                    decoration: const InputDecoration(
+                      hintText: 'Search inventory',
+                      prefixIcon: Icon(Icons.search),
+                      border: OutlineInputBorder(),
+                      isDense: true,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                IconButton.filledTonal(
+                  key: inventoryScanButtonKey,
+                  tooltip: 'Scan product',
+                  onPressed: () => _openScanner(context),
+                  icon: const Icon(Icons.qr_code_scanner),
+                ),
+                if (canWriteCatalog) ...[
+                  const SizedBox(width: 8),
+                  FilledButton.icon(
+                    key: addProductButtonKey,
+                    onPressed: () => _openProductForm(context),
+                    icon: const Icon(Icons.add),
+                    label: const Text('Add product'),
+                  ),
+                ],
+              ],
+            ),
+            const SizedBox(height: 12),
+            Expanded(
+              child: products.when(
+                data: (items) {
+                  if (_pagedQuery != _query ||
+                      _pagedItems == null ||
+                      !identical(_lastProviderData, items)) {
+                    _lastProviderData = items;
+                    _pagedQuery = _query;
+                    _pagedItems = List<Product>.from(items);
+                    _hasMore = items.length >= 50;
+                  }
+                  final displayItems = _pagedItems ?? items;
+                  return RefreshIndicator(
+                    onRefresh: () async {
+                      _pagedItems = null;
+                      _pagedQuery = null;
+                      _lastProviderData = null;
+                      ref.invalidate(inventoryProductsProvider);
+                      await ref.read(inventoryProductsProvider(_query).future);
+                    },
+                    child: displayItems.isEmpty
+                        ? ListView(
+                            physics: const AlwaysScrollableScrollPhysics(),
+                            children: const [
+                              SizedBox(height: 120),
+                              _EmptyInventory(),
+                            ],
+                          )
+                        : ListView.separated(
+                            controller: _scrollController,
+                            physics: const AlwaysScrollableScrollPhysics(),
+                            itemCount: displayItems.length + (_hasMore ? 1 : 0),
+                            separatorBuilder: (_, _) =>
+                                const SizedBox(height: 8),
+                            itemBuilder: (context, index) {
+                              if (index == displayItems.length) {
+                                return Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 16,
+                                  ),
+                                  child: Center(
+                                    child: _isLoadingMore
+                                        ? const CircularProgressIndicator()
+                                        : OutlinedButton.icon(
+                                            key: const ValueKey(
+                                              'load-more-products',
+                                            ),
+                                            onPressed: _loadMore,
+                                            icon: const Icon(
+                                              Icons.arrow_downward,
+                                            ),
+                                            label: const Text(
+                                              'Load more products',
+                                            ),
+                                          ),
+                                  ),
+                                );
+                              }
+                              return _ProductTile(
+                                product: displayItems[index],
+                                onTap: canWriteCatalog
+                                    ? () => _openProductForm(
+                                        context,
+                                        product: displayItems[index],
+                                      )
+                                    : null,
+                                onAddStock: canAdjustStock
+                                    ? () => _openStockEntry(
+                                        context,
+                                        displayItems[index],
+                                      )
+                                    : null,
+                                onHistory: () => showStockLedgerSheet(
+                                  context: context,
+                                  product: displayItems[index],
+                                ),
+                              );
+                            },
+                          ),
+                  );
+                },
+                error: (error, _) => Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.cloud_off,
+                          size: 48,
+                          color: Theme.of(context).colorScheme.error,
+                        ),
+                        const SizedBox(height: 12),
+                        Text(
+                          error is AppException
+                              ? error.message
+                              : 'Could not load inventory: $error',
+                          textAlign: TextAlign.center,
+                        ),
+                        const SizedBox(height: 16),
+                        FilledButton.tonal(
+                          onPressed: () =>
+                              ref.refresh(inventoryProductsProvider(_query)),
+                          child: const Text('Retry'),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                loading: () => const Center(child: CircularProgressIndicator()),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _openProductForm(
+    BuildContext context, {
+    Product? product,
+  }) async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(builder: (_) => ProductFormPage(product: product)),
+    );
+  }
+
+  Future<void> _openScanner(BuildContext context) async {
+    final scannerBuilder = ref.read(inventoryScannerBuilderProvider);
+    final barcode = await Navigator.of(context).push<String>(
+      MaterialPageRoute(
+        builder: (_) => _InventoryScannerPage(scannerBuilder: scannerBuilder),
+      ),
+    );
+    if (!mounted || barcode == null) return;
+    await _resolveBarcode(barcode);
+  }
+
+  Future<void> _resolveBarcode(String barcode) async {
+    try {
+      final product = await ref
+          .read(productRepositoryProvider)
+          .findByBarcode(barcode);
+      if (!mounted) return;
+      if (product != null) {
+        await _openStockEntry(context, product);
+      } else {
+        await Navigator.of(context).push<void>(
+          MaterialPageRoute(
+            builder: (_) => ProductFormPage(initialBarcode: barcode),
+          ),
+        );
+      }
+    } on AppException catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(error.message),
+          action: SnackBarAction(
+            label: 'Retry',
+            onPressed: () => _resolveBarcode(barcode),
+          ),
+        ),
+      );
+    }
+  }
+
+  Future<void> _openStockEntry(BuildContext context, Product product) async {
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (_) => StockEntrySheet(product: product),
+    );
+  }
+}
+
+class _InventoryScannerPage extends StatefulWidget {
+  const _InventoryScannerPage({required this.scannerBuilder});
+
+  final InventoryScannerBuilder scannerBuilder;
+
+  @override
+  State<_InventoryScannerPage> createState() => _InventoryScannerPageState();
+}
+
+class _InventoryScannerPageState extends State<_InventoryScannerPage> {
+  var _handled = false;
+
+  void _handleScan(String value) {
+    if (_handled) return;
+    _handled = true;
+    Navigator.of(context).pop(value);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Scan product')),
+      body: Padding(
+        padding: const EdgeInsets.all(16),
+        child: widget.scannerBuilder(_handleScan),
+      ),
+    );
+  }
+}
+
+class _EmptyInventory extends StatelessWidget {
+  const _EmptyInventory();
+
+  @override
+  Widget build(BuildContext context) {
+    return const Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.inventory_2_outlined, size: 48),
+          SizedBox(height: 12),
+          Text('No products yet'),
+          SizedBox(height: 4),
+          Text('Add your first product'),
+        ],
+      ),
+    );
+  }
+}
+
+class _ProductTile extends StatelessWidget {
+  const _ProductTile({
+    required this.product,
+    this.onTap,
+    this.onAddStock,
+    required this.onHistory,
+  });
+
+  final Product product;
+  final VoidCallback? onTap;
+  final VoidCallback? onAddStock;
+  final VoidCallback onHistory;
+
+  @override
+  Widget build(BuildContext context) {
+    final imagePath = product.imagePath;
+    return Card(
+      child: ListTile(
+        onTap: onTap,
+        leading: imagePath != null && File(imagePath).existsSync()
+            ? ClipRRect(
+                borderRadius: BorderRadius.circular(8),
+                child: Image.file(
+                  File(imagePath),
+                  width: 48,
+                  height: 48,
+                  fit: BoxFit.cover,
+                ),
+              )
+            : const CircleAvatar(child: Icon(Icons.inventory_2_outlined)),
+        title: Text(product.name),
+        subtitle: Text(
+          '${product.stockBaseQuantity} ${product.baseUnit.name} • '
+          '${Money.fromPaise(product.defaultSellingPricePaise).format()}',
+        ),
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (product.isLowStock)
+              const Padding(
+                padding: EdgeInsets.only(right: 4),
+                child: Icon(Icons.warning_amber_rounded),
+              ),
+            IconButton(
+              key: ValueKey('ledger-${product.id}'),
+              tooltip: 'Stock history',
+              onPressed: onHistory,
+              icon: const Icon(Icons.history),
+            ),
+            if (onAddStock != null)
+              IconButton(
+                key: ValueKey('add-stock-${product.id}'),
+                tooltip: 'Add or correct stock',
+                onPressed: onAddStock,
+                icon: const Icon(Icons.add_box_outlined),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}

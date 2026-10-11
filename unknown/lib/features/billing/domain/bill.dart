@@ -1,0 +1,286 @@
+import 'package:unknown/features/inventory/domain/product.dart';
+
+enum BillStatus { draft, completed, cancelled }
+
+enum SettlementMethod {
+  cash,
+  upi,
+  credit;
+
+  static SettlementMethod fromString(String value) {
+    return switch (value) {
+      'cash' => SettlementMethod.cash,
+      'upi' => SettlementMethod.upi,
+      'credit' => SettlementMethod.credit,
+      _ => throw FormatException('Invalid settlement method: $value'),
+    };
+  }
+
+  String get value => name;
+}
+
+enum SettlementStatus {
+  paid,
+  outstanding;
+
+  static SettlementStatus fromString(String value) {
+    return switch (value) {
+      'paid' => SettlementStatus.paid,
+      'outstanding' => SettlementStatus.outstanding,
+      _ => throw FormatException('Invalid settlement status: $value'),
+    };
+  }
+
+  String get value => name;
+}
+
+final class Customer {
+  const Customer({
+    required this.id,
+    required this.phoneNumber,
+    required this.displayName,
+  });
+
+  final String id;
+  final String phoneNumber;
+  final String displayName;
+
+  factory Customer.fromJson(Map<String, dynamic> json) {
+    return Customer(
+      id: json['id'] as String,
+      phoneNumber: json['phone_number'] as String,
+      displayName: json['display_name'] as String,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'phone_number': phoneNumber,
+    'display_name': displayName,
+  };
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is Customer &&
+          runtimeType == other.runtimeType &&
+          id == other.id &&
+          phoneNumber == other.phoneNumber &&
+          displayName == other.displayName;
+
+  @override
+  int get hashCode => Object.hash(id, phoneNumber, displayName);
+}
+
+final class BillSettlement {
+  const BillSettlement({
+    required this.id,
+    required this.method,
+    required this.status,
+    required this.amountDuePaise,
+    required this.amountTenderedPaise,
+    required this.changeDuePaise,
+    required this.recordedByUserId,
+    required this.createdAt,
+    this.customerId,
+    this.upiConfirmation,
+    this.upiReference,
+    this.creditDueDate,
+    this.note,
+  });
+
+  final String id;
+  final SettlementMethod method;
+  final SettlementStatus status;
+  final int amountDuePaise;
+  final int amountTenderedPaise;
+  final int changeDuePaise;
+  final String recordedByUserId;
+  final DateTime createdAt;
+  final String? customerId;
+  final String? upiConfirmation;
+  final String? upiReference;
+  final DateTime? creditDueDate;
+  final String? note;
+
+  factory BillSettlement.fromJson(Map<String, dynamic> json) {
+    return BillSettlement(
+      id: json['id'] as String,
+      method: SettlementMethod.fromString(json['method'] as String),
+      status: SettlementStatus.fromString(json['status'] as String),
+      amountDuePaise: json['amount_due_paise'] as int,
+      amountTenderedPaise: json['amount_tendered_paise'] as int,
+      changeDuePaise: json['change_due_paise'] as int,
+      recordedByUserId: json['recorded_by_user_id'] as String,
+      createdAt: DateTime.parse(json['created_at'] as String),
+      customerId: json['customer_id'] as String?,
+      upiConfirmation: json['upi_confirmation'] as String?,
+      upiReference: json['upi_reference'] as String?,
+      creditDueDate: json['credit_due_date'] != null
+          ? DateTime.parse(json['credit_due_date'] as String)
+          : null,
+      note: json['note'] as String?,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'method': method.value,
+    'status': status.value,
+    'amount_due_paise': amountDuePaise,
+    'amount_tendered_paise': amountTenderedPaise,
+    'change_due_paise': changeDuePaise,
+    'recorded_by_user_id': recordedByUserId,
+    'created_at': createdAt.toIso8601String(),
+    if (customerId != null) 'customer_id': customerId,
+    if (upiConfirmation != null) 'upi_confirmation': upiConfirmation,
+    if (upiReference != null) 'upi_reference': upiReference,
+    if (creditDueDate != null)
+      'credit_due_date':
+          '${creditDueDate!.year.toString().padLeft(4, '0')}-${creditDueDate!.month.toString().padLeft(2, '0')}-${creditDueDate!.day.toString().padLeft(2, '0')}',
+    if (note != null) 'note': note,
+  };
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is BillSettlement &&
+          runtimeType == other.runtimeType &&
+          id == other.id &&
+          method == other.method &&
+          status == other.status &&
+          amountDuePaise == other.amountDuePaise &&
+          amountTenderedPaise == other.amountTenderedPaise &&
+          changeDuePaise == other.changeDuePaise &&
+          recordedByUserId == other.recordedByUserId &&
+          customerId == other.customerId &&
+          upiConfirmation == other.upiConfirmation &&
+          upiReference == other.upiReference &&
+          creditDueDate == other.creditDueDate &&
+          note == other.note;
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    method,
+    status,
+    amountDuePaise,
+    amountTenderedPaise,
+    changeDuePaise,
+    recordedByUserId,
+    customerId,
+    upiConfirmation,
+    upiReference,
+    creditDueDate,
+    note,
+  );
+}
+
+final class BillPage {
+  const BillPage({required this.items, this.nextCursor});
+  final List<Bill> items;
+  final String? nextCursor;
+}
+
+final class Bill {
+  const Bill({
+    required this.id,
+    required this.number,
+    required this.status,
+    required this.lines,
+    required this.createdAt,
+    required this.updatedAt,
+    this.completedAt,
+    this.version = 1,
+    this.displayName,
+    this.customer,
+    this.settlement,
+  });
+
+  final String id;
+  final int number;
+  final BillStatus status;
+  final List<BillLine> lines;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+  final DateTime? completedAt;
+  final int version;
+  final String? displayName;
+  final Customer? customer;
+  final BillSettlement? settlement;
+
+  int get totalPaise =>
+      lines.fold(0, (total, line) => total + line.lineTotalPaise);
+
+  Bill copyWith({
+    String? id,
+    int? number,
+    BillStatus? status,
+    List<BillLine>? lines,
+    DateTime? createdAt,
+    DateTime? updatedAt,
+    DateTime? completedAt,
+    int? version,
+    String? displayName,
+    Customer? customer,
+    BillSettlement? settlement,
+  }) {
+    return Bill(
+      id: id ?? this.id,
+      number: number ?? this.number,
+      status: status ?? this.status,
+      lines: lines ?? this.lines,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      completedAt: completedAt ?? this.completedAt,
+      version: version ?? this.version,
+      displayName: displayName ?? this.displayName,
+      customer: customer ?? this.customer,
+      settlement: settlement ?? this.settlement,
+    );
+  }
+}
+
+final class BillLine {
+  const BillLine({
+    required this.id,
+    required this.billId,
+    required this.productId,
+    required this.productName,
+    required this.sellingOptionId,
+    required this.sellingOptionLabel,
+    required this.baseUnitsPerInputUnit,
+    required this.baseQuantity,
+    required this.unitPricePaise,
+    required this.pricedBaseQuantity,
+    required this.lineTotalPaise,
+    required this.createdAt,
+  });
+
+  final String id;
+  final String billId;
+  final String productId;
+  final String productName;
+  final String sellingOptionId;
+  final String sellingOptionLabel;
+  final int baseUnitsPerInputUnit;
+  final int baseQuantity;
+  final int unitPricePaise;
+  final int pricedBaseQuantity;
+  final int lineTotalPaise;
+  final DateTime createdAt;
+}
+
+final class AddBillLine {
+  const AddBillLine({
+    required this.billId,
+    required this.product,
+    required this.sellingOption,
+    required this.baseQuantity,
+  });
+
+  final String billId;
+  final Product product;
+  final SellingOption sellingOption;
+  final int baseQuantity;
+}

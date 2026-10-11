@@ -1,0 +1,621 @@
+import 'package:drift/drift.dart';
+import 'package:unknown/core/database/app_database.dart';
+import 'package:unknown/core/errors/app_exception.dart';
+import 'package:unknown/features/billing/data/customer_repository.dart';
+import 'package:unknown/features/billing/domain/bill.dart';
+import 'package:unknown/features/billing/domain/checkout.dart';
+import 'package:unknown/features/inventory/domain/product.dart';
+import 'package:uuid/uuid.dart';
+
+abstract interface class BillingRepository {
+  Future<BillPage> listDrafts({int limit = 50, String? cursor});
+
+  Future<Bill?> getById(String billId);
+
+  Future<Bill> createDraft({required String idempotencyKey});
+
+  Future<Bill> renameDraft({
+    required String billId,
+    required int billVersion,
+    required String? displayName,
+    required String idempotencyKey,
+  });
+
+  Future<Bill> addLine(
+    AddBillLine input, {
+    required int billVersion,
+    required String idempotencyKey,
+  });
+
+  Future<Bill> updateLineQuantity({
+    required String billId,
+    required int billVersion,
+    required String lineId,
+    required int baseQuantity,
+    required String idempotencyKey,
+  });
+
+  Future<Bill> removeLine({
+    required String billId,
+    required int billVersion,
+    required String lineId,
+    required String idempotencyKey,
+  });
+
+  Future<Bill> cancelDraft({
+    required String billId,
+    required int billVersion,
+    required String idempotencyKey,
+  });
+
+  Future<Bill> checkout({
+    required String billId,
+    required int billVersion,
+    required CheckoutRequest request,
+    required String idempotencyKey,
+  });
+}
+
+final class DriftBillingRepository implements BillingRepository {
+  DriftBillingRepository(this._database, {Uuid? uuid, DateTime Function()? now})
+    : _uuid = uuid ?? const Uuid(),
+      _now = now ?? (() => DateTime.now().toUtc());
+
+  final AppDatabase _database;
+  final Uuid _uuid;
+  final DateTime Function() _now;
+
+  @override
+  Future<BillPage> listDrafts({int limit = 50, String? cursor}) async {
+    final offset = cursor != null ? (int.tryParse(cursor) ?? 0) : 0;
+    final statement = _database.select(_database.bills)
+      ..where((table) => table.status.equals(BillStatus.draft.name))
+      ..orderBy([
+        (table) => OrderingTerm.desc(table.updatedAt),
+        (table) => OrderingTerm.desc(table.number),
+      ])
+      ..limit(limit + 1, offset: offset);
+
+    final rows = await statement.get();
+    final hasNext = rows.length > limit;
+    final pageRows = hasNext ? rows.take(limit).toList() : rows;
+
+    final bills = await Future.wait(pageRows.map(_loadBill));
+    final nextCursor = hasNext ? '${offset + limit}' : null;
+
+    return BillPage(items: bills, nextCursor: nextCursor);
+  }
+
+  Stream<List<Bill>> watchDrafts() {
+    final statement = _database.select(_database.bills)
+      ..where((table) => table.status.equals(BillStatus.draft.name))
+      ..orderBy([
+        (table) => OrderingTerm.desc(table.updatedAt),
+        (table) => OrderingTerm.desc(table.number),
+      ]);
+    return statement.watch().asyncMap(
+      (rows) => Future.wait(rows.map(_loadBill)),
+    );
+  }
+
+  @override
+  Future<Bill?> getById(String billId) async {
+    final row = await (_database.select(
+      _database.bills,
+    )..where((table) => table.id.equals(billId))).getSingleOrNull();
+    return row == null ? null : _loadBill(row);
+  }
+
+  @override
+  Future<Bill> createDraft({required String idempotencyKey}) async {
+    final id = _uuid.v4();
+    await _database.transaction(() async {
+      final maximum = _database.bills.number.max();
+      final maxRow = await (_database.selectOnly(
+        _database.bills,
+      )..addColumns([maximum])).getSingle();
+      final nextNumber = (maxRow.read(maximum) ?? 0) + 1;
+      final timestamp = _now();
+      await _database
+          .into(_database.bills)
+          .insert(
+            BillsCompanion.insert(
+              id: id,
+              number: nextNumber,
+              status: BillStatus.draft.name,
+              version: const Value(1),
+              displayName: const Value(null),
+              createdAt: timestamp,
+              updatedAt: timestamp,
+            ),
+          );
+    });
+    return (await getById(id))!;
+  }
+
+  @override
+  Future<Bill> renameDraft({
+    required String billId,
+    required int billVersion,
+    required String? displayName,
+    required String idempotencyKey,
+  }) async {
+    await _database.transaction(() async {
+      final bill = await _requireDraft(billId, expectedVersion: billVersion);
+      final trimmed = displayName?.trim();
+      final nameToSet = trimmed != null && trimmed.isNotEmpty ? trimmed : null;
+      await (_database.update(
+        _database.bills,
+      )..where((table) => table.id.equals(billId))).write(
+        BillsCompanion(
+          displayName: Value(nameToSet),
+          version: Value(bill.version + 1),
+          updatedAt: Value(_now()),
+        ),
+      );
+    });
+    return (await getById(billId))!;
+  }
+
+  @override
+  Future<Bill> addLine(
+    AddBillLine input, {
+    required int billVersion,
+    required String idempotencyKey,
+  }) async {
+    if (input.baseQuantity <= 0) {
+      throw const ValidationException('Bill quantity must be positive');
+    }
+    await _database.transaction(() async {
+      final bill = await _requireDraft(
+        input.billId,
+        expectedVersion: billVersion,
+      );
+      final existingLine =
+          await (_database.select(_database.billLines)..where(
+                (table) =>
+                    table.billId.equals(input.billId) &
+                    table.sellingOptionId.equals(input.sellingOption.id),
+              ))
+              .getSingleOrNull();
+
+      final timestamp = _now();
+      if (existingLine == null) {
+        final lineTotal =
+            (input.baseQuantity * input.sellingOption.pricePaise) ~/
+            input.sellingOption.pricedBaseQuantity;
+        await _database
+            .into(_database.billLines)
+            .insert(
+              BillLinesCompanion.insert(
+                id: _uuid.v4(),
+                billId: input.billId,
+                productId: input.product.id,
+                productName: input.product.name,
+                sellingOptionId: input.sellingOption.id,
+                sellingOptionLabel: input.sellingOption.label,
+                baseUnitsPerInputUnit:
+                    input.sellingOption.baseUnitsPerInputUnit,
+                baseQuantity: input.baseQuantity,
+                unitPricePaise: input.sellingOption.pricePaise,
+                pricedBaseQuantity: input.sellingOption.pricedBaseQuantity,
+                lineTotalPaise: lineTotal,
+                createdAt: timestamp,
+              ),
+            );
+      } else {
+        final updatedQuantity = existingLine.baseQuantity + input.baseQuantity;
+        final updatedTotal =
+            (updatedQuantity * existingLine.unitPricePaise) ~/
+            existingLine.pricedBaseQuantity;
+        await (_database.update(
+          _database.billLines,
+        )..where((table) => table.id.equals(existingLine.id))).write(
+          BillLinesCompanion(
+            baseQuantity: Value(updatedQuantity),
+            lineTotalPaise: Value(updatedTotal),
+          ),
+        );
+      }
+
+      await (_database.update(
+        _database.bills,
+      )..where((table) => table.id.equals(input.billId))).write(
+        BillsCompanion(
+          version: Value(bill.version + 1),
+          updatedAt: Value(timestamp),
+        ),
+      );
+    });
+    return (await getById(input.billId))!;
+  }
+
+  @override
+  Future<Bill> updateLineQuantity({
+    required String billId,
+    required int billVersion,
+    required String lineId,
+    required int baseQuantity,
+    required String idempotencyKey,
+  }) async {
+    await _database.transaction(() async {
+      final bill = await _requireDraft(billId, expectedVersion: billVersion);
+      final line =
+          await (_database.select(_database.billLines)..where(
+                (table) =>
+                    table.id.equals(lineId) & table.billId.equals(billId),
+              ))
+              .getSingleOrNull();
+      if (line == null) {
+        throw const NotFoundException('Line not found');
+      }
+
+      final timestamp = _now();
+      if (baseQuantity <= 0) {
+        await (_database.delete(
+          _database.billLines,
+        )..where((table) => table.id.equals(lineId))).go();
+      } else {
+        final updatedTotal =
+            (baseQuantity * line.unitPricePaise) ~/ line.pricedBaseQuantity;
+        await (_database.update(
+          _database.billLines,
+        )..where((table) => table.id.equals(lineId))).write(
+          BillLinesCompanion(
+            baseQuantity: Value(baseQuantity),
+            lineTotalPaise: Value(updatedTotal),
+          ),
+        );
+      }
+
+      await (_database.update(
+        _database.bills,
+      )..where((table) => table.id.equals(billId))).write(
+        BillsCompanion(
+          version: Value(bill.version + 1),
+          updatedAt: Value(timestamp),
+        ),
+      );
+    });
+    return (await getById(billId))!;
+  }
+
+  @override
+  Future<Bill> removeLine({
+    required String billId,
+    required int billVersion,
+    required String lineId,
+    required String idempotencyKey,
+  }) async {
+    await _database.transaction(() async {
+      final bill = await _requireDraft(billId, expectedVersion: billVersion);
+      final line =
+          await (_database.select(_database.billLines)..where(
+                (table) =>
+                    table.id.equals(lineId) & table.billId.equals(billId),
+              ))
+              .getSingleOrNull();
+      if (line == null) {
+        throw const NotFoundException('Line not found');
+      }
+
+      await (_database.delete(
+        _database.billLines,
+      )..where((table) => table.id.equals(lineId))).go();
+
+      await (_database.update(
+        _database.bills,
+      )..where((table) => table.id.equals(billId))).write(
+        BillsCompanion(
+          version: Value(bill.version + 1),
+          updatedAt: Value(_now()),
+        ),
+      );
+    });
+    return (await getById(billId))!;
+  }
+
+  @override
+  Future<Bill> cancelDraft({
+    required String billId,
+    required int billVersion,
+    required String idempotencyKey,
+  }) async {
+    await _database.transaction(() async {
+      final bill = await _requireDraft(billId, expectedVersion: billVersion);
+      final timestamp = _now();
+      await (_database.update(
+        _database.bills,
+      )..where((table) => table.id.equals(billId))).write(
+        BillsCompanion(
+          status: Value(BillStatus.cancelled.name),
+          version: Value(bill.version + 1),
+          updatedAt: Value(timestamp),
+        ),
+      );
+    });
+    return (await getById(billId))!;
+  }
+
+  @override
+  Future<Bill> checkout({
+    required String billId,
+    required int billVersion,
+    required CheckoutRequest request,
+    required String idempotencyKey,
+  }) async {
+    await _database.transaction(() async {
+      final bill = await _requireDraft(billId, expectedVersion: billVersion);
+      final lines = await (_database.select(
+        _database.billLines,
+      )..where((table) => table.billId.equals(billId))).get();
+      if (lines.isEmpty) {
+        throw const EmptyBillException();
+      }
+
+      final totalPaise = lines.fold<int>(
+        0,
+        (sum, line) => sum + line.lineTotalPaise,
+      );
+
+      Customer? customer;
+      CustomerInput? customerInput;
+      final SettlementMethod method;
+      final SettlementStatus status;
+      final int amountTenderedPaise;
+      final int changeDuePaise;
+      String? upiConfirmation;
+      String? upiReference;
+      DateTime? creditDueDate;
+      String? note;
+
+      switch (request) {
+        case CashCheckoutRequest cash:
+          method = SettlementMethod.cash;
+          if (cash.amountTenderedPaise < totalPaise) {
+            throw const CashReceivedTooLowException();
+          }
+          amountTenderedPaise = cash.amountTenderedPaise;
+          changeDuePaise = cash.amountTenderedPaise - totalPaise;
+          status = SettlementStatus.paid;
+          customerInput = cash.customer;
+
+        case UpiCheckoutRequest upi:
+          method = SettlementMethod.upi;
+          final profileRow = await (_database.select(
+            _database.storePaymentProfiles,
+          )..where((table) => table.id.equals('default'))).getSingleOrNull();
+
+          if (profileRow == null ||
+              profileRow.upiVpa == null ||
+              profileRow.upiVpa!.trim().isEmpty ||
+              profileRow.upiPayeeName == null ||
+              profileRow.upiPayeeName!.trim().isEmpty) {
+            throw const UpiNotConfiguredException();
+          }
+
+          final trimmedRef = upi.upiReference.trim();
+          if (trimmedRef.isEmpty) {
+            throw const ValidationException('UPI reference cannot be blank');
+          }
+
+          upiReference = trimmedRef;
+          upiConfirmation = 'manual';
+          amountTenderedPaise = totalPaise;
+          changeDuePaise = 0;
+          status = SettlementStatus.paid;
+          customerInput = upi.customer;
+
+        case CreditCheckoutRequest credit:
+          method = SettlementMethod.credit;
+          customerInput = credit.customer;
+          if (credit.creditDueDate != null) {
+            final now = _now();
+            final today = DateTime.utc(now.year, now.month, now.day);
+            final dueDate = DateTime.utc(
+              credit.creditDueDate!.year,
+              credit.creditDueDate!.month,
+              credit.creditDueDate!.day,
+            );
+            if (dueDate.isBefore(today)) {
+              throw const InvalidCreditDueDateException();
+            }
+            creditDueDate = dueDate;
+          }
+          note = credit.note?.trim();
+          amountTenderedPaise = 0;
+          changeDuePaise = 0;
+          status = SettlementStatus.outstanding;
+      }
+
+      if (customerInput != null) {
+        final custRepo = DriftCustomerRepository(_database);
+        customer = await custRepo.upsertForCheckout(
+          id: _uuid.v4(),
+          phoneNumber: customerInput.normalizedPhoneNumber,
+          displayName: customerInput.trimmedDisplayName,
+          now: _now(),
+        );
+      }
+
+      final requiredByProduct = <String, int>{};
+      for (final line in lines) {
+        requiredByProduct.update(
+          line.productId,
+          (quantity) => quantity + line.baseQuantity,
+          ifAbsent: () => line.baseQuantity,
+        );
+      }
+
+      final productRows = <String, ProductRow>{};
+      for (final entry in requiredByProduct.entries) {
+        final product = await (_database.select(
+          _database.products,
+        )..where((table) => table.id.equals(entry.key))).getSingleOrNull();
+        if (product == null) {
+          throw const NotFoundException('A billed product no longer exists');
+        }
+        if (product.stockBaseQuantity < entry.value) {
+          throw InsufficientStockException(
+            'Insufficient stock for ${product.name}',
+          );
+        }
+        productRows[entry.key] = product;
+      }
+
+      final timestamp = _now();
+      for (final entry in requiredByProduct.entries) {
+        final product = productRows[entry.key]!;
+        await (_database.update(
+          _database.products,
+        )..where((table) => table.id.equals(product.id))).write(
+          ProductsCompanion(
+            stockBaseQuantity: Value(product.stockBaseQuantity - entry.value),
+            updatedAt: Value(timestamp),
+          ),
+        );
+        await _database
+            .into(_database.stockTransactions)
+            .insert(
+              StockTransactionsCompanion.insert(
+                id: _uuid.v4(),
+                productId: product.id,
+                deltaBaseQuantity: -entry.value,
+                type: StockTransactionType.sale.name,
+                reason: Value('Bill #${bill.number}'),
+                createdAt: timestamp,
+              ),
+            );
+      }
+
+      await _database
+          .into(_database.billSettlements)
+          .insert(
+            BillSettlementsCompanion.insert(
+              id: _uuid.v4(),
+              billId: bill.id,
+              method: method.value,
+              status: status.value,
+              amountDuePaise: totalPaise,
+              amountTenderedPaise: amountTenderedPaise,
+              changeDuePaise: changeDuePaise,
+              recordedByUserId: 'local-user',
+              createdAt: timestamp,
+              customerId: Value(customer?.id),
+              upiConfirmation: Value(upiConfirmation),
+              upiReference: Value(upiReference),
+              creditDueDate: Value(creditDueDate),
+              note: Value(note),
+            ),
+          );
+
+      await (_database.update(
+        _database.bills,
+      )..where((table) => table.id.equals(billId))).write(
+        BillsCompanion(
+          status: Value(BillStatus.completed.name),
+          version: Value(bill.version + 1),
+          updatedAt: Value(timestamp),
+          completedAt: Value(timestamp),
+        ),
+      );
+    });
+
+    return (await getById(billId))!;
+  }
+
+  Future<BillRow> _requireDraft(String billId, {int? expectedVersion}) async {
+    final bill = await (_database.select(
+      _database.bills,
+    )..where((table) => table.id.equals(billId))).getSingleOrNull();
+    if (bill == null) {
+      throw const NotFoundException('Bill not found');
+    }
+    if (bill.status != BillStatus.draft.name) {
+      throw const BillNotDraftException();
+    }
+    if (expectedVersion != null && bill.version != expectedVersion) {
+      throw const VersionConflictException();
+    }
+    return bill;
+  }
+
+  Future<Bill> _loadBill(BillRow row) async {
+    final lineRows =
+        await (_database.select(_database.billLines)
+              ..where((table) => table.billId.equals(row.id))
+              ..orderBy([(table) => OrderingTerm.asc(table.createdAt)]))
+            .get();
+
+    final settlementRow = await (_database.select(
+      _database.billSettlements,
+    )..where((table) => table.billId.equals(row.id))).getSingleOrNull();
+
+    Customer? customer;
+    BillSettlement? settlement;
+
+    if (settlementRow != null) {
+      if (settlementRow.customerId != null) {
+        final custRow =
+            await (_database.select(
+                  _database.customers,
+                )..where((table) => table.id.equals(settlementRow.customerId!)))
+                .getSingleOrNull();
+        if (custRow != null) {
+          customer = Customer(
+            id: custRow.id,
+            phoneNumber: custRow.phoneNumber,
+            displayName: custRow.displayName,
+          );
+        }
+      }
+
+      settlement = BillSettlement(
+        id: settlementRow.id,
+        method: SettlementMethod.fromString(settlementRow.method),
+        status: SettlementStatus.fromString(settlementRow.status),
+        amountDuePaise: settlementRow.amountDuePaise,
+        amountTenderedPaise: settlementRow.amountTenderedPaise,
+        changeDuePaise: settlementRow.changeDuePaise,
+        recordedByUserId: settlementRow.recordedByUserId,
+        createdAt: settlementRow.createdAt.toUtc(),
+        customerId: settlementRow.customerId,
+        upiConfirmation: settlementRow.upiConfirmation,
+        upiReference: settlementRow.upiReference,
+        creditDueDate: settlementRow.creditDueDate?.toUtc(),
+        note: settlementRow.note,
+      );
+    }
+
+    return Bill(
+      id: row.id,
+      number: row.number,
+      status: BillStatus.values.byName(row.status),
+      lines: lineRows.map(_mapLine).toList(growable: false),
+      createdAt: row.createdAt.toUtc(),
+      updatedAt: row.updatedAt.toUtc(),
+      completedAt: row.completedAt?.toUtc(),
+      displayName: row.displayName,
+      version: row.version,
+      customer: customer,
+      settlement: settlement,
+    );
+  }
+
+  BillLine _mapLine(BillLineRow row) {
+    return BillLine(
+      id: row.id,
+      billId: row.billId,
+      productId: row.productId,
+      productName: row.productName,
+      sellingOptionId: row.sellingOptionId,
+      sellingOptionLabel: row.sellingOptionLabel,
+      baseUnitsPerInputUnit: row.baseUnitsPerInputUnit,
+      baseQuantity: row.baseQuantity,
+      unitPricePaise: row.unitPricePaise,
+      pricedBaseQuantity: row.pricedBaseQuantity,
+      lineTotalPaise: row.lineTotalPaise,
+      createdAt: row.createdAt.toUtc(),
+    );
+  }
+}

@@ -1,0 +1,212 @@
+sealed class AppException implements Exception {
+  const AppException(this.message, {this.code, this.details});
+
+  final String message;
+  final String? code;
+  final Map<String, dynamic>? details;
+
+  @override
+  String toString() =>
+      '$runtimeType: $message${code != null ? ' (code: $code)' : ''}';
+}
+
+final class ValidationException extends AppException {
+  const ValidationException(
+    super.message, {
+    super.code = 'validation_error',
+    super.details,
+  });
+}
+
+final class NotFoundException extends AppException {
+  const NotFoundException(
+    super.message, {
+    super.code = 'not_found',
+    super.details,
+  });
+}
+
+final class InsufficientStockException extends AppException {
+  const InsufficientStockException(
+    super.message, {
+    super.code = 'insufficient_stock',
+    super.details,
+  });
+}
+
+final class AuthRequiredException extends AppException {
+  const AuthRequiredException([
+    super.message = 'Authentication is required. Please sign in.',
+    String? code,
+  ]) : super(code: code ?? 'authentication_required');
+}
+
+final class InitialStoreRequiredException extends AppException {
+  const InitialStoreRequiredException([
+    super.message = 'store_name is required for initial store creation',
+  ]) : super(code: 'initial_store_required');
+}
+
+final class StoreAccessDeniedException extends AppException {
+  const StoreAccessDeniedException([
+    super.message = 'You do not have access to this store.',
+  ]) : super(code: 'forbidden');
+}
+
+final class PermissionDeniedException extends AppException {
+  const PermissionDeniedException([
+    super.message = 'You do not have permission to perform this action.',
+  ]) : super(code: 'permission_denied');
+}
+
+final class InvalidJoinCodeException extends AppException {
+  const InvalidJoinCodeException([
+    super.message = 'No store matches this join code.',
+  ]) : super(code: 'invalid_join_code');
+}
+
+final class AlreadyStoreMemberException extends AppException {
+  const AlreadyStoreMemberException([
+    super.message = 'You are already a member of this store.',
+  ]) : super(code: 'already_store_member');
+}
+
+final class AccessRequestPendingException extends AppException {
+  const AccessRequestPendingException([
+    super.message = 'A join request is already pending for this store.',
+  ]) : super(code: 'access_request_pending');
+}
+
+final class AccessRequestDecidedException extends AppException {
+  const AccessRequestDecidedException([
+    super.message =
+        'This access request has already been approved or rejected.',
+  ]) : super(code: 'access_request_decided');
+}
+
+final class OwnerMembershipImmutableException extends AppException {
+  const OwnerMembershipImmutableException([
+    super.message = 'Store owner membership cannot be modified or suspended.',
+  ]) : super(code: 'owner_membership_immutable');
+}
+
+final class DisplayNameRequiredException extends AppException {
+  const DisplayNameRequiredException([
+    super.message = 'Display name is required to complete profile setup.',
+  ]) : super(code: 'display_name_required');
+}
+
+final class RoleRequiredException extends AppException {
+  const RoleRequiredException([
+    super.message = 'At least one role is required.',
+  ]) : super(code: 'role_required');
+}
+
+final class InvalidRoleException extends AppException {
+  const InvalidRoleException([super.message = 'Selected role is invalid.'])
+    : super(code: 'invalid_role');
+}
+
+final class PhoneNumberConflictException extends AppException {
+  const PhoneNumberConflictException([
+    super.message = 'This phone number is associated with another account.',
+  ]) : super(code: 'phone_number_conflict');
+}
+
+final class VersionConflictException extends AppException {
+  const VersionConflictException([
+    super.message =
+        'The record was modified elsewhere. Please refresh and try again.',
+  ]) : super(code: 'version_conflict');
+}
+
+final class IdempotencyConflictException extends AppException {
+  const IdempotencyConflictException([
+    super.message = 'A conflicting request with the same idempotency key is processing or completed.',
+  ]) : super(code: 'idempotency_conflict');
+}
+
+final class NetworkUnavailableException extends AppException {
+  const NetworkUnavailableException([
+    super.message =
+        'Cannot connect to backend server. Please check your network.',
+  ]) : super(code: 'network_unavailable');
+}
+
+final class ServerUnavailableException extends AppException {
+  const ServerUnavailableException([
+    super.message = 'Server is currently unavailable. Please try again later.',
+  ]) : super(code: 'server_unavailable');
+}
+
+final class UnexpectedServerException extends AppException {
+  const UnexpectedServerException([
+    super.message = 'An unexpected server error occurred.',
+    String? code,
+    Map<String, dynamic>? details,
+  ]) : super(code: code ?? 'internal_server_error', details: details);
+}
+
+final class ConflictException extends AppException {
+  const ConflictException([
+    super.message = 'A conflict occurred.',
+    String? code,
+    Map<String, dynamic>? details,
+  ]) : super(code: code ?? 'conflict', details: details);
+}
+
+final class EmptyBillException extends AppException {
+  const EmptyBillException([
+    super.message = 'Cannot checkout an empty bill.',
+    Map<String, dynamic>? details,
+  ]) : super(code: 'empty_bill', details: details);
+}
+
+final class CashReceivedTooLowException extends AppException {
+  const CashReceivedTooLowException([
+    super.message = 'Amount tendered is less than total due.',
+    Map<String, dynamic>? details,
+  ]) : super(code: 'cash_received_too_low', details: details);
+}
+
+final class UpiNotConfiguredException extends AppException {
+  const UpiNotConfiguredException([
+    super.message = 'Store UPI is not configured.',
+    Map<String, dynamic>? details,
+  ]) : super(code: 'upi_not_configured', details: details);
+}
+
+final class BillNotDraftException extends AppException {
+  const BillNotDraftException([
+    super.message = 'Bill is not in draft status.',
+    Map<String, dynamic>? details,
+  ]) : super(code: 'bill_not_draft', details: details);
+}
+
+final class CustomerPhoneConflictException extends AppException {
+  const CustomerPhoneConflictException([
+    super.message = 'Customer phone number conflicts with existing record.',
+    Map<String, dynamic>? details,
+  ]) : super(code: 'customer_phone_conflict', details: details);
+}
+
+final class InvalidCreditDueDateException extends AppException {
+  const InvalidCreditDueDateException([
+    super.message = 'Credit due date cannot be in the past.',
+    Map<String, dynamic>? details,
+  ]) : super(code: 'invalid_credit_due_date', details: details);
+}
+
+final class InvalidCheckoutException extends AppException {
+  const InvalidCheckoutException([
+    super.message = 'Invalid checkout request.',
+    Map<String, dynamic>? details,
+  ]) : super(code: 'invalid_checkout', details: details);
+}
+
+final class CustomerNotFoundException extends AppException {
+  const CustomerNotFoundException([
+    super.message = 'Customer not found.',
+    Map<String, dynamic>? details,
+  ]) : super(code: 'customer_not_found', details: details);
+}

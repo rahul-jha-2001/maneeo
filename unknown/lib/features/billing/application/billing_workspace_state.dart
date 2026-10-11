@@ -1,0 +1,174 @@
+import 'package:unknown/features/billing/domain/bill.dart';
+import 'package:unknown/features/inventory/domain/product.dart';
+
+enum ScannerStatus {
+  ready,
+  lookingUp,
+  adding,
+  added,
+  needsQuantity,
+  notFound,
+  rejected,
+  switchingBill,
+  cameraUnavailable,
+  paused,
+}
+
+enum ScannerPauseReason {
+  sheetOpen,
+  checkoutOpen,
+  manualReview,
+  backgrounded,
+  error,
+}
+
+final class ScanSession {
+  const ScanSession({
+    required this.id,
+    required this.billId,
+    required this.billVersion,
+    required this.barcode,
+    required this.detectedAt,
+    required this.generation,
+    this.storeId,
+  });
+
+  final String id;
+  final String billId;
+  final int billVersion;
+  final String barcode;
+  final DateTime detectedAt;
+  final int generation;
+  final String? storeId;
+}
+
+sealed class ScanResolution {
+  const ScanResolution();
+}
+
+final class ScanResolutionSuccess extends ScanResolution {
+  const ScanResolutionSuccess(this.product, this.bill);
+  final Product product;
+  final Bill bill;
+}
+
+final class ScanResolutionNeedsQuantity extends ScanResolution {
+  const ScanResolutionNeedsQuantity(this.product, this.session);
+  final Product product;
+  final ScanSession session;
+}
+
+final class ScanResolutionNotFound extends ScanResolution {
+  const ScanResolutionNotFound(this.barcode, this.session);
+  final String barcode;
+  final ScanSession session;
+}
+
+final class ScanResolutionRejected extends ScanResolution {
+  const ScanResolutionRejected(this.reason);
+  final String reason;
+}
+
+final class ScanResolutionDiscarded extends ScanResolution {
+  const ScanResolutionDiscarded();
+}
+
+final class BillingWorkspaceState {
+  const BillingWorkspaceState({
+    this.drafts = const [],
+    this.nextCursor,
+    this.activeBillId,
+    this.storeId,
+    this.isLoading = false,
+    this.isRefreshing = false,
+    this.isLoadingMore = false,
+    this.mutationInFlight = false,
+    this.scannerStatus = ScannerStatus.ready,
+    this.currentSession,
+    this.generation = 0,
+    this.lastAddedLineId,
+    this.lastAddedProductName,
+    this.isCameraAvailable = true,
+    this.isCameraCollapsed = false,
+    this.errorMessage,
+    this.scannerPauseReasons = const {},
+  });
+
+  final List<Bill> drafts;
+  final String? nextCursor;
+  final String? activeBillId;
+  final String? storeId;
+  final bool isLoading;
+  final bool isRefreshing;
+  final bool isLoadingMore;
+  final bool mutationInFlight;
+  final ScannerStatus scannerStatus;
+  final ScanSession? currentSession;
+  final int generation;
+  final String? lastAddedLineId;
+  final String? lastAddedProductName;
+  final bool isCameraAvailable;
+  final bool isCameraCollapsed;
+  final String? errorMessage;
+  final Set<ScannerPauseReason> scannerPauseReasons;
+
+  Bill? get activeBill {
+    if (activeBillId == null) return drafts.firstOrNull;
+    for (final bill in drafts) {
+      if (bill.id == activeBillId) return bill;
+    }
+    return drafts.firstOrNull;
+  }
+
+  bool get isScannerPaused =>
+      scannerPauseReasons.isNotEmpty ||
+      scannerStatus == ScannerStatus.paused ||
+      !isCameraAvailable ||
+      isCameraCollapsed;
+
+  BillingWorkspaceState copyWith({
+    List<Bill>? drafts,
+    String? Function()? nextCursor,
+    String? Function()? activeBillId,
+    String? Function()? storeId,
+    bool? isLoading,
+    bool? isRefreshing,
+    bool? isLoadingMore,
+    bool? mutationInFlight,
+    ScannerStatus? scannerStatus,
+    ScanSession? Function()? currentSession,
+    int? generation,
+    String? Function()? lastAddedLineId,
+    String? Function()? lastAddedProductName,
+    bool? isCameraAvailable,
+    bool? isCameraCollapsed,
+    String? Function()? errorMessage,
+    Set<ScannerPauseReason>? scannerPauseReasons,
+  }) {
+    return BillingWorkspaceState(
+      drafts: drafts ?? this.drafts,
+      nextCursor: nextCursor != null ? nextCursor() : this.nextCursor,
+      activeBillId: activeBillId != null ? activeBillId() : this.activeBillId,
+      storeId: storeId != null ? storeId() : this.storeId,
+      isLoading: isLoading ?? this.isLoading,
+      isRefreshing: isRefreshing ?? this.isRefreshing,
+      isLoadingMore: isLoadingMore ?? this.isLoadingMore,
+      mutationInFlight: mutationInFlight ?? this.mutationInFlight,
+      scannerStatus: scannerStatus ?? this.scannerStatus,
+      currentSession: currentSession != null
+          ? currentSession()
+          : this.currentSession,
+      generation: generation ?? this.generation,
+      lastAddedLineId: lastAddedLineId != null
+          ? lastAddedLineId()
+          : this.lastAddedLineId,
+      lastAddedProductName: lastAddedProductName != null
+          ? lastAddedProductName()
+          : this.lastAddedProductName,
+      isCameraAvailable: isCameraAvailable ?? this.isCameraAvailable,
+      isCameraCollapsed: isCameraCollapsed ?? this.isCameraCollapsed,
+      errorMessage: errorMessage != null ? errorMessage() : this.errorMessage,
+      scannerPauseReasons: scannerPauseReasons ?? this.scannerPauseReasons,
+    );
+  }
+}

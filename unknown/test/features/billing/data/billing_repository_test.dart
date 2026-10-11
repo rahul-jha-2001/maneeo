@@ -1,0 +1,516 @@
+import 'package:drift/native.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:unknown/core/database/app_database.dart';
+import 'package:unknown/core/errors/app_exception.dart';
+import 'package:unknown/core/models/quantity.dart';
+import 'package:unknown/features/billing/data/billing_repository.dart';
+import 'package:unknown/features/billing/data/payment_profile_repository.dart';
+import 'package:unknown/features/billing/domain/bill.dart';
+import 'package:unknown/features/billing/domain/checkout.dart';
+import 'package:unknown/features/inventory/data/product_repository.dart';
+import 'package:unknown/features/inventory/domain/product.dart';
+
+void main() {
+  late AppDatabase database;
+  late DriftProductRepository products;
+  late DriftBillingRepository bills;
+  late DriftPaymentProfileRepository paymentProfiles;
+
+  setUp(() {
+    database = AppDatabase(NativeDatabase.memory());
+    products = DriftProductRepository(database);
+    bills = DriftBillingRepository(database);
+    paymentProfiles = DriftPaymentProfileRepository(database);
+  });
+
+  tearDown(() => database.close());
+
+  test('creates multiple numbered draft bills with version 1 and null display name', () async {
+    final first = await bills.createDraft(idempotencyKey: 'idemp-1');
+    final second = await bills.createDraft(idempotencyKey: 'idemp-2');
+    final page = await bills.listDrafts();
+
+    expect(first.number, 1);
+    expect(first.version, 1);
+    expect(first.displayName, isNull);
+    expect(second.number, 2);
+    expect(page.items.map((bill) => bill.id), [second.id, first.id]);
+    expect(page.items.every((bill) => bill.status == BillStatus.draft), isTrue);
+  });
+
+  test('renames draft bill and increments version', () async {
+    final draft = await bills.createDraft(idempotencyKey: 'idemp-1');
+    expect(draft.version, 1);
+
+    final renamed = await bills.renameDraft(
+      billId: draft.id,
+      billVersion: draft.version,
+      displayName: ' Counter 2 ',
+      idempotencyKey: 'idemp-rename',
+    );
+
+    expect(renamed.displayName, 'Counter 2');
+    expect(renamed.version, 2);
+
+    // Conflict on old version
+    expect(
+      () => bills.renameDraft(
+        billId: draft.id,
+        billVersion: 1,
+        displayName: 'Counter 3',
+        idempotencyKey: 'idemp-conflict',
+      ),
+      throwsA(isA<VersionConflictException>()),
+    );
+  });
+
+  test(
+    'adds whole and loose lines with exact totals and increments version',
+    () async {
+      final soap = await products.createProduct(pieceDraft(stock: 10));
+      final rice = await products.createProduct(riceDraft(stock: 10000));
+      final draft = await bills.createDraft(idempotencyKey: 'idemp-1');
+
+      final withSoap = await bills.addLine(
+        AddBillLine(
+          billId: draft.id,
+          product: soap,
+          sellingOption: soap.sellingOptions.single,
+          baseQuantity: 1,
+        ),
+        billVersion: draft.version,
+        idempotencyKey: 'idemp-line-1',
+      );
+
+      expect(withSoap.version, 2);
+
+      final withRice = await bills.addLine(
+        AddBillLine(
+          billId: draft.id,
+          product: rice,
+          sellingOption: rice.sellingOptions.single,
+          baseQuantity: 500,
+        ),
+        billVersion: withSoap.version,
+        idempotencyKey: 'idemp-line-2',
+      );
+
+      expect(withRice.version, 3);
+      expect(withRice.lines, hasLength(2));
+      expect(withRice.lines.map((line) => line.lineTotalPaise), [1000, 2650]);
+      expect(withRice.totalPaise, 3650);
+    },
+  );
+
+  test('merges repeated compatible lines and increments version', () async {
+    final rice = await products.createProduct(riceDraft(stock: 10000));
+    final draft = await bills.createDraft(idempotencyKey: 'idemp-1');
+
+    final first = await bills.addLine(
+      AddBillLine(
+        billId: draft.id,
+        product: rice,
+        sellingOption: rice.sellingOptions.single,
+        baseQuantity: 500,
+      ),
+      billVersion: draft.version,
+      idempotencyKey: 'idemp-1',
+    );
+
+    final updated = await bills.addLine(
+      AddBillLine(
+        billId: draft.id,
+        product: rice,
+        sellingOption: rice.sellingOptions.single,
+        baseQuantity: 500,
+      ),
+      billVersion: first.version,
+      idempotencyKey: 'idemp-2',
+    );
+
+    expect(updated.lines, hasLength(1));
+    expect(updated.lines.single.baseQuantity, 1000);
+    expect(updated.lines.single.lineTotalPaise, 5300);
+    expect(updated.version, 3);
+  });
+
+  test('Cash checkout writes one settlement and deducts stock once', () async {
+    final soap = await products.createProduct(pieceDraft(stock: 10));
+    final draft = await bills.createDraft(idempotencyKey: 'idemp-create');
+
+    final withLine = await bills.addLine(
+      AddBillLine(
+        billId: draft.id,
+        product: soap,
+        sellingOption: soap.sellingOptions.single,
+        baseQuantity: 2,
+      ),
+      billVersion: draft.version,
+      idempotencyKey: 'idemp-line',
+    );
+
+    final completed = await bills.checkout(
+      billId: draft.id,
+      billVersion: withLine.version,
+      request: const CashCheckoutRequest(
+        amountTenderedPaise: 2500,
+        customer: CustomerInput(
+          phoneNumber: '9876543210',
+          displayName: 'Ramesh',
+        ),
+      ),
+      idempotencyKey: 'idemp-checkout',
+    );
+
+    expect(completed.status, BillStatus.completed);
+    expect(completed.version, withLine.version + 1);
+    expect(completed.completedAt, isNotNull);
+    expect(completed.settlement, isNotNull);
+
+    final settlement = completed.settlement!;
+    expect(settlement.method, SettlementMethod.cash);
+    expect(settlement.status, SettlementStatus.paid);
+    expect(settlement.amountDuePaise, 2000);
+    expect(settlement.amountTenderedPaise, 2500);
+    expect(settlement.changeDuePaise, 500);
+    expect(settlement.customerId, isNotNull);
+
+    expect(completed.customer, isNotNull);
+    expect(completed.customer!.phoneNumber, '+919876543210');
+    expect(completed.customer!.displayName, 'Ramesh');
+
+    expect((await products.getById(soap.id))!.stockBaseQuantity, 8);
+    final ledger = await products.listStockTransactions(soap.id);
+    expect(ledger.last.type, StockTransactionType.sale);
+    expect(ledger.last.deltaBaseQuantity, -2);
+  });
+
+  test(
+    'Cash checkout fails if amount tendered is lower than total due',
+    () async {
+      final soap = await products.createProduct(pieceDraft(stock: 10));
+      final draft = await bills.createDraft(idempotencyKey: 'idemp-create');
+
+      final withLine = await bills.addLine(
+        AddBillLine(
+          billId: draft.id,
+          product: soap,
+          sellingOption: soap.sellingOptions.single,
+          baseQuantity: 2,
+        ),
+        billVersion: draft.version,
+        idempotencyKey: 'idemp-line',
+      );
+
+      expect(
+        () => bills.checkout(
+          billId: draft.id,
+          billVersion: withLine.version,
+          request: const CashCheckoutRequest(amountTenderedPaise: 1500),
+          idempotencyKey: 'idemp-checkout',
+        ),
+        throwsA(isA<CashReceivedTooLowException>()),
+      );
+
+      expect((await products.getById(soap.id))!.stockBaseQuantity, 10);
+      expect((await bills.getById(draft.id))!.status, BillStatus.draft);
+    },
+  );
+
+  test('UPI checkout requires configured payment profile and writes manual reference', () async {
+    final soap = await products.createProduct(pieceDraft(stock: 10));
+    final draft = await bills.createDraft(idempotencyKey: 'idemp-create');
+
+    final withLine = await bills.addLine(
+      AddBillLine(
+        billId: draft.id,
+        product: soap,
+        sellingOption: soap.sellingOptions.single,
+        baseQuantity: 1,
+      ),
+      billVersion: draft.version,
+      idempotencyKey: 'idemp-line',
+    );
+
+    // Fail if UPI not configured
+    expect(
+      () => bills.checkout(
+        billId: draft.id,
+        billVersion: withLine.version,
+        request: const UpiCheckoutRequest(upiReference: 'UPI-12345'),
+        idempotencyKey: 'idemp-checkout',
+      ),
+      throwsA(isA<UpiNotConfiguredException>()),
+    );
+
+    // Configure profile
+    await paymentProfiles.updateProfile(
+      expectedVersion: 0,
+      upiVpa: 'store@upi',
+      upiPayeeName: 'Grocery Store',
+      idempotencyKey: 'idemp-prof',
+    );
+
+    final completed = await bills.checkout(
+      billId: draft.id,
+      billVersion: withLine.version,
+      request: const UpiCheckoutRequest(upiReference: '  UPI-12345  '),
+      idempotencyKey: 'idemp-checkout',
+    );
+
+    expect(completed.status, BillStatus.completed);
+    final settlement = completed.settlement!;
+    expect(settlement.method, SettlementMethod.upi);
+    expect(settlement.status, SettlementStatus.paid);
+    expect(settlement.upiReference, 'UPI-12345');
+    expect(settlement.upiConfirmation, 'manual');
+    expect(settlement.amountDuePaise, 1000);
+    expect(settlement.amountTenderedPaise, 1000);
+    expect(settlement.changeDuePaise, 0);
+  });
+
+  test(
+    'Credit checkout requires customer and sets status to outstanding',
+    () async {
+      final soap = await products.createProduct(pieceDraft(stock: 10));
+      final draft = await bills.createDraft(idempotencyKey: 'idemp-create');
+
+      final withLine = await bills.addLine(
+        AddBillLine(
+          billId: draft.id,
+          product: soap,
+          sellingOption: soap.sellingOptions.single,
+          baseQuantity: 3,
+        ),
+        billVersion: draft.version,
+        idempotencyKey: 'idemp-line',
+      );
+
+      final dueDate = DateTime.utc(2026, 12, 31);
+      final completed = await bills.checkout(
+        billId: draft.id,
+        billVersion: withLine.version,
+        request: CreditCheckoutRequest(
+          customer: const CustomerInput(
+            phoneNumber: '+919876543210',
+            displayName: 'Priya',
+          ),
+          creditDueDate: dueDate,
+          note: 'Pay at month end',
+        ),
+        idempotencyKey: 'idemp-credit',
+      );
+
+      expect(completed.status, BillStatus.completed);
+      final settlement = completed.settlement!;
+      expect(settlement.method, SettlementMethod.credit);
+      expect(settlement.status, SettlementStatus.outstanding);
+      expect(settlement.amountDuePaise, 3000);
+      expect(settlement.amountTenderedPaise, 0);
+      expect(settlement.changeDuePaise, 0);
+      expect(settlement.note, 'Pay at month end');
+      expect(completed.customer!.displayName, 'Priya');
+    },
+  );
+
+  test('Credit checkout rejects past due date', () async {
+    final soap = await products.createProduct(pieceDraft(stock: 10));
+    final draft = await bills.createDraft(idempotencyKey: 'idemp-create');
+
+    final withLine = await bills.addLine(
+      AddBillLine(
+        billId: draft.id,
+        product: soap,
+        sellingOption: soap.sellingOptions.single,
+        baseQuantity: 1,
+      ),
+      billVersion: draft.version,
+      idempotencyKey: 'idemp-line',
+    );
+
+    expect(
+      () => bills.checkout(
+        billId: draft.id,
+        billVersion: withLine.version,
+        request: CreditCheckoutRequest(
+          customer: const CustomerInput(
+            phoneNumber: '+919876543210',
+            displayName: 'Priya',
+          ),
+          creditDueDate: DateTime(2020, 1, 1),
+        ),
+        idempotencyKey: 'idemp-credit-past',
+      ),
+      throwsA(isA<InvalidCreditDueDateException>()),
+    );
+  });
+
+  test('checkout rejects empty bill', () async {
+    final draft = await bills.createDraft(idempotencyKey: 'idemp-create');
+    expect(
+      () => bills.checkout(
+        billId: draft.id,
+        billVersion: draft.version,
+        request: const CashCheckoutRequest(amountTenderedPaise: 1000),
+        idempotencyKey: 'idemp-empty',
+      ),
+      throwsA(isA<EmptyBillException>()),
+    );
+  });
+
+  test('failed checkout rolls back stock, settlement, and bill', () async {
+    final soap = await products.createProduct(pieceDraft(stock: 1));
+    final draft = await bills.createDraft(idempotencyKey: 'idemp-create');
+
+    final withLine = await bills.addLine(
+      AddBillLine(
+        billId: draft.id,
+        product: soap,
+        sellingOption: soap.sellingOptions.single,
+        baseQuantity: 5,
+      ),
+      billVersion: draft.version,
+      idempotencyKey: 'idemp-line',
+    );
+
+    expect(
+      () => bills.checkout(
+        billId: draft.id,
+        billVersion: withLine.version,
+        request: const CashCheckoutRequest(amountTenderedPaise: 5000),
+        idempotencyKey: 'idemp-fail',
+      ),
+      throwsA(isA<InsufficientStockException>()),
+    );
+
+    expect((await products.getById(soap.id))!.stockBaseQuantity, 1);
+    final reload = await bills.getById(draft.id);
+    expect(reload!.status, BillStatus.draft);
+    expect(reload.settlement, isNull);
+  });
+
+  test('cancelling a draft prevents edits and increments version', () async {
+    final soap = await products.createProduct(pieceDraft(stock: 10));
+    final draft = await bills.createDraft(idempotencyKey: 'idemp-create');
+    final withLine = await bills.addLine(
+      AddBillLine(
+        billId: draft.id,
+        product: soap,
+        sellingOption: soap.sellingOptions.single,
+        baseQuantity: 2,
+      ),
+      billVersion: draft.version,
+      idempotencyKey: 'idemp-line',
+    );
+
+    final cancelled = await bills.cancelDraft(
+      billId: draft.id,
+      billVersion: withLine.version,
+      idempotencyKey: 'idemp-cancel',
+    );
+
+    expect(cancelled.status, BillStatus.cancelled);
+    expect(cancelled.version, withLine.version + 1);
+    expect(
+      () => bills.removeLine(
+        billId: draft.id,
+        billVersion: cancelled.version,
+        lineId: withLine.lines.single.id,
+        idempotencyKey: 'idemp-remove',
+      ),
+      throwsA(isA<BillNotDraftException>()),
+    );
+  });
+
+  test('updates line quantity and recalculates line total', () async {
+    final soap = await products.createProduct(pieceDraft(stock: 10));
+    final draft = await bills.createDraft(idempotencyKey: 'idemp-create');
+    final withLine = await bills.addLine(
+      AddBillLine(
+        billId: draft.id,
+        product: soap,
+        sellingOption: soap.sellingOptions.single,
+        baseQuantity: 1,
+      ),
+      billVersion: draft.version,
+      idempotencyKey: 'idemp-line',
+    );
+
+    final updated = await bills.updateLineQuantity(
+      billId: draft.id,
+      billVersion: withLine.version,
+      lineId: withLine.lines.single.id,
+      baseQuantity: 4,
+      idempotencyKey: 'idemp-update',
+    );
+
+    expect(updated.lines.single.baseQuantity, 4);
+    expect(updated.lines.single.lineTotalPaise, 4000);
+    expect(updated.totalPaise, 4000);
+    expect(updated.version, withLine.version + 1);
+  });
+
+  test('updating line quantity to zero removes the line', () async {
+    final soap = await products.createProduct(pieceDraft(stock: 10));
+    final draft = await bills.createDraft(idempotencyKey: 'idemp-create');
+    final withLine = await bills.addLine(
+      AddBillLine(
+        billId: draft.id,
+        product: soap,
+        sellingOption: soap.sellingOptions.single,
+        baseQuantity: 2,
+      ),
+      billVersion: draft.version,
+      idempotencyKey: 'idemp-line',
+    );
+
+    final updated = await bills.updateLineQuantity(
+      billId: draft.id,
+      billVersion: withLine.version,
+      lineId: withLine.lines.single.id,
+      baseQuantity: 0,
+      idempotencyKey: 'idemp-update',
+    );
+
+    expect(updated.lines, isEmpty);
+    expect(updated.totalPaise, 0);
+  });
+}
+
+ProductDraft pieceDraft({int stock = 0}) {
+  return ProductDraft(
+    barcode: 'soap-code',
+    name: 'Soap',
+    costPricePaise: 800,
+    defaultSellingPricePaise: 1000,
+    baseUnit: BaseUnit.piece,
+    openingStockBaseQuantity: stock,
+    sellingOptions: const [
+      SellingOptionDraft(
+        label: 'piece',
+        baseUnitsPerInputUnit: 1,
+        pricePaise: 1000,
+        pricedBaseQuantity: 1,
+      ),
+    ],
+  );
+}
+
+ProductDraft riceDraft({int stock = 0}) {
+  return ProductDraft(
+    barcode: 'rice-code',
+    name: 'Rice',
+    costPricePaise: 4000,
+    defaultSellingPricePaise: 5300,
+    baseUnit: BaseUnit.gram,
+    openingStockBaseQuantity: stock,
+    sellingOptions: const [
+      SellingOptionDraft(
+        label: 'kg',
+        baseUnitsPerInputUnit: 1000,
+        pricePaise: 5300,
+        pricedBaseQuantity: 1000,
+      ),
+    ],
+  );
+}

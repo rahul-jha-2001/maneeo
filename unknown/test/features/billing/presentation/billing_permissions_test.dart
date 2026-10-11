@@ -1,0 +1,818 @@
+import 'dart:convert';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:unknown/app.dart';
+import 'package:unknown/core/config/app_config.dart';
+import 'package:unknown/core/network/api_client.dart';
+import 'package:unknown/core/providers/repository_providers.dart';
+import 'package:unknown/features/auth/application/session_controller.dart';
+import 'package:unknown/features/auth/domain/auth_models.dart';
+import 'package:unknown/features/billing/data/billing_repository.dart';
+import 'package:unknown/features/billing/data/customer_repository.dart';
+import 'package:unknown/features/billing/data/payment_profile_repository.dart';
+import 'package:unknown/features/billing/domain/bill.dart';
+import 'package:unknown/features/billing/domain/payment_profile.dart';
+import 'package:unknown/features/billing/presentation/billing_page.dart';
+import 'package:unknown/features/billing/presentation/checkout/payment_selection_view.dart';
+import 'package:unknown/features/billing/presentation/workspace/unknown_barcode_sheet.dart';
+import 'package:unknown/features/inventory/data/product_repository.dart';
+import 'package:unknown/features/inventory/domain/product.dart';
+import 'package:unknown/features/inventory/presentation/inventory_page.dart';
+
+class _PermissionsBillingRepo implements BillingRepository {
+  List<Bill> drafts = [];
+
+  @override
+  Future<BillPage> listDrafts({int limit = 50, String? cursor}) async {
+    return BillPage(items: drafts, nextCursor: null);
+  }
+
+  @override
+  Future<Bill?> getById(String billId) async {
+    return drafts.where((b) => b.id == billId).firstOrNull;
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _PermissionsProfileRepo implements PaymentProfileRepository {
+  StorePaymentProfile profile = const StorePaymentProfile(
+    version: 1,
+    upiVpa: null,
+    upiPayeeName: null,
+  );
+
+  @override
+  Future<StorePaymentProfile> getProfile() async => profile;
+
+  @override
+  Future<StorePaymentProfile> updateProfile({
+    required int expectedVersion,
+    required String? upiVpa,
+    required String? upiPayeeName,
+    required String idempotencyKey,
+  }) async {
+    profile = StorePaymentProfile(
+      version: expectedVersion + 1,
+      upiVpa: upiVpa,
+      upiPayeeName: upiPayeeName,
+    );
+    return profile;
+  }
+}
+
+class _PermissionsCustomerRepo implements CustomerRepository {
+  @override
+  Future<Customer?> lookupByPhone(String e164Phone) async => null;
+}
+
+class _PermissionsProductRepo implements ProductRepository {
+  @override
+  Stream<List<Product>> watchProducts({String query = ''}) =>
+      Stream.value(const []);
+
+  @override
+  Future<List<Product>> listProducts({
+    String query = '',
+    int limit = 50,
+    int offset = 0,
+  }) async => const [];
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _PermissionsSessionController extends SessionController {
+  _PermissionsSessionController({required this.session});
+
+  SessionState session;
+  int bootstrapCallCount = 0;
+  SessionState? nextBootstrapSession;
+
+  @override
+  SessionState build() => session;
+
+  @override
+  Future<void> bootstrap() async {
+    bootstrapCallCount++;
+    if (nextBootstrapSession != null) {
+      state = nextBootstrapSession!;
+    }
+  }
+
+  void updateSession(SessionState newSession) {
+    state = newSession;
+  }
+}
+
+void main() {
+  late _PermissionsBillingRepo billingRepo;
+  late _PermissionsProfileRepo profileRepo;
+  late _PermissionsCustomerRepo customerRepo;
+  late _PermissionsProductRepo productRepo;
+
+  final user = UserProfile(
+    id: 'u-1',
+    firebaseUid: 'fb-1',
+    phoneNumber: '+919876543210',
+    displayName: 'Test User',
+    isActive: true,
+    createdAt: DateTime.utc(2026, 1, 1),
+    updatedAt: DateTime.utc(2026, 1, 1),
+  );
+
+  setUp(() {
+    billingRepo = _PermissionsBillingRepo();
+    profileRepo = _PermissionsProfileRepo();
+    customerRepo = _PermissionsCustomerRepo();
+    productRepo = _PermissionsProductRepo();
+  });
+
+  Bill makeBill({int totalPaise = 1000}) {
+    return Bill(
+      id: 'b-1',
+      number: 1,
+      status: BillStatus.draft,
+      version: 1,
+      lines: [
+        BillLine(
+          id: 'l-1',
+          billId: 'b-1',
+          productId: 'p-1',
+          productName: 'Soap',
+          sellingOptionId: 'opt-1',
+          sellingOptionLabel: 'piece',
+          baseUnitsPerInputUnit: 1,
+          baseQuantity: 1,
+          unitPricePaise: totalPaise,
+          pricedBaseQuantity: 1,
+          lineTotalPaise: totalPaise,
+          createdAt: DateTime.utc(2026, 10, 1),
+        ),
+      ],
+      createdAt: DateTime.utc(2026, 10, 1),
+      updatedAt: DateTime.utc(2026, 10, 1),
+    );
+  }
+
+  Widget buildApp({
+    required _PermissionsSessionController sessionController,
+    Widget? home,
+  }) {
+    return ProviderScope(
+      overrides: [
+        billingRepositoryProvider.overrideWithValue(billingRepo),
+        paymentProfileRepositoryProvider.overrideWithValue(profileRepo),
+        customerRepositoryProvider.overrideWithValue(customerRepo),
+        productRepositoryProvider.overrideWithValue(productRepo),
+        sessionControllerProvider.overrideWith(() => sessionController),
+        billingScannerBuilderProvider.overrideWithValue(
+          (_) => const SizedBox.shrink(),
+        ),
+      ],
+      child: home ?? const UnknownApp(),
+    );
+  }
+
+  group('Owner Permissions Matrix', () {
+    testWidgets(
+      'Owner has complete and cancel buttons enabled and can configure store UPI',
+      (tester) async {
+        final bill = makeBill();
+        billingRepo.drafts = [bill];
+
+        final ownerStore = StoreMembershipSummary(
+          storeId: 's-owner',
+          storeName: 'Owner Store',
+          isOwner: true,
+          roles: const {'owner'},
+          permissions: const {
+            'store.read',
+            'catalog.read',
+            'catalog.write',
+            'inventory.read',
+            'billing.read',
+            'billing.create',
+            'billing.update',
+            'billing.complete',
+            'billing.cancel',
+            'store.users.manage',
+          },
+          membershipStatus: 'active',
+          membershipVersion: 1,
+          createdAt: DateTime.utc(2026, 1, 1),
+        );
+
+        final sessionController = _PermissionsSessionController(
+          session: SessionReady(
+            user: user,
+            selectedStore: ownerStore,
+            allStores: [ownerStore],
+          ),
+        );
+
+        await tester.pumpWidget(
+          buildApp(
+            sessionController: sessionController,
+            home: const MaterialApp(home: Scaffold(body: BillingPage())),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // Complete bill button is visible and enabled
+        final payButtonFinder = find.byKey(completeBillButtonKey);
+        expect(payButtonFinder, findsOneWidget);
+        expect(
+          tester.widget<FilledButton>(payButtonFinder).onPressed,
+          isNotNull,
+        );
+
+        // Cancel bill menu item is present in overflow menu for owner
+        final overflowMenu = find.byKey(billingOverflowMenuKey);
+        expect(overflowMenu, findsOneWidget);
+        await tester.tap(overflowMenu);
+        await tester.pumpAndSettle();
+
+        expect(find.text('Cancel Bill'), findsOneWidget);
+        await tester.tap(find.text('Cancel Bill'));
+        await tester.pumpAndSettle();
+
+        expect(find.byKey(cancelBillButtonKey), findsOneWidget);
+        // Dismiss dialog via 'Keep Bill'
+        await tester.tap(find.text('Keep Bill'));
+        await tester.pumpAndSettle();
+
+        // Open checkout
+        await tester.tap(payButtonFinder);
+        await tester.pumpAndSettle();
+
+        // Owner sees UPI setup button since profile is not configured
+        expect(find.byKey(setupUpiKey), findsOneWidget);
+        expect(find.text('Set up'), findsOneWidget);
+      },
+    );
+  });
+
+  group('Cashier Permissions Matrix', () {
+    testWidgets(
+      'Cashier can complete bill, cannot cancel bill, and cannot setup UPI (owner prompt shown)',
+      (tester) async {
+        final bill = makeBill();
+        billingRepo.drafts = [bill];
+
+        final cashierStore = StoreMembershipSummary(
+          storeId: 's-cashier',
+          storeName: 'Cashier Store',
+          isOwner: false,
+          roles: const {'cashier'},
+          permissions: const {
+            'store.read',
+            'catalog.read',
+            'inventory.read',
+            'billing.read',
+            'billing.create',
+            'billing.update',
+            'billing.complete',
+          },
+          membershipStatus: 'active',
+          membershipVersion: 1,
+          createdAt: DateTime.utc(2026, 1, 1),
+        );
+
+        final sessionController = _PermissionsSessionController(
+          session: SessionReady(
+            user: user,
+            selectedStore: cashierStore,
+            allStores: [cashierStore],
+          ),
+        );
+
+        await tester.pumpWidget(
+          buildApp(
+            sessionController: sessionController,
+            home: const MaterialApp(home: Scaffold(body: BillingPage())),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // New bill, Search item, and Line editing are enabled for cashier
+        final newBillButton = tester.widget<IconButton>(
+          find.byKey(createDraftButtonKey),
+        );
+        expect(newBillButton.onPressed, isNotNull);
+
+        final searchButton = tester.widget<OutlinedButton>(
+          find.byKey(searchBillingProductKey),
+        );
+        expect(searchButton.onPressed, isNotNull);
+
+        final incBtn = tester.widget<IconButton>(
+          find.byKey(const ValueKey('increment-line-l-1')),
+        );
+        expect(incBtn.onPressed, isNotNull);
+
+        // Complete is enabled
+        final payButtonFinder = find.byKey(completeBillButtonKey);
+        expect(payButtonFinder, findsOneWidget);
+        expect(
+          tester.widget<FilledButton>(payButtonFinder).onPressed,
+          isNotNull,
+        );
+
+        // Rename is present (billing.update), Cancel bill is NOT present (missing billing.cancel)
+        final overflowMenu = find.byKey(billingOverflowMenuKey);
+        expect(overflowMenu, findsOneWidget);
+        await tester.tap(overflowMenu);
+        await tester.pumpAndSettle();
+
+        expect(find.text('Rename Bill'), findsOneWidget);
+        expect(find.text('Cancel Bill'), findsNothing);
+        await tester.tapAt(const Offset(10, 10));
+        await tester.pumpAndSettle();
+
+        // Open checkout
+        await tester.tap(payButtonFinder);
+        await tester.pumpAndSettle();
+
+        // Unconfigured UPI for cashier shows "Ask owner to set up" without setup button
+        expect(find.byKey(setupUpiKey), findsNothing);
+        expect(find.text('Ask owner to set up'), findsOneWidget);
+      },
+    );
+  });
+
+  group('Read-Only Billing Permissions Matrix', () {
+    testWidgets(
+      'Read-only staff has all mutation and checkout controls disabled',
+      (tester) async {
+        final bill = makeBill();
+        billingRepo.drafts = [bill];
+
+        final readOnlyStore = StoreMembershipSummary(
+          storeId: 's-ro',
+          storeName: 'Read Only Store',
+          isOwner: false,
+          roles: const {'auditor'},
+          permissions: const {'store.read', 'catalog.read', 'billing.read'},
+          membershipStatus: 'active',
+          membershipVersion: 1,
+          createdAt: DateTime.utc(2026, 1, 1),
+        );
+
+        final sessionController = _PermissionsSessionController(
+          session: SessionReady(
+            user: user,
+            selectedStore: readOnlyStore,
+            allStores: [readOnlyStore],
+          ),
+        );
+
+        await tester.pumpWidget(
+          buildApp(
+            sessionController: sessionController,
+            home: const MaterialApp(home: Scaffold(body: BillingPage())),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // 1. Pay button is disabled (lacks billing.complete)
+        final payButton = tester.widget<FilledButton>(
+          find.byKey(completeBillButtonKey),
+        );
+        expect(payButton.onPressed, isNull);
+
+        // 2. Search item is disabled (lacks billing.update)
+        final searchButton = tester.widget<OutlinedButton>(
+          find.byKey(searchBillingProductKey),
+        );
+        expect(searchButton.onPressed, isNull);
+
+        // 3. New bill button in recent bar is disabled (lacks billing.create)
+        final newBillButton = tester.widget<IconButton>(
+          find.byKey(createDraftButtonKey),
+        );
+        expect(newBillButton.onPressed, isNull);
+
+        // 4. Line mutation controls in BillCart are disabled
+        final incBtn = tester.widget<IconButton>(
+          find.byKey(const ValueKey('increment-line-l-1')),
+        );
+        expect(incBtn.onPressed, isNull);
+
+        final decBtn = tester.widget<IconButton>(
+          find.byKey(const ValueKey('decrement-line-l-1')),
+        );
+        expect(decBtn.onPressed, isNull);
+
+        final remBtn = tester.widget<IconButton>(
+          find.byKey(const ValueKey('remove-line-l-1')),
+        );
+        expect(remBtn.onPressed, isNull);
+
+        final editQty = tester.widget<InkWell>(
+          find.byKey(const ValueKey('edit-quantity-line-l-1')),
+        );
+        expect(editQty.onTap, isNull);
+
+        // 5. AllBillsSheet does not show Create New Bill
+        await tester.tap(find.byKey(allBillsButtonKey));
+        await tester.pumpAndSettle();
+        expect(find.text('Create New Bill'), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'Empty state start bill button is disabled without billing.create',
+      (tester) async {
+        billingRepo.drafts = [];
+
+        final readOnlyStore = StoreMembershipSummary(
+          storeId: 's-ro',
+          storeName: 'Read Only Store',
+          isOwner: false,
+          roles: const {'auditor'},
+          permissions: const {'store.read', 'catalog.read', 'billing.read'},
+          membershipStatus: 'active',
+          membershipVersion: 1,
+          createdAt: DateTime.utc(2026, 1, 1),
+        );
+
+        final sessionController = _PermissionsSessionController(
+          session: SessionReady(
+            user: user,
+            selectedStore: readOnlyStore,
+            allStores: [readOnlyStore],
+          ),
+        );
+
+        await tester.pumpWidget(
+          buildApp(
+            sessionController: sessionController,
+            home: const MaterialApp(home: Scaffold(body: BillingPage())),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final startBillButton = tester.widget<FilledButton>(
+          find.byKey(createDraftButtonKey),
+        );
+        expect(startBillButton.onPressed, isNull);
+      },
+    );
+  });
+
+  group('Role Matrix: Inventory-Only User', () {
+    testWidgets('Inventory-only user cannot enter Billing workspace', (
+      tester,
+    ) async {
+      final inventoryStore = StoreMembershipSummary(
+        storeId: 's-inv',
+        storeName: 'Inventory Store',
+        isOwner: false,
+        roles: const {'stock_keeper'},
+        permissions: const {'store.read', 'catalog.read', 'inventory.read'},
+        membershipStatus: 'active',
+        membershipVersion: 1,
+        createdAt: DateTime.utc(2026, 1, 1),
+      );
+
+      final sessionController = _PermissionsSessionController(
+        session: SessionReady(
+          user: user,
+          selectedStore: inventoryStore,
+          allStores: [inventoryStore],
+        ),
+      );
+
+      await tester.pumpWidget(buildApp(sessionController: sessionController));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Inventory'), findsWidgets);
+      expect(find.text('Billing'), findsNothing);
+      expect(find.byType(BillingPage), findsNothing);
+    });
+  });
+
+  group('Role Matrix: Combined Inventory + Cashier User', () {
+    testWidgets(
+      'Combined user has both destinations and can access Billing with full mutations',
+      (tester) async {
+        final bill = makeBill();
+        billingRepo.drafts = [bill];
+
+        final combinedStore = StoreMembershipSummary(
+          storeId: 's-comb',
+          storeName: 'Combined Store',
+          isOwner: false,
+          roles: const {'inventory', 'cashier'},
+          permissions: const {
+            'store.read',
+            'catalog.read',
+            'inventory.read',
+            'billing.read',
+            'billing.create',
+            'billing.update',
+            'billing.complete',
+          },
+          membershipStatus: 'active',
+          membershipVersion: 1,
+          createdAt: DateTime.utc(2026, 1, 1),
+        );
+
+        final sessionController = _PermissionsSessionController(
+          session: SessionReady(
+            user: user,
+            selectedStore: combinedStore,
+            allStores: [combinedStore],
+          ),
+        );
+
+        await tester.pumpWidget(buildApp(sessionController: sessionController));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Inventory'), findsWidgets);
+        expect(find.text('Billing'), findsOneWidget);
+
+        // Switch to Billing
+        await tester.tap(find.text('Billing'));
+        await tester.pumpAndSettle();
+
+        expect(find.byType(BillingPage), findsOneWidget);
+
+        // Pay button and search button are enabled
+        final payButton = tester.widget<FilledButton>(
+          find.byKey(completeBillButtonKey),
+        );
+        expect(payButton.onPressed, isNotNull);
+
+        final searchButton = tester.widget<OutlinedButton>(
+          find.byKey(searchBillingProductKey),
+        );
+        expect(searchButton.onPressed, isNotNull);
+
+        // Stepper buttons are enabled
+        final incBtn = tester.widget<IconButton>(
+          find.byKey(const ValueKey('increment-line-l-1')),
+        );
+        expect(incBtn.onPressed, isNotNull);
+      },
+    );
+  });
+
+  group('Role Matrix: catalog.write on Unknown Barcode', () {
+    testWidgets(
+      'catalog.write controls Create and Assign actions on UnknownBarcodeSheet',
+      (tester) async {
+        // 1. With catalog.write
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: UnknownBarcodeSheet(
+                barcode: '112233',
+                hasCatalogWrite: true,
+                onCreateProduct: () {},
+                onAssignBarcode: () {},
+                onSearchItem: () {},
+                onScanAgain: () {},
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.byKey(unknownBarcodeCreateKey), findsOneWidget);
+        expect(find.byKey(unknownBarcodeAssignKey), findsOneWidget);
+        expect(find.byKey(unknownBarcodeAskOwnerKey), findsNothing);
+
+        // 2. Without catalog.write
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: UnknownBarcodeSheet(
+                barcode: '112233',
+                hasCatalogWrite: false,
+                onCreateProduct: () {},
+                onAssignBarcode: () {},
+                onSearchItem: () {},
+                onScanAgain: () {},
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.byKey(unknownBarcodeCreateKey), findsNothing);
+        expect(find.byKey(unknownBarcodeAssignKey), findsNothing);
+        expect(find.byKey(unknownBarcodeAskOwnerKey), findsOneWidget);
+      },
+    );
+  });
+
+  group('Role Matrix: billing.cancel Independent Control', () {
+    testWidgets(
+      'billing.cancel independently controls overflow Cancel Bill option',
+      (tester) async {
+        final bill = makeBill();
+        billingRepo.drafts = [bill];
+
+        // Store with billing.create, billing.update, and billing.complete, but NOT billing.cancel
+        final noCancelStore = StoreMembershipSummary(
+          storeId: 's-no-cancel',
+          storeName: 'No Cancel Store',
+          isOwner: false,
+          roles: const {'cashier'},
+          permissions: const {
+            'store.read',
+            'billing.read',
+            'billing.create',
+            'billing.update',
+            'billing.complete',
+          },
+          membershipStatus: 'active',
+          membershipVersion: 1,
+          createdAt: DateTime.utc(2026, 1, 1),
+        );
+
+        final sessionController = _PermissionsSessionController(
+          session: SessionReady(
+            user: user,
+            selectedStore: noCancelStore,
+            allStores: [noCancelStore],
+          ),
+        );
+
+        await tester.pumpWidget(
+          buildApp(
+            sessionController: sessionController,
+            home: const MaterialApp(home: Scaffold(body: BillingPage())),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byKey(billingOverflowMenuKey));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Rename Bill'), findsOneWidget);
+        expect(find.text('Cancel Bill'), findsNothing);
+
+        // Dismiss menu
+        await tester.tapAt(const Offset(10, 10));
+        await tester.pumpAndSettle();
+
+        // Now grant billing.cancel
+        final withCancelStore = StoreMembershipSummary(
+          storeId: 's-cancel',
+          storeName: 'Cancel Store',
+          isOwner: false,
+          roles: const {'cashier'},
+          permissions: const {
+            'store.read',
+            'billing.read',
+            'billing.create',
+            'billing.update',
+            'billing.complete',
+            'billing.cancel',
+          },
+          membershipStatus: 'active',
+          membershipVersion: 1,
+          createdAt: DateTime.utc(2026, 1, 1),
+        );
+
+        sessionController.updateSession(
+          SessionReady(
+            user: user,
+            selectedStore: withCancelStore,
+            allStores: [withCancelStore],
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byKey(billingOverflowMenuKey));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Cancel Bill'), findsOneWidget);
+      },
+    );
+  });
+
+  group('Backend 403 Permission Denial Re-Bootstrap & Workspace Removal', () {
+    testWidgets('backend permission_denied error triggers session bootstrap', (
+      tester,
+    ) async {
+      final sessionReady = SessionReady(
+        user: user,
+        selectedStore: StoreMembershipSummary(
+          storeId: 's-test',
+          storeName: 'Test Store',
+          isOwner: false,
+          roles: const {'cashier'},
+          permissions: const {'billing.read'},
+          membershipStatus: 'active',
+          membershipVersion: 1,
+          createdAt: DateTime.utc(2026, 1, 1),
+        ),
+        allStores: const [],
+      );
+
+      final sessionController = _PermissionsSessionController(
+        session: sessionReady,
+      );
+
+      final client = ApiClient(
+        config: const AppConfig(apiBaseUrl: 'http://localhost:8080'),
+        tokenProvider: ({bool forceRefresh = false}) async => 'test-token',
+        httpClient: MockClient((req) async {
+          return http.Response(
+            jsonEncode({
+              'code': 'permission_denied',
+              'message': 'Permission denied by server',
+            }),
+            403,
+          );
+        }),
+        storeIdProvider: () => 's-test',
+        onPermissionDenied: () {
+          sessionController.bootstrap();
+        },
+      );
+
+      expect(sessionController.bootstrapCallCount, 0);
+
+      // Attempting an API request that returns 403
+      try {
+        await client.get('/api/v1/bills');
+      } catch (_) {}
+
+      // onPermissionDenied callback triggered bootstrap
+      expect(sessionController.bootstrapCallCount, 1);
+    });
+
+    testWidgets(
+      'Integrated: 403 triggers bootstrap which removes billing permission and exits Billing to Inventory',
+      (tester) async {
+        final storeWithBilling = StoreMembershipSummary(
+          storeId: 's-dynamic',
+          storeName: 'Dynamic Store',
+          isOwner: false,
+          roles: const {'staff'},
+          permissions: const {'inventory.read', 'billing.read'},
+          membershipStatus: 'active',
+          membershipVersion: 1,
+          createdAt: DateTime.utc(2026, 1, 1),
+        );
+
+        final storeWithoutBilling = StoreMembershipSummary(
+          storeId: 's-dynamic',
+          storeName: 'Dynamic Store',
+          isOwner: false,
+          roles: const {'staff'},
+          permissions: const {'inventory.read'},
+          membershipStatus: 'active',
+          membershipVersion: 2,
+          createdAt: DateTime.utc(2026, 1, 1),
+        );
+
+        final sessionController = _PermissionsSessionController(
+          session: SessionReady(
+            user: user,
+            selectedStore: storeWithBilling,
+            allStores: [storeWithBilling],
+          ),
+        );
+
+        await tester.pumpWidget(buildApp(sessionController: sessionController));
+        await tester.pumpAndSettle();
+
+        // 1. Initially both Inventory and Billing exist
+        expect(find.text('Inventory'), findsWidgets);
+        expect(find.text('Billing'), findsOneWidget);
+
+        // 2. Navigate to Billing
+        await tester.tap(find.text('Billing'));
+        await tester.pumpAndSettle();
+        expect(find.byType(BillingPage), findsOneWidget);
+
+        // 3. Configure next bootstrap session to have revoked billing permission
+        sessionController.nextBootstrapSession = SessionReady(
+          user: user,
+          selectedStore: storeWithoutBilling,
+          allStores: [storeWithoutBilling],
+        );
+
+        // 4. Trigger bootstrap (e.g. simulated from 403 ApiClient callback)
+        await sessionController.bootstrap();
+        await tester.pumpAndSettle();
+
+        // 5. Billing workspace is automatically unmounted and view falls back to Inventory
+        expect(find.byType(BillingPage), findsNothing);
+        expect(find.byType(InventoryPage), findsOneWidget);
+        expect(find.text('Billing'), findsNothing);
+      },
+    );
+  });
+}

@@ -1,0 +1,859 @@
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:unknown/core/errors/app_exception.dart';
+import 'package:unknown/core/models/quantity.dart';
+import 'package:unknown/core/providers/repository_providers.dart';
+import 'package:unknown/core/storage/product_image_store.dart';
+import 'package:unknown/features/auth/application/session_controller.dart';
+import 'package:unknown/features/auth/domain/auth_models.dart';
+import 'package:unknown/features/inventory/data/product_repository.dart';
+import 'package:unknown/features/inventory/domain/product.dart';
+import 'package:unknown/features/inventory/presentation/inventory_page.dart';
+import 'package:unknown/features/inventory/presentation/product_form_page.dart';
+import 'package:unknown/features/inventory/presentation/stock_entry_sheet.dart';
+
+void main() {
+  testWidgets('fails closed when store/session info is absent', (tester) async {
+    final repository = FakeProductRepository([
+      product(name: 'Rice', barcode: '111', stock: 10),
+    ]);
+    await tester.pumpInventory(
+      repository,
+      sessionState: const SessionInitializing(),
+    );
+
+    // Add product button is not shown
+    expect(find.byKey(addProductButtonKey), findsNothing);
+
+    // Stock adjustment button is not shown
+    expect(find.byKey(const ValueKey('add-stock-rice-id')), findsNothing);
+
+    // Product tile tap does not navigate to product form
+    await tester.tap(find.text('Rice'));
+    await tester.pumpAndSettle();
+    expect(find.byType(ProductFormPage), findsNothing);
+  });
+
+  testWidgets('shows empty state and filters products by search text', (
+    tester,
+  ) async {
+    final repository = FakeProductRepository([
+      product(name: 'Rice', barcode: '111'),
+      product(name: 'Bath Soap', barcode: '222'),
+    ]);
+    await tester.pumpInventory(repository);
+
+    expect(find.text('Rice'), findsOneWidget);
+    expect(find.text('Bath Soap'), findsOneWidget);
+
+    await tester.enterText(find.byKey(inventorySearchKey), 'rice');
+    await tester.pumpAndSettle();
+
+    expect(find.text('Rice'), findsOneWidget);
+    expect(find.text('Bath Soap'), findsNothing);
+  });
+
+  testWidgets('shows a useful empty inventory state', (tester) async {
+    await tester.pumpInventory(FakeProductRepository());
+
+    expect(find.text('No products yet'), findsOneWidget);
+    expect(find.text('Add your first product'), findsOneWidget);
+  });
+
+  testWidgets('creates a whole-item product', (tester) async {
+    final repository = FakeProductRepository();
+    await tester.pumpForm(repository);
+
+    await tester.enterText(find.byKey(productNameKey), 'Soap');
+    await tester.enterText(find.byKey(productBarcodeKey), '8901');
+    await tester.enterText(find.byKey(productCostPriceKey), '8.00');
+    await tester.enterText(find.byKey(productSellingPriceKey), '10.00');
+    await tester.enterText(find.byKey(productOpeningStockKey), '12');
+    await tester.tapSaveProduct();
+    await tester.pumpAndSettle();
+
+    final draft = repository.createdDrafts.single;
+    expect(draft.name, 'Soap');
+    expect(draft.barcode, '8901');
+    expect(draft.baseUnit, BaseUnit.piece);
+    expect(draft.costPricePaise, 800);
+    expect(draft.defaultSellingPricePaise, 1000);
+    expect(draft.openingStockBaseQuantity, 12);
+    expect(draft.sellingOptions.single.baseUnitsPerInputUnit, 1);
+  });
+
+  testWidgets('configures rice for loose kilogram sales in gram stock', (
+    tester,
+  ) async {
+    final repository = FakeProductRepository();
+    await tester.pumpForm(repository);
+
+    await tester.enterText(find.byKey(productNameKey), 'Rice');
+    await tester.ensureVisible(find.text('By weight'));
+    await tester.tap(find.text('By weight'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(productCostPriceKey), '40.00');
+    await tester.enterText(find.byKey(productSellingPriceKey), '53.00');
+    await tester.enterText(find.byKey(productOpeningStockKey), '25');
+    await tester.tapSaveProduct();
+    await tester.pumpAndSettle();
+
+    final draft = repository.createdDrafts.single;
+    expect(draft.baseUnit, BaseUnit.gram);
+    expect(draft.sellingOptions.single.label, 'kg');
+    expect(draft.sellingOptions.single.baseUnitsPerInputUnit, 1000);
+    expect(draft.sellingOptions.single.pricePaise, 5300);
+    expect(draft.sellingOptions.single.pricedBaseQuantity, 1000);
+  });
+
+  testWidgets('persists a selected photo for a no-barcode product', (
+    tester,
+  ) async {
+    final repository = FakeProductRepository();
+    final imageStore = FakeProductImageStore('/stable/products/photo.jpg');
+    await tester.pumpForm(
+      repository,
+      imageStore: imageStore,
+      pickPhoto: () async => '/temporary/camera.jpg',
+    );
+
+    await tester.enterText(find.byKey(productNameKey), 'Loose sweets');
+    await tester.ensureVisible(find.byKey(pickProductPhotoKey));
+    await tester.tap(find.byKey(pickProductPhotoKey));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(productCostPriceKey), '1');
+    await tester.enterText(find.byKey(productSellingPriceKey), '2');
+    await tester.tapSaveProduct();
+    await tester.pumpAndSettle();
+
+    expect(imageStore.sources, ['/temporary/camera.jpg']);
+    expect(repository.createdDrafts.single.barcode, isNull);
+    expect(
+      repository.createdDrafts.single.imagePath,
+      '/stable/products/photo.jpg',
+    );
+  });
+
+  testWidgets('adds stock to an existing product', (tester) async {
+    final existing = product(name: 'Soap', barcode: '222', stock: 4);
+    final repository = FakeProductRepository([existing]);
+    await tester.pumpInventory(repository);
+
+    await tester.tap(find.byKey(ValueKey('add-stock-${existing.id}')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(stockDeltaKey), '6');
+    await tester.tap(find.byKey(submitStockAdjustmentKey));
+    await tester.pumpAndSettle();
+
+    expect(repository.adjustments.single.productId, existing.id);
+    expect(repository.adjustments.single.deltaBaseQuantity, 6);
+    expect(repository.adjustments.single.type, StockTransactionType.addition);
+  });
+
+  testWidgets('edits product details without changing stock or identity', (
+    tester,
+  ) async {
+    final existing = product(name: 'Soap', barcode: '222', stock: 4);
+    final repository = FakeProductRepository([existing]);
+    await tester.pumpInventory(repository);
+
+    await tester.tap(find.text('Soap'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Edit product'), findsOneWidget);
+    expect(
+      tester.widget<TextFormField>(find.byKey(productNameKey)).controller!.text,
+      'Soap',
+    );
+    await tester.enterText(find.byKey(productNameKey), 'Updated Soap');
+    await tester.enterText(find.byKey(productSellingPriceKey), '12');
+    await tester.tapSaveProduct();
+    await tester.pumpAndSettle();
+
+    final updated = repository.updatedProducts.single;
+    expect(updated.id, existing.id);
+    expect(updated.name, 'Updated Soap');
+    expect(updated.defaultSellingPricePaise, 1200);
+    expect(updated.stockBaseQuantity, 4);
+  });
+
+  testWidgets('tapping product tile opens ProductFormPage for editing', (
+    tester,
+  ) async {
+    final existing = product(name: 'Soap', barcode: '222', stock: 4);
+    final repository = FakeProductRepository([existing]);
+    await tester.pumpInventory(repository);
+
+    await tester.tap(find.text('Soap'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Edit product'), findsOneWidget);
+    expect(
+      tester.widget<TextFormField>(find.byKey(productNameKey)).controller!.text,
+      'Soap',
+    );
+  });
+
+  testWidgets(
+    'delete button in ProductFormPage AppBar displays confirmation dialog and deletes product',
+    (tester) async {
+      final existing = product(name: 'Soap', barcode: '222', stock: 4);
+      final repository = FakeProductRepository([existing]);
+      await tester.pumpInventory(repository);
+
+      await tester.tap(find.text('Soap'));
+      await tester.pumpAndSettle();
+
+      // Verify AppBar delete button exists, and bottom delete button does NOT exist
+      expect(
+        find.byKey(const ValueKey('delete-product-button')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey('delete-product-form-button')),
+        findsNothing,
+      );
+
+      await tester.tap(find.byKey(const ValueKey('delete-product-button')));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.text('Delete product'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.textContaining('Are you sure you want to delete "Soap"?'),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.text('Delete'));
+      await tester.pumpAndSettle();
+
+      expect(repository.products, isEmpty);
+    },
+  );
+
+  testWidgets('reports photo picker failures without losing form values', (
+    tester,
+  ) async {
+    final repository = FakeProductRepository();
+    await tester.pumpForm(
+      repository,
+      pickPhoto: () => throw StateError('camera unavailable'),
+    );
+    await tester.enterText(find.byKey(productNameKey), 'Soap');
+
+    await tester.tap(find.byKey(pickProductPhotoKey));
+    await tester.pump();
+
+    expect(find.textContaining('Could not select photo'), findsOneWidget);
+    expect(
+      tester.widget<TextFormField>(find.byKey(productNameKey)).controller!.text,
+      'Soap',
+    );
+  });
+
+  testWidgets('routes an existing scanned barcode to stock entry', (
+    tester,
+  ) async {
+    final repository = FakeProductRepository([
+      product(name: 'Soap', barcode: '222', stock: 4),
+    ]);
+    await tester.pumpInventory(
+      repository,
+      scannerBuilder: (onDetected) => FilledButton(
+        key: const ValueKey('emit-scan'),
+        onPressed: () => onDetected('222'),
+        child: const Text('Emit scan'),
+      ),
+    );
+
+    await tester.tap(find.byKey(inventoryScanButtonKey));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('emit-scan')));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(stockDeltaKey), findsOneWidget);
+    expect(find.textContaining('Adjust Soap stock'), findsOneWidget);
+  });
+
+  testWidgets('prefills product entry for an unknown scanned barcode', (
+    tester,
+  ) async {
+    final repository = FakeProductRepository();
+    await tester.pumpInventory(
+      repository,
+      scannerBuilder: (onDetected) => FilledButton(
+        key: const ValueKey('emit-scan'),
+        onPressed: () => onDetected('999'),
+        child: const Text('Emit scan'),
+      ),
+    );
+
+    await tester.tap(find.byKey(inventoryScanButtonKey));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('emit-scan')));
+    await tester.pumpAndSettle();
+
+    final barcodeField = tester.widget<TextFormField>(
+      find.byKey(productBarcodeKey),
+    );
+    expect(barcodeField.controller!.text, '999');
+  });
+
+  testWidgets('ignores a repeated scan while routing the first result', (
+    tester,
+  ) async {
+    final repository = FakeProductRepository([
+      product(name: 'Soap', barcode: '222', stock: 4),
+    ]);
+    await tester.pumpInventory(
+      repository,
+      scannerBuilder: (onDetected) => FilledButton(
+        key: const ValueKey('emit-scan-twice'),
+        onPressed: () {
+          onDetected('222');
+          onDetected('222');
+        },
+        child: const Text('Emit twice'),
+      ),
+    );
+
+    await tester.tap(find.byKey(inventoryScanButtonKey));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('emit-scan-twice')));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(stockDeltaKey), findsOneWidget);
+  });
+
+  testWidgets('validates required name and non-negative prices', (
+    tester,
+  ) async {
+    final repository = FakeProductRepository();
+    await tester.pumpForm(repository);
+
+    await tester.enterText(find.byKey(productCostPriceKey), '0');
+    await tester.enterText(find.byKey(productSellingPriceKey), '-1');
+    await tester.tapSaveProduct();
+    await tester.pump();
+    await tester.scrollUntilVisible(
+      find.byKey(productNameKey),
+      -300,
+      scrollable: find.byType(Scrollable).first,
+    );
+
+    expect(find.text('Name is required'), findsOneWidget);
+    expect(find.text('Enter a non-negative amount'), findsOneWidget);
+    expect(repository.createdDrafts, isEmpty);
+  });
+
+  testWidgets('retains entered values after repository failure', (
+    tester,
+  ) async {
+    final repository = FakeProductRepository()
+      ..createError = const ValidationException('Barcode is already in use');
+    await tester.pumpForm(repository);
+
+    await tester.enterText(find.byKey(productNameKey), 'Soap');
+    await tester.enterText(find.byKey(productBarcodeKey), 'duplicate');
+    await tester.enterText(find.byKey(productCostPriceKey), '8');
+    await tester.enterText(find.byKey(productSellingPriceKey), '10');
+    await tester.tapSaveProduct();
+    await tester.pumpAndSettle();
+
+    expect(find.text('Barcode is already in use'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.byKey(productNameKey),
+      -300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(
+      tester.widget<TextFormField>(find.byKey(productNameKey)).controller!.text,
+      'Soap',
+    );
+    expect(
+      tester
+          .widget<TextFormField>(find.byKey(productBarcodeKey))
+          .controller!
+          .text,
+      'duplicate',
+    );
+  });
+
+  testWidgets(
+    'retains idempotency key on network failure and generates new key on payload edit',
+    (tester) async {
+      final repository = FakeProductRepository()
+        ..createError = const NetworkUnavailableException('Connection dropped');
+      await tester.pumpForm(repository);
+
+      await tester.enterText(find.byKey(productNameKey), 'Rice');
+      await tester.enterText(find.byKey(productCostPriceKey), '40.00');
+      await tester.enterText(find.byKey(productSellingPriceKey), '50.00');
+      await tester.tapSaveProduct();
+      await tester.pumpAndSettle();
+
+      expect(repository.createKeys, hasLength(1));
+      final firstKey = repository.createKeys.single;
+      expect(firstKey, isNotNull);
+      expect(find.textContaining('Connection dropped'), findsOneWidget);
+
+      // Retry without editing any field: same idempotency key must be reused
+      await tester.tapSaveProduct();
+      await tester.pumpAndSettle();
+
+      expect(repository.createKeys, hasLength(2));
+      expect(repository.createKeys[1], equals(firstKey));
+
+      // Now alter the name: payload has changed, a new idempotency key must be generated
+      await tester.scrollUntilVisible(
+        find.byKey(productNameKey),
+        -300,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.enterText(find.byKey(productNameKey), 'Premium Rice');
+      await tester.tapSaveProduct();
+      await tester.pumpAndSettle();
+
+      expect(repository.createKeys, hasLength(3));
+      final thirdKey = repository.createKeys[2];
+      expect(thirdKey, isNotNull);
+      expect(thirdKey, isNot(equals(firstKey)));
+    },
+  );
+
+  testWidgets(
+    'retains idempotency key across equivalent numeric formatting and renews on price change',
+    (tester) async {
+      final repository = FakeProductRepository()
+        ..createError = const NetworkUnavailableException('Connection dropped');
+      await tester.pumpForm(repository);
+
+      Future<void> submit({
+        required String costPrice,
+        required String sellingPrice,
+        required String openingStock,
+      }) async {
+        await tester.scrollUntilVisible(
+          find.byKey(productNameKey),
+          -300,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.enterText(find.byKey(productNameKey), 'Rice');
+        await tester.enterText(find.byKey(productCostPriceKey), costPrice);
+        await tester.enterText(
+          find.byKey(productSellingPriceKey),
+          sellingPrice,
+        );
+        await tester.enterText(
+          find.byKey(productOpeningStockKey),
+          openingStock,
+        );
+        await tester.tapSaveProduct();
+        await tester.pumpAndSettle();
+      }
+
+      // Same serialized paise/base quantities: retain the key.
+      await submit(costPrice: '40', sellingPrice: '50', openingStock: '01');
+      await submit(
+        costPrice: '40.00',
+        sellingPrice: '50.00',
+        openingStock: '1',
+      );
+      expect(repository.createKeys[1], repository.createKeys[0]);
+
+      // Different serialized price: generate a new key.
+      await submit(
+        costPrice: '40.00',
+        sellingPrice: '51.00',
+        openingStock: '1',
+      );
+      expect(repository.createKeys[2], isNot(repository.createKeys[0]));
+    },
+  );
+
+  testWidgets(
+    'refreshes inventory display automatically after mutation without pull-to-refresh',
+    (tester) async {
+      final repository = FakeProductRepository([
+        product(name: 'Initial Product'),
+      ]);
+      late WidgetRef capturedRef;
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [productRepositoryProvider.overrideWithValue(repository)],
+          child: Consumer(
+            builder: (context, ref, child) {
+              capturedRef = ref;
+              return const MaterialApp(home: InventoryPage());
+            },
+          ),
+        ),
+      );
+      await tester.pump();
+
+      expect(find.text('Initial Product'), findsOneWidget);
+      expect(find.text('Brand New Item'), findsNothing);
+
+      // Simulate product created via InventoryController or elsewhere
+      repository.products.add(product(name: 'Brand New Item'));
+      capturedRef.invalidate(inventoryProductsProvider);
+      await tester.pumpAndSettle();
+
+      // Verified: _pagedItems synchronized immediately without pull-to-refresh!
+      expect(find.text('Brand New Item'), findsOneWidget);
+      expect(find.text('Initial Product'), findsOneWidget);
+    },
+  );
+
+  testWidgets('paginates products and loads more on button press', (
+    tester,
+  ) async {
+    // 55 products: first page (50 items) leaves 5 items on next page
+    final items = List.generate(
+      55,
+      (i) => product(name: 'Product ${i.toString().padLeft(2, '0')}'),
+    );
+    final repository = FakeProductRepository(items);
+    await tester.pumpInventory(repository);
+
+    expect(find.text('Product 00'), findsOneWidget);
+    expect(find.text('Product 54'), findsNothing);
+
+    // Scroll down: triggers infinite scroll pagination
+    for (var i = 0; i < 25 && find.text('Product 54').evaluate().isEmpty; i++) {
+      await tester.drag(find.byType(ListView), const Offset(0, -300));
+      await tester.pumpAndSettle();
+    }
+
+    // Remaining items are fetched and Product 54 is now visible
+    expect(find.text('Product 54'), findsOneWidget);
+  });
+
+  testWidgets(
+    'displays stock ledger movements, empty state, and handles errors with retry',
+    (tester) async {
+      final p1 = product(name: 'Widget Alpha', stock: 10);
+      final repository = FakeProductRepository([p1]);
+      await tester.pumpInventory(repository);
+
+      // Open ledger: empty state
+      await tester.tap(find.byKey(ValueKey('ledger-${p1.id}')));
+      await tester.pumpAndSettle();
+      expect(find.text('No stock movements recorded yet'), findsOneWidget);
+      expect(find.text('Current stock: 10 piece'), findsOneWidget);
+
+      // Close bottom sheet
+      Navigator.of(tester.element(find.text('No stock movements recorded yet')))
+          .pop();
+      await tester.pumpAndSettle();
+
+      // Configure movements
+      repository.transactionsByProduct[p1.id] = [
+        StockTransaction(
+          id: 'tx-1',
+          productId: p1.id,
+          deltaBaseQuantity: 10,
+          type: StockTransactionType.addition,
+          reason: 'Supplier restock',
+          createdAt: DateTime.utc(2026, 10, 8, 10, 30),
+        ),
+      ];
+
+      await tester.tap(find.byKey(ValueKey('ledger-${p1.id}')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Refresh ledger'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('+10 piece'), findsOneWidget);
+      expect(find.text('addition'), findsOneWidget);
+      expect(find.text('Supplier restock'), findsOneWidget);
+
+      // Test error and retry
+      repository.transactionsError = const UnexpectedServerException(
+        'Ledger sync failed',
+      );
+      await tester.tap(find.byTooltip('Refresh ledger'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Ledger sync failed'), findsOneWidget);
+      expect(find.text('Retry'), findsOneWidget);
+
+      // Clear error and tap retry
+      repository.transactionsError = null;
+      await tester.tap(find.text('Retry'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('+10 piece'), findsOneWidget);
+    },
+  );
+
+  test('copies selected images into an app-owned directory', () async {
+    final root = await Directory.systemTemp.createTemp('product-images-test');
+    addTearDown(() => root.delete(recursive: true));
+    final source = File('${root.path}/temporary.jpg');
+    await source.writeAsBytes([1, 2, 3, 4]);
+    final documents = Directory('${root.path}/documents');
+    final store = ProductImageStore(documentsDirectory: () async => documents);
+
+    final storedPath = await store.persistSelected(source.path);
+
+    expect(storedPath, startsWith('${documents.path}/product_images/'));
+    expect(await File(storedPath).readAsBytes(), [1, 2, 3, 4]);
+    expect(storedPath, isNot(source.path));
+  });
+}
+
+extension on WidgetTester {
+  Future<void> tapSaveProduct() async {
+    await scrollUntilVisible(
+      find.byKey(saveProductKey),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tap(find.byKey(saveProductKey));
+  }
+
+  Future<void> pumpInventory(
+    FakeProductRepository repository, {
+    Widget Function(ValueChanged<String>)? scannerBuilder,
+    SessionState? sessionState,
+  }) async {
+    final effectiveSession =
+        sessionState ??
+        SessionReady(
+          user: UserProfile(
+            id: 'u-owner',
+            firebaseUid: 'fb-owner',
+            phoneNumber: '+919800000000',
+            displayName: 'Owner User',
+            isActive: true,
+            createdAt: DateTime.now(),
+            updatedAt: DateTime.now(),
+          ),
+          selectedStore: StoreMembershipSummary(
+            storeId: 's-test',
+            storeName: 'Test Store',
+            isOwner: true,
+            roles: const {},
+            permissions: const {
+              'store.read',
+              'catalog.read',
+              'catalog.write',
+              'inventory.read',
+              'inventory.adjust',
+              'billing.read',
+              'billing.create',
+              'billing.update',
+              'billing.complete',
+              'billing.cancel',
+              'store.users.manage',
+            },
+            membershipStatus: 'active',
+            membershipVersion: 1,
+            createdAt: DateTime.now(),
+          ),
+          allStores: const [],
+        );
+
+    await pumpWidget(
+      ProviderScope(
+        overrides: [
+          productRepositoryProvider.overrideWithValue(repository),
+          if (scannerBuilder != null)
+            inventoryScannerBuilderProvider.overrideWithValue(scannerBuilder),
+          sessionControllerProvider.overrideWith(
+            () => _TestInventorySessionController(effectiveSession),
+          ),
+        ],
+        child: const MaterialApp(home: InventoryPage()),
+      ),
+    );
+    await pump();
+  }
+
+  Future<void> pumpForm(
+    FakeProductRepository repository, {
+    ProductImageStore? imageStore,
+    Future<String?> Function()? pickPhoto,
+  }) async {
+    await pumpWidget(
+      ProviderScope(
+        overrides: [
+          productRepositoryProvider.overrideWithValue(repository),
+          if (imageStore != null)
+            productImageStoreProvider.overrideWithValue(imageStore),
+          if (pickPhoto != null)
+            productPhotoPickerProvider.overrideWithValue(pickPhoto),
+        ],
+        child: const MaterialApp(home: ProductFormPage()),
+      ),
+    );
+    await pump();
+  }
+}
+
+final class FakeProductImageStore extends ProductImageStore {
+  FakeProductImageStore(this.result);
+
+  final String result;
+  final List<String> sources = [];
+
+  @override
+  Future<String> persistSelected(String sourcePath) async {
+    sources.add(sourcePath);
+    return result;
+  }
+}
+
+final class FakeProductRepository implements ProductRepository {
+  FakeProductRepository([List<Product>? products]) : products = [...?products];
+
+  final List<Product> products;
+  final List<ProductDraft> createdDrafts = [];
+  final List<String?> createKeys = [];
+  final List<StockAdjustment> adjustments = [];
+  final List<Product> updatedProducts = [];
+  final List<String?> updateKeys = [];
+  final Map<String, List<StockTransaction>> transactionsByProduct = {};
+  AppException? createError;
+  AppException? transactionsError;
+
+  @override
+  Future<List<Product>> listProducts({
+    String query = '',
+    int limit = 50,
+    int offset = 0,
+  }) async {
+    final normalized = query.trim().toLowerCase();
+    return products
+        .where((item) => item.name.toLowerCase().contains(normalized))
+        .skip(offset)
+        .take(limit)
+        .toList();
+  }
+
+  @override
+  Stream<List<Product>> watchProducts({String query = ''}) {
+    final normalized = query.trim().toLowerCase();
+    return Stream.value(
+      products
+          .where((item) => item.name.toLowerCase().contains(normalized))
+          .toList(),
+    );
+  }
+
+  @override
+  Future<Product> createProduct(
+    ProductDraft draft, {
+    String? idempotencyKey,
+  }) async {
+    createdDrafts.add(draft);
+    createKeys.add(idempotencyKey);
+    if (createError case final error?) throw error;
+    final created = product(
+      name: draft.name,
+      barcode: draft.barcode,
+      stock: draft.openingStockBaseQuantity,
+      imagePath: draft.imagePath,
+      baseUnit: draft.baseUnit,
+    );
+    products.add(created);
+    return created;
+  }
+
+  @override
+  Future<Product> adjustStock(
+    StockAdjustment adjustment, {
+    String? idempotencyKey,
+  }) async {
+    adjustments.add(adjustment);
+    return products.firstWhere((item) => item.id == adjustment.productId);
+  }
+
+  @override
+  Future<Product?> findByBarcode(String barcode) async {
+    for (final item in products) {
+      if (item.barcode == barcode.trim()) return item;
+    }
+    return null;
+  }
+
+  @override
+  Future<Product?> getById(String id) async {
+    return products.where((item) => item.id == id).firstOrNull;
+  }
+
+  @override
+  Future<List<StockTransaction>> listStockTransactions(String productId) async {
+    if (transactionsError case final error?) throw error;
+    return transactionsByProduct[productId] ?? const [];
+  }
+
+  @override
+  Future<Product> updateProduct(
+    Product product, {
+    String? idempotencyKey,
+  }) async {
+    updatedProducts.add(product);
+    updateKeys.add(idempotencyKey);
+    final index = products.indexWhere((item) => item.id == product.id);
+    if (index >= 0) products[index] = product;
+    return product;
+  }
+
+  @override
+  Future<void> deleteProduct(String id) async {
+    products.removeWhere((item) => item.id == id);
+  }
+}
+
+Product product({
+  required String name,
+  String? barcode,
+  int stock = 0,
+  String? imagePath,
+  BaseUnit baseUnit = BaseUnit.piece,
+}) {
+  final id = '${name.toLowerCase().replaceAll(' ', '-')}-id';
+  final now = DateTime.utc(2026, 10, 6);
+  return Product(
+    id: id,
+    barcode: barcode,
+    name: name,
+    imagePath: imagePath,
+    costPricePaise: 800,
+    defaultSellingPricePaise: 1000,
+    baseUnit: baseUnit,
+    stockBaseQuantity: stock,
+    sellingOptions: [
+      SellingOption(
+        id: '$id-option',
+        productId: id,
+        label: 'piece',
+        baseUnitsPerInputUnit: 1,
+        pricePaise: 1000,
+        pricedBaseQuantity: 1,
+        sortOrder: 0,
+      ),
+    ],
+    createdAt: now,
+    updatedAt: now,
+  );
+}
+
+class _TestInventorySessionController extends SessionController {
+  _TestInventorySessionController(this._state);
+
+  final SessionState _state;
+
+  @override
+  SessionState build() => _state;
+}

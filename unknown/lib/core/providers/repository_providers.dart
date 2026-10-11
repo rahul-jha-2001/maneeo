@@ -1,0 +1,140 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:unknown/core/config/app_config.dart';
+import 'package:unknown/core/network/api_client.dart';
+import 'package:unknown/core/storage/product_image_store.dart';
+import 'package:unknown/features/auth/application/session_controller.dart';
+import 'package:unknown/features/auth/data/auth_gateway.dart';
+import 'package:unknown/features/auth/data/store_users_repository.dart';
+import 'package:unknown/features/billing/application/billing_controller.dart';
+import 'package:unknown/features/billing/data/billing_repository.dart';
+import 'package:unknown/features/billing/data/customer_repository.dart';
+import 'package:unknown/features/billing/data/payment_profile_repository.dart';
+import 'package:unknown/features/billing/data/remote_billing_repository.dart';
+import 'package:unknown/features/billing/data/remote_customer_repository.dart';
+import 'package:unknown/features/billing/data/remote_payment_profile_repository.dart';
+import 'package:unknown/features/billing/domain/bill.dart';
+import 'package:unknown/features/inventory/application/inventory_controller.dart';
+import 'package:unknown/features/inventory/data/product_repository.dart';
+import 'package:unknown/features/inventory/data/remote_product_repository.dart';
+import 'package:unknown/features/inventory/domain/product.dart';
+
+final appConfigProvider = Provider<AppConfig>((ref) {
+  return AppConfig.fromEnvironment();
+});
+
+final authGatewayProvider = Provider<AuthGateway>((ref) {
+  return FirebaseAuthGateway();
+});
+
+class SelectedStoreIdNotifier extends Notifier<String?> {
+  @override
+  String? build() => null;
+
+  void setStoreId(String? id) => state = id;
+}
+
+final selectedStoreIdProvider =
+    NotifierProvider<SelectedStoreIdNotifier, String?>(
+      SelectedStoreIdNotifier.new,
+    );
+
+final sessionControllerProvider =
+    NotifierProvider<SessionController, SessionState>(SessionController.new);
+
+final apiClientProvider = Provider<ApiClient>((ref) {
+  final config = ref.watch(appConfigProvider);
+  final authGateway = ref.watch(authGatewayProvider);
+
+  return ApiClient(
+    config: config,
+    tokenProvider: ({bool forceRefresh = false}) {
+      return authGateway.getIdToken(forceRefresh: forceRefresh);
+    },
+    storeIdProvider: () {
+      return ref.read(selectedStoreIdProvider);
+    },
+    onSessionExpired: () {
+      ref.read(sessionControllerProvider.notifier).signOut();
+    },
+    onPermissionDenied: () {
+      ref.read(sessionControllerProvider.notifier).bootstrap();
+    },
+  );
+});
+
+final storeUsersRepositoryProvider = Provider<StoreUsersRepository>((ref) {
+  return RemoteStoreUsersRepository(apiClient: ref.watch(apiClientProvider));
+});
+
+final productRepositoryProvider = Provider<ProductRepository>((ref) {
+  return RemoteProductRepository(apiClient: ref.watch(apiClientProvider));
+});
+
+final billingRepositoryProvider = Provider<BillingRepository>((ref) {
+  return RemoteBillingRepository(apiClient: ref.watch(apiClientProvider));
+});
+
+final customerRepositoryProvider = Provider<CustomerRepository>((ref) {
+  return RemoteCustomerRepository(apiClient: ref.watch(apiClientProvider));
+});
+
+final paymentProfileRepositoryProvider = Provider<PaymentProfileRepository>((
+  ref,
+) {
+  return RemotePaymentProfileRepository(
+    apiClient: ref.watch(apiClientProvider),
+  );
+});
+
+final billingDraftsProvider = FutureProvider<List<Bill>>((ref) async {
+  ref.watch(selectedStoreIdProvider);
+  final page = await ref.watch(billingRepositoryProvider).listDrafts();
+  return page.items;
+});
+
+final billingControllerProvider = Provider<BillingController>((ref) {
+  return BillingController(
+    billingRepository: ref.watch(billingRepositoryProvider),
+    productRepository: ref.watch(productRepositoryProvider),
+    invalidateDrafts: () => ref.invalidate(billingDraftsProvider),
+  );
+});
+
+final productImageStoreProvider = Provider<ProductImageStore>((ref) {
+  return ProductImageStore();
+});
+
+// Photo upload deferred per spec section 3.4 & 66
+final productPhotoPickerProvider = Provider<Future<String?> Function()?>((ref) {
+  return null;
+});
+
+final inventoryProductsProvider = FutureProvider.family<List<Product>, String>((
+  ref,
+  query,
+) async {
+  ref.watch(selectedStoreIdProvider);
+  return ref.watch(productRepositoryProvider).listProducts(query: query);
+});
+
+final productLedgerProvider =
+    FutureProvider.family<List<StockTransaction>, String>((
+      ref,
+      productId,
+    ) async {
+      ref.watch(selectedStoreIdProvider);
+      return ref
+          .watch(productRepositoryProvider)
+          .listStockTransactions(productId);
+    });
+
+final inventoryControllerProvider = Provider<InventoryController>((ref) {
+  return InventoryController(
+    repository: ref.watch(productRepositoryProvider),
+    imageStore: ref.watch(productImageStoreProvider),
+    invalidateProducts: () {
+      ref.invalidate(inventoryProductsProvider);
+      ref.invalidate(productLedgerProvider);
+    },
+  );
+});

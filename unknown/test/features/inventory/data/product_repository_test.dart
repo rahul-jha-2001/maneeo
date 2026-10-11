@@ -1,0 +1,257 @@
+import 'package:drift/native.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:unknown/core/database/app_database.dart';
+import 'package:unknown/core/errors/app_exception.dart';
+import 'package:unknown/core/models/quantity.dart';
+import 'package:unknown/features/inventory/data/product_repository.dart';
+import 'package:unknown/features/inventory/domain/product.dart';
+
+void main() {
+  late AppDatabase database;
+  late DriftProductRepository repository;
+
+  setUp(() {
+    database = AppDatabase(NativeDatabase.memory());
+    repository = DriftProductRepository(database);
+  });
+
+  tearDown(() async {
+    await database.close();
+  });
+
+  test('creates and reloads a product with its selling options', () async {
+    final created = await repository.createProduct(
+      riceDraft(barcode: '8901234567890', openingStock: 25000),
+    );
+
+    final loaded = await repository.getById(created.id);
+
+    expect(loaded, isNotNull);
+    expect(loaded!.name, 'Rice');
+    expect(loaded.barcode, '8901234567890');
+    expect(loaded.baseUnit, BaseUnit.gram);
+    expect(loaded.stockBaseQuantity, 25000);
+    expect(loaded.sellingOptions, hasLength(2));
+    expect(loaded.sellingOptions[0].label, 'kg');
+    expect(loaded.sellingOptions[0].baseUnitsPerInputUnit, 1000);
+    expect(loaded.sellingOptions[1].label, 'sack');
+  });
+
+  test('creates a searchable product without a barcode', () async {
+    final created = await repository.createProduct(
+      riceDraft(barcode: null, openingStock: 1000),
+    );
+
+    expect(created.barcode, isNull);
+    expect(await repository.findByBarcode(''), isNull);
+    expect(await repository.getById(created.id), isNotNull);
+  });
+
+  test('searches product names case-insensitively', () async {
+    await repository.createProduct(riceDraft(barcode: '111'));
+    await repository.createProduct(
+      pieceDraft(name: 'Bath Soap', barcode: '222'),
+    );
+
+    final matches = await repository.watchProducts(query: 'RICE').first;
+
+    expect(matches.map((product) => product.name), ['Rice']);
+  });
+
+  test('finds a product by a trimmed barcode', () async {
+    final created = await repository.createProduct(
+      pieceDraft(name: 'Soap', barcode: '  12345  '),
+    );
+
+    final found = await repository.findByBarcode(' 12345 ');
+
+    expect(found?.id, created.id);
+    expect(found?.barcode, '12345');
+  });
+
+  test('rejects duplicate non-empty barcodes with a typed error', () async {
+    await repository.createProduct(pieceDraft(name: 'Soap', barcode: '123'));
+
+    expect(
+      () => repository.createProduct(
+        pieceDraft(name: 'Other soap', barcode: '123'),
+      ),
+      throwsA(isA<ValidationException>()),
+    );
+  });
+
+  test('rejects blank names and negative prices with typed errors', () async {
+    expect(
+      () => repository.createProduct(pieceDraft(name: '   ')),
+      throwsA(isA<ValidationException>()),
+    );
+    expect(
+      () => repository.createProduct(
+        pieceDraft(name: 'Soap', defaultSellingPricePaise: -1),
+      ),
+      throwsA(isA<ValidationException>()),
+    );
+    expect(
+      () => repository.createProduct(
+        pieceDraft(
+          name: 'Soap',
+          options: const [
+            SellingOptionDraft(
+              label: 'piece',
+              baseUnitsPerInputUnit: 1,
+              pricePaise: -1,
+              pricedBaseQuantity: 1,
+            ),
+          ],
+        ),
+      ),
+      throwsA(isA<ValidationException>()),
+    );
+  });
+
+  test('records opening stock, additions, and signed corrections', () async {
+    final product = await repository.createProduct(
+      pieceDraft(name: 'Soap', openingStock: 10),
+    );
+
+    final afterAddition = await repository.adjustStock(
+      StockAdjustment(
+        productId: product.id,
+        deltaBaseQuantity: 5,
+        type: StockTransactionType.addition,
+        reason: 'New carton',
+      ),
+    );
+    final afterCorrection = await repository.adjustStock(
+      StockAdjustment(
+        productId: product.id,
+        deltaBaseQuantity: -3,
+        type: StockTransactionType.correction,
+        reason: 'Damaged pieces',
+      ),
+    );
+    final transactions = await repository.listStockTransactions(product.id);
+
+    expect(afterAddition.stockBaseQuantity, 15);
+    expect(afterCorrection.stockBaseQuantity, 12);
+    expect(transactions.map((entry) => entry.type), [
+      StockTransactionType.opening,
+      StockTransactionType.addition,
+      StockTransactionType.correction,
+    ]);
+    expect(transactions.map((entry) => entry.deltaBaseQuantity), [10, 5, -3]);
+  });
+
+  test('rejects stock changes below zero and leaves stock unchanged', () async {
+    final product = await repository.createProduct(
+      pieceDraft(name: 'Soap', openingStock: 2),
+    );
+
+    expect(
+      () => repository.adjustStock(
+        StockAdjustment(
+          productId: product.id,
+          deltaBaseQuantity: -3,
+          type: StockTransactionType.correction,
+          reason: 'Count correction',
+        ),
+      ),
+      throwsA(isA<InsufficientStockException>()),
+    );
+
+    expect((await repository.getById(product.id))!.stockBaseQuantity, 2);
+    expect(await repository.listStockTransactions(product.id), hasLength(1));
+  });
+
+  test('updates product details and replaces selling options', () async {
+    final product = await repository.createProduct(
+      riceDraft(openingStock: 5000),
+    );
+    final updated = await repository.updateProduct(
+      product.copyWith(
+        name: 'Premium Rice',
+        sellingOptions: [
+          SellingOption(
+            id: product.sellingOptions.first.id,
+            productId: product.id,
+            label: '500 g',
+            baseUnitsPerInputUnit: 500,
+            pricePaise: 3000,
+            pricedBaseQuantity: 500,
+            sortOrder: 0,
+          ),
+        ],
+      ),
+    );
+
+    expect(updated.name, 'Premium Rice');
+    expect(updated.stockBaseQuantity, 5000);
+    expect(updated.sellingOptions, hasLength(1));
+    expect(updated.sellingOptions.single.label, '500 g');
+  });
+
+  test('data remains available through a reconstructed repository', () async {
+    final created = await repository.createProduct(
+      pieceDraft(name: 'Matches', barcode: '555', openingStock: 20),
+    );
+
+    final reconstructed = DriftProductRepository(database);
+    final loaded = await reconstructed.getById(created.id);
+
+    expect(loaded?.name, 'Matches');
+    expect(loaded?.stockBaseQuantity, 20);
+    expect(await reconstructed.listStockTransactions(created.id), hasLength(1));
+  });
+}
+
+ProductDraft riceDraft({String? barcode, int openingStock = 0}) {
+  return ProductDraft(
+    barcode: barcode,
+    name: 'Rice',
+    category: 'Grains',
+    costPricePaise: 100000,
+    defaultSellingPricePaise: 125000,
+    baseUnit: BaseUnit.gram,
+    openingStockBaseQuantity: openingStock,
+    lowStockThresholdBaseQuantity: 5000,
+    sellingOptions: const [
+      SellingOptionDraft(
+        label: 'kg',
+        baseUnitsPerInputUnit: 1000,
+        pricePaise: 5000,
+        pricedBaseQuantity: 1000,
+      ),
+      SellingOptionDraft(
+        label: 'sack',
+        baseUnitsPerInputUnit: 25000,
+        pricePaise: 125000,
+        pricedBaseQuantity: 25000,
+      ),
+    ],
+  );
+}
+
+ProductDraft pieceDraft({
+  required String name,
+  String? barcode,
+  int openingStock = 0,
+  int defaultSellingPricePaise = 1000,
+  List<SellingOptionDraft> options = const [
+    SellingOptionDraft(
+      label: 'piece',
+      baseUnitsPerInputUnit: 1,
+      pricePaise: 1000,
+      pricedBaseQuantity: 1,
+    ),
+  ],
+}) {
+  return ProductDraft(
+    barcode: barcode,
+    name: name,
+    costPricePaise: 800,
+    defaultSellingPricePaise: defaultSellingPricePaise,
+    baseUnit: BaseUnit.piece,
+    openingStockBaseQuantity: openingStock,
+    sellingOptions: options,
+  );
+}
