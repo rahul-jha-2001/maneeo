@@ -100,6 +100,25 @@ def test_certificate_fetch_failure_is_sanitized_as_503(
     assert "private diagnostic" not in exc.value.message
 
 
+def test_firebase_initialization_failure_is_sanitized_as_503(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    verifier = AdminSdkTokenVerifier()
+    monkeypatch.setattr(
+        verifier,
+        "_ensure_firebase_initialized",
+        lambda: (_ for _ in ()).throw(RuntimeError("private credential path")),
+    )
+
+    with pytest.raises(IdentityProviderUnavailableException) as exc:
+        verifier.verify_token("opaque-token")
+
+    assert exc.value.code == "identity_provider_unavailable"
+    assert exc.value.status_code == 503
+    assert exc.value.message == "Identity provider is temporarily unavailable"
+    assert "private credential path" not in exc.value.message
+
+
 @pytest.mark.asyncio
 async def test_fake_token_rejected_when_no_dependency_override() -> None:
     # Temporarily remove dependency override if installed

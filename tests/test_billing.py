@@ -1,10 +1,39 @@
 import uuid
+from datetime import UTC, datetime
+from typing import Any, cast
 
 import pytest
 from httpx import ASGITransport, AsyncClient
 
+from src.billing.models import Bill
+from src.billing.service import _to_bill_response
 from src.main import app
 from tests.conftest import bootstrap_test_store
+
+
+def test_bill_response_serialization_does_not_hide_relationship_failures() -> None:
+    now = datetime.now(UTC)
+
+    class BrokenBill:
+        id = uuid.uuid4()
+        store_id = uuid.uuid4()
+        number = 1
+        status = "draft"
+        display_name = None
+        total_paise = 0
+        version = 1
+        creator_user_id = uuid.uuid4()
+        created_at = now
+        updated_at = now
+        completed_at = None
+        settlement = None
+
+        @property
+        def lines(self) -> list[Any]:
+            raise RuntimeError("bill lines were not loaded")
+
+    with pytest.raises(RuntimeError, match="bill lines were not loaded"):
+        _to_bill_response(cast(Bill, BrokenBill()))
 
 
 @pytest.mark.asyncio

@@ -227,3 +227,342 @@ async def test_catalog_pagination_and_validation() -> None:
         # Validation: negative limit -> 422
         bad_limit_neg = await client.get("/api/v1/products?limit=-5", headers=headers)
         assert bad_limit_neg.status_code == 422
+
+
+@pytest.mark.asyncio
+async def test_product_edit_updates_existing_selling_option_referenced_by_bill() -> None:
+    async with AsyncClient(
+        transport=ASGITransport(app=app, raise_app_exceptions=False),
+        base_url="http://test",
+    ) as client:
+        _, _, headers = await bootstrap_test_store(
+            client=client,
+            uid="catalog-edit-owner",
+            phone="+919111222334",
+            store_name="Catalog Edit Mart",
+        )
+
+        created = await client.post(
+            "/api/v1/products",
+            headers={**headers, "Idempotency-Key": str(uuid.uuid4())},
+            json={
+                "name": "Soap",
+                "barcode": "8901000000099",
+                "base_unit": "piece",
+                "opening_stock_base_quantity": 10,
+                "selling_options": [
+                    {
+                        "label": "Piece",
+                        "base_units_per_input_unit": 1,
+                        "price_paise": 1000,
+                        "priced_base_quantity": 1,
+                    }
+                ],
+            },
+        )
+        assert created.status_code == 201, created.text
+        product = created.json()
+        option_id = product["selling_options"][0]["id"]
+
+        draft = await client.post(
+            "/api/v1/bills",
+            headers={**headers, "Idempotency-Key": str(uuid.uuid4())},
+        )
+        assert draft.status_code == 201, draft.text
+        bill = draft.json()
+        line_added = await client.post(
+            f"/api/v1/bills/{bill['id']}/lines",
+            headers={
+                **headers,
+                "If-Match": f'"{bill["version"]}"',
+                "Idempotency-Key": str(uuid.uuid4()),
+            },
+            json={"selling_option_id": option_id, "base_quantity": 1},
+        )
+        assert line_added.status_code == 200, line_added.text
+
+        updated = await client.patch(
+            f"/api/v1/products/{product['id']}",
+            headers={
+                **headers,
+                "If-Match": f'"{product["version"]}"',
+                "Idempotency-Key": str(uuid.uuid4()),
+            },
+            json={
+                "selling_options": [
+                    {
+                        "id": option_id,
+                        "label": "Single piece",
+                        "base_units_per_input_unit": 1,
+                        "price_paise": 1200,
+                        "priced_base_quantity": 1,
+                    }
+                ]
+            },
+        )
+
+        assert updated.status_code == 200, updated.text
+        updated_option = updated.json()["selling_options"][0]
+        assert updated_option["id"] == option_id
+        assert updated_option["label"] == "Single piece"
+        assert updated_option["price_paise"] == 1200
+
+        bill_after_edit = await client.get(f"/api/v1/bills/{bill['id']}", headers=headers)
+        assert bill_after_edit.status_code == 200
+        assert bill_after_edit.json()["lines"][0]["unit_price_paise"] == 1000
+
+
+@pytest.mark.asyncio
+async def test_product_create_rejects_blank_names_and_labels_at_api_boundary() -> None:
+    async with AsyncClient(
+        transport=ASGITransport(app=app, raise_app_exceptions=False),
+        base_url="http://test",
+    ) as client:
+        _, _, headers = await bootstrap_test_store(
+            client=client,
+            uid="catalog-validation-owner",
+            phone="+919111222335",
+            store_name="Catalog Validation Mart",
+        )
+
+        blank_name = await client.post(
+            "/api/v1/products",
+            headers={**headers, "Idempotency-Key": str(uuid.uuid4())},
+            json={
+                "name": "   ",
+                "base_unit": "piece",
+                "selling_options": [
+                    {
+                        "label": "Piece",
+                        "base_units_per_input_unit": 1,
+                        "price_paise": 100,
+                        "priced_base_quantity": 1,
+                    }
+                ],
+            },
+        )
+        assert blank_name.status_code == 422
+
+        blank_label = await client.post(
+            "/api/v1/products",
+            headers={**headers, "Idempotency-Key": str(uuid.uuid4())},
+            json={
+                "name": "Soap",
+                "base_unit": "piece",
+                "selling_options": [
+                    {
+                        "label": "   ",
+                        "base_units_per_input_unit": 1,
+                        "price_paise": 100,
+                        "priced_base_quantity": 1,
+                    }
+                ],
+            },
+        )
+        assert blank_label.status_code == 422
+
+        duplicate_option_id = str(uuid.uuid4())
+        duplicate_options = await client.post(
+            "/api/v1/products",
+            headers={**headers, "Idempotency-Key": str(uuid.uuid4())},
+            json={
+                "name": "Duplicate Option Product",
+                "base_unit": "piece",
+                "selling_options": [
+                    {
+                        "id": duplicate_option_id,
+                        "label": "First",
+                        "base_units_per_input_unit": 1,
+                        "price_paise": 100,
+                        "priced_base_quantity": 1,
+                    },
+                    {
+                        "id": duplicate_option_id,
+                        "label": "Second",
+                        "base_units_per_input_unit": 2,
+                        "price_paise": 200,
+                        "priced_base_quantity": 2,
+                    },
+                ],
+            },
+        )
+        assert duplicate_options.status_code == 422
+
+
+@pytest.mark.asyncio
+async def test_product_edit_rejects_removing_a_selling_option_used_by_a_bill() -> None:
+    async with AsyncClient(
+        transport=ASGITransport(app=app, raise_app_exceptions=False),
+        base_url="http://test",
+    ) as client:
+        _, _, headers = await bootstrap_test_store(
+            client=client,
+            uid="catalog-remove-option-owner",
+            phone="+919111222336",
+            store_name="Catalog Option Mart",
+        )
+        created = await client.post(
+            "/api/v1/products",
+            headers={**headers, "Idempotency-Key": str(uuid.uuid4())},
+            json={
+                "name": "Rice",
+                "base_unit": "gram",
+                "opening_stock_base_quantity": 5000,
+                "selling_options": [
+                    {
+                        "label": "1 kg",
+                        "base_units_per_input_unit": 1000,
+                        "price_paise": 9000,
+                        "priced_base_quantity": 1000,
+                        "sort_order": 0,
+                    },
+                    {
+                        "label": "500 g",
+                        "base_units_per_input_unit": 500,
+                        "price_paise": 4600,
+                        "priced_base_quantity": 500,
+                        "sort_order": 1,
+                    },
+                ],
+            },
+        )
+        assert created.status_code == 201, created.text
+        product = created.json()
+        used_option, retained_option = product["selling_options"]
+
+        draft = await client.post(
+            "/api/v1/bills",
+            headers={**headers, "Idempotency-Key": str(uuid.uuid4())},
+        )
+        bill = draft.json()
+        line_added = await client.post(
+            f"/api/v1/bills/{bill['id']}/lines",
+            headers={
+                **headers,
+                "If-Match": f'"{bill["version"]}"',
+                "Idempotency-Key": str(uuid.uuid4()),
+            },
+            json={"selling_option_id": used_option["id"], "base_quantity": 1000},
+        )
+        assert line_added.status_code == 200, line_added.text
+
+        removed = await client.patch(
+            f"/api/v1/products/{product['id']}",
+            headers={
+                **headers,
+                "If-Match": f'"{product["version"]}"',
+                "Idempotency-Key": str(uuid.uuid4()),
+            },
+            json={"selling_options": [retained_option]},
+        )
+
+        assert removed.status_code == 422, removed.text
+        assert removed.json()["error"]["code"] == "selling_option_in_use"
+
+        product_after = await client.get(f"/api/v1/products/{product['id']}", headers=headers)
+        assert product_after.status_code == 200
+        assert len(product_after.json()["selling_options"]) == 2
+
+
+@pytest.mark.asyncio
+async def test_product_edit_can_clear_optional_metadata_with_explicit_nulls() -> None:
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        _, _, headers = await bootstrap_test_store(
+            client=client,
+            uid="catalog-clear-owner",
+            phone="+919111222337",
+            store_name="Catalog Clear Mart",
+        )
+        created = await client.post(
+            "/api/v1/products",
+            headers={**headers, "Idempotency-Key": str(uuid.uuid4())},
+            json={
+                "name": "Packaged Tea",
+                "barcode": "8901000000100",
+                "image_key": "products/tea.jpg",
+                "category": "Beverages",
+                "low_stock_threshold": 5,
+                "base_unit": "piece",
+                "selling_options": [
+                    {
+                        "label": "Pack",
+                        "base_units_per_input_unit": 1,
+                        "price_paise": 2500,
+                        "priced_base_quantity": 1,
+                    }
+                ],
+            },
+        )
+        assert created.status_code == 201, created.text
+        product = created.json()
+
+        updated = await client.patch(
+            f"/api/v1/products/{product['id']}",
+            headers={
+                **headers,
+                "If-Match": f'"{product["version"]}"',
+                "Idempotency-Key": str(uuid.uuid4()),
+            },
+            json={
+                "barcode": None,
+                "image_key": None,
+                "category": None,
+                "low_stock_threshold": None,
+            },
+        )
+
+        assert updated.status_code == 200, updated.text
+        body = updated.json()
+        assert body["barcode"] is None
+        assert body["image_key"] is None
+        assert body["category"] is None
+        assert body["low_stock_threshold"] is None
+
+
+@pytest.mark.asyncio
+async def test_delete_product() -> None:
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        _, _, headers = await bootstrap_test_store(
+            client=client,
+            uid="owner-delete-test",
+            phone="+919123456799",
+            store_name="Delete Store",
+        )
+
+        # Create product
+        res = await client.post(
+            "/api/v1/products",
+            headers={**headers, "Idempotency-Key": str(uuid.uuid4())},
+            json={
+                "name": "Temporary Product",
+                "barcode": "999888777666",
+                "cost_price_paise": 1000,
+                "default_selling_price_paise": 1500,
+                "base_unit": "piece",
+                "opening_stock_base_quantity": 5,
+                "selling_options": [
+                    {
+                        "label": "1 pc",
+                        "base_units_per_input_unit": 1,
+                        "price_paise": 1500,
+                        "priced_base_quantity": 1,
+                    }
+                ],
+            },
+        )
+        assert res.status_code == 201
+        prod_id = res.json()["id"]
+
+        # Delete product
+        del_res = await client.delete(
+            f"/api/v1/products/{prod_id}",
+            headers=headers,
+        )
+        assert del_res.status_code == 204
+
+        # Verify 404 after delete
+        get_res = await client.get(
+            f"/api/v1/products/{prod_id}",
+            headers=headers,
+        )
+        assert get_res.status_code == 404

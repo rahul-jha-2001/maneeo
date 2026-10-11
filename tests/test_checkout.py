@@ -500,3 +500,43 @@ async def test_credit_checkout_lifecycle() -> None:
         assert credit_data["settlement"]["note"] == "Pay by year end"
         assert credit_data["customer"]["display_name"] == "Rohan"
         assert credit_data["customer"]["phone_number"] == "+919876543211"
+
+
+@pytest.mark.asyncio
+async def test_checkout_validation_errors_do_not_echo_sensitive_request_values() -> None:
+    from httpx import ASGITransport, AsyncClient
+
+    from src.main import app
+    from tests.conftest import bootstrap_test_store
+
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        _, _, headers = await bootstrap_test_store(
+            client=client,
+            uid="validation-redaction-owner",
+            phone="+919811002204",
+            store_name="Validation Redaction Store",
+        )
+        private_phone = "+919999888877"
+        private_reference = "PRIVATE-UPI-REFERENCE"
+
+        response = await client.post(
+            f"/api/v1/bills/{uuid.uuid4()}/checkout",
+            headers={
+                **headers,
+                "If-Match": '"1"',
+                "Idempotency-Key": str(uuid.uuid4()),
+            },
+            json={
+                "method": "unsupported",
+                "upi_reference": private_reference,
+                "customer": {
+                    "phone_number": private_phone,
+                    "display_name": "Private Customer",
+                },
+            },
+        )
+
+        assert response.status_code == 422
+        assert response.json()["error"]["code"] == "validation_error"
+        assert private_phone not in response.text
+        assert private_reference not in response.text

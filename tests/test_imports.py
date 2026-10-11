@@ -215,3 +215,160 @@ async def test_mobile_snapshot_import_validation_rejection() -> None:
         # Ensure nothing was written to the store
         prod_check = await client.get("/api/v1/products", headers=headers)
         assert len(prod_check.json()["items"]) == 0
+
+
+@pytest.mark.asyncio
+async def test_mobile_snapshot_rejects_text_larger_than_database_columns() -> None:
+    async with AsyncClient(
+        transport=ASGITransport(app=app, raise_app_exceptions=False),
+        base_url="http://test",
+    ) as client:
+        _, _, headers = await bootstrap_test_store(
+            client=client,
+            uid="oversized-snapshot-owner",
+            phone="+919876540007",
+            store_name="Oversized Snapshot Mart",
+        )
+        product_id = str(uuid.uuid4())
+        option_id = str(uuid.uuid4())
+        import_id = str(uuid.uuid4())
+
+        response = await client.post(
+            "/api/v1/imports/mobile-snapshot",
+            headers={**headers, "Idempotency-Key": import_id},
+            json={
+                "import_id": import_id,
+                "products": [
+                    {
+                        "id": product_id,
+                        "name": "x" * 256,
+                        "base_unit": "piece",
+                        "stock_base_quantity": 1,
+                    }
+                ],
+                "selling_options": [
+                    {
+                        "id": option_id,
+                        "product_id": product_id,
+                        "label": "Piece",
+                        "base_units_per_input_unit": 1,
+                        "price_paise": 100,
+                        "priced_base_quantity": 1,
+                    }
+                ],
+                "ledger_entries": [
+                    {
+                        "id": str(uuid.uuid4()),
+                        "product_id": product_id,
+                        "delta_base_quantity": 1,
+                        "type": "opening",
+                    }
+                ],
+                "bills": [],
+                "bill_lines": [],
+            },
+        )
+
+        assert response.status_code == 422, response.text
+
+
+@pytest.mark.asyncio
+async def test_mobile_snapshot_rejects_bill_line_option_from_another_product() -> None:
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        _, _, headers = await bootstrap_test_store(
+            client=client,
+            uid="cross-product-snapshot-owner",
+            phone="+919876540006",
+            store_name="Cross Product Import Mart",
+        )
+
+        first_product_id = str(uuid.uuid4())
+        second_product_id = str(uuid.uuid4())
+        first_option_id = str(uuid.uuid4())
+        second_option_id = str(uuid.uuid4())
+        bill_id = str(uuid.uuid4())
+        import_id = str(uuid.uuid4())
+        payload = {
+            "import_id": import_id,
+            "products": [
+                {
+                    "id": first_product_id,
+                    "name": "Product A",
+                    "base_unit": "piece",
+                    "stock_base_quantity": 1,
+                },
+                {
+                    "id": second_product_id,
+                    "name": "Product B",
+                    "base_unit": "piece",
+                    "stock_base_quantity": 1,
+                },
+            ],
+            "selling_options": [
+                {
+                    "id": first_option_id,
+                    "product_id": first_product_id,
+                    "label": "A piece",
+                    "base_units_per_input_unit": 1,
+                    "price_paise": 100,
+                    "priced_base_quantity": 1,
+                },
+                {
+                    "id": second_option_id,
+                    "product_id": second_product_id,
+                    "label": "B piece",
+                    "base_units_per_input_unit": 1,
+                    "price_paise": 200,
+                    "priced_base_quantity": 1,
+                },
+            ],
+            "ledger_entries": [
+                {
+                    "id": str(uuid.uuid4()),
+                    "product_id": first_product_id,
+                    "delta_base_quantity": 1,
+                    "type": "opening",
+                },
+                {
+                    "id": str(uuid.uuid4()),
+                    "product_id": second_product_id,
+                    "delta_base_quantity": 1,
+                    "type": "opening",
+                },
+            ],
+            "bills": [
+                {
+                    "id": bill_id,
+                    "number": 1,
+                    "status": "draft",
+                    "total_paise": 200,
+                }
+            ],
+            "bill_lines": [
+                {
+                    "id": str(uuid.uuid4()),
+                    "bill_id": bill_id,
+                    "product_id": first_product_id,
+                    "product_name": "Product A",
+                    "selling_option_id": second_option_id,
+                    "selling_option_label": "B piece",
+                    "base_units_per_input_unit": 1,
+                    "base_quantity": 1,
+                    "unit_price_paise": 200,
+                    "priced_base_quantity": 1,
+                    "line_total_paise": 200,
+                }
+            ],
+        }
+
+        response = await client.post(
+            "/api/v1/imports/mobile-snapshot",
+            headers={**headers, "Idempotency-Key": import_id},
+            json=payload,
+        )
+
+        assert response.status_code == 422, response.text
+        assert response.json()["error"]["code"] == "snapshot_relationship_invalid"
+
+        products = await client.get("/api/v1/products", headers=headers)
+        assert products.json()["items"] == []

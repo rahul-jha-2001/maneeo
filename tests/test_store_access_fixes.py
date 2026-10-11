@@ -330,3 +330,46 @@ async def test_update_membership_idempotency_hashes_and_versions() -> None:
         )
         assert res_stale.status_code == 409
         assert res_stale.json()["error"]["code"] == "version_conflict"
+
+
+@pytest.mark.asyncio
+async def test_long_untrusted_request_id_does_not_break_access_audit() -> None:
+    async with AsyncClient(
+        transport=ASGITransport(app=app, raise_app_exceptions=False),
+        base_url="http://test",
+    ) as client:
+        _, _, owner_headers = await bootstrap_test_store(
+            client=client,
+            uid="request-id-owner",
+            phone="+919866666661",
+            store_name="Request ID Store",
+        )
+        join_response = await client.get(
+            "/api/v1/stores/current/join-code",
+            headers=owner_headers,
+        )
+        join_code = join_response.json()["join_code"]
+
+        staff_token = "fake-token:request-id-staff:+919866666662"
+        bootstrap = await client.post(
+            "/api/v1/auth/bootstrap",
+            headers={
+                "Authorization": f"Bearer {staff_token}",
+                "Idempotency-Key": str(uuid.uuid4()),
+            },
+            json={"display_name": "Request ID Staff"},
+        )
+        assert bootstrap.status_code == 200
+
+        response = await client.post(
+            "/api/v1/store-access-requests",
+            headers={
+                "Authorization": f"Bearer {staff_token}",
+                "Idempotency-Key": str(uuid.uuid4()),
+                "X-Request-ID": "x" * 512,
+            },
+            json={"join_code": join_code},
+        )
+
+        assert response.status_code == 201, response.text
+        assert len(response.headers["x-request-id"]) <= 128

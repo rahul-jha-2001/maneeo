@@ -77,11 +77,15 @@ class ImportService:
             raise ValidationException("Duplicate product IDs found in snapshot")
 
         options_by_prod: dict[uuid.UUID, list[SnapshotSellingOption]] = defaultdict(list)
+        option_map: dict[uuid.UUID, SnapshotSellingOption] = {}
         for opt in request.selling_options:
+            if opt.id in option_map:
+                raise ValidationException("Duplicate selling option IDs found in snapshot")
             if opt.product_id not in prod_map:
                 raise ValidationException(
                     f"Selling option {opt.id} references unknown product {opt.product_id}"
                 )
+            option_map[opt.id] = opt
             options_by_prod[opt.product_id].append(opt)
 
         for prod in request.products:
@@ -92,7 +96,11 @@ class ImportService:
 
         # Recompute & validate stock balance
         deltas_by_prod: dict[uuid.UUID, int] = defaultdict(int)
+        ledger_entry_ids: set[uuid.UUID] = set()
         for entry in request.ledger_entries:
+            if entry.id in ledger_entry_ids:
+                raise ValidationException("Duplicate ledger entry IDs found in snapshot")
+            ledger_entry_ids.add(entry.id)
             if entry.product_id not in prod_map:
                 raise ValidationException(
                     f"Ledger entry {entry.id} references unknown product {entry.product_id}"
@@ -115,9 +123,16 @@ class ImportService:
         bill_map = {b.id: b for b in request.bills}
         if len(bill_map) != len(request.bills):
             raise ValidationException("Duplicate bill IDs found in snapshot")
+        bill_numbers = [bill.number for bill in request.bills]
+        if len(set(bill_numbers)) != len(bill_numbers):
+            raise ValidationException("Duplicate bill numbers found in snapshot")
 
         lines_by_bill: dict[uuid.UUID, list[SnapshotBillLine]] = defaultdict(list)
+        bill_line_ids: set[uuid.UUID] = set()
         for line in request.bill_lines:
+            if line.id in bill_line_ids:
+                raise ValidationException("Duplicate bill line IDs found in snapshot")
+            bill_line_ids.add(line.id)
             if line.bill_id not in bill_map:
                 raise ValidationException(
                     f"Bill line {line.id} references unknown bill {line.bill_id}"
@@ -125,6 +140,19 @@ class ImportService:
             if line.product_id not in prod_map:
                 raise ValidationException(
                     f"Bill line {line.id} references unknown product {line.product_id}"
+                )
+            selling_option = option_map.get(line.selling_option_id)
+            if selling_option is None:
+                raise ValidationException(
+                    f"Bill line {line.id} references unknown selling option "
+                    f"{line.selling_option_id}",
+                    code="snapshot_relationship_invalid",
+                )
+            if selling_option.product_id != line.product_id:
+                raise ValidationException(
+                    f"Bill line {line.id} selling option does not belong to product "
+                    f"{line.product_id}",
+                    code="snapshot_relationship_invalid",
                 )
             expected_total = price_for_base_quantity(
                 base_quantity=line.base_quantity,

@@ -95,3 +95,16 @@ async def update_product(
     )
     response.headers["ETag"] = f'"{product.version}"'
     return product
+
+
+@catalog_router.delete(
+    "/{product_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+)
+async def delete_product(
+    product_id: uuid.UUID,
+    tenant: TenantContext = Depends(require_permission("catalog.write")),
+    db: AsyncSession = Depends(get_db_session),
+) -> Response:
+    await CatalogService.delete_product(db, tenant, product_id)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)

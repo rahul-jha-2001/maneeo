@@ -60,11 +60,7 @@ def _decode_updated_cursor(cursor: str) -> tuple[datetime, uuid.UUID]:
 
 
 def _to_bill_response(bill: Bill) -> BillResponse:
-    try:
-        raw_lines = bill.lines
-        lines_sorted = sorted(raw_lines, key=lambda item: item.created_at)
-    except Exception:
-        lines_sorted = []
+    lines_sorted = sorted(bill.lines, key=lambda item: item.created_at)
 
     lines = [
         BillLineResponse(
@@ -85,14 +81,14 @@ def _to_bill_response(bill: Bill) -> BillResponse:
     ]
     settlement_resp: BillSettlementResponse | None = None
     customer_resp: CustomerResponse | None = None
-    try:
-        settlement = bill.settlement
-        if settlement is not None:
-            settlement_resp = BillSettlementResponse.model_validate(settlement)
-            if settlement.customer is not None:
-                customer_resp = CustomerResponse.model_validate(settlement.customer)
-    except Exception:
-        pass
+    # Draft and cancelled bills cannot have a settlement. Avoid touching the
+    # unloaded async relationship for those states; completed-bill call sites
+    # must eagerly load it (or wire it in memory during checkout).
+    settlement = bill.settlement if bill.status == "completed" else None
+    if settlement is not None:
+        settlement_resp = BillSettlementResponse.model_validate(settlement)
+        if settlement.customer is not None:
+            customer_resp = CustomerResponse.model_validate(settlement.customer)
 
     return BillResponse(
         id=bill.id,

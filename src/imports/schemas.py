@@ -8,7 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 class SnapshotSellingOption(BaseModel):
     id: uuid.UUID
     product_id: uuid.UUID
-    label: str
+    label: str = Field(min_length=1, max_length=100)
     base_units_per_input_unit: int = Field(gt=0)
     price_paise: int = Field(ge=0)
     priced_base_quantity: int = Field(gt=0)
@@ -17,9 +17,9 @@ class SnapshotSellingOption(BaseModel):
 
 class SnapshotProduct(BaseModel):
     id: uuid.UUID
-    name: str
-    barcode: str | None = None
-    category: str | None = None
+    name: str = Field(min_length=1, max_length=255)
+    barcode: str | None = Field(default=None, max_length=64)
+    category: str | None = Field(default=None, max_length=100)
     cost_price_paise: int = Field(ge=0, default=0)
     default_selling_price_paise: int = Field(ge=0, default=0)
     base_unit: Literal["piece", "gram", "millilitre"]
@@ -27,7 +27,7 @@ class SnapshotProduct(BaseModel):
     low_stock_threshold: int | None = Field(ge=0, default=None)
     created_at: datetime | None = None
     updated_at: datetime | None = None
-    version: int = 1
+    version: int = Field(default=1, ge=1)
 
 
 class SnapshotLedgerEntry(BaseModel):
@@ -35,7 +35,7 @@ class SnapshotLedgerEntry(BaseModel):
     product_id: uuid.UUID
     delta_base_quantity: int
     type: Literal["opening", "addition", "correction", "sale", "import"]
-    reason: str | None = None
+    reason: str | None = Field(default=None, max_length=255)
     bill_id: uuid.UUID | None = None
     created_at: datetime | None = None
 
@@ -44,9 +44,9 @@ class SnapshotBillLine(BaseModel):
     id: uuid.UUID
     bill_id: uuid.UUID
     product_id: uuid.UUID
-    product_name: str
+    product_name: str = Field(min_length=1, max_length=255)
     selling_option_id: uuid.UUID
-    selling_option_label: str
+    selling_option_label: str = Field(min_length=1, max_length=100)
     base_units_per_input_unit: int = Field(gt=0)
     base_quantity: int = Field(gt=0)
     unit_price_paise: int = Field(ge=0)
@@ -57,10 +57,10 @@ class SnapshotBillLine(BaseModel):
 
 class SnapshotBill(BaseModel):
     id: uuid.UUID
-    number: int
+    number: int = Field(ge=1)
     status: Literal["draft", "completed", "cancelled"]
     total_paise: int = Field(ge=0, default=0)
-    version: int = 1
+    version: int = Field(default=1, ge=1)
     created_at: datetime | None = None
     updated_at: datetime | None = None
     completed_at: datetime | None = None

@@ -35,20 +35,20 @@ Implementation plan: [docs/billing/plans/2026-10-10-billing-backend-implementati
   - **Permission**: `billing.view`
   - Fetches bill with line snapshots, settlement, and customer.
 - `PATCH /api/v1/bills/{bill_id}`
-  - **Permission**: `billing.create`
+  - **Permission**: `billing.update`
   - Renames draft (`display_name: str | None`).
   - Requires `If-Match` version and `Idempotency-Key` headers.
 - `POST /api/v1/bills/{bill_id}/lines`
-  - **Permission**: `billing.create`
+  - **Permission**: `billing.update`
   - Adds a priced line snapshot. Requires `If-Match` and `Idempotency-Key`.
 - `PATCH /api/v1/bills/{bill_id}/lines/{line_id}`
-  - **Permission**: `billing.create`
+  - **Permission**: `billing.update`
   - Updates line quantity. Requires `If-Match` and `Idempotency-Key`.
 - `DELETE /api/v1/bills/{bill_id}/lines/{line_id}`
-  - **Permission**: `billing.create`
+  - **Permission**: `billing.update`
   - Deletes line from draft. Requires `If-Match` and `Idempotency-Key`.
 - `POST /api/v1/bills/{bill_id}/cancel`
-  - **Permission**: `billing.create`
+  - **Permission**: `billing.cancel`
   - Cancels an uncompleted draft bill. Requires `If-Match` and `Idempotency-Key`.
 
 ### 2. Atomic Checkout
@@ -95,10 +95,10 @@ Implementation plan: [docs/billing/plans/2026-10-10-billing-backend-implementati
 ### 4. Store Payment Profile
 
 - `GET /api/v1/store-payment-profile`
-  - **Permission**: `billing.complete` or `store.manage`
+  - **Permission**: `billing.complete`
   - Returns current store UPI configuration (`upi_vpa`, `upi_payee_name`).
 - `PUT /api/v1/store-payment-profile`
-  - **Permission**: `store.manage` (Store Owner only)
+  - **Permission**: Store owner only.
   - Requires `If-Match` and `Idempotency-Key`.
   - Updates UPI VPA and payee name.
 

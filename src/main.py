@@ -1,3 +1,5 @@
+import logging
+import re
 import uuid
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
@@ -23,11 +25,18 @@ from src.shared.errors import AppException
 from src.stores.router import store_access_requests_router, stores_router
 
 settings = get_settings()
+logger = logging.getLogger(__name__)
+REQUEST_ID_PATTERN = re.compile(r"^[A-Za-z0-9._:-]{1,128}$")
 
 
 class RequestIDMiddleware(BaseHTTPMiddleware):
     async def dispatch(self, request: Request, call_next: RequestResponseEndpoint) -> Response:
-        req_id = request.headers.get("X-Request-ID") or str(uuid.uuid4())
+        supplied_request_id = request.headers.get("X-Request-ID", "").strip()
+        req_id = (
+            supplied_request_id
+            if REQUEST_ID_PATTERN.fullmatch(supplied_request_id)
+            else str(uuid.uuid4())
+        )
         request.state.request_id = req_id
         response = await call_next(request)
         response.headers["X-Request-ID"] = req_id
@@ -78,13 +87,17 @@ async def validation_exception_handler(
     request: Request, exc: RequestValidationError
 ) -> JSONResponse:
     req_id = getattr(request.state, "request_id", str(uuid.uuid4()))
+    sanitized_errors = [
+        {key: value for key, value in error.items() if key not in {"input", "ctx", "url"}}
+        for error in exc.errors()
+    ]
     return JSONResponse(
         status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
         content={
             "error": {
                 "code": "validation_error",
                 "message": "Validation failed",
-                "details": {"errors": jsonable_encoder(exc.errors())},
+                "details": {"errors": jsonable_encoder(sanitized_errors)},
             }
         },
         headers={"X-Request-ID": req_id},
@@ -94,6 +107,12 @@ async def validation_exception_handler(
 @app.exception_handler(Exception)
 async def generic_exception_handler(request: Request, exc: Exception) -> JSONResponse:
     req_id = getattr(request.state, "request_id", str(uuid.uuid4()))
+    logger.error(
+        "Unhandled request failure request_id=%s path=%s",
+        req_id,
+        request.url.path,
+        exc_info=(type(exc), exc, exc.__traceback__),
+    )
     return JSONResponse(
         status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
         content={
@@ -119,9 +138,16 @@ async def health_ready() -> JSONResponse:
             await session.execute(text("SELECT 1"))
         return JSONResponse(content={"status": "ready"})
     except Exception as err:
+        logger.warning(
+            "Database readiness check failed",
+            exc_info=(type(err), err, err.__traceback__),
+        )
         return JSONResponse(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            content={"status": "unhealthy", "reason": str(err)},
+            content={
+                "status": "unhealthy",
+                "reason": "Database readiness check failed",
+            },
         )
 
 

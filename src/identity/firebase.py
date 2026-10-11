@@ -47,7 +47,14 @@ class AdminSdkTokenVerifier:
         self._initialized = True
 
     def verify_token(self, token: str) -> DecodedFirebaseToken:
-        self._ensure_firebase_initialized()
+        try:
+            self._ensure_firebase_initialized()
+        except Exception as err:
+            logger.error("Could not initialize Firebase Admin SDK: %s", type(err))
+            raise IdentityProviderUnavailableException(
+                message="Identity provider is temporarily unavailable"
+            ) from None
+
         from firebase_admin import auth
         from firebase_admin.exceptions import FirebaseError
 

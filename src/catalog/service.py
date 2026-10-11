@@ -4,6 +4,7 @@ from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from src.billing.models import BillLine
 from src.catalog.models import Product, SellingOption
 from src.catalog.schemas import (
     ProductCreateRequest,
@@ -276,8 +277,12 @@ class CatalogService:
                 )
             product.base_unit = request.base_unit
 
-        if request.barcode is not None:
-            cleaned_barcode = request.barcode.strip() if request.barcode.strip() else None
+        if "barcode" in request.model_fields_set:
+            cleaned_barcode = (
+                request.barcode.strip()
+                if request.barcode is not None and request.barcode.strip()
+                else None
+            )
             if cleaned_barcode and cleaned_barcode != product.barcode:
                 existing = await db.scalar(
                     select(Product).where(
@@ -295,18 +300,43 @@ class CatalogService:
 
         if request.name is not None:
             product.name = request.name.strip()
-        if request.category is not None:
-            product.category = request.category.strip() if request.category.strip() else None
+        if "category" in request.model_fields_set:
+            product.category = (
+                request.category.strip()
+                if request.category is not None and request.category.strip()
+                else None
+            )
         if request.cost_price_paise is not None:
             product.cost_price_paise = request.cost_price_paise
         if request.default_selling_price_paise is not None:
             product.default_selling_price_paise = request.default_selling_price_paise
-        if request.low_stock_threshold is not None:
+        if "low_stock_threshold" in request.model_fields_set:
             product.low_stock_threshold = request.low_stock_threshold
-        if request.image_key is not None:
-            product.image_key = request.image_key
+        if "image_key" in request.model_fields_set:
+            product.image_key = (
+                request.image_key.strip()
+                if request.image_key is not None and request.image_key.strip()
+                else None
+            )
 
         if request.selling_options is not None:
+            retained_option_ids = {opt.id for opt in request.selling_options if opt.id is not None}
+            removed_option_ids = {
+                opt.id for opt in product.selling_options if opt.id not in retained_option_ids
+            }
+            if removed_option_ids:
+                referenced_option_id = await db.scalar(
+                    select(BillLine.selling_option_id).where(
+                        BillLine.store_id == tenant.store_id,
+                        BillLine.selling_option_id.in_(removed_option_ids),
+                    )
+                )
+                if referenced_option_id is not None:
+                    raise ValidationException(
+                        "Cannot remove a selling option that is used by a bill",
+                        code="selling_option_in_use",
+                    )
+
             product.selling_options.clear()
             for idx, opt in enumerate(request.selling_options):
                 selling_opt = SellingOption(
@@ -340,3 +370,35 @@ class CatalogService:
         )
         await db.commit()
         return resp
+
+    @staticmethod
+    async def delete_product(
+        db: AsyncSession,
+        tenant: TenantContext,
+        product_id: uuid.UUID,
+    ) -> None:
+        product = await db.scalar(
+            select(Product).where(
+                Product.id == product_id,
+                Product.store_id == tenant.store_id,
+            )
+        )
+        if product is None:
+            raise NotFoundException("Product not found")
+
+        referenced_bill = await db.scalar(
+            select(BillLine.id)
+            .where(
+                BillLine.store_id == tenant.store_id,
+                BillLine.product_id == product_id,
+            )
+            .limit(1)
+        )
+        if referenced_bill is not None:
+            raise ValidationException(
+                "Cannot delete product with existing bill history",
+                code="product_in_use",
+            )
+
+        await db.delete(product)
+        await db.commit()
