@@ -1,0 +1,404 @@
+import uuid
+
+from sqlalchemy import or_, select
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
+
+from src.billing.models import BillLine
+from src.catalog.models import Product, SellingOption
+from src.catalog.schemas import (
+    ProductCreateRequest,
+    ProductListResponse,
+    ProductResponse,
+    ProductUpdateRequest,
+    SellingOptionResponse,
+)
+from src.inventory.models import InventoryLedgerEntry
+from src.shared.errors import (
+    ConflictException,
+    NotFoundException,
+    ValidationException,
+    VersionConflictException,
+)
+from src.shared.idempotency import ScopedIdempotency
+from src.shared.request_hash import canonical_request_hash
+from src.stores.dependencies import TenantContext
+
+
+def _to_product_response(product: Product) -> ProductResponse:
+    return ProductResponse(
+        id=product.id,
+        store_id=product.store_id,
+        name=product.name,
+        barcode=product.barcode,
+        image_key=product.image_key,
+        category=product.category,
+        cost_price_paise=product.cost_price_paise,
+        default_selling_price_paise=product.default_selling_price_paise,
+        base_unit=product.base_unit,
+        stock_base_quantity=product.stock_base_quantity,
+        low_stock_threshold=product.low_stock_threshold,
+        version=product.version,
+        selling_options=[
+            SellingOptionResponse(
+                id=opt.id,
+                label=opt.label,
+                base_units_per_input_unit=opt.base_units_per_input_unit,
+                price_paise=opt.price_paise,
+                priced_base_quantity=opt.priced_base_quantity,
+                sort_order=opt.sort_order,
+                version=opt.version,
+            )
+            for opt in product.selling_options
+        ],
+        created_at=product.created_at,
+        updated_at=product.updated_at,
+    )
+
+
+class CatalogService:
+    @staticmethod
+    async def create_product(
+        db: AsyncSession,
+        tenant: TenantContext,
+        request: ProductCreateRequest,
+        idempotency_key: uuid.UUID,
+    ) -> ProductResponse:
+        request_hash = canonical_request_hash(
+            path_params={},
+            body=request.model_dump(mode="json"),
+        )
+        claim = await ScopedIdempotency.claim(
+            db=db,
+            scope_type="store_user",
+            scope_id=f"{tenant.store_id}:{tenant.user_id}",
+            http_method="POST",
+            route_template="/api/v1/products",
+            idempotency_key=idempotency_key,
+            request_hash=request_hash,
+            user_id=tenant.user_id,
+            store_id=tenant.store_id,
+        )
+        if not claim.is_owner:
+            assert claim.response_body is not None
+            return ProductResponse.model_validate_json(claim.response_body)
+
+        cleaned_barcode = (
+            request.barcode.strip() if request.barcode and request.barcode.strip() else None
+        )
+
+        if cleaned_barcode:
+            existing = await db.scalar(
+                select(Product).where(
+                    Product.store_id == tenant.store_id,
+                    Product.barcode == cleaned_barcode,
+                )
+            )
+            if existing:
+                raise ConflictException(
+                    code="duplicate_barcode",
+                    message=f"Barcode '{cleaned_barcode}' already exists in this store",
+                )
+
+        product = Product(
+            store_id=tenant.store_id,
+            name=request.name.strip(),
+            barcode=cleaned_barcode,
+            image_key=request.image_key,
+            category=request.category,
+            cost_price_paise=request.cost_price_paise,
+            default_selling_price_paise=request.default_selling_price_paise,
+            base_unit=request.base_unit,
+            stock_base_quantity=request.opening_stock_base_quantity,
+            low_stock_threshold=request.low_stock_threshold,
+        )
+        db.add(product)
+        await db.flush()
+
+        for idx, opt in enumerate(request.selling_options):
+            selling_opt = SellingOption(
+                id=opt.id or uuid.uuid4(),
+                store_id=tenant.store_id,
+                product_id=product.id,
+                label=opt.label.strip(),
+                base_units_per_input_unit=opt.base_units_per_input_unit,
+                price_paise=opt.price_paise,
+                priced_base_quantity=opt.priced_base_quantity,
+                sort_order=opt.sort_order if opt.sort_order else idx,
+            )
+            db.add(selling_opt)
+
+        if request.opening_stock_base_quantity > 0:
+            ledger_entry = InventoryLedgerEntry(
+                store_id=tenant.store_id,
+                product_id=product.id,
+                delta_base_quantity=request.opening_stock_base_quantity,
+                type="opening",
+                reason="Initial opening stock",
+                actor_user_id=tenant.user_id,
+                idempotency_key=idempotency_key,
+            )
+            db.add(ledger_entry)
+
+        await db.flush()
+
+        # Reload with options
+        loaded = await db.scalar(
+            select(Product)
+            .options(selectinload(Product.selling_options))
+            .where(Product.id == product.id)
+        )
+        assert loaded is not None
+        resp = _to_product_response(loaded)
+
+        await ScopedIdempotency.complete(
+            db=db,
+            claim=claim,
+            response_code=201,
+            response_body=resp.model_dump_json(),
+        )
+        await db.commit()
+        return resp
+
+    @staticmethod
+    async def get_product(
+        db: AsyncSession,
+        tenant: TenantContext,
+        product_id: uuid.UUID,
+    ) -> ProductResponse:
+        product = await db.scalar(
+            select(Product)
+            .options(selectinload(Product.selling_options))
+            .where(Product.id == product_id, Product.store_id == tenant.store_id)
+        )
+        if not product:
+            raise NotFoundException("Product not found")
+        return _to_product_response(product)
+
+    @staticmethod
+    async def get_by_barcode(
+        db: AsyncSession,
+        tenant: TenantContext,
+        barcode: str,
+    ) -> ProductResponse:
+        cleaned = barcode.strip()
+        product = await db.scalar(
+            select(Product)
+            .options(selectinload(Product.selling_options))
+            .where(Product.barcode == cleaned, Product.store_id == tenant.store_id)
+        )
+        if not product:
+            raise NotFoundException("Product with specified barcode not found")
+        return _to_product_response(product)
+
+    @staticmethod
+    async def list_products(
+        db: AsyncSession,
+        tenant: TenantContext,
+        query: str | None = None,
+        limit: int = 50,
+        offset: int = 0,
+    ) -> ProductListResponse:
+        stmt = (
+            select(Product)
+            .options(selectinload(Product.selling_options))
+            .where(Product.store_id == tenant.store_id)
+        )
+        if query and query.strip():
+            term = f"%{query.strip()}%"
+            stmt = stmt.where(or_(Product.name.ilike(term), Product.barcode == query.strip()))
+
+        stmt = (
+            stmt.order_by(Product.created_at.desc(), Product.id.desc()).offset(offset).limit(limit)
+        )
+        items = (await db.scalars(stmt)).all()
+        next_cursor = str(offset + len(items)) if len(items) == limit else None
+        return ProductListResponse(
+            items=[_to_product_response(p) for p in items],
+            next_cursor=next_cursor,
+        )
+
+    @staticmethod
+    async def update_product(
+        db: AsyncSession,
+        tenant: TenantContext,
+        product_id: uuid.UUID,
+        request: ProductUpdateRequest,
+        expected_version: int,
+        idempotency_key: uuid.UUID,
+    ) -> ProductResponse:
+        request_hash = canonical_request_hash(
+            path_params={"product_id": product_id},
+            body=request.model_dump(mode="json"),
+            preconditions={"if_match": expected_version},
+        )
+        claim = await ScopedIdempotency.claim(
+            db=db,
+            scope_type="store_user",
+            scope_id=f"{tenant.store_id}:{tenant.user_id}",
+            http_method="PATCH",
+            route_template="/api/v1/products/{id}",
+            idempotency_key=idempotency_key,
+            request_hash=request_hash,
+            user_id=tenant.user_id,
+            store_id=tenant.store_id,
+        )
+        if not claim.is_owner:
+            assert claim.response_body is not None
+            return ProductResponse.model_validate_json(claim.response_body)
+
+        product = await db.scalar(
+            select(Product)
+            .options(selectinload(Product.selling_options))
+            .where(Product.id == product_id, Product.store_id == tenant.store_id)
+            .with_for_update()
+        )
+        if not product:
+            raise NotFoundException("Product not found")
+
+        # Mandatory optimistic locking check
+        if product.version != expected_version:
+            raise VersionConflictException(
+                message="Version conflict. Product has been modified by another request.",
+                details={"current_version": product.version},
+            )
+
+        # Base unit immutability check
+        if request.base_unit and request.base_unit != product.base_unit:
+            has_ledger = await db.scalar(
+                select(InventoryLedgerEntry.id).where(
+                    InventoryLedgerEntry.product_id == product.id,
+                    InventoryLedgerEntry.store_id == tenant.store_id,
+                )
+            )
+            if has_ledger:
+                raise ValidationException(
+                    "Cannot change base unit for a product that already has ledger entries"
+                )
+            product.base_unit = request.base_unit
+
+        if "barcode" in request.model_fields_set:
+            cleaned_barcode = (
+                request.barcode.strip()
+                if request.barcode is not None and request.barcode.strip()
+                else None
+            )
+            if cleaned_barcode and cleaned_barcode != product.barcode:
+                existing = await db.scalar(
+                    select(Product).where(
+                        Product.store_id == tenant.store_id,
+                        Product.barcode == cleaned_barcode,
+                        Product.id != product.id,
+                    )
+                )
+                if existing:
+                    raise ConflictException(
+                        code="duplicate_barcode",
+                        message=f"Barcode '{cleaned_barcode}' already exists in this store",
+                    )
+            product.barcode = cleaned_barcode
+
+        if request.name is not None:
+            product.name = request.name.strip()
+        if "category" in request.model_fields_set:
+            product.category = (
+                request.category.strip()
+                if request.category is not None and request.category.strip()
+                else None
+            )
+        if request.cost_price_paise is not None:
+            product.cost_price_paise = request.cost_price_paise
+        if request.default_selling_price_paise is not None:
+            product.default_selling_price_paise = request.default_selling_price_paise
+        if "low_stock_threshold" in request.model_fields_set:
+            product.low_stock_threshold = request.low_stock_threshold
+        if "image_key" in request.model_fields_set:
+            product.image_key = (
+                request.image_key.strip()
+                if request.image_key is not None and request.image_key.strip()
+                else None
+            )
+
+        if request.selling_options is not None:
+            retained_option_ids = {opt.id for opt in request.selling_options if opt.id is not None}
+            removed_option_ids = {
+                opt.id for opt in product.selling_options if opt.id not in retained_option_ids
+            }
+            if removed_option_ids:
+                referenced_option_id = await db.scalar(
+                    select(BillLine.selling_option_id).where(
+                        BillLine.store_id == tenant.store_id,
+                        BillLine.selling_option_id.in_(removed_option_ids),
+                    )
+                )
+                if referenced_option_id is not None:
+                    raise ValidationException(
+                        "Cannot remove a selling option that is used by a bill",
+                        code="selling_option_in_use",
+                    )
+
+            product.selling_options.clear()
+            for idx, opt in enumerate(request.selling_options):
+                selling_opt = SellingOption(
+                    id=opt.id or uuid.uuid4(),
+                    store_id=tenant.store_id,
+                    product_id=product.id,
+                    label=opt.label.strip(),
+                    base_units_per_input_unit=opt.base_units_per_input_unit,
+                    price_paise=opt.price_paise,
+                    priced_base_quantity=opt.priced_base_quantity,
+                    sort_order=opt.sort_order if opt.sort_order else idx,
+                )
+                product.selling_options.append(selling_opt)
+
+        product.version += 1
+        await db.flush()
+
+        loaded = await db.scalar(
+            select(Product)
+            .options(selectinload(Product.selling_options))
+            .where(Product.id == product.id)
+        )
+        assert loaded is not None
+        resp = _to_product_response(loaded)
+
+        await ScopedIdempotency.complete(
+            db=db,
+            claim=claim,
+            response_code=200,
+            response_body=resp.model_dump_json(),
+        )
+        await db.commit()
+        return resp
+
+    @staticmethod
+    async def delete_product(
+        db: AsyncSession,
+        tenant: TenantContext,
+        product_id: uuid.UUID,
+    ) -> None:
+        product = await db.scalar(
+            select(Product).where(
+                Product.id == product_id,
+                Product.store_id == tenant.store_id,
+            )
+        )
+        if product is None:
+            raise NotFoundException("Product not found")
+
+        referenced_bill = await db.scalar(
+            select(BillLine.id)
+            .where(
+                BillLine.store_id == tenant.store_id,
+                BillLine.product_id == product_id,
+            )
+            .limit(1)
+        )
+        if referenced_bill is not None:
+            raise ValidationException(
+                "Cannot delete product with existing bill history",
+                code="product_in_use",
+            )
+
+        await db.delete(product)
+        await db.commit()
