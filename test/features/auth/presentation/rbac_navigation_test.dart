@@ -270,6 +270,9 @@ final class _EmptyProductRepository implements ProductRepository {
   @override
   Future<Product> updateProduct(Product product, {String? idempotencyKey}) =>
       throw UnsupportedError('Not used');
+
+  @override
+  Future<void> deleteProduct(String id) async {}
 }
 
 final class _SingleProductRepository implements ProductRepository {
@@ -311,6 +314,9 @@ final class _SingleProductRepository implements ProductRepository {
   @override
   Future<Product> updateProduct(Product product, {String? idempotencyKey}) =>
       throw UnsupportedError('Not used');
+
+  @override
+  Future<void> deleteProduct(String id) async {}
 }
 
 final class _EmptyBillingRepository implements BillingRepository {

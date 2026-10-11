@@ -28,6 +28,8 @@ abstract interface class ProductRepository {
   });
 
   Future<List<StockTransaction>> listStockTransactions(String productId);
+
+  Future<void> deleteProduct(String id);
 }
 
 final class DriftProductRepository implements ProductRepository {
@@ -270,6 +272,19 @@ final class DriftProductRepository implements ProductRepository {
           ),
         )
         .toList(growable: false);
+  }
+
+  @override
+  Future<void> deleteProduct(String id) async {
+    await (_database.delete(
+      _database.sellingOptions,
+    )..where((table) => table.productId.equals(id))).go();
+    await (_database.delete(
+      _database.stockTransactions,
+    )..where((table) => table.productId.equals(id))).go();
+    await (_database.delete(
+      _database.products,
+    )..where((table) => table.id.equals(id))).go();
   }
 
   Future<Product> _loadProduct(ProductRow row) async {

@@ -228,6 +228,11 @@ class RemoteProductRepository implements ProductRepository {
     return [];
   }
 
+  @override
+  Future<void> deleteProduct(String id) async {
+    await apiClient.delete('/api/v1/products/$id');
+  }
+
   Product _mapProductFromJson(Map<String, dynamic> json) {
     final baseUnitStr = json['base_unit'] as String;
     final baseUnit = BaseUnit.values.firstWhere(

@@ -53,8 +53,11 @@ typedef BillingScannerBuilder = Widget Function(
 );
 
 final billingScannerBuilderProvider = Provider<BillingScannerBuilder>((ref) {
-  return (onDetected) =>
-      BarcodeScannerView(onDetected: onDetected, compact: true);
+  return (onDetected) => BarcodeScannerView(
+    onDetected: onDetected,
+    compact: true,
+    enableFeedback: true,
+  );
 });
 
 class BillingPage extends ConsumerStatefulWidget {
@@ -367,7 +370,7 @@ class _BillingPageState extends ConsumerState<BillingPage>
             sellingOption: selection.sellingOption,
             baseQuantity: baseQuantity,
           );
-          HapticFeedback.lightImpact();
+          HapticFeedback.mediumImpact();
           SystemSound.play(SystemSoundType.click);
         }
       } finally {
@@ -375,7 +378,7 @@ class _BillingPageState extends ConsumerState<BillingPage>
         if (mounted) setState(() => _promptingQuantity = false);
       }
     } else if (resolution is ScanResolutionSuccess) {
-      HapticFeedback.lightImpact();
+      HapticFeedback.mediumImpact();
       SystemSound.play(SystemSoundType.click);
     } else if (resolution is ScanResolutionRejected) {
       _showMessage(resolution.reason);
@@ -488,6 +491,8 @@ class _BillingPageState extends ConsumerState<BillingPage>
         sellingOption: product.sellingOptions.single,
         baseQuantity: 1,
       );
+      HapticFeedback.mediumImpact();
+      SystemSound.play(SystemSoundType.click);
       return;
     }
 
@@ -534,6 +539,8 @@ class _BillingPageState extends ConsumerState<BillingPage>
           sellingOption: selection.sellingOption,
           baseQuantity: baseQuantity,
         );
+        HapticFeedback.mediumImpact();
+        SystemSound.play(SystemSoundType.click);
       }
     } finally {
       controller.resumeScanner(ScannerPauseReason.sheetOpen);

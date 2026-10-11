@@ -17,6 +17,24 @@ const productBaseUnitKey = ValueKey('product-base-unit');
 const pickProductPhotoKey = ValueKey('pick-product-photo');
 const saveProductKey = ValueKey('save-product');
 
+final class _AdditionalOptionItem {
+  const _AdditionalOptionItem({
+    this.id,
+    required this.label,
+    required this.baseUnitsPerInputUnit,
+    required this.pricedBaseQuantity,
+    required this.price,
+    required this.containsDisplay,
+  });
+
+  final String? id;
+  final String label;
+  final int baseUnitsPerInputUnit;
+  final int pricedBaseQuantity;
+  final String price;
+  final String containsDisplay;
+}
+
 class ProductFormPage extends ConsumerStatefulWidget {
   const ProductFormPage({this.initialBarcode, this.product, super.key});
 
@@ -36,8 +54,20 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
   final _sellingPrice = TextEditingController();
   final _openingStock = TextEditingController(text: '0');
   final _lowStock = TextEditingController();
-  final List<_OptionControllers> _options = [_OptionControllers.piece()];
+
   BaseUnit _baseUnit = BaseUnit.piece;
+  String? _primaryOptionId;
+
+  String _selectedWeightPreset = '1 kg';
+  final _customWeightAmount = TextEditingController(text: '1');
+  String _customWeightUnit = 'kg';
+
+  String _selectedVolumePreset = '1 litre';
+  final _customVolumeAmount = TextEditingController(text: '1');
+  String _customVolumeUnit = 'litre';
+
+  final List<_AdditionalOptionItem> _additionalOptions = [];
+
   String? _selectedImagePath;
   String? _error;
   var _saving = false;
@@ -65,26 +95,92 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
     _category.text = product.category ?? '';
     _costPrice.text = _formatPaise(product.costPricePaise);
     _sellingPrice.text = _formatPaise(product.defaultSellingPricePaise);
-    _openingStock.text = product.stockBaseQuantity.toString();
-    _lowStock.text = product.lowStockThresholdBaseQuantity?.toString() ?? '';
     _baseUnit = product.baseUnit;
     _selectedImagePath = product.imagePath;
+
     if (product.sellingOptions.isNotEmpty) {
-      for (final option in _options) {
-        option.dispose();
+      final primary = product.sellingOptions.first;
+      _primaryOptionId = primary.id;
+      final factor = primary.baseUnitsPerInputUnit;
+
+      if (product.baseUnit == BaseUnit.gram) {
+        if (factor == 1000) {
+          _selectedWeightPreset = '1 kg';
+        } else if (factor == 500) {
+          _selectedWeightPreset = '500 g';
+        } else if (factor == 250) {
+          _selectedWeightPreset = '250 g';
+        } else if (factor == 100) {
+          _selectedWeightPreset = '100 g';
+        } else {
+          _selectedWeightPreset = 'Custom';
+          if (factor >= 1000 && factor % 1000 == 0) {
+            _customWeightAmount.text = (factor ~/ 1000).toString();
+            _customWeightUnit = 'kg';
+          } else {
+            _customWeightAmount.text = factor.toString();
+            _customWeightUnit = 'g';
+          }
+        }
+      } else if (product.baseUnit == BaseUnit.millilitre) {
+        if (factor == 1000) {
+          _selectedVolumePreset = '1 litre';
+        } else if (factor == 500) {
+          _selectedVolumePreset = '500 ml';
+        } else if (factor == 250) {
+          _selectedVolumePreset = '250 ml';
+        } else if (factor == 100) {
+          _selectedVolumePreset = '100 ml';
+        } else {
+          _selectedVolumePreset = 'Custom';
+          if (factor >= 1000 && factor % 1000 == 0) {
+            _customVolumeAmount.text = (factor ~/ 1000).toString();
+            _customVolumeUnit = 'litre';
+          } else {
+            _customVolumeAmount.text = factor.toString();
+            _customVolumeUnit = 'ml';
+          }
+        }
       }
-      _options
-        ..clear()
-        ..addAll(
-          product.sellingOptions.map(
-            (option) => _OptionControllers(
-              label: option.label,
-              conversion: option.baseUnitsPerInputUnit.toString(),
-              pricedQuantity: option.pricedBaseQuantity.toString(),
-              price: _formatPaise(option.pricePaise),
+
+      _additionalOptions.clear();
+      for (final opt in product.sellingOptions.skip(1)) {
+        _additionalOptions.add(
+          _AdditionalOptionItem(
+            id: opt.id,
+            label: opt.label,
+            baseUnitsPerInputUnit: opt.baseUnitsPerInputUnit,
+            pricedBaseQuantity: opt.pricedBaseQuantity,
+            price: _formatPaise(opt.pricePaise),
+            containsDisplay: _formatContainsDisplay(
+              opt.baseUnitsPerInputUnit,
+              product.baseUnit,
             ),
           ),
         );
+      }
+    }
+
+    final mult = _stockUnitMultiplier;
+    final stockVal = product.stockBaseQuantity;
+    if (mult > 1 && stockVal % mult == 0) {
+      _openingStock.text = (stockVal ~/ mult).toString();
+    } else if (mult > 1) {
+      _openingStock.text = (stockVal / mult).toStringAsFixed(2);
+    } else {
+      _openingStock.text = stockVal.toString();
+    }
+
+    if (product.lowStockThresholdBaseQuantity case final thresh?) {
+      if (mult > 1 && thresh % mult == 0) {
+        _lowStock.text = (thresh ~/ mult).toString();
+      } else if (mult > 1) {
+        _lowStock.text = (thresh / mult).toStringAsFixed(2);
+      } else {
+        _lowStock.text = thresh.toString();
+      }
+    } else {
+      _lowStock.text = '';
     }
   }
 
@@ -97,10 +193,139 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
     _sellingPrice.dispose();
     _openingStock.dispose();
     _lowStock.dispose();
-    for (final option in _options) {
-      option.dispose();
-    }
+    _customWeightAmount.dispose();
+    _customVolumeAmount.dispose();
     super.dispose();
+  }
+
+  int get _primaryConversion {
+    switch (_baseUnit) {
+      case BaseUnit.piece:
+        return 1;
+      case BaseUnit.gram:
+        switch (_selectedWeightPreset) {
+          case '100 g':
+            return 100;
+          case '250 g':
+            return 250;
+          case '500 g':
+            return 500;
+          case '1 kg':
+            return 1000;
+          default:
+            final amt = double.tryParse(_customWeightAmount.text.trim()) ?? 1.0;
+            return (_customWeightUnit == 'kg' ? amt * 1000 : amt).round().clamp(
+              1,
+              1000000000,
+            );
+        }
+      case BaseUnit.millilitre:
+        switch (_selectedVolumePreset) {
+          case '100 ml':
+            return 100;
+          case '250 ml':
+            return 250;
+          case '500 ml':
+            return 500;
+          case '1 litre':
+            return 1000;
+          default:
+            final amt = double.tryParse(_customVolumeAmount.text.trim()) ?? 1.0;
+            return (_customVolumeUnit == 'litre' ? amt * 1000 : amt)
+                .round()
+                .clamp(1, 1000000000);
+        }
+    }
+  }
+
+  int get _primaryPricedQuantity => _primaryConversion;
+
+  String get _primaryLabel {
+    switch (_baseUnit) {
+      case BaseUnit.piece:
+        return 'piece';
+      case BaseUnit.gram:
+        switch (_selectedWeightPreset) {
+          case '100 g':
+            return '100 g';
+          case '250 g':
+            return '250 g';
+          case '500 g':
+            return '500 g';
+          case '1 kg':
+            return 'kg';
+          default:
+            final amt = _customWeightAmount.text.trim();
+            return amt.isEmpty || amt == '1'
+                ? _customWeightUnit
+                : '$amt $_customWeightUnit';
+        }
+      case BaseUnit.millilitre:
+        switch (_selectedVolumePreset) {
+          case '100 ml':
+            return '100 ml';
+          case '250 ml':
+            return '250 ml';
+          case '500 ml':
+            return '500 ml';
+          case '1 litre':
+            return 'litre';
+          default:
+            final amt = _customVolumeAmount.text.trim();
+            return amt.isEmpty || amt == '1'
+                ? _customVolumeUnit
+                : '$amt $_customVolumeUnit';
+        }
+    }
+  }
+
+  String get _primaryAmountDisplay {
+    switch (_baseUnit) {
+      case BaseUnit.piece:
+        return 'piece';
+      case BaseUnit.gram:
+        return _selectedWeightPreset == 'Custom'
+            ? '${_customWeightAmount.text.trim()} $_customWeightUnit'
+            : _selectedWeightPreset;
+      case BaseUnit.millilitre:
+        return _selectedVolumePreset == 'Custom'
+            ? '${_customVolumeAmount.text.trim()} $_customVolumeUnit'
+            : _selectedVolumePreset;
+    }
+  }
+
+  String get _stockFriendlyUnit {
+    switch (_baseUnit) {
+      case BaseUnit.piece:
+        return 'piece';
+      case BaseUnit.gram:
+        return _selectedWeightPreset == '1 kg' ||
+                (_selectedWeightPreset == 'Custom' && _customWeightUnit == 'kg')
+            ? 'kg'
+            : 'g';
+      case BaseUnit.millilitre:
+        return _selectedVolumePreset == '1 litre' ||
+                (_selectedVolumePreset == 'Custom' &&
+                    _customVolumeUnit == 'litre')
+            ? 'litre'
+            : 'ml';
+    }
+  }
+
+  int get _stockUnitMultiplier {
+    switch (_baseUnit) {
+      case BaseUnit.piece:
+        return 1;
+      case BaseUnit.gram:
+        return _stockFriendlyUnit == 'kg' ? 1000 : 1;
+      case BaseUnit.millilitre:
+        return _stockFriendlyUnit == 'litre' ? 1000 : 1;
+    }
+  }
+
+  bool get _isRegularSaleValid {
+    final text = _sellingPrice.text.trim();
+    return text.isNotEmpty && _amountValidator(text) == null;
   }
 
   Future<void> _pickPhoto() async {
@@ -111,7 +336,7 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
       if (selected != null && mounted) {
         setState(() {
           _selectedImagePath = selected;
-          _idempotencyKey = null; // Input changed, reset key
+          _idempotencyKey = null;
           _submittedPayloadSignature = null;
         });
       }
@@ -132,26 +357,51 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
       _saving = true;
       _error = null;
     });
+
+    final stockMultiplier = _stockUnitMultiplier;
+    final parsedOpening = double.tryParse(_openingStock.text.trim()) ?? 0.0;
+    final openingBase = (parsedOpening * stockMultiplier).round().toString();
+
+    final lowStockText = _lowStock.text.trim();
+    final String lowStockBase;
+    if (lowStockText.isEmpty) {
+      lowStockBase = '';
+    } else {
+      final parsedLow = double.tryParse(lowStockText) ?? 0.0;
+      lowStockBase = (parsedLow * stockMultiplier).round().toString();
+    }
+
+    final primaryOption = SellingOptionInput(
+      id: _primaryOptionId,
+      label: _primaryLabel,
+      baseUnitsPerInputUnit: _primaryConversion.toString(),
+      price: _sellingPrice.text,
+      pricedBaseQuantity: _primaryPricedQuantity.toString(),
+    );
+
     final input = ProductFormInput(
       name: _name.text,
       barcode: _barcode.text,
       category: _category.text,
-      costPrice: _costPrice.text,
+      costPrice: _costPrice.text.trim().isEmpty ? '0' : _costPrice.text,
       defaultSellingPrice: _sellingPrice.text,
       baseUnit: _baseUnit,
-      openingStock: _openingStock.text,
-      lowStockThreshold: _lowStock.text,
+      openingStock: openingBase,
+      lowStockThreshold: lowStockBase,
       selectedImagePath: _selectedImagePath,
       sellingOptions: [
-        for (var index = 0; index < _options.length; index++)
+        primaryOption,
+        for (final opt in _additionalOptions)
           SellingOptionInput(
-            label: _options[index].label.text,
-            baseUnitsPerInputUnit: _options[index].conversion.text,
-            price: index == 0 ? _sellingPrice.text : _options[index].price.text,
-            pricedBaseQuantity: _options[index].pricedQuantity.text,
+            id: opt.id,
+            label: opt.label,
+            baseUnitsPerInputUnit: opt.baseUnitsPerInputUnit.toString(),
+            price: opt.price,
+            pricedBaseQuantity: opt.pricedBaseQuantity.toString(),
           ),
       ],
     );
+
     final controller = ref.read(inventoryControllerProvider);
     String currentSig;
     try {
@@ -167,6 +417,7 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
       _submittedPayloadSignature = currentSig;
     }
     final key = _idempotencyKey!;
+
     try {
       final Product savedProduct;
       if (_currentProduct case final existing?) {
@@ -184,6 +435,9 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
       _idempotencyKey = null;
       _submittedPayloadSignature = null;
       if (mounted && Navigator.of(context).canPop()) {
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(const SnackBar(content: Text('Product saved')));
         Navigator.of(context).pop(savedProduct);
       }
     } on VersionConflictException {
@@ -213,7 +467,6 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
       _submittedPayloadSignature = null;
       if (mounted) setState(() => _error = error.message);
     } on AppException catch (error) {
-      // Retain _idempotencyKey for uncertain failure retry
       if (mounted) setState(() => _error = error.message);
     } on Object catch (error) {
       if (mounted) setState(() => _error = 'Could not save product: $error');
@@ -222,13 +475,285 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
     }
   }
 
+  Future<void> _confirmDelete() async {
+    final product = _currentProduct;
+    if (product == null) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Delete product'),
+        content: Text(
+          'Are you sure you want to delete "${product.name}"? '
+          'This will remove it from the catalog.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(dialogContext).colorScheme.error,
+              foregroundColor: Theme.of(dialogContext).colorScheme.onError,
+            ),
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true || !mounted) return;
+
+    setState(() => _saving = true);
+    try {
+      await ref.read(inventoryControllerProvider).deleteProduct(product.id);
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('Deleted "${product.name}"')));
+        Navigator.of(context).pop();
+      }
+    } on AppException catch (error) {
+      if (mounted) {
+        setState(() {
+          _error = error.message;
+          _saving = false;
+        });
+      }
+    } catch (error) {
+      if (mounted) {
+        setState(() {
+          _error = 'Failed to delete product: $error';
+          _saving = false;
+        });
+      }
+    }
+  }
+
+  void _openSellingOptionSheet({_AdditionalOptionItem? existing, int? index}) {
+    final nameController = TextEditingController(text: existing?.label ?? '');
+    final priceController = TextEditingController(text: existing?.price ?? '');
+
+    String initialUnit;
+    String initialAmount;
+    if (existing != null) {
+      final base = existing.baseUnitsPerInputUnit;
+      if (_baseUnit == BaseUnit.gram) {
+        if (base >= 1000 && base % 1000 == 0) {
+          initialUnit = 'kg';
+          initialAmount = (base ~/ 1000).toString();
+        } else {
+          initialUnit = 'g';
+          initialAmount = base.toString();
+        }
+      } else if (_baseUnit == BaseUnit.millilitre) {
+        if (base >= 1000 && base % 1000 == 0) {
+          initialUnit = 'litre';
+          initialAmount = (base ~/ 1000).toString();
+        } else {
+          initialUnit = 'ml';
+          initialAmount = base.toString();
+        }
+      } else {
+        initialUnit = 'piece';
+        initialAmount = base.toString();
+      }
+    } else {
+      if (_baseUnit == BaseUnit.gram) {
+        initialUnit = 'kg';
+        initialAmount = '1';
+      } else if (_baseUnit == BaseUnit.millilitre) {
+        initialUnit = 'litre';
+        initialAmount = '1';
+      } else {
+        initialUnit = 'piece';
+        initialAmount = '1';
+      }
+    }
+
+    final amountController = TextEditingController(text: initialAmount);
+    var selectedUnit = initialUnit;
+    final sheetFormKey = GlobalKey<FormState>();
+
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (ctx) {
+        return StatefulBuilder(
+          builder: (context, setSheetState) {
+            return Padding(
+              padding: EdgeInsets.only(
+                left: 16,
+                right: 16,
+                top: 20,
+                bottom: MediaQuery.of(context).viewInsets.bottom + 20,
+              ),
+              child: SingleChildScrollView(
+                child: Form(
+                  key: sheetFormKey,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(
+                        existing == null
+                            ? 'Add pack size or selling option'
+                            : 'Edit selling option',
+                        style: Theme.of(context).textTheme.titleLarge,
+                      ),
+                      const SizedBox(height: 16),
+                      TextFormField(
+                        key: const ValueKey('option-sheet-name'),
+                        controller: nameController,
+                        decoration: const InputDecoration(
+                          labelText:
+                              'Option name (e.g. 25 kg sack, Packet of 10)',
+                          border: OutlineInputBorder(),
+                        ),
+                        validator: (val) => val == null || val.trim().isEmpty
+                            ? 'Option name is required'
+                            : null,
+                      ),
+                      const SizedBox(height: 12),
+                      Row(
+                        children: [
+                          Expanded(
+                            flex: 2,
+                            child: TextFormField(
+                              key: const ValueKey('option-sheet-amount'),
+                              controller: amountController,
+                              keyboardType:
+                                  const TextInputType.numberWithOptions(
+                                    decimal: true,
+                                  ),
+                              decoration: const InputDecoration(
+                                labelText: 'Contains amount',
+                                border: OutlineInputBorder(),
+                              ),
+                              validator: _positiveNumberValidator,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: DropdownButtonFormField<String>(
+                              key: const ValueKey('option-sheet-unit'),
+                              initialValue: selectedUnit,
+                              decoration: const InputDecoration(
+                                labelText: 'Unit',
+                                border: OutlineInputBorder(),
+                              ),
+                              items: [
+                                if (_baseUnit == BaseUnit.piece)
+                                  const DropdownMenuItem(
+                                    value: 'piece',
+                                    child: Text('piece'),
+                                  ),
+                                if (_baseUnit == BaseUnit.gram) ...[
+                                  const DropdownMenuItem(
+                                    value: 'kg',
+                                    child: Text('kg'),
+                                  ),
+                                  const DropdownMenuItem(
+                                    value: 'g',
+                                    child: Text('g'),
+                                  ),
+                                ],
+                                if (_baseUnit == BaseUnit.millilitre) ...[
+                                  const DropdownMenuItem(
+                                    value: 'litre',
+                                    child: Text('litre'),
+                                  ),
+                                  const DropdownMenuItem(
+                                    value: 'ml',
+                                    child: Text('ml'),
+                                  ),
+                                ],
+                              ],
+                              onChanged: (val) {
+                                if (val != null) {
+                                  setSheetState(() => selectedUnit = val);
+                                }
+                              },
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      TextFormField(
+                        key: const ValueKey('option-sheet-price'),
+                        controller: priceController,
+                        keyboardType: const TextInputType.numberWithOptions(
+                          decimal: true,
+                        ),
+                        decoration: const InputDecoration(
+                          labelText: 'Selling price (₹)',
+                          prefixText: '₹ ',
+                          border: OutlineInputBorder(),
+                        ),
+                        validator: _amountValidator,
+                      ),
+                      const SizedBox(height: 16),
+                      FilledButton(
+                        key: const ValueKey('option-sheet-save'),
+                        onPressed: () {
+                          if (!sheetFormKey.currentState!.validate()) return;
+                          final amt = double.parse(
+                            amountController.text.trim(),
+                          );
+                          final int baseUnits;
+                          if (selectedUnit == 'kg' || selectedUnit == 'litre') {
+                            baseUnits = (amt * 1000).round();
+                          } else {
+                            baseUnits = amt.round();
+                          }
+                          final item = _AdditionalOptionItem(
+                            id: existing?.id,
+                            label: nameController.text.trim(),
+                            baseUnitsPerInputUnit: baseUnits,
+                            pricedBaseQuantity: baseUnits,
+                            price: priceController.text.trim(),
+                            containsDisplay: _formatContainsDisplay(
+                              baseUnits,
+                              _baseUnit,
+                            ),
+                          );
+                          setState(() {
+                            if (index != null &&
+                                index < _additionalOptions.length) {
+                              _additionalOptions[index] = item;
+                            } else {
+                              _additionalOptions.add(item);
+                            }
+                          });
+                          Navigator.pop(context);
+                        },
+                        child: const Text('Save option'),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final AsyncValue<List<StockTransaction>>? ledgerAsync =
+        widget.product != null
+        ? ref.watch(productLedgerProvider(widget.product!.id))
+        : null;
+    final hasHistory = ledgerAsync?.value?.isNotEmpty ?? false;
+    final isLedgerLoading = ledgerAsync?.isLoading ?? false;
+
     return Scaffold(
       appBar: AppBar(
         title: Text(widget.product == null ? 'Add product' : 'Edit product'),
         actions: [
-          if (_currentProduct != null)
+          if (_currentProduct != null) ...[
             IconButton(
               key: const ValueKey('product-stock-history'),
               icon: const Icon(Icons.history),
@@ -238,6 +763,16 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
                 product: _currentProduct!,
               ),
             ),
+            IconButton(
+              key: const ValueKey('delete-product-button'),
+              icon: Icon(
+                Icons.delete_outline,
+                color: Theme.of(context).colorScheme.error,
+              ),
+              tooltip: 'Delete product',
+              onPressed: _saving ? null : _confirmDelete,
+            ),
+          ],
         ],
       ),
       body: SingleChildScrollView(
@@ -247,6 +782,12 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              Text(
+                'PRODUCT',
+                style: Theme.of(context).textTheme.titleSmall
+                    ?.copyWith(fontWeight: FontWeight.bold, letterSpacing: 1.1),
+              ),
+              const SizedBox(height: 12),
               TextFormField(
                 key: productNameKey,
                 controller: _name,
@@ -288,242 +829,584 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
                   ),
                 ),
               ],
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  Expanded(
-                    child: TextFormField(
-                      key: productCostPriceKey,
-                      controller: _costPrice,
-                      keyboardType: const TextInputType.numberWithOptions(
-                        decimal: true,
-                      ),
-                      decoration: const InputDecoration(
-                        labelText: 'Cost price (₹)',
-                        border: OutlineInputBorder(),
-                      ),
-                      validator: _amountValidator,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: TextFormField(
-                      key: productSellingPriceKey,
-                      controller: _sellingPrice,
-                      keyboardType: const TextInputType.numberWithOptions(
-                        decimal: true,
-                      ),
-                      decoration: const InputDecoration(
-                        labelText: 'Selling price (₹)',
-                        border: OutlineInputBorder(),
-                      ),
-                      validator: _amountValidator,
-                    ),
-                  ),
-                ],
+              const SizedBox(height: 24),
+              Text(
+                'HOW IS STOCK COUNTED?',
+                style: Theme.of(context).textTheme.titleSmall
+                    ?.copyWith(fontWeight: FontWeight.bold, letterSpacing: 1.1),
               ),
-              const SizedBox(height: 12),
-              DropdownButtonFormField<BaseUnit>(
-                key: productBaseUnitKey,
-                initialValue: _baseUnit,
-                decoration: const InputDecoration(
-                  labelText: 'Stock base unit',
-                  border: OutlineInputBorder(),
+              const SizedBox(height: 8),
+              if (hasHistory)
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            const Icon(Icons.lock_outline, size: 20),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                'Counted by ${_methodName(_baseUnit)} · stored in ${_unitPlural(_baseUnit)}',
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ),
+                            TextButton(
+                              onPressed: () => showDialog<void>(
+                                context: context,
+                                builder: (ctx) => AlertDialog(
+                                  title: const Text('Why is this locked?'),
+                                  content: const Text(
+                                    'Previous stock and sales are recorded in this unit. '
+                                    'Changing it would make those quantities incorrect. '
+                                    'Create a new product if the original unit was wrong.',
+                                  ),
+                                  actions: [
+                                    TextButton(
+                                      onPressed: () => Navigator.pop(ctx),
+                                      child: const Text('OK'),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              child: const Text('Why?'),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 4),
+                        const Text(
+                          'Locked because this product already has stock history.',
+                          style: TextStyle(fontSize: 13),
+                        ),
+                      ],
+                    ),
+                  ),
+                )
+              else ...[
+                Wrap(
+                  key: productBaseUnitKey,
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    ChoiceChip(
+                      key: const ValueKey('unit-choice-piece'),
+                      label: const Text('Per piece'),
+                      selected: _baseUnit == BaseUnit.piece,
+                      onSelected: isLedgerLoading
+                          ? null
+                          : (selected) {
+                              if (selected) {
+                                setState(() => _baseUnit = BaseUnit.piece);
+                              }
+                            },
+                    ),
+                    ChoiceChip(
+                      key: const ValueKey('unit-choice-weight'),
+                      label: const Text('By weight'),
+                      selected: _baseUnit == BaseUnit.gram,
+                      onSelected: isLedgerLoading
+                          ? null
+                          : (selected) {
+                              if (selected) {
+                                setState(() => _baseUnit = BaseUnit.gram);
+                              }
+                            },
+                    ),
+                    ChoiceChip(
+                      key: const ValueKey('unit-choice-volume'),
+                      label: const Text('By volume'),
+                      selected: _baseUnit == BaseUnit.millilitre,
+                      onSelected: isLedgerLoading
+                          ? null
+                          : (selected) {
+                              if (selected) {
+                                setState(() => _baseUnit = BaseUnit.millilitre);
+                              }
+                            },
+                    ),
+                  ],
                 ),
-                items: [
-                  for (final unit in BaseUnit.values)
-                    DropdownMenuItem(
-                      value: unit,
-                      child: Text(_unitLabel(unit)),
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Text(
+                    _contextualExplanation(_baseUnit),
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
                     ),
-                ],
-                onChanged: (unit) {
-                  if (unit == null) return;
-                  setState(() {
-                    final oldDefault = _unitLabel(_baseUnit).toLowerCase();
-                    _baseUnit = unit;
-                    if (_options.first.label.text == oldDefault) {
-                      _options.first.label.text = _unitLabel(unit)
-                          .toLowerCase();
-                    }
-                  });
-                },
+                  ),
+                ),
+              ],
+              const SizedBox(height: 24),
+              Text(
+                'REGULAR SALE',
+                style: Theme.of(context).textTheme.titleSmall
+                    ?.copyWith(fontWeight: FontWeight.bold, letterSpacing: 1.1),
               ),
+              const SizedBox(height: 12),
+              if (_baseUnit == BaseUnit.piece) ...[
+                TextFormField(
+                  key: productSellingPriceKey,
+                  controller: _sellingPrice,
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  decoration: const InputDecoration(
+                    labelText: 'Selling price per piece (₹)',
+                    prefixText: '₹ ',
+                    border: OutlineInputBorder(),
+                  ),
+                  validator: _amountValidator,
+                  onChanged: (_) => setState(() {}),
+                ),
+                const SizedBox(height: 12),
+                TextFormField(
+                  key: productCostPriceKey,
+                  controller: _costPrice,
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  decoration: const InputDecoration(
+                    labelText: 'Cost price per piece (optional) (₹)',
+                    prefixText: '₹ ',
+                    border: OutlineInputBorder(),
+                  ),
+                  validator: (val) => val == null || val.trim().isEmpty
+                      ? null
+                      : _amountValidator(val),
+                  onChanged: (_) => setState(() {}),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  'Stock is stored in pieces.',
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ] else if (_baseUnit == BaseUnit.gram) ...[
+                Text(
+                  'Usually sold in',
+                  style: Theme.of(context).textTheme.bodyMedium
+                      ?.copyWith(fontWeight: FontWeight.w500),
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final preset in const [
+                      '100 g',
+                      '250 g',
+                      '500 g',
+                      '1 kg',
+                      'Custom',
+                    ])
+                      ChoiceChip(
+                        key: ValueKey('weight-preset-$preset'),
+                        label: Text(preset),
+                        selected: _selectedWeightPreset == preset,
+                        onSelected: (selected) {
+                          if (selected) {
+                            setState(() => _selectedWeightPreset = preset);
+                          }
+                        },
+                      ),
+                  ],
+                ),
+                if (_selectedWeightPreset == 'Custom') ...[
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextFormField(
+                          key: const ValueKey('custom-weight-amount'),
+                          controller: _customWeightAmount,
+                          keyboardType: const TextInputType.numberWithOptions(
+                            decimal: true,
+                          ),
+                          decoration: const InputDecoration(
+                            labelText: 'Quantity amount',
+                            border: OutlineInputBorder(),
+                          ),
+                          onChanged: (_) => setState(() {}),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      DropdownButton<String>(
+                        value: _customWeightUnit,
+                        items: const [
+                          DropdownMenuItem(value: 'kg', child: Text('kg')),
+                          DropdownMenuItem(value: 'g', child: Text('g')),
+                        ],
+                        onChanged: (val) {
+                          if (val != null) {
+                            setState(() => _customWeightUnit = val);
+                          }
+                        },
+                      ),
+                    ],
+                  ),
+                ],
+                const SizedBox(height: 12),
+                TextFormField(
+                  key: productSellingPriceKey,
+                  controller: _sellingPrice,
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  decoration: InputDecoration(
+                    labelText: 'Selling price for $_primaryAmountDisplay (₹)',
+                    prefixText: '₹ ',
+                    border: const OutlineInputBorder(),
+                  ),
+                  validator: _amountValidator,
+                  onChanged: (_) => setState(() {}),
+                ),
+                const SizedBox(height: 12),
+                TextFormField(
+                  key: productCostPriceKey,
+                  controller: _costPrice,
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  decoration: InputDecoration(
+                    labelText:
+                        'Cost price for $_primaryAmountDisplay (optional) (₹)',
+                    prefixText: '₹ ',
+                    border: const OutlineInputBorder(),
+                  ),
+                  validator: (val) => val == null || val.trim().isEmpty
+                      ? null
+                      : _amountValidator(val),
+                  onChanged: (_) => setState(() {}),
+                ),
+                if (_isRegularSaleValid) ...[
+                  const SizedBox(height: 8),
+                  Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: Theme.of(context)
+                          .colorScheme
+                          .surfaceContainerHighest
+                          .withValues(alpha: 0.5),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Text(
+                      'Customers enter quantity in $_stockFriendlyUnit · ₹${_sellingPrice.text.trim()} per $_primaryAmountDisplay · stock stored in grams',
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                ],
+              ] else if (_baseUnit == BaseUnit.millilitre) ...[
+                Text(
+                  'Usually sold in',
+                  style: Theme.of(context).textTheme.bodyMedium
+                      ?.copyWith(fontWeight: FontWeight.w500),
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final preset in const [
+                      '100 ml',
+                      '250 ml',
+                      '500 ml',
+                      '1 litre',
+                      'Custom',
+                    ])
+                      ChoiceChip(
+                        key: ValueKey('volume-preset-$preset'),
+                        label: Text(preset),
+                        selected: _selectedVolumePreset == preset,
+                        onSelected: (selected) {
+                          if (selected) {
+                            setState(() => _selectedVolumePreset = preset);
+                          }
+                        },
+                      ),
+                  ],
+                ),
+                if (_selectedVolumePreset == 'Custom') ...[
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextFormField(
+                          key: const ValueKey('custom-volume-amount'),
+                          controller: _customVolumeAmount,
+                          keyboardType: const TextInputType.numberWithOptions(
+                            decimal: true,
+                          ),
+                          decoration: const InputDecoration(
+                            labelText: 'Quantity amount',
+                            border: OutlineInputBorder(),
+                          ),
+                          onChanged: (_) => setState(() {}),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      DropdownButton<String>(
+                        value: _customVolumeUnit,
+                        items: const [
+                          DropdownMenuItem(
+                            value: 'litre',
+                            child: Text('litre'),
+                          ),
+                          DropdownMenuItem(value: 'ml', child: Text('ml')),
+                        ],
+                        onChanged: (val) {
+                          if (val != null) {
+                            setState(() => _customVolumeUnit = val);
+                          }
+                        },
+                      ),
+                    ],
+                  ),
+                ],
+                const SizedBox(height: 12),
+                TextFormField(
+                  key: productSellingPriceKey,
+                  controller: _sellingPrice,
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  decoration: InputDecoration(
+                    labelText: 'Selling price for $_primaryAmountDisplay (₹)',
+                    prefixText: '₹ ',
+                    border: const OutlineInputBorder(),
+                  ),
+                  validator: _amountValidator,
+                  onChanged: (_) => setState(() {}),
+                ),
+                const SizedBox(height: 12),
+                TextFormField(
+                  key: productCostPriceKey,
+                  controller: _costPrice,
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  decoration: InputDecoration(
+                    labelText:
+                        'Cost price for $_primaryAmountDisplay (optional) (₹)',
+                    prefixText: '₹ ',
+                    border: const OutlineInputBorder(),
+                  ),
+                  validator: (val) => val == null || val.trim().isEmpty
+                      ? null
+                      : _amountValidator(val),
+                  onChanged: (_) => setState(() {}),
+                ),
+                if (_isRegularSaleValid) ...[
+                  const SizedBox(height: 8),
+                  Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: Theme.of(context)
+                          .colorScheme
+                          .surfaceContainerHighest
+                          .withValues(alpha: 0.5),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Text(
+                      'Customers enter quantity in $_stockFriendlyUnit · ₹${_sellingPrice.text.trim()} per $_primaryAmountDisplay · stock stored in millilitres',
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+              const SizedBox(height: 24),
+              Text(
+                'STOCK',
+                style: Theme.of(context).textTheme.titleSmall
+                    ?.copyWith(fontWeight: FontWeight.bold, letterSpacing: 1.1),
+              ),
+              const SizedBox(height: 12),
               if (widget.product == null) ...[
                 TextFormField(
                   key: productOpeningStockKey,
                   controller: _openingStock,
-                  keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(
-                    labelText: 'Opening stock in base units',
-                    border: OutlineInputBorder(),
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
                   ),
-                  validator: _wholeNumberValidator,
+                  decoration: InputDecoration(
+                    labelText: 'Opening stock',
+                    suffixText: ' $_stockFriendlyUnit',
+                    border: const OutlineInputBorder(),
+                  ),
+                  validator: _nonNegativeNumberValidator,
+                ),
+                const SizedBox(height: 12),
+              ] else ...[
+                Text(
+                  'Current stock: ${_currentProduct!.stockBaseQuantity} ${_unitPlural(_baseUnit)} (recorded in inventory ledger)',
+                  style: TextStyle(
+                    fontSize: 14,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
                 ),
                 const SizedBox(height: 12),
               ],
               TextFormField(
+                key: const ValueKey('product-low-stock'),
                 controller: _lowStock,
-                keyboardType: TextInputType.number,
-                decoration: const InputDecoration(
-                  labelText: 'Low-stock threshold (optional)',
-                  border: OutlineInputBorder(),
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
                 ),
-                validator: (value) => value == null || value.trim().isEmpty
+                decoration: InputDecoration(
+                  labelText: 'Low-stock alert (optional)',
+                  suffixText: ' $_stockFriendlyUnit',
+                  border: const OutlineInputBorder(),
+                ),
+                validator: (val) => val == null || val.trim().isEmpty
                     ? null
-                    : _wholeNumberValidator(value),
+                    : _nonNegativeNumberValidator(val),
               ),
-              const SizedBox(height: 20),
+              const SizedBox(height: 24),
               Text(
-                'Selling options',
-                style: Theme.of(context).textTheme.titleMedium,
+                'PACK SIZES & OTHER OPTIONS',
+                style: Theme.of(context).textTheme.titleSmall
+                    ?.copyWith(fontWeight: FontWeight.bold, letterSpacing: 1.1),
               ),
-              const SizedBox(height: 8),
-              for (var index = 0; index < _options.length; index++)
-                _SellingOptionFields(
-                  index: index,
-                  controllers: _options[index],
-                  useDefaultPrice: index == 0,
-                  onRemove: index == 0
-                      ? null
-                      : () => setState(() {
-                          _options.removeAt(index).dispose();
-                        }),
+              const SizedBox(height: 4),
+              Text(
+                'Optional. Add a packet, bag, sack, carton, or another quantity with its own price.',
+                style: TextStyle(
+                  fontSize: 13,
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
                 ),
-              Align(
-                alignment: Alignment.centerLeft,
-                child: TextButton.icon(
-                  onPressed: () => setState(
-                    () => _options.add(_OptionControllers.additional()),
+              ),
+              const SizedBox(height: 12),
+              if (_additionalOptions.isEmpty)
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: OutlinedButton.icon(
+                    key: const ValueKey('add-selling-option'),
+                    onPressed: () => _openSellingOptionSheet(),
+                    icon: const Icon(Icons.add),
+                    label: const Text('Add pack size or another option'),
                   ),
-                  icon: const Icon(Icons.add),
-                  label: const Text('Add selling option'),
+                )
+              else ...[
+                for (
+                  var index = 0;
+                  index < _additionalOptions.length;
+                  index++
+                ) ...[
+                  Card(
+                    margin: const EdgeInsets.only(bottom: 8),
+                    child: Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  _additionalOptions[index].label,
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 16,
+                                  ),
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  _additionalOptions[index].containsDisplay,
+                                  style: TextStyle(
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .onSurfaceVariant,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          Text(
+                            '₹${_additionalOptions[index].price}',
+                            style: const TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 16,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          IconButton(
+                            key: ValueKey('edit-option-$index'),
+                            tooltip: 'Edit',
+                            icon: const Icon(Icons.edit_outlined),
+                            onPressed: () => _openSellingOptionSheet(
+                              existing: _additionalOptions[index],
+                              index: index,
+                            ),
+                          ),
+                          IconButton(
+                            key: ValueKey('remove-option-$index'),
+                            tooltip: 'Remove',
+                            icon: const Icon(Icons.delete_outline),
+                            onPressed: () => setState(
+                              () => _additionalOptions.removeAt(index),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton.icon(
+                    key: const ValueKey('add-another-selling-option'),
+                    onPressed: () => _openSellingOptionSheet(),
+                    icon: const Icon(Icons.add),
+                    label: const Text('Add another option'),
+                  ),
                 ),
-              ),
+              ],
               if (_error case final error?) ...[
-                const SizedBox(height: 8),
+                const SizedBox(height: 16),
                 Text(
                   error,
                   style: TextStyle(color: Theme.of(context).colorScheme.error),
                 ),
               ],
-              const SizedBox(height: 16),
+              const SizedBox(height: 24),
               FilledButton(
                 key: saveProductKey,
                 onPressed: _saving ? null : _save,
-                child: Text(_saving ? 'Saving…' : 'Save product'),
+                child: _saving
+                    ? const Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            ),
+                          ),
+                          SizedBox(width: 8),
+                          Text('Saving…'),
+                        ],
+                      )
+                    : const Text('Save product'),
               ),
             ],
           ),
         ),
       ),
     );
-  }
-}
-
-class _SellingOptionFields extends StatelessWidget {
-  const _SellingOptionFields({
-    required this.index,
-    required this.controllers,
-    required this.useDefaultPrice,
-    required this.onRemove,
-  });
-
-  final int index;
-  final _OptionControllers controllers;
-  final bool useDefaultPrice;
-  final VoidCallback? onRemove;
-
-  @override
-  Widget build(BuildContext context) {
-    return Card(
-      margin: const EdgeInsets.only(bottom: 8),
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Column(
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: TextFormField(
-                    key: ValueKey('option-label-$index'),
-                    controller: controllers.label,
-                    decoration: const InputDecoration(labelText: 'Label'),
-                    validator: (value) => value == null || value.trim().isEmpty
-                        ? 'Label is required'
-                        : null,
-                  ),
-                ),
-                if (onRemove != null)
-                  IconButton(
-                    onPressed: onRemove,
-                    icon: const Icon(Icons.delete_outline),
-                  ),
-              ],
-            ),
-            TextFormField(
-              key: ValueKey('option-conversion-$index'),
-              controller: controllers.conversion,
-              keyboardType: TextInputType.number,
-              decoration: const InputDecoration(
-                labelText: 'Base units per entered unit',
-              ),
-              validator: _positiveWholeNumberValidator,
-            ),
-            TextFormField(
-              key: ValueKey('option-priced-quantity-$index'),
-              controller: controllers.pricedQuantity,
-              keyboardType: TextInputType.number,
-              decoration: const InputDecoration(
-                labelText: 'Base quantity covered by price',
-              ),
-              validator: _positiveWholeNumberValidator,
-            ),
-            if (!useDefaultPrice)
-              TextFormField(
-                controller: controllers.price,
-                keyboardType: const TextInputType.numberWithOptions(
-                  decimal: true,
-                ),
-                decoration: const InputDecoration(
-                  labelText: 'Option price (₹)',
-                ),
-                validator: _amountValidator,
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _OptionControllers {
-  _OptionControllers({
-    required String label,
-    required String conversion,
-    required String pricedQuantity,
-    String price = '',
-  }) : label = TextEditingController(text: label),
-       conversion = TextEditingController(text: conversion),
-       pricedQuantity = TextEditingController(text: pricedQuantity),
-       price = TextEditingController(text: price);
-
-  factory _OptionControllers.piece() =>
-      _OptionControllers(label: 'piece', conversion: '1', pricedQuantity: '1');
-
-  factory _OptionControllers.additional() =>
-      _OptionControllers(label: '', conversion: '1', pricedQuantity: '1');
-
-  final TextEditingController label;
-  final TextEditingController conversion;
-  final TextEditingController pricedQuantity;
-  final TextEditingController price;
-
-  void dispose() {
-    label.dispose();
-    conversion.dispose();
-    pricedQuantity.dispose();
-    price.dispose();
   }
 }
 
@@ -534,16 +1417,26 @@ String? _amountValidator(String? value) {
   return null;
 }
 
-String? _wholeNumberValidator(String? value) {
-  final parsed = int.tryParse(value?.trim() ?? '');
-  return parsed == null || parsed < 0
-      ? 'Enter a non-negative whole number'
-      : null;
+String? _nonNegativeNumberValidator(String? value) {
+  if (value == null || value.trim().isEmpty) {
+    return 'Enter a non-negative number';
+  }
+  final parsed = double.tryParse(value.trim());
+  if (parsed == null || parsed < 0) {
+    return 'Enter a non-negative number';
+  }
+  return null;
 }
 
-String? _positiveWholeNumberValidator(String? value) {
-  final parsed = int.tryParse(value?.trim() ?? '');
-  return parsed == null || parsed <= 0 ? 'Enter a positive whole number' : null;
+String? _positiveNumberValidator(String? value) {
+  if (value == null || value.trim().isEmpty) {
+    return 'Enter a positive number';
+  }
+  final parsed = double.tryParse(value.trim());
+  if (parsed == null || parsed <= 0) {
+    return 'Enter a positive number';
+  }
+  return null;
 }
 
 String _formatPaise(int paise) {
@@ -553,10 +1446,44 @@ String _formatPaise(int paise) {
   return (paise / 100).toStringAsFixed(2);
 }
 
-String _unitLabel(BaseUnit unit) {
+String _contextualExplanation(BaseUnit unit) {
   return switch (unit) {
-    BaseUnit.piece => 'Piece',
-    BaseUnit.gram => 'Gram',
-    BaseUnit.millilitre => 'Millilitre',
+    BaseUnit.piece =>
+      'Stock will be stored in pieces. You can sell it by piece or in packs.',
+    BaseUnit.gram => 'Stock will be stored in grams. You can sell it in grams, kilograms or packs.',
+    BaseUnit.millilitre => 'Stock will be stored in millilitres. You can sell it in millilitres, litres or packs.',
   };
+}
+
+String _methodName(BaseUnit unit) {
+  return switch (unit) {
+    BaseUnit.piece => 'piece',
+    BaseUnit.gram => 'weight',
+    BaseUnit.millilitre => 'volume',
+  };
+}
+
+String _unitPlural(BaseUnit unit) {
+  return switch (unit) {
+    BaseUnit.piece => 'pieces',
+    BaseUnit.gram => 'grams',
+    BaseUnit.millilitre => 'millilitres',
+  };
+}
+
+String _formatContainsDisplay(int baseUnits, BaseUnit unit) {
+  switch (unit) {
+    case BaseUnit.piece:
+      return 'Contains $baseUnits ${baseUnits == 1 ? 'piece' : 'pieces'}';
+    case BaseUnit.gram:
+      if (baseUnits >= 1000 && baseUnits % 1000 == 0) {
+        return 'Contains ${baseUnits ~/ 1000} kg';
+      }
+      return 'Contains $baseUnits g';
+    case BaseUnit.millilitre:
+      if (baseUnits >= 1000 && baseUnits % 1000 == 0) {
+        return 'Contains ${baseUnits ~/ 1000} litre';
+      }
+      return 'Contains $baseUnits ml';
+  }
 }

@@ -8,12 +8,14 @@ import 'package:unknown/features/inventory/domain/product.dart';
 
 final class SellingOptionInput {
   const SellingOptionInput({
+    this.id,
     required this.label,
     required this.baseUnitsPerInputUnit,
     required this.price,
     required this.pricedBaseQuantity,
   });
 
+  final String? id;
   final String label;
   final String baseUnitsPerInputUnit;
   final String price;
@@ -86,9 +88,7 @@ final class InventoryController {
       'selling_options': <Object?>[
         for (var index = 0; index < input.sellingOptions.length; index++)
           <String, Object?>{
-            'id': existing != null && index < existing.sellingOptions.length
-                ? existing.sellingOptions[index].id
-                : null,
+            'id': input.sellingOptions[index].id,
             'label': input.sellingOptions[index].label.trim(),
             'base_units_per_input_unit': _parsePositiveInteger(
               input.sellingOptions[index].baseUnitsPerInputUnit,
@@ -184,9 +184,7 @@ final class InventoryController {
       final option = input.sellingOptions[index];
       options.add(
         SellingOption(
-          id: index < existing.sellingOptions.length
-              ? existing.sellingOptions[index].id
-              : '',
+          id: option.id ?? '',
           productId: existing.id,
           label: option.label.trim(),
           baseUnitsPerInputUnit: _parsePositiveInteger(
@@ -275,6 +273,11 @@ final class InventoryController {
     );
     invalidateProducts();
     return updated;
+  }
+
+  Future<void> deleteProduct(String productId) async {
+    await repository.deleteProduct(productId);
+    invalidateProducts();
   }
 }
 

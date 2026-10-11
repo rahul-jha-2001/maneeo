@@ -270,4 +270,7 @@ final class _EmptyProductRepository implements ProductRepository {
   @override
   Future<Product> updateProduct(Product product, {String? idempotencyKey}) =>
       throw UnsupportedError('Not used by this test');
+
+  @override
+  Future<void> deleteProduct(String id) async {}
 }

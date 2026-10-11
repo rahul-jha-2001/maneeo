@@ -7,7 +7,7 @@ class BarcodeScannerView extends StatefulWidget {
   const BarcodeScannerView({
     required this.onDetected,
     this.compact = false,
-    this.enableFeedback = false,
+    this.enableFeedback = true,
     this.onPermissionDenied,
     super.key,
   });
@@ -41,50 +41,69 @@ class _BarcodeScannerViewState extends State<BarcodeScannerView> {
 
   @override
   Widget build(BuildContext context) {
-    final scanner = ClipRRect(
-      borderRadius: BorderRadius.circular(widget.compact ? 16 : 24),
-      child: MobileScanner(
-        key: ValueKey(_scannerGeneration),
-        onDetect: _handleCapture,
-        tapToFocus: true,
-        placeholderBuilder: (_) => const ColoredBox(
-          color: Colors.black,
-          child: Center(
-            child: Text(
-              'Requesting camera permission…',
-              style: TextStyle(color: Colors.white),
+    final scanner = LayoutBuilder(
+      builder: (context, constraints) {
+        final layoutSize = constraints.biggest;
+        final scanWindowWidth = layoutSize.width * 0.78;
+        final scanWindowHeight = widget.compact
+            ? 92.0
+            : layoutSize.height * 0.34;
+        final scanWindow = Rect.fromCenter(
+          center: layoutSize.center(Offset.zero),
+          width: scanWindowWidth,
+          height: scanWindowHeight,
+        );
+
+        return ClipRRect(
+          borderRadius: BorderRadius.circular(widget.compact ? 16 : 24),
+          child: MobileScanner(
+            key: ValueKey(_scannerGeneration),
+            scanWindow: scanWindow,
+            onDetect: _handleCapture,
+            tapToFocus: true,
+            placeholderBuilder: (_) => const ColoredBox(
+              color: Colors.black,
+              child: Center(
+                child: Text(
+                  'Requesting camera permission…',
+                  style: TextStyle(color: Colors.white),
+                ),
+              ),
             ),
-          ),
-        ),
-        errorBuilder: (context, error) {
-          final isDenied =
-              error.errorCode == MobileScannerErrorCode.permissionDenied;
-          if (isDenied && widget.onPermissionDenied != null) {
-            WidgetsBinding.instance.addPostFrameCallback((_) {
-              widget.onPermissionDenied?.call();
-            });
-          }
-          return _ScannerError(
-            permissionDenied: isDenied,
-            onRetry: () {
-              _gate.reset();
-              setState(() => _scannerGeneration++);
+            errorBuilder: (context, error) {
+              final isDenied =
+                  error.errorCode == MobileScannerErrorCode.permissionDenied;
+              if (isDenied && widget.onPermissionDenied != null) {
+                WidgetsBinding.instance.addPostFrameCallback((_) {
+                  widget.onPermissionDenied?.call();
+                });
+              }
+              return _ScannerError(
+                permissionDenied: isDenied,
+                onRetry: () {
+                  _gate.reset();
+                  setState(() => _scannerGeneration++);
+                },
+              );
             },
-          );
-        },
-        overlayBuilder: (context, constraints) => IgnorePointer(
-          child: Center(
-            child: Container(
-              width: constraints.maxWidth * 0.78,
-              height: widget.compact ? 92 : constraints.maxHeight * 0.34,
-              decoration: BoxDecoration(
-                border: Border.all(color: Colors.white, width: 2),
-                borderRadius: BorderRadius.circular(16),
+            overlayBuilder: (context, constraints) => IgnorePointer(
+              child: Center(
+                child: Container(
+                  width: scanWindowWidth,
+                  height: scanWindowHeight,
+                  decoration: BoxDecoration(
+                    border: Border.all(color: Colors.white, width: 2),
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: const Center(
+                    child: Icon(Icons.add, color: Colors.white70, size: 28),
+                  ),
+                ),
               ),
             ),
           ),
-        ),
-      ),
+        );
+      },
     );
 
     if (widget.compact) {

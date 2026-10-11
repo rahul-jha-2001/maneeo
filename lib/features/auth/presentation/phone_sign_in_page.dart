@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:unknown/core/errors/app_exception.dart';
 import 'package:unknown/core/providers/repository_providers.dart';
@@ -13,6 +14,7 @@ class PhoneSignInPage extends ConsumerStatefulWidget {
 class _PhoneSignInPageState extends ConsumerState<PhoneSignInPage> {
   final _phoneController = TextEditingController();
   final _otpController = TextEditingController();
+  final _otpFocusNode = FocusNode();
 
   bool _isCodeSent = false;
   bool _isLoading = false;
@@ -23,6 +25,7 @@ class _PhoneSignInPageState extends ConsumerState<PhoneSignInPage> {
   void dispose() {
     _phoneController.dispose();
     _otpController.dispose();
+    _otpFocusNode.dispose();
     super.dispose();
   }
 
@@ -209,17 +212,16 @@ class _PhoneSignInPageState extends ConsumerState<PhoneSignInPage> {
                             ),
                     ),
                   ] else ...[
-                    TextField(
+                    _OtpCodeInput(
                       controller: _otpController,
-                      keyboardType: TextInputType.number,
+                      focusNode: _otpFocusNode,
                       autofocus: true,
-                      maxLength: 6,
-                      decoration: const InputDecoration(
-                        labelText: '6-digit OTP',
-                        hintText: '111111',
-                        border: OutlineInputBorder(),
-                        prefixIcon: Icon(Icons.lock_outline),
-                      ),
+                      enabled: !_isLoading,
+                      onChanged: (_) {
+                        if (_errorMessage != null) {
+                          setState(() => _errorMessage = null);
+                        }
+                      },
                       onSubmitted: (_) => _verifyOtp(),
                     ),
                     const SizedBox(height: 12),
@@ -258,6 +260,109 @@ class _PhoneSignInPageState extends ConsumerState<PhoneSignInPage> {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _OtpCodeInput extends StatelessWidget {
+  const _OtpCodeInput({
+    required this.controller,
+    required this.focusNode,
+    required this.autofocus,
+    required this.enabled,
+    required this.onChanged,
+    required this.onSubmitted,
+  });
+
+  final TextEditingController controller;
+  final FocusNode focusNode;
+  final bool autofocus;
+  final bool enabled;
+  final ValueChanged<String> onChanged;
+  final ValueChanged<String> onSubmitted;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
+    return Semantics(
+      label: '6-digit OTP',
+      hint: 'Enter the SMS verification code',
+      child: AnimatedBuilder(
+        animation: Listenable.merge([controller, focusNode]),
+        builder: (context, _) {
+          final code = controller.text;
+          final activeIndex = code.length.clamp(0, 5);
+
+          return Stack(
+            alignment: Alignment.center,
+            children: [
+              ExcludeSemantics(
+                child: Opacity(
+                  opacity: 0,
+                  child: TextField(
+                    key: const ValueKey('otp-code-field'),
+                    controller: controller,
+                    focusNode: focusNode,
+                    autofocus: autofocus,
+                    enabled: enabled,
+                    keyboardType: TextInputType.number,
+                    textInputAction: TextInputAction.done,
+                    autofillHints: const [AutofillHints.oneTimeCode],
+                    maxLength: 6,
+                    inputFormatters: [
+                      FilteringTextInputFormatter.digitsOnly,
+                      LengthLimitingTextInputFormatter(6),
+                    ],
+                    decoration: const InputDecoration(counterText: ''),
+                    onChanged: onChanged,
+                    onSubmitted: onSubmitted,
+                  ),
+                ),
+              ),
+              IgnorePointer(
+                child: Row(
+                  children: [
+                    for (var index = 0; index < 6; index++) ...[
+                      if (index > 0) const SizedBox(width: 8),
+                      Expanded(
+                        child: AnimatedContainer(
+                          key: ValueKey('otp-digit-$index'),
+                          duration: const Duration(milliseconds: 140),
+                          height: 58,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: index < code.length
+                                ? theme.colorScheme.primaryContainer.withValues(
+                                    alpha: 0.35,
+                                  )
+                                : theme.colorScheme.surface,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                              color: focusNode.hasFocus && index == activeIndex
+                                  ? theme.colorScheme.primary
+                                  : theme.colorScheme.outlineVariant,
+                              width: focusNode.hasFocus && index == activeIndex
+                                  ? 2
+                                  : 1,
+                            ),
+                          ),
+                          child: Text(
+                            index < code.length ? code[index] : '',
+                            style: theme.textTheme.headlineSmall?.copyWith(
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+          );
+        },
       ),
     );
   }

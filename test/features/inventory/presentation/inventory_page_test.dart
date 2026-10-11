@@ -92,27 +92,12 @@ void main() {
     await tester.pumpForm(repository);
 
     await tester.enterText(find.byKey(productNameKey), 'Rice');
+    await tester.ensureVisible(find.text('By weight'));
+    await tester.tap(find.text('By weight'));
+    await tester.pumpAndSettle();
     await tester.enterText(find.byKey(productCostPriceKey), '40.00');
     await tester.enterText(find.byKey(productSellingPriceKey), '53.00');
-    await tester.enterText(find.byKey(productOpeningStockKey), '25000');
-    await tester.tap(find.byKey(productBaseUnitKey));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Gram').last);
-    await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(
-      find.byKey(const ValueKey('option-label-0')),
-      250,
-      scrollable: find.byType(Scrollable).first,
-    );
-    await tester.enterText(find.byKey(const ValueKey('option-label-0')), 'kg');
-    await tester.enterText(
-      find.byKey(const ValueKey('option-conversion-0')),
-      '1000',
-    );
-    await tester.enterText(
-      find.byKey(const ValueKey('option-priced-quantity-0')),
-      '1000',
-    );
+    await tester.enterText(find.byKey(productOpeningStockKey), '25');
     await tester.tapSaveProduct();
     await tester.pumpAndSettle();
 
@@ -136,10 +121,11 @@ void main() {
     );
 
     await tester.enterText(find.byKey(productNameKey), 'Loose sweets');
-    await tester.enterText(find.byKey(productCostPriceKey), '1');
-    await tester.enterText(find.byKey(productSellingPriceKey), '2');
+    await tester.ensureVisible(find.byKey(pickProductPhotoKey));
     await tester.tap(find.byKey(pickProductPhotoKey));
     await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(productCostPriceKey), '1');
+    await tester.enterText(find.byKey(productSellingPriceKey), '2');
     await tester.tapSaveProduct();
     await tester.pumpAndSettle();
 
@@ -193,6 +179,65 @@ void main() {
     expect(updated.defaultSellingPricePaise, 1200);
     expect(updated.stockBaseQuantity, 4);
   });
+
+  testWidgets('tapping product tile opens ProductFormPage for editing', (
+    tester,
+  ) async {
+    final existing = product(name: 'Soap', barcode: '222', stock: 4);
+    final repository = FakeProductRepository([existing]);
+    await tester.pumpInventory(repository);
+
+    await tester.tap(find.text('Soap'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Edit product'), findsOneWidget);
+    expect(
+      tester.widget<TextFormField>(find.byKey(productNameKey)).controller!.text,
+      'Soap',
+    );
+  });
+
+  testWidgets(
+    'delete button in ProductFormPage AppBar displays confirmation dialog and deletes product',
+    (tester) async {
+      final existing = product(name: 'Soap', barcode: '222', stock: 4);
+      final repository = FakeProductRepository([existing]);
+      await tester.pumpInventory(repository);
+
+      await tester.tap(find.text('Soap'));
+      await tester.pumpAndSettle();
+
+      // Verify AppBar delete button exists, and bottom delete button does NOT exist
+      expect(
+        find.byKey(const ValueKey('delete-product-button')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey('delete-product-form-button')),
+        findsNothing,
+      );
+
+      await tester.tap(find.byKey(const ValueKey('delete-product-button')));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.text('Delete product'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.textContaining('Are you sure you want to delete "Soap"?'),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.text('Delete'));
+      await tester.pumpAndSettle();
+
+      expect(repository.products, isEmpty);
+    },
+  );
 
   testWidgets('reports photo picker failures without losing form values', (
     tester,
@@ -762,6 +807,11 @@ final class FakeProductRepository implements ProductRepository {
     final index = products.indexWhere((item) => item.id == product.id);
     if (index >= 0) products[index] = product;
     return product;
+  }
+
+  @override
+  Future<void> deleteProduct(String id) async {
+    products.removeWhere((item) => item.id == id);
   }
 }
 
