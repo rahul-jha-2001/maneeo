@@ -1,0 +1,12 @@
+# Local SDKs and generated tooling
+/.tooling/
+
+# Recoverable migration backups; never publish repository metadata
+/.migration-backup/
+
+# Generated knowledge-graph outputs
+/graphify-out/
+**/graphify-out/
+
+# Machine-local credentials and configuration
+/.aws/

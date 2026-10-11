@@ -1,0 +1,35 @@
+# Vendored toolchains: Flutter SDK, Dart pub cache, Gradle home, Firebase CLI
+.tooling/
+
+# Agent and editor configuration
+.agents/
+.codex/
+.aws/
+.superpowers/
+.worktrees/
+.idea/
+
+# Version control and graphify's own output
+.git/
+graphify-out/
+
+# Flutter / Dart / Android / iOS build output
+build/
+.dart_tool/
+.widget_preview/
+.gradle/
+.flutter-plugins-dependencies
+ios/Pods/
+ios/Flutter/ephemeral/
+*.lock
+*.log
+
+# Python environments and caches
+.venv/
+__pycache__/
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+
+# Byte-identical copy of docs/inventory/research/2026-10-12-loose-and-packaged-retail-research.md
+reports/
