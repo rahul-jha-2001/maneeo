@@ -28,7 +28,8 @@ void main() {
     required List<Bill> drafts,
     List<String> permissions = const [
       'billing.read',
-      'billing.write',
+      'billing.create',
+      'billing.update',
       'billing.complete',
       'billing.cancel',
     ],
@@ -196,7 +197,11 @@ void main() {
       await tester.pumpWidget(
         buildTestApp(
           drafts: [fullBill],
-          permissions: const ['billing.read', 'billing.write'],
+          permissions: const [
+            'billing.read',
+            'billing.create',
+            'billing.update',
+          ],
         ),
       );
       await tester.pumpAndSettle();

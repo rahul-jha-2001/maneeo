@@ -130,7 +130,8 @@ class _MockSessionController extends SessionController {
   final bool isOwner;
   final List<String> permissions = const [
     'billing.read',
-    'billing.write',
+    'billing.create',
+    'billing.update',
     'billing.complete',
   ];
 

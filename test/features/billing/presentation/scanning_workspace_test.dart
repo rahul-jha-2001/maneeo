@@ -33,7 +33,8 @@ void main() {
     required List<Bill> drafts,
     List<String> permissions = const [
       'billing.read',
-      'billing.write',
+      'billing.create',
+      'billing.update',
       'billing.complete',
       'catalog.write',
     ],
@@ -139,7 +140,12 @@ void main() {
       await tester.pumpWidget(
         buildTestApp(
           drafts: [bill],
-          permissions: ['billing.read', 'billing.write', 'catalog.write'],
+          permissions: [
+            'billing.read',
+            'billing.create',
+            'billing.update',
+            'catalog.write',
+          ],
         ),
       );
       await tester.pumpAndSettle();
@@ -175,7 +181,11 @@ void main() {
       await tester.pumpWidget(
         buildTestApp(
           drafts: [bill],
-          permissions: ['billing.read', 'billing.write'], // Lacks catalog.write
+          permissions: [
+            'billing.read',
+            'billing.create',
+            'billing.update',
+          ], // Lacks catalog.write
         ),
       );
       await tester.pumpAndSettle();

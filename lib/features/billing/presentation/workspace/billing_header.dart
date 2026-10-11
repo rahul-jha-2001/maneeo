@@ -148,7 +148,7 @@ class BillingHeader extends StatelessWidget {
               },
               itemBuilder: (context) => [
                 if (activeBill != null) ...[
-                  if (selectedStore.can('billing.write'))
+                  if (selectedStore.can('billing.update'))
                     const PopupMenuItem(
                       value: 'rename',
                       child: Row(
@@ -177,7 +177,7 @@ class BillingHeader extends StatelessWidget {
                         ],
                       ),
                     ),
-                  if (selectedStore.can('billing.write') ||
+                  if (selectedStore.can('billing.update') ||
                       selectedStore.can('billing.cancel'))
                     const PopupMenuDivider(),
                 ],

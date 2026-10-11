@@ -126,7 +126,8 @@ class _BillingPageState extends ConsumerState<BillingPage>
         ? sessionState.selectedStore
         : null;
 
-    final canWrite = currentStore?.can('billing.write') ?? false;
+    final canCreate = currentStore?.can('billing.create') ?? false;
+    final canUpdate = currentStore?.can('billing.update') ?? false;
     final canComplete = currentStore?.can('billing.complete') ?? false;
     final active = state.activeBill ?? state.drafts.firstOrNull;
 
@@ -141,7 +142,7 @@ class _BillingPageState extends ConsumerState<BillingPage>
               hasMultipleStores:
                   sessionState is SessionReady &&
                   sessionState.allStores.length > 1,
-              onRenameBill: (name) => active != null
+              onRenameBill: (name) => active != null && canUpdate
                   ? ref
                         .read(billingWorkspaceControllerProvider.notifier)
                         .renameActiveBill(name)
@@ -156,7 +157,7 @@ class _BillingPageState extends ConsumerState<BillingPage>
           if (state.isLoading && state.drafts.isEmpty)
             const Expanded(child: Center(child: CircularProgressIndicator()))
           else if (state.drafts.isEmpty)
-            Expanded(child: _buildEmptyState(canWrite: canWrite))
+            Expanded(child: _buildEmptyState(canCreate: canCreate))
           else ...[
             if (active != null)
               BillingScannerPanel(
@@ -164,13 +165,13 @@ class _BillingPageState extends ConsumerState<BillingPage>
                 status: state.scannerStatus,
                 isCollapsed: state.isCameraCollapsed,
                 isPaused:
-                    !canWrite ||
+                    !canUpdate ||
                     _searching ||
                     _promptingQuantity ||
                     state.isScannerPaused,
                 scannerBuilder: ref.watch(billingScannerBuilderProvider),
                 onScan: (barcode) =>
-                    canWrite ? _handleScan(active, barcode) : null,
+                    canUpdate ? _handleScan(active, barcode) : null,
                 onToggleCollapse: () => ref
                     .read(billingWorkspaceControllerProvider.notifier)
                     .toggleCameraCollapsed(),
@@ -188,9 +189,9 @@ class _BillingPageState extends ConsumerState<BillingPage>
                 context,
                 state,
                 active!,
-                canWrite: canWrite,
+                canCreate: canCreate,
               ),
-              onNewBill: canWrite ? _startBill : null,
+              onNewBill: canCreate ? _startBill : null,
             ),
             if (state.mutationInFlight)
               const LinearProgressIndicator(minHeight: 2),
@@ -199,7 +200,7 @@ class _BillingPageState extends ConsumerState<BillingPage>
                 child: BillCart(
                   bill: active,
                   isBusy: state.mutationInFlight,
-                  canEdit: canWrite,
+                  canEdit: canUpdate,
                   highlightedLineId: state.lastAddedLineId,
                   onIncrementLine: (line) => ref
                       .read(billingWorkspaceControllerProvider.notifier)
@@ -218,7 +219,7 @@ class _BillingPageState extends ConsumerState<BillingPage>
                 BillingActionBar(
                   bill: active,
                   canCheckout: canComplete,
-                  onSearchItem: canWrite
+                  onSearchItem: canUpdate
                       ? () => _searchForProduct(active)
                       : null,
                   onPay: () => _handlePay(active),
@@ -230,10 +231,16 @@ class _BillingPageState extends ConsumerState<BillingPage>
     );
   }
 
-  bool get _canWrite {
+  bool get _canCreate {
     final session = ref.read(sessionControllerProvider);
     return session is SessionReady &&
-        session.selectedStore.can('billing.write');
+        session.selectedStore.can('billing.create');
+  }
+
+  bool get _canUpdate {
+    final session = ref.read(sessionControllerProvider);
+    return session is SessionReady &&
+        session.selectedStore.can('billing.update');
   }
 
   /// Dismisses every temporary route above this workspace without relying on
@@ -268,7 +275,7 @@ class _BillingPageState extends ConsumerState<BillingPage>
   }
 
   Future<void> _startBill() async {
-    if (!_canWrite) return;
+    if (!_canCreate) return;
     try {
       final bill = await ref
           .read(billingWorkspaceControllerProvider.notifier)
@@ -281,7 +288,7 @@ class _BillingPageState extends ConsumerState<BillingPage>
     }
   }
 
-  Widget _buildEmptyState({required bool canWrite}) {
+  Widget _buildEmptyState({required bool canCreate}) {
     return Center(
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -292,7 +299,7 @@ class _BillingPageState extends ConsumerState<BillingPage>
           const SizedBox(height: 12),
           FilledButton.icon(
             key: createDraftButtonKey,
-            onPressed: canWrite ? _startBill : null,
+            onPressed: canCreate ? _startBill : null,
             icon: const Icon(Icons.add),
             label: const Text('Start a bill'),
           ),
@@ -302,7 +309,7 @@ class _BillingPageState extends ConsumerState<BillingPage>
   }
 
   void _decrementLine(BillLine line) {
-    if (!_canWrite) return;
+    if (!_canUpdate) return;
     final controller = ref.read(billingWorkspaceControllerProvider.notifier);
     if (line.baseQuantity <= line.baseUnitsPerInputUnit) {
       controller.removeActiveBillLine(line.id);
@@ -315,7 +322,7 @@ class _BillingPageState extends ConsumerState<BillingPage>
   }
 
   Future<void> _handleScan(Bill bill, String barcode) async {
-    if (!_canWrite) return;
+    if (!_canUpdate) return;
     final controller = ref.read(billingWorkspaceControllerProvider.notifier);
     final resolution = await controller.acceptDetection(barcode);
     if (!mounted) return;
@@ -442,7 +449,7 @@ class _BillingPageState extends ConsumerState<BillingPage>
   }
 
   Future<void> _searchForProduct(Bill bill) async {
-    if (!_canWrite) return;
+    if (!_canUpdate) return;
     final controller = ref.read(billingWorkspaceControllerProvider.notifier);
     setState(() => _searching = true);
     controller.pauseScanner(ScannerPauseReason.sheetOpen);
@@ -463,7 +470,7 @@ class _BillingPageState extends ConsumerState<BillingPage>
   }
 
   Future<void> _addProductFromSearch(Bill bill, Product product) async {
-    if (!_canWrite) return;
+    if (!_canUpdate) return;
     final controller = ref.read(billingWorkspaceControllerProvider.notifier);
     if (!requiresQuantity(product)) {
       final session = ScanSession(
@@ -535,7 +542,7 @@ class _BillingPageState extends ConsumerState<BillingPage>
   }
 
   Future<void> _showEditQuantityDialog(BillLine line) async {
-    if (!_canWrite) return;
+    if (!_canUpdate) return;
     final currentFormatted = formatQuantity(
       baseQuantity: line.baseQuantity,
       baseUnitsPerInputUnit: line.baseUnitsPerInputUnit,
@@ -653,7 +660,7 @@ class _BillingPageState extends ConsumerState<BillingPage>
     BuildContext context,
     BillingWorkspaceState state,
     Bill active, {
-    required bool canWrite,
+    required bool canCreate,
   }) {
     showModalBottomSheet<void>(
       context: context,
@@ -671,7 +678,7 @@ class _BillingPageState extends ConsumerState<BillingPage>
           onLoadMore: () => ref
               .read(billingWorkspaceControllerProvider.notifier)
               .loadMoreDrafts(),
-          onNewBill: canWrite ? _startBill : null,
+          onNewBill: canCreate ? _startBill : null,
         ),
       ),
     );

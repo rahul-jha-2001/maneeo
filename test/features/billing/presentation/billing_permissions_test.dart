@@ -197,7 +197,8 @@ void main() {
             'catalog.write',
             'inventory.read',
             'billing.read',
-            'billing.write',
+            'billing.create',
+            'billing.update',
             'billing.complete',
             'billing.cancel',
             'store.users.manage',
@@ -274,7 +275,8 @@ void main() {
             'catalog.read',
             'inventory.read',
             'billing.read',
-            'billing.write',
+            'billing.create',
+            'billing.update',
             'billing.complete',
           },
           membershipStatus: 'active',
@@ -298,6 +300,22 @@ void main() {
         );
         await tester.pumpAndSettle();
 
+        // New bill, Search item, and Line editing are enabled for cashier
+        final newBillButton = tester.widget<IconButton>(
+          find.byKey(createDraftButtonKey),
+        );
+        expect(newBillButton.onPressed, isNotNull);
+
+        final searchButton = tester.widget<OutlinedButton>(
+          find.byKey(searchBillingProductKey),
+        );
+        expect(searchButton.onPressed, isNotNull);
+
+        final incBtn = tester.widget<IconButton>(
+          find.byKey(const ValueKey('increment-line-l-1')),
+        );
+        expect(incBtn.onPressed, isNotNull);
+
         // Complete is enabled
         final payButtonFinder = find.byKey(completeBillButtonKey);
         expect(payButtonFinder, findsOneWidget);
@@ -306,12 +324,13 @@ void main() {
           isNotNull,
         );
 
-        // Cancel bill is NOT present in overflow menu because billing.cancel is missing
+        // Rename is present (billing.update), Cancel bill is NOT present (missing billing.cancel)
         final overflowMenu = find.byKey(billingOverflowMenuKey);
         expect(overflowMenu, findsOneWidget);
         await tester.tap(overflowMenu);
         await tester.pumpAndSettle();
 
+        expect(find.text('Rename Bill'), findsOneWidget);
         expect(find.text('Cancel Bill'), findsNothing);
         await tester.tapAt(const Offset(10, 10));
         await tester.pumpAndSettle();
@@ -367,13 +386,13 @@ void main() {
         );
         expect(payButton.onPressed, isNull);
 
-        // 2. Search item is disabled (lacks billing.write)
+        // 2. Search item is disabled (lacks billing.update)
         final searchButton = tester.widget<OutlinedButton>(
           find.byKey(searchBillingProductKey),
         );
         expect(searchButton.onPressed, isNull);
 
-        // 3. New bill button in recent bar is disabled (lacks billing.write)
+        // 3. New bill button in recent bar is disabled (lacks billing.create)
         final newBillButton = tester.widget<IconButton>(
           find.byKey(createDraftButtonKey),
         );
@@ -408,7 +427,7 @@ void main() {
     );
 
     testWidgets(
-      'Empty state start bill button is disabled without billing.write',
+      'Empty state start bill button is disabled without billing.create',
       (tester) async {
         billingRepo.drafts = [];
 
@@ -496,7 +515,8 @@ void main() {
             'catalog.read',
             'inventory.read',
             'billing.read',
-            'billing.write',
+            'billing.create',
+            'billing.update',
             'billing.complete',
           },
           membershipStatus: 'active',
@@ -600,7 +620,7 @@ void main() {
         final bill = makeBill();
         billingRepo.drafts = [bill];
 
-        // Store with billing.write and billing.complete, but NOT billing.cancel
+        // Store with billing.create, billing.update, and billing.complete, but NOT billing.cancel
         final noCancelStore = StoreMembershipSummary(
           storeId: 's-no-cancel',
           storeName: 'No Cancel Store',
@@ -609,7 +629,8 @@ void main() {
           permissions: const {
             'store.read',
             'billing.read',
-            'billing.write',
+            'billing.create',
+            'billing.update',
             'billing.complete',
           },
           membershipStatus: 'active',
@@ -652,7 +673,8 @@ void main() {
           permissions: const {
             'store.read',
             'billing.read',
-            'billing.write',
+            'billing.create',
+            'billing.update',
             'billing.complete',
             'billing.cancel',
           },

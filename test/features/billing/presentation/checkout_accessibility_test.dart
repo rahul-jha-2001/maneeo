@@ -117,7 +117,8 @@ class _MockSessionController extends SessionController {
         roles: const {'owner'},
         permissions: const {
           'billing.read',
-          'billing.write',
+          'billing.create',
+          'billing.update',
           'billing.complete',
         },
         membershipStatus: 'active',
