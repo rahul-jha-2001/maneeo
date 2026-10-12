@@ -41,8 +41,14 @@ def _to_product_response(product: Product) -> ProductResponse:
             None,
         )
         effective_barcode = active_generic.code if active_generic else None
+        active_option_codes = {
+            a.selling_option_id: a.code
+            for a in barcode_assignments
+            if a.is_active and a.selling_option_id is not None
+        }
     else:
         effective_barcode = product.barcode
+        active_option_codes = {}
     return ProductResponse(
         id=product.id,
         store_id=product.store_id,
@@ -68,6 +74,7 @@ def _to_product_response(product: Product) -> ProductResponse:
                 version=opt.version,
                 kind=cast(SellingOptionKind, opt.kind),
                 is_active=opt.is_active,
+                barcode=active_option_codes.get(opt.id),
             )
             for opt in active_options
         ],
@@ -82,6 +89,7 @@ def _to_product_response(product: Product) -> ProductResponse:
                 version=opt.version,
                 kind=cast(SellingOptionKind, opt.kind),
                 is_active=opt.is_active,
+                barcode=None,
             )
             for opt in retired_options
         ],
@@ -132,6 +140,7 @@ class CatalogService:
                 self.kind = kind
                 self.base_units_per_input_unit = opt.base_units_per_input_unit
                 self.priced_base_quantity = opt.priced_base_quantity
+                self.barcode = opt.barcode
 
         validate_option_rules(
             request.base_unit,
@@ -179,6 +188,14 @@ class CatalogService:
                 is_active=True,
             )
             db.add(selling_opt)
+            if opt.barcode:
+                await BarcodeAssignmentService.set_option_code(
+                    db=db,
+                    tenant=tenant,
+                    product=product,
+                    option=selling_opt,
+                    code=opt.barcode,
+                )
 
         if request.opening_stock_base_quantity > 0:
             ledger_entry = InventoryLedgerEntry(
@@ -395,6 +412,7 @@ class CatalogService:
                     self.kind = kind
                     self.base_units_per_input_unit = opt.base_units_per_input_unit
                     self.priced_base_quantity = opt.priced_base_quantity
+                    self.barcode = opt.barcode
 
             validate_option_rules(
                 target_base_unit,
@@ -424,6 +442,14 @@ class CatalogService:
                         opt_row.kind = resolved_kinds[idx]
                         opt_row.version += 1
                         submitted_existing_ids.add(opt_input.id)
+                        if "barcode" in opt_input.model_fields_set:
+                            await BarcodeAssignmentService.set_option_code(
+                                db=db,
+                                tenant=tenant,
+                                product=product,
+                                option=opt_row,
+                                code=opt_input.barcode,
+                            )
                     else:
                         other_opt = await db.scalar(
                             select(SellingOption).where(
@@ -455,6 +481,14 @@ class CatalogService:
                             is_active=True,
                         )
                         product.selling_options.append(new_opt)
+                        if opt_input.barcode:
+                            await BarcodeAssignmentService.set_option_code(
+                                db=db,
+                                tenant=tenant,
+                                product=product,
+                                option=new_opt,
+                                code=opt_input.barcode,
+                            )
                 else:
                     new_opt = SellingOption(
                         id=uuid.uuid4(),
@@ -471,6 +505,14 @@ class CatalogService:
                         is_active=True,
                     )
                     product.selling_options.append(new_opt)
+                    if opt_input.barcode:
+                        await BarcodeAssignmentService.set_option_code(
+                            db=db,
+                            tenant=tenant,
+                            product=product,
+                            option=new_opt,
+                            code=opt_input.barcode,
+                        )
 
             # 5. Deactivate omitted active options referenced by bills, delete unbilled ones
             previously_active_omitted = [
@@ -493,6 +535,11 @@ class CatalogService:
                     ).all()
                 )
                 for omitted_opt in previously_active_omitted:
+                    await BarcodeAssignmentService.deactivate_for_option(
+                        db=db,
+                        tenant=tenant,
+                        option_id=omitted_opt.id,
+                    )
                     if omitted_opt.id in billed_ids:
                         omitted_opt.is_active = False
                     else:

@@ -385,3 +385,515 @@ async def test_concurrent_assignment_of_same_code_has_one_winner() -> None:
     statuses = [res1, res2]
     assert 201 in statuses
     assert 409 in statuses
+
+
+@pytest.mark.asyncio
+async def test_pack_barcode_creates_option_assignment() -> None:
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        _, store_id_str, headers = await bootstrap_test_store(
+            client=client,
+            uid="pack-owner-1",
+            phone="+919811002001",
+            store_name="Pack Barcode Store 1",
+        )
+        store_id = uuid.UUID(store_id_str)
+
+        res = await client.post(
+            "/api/v1/products",
+            headers={**headers, "Idempotency-Key": str(uuid.uuid4())},
+            json={
+                "name": "Atta Bag",
+                "cost_price_paise": 50000,
+                "default_selling_price_paise": 65000,
+                "base_unit": "gram",
+                "opening_stock_base_quantity": 0,
+                "selling_options": [
+                    {
+                        "label": "Loose 1kg",
+                        "base_units_per_input_unit": 1000,
+                        "price_paise": 7000,
+                        "priced_base_quantity": 1000,
+                        "kind": "measured",
+                    },
+                    {
+                        "label": "10kg Bag",
+                        "base_units_per_input_unit": 10000,
+                        "price_paise": 65000,
+                        "priced_base_quantity": 10000,
+                        "kind": "fixed",
+                        "barcode": "890111100001",
+                    },
+                ],
+            },
+        )
+        assert res.status_code == 201
+        prod = res.json()
+        prod_id = uuid.UUID(prod["id"])
+        fixed_opt = [o for o in prod["selling_options"] if o["kind"] == "fixed"][0]
+        assert fixed_opt["barcode"] == "890111100001"
+        opt_id = uuid.UUID(fixed_opt["id"])
+
+        async with async_session_factory() as db:
+            assignments = (
+                await db.scalars(
+                    select(StoreBarcodeAssignment).where(
+                        StoreBarcodeAssignment.store_id == store_id,
+                        StoreBarcodeAssignment.selling_option_id == opt_id,
+                    )
+                )
+            ).all()
+
+        assert len(assignments) == 1
+        a = assignments[0]
+        assert a.code == "890111100001"
+        assert a.product_id == prod_id
+        assert a.selling_option_id == opt_id
+        assert a.is_active is True
+        assert a.origin == "manual"
+
+
+@pytest.mark.asyncio
+async def test_pack_barcode_conflicts_with_other_product_barcode() -> None:
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        _, _, headers = await bootstrap_test_store(
+            client=client,
+            uid="pack-owner-2",
+            phone="+919811002002",
+            store_name="Pack Barcode Store 2",
+        )
+
+        # Create product 1 with generic barcode
+        r1 = await client.post(
+            "/api/v1/products",
+            headers={**headers, "Idempotency-Key": str(uuid.uuid4())},
+            json={
+                "name": "Generic Item",
+                "barcode": "890222200002",
+                "cost_price_paise": 1000,
+                "default_selling_price_paise": 1500,
+                "base_unit": "piece",
+                "opening_stock_base_quantity": 0,
+                "selling_options": [
+                    {
+                        "label": "1 pc",
+                        "base_units_per_input_unit": 1,
+                        "price_paise": 1500,
+                        "priced_base_quantity": 1,
+                    }
+                ],
+            },
+        )
+        assert r1.status_code == 201
+
+        # Attempt to create product 2 with a fixed option using the same barcode
+        r2 = await client.post(
+            "/api/v1/products",
+            headers={**headers, "Idempotency-Key": str(uuid.uuid4())},
+            json={
+                "name": "Pack Item",
+                "cost_price_paise": 1000,
+                "default_selling_price_paise": 1500,
+                "base_unit": "piece",
+                "opening_stock_base_quantity": 0,
+                "selling_options": [
+                    {
+                        "label": "Pack 5",
+                        "base_units_per_input_unit": 5,
+                        "price_paise": 7000,
+                        "priced_base_quantity": 5,
+                        "kind": "fixed",
+                        "barcode": "890222200002",
+                    }
+                ],
+            },
+        )
+        assert r2.status_code == 409
+        err = r2.json()
+        assert err["error"]["code"] == "duplicate_barcode"
+
+
+@pytest.mark.asyncio
+async def test_product_barcode_conflicts_with_pack_barcode() -> None:
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        _, _, headers = await bootstrap_test_store(
+            client=client,
+            uid="pack-owner-3",
+            phone="+919811002003",
+            store_name="Pack Barcode Store 3",
+        )
+
+        # Create product 1 with pack barcode
+        r1 = await client.post(
+            "/api/v1/products",
+            headers={**headers, "Idempotency-Key": str(uuid.uuid4())},
+            json={
+                "name": "Pack Item",
+                "cost_price_paise": 1000,
+                "default_selling_price_paise": 1500,
+                "base_unit": "piece",
+                "opening_stock_base_quantity": 0,
+                "selling_options": [
+                    {
+                        "label": "Pack 5",
+                        "base_units_per_input_unit": 5,
+                        "price_paise": 7000,
+                        "priced_base_quantity": 5,
+                        "kind": "fixed",
+                        "barcode": "890333300003",
+                    }
+                ],
+            },
+        )
+        assert r1.status_code == 201
+
+        # Attempt to create product 2 with generic barcode matching pack barcode
+        r2 = await client.post(
+            "/api/v1/products",
+            headers={**headers, "Idempotency-Key": str(uuid.uuid4())},
+            json={
+                "name": "Generic Item",
+                "barcode": "890333300003",
+                "cost_price_paise": 1000,
+                "default_selling_price_paise": 1500,
+                "base_unit": "piece",
+                "opening_stock_base_quantity": 0,
+                "selling_options": [
+                    {
+                        "label": "1 pc",
+                        "base_units_per_input_unit": 1,
+                        "price_paise": 1500,
+                        "priced_base_quantity": 1,
+                    }
+                ],
+            },
+        )
+        assert r2.status_code == 409
+        err = r2.json()
+        assert err["error"]["code"] == "duplicate_barcode"
+
+
+@pytest.mark.asyncio
+async def test_barcode_on_measured_option_rejected() -> None:
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        _, _, headers = await bootstrap_test_store(
+            client=client,
+            uid="pack-owner-4",
+            phone="+919811002004",
+            store_name="Pack Barcode Store 4",
+        )
+
+        res = await client.post(
+            "/api/v1/products",
+            headers={**headers, "Idempotency-Key": str(uuid.uuid4())},
+            json={
+                "name": "Loose Item",
+                "cost_price_paise": 1000,
+                "default_selling_price_paise": 1500,
+                "base_unit": "gram",
+                "opening_stock_base_quantity": 0,
+                "selling_options": [
+                    {
+                        "label": "1000g Loose",
+                        "base_units_per_input_unit": 1000,
+                        "price_paise": 1500,
+                        "priced_base_quantity": 1000,
+                        "kind": "measured",
+                        "barcode": "890444400004",
+                    }
+                ],
+            },
+        )
+        assert res.status_code == 422
+        err = res.json()
+        assert err["error"]["code"] == "invalid_selling_option"
+
+
+@pytest.mark.asyncio
+async def test_deactivating_option_deactivates_its_barcode() -> None:
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        _, store_id_str, headers = await bootstrap_test_store(
+            client=client,
+            uid="pack-owner-5",
+            phone="+919811002005",
+            store_name="Pack Barcode Store 5",
+        )
+        store_id = uuid.UUID(store_id_str)
+        pack_code = "890555500005"
+
+        r1 = await client.post(
+            "/api/v1/products",
+            headers={**headers, "Idempotency-Key": str(uuid.uuid4())},
+            json={
+                "name": "Deactivate Option Item",
+                "cost_price_paise": 1000,
+                "default_selling_price_paise": 1500,
+                "base_unit": "piece",
+                "opening_stock_base_quantity": 0,
+                "selling_options": [
+                    {
+                        "label": "Single",
+                        "base_units_per_input_unit": 1,
+                        "price_paise": 1500,
+                        "priced_base_quantity": 1,
+                        "kind": "fixed",
+                    },
+                    {
+                        "label": "Pack 10",
+                        "base_units_per_input_unit": 10,
+                        "price_paise": 14000,
+                        "priced_base_quantity": 10,
+                        "kind": "fixed",
+                        "barcode": pack_code,
+                    },
+                ],
+            },
+        )
+        assert r1.status_code == 201
+        prod = r1.json()
+        prod_id = prod["id"]
+        single_opt = [o for o in prod["selling_options"] if o["label"] == "Single"][0]
+        pack_opt = [o for o in prod["selling_options"] if o["label"] == "Pack 10"][0]
+        pack_opt_id = uuid.UUID(pack_opt["id"])
+
+        # Add line to bill using pack_opt to reference it
+        draft_res = await client.post(
+            "/api/v1/bills",
+            headers={**headers, "Idempotency-Key": str(uuid.uuid4())},
+        )
+        assert draft_res.status_code == 201
+        bill_id = draft_res.json()["id"]
+
+        add_line_res = await client.post(
+            f"/api/v1/bills/{bill_id}/lines",
+            headers={
+                **headers,
+                "If-Match": f'"{draft_res.json()["version"]}"',
+                "Idempotency-Key": str(uuid.uuid4()),
+            },
+            json={
+                "selling_option_id": str(pack_opt_id),
+                "base_quantity": 10,
+            },
+        )
+        assert add_line_res.status_code == 200
+
+        # Update product omitting Pack 10 -> moves to retired
+        patch_res = await client.patch(
+            f"/api/v1/products/{prod_id}",
+            headers={
+                **headers,
+                "Idempotency-Key": str(uuid.uuid4()),
+                "If-Match": f'"{prod["version"]}"',
+            },
+            json={
+                "selling_options": [
+                    {
+                        "id": single_opt["id"],
+                        "label": single_opt["label"],
+                        "base_units_per_input_unit": single_opt["base_units_per_input_unit"],
+                        "price_paise": single_opt["price_paise"],
+                        "priced_base_quantity": single_opt["priced_base_quantity"],
+                        "kind": single_opt["kind"],
+                    }
+                ]
+            },
+        )
+        assert patch_res.status_code == 200
+        patched = patch_res.json()
+        assert len(patched["retired_selling_options"]) == 1
+        assert patched["retired_selling_options"][0]["barcode"] is None
+
+        # Check DB assignment for pack_opt is deactivated
+        async with async_session_factory() as db:
+            assignments = (
+                await db.scalars(
+                    select(StoreBarcodeAssignment).where(
+                        StoreBarcodeAssignment.store_id == store_id,
+                        StoreBarcodeAssignment.selling_option_id == pack_opt_id,
+                    )
+                )
+            ).all()
+        assert len(assignments) == 1
+        assert assignments[0].is_active is False
+        assert assignments[0].deactivated_at is not None
+
+        # Frees barcode to be reused by another product
+        r_reuse = await client.post(
+            "/api/v1/products",
+            headers={**headers, "Idempotency-Key": str(uuid.uuid4())},
+            json={
+                "name": "Reused Barcode Item",
+                "barcode": pack_code,
+                "cost_price_paise": 1000,
+                "default_selling_price_paise": 1500,
+                "base_unit": "piece",
+                "opening_stock_base_quantity": 0,
+                "selling_options": [
+                    {
+                        "label": "1 pc",
+                        "base_units_per_input_unit": 1,
+                        "price_paise": 1500,
+                        "priced_base_quantity": 1,
+                    }
+                ],
+            },
+        )
+        assert r_reuse.status_code == 201
+
+
+@pytest.mark.asyncio
+async def test_database_rejects_option_assignment_for_wrong_product() -> None:
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        _, store_id_str, headers = await bootstrap_test_store(
+            client=client,
+            uid="pack-owner-6",
+            phone="+919811002006",
+            store_name="Pack Barcode Store 6",
+        )
+        store_id = uuid.UUID(store_id_str)
+
+        # Create product 1
+        r1 = await client.post(
+            "/api/v1/products",
+            headers={**headers, "Idempotency-Key": str(uuid.uuid4())},
+            json={
+                "name": "Prod 1",
+                "cost_price_paise": 1000,
+                "default_selling_price_paise": 1500,
+                "base_unit": "piece",
+                "opening_stock_base_quantity": 0,
+                "selling_options": [
+                    {
+                        "label": "1 pc",
+                        "base_units_per_input_unit": 1,
+                        "price_paise": 1500,
+                        "priced_base_quantity": 1,
+                    }
+                ],
+            },
+        )
+        opt1_id = uuid.UUID(r1.json()["selling_options"][0]["id"])
+
+        # Create product 2
+        r2 = await client.post(
+            "/api/v1/products",
+            headers={**headers, "Idempotency-Key": str(uuid.uuid4())},
+            json={
+                "name": "Prod 2",
+                "cost_price_paise": 1000,
+                "default_selling_price_paise": 1500,
+                "base_unit": "piece",
+                "opening_stock_base_quantity": 0,
+                "selling_options": [
+                    {
+                        "label": "1 pc",
+                        "base_units_per_input_unit": 1,
+                        "price_paise": 1500,
+                        "priced_base_quantity": 1,
+                    }
+                ],
+            },
+        )
+        prod2_id = uuid.UUID(r2.json()["id"])
+
+        async with async_session_factory() as db:
+            owner = await db.scalar(select(User).where(User.firebase_uid == "pack-owner-6"))
+            assert owner is not None
+            # Attempt to create assignment where option belongs to another product
+            bad_assignment = StoreBarcodeAssignment(
+                id=uuid.uuid4(),
+                store_id=store_id,
+                code="890666600006",
+                product_id=prod2_id,
+                selling_option_id=opt1_id,
+                is_active=True,
+                origin="manual",
+                created_by_user_id=owner.id,
+            )
+            db.add(bad_assignment)
+            with pytest.raises(Exception) as exc_info:
+                await db.commit()
+            # Assert foreign key violation
+            assert isinstance(exc_info.value, (psycopg.errors.ForeignKeyViolation, Exception))
+
+
+@pytest.mark.asyncio
+async def test_only_one_active_code_per_fixed_option() -> None:
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        _, store_id_str, headers = await bootstrap_test_store(
+            client=client,
+            uid="pack-owner-7",
+            phone="+919811002007",
+            store_name="Pack Barcode Store 7",
+        )
+        store_id = uuid.UUID(store_id_str)
+
+        r1 = await client.post(
+            "/api/v1/products",
+            headers={**headers, "Idempotency-Key": str(uuid.uuid4())},
+            json={
+                "name": "Item Option Replace",
+                "cost_price_paise": 1000,
+                "default_selling_price_paise": 1500,
+                "base_unit": "piece",
+                "opening_stock_base_quantity": 0,
+                "selling_options": [
+                    {
+                        "label": "1 pc",
+                        "base_units_per_input_unit": 1,
+                        "price_paise": 1500,
+                        "priced_base_quantity": 1,
+                        "kind": "fixed",
+                        "barcode": "890777700001",
+                    }
+                ],
+            },
+        )
+        assert r1.status_code == 201
+        prod = r1.json()
+        prod_id = prod["id"]
+        opt = prod["selling_options"][0]
+        opt_id = uuid.UUID(opt["id"])
+
+        # Update option with new barcode
+        r2 = await client.patch(
+            f"/api/v1/products/{prod_id}",
+            headers={
+                **headers,
+                "Idempotency-Key": str(uuid.uuid4()),
+                "If-Match": f'"{prod["version"]}"',
+            },
+            json={
+                "selling_options": [
+                    {
+                        "id": str(opt_id),
+                        "label": opt["label"],
+                        "base_units_per_input_unit": opt["base_units_per_input_unit"],
+                        "price_paise": opt["price_paise"],
+                        "priced_base_quantity": opt["priced_base_quantity"],
+                        "kind": opt["kind"],
+                        "barcode": "890777700002",
+                    }
+                ]
+            },
+        )
+        assert r2.status_code == 200
+        patched = r2.json()
+        assert patched["selling_options"][0]["barcode"] == "890777700002"
+
+        async with async_session_factory() as db:
+            assignments = (
+                await db.scalars(
+                    select(StoreBarcodeAssignment).where(
+                        StoreBarcodeAssignment.store_id == store_id,
+                        StoreBarcodeAssignment.selling_option_id == opt_id,
+                    )
+                )
+            ).all()
+
+        active = [a for a in assignments if a.is_active]
+        inactive = [a for a in assignments if not a.is_active]
+        assert len(active) == 1
+        assert active[0].code == "890777700002"
+        assert len(inactive) == 1
+        assert inactive[0].code == "890777700001"

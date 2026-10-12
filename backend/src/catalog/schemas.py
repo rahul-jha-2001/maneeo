@@ -18,6 +18,12 @@ def validate_option_rules(base_unit: str, options: list[Any]) -> None:
         opt_kind = getattr(opt, "kind", None)
         base_units = getattr(opt, "base_units_per_input_unit", None)
         priced_qty = getattr(opt, "priced_base_quantity", None)
+        raw_barcode = getattr(opt, "barcode", None)
+        has_barcode = (
+            bool(raw_barcode and raw_barcode.strip())
+            if isinstance(raw_barcode, str)
+            else bool(raw_barcode)
+        )
         if opt_kind == "measured" and base_unit == "piece":
             raise ValidationException(
                 code="invalid_selling_option",
@@ -30,6 +36,11 @@ def validate_option_rules(base_unit: str, options: list[Any]) -> None:
                     "Fixed selling options require base_units_per_input_unit to match "
                     "priced_base_quantity"
                 ),
+            )
+        if opt_kind == "measured" and has_barcode:
+            raise ValidationException(
+                code="invalid_selling_option",
+                message="Barcode cannot be assigned to a measured selling option",
             )
 
 
@@ -47,6 +58,7 @@ class SellingOptionInput(BaseModel):
     priced_base_quantity: int = Field(..., gt=0)
     sort_order: int = Field(default=0, ge=0)
     kind: SellingOptionKind | None = None
+    barcode: str | None = Field(default=None, max_length=64)
 
     @field_validator("label")
     @classmethod
@@ -67,6 +79,7 @@ class SellingOptionResponse(BaseModel):
     version: int
     kind: SellingOptionKind
     is_active: bool
+    barcode: str | None = None
 
 
 class ProductCreateRequest(BaseModel):
