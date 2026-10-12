@@ -83,7 +83,7 @@ void main() {
     expect(draft.baseUnit, BaseUnit.piece);
     expect(draft.costPricePaise, 800);
     expect(draft.defaultSellingPricePaise, 1000);
-    expect(draft.openingStockBaseQuantity, 12);
+    expect(draft.openingStockBaseQuantity, 0);
     expect(draft.sellingOptions.single.baseUnitsPerInputUnit, 1);
   });
 

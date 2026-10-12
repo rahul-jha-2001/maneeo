@@ -15,7 +15,13 @@ final class ValidationException extends AppException {
     super.message, {
     super.code = 'validation_error',
     super.details,
-  });
+    String? field,
+    // ignore: prefer_initializing_formals
+  }) : _field = field;
+
+  final String? _field;
+
+  String? get field => _field ?? details?['field'] as String?;
 }
 
 final class NotFoundException extends AppException {

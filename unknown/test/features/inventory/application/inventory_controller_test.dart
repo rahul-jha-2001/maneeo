@@ -14,6 +14,8 @@ final class _FakeImageStore extends ProductImageStore {
 final class _CaptureRepository implements ProductRepository {
   Product? lastUpdated;
   String? lastUpdateKey;
+  ProductDraft? lastCreated;
+  String? lastCreateKey;
 
   @override
   Future<Product> updateProduct(
@@ -30,7 +32,37 @@ final class _CaptureRepository implements ProductRepository {
     ProductDraft draft, {
     String? idempotencyKey,
   }) async {
-    throw UnimplementedError();
+    lastCreated = draft;
+    lastCreateKey = idempotencyKey;
+    return Product(
+      id: 'prod-new',
+      name: draft.name,
+      barcode: draft.barcode,
+      category: draft.category,
+      costPricePaise: draft.costPricePaise,
+      costBasisBaseQuantity: draft.costBasisBaseQuantity,
+      defaultSellingPricePaise: draft.defaultSellingPricePaise,
+      baseUnit: draft.baseUnit,
+      stockBaseQuantity: draft.openingStockBaseQuantity,
+      lowStockThresholdBaseQuantity: draft.lowStockThresholdBaseQuantity,
+      sellingOptions: [
+        for (var i = 0; i < draft.sellingOptions.length; i++)
+          SellingOption(
+            id: draft.sellingOptions[i].id ?? 'opt-$i',
+            productId: 'prod-new',
+            label: draft.sellingOptions[i].label,
+            baseUnitsPerInputUnit: draft.sellingOptions[i].baseUnitsPerInputUnit,
+            pricePaise: draft.sellingOptions[i].pricePaise,
+            pricedBaseQuantity: draft.sellingOptions[i].pricedBaseQuantity,
+            sortOrder: i,
+            kind: draft.sellingOptions[i].kind,
+            isActive: true,
+            barcode: draft.sellingOptions[i].barcode,
+          ),
+      ],
+      createdAt: DateTime.utc(2026, 10, 1),
+      updatedAt: DateTime.utc(2026, 10, 1),
+    );
   }
 
   @override
@@ -82,7 +114,7 @@ final class _CaptureRepository implements ProductRepository {
 }
 
 void main() {
-  group('InventoryController option identity', () {
+  group('InventoryController option identity & mutation', () {
     test('preserving IDs of remaining options when the first additional option is removed', () async {
       final repo = _CaptureRepository();
       var invalidations = 0;
@@ -96,6 +128,7 @@ void main() {
         id: 'prod-1',
         name: 'Rice',
         costPricePaise: 4000,
+        costBasisBaseQuantity: 1000,
         defaultSellingPricePaise: 6000,
         baseUnit: BaseUnit.gram,
         stockBaseQuantity: 10000,
@@ -138,32 +171,37 @@ void main() {
         ],
       );
 
-      // Suppose the user removes the first additional option ('opt-5kg'), leaving 'opt-primary' and 'opt-25kg'.
       final input = ProductFormInput(
         name: 'Rice',
         barcode: '',
         category: '',
         costPrice: '40',
+        costBasisBaseQuantity: 1000,
         defaultSellingPrice: '60',
         baseUnit: BaseUnit.gram,
-        openingStock: '10000',
-        lowStockThreshold: '',
+        lowStockThresholdBaseQuantity: null,
         sellingOptions: const [
           SellingOptionInput(
             id: 'opt-primary',
             label: '1 kg',
-            baseUnitsPerInputUnit: '1000',
+            baseUnitsPerInputUnit: 1000,
             price: '60',
-            pricedBaseQuantity: '1000',
+            pricedBaseQuantity: 1000,
+            kind: SellingOptionKind.measured,
+            barcode: null,
           ),
           SellingOptionInput(
             id: 'opt-25kg',
             label: '25 kg sack',
-            baseUnitsPerInputUnit: '25000',
+            baseUnitsPerInputUnit: 25000,
             price: '1400',
-            pricedBaseQuantity: '25000',
+            pricedBaseQuantity: 25000,
+            kind: SellingOptionKind.fixed,
+            barcode: '890123456789',
           ),
         ],
+        selectedImagePath: null,
+        catalogEntryId: null,
       );
 
       await controller.updateProduct(existing: existingProduct, input: input);
@@ -175,10 +213,153 @@ void main() {
       expect(updatedOptions[0].id, equals('opt-primary'));
       expect(updatedOptions[0].label, equals('1 kg'));
       expect(updatedOptions[0].sortOrder, equals(0));
+      expect(updatedOptions[0].kind, equals(SellingOptionKind.measured));
       // The second option MUST keep 'opt-25kg' and not inherit 'opt-5kg'
       expect(updatedOptions[1].id, equals('opt-25kg'));
       expect(updatedOptions[1].label, equals('25 kg sack'));
       expect(updatedOptions[1].sortOrder, equals(1));
+      expect(updatedOptions[1].kind, equals(SellingOptionKind.fixed));
+      expect(updatedOptions[1].barcode, equals('890123456789'));
+    });
+
+    test('createProduct sends zero opening stock, cost basis, provenance, and active options with kind and barcode', () async {
+      final repo = _CaptureRepository();
+      var invalidations = 0;
+      final controller = InventoryController(
+        repository: repo,
+        imageStore: _FakeImageStore(),
+        invalidateProducts: () => invalidations++,
+      );
+
+      final input = ProductFormInput(
+        name: 'Garam Masala',
+        barcode: '890999',
+        category: 'Spices',
+        costPrice: '45.50',
+        costBasisBaseQuantity: 100,
+        defaultSellingPrice: '60',
+        baseUnit: BaseUnit.gram,
+        lowStockThresholdBaseQuantity: 500,
+        catalogEntryId: 'cat-spices-99',
+        selectedImagePath: null,
+        sellingOptions: const [
+          SellingOptionInput(
+            id: null,
+            label: '100 g pack',
+            baseUnitsPerInputUnit: 100,
+            price: '60',
+            pricedBaseQuantity: 100,
+            kind: SellingOptionKind.fixed,
+            barcode: '890999-pack',
+          ),
+        ],
+      );
+
+      await controller.createProduct(input);
+
+      expect(repo.lastCreated, isNotNull);
+      final draft = repo.lastCreated!;
+      expect(draft.name, 'Garam Masala');
+      expect(draft.barcode, '890999');
+      expect(draft.category, 'Spices');
+      expect(draft.costPricePaise, 4550);
+      expect(draft.costBasisBaseQuantity, 100);
+      expect(draft.defaultSellingPricePaise, 6000);
+      expect(draft.baseUnit, BaseUnit.gram);
+      expect(draft.openingStockBaseQuantity, 0); // Must ALWAYS be zero
+      expect(draft.lowStockThresholdBaseQuantity, 500);
+      expect(draft.catalogEntryId, 'cat-spices-99');
+      expect(draft.sellingOptions, hasLength(1));
+      expect(draft.sellingOptions[0].label, '100 g pack');
+      expect(draft.sellingOptions[0].kind, SellingOptionKind.fixed);
+      expect(draft.sellingOptions[0].barcode, '890999-pack');
+    });
+
+    test('productMutationIdentity is deterministic and rotates when basis changes', () {
+      final controller = InventoryController(
+        repository: _CaptureRepository(),
+        imageStore: _FakeImageStore(),
+        invalidateProducts: () {},
+      );
+
+      const inputA = ProductFormInput(
+        name: 'Sugar',
+        barcode: '',
+        category: '',
+        costPrice: '40',
+        costBasisBaseQuantity: 1000,
+        defaultSellingPrice: '50',
+        baseUnit: BaseUnit.gram,
+        lowStockThresholdBaseQuantity: null,
+        catalogEntryId: 'cat-sugar',
+        selectedImagePath: null,
+        sellingOptions: [
+          SellingOptionInput(
+            id: 'opt-1',
+            label: '1 kg',
+            baseUnitsPerInputUnit: 1000,
+            price: '50',
+            pricedBaseQuantity: 1000,
+            kind: SellingOptionKind.measured,
+            barcode: null,
+          ),
+        ],
+      );
+
+      const inputAIdentical = ProductFormInput(
+        name: 'Sugar',
+        barcode: '',
+        category: '',
+        costPrice: '40',
+        costBasisBaseQuantity: 1000,
+        defaultSellingPrice: '50',
+        baseUnit: BaseUnit.gram,
+        lowStockThresholdBaseQuantity: null,
+        catalogEntryId: 'cat-sugar',
+        selectedImagePath: null,
+        sellingOptions: [
+          SellingOptionInput(
+            id: 'opt-1',
+            label: '1 kg',
+            baseUnitsPerInputUnit: 1000,
+            price: '50',
+            pricedBaseQuantity: 1000,
+            kind: SellingOptionKind.measured,
+            barcode: null,
+          ),
+        ],
+      );
+
+      const inputBChangedBasis = ProductFormInput(
+        name: 'Sugar',
+        barcode: '',
+        category: '',
+        costPrice: '40',
+        costBasisBaseQuantity: 5000, // Changed from 1000
+        defaultSellingPrice: '50',
+        baseUnit: BaseUnit.gram,
+        lowStockThresholdBaseQuantity: null,
+        catalogEntryId: 'cat-sugar',
+        selectedImagePath: null,
+        sellingOptions: [
+          SellingOptionInput(
+            id: 'opt-1',
+            label: '1 kg',
+            baseUnitsPerInputUnit: 1000,
+            price: '50',
+            pricedBaseQuantity: 1000,
+            kind: SellingOptionKind.measured,
+            barcode: null,
+          ),
+        ],
+      );
+
+      final keyA1 = controller.productMutationIdentity(input: inputA);
+      final keyA2 = controller.productMutationIdentity(input: inputAIdentical);
+      final keyB = controller.productMutationIdentity(input: inputBChangedBasis);
+
+      expect(keyA1, equals(keyA2));
+      expect(keyA1, isNot(equals(keyB)));
     });
   });
 }

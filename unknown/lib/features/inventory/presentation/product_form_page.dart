@@ -382,9 +382,6 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
     });
 
     final stockMultiplier = _stockUnitMultiplier;
-    final parsedOpening = double.tryParse(_openingStock.text.trim()) ?? 0.0;
-    final openingBase = (parsedOpening * stockMultiplier).round().toString();
-
     final lowStockText = _lowStock.text.trim();
     final String lowStockBase;
     if (lowStockText.isEmpty) {
@@ -397,30 +394,37 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
     final primaryOption = SellingOptionInput(
       id: _primaryOptionId,
       label: _primaryLabel,
-      baseUnitsPerInputUnit: _primaryConversion.toString(),
+      baseUnitsPerInputUnit: _primaryConversion,
       price: _sellingPrice.text,
-      pricedBaseQuantity: _primaryPricedQuantity.toString(),
+      pricedBaseQuantity: _primaryPricedQuantity,
+      kind: (_baseUnit == BaseUnit.gram || _baseUnit == BaseUnit.millilitre)
+          ? SellingOptionKind.measured
+          : SellingOptionKind.fixed,
     );
 
     final input = ProductFormInput(
       name: _name.text,
       barcode: _barcode.text,
       category: _category.text,
-      costPrice: _costPrice.text.trim().isEmpty ? '0' : _costPrice.text,
+      costPrice: _costPrice.text.trim().isEmpty ? '' : _costPrice.text,
+      costBasisBaseQuantity: _costPrice.text.trim().isEmpty
+          ? null
+          : (_formState.costBasisBaseQuantity ?? _primaryPricedQuantity),
       defaultSellingPrice: _sellingPrice.text,
       baseUnit: _baseUnit,
-      openingStock: openingBase,
-      lowStockThreshold: lowStockBase,
+      lowStockThresholdBaseQuantity: int.tryParse(lowStockBase),
       selectedImagePath: _selectedImagePath,
+      catalogEntryId: _formState.catalogEntryId,
       sellingOptions: [
         primaryOption,
         for (final opt in _additionalOptions)
           SellingOptionInput(
             id: opt.id,
             label: opt.label,
-            baseUnitsPerInputUnit: opt.baseUnitsPerInputUnit.toString(),
+            baseUnitsPerInputUnit: opt.baseUnitsPerInputUnit,
             price: opt.price,
-            pricedBaseQuantity: opt.pricedBaseQuantity.toString(),
+            pricedBaseQuantity: opt.pricedBaseQuantity,
+            kind: SellingOptionKind.fixed,
           ),
       ],
     );

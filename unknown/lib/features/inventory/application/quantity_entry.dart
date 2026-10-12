@@ -23,6 +23,14 @@ extension QuantityUnitRules on QuantityUnit {
     QuantityUnit.millilitre => ReceiptInputUnit.millilitre,
     QuantityUnit.litre => ReceiptInputUnit.litre,
   };
+
+  String get symbol => switch (this) {
+    QuantityUnit.item => 'item',
+    QuantityUnit.gram => 'g',
+    QuantityUnit.kilogram => 'kg',
+    QuantityUnit.millilitre => 'ml',
+    QuantityUnit.litre => 'L',
+  };
 }
 
 final class QuantityEntry {

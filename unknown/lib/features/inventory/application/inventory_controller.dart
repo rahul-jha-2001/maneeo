@@ -13,13 +13,17 @@ final class SellingOptionInput {
     required this.baseUnitsPerInputUnit,
     required this.price,
     required this.pricedBaseQuantity,
+    this.kind = SellingOptionKind.fixed,
+    this.barcode,
   });
 
   final String? id;
   final String label;
-  final String baseUnitsPerInputUnit;
+  final int baseUnitsPerInputUnit;
   final String price;
-  final String pricedBaseQuantity;
+  final int pricedBaseQuantity;
+  final SellingOptionKind kind;
+  final String? barcode;
 }
 
 final class ProductFormInput {
@@ -28,24 +32,26 @@ final class ProductFormInput {
     required this.barcode,
     required this.category,
     required this.costPrice,
+    this.costBasisBaseQuantity,
     required this.defaultSellingPrice,
     required this.baseUnit,
-    required this.openingStock,
-    required this.lowStockThreshold,
+    this.lowStockThresholdBaseQuantity,
     required this.sellingOptions,
     this.selectedImagePath,
+    this.catalogEntryId,
   });
 
   final String name;
   final String barcode;
   final String category;
   final String costPrice;
+  final int? costBasisBaseQuantity;
   final String defaultSellingPrice;
   final BaseUnit baseUnit;
-  final String openingStock;
-  final String lowStockThreshold;
+  final int? lowStockThresholdBaseQuantity;
   final List<SellingOptionInput> sellingOptions;
   final String? selectedImagePath;
+  final String? catalogEntryId;
 }
 
 final class InventoryController {
@@ -69,41 +75,32 @@ final class InventoryController {
       'name': input.name.trim(),
       'barcode': _optional(input.barcode),
       'category': _optional(input.category),
-      'cost_price_paise': _parsePaise(input.costPrice, 'Cost price'),
+      'cost_price_paise': _parseCostPaise(input.costPrice),
+      'cost_basis_base_quantity': input.costBasisBaseQuantity,
       'default_selling_price_paise': _parsePaise(
         input.defaultSellingPrice,
         'Selling price',
       ),
       'base_unit': input.baseUnit.name,
-      'opening_stock_base_quantity': existing == null
-          ? _parseNonNegativeInteger(input.openingStock, 'Opening stock')
-          : null,
-      'low_stock_threshold_base_quantity':
-          input.lowStockThreshold.trim().isEmpty
-          ? null
-          : _parseNonNegativeInteger(
-              input.lowStockThreshold,
-              'Low-stock threshold',
-            ),
+      'low_stock_threshold_base_quantity': input.lowStockThresholdBaseQuantity,
+      'catalog_entry_id': input.catalogEntryId,
       'selling_options': <Object?>[
         for (var index = 0; index < input.sellingOptions.length; index++)
           <String, Object?>{
             'id': input.sellingOptions[index].id,
             'label': input.sellingOptions[index].label.trim(),
-            'base_units_per_input_unit': _parsePositiveInteger(
-              input.sellingOptions[index].baseUnitsPerInputUnit,
-              'Selling-unit conversion',
-            ),
+            'base_units_per_input_unit':
+                input.sellingOptions[index].baseUnitsPerInputUnit,
             'price_paise': _parsePaise(
               index == 0
                   ? input.defaultSellingPrice
                   : input.sellingOptions[index].price,
               'Selling price',
             ),
-            'priced_base_quantity': _parsePositiveInteger(
-              input.sellingOptions[index].pricedBaseQuantity,
-              'Priced quantity',
-            ),
+            'priced_base_quantity':
+                input.sellingOptions[index].pricedBaseQuantity,
+            'kind': input.sellingOptions[index].kind.name,
+            'barcode': _optional(input.sellingOptions[index].barcode ?? ''),
             'sort_order': index,
           },
       ],
@@ -117,32 +114,21 @@ final class InventoryController {
     if (input.name.trim().isEmpty) {
       throw const ValidationException('Name is required');
     }
-    final isLoose =
-        input.baseUnit == BaseUnit.gram ||
-        input.baseUnit == BaseUnit.millilitre;
     final options = <SellingOptionDraft>[];
     for (var i = 0; i < input.sellingOptions.length; i++) {
       final option = input.sellingOptions[i];
-      final kind = (isLoose && i == 0)
-          ? SellingOptionKind.measured
-          : SellingOptionKind.fixed;
       options.add(
         SellingOptionDraft(
           id: option.id,
           label: option.label.trim(),
-          baseUnitsPerInputUnit: _parsePositiveInteger(
-            option.baseUnitsPerInputUnit,
-            'Selling-unit conversion',
-          ),
+          baseUnitsPerInputUnit: option.baseUnitsPerInputUnit,
           pricePaise: _parsePaise(
             i == 0 ? input.defaultSellingPrice : option.price,
             'Selling price',
           ),
-          pricedBaseQuantity: _parsePositiveInteger(
-            option.pricedBaseQuantity,
-            'Priced quantity',
-          ),
-          kind: kind,
+          pricedBaseQuantity: option.pricedBaseQuantity,
+          kind: option.kind,
+          barcode: _optional(option.barcode ?? ''),
         ),
       );
     }
@@ -160,23 +146,17 @@ final class InventoryController {
         name: input.name.trim(),
         imagePath: imagePath,
         category: _optional(input.category),
-        costPricePaise: _parsePaise(input.costPrice, 'Cost price'),
+        costPricePaise: _parseCostPaise(input.costPrice),
+        costBasisBaseQuantity: input.costBasisBaseQuantity,
         defaultSellingPricePaise: _parsePaise(
           input.defaultSellingPrice,
           'Selling price',
         ),
         baseUnit: input.baseUnit,
-        openingStockBaseQuantity: _parseNonNegativeInteger(
-          input.openingStock,
-          'Opening stock',
-        ),
-        lowStockThresholdBaseQuantity: input.lowStockThreshold.trim().isEmpty
-            ? null
-            : _parseNonNegativeInteger(
-                input.lowStockThreshold,
-                'Low-stock threshold',
-              ),
+        openingStockBaseQuantity: 0,
+        lowStockThresholdBaseQuantity: input.lowStockThresholdBaseQuantity,
         sellingOptions: options,
+        catalogEntryId: input.catalogEntryId,
       ),
       idempotencyKey: idempotencyKey,
     );
@@ -192,34 +172,23 @@ final class InventoryController {
     if (input.name.trim().isEmpty) {
       throw const ValidationException('Name is required');
     }
-    final isLoose =
-        input.baseUnit == BaseUnit.gram ||
-        input.baseUnit == BaseUnit.millilitre;
     final options = <SellingOption>[];
     for (var index = 0; index < input.sellingOptions.length; index++) {
       final option = input.sellingOptions[index];
-      final kind = (isLoose && index == 0)
-          ? SellingOptionKind.measured
-          : SellingOptionKind.fixed;
       options.add(
         SellingOption(
           id: option.id ?? '',
           productId: existing.id,
           label: option.label.trim(),
-          baseUnitsPerInputUnit: _parsePositiveInteger(
-            option.baseUnitsPerInputUnit,
-            'Selling-unit conversion',
-          ),
+          baseUnitsPerInputUnit: option.baseUnitsPerInputUnit,
           pricePaise: _parsePaise(
             index == 0 ? input.defaultSellingPrice : option.price,
             'Selling price',
           ),
-          pricedBaseQuantity: _parsePositiveInteger(
-            option.pricedBaseQuantity,
-            'Priced quantity',
-          ),
+          pricedBaseQuantity: option.pricedBaseQuantity,
           sortOrder: index,
-          kind: kind,
+          kind: option.kind,
+          barcode: _optional(option.barcode ?? ''),
           isActive: true,
         ),
       );
@@ -241,19 +210,15 @@ final class InventoryController {
           name: input.name.trim(),
           barcode: _optional(input.barcode),
           category: _optional(input.category),
-          costPricePaise: _parsePaise(input.costPrice, 'Cost price'),
+          costPricePaise: _parseCostPaise(input.costPrice),
+          costBasisBaseQuantity: input.costBasisBaseQuantity,
           defaultSellingPricePaise: _parsePaise(
             input.defaultSellingPrice,
             'Selling price',
           ),
           baseUnit: input.baseUnit,
           imagePath: imagePath,
-          lowStockThresholdBaseQuantity: input.lowStockThreshold.trim().isEmpty
-              ? null
-              : _parseNonNegativeInteger(
-                  input.lowStockThreshold,
-                  'Low-stock threshold',
-                ),
+          lowStockThresholdBaseQuantity: input.lowStockThresholdBaseQuantity,
           sellingOptions: options,
         ),
         idempotencyKey: idempotencyKey,
@@ -305,6 +270,12 @@ final class InventoryController {
   }
 }
 
+int _parseCostPaise(String input) {
+  final normalized = input.trim();
+  if (normalized.isEmpty) return 0;
+  return _parsePaise(normalized, 'Cost price');
+}
+
 int _parsePaise(String input, String label) {
   final normalized = input.trim();
   final match = RegExp(r'^(\d+)(?:\.(\d{1,2}))?$').firstMatch(normalized);
@@ -316,23 +287,7 @@ int _parsePaise(String input, String label) {
   return whole * 100 + (fractional.isEmpty ? 0 : int.parse(fractional));
 }
 
-int _parsePositiveInteger(String input, String label) {
-  final parsed = int.tryParse(input.trim());
-  if (parsed == null || parsed <= 0) {
-    throw ValidationException('$label must be a positive whole number');
-  }
-  return parsed;
-}
 
-int _parseNonNegativeInteger(String input, String label) {
-  final normalized = input.trim();
-  if (normalized.isEmpty) return 0;
-  final parsed = int.tryParse(normalized);
-  if (parsed == null || parsed < 0) {
-    throw ValidationException('$label must be a non-negative whole number');
-  }
-  return parsed;
-}
 
 String? _optional(String input) {
   final normalized = input.trim();

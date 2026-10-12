@@ -116,7 +116,7 @@ void main() {
         expect(draft.baseUnit, BaseUnit.gram);
         expect(draft.costPricePaise, 4200);
         expect(draft.defaultSellingPricePaise, 6000);
-        expect(draft.openingStockBaseQuantity, 25000);
+        expect(draft.openingStockBaseQuantity, 0);
         expect(draft.sellingOptions.first.label, 'kg');
         expect(draft.sellingOptions.first.baseUnitsPerInputUnit, 1000);
         expect(draft.sellingOptions.first.pricedBaseQuantity, 1000);
