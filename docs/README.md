@@ -13,7 +13,13 @@ This directory is the single canonical location for project documentation. Do no
 - [Retail inventory and billing design](2026-10-06-retail-inventory-billing-design.md)
 - [Loose and packaged retail research](inventory/research/2026-10-12-loose-and-packaged-retail-research.md) — global practice, compliance cautions, multi-UOM system design, and phone-first UX evidence
 - [Product entry, stock, and billing workflow](inventory/specs/2026-10-12-product-entry-stock-and-billing-workflow.md) — current cross-feature product and UX authority with diagrams and build mockups
-- [Earlier product-form remediation plan](inventory/plans/2026-10-11-product-form-base-unit-and-selling-options-remediation.md) — requires revision; do not implement unchanged
+- [Barcode resolution contract](inventory/specs/2026-10-12-barcode-resolution-contract.md) — proposed; store-specific assignments versus shared-catalogue suggestions, resolution order, and ingestion boundary
+- [Loose and packaged selling implementation plan](inventory/plans/2026-10-12-loose-and-packaged-selling-implementation-plan.md) — 17 tasks across backend, Flutter and device verification; awaiting review, coding not authorized
+  - [Phase A — backend contract](inventory/plans/2026-10-12-phase-a-backend-contract-plan.md)
+  - [Phase B — Flutter domain](inventory/plans/2026-10-12-phase-b-flutter-domain-plan.md)
+  - [Phases C and D — product setup and stock receipt](inventory/plans/2026-10-12-phase-c-d-product-setup-and-stock-plan.md)
+  - [Phase E — billing](inventory/plans/2026-10-12-phase-e-billing-plan.md)
+- [Earlier product-form remediation plan](inventory/plans/2026-10-11-product-form-base-unit-and-selling-options-remediation.md) — superseded by the implementation plan above; do not execute
 - [Mobile POS checkout UX research](billing/research/2026-10-10-mobile-pos-checkout-ux-research.md) — evidence and validation criteria for the Billing checkout design
 - [Billing workspace, scanning, and multiple-bill UX research](billing/research/2026-10-10-billing-workspace-scanning-and-multiple-bills-ux-research.md) — accepted evidence and validation criteria for the everyday counter workflow
 - [Billing workspace, checkout, and settlement design](billing/specs/2026-10-10-billing-checkout-and-settlement-design.md) — approved design
@@ -28,6 +34,7 @@ This directory is the single canonical location for project documentation. Do no
 
 ## Backend
 
+- [Backend and Flutter local entity relationship diagrams](architecture/entity-relationship-diagram.md) — authoritative PostgreSQL schema and separate on-device Drift schema
 - [Firebase backend foundation design](backend/specs/2026-10-07-backend-foundation-firebase-design.md) — current design
 - [Firebase backend remediation plan](backend/plans/2026-10-08-firebase-backend-remediation-plan.md) — implemented
 - [Original backend foundation design](backend/specs/2026-10-07-backend-foundation-design.md) — superseded

@@ -24,6 +24,7 @@ class SnapshotProduct(BaseModel):
     barcode: str | None = Field(default=None, max_length=64)
     category: str | None = Field(default=None, max_length=100)
     cost_price_paise: int = Field(ge=0, default=0)
+    cost_basis_base_quantity: int | None = Field(default=None, gt=0)
     default_selling_price_paise: int = Field(ge=0, default=0)
     base_unit: Literal["piece", "gram", "millilitre"]
     stock_base_quantity: int = Field(ge=0, default=0)

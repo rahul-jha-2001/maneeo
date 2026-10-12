@@ -188,6 +188,9 @@ class ImportService:
 
         # 4. Ingest everything in single atomic transaction
         for p in request.products:
+            cost_basis = p.cost_basis_base_quantity
+            if cost_basis is None and p.cost_price_paise > 0:
+                cost_basis = 1 if p.base_unit == "piece" else 1000
             db_product = Product(
                 id=p.id,
                 store_id=tenant.store_id,
@@ -195,6 +198,7 @@ class ImportService:
                 name=p.name,
                 category=p.category,
                 cost_price_paise=p.cost_price_paise,
+                cost_basis_base_quantity=cost_basis,
                 default_selling_price_paise=p.default_selling_price_paise,
                 base_unit=p.base_unit,
                 stock_base_quantity=p.stock_base_quantity,

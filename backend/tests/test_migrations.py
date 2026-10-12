@@ -68,6 +68,9 @@ def test_empty_database_upgrades_to_head(migration_db: MigrationDatabase) -> Non
     assert check.returncode == 0, check.stderr
     assert "No new upgrade operations detected" in check.stdout + check.stderr
 
+    downgrade = migration_db.run_alembic("downgrade", "f4c8a21d9b70")
+    assert downgrade.returncode == 0, downgrade.stderr
+
 
 def test_populated_legacy_database_refuses_firebase_upgrade_without_deleting_data(
     migration_db: MigrationDatabase,

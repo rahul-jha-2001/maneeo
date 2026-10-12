@@ -102,6 +102,89 @@ Implementation plan: [docs/billing/plans/2026-10-10-billing-backend-implementati
   - Requires `If-Match` and `Idempotency-Key`.
   - Updates UPI VPA and payee name.
 
+### 5. Catalog & Products
+
+- `DELETE /api/v1/products/{id}`
+  - **Permission**: `catalog.manage`
+  - Deletes an unused product and deactivates any active barcode assignments.
+  - Requires `If-Match: "<version>"` and `Idempotency-Key: <uuid>` headers.
+  - Returns 409 `product_in_use` if the product has historical inventory ledger entries (`reason: "ledger_history"`) or is referenced in bill lines (`reason: "bill_lines"`).
+
+### 6. Barcode Resolution
+
+- `GET /api/v1/barcodes/resolve?code={code}`
+  - **Permission**: `catalog.read`
+  - Deterministically resolves a scanned barcode into a discriminated union (`resolution`):
+    - **Store Assignment**:
+      ```json
+      {
+        "resolution": "store_assignment",
+        "product": { ... },
+        "selling_option_id": "<uuid-or-null>"
+      }
+      ```
+    - **Catalog Suggestion**:
+      ```json
+      {
+        "resolution": "catalog_suggestion",
+        "suggestion": {
+          "catalog_entry_id": "<uuid>",
+          "code": "8901030923456",
+          "suggested_name": "Dove Cream Beauty Bathing Bar",
+          "brand": "Dove",
+          "suggested_category": "Personal Care",
+          "net_content_value": 100,
+          "net_content_unit": "gram",
+          "source": "Open Food Facts",
+          "confidence": "high",
+          "last_verified_at": "2026-10-12T00:00:00Z"
+        }
+      }
+      ```
+    - **Unknown**:
+      ```json
+      {
+        "resolution": "unknown"
+      }
+      ```
+
+### 7. Inventory & Stock Receipts
+
+- `POST /api/v1/products/{id}/stock-adjustments`
+  - **Permission**: `inventory.adjust`
+  - Requires `Idempotency-Key: <uuid>`.
+  - Supports two mutually-exclusive payload shapes:
+    - **Receipt addition** (stock purchase/delivery, computes positive delta base quantity automatically):
+      - *Pack receipt*:
+        ```json
+        {
+          "receipt": {
+            "kind": "pack",
+            "selling_option_id": "<uuid>",
+            "pack_count": 2,
+            "total_cost_paise": 50000
+          }
+        }
+        ```
+      - *Custom receipt*:
+        ```json
+        {
+          "receipt": {
+            "kind": "custom",
+            "input_quantity": "7.5",
+            "input_unit": "kilogram",
+            "total_cost_paise": 45000
+          }
+        }
+        ```
+    - **Manual adjustment/correction**:
+      ```json
+      {
+        "delta_base_quantity": -50,
+        "reason": "Damaged goods"
+      }
+      ```
+
 ---
 
 ## Domain Error Codes
@@ -121,8 +204,14 @@ All errors return `{"error": {"code": "...", "message": "...", "details": {...}}
 | 409 | `idempotency_conflict` | Reused `Idempotency-Key` with different payload or headers |
 | 409 | `customer_phone_conflict` | Concurrency race on same-store customer phone |
 | 409 | `insufficient_stock` | One or more items do not have enough stock to fulfill bill |
+| 409 | `duplicate_barcode` | Barcode is already assigned to a product or fixed option in this store |
+| 409 | `product_in_use` | Product cannot be deleted due to ledger history or bill line references |
 | 422 | `invalid_credit_due_date` | Credit due date is earlier than today in `Asia/Kolkata` |
 | 422 | `invalid_cursor` | Keyset pagination cursor is malformed or invalid |
+| 422 | `invalid_selling_option` | Selling option violates kind, unit-family, or barcode invariants |
+| 422 | `invalid_fixed_quantity` | Fixed option base quantity is invalid |
+| 422 | `selling_option_inactive` | Attempted operation on an inactive/retired selling option |
+| 422 | `invalid_stock_receipt` | Stock receipt input is unrepresentable, violates unit family, or references invalid option |
 | 428 | `precondition_required` | Required `If-Match` header is missing |
 
 ---

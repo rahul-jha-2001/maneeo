@@ -146,7 +146,7 @@ The user records:
 - optional total purchase cost;
 - a conversion summary before confirmation.
 
-The system converts the receipt to base quantity once and records the original input plus the normalized result. Purchase cost belongs here rather than forcing the shopkeeper to calculate cost per regular sale in the product form.
+The client submits the original pack count or an exact decimal string plus its display unit; it does not submit a precomputed stock delta for a receipt. The backend converts the input to base quantity once, rejects nonrepresentable fractions, and records both the original input and normalized result. Purchase cost belongs here rather than forcing the shopkeeper to calculate cost per regular sale in the product form. Until this flow ships, the product-level cost remains a provisional estimate with an explicitly persisted base-quantity basis.
 
 ### Bill line
 
@@ -245,7 +245,10 @@ Do not mix a supplier receipt into the product-definition transaction unless the
 
 > Adding 50 kg to stock · total paid ₹2,100 · estimated cost ₹42/kg.
 
-7. Submit one idempotent stock adjustment/receipt command.
+7. Submit one idempotent stock receipt command containing either:
+   - fixed-pack option ID plus integer pack count; or
+   - exact decimal input string plus `piece`, `gram`, `kilogram`, `millilitre` or `litre`.
+8. The backend validates the unit family, performs the exact conversion and writes the computed base-unit delta with the receipt snapshots atomically.
 
 Corrections must use a separate stock-adjustment action with a reason. The product edit screen shows current stock as read-only.
 
@@ -360,10 +363,11 @@ Measured quantities can be edited through the quantity sheet. Fixed package quan
 The complete workflow requires a narrow backend follow-up. Do not simulate these fields only in Flutter:
 
 1. Explicit selling-option `kind`: `measured` or `fixed`.
-2. Optional selling-option barcode or store-scoped barcode assignment.
+2. Store-scoped barcode assignment and shared-catalogue suggestions, defined in [`2026-10-12-barcode-resolution-contract.md`](2026-10-12-barcode-resolution-contract.md).
 3. Active/deactivated lifecycle for historically referenced options.
-4. Bill-line snapshots of entered quantity, base quantity, price basis and option label.
-5. Receipt-oriented stock input with original UOM and optional total purchase cost.
+4. Bill-line snapshots of option kind, product base unit, entered/base quantity, price basis and option label; base unit locks after ledger or bill-line history.
+5. Receipt-oriented stock input with backend-owned conversion, original UOM/count and optional total purchase cost.
+6. A persisted basis for the provisional product-level cost estimate.
 
 Until those contracts exist, the UI may implement the simpler product-form clarification work, but package-barcode fast paths and reliable measured-versus-fixed behavior are not production-complete.
 

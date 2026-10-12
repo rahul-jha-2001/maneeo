@@ -372,3 +372,252 @@ async def test_mobile_snapshot_rejects_bill_line_option_from_another_product() -
 
         products = await client.get("/api/v1/products", headers=headers)
         assert products.json()["items"] == []
+
+
+@pytest.mark.asyncio
+async def test_snapshot_without_kinds_imports_with_derived_kinds() -> None:
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        _, _, headers = await bootstrap_test_store(
+            client=client,
+            uid="derived-kinds-owner",
+            phone="+919876540008",
+            store_name="Derived Kinds Mart",
+        )
+
+        prod_id = str(uuid.uuid4())
+        opt1_id = str(uuid.uuid4())
+        opt2_id = str(uuid.uuid4())
+        import_id = str(uuid.uuid4())
+
+        payload = {
+            "import_id": import_id,
+            "products": [
+                {
+                    "id": prod_id,
+                    "name": "Loose Basmati Rice",
+                    "category": "Grains",
+                    "cost_price_paise": 6000,
+                    "default_selling_price_paise": 9000,
+                    "base_unit": "gram",
+                    "stock_base_quantity": 5000,
+                }
+            ],
+            "selling_options": [
+                {
+                    "id": opt1_id,
+                    "product_id": prod_id,
+                    "label": "1 kg",
+                    "base_units_per_input_unit": 1000,
+                    "price_paise": 9000,
+                    "priced_base_quantity": 1000,
+                    "sort_order": 0,
+                    # Note: kind is intentionally omitted
+                },
+                {
+                    "id": opt2_id,
+                    "product_id": prod_id,
+                    "label": "500 g",
+                    "base_units_per_input_unit": 500,
+                    "price_paise": 4800,
+                    "priced_base_quantity": 500,
+                    "sort_order": 1,
+                    # Note: kind is intentionally omitted
+                },
+            ],
+            "ledger_entries": [
+                {
+                    "id": str(uuid.uuid4()),
+                    "product_id": prod_id,
+                    "delta_base_quantity": 5000,
+                    "type": "opening",
+                }
+            ],
+            "bills": [],
+            "bill_lines": [],
+        }
+
+        response = await client.post(
+            "/api/v1/imports/mobile-snapshot",
+            headers={**headers, "Idempotency-Key": import_id},
+            json=payload,
+        )
+        assert response.status_code == 200, response.text
+
+        prod_res = await client.get(f"/api/v1/products/{prod_id}", headers=headers)
+        assert prod_res.status_code == 200
+        prod_data = prod_res.json()
+        assert prod_data["cost_basis_base_quantity"] == 1000
+
+        options = prod_data["selling_options"]
+        assert len(options) == 2
+        # First option should be derived as measured, second as fixed
+        assert options[0]["id"] == opt1_id
+        assert options[0]["kind"] == "measured"
+        assert options[1]["id"] == opt2_id
+        assert options[1]["kind"] == "fixed"
+
+
+@pytest.mark.asyncio
+async def test_imported_barcode_resolves() -> None:
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        _, _, headers = await bootstrap_test_store(
+            client=client,
+            uid="barcode-resolve-owner",
+            phone="+919876540009",
+            store_name="Barcode Resolve Mart",
+        )
+
+        prod_id = str(uuid.uuid4())
+        opt_id = str(uuid.uuid4())
+        import_id = str(uuid.uuid4())
+        barcode = "8905556667779"
+
+        payload = {
+            "import_id": import_id,
+            "products": [
+                {
+                    "id": prod_id,
+                    "name": "Barcode Tea",
+                    "barcode": barcode,
+                    "category": "Beverages",
+                    "cost_price_paise": 2000,
+                    "default_selling_price_paise": 3000,
+                    "base_unit": "piece",
+                    "stock_base_quantity": 10,
+                }
+            ],
+            "selling_options": [
+                {
+                    "id": opt_id,
+                    "product_id": prod_id,
+                    "label": "1 packet",
+                    "base_units_per_input_unit": 1,
+                    "price_paise": 3000,
+                    "priced_base_quantity": 1,
+                    "sort_order": 0,
+                }
+            ],
+            "ledger_entries": [
+                {
+                    "id": str(uuid.uuid4()),
+                    "product_id": prod_id,
+                    "delta_base_quantity": 10,
+                    "type": "opening",
+                }
+            ],
+            "bills": [],
+            "bill_lines": [],
+        }
+
+        import_res = await client.post(
+            "/api/v1/imports/mobile-snapshot",
+            headers={**headers, "Idempotency-Key": import_id},
+            json=payload,
+        )
+        assert import_res.status_code == 200, import_res.text
+
+        resolve_res = await client.get(
+            f"/api/v1/barcodes/resolve?code={barcode}",
+            headers=headers,
+        )
+        assert resolve_res.status_code == 200, resolve_res.text
+        resolve_data = resolve_res.json()
+        assert resolve_data["resolution"] == "store_assignment"
+        assert resolve_data["product"]["id"] == prod_id
+        assert resolve_data["selling_option_id"] is None
+
+
+@pytest.mark.asyncio
+async def test_imported_bill_lines_carry_option_kind() -> None:
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        _, _, headers = await bootstrap_test_store(
+            client=client,
+            uid="bill-lines-owner",
+            phone="+919876540010",
+            store_name="Bill Lines Mart",
+        )
+
+        prod_id = str(uuid.uuid4())
+        opt_id = str(uuid.uuid4())
+        bill_id = str(uuid.uuid4())
+        line_id = str(uuid.uuid4())
+        import_id = str(uuid.uuid4())
+
+        payload = {
+            "import_id": import_id,
+            "products": [
+                {
+                    "id": prod_id,
+                    "name": "Sugar",
+                    "category": "Pantry",
+                    "cost_price_paise": 4000,
+                    "default_selling_price_paise": 5000,
+                    "base_unit": "gram",
+                    "stock_base_quantity": 2000,
+                }
+            ],
+            "selling_options": [
+                {
+                    "id": opt_id,
+                    "product_id": prod_id,
+                    "label": "1 kg",
+                    "base_units_per_input_unit": 1000,
+                    "price_paise": 5000,
+                    "priced_base_quantity": 1000,
+                    "sort_order": 0,
+                }
+            ],
+            "ledger_entries": [
+                {
+                    "id": str(uuid.uuid4()),
+                    "product_id": prod_id,
+                    "delta_base_quantity": 3000,
+                    "type": "opening",
+                },
+                {
+                    "id": str(uuid.uuid4()),
+                    "product_id": prod_id,
+                    "delta_base_quantity": -1000,
+                    "type": "sale",
+                    "bill_id": bill_id,
+                },
+            ],
+            "bills": [
+                {
+                    "id": bill_id,
+                    "number": 1,
+                    "status": "completed",
+                    "total_paise": 5000,
+                }
+            ],
+            "bill_lines": [
+                {
+                    "id": line_id,
+                    "bill_id": bill_id,
+                    "product_id": prod_id,
+                    "product_name": "Sugar",
+                    "selling_option_id": opt_id,
+                    "selling_option_label": "1 kg",
+                    # selling_option_kind and product_base_unit omitted
+                    "base_units_per_input_unit": 1000,
+                    "base_quantity": 1000,
+                    "unit_price_paise": 5000,
+                    "priced_base_quantity": 1000,
+                    "line_total_paise": 5000,
+                }
+            ],
+        }
+
+        import_res = await client.post(
+            "/api/v1/imports/mobile-snapshot",
+            headers={**headers, "Idempotency-Key": import_id},
+            json=payload,
+        )
+        assert import_res.status_code == 200, import_res.text
+
+        bill_res = await client.get(f"/api/v1/bills/{bill_id}", headers=headers)
+        assert bill_res.status_code == 200, bill_res.text
+        lines = bill_res.json()["lines"]
+        assert len(lines) == 1
+        assert lines[0]["selling_option_kind"] == "measured"
+        assert lines[0]["product_base_unit"] == "gram"
