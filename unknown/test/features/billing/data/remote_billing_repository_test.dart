@@ -4,10 +4,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:unknown/core/config/app_config.dart';
+import 'package:unknown/core/models/quantity.dart';
 import 'package:unknown/core/network/api_client.dart';
 import 'package:unknown/features/billing/data/remote_billing_repository.dart';
 import 'package:unknown/features/billing/domain/bill.dart';
 import 'package:unknown/features/billing/domain/checkout.dart';
+import 'package:unknown/features/inventory/domain/product.dart';
 
 void main() {
   const config = AppConfig(apiBaseUrl: 'http://test-server:8000');
@@ -197,6 +199,113 @@ void main() {
     expect(
       recordedRequests.any((r) => r.url.path.endsWith('/complete')),
       isFalse,
+    );
+  });
+
+  group('RemoteBillingRepository line snapshots', () {
+    test('strictly parses selling_option_kind and product_base_unit', () async {
+      final mockClient = MockClient((request) async {
+        return http.Response(
+          jsonEncode({
+            'id': 'bill-snap',
+            'number': 200,
+            'status': 'draft',
+            'version': 1,
+            'created_at': '2026-10-12T10:00:00Z',
+            'updated_at': '2026-10-12T10:00:00Z',
+            'lines': [
+              {
+                'id': 'line-1',
+                'bill_id': 'bill-snap',
+                'product_id': 'p-1',
+                'product_name': 'Rice',
+                'selling_option_id': 'opt-1',
+                'selling_option_label': 'kg',
+                'base_units_per_input_unit': 1000,
+                'base_quantity': 500,
+                'unit_price_paise': 5000,
+                'priced_base_quantity': 1000,
+                'line_total_paise': 2500,
+                'created_at': '2026-10-12T10:00:00Z',
+                'selling_option_kind': 'measured',
+                'product_base_unit': 'gram',
+              },
+            ],
+          }),
+          200,
+        );
+      });
+
+      final repo = RemoteBillingRepository(
+        apiClient: ApiClient(
+          config: config,
+          httpClient: mockClient,
+          tokenProvider: ({forceRefresh = false}) async => 'token',
+          storeIdProvider: () => 'store-1',
+        ),
+      );
+
+      final bill = await repo.getById('bill-snap');
+      expect(bill, isNotNull);
+      expect(bill!.lines.single.sellingOptionKind, SellingOptionKind.measured);
+      expect(bill.lines.single.productBaseUnit, BaseUnit.gram);
+    });
+
+    test(
+      'throws FormatException on missing or unknown snapshot values',
+      () async {
+        for (final badField in [
+          {'selling_option_kind': null, 'product_base_unit': 'gram'},
+          {'selling_option_kind': 'weird', 'product_base_unit': 'gram'},
+          {'selling_option_kind': 'fixed', 'product_base_unit': null},
+          {'selling_option_kind': 'fixed', 'product_base_unit': 'gallon'},
+        ]) {
+          final mockClient = MockClient((request) async {
+            return http.Response(
+              jsonEncode({
+                'id': 'bill-snap',
+                'number': 200,
+                'status': 'draft',
+                'version': 1,
+                'created_at': '2026-10-12T10:00:00Z',
+                'updated_at': '2026-10-12T10:00:00Z',
+                'lines': [
+                  {
+                    'id': 'line-1',
+                    'bill_id': 'bill-snap',
+                    'product_id': 'p-1',
+                    'product_name': 'Rice',
+                    'selling_option_id': 'opt-1',
+                    'selling_option_label': 'kg',
+                    'base_units_per_input_unit': 1000,
+                    'base_quantity': 500,
+                    'unit_price_paise': 5000,
+                    'priced_base_quantity': 1000,
+                    'line_total_paise': 2500,
+                    'created_at': '2026-10-12T10:00:00Z',
+                    ...badField,
+                  },
+                ],
+              }),
+              200,
+            );
+          });
+
+          final repo = RemoteBillingRepository(
+            apiClient: ApiClient(
+              config: config,
+              httpClient: mockClient,
+              tokenProvider: ({forceRefresh = false}) async => 'token',
+              storeIdProvider: () => 'store-1',
+            ),
+          );
+
+          expect(
+            () => repo.getById('bill-snap'),
+            throwsA(isA<FormatException>()),
+          );
+        }
+      },
     );
   });
 }

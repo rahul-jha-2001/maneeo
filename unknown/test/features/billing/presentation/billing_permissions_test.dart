@@ -21,6 +21,7 @@ import 'package:unknown/features/billing/presentation/checkout/payment_selection
 import 'package:unknown/features/billing/presentation/workspace/unknown_barcode_sheet.dart';
 import 'package:unknown/features/inventory/data/product_repository.dart';
 import 'package:unknown/features/inventory/domain/product.dart';
+import 'package:unknown/core/models/quantity.dart';
 import 'package:unknown/features/inventory/presentation/inventory_page.dart';
 
 class _PermissionsBillingRepo implements BillingRepository {
@@ -147,6 +148,8 @@ void main() {
           productName: 'Soap',
           sellingOptionId: 'opt-1',
           sellingOptionLabel: 'piece',
+          sellingOptionKind: SellingOptionKind.fixed,
+          productBaseUnit: BaseUnit.piece,
           baseUnitsPerInputUnit: 1,
           baseQuantity: 1,
           unitPricePaise: totalPaise,

@@ -1,9 +1,11 @@
 import 'dart:async';
 
 import 'package:unknown/core/errors/app_exception.dart';
+import 'package:unknown/core/models/quantity.dart';
 import 'package:unknown/core/network/api_client.dart';
 import 'package:unknown/features/billing/data/billing_repository.dart';
 import 'package:unknown/features/billing/domain/bill.dart';
+import 'package:unknown/features/inventory/domain/product.dart';
 import 'package:unknown/features/billing/domain/checkout.dart';
 
 class RemoteBillingRepository implements BillingRepository {
@@ -204,6 +206,18 @@ class RemoteBillingRepository implements BillingRepository {
   }
 
   BillLine _mapBillLineFromJson(Map<String, dynamic> json) {
+    final kindStr = json['selling_option_kind'] as String?;
+    if (kindStr == null) {
+      throw const FormatException('Missing selling_option_kind');
+    }
+    final sellingOptionKind = SellingOptionKind.fromWire(kindStr);
+
+    final baseUnitStr = json['product_base_unit'] as String?;
+    if (baseUnitStr == null) {
+      throw const FormatException('Missing product_base_unit');
+    }
+    final productBaseUnit = BaseUnit.fromWire(baseUnitStr);
+
     return BillLine(
       id: json['id'] as String,
       billId: json['bill_id'] as String,
@@ -217,6 +231,8 @@ class RemoteBillingRepository implements BillingRepository {
       pricedBaseQuantity: json['priced_base_quantity'] as int,
       lineTotalPaise: json['line_total_paise'] as int,
       createdAt: DateTime.parse(json['created_at'] as String).toUtc(),
+      sellingOptionKind: sellingOptionKind,
+      productBaseUnit: productBaseUnit,
     );
   }
 }

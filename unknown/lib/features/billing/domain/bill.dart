@@ -1,3 +1,4 @@
+import 'package:unknown/core/models/quantity.dart';
 import 'package:unknown/features/inventory/domain/product.dart';
 
 enum BillStatus { draft, completed, cancelled }
@@ -255,6 +256,8 @@ final class BillLine {
     required this.pricedBaseQuantity,
     required this.lineTotalPaise,
     required this.createdAt,
+    required this.sellingOptionKind,
+    required this.productBaseUnit,
   });
 
   final String id;
@@ -269,6 +272,8 @@ final class BillLine {
   final int pricedBaseQuantity;
   final int lineTotalPaise;
   final DateTime createdAt;
+  final SellingOptionKind sellingOptionKind;
+  final BaseUnit productBaseUnit;
 }
 
 final class AddBillLine {

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:unknown/core/errors/app_exception.dart';
+import 'package:unknown/core/models/quantity.dart';
 import 'package:unknown/core/providers/repository_providers.dart';
 import 'package:unknown/features/billing/application/checkout_controller.dart';
 import 'package:unknown/features/billing/application/checkout_state.dart';
@@ -12,6 +13,7 @@ import 'package:unknown/features/billing/data/payment_profile_repository.dart';
 import 'package:unknown/features/billing/domain/bill.dart';
 import 'package:unknown/features/billing/domain/checkout.dart';
 import 'package:unknown/features/billing/domain/payment_profile.dart';
+import 'package:unknown/features/inventory/domain/product.dart';
 
 void main() {
   late _MockBillingRepo billingRepo;
@@ -58,6 +60,8 @@ void main() {
           pricedBaseQuantity: 1,
           lineTotalPaise: 2500,
           createdAt: DateTime.utc(2026, 10, 1),
+          sellingOptionKind: SellingOptionKind.fixed,
+          productBaseUnit: BaseUnit.piece,
         ),
       ],
       createdAt: DateTime.utc(2026, 10, 1),

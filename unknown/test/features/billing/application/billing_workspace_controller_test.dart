@@ -218,6 +218,8 @@ void main() {
           pricedBaseQuantity: 1,
           lineTotalPaise: 1000,
           createdAt: DateTime.now().toUtc(),
+          sellingOptionKind: SellingOptionKind.fixed,
+          productBaseUnit: BaseUnit.piece,
         ),
       ],
     );
@@ -268,6 +270,8 @@ void main() {
           pricedBaseQuantity: 1,
           lineTotalPaise: 1000,
           createdAt: DateTime.now().toUtc(),
+          sellingOptionKind: SellingOptionKind.fixed,
+          productBaseUnit: BaseUnit.piece,
         ),
       ],
     );
@@ -363,6 +367,8 @@ BillLine _createLine({required String billId}) {
     pricedBaseQuantity: 1,
     lineTotalPaise: 1000,
     createdAt: DateTime.utc(2026, 10, 1),
+    sellingOptionKind: SellingOptionKind.fixed,
+    productBaseUnit: BaseUnit.piece,
   );
 }
 

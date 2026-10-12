@@ -475,6 +475,74 @@ void main() {
     expect(updated.lines, isEmpty);
     expect(updated.totalPaise, 0);
   });
+
+  test('round-trips sellingOptionKind and productBaseUnit for measured gram and fixed sack lines', () async {
+    final rice = await products.createProduct(
+      ProductDraft(
+        barcode: 'rice-sack-code',
+        name: 'Rice',
+        costPricePaise: 4000,
+        defaultSellingPricePaise: 5300,
+        baseUnit: BaseUnit.gram,
+        openingStockBaseQuantity: 50000,
+        sellingOptions: const [
+          SellingOptionDraft(
+            label: 'kg',
+            baseUnitsPerInputUnit: 1000,
+            pricePaise: 5300,
+            pricedBaseQuantity: 1000,
+            kind: SellingOptionKind.measured,
+          ),
+          SellingOptionDraft(
+            label: '25kg Sack',
+            baseUnitsPerInputUnit: 25000,
+            pricePaise: 125000,
+            pricedBaseQuantity: 25000,
+            kind: SellingOptionKind.fixed,
+          ),
+        ],
+      ),
+    );
+
+    final draft = await bills.createDraft(idempotencyKey: 'idemp-draft-snap');
+    final withMeasured = await bills.addLine(
+      AddBillLine(
+        billId: draft.id,
+        product: rice,
+        sellingOption: rice.sellingOptions[0],
+        baseQuantity: 750,
+      ),
+      billVersion: draft.version,
+      idempotencyKey: 'idemp-line-measured',
+    );
+
+    await bills.addLine(
+      AddBillLine(
+        billId: draft.id,
+        product: rice,
+        sellingOption: rice.sellingOptions[1],
+        baseQuantity: 25000,
+      ),
+      billVersion: withMeasured.version,
+      idempotencyKey: 'idemp-line-fixed',
+    );
+
+    final loaded = await bills.getById(draft.id);
+    expect(loaded, isNotNull);
+    expect(loaded!.lines, hasLength(2));
+
+    final measuredLine = loaded.lines.firstWhere(
+      (l) => l.sellingOptionLabel == 'kg',
+    );
+    expect(measuredLine.sellingOptionKind, SellingOptionKind.measured);
+    expect(measuredLine.productBaseUnit, BaseUnit.gram);
+
+    final fixedLine = loaded.lines.firstWhere(
+      (l) => l.sellingOptionLabel == '25kg Sack',
+    );
+    expect(fixedLine.sellingOptionKind, SellingOptionKind.fixed);
+    expect(fixedLine.productBaseUnit, BaseUnit.gram);
+  });
 }
 
 ProductDraft pieceDraft({int stock = 0}) {

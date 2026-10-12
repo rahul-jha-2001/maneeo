@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:unknown/core/models/quantity.dart';
 import 'package:unknown/core/providers/repository_providers.dart';
 import 'package:unknown/features/auth/application/session_controller.dart';
 import 'package:unknown/features/auth/domain/auth_models.dart';
@@ -19,6 +20,7 @@ import 'package:unknown/features/billing/presentation/checkout/credit_checkout_v
 import 'package:unknown/features/billing/presentation/checkout/payment_selection_view.dart';
 import 'package:unknown/features/billing/presentation/checkout/upi_checkout_view.dart';
 import 'package:unknown/features/inventory/data/product_repository.dart';
+import 'package:unknown/features/inventory/domain/product.dart';
 
 class _MockBillingRepo implements BillingRepository {
   List<Bill> drafts = [];
@@ -150,6 +152,8 @@ Bill _makeTestBill({int totalPaise = 2500}) {
         pricedBaseQuantity: 1,
         lineTotalPaise: totalPaise,
         createdAt: DateTime.utc(2026, 10, 1),
+        sellingOptionKind: SellingOptionKind.fixed,
+        productBaseUnit: BaseUnit.piece,
       ),
     ],
     createdAt: DateTime.utc(2026, 10, 1),

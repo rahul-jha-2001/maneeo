@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart';
 import 'package:unknown/core/database/app_database.dart';
 import 'package:unknown/core/errors/app_exception.dart';
+import 'package:unknown/core/models/quantity.dart';
 import 'package:unknown/features/billing/data/customer_repository.dart';
 import 'package:unknown/features/billing/domain/bill.dart';
 import 'package:unknown/features/billing/domain/checkout.dart';
@@ -201,6 +202,8 @@ final class DriftBillingRepository implements BillingRepository {
                 pricedBaseQuantity: input.sellingOption.pricedBaseQuantity,
                 lineTotalPaise: lineTotal,
                 createdAt: timestamp,
+                sellingOptionKind: Value(input.sellingOption.kind.name),
+                productBaseUnit: Value(input.product.baseUnit.name),
               ),
             );
       } else {
@@ -616,6 +619,8 @@ final class DriftBillingRepository implements BillingRepository {
       pricedBaseQuantity: row.pricedBaseQuantity,
       lineTotalPaise: row.lineTotalPaise,
       createdAt: row.createdAt.toUtc(),
+      sellingOptionKind: SellingOptionKind.fromWire(row.sellingOptionKind),
+      productBaseUnit: BaseUnit.fromWire(row.productBaseUnit),
     );
   }
 }

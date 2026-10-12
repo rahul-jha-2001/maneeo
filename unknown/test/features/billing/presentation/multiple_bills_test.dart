@@ -14,6 +14,8 @@ import 'package:unknown/features/billing/presentation/workspace/billing_action_b
 import 'package:unknown/features/billing/presentation/workspace/billing_header.dart';
 import 'package:unknown/features/billing/presentation/workspace/recent_bill_bar.dart';
 import 'package:unknown/features/inventory/data/product_repository.dart';
+import 'package:unknown/features/inventory/domain/product.dart';
+import 'package:unknown/core/models/quantity.dart';
 
 void main() {
   late _MockBillingRepo billingRepo;
@@ -261,6 +263,8 @@ Bill _makeBill({
                   productName: 'Item',
                   sellingOptionId: 'opt-1',
                   sellingOptionLabel: 'piece',
+                  sellingOptionKind: SellingOptionKind.fixed,
+                  productBaseUnit: BaseUnit.piece,
                   baseUnitsPerInputUnit: 1,
                   baseQuantity: 1,
                   unitPricePaise: totalPaise,
@@ -290,6 +294,8 @@ BillLine _makeLine({required String id, required String billId}) {
     productName: 'Soap',
     sellingOptionId: 'opt-1',
     sellingOptionLabel: 'piece',
+    sellingOptionKind: SellingOptionKind.fixed,
+    productBaseUnit: BaseUnit.piece,
     baseUnitsPerInputUnit: 1,
     baseQuantity: 1,
     unitPricePaise: 1000,

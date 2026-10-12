@@ -376,6 +376,8 @@ class _MockBillingRepo implements BillingRepository {
       pricedBaseQuantity: input.sellingOption.pricedBaseQuantity,
       lineTotalPaise: input.sellingOption.pricePaise * input.baseQuantity,
       createdAt: DateTime.utc(2026, 10, 1),
+      sellingOptionKind: input.sellingOption.kind,
+      productBaseUnit: input.product.baseUnit,
     );
     final updated = current.copyWith(
       lines: [...current.lines, line],

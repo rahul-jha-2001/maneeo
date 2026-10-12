@@ -18,6 +18,8 @@ import 'package:unknown/features/billing/presentation/billing_page.dart';
 import 'package:unknown/features/billing/presentation/checkout/checkout_sheet.dart';
 import 'package:unknown/features/billing/presentation/workspace/all_bills_sheet.dart';
 import 'package:unknown/features/inventory/data/product_repository.dart';
+import 'package:unknown/features/inventory/domain/product.dart';
+import 'package:unknown/core/models/quantity.dart';
 
 class _LifecycleTestBillingRepo implements BillingRepository {
   List<Bill> store1Drafts = [];
@@ -373,6 +375,8 @@ void main() {
                 productName: 'Soap',
                 sellingOptionId: 'option-1',
                 sellingOptionLabel: 'piece',
+                sellingOptionKind: SellingOptionKind.fixed,
+                productBaseUnit: BaseUnit.piece,
                 baseUnitsPerInputUnit: 1,
                 baseQuantity: 1,
                 unitPricePaise: 2500,
