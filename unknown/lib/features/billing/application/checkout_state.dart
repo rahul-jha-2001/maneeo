@@ -1,3 +1,4 @@
+import 'package:unknown/core/errors/app_exception.dart';
 import 'package:unknown/features/billing/domain/bill.dart';
 import 'package:unknown/features/billing/domain/payment_profile.dart';
 
@@ -11,6 +12,9 @@ enum CheckoutStatus {
   paidSuccess,
   creditSuccess,
   recoverableFailure,
+
+  /// Terminal: checkout was refused for lack of stock. The draft is intact.
+  stockShortage,
 }
 
 class CheckoutState {
@@ -36,6 +40,9 @@ class CheckoutState {
     // Success result
     this.completedBill,
     this.completedMethod,
+    // Stock shortage result
+    this.stockShortage,
+    this.shortageBillId,
   });
 
   final CheckoutStatus status;
@@ -63,6 +70,10 @@ class CheckoutState {
   // Completed result
   final Bill? completedBill;
   final String? completedMethod;
+
+  // Shortage result: which bill was refused and for which product.
+  final StockShortage? stockShortage;
+  final String? shortageBillId;
 
   bool get isOpen => status != CheckoutStatus.closed;
   bool get isSubmitting => status == CheckoutStatus.submitting;
@@ -115,6 +126,8 @@ class CheckoutState {
     Customer? Function()? matchedCustomer,
     Bill? Function()? completedBill,
     String? Function()? completedMethod,
+    StockShortage? Function()? stockShortage,
+    String? Function()? shortageBillId,
   }) {
     return CheckoutState(
       status: status ?? this.status,
@@ -145,6 +158,20 @@ class CheckoutState {
       completedMethod: completedMethod != null
           ? completedMethod()
           : this.completedMethod,
+      stockShortage: stockShortage != null
+          ? stockShortage()
+          : this.stockShortage,
+      shortageBillId: shortageBillId != null
+          ? shortageBillId()
+          : this.shortageBillId,
     );
   }
+}
+
+/// A checkout shortage bound to the bill it was reported for.
+final class BillStockShortage {
+  const BillStockShortage({required this.billId, required this.shortage});
+
+  final String billId;
+  final StockShortage shortage;
 }

@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:developer' as developer;
 import 'dart:io';
 
 import 'package:http/http.dart' as http;
@@ -324,10 +325,19 @@ class ApiClient {
         } else if (code == 'owner_membership_immutable') {
           throw const OwnerMembershipImmutableException();
         } else if (code == 'insufficient_stock') {
-          throw InsufficientStockException(
-            message,
-            code: code,
-            details: details,
+          final shortage = StockShortage.tryParse(details);
+          if (shortage != null) {
+            throw InsufficientStockException(
+              message,
+              shortage: shortage,
+              code: code,
+              details: details,
+            );
+          }
+          developer.log(
+            'insufficient_stock response had missing or malformed details',
+            name: 'ApiClient',
+            level: 900,
           );
         }
         throw ConflictException(message, code, details);

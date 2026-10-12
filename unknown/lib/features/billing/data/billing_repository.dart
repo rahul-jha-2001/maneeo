@@ -541,6 +541,11 @@ final class DriftBillingRepository implements BillingRepository {
         if (product.stockBaseQuantity < entry.value) {
           throw InsufficientStockException(
             'Insufficient stock for ${product.name}',
+            shortage: StockShortage(
+              productId: product.id,
+              availableBaseQuantity: product.stockBaseQuantity,
+              requiredBaseQuantity: entry.value,
+            ),
           );
         }
         productRows[entry.key] = product;

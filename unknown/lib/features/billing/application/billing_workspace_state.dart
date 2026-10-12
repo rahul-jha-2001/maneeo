@@ -1,3 +1,5 @@
+import 'package:unknown/features/billing/application/checkout_state.dart'
+    show BillStockShortage;
 import 'package:unknown/features/billing/domain/bill.dart';
 import 'package:unknown/features/inventory/domain/barcode_resolution.dart';
 import 'package:unknown/features/inventory/domain/product.dart';
@@ -119,6 +121,7 @@ final class BillingWorkspaceState {
     this.isCameraCollapsed = false,
     this.errorMessage,
     this.scannerPauseReasons = const {},
+    this.stockShortage,
   });
 
   final List<Bill> drafts;
@@ -139,6 +142,11 @@ final class BillingWorkspaceState {
   final bool isCameraCollapsed;
   final String? errorMessage;
   final Set<ScannerPauseReason> scannerPauseReasons;
+
+  /// Checkout shortage for the active bill. It describes the bill as it was
+  /// when checkout failed, so it is dropped whenever drafts or the active bill
+  /// change.
+  final BillStockShortage? stockShortage;
 
   Bill? get activeBill {
     if (activeBillId == null) return drafts.firstOrNull;
@@ -173,6 +181,7 @@ final class BillingWorkspaceState {
     bool? isCameraCollapsed,
     String? Function()? errorMessage,
     Set<ScannerPauseReason>? scannerPauseReasons,
+    BillStockShortage? Function()? stockShortage,
   }) {
     return BillingWorkspaceState(
       drafts: drafts ?? this.drafts,
@@ -201,6 +210,11 @@ final class BillingWorkspaceState {
       isCameraCollapsed: isCameraCollapsed ?? this.isCameraCollapsed,
       errorMessage: errorMessage != null ? errorMessage() : this.errorMessage,
       scannerPauseReasons: scannerPauseReasons ?? this.scannerPauseReasons,
+      stockShortage: stockShortage != null
+          ? stockShortage()
+          : (drafts != null || activeBillId != null)
+          ? null
+          : this.stockShortage,
     );
   }
 }

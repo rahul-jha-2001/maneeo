@@ -240,8 +240,13 @@ final class DriftProductRepository implements ProductRepository {
       }
       final updatedStock = row.stockBaseQuantity + adjustment.deltaBaseQuantity;
       if (updatedStock < 0) {
-        throw const InsufficientStockException(
+        throw InsufficientStockException(
           'Stock cannot be reduced below zero',
+          shortage: StockShortage(
+            productId: row.id,
+            availableBaseQuantity: row.stockBaseQuantity,
+            requiredBaseQuantity: -adjustment.deltaBaseQuantity,
+          ),
         );
       }
       final timestamp = _now();

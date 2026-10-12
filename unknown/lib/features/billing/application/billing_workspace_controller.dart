@@ -6,6 +6,8 @@ import 'package:unknown/core/models/money.dart';
 import 'package:unknown/core/models/quantity.dart';
 import 'package:unknown/core/providers/repository_providers.dart';
 import 'package:unknown/features/billing/application/billing_workspace_state.dart';
+import 'package:unknown/features/billing/application/checkout_state.dart'
+    show BillStockShortage;
 import 'package:unknown/features/billing/data/billing_repository.dart';
 import 'package:unknown/features/billing/domain/bill.dart';
 import 'package:unknown/features/billing/domain/checkout.dart';
@@ -725,6 +727,15 @@ class BillingWorkspaceController extends Notifier<BillingWorkspaceState> {
     if (remaining.isEmpty) {
       unawaited(createOrReuseEmptyDraft());
     }
+  }
+
+  /// Marks a checkout shortage on the active bill. A result for any other
+  /// bill (switched away, completed, refreshed out of the list) is dropped so
+  /// the marker never lands on a different draft.
+  void applyStockShortage(BillStockShortage result) {
+    final active = state.activeBill;
+    if (active == null || active.id != result.billId) return;
+    state = state.copyWith(stockShortage: () => result);
   }
 
   void pauseScanner(ScannerPauseReason reason) {

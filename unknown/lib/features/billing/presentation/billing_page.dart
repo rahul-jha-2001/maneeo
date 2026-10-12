@@ -203,6 +203,9 @@ class _BillingPageState extends ConsumerState<BillingPage>
                   isBusy: state.mutationInFlight,
                   canEdit: canUpdate,
                   highlightedLineId: state.lastAddedLineId,
+                  stockShortage: state.stockShortage?.billId == active.id
+                      ? state.stockShortage?.shortage
+                      : null,
                   onIncrementLine: (line) => ref
                       .read(billingWorkspaceControllerProvider.notifier)
                       .updateActiveBillLineQuantity(
@@ -709,11 +712,16 @@ class _BillingPageState extends ConsumerState<BillingPage>
     try {
       await ref.read(checkoutControllerProvider.notifier).open(bill);
       if (!mounted) return;
-      await showCheckoutSheet(
+      final shortage = await showCheckoutSheet(
         context: context,
         onRouteBuilt: _trackTransientRouteContext,
       );
       if (!mounted) return;
+      if (shortage != null) {
+        ref.read(checkoutControllerProvider.notifier).close();
+        workspaceController.applyStockShortage(shortage);
+        return;
+      }
       final checkoutState = ref.read(checkoutControllerProvider);
       if (checkoutState.status == CheckoutStatus.closed &&
           checkoutState.errorMessage != null) {

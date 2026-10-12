@@ -6,6 +6,8 @@ import 'package:unknown/core/errors/app_exception.dart';
 import 'package:unknown/core/models/quantity.dart';
 import 'package:unknown/core/providers/repository_providers.dart';
 import 'package:unknown/features/billing/application/billing_workspace_controller.dart';
+import 'package:unknown/features/billing/application/checkout_state.dart'
+    show BillStockShortage;
 import 'package:unknown/features/billing/application/billing_workspace_state.dart';
 import 'package:unknown/features/billing/data/billing_repository.dart';
 import 'package:unknown/features/billing/domain/bill.dart';
@@ -609,6 +611,68 @@ void main() {
 
     expect(usedKeys, hasLength(2));
     expect(usedKeys[0], usedKeys[1]);
+  });
+
+  group('stock shortage marker', () {
+    const shortage = StockShortage(
+      productId: 'p-1',
+      availableBaseQuantity: 25000,
+      requiredBaseQuantity: 30000,
+    );
+
+    test('applies to the active bill only', () async {
+      final b1 = _createBill(id: 'bill-1', number: 1);
+      final b2 = _createBill(id: 'bill-2', number: 2);
+      fakeBillingRepo.drafts = [b1, b2];
+      await controller.loadInitial();
+      final activeId = controller.state.activeBill!.id;
+      final otherId = activeId == 'bill-1' ? 'bill-2' : 'bill-1';
+
+      controller.applyStockShortage(
+        BillStockShortage(billId: otherId, shortage: shortage),
+      );
+      expect(controller.state.stockShortage, isNull);
+
+      controller.applyStockShortage(
+        BillStockShortage(billId: activeId, shortage: shortage),
+      );
+      expect(controller.state.stockShortage?.billId, activeId);
+      expect(controller.state.drafts, hasLength(2));
+    });
+
+    test('clears on refresh and when the active bill changes', () async {
+      final b1 = _createBill(id: 'bill-1', number: 1);
+      final b2 = _createBill(id: 'bill-2', number: 2);
+      fakeBillingRepo.drafts = [b1, b2];
+      await controller.loadInitial();
+      final activeId = controller.state.activeBill!.id;
+
+      controller.applyStockShortage(
+        BillStockShortage(billId: activeId, shortage: shortage),
+      );
+      await controller.refresh();
+      expect(controller.state.stockShortage, isNull);
+
+      controller.applyStockShortage(
+        BillStockShortage(billId: activeId, shortage: shortage),
+      );
+      final other = activeId == 'bill-1' ? 'bill-2' : 'bill-1';
+      await controller.activateBill(other);
+      expect(controller.state.stockShortage, isNull);
+    });
+
+    test('clears when a line mutation succeeds', () async {
+      final b1 = _createBill(id: 'bill-1', number: 1);
+      fakeBillingRepo.drafts = [b1];
+      await controller.loadInitial();
+      controller.applyStockShortage(
+        const BillStockShortage(billId: 'bill-1', shortage: shortage),
+      );
+
+      await controller.updateActiveBillLineQuantity('l-1', 1000);
+
+      expect(controller.state.stockShortage, isNull);
+    });
   });
 
   group('line updates', () {

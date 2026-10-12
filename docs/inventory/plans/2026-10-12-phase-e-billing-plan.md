@@ -478,13 +478,13 @@ Recovery rules:
 - Editing/removing any matching line or refreshing the bill clears the marker, because required quantity may have changed. Switching active bill also clears it.
 - Other drafts, neighboring lines and payment inputs remain unchanged.
 
-- [ ] **Step 1: Write failing API/adapter tests** for typed mapping and malformed-details fallback; Drift produces product ID, available and aggregate required values.
-- [ ] **Step 2: Write failing controller tests** proving shortage retains the draft and bill ID, other terminal failures keep their prior behavior, and a payload-changing retry receives a new key.
-- [ ] **Step 3: Write failing flow tests** for sheet close, one matching line, two lines of the same product, another open draft unchanged, focus placement, marker clearing on edit/remove/refresh/switch and 200% text semantics.
-- [ ] **Step 4:** Run focused tests. Expected: fail.
-- [ ] **Step 5:** Implement typed error mapping, checkout result and workspace/cart recovery.
-- [ ] **Step 6:** Run `flutter test --concurrency=1 --no-pub`, `flutter analyze` and formatting check.
-- [ ] **Step 7:** Commit `feat(billing): recover draft after aggregate stock shortage`.
+- [x] **Step 1: Write failing API/adapter tests** for typed mapping and malformed-details fallback; Drift produces product ID, available and aggregate required values.
+- [x] **Step 2: Write failing controller tests** proving shortage retains the draft and bill ID, other terminal failures keep their prior behavior, and a payload-changing retry receives a new key.
+- [x] **Step 3: Write failing flow tests** for sheet close, one matching line, two lines of the same product, another open draft unchanged, focus placement, marker clearing on edit/remove/refresh/switch and 200% text semantics.
+- [x] **Step 4:** Run focused tests. Expected: fail.
+- [x] **Step 5:** Implement typed error mapping, checkout result and workspace/cart recovery.
+- [x] **Step 6:** Run `flutter test --concurrency=1 --no-pub`, `flutter analyze` and formatting check.
+- [x] **Step 7:** Commit `feat(billing): recover draft after aggregate stock shortage`.
 
 **Acceptance:** A shortage returns to the exact draft, identifies every contributing line for the product, and never mutates another open bill.
 
@@ -492,12 +492,12 @@ Recovery rules:
 
 ## Phase Exit Gate
 
-- [ ] Backend full verification is green after Task 16A.
-- [ ] `flutter test --concurrency=1 --no-pub` is green.
-- [ ] `flutter analyze` is clean.
-- [ ] `dart format --output=none --set-exit-if-changed lib test` is clean.
-- [ ] `rg -n "findByBarcode" lib/features/billing` returns no legacy billing lookup.
-- [ ] `rg -n "double\.tryParse|toStringAsFixed|\.round\(" lib/features/billing/presentation/quantity_sheet.dart lib/features/billing/presentation/quantity lib/features/billing/domain/quantity_preview.dart` finds no quantity/money calculation.
+- [x] Backend full verification is green after Task 16A.
+- [x] `flutter test --concurrency=1 --no-pub` is green.
+- [x] `flutter analyze` is clean.
+- [x] `dart format --output=none --set-exit-if-changed lib test` is clean.
+- [x] `rg -n "findByBarcode" lib/features/billing` returns no legacy billing lookup.
+- [x] `rg -n "double\.tryParse|toStringAsFixed|\.round\(" lib/features/billing/presentation/quantity_sheet.dart lib/features/billing/presentation/quantity lib/features/billing/domain/quantity_preview.dart` finds no quantity/money calculation.
 - [ ] Device verification covers pack scan, generic measured scan, manual selection, atomic option change, two open bills competing for stock, checkout shortage recovery, uncertain retry, 360 × 640, 200% text and keyboard open.
-- [ ] Run `graphify update .` from the repository root after code changes.
+- [x] Run `graphify update .` from the repository root after code changes.
 - [ ] Only after all gates pass, proceed to Task 17 in the parent plan.

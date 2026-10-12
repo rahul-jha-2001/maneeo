@@ -18,6 +18,8 @@ import 'package:unknown/features/billing/domain/checkout.dart';
 import 'package:unknown/features/billing/domain/payment_profile.dart';
 import 'package:unknown/features/billing/presentation/billing_page.dart';
 import 'package:unknown/features/billing/presentation/checkout/cash_checkout_view.dart';
+import 'package:unknown/features/billing/presentation/checkout/checkout_sheet.dart'
+    show checkoutSheetKey;
 import 'package:unknown/features/billing/presentation/checkout/checkout_success_view.dart';
 import 'package:unknown/features/billing/presentation/checkout/payment_selection_view.dart';
 import 'package:unknown/features/billing/presentation/quantity_sheet.dart';
@@ -629,10 +631,165 @@ void main() {
       await tester.tap(find.byKey(confirmCashPaymentKey));
       await tester.pumpAndSettle();
 
-      expect(find.textContaining('Insufficient stock'), findsOneWidget);
+      expect(
+        find.textContaining('These items need 1 item; only 0 items'),
+        findsOneWidget,
+      );
       expect((await bills.getById(draft.id))!.status.name, 'draft');
     },
   );
+
+  group('checkout stock shortage recovery', () {
+    Future<
+      ({
+        Product rice,
+        Bill other,
+        Bill active,
+        BillLine sackLine,
+        BillLine looseLine,
+      })
+    >
+    shortRiceBills() async {
+      final rice = await products.createProduct(
+        const ProductDraft(
+          barcode: 'rice-short',
+          name: 'Rice',
+          costPricePaise: 4000,
+          defaultSellingPricePaise: 6000,
+          baseUnit: BaseUnit.gram,
+          openingStockBaseQuantity: 25000,
+          sellingOptions: [
+            SellingOptionDraft(
+              label: 'Loose',
+              baseUnitsPerInputUnit: 1000,
+              pricePaise: 6000,
+              pricedBaseQuantity: 1000,
+              kind: SellingOptionKind.measured,
+            ),
+            SellingOptionDraft(
+              label: 'Sack',
+              baseUnitsPerInputUnit: 25000,
+              pricePaise: 135000,
+              pricedBaseQuantity: 25000,
+              kind: SellingOptionKind.fixed,
+            ),
+          ],
+        ),
+      );
+      final loose = rice.sellingOptions.firstWhere((o) => o.label == 'Loose');
+      final sack = rice.sellingOptions.firstWhere((o) => o.label == 'Sack');
+      final other = await bills.createDraftAuto();
+      await bills.addLineAuto(
+        AddBillLine(
+          billId: other.id,
+          product: rice,
+          sellingOption: loose,
+          baseQuantity: 1000,
+        ),
+      );
+      final active = await bills.createDraftAuto();
+      await bills.addLineAuto(
+        AddBillLine(
+          billId: active.id,
+          product: rice,
+          sellingOption: sack,
+          baseQuantity: 25000,
+        ),
+      );
+      final withBoth = await bills.addLineAuto(
+        AddBillLine(
+          billId: active.id,
+          product: rice,
+          sellingOption: loose,
+          baseQuantity: 5000,
+        ),
+      );
+      return (
+        rice: rice,
+        other: (await bills.getById(other.id))!,
+        active: withBoth,
+        sackLine: withBoth.lines.firstWhere(
+          (l) => l.sellingOptionId == sack.id,
+        ),
+        looseLine: withBoth.lines.firstWhere(
+          (l) => l.sellingOptionId == loose.id,
+        ),
+      );
+    }
+
+    Future<void> payCash(WidgetTester tester) async {
+      await tester.tap(find.byKey(completeBillButtonKey));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(payByCashKey));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(confirmCashPaymentKey));
+      await tester.pumpAndSettle();
+    }
+
+    final message = find.text(
+      'These items need 30 kg; only 25 kg is available',
+    );
+
+    billingTestWidgets(
+      'returns to the intact draft and marks every line of the short product',
+      (tester) async {
+        final fx = await shortRiceBills();
+        await tester.pumpBilling(products, bills);
+
+        await payCash(tester);
+
+        expect(find.byKey(checkoutSheetKey), findsNothing);
+        expect(message, findsOneWidget);
+        expect(
+          find.byKey(ValueKey('shortage-line-${fx.sackLine.id}')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(ValueKey('shortage-line-${fx.looseLine.id}')),
+          findsOneWidget,
+        );
+        final after = (await bills.getById(fx.active.id))!;
+        expect(after.status, BillStatus.draft);
+        expect(after.version, fx.active.version);
+        expect(after.lines, hasLength(2));
+        final untouched = (await bills.getById(fx.other.id))!;
+        expect(untouched.version, fx.other.version);
+        expect(untouched.lines, hasLength(1));
+        expect((await products.getById(fx.rice.id))!.stockBaseQuantity, 25000);
+      },
+    );
+
+    billingTestWidgets('removing a matching line clears the marker', (
+      tester,
+    ) async {
+      final fx = await shortRiceBills();
+      await tester.pumpBilling(products, bills);
+      await payCash(tester);
+      expect(message, findsOneWidget);
+
+      await tester.tap(find.byKey(ValueKey('remove-line-${fx.looseLine.id}')));
+      await tester.pumpAndSettle();
+
+      expect(message, findsNothing);
+      expect(find.textContaining('Short on stock'), findsNothing);
+    });
+
+    billingTestWidgets('switching the active bill clears the marker', (
+      tester,
+    ) async {
+      await shortRiceBills();
+      await tester.pumpBilling(products, bills);
+      await payCash(tester);
+      expect(message, findsOneWidget);
+
+      await tester.tap(find.text('Bill #1').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Bill #2').last);
+      await tester.pumpAndSettle();
+
+      expect(message, findsNothing);
+    });
+  });
 
   billingTestWidgets(
     'completes one bill and leaves the neighboring draft active',

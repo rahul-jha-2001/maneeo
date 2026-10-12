@@ -164,31 +164,72 @@ void main() {
       );
     });
 
-    test('maps 409 insufficient_stock to InsufficientStockException', () async {
-      final mockClient = MockClient((request) async {
-        return http.Response(
-          jsonEncode({
-            'error': {
-              'code': 'insufficient_stock',
-              'message': 'Insufficient stock for product',
-            },
-          }),
-          409,
-        );
+    ApiClient clientReturning(Map<String, dynamic> error) => ApiClient(
+      config: config,
+      httpClient: MockClient(
+        (request) async => http.Response(jsonEncode({'error': error}), 409),
+      ),
+      tokenProvider: ({forceRefresh = false}) async => 'token',
+      storeIdProvider: () => 'store-1',
+    );
+
+    test('maps 409 insufficient_stock to a typed product shortage', () async {
+      final client = clientReturning({
+        'code': 'insufficient_stock',
+        'message': 'Insufficient stock for Rice',
+        'details': {'product_id': 'p-1', 'available': 25000, 'required': 30000},
       });
 
-      final apiClient = ApiClient(
-        config: config,
-        httpClient: mockClient,
-        tokenProvider: ({forceRefresh = false}) async => 'token',
-        storeIdProvider: () => 'store-1',
-      );
-
-      expect(
-        () => apiClient.post('/api/v1/bills/b1/checkout'),
-        throwsA(isA<InsufficientStockException>()),
-      );
+      try {
+        await client.post('/api/v1/bills/b1/checkout');
+        fail('should throw');
+      } on InsufficientStockException catch (e) {
+        expect(e.code, 'insufficient_stock');
+        expect(e.shortage.productId, 'p-1');
+        expect(e.shortage.availableBaseQuantity, 25000);
+        expect(e.shortage.requiredBaseQuantity, 30000);
+      }
     });
+
+    for (final entry in <String, Object?>{
+      'missing details': null,
+      'missing required': {'product_id': 'p-1', 'available': 1},
+      'non-integer available': {
+        'product_id': 'p-1',
+        'available': '25',
+        'required': 3,
+      },
+      'negative available': {
+        'product_id': 'p-1',
+        'available': -1,
+        'required': 3,
+      },
+      'empty product': {'product_id': '', 'available': 1, 'required': 3},
+    }.entries) {
+      test(
+        'insufficient_stock with ${entry.key} becomes a generic conflict',
+        () async {
+          final client = clientReturning({
+            'code': 'insufficient_stock',
+            'message': 'Insufficient stock',
+            'details': ?entry.value,
+          });
+
+          await expectLater(
+            client.post('/api/v1/bills/b1/checkout'),
+            throwsA(
+              isA<ConflictException>()
+                  .having((e) => e.code, 'code', 'insufficient_stock')
+                  .having(
+                    (e) => e is InsufficientStockException,
+                    'is typed shortage',
+                    isFalse,
+                  ),
+            ),
+          );
+        },
+      );
+    }
 
     test('maps product_in_use with bill_history and stock_history to ProductInUseException', () async {
       final clientBill = ApiClient(

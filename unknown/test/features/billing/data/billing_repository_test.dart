@@ -358,6 +358,72 @@ void main() {
     );
   });
 
+  test('shortage names the product with aggregate required quantity', () async {
+    final rice = await products.createProduct(
+      const ProductDraft(
+        barcode: 'rice-shortage',
+        name: 'Rice',
+        costPricePaise: 4000,
+        defaultSellingPricePaise: 6000,
+        baseUnit: BaseUnit.gram,
+        openingStockBaseQuantity: 25000,
+        sellingOptions: [
+          SellingOptionDraft(
+            label: 'Loose',
+            baseUnitsPerInputUnit: 1000,
+            pricePaise: 6000,
+            pricedBaseQuantity: 1000,
+            kind: SellingOptionKind.measured,
+          ),
+          SellingOptionDraft(
+            label: 'Sack',
+            baseUnitsPerInputUnit: 25000,
+            pricePaise: 135000,
+            pricedBaseQuantity: 25000,
+            kind: SellingOptionKind.fixed,
+          ),
+        ],
+      ),
+    );
+    final loose = rice.sellingOptions.firstWhere((o) => o.label == 'Loose');
+    final sack = rice.sellingOptions.firstWhere((o) => o.label == 'Sack');
+    final draft = await bills.createDraft(idempotencyKey: 'k-create');
+    final first = await bills.addLine(
+      AddBillLine(
+        billId: draft.id,
+        product: rice,
+        sellingOption: sack,
+        baseQuantity: 25000,
+      ),
+      billVersion: draft.version,
+      idempotencyKey: 'k-1',
+    );
+    final second = await bills.addLine(
+      AddBillLine(
+        billId: draft.id,
+        product: rice,
+        sellingOption: loose,
+        baseQuantity: 5000,
+      ),
+      billVersion: first.version,
+      idempotencyKey: 'k-2',
+    );
+
+    try {
+      await bills.checkout(
+        billId: draft.id,
+        billVersion: second.version,
+        request: const CashCheckoutRequest(amountTenderedPaise: 200000),
+        idempotencyKey: 'k-pay',
+      );
+      fail('should throw');
+    } on InsufficientStockException catch (e) {
+      expect(e.shortage.productId, rice.id);
+      expect(e.shortage.availableBaseQuantity, 25000);
+      expect(e.shortage.requiredBaseQuantity, 30000);
+    }
+  });
+
   test('failed checkout rolls back stock, settlement, and bill', () async {
     final soap = await products.createProduct(pieceDraft(stock: 1));
     final draft = await bills.createDraft(idempotencyKey: 'idemp-create');
