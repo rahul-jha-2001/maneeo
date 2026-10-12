@@ -3,6 +3,7 @@ import 'package:unknown/core/models/quantity.dart' as quantity;
 import 'package:unknown/features/billing/data/billing_repository.dart';
 import 'package:unknown/features/billing/domain/bill.dart';
 import 'package:unknown/features/billing/domain/checkout.dart';
+import 'package:unknown/features/billing/domain/sale_decision.dart';
 import 'package:unknown/features/inventory/data/product_repository.dart';
 import 'package:unknown/features/inventory/domain/product.dart';
 import 'package:uuid/uuid.dart';
@@ -32,13 +33,6 @@ final class BillingController {
     return productRepository.findByBarcode(barcode);
   }
 
-  bool requiresQuantity(Product product) {
-    if (product.baseUnit != quantity.BaseUnit.piece) return true;
-    if (product.sellingOptions.length != 1) return true;
-    final option = product.sellingOptions.single;
-    return option.baseUnitsPerInputUnit != 1 || option.pricedBaseQuantity != 1;
-  }
-
   int parseBaseQuantity(SellingOption option, String input) {
     try {
       return quantity.parseBaseQuantity(
@@ -60,15 +54,37 @@ final class BillingController {
     required Product product,
     int? billVersion,
     String? idempotencyKey,
-  }) {
-    return addProduct(
-      billId: billId,
-      billVersion: billVersion,
-      product: product,
-      sellingOption: product.sellingOptions.single,
-      quantityInput: '1',
-      idempotencyKey: idempotencyKey,
-    );
+  }) async {
+    final decision = decideSale(product);
+    return switch (decision) {
+      DirectAdd(:final option, :final baseQuantity) => () async {
+        final version =
+            billVersion ??
+            (await billingRepository.getById(billId))?.version ??
+            1;
+        final bill = await billingRepository.addLine(
+          AddBillLine(
+            billId: billId,
+            product: product,
+            sellingOption: option,
+            baseQuantity: baseQuantity,
+          ),
+          billVersion: version,
+          idempotencyKey: idempotencyKey ?? _uuid.v4(),
+        );
+        invalidateDrafts?.call();
+        return bill;
+      }(),
+      NeedsSheet() => throw const ValidationException(
+        'Product requires quantity selection',
+      ),
+      NoActiveOption() => throw const ValidationException(
+        'Product has no active selling options',
+      ),
+      InvalidScannedOption() => throw const ValidationException(
+        'Invalid selling option',
+      ),
+    };
   }
 
   Future<Bill> addProduct({

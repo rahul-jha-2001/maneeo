@@ -303,6 +303,132 @@ void main() {
     expect(controller.state.drafts, isNotEmpty); // Created fallback empty draft
     expect(fakeBillingRepo.createCalls, 1);
   });
+
+  test('scanning stale or inactive option barcode makes zero addLine calls and returns rejection', () async {
+    final b1 = _createBill(id: 'bill-1', number: 1);
+    fakeBillingRepo.drafts = [b1];
+    await controller.loadInitial();
+
+    final product = Product(
+      id: 'p-rice',
+      name: 'Basmati Rice',
+      costPricePaise: 50,
+      defaultSellingPricePaise: 100,
+      baseUnit: BaseUnit.gram,
+      stockBaseQuantity: 10000,
+      createdAt: DateTime.utc(2026, 1, 1),
+      updatedAt: DateTime.utc(2026, 1, 1),
+      sellingOptions: const [
+        SellingOption(
+          id: 'opt-kg',
+          productId: 'p-rice',
+          label: 'kg',
+          baseUnitsPerInputUnit: 1000,
+          pricePaise: 5000,
+          pricedBaseQuantity: 1000,
+          sortOrder: 0,
+          kind: SellingOptionKind.measured,
+          isActive: true,
+        ),
+      ],
+      retiredSellingOptions: const [
+        SellingOption(
+          id: 'opt-retired-sack',
+          productId: 'p-rice',
+          label: 'sack',
+          barcode: '8909999999999',
+          baseUnitsPerInputUnit: 25000,
+          pricePaise: 100000,
+          pricedBaseQuantity: 25000,
+          sortOrder: 1,
+          kind: SellingOptionKind.fixed,
+          isActive: false,
+        ),
+      ],
+    );
+    fakeProductRepo.products['8909999999999'] = product;
+
+    final res = await controller.acceptDetection('8909999999999');
+    expect(res, isA<ScanResolutionRejected>());
+    expect(fakeBillingRepo.addCalls, isEmpty);
+  });
+
+  test('scanning generic measured product transitions to needsQuantity and makes zero addLine calls', () async {
+    final b1 = _createBill(id: 'bill-1', number: 1);
+    fakeBillingRepo.drafts = [b1];
+    await controller.loadInitial();
+
+    final product = Product(
+      id: 'p-loose',
+      barcode: '8901111111111',
+      name: 'Loose Rice',
+      costPricePaise: 50,
+      defaultSellingPricePaise: 100,
+      baseUnit: BaseUnit.gram,
+      stockBaseQuantity: 10000,
+      createdAt: DateTime.utc(2026, 1, 1),
+      updatedAt: DateTime.utc(2026, 1, 1),
+      sellingOptions: const [
+        SellingOption(
+          id: 'opt-kg',
+          productId: 'p-loose',
+          label: 'kg',
+          baseUnitsPerInputUnit: 1000,
+          pricePaise: 5000,
+          pricedBaseQuantity: 1000,
+          sortOrder: 0,
+          kind: SellingOptionKind.measured,
+          isActive: true,
+        ),
+      ],
+    );
+    fakeProductRepo.products['8901111111111'] = product;
+
+    final res = await controller.acceptDetection('8901111111111');
+    expect(res, isA<ScanResolutionNeedsQuantity>());
+    expect(
+      (res as ScanResolutionNeedsQuantity).preselectedOption?.id,
+      'opt-kg',
+    );
+    expect(fakeBillingRepo.addCalls, isEmpty);
+  });
+
+  test('scanning product with no active options makes zero addLine calls and returns rejection', () async {
+    final b1 = _createBill(id: 'bill-1', number: 1);
+    fakeBillingRepo.drafts = [b1];
+    await controller.loadInitial();
+
+    final product = Product(
+      id: 'p-retired',
+      barcode: '8902222222222',
+      name: 'Discontinued Item',
+      costPricePaise: 50,
+      defaultSellingPricePaise: 100,
+      baseUnit: BaseUnit.piece,
+      stockBaseQuantity: 0,
+      createdAt: DateTime.utc(2026, 1, 1),
+      updatedAt: DateTime.utc(2026, 1, 1),
+      sellingOptions: const [],
+      retiredSellingOptions: const [
+        SellingOption(
+          id: 'opt-1',
+          productId: 'p-retired',
+          label: 'piece',
+          baseUnitsPerInputUnit: 1,
+          pricePaise: 100,
+          pricedBaseQuantity: 1,
+          sortOrder: 0,
+          kind: SellingOptionKind.fixed,
+          isActive: false,
+        ),
+      ],
+    );
+    fakeProductRepo.products['8902222222222'] = product;
+
+    final res = await controller.acceptDetection('8902222222222');
+    expect(res, isA<ScanResolutionRejected>());
+    expect(fakeBillingRepo.addCalls, isEmpty);
+  });
 }
 
 Bill _createBill({

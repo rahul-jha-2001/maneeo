@@ -22,6 +22,7 @@ Future<QuantitySelection?> showQuantitySheet({
   required BuildContext context,
   required Product product,
   required int Function(SellingOption option, String input) validate,
+  SellingOption? initialOption,
   int? billNumber,
   ValueChanged<BuildContext>? onRouteBuilt,
 }) {
@@ -32,6 +33,7 @@ Future<QuantitySelection?> showQuantitySheet({
       onRouteBuilt?.call(routeContext);
       return _QuantitySheet(
         product: product,
+        initialOption: initialOption,
         validate: validate,
         billNumber: billNumber,
       );
@@ -43,10 +45,12 @@ class _QuantitySheet extends StatefulWidget {
   const _QuantitySheet({
     required this.product,
     required this.validate,
+    this.initialOption,
     this.billNumber,
   });
 
   final Product product;
+  final SellingOption? initialOption;
   final int Function(SellingOption option, String input) validate;
   final int? billNumber;
 
@@ -56,7 +60,8 @@ class _QuantitySheet extends StatefulWidget {
 
 class _QuantitySheetState extends State<_QuantitySheet> {
   final _quantity = TextEditingController();
-  late SellingOption _selected = widget.product.sellingOptions.first;
+  late SellingOption _selected =
+      widget.initialOption ?? widget.product.activeSellingOptions.first;
   String? _error;
 
   @override
@@ -177,7 +182,7 @@ class _QuantitySheetState extends State<_QuantitySheet> {
                 helperText: 'Unit price: $unitPriceStr per ${_selected.label}',
               ),
               items: [
-                for (final option in widget.product.sellingOptions)
+                for (final option in widget.product.activeSellingOptions)
                   DropdownMenuItem(
                     value: option,
                     child: Text(

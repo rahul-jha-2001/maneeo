@@ -11,6 +11,7 @@ import 'package:unknown/features/billing/application/billing_workspace_state.dar
 import 'package:unknown/features/billing/application/checkout_controller.dart';
 import 'package:unknown/features/billing/application/checkout_state.dart';
 import 'package:unknown/features/billing/domain/bill.dart';
+import 'package:unknown/features/billing/domain/sale_decision.dart';
 import 'package:unknown/features/billing/presentation/checkout/checkout_sheet.dart';
 import 'package:unknown/features/billing/presentation/quantity_sheet.dart';
 import 'package:unknown/features/billing/presentation/workspace/all_bills_sheet.dart';
@@ -340,6 +341,7 @@ class _BillingPageState extends ConsumerState<BillingPage>
         final selection = await showQuantitySheet(
           context: context,
           product: resolution.product,
+          initialOption: resolution.preselectedOption,
           billNumber: bill.number,
           onRouteBuilt: _trackTransientRouteContext,
           validate: (option, input) {
@@ -475,55 +477,10 @@ class _BillingPageState extends ConsumerState<BillingPage>
   Future<void> _addProductFromSearch(Bill bill, Product product) async {
     if (!_canUpdate) return;
     final controller = ref.read(billingWorkspaceControllerProvider.notifier);
-    if (!requiresQuantity(product)) {
-      final session = ScanSession(
-        id: const Uuid().v4(),
-        billId: bill.id,
-        billVersion: bill.version,
-        barcode: product.barcode ?? '',
-        detectedAt: DateTime.now().toUtc(),
-        generation: ref.read(billingWorkspaceControllerProvider).generation,
-        storeId: ref.read(billingWorkspaceControllerProvider).storeId,
-      );
-      await controller.addResolvedProduct(
-        session: session,
-        product: product,
-        sellingOption: product.sellingOptions.single,
-        baseQuantity: 1,
-      );
-      HapticFeedback.mediumImpact();
-      SystemSound.play(SystemSoundType.click);
-      return;
-    }
+    final decision = decideSale(product);
 
-    setState(() => _promptingQuantity = true);
-    controller.pauseScanner(ScannerPauseReason.sheetOpen);
-    try {
-      final selection = await showQuantitySheet(
-        context: context,
-        product: product,
-        onRouteBuilt: _trackTransientRouteContext,
-        validate: (option, input) {
-          try {
-            return quantity.parseBaseQuantity(
-              input: input,
-              baseUnitsPerInputUnit: option.baseUnitsPerInputUnit,
-            );
-          } on ArgumentError catch (error) {
-            if (error.message.toString().contains('cannot be represented')) {
-              throw const ValidationException(
-                'Quantity is smaller than the base unit',
-              );
-            }
-            throw const ValidationException('Enter a positive quantity');
-          }
-        },
-      );
-      if (selection != null) {
-        final baseQuantity = quantity.parseBaseQuantity(
-          input: selection.quantityInput,
-          baseUnitsPerInputUnit: selection.sellingOption.baseUnitsPerInputUnit,
-        );
+    switch (decision) {
+      case DirectAdd(:final option, :final baseQuantity):
         final session = ScanSession(
           id: const Uuid().v4(),
           billId: bill.id,
@@ -536,15 +493,75 @@ class _BillingPageState extends ConsumerState<BillingPage>
         await controller.addResolvedProduct(
           session: session,
           product: product,
-          sellingOption: selection.sellingOption,
+          sellingOption: option,
           baseQuantity: baseQuantity,
         );
         HapticFeedback.mediumImpact();
         SystemSound.play(SystemSoundType.click);
-      }
-    } finally {
-      controller.resumeScanner(ScannerPauseReason.sheetOpen);
-      if (mounted) setState(() => _promptingQuantity = false);
+
+      case NeedsSheet(:final preselected):
+        setState(() => _promptingQuantity = true);
+        controller.pauseScanner(ScannerPauseReason.sheetOpen);
+        try {
+          final selection = await showQuantitySheet(
+            context: context,
+            product: product,
+            initialOption: preselected,
+            onRouteBuilt: _trackTransientRouteContext,
+            validate: (option, input) {
+              try {
+                return quantity.parseBaseQuantity(
+                  input: input,
+                  baseUnitsPerInputUnit: option.baseUnitsPerInputUnit,
+                );
+              } on ArgumentError catch (error) {
+                if (error.message.toString().contains(
+                  'cannot be represented',
+                )) {
+                  throw const ValidationException(
+                    'Quantity is smaller than the base unit',
+                  );
+                }
+                throw const ValidationException('Enter a positive quantity');
+              }
+            },
+          );
+          if (selection != null) {
+            final baseQuantity = quantity.parseBaseQuantity(
+              input: selection.quantityInput,
+              baseUnitsPerInputUnit:
+                  selection.sellingOption.baseUnitsPerInputUnit,
+            );
+            final session = ScanSession(
+              id: const Uuid().v4(),
+              billId: bill.id,
+              billVersion: bill.version,
+              barcode: product.barcode ?? '',
+              detectedAt: DateTime.now().toUtc(),
+              generation: ref
+                  .read(billingWorkspaceControllerProvider)
+                  .generation,
+              storeId: ref.read(billingWorkspaceControllerProvider).storeId,
+            );
+            await controller.addResolvedProduct(
+              session: session,
+              product: product,
+              sellingOption: selection.sellingOption,
+              baseQuantity: baseQuantity,
+            );
+            HapticFeedback.mediumImpact();
+            SystemSound.play(SystemSoundType.click);
+          }
+        } finally {
+          controller.resumeScanner(ScannerPauseReason.sheetOpen);
+          if (mounted) setState(() => _promptingQuantity = false);
+        }
+
+      case NoActiveOption():
+        _showMessage('Product has no active selling options');
+
+      case InvalidScannedOption():
+        _showMessage('Invalid selling option');
     }
   }
 

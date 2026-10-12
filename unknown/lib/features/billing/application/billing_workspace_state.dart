@@ -53,9 +53,14 @@ final class ScanResolutionSuccess extends ScanResolution {
 }
 
 final class ScanResolutionNeedsQuantity extends ScanResolution {
-  const ScanResolutionNeedsQuantity(this.product, this.session);
+  const ScanResolutionNeedsQuantity(
+    this.product,
+    this.session, {
+    this.preselectedOption,
+  });
   final Product product;
   final ScanSession session;
+  final SellingOption? preselectedOption;
 }
 
 final class ScanResolutionNotFound extends ScanResolution {
