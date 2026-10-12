@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:unknown/core/errors/app_exception.dart';
 import 'package:unknown/core/models/quantity.dart';
 import 'package:unknown/core/storage/product_image_store.dart';
 import 'package:unknown/features/inventory/application/inventory_controller.dart';
@@ -16,6 +17,11 @@ final class _CaptureRepository implements ProductRepository {
   String? lastUpdateKey;
   ProductDraft? lastCreated;
   String? lastCreateKey;
+  StockAdjustment? lastAdjustment;
+  String? lastAdjustKey;
+  String? lastReceiveProductId;
+  StockReceipt? lastReceipt;
+  String? lastReceiveKey;
 
   @override
   Future<Product> updateProduct(
@@ -70,7 +76,19 @@ final class _CaptureRepository implements ProductRepository {
     StockAdjustment adjustment, {
     String? idempotencyKey,
   }) async {
-    throw UnimplementedError();
+    lastAdjustment = adjustment;
+    lastAdjustKey = idempotencyKey;
+    return Product(
+      id: adjustment.productId,
+      name: 'Adjusted Product',
+      costPricePaise: 1000,
+      defaultSellingPricePaise: 2000,
+      baseUnit: BaseUnit.piece,
+      stockBaseQuantity: adjustment.deltaBaseQuantity,
+      sellingOptions: const [],
+      createdAt: DateTime.utc(2026, 10, 1),
+      updatedAt: DateTime.utc(2026, 10, 1),
+    );
   }
 
   @override
@@ -104,7 +122,22 @@ final class _CaptureRepository implements ProductRepository {
     required String productId,
     required StockReceipt receipt,
     required String idempotencyKey,
-  }) => throw UnsupportedError('Not used');
+  }) async {
+    lastReceiveProductId = productId;
+    lastReceipt = receipt;
+    lastReceiveKey = idempotencyKey;
+    return Product(
+      id: productId,
+      name: 'Received Product',
+      costPricePaise: 1000,
+      defaultSellingPricePaise: 2000,
+      baseUnit: BaseUnit.piece,
+      stockBaseQuantity: 100,
+      sellingOptions: const [],
+      createdAt: DateTime.utc(2026, 10, 1),
+      updatedAt: DateTime.utc(2026, 10, 1),
+    );
+  }
 
   @override
   Future<void> deleteProduct(
@@ -360,6 +393,129 @@ void main() {
 
       expect(keyA1, equals(keyA2));
       expect(keyA1, isNot(equals(keyB)));
+    });
+
+    group('receiveStock', () {
+      test('forwards PackStockReceipt unchanged without client base delta, forwards key, and invalidates', () async {
+        final repo = _CaptureRepository();
+        var invalidated = false;
+        final controller = InventoryController(
+          repository: repo,
+          imageStore: _FakeImageStore(),
+          invalidateProducts: () => invalidated = true,
+        );
+
+        const receipt = PackStockReceipt(
+          sellingOptionId: 'opt-sack-1',
+          packCount: 3,
+          totalCostPaise: 45000,
+        );
+
+        await controller.receiveStock(
+          productId: 'prod-rice',
+          receipt: receipt,
+          idempotencyKey: 'idemp-recv-1',
+        );
+
+        expect(repo.lastReceiveProductId, 'prod-rice');
+        expect(repo.lastReceipt, equals(receipt));
+        expect(repo.lastReceiveKey, 'idemp-recv-1');
+        expect(invalidated, isTrue);
+      });
+
+      test('forwards CustomStockReceipt unchanged without client base delta, forwards key, and invalidates', () async {
+        final repo = _CaptureRepository();
+        var invalidated = false;
+        final controller = InventoryController(
+          repository: repo,
+          imageStore: _FakeImageStore(),
+          invalidateProducts: () => invalidated = true,
+        );
+
+        const receipt = CustomStockReceipt(
+          inputQuantity: '7.5',
+          inputUnit: ReceiptInputUnit.kilogram,
+          totalCostPaise: 31500,
+        );
+
+        await controller.receiveStock(
+          productId: 'prod-flour',
+          receipt: receipt,
+          idempotencyKey: 'idemp-recv-2',
+        );
+
+        expect(repo.lastReceiveProductId, 'prod-flour');
+        expect(repo.lastReceipt, equals(receipt));
+        expect(repo.lastReceiveKey, 'idemp-recv-2');
+        expect(invalidated, isTrue);
+      });
+    });
+
+    group('correctStock', () {
+      test('rejects zero quantity with ValidationException', () async {
+        final repo = _CaptureRepository();
+        final controller = InventoryController(
+          repository: repo,
+          imageStore: _FakeImageStore(),
+          invalidateProducts: () {},
+        );
+
+        expect(
+          () => controller.correctStock(
+            productId: 'prod-oil',
+            signedBaseQuantity: 0,
+            reason: 'Audit correction',
+            idempotencyKey: 'idemp-corr-0',
+          ),
+          throwsA(isA<ValidationException>()),
+        );
+        expect(repo.lastAdjustment, isNull);
+      });
+
+      test('rejects blank reason with ValidationException', () async {
+        final repo = _CaptureRepository();
+        final controller = InventoryController(
+          repository: repo,
+          imageStore: _FakeImageStore(),
+          invalidateProducts: () {},
+        );
+
+        expect(
+          () => controller.correctStock(
+            productId: 'prod-oil',
+            signedBaseQuantity: -500,
+            reason: '   ',
+            idempotencyKey: 'idemp-corr-1',
+          ),
+          throwsA(isA<ValidationException>()),
+        );
+        expect(repo.lastAdjustment, isNull);
+      });
+
+      test('forwards signedBaseQuantity with type correction, forwards key, and invalidates', () async {
+        final repo = _CaptureRepository();
+        var invalidated = false;
+        final controller = InventoryController(
+          repository: repo,
+          imageStore: _FakeImageStore(),
+          invalidateProducts: () => invalidated = true,
+        );
+
+        await controller.correctStock(
+          productId: 'prod-oil',
+          signedBaseQuantity: -1500,
+          reason: 'Spillage during shelf restocking',
+          idempotencyKey: 'idemp-corr-2',
+        );
+
+        expect(repo.lastAdjustment, isNotNull);
+        expect(repo.lastAdjustment!.productId, 'prod-oil');
+        expect(repo.lastAdjustment!.deltaBaseQuantity, -1500);
+        expect(repo.lastAdjustment!.type, StockTransactionType.correction);
+        expect(repo.lastAdjustment!.reason, 'Spillage during shelf restocking');
+        expect(repo.lastAdjustKey, 'idemp-corr-2');
+        expect(invalidated, isTrue);
+      });
     });
   });
 }

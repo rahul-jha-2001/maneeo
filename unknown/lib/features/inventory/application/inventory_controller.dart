@@ -231,6 +231,47 @@ final class InventoryController {
     }
   }
 
+  Future<Product> receiveStock({
+    required String productId,
+    required StockReceipt receipt,
+    required String idempotencyKey,
+  }) async {
+    final updated = await repository.receiveStock(
+      productId: productId,
+      receipt: receipt,
+      idempotencyKey: idempotencyKey,
+    );
+    invalidateProducts();
+    return updated;
+  }
+
+  Future<Product> correctStock({
+    required String productId,
+    required int signedBaseQuantity,
+    required String reason,
+    required String idempotencyKey,
+  }) async {
+    if (signedBaseQuantity == 0) {
+      throw const ValidationException('Correction quantity cannot be zero');
+    }
+    final trimmedReason = reason.trim();
+    if (trimmedReason.isEmpty) {
+      throw const ValidationException('Reason is required for stock correction');
+    }
+    final updated = await repository.adjustStock(
+      StockAdjustment(
+        productId: productId,
+        deltaBaseQuantity: signedBaseQuantity,
+        type: StockTransactionType.correction,
+        reason: trimmedReason,
+      ),
+      idempotencyKey: idempotencyKey,
+    );
+    invalidateProducts();
+    return updated;
+  }
+
+  @Deprecated('Use receiveStock or correctStock instead')
   Future<Product> adjustStock({
     required String productId,
     required String delta,
