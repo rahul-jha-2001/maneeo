@@ -73,7 +73,6 @@ void main() {
     await tester.continueToSellingStep();
     await tester.enterText(find.byKey(productCostPriceKey), '8.00');
     await tester.enterText(find.byKey(productSellingPriceKey), '10.00');
-    await tester.enterText(find.byKey(productOpeningStockKey), '12');
     await tester.tapSaveProduct();
     await tester.pumpAndSettle();
 
@@ -100,7 +99,6 @@ void main() {
     await tester.continueToSellingStep();
     await tester.enterText(find.byKey(productCostPriceKey), '40.00');
     await tester.enterText(find.byKey(productSellingPriceKey), '53.00');
-    await tester.enterText(find.byKey(productOpeningStockKey), '25');
     await tester.tapSaveProduct();
     await tester.pumpAndSettle();
 
@@ -447,7 +445,6 @@ void main() {
       Future<void> submit({
         required String costPrice,
         required String sellingPrice,
-        required String openingStock,
       }) async {
         await tester.scrollUntilVisible(
           find.byKey(productSellingPriceKey),
@@ -459,20 +456,15 @@ void main() {
           find.byKey(productSellingPriceKey),
           sellingPrice,
         );
-        await tester.enterText(
-          find.byKey(productOpeningStockKey),
-          openingStock,
-        );
         await tester.tapSaveProduct();
         await tester.pumpAndSettle();
       }
 
       // Same serialized paise/base quantities: retain the key.
-      await submit(costPrice: '40', sellingPrice: '50', openingStock: '01');
+      await submit(costPrice: '40', sellingPrice: '50');
       await submit(
         costPrice: '40.00',
         sellingPrice: '50.00',
-        openingStock: '1',
       );
       expect(repository.createKeys[1], repository.createKeys[0]);
 
@@ -480,7 +472,6 @@ void main() {
       await submit(
         costPrice: '40.00',
         sellingPrice: '51.00',
-        openingStock: '1',
       );
       expect(repository.createKeys[2], isNot(repository.createKeys[0]));
     },
@@ -879,6 +870,7 @@ Product product({
     name: name,
     imagePath: imagePath,
     costPricePaise: 800,
+    costBasisBaseQuantity: 1,
     defaultSellingPricePaise: 1000,
     baseUnit: baseUnit,
     stockBaseQuantity: stock,

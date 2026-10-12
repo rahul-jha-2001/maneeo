@@ -44,7 +44,7 @@ void main() {
       expect(input.sellingOptions, hasLength(1));
       final opt = input.sellingOptions.single;
       expect(opt.id, 'opt-soap');
-      expect(opt.label, 'item');
+      expect(opt.label, 'piece');
       expect(opt.baseUnitsPerInputUnit, 1);
       expect(opt.pricedBaseQuantity, 1);
       expect(opt.price, '25.00');
@@ -80,7 +80,7 @@ void main() {
       final opt = input.sellingOptions.single;
       expect(opt.id, 'opt-rice');
       expect(opt.label, 'kg');
-      expect(opt.baseUnitsPerInputUnit, 1);
+      expect(opt.baseUnitsPerInputUnit, 1000);
       expect(opt.pricedBaseQuantity, 1000);
       expect(opt.price, '60');
       expect(opt.kind, SellingOptionKind.measured);
@@ -112,7 +112,7 @@ void main() {
       final opt = input.sellingOptions.single;
       expect(opt.id, 'opt-ginger');
       expect(opt.label, '100 g');
-      expect(opt.baseUnitsPerInputUnit, 1);
+      expect(opt.baseUnitsPerInputUnit, 100);
       expect(opt.pricedBaseQuantity, 100);
       expect(opt.price, '8');
       expect(opt.kind, SellingOptionKind.measured);

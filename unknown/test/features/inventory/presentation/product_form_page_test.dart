@@ -98,7 +98,6 @@ void main() {
 
         await tester.enterText(find.byKey(productSellingPriceKey), '60');
         await tester.enterText(find.byKey(productCostPriceKey), '42');
-        await tester.enterText(find.byKey(productOpeningStockKey), '25');
         await tester.pumpAndSettle();
 
         // Interpretation summary
