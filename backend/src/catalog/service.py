@@ -5,6 +5,7 @@ from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from src.barcodes.service import BarcodeAssignmentService
 from src.billing.models import BillLine
 from src.catalog.models import Product, SellingOption
 from src.catalog.schemas import (
@@ -20,7 +21,6 @@ from src.catalog.schemas import (
 from src.inventory.models import InventoryLedgerEntry
 from src.shared.errors import (
     BaseUnitLockedException,
-    ConflictException,
     NotFoundException,
     SellingOptionInactiveException,
     ValidationException,
@@ -34,11 +34,20 @@ from src.stores.dependencies import TenantContext
 def _to_product_response(product: Product) -> ProductResponse:
     active_options = [opt for opt in product.selling_options if opt.is_active]
     retired_options = [opt for opt in product.selling_options if not opt.is_active]
+    barcode_assignments = getattr(product, "barcode_assignments", None)
+    if barcode_assignments is not None:
+        active_generic = next(
+            (a for a in barcode_assignments if a.is_active and a.selling_option_id is None),
+            None,
+        )
+        effective_barcode = active_generic.code if active_generic else None
+    else:
+        effective_barcode = product.barcode
     return ProductResponse(
         id=product.id,
         store_id=product.store_id,
         name=product.name,
-        barcode=product.barcode,
+        barcode=effective_barcode,
         image_key=product.image_key,
         category=product.category,
         cost_price_paise=product.cost_price_paise,
@@ -108,23 +117,6 @@ class CatalogService:
             assert claim.response_body is not None
             return ProductResponse.model_validate_json(claim.response_body)
 
-        cleaned_barcode = (
-            request.barcode.strip() if request.barcode and request.barcode.strip() else None
-        )
-
-        if cleaned_barcode:
-            existing = await db.scalar(
-                select(Product).where(
-                    Product.store_id == tenant.store_id,
-                    Product.barcode == cleaned_barcode,
-                )
-            )
-            if existing:
-                raise ConflictException(
-                    code="duplicate_barcode",
-                    message=f"Barcode '{cleaned_barcode}' already exists in this store",
-                )
-
         # Resolve option kinds in deterministic order
         indexed_options = list(enumerate(request.selling_options))
         sorted_options = sorted(
@@ -152,7 +144,7 @@ class CatalogService:
         product = Product(
             store_id=tenant.store_id,
             name=request.name.strip(),
-            barcode=cleaned_barcode,
+            barcode=None,
             image_key=request.image_key,
             category=request.category,
             cost_price_paise=request.cost_price_paise,
@@ -164,6 +156,14 @@ class CatalogService:
         )
         db.add(product)
         await db.flush()
+
+        await BarcodeAssignmentService.set_product_code(
+            db=db,
+            tenant=tenant,
+            product=product,
+            code=request.barcode,
+            origin="manual",
+        )
 
         for idx, opt in enumerate(request.selling_options):
             selling_opt = SellingOption(
@@ -342,25 +342,13 @@ class CatalogService:
             product.base_unit = request.base_unit
 
         if "barcode" in request.model_fields_set:
-            cleaned_barcode = (
-                request.barcode.strip()
-                if request.barcode is not None and request.barcode.strip()
-                else None
+            await BarcodeAssignmentService.set_product_code(
+                db=db,
+                tenant=tenant,
+                product=product,
+                code=request.barcode,
+                origin="manual",
             )
-            if cleaned_barcode and cleaned_barcode != product.barcode:
-                existing = await db.scalar(
-                    select(Product).where(
-                        Product.store_id == tenant.store_id,
-                        Product.barcode == cleaned_barcode,
-                        Product.id != product.id,
-                    )
-                )
-                if existing:
-                    raise ConflictException(
-                        code="duplicate_barcode",
-                        message=f"Barcode '{cleaned_barcode}' already exists in this store",
-                    )
-            product.barcode = cleaned_barcode
 
         if request.name is not None:
             product.name = request.name.strip()

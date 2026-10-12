@@ -1,15 +1,29 @@
 import uuid
+from typing import TYPE_CHECKING
 
-from sqlalchemy import Boolean, CheckConstraint, ForeignKey, Index, Integer, String, text
+from sqlalchemy import (
+    Boolean,
+    CheckConstraint,
+    ForeignKey,
+    Index,
+    Integer,
+    String,
+    UniqueConstraint,
+    text,
+)
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from src.shared.models import Base, TimestampMixin, UUIDPrimaryKeyMixin, VersionMixin
 
+if TYPE_CHECKING:
+    from src.barcodes.models import StoreBarcodeAssignment
+
 
 class Product(Base, UUIDPrimaryKeyMixin, TimestampMixin, VersionMixin):
     __tablename__ = "products"
     __table_args__ = (
+        UniqueConstraint("id", "store_id", name="uq_products_id_store"),
         Index(
             "ix_products_store_barcode",
             "store_id",
@@ -87,11 +101,23 @@ class Product(Base, UUIDPrimaryKeyMixin, TimestampMixin, VersionMixin):
         cascade="all, delete-orphan",
         order_by="SellingOption.sort_order",
     )
+    barcode_assignments: Mapped[list["StoreBarcodeAssignment"]] = relationship(
+        "StoreBarcodeAssignment",
+        primaryjoin=(
+            "and_(Product.id == foreign(StoreBarcodeAssignment.product_id), "
+            "Product.store_id == foreign(StoreBarcodeAssignment.store_id))"
+        ),
+        cascade="all, delete-orphan",
+        lazy="selectin",
+    )
 
 
 class SellingOption(Base, UUIDPrimaryKeyMixin, TimestampMixin, VersionMixin):
     __tablename__ = "selling_options"
     __table_args__ = (
+        UniqueConstraint(
+            "id", "product_id", "store_id", name="uq_selling_options_id_product_store"
+        ),
         CheckConstraint(
             "base_units_per_input_unit > 0",
             name="chk_selling_options_base_units_per_input_unit_positive",
@@ -107,6 +133,19 @@ class SellingOption(Base, UUIDPrimaryKeyMixin, TimestampMixin, VersionMixin):
     kind: Mapped[str] = mapped_column(String(20), nullable=False)
     is_active: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=True, server_default=text("true")
+    )
+    barcode_assignments: Mapped[list["StoreBarcodeAssignment"]] = relationship(
+        "StoreBarcodeAssignment",
+        primaryjoin=(
+            "and_("
+            "SellingOption.id == foreign(StoreBarcodeAssignment.selling_option_id), "
+            "SellingOption.product_id == foreign(StoreBarcodeAssignment.product_id), "
+            "SellingOption.store_id == foreign(StoreBarcodeAssignment.store_id)"
+            ")"
+        ),
+        cascade="all, delete-orphan",
+        lazy="selectin",
+        overlaps="barcode_assignments",
     )
 
     store_id: Mapped[uuid.UUID] = mapped_column(

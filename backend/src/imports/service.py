@@ -4,6 +4,7 @@ from collections import defaultdict
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.barcodes.models import StoreBarcodeAssignment
 from src.billing.models import Bill, BillLine
 from src.catalog.models import Product, SellingOption
 from src.catalog.schemas import derive_option_kind
@@ -203,6 +204,22 @@ class ImportService:
                 updated_at=p.updated_at or now,
             )
             db.add(db_product)
+        await db.flush()
+
+        for p in request.products:
+            if p.barcode:
+                db_assignment = StoreBarcodeAssignment(
+                    id=uuid.uuid4(),
+                    store_id=tenant.store_id,
+                    code=p.barcode,
+                    product_id=p.id,
+                    selling_option_id=None,
+                    is_active=True,
+                    origin="catalog_import",
+                    created_by_user_id=tenant.user_id,
+                    created_at=p.created_at or now,
+                )
+                db.add(db_assignment)
         await db.flush()
 
         product_options: dict[uuid.UUID, list[SnapshotSellingOption]] = defaultdict(list)

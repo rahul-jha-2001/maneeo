@@ -504,3 +504,83 @@ def test_database_restricts_product_delete_with_ledger_history(
             row = cur.fetchone()
             assert row is not None
             assert row[0] == 1
+
+
+def test_barcode_assignment_backfill(migration_db: MigrationDatabase) -> None:
+    # 1. Upgrade to revision before 0b3b78c33ecc (i.e. 73c1987d2eb0)
+    assert migration_db.run_alembic("upgrade", "73c1987d2eb0").returncode == 0
+
+    user_id = uuid.uuid4()
+    store_id = uuid.uuid4()
+    prod_with_barcode = uuid.uuid4()
+    prod_without_barcode = uuid.uuid4()
+
+    migration_db.execute(
+        "INSERT INTO users (id, firebase_uid, phone_number, display_name, "
+        "is_active, created_at, updated_at) "
+        "VALUES (%s, %s, %s, %s, TRUE, now(), now())",
+        (user_id, "fb-bc-user", "+919988776603", "Barcode User"),
+    )
+    migration_db.execute(
+        "INSERT INTO stores (id, name, currency_code, join_code, created_at, updated_at) "
+        "VALUES (%s, %s, %s, %s, now(), now())",
+        (store_id, "Barcode Mig Store", "INR", "8K4M1T"),
+    )
+    migration_db.execute(
+        "INSERT INTO store_memberships (id, store_id, user_id, membership_type, status, "
+        "created_at, updated_at) "
+        "VALUES (%s, %s, %s, 'owner', 'active', now(), now())",
+        (uuid.uuid4(), store_id, user_id),
+    )
+    migration_db.execute(
+        "INSERT INTO products (id, store_id, name, barcode, base_unit, cost_price_paise, "
+        "default_selling_price_paise, stock_base_quantity, version, created_at, updated_at) "
+        "VALUES (%s, %s, %s, %s, %s, 0, 0, 0, 1, now(), now())",
+        (prod_with_barcode, store_id, "Barcoded Product", "8901234567890", "piece"),
+    )
+    migration_db.execute(
+        "INSERT INTO products (id, store_id, name, barcode, base_unit, cost_price_paise, "
+        "default_selling_price_paise, stock_base_quantity, version, created_at, updated_at) "
+        "VALUES (%s, %s, %s, NULL, %s, 0, 0, 0, 1, now(), now())",
+        (prod_without_barcode, store_id, "Unbarcoded Product", "piece"),
+    )
+
+    # 2. Upgrade to head
+    upgrade = migration_db.run_alembic("upgrade", "head")
+    assert upgrade.returncode == 0, upgrade.stderr
+
+    with psycopg.connect(migration_db.url) as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT code, product_id, selling_option_id, is_active, origin, created_by_user_id "
+                "FROM store_barcode_assignments WHERE store_id = %s",
+                (store_id,),
+            )
+            rows = cur.fetchall()
+
+    assert len(rows) == 1
+    assert rows[0][0] == "8901234567890"
+    assert rows[0][1] == prod_with_barcode
+    assert rows[0][2] is None
+    assert rows[0][3] is True
+    assert rows[0][4] == "manual"
+    assert rows[0][5] == user_id
+
+    # 3. Downgrade to 73c1987d2eb0
+    downgrade = migration_db.run_alembic("downgrade", "73c1987d2eb0")
+    assert downgrade.returncode == 0, downgrade.stderr
+
+    with psycopg.connect(migration_db.url) as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT EXISTS (SELECT FROM information_schema.tables "
+                "WHERE table_name = 'store_barcode_assignments')"
+            )
+            row = cur.fetchone()
+            assert row is not None
+            table_exists = row[0]
+            assert table_exists is False
+
+    # 4. Re-upgrade to head
+    re_upgrade = migration_db.run_alembic("upgrade", "head")
+    assert re_upgrade.returncode == 0, re_upgrade.stderr
