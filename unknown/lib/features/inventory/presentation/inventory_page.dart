@@ -10,7 +10,7 @@ import 'package:unknown/features/auth/application/session_controller.dart';
 import 'package:unknown/features/inventory/domain/product.dart';
 import 'package:unknown/features/inventory/presentation/barcode_capture_page.dart';
 import 'package:unknown/features/inventory/presentation/product_form_page.dart';
-import 'package:unknown/features/inventory/presentation/stock_entry_sheet.dart';
+import 'package:unknown/features/inventory/presentation/receive_stock_page.dart';
 import 'package:unknown/features/inventory/presentation/stock_ledger_sheet.dart';
 
 export 'package:unknown/features/inventory/presentation/barcode_capture_page.dart'
@@ -327,10 +327,10 @@ class _InventoryPageState extends ConsumerState<InventoryPage> {
   }
 
   Future<void> _openStockEntry(BuildContext context, Product product) async {
-    await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      builder: (_) => StockEntrySheet(product: product),
+    await Navigator.of(context).push<Product>(
+      MaterialPageRoute(
+        builder: (_) => ReceiveStockPage(product: product),
+      ),
     );
   }
 }

@@ -14,7 +14,7 @@ import 'package:unknown/features/inventory/domain/barcode_resolution.dart';
 import 'package:unknown/features/inventory/domain/product.dart';
 import 'package:unknown/features/inventory/presentation/inventory_page.dart';
 import 'package:unknown/features/inventory/presentation/product_form_page.dart';
-import 'package:unknown/features/inventory/presentation/stock_entry_sheet.dart';
+import 'package:unknown/features/inventory/presentation/receive_stock_page.dart';
 
 void main() {
   testWidgets('fails closed when store/session info is absent', (tester) async {
@@ -146,13 +146,16 @@ void main() {
 
     await tester.tap(find.byKey(ValueKey('add-stock-${existing.id}')));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byKey(stockDeltaKey), '6');
-    await tester.tap(find.byKey(submitStockAdjustmentKey));
+
+    expect(find.byType(ReceiveStockPage), findsOneWidget);
+    await tester.tap(find.byKey(receiveStockPackIncKey));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(receiveStockSubmitKey));
     await tester.pumpAndSettle();
 
-    expect(repository.adjustments.single.productId, existing.id);
-    expect(repository.adjustments.single.deltaBaseQuantity, 6);
-    expect(repository.adjustments.single.type, StockTransactionType.addition);
+    expect(repository.receivedReceipts, hasLength(1));
+    final receipt = repository.receivedReceipts.single as PackStockReceipt;
+    expect(receipt.packCount, 2);
   });
 
   testWidgets('edits product details without changing stock or identity', (
@@ -282,8 +285,9 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('emit-scan')));
     await tester.pumpAndSettle();
 
-    expect(find.byKey(stockDeltaKey), findsOneWidget);
-    expect(find.textContaining('Adjust Soap stock'), findsOneWidget);
+    expect(find.byType(ReceiveStockPage), findsOneWidget);
+    expect(find.text('Receive stock'), findsOneWidget);
+    expect(find.text('Soap'), findsOneWidget);
   });
 
   testWidgets('prefills product entry for an unknown scanned barcode', (
@@ -333,7 +337,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('emit-scan-twice')));
     await tester.pumpAndSettle();
 
-    expect(find.byKey(stockDeltaKey), findsOneWidget);
+    expect(find.byType(ReceiveStockPage), findsOneWidget);
   });
 
   testWidgets('validates required name and non-negative prices', (
@@ -826,6 +830,7 @@ final class FakeProductRepository implements ProductRepository {
     return StoreAssignmentResolution(prod);
   }
 
+  final List<StockReceipt> receivedReceipts = [];
   Future<Product> Function({
     required String productId,
     required StockReceipt receipt,
@@ -839,6 +844,7 @@ final class FakeProductRepository implements ProductRepository {
     required StockReceipt receipt,
     required String idempotencyKey,
   }) async {
+    receivedReceipts.add(receipt);
     if (onReceiveStock != null) {
       return onReceiveStock!(
         productId: productId,
@@ -846,7 +852,18 @@ final class FakeProductRepository implements ProductRepository {
         idempotencyKey: idempotencyKey,
       );
     }
-    throw UnsupportedError('Stock receipts require backend validation');
+    final index = products.indexWhere((p) => p.id == productId);
+    if (index >= 0) {
+      final p = products[index];
+      final delta = switch (receipt) {
+        PackStockReceipt r => r.packCount * (p.sellingOptions.where((o) => o.id == r.sellingOptionId).firstOrNull?.baseUnitsPerInputUnit ?? 1),
+        CustomStockReceipt r => int.tryParse(r.inputQuantity) ?? 0,
+      };
+      final updated = p.copyWith(stockBaseQuantity: p.stockBaseQuantity + delta);
+      products[index] = updated;
+      return updated;
+    }
+    throw const NotFoundException('Product not found');
   }
 
   @override
