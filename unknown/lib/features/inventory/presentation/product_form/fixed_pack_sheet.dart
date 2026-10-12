@@ -169,7 +169,7 @@ class _FixedPackSheetState extends State<FixedPackSheet> {
     final amount = _contains.amount.trim();
     if (name.isEmpty || amount.isEmpty) return null;
 
-    final parsed = double.tryParse(amount);
+    final parsed = num.tryParse(amount);
     if (parsed == null || parsed <= 0) return null;
 
     final unitStr = switch (_contains.unit) {

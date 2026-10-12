@@ -5,9 +5,11 @@ import 'package:unknown/core/models/quantity.dart';
 import 'package:unknown/core/providers/repository_providers.dart';
 import 'package:unknown/features/inventory/application/receipt_preview.dart';
 import 'package:unknown/features/inventory/domain/product.dart';
+import 'package:unknown/features/inventory/presentation/stock_correction_sheet.dart';
 import 'package:uuid/uuid.dart';
 
 const receiveStockSubmitKey = ValueKey('receive-stock-submit');
+const receiveStockCorrectInsteadKey = ValueKey('receive-stock-correct-instead');
 const receiveStockCustomCardKey = ValueKey('receive-stock-custom-card');
 const receiveStockQuantityKey = ValueKey('receive-stock-quantity');
 const receiveStockUnitKey = ValueKey('receive-stock-unit');
@@ -535,6 +537,24 @@ class _ReceiveStockPageState extends ConsumerState<ReceiveStockPage> {
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
                   : Text(submitButtonText),
+            ),
+            const SizedBox(height: 12),
+            TextButton.icon(
+              key: receiveStockCorrectInsteadKey,
+              onPressed: _isSubmitting
+                  ? null
+                  : () async {
+                      final navigator = Navigator.of(context);
+                      final updated = await showStockCorrectionSheet(
+                        context: context,
+                        product: widget.product,
+                      );
+                      if (updated != null && mounted) {
+                        navigator.pop(updated);
+                      }
+                    },
+              icon: const Icon(Icons.tune),
+              label: const Text('Correct stock instead'),
             ),
           ],
         ),

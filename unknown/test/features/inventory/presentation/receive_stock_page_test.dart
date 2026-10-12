@@ -6,6 +6,7 @@ import 'package:unknown/core/models/quantity.dart';
 import 'package:unknown/core/providers/repository_providers.dart';
 import 'package:unknown/features/inventory/domain/product.dart';
 import 'package:unknown/features/inventory/presentation/receive_stock_page.dart';
+import 'package:unknown/features/inventory/presentation/stock_correction_sheet.dart';
 
 import 'inventory_page_test.dart';
 
@@ -446,6 +447,69 @@ void main() {
 
         expect(tester.takeException(), isNull);
         expect(find.byKey(receiveStockSubmitKey), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'Correct stock instead button opens StockCorrectionSheet and pops on success',
+      (tester) async {
+        final repository = FakeProductRepository([riceProduct]);
+        Product? poppedProduct;
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              productRepositoryProvider.overrideWithValue(repository),
+            ],
+            child: MaterialApp(
+              home: Builder(
+                builder: (context) => ElevatedButton(
+                  key: const ValueKey('open-receive-stock'),
+                  onPressed: () async {
+                    final result = await Navigator.of(context).push<Product>(
+                      MaterialPageRoute(
+                        builder: (_) => ReceiveStockPage(product: riceProduct),
+                      ),
+                    );
+                    poppedProduct = result;
+                  },
+                  child: const Text('Open'),
+                ),
+              ),
+            ),
+          ),
+        );
+
+        await tester.tap(find.byKey(const ValueKey('open-receive-stock')));
+        await tester.pumpAndSettle();
+
+        expect(find.byKey(receiveStockCorrectInsteadKey), findsOneWidget);
+        await tester.ensureVisible(find.byKey(receiveStockCorrectInsteadKey));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(receiveStockCorrectInsteadKey));
+        await tester.pumpAndSettle();
+
+        // Verify correction sheet is open
+        expect(find.text('Correct stock'), findsOneWidget);
+
+        // Perform a correction: enter quantity and reason
+        await tester.enterText(
+          find.descendant(
+            of: find.byKey(correctionQuantityKey),
+            matching: find.byType(TextField),
+          ),
+          '1',
+        );
+        await tester.enterText(find.byKey(correctionReasonKey), 'Audit fix');
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byKey(correctionSubmitKey));
+        await tester.pumpAndSettle();
+
+        // Both sheet and ReceiveStockPage should be popped
+        expect(find.byType(ReceiveStockPage), findsNothing);
+        expect(poppedProduct, isNotNull);
+        expect(poppedProduct!.stockBaseQuantity, 6000);
       },
     );
   });

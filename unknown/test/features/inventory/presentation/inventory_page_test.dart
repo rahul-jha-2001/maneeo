@@ -709,6 +709,9 @@ void main() {
           type: StockTransactionType.addition,
           reason: 'Supplier restock',
           createdAt: DateTime.utc(2026, 10, 8, 10, 30),
+          receiptKind: StockReceiptKind.custom,
+          receiptInputQuantity: '10',
+          receiptInputUnit: ReceiptInputUnit.piece,
         ),
       ];
 
@@ -717,7 +720,7 @@ void main() {
       await tester.tap(find.byTooltip('Refresh ledger'));
       await tester.pumpAndSettle();
 
-      expect(find.text('+10 piece'), findsOneWidget);
+      expect(find.text('10 items'), findsOneWidget);
       expect(find.text('addition'), findsOneWidget);
       expect(find.text('Supplier restock'), findsOneWidget);
 
@@ -736,7 +739,7 @@ void main() {
       await tester.tap(find.text('Retry'));
       await tester.pumpAndSettle();
 
-      expect(find.text('+10 piece'), findsOneWidget);
+      expect(find.text('10 items'), findsOneWidget);
     },
   );
 
@@ -868,18 +871,27 @@ final class FakeProductImageStore extends ProductImageStore {
 }
 
 final class FakeProductRepository implements ProductRepository {
-  FakeProductRepository([List<Product>? products]) : products = [...?products];
+  FakeProductRepository([
+    List<Product>? products,
+    Map<String, List<StockTransaction>>? initialTransactions,
+  ]) : products = [...?products] {
+    if (initialTransactions != null) {
+      transactionsByProduct.addAll(initialTransactions);
+    }
+  }
 
   final List<Product> products;
   final List<ProductDraft> createdDrafts = [];
   final List<String?> createKeys = [];
   final List<StockAdjustment> adjustments = [];
+  final List<String?> adjustIdempotencyKeys = [];
   final List<Product> updatedProducts = [];
   final List<String?> updateKeys = [];
   final Map<String, List<StockTransaction>> transactionsByProduct = {};
   AppException? createError;
   AppException? updateError;
   AppException? deleteError;
+  AppException? adjustError;
   AppException? transactionsError;
 
   @override
@@ -930,7 +942,20 @@ final class FakeProductRepository implements ProductRepository {
     StockAdjustment adjustment, {
     String? idempotencyKey,
   }) async {
+    adjustIdempotencyKeys.add(idempotencyKey);
     adjustments.add(adjustment);
+    if (adjustError case final error?) throw error;
+    final index = products.indexWhere(
+      (item) => item.id == adjustment.productId,
+    );
+    if (index >= 0) {
+      final old = products[index];
+      final updated = old.copyWith(
+        stockBaseQuantity: old.stockBaseQuantity + adjustment.deltaBaseQuantity,
+      );
+      products[index] = updated;
+      return updated;
+    }
     return products.firstWhere((item) => item.id == adjustment.productId);
   }
 

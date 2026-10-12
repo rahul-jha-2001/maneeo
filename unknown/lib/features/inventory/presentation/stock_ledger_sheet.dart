@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:unknown/core/errors/app_exception.dart';
+import 'package:unknown/core/models/money.dart';
 import 'package:unknown/core/providers/repository_providers.dart';
+import 'package:unknown/features/inventory/application/quantity_entry.dart';
 import 'package:unknown/features/inventory/domain/product.dart';
 
 Future<void> showStockLedgerSheet({
@@ -19,6 +21,15 @@ class StockLedgerSheet extends ConsumerWidget {
   const StockLedgerSheet({super.key, required this.product});
 
   final Product product;
+
+  String _formatReceiptUnit(ReceiptInputUnit? unit) => switch (unit) {
+    ReceiptInputUnit.piece => 'items',
+    ReceiptInputUnit.gram => 'g',
+    ReceiptInputUnit.kilogram => 'kg',
+    ReceiptInputUnit.millilitre => 'ml',
+    ReceiptInputUnit.litre => 'litre',
+    null => '',
+  };
 
   String _formatDateTime(DateTime dateTime) {
     final local = dateTime.toLocal();
@@ -119,13 +130,52 @@ class StockLedgerSheet extends ConsumerWidget {
                         separatorBuilder: (_, _) => const Divider(height: 1),
                         itemBuilder: (context, index) {
                           final tx = sorted[index];
-                          final isPositive = tx.deltaBaseQuantity > 0;
-                          final deltaText = isPositive
-                              ? '+${tx.deltaBaseQuantity} ${product.baseUnit.name}'
-                              : '${tx.deltaBaseQuantity} ${product.baseUnit.name}';
-                          final deltaColor = isPositive
-                              ? Colors.green.shade700
-                              : Theme.of(context).colorScheme.error;
+                          final theme = Theme.of(context);
+                          final bool isPositive;
+                          final String deltaText;
+                          final Color deltaColor;
+                          String? secondaryText;
+
+                          if (tx.type == StockTransactionType.addition) {
+                            isPositive = true;
+                            deltaColor = Colors.green.shade700;
+                            if (tx.receiptKind == StockReceiptKind.pack) {
+                              deltaText =
+                                  '${tx.receiptInputQuantity ?? ''} × ${tx.receiptUnitLabel ?? ''}'
+                                      .trim();
+                            } else {
+                              final unitStr = _formatReceiptUnit(
+                                tx.receiptInputUnit,
+                              );
+                              deltaText =
+                                  '${tx.receiptInputQuantity ?? ''} $unitStr'
+                                      .trim();
+                            }
+                            if (tx.receiptTotalCostPaise
+                                case final costPaise?) {
+                              secondaryText =
+                                  'Total cost: ${Money.fromPaise(costPaise).format()}';
+                            } else if (tx.reason != null &&
+                                tx.reason!.trim().isNotEmpty) {
+                              secondaryText = tx.reason;
+                            }
+                          } else {
+                            // Non-receipt movements (stock corrections, adjustments)
+                            final correctionDelta = tx.deltaBaseQuantity;
+                            isPositive = correctionDelta > 0;
+                            deltaColor = isPositive
+                                ? Colors.green.shade700
+                                : theme.colorScheme.error;
+                            final formatted = formatBaseQuantity(
+                              product.baseUnit,
+                              correctionDelta,
+                            );
+                            deltaText = isPositive ? '+$formatted' : formatted;
+                            if (tx.reason != null &&
+                                tx.reason!.trim().isNotEmpty) {
+                              secondaryText = tx.reason;
+                            }
+                          }
 
                           return ListTile(
                             contentPadding: const EdgeInsets.symmetric(
@@ -135,9 +185,7 @@ class StockLedgerSheet extends ConsumerWidget {
                             leading: CircleAvatar(
                               backgroundColor: isPositive
                                   ? Colors.green.shade50
-                                  : Theme.of(context)
-                                        .colorScheme
-                                        .errorContainer,
+                                  : theme.colorScheme.errorContainer,
                               child: Icon(
                                 isPositive
                                     ? Icons.arrow_upward
@@ -162,16 +210,14 @@ class StockLedgerSheet extends ConsumerWidget {
                                     vertical: 2,
                                   ),
                                   decoration: BoxDecoration(
-                                    color: Theme.of(context)
+                                    color: theme
                                         .colorScheme
                                         .surfaceContainerHighest,
                                     borderRadius: BorderRadius.circular(4),
                                   ),
                                   child: Text(
                                     tx.type.name,
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .labelSmall,
+                                    style: theme.textTheme.labelSmall,
                                   ),
                                 ),
                               ],
@@ -179,22 +225,16 @@ class StockLedgerSheet extends ConsumerWidget {
                             subtitle: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                if (tx.reason != null &&
-                                    tx.reason!.trim().isNotEmpty)
+                                if (secondaryText != null)
                                   Text(
-                                    tx.reason!,
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .bodySmall,
+                                    secondaryText,
+                                    style: theme.textTheme.bodySmall,
                                   ),
                                 Text(
                                   _formatDateTime(tx.createdAt),
-                                  style: Theme.of(context).textTheme.labelSmall
-                                      ?.copyWith(
-                                        color: Theme.of(context)
-                                            .colorScheme
-                                            .outline,
-                                      ),
+                                  style: theme.textTheme.labelSmall?.copyWith(
+                                    color: theme.colorScheme.outline,
+                                  ),
                                 ),
                               ],
                             ),
