@@ -119,11 +119,11 @@ Rules:
 - `quickBaseQuantities`: gram `[500, 1000, 2000]`, millilitre `[250, 500, 1000]`, piece `[]`.
 - Quantity display always calls Phase C `formatBaseQuantity`; this task does not duplicate it.
 
-- [ ] **Step 1: Write failing tests** for 2,500 g at 6,000 paise/1,000 g → 15,000; 2,355 g → 14,130; 500 g at 999 paise/1,000 g → 500; legacy conversion 1,000 with 3,000 paise/500 g and 2,500 g → 15,000; two 25 kg sacks → 270,000; over-stock projection floors at zero; invalid fixed multiple throws; formatting and quick quantities match the rules above.
-- [ ] **Step 2:** Run `flutter test --concurrency=1 --no-pub test/features/billing/domain/quantity_preview_test.dart`. Expected: fail because the file/API does not exist.
-- [ ] **Step 3:** Implement only the pure functions.
-- [ ] **Step 4:** Run the focused test, `flutter analyze`, formatting check and `rg -n "double|toStringAsFixed|\.round\(" lib/features/billing/domain/quantity_preview.dart`. The grep must return no calculation code.
-- [ ] **Step 5:** Commit `feat(billing): add exact quantity preview primitives`.
+- [x] **Step 1: Write failing tests** for 2,500 g at 6,000 paise/1,000 g → 15,000; 2,355 g → 14,130; 500 g at 999 paise/1,000 g → 500; legacy conversion 1,000 with 3,000 paise/500 g and 2,500 g → 15,000; two 25 kg sacks → 270,000; over-stock projection floors at zero; invalid fixed multiple throws; formatting and quick quantities match the rules above.
+- [x] **Step 2:** Run `flutter test --concurrency=1 --no-pub test/features/billing/domain/quantity_preview_test.dart`. Expected: fail because the file/API does not exist.
+- [x] **Step 3:** Implement only the pure functions.
+- [x] **Step 4:** Run the focused test, `flutter analyze`, formatting check and `rg -n "double|toStringAsFixed|\.round\(" lib/features/billing/domain/quantity_preview.dart`. The grep must return no calculation code.
+- [x] **Step 5:** Commit `feat(billing): add exact quantity preview primitives`.
 
 **Acceptance:** Preview values match the backend’s integer half-up rule for every fixture.
 
