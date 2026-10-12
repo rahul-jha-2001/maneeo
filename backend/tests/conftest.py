@@ -15,7 +15,10 @@ from src.shared.database import async_session_factory
 async def clean_database() -> None:
     async with async_session_factory() as session:
         await session.execute(
-            text("TRUNCATE TABLE store_memberships, idempotency_records, stores, users CASCADE")
+            text(
+                "TRUNCATE TABLE store_memberships, idempotency_records, stores, users, "
+                "shared_barcode_catalog_entries, shared_barcode_catalog_sources CASCADE"
+            )
         )
         await session.commit()
 

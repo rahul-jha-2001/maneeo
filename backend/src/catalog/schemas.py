@@ -85,6 +85,7 @@ class SellingOptionResponse(BaseModel):
 class ProductCreateRequest(BaseModel):
     name: str = Field(..., min_length=1, max_length=255)
     barcode: str | None = Field(default=None, max_length=64)
+    catalog_entry_id: uuid.UUID | None = Field(default=None)
     image_key: str | None = Field(default=None, max_length=255)
     category: str | None = Field(default=None, max_length=100)
     cost_price_paise: int = Field(default=0, ge=0)

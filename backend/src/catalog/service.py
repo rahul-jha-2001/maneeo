@@ -5,6 +5,8 @@ from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from src.barcodes.catalog_models import SharedBarcodeCatalogEntry
+from src.barcodes.models import StoreBarcodeAssignment
 from src.barcodes.service import BarcodeAssignmentService
 from src.billing.models import BillLine
 from src.catalog.models import Product, SellingOption
@@ -166,12 +168,26 @@ class CatalogService:
         db.add(product)
         await db.flush()
 
+        origin = "manual"
+        catalog_entry_id = None
+        if request.catalog_entry_id:
+            entry = await db.scalar(
+                select(SharedBarcodeCatalogEntry).where(
+                    SharedBarcodeCatalogEntry.id == request.catalog_entry_id,
+                    SharedBarcodeCatalogEntry.status == "active",
+                )
+            )
+            if entry is not None:
+                origin = "catalog_import"
+                catalog_entry_id = entry.id
+
         await BarcodeAssignmentService.set_product_code(
             db=db,
             tenant=tenant,
             product=product,
             code=request.barcode,
-            origin="manual",
+            origin=origin,
+            catalog_entry_id=catalog_entry_id,
         )
 
         for idx, opt in enumerate(request.selling_options):
@@ -251,10 +267,20 @@ class CatalogService:
         barcode: str,
     ) -> ProductResponse:
         cleaned = barcode.strip()
+        assignment = await db.scalar(
+            select(StoreBarcodeAssignment).where(
+                StoreBarcodeAssignment.store_id == tenant.store_id,
+                StoreBarcodeAssignment.code == cleaned,
+                StoreBarcodeAssignment.is_active.is_(True),
+                StoreBarcodeAssignment.selling_option_id.is_(None),
+            )
+        )
+        if not assignment:
+            raise NotFoundException("Product with specified barcode not found")
         product = await db.scalar(
             select(Product)
             .options(selectinload(Product.selling_options))
-            .where(Product.barcode == cleaned, Product.store_id == tenant.store_id)
+            .where(Product.id == assignment.product_id, Product.store_id == tenant.store_id)
         )
         if not product:
             raise NotFoundException("Product with specified barcode not found")

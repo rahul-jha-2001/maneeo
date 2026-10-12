@@ -1,14 +1,27 @@
+import logging
 import uuid
+from typing import Any, cast
 
-from sqlalchemy import select
+from sqlalchemy import case, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
 
+from src.barcodes.catalog_models import SharedBarcodeCatalogEntry, SharedBarcodeCatalogSource
 from src.barcodes.models import StoreBarcodeAssignment
+from src.barcodes.schemas import (
+    BarcodeResolution,
+    CatalogSuggestion,
+    CatalogSuggestionResolution,
+    StoreAssignmentResolution,
+    UnknownResolution,
+)
 from src.catalog.models import Product, SellingOption
 from src.shared.errors import ConflictException, ValidationException
 from src.shared.models import utc_now
 from src.stores.dependencies import TenantContext
+
+logger = logging.getLogger(__name__)
 
 
 class BarcodeAssignmentService:
@@ -198,3 +211,127 @@ class BarcodeAssignmentService:
             active_assignment.deactivated_at = utc_now()
             active_assignment.deactivated_by_user_id = tenant.user_id
             await db.flush()
+
+
+class BarcodeResolutionService:
+    @classmethod
+    async def _query_catalog(
+        cls,
+        db: AsyncSession,
+        code: str,
+    ) -> SharedBarcodeCatalogEntry | None:
+        return await db.scalar(
+            select(SharedBarcodeCatalogEntry)
+            .join(
+                SharedBarcodeCatalogSource,
+                SharedBarcodeCatalogEntry.source_key == SharedBarcodeCatalogSource.key,
+            )
+            .where(
+                SharedBarcodeCatalogEntry.code == code,
+                SharedBarcodeCatalogEntry.status == "active",
+                SharedBarcodeCatalogSource.permitted_use == "approved",
+            )
+            .order_by(
+                case(
+                    (SharedBarcodeCatalogEntry.confidence == "high", 1),
+                    (SharedBarcodeCatalogEntry.confidence == "medium", 2),
+                    (SharedBarcodeCatalogEntry.confidence == "low", 3),
+                    else_=4,
+                ),
+                SharedBarcodeCatalogEntry.last_verified_at.desc().nulls_last(),
+            )
+            .limit(1)
+        )
+
+    @classmethod
+    async def resolve(
+        cls,
+        db: AsyncSession,
+        tenant: TenantContext,
+        code: str,
+    ) -> BarcodeResolution:
+        from src.catalog.service import _to_product_response
+
+        # 1. Normalize. An empty code is unknown.
+        try:
+            norm_code = BarcodeAssignmentService.normalize(code)
+        except ValidationException:
+            return UnknownResolution()
+        if not norm_code:
+            return UnknownResolution()
+
+        # 2. Load active assignment for (tenant.store_id, norm_code)
+        assignment = await db.scalar(
+            select(StoreBarcodeAssignment).where(
+                StoreBarcodeAssignment.store_id == tenant.store_id,
+                StoreBarcodeAssignment.code == norm_code,
+                StoreBarcodeAssignment.is_active.is_(True),
+            )
+        )
+
+        if assignment is not None:
+            product = await db.scalar(
+                select(Product)
+                .options(selectinload(Product.selling_options))
+                .where(
+                    Product.id == assignment.product_id,
+                    Product.store_id == tenant.store_id,
+                )
+            )
+            if product is not None:
+                if assignment.selling_option_id is not None:
+                    target_opt = next(
+                        (
+                            opt
+                            for opt in product.selling_options
+                            if opt.id == assignment.selling_option_id
+                        ),
+                        None,
+                    )
+                    if target_opt is not None and target_opt.is_active:
+                        return StoreAssignmentResolution(
+                            resolution="store_assignment",
+                            product=_to_product_response(product),
+                            selling_option_id=assignment.selling_option_id,
+                        )
+                    # A stale pack assignment is ignored;
+                    # never substitute a different generic barcode
+                else:
+                    return StoreAssignmentResolution(
+                        resolution="store_assignment",
+                        product=_to_product_response(product),
+                        selling_option_id=None,
+                    )
+
+        # 3. Check shared catalog in nested savepoint
+        suggestion_entry = None
+        try:
+            async with db.begin_nested():
+                suggestion_entry = await cls._query_catalog(db, norm_code)
+        except Exception:
+            logger.warning(
+                "Isolated catalog query failure for code %s",
+                norm_code,
+                exc_info=True,
+            )
+            suggestion_entry = None
+
+        if suggestion_entry is not None:
+            return CatalogSuggestionResolution(
+                resolution="catalog_suggestion",
+                suggestion=CatalogSuggestion(
+                    catalog_entry_id=suggestion_entry.id,
+                    code=suggestion_entry.code,
+                    suggested_name=suggestion_entry.suggested_name,
+                    brand=suggestion_entry.brand,
+                    suggested_category=suggestion_entry.suggested_category,
+                    net_content_value=suggestion_entry.net_content_value,
+                    net_content_unit=cast(Any, suggestion_entry.net_content_unit),
+                    source=suggestion_entry.source_key,
+                    confidence=cast(Any, suggestion_entry.confidence),
+                    last_verified_at=suggestion_entry.last_verified_at,
+                ),
+            )
+
+        # 4. Unknown
+        return UnknownResolution()
