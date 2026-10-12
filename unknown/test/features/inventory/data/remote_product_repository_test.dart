@@ -693,4 +693,235 @@ void main() {
       expect(capturedKey, 'idemp-delete-1234');
     });
   });
+
+  group('RemoteProductRepository - receiveStock', () {
+    test('sends pack receipt payload omitting delta_base_quantity', () async {
+      dynamic capturedBody;
+      String? capturedKey;
+
+      final client = _FakeApiClient(
+        postHandler: (path, body, idempotencyKey, ifMatch) async {
+          capturedBody = body;
+          capturedKey = idempotencyKey;
+          return {'new_stock_base_quantity': 120, 'delta_base_quantity': 20};
+        },
+        getHandler: (path, params) async {
+          return {
+            'id': 'prod-123',
+            'name': 'Sample Product',
+            'cost_price_paise': 100,
+            'default_selling_price_paise': 200,
+            'base_unit': 'piece',
+            'stock_base_quantity': 120,
+            'selling_options': [],
+            'created_at': '2026-10-12T10:00:00.000Z',
+            'updated_at': '2026-10-12T10:00:00.000Z',
+          };
+        },
+      );
+
+      final repo = RemoteProductRepository(apiClient: client);
+      final updated = await repo.receiveStock(
+        productId: 'prod-123',
+        receipt: const PackStockReceipt(
+          sellingOptionId: '11111111-1111-4111-8111-111111111111',
+          packCount: 2,
+          totalCostPaise: 210000,
+        ),
+        idempotencyKey: 'rcpt-key-1',
+      );
+
+      expect(updated.stockBaseQuantity, 120);
+      expect(capturedKey, 'rcpt-key-1');
+      expect(capturedBody, isA<Map<String, dynamic>>());
+      final map = capturedBody as Map<String, dynamic>;
+      expect(map.containsKey('delta_base_quantity'), isFalse);
+      expect(map, {
+        'type': 'addition',
+        'receipt': {
+          'kind': 'pack',
+          'selling_option_id': '11111111-1111-4111-8111-111111111111',
+          'pack_count': 2,
+          'total_cost_paise': 210000,
+        },
+      });
+    });
+
+    test('sends custom receipt payload omitting delta_base_quantity', () async {
+      dynamic capturedBody;
+
+      final client = _FakeApiClient(
+        postHandler: (path, body, idempotencyKey, ifMatch) async {
+          capturedBody = body;
+          return {'new_stock_base_quantity': 7500, 'delta_base_quantity': 7500};
+        },
+        getHandler: (path, params) async {
+          return {
+            'id': 'prod-custom',
+            'name': 'Loose Rice',
+            'cost_price_paise': 100,
+            'default_selling_price_paise': 200,
+            'base_unit': 'gram',
+            'stock_base_quantity': 7500,
+            'selling_options': [],
+            'created_at': '2026-10-12T10:00:00.000Z',
+            'updated_at': '2026-10-12T10:00:00.000Z',
+          };
+        },
+      );
+
+      final repo = RemoteProductRepository(apiClient: client);
+      await repo.receiveStock(
+        productId: 'prod-custom',
+        receipt: const CustomStockReceipt(
+          inputQuantity: '7.5',
+          inputUnit: ReceiptInputUnit.kilogram,
+          totalCostPaise: 210000,
+        ),
+        idempotencyKey: 'rcpt-key-2',
+      );
+
+      final map = capturedBody as Map<String, dynamic>;
+      expect(map.containsKey('delta_base_quantity'), isFalse);
+      expect(map, {
+        'type': 'addition',
+        'receipt': {
+          'kind': 'custom',
+          'input_quantity': '7.5',
+          'input_unit': 'kilogram',
+          'total_cost_paise': 210000,
+        },
+      });
+    });
+  });
+
+  group('RemoteProductRepository - listStockTransactions ledger snapshots', () {
+    test(
+      'maps complete ledger snapshots with receipt metadata and UTC timestamps',
+      () async {
+        final client = _FakeApiClient(
+          getHandler: (path, params) async => [
+            {
+              'id': 'tx-1',
+              'product_id': 'p1',
+              'delta_base_quantity': 20,
+              'type': 'addition',
+              'reason': 'Weekly restock',
+              'created_at': '2026-10-12T10:00:00.000Z',
+              'receipt_kind': 'pack',
+              'receipt_selling_option_id': 'opt-1',
+              'receipt_input_quantity': '2',
+              'receipt_input_unit': 'piece',
+              'receipt_unit_label': 'Box of 10',
+              'receipt_unit_base_quantity': 10,
+              'receipt_total_cost_paise': 5000,
+            },
+            {
+              'id': 'tx-2',
+              'product_id': 'p1',
+              'delta_base_quantity': 7500,
+              'type': 'addition',
+              'reason': null,
+              'created_at': '2026-10-12T11:00:00.000Z',
+              'receipt_kind': 'custom',
+              'receipt_selling_option_id': null,
+              'receipt_input_quantity': '7.5',
+              'receipt_input_unit': 'kilogram',
+              'receipt_unit_label': null,
+              'receipt_unit_base_quantity': null,
+              'receipt_total_cost_paise': 210000,
+            },
+          ],
+        );
+
+        final repo = RemoteProductRepository(apiClient: client);
+        final txs = await repo.listStockTransactions('p1');
+
+        expect(txs.length, 2);
+
+        expect(txs[0].id, 'tx-1');
+        expect(txs[0].type, StockTransactionType.addition);
+        expect(txs[0].createdAt.isUtc, isTrue);
+        expect(txs[0].receiptKind, StockReceiptKind.pack);
+        expect(txs[0].receiptSellingOptionId, 'opt-1');
+        expect(txs[0].receiptInputQuantity, '2');
+        expect(txs[0].receiptInputUnit, ReceiptInputUnit.piece);
+        expect(txs[0].receiptUnitLabel, 'Box of 10');
+        expect(txs[0].receiptUnitBaseQuantity, 10);
+        expect(txs[0].receiptTotalCostPaise, 5000);
+
+        expect(txs[1].id, 'tx-2');
+        expect(txs[1].receiptKind, StockReceiptKind.custom);
+        expect(
+          txs[1].receiptInputQuantity,
+          '7.5',
+        ); // preserves exact decimal string!
+        expect(txs[1].receiptInputUnit, ReceiptInputUnit.kilogram);
+        expect(txs[1].receiptTotalCostPaise, 210000);
+      },
+    );
+
+    test('throws FormatException on unknown transaction type', () async {
+      final client = _FakeApiClient(
+        getHandler: (path, params) async => [
+          {
+            'id': 'tx-bad',
+            'product_id': 'p1',
+            'delta_base_quantity': 10,
+            'type': 'unknown_type',
+            'created_at': '2026-10-12T10:00:00.000Z',
+          },
+        ],
+      );
+
+      final repo = RemoteProductRepository(apiClient: client);
+      expect(
+        () => repo.listStockTransactions('p1'),
+        throwsA(isA<FormatException>()),
+      );
+    });
+
+    test('throws FormatException on unknown receipt kind', () async {
+      final client = _FakeApiClient(
+        getHandler: (path, params) async => [
+          {
+            'id': 'tx-bad-kind',
+            'product_id': 'p1',
+            'delta_base_quantity': 10,
+            'type': 'addition',
+            'receipt_kind': 'weird_kind',
+            'created_at': '2026-10-12T10:00:00.000Z',
+          },
+        ],
+      );
+
+      final repo = RemoteProductRepository(apiClient: client);
+      expect(
+        () => repo.listStockTransactions('p1'),
+        throwsA(isA<FormatException>()),
+      );
+    });
+
+    test('throws FormatException on unknown receipt input unit', () async {
+      final client = _FakeApiClient(
+        getHandler: (path, params) async => [
+          {
+            'id': 'tx-bad-unit',
+            'product_id': 'p1',
+            'delta_base_quantity': 10,
+            'type': 'addition',
+            'receipt_kind': 'custom',
+            'receipt_input_unit': 'gallon',
+            'created_at': '2026-10-12T10:00:00.000Z',
+          },
+        ],
+      );
+
+      final repo = RemoteProductRepository(apiClient: client);
+      expect(
+        () => repo.listStockTransactions('p1'),
+        throwsA(isA<FormatException>()),
+      );
+    });
+  });
 }

@@ -1,6 +1,72 @@
 import 'package:unknown/core/models/quantity.dart';
 
-enum StockTransactionType { opening, addition, correction, sale }
+enum StockTransactionType {
+  opening,
+  addition,
+  correction,
+  sale;
+
+  static StockTransactionType fromWire(String value) => switch (value) {
+    'opening' => StockTransactionType.opening,
+    'addition' => StockTransactionType.addition,
+    'correction' => StockTransactionType.correction,
+    'sale' => StockTransactionType.sale,
+    _ => throw FormatException('Unknown stock transaction type: $value'),
+  };
+}
+
+enum ReceiptInputUnit {
+  piece,
+  gram,
+  kilogram,
+  millilitre,
+  litre;
+
+  static ReceiptInputUnit fromWire(String value) => switch (value) {
+    'piece' => ReceiptInputUnit.piece,
+    'gram' => ReceiptInputUnit.gram,
+    'kilogram' => ReceiptInputUnit.kilogram,
+    'millilitre' => ReceiptInputUnit.millilitre,
+    'litre' => ReceiptInputUnit.litre,
+    _ => throw FormatException('Unknown receipt input unit: $value'),
+  };
+}
+
+enum StockReceiptKind {
+  pack,
+  custom;
+
+  static StockReceiptKind fromWire(String value) => switch (value) {
+    'pack' => StockReceiptKind.pack,
+    'custom' => StockReceiptKind.custom,
+    _ => throw FormatException('Unknown stock receipt kind: $value'),
+  };
+}
+
+sealed class StockReceipt {
+  const StockReceipt({this.totalCostPaise});
+  final int? totalCostPaise;
+}
+
+final class PackStockReceipt extends StockReceipt {
+  const PackStockReceipt({
+    required this.sellingOptionId,
+    required this.packCount,
+    super.totalCostPaise,
+  });
+  final String sellingOptionId;
+  final int packCount;
+}
+
+final class CustomStockReceipt extends StockReceipt {
+  const CustomStockReceipt({
+    required this.inputQuantity,
+    required this.inputUnit,
+    super.totalCostPaise,
+  });
+  final String inputQuantity;
+  final ReceiptInputUnit inputUnit;
+}
 
 enum SellingOptionKind {
   measured,
@@ -208,6 +274,13 @@ final class StockTransaction {
     required this.type,
     this.reason,
     required this.createdAt,
+    this.receiptKind,
+    this.receiptSellingOptionId,
+    this.receiptInputQuantity,
+    this.receiptInputUnit,
+    this.receiptUnitLabel,
+    this.receiptUnitBaseQuantity,
+    this.receiptTotalCostPaise,
   });
 
   final String id;
@@ -216,4 +289,11 @@ final class StockTransaction {
   final StockTransactionType type;
   final String? reason;
   final DateTime createdAt;
+  final StockReceiptKind? receiptKind;
+  final String? receiptSellingOptionId;
+  final String? receiptInputQuantity;
+  final ReceiptInputUnit? receiptInputUnit;
+  final String? receiptUnitLabel;
+  final int? receiptUnitBaseQuantity;
+  final int? receiptTotalCostPaise;
 }

@@ -817,6 +817,29 @@ final class FakeProductRepository implements ProductRepository {
     return StoreAssignmentResolution(prod);
   }
 
+  Future<Product> Function({
+    required String productId,
+    required StockReceipt receipt,
+    required String idempotencyKey,
+  })?
+  onReceiveStock;
+
+  @override
+  Future<Product> receiveStock({
+    required String productId,
+    required StockReceipt receipt,
+    required String idempotencyKey,
+  }) async {
+    if (onReceiveStock != null) {
+      return onReceiveStock!(
+        productId: productId,
+        receipt: receipt,
+        idempotencyKey: idempotencyKey,
+      );
+    }
+    throw UnsupportedError('Stock receipts require backend validation');
+  }
+
   @override
   Future<void> deleteProduct(
     Product product, {

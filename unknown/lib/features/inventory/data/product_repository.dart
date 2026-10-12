@@ -28,6 +28,12 @@ abstract interface class ProductRepository {
     String? idempotencyKey,
   });
 
+  Future<Product> receiveStock({
+    required String productId,
+    required StockReceipt receipt,
+    required String idempotencyKey,
+  });
+
   Future<List<StockTransaction>> listStockTransactions(String productId);
 
   Future<BarcodeResolution> resolveBarcode(String code);
@@ -275,6 +281,15 @@ final class DriftProductRepository implements ProductRepository {
     });
 
     return (await getById(adjustment.productId))!;
+  }
+
+  @override
+  Future<Product> receiveStock({
+    required String productId,
+    required StockReceipt receipt,
+    required String idempotencyKey,
+  }) {
+    throw UnsupportedError('Stock receipts require backend validation');
   }
 
   @override

@@ -230,6 +230,44 @@ class RemoteProductRepository implements ProductRepository {
   }
 
   @override
+  Future<Product> receiveStock({
+    required String productId,
+    required StockReceipt receipt,
+    required String idempotencyKey,
+  }) async {
+    final Map<String, dynamic> receiptPayload = switch (receipt) {
+      PackStockReceipt pack => {
+        'kind': 'pack',
+        'selling_option_id': pack.sellingOptionId,
+        'pack_count': pack.packCount,
+        if (pack.totalCostPaise != null)
+          'total_cost_paise': pack.totalCostPaise,
+      },
+      CustomStockReceipt custom => {
+        'kind': 'custom',
+        'input_quantity': custom.inputQuantity,
+        'input_unit': custom.inputUnit.name,
+        if (custom.totalCostPaise != null)
+          'total_cost_paise': custom.totalCostPaise,
+      },
+    };
+
+    final body = {'type': 'addition', 'receipt': receiptPayload};
+
+    await apiClient.post(
+      '/api/v1/products/$productId/stock-adjustments',
+      body: body,
+      idempotencyKey: idempotencyKey,
+    );
+
+    final updatedProduct = await getById(productId);
+    if (updatedProduct != null) {
+      return updatedProduct;
+    }
+    throw const NotFoundException('Product not found after stock receipt');
+  }
+
+  @override
   Future<List<StockTransaction>> listStockTransactions(String productId) async {
     final response = await apiClient.get('/api/v1/products/$productId/ledger');
     if (response is List) {
@@ -397,13 +435,17 @@ class RemoteProductRepository implements ProductRepository {
 
   StockTransaction _mapLedgerEntryFromJson(Map<String, dynamic> json) {
     final typeStr = json['type'] as String;
-    final type = switch (typeStr) {
-      'opening' => StockTransactionType.opening,
-      'addition' => StockTransactionType.addition,
-      'correction' => StockTransactionType.correction,
-      'sale' => StockTransactionType.sale,
-      _ => StockTransactionType.correction,
-    };
+    final type = StockTransactionType.fromWire(typeStr);
+
+    final receiptKindStr = json['receipt_kind'] as String?;
+    final receiptKind = receiptKindStr == null
+        ? null
+        : StockReceiptKind.fromWire(receiptKindStr);
+
+    final receiptUnitStr = json['receipt_input_unit'] as String?;
+    final receiptInputUnit = receiptUnitStr == null
+        ? null
+        : ReceiptInputUnit.fromWire(receiptUnitStr);
 
     return StockTransaction(
       id: json['id'] as String,
@@ -411,7 +453,16 @@ class RemoteProductRepository implements ProductRepository {
       deltaBaseQuantity: json['delta_base_quantity'] as int,
       type: type,
       reason: json['reason'] as String?,
-      createdAt: DateTime.parse(json['created_at'] as String),
+      createdAt: DateTime.parse(json['created_at'] as String).toUtc(),
+      receiptKind: receiptKind,
+      receiptSellingOptionId: json['receipt_selling_option_id'] as String?,
+      receiptInputQuantity: json['receipt_input_quantity'] as String?,
+      receiptInputUnit: receiptInputUnit,
+      receiptUnitLabel: json['receipt_unit_label'] as String?,
+      receiptUnitBaseQuantity: (json['receipt_unit_base_quantity'] as num?)
+          ?.toInt(),
+      receiptTotalCostPaise: (json['receipt_total_cost_paise'] as num?)
+          ?.toInt(),
     );
   }
 }

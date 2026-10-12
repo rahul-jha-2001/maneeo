@@ -68,6 +68,13 @@ final class _CaptureRepository implements ProductRepository {
       const UnknownBarcodeResolution();
 
   @override
+  Future<Product> receiveStock({
+    required String productId,
+    required StockReceipt receipt,
+    required String idempotencyKey,
+  }) => throw UnsupportedError('Not used');
+
+  @override
   Future<void> deleteProduct(
     Product product, {
     required String idempotencyKey,

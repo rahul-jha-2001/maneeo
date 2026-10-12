@@ -277,6 +277,13 @@ final class _EmptyProductRepository implements ProductRepository {
       const UnknownBarcodeResolution();
 
   @override
+  Future<Product> receiveStock({
+    required String productId,
+    required StockReceipt receipt,
+    required String idempotencyKey,
+  }) => throw UnsupportedError('Not used');
+
+  @override
   Future<void> deleteProduct(
     Product product, {
     required String idempotencyKey,
@@ -326,6 +333,13 @@ final class _SingleProductRepository implements ProductRepository {
   @override
   Future<BarcodeResolution> resolveBarcode(String code) async =>
       const UnknownBarcodeResolution();
+
+  @override
+  Future<Product> receiveStock({
+    required String productId,
+    required StockReceipt receipt,
+    required String idempotencyKey,
+  }) => throw UnsupportedError('Not used');
 
   @override
   Future<void> deleteProduct(
