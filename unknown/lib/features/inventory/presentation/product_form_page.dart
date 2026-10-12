@@ -72,6 +72,7 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
   String? _error;
   var _saving = false;
   String? _idempotencyKey;
+  String? _deleteIdempotencyKey;
   String? _submittedPayloadSignature;
   Product? _currentProduct;
 
@@ -505,9 +506,12 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
 
     if (confirmed != true || !mounted) return;
 
+    final key = _deleteIdempotencyKey ??= const Uuid().v4();
     setState(() => _saving = true);
     try {
-      await ref.read(inventoryControllerProvider).deleteProduct(product.id);
+      await ref
+          .read(inventoryControllerProvider)
+          .deleteProduct(product, idempotencyKey: key);
       if (mounted) {
         ScaffoldMessenger.of(context)
             .showSnackBar(SnackBar(content: Text('Deleted "${product.name}"')));

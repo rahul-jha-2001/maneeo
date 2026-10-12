@@ -4,6 +4,7 @@ import 'package:unknown/core/errors/app_exception.dart';
 import 'package:unknown/core/models/quantity.dart';
 import 'package:unknown/core/network/api_client.dart';
 import 'package:unknown/features/inventory/data/product_repository.dart';
+import 'package:unknown/features/inventory/domain/barcode_resolution.dart';
 import 'package:unknown/features/inventory/domain/product.dart';
 import 'package:uuid/uuid.dart';
 
@@ -240,8 +241,82 @@ class RemoteProductRepository implements ProductRepository {
   }
 
   @override
-  Future<void> deleteProduct(String id) async {
-    await apiClient.delete('/api/v1/products/$id');
+  Future<BarcodeResolution> resolveBarcode(String code) async {
+    final trimmed = code.trim();
+    if (trimmed.isEmpty) {
+      return const UnknownBarcodeResolution();
+    }
+
+    final response = await apiClient.get(
+      '/api/v1/barcodes/resolve',
+      queryParams: {'code': trimmed},
+    );
+
+    if (response is! Map<String, dynamic>) {
+      throw FormatException(
+        'Unexpected response from barcode resolve: $response',
+      );
+    }
+
+    final resolution = response['resolution'] as String?;
+    switch (resolution) {
+      case 'store_assignment':
+        final productJson = response['product'];
+        if (productJson is! Map<String, dynamic>) {
+          throw const FormatException('store_assignment missing product');
+        }
+        return StoreAssignmentResolution(
+          _mapProductFromJson(productJson),
+          sellingOptionId: response['selling_option_id'] as String?,
+        );
+      case 'catalog_suggestion':
+        final suggestionJson = response['suggestion'];
+        if (suggestionJson is! Map<String, dynamic>) {
+          throw const FormatException(
+            'catalog_suggestion missing suggestion payload',
+          );
+        }
+        return CatalogSuggestionResolution(
+          _mapCatalogSuggestionFromJson(suggestionJson),
+        );
+      case 'unknown':
+        return const UnknownBarcodeResolution();
+      default:
+        throw FormatException('Unknown barcode resolution: $resolution');
+    }
+  }
+
+  @override
+  Future<void> deleteProduct(
+    Product product, {
+    required String idempotencyKey,
+  }) async {
+    await apiClient.delete(
+      '/api/v1/products/${product.id}',
+      ifMatch: product.version,
+      idempotencyKey: idempotencyKey,
+    );
+  }
+
+  CatalogSuggestion _mapCatalogSuggestionFromJson(Map<String, dynamic> json) {
+    final netUnitStr = json['net_content_unit'] as String?;
+    final confStr = json['confidence'] as String;
+    final lastVerified = json['last_verified_at'] as String?;
+
+    return CatalogSuggestion(
+      catalogEntryId: json['catalog_entry_id'] as String,
+      code: json['code'] as String,
+      suggestedName: json['suggested_name'] as String,
+      brand: json['brand'] as String?,
+      suggestedCategory: json['suggested_category'] as String?,
+      netContentValue: (json['net_content_value'] as num?)?.toInt(),
+      netContentUnit: netUnitStr == null ? null : BaseUnit.fromWire(netUnitStr),
+      source: json['source'] as String,
+      confidence: CatalogConfidence.fromWire(confStr),
+      lastVerifiedAt: lastVerified == null
+          ? null
+          : DateTime.parse(lastVerified).toUtc(),
+    );
   }
 
   Product _mapProductFromJson(Map<String, dynamic> json) {

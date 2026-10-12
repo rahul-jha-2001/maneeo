@@ -2,6 +2,7 @@ import 'package:drift/drift.dart';
 import 'package:unknown/core/database/app_database.dart';
 import 'package:unknown/core/errors/app_exception.dart';
 import 'package:unknown/core/models/quantity.dart';
+import 'package:unknown/features/inventory/domain/barcode_resolution.dart';
 import 'package:unknown/features/inventory/domain/product.dart';
 import 'package:uuid/uuid.dart';
 
@@ -29,7 +30,9 @@ abstract interface class ProductRepository {
 
   Future<List<StockTransaction>> listStockTransactions(String productId);
 
-  Future<void> deleteProduct(String id);
+  Future<BarcodeResolution> resolveBarcode(String code);
+
+  Future<void> deleteProduct(Product product, {required String idempotencyKey});
 }
 
 final class DriftProductRepository implements ProductRepository {
@@ -81,6 +84,24 @@ final class DriftProductRepository implements ProductRepository {
       _database.products,
     )..where((table) => table.barcode.equals(normalized))).getSingleOrNull();
     return row == null ? null : _loadProduct(row);
+  }
+
+  @override
+  Future<BarcodeResolution> resolveBarcode(String barcode) async {
+    final normalized = _normalizeOptional(barcode);
+    if (normalized == null) return const UnknownBarcodeResolution();
+
+    final product = await findByBarcode(normalized);
+    if (product == null) return const UnknownBarcodeResolution();
+
+    String? sellingOptionId;
+    for (final option in product.allSellingOptions) {
+      if (option.barcode == normalized) {
+        sellingOptionId = option.id;
+        break;
+      }
+    }
+    return StoreAssignmentResolution(product, sellingOptionId: sellingOptionId);
   }
 
   @override
@@ -278,7 +299,11 @@ final class DriftProductRepository implements ProductRepository {
   }
 
   @override
-  Future<void> deleteProduct(String id) async {
+  Future<void> deleteProduct(
+    Product product, {
+    required String idempotencyKey,
+  }) async {
+    final id = product.id;
     await (_database.delete(
       _database.sellingOptions,
     )..where((table) => table.productId.equals(id))).go();

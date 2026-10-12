@@ -2,10 +2,16 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:unknown/core/models/quantity.dart';
 import 'package:unknown/core/network/api_client.dart';
 import 'package:unknown/features/inventory/data/remote_product_repository.dart';
+import 'package:unknown/features/inventory/domain/barcode_resolution.dart';
 import 'package:unknown/features/inventory/domain/product.dart';
 
 class _FakeApiClient extends Fake implements ApiClient {
-  _FakeApiClient({this.getHandler, this.postHandler, this.patchHandler});
+  _FakeApiClient({
+    this.getHandler,
+    this.postHandler,
+    this.patchHandler,
+    this.deleteHandler,
+  });
 
   final Future<dynamic> Function(String path, Map<String, String>? queryParams)?
   getHandler;
@@ -23,6 +29,12 @@ class _FakeApiClient extends Fake implements ApiClient {
     int? ifMatch,
   )?
   patchHandler;
+  final Future<dynamic> Function(
+    String path, {
+    String? idempotencyKey,
+    int? ifMatch,
+  })?
+  deleteHandler;
 
   @override
   Future<dynamic> get(
@@ -33,6 +45,25 @@ class _FakeApiClient extends Fake implements ApiClient {
   }) async {
     if (getHandler != null) return getHandler!(path, queryParams);
     throw UnimplementedError('GET $path');
+  }
+
+  @override
+  Future<dynamic> delete(
+    String path, {
+    dynamic body,
+    String? idempotencyKey,
+    int? ifMatch,
+    Map<String, String>? headers,
+    bool includeStoreContext = true,
+  }) async {
+    if (deleteHandler != null) {
+      return deleteHandler!(
+        path,
+        idempotencyKey: idempotencyKey,
+        ifMatch: ifMatch,
+      );
+    }
+    throw UnimplementedError('DELETE $path');
   }
 
   @override
@@ -489,6 +520,177 @@ void main() {
 
       final sentOptions = recordedBody!['selling_options'] as List<dynamic>;
       expect(sentOptions.single['id'], isNull);
+    });
+  });
+
+  group('RemoteProductRepository - resolveBarcode', () {
+    test('blank or whitespace code returns UnknownBarcodeResolution without HTTP request', () async {
+      var httpCalled = false;
+      final client = _FakeApiClient(
+        getHandler: (path, _) async {
+          httpCalled = true;
+          return {};
+        },
+      );
+
+      final repo = RemoteProductRepository(apiClient: client);
+      final res1 = await repo.resolveBarcode('');
+      final res2 = await repo.resolveBarcode('   ');
+
+      expect(res1, isA<UnknownBarcodeResolution>());
+      expect(res2, isA<UnknownBarcodeResolution>());
+      expect(httpCalled, isFalse);
+    });
+
+    test(
+      'maps store_assignment resolution with product and optional option ID',
+      () async {
+        final client = _FakeApiClient(
+          getHandler: (path, params) async {
+            expect(path, '/api/v1/barcodes/resolve');
+            expect(params?['code'], '890123456');
+            return {
+              'resolution': 'store_assignment',
+              'product': {
+                'id': '11111111-1111-4111-8111-111111111111',
+                'name': 'Assigned Biscuit',
+                'cost_price_paise': 1000,
+                'default_selling_price_paise': 2000,
+                'base_unit': 'piece',
+                'stock_base_quantity': 50,
+                'selling_options': [
+                  {
+                    'id': '22222222-2222-4222-8222-222222222222',
+                    'label': 'Pack of 10',
+                    'base_units_per_input_unit': 10,
+                    'price_paise': 2000,
+                    'priced_base_quantity': 10,
+                    'sort_order': 0,
+                    'kind': 'fixed',
+                    'is_active': true,
+                    'barcode': '890123456',
+                  },
+                ],
+                'created_at': '2026-10-12T10:00:00.000Z',
+                'updated_at': '2026-10-12T10:00:00.000Z',
+              },
+              'selling_option_id': '22222222-2222-4222-8222-222222222222',
+            };
+          },
+        );
+
+        final repo = RemoteProductRepository(apiClient: client);
+        final resolution = await repo.resolveBarcode('890123456');
+
+        expect(resolution, isA<StoreAssignmentResolution>());
+        final storeRes = resolution as StoreAssignmentResolution;
+        expect(storeRes.product.name, 'Assigned Biscuit');
+        expect(
+          storeRes.sellingOptionId,
+          '22222222-2222-4222-8222-222222222222',
+        );
+      },
+    );
+
+    test('maps catalog_suggestion resolution with complete metadata', () async {
+      final client = _FakeApiClient(
+        getHandler: (path, params) async {
+          return {
+            'resolution': 'catalog_suggestion',
+            'suggestion': {
+              'catalog_entry_id': 'cccccccc-cccc-4ccc-8ccc-cccccccccccc',
+              'code': '8901030000000',
+              'suggested_name': 'Bru Instant Coffee 100g',
+              'brand': 'Bru',
+              'suggested_category': 'Beverages',
+              'net_content_value': 100,
+              'net_content_unit': 'gram',
+              'source': 'gs1_india',
+              'confidence': 'high',
+              'last_verified_at': '2026-10-12T08:30:00.000Z',
+            },
+          };
+        },
+      );
+
+      final repo = RemoteProductRepository(apiClient: client);
+      final resolution = await repo.resolveBarcode('8901030000000');
+
+      expect(resolution, isA<CatalogSuggestionResolution>());
+      final catRes = resolution as CatalogSuggestionResolution;
+      expect(catRes.suggestion.suggestedName, 'Bru Instant Coffee 100g');
+      expect(catRes.suggestion.brand, 'Bru');
+      expect(catRes.suggestion.suggestedCategory, 'Beverages');
+      expect(catRes.suggestion.netContentValue, 100);
+      expect(catRes.suggestion.netContentUnit, BaseUnit.gram);
+      expect(catRes.suggestion.confidence, CatalogConfidence.high);
+      expect(catRes.suggestion.source, 'gs1_india');
+      expect(catRes.suggestion.lastVerifiedAt?.isUtc, isTrue);
+    });
+
+    test('maps unknown resolution', () async {
+      final client = _FakeApiClient(
+        getHandler: (path, params) async => {'resolution': 'unknown'},
+      );
+
+      final repo = RemoteProductRepository(apiClient: client);
+      final resolution = await repo.resolveBarcode('999999999');
+      expect(resolution, isA<UnknownBarcodeResolution>());
+    });
+
+    test(
+      'throws FormatException on unknown resolution discriminator',
+      () async {
+        final client = _FakeApiClient(
+          getHandler: (path, params) async => {'resolution': 'invalid_disc'},
+        );
+
+        final repo = RemoteProductRepository(apiClient: client);
+        expect(
+          () => repo.resolveBarcode('123'),
+          throwsA(isA<FormatException>()),
+        );
+      },
+    );
+  });
+
+  group('RemoteProductRepository - deleteProduct', () {
+    test('sends If-Match version and idempotency key', () async {
+      String? capturedPath;
+      String? capturedKey;
+      int? capturedIfMatch;
+
+      final client = _FakeApiClient(
+        deleteHandler: (path, {idempotencyKey, ifMatch}) async {
+          capturedPath = path;
+          capturedKey = idempotencyKey;
+          capturedIfMatch = ifMatch;
+          return null;
+        },
+      );
+
+      final repo = RemoteProductRepository(apiClient: client);
+      final product = Product(
+        id: '11111111-1111-4111-8111-111111111111',
+        name: 'Delete Me',
+        costPricePaise: 100,
+        defaultSellingPricePaise: 200,
+        baseUnit: BaseUnit.piece,
+        stockBaseQuantity: 0,
+        sellingOptions: [],
+        version: 5,
+        createdAt: DateTime.utc(2026, 1, 1),
+        updatedAt: DateTime.utc(2026, 1, 1),
+      );
+
+      await repo.deleteProduct(product, idempotencyKey: 'idemp-delete-1234');
+
+      expect(
+        capturedPath,
+        '/api/v1/products/11111111-1111-4111-8111-111111111111',
+      );
+      expect(capturedIfMatch, 5);
+      expect(capturedKey, 'idemp-delete-1234');
     });
   });
 }

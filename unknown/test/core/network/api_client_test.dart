@@ -189,5 +189,133 @@ void main() {
         throwsA(isA<InsufficientStockException>()),
       );
     });
+
+    test('maps product_in_use with bill_history and stock_history to ProductInUseException', () async {
+      final clientBill = ApiClient(
+        config: config,
+        httpClient: MockClient(
+          (_) async => http.Response(
+            jsonEncode({
+              'error': {
+                'code': 'product_in_use',
+                'message': 'Cannot delete product with bill history',
+                'details': {'reason': 'bill_history'},
+              },
+            }),
+            422,
+          ),
+        ),
+        tokenProvider: ({forceRefresh = false}) async => 'token',
+        storeIdProvider: () => 'store-1',
+      );
+
+      try {
+        await clientBill.delete('/api/v1/products/p1');
+        fail('Should throw');
+      } on ProductInUseException catch (e) {
+        expect(e.reason, ProductHistoryReason.billHistory);
+      }
+
+      final clientStock = ApiClient(
+        config: config,
+        httpClient: MockClient(
+          (_) async => http.Response(
+            jsonEncode({
+              'error': {
+                'code': 'product_in_use',
+                'message': 'Cannot delete product with stock history',
+                'details': {'reason': 'stock_history'},
+              },
+            }),
+            422,
+          ),
+        ),
+        tokenProvider: ({forceRefresh = false}) async => 'token',
+        storeIdProvider: () => 'store-1',
+      );
+
+      try {
+        await clientStock.delete('/api/v1/products/p1');
+        fail('Should throw');
+      } on ProductInUseException catch (e) {
+        expect(e.reason, ProductHistoryReason.stockHistory);
+      }
+    });
+
+    test(
+      'throws FormatException on product_in_use with missing or unknown reason',
+      () async {
+        final clientMissing = ApiClient(
+          config: config,
+          httpClient: MockClient(
+            (_) async => http.Response(
+              jsonEncode({
+                'error': {
+                  'code': 'product_in_use',
+                  'message': 'In use without reason',
+                },
+              }),
+              422,
+            ),
+          ),
+          tokenProvider: ({forceRefresh = false}) async => 'token',
+          storeIdProvider: () => 'store-1',
+        );
+
+        expect(
+          () => clientMissing.delete('/api/v1/products/p1'),
+          throwsA(isA<FormatException>()),
+        );
+
+        final clientUnknown = ApiClient(
+          config: config,
+          httpClient: MockClient(
+            (_) async => http.Response(
+              jsonEncode({
+                'error': {
+                  'code': 'product_in_use',
+                  'message': 'In use with unknown reason',
+                  'details': {'reason': 'other_reason'},
+                },
+              }),
+              422,
+            ),
+          ),
+          tokenProvider: ({forceRefresh = false}) async => 'token',
+          storeIdProvider: () => 'store-1',
+        );
+
+        expect(
+          () => clientUnknown.delete('/api/v1/products/p1'),
+          throwsA(isA<FormatException>()),
+        );
+      },
+    );
+
+    test('maps duplicate_barcode, selling_option_inactive, invalid_fixed_quantity, base_unit_locked, invalid_stock_receipt', () async {
+      for (final entry in [
+        ('duplicate_barcode', 409, isA<DuplicateBarcodeException>()),
+        ('selling_option_inactive', 409, isA<SellingOptionInactiveException>()),
+        ('invalid_fixed_quantity', 422, isA<InvalidFixedQuantityException>()),
+        ('base_unit_locked', 422, isA<BaseUnitLockedException>()),
+        ('invalid_stock_receipt', 422, isA<InvalidStockReceiptException>()),
+      ]) {
+        final client = ApiClient(
+          config: config,
+          httpClient: MockClient(
+            (_) async => http.Response(
+              jsonEncode({
+                'error': {'code': entry.$1, 'message': 'Test error'},
+              }),
+              entry.$2,
+            ),
+          ),
+          tokenProvider: ({forceRefresh = false}) async => 'token',
+          storeIdProvider: () => 'store-1',
+        );
+
+        expect(() => client.get('/api/v1/test'), throwsA(entry.$3));
+      }
+    });
   });
 }

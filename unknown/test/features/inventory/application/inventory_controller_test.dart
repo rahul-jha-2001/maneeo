@@ -3,6 +3,7 @@ import 'package:unknown/core/models/quantity.dart';
 import 'package:unknown/core/storage/product_image_store.dart';
 import 'package:unknown/features/inventory/application/inventory_controller.dart';
 import 'package:unknown/features/inventory/data/product_repository.dart';
+import 'package:unknown/features/inventory/domain/barcode_resolution.dart';
 import 'package:unknown/features/inventory/domain/product.dart';
 
 final class _FakeImageStore extends ProductImageStore {
@@ -63,7 +64,14 @@ final class _CaptureRepository implements ProductRepository {
       const Stream.empty();
 
   @override
-  Future<void> deleteProduct(String id) async {}
+  Future<BarcodeResolution> resolveBarcode(String code) async =>
+      const UnknownBarcodeResolution();
+
+  @override
+  Future<void> deleteProduct(
+    Product product, {
+    required String idempotencyKey,
+  }) async {}
 }
 
 void main() {

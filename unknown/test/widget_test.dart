@@ -10,6 +10,7 @@ import 'package:unknown/features/billing/domain/bill.dart';
 import 'package:unknown/features/billing/domain/checkout.dart';
 import 'package:unknown/features/billing/presentation/billing_page.dart';
 import 'package:unknown/features/inventory/data/product_repository.dart';
+import 'package:unknown/features/inventory/domain/barcode_resolution.dart';
 import 'package:unknown/features/inventory/domain/product.dart';
 
 class _ReadyStaffSessionController extends SessionController {
@@ -272,5 +273,12 @@ final class _EmptyProductRepository implements ProductRepository {
       throw UnsupportedError('Not used by this test');
 
   @override
-  Future<void> deleteProduct(String id) async {}
+  Future<BarcodeResolution> resolveBarcode(String code) async =>
+      const UnknownBarcodeResolution();
+
+  @override
+  Future<void> deleteProduct(
+    Product product, {
+    required String idempotencyKey,
+  }) async {}
 }

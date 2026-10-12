@@ -296,8 +296,11 @@ final class InventoryController {
     return updated;
   }
 
-  Future<void> deleteProduct(String productId) async {
-    await repository.deleteProduct(productId);
+  Future<void> deleteProduct(
+    Product product, {
+    required String idempotencyKey,
+  }) async {
+    await repository.deleteProduct(product, idempotencyKey: idempotencyKey);
     invalidateProducts();
   }
 }

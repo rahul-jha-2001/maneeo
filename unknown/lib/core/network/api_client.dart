@@ -249,6 +249,30 @@ class ApiClient {
       message = 'Server error (${response.statusCode})';
     }
 
+    if (code == 'product_in_use') {
+      final reasonStr = details?['reason'] as String?;
+      if (reasonStr == null) {
+        throw FormatException(
+          'Missing reason in product_in_use details: $details',
+        );
+      }
+      throw ProductInUseException(
+        message,
+        reason: ProductHistoryReason.fromWire(reasonStr),
+        details: details,
+      );
+    } else if (code == 'duplicate_barcode') {
+      throw DuplicateBarcodeException(message, details);
+    } else if (code == 'selling_option_inactive') {
+      throw SellingOptionInactiveException(message, details);
+    } else if (code == 'invalid_fixed_quantity') {
+      throw InvalidFixedQuantityException(message, details);
+    } else if (code == 'base_unit_locked') {
+      throw BaseUnitLockedException(message, details);
+    } else if (code == 'invalid_stock_receipt') {
+      throw InvalidStockReceiptException(message, details);
+    }
+
     switch (response.statusCode) {
       case 400:
         if (code == 'empty_bill') {

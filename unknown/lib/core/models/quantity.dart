@@ -1,4 +1,15 @@
-enum BaseUnit { piece, gram, millilitre }
+enum BaseUnit {
+  piece,
+  gram,
+  millilitre;
+
+  static BaseUnit fromWire(String value) => switch (value) {
+    'piece' => BaseUnit.piece,
+    'gram' => BaseUnit.gram,
+    'millilitre' => BaseUnit.millilitre,
+    _ => throw FormatException('Unknown base unit: $value'),
+  };
+}
 
 final class SaleUnit {
   SaleUnit({

@@ -10,6 +10,7 @@ import 'package:unknown/core/storage/product_image_store.dart';
 import 'package:unknown/features/auth/application/session_controller.dart';
 import 'package:unknown/features/auth/domain/auth_models.dart';
 import 'package:unknown/features/inventory/data/product_repository.dart';
+import 'package:unknown/features/inventory/domain/barcode_resolution.dart';
 import 'package:unknown/features/inventory/domain/product.dart';
 import 'package:unknown/features/inventory/presentation/inventory_page.dart';
 import 'package:unknown/features/inventory/presentation/product_form_page.dart';
@@ -810,8 +811,18 @@ final class FakeProductRepository implements ProductRepository {
   }
 
   @override
-  Future<void> deleteProduct(String id) async {
-    products.removeWhere((item) => item.id == id);
+  Future<BarcodeResolution> resolveBarcode(String code) async {
+    final prod = await findByBarcode(code);
+    if (prod == null) return const UnknownBarcodeResolution();
+    return StoreAssignmentResolution(prod);
+  }
+
+  @override
+  Future<void> deleteProduct(
+    Product product, {
+    required String idempotencyKey,
+  }) async {
+    products.removeWhere((item) => item.id == product.id);
   }
 }
 

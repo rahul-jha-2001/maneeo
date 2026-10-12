@@ -210,3 +210,60 @@ final class CustomerNotFoundException extends AppException {
     Map<String, dynamic>? details,
   ]) : super(code: 'customer_not_found', details: details);
 }
+
+enum ProductHistoryReason {
+  billHistory,
+  stockHistory;
+
+  static ProductHistoryReason fromWire(String value) => switch (value) {
+    'bill_history' => ProductHistoryReason.billHistory,
+    'stock_history' => ProductHistoryReason.stockHistory,
+    _ => throw FormatException('Unknown product history reason: $value'),
+  };
+}
+
+final class ProductInUseException extends AppException {
+  const ProductInUseException(
+    super.message, {
+    required this.reason,
+    super.code = 'product_in_use',
+    super.details,
+  });
+
+  final ProductHistoryReason reason;
+}
+
+final class InvalidFixedQuantityException extends AppException {
+  const InvalidFixedQuantityException([
+    super.message = 'This option is sold in whole packs.',
+    Map<String, dynamic>? details,
+  ]) : super(code: 'invalid_fixed_quantity', details: details);
+}
+
+final class SellingOptionInactiveException extends AppException {
+  const SellingOptionInactiveException([
+    super.message = 'Selling option is inactive.',
+    Map<String, dynamic>? details,
+  ]) : super(code: 'selling_option_inactive', details: details);
+}
+
+final class InvalidStockReceiptException extends AppException {
+  const InvalidStockReceiptException([
+    super.message = 'Invalid stock receipt input.',
+    Map<String, dynamic>? details,
+  ]) : super(code: 'invalid_stock_receipt', details: details);
+}
+
+final class DuplicateBarcodeException extends AppException {
+  const DuplicateBarcodeException([
+    super.message = 'Barcode already assigned.',
+    Map<String, dynamic>? details,
+  ]) : super(code: 'duplicate_barcode', details: details);
+}
+
+final class BaseUnitLockedException extends AppException {
+  const BaseUnitLockedException([
+    super.message = 'Base unit cannot be changed once transactions exist.',
+    Map<String, dynamic>? details,
+  ]) : super(code: 'base_unit_locked', details: details);
+}
