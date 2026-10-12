@@ -1,9 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:unknown/core/errors/app_exception.dart';
-import 'package:unknown/core/models/quantity.dart' as quantity;
-import 'package:unknown/core/models/quantity.dart' show formatQuantity;
 import 'package:unknown/core/providers/repository_providers.dart';
 import 'package:unknown/features/auth/application/session_controller.dart';
 import 'package:unknown/features/billing/application/billing_workspace_controller.dart';
@@ -47,8 +44,6 @@ export 'package:unknown/features/billing/presentation/workspace/recent_bill_bar.
     show allBillsButtonKey, createDraftButtonKey;
 
 const billingProductSearchInputKey = ValueKey('billing-product-search-input');
-const editLineQuantityInputKey = ValueKey('edit-line-quantity-input');
-const editLineQuantitySaveKey = ValueKey('edit-line-quantity-save');
 
 typedef BillingScannerBuilder = Widget Function(
   ValueChanged<String> onDetected,
@@ -218,7 +213,7 @@ class _BillingPageState extends ConsumerState<BillingPage>
                   onDeleteLine: (line) => ref
                       .read(billingWorkspaceControllerProvider.notifier)
                       .removeActiveBillLine(line.id),
-                  onEditQuantity: (line) => _showEditQuantityDialog(line),
+                  onEditQuantity: (line) => _editLine(line),
                 ),
               ),
               if (currentStore != null)
@@ -541,80 +536,58 @@ class _BillingPageState extends ConsumerState<BillingPage>
     }
   }
 
-  Future<void> _showEditQuantityDialog(BillLine line) async {
+  Future<void> _editLine(BillLine line) async {
     if (!_canUpdate) return;
-    final currentFormatted = formatQuantity(
-      baseQuantity: line.baseQuantity,
-      baseUnitsPerInputUnit: line.baseUnitsPerInputUnit,
-    );
-    final controller = TextEditingController(text: currentFormatted);
-    controller.selection = TextSelection(
-      baseOffset: 0,
-      extentOffset: currentFormatted.length,
-    );
-    String? errorText;
+    final controller = ref.read(billingWorkspaceControllerProvider.notifier);
+    final bill = ref.read(billingWorkspaceControllerProvider).activeBill;
+    if (bill == null) return;
 
-    await showDialog<void>(
-      context: context,
-      builder: (dialogContext) {
-        return _trackTransientRoute(
-          dialogContext,
-          StatefulBuilder(
-            builder: (context, setDialogState) {
-              Future<void> submit() async {
-                try {
-                  final newBaseQuantity = quantity.parseBaseQuantity(
-                    input: controller.text,
-                    baseUnitsPerInputUnit: line.baseUnitsPerInputUnit,
-                  );
-                  Navigator.of(dialogContext).pop();
-                  await ref
-                      .read(billingWorkspaceControllerProvider.notifier)
-                      .updateActiveBillLineQuantity(line.id, newBaseQuantity);
-                } on AppException catch (e) {
-                  setDialogState(() {
-                    errorText = e.message;
-                  });
-                } on ArgumentError {
-                  setDialogState(() {
-                    errorText = 'Enter a valid quantity';
-                  });
-                }
-              }
+    final product = await ref
+        .read(productRepositoryProvider)
+        .getById(line.productId);
+    if (!mounted) return;
+    if (product == null) {
+      _showMessage('This product is no longer available');
+      return;
+    }
+    if (ref.read(billingWorkspaceControllerProvider).activeBill?.id !=
+        bill.id) {
+      return;
+    }
 
-              return AlertDialog(
-                title: Text('Edit quantity for ${line.productName}'),
-                content: TextField(
-                  key: editLineQuantityInputKey,
-                  controller: controller,
-                  autofocus: true,
-                  keyboardType: const TextInputType.numberWithOptions(
-                    decimal: true,
-                  ),
-                  decoration: InputDecoration(
-                    labelText: 'Quantity (${line.sellingOptionLabel})',
-                    border: const OutlineInputBorder(),
-                    errorText: errorText,
-                  ),
-                  onSubmitted: (_) => submit(),
-                ),
-                actions: [
-                  TextButton(
-                    onPressed: () => Navigator.of(dialogContext).pop(),
-                    child: const Text('Cancel'),
-                  ),
-                  FilledButton(
-                    key: editLineQuantitySaveKey,
-                    onPressed: submit,
-                    child: const Text('Update'),
-                  ),
-                ],
-              );
-            },
-          ),
-        );
-      },
-    );
+    // Reinterpret the line's number only against its own still-active option.
+    final current = product.activeSellingOptions
+        .where((o) => o.id == line.sellingOptionId)
+        .firstOrNull;
+
+    setState(() => _promptingQuantity = true);
+    controller.pauseScanner(ScannerPauseReason.sheetOpen);
+    try {
+      final selection = await showQuantitySheet(
+        context: context,
+        product: product,
+        billNumber: bill.number,
+        preselected: current,
+        initialBaseQuantity: current == null ? null : line.baseQuantity,
+        intent: QuantitySheetIntent.edit,
+        onRouteBuilt: _trackTransientRouteContext,
+      );
+      if (selection == null || !mounted) return;
+      if (ref.read(billingWorkspaceControllerProvider).activeBill?.id !=
+          bill.id) {
+        return;
+      }
+      await controller.updateActiveBillLineQuantity(
+        line.id,
+        selection.baseQuantity,
+        sellingOptionId: selection.sellingOption.id == line.sellingOptionId
+            ? null
+            : selection.sellingOption.id,
+      );
+    } finally {
+      controller.resumeScanner(ScannerPauseReason.sheetOpen);
+      if (mounted) setState(() => _promptingQuantity = false);
+    }
   }
 
   Future<void> _showCancelDialog(Bill bill) async {

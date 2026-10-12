@@ -420,6 +420,7 @@ class _MockBillingRepo implements BillingRepository {
     required int billVersion,
     required String lineId,
     required int baseQuantity,
+    String? sellingOptionId,
     required String idempotencyKey,
   }) async {
     return drafts.firstWhere((b) => b.id == billId);

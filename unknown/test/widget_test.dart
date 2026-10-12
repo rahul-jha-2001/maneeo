@@ -207,6 +207,7 @@ final class _EmptyBillingRepository implements BillingRepository {
     required int billVersion,
     required String lineId,
     required int baseQuantity,
+    String? sellingOptionId,
     required String idempotencyKey,
   }) => throw UnsupportedError('Not used by this test');
 

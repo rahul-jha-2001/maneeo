@@ -491,15 +491,19 @@ class BillingWorkspaceController extends Notifier<BillingWorkspaceState> {
     }
   }
 
+  /// Updates one line's quantity, optionally replacing its selling option in
+  /// the same single PATCH. A retry of the same intended payload reuses the
+  /// idempotency key; a changed payload gets a new one.
   Future<void> updateActiveBillLineQuantity(
     String lineId,
-    int baseQuantity,
-  ) async {
+    int baseQuantity, {
+    String? sellingOptionId,
+  }) async {
     final active = state.activeBill;
     if (active == null) return;
     final operation = _captureStoreOperation();
 
-    final payloadKey = 'set-$lineId-$baseQuantity';
+    final payloadKey = 'set-$lineId-$baseQuantity-${sellingOptionId ?? ''}';
     final key = _mutationKeys[payloadKey] ?? _uuid.v4();
     _mutationKeys[payloadKey] = key;
 
@@ -510,12 +514,21 @@ class BillingWorkspaceController extends Notifier<BillingWorkspaceState> {
         billVersion: active.version,
         lineId: lineId,
         baseQuantity: baseQuantity,
+        sellingOptionId: sellingOptionId,
         idempotencyKey: key,
       );
       if (!_isCurrentStoreOperation(operation)) return;
       _mutationKeys.remove(payloadKey);
       _updateDraftInList(updated);
       state = state.copyWith(mutationInFlight: false);
+    } on SellingOptionInactiveException {
+      if (!_isCurrentStoreOperation(operation)) return;
+      _mutationKeys.remove(payloadKey);
+      await refresh();
+      state = state.copyWith(
+        mutationInFlight: false,
+        errorMessage: () => 'That selling option is no longer available. The line is unchanged.',
+      );
     } on VersionConflictException {
       if (!_isCurrentStoreOperation(operation)) return;
       _mutationKeys.remove(payloadKey);

@@ -202,6 +202,50 @@ void main() {
     );
   });
 
+  group('updateLineQuantity', () {
+    test('quantity-only edit sends PATCH without selling_option_id', () async {
+      await repository.updateLineQuantity(
+        billId: 'bill-1',
+        billVersion: 3,
+        lineId: 'line-1',
+        baseQuantity: 2000,
+        idempotencyKey: 'idemp-qty',
+      );
+
+      final req = recordedRequests.single;
+      expect(req.method, 'PATCH');
+      expect(req.url.path, '/api/v1/bills/bill-1/lines/line-1');
+      expect(req.headers['If-Match'], '3');
+      expect(req.headers['Idempotency-Key'], 'idemp-qty');
+      expect(jsonDecode(req.body), {'base_quantity': 2000});
+    });
+
+    test(
+      'option change sends one PATCH carrying the target option id',
+      () async {
+        final updated = await repository.updateLineQuantity(
+          billId: 'bill-1',
+          billVersion: 3,
+          lineId: 'line-1',
+          baseQuantity: 25000,
+          sellingOptionId: 'opt-sack',
+          idempotencyKey: 'idemp-swap',
+        );
+
+        expect(recordedRequests, hasLength(1));
+        final req = recordedRequests.single;
+        expect(req.method, 'PATCH');
+        expect(req.url.path, '/api/v1/bills/bill-1/lines/line-1');
+        expect(req.headers['Idempotency-Key'], 'idemp-swap');
+        expect(jsonDecode(req.body), {
+          'base_quantity': 25000,
+          'selling_option_id': 'opt-sack',
+        });
+        expect(updated.version, 4);
+      },
+    );
+  });
+
   group('RemoteBillingRepository line snapshots', () {
     test('strictly parses selling_option_kind and product_base_unit', () async {
       final mockClient = MockClient((request) async {

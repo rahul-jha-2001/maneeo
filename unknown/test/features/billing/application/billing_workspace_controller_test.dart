@@ -610,6 +610,78 @@ void main() {
     expect(usedKeys, hasLength(2));
     expect(usedKeys[0], usedKeys[1]);
   });
+
+  group('line updates', () {
+    late Bill bill;
+
+    setUp(() async {
+      bill = _createBill(id: 'bill-1', number: 1);
+      fakeBillingRepo.drafts = [bill];
+      await controller.loadInitial();
+    });
+
+    test('uncertain retry of the same option change reuses its key', () async {
+      var attempt = 0;
+      final used = <(String?, String)>[];
+      fakeBillingRepo.customUpdate = (lineId, qty, optionId, key) async {
+        attempt++;
+        used.add((optionId, key));
+        if (attempt == 1) {
+          throw const NetworkUnavailableException('Connection failed');
+        }
+        return bill.copyWith(version: 2);
+      };
+
+      await controller.updateActiveBillLineQuantity(
+        'l-1',
+        25000,
+        sellingOptionId: 'opt-sack',
+      );
+      await controller.updateActiveBillLineQuantity(
+        'l-1',
+        25000,
+        sellingOptionId: 'opt-sack',
+      );
+
+      expect(used, hasLength(2));
+      expect(used[0].$1, 'opt-sack');
+      expect(used[0].$2, used[1].$2);
+    });
+
+    test('a changed payload gets a new key', () async {
+      final keys = <String>[];
+      fakeBillingRepo.customUpdate = (lineId, qty, optionId, key) async {
+        keys.add(key);
+        throw const NetworkUnavailableException('Connection failed');
+      };
+
+      await controller.updateActiveBillLineQuantity('l-1', 25000);
+      await controller.updateActiveBillLineQuantity(
+        'l-1',
+        25000,
+        sellingOptionId: 'opt-sack',
+      );
+
+      expect(keys, hasLength(2));
+      expect(keys[0], isNot(keys[1]));
+    });
+
+    test('inactive target reloads the bill and keeps the draft', () async {
+      fakeBillingRepo.customUpdate = (lineId, qty, optionId, key) async {
+        throw const SellingOptionInactiveException();
+      };
+
+      await controller.updateActiveBillLineQuantity(
+        'l-1',
+        25000,
+        sellingOptionId: 'opt-retired',
+      );
+
+      expect(controller.state.activeBill?.id, 'bill-1');
+      expect(controller.state.mutationInFlight, isFalse);
+      expect(controller.state.errorMessage, contains('no longer available'));
+    });
+  });
 }
 
 Bill _createBill({
@@ -731,6 +803,13 @@ class _FakeBillingRepository implements BillingRepository {
   customAdd;
   Future<BillPage> Function(int limit, String? cursor)? customList;
   Future<Bill> Function(String idempotencyKey)? customCreate;
+  Future<Bill> Function(
+    String lineId,
+    int baseQuantity,
+    String? sellingOptionId,
+    String idempotencyKey,
+  )?
+  customUpdate;
 
   @override
   Future<BillPage> listDrafts({int limit = 50, String? cursor}) async {
@@ -823,8 +902,17 @@ class _FakeBillingRepository implements BillingRepository {
     required int billVersion,
     required String lineId,
     required int baseQuantity,
+    String? sellingOptionId,
     required String idempotencyKey,
   }) async {
+    if (customUpdate != null) {
+      return customUpdate!(
+        lineId,
+        baseQuantity,
+        sellingOptionId,
+        idempotencyKey,
+      );
+    }
     return drafts.firstWhere((b) => b.id == billId);
   }
 }

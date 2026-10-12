@@ -411,13 +411,13 @@ Behavior:
 - `SellingOptionInactiveException` or version conflict refreshes the bill/product and preserves the draft. Network uncertainty retains the same payload key.
 - Existing cart keys remain stable for regression tests and accessibility focus.
 
-- [ ] **Step 1: Write failing pure tests** for measured gram, measured millilitre, one/two sacks, fixed single items and renamed live option not affecting snapshot output.
-- [ ] **Step 2: Write failing repository tests** for PATCH without and with `selling_option_id`, response mapping and idempotency key retention on uncertainty.
-- [ ] **Step 3: Write failing widget/controller tests** for measured no-stepper, fixed one-pack step, same-option edit, atomic option replacement, inactive target recovery, other draft unchanged and 200% text layout.
-- [ ] **Step 4:** Run focused tests. Expected: fail.
-- [ ] **Step 5:** Implement presentation, repository mapping and cart/page wiring.
-- [ ] **Step 6:** Run all billing tests, analysis and formatting. Confirm `rg -n "remove.*add|deleteLine.*addLine" lib/features/billing` finds no option-replacement sequence.
-- [ ] **Step 7:** Commit `feat(billing): render and edit bill lines by sale kind`.
+- [x] **Step 1: Write failing pure tests** for measured gram, measured millilitre, one/two sacks, fixed single items and renamed live option not affecting snapshot output.
+- [x] **Step 2: Write failing repository tests** for PATCH without and with `selling_option_id`, response mapping and idempotency key retention on uncertainty.
+- [x] **Step 3: Write failing widget/controller tests** for measured no-stepper, fixed one-pack step, same-option edit, atomic option replacement, inactive target recovery, other draft unchanged and 200% text layout.
+- [x] **Step 4:** Run focused tests. Expected: fail.
+- [x] **Step 5:** Implement presentation, repository mapping and cart/page wiring.
+- [x] **Step 6:** Run all billing tests, analysis and formatting. Confirm `rg -n "remove.*add|deleteLine.*addLine" lib/features/billing` finds no option-replacement sequence.
+- [x] **Step 7:** Commit `feat(billing): render and edit bill lines by sale kind`.
 
 **Acceptance:** A line’s meaning comes from its snapshot, and option change is one atomic mutation.
 

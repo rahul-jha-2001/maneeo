@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:unknown/core/models/money.dart';
-import 'package:unknown/core/models/quantity.dart';
 import 'package:unknown/features/billing/domain/bill.dart';
+import 'package:unknown/features/billing/domain/line_presentation.dart';
 
 const emptyCartViewKey = ValueKey('empty-cart-view');
 
@@ -81,10 +81,8 @@ class BillCart extends StatelessWidget {
         final line = lines[index];
         final isHighlighted = line.id == highlightedLineId;
 
-        final qtyLabel = formatQuantity(
-          baseQuantity: line.baseQuantity,
-          baseUnitsPerInputUnit: line.baseUnitsPerInputUnit,
-        );
+        final presentation = presentLine(line);
+        final editable = !isBusy && canEdit;
 
         return AnimatedContainer(
           duration: const Duration(milliseconds: 300),
@@ -107,21 +105,12 @@ class BillCart extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 2),
-                    Row(
-                      children: [
-                        Text(
-                          Money.fromPaise(line.unitPricePaise).format(),
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: colorScheme.onSurfaceVariant,
-                          ),
-                        ),
-                        Text(
-                          ' / ${line.sellingOptionLabel}',
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: colorScheme.outline,
-                          ),
-                        ),
-                      ],
+                    Text(
+                      presentation.detail,
+                      key: ValueKey('line-detail-${line.id}'),
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: colorScheme.onSurfaceVariant,
+                      ),
                     ),
                   ],
                 ),
@@ -134,19 +123,18 @@ class BillCart extends StatelessWidget {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    IconButton(
-                      key: ValueKey('decrement-line-${line.id}'),
-                      icon: const Icon(Icons.remove, size: 18),
-                      visualDensity: VisualDensity.compact,
-                      onPressed: (isBusy || !canEdit)
-                          ? null
-                          : () => onDecrementLine(line),
-                    ),
+                    if (presentation.usesStepper)
+                      IconButton(
+                        key: ValueKey('decrement-line-${line.id}'),
+                        icon: const Icon(Icons.remove, size: 18),
+                        visualDensity: VisualDensity.compact,
+                        onPressed: editable
+                            ? () => onDecrementLine(line)
+                            : null,
+                      ),
                     InkWell(
                       key: ValueKey('edit-quantity-line-${line.id}'),
-                      onTap: (isBusy || !canEdit)
-                          ? null
-                          : () => onEditQuantity(line),
+                      onTap: editable ? () => onEditQuantity(line) : null,
                       borderRadius: BorderRadius.circular(4),
                       child: Padding(
                         padding: const EdgeInsets.symmetric(
@@ -154,21 +142,22 @@ class BillCart extends StatelessWidget {
                           vertical: 4,
                         ),
                         child: Text(
-                          qtyLabel,
+                          presentation.quantityLabel,
                           style: theme.textTheme.titleSmall?.copyWith(
                             fontWeight: FontWeight.bold,
                           ),
                         ),
                       ),
                     ),
-                    IconButton(
-                      key: ValueKey('increment-line-${line.id}'),
-                      icon: const Icon(Icons.add, size: 18),
-                      visualDensity: VisualDensity.compact,
-                      onPressed: (isBusy || !canEdit)
-                          ? null
-                          : () => onIncrementLine(line),
-                    ),
+                    if (presentation.usesStepper)
+                      IconButton(
+                        key: ValueKey('increment-line-${line.id}'),
+                        icon: const Icon(Icons.add, size: 18),
+                        visualDensity: VisualDensity.compact,
+                        onPressed: editable
+                            ? () => onIncrementLine(line)
+                            : null,
+                      ),
                   ],
                 ),
               ),

@@ -21,9 +21,12 @@ import 'package:unknown/features/billing/presentation/checkout/cash_checkout_vie
 import 'package:unknown/features/billing/presentation/checkout/checkout_success_view.dart';
 import 'package:unknown/features/billing/presentation/checkout/payment_selection_view.dart';
 import 'package:unknown/features/billing/presentation/quantity_sheet.dart';
+import 'package:unknown/features/billing/presentation/workspace/bill_cart.dart';
 import 'package:unknown/features/inventory/data/product_repository.dart';
 import 'package:unknown/features/inventory/domain/product.dart';
 import 'package:uuid/uuid.dart';
+
+import '../../../support/compact_device.dart';
 
 extension on DriftBillingRepository {
   Future<Bill> createDraftAuto([String? key]) =>
@@ -303,7 +306,7 @@ void main() {
     },
   );
 
-  billingTestWidgets('edits line quantity directly from edit dialog', (
+  billingTestWidgets('edits a fixed line quantity through the quantity sheet', (
     tester,
   ) async {
     final soap = await products.createProduct(pieceDraft(stock: 10));
@@ -317,20 +320,243 @@ void main() {
       ),
     );
     final lineId = withLine.lines.single.id;
-    await tester.pumpBilling(products, bills);
+    final tracking = _TrackingBillingRepository(bills);
+    await tester.pumpBilling(products, tracking);
 
-    // Tap the editable quantity chip
     await tester.tap(find.byKey(ValueKey('edit-quantity-line-$lineId')));
     await tester.pumpAndSettle();
 
-    expect(find.text('Edit quantity for Soap'), findsOneWidget);
-    await tester.enterText(find.byKey(editLineQuantityInputKey), '5');
-    await tester.tap(find.byKey(editLineQuantitySaveKey));
+    expect(find.text('Update line · ₹10'), findsOneWidget);
+    for (var i = 0; i < 4; i++) {
+      await tester.tap(find.byKey(quantityIncrementKey));
+      await tester.pumpAndSettle();
+    }
+    await tester.tap(find.byKey(addQuantityKey));
     await tester.pumpAndSettle();
 
-    expect(find.text('5'), findsWidgets);
     expect(find.text('₹50.00'), findsWidgets);
     expect((await bills.getById(draft.id))!.lines.single.baseQuantity, 5);
+    expect(tracking.updateLineOptionIds, [null]);
+  });
+
+  group('sale-kind aware cart lines', () {
+    Future<Product> riceWithSack() => products.createProduct(
+      const ProductDraft(
+        barcode: 'rice-multi',
+        name: 'Rice',
+        costPricePaise: 4000,
+        defaultSellingPricePaise: 6000,
+        baseUnit: BaseUnit.gram,
+        openingStockBaseQuantity: 200000,
+        sellingOptions: [
+          SellingOptionDraft(
+            label: 'Loose',
+            baseUnitsPerInputUnit: 1000,
+            pricePaise: 6000,
+            pricedBaseQuantity: 1000,
+            kind: SellingOptionKind.measured,
+          ),
+          SellingOptionDraft(
+            label: 'Sack (25 kg)',
+            baseUnitsPerInputUnit: 25000,
+            pricePaise: 135000,
+            pricedBaseQuantity: 25000,
+            kind: SellingOptionKind.fixed,
+          ),
+        ],
+      ),
+    );
+
+    SellingOption loose(Product p) =>
+        p.sellingOptions.firstWhere((o) => o.label == 'Loose');
+    SellingOption sack(Product p) =>
+        p.sellingOptions.firstWhere((o) => o.label == 'Sack (25 kg)');
+
+    billingTestWidgets('measured line has no stepper and edits via the sheet', (
+      tester,
+    ) async {
+      final rice = await riceWithSack();
+      final draft = await bills.createDraftAuto();
+      final withLine = await bills.addLineAuto(
+        AddBillLine(
+          billId: draft.id,
+          product: rice,
+          sellingOption: loose(rice),
+          baseQuantity: 2500,
+        ),
+      );
+      final lineId = withLine.lines.single.id;
+      final tracking = _TrackingBillingRepository(bills);
+      await tester.pumpBilling(products, tracking);
+
+      expect(find.byKey(ValueKey('increment-line-$lineId')), findsNothing);
+      expect(find.byKey(ValueKey('decrement-line-$lineId')), findsNothing);
+      expect(find.text('2.5 kg at ₹60/kg'), findsOneWidget);
+
+      await tester.tap(find.byKey(ValueKey('edit-quantity-line-$lineId')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('1 kg'));
+      await tester.pumpAndSettle();
+      expect(find.text('Update line · ₹60'), findsOneWidget);
+      await tester.tap(find.byKey(addQuantityKey));
+      await tester.pumpAndSettle();
+
+      final line = (await bills.getById(draft.id))!.lines.single;
+      expect(line.baseQuantity, 1000);
+      expect(line.sellingOptionId, loose(rice).id);
+      expect(tracking.updateLineOptionIds, [null]);
+    });
+
+    billingTestWidgets('fixed pack steps exactly one pack', (tester) async {
+      final rice = await riceWithSack();
+      final draft = await bills.createDraftAuto();
+      final withLine = await bills.addLineAuto(
+        AddBillLine(
+          billId: draft.id,
+          product: rice,
+          sellingOption: sack(rice),
+          baseQuantity: 25000,
+        ),
+      );
+      final lineId = withLine.lines.single.id;
+      await tester.pumpBilling(products, bills);
+
+      expect(
+        find.text('1 Sack (25 kg) · uses 25 kg from stock'),
+        findsOneWidget,
+      );
+      await tester.tap(find.byKey(ValueKey('increment-line-$lineId')));
+      await tester.pumpAndSettle();
+
+      expect((await bills.getById(draft.id))!.lines.single.baseQuantity, 50000);
+    });
+
+    billingTestWidgets(
+      'changing option sends one atomic update and leaves other drafts alone',
+      (tester) async {
+        final rice = await riceWithSack();
+        final other = await bills.createDraftAuto();
+        final otherWithLine = await bills.addLineAuto(
+          AddBillLine(
+            billId: other.id,
+            product: rice,
+            sellingOption: loose(rice),
+            baseQuantity: 1000,
+          ),
+        );
+        final draft = await bills.createDraftAuto();
+        final withLine = await bills.addLineAuto(
+          AddBillLine(
+            billId: draft.id,
+            product: rice,
+            sellingOption: loose(rice),
+            baseQuantity: 25000,
+          ),
+        );
+        final lineId = withLine.lines.single.id;
+        final tracking = _TrackingBillingRepository(bills);
+        await tester.pumpBilling(products, tracking);
+
+        await tester.tap(find.byKey(ValueKey('edit-quantity-line-$lineId')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byType(DropdownButtonFormField<SellingOption>));
+        await tester.pumpAndSettle();
+        await tester.tap(find.textContaining('Sack (25 kg)').last);
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(addQuantityKey));
+        await tester.pumpAndSettle();
+
+        expect(tracking.removeLineKeys, isEmpty);
+        expect(tracking.addLineKeys, isEmpty);
+        expect(tracking.updateLineOptionIds, [sack(rice).id]);
+        final updated = (await bills.getById(draft.id))!;
+        expect(updated.lines, hasLength(1));
+        expect(updated.lines.single.sellingOptionId, sack(rice).id);
+        expect(updated.lines.single.baseQuantity, 25000);
+        final untouched = (await bills.getById(other.id))!;
+        expect(untouched.version, otherWithLine.version);
+        expect(untouched.lines.single.sellingOptionId, loose(rice).id);
+      },
+    );
+
+    billingTestWidgets(
+      'inactive target keeps the line and reports the problem',
+      (tester) async {
+        final rice = await riceWithSack();
+        final draft = await bills.createDraftAuto();
+        final withLine = await bills.addLineAuto(
+          AddBillLine(
+            billId: draft.id,
+            product: rice,
+            sellingOption: loose(rice),
+            baseQuantity: 25000,
+          ),
+        );
+        final lineId = withLine.lines.single.id;
+        final tracking = _TrackingBillingRepository(bills)
+          ..updateLineError = const SellingOptionInactiveException();
+        await tester.pumpBilling(products, tracking);
+
+        await tester.tap(find.byKey(ValueKey('edit-quantity-line-$lineId')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byType(DropdownButtonFormField<SellingOption>));
+        await tester.pumpAndSettle();
+        await tester.tap(find.textContaining('Sack (25 kg)').last);
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(addQuantityKey));
+        await tester.pumpAndSettle();
+
+        final line = (await bills.getById(draft.id))!.lines.single;
+        expect(line.sellingOptionId, loose(rice).id);
+        expect(line.baseQuantity, 25000);
+        expect(find.textContaining('no longer available'), findsWidgets);
+      },
+    );
+
+    testWidgets('cart lines lay out at 200% text on a compact phone', (
+      tester,
+    ) async {
+      final rice = await riceWithSack();
+      final draft = await bills.createDraftAuto();
+      await bills.addLineAuto(
+        AddBillLine(
+          billId: draft.id,
+          product: rice,
+          sellingOption: loose(rice),
+          baseQuantity: 2500,
+        ),
+      );
+      final bill = await bills.addLineAuto(
+        AddBillLine(
+          billId: draft.id,
+          product: rice,
+          sellingOption: sack(rice),
+          baseQuantity: 50000,
+        ),
+      );
+
+      await pumpCompactDevice(
+        tester,
+        MaterialApp(
+          home: Scaffold(
+            body: BillCart(
+              bill: bill,
+              onIncrementLine: (_) {},
+              onDecrementLine: (_) {},
+              onEditQuantity: (_) {},
+              onDeleteLine: (_) {},
+            ),
+          ),
+        ),
+      );
+
+      expect(tester.takeException(), isNull);
+      expect(find.textContaining('2.5 kg at ₹60/kg'), findsOneWidget);
+      expect(
+        find.textContaining('2 × Sack (25 kg) · uses 50 kg from stock'),
+        findsOneWidget,
+      );
+    });
   });
 
   billingTestWidgets(
@@ -662,6 +888,7 @@ final class _TrackingBillingRepository implements BillingRepository {
   final BillingRepository _inner;
   final List<String> addLineKeys = [];
   final List<String> updateLineKeys = [];
+  final List<String?> updateLineOptionIds = [];
   final List<String> removeLineKeys = [];
   AppException? updateLineError;
   AppException? addLineError;
@@ -741,9 +968,11 @@ final class _TrackingBillingRepository implements BillingRepository {
     required int billVersion,
     required String lineId,
     required int baseQuantity,
+    String? sellingOptionId,
     required String idempotencyKey,
   }) {
     updateLineKeys.add(idempotencyKey);
+    updateLineOptionIds.add(sellingOptionId);
     if (updateLineError case final error?) throw error;
     if (onUpdateLine != null) {
       final res = onUpdateLine!(lineId, baseQuantity, idempotencyKey);
@@ -754,6 +983,7 @@ final class _TrackingBillingRepository implements BillingRepository {
       billVersion: billVersion,
       lineId: lineId,
       baseQuantity: baseQuantity,
+      sellingOptionId: sellingOptionId,
       idempotencyKey: idempotencyKey,
     );
   }

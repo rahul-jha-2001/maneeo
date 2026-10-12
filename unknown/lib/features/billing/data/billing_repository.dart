@@ -33,6 +33,7 @@ abstract interface class BillingRepository {
     required int billVersion,
     required String lineId,
     required int baseQuantity,
+    String? sellingOptionId,
     required String idempotencyKey,
   });
 
@@ -239,6 +240,7 @@ final class DriftBillingRepository implements BillingRepository {
     required int billVersion,
     required String lineId,
     required int baseQuantity,
+    String? sellingOptionId,
     required String idempotencyKey,
   }) async {
     await _database.transaction(() async {
@@ -255,10 +257,17 @@ final class DriftBillingRepository implements BillingRepository {
 
       final timestamp = _now();
       if (baseQuantity <= 0) {
+        if (sellingOptionId != null) {
+          throw const ValidationException(
+            'A line cannot be deleted and re-optioned in one update',
+            code: 'invalid_bill_line_update',
+          );
+        }
         await (_database.delete(
           _database.billLines,
         )..where((table) => table.id.equals(lineId))).go();
-      } else {
+      } else if (sellingOptionId == null ||
+          sellingOptionId == line.sellingOptionId) {
         final updatedTotal =
             (baseQuantity * line.unitPricePaise) ~/ line.pricedBaseQuantity;
         await (_database.update(
@@ -269,6 +278,77 @@ final class DriftBillingRepository implements BillingRepository {
             lineTotalPaise: Value(updatedTotal),
           ),
         );
+      } else {
+        final target =
+            await (_database.select(_database.sellingOptions)
+                  ..where((table) => table.id.equals(sellingOptionId)))
+                .getSingleOrNull();
+        if (target == null) {
+          throw const NotFoundException('Selling option not found');
+        }
+        if (target.productId != line.productId) {
+          throw const ValidationException(
+            'Selling option does not belong to this line\'s product',
+            code: 'invalid_selling_option',
+          );
+        }
+        if (!target.isActive) {
+          throw const SellingOptionInactiveException();
+        }
+        if (target.kind == SellingOptionKind.fixed.name &&
+            baseQuantity % target.baseUnitsPerInputUnit != 0) {
+          throw const InvalidFixedQuantityException();
+        }
+
+        final mergeInto =
+            await (_database.select(_database.billLines)..where(
+                  (table) =>
+                      table.billId.equals(billId) &
+                      table.sellingOptionId.equals(target.id) &
+                      table.id.equals(lineId).not(),
+                ))
+                .getSingleOrNull();
+        if (mergeInto != null) {
+          final merged = mergeInto.baseQuantity + baseQuantity;
+          await (_database.update(
+            _database.billLines,
+          )..where((table) => table.id.equals(mergeInto.id))).write(
+            BillLinesCompanion(
+              baseQuantity: Value(merged),
+              lineTotalPaise: Value(
+                priceForBaseQuantity(
+                  baseQuantity: merged,
+                  pricePaise: mergeInto.unitPricePaise,
+                  pricedBaseQuantity: mergeInto.pricedBaseQuantity,
+                ),
+              ),
+            ),
+          );
+          await (_database.delete(
+            _database.billLines,
+          )..where((table) => table.id.equals(lineId))).go();
+        } else {
+          await (_database.update(
+            _database.billLines,
+          )..where((table) => table.id.equals(lineId))).write(
+            BillLinesCompanion(
+              sellingOptionId: Value(target.id),
+              sellingOptionLabel: Value(target.label),
+              sellingOptionKind: Value(target.kind),
+              baseUnitsPerInputUnit: Value(target.baseUnitsPerInputUnit),
+              unitPricePaise: Value(target.pricePaise),
+              pricedBaseQuantity: Value(target.pricedBaseQuantity),
+              baseQuantity: Value(baseQuantity),
+              lineTotalPaise: Value(
+                priceForBaseQuantity(
+                  baseQuantity: baseQuantity,
+                  pricePaise: target.pricePaise,
+                  pricedBaseQuantity: target.pricedBaseQuantity,
+                ),
+              ),
+            ),
+          );
+        }
       }
 
       await (_database.update(

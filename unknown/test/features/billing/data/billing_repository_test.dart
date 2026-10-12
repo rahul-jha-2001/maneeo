@@ -476,6 +476,154 @@ void main() {
     expect(updated.totalPaise, 0);
   });
 
+  group('option replacement', () {
+    Future<Product> riceWithSack() => products.createProduct(
+      const ProductDraft(
+        barcode: 'rice-multi',
+        name: 'Rice',
+        costPricePaise: 4000,
+        defaultSellingPricePaise: 6000,
+        baseUnit: BaseUnit.gram,
+        openingStockBaseQuantity: 200000,
+        sellingOptions: [
+          SellingOptionDraft(
+            label: 'kg',
+            baseUnitsPerInputUnit: 1000,
+            pricePaise: 6000,
+            pricedBaseQuantity: 1000,
+            kind: SellingOptionKind.measured,
+          ),
+          SellingOptionDraft(
+            label: 'sack',
+            baseUnitsPerInputUnit: 25000,
+            pricePaise: 135000,
+            pricedBaseQuantity: 25000,
+            kind: SellingOptionKind.fixed,
+          ),
+        ],
+      ),
+    );
+
+    test(
+      'replaces the option in one update and re-snapshots the line',
+      () async {
+        final rice = await riceWithSack();
+        final kg = rice.sellingOptions.firstWhere((o) => o.label == 'kg');
+        final sack = rice.sellingOptions.firstWhere((o) => o.label == 'sack');
+        final draft = await bills.createDraft(idempotencyKey: 'k-create');
+        final withLine = await bills.addLine(
+          AddBillLine(
+            billId: draft.id,
+            product: rice,
+            sellingOption: kg,
+            baseQuantity: 25000,
+          ),
+          billVersion: draft.version,
+          idempotencyKey: 'k-add',
+        );
+
+        final updated = await bills.updateLineQuantity(
+          billId: draft.id,
+          billVersion: withLine.version,
+          lineId: withLine.lines.single.id,
+          baseQuantity: 25000,
+          sellingOptionId: sack.id,
+          idempotencyKey: 'k-swap',
+        );
+
+        expect(updated.version, withLine.version + 1);
+        expect(updated.lines, hasLength(1));
+        final line = updated.lines.single;
+        expect(line.sellingOptionId, sack.id);
+        expect(line.sellingOptionLabel, 'sack');
+        expect(line.sellingOptionKind, SellingOptionKind.fixed);
+        expect(line.baseUnitsPerInputUnit, 25000);
+        expect(line.lineTotalPaise, 135000);
+        expect(updated.totalPaise, 135000);
+      },
+    );
+
+    test('merges into an existing target line', () async {
+      final rice = await riceWithSack();
+      final kg = rice.sellingOptions.firstWhere((o) => o.label == 'kg');
+      final sack = rice.sellingOptions.firstWhere((o) => o.label == 'sack');
+      final draft = await bills.createDraft(idempotencyKey: 'k-create');
+      final withSack = await bills.addLine(
+        AddBillLine(
+          billId: draft.id,
+          product: rice,
+          sellingOption: sack,
+          baseQuantity: 25000,
+        ),
+        billVersion: draft.version,
+        idempotencyKey: 'k-add-sack',
+      );
+      final withBoth = await bills.addLine(
+        AddBillLine(
+          billId: draft.id,
+          product: rice,
+          sellingOption: kg,
+          baseQuantity: 5000,
+        ),
+        billVersion: withSack.version,
+        idempotencyKey: 'k-add-kg',
+      );
+      final kgLine = withBoth.lines.firstWhere(
+        (l) => l.sellingOptionId == kg.id,
+      );
+
+      final updated = await bills.updateLineQuantity(
+        billId: draft.id,
+        billVersion: withBoth.version,
+        lineId: kgLine.id,
+        baseQuantity: 25000,
+        sellingOptionId: sack.id,
+        idempotencyKey: 'k-merge',
+      );
+
+      expect(updated.lines, hasLength(1));
+      expect(updated.lines.single.baseQuantity, 50000);
+      expect(updated.lines.single.lineTotalPaise, 270000);
+      expect(updated.totalPaise, 270000);
+    });
+
+    test(
+      'rejects a non-multiple for a fixed target and leaves the line',
+      () async {
+        final rice = await riceWithSack();
+        final kg = rice.sellingOptions.firstWhere((o) => o.label == 'kg');
+        final sack = rice.sellingOptions.firstWhere((o) => o.label == 'sack');
+        final draft = await bills.createDraft(idempotencyKey: 'k-create');
+        final withLine = await bills.addLine(
+          AddBillLine(
+            billId: draft.id,
+            product: rice,
+            sellingOption: kg,
+            baseQuantity: 30000,
+          ),
+          billVersion: draft.version,
+          idempotencyKey: 'k-add',
+        );
+
+        await expectLater(
+          bills.updateLineQuantity(
+            billId: draft.id,
+            billVersion: withLine.version,
+            lineId: withLine.lines.single.id,
+            baseQuantity: 30000,
+            sellingOptionId: sack.id,
+            idempotencyKey: 'k-bad',
+          ),
+          throwsA(isA<InvalidFixedQuantityException>()),
+        );
+
+        final after = (await bills.getById(draft.id))!;
+        expect(after.version, withLine.version);
+        expect(after.lines.single.sellingOptionId, kg.id);
+      },
+    );
+  });
+
   test('round-trips sellingOptionKind and productBaseUnit for measured gram and fixed sack lines', () async {
     final rice = await products.createProduct(
       ProductDraft(
