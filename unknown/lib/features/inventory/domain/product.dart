@@ -155,6 +155,37 @@ final class SellingOption {
   final bool isActive;
   final String? barcode;
   final int version;
+
+  SellingOption copyWith({
+    String? id,
+    String? productId,
+    String? label,
+    int? baseUnitsPerInputUnit,
+    int? pricePaise,
+    int? pricedBaseQuantity,
+    int? sortOrder,
+    SellingOptionKind? kind,
+    bool? isActive,
+    Object? barcode = _notProvided,
+    int? version,
+  }) {
+    return SellingOption(
+      id: id ?? this.id,
+      productId: productId ?? this.productId,
+      label: label ?? this.label,
+      baseUnitsPerInputUnit:
+          baseUnitsPerInputUnit ?? this.baseUnitsPerInputUnit,
+      pricePaise: pricePaise ?? this.pricePaise,
+      pricedBaseQuantity: pricedBaseQuantity ?? this.pricedBaseQuantity,
+      sortOrder: sortOrder ?? this.sortOrder,
+      kind: kind ?? this.kind,
+      isActive: isActive ?? this.isActive,
+      barcode: identical(barcode, _notProvided)
+          ? this.barcode
+          : (barcode as String?),
+      version: version ?? this.version,
+    );
+  }
 }
 
 const _notProvided = Object();

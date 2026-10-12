@@ -205,6 +205,73 @@ void main() {
     expect(loaded?.stockBaseQuantity, 20);
     expect(await reconstructed.listStockTransactions(created.id), hasLength(1));
   });
+
+  test('round-trips cost basis, active measured and retired fixed options with barcodes', () async {
+    final created = await repository.createProduct(
+      ProductDraft(
+        barcode: '8900000000000',
+        name: 'Whole Grains',
+        costPricePaise: 1000,
+        costBasisBaseQuantity: 1000,
+        defaultSellingPricePaise: 2000,
+        baseUnit: BaseUnit.gram,
+        openingStockBaseQuantity: 5000,
+        sellingOptions: const [
+          SellingOptionDraft(
+            label: '100g Loose',
+            baseUnitsPerInputUnit: 100,
+            pricePaise: 200,
+            pricedBaseQuantity: 100,
+            kind: SellingOptionKind.measured,
+            barcode: '8901111111111',
+          ),
+        ],
+      ),
+    );
+
+    expect(created.costBasisBaseQuantity, 1000);
+    expect(created.sellingOptions.single.barcode, '8901111111111');
+    expect(created.sellingOptions.single.kind, SellingOptionKind.measured);
+
+    // Update product with an active option and a retired option
+    final activeOption = created.sellingOptions.single;
+    const retiredOption = SellingOption(
+      id: 'retired-opt-1',
+      productId: '',
+      label: 'Old 500g Pack',
+      baseUnitsPerInputUnit: 500,
+      pricePaise: 900,
+      pricedBaseQuantity: 500,
+      sortOrder: 1,
+      kind: SellingOptionKind.fixed,
+      isActive: false,
+      barcode: '8902222222222',
+    );
+
+    await repository.updateProduct(
+      created.copyWith(
+        costBasisBaseQuantity: 2000,
+        sellingOptions: [activeOption],
+        retiredSellingOptions: [retiredOption.copyWith(productId: created.id)],
+      ),
+    );
+
+    final loaded = await repository.getById(created.id);
+    expect(loaded, isNotNull);
+    expect(loaded!.costBasisBaseQuantity, 2000);
+    expect(loaded.activeSellingOptions.length, 1);
+    expect(loaded.activeSellingOptions.first.kind, SellingOptionKind.measured);
+    expect(loaded.activeSellingOptions.first.isActive, isTrue);
+    expect(loaded.activeSellingOptions.first.barcode, '8901111111111');
+
+    expect(loaded.retiredSellingOptions.length, 1);
+    expect(loaded.retiredSellingOptions.first.id, 'retired-opt-1');
+    expect(loaded.retiredSellingOptions.first.kind, SellingOptionKind.fixed);
+    expect(loaded.retiredSellingOptions.first.isActive, isFalse);
+    expect(loaded.retiredSellingOptions.first.barcode, '8902222222222');
+
+    expect(loaded.allSellingOptions.length, 2);
+  });
 }
 
 ProductDraft riceDraft({String? barcode, int openingStock = 0}) {

@@ -140,6 +140,7 @@ final class DriftProductRepository implements ProductRepository {
               imagePath: Value(_normalizeOptional(draft.imagePath)),
               category: Value(_normalizeOptional(draft.category)),
               costPricePaise: draft.costPricePaise,
+              costBasisBaseQuantity: Value(draft.costBasisBaseQuantity),
               defaultSellingPricePaise: draft.defaultSellingPricePaise,
               baseUnit: draft.baseUnit.name,
               stockBaseQuantity: Value(draft.openingStockBaseQuantity),
@@ -150,7 +151,7 @@ final class DriftProductRepository implements ProductRepository {
               updatedAt: timestamp,
             ),
           );
-      await _replaceSellingOptions(productId, draft.sellingOptions);
+      await _insertInitialSellingOptions(productId, draft.sellingOptions);
       if (draft.openingStockBaseQuantity > 0) {
         await _database
             .into(_database.stockTransactions)
@@ -193,6 +194,7 @@ final class DriftProductRepository implements ProductRepository {
           imagePath: Value(_normalizeOptional(product.imagePath)),
           category: Value(_normalizeOptional(product.category)),
           costPricePaise: Value(product.costPricePaise),
+          costBasisBaseQuantity: Value(product.costBasisBaseQuantity),
           defaultSellingPricePaise: Value(product.defaultSellingPricePaise),
           baseUnit: Value(product.baseUnit.name),
           lowStockThresholdBaseQuantity: Value(
@@ -201,22 +203,7 @@ final class DriftProductRepository implements ProductRepository {
           updatedAt: Value(_now()),
         ),
       );
-      await _replaceSellingOptions(
-        product.id,
-        product.sellingOptions
-            .map(
-              (option) => SellingOptionDraft(
-                id: option.id,
-                label: option.label,
-                baseUnitsPerInputUnit: option.baseUnitsPerInputUnit,
-                pricePaise: option.pricePaise,
-                pricedBaseQuantity: option.pricedBaseQuantity,
-                kind: option.kind,
-                barcode: option.barcode,
-              ),
-            )
-            .toList(),
-      );
+      await _syncSellingOptions(product.id, product.allSellingOptions);
     });
 
     return (await getById(product.id))!;
@@ -305,9 +292,20 @@ final class DriftProductRepository implements ProductRepository {
             id: row.id,
             productId: row.productId,
             deltaBaseQuantity: row.deltaBaseQuantity,
-            type: StockTransactionType.values.byName(row.type),
+            type: StockTransactionType.fromWire(row.type),
             reason: row.reason,
             createdAt: row.createdAt.toUtc(),
+            receiptKind: row.receiptKind == null
+                ? null
+                : StockReceiptKind.fromWire(row.receiptKind!),
+            receiptSellingOptionId: row.receiptSellingOptionId,
+            receiptInputQuantity: row.receiptInputQuantity,
+            receiptInputUnit: row.receiptInputUnit == null
+                ? null
+                : ReceiptInputUnit.fromWire(row.receiptInputUnit!),
+            receiptUnitLabel: row.receiptUnitLabel,
+            receiptUnitBaseQuantity: row.receiptUnitBaseQuantity,
+            receiptTotalCostPaise: row.receiptTotalCostPaise,
           ),
         )
         .toList(growable: false);
@@ -331,11 +329,38 @@ final class DriftProductRepository implements ProductRepository {
   }
 
   Future<Product> _loadProduct(ProductRow row) async {
+    final baseUnit = BaseUnit.fromWire(row.baseUnit);
+
     final optionRows =
         await (_database.select(_database.sellingOptions)
               ..where((table) => table.productId.equals(row.id))
               ..orderBy([(table) => OrderingTerm.asc(table.sortOrder)]))
             .get();
+
+    final activeOptions = <SellingOption>[];
+    final retiredOptions = <SellingOption>[];
+
+    for (final option in optionRows) {
+      final kind = SellingOptionKind.fromWire(option.kind);
+      final mapped = SellingOption(
+        id: option.id,
+        productId: option.productId,
+        label: option.label,
+        baseUnitsPerInputUnit: option.baseUnitsPerInputUnit,
+        pricePaise: option.pricePaise,
+        pricedBaseQuantity: option.pricedBaseQuantity,
+        sortOrder: option.sortOrder,
+        kind: kind,
+        isActive: option.isActive,
+        barcode: option.barcode,
+      );
+      if (option.isActive) {
+        activeOptions.add(mapped);
+      } else {
+        retiredOptions.add(mapped);
+      }
+    }
+
     return Product(
       id: row.id,
       barcode: row.barcode,
@@ -343,57 +368,110 @@ final class DriftProductRepository implements ProductRepository {
       imagePath: row.imagePath,
       category: row.category,
       costPricePaise: row.costPricePaise,
+      costBasisBaseQuantity: row.costBasisBaseQuantity,
       defaultSellingPricePaise: row.defaultSellingPricePaise,
-      baseUnit: BaseUnit.values.byName(row.baseUnit),
+      baseUnit: baseUnit,
       stockBaseQuantity: row.stockBaseQuantity,
       lowStockThresholdBaseQuantity: row.lowStockThresholdBaseQuantity,
-      sellingOptions: optionRows
-          .map((option) {
-            final isLoose =
-                row.baseUnit == 'gram' || row.baseUnit == 'millilitre';
-            final kind = (isLoose && option.sortOrder == 0)
-                ? SellingOptionKind.measured
-                : SellingOptionKind.fixed;
-            return SellingOption(
-              id: option.id,
-              productId: option.productId,
-              label: option.label,
-              baseUnitsPerInputUnit: option.baseUnitsPerInputUnit,
-              pricePaise: option.pricePaise,
-              pricedBaseQuantity: option.pricedBaseQuantity,
-              sortOrder: option.sortOrder,
-              kind: kind,
-              isActive: true,
-            );
-          })
-          .toList(growable: false),
+      sellingOptions: activeOptions,
+      retiredSellingOptions: retiredOptions,
       createdAt: row.createdAt.toUtc(),
       updatedAt: row.updatedAt.toUtc(),
     );
   }
 
-  Future<void> _replaceSellingOptions(
+  Future<void> _insertInitialSellingOptions(
     String productId,
     List<SellingOptionDraft> options,
   ) async {
-    await (_database.delete(
-      _database.sellingOptions,
-    )..where((table) => table.productId.equals(productId))).go();
     for (var index = 0; index < options.length; index++) {
       final option = options[index];
+      final id = (option.id != null && option.id!.isNotEmpty)
+          ? option.id!
+          : _uuid.v4();
       await _database
           .into(_database.sellingOptions)
           .insert(
             SellingOptionsCompanion.insert(
-              id: _uuid.v4(),
+              id: id,
               productId: productId,
               label: option.label.trim(),
               baseUnitsPerInputUnit: option.baseUnitsPerInputUnit,
               pricePaise: option.pricePaise,
               pricedBaseQuantity: option.pricedBaseQuantity,
               sortOrder: index,
+              kind: Value(option.kind.name),
+              isActive: const Value(true),
+              barcode: Value(_normalizeOptional(option.barcode)),
             ),
           );
+    }
+  }
+
+  Future<void> _syncSellingOptions(
+    String productId,
+    List<SellingOption> incomingOptions,
+  ) async {
+    final existingRows = await (_database.select(
+      _database.sellingOptions,
+    )..where((table) => table.productId.equals(productId))).get();
+    final existingById = {for (final r in existingRows) r.id: r};
+
+    final incomingIds = incomingOptions
+        .map((o) => o.id)
+        .where((id) => id.isNotEmpty)
+        .toSet();
+
+    // Delete absent local rows
+    await (_database.delete(_database.sellingOptions)..where(
+          (table) =>
+              table.productId.equals(productId) & table.id.isNotIn(incomingIds),
+        ))
+        .go();
+
+    // Upsert incoming options
+    for (var index = 0; index < incomingOptions.length; index++) {
+      final option = incomingOptions[index];
+      final existing = existingById[option.id];
+      if (existing != null) {
+        // Never convert a retired row to active during ordinary local product edit
+        final bool finalActive = (!existing.isActive && option.isActive)
+            ? false
+            : option.isActive;
+
+        await (_database.update(
+          _database.sellingOptions,
+        )..where((table) => table.id.equals(existing.id))).write(
+          SellingOptionsCompanion(
+            label: Value(option.label.trim()),
+            baseUnitsPerInputUnit: Value(option.baseUnitsPerInputUnit),
+            pricePaise: Value(option.pricePaise),
+            pricedBaseQuantity: Value(option.pricedBaseQuantity),
+            sortOrder: Value(option.sortOrder),
+            kind: Value(option.kind.name),
+            isActive: Value(finalActive),
+            barcode: Value(_normalizeOptional(option.barcode)),
+          ),
+        );
+      } else {
+        final id = option.id.isNotEmpty ? option.id : _uuid.v4();
+        await _database
+            .into(_database.sellingOptions)
+            .insert(
+              SellingOptionsCompanion.insert(
+                id: id,
+                productId: productId,
+                label: option.label.trim(),
+                baseUnitsPerInputUnit: option.baseUnitsPerInputUnit,
+                pricePaise: option.pricePaise,
+                pricedBaseQuantity: option.pricedBaseQuantity,
+                sortOrder: index,
+                kind: Value(option.kind.name),
+                isActive: Value(option.isActive),
+                barcode: Value(_normalizeOptional(option.barcode)),
+              ),
+            );
+      }
     }
   }
 

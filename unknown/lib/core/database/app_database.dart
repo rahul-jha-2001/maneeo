@@ -10,6 +10,7 @@ class Products extends Table {
   TextColumn get imagePath => text().nullable()();
   TextColumn get category => text().nullable()();
   IntColumn get costPricePaise => integer()();
+  IntColumn get costBasisBaseQuantity => integer().nullable()();
   IntColumn get defaultSellingPricePaise => integer()();
   TextColumn get baseUnit => text()();
   IntColumn get stockBaseQuantity => integer().withDefault(const Constant(0))();
@@ -31,6 +32,9 @@ class SellingOptions extends Table {
   IntColumn get pricePaise => integer()();
   IntColumn get pricedBaseQuantity => integer()();
   IntColumn get sortOrder => integer()();
+  TextColumn get kind => text().withDefault(const Constant('fixed'))();
+  BoolColumn get isActive => boolean().withDefault(const Constant(true))();
+  TextColumn get barcode => text().nullable()();
 
   @override
   Set<Column<Object>> get primaryKey => {id};
@@ -44,6 +48,13 @@ class StockTransactions extends Table {
   TextColumn get type => text()();
   TextColumn get reason => text().nullable()();
   DateTimeColumn get createdAt => dateTime()();
+  TextColumn get receiptKind => text().nullable()();
+  TextColumn get receiptSellingOptionId => text().nullable()();
+  TextColumn get receiptInputQuantity => text().nullable()();
+  TextColumn get receiptInputUnit => text().nullable()();
+  TextColumn get receiptUnitLabel => text().nullable()();
+  IntColumn get receiptUnitBaseQuantity => integer().nullable()();
+  IntColumn get receiptTotalCostPaise => integer().nullable()();
 
   @override
   Set<Column<Object>> get primaryKey => {id};
@@ -79,6 +90,10 @@ class BillLines extends Table {
   IntColumn get pricedBaseQuantity => integer()();
   IntColumn get lineTotalPaise => integer()();
   DateTimeColumn get createdAt => dateTime()();
+  TextColumn get sellingOptionKind =>
+      text().withDefault(const Constant('fixed'))();
+  TextColumn get productBaseUnit =>
+      text().withDefault(const Constant('piece'))();
 
   @override
   Set<Column<Object>> get primaryKey => {id};
@@ -146,7 +161,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase(super.executor);
 
   @override
-  int get schemaVersion => 3;
+  int get schemaVersion => 4;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -161,6 +176,42 @@ class AppDatabase extends _$AppDatabase {
         await migrator.createTable(customers);
         await migrator.createTable(billSettlements);
         await migrator.createTable(storePaymentProfiles);
+      }
+      if (from < 4) {
+        await migrator.addColumn(products, products.costBasisBaseQuantity);
+        await migrator.addColumn(sellingOptions, sellingOptions.kind);
+        await migrator.addColumn(sellingOptions, sellingOptions.isActive);
+        await migrator.addColumn(sellingOptions, sellingOptions.barcode);
+        await migrator.addColumn(
+          stockTransactions,
+          stockTransactions.receiptKind,
+        );
+        await migrator.addColumn(
+          stockTransactions,
+          stockTransactions.receiptSellingOptionId,
+        );
+        await migrator.addColumn(
+          stockTransactions,
+          stockTransactions.receiptInputQuantity,
+        );
+        await migrator.addColumn(
+          stockTransactions,
+          stockTransactions.receiptInputUnit,
+        );
+        await migrator.addColumn(
+          stockTransactions,
+          stockTransactions.receiptUnitLabel,
+        );
+        await migrator.addColumn(
+          stockTransactions,
+          stockTransactions.receiptUnitBaseQuantity,
+        );
+        await migrator.addColumn(
+          stockTransactions,
+          stockTransactions.receiptTotalCostPaise,
+        );
+        await migrator.addColumn(billLines, billLines.sellingOptionKind);
+        await migrator.addColumn(billLines, billLines.productBaseUnit);
       }
     },
     beforeOpen: (details) async {
