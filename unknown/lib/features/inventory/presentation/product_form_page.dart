@@ -5,9 +5,10 @@ import 'package:unknown/core/models/quantity.dart';
 import 'package:unknown/core/providers/repository_providers.dart';
 import 'package:unknown/features/inventory/application/inventory_controller.dart';
 import 'package:unknown/features/inventory/application/product_form_mapper.dart';
-import 'package:unknown/features/inventory/application/quantity_entry.dart';
 import 'package:unknown/features/inventory/domain/barcode_resolution.dart';
 import 'package:unknown/features/inventory/domain/product.dart';
+import 'package:unknown/features/inventory/presentation/barcode_capture_page.dart';
+import 'package:unknown/features/inventory/presentation/product_form/fixed_pack_sheet.dart';
 import 'package:unknown/features/inventory/presentation/product_form/product_form_state.dart';
 import 'package:unknown/features/inventory/presentation/product_form/product_identity_step.dart';
 import 'package:unknown/features/inventory/presentation/product_form/ways_to_sell_step.dart';
@@ -23,24 +24,6 @@ const productOpeningStockKey = ValueKey('product-opening-stock');
 const productBaseUnitKey = ValueKey('product-base-unit');
 const pickProductPhotoKey = ValueKey('pick-product-photo');
 const saveProductKey = ValueKey('save-product');
-
-final class _AdditionalOptionItem {
-  const _AdditionalOptionItem({
-    this.id,
-    required this.label,
-    required this.baseUnitsPerInputUnit,
-    required this.pricedBaseQuantity,
-    required this.price,
-    required this.containsDisplay,
-  });
-
-  final String? id;
-  final String label;
-  final int baseUnitsPerInputUnit;
-  final int pricedBaseQuantity;
-  final String price;
-  final String containsDisplay;
-}
 
 class ProductFormPage extends ConsumerStatefulWidget {
   const ProductFormPage({
@@ -70,8 +53,6 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
   final _lowStock = TextEditingController();
 
   BaseUnit _baseUnit = BaseUnit.piece;
-
-  final List<_AdditionalOptionItem> _additionalOptions = [];
 
   String? _error;
   var _saving = false;
@@ -110,24 +91,6 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
     _costPrice.text = _formatPaise(product.costPricePaise);
     _sellingPrice.text = _formatPaise(product.defaultSellingPricePaise);
     _baseUnit = product.baseUnit;
-    if (product.sellingOptions.isNotEmpty) {
-      _additionalOptions.clear();
-      for (final opt in product.sellingOptions.skip(1)) {
-        _additionalOptions.add(
-          _AdditionalOptionItem(
-            id: opt.id,
-            label: opt.label,
-            baseUnitsPerInputUnit: opt.baseUnitsPerInputUnit,
-            pricedBaseQuantity: opt.pricedBaseQuantity,
-            price: _formatPaise(opt.pricePaise),
-            containsDisplay: _formatContainsDisplay(
-              opt.baseUnitsPerInputUnit,
-              product.baseUnit,
-            ),
-          ),
-        );
-      }
-    }
   }
 
   @override
@@ -313,241 +276,38 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
     }
   }
 
-  void _openSellingOptionSheet({_AdditionalOptionItem? existing, int? index}) {
-    final nameController = TextEditingController(text: existing?.label ?? '');
-    final priceController = TextEditingController(text: existing?.price ?? '');
-
-    String initialUnit;
-    String initialAmount;
-    if (existing != null) {
-      final base = existing.baseUnitsPerInputUnit;
-      if (_baseUnit == BaseUnit.gram) {
-        if (base >= 1000 && base % 1000 == 0) {
-          initialUnit = 'kg';
-          initialAmount = (base ~/ 1000).toString();
-        } else {
-          initialUnit = 'g';
-          initialAmount = base.toString();
-        }
-      } else if (_baseUnit == BaseUnit.millilitre) {
-        if (base >= 1000 && base % 1000 == 0) {
-          initialUnit = 'litre';
-          initialAmount = (base ~/ 1000).toString();
-        } else {
-          initialUnit = 'ml';
-          initialAmount = base.toString();
-        }
-      } else {
-        initialUnit = 'piece';
-        initialAmount = base.toString();
-      }
-    } else {
-      if (_baseUnit == BaseUnit.gram) {
-        initialUnit = 'kg';
-        initialAmount = '1';
-      } else if (_baseUnit == BaseUnit.millilitre) {
-        initialUnit = 'litre';
-        initialAmount = '1';
-      } else {
-        initialUnit = 'piece';
-        initialAmount = '1';
-      }
-    }
-
-    final amountController = TextEditingController(text: initialAmount);
-    var selectedUnit = initialUnit;
-    final sheetFormKey = GlobalKey<FormState>();
-
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      builder: (ctx) {
-        return StatefulBuilder(
-          builder: (context, setSheetState) {
-            return Padding(
-              padding: EdgeInsets.only(
-                left: 16,
-                right: 16,
-                top: 20,
-                bottom: MediaQuery.of(context).viewInsets.bottom + 20,
-              ),
-              child: SingleChildScrollView(
-                child: Form(
-                  key: sheetFormKey,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Text(
-                        existing == null
-                            ? 'Add pack size or selling option'
-                            : 'Edit selling option',
-                        style: Theme.of(context).textTheme.titleLarge,
-                      ),
-                      const SizedBox(height: 16),
-                      TextFormField(
-                        key: const ValueKey('option-sheet-name'),
-                        controller: nameController,
-                        decoration: const InputDecoration(
-                          labelText:
-                              'Option name (e.g. 25 kg sack, Packet of 10)',
-                          border: OutlineInputBorder(),
-                        ),
-                        validator: (val) => val == null || val.trim().isEmpty
-                            ? 'Option name is required'
-                            : null,
-                      ),
-                      const SizedBox(height: 12),
-                      Row(
-                        children: [
-                          Expanded(
-                            flex: 2,
-                            child: TextFormField(
-                              key: const ValueKey('option-sheet-amount'),
-                              controller: amountController,
-                              keyboardType:
-                                  const TextInputType.numberWithOptions(
-                                    decimal: true,
-                                  ),
-                              decoration: const InputDecoration(
-                                labelText: 'Contains amount',
-                                border: OutlineInputBorder(),
-                              ),
-                              validator: _positiveNumberValidator,
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: DropdownButtonFormField<String>(
-                              key: const ValueKey('option-sheet-unit'),
-                              initialValue: selectedUnit,
-                              decoration: const InputDecoration(
-                                labelText: 'Unit',
-                                border: OutlineInputBorder(),
-                              ),
-                              items: [
-                                if (_baseUnit == BaseUnit.piece)
-                                  const DropdownMenuItem(
-                                    value: 'piece',
-                                    child: Text('piece'),
-                                  ),
-                                if (_baseUnit == BaseUnit.gram) ...[
-                                  const DropdownMenuItem(
-                                    value: 'kg',
-                                    child: Text('kg'),
-                                  ),
-                                  const DropdownMenuItem(
-                                    value: 'g',
-                                    child: Text('g'),
-                                  ),
-                                ],
-                                if (_baseUnit == BaseUnit.millilitre) ...[
-                                  const DropdownMenuItem(
-                                    value: 'litre',
-                                    child: Text('litre'),
-                                  ),
-                                  const DropdownMenuItem(
-                                    value: 'ml',
-                                    child: Text('ml'),
-                                  ),
-                                ],
-                              ],
-                              onChanged: (val) {
-                                if (val != null) {
-                                  setSheetState(() => selectedUnit = val);
-                                }
-                              },
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 12),
-                      TextFormField(
-                        key: const ValueKey('option-sheet-price'),
-                        controller: priceController,
-                        keyboardType: const TextInputType.numberWithOptions(
-                          decimal: true,
-                        ),
-                        decoration: const InputDecoration(
-                          labelText: 'Selling price (₹)',
-                          prefixText: '₹ ',
-                          border: OutlineInputBorder(),
-                        ),
-                        validator: _amountValidator,
-                      ),
-                      const SizedBox(height: 16),
-                      FilledButton(
-                        key: const ValueKey('option-sheet-save'),
-                        onPressed: () {
-                          if (!sheetFormKey.currentState!.validate()) return;
-                          final amt = double.parse(
-                            amountController.text.trim(),
-                          );
-                          final int baseUnits;
-                          if (selectedUnit == 'kg' || selectedUnit == 'litre') {
-                            baseUnits = (amt * 1000).round();
-                          } else {
-                            baseUnits = amt.round();
-                          }
-                          final item = _AdditionalOptionItem(
-                            id: existing?.id,
-                            label: nameController.text.trim(),
-                            baseUnitsPerInputUnit: baseUnits,
-                            pricedBaseQuantity: baseUnits,
-                            price: priceController.text.trim(),
-                            containsDisplay: _formatContainsDisplay(
-                              baseUnits,
-                              _baseUnit,
-                            ),
-                          );
-                          final QuantityUnit packUnit = switch (selectedUnit) {
-                            'kg' => QuantityUnit.kilogram,
-                            'g' => QuantityUnit.gram,
-                            'litre' => QuantityUnit.litre,
-                            'ml' => QuantityUnit.millilitre,
-                            _ => QuantityUnit.item,
-                          };
-                          final packEntry = PackEntry(
-                            id: existing?.id,
-                            name: nameController.text.trim(),
-                            contains: QuantityEntry(
-                              amount: amountController.text.trim(),
-                              unit: packUnit,
-                            ),
-                            price: priceController.text.trim(),
-                            barcode: null,
-                            isActive: true,
-                          );
-                          setState(() {
-                            if (index != null &&
-                                index < _additionalOptions.length) {
-                              _additionalOptions[index] = item;
-                            } else {
-                              _additionalOptions.add(item);
-                            }
-                            final activePacks =
-                                List<PackEntry>.from(_formState.activePacks);
-                            if (index != null && index < activePacks.length) {
-                              activePacks[index] = packEntry;
-                            } else {
-                              activePacks.add(packEntry);
-                            }
-                            _formState =
-                                _formState.copyWith(activePacks: activePacks);
-                          });
-                          Navigator.pop(context);
-                        },
-                        child: const Text('Save option'),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            );
-          },
-        );
-      },
+  Future<String?> _scanPackBarcode() async {
+    return Navigator.of(context).push<String>(
+      MaterialPageRoute(
+        builder: (_) => const BarcodeCapturePage(title: 'Scan pack barcode'),
+      ),
     );
+  }
+
+  Future<void> _openSellingOptionSheet({int? index}) async {
+    final existing = (index != null && index < _formState.activePacks.length)
+        ? _formState.activePacks[index]
+        : null;
+
+    final result = await showFixedPackSheet(
+      context: context,
+      baseUnit: _formState.baseUnit,
+      activePacks: _formState.activePacks,
+      existing: existing,
+      scanBarcode: _scanPackBarcode,
+    );
+
+    if (result != null && mounted) {
+      final activePacks = List<PackEntry>.from(_formState.activePacks);
+      if (index != null && index < activePacks.length) {
+        activePacks[index] = result;
+      } else {
+        activePacks.add(result);
+      }
+      setState(() {
+        _formState = _formState.copyWith(activePacks: activePacks);
+      });
+    }
   }
 
   @override
@@ -619,7 +379,6 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
                           _category.text = s.category;
                           if (_baseUnit != s.baseUnit) {
                             _baseUnit = s.baseUnit;
-                            _additionalOptions.clear();
                           }
                         });
                       },
@@ -649,9 +408,6 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
                         List<PackEntry>.from(_formState.activePacks)
                           ..removeAt(index);
                     _formState = _formState.copyWith(activePacks: packs);
-                    if (index < _additionalOptions.length) {
-                      _additionalOptions.removeAt(index);
-                    }
                   });
                 },
               ),
@@ -660,44 +416,9 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
   }
 }
 
-String? _amountValidator(String? value) {
-  if (value == null || !RegExp(r'^\d+(?:\.\d{1,2})?$').hasMatch(value.trim())) {
-    return 'Enter a non-negative amount';
-  }
-  return null;
-}
-
-String? _positiveNumberValidator(String? value) {
-  if (value == null || value.trim().isEmpty) {
-    return 'Enter a positive number';
-  }
-  final parsed = double.tryParse(value.trim());
-  if (parsed == null || parsed <= 0) {
-    return 'Enter a positive number';
-  }
-  return null;
-}
-
 String _formatPaise(int paise) {
   if (paise % 100 == 0) {
     return (paise ~/ 100).toString();
   }
   return (paise / 100).toStringAsFixed(2);
-}
-
-String _formatContainsDisplay(int baseUnits, BaseUnit unit) {
-  switch (unit) {
-    case BaseUnit.piece:
-      return 'Contains $baseUnits ${baseUnits == 1 ? 'piece' : 'pieces'}';
-    case BaseUnit.gram:
-      if (baseUnits >= 1000 && baseUnits % 1000 == 0) {
-        return 'Contains ${baseUnits ~/ 1000} kg';
-      }
-      return 'Contains $baseUnits g';
-    case BaseUnit.millilitre:
-      if (baseUnits >= 1000 && baseUnits % 1000 == 0) {
-        return 'Contains ${baseUnits ~/ 1000} litre';
-      }
-      return 'Contains $baseUnits ml';
-  }
 }

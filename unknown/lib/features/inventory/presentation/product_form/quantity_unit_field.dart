@@ -20,6 +20,8 @@ class QuantityUnitField extends StatefulWidget {
     this.semanticLabel,
     this.errorText,
     this.enabled = true,
+    this.textFieldKey,
+    this.dropdownKey,
   });
 
   final BaseUnit baseUnit;
@@ -29,6 +31,8 @@ class QuantityUnitField extends StatefulWidget {
   final String? semanticLabel;
   final String? errorText;
   final bool enabled;
+  final Key? textFieldKey;
+  final Key? dropdownKey;
 
   @override
   State<QuantityUnitField> createState() => _QuantityUnitFieldState();
@@ -69,6 +73,7 @@ class _QuantityUnitFieldState extends State<QuantityUnitField> {
       child: ButtonTheme(
         alignedDropdown: true,
         child: DropdownButton<QuantityUnit>(
+          key: widget.dropdownKey,
           value: currentUnit,
           isDense: false,
           elevation: 2,
@@ -103,6 +108,7 @@ class _QuantityUnitFieldState extends State<QuantityUnitField> {
     return Semantics(
       label: widget.semanticLabel ?? widget.labelText,
       child: TextField(
+        key: widget.textFieldKey,
         controller: _controller,
         enabled: widget.enabled,
         keyboardType: const TextInputType.numberWithOptions(decimal: true),
