@@ -92,6 +92,13 @@ final class ScanResolutionDiscarded extends ScanResolution {
   const ScanResolutionDiscarded();
 }
 
+final class ScanConfirmation {
+  const ScanConfirmation({required this.headline, this.subline});
+
+  final String headline;
+  final String? subline;
+}
+
 final class BillingWorkspaceState {
   const BillingWorkspaceState({
     this.drafts = const [],
@@ -107,6 +114,7 @@ final class BillingWorkspaceState {
     this.generation = 0,
     this.lastAddedLineId,
     this.lastAddedProductName,
+    this.scanConfirmation,
     this.isCameraAvailable = true,
     this.isCameraCollapsed = false,
     this.errorMessage,
@@ -126,6 +134,7 @@ final class BillingWorkspaceState {
   final int generation;
   final String? lastAddedLineId;
   final String? lastAddedProductName;
+  final ScanConfirmation? scanConfirmation;
   final bool isCameraAvailable;
   final bool isCameraCollapsed;
   final String? errorMessage;
@@ -159,6 +168,7 @@ final class BillingWorkspaceState {
     int? generation,
     String? Function()? lastAddedLineId,
     String? Function()? lastAddedProductName,
+    ScanConfirmation? Function()? scanConfirmation,
     bool? isCameraAvailable,
     bool? isCameraCollapsed,
     String? Function()? errorMessage,
@@ -184,6 +194,9 @@ final class BillingWorkspaceState {
       lastAddedProductName: lastAddedProductName != null
           ? lastAddedProductName()
           : this.lastAddedProductName,
+      scanConfirmation: scanConfirmation != null
+          ? scanConfirmation()
+          : this.scanConfirmation,
       isCameraAvailable: isCameraAvailable ?? this.isCameraAvailable,
       isCameraCollapsed: isCameraCollapsed ?? this.isCameraCollapsed,
       errorMessage: errorMessage != null ? errorMessage() : this.errorMessage,

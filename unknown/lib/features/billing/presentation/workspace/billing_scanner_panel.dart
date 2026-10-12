@@ -12,6 +12,7 @@ class BillingScannerPanel extends StatelessWidget {
     required this.status,
     required this.isCollapsed,
     required this.isPaused,
+    this.confirmation,
     required this.scannerBuilder,
     required this.onScan,
     required this.onToggleCollapse,
@@ -23,6 +24,7 @@ class BillingScannerPanel extends StatelessWidget {
   final ScannerStatus status;
   final bool isCollapsed;
   final bool isPaused;
+  final ScanConfirmation? confirmation;
   final Widget Function(ValueChanged<String> onDetected) scannerBuilder;
   final ValueChanged<String> onScan;
   final VoidCallback onToggleCollapse;
@@ -111,24 +113,28 @@ class BillingScannerPanel extends StatelessWidget {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 4,
-                  ),
-                  decoration: BoxDecoration(
-                    color: Colors.black.withValues(alpha: 0.6),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Text(
-                    'Bill #${activeBill.number}',
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 12,
-                      fontWeight: FontWeight.bold,
+                Flexible(
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.black.withValues(alpha: 0.6),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Text(
+                      'Bill #${activeBill.number}',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold,
+                      ),
+                      overflow: TextOverflow.ellipsis,
                     ),
                   ),
                 ),
+                const SizedBox(width: 8),
                 FilledButton.tonalIcon(
                   key: reviewBillButtonKey,
                   style: FilledButton.styleFrom(
@@ -164,6 +170,65 @@ class BillingScannerPanel extends StatelessWidget {
   }
 
   Widget _buildStatusBanner(BuildContext context) {
+    if (confirmation != null &&
+        (status == ScannerStatus.ready || status == ScannerStatus.added)) {
+      final subline = confirmation!.subline;
+      return Align(
+        alignment: Alignment.center,
+        child: Semantics(
+          liveRegion: true,
+          label:
+              '${confirmation!.headline}${subline != null ? '. $subline' : ''}',
+          child: Container(
+            key: scannerStatusBadgeKey,
+            constraints: BoxConstraints(
+              maxWidth: MediaQuery.sizeOf(context).width - 32,
+            ),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            decoration: BoxDecoration(
+              color: Colors.green.shade800.withValues(alpha: 0.9),
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(
+                      Icons.check_circle,
+                      color: Colors.white,
+                      size: 16,
+                    ),
+                    const SizedBox(width: 8),
+                    Flexible(
+                      child: Text(
+                        confirmation!.headline,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                        ),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
+                ),
+                if (subline != null) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    subline,
+                    style: const TextStyle(color: Colors.white70, fontSize: 11),
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
     Color bg;
     Widget icon;
     String label;

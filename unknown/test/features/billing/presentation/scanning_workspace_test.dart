@@ -19,6 +19,8 @@ import 'package:unknown/features/inventory/domain/barcode_resolution.dart';
 import 'package:unknown/features/inventory/domain/product.dart';
 import 'package:unknown/features/inventory/presentation/product_form_page.dart';
 
+import '../../../support/compact_device.dart';
+
 void main() {
   late _MockBillingRepo billingRepo;
   late _MockProductRepo productRepo;
@@ -389,6 +391,312 @@ void main() {
 
       expect(find.byType(UnknownBarcodeSheet), findsOneWidget);
       expect(billingRepo.addedLines, isEmpty);
+    },
+  );
+
+  testWidgets(
+    'suggestion sheet displays copy, provenance, source, confidence, date without price or stock claims',
+    (tester) async {
+      final bill = _makeBill(id: 'b-1', number: 1);
+      productRepo.barcodeResolutions['777888'] = CatalogSuggestionResolution(
+        CatalogSuggestion(
+          catalogEntryId: 'cat-1',
+          code: '777888',
+          suggestedName: 'Parle-G Biscuit',
+          brand: 'Parle Products',
+          source: 'gs1',
+          confidence: CatalogConfidence.high,
+          lastVerifiedAt: DateTime.utc(2026, 10, 1),
+        ),
+      );
+      currentScanCode = '777888';
+
+      await tester.pumpWidget(buildTestApp(drafts: [bill]));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const ValueKey('emit-scan')));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(UnknownBarcodeSheet), findsOneWidget);
+      expect(find.text('Not in this shop yet'), findsOneWidget);
+      expect(find.text('Parle-G Biscuit'), findsOneWidget);
+      expect(find.textContaining('Parle Products'), findsOneWidget);
+      expect(find.textContaining('gs1'), findsOneWidget);
+      expect(find.textContaining('High'), findsOneWidget);
+      expect(find.textContaining('2026-10-01'), findsOneWidget);
+      expect(find.textContaining('Catalogue Suggestion'), findsOneWidget);
+
+      // Never display price, stock or pack claims
+      expect(
+        find.descendant(
+          of: find.byType(UnknownBarcodeSheet),
+          matching: find.textContaining('₹'),
+        ),
+        findsNothing,
+      );
+      expect(
+        find.descendant(
+          of: find.byType(UnknownBarcodeSheet),
+          matching: find.textContaining('stock'),
+        ),
+        findsNothing,
+      );
+    },
+  );
+
+  testWidgets(
+    'suggestion with catalog.write shows Add button and opens ProductFormPage with prefilled barcode and suggestion',
+    (tester) async {
+      final bill = _makeBill(id: 'b-1', number: 1);
+      final suggestion = const CatalogSuggestion(
+        catalogEntryId: 'cat-1',
+        code: '777888',
+        suggestedName: 'Parle-G Biscuit',
+        brand: 'Parle Products',
+        source: 'gs1',
+        confidence: CatalogConfidence.high,
+      );
+      productRepo.barcodeResolutions['777888'] = CatalogSuggestionResolution(
+        suggestion,
+      );
+      currentScanCode = '777888';
+
+      await tester.pumpWidget(
+        buildTestApp(
+          drafts: [bill],
+          permissions: [
+            'billing.read',
+            'billing.create',
+            'billing.update',
+            'catalog.write',
+          ],
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const ValueKey('emit-scan')));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(unknownBarcodeCreateKey), findsOneWidget);
+      expect(find.text('Add "Parle-G Biscuit"'), findsOneWidget);
+
+      await tester.tap(find.byKey(unknownBarcodeCreateKey));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(ProductFormPage), findsOneWidget);
+      final formPage = tester.widget<ProductFormPage>(
+        find.byType(ProductFormPage),
+      );
+      expect(formPage.initialBarcode, '777888');
+      expect(formPage.suggestion?.suggestedName, 'Parle-G Biscuit');
+
+      // Pop without saving
+      Navigator.of(tester.element(find.byType(ProductFormPage))).pop();
+      await tester.pumpAndSettle();
+
+      // No mutation occurred
+      expect(billingRepo.addedLines, isEmpty);
+    },
+  );
+
+  testWidgets(
+    'confirmed pack scan feedback shows option label, line total, and uses stock note with semantics',
+    (tester) async {
+      final bill = _makeBill(id: 'b-1', number: 1);
+      final packProduct = Product(
+        id: 'p-tea',
+        name: 'Assam Tea',
+        costPricePaise: 3000,
+        defaultSellingPricePaise: 4500,
+        stockBaseQuantity: 20000,
+        baseUnit: BaseUnit.gram,
+        sellingOptions: const [
+          SellingOption(
+            id: 'opt-tea-500g',
+            productId: 'p-tea',
+            label: '500g pouch',
+            barcode: '555666',
+            baseUnitsPerInputUnit: 500,
+            pricePaise: 4500,
+            pricedBaseQuantity: 500,
+            sortOrder: 0,
+            kind: SellingOptionKind.fixed,
+            isActive: true,
+          ),
+        ],
+        createdAt: DateTime.utc(2026, 10, 1),
+        updatedAt: DateTime.utc(2026, 10, 1),
+      );
+      productRepo.products = [packProduct];
+      currentScanCode = '555666';
+
+      await tester.pumpWidget(buildTestApp(drafts: [bill]));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const ValueKey('emit-scan')));
+      await tester.pumpAndSettle();
+
+      // Feedback shows in the panel
+      expect(find.text('500g pouch added · ₹45'), findsOneWidget);
+      expect(find.text('Uses 500 g from stock'), findsOneWidget);
+      expect(find.byIcon(Icons.check_circle), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'single-item scan feedback shows option label and line total without stock note',
+    (tester) async {
+      final bill = _makeBill(id: 'b-1', number: 1);
+      final pieceProduct = Product(
+        id: 'p-soap',
+        name: 'Lifebuoy Soap',
+        barcode: '111333',
+        costPricePaise: 800,
+        defaultSellingPricePaise: 1000,
+        stockBaseQuantity: 50,
+        baseUnit: BaseUnit.piece,
+        sellingOptions: const [
+          SellingOption(
+            id: 'opt-piece',
+            productId: 'p-soap',
+            label: 'piece',
+            baseUnitsPerInputUnit: 1,
+            pricePaise: 1000,
+            pricedBaseQuantity: 1,
+            sortOrder: 0,
+            kind: SellingOptionKind.fixed,
+            isActive: true,
+          ),
+        ],
+        createdAt: DateTime.utc(2026, 10, 1),
+        updatedAt: DateTime.utc(2026, 10, 1),
+      );
+      productRepo.products = [pieceProduct];
+      currentScanCode = '111333';
+
+      await tester.pumpWidget(buildTestApp(drafts: [bill]));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const ValueKey('emit-scan')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('piece added · ₹10'), findsOneWidget);
+      expect(find.textContaining('from stock'), findsNothing);
+    },
+  );
+
+  testWidgets('confirmed scan feedback is cleared when switching active bill', (
+    tester,
+  ) async {
+    final b1 = _makeBill(id: 'b-1', number: 1);
+    final b2 = _makeBill(id: 'b-2', number: 2);
+    final pieceProduct = Product(
+      id: 'p-soap',
+      name: 'Lifebuoy Soap',
+      barcode: '111333',
+      costPricePaise: 800,
+      defaultSellingPricePaise: 1000,
+      stockBaseQuantity: 50,
+      baseUnit: BaseUnit.piece,
+      sellingOptions: const [
+        SellingOption(
+          id: 'opt-piece',
+          productId: 'p-soap',
+          label: 'piece',
+          baseUnitsPerInputUnit: 1,
+          pricePaise: 1000,
+          pricedBaseQuantity: 1,
+          sortOrder: 0,
+          kind: SellingOptionKind.fixed,
+          isActive: true,
+        ),
+      ],
+      createdAt: DateTime.utc(2026, 10, 1),
+      updatedAt: DateTime.utc(2026, 10, 1),
+    );
+    productRepo.products = [pieceProduct];
+    currentScanCode = '111333';
+
+    await tester.pumpWidget(buildTestApp(drafts: [b1, b2]));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('emit-scan')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('piece added · ₹10'), findsOneWidget);
+
+    // Switch to Bill #2 in RecentBillBar
+    await tester.tap(find.text('Bill #2'));
+    await tester.pumpAndSettle();
+
+    // Feedback is cleared
+    expect(find.text('piece added · ₹10'), findsNothing);
+  });
+
+  testWidgets(
+    'compact device at 200% text scale does not overflow suggestion sheet or confirmation banner',
+    (tester) async {
+      final suggestion = const CatalogSuggestion(
+        catalogEntryId: 'cat-1',
+        code: '777888',
+        suggestedName: 'Parle-G Biscuit 250g Family Pack',
+        brand: 'Parle Products',
+        source: 'gs1',
+        confidence: CatalogConfidence.high,
+      );
+
+      // 1. Suggestion sheet under compact 200% text scale and 300 keyboard inset
+      await pumpCompactDevice(
+        tester,
+        MaterialApp(
+          home: Scaffold(
+            body: UnknownBarcodeSheet(
+              barcode: '777888',
+              hasCatalogWrite: true,
+              suggestion: suggestion,
+              onCreateProduct: () {},
+              onAssignBarcode: () {},
+              onSearchItem: () {},
+              onScanAgain: () {},
+            ),
+          ),
+        ),
+        textScale: 2.0,
+        keyboardInset: 300.0,
+      );
+
+      expect(find.byType(UnknownBarcodeSheet), findsOneWidget);
+      expect(find.text('Not in this shop yet'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      // 2. Scanner confirmation region in BillingScannerPanel under compact 200% text scale
+      final bill = _makeBill(id: 'b-1', number: 1);
+      await pumpCompactDevice(
+        tester,
+        MaterialApp(
+          home: Scaffold(
+            body: BillingScannerPanel(
+              activeBill: bill,
+              status: ScannerStatus.ready,
+              isCollapsed: false,
+              isPaused: false,
+              confirmation: const ScanConfirmation(
+                headline: '500g pouch added · ₹45',
+                subline: 'Uses 500 g from stock',
+              ),
+              scannerBuilder: (_) => const SizedBox.expand(),
+              onScan: (_) {},
+              onToggleCollapse: () {},
+            ),
+          ),
+        ),
+        textScale: 2.0,
+      );
+
+      expect(find.byType(BillingScannerPanel), findsOneWidget);
+      expect(find.text('500g pouch added · ₹45'), findsOneWidget);
+      expect(find.text('Uses 500 g from stock'), findsOneWidget);
+      expect(tester.takeException(), isNull);
     },
   );
 }

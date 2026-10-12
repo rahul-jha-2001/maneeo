@@ -22,6 +22,7 @@ import 'package:unknown/features/billing/presentation/workspace/billing_scanner_
 import 'package:unknown/features/billing/presentation/workspace/product_search_sheet.dart';
 import 'package:unknown/features/billing/presentation/workspace/recent_bill_bar.dart';
 import 'package:unknown/features/billing/presentation/workspace/unknown_barcode_sheet.dart';
+import 'package:unknown/features/inventory/domain/barcode_resolution.dart';
 import 'package:unknown/features/inventory/domain/product.dart';
 import 'package:unknown/features/inventory/presentation/product_form_page.dart';
 import 'package:unknown/features/scanner/presentation/barcode_scanner_view.dart';
@@ -173,6 +174,7 @@ class _BillingPageState extends ConsumerState<BillingPage>
                     _searching ||
                     _promptingQuantity ||
                     state.isScannerPaused,
+                confirmation: state.scanConfirmation,
                 scannerBuilder: ref.watch(billingScannerBuilderProvider),
                 onScan: (barcode) =>
                     canUpdate ? _handleScan(active, barcode) : null,
@@ -336,7 +338,11 @@ class _BillingPageState extends ConsumerState<BillingPage>
       _showUnknownBarcodeSheet(barcode, bill);
     } else if (resolution is ScanResolutionSuggestion) {
       _showMessage('Catalog suggestion');
-      _showUnknownBarcodeSheet(barcode, bill);
+      _showUnknownBarcodeSheet(
+        barcode,
+        bill,
+        suggestion: resolution.suggestion,
+      );
     } else if (resolution is ScanResolutionNeedsQuantity) {
       setState(() => _promptingQuantity = true);
       controller.pauseScanner(ScannerPauseReason.sheetOpen);
@@ -370,7 +376,11 @@ class _BillingPageState extends ConsumerState<BillingPage>
     }
   }
 
-  void _showUnknownBarcodeSheet(String barcode, Bill bill) {
+  void _showUnknownBarcodeSheet(
+    String barcode,
+    Bill bill, {
+    CatalogSuggestion? suggestion,
+  }) {
     final controller = ref.read(billingWorkspaceControllerProvider.notifier);
     controller.pauseScanner(ScannerPauseReason.sheetOpen);
 
@@ -387,12 +397,16 @@ class _BillingPageState extends ConsumerState<BillingPage>
         UnknownBarcodeSheet(
           barcode: barcode,
           hasCatalogWrite: canWriteCatalog,
+          suggestion: suggestion,
           onCreateProduct: () async {
             final created = await Navigator.of(context).push<Product>(
               MaterialPageRoute(
                 builder: (routeContext) => _trackTransientRoute(
                   routeContext,
-                  ProductFormPage(initialBarcode: barcode),
+                  ProductFormPage(
+                    initialBarcode: barcode,
+                    suggestion: suggestion,
+                  ),
                 ),
               ),
             );

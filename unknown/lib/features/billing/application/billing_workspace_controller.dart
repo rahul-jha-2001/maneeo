@@ -2,12 +2,16 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:unknown/core/errors/app_exception.dart';
+import 'package:unknown/core/models/money.dart';
+import 'package:unknown/core/models/quantity.dart';
 import 'package:unknown/core/providers/repository_providers.dart';
 import 'package:unknown/features/billing/application/billing_workspace_state.dart';
 import 'package:unknown/features/billing/data/billing_repository.dart';
 import 'package:unknown/features/billing/domain/bill.dart';
 import 'package:unknown/features/billing/domain/checkout.dart';
+import 'package:unknown/features/billing/domain/quantity_preview.dart';
 import 'package:unknown/features/billing/domain/sale_decision.dart';
+import 'package:unknown/features/inventory/application/quantity_entry.dart';
 import 'package:unknown/features/inventory/data/product_repository.dart';
 import 'package:unknown/features/inventory/domain/barcode_resolution.dart';
 import 'package:unknown/features/inventory/domain/product.dart';
@@ -161,6 +165,7 @@ class BillingWorkspaceController extends Notifier<BillingWorkspaceState> {
           : ScannerStatus.ready,
       lastAddedLineId: () => null,
       lastAddedProductName: () => null,
+      scanConfirmation: () => null,
     );
   }
 
@@ -225,6 +230,7 @@ class BillingWorkspaceController extends Notifier<BillingWorkspaceState> {
     state = state.copyWith(
       scannerStatus: ScannerStatus.lookingUp,
       currentSession: () => session,
+      scanConfirmation: () => null,
     );
 
     final BarcodeResolution resolution;
@@ -297,6 +303,25 @@ class BillingWorkspaceController extends Notifier<BillingWorkspaceState> {
                 return const ScanResolutionDiscarded();
               }
 
+              final preview = previewLine(
+                option: option,
+                baseQuantity: baseQuantity,
+                stockBaseQuantity: product.stockBaseQuantity,
+              );
+              final totalStr = Money.fromPaise(preview.totalPaise).format();
+              final cleanTotal = totalStr.endsWith('.00')
+                  ? totalStr.substring(0, totalStr.length - 3)
+                  : totalStr;
+              final headline = '${option.label} added · $cleanTotal';
+              final subline =
+                  (product.baseUnit == BaseUnit.piece && baseQuantity == 1)
+                  ? null
+                  : 'Uses ${formatBaseQuantity(product.baseUnit, baseQuantity)} from stock';
+              final confirmation = ScanConfirmation(
+                headline: headline,
+                subline: subline,
+              );
+
               final productName = product.name;
               state = state.copyWith(
                 scannerStatus: state.isScannerPaused
@@ -305,6 +330,7 @@ class BillingWorkspaceController extends Notifier<BillingWorkspaceState> {
                 currentSession: () => null,
                 lastAddedLineId: () => updatedBill.lines.lastOrNull?.id,
                 lastAddedProductName: () => productName,
+                scanConfirmation: () => confirmation,
               );
               return ScanResolutionSuccess(
                 product: product,
@@ -411,6 +437,24 @@ class BillingWorkspaceController extends Notifier<BillingWorkspaceState> {
       _mutationKeys.remove(payloadKey);
 
       _updateDraftInList(updatedBill);
+      final preview = previewLine(
+        option: sellingOption,
+        baseQuantity: baseQuantity,
+        stockBaseQuantity: product.stockBaseQuantity,
+      );
+      final totalStr = Money.fromPaise(preview.totalPaise).format();
+      final cleanTotal = totalStr.endsWith('.00')
+          ? totalStr.substring(0, totalStr.length - 3)
+          : totalStr;
+      final headline = '${sellingOption.label} added · $cleanTotal';
+      final subline = (product.baseUnit == BaseUnit.piece && baseQuantity == 1)
+          ? null
+          : 'Uses ${formatBaseQuantity(product.baseUnit, baseQuantity)} from stock';
+      final confirmation = ScanConfirmation(
+        headline: headline,
+        subline: subline,
+      );
+
       state = state.copyWith(
         mutationInFlight: false,
         scannerStatus: state.isScannerPaused
@@ -419,6 +463,7 @@ class BillingWorkspaceController extends Notifier<BillingWorkspaceState> {
         currentSession: () => null,
         lastAddedLineId: () => updatedBill.lines.lastOrNull?.id,
         lastAddedProductName: () => product.name,
+        scanConfirmation: () => confirmation,
       );
     } on VersionConflictException {
       if (!_isCurrentStoreOperation(operation)) return;

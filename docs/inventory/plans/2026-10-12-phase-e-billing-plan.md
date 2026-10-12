@@ -297,12 +297,12 @@ Behavior:
 - Confirmed pack feedback shows `<option label> added · <line total>` and `Uses <base quantity> from stock`. Single-item feedback may omit the stock note.
 - Feedback uses text, icon and semantics, not color alone. It is cleared when the active bill changes.
 
-- [ ] **Step 1: Write failing widget tests** for suggestion copy/provenance, catalogue-write gating, prefilled creation, no mutation before save, normal sale decision after save, confirmed pack feedback and clearing on bill switch.
-- [ ] **Step 2:** Add 200% text coverage for the suggestion sheet and confirmation region.
-- [ ] **Step 3:** Run scanning and permission tests. Expected: fail.
-- [ ] **Step 4:** Implement the sheet, page wiring and feedback display.
-- [ ] **Step 5:** Run all billing tests, analysis and formatting.
-- [ ] **Step 6:** Commit `feat(billing): present catalogue suggestions and pack scan feedback`.
+- [x] **Step 1: Write failing widget tests** for suggestion copy/provenance, catalogue-write gating, prefilled creation, no mutation before save, normal sale decision after save, confirmed pack feedback and clearing on bill switch.
+- [x] **Step 2:** Add 200% text coverage for the suggestion sheet and confirmation region.
+- [x] **Step 3:** Run scanning and permission tests. Expected: fail.
+- [x] **Step 4:** Implement the sheet, page wiring and feedback display.
+- [x] **Step 5:** Run all billing tests, analysis and formatting.
+- [x] **Step 6:** Commit `feat(billing): present catalogue suggestions and pack scan feedback`.
 
 **Acceptance:** A suggestion cannot become a bill line until an authorized user creates a store product and explicitly completes its sale flow.
 
