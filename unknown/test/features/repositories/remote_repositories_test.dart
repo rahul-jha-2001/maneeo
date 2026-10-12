@@ -123,10 +123,13 @@ void main() {
                     {
                       'id': 'opt-1',
                       'label': '1 kg',
+                      'baseUnitsPerInputUnit': 1000,
                       'base_units_per_input_unit': 1000,
                       'price_paise': 7000,
                       'priced_base_quantity': 1000,
                       'sort_order': 0,
+                      'kind': 'measured',
+                      'is_active': true,
                       'version': 1,
                     },
                   ],

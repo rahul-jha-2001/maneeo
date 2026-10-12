@@ -97,11 +97,13 @@ class RemoteProductRepository implements ProductRepository {
       'barcode': draft.barcode?.trim().isEmpty == true
           ? null
           : draft.barcode?.trim(),
+      'catalog_entry_id': draft.catalogEntryId,
       'image_key': null, // Photo upload deferred per spec section 3.4
       'category': draft.category?.trim().isEmpty == true
           ? null
           : draft.category?.trim(),
       'cost_price_paise': draft.costPricePaise,
+      'cost_basis_base_quantity': draft.costBasisBaseQuantity,
       'default_selling_price_paise': draft.defaultSellingPricePaise,
       'base_unit': draft.baseUnit.name,
       'opening_stock_base_quantity': draft.openingStockBaseQuantity,
@@ -116,6 +118,10 @@ class RemoteProductRepository implements ProductRepository {
               'price_paise': entry.value.pricePaise,
               'priced_base_quantity': entry.value.pricedBaseQuantity,
               'sort_order': entry.key,
+              'kind': entry.value.kind.name,
+              'barcode': entry.value.barcode?.trim().isEmpty == true
+                  ? null
+                  : entry.value.barcode?.trim(),
             },
           )
           .toList(),
@@ -145,10 +151,11 @@ class RemoteProductRepository implements ProductRepository {
           ? null
           : product.category?.trim(),
       'cost_price_paise': product.costPricePaise,
+      'cost_basis_base_quantity': product.costBasisBaseQuantity,
       'default_selling_price_paise': product.defaultSellingPricePaise,
       'base_unit': product.baseUnit.name,
       'low_stock_threshold': product.lowStockThresholdBaseQuantity,
-      'selling_options': product.sellingOptions
+      'selling_options': product.activeSellingOptions
           .map(
             (option) => {
               'id': _isValidUuid(option.id) ? option.id : null,
@@ -157,6 +164,10 @@ class RemoteProductRepository implements ProductRepository {
               'price_paise': option.pricePaise,
               'priced_base_quantity': option.pricedBaseQuantity,
               'sort_order': option.sortOrder,
+              'kind': option.kind.name,
+              'barcode': option.barcode?.trim().isEmpty == true
+                  ? null
+                  : option.barcode?.trim(),
             },
           )
           .toList(),
@@ -235,10 +246,12 @@ class RemoteProductRepository implements ProductRepository {
 
   Product _mapProductFromJson(Map<String, dynamic> json) {
     final baseUnitStr = json['base_unit'] as String;
-    final baseUnit = BaseUnit.values.firstWhere(
-      (u) => u.name == baseUnitStr,
-      orElse: () => BaseUnit.piece,
-    );
+    final baseUnit = switch (baseUnitStr) {
+      'piece' => BaseUnit.piece,
+      'gram' => BaseUnit.gram,
+      'millilitre' => BaseUnit.millilitre,
+      _ => throw FormatException('Unknown base unit: $baseUnitStr'),
+    };
 
     final rawOptions = json['selling_options'] as List<dynamic>? ?? [];
     final options = rawOptions
@@ -246,6 +259,19 @@ class RemoteProductRepository implements ProductRepository {
           (optJson) => _mapSellingOptionFromJson(
             optJson as Map<String, dynamic>,
             json['id'] as String,
+            expectedActive: true,
+          ),
+        )
+        .toList();
+
+    final rawRetiredOptions =
+        json['retired_selling_options'] as List<dynamic>? ?? [];
+    final retiredOptions = rawRetiredOptions
+        .map(
+          (optJson) => _mapSellingOptionFromJson(
+            optJson as Map<String, dynamic>,
+            json['id'] as String,
+            expectedActive: false,
           ),
         )
         .toList();
@@ -257,21 +283,28 @@ class RemoteProductRepository implements ProductRepository {
       imagePath: null,
       category: json['category'] as String?,
       costPricePaise: json['cost_price_paise'] as int,
+      costBasisBaseQuantity: json['cost_basis_base_quantity'] as int?,
       defaultSellingPricePaise: json['default_selling_price_paise'] as int,
       baseUnit: baseUnit,
       stockBaseQuantity: json['stock_base_quantity'] as int,
       lowStockThresholdBaseQuantity: json['low_stock_threshold'] as int?,
       sellingOptions: options,
-      createdAt: DateTime.parse(json['created_at'] as String),
-      updatedAt: DateTime.parse(json['updated_at'] as String),
+      retiredSellingOptions: retiredOptions,
+      createdAt: DateTime.parse(json['created_at'] as String).toUtc(),
+      updatedAt: DateTime.parse(json['updated_at'] as String).toUtc(),
       version: json['version'] as int? ?? 1,
     );
   }
 
   SellingOption _mapSellingOptionFromJson(
     Map<String, dynamic> json,
-    String productId,
-  ) {
+    String productId, {
+    required bool expectedActive,
+  }) {
+    final active = json['is_active'];
+    if (active is! bool || active != expectedActive) {
+      throw FormatException('Unexpected selling option lifecycle: $active');
+    }
     return SellingOption(
       id: json['id'] as String,
       productId: productId,
@@ -279,11 +312,9 @@ class RemoteProductRepository implements ProductRepository {
       baseUnitsPerInputUnit: json['base_units_per_input_unit'] as int,
       pricePaise: json['price_paise'] as int,
       pricedBaseQuantity: json['priced_base_quantity'] as int,
-      sortOrder: json['sort_order'] as int? ?? 0,
-      kind: json['kind'] != null
-          ? SellingOptionKind.fromWire(json['kind'] as String)
-          : SellingOptionKind.fixed,
-      isActive: json['is_active'] as bool? ?? true,
+      sortOrder: json['sort_order'] as int,
+      kind: SellingOptionKind.fromWire(json['kind'] as String),
+      isActive: active,
       barcode: json['barcode'] as String?,
       version: json['version'] as int? ?? 1,
     );
