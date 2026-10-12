@@ -2,7 +2,7 @@ import logging
 import uuid
 from typing import Any, cast
 
-from sqlalchemy import case, select
+from sqlalchemy import Select, case, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
@@ -40,6 +40,83 @@ class BarcodeAssignmentService:
         return stripped
 
     @staticmethod
+    def _build_duplicate_conflict(
+        product_id: uuid.UUID | str | None,
+        selling_option_id: uuid.UUID | str | None = None,
+    ) -> ConflictException:
+        return ConflictException(
+            code="duplicate_barcode",
+            message="Barcode is already in use in this store",
+            details={
+                "product_id": str(product_id) if product_id is not None else None,
+                "selling_option_id": (
+                    str(selling_option_id) if selling_option_id is not None else None
+                ),
+            },
+        )
+
+    @staticmethod
+    async def _check_and_raise_conflict_if_exists(
+        db: AsyncSession,
+        store_id: uuid.UUID,
+        norm_code: str,
+    ) -> None:
+        existing = await db.execute(
+            select(
+                StoreBarcodeAssignment.product_id,
+                StoreBarcodeAssignment.selling_option_id,
+            ).where(
+                StoreBarcodeAssignment.store_id == store_id,
+                StoreBarcodeAssignment.code == norm_code,
+                StoreBarcodeAssignment.is_active.is_(True),
+            )
+        )
+        row = existing.first()
+        if row is not None:
+            raise BarcodeAssignmentService._build_duplicate_conflict(
+                product_id=row.product_id,
+                selling_option_id=row.selling_option_id,
+            )
+
+    @staticmethod
+    async def _raise_conflict_for_winner(
+        db: AsyncSession,
+        store_id: uuid.UUID,
+        norm_code: str,
+    ) -> None:
+        existing = await db.execute(
+            select(
+                StoreBarcodeAssignment.product_id,
+                StoreBarcodeAssignment.selling_option_id,
+            ).where(
+                StoreBarcodeAssignment.store_id == store_id,
+                StoreBarcodeAssignment.code == norm_code,
+                StoreBarcodeAssignment.is_active.is_(True),
+            )
+        )
+        row = existing.first()
+        if row is not None:
+            raise BarcodeAssignmentService._build_duplicate_conflict(
+                product_id=row.product_id,
+                selling_option_id=row.selling_option_id,
+            )
+        existing_prod_id = await db.scalar(
+            select(Product.id).where(
+                Product.store_id == store_id,
+                Product.barcode == norm_code,
+            )
+        )
+        if existing_prod_id is not None:
+            raise BarcodeAssignmentService._build_duplicate_conflict(
+                product_id=existing_prod_id,
+                selling_option_id=None,
+            )
+        raise BarcodeAssignmentService._build_duplicate_conflict(
+            product_id=None,
+            selling_option_id=None,
+        )
+
+    @staticmethod
     async def set_product_code(
         db: AsyncSession,
         tenant: TenantContext,
@@ -73,23 +150,16 @@ class BarcodeAssignmentService:
             active_assignment.deactivated_by_user_id = tenant.user_id
             await db.flush()
 
-        product.barcode = norm_code
         if norm_code is None:
+            product.barcode = None
             return
 
         # 2. Check for duplicate active code in this store
-        existing_code = await db.scalar(
-            select(StoreBarcodeAssignment.id).where(
-                StoreBarcodeAssignment.store_id == tenant.store_id,
-                StoreBarcodeAssignment.code == norm_code,
-                StoreBarcodeAssignment.is_active.is_(True),
-            )
+        await BarcodeAssignmentService._check_and_raise_conflict_if_exists(
+            db=db,
+            store_id=tenant.store_id,
+            norm_code=norm_code,
         )
-        if existing_code is not None:
-            raise ConflictException(
-                code="duplicate_barcode",
-                message="Barcode is already in use by another product or option in this store",
-            )
 
         # 3. Insert new active assignment
         new_assignment = StoreBarcodeAssignment(
@@ -104,16 +174,32 @@ class BarcodeAssignmentService:
             created_by_user_id=tenant.user_id,
             created_at=utc_now(),
         )
-        db.add(new_assignment)
+        try:
+            async with db.begin_nested():
+                product.barcode = norm_code
+                db.add(new_assignment)
+                await db.flush()
+        except IntegrityError as err:
+            err_str = str(err).lower()
+            if (
+                "uq_barcode_assignments_store_code" in err_str
+                or (
+                    "store_barcode_assignments" in err_str
+                    and "code" in err_str
+                    and "unique" in err_str
+                )
+                or "ix_products_store_barcode" in err_str
+                or ("products" in err_str and "barcode" in err_str and "unique" in err_str)
+            ):
+                await BarcodeAssignmentService._raise_conflict_for_winner(
+                    db=db,
+                    store_id=tenant.store_id,
+                    norm_code=norm_code,
+                )
+            raise
+
         if "barcode_assignments" in product.__dict__:
             product.barcode_assignments.append(new_assignment)
-        try:
-            await db.flush()
-        except IntegrityError as err:
-            raise ConflictException(
-                code="duplicate_barcode",
-                message="Barcode is already in use in this store",
-            ) from err
 
     @staticmethod
     async def set_option_code(
@@ -152,18 +238,11 @@ class BarcodeAssignmentService:
             return
 
         # 2. Check for duplicate active code in this store
-        existing_code = await db.scalar(
-            select(StoreBarcodeAssignment.id).where(
-                StoreBarcodeAssignment.store_id == tenant.store_id,
-                StoreBarcodeAssignment.code == norm_code,
-                StoreBarcodeAssignment.is_active.is_(True),
-            )
+        await BarcodeAssignmentService._check_and_raise_conflict_if_exists(
+            db=db,
+            store_id=tenant.store_id,
+            norm_code=norm_code,
         )
-        if existing_code is not None:
-            raise ConflictException(
-                code="duplicate_barcode",
-                message="Barcode is already in use by another product or option in this store",
-            )
 
         # 3. Insert new active assignment
         new_assignment = StoreBarcodeAssignment(
@@ -178,18 +257,26 @@ class BarcodeAssignmentService:
             created_by_user_id=tenant.user_id,
             created_at=utc_now(),
         )
-        db.add(new_assignment)
+        try:
+            async with db.begin_nested():
+                db.add(new_assignment)
+                await db.flush()
+        except IntegrityError as err:
+            err_str = str(err).lower()
+            if "uq_barcode_assignments_store_code" in err_str or (
+                "store_barcode_assignments" in err_str and "code" in err_str and "unique" in err_str
+            ):
+                await BarcodeAssignmentService._raise_conflict_for_winner(
+                    db=db,
+                    store_id=tenant.store_id,
+                    norm_code=norm_code,
+                )
+            raise
+
         if "barcode_assignments" in option.__dict__:
             option.barcode_assignments.append(new_assignment)
         if "barcode_assignments" in product.__dict__:
             product.barcode_assignments.append(new_assignment)
-        try:
-            await db.flush()
-        except IntegrityError as err:
-            raise ConflictException(
-                code="duplicate_barcode",
-                message="Barcode is already in use in this store",
-            ) from err
 
     @staticmethod
     async def deactivate_for_option(
@@ -215,32 +302,64 @@ class BarcodeAssignmentService:
 
 class BarcodeResolutionService:
     @classmethod
-    async def _query_catalog(
-        cls,
-        db: AsyncSession,
-        code: str,
-    ) -> SharedBarcodeCatalogEntry | None:
-        return await db.scalar(
+    def _active_approved_catalog_select(cls) -> Select[SharedBarcodeCatalogEntry]:
+        return (
             select(SharedBarcodeCatalogEntry)
             .join(
                 SharedBarcodeCatalogSource,
                 SharedBarcodeCatalogEntry.source_key == SharedBarcodeCatalogSource.key,
             )
             .where(
-                SharedBarcodeCatalogEntry.code == code,
                 SharedBarcodeCatalogEntry.status == "active",
                 SharedBarcodeCatalogSource.permitted_use == "approved",
             )
-            .order_by(
-                case(
-                    (SharedBarcodeCatalogEntry.confidence == "high", 1),
-                    (SharedBarcodeCatalogEntry.confidence == "medium", 2),
-                    (SharedBarcodeCatalogEntry.confidence == "low", 3),
-                    else_=4,
-                ),
-                SharedBarcodeCatalogEntry.last_verified_at.desc().nulls_last(),
-            )
-            .limit(1)
+        )
+
+    @classmethod
+    async def get_valid_catalog_entry(
+        cls,
+        db: AsyncSession,
+        catalog_entry_id: uuid.UUID,
+        code: str | None,
+    ) -> SharedBarcodeCatalogEntry | None:
+        try:
+            norm_code = BarcodeAssignmentService.normalize(code)
+        except ValidationException:
+            return None
+        if not norm_code:
+            return None
+        return cast(
+            SharedBarcodeCatalogEntry | None,
+            await db.scalar(
+                cls._active_approved_catalog_select().where(
+                    SharedBarcodeCatalogEntry.id == catalog_entry_id,
+                    SharedBarcodeCatalogEntry.code == norm_code,
+                )
+            ),
+        )
+
+    @classmethod
+    async def _query_catalog(
+        cls,
+        db: AsyncSession,
+        code: str,
+    ) -> SharedBarcodeCatalogEntry | None:
+        return cast(
+            SharedBarcodeCatalogEntry | None,
+            await db.scalar(
+                cls._active_approved_catalog_select()
+                .where(SharedBarcodeCatalogEntry.code == code)
+                .order_by(
+                    case(
+                        (SharedBarcodeCatalogEntry.confidence == "high", 1),
+                        (SharedBarcodeCatalogEntry.confidence == "medium", 2),
+                        (SharedBarcodeCatalogEntry.confidence == "low", 3),
+                        else_=4,
+                    ),
+                    SharedBarcodeCatalogEntry.last_verified_at.desc().nulls_last(),
+                )
+                .limit(1)
+            ),
         )
 
     @classmethod

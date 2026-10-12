@@ -5,9 +5,8 @@ from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from src.barcodes.catalog_models import SharedBarcodeCatalogEntry
 from src.barcodes.models import StoreBarcodeAssignment
-from src.barcodes.service import BarcodeAssignmentService
+from src.barcodes.service import BarcodeAssignmentService, BarcodeResolutionService
 from src.billing.models import BillLine
 from src.catalog.models import Product, SellingOption
 from src.catalog.schemas import (
@@ -171,15 +170,14 @@ class CatalogService:
         origin = "manual"
         catalog_entry_id = None
         if request.catalog_entry_id:
-            entry = await db.scalar(
-                select(SharedBarcodeCatalogEntry).where(
-                    SharedBarcodeCatalogEntry.id == request.catalog_entry_id,
-                    SharedBarcodeCatalogEntry.status == "active",
-                )
+            valid_entry = await BarcodeResolutionService.get_valid_catalog_entry(
+                db=db,
+                catalog_entry_id=request.catalog_entry_id,
+                code=request.barcode,
             )
-            if entry is not None:
+            if valid_entry is not None:
                 origin = "catalog_import"
-                catalog_entry_id = entry.id
+                catalog_entry_id = valid_entry.id
 
         await BarcodeAssignmentService.set_product_code(
             db=db,

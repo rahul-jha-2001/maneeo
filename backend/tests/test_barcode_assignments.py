@@ -510,6 +510,9 @@ async def test_pack_barcode_conflicts_with_other_product_barcode() -> None:
         assert r2.status_code == 409
         err = r2.json()
         assert err["error"]["code"] == "duplicate_barcode"
+        assert err["error"]["message"] == "Barcode is already in use in this store"
+        assert err["error"]["details"]["product_id"] == r1.json()["id"]
+        assert err["error"]["details"]["selling_option_id"] is None
 
 
 @pytest.mark.asyncio
@@ -569,7 +572,11 @@ async def test_product_barcode_conflicts_with_pack_barcode() -> None:
         )
         assert r2.status_code == 409
         err = r2.json()
+        p1 = r1.json()
         assert err["error"]["code"] == "duplicate_barcode"
+        assert err["error"]["message"] == "Barcode is already in use in this store"
+        assert err["error"]["details"]["product_id"] == p1["id"]
+        assert err["error"]["details"]["selling_option_id"] == p1["selling_options"][0]["id"]
 
 
 @pytest.mark.asyncio
@@ -897,3 +904,257 @@ async def test_only_one_active_code_per_fixed_option() -> None:
         assert active[0].code == "890777700002"
         assert len(inactive) == 1
         assert inactive[0].code == "890777700001"
+
+
+@pytest.mark.asyncio
+async def test_product_barcode_conflicts_with_another_product_barcode() -> None:
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        _, store_id_str, headers = await bootstrap_test_store(
+            client=client,
+            uid="prod-conflict-owner-1",
+            phone="+919811005001",
+            store_name="Prod Conflict Store 1",
+        )
+        store_id = uuid.UUID(store_id_str)
+
+        r1 = await client.post(
+            "/api/v1/products",
+            headers={**headers, "Idempotency-Key": str(uuid.uuid4())},
+            json={
+                "name": "First Generic Item",
+                "barcode": "890888800001",
+                "cost_price_paise": 1000,
+                "default_selling_price_paise": 1500,
+                "base_unit": "piece",
+                "opening_stock_base_quantity": 0,
+                "selling_options": [
+                    {
+                        "label": "1 pc",
+                        "base_units_per_input_unit": 1,
+                        "price_paise": 1500,
+                        "priced_base_quantity": 1,
+                    }
+                ],
+            },
+        )
+        assert r1.status_code == 201
+        p1 = r1.json()
+
+        r2 = await client.post(
+            "/api/v1/products",
+            headers={**headers, "Idempotency-Key": str(uuid.uuid4())},
+            json={
+                "name": "Second Generic Item",
+                "barcode": "890888800001",
+                "cost_price_paise": 1200,
+                "default_selling_price_paise": 1800,
+                "base_unit": "piece",
+                "opening_stock_base_quantity": 0,
+                "selling_options": [
+                    {
+                        "label": "1 pc",
+                        "base_units_per_input_unit": 1,
+                        "price_paise": 1800,
+                        "priced_base_quantity": 1,
+                    }
+                ],
+            },
+        )
+        assert r2.status_code == 409
+        err = r2.json()
+        assert err["error"]["code"] == "duplicate_barcode"
+        assert err["error"]["message"] == "Barcode is already in use in this store"
+        assert err["error"]["details"]["product_id"] == p1["id"]
+        assert err["error"]["details"]["selling_option_id"] is None
+
+        async with async_session_factory() as db:
+            products = (
+                await db.scalars(
+                    select(Product).where(
+                        Product.store_id == store_id,
+                        Product.name == "Second Generic Item",
+                    )
+                )
+            ).all()
+            assert len(products) == 0
+
+            assignments = (
+                await db.scalars(
+                    select(StoreBarcodeAssignment).where(
+                        StoreBarcodeAssignment.store_id == store_id,
+                        StoreBarcodeAssignment.code == "890888800001",
+                    )
+                )
+            ).all()
+            assert len(assignments) == 1
+            assert str(assignments[0].product_id) == p1["id"]
+
+
+@pytest.mark.asyncio
+async def test_pack_barcode_conflicts_with_another_pack_barcode() -> None:
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        _, store_id_str, headers = await bootstrap_test_store(
+            client=client,
+            uid="pack-conflict-owner-1",
+            phone="+919811005002",
+            store_name="Pack Conflict Store 1",
+        )
+        store_id = uuid.UUID(store_id_str)
+
+        r1 = await client.post(
+            "/api/v1/products",
+            headers={**headers, "Idempotency-Key": str(uuid.uuid4())},
+            json={
+                "name": "First Pack Item",
+                "cost_price_paise": 1000,
+                "default_selling_price_paise": 1500,
+                "base_unit": "piece",
+                "opening_stock_base_quantity": 0,
+                "selling_options": [
+                    {
+                        "label": "Pack 6",
+                        "base_units_per_input_unit": 6,
+                        "price_paise": 8500,
+                        "priced_base_quantity": 6,
+                        "kind": "fixed",
+                        "barcode": "890888800002",
+                    }
+                ],
+            },
+        )
+        assert r1.status_code == 201
+        p1 = r1.json()
+        p1_pack_id = p1["selling_options"][0]["id"]
+
+        r2 = await client.post(
+            "/api/v1/products",
+            headers={**headers, "Idempotency-Key": str(uuid.uuid4())},
+            json={
+                "name": "Second Pack Item",
+                "cost_price_paise": 1000,
+                "default_selling_price_paise": 1500,
+                "base_unit": "piece",
+                "opening_stock_base_quantity": 0,
+                "selling_options": [
+                    {
+                        "label": "Pack 12",
+                        "base_units_per_input_unit": 12,
+                        "price_paise": 16000,
+                        "priced_base_quantity": 12,
+                        "kind": "fixed",
+                        "barcode": "890888800002",
+                    }
+                ],
+            },
+        )
+        assert r2.status_code == 409
+        err = r2.json()
+        assert err["error"]["code"] == "duplicate_barcode"
+        assert err["error"]["message"] == "Barcode is already in use in this store"
+        assert err["error"]["details"]["product_id"] == p1["id"]
+        assert err["error"]["details"]["selling_option_id"] == p1_pack_id
+
+        async with async_session_factory() as db:
+            products = (
+                await db.scalars(
+                    select(Product).where(
+                        Product.store_id == store_id,
+                        Product.name == "Second Pack Item",
+                    )
+                )
+            ).all()
+            assert len(products) == 0
+
+
+@pytest.mark.asyncio
+async def test_concurrent_product_barcode_assignment_race() -> None:
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        _, store_id_str, headers = await bootstrap_test_store(
+            client=client,
+            uid="concurrent-barcode-owner",
+            phone="+919811005003",
+            store_name="Concurrent Barcode Store",
+        )
+        store_id = uuid.UUID(store_id_str)
+
+        task1 = client.post(
+            "/api/v1/products",
+            headers={**headers, "Idempotency-Key": str(uuid.uuid4())},
+            json={
+                "name": "Racer 1",
+                "barcode": "890999900001",
+                "cost_price_paise": 1000,
+                "default_selling_price_paise": 1500,
+                "base_unit": "piece",
+                "opening_stock_base_quantity": 0,
+                "selling_options": [
+                    {
+                        "label": "1 pc",
+                        "base_units_per_input_unit": 1,
+                        "price_paise": 1500,
+                        "priced_base_quantity": 1,
+                    }
+                ],
+            },
+        )
+        task2 = client.post(
+            "/api/v1/products",
+            headers={**headers, "Idempotency-Key": str(uuid.uuid4())},
+            json={
+                "name": "Racer 2",
+                "barcode": "890999900001",
+                "cost_price_paise": 1000,
+                "default_selling_price_paise": 1500,
+                "base_unit": "piece",
+                "opening_stock_base_quantity": 0,
+                "selling_options": [
+                    {
+                        "label": "1 pc",
+                        "base_units_per_input_unit": 1,
+                        "price_paise": 1500,
+                        "priced_base_quantity": 1,
+                    }
+                ],
+            },
+        )
+
+        resp1, resp2 = await asyncio.gather(task1, task2)
+        status_codes = sorted([resp1.status_code, resp2.status_code])
+        assert status_codes == [201, 409], (
+            f"Unexpected statuses: {resp1.status_code}, {resp2.status_code}"
+        )
+
+        winner_resp = resp1 if resp1.status_code == 201 else resp2
+        loser_resp = resp2 if resp1.status_code == 201 else resp1
+
+        winner_data = winner_resp.json()
+        loser_err = loser_resp.json()
+
+        assert loser_err["error"]["code"] == "duplicate_barcode"
+        assert loser_err["error"]["message"] == "Barcode is already in use in this store"
+        assert loser_err["error"]["details"]["product_id"] == winner_data["id"]
+        assert loser_err["error"]["details"]["selling_option_id"] is None
+
+        # Verify loser was not persisted in database
+        loser_name = "Racer 2" if winner_data["name"] == "Racer 1" else "Racer 1"
+        async with async_session_factory() as db:
+            orphaned = (
+                await db.scalars(
+                    select(Product).where(
+                        Product.store_id == store_id,
+                        Product.name == loser_name,
+                    )
+                )
+            ).all()
+            assert len(orphaned) == 0
+
+            assignments = (
+                await db.scalars(
+                    select(StoreBarcodeAssignment).where(
+                        StoreBarcodeAssignment.store_id == store_id,
+                        StoreBarcodeAssignment.code == "890999900001",
+                    )
+                )
+            ).all()
+            assert len(assignments) == 1
+            assert str(assignments[0].product_id) == winner_data["id"]

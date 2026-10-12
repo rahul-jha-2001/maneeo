@@ -317,5 +317,40 @@ void main() {
         expect(() => client.get('/api/v1/test'), throwsA(entry.$3));
       }
     });
+
+    test('maps duplicate_barcode and preserves product_id and selling_option_id in details', () async {
+      final client = ApiClient(
+        config: config,
+        httpClient: MockClient(
+          (_) async => http.Response(
+            jsonEncode({
+              'error': {
+                'code': 'duplicate_barcode',
+                'message': 'Barcode is already in use in this store',
+                'details': {
+                  'product_id': 'prod-uuid-123',
+                  'selling_option_id': 'opt-uuid-456',
+                },
+              },
+            }),
+            409,
+          ),
+        ),
+        tokenProvider: ({forceRefresh = false}) async => 'token',
+        storeIdProvider: () => 'store-1',
+      );
+
+      try {
+        await client.post('/api/v1/products', body: {});
+        fail('Should throw DuplicateBarcodeException');
+      } on DuplicateBarcodeException catch (e) {
+        expect(e.code, 'duplicate_barcode');
+        expect(e.message, 'Barcode is already in use in this store');
+        expect(e.details, {
+          'product_id': 'prod-uuid-123',
+          'selling_option_id': 'opt-uuid-456',
+        });
+      }
+    });
   });
 }
