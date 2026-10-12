@@ -639,6 +639,76 @@ void main() {
     },
   );
 
+  group('compact phone layout', () {
+    Future<void> compact(WidgetTester tester, {double textScale = 2.0}) async {
+      tester.view.physicalSize = const Size(360, 640);
+      tester.view.devicePixelRatio = 1;
+      tester.platformDispatcher.textScaleFactorTestValue = textScale;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearAllTestValues);
+    }
+
+    billingTestWidgets(
+      'whole billing page fits 360 x 640 at 200% text with reachable actions',
+      (tester) async {
+        final soap = await products.createProduct(pieceDraft(stock: 10));
+        final draft = await bills.createDraftAuto();
+        await bills.addLineAuto(
+          AddBillLine(
+            billId: draft.id,
+            product: soap,
+            sellingOption: soap.sellingOptions.single,
+            baseQuantity: 3,
+          ),
+        );
+        await compact(tester);
+        await tester.pumpBilling(products, bills);
+
+        expect(tester.takeException(), isNull);
+        for (final key in [completeBillButtonKey, searchBillingProductKey]) {
+          final rect = tester.getRect(find.byKey(key));
+          expect(rect.height, greaterThanOrEqualTo(48), reason: '$key height');
+          expect(rect.left, greaterThanOrEqualTo(0));
+          expect(rect.right, lessThanOrEqualTo(360));
+          expect(rect.bottom, lessThanOrEqualTo(640));
+        }
+        expect(find.textContaining('Soap'), findsWidgets);
+      },
+    );
+
+    billingTestWidgets('normal text size keeps search and pay on one row', (
+      tester,
+    ) async {
+      final soap = await products.createProduct(pieceDraft(stock: 10));
+      final draft = await bills.createDraftAuto();
+      await bills.addLineAuto(
+        AddBillLine(
+          billId: draft.id,
+          product: soap,
+          sellingOption: soap.sellingOptions.single,
+          baseQuantity: 1,
+        ),
+      );
+      await tester.pumpBilling(products, bills);
+
+      final search = tester.getRect(find.byKey(searchBillingProductKey));
+      final pay = tester.getRect(find.byKey(completeBillButtonKey));
+      expect((search.center.dy - pay.center.dy).abs(), lessThan(1));
+    });
+
+    billingTestWidgets('long store name and a multi-bill chip row still fit', (
+      tester,
+    ) async {
+      await bills.createDraftAuto();
+      await bills.createDraftAuto();
+      await bills.createDraftAuto();
+      await compact(tester);
+      await tester.pumpBilling(products, bills);
+
+      expect(tester.takeException(), isNull);
+    });
+  });
+
   group('checkout stock shortage recovery', () {
     Future<
       ({

@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:unknown/core/providers/repository_providers.dart';
 import 'package:unknown/features/auth/application/session_controller.dart';
+import 'package:unknown/features/auth/domain/auth_models.dart';
 import 'package:unknown/features/billing/application/billing_workspace_controller.dart';
 import 'package:unknown/features/billing/application/billing_workspace_state.dart';
 import 'package:unknown/features/billing/application/checkout_controller.dart';
@@ -133,105 +134,140 @@ class _BillingPageState extends ConsumerState<BillingPage>
 
     return Material(
       color: Theme.of(context).colorScheme.surface,
-      child: Column(
-        children: [
-          if (currentStore != null)
-            BillingHeader(
-              selectedStore: currentStore,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          // The camera area yields to the cart and pay actions on short
+          // screens: a quarter of the height, never above its normal size.
+          final scannerHeight = (constraints.maxHeight * 0.25).clamp(
+            120.0,
+            defaultScannerPanelHeight,
+          );
+          return _buildWorkspace(
+            context,
+            state: state,
+            sessionState: sessionState,
+            currentStore: currentStore,
+            active: active,
+            canCreate: canCreate,
+            canUpdate: canUpdate,
+            canComplete: canComplete,
+            scannerHeight: scannerHeight,
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _buildWorkspace(
+    BuildContext context, {
+    required BillingWorkspaceState state,
+    required SessionState sessionState,
+    required StoreMembershipSummary? currentStore,
+    required Bill? active,
+    required bool canCreate,
+    required bool canUpdate,
+    required bool canComplete,
+    required double scannerHeight,
+  }) {
+    return Column(
+      children: [
+        if (currentStore != null)
+          BillingHeader(
+            selectedStore: currentStore,
+            activeBill: active,
+            hasMultipleStores:
+                sessionState is SessionReady &&
+                sessionState.allStores.length > 1,
+            onRenameBill: (name) => active != null && canUpdate
+                ? ref
+                      .read(billingWorkspaceControllerProvider.notifier)
+                      .renameActiveBill(name)
+                : null,
+            onCancelBill: () =>
+                active != null ? _showCancelDialog(active) : null,
+            onNavigateWorkspace: widget.onNavigateWorkspace,
+            onSwitchStore: () => _showSwitchStoreDialog(sessionState),
+            onSignOut: () =>
+                ref.read(sessionControllerProvider.notifier).signOut(),
+          ),
+        if (state.isLoading && state.drafts.isEmpty)
+          const Expanded(child: Center(child: CircularProgressIndicator()))
+        else if (state.drafts.isEmpty)
+          Expanded(child: _buildEmptyState(canCreate: canCreate))
+        else ...[
+          if (active != null)
+            BillingScannerPanel(
               activeBill: active,
-              hasMultipleStores:
-                  sessionState is SessionReady &&
-                  sessionState.allStores.length > 1,
-              onRenameBill: (name) => active != null && canUpdate
-                  ? ref
-                        .read(billingWorkspaceControllerProvider.notifier)
-                        .renameActiveBill(name)
-                  : null,
-              onCancelBill: () =>
-                  active != null ? _showCancelDialog(active) : null,
-              onNavigateWorkspace: widget.onNavigateWorkspace,
-              onSwitchStore: () => _showSwitchStoreDialog(sessionState),
-              onSignOut: () =>
-                  ref.read(sessionControllerProvider.notifier).signOut(),
-            ),
-          if (state.isLoading && state.drafts.isEmpty)
-            const Expanded(child: Center(child: CircularProgressIndicator()))
-          else if (state.drafts.isEmpty)
-            Expanded(child: _buildEmptyState(canCreate: canCreate))
-          else ...[
-            if (active != null)
-              BillingScannerPanel(
-                activeBill: active,
-                status: state.scannerStatus,
-                isCollapsed: state.isCameraCollapsed,
-                isPaused:
-                    !canUpdate ||
-                    _searching ||
-                    _promptingQuantity ||
-                    state.isScannerPaused,
-                confirmation: state.scanConfirmation,
-                scannerBuilder: ref.watch(billingScannerBuilderProvider),
-                onScan: (barcode) =>
-                    canUpdate ? _handleScan(active, barcode) : null,
-                onToggleCollapse: () => ref
-                    .read(billingWorkspaceControllerProvider.notifier)
-                    .toggleCameraCollapsed(),
-                onRetryCamera: () => ref
-                    .read(billingWorkspaceControllerProvider.notifier)
-                    .resetScanner(),
-              ),
-            RecentBillBar(
-              drafts: state.drafts,
-              activeBillId: active?.id,
-              onSelectBill: (id) => ref
+              status: state.scannerStatus,
+              isCollapsed: state.isCameraCollapsed,
+              height: scannerHeight,
+              isPaused:
+                  !canUpdate ||
+                  _searching ||
+                  _promptingQuantity ||
+                  state.isScannerPaused,
+              confirmation: state.scanConfirmation,
+              scannerBuilder: ref.watch(billingScannerBuilderProvider),
+              onScan: (barcode) =>
+                  canUpdate ? _handleScan(active, barcode) : null,
+              onToggleCollapse: () => ref
                   .read(billingWorkspaceControllerProvider.notifier)
-                  .activateBill(id),
-              onOpenAllBills: () => _showAllBillsSheet(
-                context,
-                state,
-                active!,
-                canCreate: canCreate,
-              ),
-              onNewBill: canCreate ? _startBill : null,
+                  .toggleCameraCollapsed(),
+              onRetryCamera: () => ref
+                  .read(billingWorkspaceControllerProvider.notifier)
+                  .resetScanner(),
             ),
-            if (state.mutationInFlight)
-              const LinearProgressIndicator(minHeight: 2),
-            if (active != null) ...[
-              Expanded(
-                child: BillCart(
-                  bill: active,
-                  isBusy: state.mutationInFlight,
-                  canEdit: canUpdate,
-                  highlightedLineId: state.lastAddedLineId,
-                  stockShortage: state.stockShortage?.billId == active.id
-                      ? state.stockShortage?.shortage
-                      : null,
-                  onIncrementLine: (line) => ref
-                      .read(billingWorkspaceControllerProvider.notifier)
-                      .updateActiveBillLineQuantity(
-                        line.id,
-                        line.baseQuantity + line.baseUnitsPerInputUnit,
-                      ),
-                  onDecrementLine: (line) => _decrementLine(line),
-                  onDeleteLine: (line) => ref
-                      .read(billingWorkspaceControllerProvider.notifier)
-                      .removeActiveBillLine(line.id),
-                  onEditQuantity: (line) => _editLine(line),
-                ),
+          RecentBillBar(
+            drafts: state.drafts,
+            activeBillId: active?.id,
+            onSelectBill: (id) => ref
+                .read(billingWorkspaceControllerProvider.notifier)
+                .activateBill(id),
+            onOpenAllBills: () => _showAllBillsSheet(
+              context,
+              state,
+              active!,
+              canCreate: canCreate,
+            ),
+            onNewBill: canCreate ? _startBill : null,
+          ),
+          if (state.mutationInFlight)
+            const LinearProgressIndicator(minHeight: 2),
+          if (active != null) ...[
+            Expanded(
+              child: BillCart(
+                bill: active,
+                isBusy: state.mutationInFlight,
+                canEdit: canUpdate,
+                highlightedLineId: state.lastAddedLineId,
+                stockShortage: state.stockShortage?.billId == active.id
+                    ? state.stockShortage?.shortage
+                    : null,
+                onIncrementLine: (line) => ref
+                    .read(billingWorkspaceControllerProvider.notifier)
+                    .updateActiveBillLineQuantity(
+                      line.id,
+                      line.baseQuantity + line.baseUnitsPerInputUnit,
+                    ),
+                onDecrementLine: (line) => _decrementLine(line),
+                onDeleteLine: (line) => ref
+                    .read(billingWorkspaceControllerProvider.notifier)
+                    .removeActiveBillLine(line.id),
+                onEditQuantity: (line) => _editLine(line),
               ),
-              if (currentStore != null)
-                BillingActionBar(
-                  bill: active,
-                  canCheckout: canComplete,
-                  onSearchItem: canUpdate
-                      ? () => _searchForProduct(active)
-                      : null,
-                  onPay: () => _handlePay(active),
-                ),
-            ],
+            ),
+            if (currentStore != null)
+              BillingActionBar(
+                bill: active,
+                canCheckout: canComplete,
+                onSearchItem: canUpdate
+                    ? () => _searchForProduct(active)
+                    : null,
+                onPay: () => _handlePay(active),
+              ),
           ],
         ],
-      ),
+      ],
     );
   }
 

@@ -5,6 +5,7 @@ import 'package:unknown/features/billing/domain/bill.dart';
 const reviewBillButtonKey = ValueKey('review-bill-button');
 const resumeScanningButtonKey = ValueKey('resume-scanning-button');
 const scannerStatusBadgeKey = ValueKey('scanner-status-badge');
+const defaultScannerPanelHeight = 200.0;
 
 class BillingScannerPanel extends StatelessWidget {
   const BillingScannerPanel({
@@ -17,6 +18,7 @@ class BillingScannerPanel extends StatelessWidget {
     required this.onScan,
     required this.onToggleCollapse,
     this.onRetryCamera,
+    this.height = defaultScannerPanelHeight,
     super.key,
   });
 
@@ -29,6 +31,10 @@ class BillingScannerPanel extends StatelessWidget {
   final ValueChanged<String> onScan;
   final VoidCallback onToggleCollapse;
   final VoidCallback? onRetryCamera;
+
+  /// Height of the camera area. The page shrinks this on short screens so the
+  /// cart and the pay actions keep room.
+  final double height;
 
   @override
   Widget build(BuildContext context) {
@@ -63,7 +69,7 @@ class BillingScannerPanel extends StatelessWidget {
     }
 
     return Container(
-      height: 200,
+      height: height,
       width: double.infinity,
       color: Colors.black,
       child: Stack(
@@ -297,12 +303,16 @@ class BillingScannerPanel extends StatelessWidget {
           children: [
             icon,
             const SizedBox(width: 8),
-            Text(
-              label,
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
+            Flexible(
+              child: Text(
+                label,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ),
           ],
