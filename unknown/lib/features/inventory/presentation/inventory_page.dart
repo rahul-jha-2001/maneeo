@@ -8,24 +8,17 @@ import 'package:unknown/core/models/money.dart';
 import 'package:unknown/core/providers/repository_providers.dart';
 import 'package:unknown/features/auth/application/session_controller.dart';
 import 'package:unknown/features/inventory/domain/product.dart';
+import 'package:unknown/features/inventory/presentation/barcode_capture_page.dart';
 import 'package:unknown/features/inventory/presentation/product_form_page.dart';
 import 'package:unknown/features/inventory/presentation/stock_entry_sheet.dart';
 import 'package:unknown/features/inventory/presentation/stock_ledger_sheet.dart';
-import 'package:unknown/features/scanner/presentation/barcode_scanner_view.dart';
+
+export 'package:unknown/features/inventory/presentation/barcode_capture_page.dart'
+    show InventoryScannerBuilder, inventoryScannerBuilderProvider, BarcodeCapturePage;
 
 const inventorySearchKey = ValueKey('inventory-search');
 const addProductButtonKey = ValueKey('add-product');
 const inventoryScanButtonKey = ValueKey('scan-product');
-
-typedef InventoryScannerBuilder = Widget Function(
-  ValueChanged<String> onDetected,
-);
-
-final inventoryScannerBuilderProvider = Provider<InventoryScannerBuilder>((
-  ref,
-) {
-  return (onDetected) => BarcodeScannerView(onDetected: onDetected);
-});
 
 final searchDebounceDurationProvider = Provider<Duration>((ref) {
   if (Platform.environment.containsKey('FLUTTER_TEST')) {
@@ -295,10 +288,9 @@ class _InventoryPageState extends ConsumerState<InventoryPage> {
   }
 
   Future<void> _openScanner(BuildContext context) async {
-    final scannerBuilder = ref.read(inventoryScannerBuilderProvider);
     final barcode = await Navigator.of(context).push<String>(
       MaterialPageRoute(
-        builder: (_) => _InventoryScannerPage(scannerBuilder: scannerBuilder),
+        builder: (_) => const BarcodeCapturePage(title: 'Scan product'),
       ),
     );
     if (!mounted || barcode == null) return;
@@ -339,36 +331,6 @@ class _InventoryPageState extends ConsumerState<InventoryPage> {
       context: context,
       isScrollControlled: true,
       builder: (_) => StockEntrySheet(product: product),
-    );
-  }
-}
-
-class _InventoryScannerPage extends StatefulWidget {
-  const _InventoryScannerPage({required this.scannerBuilder});
-
-  final InventoryScannerBuilder scannerBuilder;
-
-  @override
-  State<_InventoryScannerPage> createState() => _InventoryScannerPageState();
-}
-
-class _InventoryScannerPageState extends State<_InventoryScannerPage> {
-  var _handled = false;
-
-  void _handleScan(String value) {
-    if (_handled) return;
-    _handled = true;
-    Navigator.of(context).pop(value);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Scan product')),
-      body: Padding(
-        padding: const EdgeInsets.all(16),
-        child: widget.scannerBuilder(_handleScan),
-      ),
     );
   }
 }

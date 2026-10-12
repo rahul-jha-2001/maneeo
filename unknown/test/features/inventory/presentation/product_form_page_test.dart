@@ -3,7 +3,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:unknown/core/models/quantity.dart';
 import 'package:unknown/core/providers/repository_providers.dart';
+import 'package:unknown/features/inventory/application/quantity_entry.dart';
 import 'package:unknown/features/inventory/domain/product.dart';
+import 'package:unknown/features/inventory/presentation/product_form/product_form_state.dart';
+import 'package:unknown/features/inventory/presentation/product_form/product_identity_step.dart';
 import 'package:unknown/features/inventory/presentation/product_form_page.dart';
 
 import 'inventory_page_test.dart';
@@ -20,6 +23,13 @@ extension on WidgetTester {
         child: MaterialApp(home: ProductFormPage(product: product)),
       ),
     );
+    await pumpAndSettle();
+  }
+
+  Future<void> continueToSellingStep() async {
+    final continueButton = find.widgetWithText(FilledButton, 'Continue');
+    await ensureVisible(continueButton);
+    await tap(continueButton);
     await pumpAndSettle();
   }
 
@@ -41,6 +51,9 @@ void main() {
         final repo = FakeProductRepository();
         await tester.pumpProductForm(repository: repo);
 
+        await tester.enterText(find.byKey(productNameKey), 'Biscuit');
+        await tester.continueToSellingStep();
+
         // Verify no selling option card is present by default
         expect(find.byKey(const ValueKey('edit-option-0')), findsNothing);
         expect(
@@ -48,7 +61,6 @@ void main() {
           findsOneWidget,
         );
 
-        await tester.enterText(find.byKey(productNameKey), 'Biscuit');
         await tester.enterText(find.byKey(productSellingPriceKey), '10');
         await tester.tapSaveProduct();
         await tester.pumpAndSettle();
@@ -76,7 +88,9 @@ void main() {
         await tester.tap(find.text('By weight'));
         await tester.pumpAndSettle();
 
-        // Presets are visible
+        await tester.continueToSellingStep();
+
+        // Presets are visible on selling step
         expect(find.text('1 kg'), findsOneWidget);
         expect(find.text('500 g'), findsOneWidget);
         expect(find.text('250 g'), findsOneWidget);
@@ -121,6 +135,8 @@ void main() {
         await tester.tap(find.text('By volume'));
         await tester.pumpAndSettle();
 
+        await tester.continueToSellingStep();
+
         expect(find.text('1 litre'), findsOneWidget);
         await tester.enterText(find.byKey(productSellingPriceKey), '140');
         await tester.pumpAndSettle();
@@ -153,6 +169,8 @@ void main() {
         await tester.ensureVisible(find.text('By weight'));
         await tester.tap(find.text('By weight'));
         await tester.pumpAndSettle();
+
+        await tester.continueToSellingStep();
 
         await tester.enterText(find.byKey(productSellingPriceKey), '45');
 
@@ -198,31 +216,20 @@ void main() {
     );
 
     testWidgets(
-      'base unit is locked when product has inventory ledger history',
+      'base unit is locked when product is already saved',
       (tester) async {
         final existingProduct = product(name: 'Sugar', baseUnit: BaseUnit.gram);
         final repo = FakeProductRepository([existingProduct]);
-        repo.transactionsByProduct[existingProduct.id] = [
-          StockTransaction(
-            id: 'tx-1',
-            productId: existingProduct.id,
-            type: StockTransactionType.addition,
-            deltaBaseQuantity: 5000,
-            createdAt: DateTime.utc(2026, 10, 1),
-          ),
-        ];
 
         await tester.pumpProductForm(
           repository: repo,
           product: existingProduct,
         );
 
-        // Lock banner should be visible
+        // Lock banner should be visible on step 1
         expect(find.byIcon(Icons.lock_outline), findsOneWidget);
         expect(
-          find.textContaining(
-            'Locked because this product already has stock history',
-          ),
+          find.textContaining('Locked because this product is already saved.'),
           findsOneWidget,
         );
 
@@ -238,5 +245,112 @@ void main() {
         );
       },
     );
+
+    testWidgets('Continue and Back retains every step-1 value', (tester) async {
+      final repo = FakeProductRepository();
+      await tester.pumpProductForm(repository: repo);
+
+      // Enter Step 1 fields
+      await tester.enterText(find.byKey(productNameKey), 'Organic Honey');
+      await tester.enterText(find.byKey(productBarcodeKey), '8901112223334');
+      await tester.enterText(find.byKey(productCategoryKey), 'Natural Goods');
+      await tester.tap(find.text('By weight'));
+      await tester.pumpAndSettle();
+
+      // Advance to Step 2
+      await tester.tap(find.widgetWithText(FilledButton, 'Continue'));
+      await tester.pumpAndSettle();
+
+      // On Step 2, enter selling price
+      expect(find.byKey(productSellingPriceKey), findsOneWidget);
+      await tester.enterText(find.byKey(productSellingPriceKey), '250');
+      await tester.pumpAndSettle();
+
+      // Navigate back to Step 1 via AppBar back arrow
+      await tester.tap(find.byTooltip('Back to product details'));
+      await tester.pumpAndSettle();
+
+      // Verify Step 1 fields remain intact
+      expect(find.text('Organic Honey'), findsOneWidget);
+      expect(find.text('8901112223334'), findsOneWidget);
+      expect(find.text('Natural Goods'), findsOneWidget);
+      expect(find.text('Weight stores grams'), findsOneWidget);
+
+      // Advance again to Step 2
+      await tester.tap(find.widgetWithText(FilledButton, 'Continue'));
+      await tester.pumpAndSettle();
+
+      // Selling price entered before is still intact
+      expect(find.text('250'), findsOneWidget);
+    });
+
+    testWidgets('cancelling basis-change confirmation preserves prior state', (tester) async {
+      // Create a form with existing draft packs
+      var state = ProductFormState(
+        name: 'Turmeric Powder',
+        barcode: '',
+        category: '',
+        selectedImagePath: null,
+        catalogEntryId: null,
+        baseUnit: BaseUnit.gram,
+        saleMode: DefaultSaleMode.looseQuantity,
+        defaultOptionId: null,
+        priceBasis: const QuantityEntry(amount: '1', unit: QuantityUnit.kilogram),
+        defaultPack: null,
+        sellingPrice: '120',
+        costPrice: '',
+        costBasisBaseQuantity: null,
+        lowStockAlert: null,
+        activePacks: const [
+          PackEntry(
+            id: null,
+            name: '500g pouch',
+            contains: QuantityEntry(amount: '500', unit: QuantityUnit.gram),
+            price: '65',
+            barcode: null,
+            isActive: true,
+          ),
+        ],
+        retiredPacks: const [],
+      );
+
+      await tester.pumpWidget(
+        ProviderScope(
+          child: MaterialApp(
+            home: Scaffold(
+              body: StatefulBuilder(
+                builder: (context, setState) {
+                  return ProductIdentityStep(
+                    state: state,
+                    isExistingProduct: false,
+                    onStateChanged: (s) => setState(() => state = s),
+                    onContinue: () {},
+                  );
+                },
+              ),
+            ),
+          ),
+        ),
+      );
+
+      // Attempt to change unit to By item
+      await tester.tap(find.text('By item'));
+      await tester.pumpAndSettle();
+
+      // Dialog appears
+      expect(find.text('Change how stock is counted?'), findsOneWidget);
+      expect(
+        find.text('This will clear incompatible selling options and packs.'),
+        findsOneWidget,
+      );
+
+      // Tap Cancel
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+
+      // State remains gram
+      expect(state.baseUnit, BaseUnit.gram);
+      expect(state.activePacks, hasLength(1));
+    });
   });
 }

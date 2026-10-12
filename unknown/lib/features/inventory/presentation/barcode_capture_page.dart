@@ -1,0 +1,49 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:unknown/features/scanner/presentation/barcode_scanner_view.dart';
+
+typedef InventoryScannerBuilder = Widget Function(
+  ValueChanged<String> onDetected,
+);
+
+final inventoryScannerBuilderProvider = Provider<InventoryScannerBuilder>((
+  ref,
+) {
+  return (onDetected) => BarcodeScannerView(onDetected: onDetected);
+});
+
+class BarcodeCapturePage extends ConsumerStatefulWidget {
+  const BarcodeCapturePage({
+    this.title = 'Scan barcode',
+    super.key,
+  });
+
+  final String title;
+
+  @override
+  ConsumerState<BarcodeCapturePage> createState() => _BarcodeCapturePageState();
+}
+
+class _BarcodeCapturePageState extends ConsumerState<BarcodeCapturePage> {
+  var _handled = false;
+
+  void _handleScan(String rawCode) {
+    if (_handled) return;
+    final trimmed = rawCode.trim();
+    if (trimmed.isEmpty) return;
+    _handled = true;
+    Navigator.of(context).pop(trimmed);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scannerBuilder = ref.watch(inventoryScannerBuilderProvider);
+    return Scaffold(
+      appBar: AppBar(title: Text(widget.title)),
+      body: Padding(
+        padding: const EdgeInsets.all(16),
+        child: scannerBuilder(_handleScan),
+      ),
+    );
+  }
+}

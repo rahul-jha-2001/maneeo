@@ -4,12 +4,16 @@ import 'package:unknown/core/errors/app_exception.dart';
 import 'package:unknown/core/models/quantity.dart';
 import 'package:unknown/core/providers/repository_providers.dart';
 import 'package:unknown/features/inventory/application/inventory_controller.dart';
+import 'package:unknown/features/inventory/domain/barcode_resolution.dart';
 import 'package:unknown/features/inventory/domain/product.dart';
+import 'package:unknown/features/inventory/presentation/product_form/product_form_state.dart';
+import 'package:unknown/features/inventory/presentation/product_form/product_identity_step.dart';
 import 'package:unknown/features/inventory/presentation/stock_ledger_sheet.dart';
 import 'package:uuid/uuid.dart';
 
 const productNameKey = ValueKey('product-name');
 const productBarcodeKey = ValueKey('product-barcode');
+const productCategoryKey = ValueKey('product-category');
 const productCostPriceKey = ValueKey('product-cost-price');
 const productSellingPriceKey = ValueKey('product-selling-price');
 const productOpeningStockKey = ValueKey('product-opening-stock');
@@ -36,10 +40,16 @@ final class _AdditionalOptionItem {
 }
 
 class ProductFormPage extends ConsumerStatefulWidget {
-  const ProductFormPage({this.initialBarcode, this.product, super.key});
+  const ProductFormPage({
+    this.initialBarcode,
+    this.product,
+    this.suggestion,
+    super.key,
+  });
 
   final String? initialBarcode;
   final Product? product;
+  final CatalogSuggestion? suggestion;
 
   @override
   ConsumerState<ProductFormPage> createState() => _ProductFormPageState();
@@ -47,6 +57,8 @@ class ProductFormPage extends ConsumerStatefulWidget {
 
 class _ProductFormPageState extends ConsumerState<ProductFormPage> {
   final _formKey = GlobalKey<FormState>();
+  int _currentStep = 0;
+  late ProductFormState _formState;
   final _name = TextEditingController();
   late final TextEditingController _barcode;
   final _category = TextEditingController();
@@ -81,14 +93,23 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
     super.initState();
     _currentProduct = widget.product;
     if (_currentProduct != null) {
+      _formState = ProductFormState.fromProduct(_currentProduct!);
       _populateFromProduct(_currentProduct!);
     } else {
-      _barcode = TextEditingController(text: widget.initialBarcode);
+      _formState = ProductFormState.blank(
+        suggestion: widget.suggestion,
+        initialBarcode: widget.initialBarcode,
+      );
+      _name.text = _formState.name;
+      _barcode = TextEditingController(text: _formState.barcode);
+      _category.text = _formState.category;
+      _baseUnit = _formState.baseUnit;
     }
   }
 
   void _populateFromProduct(Product product) {
     _currentProduct = product;
+    _formState = ProductFormState.fromProduct(product);
     _name.text = product.name;
     _barcode = TextEditingController(
       text: product.barcode ?? widget.initialBarcode,
@@ -337,6 +358,7 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
       if (selected != null && mounted) {
         setState(() {
           _selectedImagePath = selected;
+          _formState = _formState.copyWith(selectedImagePath: selected);
           _idempotencyKey = null;
           _submittedPayloadSignature = null;
         });
@@ -746,207 +768,94 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
 
   @override
   Widget build(BuildContext context) {
-    final AsyncValue<List<StockTransaction>>? ledgerAsync =
-        widget.product != null
-        ? ref.watch(productLedgerProvider(widget.product!.id))
-        : null;
-    final hasHistory = ledgerAsync?.value?.isNotEmpty ?? false;
-    final isLedgerLoading = ledgerAsync?.isLoading ?? false;
-
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(widget.product == null ? 'Add product' : 'Edit product'),
-        actions: [
-          if (_currentProduct != null) ...[
-            IconButton(
-              key: const ValueKey('product-stock-history'),
-              icon: const Icon(Icons.history),
-              tooltip: 'Stock history',
-              onPressed: () => showStockLedgerSheet(
-                context: context,
-                product: _currentProduct!,
-              ),
-            ),
-            IconButton(
-              key: const ValueKey('delete-product-button'),
-              icon: Icon(
-                Icons.delete_outline,
-                color: Theme.of(context).colorScheme.error,
-              ),
-              tooltip: 'Delete product',
-              onPressed: _saving ? null : _confirmDelete,
-            ),
-          ],
-        ],
-      ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
-        child: Form(
-          key: _formKey,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                'PRODUCT',
-                style: Theme.of(context).textTheme.titleSmall
-                    ?.copyWith(fontWeight: FontWeight.bold, letterSpacing: 1.1),
-              ),
-              const SizedBox(height: 12),
-              TextFormField(
-                key: productNameKey,
-                controller: _name,
-                decoration: const InputDecoration(
-                  labelText: 'Product name',
-                  border: OutlineInputBorder(),
-                ),
-                validator: (value) => value == null || value.trim().isEmpty
-                    ? 'Name is required'
-                    : null,
-              ),
-              const SizedBox(height: 12),
-              TextFormField(
-                key: productBarcodeKey,
-                controller: _barcode,
-                decoration: const InputDecoration(
-                  labelText: 'Barcode (optional)',
-                  border: OutlineInputBorder(),
-                ),
-              ),
-              const SizedBox(height: 12),
-              TextFormField(
-                controller: _category,
-                decoration: const InputDecoration(
-                  labelText: 'Category (optional)',
-                  border: OutlineInputBorder(),
-                ),
-              ),
-              if (ref.watch(productPhotoPickerProvider) != null) ...[
-                const SizedBox(height: 12),
-                OutlinedButton.icon(
-                  key: pickProductPhotoKey,
-                  onPressed: _pickPhoto,
-                  icon: const Icon(Icons.add_a_photo_outlined),
-                  label: Text(
-                    _selectedImagePath == null
-                        ? 'Add product photo'
-                        : 'Photo selected',
-                  ),
-                ),
-              ],
-              const SizedBox(height: 24),
-              Text(
-                'HOW IS STOCK COUNTED?',
-                style: Theme.of(context).textTheme.titleSmall
-                    ?.copyWith(fontWeight: FontWeight.bold, letterSpacing: 1.1),
-              ),
-              const SizedBox(height: 8),
-              if (hasHistory)
-                Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(12),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            const Icon(Icons.lock_outline, size: 20),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Text(
-                                'Counted by ${_methodName(_baseUnit)} · stored in ${_unitPlural(_baseUnit)}',
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                            ),
-                            TextButton(
-                              onPressed: () => showDialog<void>(
-                                context: context,
-                                builder: (ctx) => AlertDialog(
-                                  title: const Text('Why is this locked?'),
-                                  content: const Text(
-                                    'Previous stock and sales are recorded in this unit. '
-                                    'Changing it would make those quantities incorrect. '
-                                    'Create a new product if the original unit was wrong.',
-                                  ),
-                                  actions: [
-                                    TextButton(
-                                      onPressed: () => Navigator.pop(ctx),
-                                      child: const Text('OK'),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              child: const Text('Why?'),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 4),
-                        const Text(
-                          'Locked because this product already has stock history.',
-                          style: TextStyle(fontSize: 13),
-                        ),
-                      ],
-                    ),
-                  ),
+    return PopScope(
+      canPop: _currentStep == 0,
+      onPopInvokedWithResult: (didPop, result) {
+        if (!didPop && _currentStep == 1) {
+          setState(() => _currentStep = 0);
+        }
+      },
+      child: Scaffold(
+        appBar: AppBar(
+          leading: _currentStep == 1
+              ? IconButton(
+                  icon: const Icon(Icons.arrow_back),
+                  tooltip: 'Back to product details',
+                  onPressed: () => setState(() => _currentStep = 0),
                 )
-              else ...[
-                Wrap(
-                  key: productBaseUnitKey,
-                  spacing: 8,
-                  runSpacing: 8,
+              : null,
+          title: Text(widget.product == null ? 'Add product' : 'Edit product'),
+          actions: [
+            if (_currentProduct != null) ...[
+              IconButton(
+                key: const ValueKey('product-stock-history'),
+                icon: const Icon(Icons.history),
+                tooltip: 'Stock history',
+                onPressed: () => showStockLedgerSheet(
+                  context: context,
+                  product: _currentProduct!,
+                ),
+              ),
+              IconButton(
+                key: const ValueKey('delete-product-button'),
+                icon: Icon(
+                  Icons.delete_outline,
+                  color: Theme.of(context).colorScheme.error,
+                ),
+                tooltip: 'Delete product',
+                onPressed: _saving ? null : _confirmDelete,
+              ),
+            ],
+          ],
+        ),
+        body: _currentStep == 0
+            ? SingleChildScrollView(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    ChoiceChip(
-                      key: const ValueKey('unit-choice-piece'),
-                      label: const Text('Per piece'),
-                      selected: _baseUnit == BaseUnit.piece,
-                      onSelected: isLedgerLoading
-                          ? null
-                          : (selected) {
-                              if (selected) {
-                                setState(() => _baseUnit = BaseUnit.piece);
-                              }
-                            },
-                    ),
-                    ChoiceChip(
-                      key: const ValueKey('unit-choice-weight'),
-                      label: const Text('By weight'),
-                      selected: _baseUnit == BaseUnit.gram,
-                      onSelected: isLedgerLoading
-                          ? null
-                          : (selected) {
-                              if (selected) {
-                                setState(() => _baseUnit = BaseUnit.gram);
-                              }
-                            },
-                    ),
-                    ChoiceChip(
-                      key: const ValueKey('unit-choice-volume'),
-                      label: const Text('By volume'),
-                      selected: _baseUnit == BaseUnit.millilitre,
-                      onSelected: isLedgerLoading
-                          ? null
-                          : (selected) {
-                              if (selected) {
-                                setState(() => _baseUnit = BaseUnit.millilitre);
-                              }
-                            },
+                    if (_error case final error?) ...[
+                      Text(
+                        error,
+                        style: TextStyle(
+                          color: Theme.of(context).colorScheme.error,
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                    ],
+                    ProductIdentityStep(
+                      state: _formState,
+                      isExistingProduct: widget.product != null,
+                      suggestion: widget.suggestion,
+                      onStateChanged: (s) {
+                        setState(() {
+                          _formState = s;
+                          _name.text = s.name;
+                          _barcode.text = s.barcode;
+                          _category.text = s.category;
+                          if (_baseUnit != s.baseUnit) {
+                            _baseUnit = s.baseUnit;
+                            _additionalOptions.clear();
+                          }
+                          _selectedImagePath = s.selectedImagePath;
+                        });
+                      },
+                      onContinue: () {
+                        setState(() => _currentStep = 1);
+                      },
+                      onPickPhoto: _pickPhoto,
                     ),
                   ],
                 ),
-                Padding(
-                  padding: const EdgeInsets.only(top: 8),
-                  child: Text(
-                    _contextualExplanation(_baseUnit),
-                    style: TextStyle(
-                      fontSize: 13,
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                ),
-              ],
-              const SizedBox(height: 24),
-              Text(
+              )
+            : SingleChildScrollView(
+                padding: const EdgeInsets.all(16),
+                child: Form(
+                  key: _formKey,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(
                 'REGULAR SALE',
                 style: Theme.of(context).textTheme.titleSmall
                     ?.copyWith(fontWeight: FontWeight.bold, letterSpacing: 1.1),
@@ -1410,8 +1319,9 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
           ),
         ),
       ),
-    );
-  }
+    ),
+  );
+}
 }
 
 String? _amountValidator(String? value) {
@@ -1448,23 +1358,6 @@ String _formatPaise(int paise) {
     return (paise ~/ 100).toString();
   }
   return (paise / 100).toStringAsFixed(2);
-}
-
-String _contextualExplanation(BaseUnit unit) {
-  return switch (unit) {
-    BaseUnit.piece =>
-      'Stock will be stored in pieces. You can sell it by piece or in packs.',
-    BaseUnit.gram => 'Stock will be stored in grams. You can sell it in grams, kilograms or packs.',
-    BaseUnit.millilitre => 'Stock will be stored in millilitres. You can sell it in millilitres, litres or packs.',
-  };
-}
-
-String _methodName(BaseUnit unit) {
-  return switch (unit) {
-    BaseUnit.piece => 'piece',
-    BaseUnit.gram => 'weight',
-    BaseUnit.millilitre => 'volume',
-  };
 }
 
 String _unitPlural(BaseUnit unit) {

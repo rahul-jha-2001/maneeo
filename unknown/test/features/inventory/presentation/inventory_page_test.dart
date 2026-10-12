@@ -70,6 +70,7 @@ void main() {
 
     await tester.enterText(find.byKey(productNameKey), 'Soap');
     await tester.enterText(find.byKey(productBarcodeKey), '8901');
+    await tester.continueToSellingStep();
     await tester.enterText(find.byKey(productCostPriceKey), '8.00');
     await tester.enterText(find.byKey(productSellingPriceKey), '10.00');
     await tester.enterText(find.byKey(productOpeningStockKey), '12');
@@ -96,6 +97,7 @@ void main() {
     await tester.ensureVisible(find.text('By weight'));
     await tester.tap(find.text('By weight'));
     await tester.pumpAndSettle();
+    await tester.continueToSellingStep();
     await tester.enterText(find.byKey(productCostPriceKey), '40.00');
     await tester.enterText(find.byKey(productSellingPriceKey), '53.00');
     await tester.enterText(find.byKey(productOpeningStockKey), '25');
@@ -125,6 +127,7 @@ void main() {
     await tester.ensureVisible(find.byKey(pickProductPhotoKey));
     await tester.tap(find.byKey(pickProductPhotoKey));
     await tester.pumpAndSettle();
+    await tester.continueToSellingStep();
     await tester.enterText(find.byKey(productCostPriceKey), '1');
     await tester.enterText(find.byKey(productSellingPriceKey), '2');
     await tester.tapSaveProduct();
@@ -170,6 +173,7 @@ void main() {
       'Soap',
     );
     await tester.enterText(find.byKey(productNameKey), 'Updated Soap');
+    await tester.continueToSellingStep();
     await tester.enterText(find.byKey(productSellingPriceKey), '12');
     await tester.tapSaveProduct();
     await tester.pumpAndSettle();
@@ -340,17 +344,20 @@ void main() {
     final repository = FakeProductRepository();
     await tester.pumpForm(repository);
 
+    // Attempting to continue without name shows error
+    await tester.tap(find.widgetWithText(FilledButton, 'Continue'));
+    await tester.pumpAndSettle();
+    expect(find.text('Name is required'), findsOneWidget);
+
+    // Provide name and continue to selling step
+    await tester.enterText(find.byKey(productNameKey), 'Soap');
+    await tester.continueToSellingStep();
+
     await tester.enterText(find.byKey(productCostPriceKey), '0');
     await tester.enterText(find.byKey(productSellingPriceKey), '-1');
     await tester.tapSaveProduct();
-    await tester.pump();
-    await tester.scrollUntilVisible(
-      find.byKey(productNameKey),
-      -300,
-      scrollable: find.byType(Scrollable).first,
-    );
+    await tester.pumpAndSettle();
 
-    expect(find.text('Name is required'), findsOneWidget);
     expect(find.text('Enter a non-negative amount'), findsOneWidget);
     expect(repository.createdDrafts, isEmpty);
   });
@@ -364,17 +371,15 @@ void main() {
 
     await tester.enterText(find.byKey(productNameKey), 'Soap');
     await tester.enterText(find.byKey(productBarcodeKey), 'duplicate');
+    await tester.continueToSellingStep();
     await tester.enterText(find.byKey(productCostPriceKey), '8');
     await tester.enterText(find.byKey(productSellingPriceKey), '10');
     await tester.tapSaveProduct();
     await tester.pumpAndSettle();
 
     expect(find.text('Barcode is already in use'), findsOneWidget);
-    await tester.scrollUntilVisible(
-      find.byKey(productNameKey),
-      -300,
-      scrollable: find.byType(Scrollable).first,
-    );
+    await tester.tap(find.byTooltip('Back to product details'));
+    await tester.pumpAndSettle();
     expect(
       tester.widget<TextFormField>(find.byKey(productNameKey)).controller!.text,
       'Soap',
@@ -396,6 +401,7 @@ void main() {
       await tester.pumpForm(repository);
 
       await tester.enterText(find.byKey(productNameKey), 'Rice');
+      await tester.continueToSellingStep();
       await tester.enterText(find.byKey(productCostPriceKey), '40.00');
       await tester.enterText(find.byKey(productSellingPriceKey), '50.00');
       await tester.tapSaveProduct();
@@ -414,12 +420,10 @@ void main() {
       expect(repository.createKeys[1], equals(firstKey));
 
       // Now alter the name: payload has changed, a new idempotency key must be generated
-      await tester.scrollUntilVisible(
-        find.byKey(productNameKey),
-        -300,
-        scrollable: find.byType(Scrollable).first,
-      );
+      await tester.tap(find.byTooltip('Back to product details'));
+      await tester.pumpAndSettle();
       await tester.enterText(find.byKey(productNameKey), 'Premium Rice');
+      await tester.continueToSellingStep();
       await tester.tapSaveProduct();
       await tester.pumpAndSettle();
 
@@ -437,17 +441,19 @@ void main() {
         ..createError = const NetworkUnavailableException('Connection dropped');
       await tester.pumpForm(repository);
 
+      await tester.enterText(find.byKey(productNameKey), 'Rice');
+      await tester.continueToSellingStep();
+
       Future<void> submit({
         required String costPrice,
         required String sellingPrice,
         required String openingStock,
       }) async {
         await tester.scrollUntilVisible(
-          find.byKey(productNameKey),
+          find.byKey(productSellingPriceKey),
           -300,
           scrollable: find.byType(Scrollable).first,
         );
-        await tester.enterText(find.byKey(productNameKey), 'Rice');
         await tester.enterText(find.byKey(productCostPriceKey), costPrice);
         await tester.enterText(
           find.byKey(productSellingPriceKey),
@@ -613,6 +619,15 @@ void main() {
 }
 
 extension on WidgetTester {
+  Future<void> continueToSellingStep() async {
+    final continueButton = find.widgetWithText(FilledButton, 'Continue');
+    if (continueButton.evaluate().isNotEmpty) {
+      await ensureVisible(continueButton);
+      await tap(continueButton);
+      await pumpAndSettle();
+    }
+  }
+
   Future<void> tapSaveProduct() async {
     await scrollUntilVisible(
       find.byKey(saveProductKey),
