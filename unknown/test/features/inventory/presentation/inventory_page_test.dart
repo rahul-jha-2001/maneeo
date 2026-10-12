@@ -731,6 +731,8 @@ final class FakeProductRepository implements ProductRepository {
   final List<String?> updateKeys = [];
   final Map<String, List<StockTransaction>> transactionsByProduct = {};
   AppException? createError;
+  AppException? updateError;
+  AppException? deleteError;
   AppException? transactionsError;
 
   @override
@@ -811,6 +813,7 @@ final class FakeProductRepository implements ProductRepository {
   }) async {
     updatedProducts.add(product);
     updateKeys.add(idempotencyKey);
+    if (updateError case final error?) throw error;
     final index = products.indexWhere((item) => item.id == product.id);
     if (index >= 0) products[index] = product;
     return product;
@@ -851,6 +854,7 @@ final class FakeProductRepository implements ProductRepository {
     Product product, {
     required String idempotencyKey,
   }) async {
+    if (deleteError case final error?) throw error;
     products.removeWhere((item) => item.id == product.id);
   }
 }

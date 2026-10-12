@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:unknown/core/models/quantity.dart';
 import 'package:unknown/features/inventory/application/quantity_entry.dart';
+import 'package:unknown/features/inventory/presentation/product_form/other_ways_section.dart';
 import 'package:unknown/features/inventory/presentation/product_form/product_form_state.dart';
 import 'package:unknown/features/inventory/presentation/product_form/quantity_unit_field.dart';
 import 'package:unknown/features/inventory/presentation/product_form_page.dart';
@@ -616,34 +617,13 @@ class _WaysToSellStepState extends State<WaysToSellStep> {
 
           // Pack sizes & other options
           if (state.saleMode != DefaultSaleMode.fixedPackOnly) ...[
-            Text(
-              'PACK SIZES & OTHER OPTIONS',
-              style: theme.textTheme.labelMedium?.copyWith(
-                fontWeight: FontWeight.bold,
-                letterSpacing: 1.1,
-              ),
-            ),
-            const SizedBox(height: 8),
-            for (var index = 0; index < state.activePacks.length; index++) ...[
-              _PackRow(
-                index: index,
-                pack: state.activePacks[index],
-                onEdit: () => widget.onEditPack?.call(index),
-                onRemove: () => widget.onRemovePack?.call(index),
-              ),
-              const SizedBox(height: 8),
-            ],
-            OutlinedButton.icon(
-              key: state.activePacks.isEmpty
-                  ? const ValueKey('add-selling-option')
-                  : const ValueKey('add-another-selling-option'),
-              onPressed: widget.onAddPack,
-              icon: const Icon(Icons.add),
-              label: Text(
-                state.activePacks.isEmpty
-                    ? 'Add pack size or another option'
-                    : 'Add another pack size or selling option',
-              ),
+            OtherWaysSection(
+              baseUnit: state.baseUnit,
+              activePacks: state.activePacks,
+              retiredPacks: state.retiredPacks,
+              onAddPack: widget.onAddPack ?? () {},
+              onEditPack: (index) => widget.onEditPack?.call(index),
+              onRemovePack: (index) => widget.onRemovePack?.call(index),
             ),
             const SizedBox(height: 20),
           ],
@@ -850,67 +830,6 @@ class _PresetChip extends StatelessWidget {
         onSelected: (_) => onTap(),
         selectedColor: theme.colorScheme.primaryContainer,
         checkmarkColor: theme.colorScheme.primary,
-      ),
-    );
-  }
-}
-
-class _PackRow extends StatelessWidget {
-  const _PackRow({
-    required this.index,
-    required this.pack,
-    required this.onEdit,
-    required this.onRemove,
-  });
-
-  final int index;
-  final PackEntry pack;
-  final VoidCallback? onEdit;
-  final VoidCallback? onRemove;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      key: ValueKey('edit-option-$index'),
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surfaceContainerHighest.withValues(alpha: 0.3),
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: InkWell(
-              onTap: onEdit,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    pack.name,
-                    style: const TextStyle(fontWeight: FontWeight.bold),
-                  ),
-                  Text(
-                    'Contains ${pack.contains.amount} ${pack.contains.unit.symbol}',
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          Text(
-            '₹${pack.price}',
-            style: const TextStyle(fontWeight: FontWeight.bold),
-          ),
-          IconButton(
-            key: ValueKey('remove-option-$index'),
-            icon: const Icon(Icons.delete_outline),
-            onPressed: onRemove,
-          ),
-        ],
       ),
     );
   }
