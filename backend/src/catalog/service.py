@@ -543,15 +543,44 @@ class CatalogService:
         db: AsyncSession,
         tenant: TenantContext,
         product_id: uuid.UUID,
+        expected_version: int,
+        idempotency_key: uuid.UUID,
     ) -> None:
+        request_hash = canonical_request_hash(
+            path_params={"product_id": product_id},
+            body=None,
+            preconditions={"if_match": expected_version},
+        )
+        claim = await ScopedIdempotency.claim(
+            db=db,
+            scope_type="store_user",
+            scope_id=f"{tenant.store_id}:{tenant.user_id}",
+            http_method="DELETE",
+            route_template="/api/v1/products/{id}",
+            idempotency_key=idempotency_key,
+            request_hash=request_hash,
+            user_id=tenant.user_id,
+            store_id=tenant.store_id,
+        )
+        if not claim.is_owner:
+            return
+
         product = await db.scalar(
-            select(Product).where(
+            select(Product)
+            .where(
                 Product.id == product_id,
                 Product.store_id == tenant.store_id,
             )
+            .with_for_update()
         )
         if product is None:
             raise NotFoundException("Product not found")
+
+        if product.version != expected_version:
+            raise VersionConflictException(
+                message="Resource version conflict",
+                details={"current_version": product.version},
+            )
 
         referenced_bill = await db.scalar(
             select(BillLine.id)
@@ -565,7 +594,31 @@ class CatalogService:
             raise ValidationException(
                 "Cannot delete product with existing bill history",
                 code="product_in_use",
+                details={"reason": "bill_history"},
+            )
+
+        referenced_ledger = await db.scalar(
+            select(InventoryLedgerEntry.id)
+            .where(
+                InventoryLedgerEntry.store_id == tenant.store_id,
+                InventoryLedgerEntry.product_id == product_id,
+            )
+            .limit(1)
+        )
+        if referenced_ledger is not None:
+            raise ValidationException(
+                "Cannot delete product with existing stock history",
+                code="product_in_use",
+                details={"reason": "stock_history"},
             )
 
         await db.delete(product)
+        await db.flush()
+
+        await ScopedIdempotency.complete(
+            db=db,
+            claim=claim,
+            response_code=204,
+            response_body="",
+        )
         await db.commit()

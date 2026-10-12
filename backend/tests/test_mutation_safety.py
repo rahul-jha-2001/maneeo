@@ -157,3 +157,67 @@ async def test_mutation_safety_preconditions_and_idempotency_headers() -> None:
         )
         assert res.status_code == 200
         assert res.json()["status"] == "completed"
+
+
+@pytest.mark.asyncio
+async def test_delete_product_replay_is_idempotent() -> None:
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        _, _, headers = await bootstrap_test_store(
+            client=client,
+            uid="mutation-delete-owner",
+            phone="+919876540098",
+            store_name="Delete Idempotency Store",
+        )
+
+        prod_res = await client.post(
+            "/api/v1/products",
+            headers={**headers, "Idempotency-Key": str(uuid.uuid4())},
+            json={
+                "name": "Deletable Item",
+                "cost_price_paise": 100,
+                "default_selling_price_paise": 200,
+                "base_unit": "piece",
+                "opening_stock_base_quantity": 0,
+                "selling_options": [
+                    {
+                        "label": "1 pc",
+                        "base_units_per_input_unit": 1,
+                        "price_paise": 200,
+                        "priced_base_quantity": 1,
+                    }
+                ],
+            },
+        )
+        assert prod_res.status_code == 201
+        prod = prod_res.json()
+        prod_id = prod["id"]
+        v1 = prod["version"]
+
+        delete_key = str(uuid.uuid4())
+        del1 = await client.delete(
+            f"/api/v1/products/{prod_id}",
+            headers={
+                **headers,
+                "If-Match": f'"{v1}"',
+                "Idempotency-Key": delete_key,
+            },
+        )
+        assert del1.status_code == 204
+
+        # Replay same delete with same key and If-Match
+        del2 = await client.delete(
+            f"/api/v1/products/{prod_id}",
+            headers={
+                **headers,
+                "If-Match": f'"{v1}"',
+                "Idempotency-Key": delete_key,
+            },
+        )
+        assert del2.status_code == 204
+
+        # Product is indeed gone
+        get_res = await client.get(
+            f"/api/v1/products/{prod_id}",
+            headers=headers,
+        )
+        assert get_res.status_code == 404

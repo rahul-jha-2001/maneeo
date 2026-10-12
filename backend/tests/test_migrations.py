@@ -455,3 +455,52 @@ def test_bill_line_kind_and_base_unit_backfill(migration_db: MigrationDatabase) 
     # 4. Upgrade back to head
     re_upgrade = migration_db.run_alembic("upgrade", "head")
     assert re_upgrade.returncode == 0, re_upgrade.stderr
+
+
+def test_database_restricts_product_delete_with_ledger_history(
+    migration_db: MigrationDatabase,
+) -> None:
+    assert migration_db.run_alembic("upgrade", "head").returncode == 0
+
+    user_id = uuid.uuid4()
+    store_id = uuid.uuid4()
+    prod_id = uuid.uuid4()
+    ledger_id = uuid.uuid4()
+
+    migration_db.execute(
+        "INSERT INTO users (id, firebase_uid, phone_number, display_name, "
+        "is_active, created_at, updated_at) "
+        "VALUES (%s, %s, %s, %s, TRUE, now(), now())",
+        (user_id, "fb-restrict-user", "+919988776602", "Restrict User"),
+    )
+    migration_db.execute(
+        "INSERT INTO stores (id, name, currency_code, join_code, created_at, updated_at) "
+        "VALUES (%s, %s, %s, %s, now(), now())",
+        (store_id, "Restrict Store", "INR", "8K4M1S"),
+    )
+    migration_db.execute(
+        "INSERT INTO products (id, store_id, name, base_unit, cost_price_paise, "
+        "default_selling_price_paise, stock_base_quantity, version, created_at, updated_at) "
+        "VALUES (%s, %s, %s, %s, 0, 0, 10, 1, now(), now())",
+        (prod_id, store_id, "Restricted Product", "piece"),
+    )
+    migration_db.execute(
+        "INSERT INTO inventory_ledger_entries (id, store_id, product_id, delta_base_quantity, "
+        "type, actor_user_id, created_at) "
+        "VALUES (%s, %s, %s, %s, %s, %s, now())",
+        (ledger_id, store_id, prod_id, 10, "opening_stock", user_id),
+    )
+
+    with pytest.raises(psycopg.errors.ForeignKeyViolation):
+        migration_db.execute("DELETE FROM products WHERE id = %s", (prod_id,))
+
+    # Ledger entry still exists
+    with psycopg.connect(migration_db.url) as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT COUNT(*) FROM inventory_ledger_entries WHERE id = %s",
+                (ledger_id,),
+            )
+            row = cur.fetchone()
+            assert row is not None
+            assert row[0] == 1
