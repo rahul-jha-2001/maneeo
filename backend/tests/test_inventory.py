@@ -177,3 +177,573 @@ async def test_stock_adjustments_and_idempotency() -> None:
         assert entries[1]["delta_base_quantity"] == 5
         assert entries[2]["type"] == "opening"
         assert entries[2]["delta_base_quantity"] == 10
+
+
+@pytest.mark.asyncio
+async def test_pack_receipt_computes_delta_and_records_input() -> None:
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        _, _, headers = await bootstrap_test_store(
+            client=client,
+            uid="inv-owner-pack",
+            phone="+919777777701",
+            store_name="Pack Receipt Store",
+        )
+
+        prod_res = await client.post(
+            "/api/v1/products",
+            headers={**headers, "Idempotency-Key": str(uuid.uuid4())},
+            json={
+                "name": "Basmati Rice",
+                "base_unit": "gram",
+                "cost_price_paise": 5000,
+                "cost_basis_base_quantity": 1000,
+                "default_selling_price_paise": 6000,
+                "opening_stock_base_quantity": 0,
+                "selling_options": [
+                    {
+                        "label": "1 kg",
+                        "kind": "measured",
+                        "base_units_per_input_unit": 1000,
+                        "price_paise": 6000,
+                        "priced_base_quantity": 1000,
+                    },
+                    {
+                        "label": "25 kg sack",
+                        "kind": "fixed",
+                        "base_units_per_input_unit": 25000,
+                        "price_paise": 135000,
+                        "priced_base_quantity": 25000,
+                    },
+                ],
+            },
+        )
+        assert prod_res.status_code == 201
+        prod = prod_res.json()
+        prod_id = prod["id"]
+        sack_opt = next(o for o in prod["selling_options"] if o["label"] == "25 kg sack")
+
+        res = await client.post(
+            f"/api/v1/products/{prod_id}/stock-adjustments",
+            headers={**headers, "Idempotency-Key": str(uuid.uuid4())},
+            json={
+                "type": "addition",
+                "receipt": {
+                    "kind": "pack",
+                    "selling_option_id": sack_opt["id"],
+                    "pack_count": 2,
+                    "total_cost_paise": 200000,
+                },
+            },
+        )
+        assert res.status_code == 200
+        data = res.json()
+        assert data["previous_stock_base_quantity"] == 0
+        assert data["new_stock_base_quantity"] == 50000
+
+        entry = data["ledger_entry"]
+        assert entry["delta_base_quantity"] == 50000
+        assert entry["type"] == "addition"
+        assert entry["receipt_kind"] == "pack"
+        assert entry["receipt_selling_option_id"] == sack_opt["id"]
+        assert entry["receipt_input_quantity"] in ("2", "2.0", "2.000000")
+        assert entry["receipt_unit_label"] == "25 kg sack"
+        assert entry["receipt_unit_base_quantity"] == 25000
+        assert entry["receipt_total_cost_paise"] == 200000
+
+
+@pytest.mark.asyncio
+async def test_custom_receipt_converts_exact_decimal() -> None:
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        _, _, headers = await bootstrap_test_store(
+            client=client,
+            uid="inv-owner-custom",
+            phone="+919777777702",
+            store_name="Custom Receipt Store",
+        )
+
+        prod_res = await client.post(
+            "/api/v1/products",
+            headers={**headers, "Idempotency-Key": str(uuid.uuid4())},
+            json={
+                "name": "Wheat Flour",
+                "base_unit": "gram",
+                "cost_price_paise": 3000,
+                "cost_basis_base_quantity": 1000,
+                "default_selling_price_paise": 4000,
+                "opening_stock_base_quantity": 0,
+                "selling_options": [
+                    {
+                        "label": "1 kg",
+                        "kind": "measured",
+                        "base_units_per_input_unit": 1000,
+                        "price_paise": 4000,
+                        "priced_base_quantity": 1000,
+                    }
+                ],
+            },
+        )
+        assert prod_res.status_code == 201
+        prod_id = prod_res.json()["id"]
+
+        res = await client.post(
+            f"/api/v1/products/{prod_id}/stock-adjustments",
+            headers={**headers, "Idempotency-Key": str(uuid.uuid4())},
+            json={
+                "type": "addition",
+                "receipt": {
+                    "kind": "custom",
+                    "input_quantity": "7.5",
+                    "input_unit": "kilogram",
+                    "total_cost_paise": 30000,
+                },
+            },
+        )
+        assert res.status_code == 200
+        data = res.json()
+        assert data["new_stock_base_quantity"] == 7500
+        entry = data["ledger_entry"]
+        assert entry["delta_base_quantity"] == 7500
+        assert entry["receipt_kind"] == "custom"
+        assert entry["receipt_input_quantity"] == "7.5"
+        assert entry["receipt_input_unit"] == "kilogram"
+        assert entry["receipt_total_cost_paise"] == 30000
+
+
+@pytest.mark.asyncio
+async def test_receipt_rejected_on_correction() -> None:
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        _, _, headers = await bootstrap_test_store(
+            client=client,
+            uid="inv-owner-corr",
+            phone="+919777777703",
+            store_name="Correction Receipt Store",
+        )
+
+        prod_res = await client.post(
+            "/api/v1/products",
+            headers={**headers, "Idempotency-Key": str(uuid.uuid4())},
+            json={
+                "name": "Correction Item",
+                "base_unit": "piece",
+                "cost_price_paise": 100,
+                "default_selling_price_paise": 200,
+                "opening_stock_base_quantity": 10,
+                "selling_options": [
+                    {
+                        "label": "1 pc",
+                        "base_units_per_input_unit": 1,
+                        "price_paise": 200,
+                        "priced_base_quantity": 1,
+                    }
+                ],
+            },
+        )
+        prod_id = prod_res.json()["id"]
+
+        res = await client.post(
+            f"/api/v1/products/{prod_id}/stock-adjustments",
+            headers={**headers, "Idempotency-Key": str(uuid.uuid4())},
+            json={
+                "type": "correction",
+                "reason": "Stock take",
+                "receipt": {
+                    "kind": "custom",
+                    "input_quantity": "5",
+                    "input_unit": "piece",
+                },
+            },
+        )
+        assert res.status_code == 422
+
+
+@pytest.mark.asyncio
+async def test_receipt_rejects_client_supplied_delta() -> None:
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        _, _, headers = await bootstrap_test_store(
+            client=client,
+            uid="inv-owner-delta",
+            phone="+919777777704",
+            store_name="Delta Receipt Store",
+        )
+
+        prod_res = await client.post(
+            "/api/v1/products",
+            headers={**headers, "Idempotency-Key": str(uuid.uuid4())},
+            json={
+                "name": "Delta Item",
+                "base_unit": "piece",
+                "cost_price_paise": 100,
+                "default_selling_price_paise": 200,
+                "opening_stock_base_quantity": 0,
+                "selling_options": [
+                    {
+                        "label": "1 pc",
+                        "base_units_per_input_unit": 1,
+                        "price_paise": 200,
+                        "priced_base_quantity": 1,
+                    }
+                ],
+            },
+        )
+        prod_id = prod_res.json()["id"]
+
+        res = await client.post(
+            f"/api/v1/products/{prod_id}/stock-adjustments",
+            headers={**headers, "Idempotency-Key": str(uuid.uuid4())},
+            json={
+                "type": "addition",
+                "delta_base_quantity": 5,
+                "receipt": {
+                    "kind": "custom",
+                    "input_quantity": "5",
+                    "input_unit": "piece",
+                },
+            },
+        )
+        assert res.status_code == 422
+
+
+@pytest.mark.asyncio
+async def test_custom_receipt_rejects_unrepresentable_quantity() -> None:
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        _, _, headers = await bootstrap_test_store(
+            client=client,
+            uid="inv-owner-unrep",
+            phone="+919777777705",
+            store_name="Unrepresentable Store",
+        )
+
+        prod_res = await client.post(
+            "/api/v1/products",
+            headers={**headers, "Idempotency-Key": str(uuid.uuid4())},
+            json={
+                "name": "Spices",
+                "base_unit": "gram",
+                "cost_price_paise": 1000,
+                "cost_basis_base_quantity": 100,
+                "default_selling_price_paise": 1200,
+                "opening_stock_base_quantity": 1000,
+                "selling_options": [
+                    {
+                        "label": "100 g",
+                        "kind": "measured",
+                        "base_units_per_input_unit": 100,
+                        "price_paise": 1200,
+                        "priced_base_quantity": 100,
+                    }
+                ],
+            },
+        )
+        prod_id = prod_res.json()["id"]
+
+        res = await client.post(
+            f"/api/v1/products/{prod_id}/stock-adjustments",
+            headers={**headers, "Idempotency-Key": str(uuid.uuid4())},
+            json={
+                "type": "addition",
+                "receipt": {
+                    "kind": "custom",
+                    "input_quantity": "0.0005",
+                    "input_unit": "kilogram",
+                },
+            },
+        )
+        assert res.status_code == 422
+
+        get_res = await client.get(f"/api/v1/products/{prod_id}", headers=headers)
+        assert get_res.json()["stock_base_quantity"] == 1000
+
+
+@pytest.mark.asyncio
+async def test_piece_receipt_rejects_fraction() -> None:
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        _, _, headers = await bootstrap_test_store(
+            client=client,
+            uid="inv-owner-fraction",
+            phone="+919777777706",
+            store_name="Fraction Store",
+        )
+
+        prod_res = await client.post(
+            "/api/v1/products",
+            headers={**headers, "Idempotency-Key": str(uuid.uuid4())},
+            json={
+                "name": "Biscuits",
+                "base_unit": "piece",
+                "cost_price_paise": 10,
+                "default_selling_price_paise": 20,
+                "opening_stock_base_quantity": 0,
+                "selling_options": [
+                    {
+                        "label": "1 pc",
+                        "base_units_per_input_unit": 1,
+                        "price_paise": 20,
+                        "priced_base_quantity": 1,
+                    }
+                ],
+            },
+        )
+        prod_id = prod_res.json()["id"]
+
+        res = await client.post(
+            f"/api/v1/products/{prod_id}/stock-adjustments",
+            headers={**headers, "Idempotency-Key": str(uuid.uuid4())},
+            json={
+                "type": "addition",
+                "receipt": {
+                    "kind": "custom",
+                    "input_quantity": "1.5",
+                    "input_unit": "piece",
+                },
+            },
+        )
+        assert res.status_code == 422
+
+
+@pytest.mark.asyncio
+async def test_custom_receipt_rejects_wrong_unit_family() -> None:
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        _, _, headers = await bootstrap_test_store(
+            client=client,
+            uid="inv-owner-family",
+            phone="+919777777707",
+            store_name="Family Store",
+        )
+
+        prod_res = await client.post(
+            "/api/v1/products",
+            headers={**headers, "Idempotency-Key": str(uuid.uuid4())},
+            json={
+                "name": "Sugar",
+                "base_unit": "gram",
+                "cost_price_paise": 40,
+                "default_selling_price_paise": 50,
+                "opening_stock_base_quantity": 0,
+                "selling_options": [
+                    {
+                        "label": "1 kg",
+                        "kind": "measured",
+                        "base_units_per_input_unit": 1000,
+                        "price_paise": 50,
+                        "priced_base_quantity": 1000,
+                    }
+                ],
+            },
+        )
+        prod_id = prod_res.json()["id"]
+
+        res = await client.post(
+            f"/api/v1/products/{prod_id}/stock-adjustments",
+            headers={**headers, "Idempotency-Key": str(uuid.uuid4())},
+            json={
+                "type": "addition",
+                "receipt": {
+                    "kind": "custom",
+                    "input_quantity": "2",
+                    "input_unit": "litre",
+                },
+            },
+        )
+        assert res.status_code == 422
+
+
+@pytest.mark.asyncio
+async def test_receipt_rejects_option_of_another_product() -> None:
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        _, _, headers = await bootstrap_test_store(
+            client=client,
+            uid="inv-owner-other-prod",
+            phone="+919777777708",
+            store_name="Other Prod Store",
+        )
+
+        p1_res = await client.post(
+            "/api/v1/products",
+            headers={**headers, "Idempotency-Key": str(uuid.uuid4())},
+            json={
+                "name": "Product 1",
+                "base_unit": "piece",
+                "cost_price_paise": 10,
+                "default_selling_price_paise": 20,
+                "opening_stock_base_quantity": 0,
+                "selling_options": [
+                    {
+                        "label": "1 pc",
+                        "base_units_per_input_unit": 1,
+                        "price_paise": 20,
+                        "priced_base_quantity": 1,
+                    }
+                ],
+            },
+        )
+        p1_id = p1_res.json()["id"]
+
+        p2_res = await client.post(
+            "/api/v1/products",
+            headers={**headers, "Idempotency-Key": str(uuid.uuid4())},
+            json={
+                "name": "Product 2",
+                "base_unit": "piece",
+                "cost_price_paise": 10,
+                "default_selling_price_paise": 20,
+                "opening_stock_base_quantity": 0,
+                "selling_options": [
+                    {
+                        "label": "Pack 10",
+                        "kind": "fixed",
+                        "base_units_per_input_unit": 10,
+                        "price_paise": 180,
+                        "priced_base_quantity": 10,
+                    }
+                ],
+            },
+        )
+        p2_opt = p2_res.json()["selling_options"][0]
+
+        res = await client.post(
+            f"/api/v1/products/{p1_id}/stock-adjustments",
+            headers={**headers, "Idempotency-Key": str(uuid.uuid4())},
+            json={
+                "type": "addition",
+                "receipt": {
+                    "kind": "pack",
+                    "selling_option_id": p2_opt["id"],
+                    "pack_count": 1,
+                },
+            },
+        )
+        assert res.status_code == 422
+        assert res.json()["error"]["code"] == "invalid_stock_receipt"
+
+
+@pytest.mark.asyncio
+async def test_receipt_rejects_inactive_pack_option() -> None:
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        _, _, headers = await bootstrap_test_store(
+            client=client,
+            uid="inv-owner-inactive",
+            phone="+919777777709",
+            store_name="Inactive Opt Store",
+        )
+
+        prod_res = await client.post(
+            "/api/v1/products",
+            headers={**headers, "Idempotency-Key": str(uuid.uuid4())},
+            json={
+                "name": "Product Inactive",
+                "base_unit": "piece",
+                "cost_price_paise": 10,
+                "default_selling_price_paise": 20,
+                "opening_stock_base_quantity": 0,
+                "selling_options": [
+                    {
+                        "label": "1 pc",
+                        "base_units_per_input_unit": 1,
+                        "price_paise": 20,
+                        "priced_base_quantity": 1,
+                    },
+                    {
+                        "label": "Pack 5",
+                        "kind": "fixed",
+                        "base_units_per_input_unit": 5,
+                        "price_paise": 90,
+                        "priced_base_quantity": 5,
+                    },
+                ],
+            },
+        )
+        prod = prod_res.json()
+        opt_1pc = next(o for o in prod["selling_options"] if o["label"] == "1 pc")
+        opt_pack = next(o for o in prod["selling_options"] if o["label"] == "Pack 5")
+
+        # Update product to retire Pack 5
+        upd_res = await client.patch(
+            f"/api/v1/products/{prod['id']}",
+            headers={
+                **headers,
+                "If-Match": f'"{prod["version"]}"',
+                "Idempotency-Key": str(uuid.uuid4()),
+            },
+            json={
+                "selling_options": [
+                    {
+                        "id": opt_1pc["id"],
+                        "label": "1 pc",
+                        "base_units_per_input_unit": 1,
+                        "price_paise": 20,
+                        "priced_base_quantity": 1,
+                    }
+                ]
+            },
+        )
+        assert upd_res.status_code == 200
+
+        res = await client.post(
+            f"/api/v1/products/{prod['id']}/stock-adjustments",
+            headers={**headers, "Idempotency-Key": str(uuid.uuid4())},
+            json={
+                "type": "addition",
+                "receipt": {
+                    "kind": "pack",
+                    "selling_option_id": opt_pack["id"],
+                    "pack_count": 1,
+                },
+            },
+        )
+        assert res.status_code == 422
+
+
+@pytest.mark.asyncio
+async def test_receipt_does_not_change_product_cost_price() -> None:
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        _, _, headers = await bootstrap_test_store(
+            client=client,
+            uid="inv-owner-cost",
+            phone="+919777777710",
+            store_name="Cost Store",
+        )
+
+        prod_res = await client.post(
+            "/api/v1/products",
+            headers={**headers, "Idempotency-Key": str(uuid.uuid4())},
+            json={
+                "name": "Tea",
+                "base_unit": "gram",
+                "cost_price_paise": 1000,
+                "cost_basis_base_quantity": 1000,
+                "default_selling_price_paise": 1200,
+                "opening_stock_base_quantity": 0,
+                "selling_options": [
+                    {
+                        "label": "1 kg",
+                        "kind": "measured",
+                        "base_units_per_input_unit": 1000,
+                        "price_paise": 1200,
+                        "priced_base_quantity": 1000,
+                    }
+                ],
+            },
+        )
+        prod = prod_res.json()
+        prod_id = prod["id"]
+
+        res = await client.post(
+            f"/api/v1/products/{prod_id}/stock-adjustments",
+            headers={**headers, "Idempotency-Key": str(uuid.uuid4())},
+            json={
+                "type": "addition",
+                "receipt": {
+                    "kind": "custom",
+                    "input_quantity": "10",
+                    "input_unit": "kilogram",
+                    "total_cost_paise": 50000,
+                },
+            },
+        )
+        assert res.status_code == 200
+
+        get_res = await client.get(f"/api/v1/products/{prod_id}", headers=headers)
+        assert get_res.status_code == 200
+        pdata = get_res.json()
+        assert pdata["cost_price_paise"] == 1000
+        assert pdata["cost_basis_base_quantity"] == 1000

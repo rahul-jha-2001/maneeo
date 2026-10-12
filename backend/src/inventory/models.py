@@ -1,7 +1,8 @@
 import uuid
 from datetime import datetime
+from decimal import Decimal
 
-from sqlalchemy import DateTime, ForeignKey, Index, Integer, String
+from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Index, Integer, Numeric, String
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -17,6 +18,10 @@ class InventoryLedgerEntry(Base, UUIDPrimaryKeyMixin):
             "idempotency_key",
             unique=True,
             postgresql_where=(mapped_column("idempotency_key").is_not(None)),
+        ),
+        CheckConstraint(
+            "receipt_kind IS NULL OR receipt_kind IN ('pack', 'custom')",
+            name="chk_inventory_ledger_receipt_kind",
         ),
     )
 
@@ -65,4 +70,34 @@ class InventoryLedgerEntry(Base, UUIDPrimaryKeyMixin):
         DateTime(timezone=True),
         default=utc_now,
         nullable=False,
+    )
+    receipt_kind: Mapped[str | None] = mapped_column(
+        String(20),
+        nullable=True,
+    )
+    receipt_selling_option_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("selling_options.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
+    receipt_input_quantity: Mapped[Decimal | None] = mapped_column(
+        Numeric(18, 6),
+        nullable=True,
+    )
+    receipt_input_unit: Mapped[str | None] = mapped_column(
+        String(20),
+        nullable=True,
+    )
+    receipt_unit_label: Mapped[str | None] = mapped_column(
+        String(255),
+        nullable=True,
+    )
+    receipt_unit_base_quantity: Mapped[int | None] = mapped_column(
+        Integer,
+        nullable=True,
+    )
+    receipt_total_cost_paise: Mapped[int | None] = mapped_column(
+        Integer,
+        nullable=True,
     )
