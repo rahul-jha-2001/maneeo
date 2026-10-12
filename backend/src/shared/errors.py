@@ -101,6 +101,15 @@ class ConflictException(AppException):
         super().__init__(code=code, message=message, status_code=409, details=details)
 
 
+class SellingOptionInactiveException(ConflictException):
+    def __init__(
+        self,
+        message: str = "Selling option is inactive",
+        details: dict[str, Any] | None = None,
+    ) -> None:
+        super().__init__(code="selling_option_inactive", message=message, details=details)
+
+
 class VersionConflictException(ConflictException):
     def __init__(
         self,

@@ -306,6 +306,7 @@ async def test_product_edit_updates_existing_selling_option_referenced_by_bill()
         assert updated_option["id"] == option_id
         assert updated_option["label"] == "Single piece"
         assert updated_option["price_paise"] == 1200
+        assert updated_option["version"] == 2
 
         bill_after_edit = await client.get(f"/api/v1/bills/{bill['id']}", headers=headers)
         assert bill_after_edit.status_code == 200
@@ -390,7 +391,7 @@ async def test_product_create_rejects_blank_names_and_labels_at_api_boundary() -
 
 
 @pytest.mark.asyncio
-async def test_product_edit_rejects_removing_a_selling_option_used_by_a_bill() -> None:
+async def test_removing_billed_option_moves_it_to_retired_options() -> None:
     async with AsyncClient(
         transport=ASGITransport(app=app, raise_app_exceptions=False),
         base_url="http://test",
@@ -456,12 +457,19 @@ async def test_product_edit_rejects_removing_a_selling_option_used_by_a_bill() -
             json={"selling_options": [retained_option]},
         )
 
-        assert removed.status_code == 422, removed.text
-        assert removed.json()["error"]["code"] == "selling_option_in_use"
+        assert removed.status_code == 200, removed.text
+        updated_data = removed.json()
+        assert len(updated_data["selling_options"]) == 1
+        assert updated_data["selling_options"][0]["id"] == retained_option["id"]
+        assert len(updated_data["retired_selling_options"]) == 1
+        retired = updated_data["retired_selling_options"][0]
+        assert retired["id"] == used_option["id"]
+        assert retired["is_active"] is False
 
         product_after = await client.get(f"/api/v1/products/{product['id']}", headers=headers)
         assert product_after.status_code == 200
-        assert len(product_after.json()["selling_options"]) == 2
+        assert len(product_after.json()["selling_options"]) == 1
+        assert len(product_after.json()["retired_selling_options"]) == 1
 
 
 @pytest.mark.asyncio
@@ -787,3 +795,328 @@ async def test_old_client_may_omit_cost_basis() -> None:
         assert res.status_code == 201
         data = res.json()
         assert data["cost_basis_base_quantity"] is None
+
+
+@pytest.mark.asyncio
+async def test_removing_unbilled_option_deletes_it() -> None:
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        _, _, headers = await bootstrap_test_store(
+            client=client,
+            uid="owner-unbilled-delete",
+            phone="+919200000001",
+            store_name="Unbilled Option Store",
+        )
+        res = await client.post(
+            "/api/v1/products",
+            headers={**headers, "Idempotency-Key": str(uuid.uuid4())},
+            json={
+                "name": "Moong Dal",
+                "base_unit": "gram",
+                "selling_options": [
+                    {
+                        "label": "1 kg",
+                        "base_units_per_input_unit": 1000,
+                        "price_paise": 11000,
+                        "priced_base_quantity": 1000,
+                        "sort_order": 0,
+                    },
+                    {
+                        "label": "500 g",
+                        "base_units_per_input_unit": 500,
+                        "price_paise": 6000,
+                        "priced_base_quantity": 500,
+                        "sort_order": 1,
+                    },
+                ],
+            },
+        )
+        assert res.status_code == 201
+        prod = res.json()
+        retained = prod["selling_options"][0]
+
+        patch_res = await client.patch(
+            f"/api/v1/products/{prod['id']}",
+            headers={
+                **headers,
+                "If-Match": f'"{prod["version"]}"',
+                "Idempotency-Key": str(uuid.uuid4()),
+            },
+            json={"selling_options": [retained]},
+        )
+        assert patch_res.status_code == 200
+        data = patch_res.json()
+        assert len(data["selling_options"]) == 1
+        assert len(data["retired_selling_options"]) == 0
+
+
+@pytest.mark.asyncio
+async def test_update_preserves_option_id_and_increments_version() -> None:
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        _, _, headers = await bootstrap_test_store(
+            client=client,
+            uid="owner-opt-version",
+            phone="+919200000002",
+            store_name="Opt Version Store",
+        )
+        res = await client.post(
+            "/api/v1/products",
+            headers={**headers, "Idempotency-Key": str(uuid.uuid4())},
+            json={
+                "name": "Chana Dal",
+                "base_unit": "gram",
+                "selling_options": [
+                    {
+                        "label": "1 kg",
+                        "base_units_per_input_unit": 1000,
+                        "price_paise": 9500,
+                        "priced_base_quantity": 1000,
+                    }
+                ],
+            },
+        )
+        assert res.status_code == 201
+        prod = res.json()
+        opt = prod["selling_options"][0]
+        assert opt["version"] == 1
+
+        patch_res = await client.patch(
+            f"/api/v1/products/{prod['id']}",
+            headers={
+                **headers,
+                "If-Match": f'"{prod["version"]}"',
+                "Idempotency-Key": str(uuid.uuid4()),
+            },
+            json={
+                "selling_options": [
+                    {
+                        "id": opt["id"],
+                        "label": "1 kg premium",
+                        "base_units_per_input_unit": 1000,
+                        "price_paise": 9800,
+                        "priced_base_quantity": 1000,
+                    }
+                ]
+            },
+        )
+        assert patch_res.status_code == 200
+        updated_opt = patch_res.json()["selling_options"][0]
+        assert updated_opt["id"] == opt["id"]
+        assert updated_opt["version"] == 2
+        assert updated_opt["label"] == "1 kg premium"
+
+
+@pytest.mark.asyncio
+async def test_update_rejects_product_with_no_active_option() -> None:
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        _, _, headers = await bootstrap_test_store(
+            client=client,
+            uid="owner-no-active",
+            phone="+919200000003",
+            store_name="No Active Store",
+        )
+        res = await client.post(
+            "/api/v1/products",
+            headers={**headers, "Idempotency-Key": str(uuid.uuid4())},
+            json={
+                "name": "Atta",
+                "base_unit": "gram",
+                "selling_options": [
+                    {
+                        "label": "1 kg",
+                        "base_units_per_input_unit": 1000,
+                        "price_paise": 4500,
+                        "priced_base_quantity": 1000,
+                    }
+                ],
+            },
+        )
+        assert res.status_code == 201
+        prod = res.json()
+
+        patch_res = await client.patch(
+            f"/api/v1/products/{prod['id']}",
+            headers={
+                **headers,
+                "If-Match": f'"{prod["version"]}"',
+                "Idempotency-Key": str(uuid.uuid4()),
+            },
+            json={"selling_options": []},
+        )
+        assert patch_res.status_code in (400, 422)
+
+
+@pytest.mark.asyncio
+async def test_resubmitting_retired_option_does_not_reactivate_it() -> None:
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        _, _, headers = await bootstrap_test_store(
+            client=client,
+            uid="owner-resubmit-retired",
+            phone="+919200000004",
+            store_name="Resubmit Retired Store",
+        )
+        created = await client.post(
+            "/api/v1/products",
+            headers={**headers, "Idempotency-Key": str(uuid.uuid4())},
+            json={
+                "name": "Sugar",
+                "base_unit": "gram",
+                "selling_options": [
+                    {
+                        "label": "1 kg",
+                        "base_units_per_input_unit": 1000,
+                        "price_paise": 4200,
+                        "priced_base_quantity": 1000,
+                        "sort_order": 0,
+                    },
+                    {
+                        "label": "5 kg",
+                        "base_units_per_input_unit": 5000,
+                        "price_paise": 20000,
+                        "priced_base_quantity": 5000,
+                        "sort_order": 1,
+                    },
+                ],
+            },
+        )
+        assert created.status_code == 201
+        prod = created.json()
+        opt1, opt5 = prod["selling_options"]
+
+        draft = await client.post(
+            "/api/v1/bills",
+            headers={**headers, "Idempotency-Key": str(uuid.uuid4())},
+        )
+        bill = draft.json()
+        await client.post(
+            f"/api/v1/bills/{bill['id']}/lines",
+            headers={
+                **headers,
+                "If-Match": f'"{bill["version"]}"',
+                "Idempotency-Key": str(uuid.uuid4()),
+            },
+            json={"selling_option_id": opt5["id"], "base_quantity": 5000},
+        )
+
+        patch1 = await client.patch(
+            f"/api/v1/products/{prod['id']}",
+            headers={
+                **headers,
+                "If-Match": f'"{prod["version"]}"',
+                "Idempotency-Key": str(uuid.uuid4()),
+            },
+            json={"selling_options": [opt1]},
+        )
+        assert patch1.status_code == 200
+        updated_prod = patch1.json()
+        assert len(updated_prod["retired_selling_options"]) == 1
+
+        patch2 = await client.patch(
+            f"/api/v1/products/{prod['id']}",
+            headers={
+                **headers,
+                "If-Match": f'"{updated_prod["version"]}"',
+                "Idempotency-Key": str(uuid.uuid4()),
+            },
+            json={
+                "selling_options": [
+                    opt1,
+                    {
+                        "id": opt5["id"],
+                        "label": "5 kg reactivated",
+                        "base_units_per_input_unit": 5000,
+                        "price_paise": 21000,
+                        "priced_base_quantity": 5000,
+                    },
+                ]
+            },
+        )
+        assert patch2.status_code == 409
+        assert patch2.json()["error"]["code"] == "selling_option_inactive"
+
+
+@pytest.mark.asyncio
+async def test_legacy_round_trip_cannot_reactivate_retired_option() -> None:
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        _, _, headers = await bootstrap_test_store(
+            client=client,
+            uid="owner-legacy-roundtrip",
+            phone="+919200000005",
+            store_name="Legacy Roundtrip Store",
+        )
+        created = await client.post(
+            "/api/v1/products",
+            headers={**headers, "Idempotency-Key": str(uuid.uuid4())},
+            json={
+                "name": "Tea",
+                "base_unit": "gram",
+                "selling_options": [
+                    {
+                        "label": "250 g",
+                        "base_units_per_input_unit": 250,
+                        "price_paise": 10000,
+                        "priced_base_quantity": 250,
+                        "sort_order": 0,
+                    },
+                    {
+                        "label": "500 g",
+                        "base_units_per_input_unit": 500,
+                        "price_paise": 19000,
+                        "priced_base_quantity": 500,
+                        "sort_order": 1,
+                    },
+                ],
+            },
+        )
+        assert created.status_code == 201
+        prod = created.json()
+        opt250, opt500 = prod["selling_options"]
+
+        draft = await client.post(
+            "/api/v1/bills",
+            headers={**headers, "Idempotency-Key": str(uuid.uuid4())},
+        )
+        bill = draft.json()
+        await client.post(
+            f"/api/v1/bills/{bill['id']}/lines",
+            headers={
+                **headers,
+                "If-Match": f'"{bill["version"]}"',
+                "Idempotency-Key": str(uuid.uuid4()),
+            },
+            json={"selling_option_id": opt500["id"], "base_quantity": 5000},
+        )
+
+        patch1 = await client.patch(
+            f"/api/v1/products/{prod['id']}",
+            headers={
+                **headers,
+                "If-Match": f'"{prod["version"]}"',
+                "Idempotency-Key": str(uuid.uuid4()),
+            },
+            json={"selling_options": [opt250]},
+        )
+        assert patch1.status_code == 200
+
+        get_res = await client.get(f"/api/v1/products/{prod['id']}", headers=headers)
+        assert get_res.status_code == 200
+        get_data = get_res.json()
+        assert len(get_data["selling_options"]) == 1
+
+        patch2 = await client.patch(
+            f"/api/v1/products/{prod['id']}",
+            headers={
+                **headers,
+                "If-Match": f'"{get_data["version"]}"',
+                "Idempotency-Key": str(uuid.uuid4()),
+            },
+            json={
+                "name": "Updated Tea",
+                "selling_options": get_data["selling_options"],
+            },
+        )
+        assert patch2.status_code == 200
+        data2 = patch2.json()
+        assert len(data2["selling_options"]) == 1
+        assert len(data2["retired_selling_options"]) == 1
+        assert data2["retired_selling_options"][0]["id"] == opt500["id"]
+        assert data2["retired_selling_options"][0]["is_active"] is False

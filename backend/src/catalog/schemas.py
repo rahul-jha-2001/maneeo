@@ -140,6 +140,7 @@ class ProductResponse(BaseModel):
     low_stock_threshold: int | None
     version: int
     selling_options: list[SellingOptionResponse]
+    retired_selling_options: list[SellingOptionResponse] = Field(default_factory=list)
     created_at: datetime
     updated_at: datetime
 

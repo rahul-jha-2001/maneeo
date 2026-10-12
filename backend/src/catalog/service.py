@@ -21,6 +21,7 @@ from src.inventory.models import InventoryLedgerEntry
 from src.shared.errors import (
     ConflictException,
     NotFoundException,
+    SellingOptionInactiveException,
     ValidationException,
     VersionConflictException,
 )
@@ -30,6 +31,8 @@ from src.stores.dependencies import TenantContext
 
 
 def _to_product_response(product: Product) -> ProductResponse:
+    active_options = [opt for opt in product.selling_options if opt.is_active]
+    retired_options = [opt for opt in product.selling_options if not opt.is_active]
     return ProductResponse(
         id=product.id,
         store_id=product.store_id,
@@ -56,7 +59,21 @@ def _to_product_response(product: Product) -> ProductResponse:
                 kind=cast(SellingOptionKind, opt.kind),
                 is_active=opt.is_active,
             )
-            for opt in product.selling_options
+            for opt in active_options
+        ],
+        retired_selling_options=[
+            SellingOptionResponse(
+                id=opt.id,
+                label=opt.label,
+                base_units_per_input_unit=opt.base_units_per_input_unit,
+                price_paise=opt.price_paise,
+                priced_base_quantity=opt.priced_base_quantity,
+                sort_order=opt.sort_order,
+                version=opt.version,
+                kind=cast(SellingOptionKind, opt.kind),
+                is_active=opt.is_active,
+            )
+            for opt in retired_options
         ],
         created_at=product.created_at,
         updated_at=product.updated_at,
@@ -356,23 +373,10 @@ class CatalogService:
             )
 
         if request.selling_options is not None:
-            retained_option_ids = {opt.id for opt in request.selling_options if opt.id is not None}
-            removed_option_ids = {
-                opt.id for opt in product.selling_options if opt.id not in retained_option_ids
-            }
-            if removed_option_ids:
-                referenced_option_id = await db.scalar(
-                    select(BillLine.selling_option_id).where(
-                        BillLine.store_id == tenant.store_id,
-                        BillLine.selling_option_id.in_(removed_option_ids),
-                    )
-                )
-                if referenced_option_id is not None:
-                    raise ValidationException(
-                        "Cannot remove a selling option that is used by a bill",
-                        code="selling_option_in_use",
-                    )
+            # 1. Existing options by ID
+            existing_by_id = {opt.id: opt for opt in product.selling_options}
 
+            # 2. Resolve submitted option kinds in deterministic order
             target_base_unit = request.base_unit if request.base_unit else product.base_unit
             indexed_options = list(enumerate(request.selling_options))
             sorted_options = sorted(
@@ -399,21 +403,107 @@ class CatalogService:
                 ],
             )
 
-            product.selling_options.clear()
-            for idx, opt in enumerate(request.selling_options):
-                selling_opt = SellingOption(
-                    id=opt.id or uuid.uuid4(),
-                    store_id=tenant.store_id,
-                    product_id=product.id,
-                    label=opt.label.strip(),
-                    base_units_per_input_unit=opt.base_units_per_input_unit,
-                    price_paise=opt.price_paise,
-                    priced_base_quantity=opt.priced_base_quantity,
-                    sort_order=opt.sort_order if opt.sort_order else idx,
-                    kind=resolved_kinds[idx],
-                    is_active=True,
+            # 3 & 4. Update existing active in place, or insert new
+            submitted_existing_ids = set()
+            for idx, opt_input in enumerate(request.selling_options):
+                if opt_input.id is not None:
+                    if opt_input.id in existing_by_id:
+                        opt_row = existing_by_id[opt_input.id]
+                        if not opt_row.is_active:
+                            raise SellingOptionInactiveException(
+                                "Cannot modify an inactive selling option"
+                            )
+                        opt_row.label = opt_input.label.strip()
+                        opt_row.base_units_per_input_unit = opt_input.base_units_per_input_unit
+                        opt_row.price_paise = opt_input.price_paise
+                        opt_row.priced_base_quantity = opt_input.priced_base_quantity
+                        opt_row.sort_order = (
+                            opt_input.sort_order if opt_input.sort_order is not None else idx
+                        )
+                        opt_row.kind = resolved_kinds[idx]
+                        opt_row.version += 1
+                        submitted_existing_ids.add(opt_input.id)
+                    else:
+                        other_opt = await db.scalar(
+                            select(SellingOption).where(
+                                SellingOption.id == opt_input.id,
+                                SellingOption.store_id == tenant.store_id,
+                            )
+                        )
+                        if other_opt is not None:
+                            if not other_opt.is_active:
+                                raise SellingOptionInactiveException(
+                                    "Cannot modify an inactive selling option"
+                                )
+                            if other_opt.product_id != product.id:
+                                raise ValidationException(
+                                    "Selling option belongs to another product"
+                                )
+                        new_opt = SellingOption(
+                            id=opt_input.id,
+                            store_id=tenant.store_id,
+                            product_id=product.id,
+                            label=opt_input.label.strip(),
+                            base_units_per_input_unit=opt_input.base_units_per_input_unit,
+                            price_paise=opt_input.price_paise,
+                            priced_base_quantity=opt_input.priced_base_quantity,
+                            sort_order=(
+                                opt_input.sort_order if opt_input.sort_order is not None else idx
+                            ),
+                            kind=resolved_kinds[idx],
+                            is_active=True,
+                        )
+                        product.selling_options.append(new_opt)
+                else:
+                    new_opt = SellingOption(
+                        id=uuid.uuid4(),
+                        store_id=tenant.store_id,
+                        product_id=product.id,
+                        label=opt_input.label.strip(),
+                        base_units_per_input_unit=opt_input.base_units_per_input_unit,
+                        price_paise=opt_input.price_paise,
+                        priced_base_quantity=opt_input.priced_base_quantity,
+                        sort_order=(
+                            opt_input.sort_order if opt_input.sort_order is not None else idx
+                        ),
+                        kind=resolved_kinds[idx],
+                        is_active=True,
+                    )
+                    product.selling_options.append(new_opt)
+
+            # 5. Deactivate omitted active options referenced by bills, delete unbilled ones
+            previously_active_omitted = [
+                opt
+                for opt in list(product.selling_options)
+                if opt.id in existing_by_id
+                and opt.id not in submitted_existing_ids
+                and existing_by_id[opt.id].is_active
+            ]
+            if previously_active_omitted:
+                omitted_ids = [opt.id for opt in previously_active_omitted]
+                billed_ids = set(
+                    (
+                        await db.scalars(
+                            select(BillLine.selling_option_id).where(
+                                BillLine.store_id == tenant.store_id,
+                                BillLine.selling_option_id.in_(omitted_ids),
+                            )
+                        )
+                    ).all()
                 )
-                product.selling_options.append(selling_opt)
+                for omitted_opt in previously_active_omitted:
+                    if omitted_opt.id in billed_ids:
+                        omitted_opt.is_active = False
+                    else:
+                        product.selling_options.remove(omitted_opt)
+
+            # 6. Validate that at least one active option remains
+            active_count = sum(1 for opt in product.selling_options if opt.is_active)
+            if active_count == 0:
+                raise ValidationException(
+                    code="invalid_selling_option",
+                    message="Product must have at least one active selling option",
+                )
 
         product.version += 1
         await db.flush()
