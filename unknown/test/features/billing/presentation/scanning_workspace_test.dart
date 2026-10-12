@@ -292,17 +292,21 @@ void main() {
       await tester.pumpAndSettle();
 
       // Verify quantity sheet elements
-      expect(find.text('Add Basmati Rice'), findsOneWidget);
-      expect(find.textContaining('Target: Bill #42'), findsOneWidget);
-      expect(find.textContaining('Stock: 5000 gram'), findsOneWidget);
+      expect(find.text('Basmati Rice'), findsOneWidget);
+      expect(find.textContaining('ADDING TO BILL #42'), findsOneWidget);
+      expect(find.textContaining('Current stock: 5 kg'), findsOneWidget);
+
+      // Select Custom to input exact loose quantity
+      await tester.tap(find.text('Custom'));
+      await tester.pumpAndSettle();
       expect(find.byKey(quantityInputKey), findsOneWidget);
 
       // Enter quantity 5
       await tester.enterText(find.byKey(quantityInputKey), '5');
       await tester.pumpAndSettle();
 
-      // Check computed line total (5 * 120 paise = 600 paise = ₹6.00)
-      expect(find.text('₹6.00'), findsWidgets);
+      // Check computed line total (5 * 120 paise = 600 paise = ₹6)
+      expect(find.text('₹6'), findsWidgets);
 
       // Add to bill
       await tester.tap(find.byKey(addQuantityKey));

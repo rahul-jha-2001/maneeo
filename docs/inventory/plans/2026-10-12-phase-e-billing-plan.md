@@ -183,13 +183,13 @@ Sheet behavior:
 - The sheet is scrollable, applies `viewInsets.bottom`, and keeps actions in the scroll content. Back dismisses the keyboard before dismissing the sheet.
 - Maintain stable test keys `quantityInputKey`, `quantityDecrementKey`, `quantityIncrementKey`, `addQuantityKey` on their new equivalents.
 
-- [ ] **Step 1: Write failing widget tests** for measured quick/Custom exclusivity; exact 2.355 kg price; nonrepresentable 0.0005 kg error; fixed integer stepper with no `TextField`; inactive options absent; option switch reset; above-stock disabled state without clamping; result contains base quantity 2,500; selected semantics and announced total.
-- [ ] **Step 2: Add integration failures** at both `billing_page.dart` call sites: `NeedsSheet.preselected` reaches the sheet and `selection.baseQuantity` is sent unchanged. Assert no caller-side parse remains.
-- [ ] **Step 3: Add compact-device coverage** using `pumpCompactLargeText`: 360 × 640, 200% text, 300 keyboard inset, wrapping chips, scroll-reachable Add button and no overflow.
-- [ ] **Step 4:** Run the quantity and billing-page tests. Expected: fail.
-- [ ] **Step 5:** Implement the controls, sheet and both call-site migrations. Delete the `validate` callback, old dropdown and `double` preview logic.
-- [ ] **Step 6:** Run `flutter test --concurrency=1 --no-pub test/features/billing`, `flutter analyze`, formatting check, and `rg -n "double\.tryParse|toStringAsFixed|\.round\(" lib/features/billing/presentation/quantity_sheet.dart lib/features/billing/presentation/quantity`. The grep must find no quantity/money calculation.
-- [ ] **Step 7:** Commit `feat(billing): build exact loose and pack quantity sheet`.
+- [x] **Step 1: Write failing widget tests** for measured quick/Custom exclusivity; exact 2.355 kg price; nonrepresentable 0.0005 kg error; fixed integer stepper with no `TextField`; inactive options absent; option switch reset; above-stock disabled state without clamping; result contains base quantity 2,500; selected semantics and announced total.
+- [x] **Step 2: Add integration failures** at both `billing_page.dart` call sites: `NeedsSheet.preselected` reaches the sheet and `selection.baseQuantity` is sent unchanged. Assert no caller-side parse remains.
+- [x] **Step 3: Add compact-device coverage** using `pumpCompactLargeText`: 360 × 640, 200% text, 300 keyboard inset, wrapping chips, scroll-reachable Add button and no overflow.
+- [x] **Step 4:** Run the quantity and billing-page tests. Expected: fail.
+- [x] **Step 5:** Implement the controls, sheet and both call-site migrations. Delete the `validate` callback, old dropdown and `double` preview logic.
+- [x] **Step 6:** Run `flutter test --concurrency=1 --no-pub test/features/billing`, `flutter analyze`, formatting check, and `rg -n "double\.tryParse|toStringAsFixed|\.round\(" lib/features/billing/presentation/quantity_sheet.dart lib/features/billing/presentation/quantity`. The grep must find no quantity/money calculation.
+- [x] **Step 7:** Commit `feat(billing): build exact loose and pack quantity sheet`.
 
 **Acceptance:** A pack cannot be fractional, one exact base quantity leaves the sheet, and the visible total equals the server result.
 

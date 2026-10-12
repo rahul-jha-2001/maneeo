@@ -341,36 +341,16 @@ class _BillingPageState extends ConsumerState<BillingPage>
         final selection = await showQuantitySheet(
           context: context,
           product: resolution.product,
-          initialOption: resolution.preselectedOption,
+          preselected: resolution.preselectedOption,
           billNumber: bill.number,
           onRouteBuilt: _trackTransientRouteContext,
-          validate: (option, input) {
-            try {
-              return quantity.parseBaseQuantity(
-                input: input,
-                baseUnitsPerInputUnit: option.baseUnitsPerInputUnit,
-              );
-            } on ArgumentError catch (error) {
-              if (error.message.toString().contains('cannot be represented')) {
-                throw const ValidationException(
-                  'Quantity is smaller than the base unit',
-                );
-              }
-              throw const ValidationException('Enter a positive quantity');
-            }
-          },
         );
         if (selection != null) {
-          final baseQuantity = quantity.parseBaseQuantity(
-            input: selection.quantityInput,
-            baseUnitsPerInputUnit:
-                selection.sellingOption.baseUnitsPerInputUnit,
-          );
           await controller.addResolvedProduct(
             session: resolution.session,
             product: resolution.product,
             sellingOption: selection.sellingOption,
-            baseQuantity: baseQuantity,
+            baseQuantity: selection.baseQuantity,
           );
           HapticFeedback.mediumImpact();
           SystemSound.play(SystemSoundType.click);
@@ -506,32 +486,11 @@ class _BillingPageState extends ConsumerState<BillingPage>
           final selection = await showQuantitySheet(
             context: context,
             product: product,
-            initialOption: preselected,
+            preselected: preselected,
+            billNumber: bill.number,
             onRouteBuilt: _trackTransientRouteContext,
-            validate: (option, input) {
-              try {
-                return quantity.parseBaseQuantity(
-                  input: input,
-                  baseUnitsPerInputUnit: option.baseUnitsPerInputUnit,
-                );
-              } on ArgumentError catch (error) {
-                if (error.message.toString().contains(
-                  'cannot be represented',
-                )) {
-                  throw const ValidationException(
-                    'Quantity is smaller than the base unit',
-                  );
-                }
-                throw const ValidationException('Enter a positive quantity');
-              }
-            },
           );
           if (selection != null) {
-            final baseQuantity = quantity.parseBaseQuantity(
-              input: selection.quantityInput,
-              baseUnitsPerInputUnit:
-                  selection.sellingOption.baseUnitsPerInputUnit,
-            );
             final session = ScanSession(
               id: const Uuid().v4(),
               billId: bill.id,
@@ -547,7 +506,7 @@ class _BillingPageState extends ConsumerState<BillingPage>
               session: session,
               product: product,
               sellingOption: selection.sellingOption,
-              baseQuantity: baseQuantity,
+              baseQuantity: selection.baseQuantity,
             );
             HapticFeedback.mediumImpact();
             SystemSound.play(SystemSoundType.click);

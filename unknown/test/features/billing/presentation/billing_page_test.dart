@@ -158,6 +158,8 @@ void main() {
     await tester.tap(find.byKey(emitBillingScanKey));
     await tester.pumpAndSettle();
 
+    await tester.tap(find.text('Custom'));
+    await tester.pumpAndSettle();
     expect(find.byKey(quantityInputKey), findsOneWidget);
   });
 
@@ -181,6 +183,8 @@ void main() {
 
       await tester.tap(find.byKey(emitBillingScanKey));
       await tester.pumpAndSettle();
+      await tester.tap(find.text('Custom'));
+      await tester.pumpAndSettle();
       await tester.enterText(find.byKey(quantityInputKey), '0.0001');
       await tester.tap(find.byKey(addQuantityKey));
       await tester.pump();
@@ -191,6 +195,7 @@ void main() {
       );
 
       await tester.enterText(find.byKey(quantityInputKey), '0.5');
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(addQuantityKey));
       await tester.pumpAndSettle();
 
@@ -331,16 +336,32 @@ void main() {
   billingTestWidgets(
     'uses stepper buttons in quantity sheet to adjust quantity before adding',
     (tester) async {
-      await products.createProduct(riceDraft(stock: 10000));
+      await products.createProduct(
+        ProductDraft(
+          barcode: 'pack-code',
+          name: 'Rice Sack',
+          costPricePaise: 4000,
+          defaultSellingPricePaise: 5300,
+          baseUnit: BaseUnit.gram,
+          openingStockBaseQuantity: 100000,
+          sellingOptions: const [
+            SellingOptionDraft(
+              label: 'Sack',
+              baseUnitsPerInputUnit: 1000,
+              pricePaise: 5300,
+              pricedBaseQuantity: 1000,
+              kind: SellingOptionKind.fixed,
+            ),
+          ],
+        ),
+      );
       final draft = await bills.createDraftAuto();
-      await tester.pumpBilling(products, bills, scanValue: 'rice-code');
+      await tester.pumpBilling(products, bills, scanValue: 'pack-code');
 
       await tester.tap(find.byKey(emitBillingScanKey));
       await tester.pumpAndSettle();
 
-      expect(find.text('Add Rice'), findsOneWidget);
-      await tester.tap(find.byKey(quantityIncrementKey));
-      await tester.pumpAndSettle();
+      expect(find.text('Rice Sack'), findsOneWidget);
       expect(find.text('1'), findsOneWidget);
 
       await tester.tap(find.byKey(quantityIncrementKey));
@@ -531,7 +552,10 @@ void main() {
       // 1 kg
       await tester.tap(find.byKey(emitBillingScanKey));
       await tester.pumpAndSettle();
+      await tester.tap(find.text('Custom'));
+      await tester.pumpAndSettle();
       await tester.enterText(find.byKey(quantityInputKey), '1');
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(addQuantityKey));
       await tester.pumpAndSettle();
 
@@ -542,7 +566,10 @@ void main() {
       // 1.0 kg should parse to the same base grams and reuse the key
       await tester.tap(find.byKey(emitBillingScanKey));
       await tester.pumpAndSettle();
+      await tester.tap(find.text('Custom'));
+      await tester.pumpAndSettle();
       await tester.enterText(find.byKey(quantityInputKey), '1.0');
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(addQuantityKey));
       await tester.pumpAndSettle();
 
@@ -552,7 +579,10 @@ void main() {
       // 2 kg should generate a new key
       await tester.tap(find.byKey(emitBillingScanKey));
       await tester.pumpAndSettle();
+      await tester.tap(find.text('Custom'));
+      await tester.pumpAndSettle();
       await tester.enterText(find.byKey(quantityInputKey), '2');
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(addQuantityKey));
       await tester.pumpAndSettle();
 
