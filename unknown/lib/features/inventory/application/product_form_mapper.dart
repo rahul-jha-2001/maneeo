@@ -48,7 +48,8 @@ ProductFormInput productFormStateToInput(ProductFormState state) {
         ),
       );
     case DefaultSaleMode.looseQuantity:
-      final pricedQty = quantityEntryToBaseQuantity(
+      final pricedQty =
+          quantityEntryToBaseQuantity(
             state.priceBasis,
             expectedBaseUnit: state.baseUnit,
           ) ??
@@ -78,7 +79,8 @@ ProductFormInput productFormStateToInput(ProductFormState state) {
     case DefaultSaleMode.fixedPackOnly:
       final defaultPack = state.defaultPack;
       if (defaultPack != null) {
-        final containedQty = quantityEntryToBaseQuantity(
+        final containedQty =
+            quantityEntryToBaseQuantity(
               defaultPack.contains,
               expectedBaseUnit: state.baseUnit,
             ) ??
@@ -99,7 +101,8 @@ ProductFormInput productFormStateToInput(ProductFormState state) {
 
   // Additional active fixed packs
   for (final pack in state.activePacks) {
-    final containedQty = quantityEntryToBaseQuantity(
+    final containedQty =
+        quantityEntryToBaseQuantity(
           pack.contains,
           expectedBaseUnit: state.baseUnit,
         ) ??

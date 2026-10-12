@@ -102,9 +102,7 @@ void main() {
   }) {
     final repo = repository ?? FakeProductRepository([product]);
     return ProviderScope(
-      overrides: [
-        productRepositoryProvider.overrideWithValue(repo),
-      ],
+      overrides: [productRepositoryProvider.overrideWithValue(repo)],
       child: MaterialApp(
         home: ReceiveStockPage(
           product: product,
@@ -115,7 +113,9 @@ void main() {
   }
 
   group('ReceiveStockPage widget selection & preview', () {
-    testWidgets('displays product name and formatted current stock', (tester) async {
+    testWidgets('displays product name and formatted current stock', (
+      tester,
+    ) async {
       await tester.pumpWidget(createTestWidget(product: riceProduct));
       await tester.pumpAndSettle();
 
@@ -124,22 +124,30 @@ void main() {
       expect(find.textContaining('Current stock: 5 kg'), findsOneWidget);
     });
 
-    testWidgets('default selection selects first active fixed pack (25 kg sack)', (tester) async {
-      await tester.pumpWidget(createTestWidget(product: riceProduct));
-      await tester.pumpAndSettle();
+    testWidgets(
+      'default selection selects first active fixed pack (25 kg sack)',
+      (tester) async {
+        await tester.pumpWidget(createTestWidget(product: riceProduct));
+        await tester.pumpAndSettle();
 
-      expect(find.text('25 kg sack'), findsOneWidget);
-      expect(find.text('10 kg bag'), findsOneWidget);
-      // Measured option excluded
-      expect(find.text('kg'), findsNothing);
-      // Inactive option excluded
-      expect(find.text('Old 5 kg pouch'), findsNothing);
+        expect(find.text('25 kg sack'), findsOneWidget);
+        expect(find.text('10 kg bag'), findsOneWidget);
+        // Measured option excluded
+        expect(find.text('kg'), findsNothing);
+        // Inactive option excluded
+        expect(find.text('Old 5 kg pouch'), findsNothing);
 
-      // Button says Receive 25 kg for stepper = 1
-      expect(find.widgetWithText(FilledButton, 'Receive 25 kg'), findsOneWidget);
-    });
+        // Button says Receive 25 kg for stepper = 1
+        expect(
+          find.widgetWithText(FilledButton, 'Receive 25 kg'),
+          findsOneWidget,
+        );
+      },
+    );
 
-    testWidgets('explicit valid preselection selects that pack', (tester) async {
+    testWidgets('explicit valid preselection selects that pack', (
+      tester,
+    ) async {
       await tester.pumpWidget(
         createTestWidget(
           product: riceProduct,
@@ -149,7 +157,10 @@ void main() {
       await tester.pumpAndSettle();
 
       // Button says Receive 10 kg
-      expect(find.widgetWithText(FilledButton, 'Receive 10 kg'), findsOneWidget);
+      expect(
+        find.widgetWithText(FilledButton, 'Receive 10 kg'),
+        findsOneWidget,
+      );
     });
 
     testWidgets('stepper increments and decrements with min 1', (tester) async {
@@ -157,21 +168,30 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('1'), findsOneWidget);
-      expect(find.widgetWithText(FilledButton, 'Receive 25 kg'), findsOneWidget);
+      expect(
+        find.widgetWithText(FilledButton, 'Receive 25 kg'),
+        findsOneWidget,
+      );
 
       // Tap + button
       await tester.tap(find.byKey(receiveStockPackIncKey));
       await tester.pumpAndSettle();
 
       expect(find.text('2'), findsOneWidget);
-      expect(find.widgetWithText(FilledButton, 'Receive 50 kg'), findsOneWidget);
+      expect(
+        find.widgetWithText(FilledButton, 'Receive 50 kg'),
+        findsOneWidget,
+      );
 
       // Tap - button
       await tester.tap(find.byKey(receiveStockPackDecKey));
       await tester.pumpAndSettle();
 
       expect(find.text('1'), findsOneWidget);
-      expect(find.widgetWithText(FilledButton, 'Receive 25 kg'), findsOneWidget);
+      expect(
+        find.widgetWithText(FilledButton, 'Receive 25 kg'),
+        findsOneWidget,
+      );
 
       // Tap - button again -> stays 1
       await tester.tap(find.byKey(receiveStockPackDecKey));
@@ -180,209 +200,253 @@ void main() {
       expect(find.text('1'), findsOneWidget);
     });
 
-    testWidgets('switching to custom amount presents exact input and unit selector', (tester) async {
-      await tester.pumpWidget(createTestWidget(product: riceProduct));
-      await tester.pumpAndSettle();
+    testWidgets(
+      'switching to custom amount presents exact input and unit selector',
+      (tester) async {
+        await tester.pumpWidget(createTestWidget(product: riceProduct));
+        await tester.pumpAndSettle();
 
-      await tester.tap(find.byKey(receiveStockCustomCardKey));
-      await tester.pumpAndSettle();
+        await tester.tap(find.byKey(receiveStockCustomCardKey));
+        await tester.pumpAndSettle();
 
-      expect(find.byKey(receiveStockQuantityKey), findsOneWidget);
-      expect(find.byKey(receiveStockUnitKey), findsOneWidget);
+        expect(find.byKey(receiveStockQuantityKey), findsOneWidget);
+        expect(find.byKey(receiveStockUnitKey), findsOneWidget);
 
-      await tester.enterText(find.byKey(receiveStockQuantityKey), '7.5');
-      await tester.pumpAndSettle();
+        await tester.enterText(find.byKey(receiveStockQuantityKey), '7.5');
+        await tester.pumpAndSettle();
 
-      expect(find.widgetWithText(FilledButton, 'Receive 7.5 kg'), findsOneWidget);
-    });
+        expect(
+          find.widgetWithText(FilledButton, 'Receive 7.5 kg'),
+          findsOneWidget,
+        );
+      },
+    );
 
-    testWidgets('entering total purchase cost updates preview with cost estimate', (tester) async {
-      await tester.pumpWidget(createTestWidget(product: riceProduct));
-      await tester.pumpAndSettle();
+    testWidgets(
+      'entering total purchase cost updates preview with cost estimate',
+      (tester) async {
+        await tester.pumpWidget(createTestWidget(product: riceProduct));
+        await tester.pumpAndSettle();
 
-      // 2 sacks of 25 kg = 50 kg
-      await tester.tap(find.byKey(receiveStockPackIncKey));
-      await tester.pumpAndSettle();
+        // 2 sacks of 25 kg = 50 kg
+        await tester.tap(find.byKey(receiveStockPackIncKey));
+        await tester.pumpAndSettle();
 
-      await tester.enterText(find.byKey(receiveStockTotalCostKey), '2100');
-      await tester.pumpAndSettle();
+        await tester.enterText(find.byKey(receiveStockTotalCostKey), '2100');
+        await tester.pumpAndSettle();
 
-      expect(find.textContaining('Total cost: ₹2100'), findsOneWidget);
-      expect(find.textContaining('₹42/kg'), findsOneWidget);
-    });
+        expect(find.textContaining('Total cost: ₹2100'), findsOneWidget);
+        expect(find.textContaining('₹42/kg'), findsOneWidget);
+      },
+    );
 
-    testWidgets('product with no active fixed packs defaults directly to Custom amount', (tester) async {
-      await tester.pumpWidget(createTestWidget(product: pieceProductNoPacks));
-      await tester.pumpAndSettle();
+    testWidgets(
+      'product with no active fixed packs defaults directly to Custom amount',
+      (tester) async {
+        await tester.pumpWidget(createTestWidget(product: pieceProductNoPacks));
+        await tester.pumpAndSettle();
 
-      // No pack selector cards
-      expect(find.byKey(receiveStockPackIncKey), findsNothing);
-      expect(find.byKey(receiveStockQuantityKey), findsOneWidget);
-    });
+        // No pack selector cards
+        expect(find.byKey(receiveStockPackIncKey), findsNothing);
+        expect(find.byKey(receiveStockQuantityKey), findsOneWidget);
+      },
+    );
   });
 
   group('ReceiveStockPage mutations & idempotency', () {
-    testWidgets('submitting two sacks sends PackStockReceipt without client delta', (tester) async {
-      Product? receivedProduct;
-      PackStockReceipt? sentReceipt;
-      String? sentIdempKey;
+    testWidgets(
+      'submitting two sacks sends PackStockReceipt without client delta',
+      (tester) async {
+        Product? receivedProduct;
+        PackStockReceipt? sentReceipt;
+        String? sentIdempKey;
 
-      final repo = FakeProductRepository([riceProduct]);
-      repo.onReceiveStock = ({
-        required String productId,
-        required StockReceipt receipt,
-        required String idempotencyKey,
-      }) async {
-        sentReceipt = receipt as PackStockReceipt;
-        sentIdempKey = idempotencyKey;
-        receivedProduct = riceProduct.copyWith(stockBaseQuantity: 55000);
-        return receivedProduct!;
-      };
+        final repo = FakeProductRepository([riceProduct]);
+        repo.onReceiveStock =
+            ({
+              required String productId,
+              required StockReceipt receipt,
+              required String idempotencyKey,
+            }) async {
+              sentReceipt = receipt as PackStockReceipt;
+              sentIdempKey = idempotencyKey;
+              receivedProduct = riceProduct.copyWith(stockBaseQuantity: 55000);
+              return receivedProduct!;
+            };
 
-      await tester.pumpWidget(createTestWidget(product: riceProduct, repository: repo));
-      await tester.pumpAndSettle();
+        await tester.pumpWidget(
+          createTestWidget(product: riceProduct, repository: repo),
+        );
+        await tester.pumpAndSettle();
 
-      // 2 sacks
-      await tester.tap(find.byKey(receiveStockPackIncKey));
-      await tester.enterText(find.byKey(receiveStockTotalCostKey), '2100');
-      await tester.pumpAndSettle();
+        // 2 sacks
+        await tester.tap(find.byKey(receiveStockPackIncKey));
+        await tester.enterText(find.byKey(receiveStockTotalCostKey), '2100');
+        await tester.pumpAndSettle();
 
-      await tester.tap(find.byKey(receiveStockSubmitKey));
-      await tester.pumpAndSettle();
+        await tester.tap(find.byKey(receiveStockSubmitKey));
+        await tester.pumpAndSettle();
 
-      expect(sentReceipt, isNotNull);
-      expect(sentReceipt!.sellingOptionId, 'opt-sack-25kg');
-      expect(sentReceipt!.packCount, 2);
-      expect(sentReceipt!.totalCostPaise, 210000);
-      expect(sentIdempKey, isNotNull);
-    });
+        expect(sentReceipt, isNotNull);
+        expect(sentReceipt!.sellingOptionId, 'opt-sack-25kg');
+        expect(sentReceipt!.packCount, 2);
+        expect(sentReceipt!.totalCostPaise, 210000);
+        expect(sentIdempKey, isNotNull);
+      },
+    );
 
-    testWidgets('submitting custom quantity sends CustomStockReceipt with exact string', (tester) async {
-      CustomStockReceipt? sentReceipt;
-      final repo = FakeProductRepository([riceProduct]);
-      repo.onReceiveStock = ({
-        required String productId,
-        required StockReceipt receipt,
-        required String idempotencyKey,
-      }) async {
-        sentReceipt = receipt as CustomStockReceipt;
-        return riceProduct.copyWith(stockBaseQuantity: 12500);
-      };
+    testWidgets(
+      'submitting custom quantity sends CustomStockReceipt with exact string',
+      (tester) async {
+        CustomStockReceipt? sentReceipt;
+        final repo = FakeProductRepository([riceProduct]);
+        repo.onReceiveStock =
+            ({
+              required String productId,
+              required StockReceipt receipt,
+              required String idempotencyKey,
+            }) async {
+              sentReceipt = receipt as CustomStockReceipt;
+              return riceProduct.copyWith(stockBaseQuantity: 12500);
+            };
 
-      await tester.pumpWidget(createTestWidget(product: riceProduct, repository: repo));
-      await tester.pumpAndSettle();
+        await tester.pumpWidget(
+          createTestWidget(product: riceProduct, repository: repo),
+        );
+        await tester.pumpAndSettle();
 
-      await tester.tap(find.byKey(receiveStockCustomCardKey));
-      await tester.pumpAndSettle();
+        await tester.tap(find.byKey(receiveStockCustomCardKey));
+        await tester.pumpAndSettle();
 
-      await tester.enterText(find.byKey(receiveStockQuantityKey), '7.5');
-      await tester.pumpAndSettle();
+        await tester.enterText(find.byKey(receiveStockQuantityKey), '7.5');
+        await tester.pumpAndSettle();
 
-      await tester.tap(find.byKey(receiveStockSubmitKey));
-      await tester.pumpAndSettle();
+        await tester.tap(find.byKey(receiveStockSubmitKey));
+        await tester.pumpAndSettle();
 
-      expect(sentReceipt, isNotNull);
-      expect(sentReceipt!.inputQuantity, '7.5');
-      expect(sentReceipt!.inputUnit, ReceiptInputUnit.kilogram);
-    });
+        expect(sentReceipt, isNotNull);
+        expect(sentReceipt!.inputQuantity, '7.5');
+        expect(sentReceipt!.inputUnit, ReceiptInputUnit.kilogram);
+      },
+    );
 
-    testWidgets('uncertain network retry reuses idempotency key, while editing input generates a new key', (tester) async {
-      final keys = <String>[];
-      final repo = FakeProductRepository([riceProduct]);
-      repo.onReceiveStock = ({
-        required String productId,
-        required StockReceipt receipt,
-        required String idempotencyKey,
-      }) async {
-        keys.add(idempotencyKey);
-        throw const NetworkUnavailableException();
-      };
+    testWidgets(
+      'uncertain network retry reuses idempotency key, while editing input generates a new key',
+      (tester) async {
+        final keys = <String>[];
+        final repo = FakeProductRepository([riceProduct]);
+        repo.onReceiveStock =
+            ({
+              required String productId,
+              required StockReceipt receipt,
+              required String idempotencyKey,
+            }) async {
+              keys.add(idempotencyKey);
+              throw const NetworkUnavailableException();
+            };
 
-      await tester.pumpWidget(createTestWidget(product: riceProduct, repository: repo));
-      await tester.pumpAndSettle();
+        await tester.pumpWidget(
+          createTestWidget(product: riceProduct, repository: repo),
+        );
+        await tester.pumpAndSettle();
 
-      // First submit
-      await tester.ensureVisible(find.byKey(receiveStockSubmitKey));
-      await tester.tap(find.byKey(receiveStockSubmitKey));
-      await tester.pumpAndSettle();
+        // First submit
+        await tester.ensureVisible(find.byKey(receiveStockSubmitKey));
+        await tester.tap(find.byKey(receiveStockSubmitKey));
+        await tester.pumpAndSettle();
 
-      expect(keys, hasLength(1));
-      final firstKey = keys.first;
-      expect(find.textContaining('Cannot connect to backend server'), findsOneWidget);
+        expect(keys, hasLength(1));
+        final firstKey = keys.first;
+        expect(
+          find.textContaining('Cannot connect to backend server'),
+          findsOneWidget,
+        );
 
-      // Retry without editing
-      await tester.ensureVisible(find.byKey(receiveStockSubmitKey));
-      await tester.tap(find.byKey(receiveStockSubmitKey));
-      await tester.pumpAndSettle();
+        // Retry without editing
+        await tester.ensureVisible(find.byKey(receiveStockSubmitKey));
+        await tester.tap(find.byKey(receiveStockSubmitKey));
+        await tester.pumpAndSettle();
 
-      expect(keys, hasLength(2));
-      expect(keys[1], firstKey);
+        expect(keys, hasLength(2));
+        expect(keys[1], firstKey);
 
-      // Edit input (increment stepper)
-      await tester.tap(find.byKey(receiveStockPackIncKey));
-      await tester.pumpAndSettle();
+        // Edit input (increment stepper)
+        await tester.tap(find.byKey(receiveStockPackIncKey));
+        await tester.pumpAndSettle();
 
-      // Submit again
-      await tester.ensureVisible(find.byKey(receiveStockSubmitKey));
-      await tester.tap(find.byKey(receiveStockSubmitKey));
-      await tester.pumpAndSettle();
+        // Submit again
+        await tester.ensureVisible(find.byKey(receiveStockSubmitKey));
+        await tester.tap(find.byKey(receiveStockSubmitKey));
+        await tester.pumpAndSettle();
 
-      expect(keys, hasLength(3));
-      expect(keys[2], isNot(firstKey));
-    });
+        expect(keys, hasLength(3));
+        expect(keys[2], isNot(firstKey));
+      },
+    );
 
-    testWidgets('definite validation error clears idempotency key and displays message inline', (tester) async {
-      final keys = <String>[];
-      final repo = FakeProductRepository([riceProduct]);
-      repo.onReceiveStock = ({
-        required String productId,
-        required StockReceipt receipt,
-        required String idempotencyKey,
-      }) async {
-        keys.add(idempotencyKey);
-        throw const SellingOptionInactiveException('Selling option is inactive.');
-      };
+    testWidgets(
+      'definite validation error clears idempotency key and displays message inline',
+      (tester) async {
+        final keys = <String>[];
+        final repo = FakeProductRepository([riceProduct]);
+        repo.onReceiveStock =
+            ({
+              required String productId,
+              required StockReceipt receipt,
+              required String idempotencyKey,
+            }) async {
+              keys.add(idempotencyKey);
+              throw const SellingOptionInactiveException(
+                'Selling option is inactive.',
+              );
+            };
 
-      await tester.pumpWidget(createTestWidget(product: riceProduct, repository: repo));
-      await tester.pumpAndSettle();
+        await tester.pumpWidget(
+          createTestWidget(product: riceProduct, repository: repo),
+        );
+        await tester.pumpAndSettle();
 
-      await tester.ensureVisible(find.byKey(receiveStockSubmitKey));
-      await tester.tap(find.byKey(receiveStockSubmitKey));
-      await tester.pumpAndSettle();
+        await tester.ensureVisible(find.byKey(receiveStockSubmitKey));
+        await tester.tap(find.byKey(receiveStockSubmitKey));
+        await tester.pumpAndSettle();
 
-      expect(keys, hasLength(1));
-      expect(find.text('Selling option is inactive.'), findsOneWidget);
+        expect(keys, hasLength(1));
+        expect(find.text('Selling option is inactive.'), findsOneWidget);
 
-      // Submitting again after definite error generates a fresh key
-      await tester.ensureVisible(find.byKey(receiveStockSubmitKey));
-      await tester.tap(find.byKey(receiveStockSubmitKey));
-      await tester.pumpAndSettle();
+        // Submitting again after definite error generates a fresh key
+        await tester.ensureVisible(find.byKey(receiveStockSubmitKey));
+        await tester.tap(find.byKey(receiveStockSubmitKey));
+        await tester.pumpAndSettle();
 
-      expect(keys, hasLength(2));
-      expect(keys[1], isNot(keys[0]));
-    });
+        expect(keys, hasLength(2));
+        expect(keys[1], isNot(keys[0]));
+      },
+    );
   });
 
   group('ReceiveStockPage compact device accessibility', () {
-    testWidgets('fits on 360x640 at 200% text scale without overflow and submit remains reachable', (tester) async {
-      tester.view.physicalSize = const Size(360, 640);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(tester.view.reset);
+    testWidgets(
+      'fits on 360x640 at 200% text scale without overflow and submit remains reachable',
+      (tester) async {
+        tester.view.physicalSize = const Size(360, 640);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.reset);
 
-      await tester.pumpWidget(
-        MediaQuery(
-          data: const MediaQueryData(
-            size: Size(360, 640),
-            textScaler: TextScaler.linear(2.0),
-            viewInsets: EdgeInsets.only(bottom: 300), // 300px keyboard inset
+        await tester.pumpWidget(
+          MediaQuery(
+            data: const MediaQueryData(
+              size: Size(360, 640),
+              textScaler: TextScaler.linear(2.0),
+              viewInsets: EdgeInsets.only(bottom: 300), // 300px keyboard inset
+            ),
+            child: createTestWidget(product: riceProduct),
           ),
-          child: createTestWidget(product: riceProduct),
-        ),
-      );
-      await tester.pumpAndSettle();
+        );
+        await tester.pumpAndSettle();
 
-      expect(tester.takeException(), isNull);
-      expect(find.byKey(receiveStockSubmitKey), findsOneWidget);
-    });
+        expect(tester.takeException(), isNull);
+        expect(find.byKey(receiveStockSubmitKey), findsOneWidget);
+      },
+    );
   });
 }

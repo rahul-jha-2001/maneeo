@@ -57,7 +57,8 @@ class OtherWaysSection extends StatelessWidget {
 
   String _formatContains(QuantityEntry entry) {
     final unitStr = switch (entry.unit) {
-      QuantityUnit.item => int.tryParse(entry.amount.trim()) == 1 ? 'item' : 'items',
+      QuantityUnit.item =>
+        int.tryParse(entry.amount.trim()) == 1 ? 'item' : 'items',
       QuantityUnit.kilogram => 'kg',
       QuantityUnit.gram => 'g',
       QuantityUnit.litre => 'litre',
@@ -225,10 +226,7 @@ class _ActivePackRow extends StatelessWidget {
           IconButton(
             key: ValueKey('remove-option-$index'),
             constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-            icon: Icon(
-              Icons.delete_outline,
-              color: theme.colorScheme.error,
-            ),
+            icon: Icon(Icons.delete_outline, color: theme.colorScheme.error),
             tooltip: 'Remove ${pack.name}',
             onPressed: onRemove,
           ),
@@ -239,10 +237,7 @@ class _ActivePackRow extends StatelessWidget {
 }
 
 class _RetiredPackRow extends StatelessWidget {
-  const _RetiredPackRow({
-    required this.pack,
-    required this.containsText,
-  });
+  const _RetiredPackRow({required this.pack, required this.containsText});
 
   final PackEntry pack;
   final String containsText;

@@ -93,7 +93,8 @@ class _FixedPackSheetState extends State<FixedPackSheet> {
   }
 
   String? _amountValidator(String? value) {
-    if (value == null || !RegExp(r'^\d+(?:\.\d{1,2})?$').hasMatch(value.trim())) {
+    if (value == null ||
+        !RegExp(r'^\d+(?:\.\d{1,2})?$').hasMatch(value.trim())) {
       return 'Enter a non-negative amount';
     }
     return null;
@@ -199,7 +200,9 @@ class _FixedPackSheetState extends State<FixedPackSheet> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(
-                widget.existing == null ? 'Add pack size or selling option' : 'Edit pack size',
+                widget.existing == null
+                    ? 'Add pack size or selling option'
+                    : 'Edit pack size',
                 style: theme.textTheme.titleMedium?.copyWith(
                   fontWeight: FontWeight.bold,
                 ),
@@ -221,7 +224,11 @@ class _FixedPackSheetState extends State<FixedPackSheet> {
                   }
                   final isDuplicate = widget.activePacks
                       .where((p) => p.id != widget.existing?.id)
-                      .any((p) => p.name.trim().toLowerCase() == trimmed.toLowerCase());
+                      .any(
+                        (p) =>
+                            p.name.trim().toLowerCase() ==
+                            trimmed.toLowerCase(),
+                      );
                   if (isDuplicate) {
                     return 'A pack with this name already exists';
                   }
@@ -252,7 +259,9 @@ class _FixedPackSheetState extends State<FixedPackSheet> {
               TextFormField(
                 key: packSheetPriceKey,
                 controller: _priceController,
-                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
                 decoration: const InputDecoration(
                   labelText: 'Selling price (₹)',
                   prefixText: '₹ ',
@@ -289,7 +298,12 @@ class _FixedPackSheetState extends State<FixedPackSheet> {
                   if (trimmed.isEmpty) return null;
                   final isDuplicate = widget.activePacks
                       .where((p) => p.id != widget.existing?.id)
-                      .any((p) => p.barcode != null && p.barcode!.trim().toLowerCase() == trimmed.toLowerCase());
+                      .any(
+                        (p) =>
+                            p.barcode != null &&
+                            p.barcode!.trim().toLowerCase() ==
+                                trimmed.toLowerCase(),
+                      );
                   if (isDuplicate) {
                     return 'Barcode is already in use by another pack';
                   }
@@ -303,11 +317,11 @@ class _FixedPackSheetState extends State<FixedPackSheet> {
                 Container(
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(
-                      color: theme.colorScheme.outlineVariant,
+                    color: theme.colorScheme.surfaceContainerHighest.withValues(
+                      alpha: 0.5,
                     ),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: theme.colorScheme.outlineVariant),
                   ),
                   child: Text(
                     consequenceText,
@@ -334,7 +348,9 @@ class _FixedPackSheetState extends State<FixedPackSheet> {
                   FilledButton(
                     key: packSheetSaveKey,
                     onPressed: _onSave,
-                    child: Text(widget.existing == null ? 'Add option' : 'Save option'),
+                    child: Text(
+                      widget.existing == null ? 'Add option' : 'Save option',
+                    ),
                   ),
                 ],
               ),

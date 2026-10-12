@@ -7,6 +7,7 @@ import 'package:unknown/core/errors/app_exception.dart';
 import 'package:unknown/core/models/money.dart';
 import 'package:unknown/core/providers/repository_providers.dart';
 import 'package:unknown/features/auth/application/session_controller.dart';
+import 'package:unknown/features/inventory/domain/barcode_resolution.dart';
 import 'package:unknown/features/inventory/domain/product.dart';
 import 'package:unknown/features/inventory/presentation/barcode_capture_page.dart';
 import 'package:unknown/features/inventory/presentation/product_form_page.dart';
@@ -14,7 +15,10 @@ import 'package:unknown/features/inventory/presentation/receive_stock_page.dart'
 import 'package:unknown/features/inventory/presentation/stock_ledger_sheet.dart';
 
 export 'package:unknown/features/inventory/presentation/barcode_capture_page.dart'
-    show InventoryScannerBuilder, inventoryScannerBuilderProvider, BarcodeCapturePage;
+    show
+        InventoryScannerBuilder,
+        inventoryScannerBuilderProvider,
+        BarcodeCapturePage;
 
 const inventorySearchKey = ValueKey('inventory-search');
 const addProductButtonKey = ValueKey('add-product');
@@ -299,18 +303,53 @@ class _InventoryPageState extends ConsumerState<InventoryPage> {
 
   Future<void> _resolveBarcode(String barcode) async {
     try {
-      final product = await ref
+      final resolution = await ref
           .read(productRepositoryProvider)
-          .findByBarcode(barcode);
+          .resolveBarcode(barcode);
       if (!mounted) return;
-      if (product != null) {
-        await _openStockEntry(context, product);
-      } else {
-        await Navigator.of(context).push<void>(
-          MaterialPageRoute(
-            builder: (_) => ProductFormPage(initialBarcode: barcode),
-          ),
-        );
+
+      switch (resolution) {
+        case StoreAssignmentResolution(:final product, :final sellingOptionId):
+          if (sellingOptionId == null) {
+            await _openStockEntry(context, product);
+          } else {
+            final option = product.sellingOptions
+                .where((opt) => opt.id == sellingOptionId)
+                .firstOrNull;
+            if (option != null &&
+                option.isActive &&
+                option.kind == SellingOptionKind.fixed) {
+              await _openStockEntry(
+                context,
+                product,
+                preselectedSellingOptionId: sellingOptionId,
+              );
+            } else {
+              ScaffoldMessenger.of(context)
+                ..hideCurrentSnackBar()
+                ..showSnackBar(
+                  const SnackBar(
+                    content: Text('This pack is no longer available'),
+                  ),
+                );
+              ref.invalidate(inventoryProductsProvider);
+            }
+          }
+        case CatalogSuggestionResolution(:final suggestion):
+          await Navigator.of(context).push<Product>(
+            MaterialPageRoute(
+              builder: (_) => ProductFormPage(
+                initialBarcode: barcode,
+                suggestion: suggestion,
+              ),
+            ),
+          );
+        case UnknownBarcodeResolution():
+          await Navigator.of(context).push<Product>(
+            MaterialPageRoute(
+              builder: (_) => ProductFormPage(initialBarcode: barcode),
+            ),
+          );
       }
     } on AppException catch (error) {
       if (!mounted) return;
@@ -326,10 +365,17 @@ class _InventoryPageState extends ConsumerState<InventoryPage> {
     }
   }
 
-  Future<void> _openStockEntry(BuildContext context, Product product) async {
+  Future<void> _openStockEntry(
+    BuildContext context,
+    Product product, {
+    String? preselectedSellingOptionId,
+  }) async {
     await Navigator.of(context).push<Product>(
       MaterialPageRoute(
-        builder: (_) => ReceiveStockPage(product: product),
+        builder: (_) => ReceiveStockPage(
+          product: product,
+          preselectedSellingOptionId: preselectedSellingOptionId,
+        ),
       ),
     );
   }

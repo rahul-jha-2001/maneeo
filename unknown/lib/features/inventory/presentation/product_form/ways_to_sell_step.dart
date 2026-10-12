@@ -45,7 +45,8 @@ class _WaysToSellStepState extends State<WaysToSellStep> {
   bool _isCustomBasis = false;
 
   String? _amountValidator(String? value) {
-    if (value == null || !RegExp(r'^\d+(?:\.\d{1,2})?$').hasMatch(value.trim())) {
+    if (value == null ||
+        !RegExp(r'^\d+(?:\.\d{1,2})?$').hasMatch(value.trim())) {
       return 'Enter a non-negative amount';
     }
     return null;
@@ -54,7 +55,9 @@ class _WaysToSellStepState extends State<WaysToSellStep> {
   @override
   void initState() {
     super.initState();
-    _sellingPriceController = TextEditingController(text: widget.state.sellingPrice);
+    _sellingPriceController = TextEditingController(
+      text: widget.state.sellingPrice,
+    );
     _costPriceController = TextEditingController(text: widget.state.costPrice);
     _defaultPackNameController = TextEditingController(
       text: widget.state.defaultPack?.name ?? '',
@@ -68,16 +71,24 @@ class _WaysToSellStepState extends State<WaysToSellStep> {
 
   bool _computeIsCustomBasis(QuantityEntry basis) {
     if (widget.state.baseUnit == BaseUnit.gram) {
-      if (basis.unit == QuantityUnit.kilogram && basis.amount == '1') return false;
+      if (basis.unit == QuantityUnit.kilogram && basis.amount == '1') {
+        return false;
+      }
       if (basis.unit == QuantityUnit.gram &&
-          (basis.amount == '100' || basis.amount == '250' || basis.amount == '500')) {
+          (basis.amount == '100' ||
+              basis.amount == '250' ||
+              basis.amount == '500')) {
         return false;
       }
       return true;
     } else if (widget.state.baseUnit == BaseUnit.millilitre) {
-      if (basis.unit == QuantityUnit.litre && basis.amount == '1') return false;
+      if (basis.unit == QuantityUnit.litre && basis.amount == '1') {
+        return false;
+      }
       if (basis.unit == QuantityUnit.millilitre &&
-          (basis.amount == '100' || basis.amount == '250' || basis.amount == '500')) {
+          (basis.amount == '100' ||
+              basis.amount == '250' ||
+              basis.amount == '500')) {
         return false;
       }
       return true;
@@ -114,21 +125,23 @@ class _WaysToSellStepState extends State<WaysToSellStep> {
   void _onBasisOrModeChanged(ProductFormState nextState) {
     var updated = nextState;
     if (widget.state.costPrice.trim().isNotEmpty) {
-      updated = updated.copyWith(
-        costPrice: '',
-        costBasisBaseQuantity: null,
-      );
+      updated = updated.copyWith(costPrice: '', costBasisBaseQuantity: null);
       _costPriceController.text = '';
       setState(() {
-        _costNotice = 'Cost estimate cleared because its quantity basis changed.';
+        _costNotice =
+            'Cost estimate cleared because its quantity basis changed.';
       });
     }
     widget.onChanged(updated);
   }
 
   String _formatBasisDisplay(QuantityEntry basis) {
-    if (basis.amount == '1' && basis.unit == QuantityUnit.kilogram) return '1 kg';
-    if (basis.amount == '1' && basis.unit == QuantityUnit.litre) return '1 litre';
+    if (basis.amount == '1' && basis.unit == QuantityUnit.kilogram) {
+      return '1 kg';
+    }
+    if (basis.amount == '1' && basis.unit == QuantityUnit.litre) {
+      return '1 litre';
+    }
     return '${basis.amount} ${basis.unit.symbol}';
   }
 
@@ -191,7 +204,8 @@ class _WaysToSellStepState extends State<WaysToSellStep> {
                     child: _ModeChoiceCard(
                       title: 'Loose quantity',
                       subtitle: 'Any custom amount',
-                      isSelected: state.saleMode == DefaultSaleMode.looseQuantity,
+                      isSelected:
+                          state.saleMode == DefaultSaleMode.looseQuantity,
                       isDisabled: isLooseVolumeDisabled,
                       disabledReason: isLooseVolumeDisabled
                           ? 'Loose volume sales are not enabled yet'
@@ -199,7 +213,8 @@ class _WaysToSellStepState extends State<WaysToSellStep> {
                       onTap: isLooseVolumeDisabled
                           ? null
                           : () {
-                              if (state.saleMode != DefaultSaleMode.looseQuantity) {
+                              if (state.saleMode !=
+                                  DefaultSaleMode.looseQuantity) {
                                 _onBasisOrModeChanged(
                                   state.copyWith(
                                     saleMode: DefaultSaleMode.looseQuantity,
@@ -214,14 +229,17 @@ class _WaysToSellStepState extends State<WaysToSellStep> {
                     child: _ModeChoiceCard(
                       title: 'Fixed pack only',
                       subtitle: 'Sealed pack only',
-                      isSelected: state.saleMode == DefaultSaleMode.fixedPackOnly,
+                      isSelected:
+                          state.saleMode == DefaultSaleMode.fixedPackOnly,
                       isDisabled: false,
                       onTap: () {
                         if (state.saleMode != DefaultSaleMode.fixedPackOnly) {
-                          final defaultPack = state.defaultPack ??
+                          final defaultPack =
+                              state.defaultPack ??
                               PackEntry(
                                 id: null,
-                                name: '1 ${state.baseUnit == BaseUnit.gram ? 'kg' : (state.baseUnit == BaseUnit.millilitre ? 'L' : 'item')} pack',
+                                name:
+                                    '1 ${state.baseUnit == BaseUnit.gram ? 'kg' : (state.baseUnit == BaseUnit.millilitre ? 'L' : 'item')} pack',
                                 contains: state.priceBasis,
                                 price: state.sellingPrice,
                                 barcode: null,
@@ -247,7 +265,9 @@ class _WaysToSellStepState extends State<WaysToSellStep> {
               TextFormField(
                 key: productSellingPriceKey,
                 controller: _sellingPriceController,
-                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
                 decoration: const InputDecoration(
                   labelText: 'Selling price per item (₹)',
                   prefixText: '₹ ',
@@ -264,438 +284,447 @@ class _WaysToSellStepState extends State<WaysToSellStep> {
                 },
               ),
             ] else if (state.saleMode == DefaultSaleMode.looseQuantity) ...[
-            Text(
-              'PRICE BASIS',
-              style: theme.textTheme.labelMedium?.copyWith(
-                fontWeight: FontWeight.bold,
-                letterSpacing: 1.1,
+              Text(
+                'PRICE BASIS',
+                style: theme.textTheme.labelMedium?.copyWith(
+                  fontWeight: FontWeight.bold,
+                  letterSpacing: 1.1,
+                ),
               ),
-            ),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                if (state.baseUnit == BaseUnit.gram) ...[
-                  _PresetChip(
-                    label: '100 g',
-                    isSelected: !_isCustomBasis &&
-                        state.priceBasis.amount == '100' &&
-                        state.priceBasis.unit == QuantityUnit.gram,
-                    onTap: () {
-                      setState(() => _isCustomBasis = false);
-                      _onBasisOrModeChanged(
-                        state.copyWith(
-                          priceBasis: const QuantityEntry(
-                            amount: '100',
-                            unit: QuantityUnit.gram,
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  if (state.baseUnit == BaseUnit.gram) ...[
+                    _PresetChip(
+                      label: '100 g',
+                      isSelected:
+                          !_isCustomBasis &&
+                          state.priceBasis.amount == '100' &&
+                          state.priceBasis.unit == QuantityUnit.gram,
+                      onTap: () {
+                        setState(() => _isCustomBasis = false);
+                        _onBasisOrModeChanged(
+                          state.copyWith(
+                            priceBasis: const QuantityEntry(
+                              amount: '100',
+                              unit: QuantityUnit.gram,
+                            ),
                           ),
-                        ),
-                      );
-                    },
-                  ),
-                  _PresetChip(
-                    label: '250 g',
-                    isSelected: !_isCustomBasis &&
-                        state.priceBasis.amount == '250' &&
-                        state.priceBasis.unit == QuantityUnit.gram,
-                    onTap: () {
-                      setState(() => _isCustomBasis = false);
-                      _onBasisOrModeChanged(
-                        state.copyWith(
-                          priceBasis: const QuantityEntry(
-                            amount: '250',
-                            unit: QuantityUnit.gram,
+                        );
+                      },
+                    ),
+                    _PresetChip(
+                      label: '250 g',
+                      isSelected:
+                          !_isCustomBasis &&
+                          state.priceBasis.amount == '250' &&
+                          state.priceBasis.unit == QuantityUnit.gram,
+                      onTap: () {
+                        setState(() => _isCustomBasis = false);
+                        _onBasisOrModeChanged(
+                          state.copyWith(
+                            priceBasis: const QuantityEntry(
+                              amount: '250',
+                              unit: QuantityUnit.gram,
+                            ),
                           ),
-                        ),
-                      );
-                    },
-                  ),
-                  _PresetChip(
-                    label: '500 g',
-                    isSelected: !_isCustomBasis &&
-                        state.priceBasis.amount == '500' &&
-                        state.priceBasis.unit == QuantityUnit.gram,
-                    onTap: () {
-                      setState(() => _isCustomBasis = false);
-                      _onBasisOrModeChanged(
-                        state.copyWith(
-                          priceBasis: const QuantityEntry(
-                            amount: '500',
-                            unit: QuantityUnit.gram,
+                        );
+                      },
+                    ),
+                    _PresetChip(
+                      label: '500 g',
+                      isSelected:
+                          !_isCustomBasis &&
+                          state.priceBasis.amount == '500' &&
+                          state.priceBasis.unit == QuantityUnit.gram,
+                      onTap: () {
+                        setState(() => _isCustomBasis = false);
+                        _onBasisOrModeChanged(
+                          state.copyWith(
+                            priceBasis: const QuantityEntry(
+                              amount: '500',
+                              unit: QuantityUnit.gram,
+                            ),
                           ),
-                        ),
-                      );
-                    },
-                  ),
-                  _PresetChip(
-                    label: '1 kg',
-                    isSelected: !_isCustomBasis &&
-                        state.priceBasis.amount == '1' &&
-                        state.priceBasis.unit == QuantityUnit.kilogram,
-                    onTap: () {
-                      setState(() => _isCustomBasis = false);
-                      _onBasisOrModeChanged(
-                        state.copyWith(
-                          priceBasis: const QuantityEntry(
-                            amount: '1',
-                            unit: QuantityUnit.kilogram,
+                        );
+                      },
+                    ),
+                    _PresetChip(
+                      label: '1 kg',
+                      isSelected:
+                          !_isCustomBasis &&
+                          state.priceBasis.amount == '1' &&
+                          state.priceBasis.unit == QuantityUnit.kilogram,
+                      onTap: () {
+                        setState(() => _isCustomBasis = false);
+                        _onBasisOrModeChanged(
+                          state.copyWith(
+                            priceBasis: const QuantityEntry(
+                              amount: '1',
+                              unit: QuantityUnit.kilogram,
+                            ),
                           ),
-                        ),
-                      );
-                    },
-                  ),
-                ] else if (state.baseUnit == BaseUnit.millilitre) ...[
-                  _PresetChip(
-                    label: '100 ml',
-                    isSelected: !_isCustomBasis &&
-                        state.priceBasis.amount == '100' &&
-                        state.priceBasis.unit == QuantityUnit.millilitre,
-                    onTap: () {
-                      setState(() => _isCustomBasis = false);
-                      _onBasisOrModeChanged(
-                        state.copyWith(
-                          priceBasis: const QuantityEntry(
-                            amount: '100',
-                            unit: QuantityUnit.millilitre,
+                        );
+                      },
+                    ),
+                  ] else if (state.baseUnit == BaseUnit.millilitre) ...[
+                    _PresetChip(
+                      label: '100 ml',
+                      isSelected:
+                          !_isCustomBasis &&
+                          state.priceBasis.amount == '100' &&
+                          state.priceBasis.unit == QuantityUnit.millilitre,
+                      onTap: () {
+                        setState(() => _isCustomBasis = false);
+                        _onBasisOrModeChanged(
+                          state.copyWith(
+                            priceBasis: const QuantityEntry(
+                              amount: '100',
+                              unit: QuantityUnit.millilitre,
+                            ),
                           ),
-                        ),
-                      );
-                    },
-                  ),
-                  _PresetChip(
-                    label: '250 ml',
-                    isSelected: !_isCustomBasis &&
-                        state.priceBasis.amount == '250' &&
-                        state.priceBasis.unit == QuantityUnit.millilitre,
-                    onTap: () {
-                      setState(() => _isCustomBasis = false);
-                      _onBasisOrModeChanged(
-                        state.copyWith(
-                          priceBasis: const QuantityEntry(
-                            amount: '250',
-                            unit: QuantityUnit.millilitre,
+                        );
+                      },
+                    ),
+                    _PresetChip(
+                      label: '250 ml',
+                      isSelected:
+                          !_isCustomBasis &&
+                          state.priceBasis.amount == '250' &&
+                          state.priceBasis.unit == QuantityUnit.millilitre,
+                      onTap: () {
+                        setState(() => _isCustomBasis = false);
+                        _onBasisOrModeChanged(
+                          state.copyWith(
+                            priceBasis: const QuantityEntry(
+                              amount: '250',
+                              unit: QuantityUnit.millilitre,
+                            ),
                           ),
-                        ),
-                      );
-                    },
-                  ),
-                  _PresetChip(
-                    label: '500 ml',
-                    isSelected: !_isCustomBasis &&
-                        state.priceBasis.amount == '500' &&
-                        state.priceBasis.unit == QuantityUnit.millilitre,
-                    onTap: () {
-                      setState(() => _isCustomBasis = false);
-                      _onBasisOrModeChanged(
-                        state.copyWith(
-                          priceBasis: const QuantityEntry(
-                            amount: '500',
-                            unit: QuantityUnit.millilitre,
+                        );
+                      },
+                    ),
+                    _PresetChip(
+                      label: '500 ml',
+                      isSelected:
+                          !_isCustomBasis &&
+                          state.priceBasis.amount == '500' &&
+                          state.priceBasis.unit == QuantityUnit.millilitre,
+                      onTap: () {
+                        setState(() => _isCustomBasis = false);
+                        _onBasisOrModeChanged(
+                          state.copyWith(
+                            priceBasis: const QuantityEntry(
+                              amount: '500',
+                              unit: QuantityUnit.millilitre,
+                            ),
                           ),
-                        ),
-                      );
-                    },
-                  ),
-                  _PresetChip(
-                    label: '1 litre',
-                    isSelected: !_isCustomBasis &&
-                        state.priceBasis.amount == '1' &&
-                        state.priceBasis.unit == QuantityUnit.litre,
-                    onTap: () {
-                      setState(() => _isCustomBasis = false);
-                      _onBasisOrModeChanged(
-                        state.copyWith(
-                          priceBasis: const QuantityEntry(
-                            amount: '1',
-                            unit: QuantityUnit.litre,
+                        );
+                      },
+                    ),
+                    _PresetChip(
+                      label: '1 litre',
+                      isSelected:
+                          !_isCustomBasis &&
+                          state.priceBasis.amount == '1' &&
+                          state.priceBasis.unit == QuantityUnit.litre,
+                      onTap: () {
+                        setState(() => _isCustomBasis = false);
+                        _onBasisOrModeChanged(
+                          state.copyWith(
+                            priceBasis: const QuantityEntry(
+                              amount: '1',
+                              unit: QuantityUnit.litre,
+                            ),
                           ),
-                        ),
-                      );
+                        );
+                      },
+                    ),
+                  ],
+                  _PresetChip(
+                    label: 'Custom',
+                    isSelected: _isCustomBasis,
+                    onTap: () {
+                      setState(() => _isCustomBasis = true);
                     },
                   ),
                 ],
-                _PresetChip(
-                  label: 'Custom',
-                  isSelected: _isCustomBasis,
-                  onTap: () {
-                    setState(() => _isCustomBasis = true);
+              ),
+              if (_isCustomBasis) ...[
+                const SizedBox(height: 12),
+                QuantityUnitField(
+                  baseUnit: state.baseUnit,
+                  entry: state.priceBasis,
+                  labelText: 'Custom price basis quantity',
+                  onChanged: (entry) {
+                    _onBasisOrModeChanged(state.copyWith(priceBasis: entry));
                   },
                 ),
               ],
-            ),
-            if (_isCustomBasis) ...[
+              const SizedBox(height: 16),
+              TextFormField(
+                key: productSellingPriceKey,
+                controller: _sellingPriceController,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                decoration: InputDecoration(
+                  labelText: 'Selling price for $basisDisplay (₹)',
+                  prefixText: '₹ ',
+                  border: const OutlineInputBorder(),
+                ),
+                validator: (val) {
+                  if (val == null || val.trim().isEmpty) {
+                    return 'Selling price is required';
+                  }
+                  return _amountValidator(val);
+                },
+                onChanged: (val) {
+                  widget.onChanged(state.copyWith(sellingPrice: val));
+                },
+              ),
+            ] else if (state.saleMode == DefaultSaleMode.fixedPackOnly) ...[
+              TextFormField(
+                key: const ValueKey('default-pack-name'),
+                controller: _defaultPackNameController,
+                decoration: const InputDecoration(
+                  labelText: 'Pack name (e.g. 500 g pouch, 1 kg bag)',
+                  border: OutlineInputBorder(),
+                ),
+                onChanged: (name) {
+                  final currentPack =
+                      state.defaultPack ??
+                      PackEntry(
+                        id: null,
+                        name: name,
+                        contains: state.priceBasis,
+                        price: state.sellingPrice,
+                        barcode: null,
+                        isActive: true,
+                      );
+                  widget.onChanged(
+                    state.copyWith(
+                      defaultPack: currentPack.copyWith(name: name),
+                    ),
+                  );
+                },
+              ),
               const SizedBox(height: 12),
               QuantityUnitField(
+                key: const ValueKey('default-pack-contains'),
                 baseUnit: state.baseUnit,
-                entry: state.priceBasis,
-                labelText: 'Custom price basis quantity',
-                onChanged: (entry) {
-                  _onBasisOrModeChanged(state.copyWith(priceBasis: entry));
+                entry: state.defaultPack?.contains ?? state.priceBasis,
+                labelText: 'Pack contains',
+                onChanged: (contains) {
+                  final currentPack =
+                      state.defaultPack ??
+                      PackEntry(
+                        id: null,
+                        name: _defaultPackNameController.text,
+                        contains: contains,
+                        price: state.sellingPrice,
+                        barcode: null,
+                        isActive: true,
+                      );
+                  _onBasisOrModeChanged(
+                    state.copyWith(
+                      priceBasis: contains,
+                      defaultPack: currentPack.copyWith(contains: contains),
+                    ),
+                  );
+                },
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                key: productSellingPriceKey,
+                controller: _sellingPriceController,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                decoration: const InputDecoration(
+                  labelText: 'Selling price per pack (₹)',
+                  prefixText: '₹ ',
+                  border: OutlineInputBorder(),
+                ),
+                validator: (val) {
+                  if (val == null || val.trim().isEmpty) {
+                    return 'Selling price is required';
+                  }
+                  return _amountValidator(val);
+                },
+                onChanged: (val) {
+                  final currentPack =
+                      state.defaultPack ??
+                      PackEntry(
+                        id: null,
+                        name: _defaultPackNameController.text,
+                        contains: state.priceBasis,
+                        price: val,
+                        barcode: null,
+                        isActive: true,
+                      );
+                  widget.onChanged(
+                    state.copyWith(
+                      sellingPrice: val,
+                      defaultPack: currentPack.copyWith(price: val),
+                    ),
+                  );
                 },
               ),
             ],
-            const SizedBox(height: 16),
+
+            const SizedBox(height: 20),
+
+            // Estimated Purchase Cost
             TextFormField(
-              key: productSellingPriceKey,
-              controller: _sellingPriceController,
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              key: productCostPriceKey,
+              controller: _costPriceController,
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
               decoration: InputDecoration(
-                labelText: 'Selling price for $basisDisplay (₹)',
+                labelText:
+                    'Estimated purchase cost for $costBasisLabel (optional) (₹)',
                 prefixText: '₹ ',
                 border: const OutlineInputBorder(),
               ),
               validator: (val) {
-                if (val == null || val.trim().isEmpty) {
-                  return 'Selling price is required';
-                }
+                if (val == null || val.trim().isEmpty) return null;
                 return _amountValidator(val);
               },
               onChanged: (val) {
-                widget.onChanged(state.copyWith(sellingPrice: val));
-              },
-            ),
-          ] else if (state.saleMode == DefaultSaleMode.fixedPackOnly) ...[
-            TextFormField(
-              key: const ValueKey('default-pack-name'),
-              controller: _defaultPackNameController,
-              decoration: const InputDecoration(
-                labelText: 'Pack name (e.g. 500 g pouch, 1 kg bag)',
-                border: OutlineInputBorder(),
-              ),
-              onChanged: (name) {
-                final currentPack = state.defaultPack ??
-                    PackEntry(
-                      id: null,
-                      name: name,
-                      contains: state.priceBasis,
-                      price: state.sellingPrice,
-                      barcode: null,
-                      isActive: true,
-                    );
-                widget.onChanged(
-                  state.copyWith(
-                    defaultPack: currentPack.copyWith(name: name),
-                  ),
-                );
-              },
-            ),
-            const SizedBox(height: 12),
-            QuantityUnitField(
-              key: const ValueKey('default-pack-contains'),
-              baseUnit: state.baseUnit,
-              entry: state.defaultPack?.contains ?? state.priceBasis,
-              labelText: 'Pack contains',
-              onChanged: (contains) {
-                final currentPack = state.defaultPack ??
-                    PackEntry(
-                      id: null,
-                      name: _defaultPackNameController.text,
-                      contains: contains,
-                      price: state.sellingPrice,
-                      barcode: null,
-                      isActive: true,
-                    );
-                _onBasisOrModeChanged(
-                  state.copyWith(
-                    priceBasis: contains,
-                    defaultPack: currentPack.copyWith(contains: contains),
-                  ),
-                );
-              },
-            ),
-            const SizedBox(height: 12),
-            TextFormField(
-              key: productSellingPriceKey,
-              controller: _sellingPriceController,
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
-              decoration: const InputDecoration(
-                labelText: 'Selling price per pack (₹)',
-                prefixText: '₹ ',
-                border: OutlineInputBorder(),
-              ),
-              validator: (val) {
-                if (val == null || val.trim().isEmpty) {
-                  return 'Selling price is required';
+                setState(() => _costNotice = null);
+                final trimmed = val.trim();
+                if (trimmed.isEmpty) {
+                  widget.onChanged(
+                    state.copyWith(costPrice: '', costBasisBaseQuantity: null),
+                  );
+                } else {
+                  final basisQty = quantityEntryToBaseQuantity(
+                    state.priceBasis,
+                    expectedBaseUnit: state.baseUnit,
+                  );
+                  widget.onChanged(
+                    state.copyWith(
+                      costPrice: val,
+                      costBasisBaseQuantity: basisQty,
+                    ),
+                  );
                 }
-                return _amountValidator(val);
-              },
-              onChanged: (val) {
-                final currentPack = state.defaultPack ??
-                    PackEntry(
-                      id: null,
-                      name: _defaultPackNameController.text,
-                      contains: state.priceBasis,
-                      price: val,
-                      barcode: null,
-                      isActive: true,
-                    );
-                widget.onChanged(
-                  state.copyWith(
-                    sellingPrice: val,
-                    defaultPack: currentPack.copyWith(price: val),
-                  ),
-                );
               },
             ),
-          ],
-
-          const SizedBox(height: 20),
-
-          // Estimated Purchase Cost
-          TextFormField(
-            key: productCostPriceKey,
-            controller: _costPriceController,
-            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            decoration: InputDecoration(
-              labelText: 'Estimated purchase cost for $costBasisLabel (optional) (₹)',
-              prefixText: '₹ ',
-              border: const OutlineInputBorder(),
-            ),
-            validator: (val) {
-              if (val == null || val.trim().isEmpty) return null;
-              return _amountValidator(val);
-            },
-            onChanged: (val) {
-              setState(() => _costNotice = null);
-              final trimmed = val.trim();
-              if (trimmed.isEmpty) {
-                widget.onChanged(
-                  state.copyWith(
-                    costPrice: '',
-                    costBasisBaseQuantity: null,
-                  ),
-                );
-              } else {
-                final basisQty = quantityEntryToBaseQuantity(
-                  state.priceBasis,
-                  expectedBaseUnit: state.baseUnit,
-                );
-                widget.onChanged(
-                  state.copyWith(
-                    costPrice: val,
-                    costBasisBaseQuantity: basisQty,
-                  ),
-                );
-              }
-            },
-          ),
-          if (_costNotice != null) ...[
-            const SizedBox(height: 6),
-            Text(
-              _costNotice!,
-              style: TextStyle(
-                fontSize: 12,
-                color: theme.colorScheme.error,
+            if (_costNotice != null) ...[
+              const SizedBox(height: 6),
+              Text(
+                _costNotice!,
+                style: TextStyle(fontSize: 12, color: theme.colorScheme.error),
               ),
-            ),
-          ],
+            ],
 
-          const SizedBox(height: 20),
-
-          // Low-stock alert
-          QuantityUnitField(
-            key: const ValueKey('product-low-stock'),
-            baseUnit: state.baseUnit,
-            entry: state.lowStockAlert ??
-                QuantityEntry(
-                  amount: '',
-                  unit: compatibleUnitsForBase(state.baseUnit).last,
-                ),
-            labelText: 'Low-stock alert threshold (optional)',
-            onChanged: (entry) {
-              final trimmed = entry.amount.trim();
-              widget.onChanged(
-                state.copyWith(
-                  lowStockAlert: trimmed.isEmpty ? null : entry,
-                ),
-              );
-            },
-          ),
-
-          const SizedBox(height: 20),
-
-          // Pack sizes & other options
-          if (state.saleMode != DefaultSaleMode.fixedPackOnly) ...[
-            OtherWaysSection(
-              baseUnit: state.baseUnit,
-              activePacks: state.activePacks,
-              retiredPacks: state.retiredPacks,
-              onAddPack: widget.onAddPack ?? () {},
-              onEditPack: (index) => widget.onEditPack?.call(index),
-              onRemovePack: (index) => widget.onRemovePack?.call(index),
-            ),
             const SizedBox(height: 20),
-          ],
 
-          // Summary banner
-          if (summary != null) ...[
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(
-                  color: theme.colorScheme.outlineVariant,
+            // Low-stock alert
+            QuantityUnitField(
+              key: const ValueKey('product-low-stock'),
+              baseUnit: state.baseUnit,
+              entry:
+                  state.lowStockAlert ??
+                  QuantityEntry(
+                    amount: '',
+                    unit: compatibleUnitsForBase(state.baseUnit).last,
+                  ),
+              labelText: 'Low-stock alert threshold (optional)',
+              onChanged: (entry) {
+                final trimmed = entry.amount.trim();
+                widget.onChanged(
+                  state.copyWith(lowStockAlert: trimmed.isEmpty ? null : entry),
+                );
+              },
+            ),
+
+            const SizedBox(height: 20),
+
+            // Pack sizes & other options
+            if (state.saleMode != DefaultSaleMode.fixedPackOnly) ...[
+              OtherWaysSection(
+                baseUnit: state.baseUnit,
+                activePacks: state.activePacks,
+                retiredPacks: state.retiredPacks,
+                onAddPack: widget.onAddPack ?? () {},
+                onEditPack: (index) => widget.onEditPack?.call(index),
+                onRemovePack: (index) => widget.onRemovePack?.call(index),
+              ),
+              const SizedBox(height: 20),
+            ],
+
+            // Summary banner
+            if (summary != null) ...[
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: theme.colorScheme.surfaceContainerHighest.withValues(
+                    alpha: 0.5,
+                  ),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: theme.colorScheme.outlineVariant),
+                ),
+                child: Text(
+                  summary,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
                 ),
               ),
-              child: Text(
-                summary,
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
+              const SizedBox(height: 24),
+            ] else ...[
+              const SizedBox(height: 12),
+            ],
+
+            // Error display if any
+            if (widget.errorMessage case final error?) ...[
+              Text(error, style: TextStyle(color: theme.colorScheme.error)),
+              const SizedBox(height: 12),
+            ],
+
+            // Save Action
+            SizedBox(
+              height: 52,
+              child: FilledButton(
+                key: saveProductKey,
+                onPressed: widget.isSaving
+                    ? null
+                    : () {
+                        if (_formKey.currentState?.validate() != true) return;
+                        widget.onSave();
+                      },
+                child: widget.isSaving
+                    ? Semantics(
+                        label: 'Saving product',
+                        child: const SizedBox(
+                          width: 24,
+                          height: 24,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2.5,
+                            valueColor: AlwaysStoppedAnimation(Colors.white),
+                          ),
+                        ),
+                      )
+                    : const Text(
+                        'Save Product',
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
               ),
             ),
             const SizedBox(height: 24),
-          ] else ...[
-            const SizedBox(height: 12),
           ],
-
-          // Error display if any
-          if (widget.errorMessage case final error?) ...[
-            Text(
-              error,
-              style: TextStyle(
-                color: theme.colorScheme.error,
-              ),
-            ),
-            const SizedBox(height: 12),
-          ],
-
-          // Save Action
-          SizedBox(
-            height: 52,
-            child: FilledButton(
-              key: saveProductKey,
-              onPressed: widget.isSaving
-                  ? null
-                  : () {
-                      if (_formKey.currentState?.validate() != true) return;
-                      widget.onSave();
-                    },
-              child: widget.isSaving
-                  ? Semantics(
-                      label: 'Saving product',
-                      child: const SizedBox(
-                        width: 24,
-                        height: 24,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2.5,
-                          valueColor: AlwaysStoppedAnimation(Colors.white),
-                        ),
-                      ),
-                    )
-                  : const Text(
-                      'Save Product',
-                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                    ),
-            ),
-          ),
-          const SizedBox(height: 24),
-        ],
+        ),
       ),
-    ),
-  );
+    );
   }
 
   String? _buildSummary() {
@@ -751,7 +780,9 @@ class _ModeChoiceCard extends StatelessWidget {
         : theme.colorScheme.outlineVariant;
     final bgColor = isSelected
         ? theme.colorScheme.primaryContainer.withValues(alpha: 0.3)
-        : (isDisabled ? theme.colorScheme.surfaceContainerLow : theme.colorScheme.surface);
+        : (isDisabled
+              ? theme.colorScheme.surfaceContainerLow
+              : theme.colorScheme.surface);
 
     return InkWell(
       onTap: isDisabled ? null : onTap,
@@ -778,8 +809,8 @@ class _ModeChoiceCard extends StatelessWidget {
                       color: isDisabled
                           ? theme.disabledColor
                           : (isSelected
-                              ? theme.colorScheme.primary
-                              : theme.colorScheme.onSurface),
+                                ? theme.colorScheme.primary
+                                : theme.colorScheme.onSurface),
                     ),
                   ),
                 ),

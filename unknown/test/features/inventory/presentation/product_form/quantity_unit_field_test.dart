@@ -6,8 +6,13 @@ import 'package:unknown/features/inventory/presentation/product_form/quantity_un
 
 void main() {
   group('QuantityUnitField', () {
-    testWidgets('offers only compatible units for piece base unit', (tester) async {
-      QuantityEntry current = const QuantityEntry(amount: '1', unit: QuantityUnit.item);
+    testWidgets('offers only compatible units for piece base unit', (
+      tester,
+    ) async {
+      QuantityEntry current = const QuantityEntry(
+        amount: '1',
+        unit: QuantityUnit.item,
+      );
 
       await tester.pumpWidget(
         MaterialApp(
@@ -32,8 +37,13 @@ void main() {
       expect(find.text('litre'), findsNothing);
     });
 
-    testWidgets('offers only compatible units for gram base unit', (tester) async {
-      QuantityEntry current = const QuantityEntry(amount: '500', unit: QuantityUnit.gram);
+    testWidgets('offers only compatible units for gram base unit', (
+      tester,
+    ) async {
+      QuantityEntry current = const QuantityEntry(
+        amount: '500',
+        unit: QuantityUnit.gram,
+      );
 
       await tester.pumpWidget(
         MaterialApp(
@@ -65,8 +75,13 @@ void main() {
       expect(current.unit, QuantityUnit.kilogram);
     });
 
-    testWidgets('offers only compatible units for millilitre base unit', (tester) async {
-      QuantityEntry current = const QuantityEntry(amount: '1', unit: QuantityUnit.litre);
+    testWidgets('offers only compatible units for millilitre base unit', (
+      tester,
+    ) async {
+      QuantityEntry current = const QuantityEntry(
+        amount: '1',
+        unit: QuantityUnit.litre,
+      );
 
       await tester.pumpWidget(
         MaterialApp(
@@ -92,7 +107,10 @@ void main() {
     });
 
     testWidgets('preserves exact text without rounding', (tester) async {
-      QuantityEntry current = const QuantityEntry(amount: '1', unit: QuantityUnit.kilogram);
+      QuantityEntry current = const QuantityEntry(
+        amount: '1',
+        unit: QuantityUnit.kilogram,
+      );
 
       await tester.pumpWidget(
         MaterialApp(
@@ -114,13 +132,18 @@ void main() {
       expect(current.amount, '2.575');
     });
 
-    testWidgets('renders semantic label and displays error underneath', (tester) async {
+    testWidgets('renders semantic label and displays error underneath', (
+      tester,
+    ) async {
       await tester.pumpWidget(
         MaterialApp(
           home: Scaffold(
             body: QuantityUnitField(
               baseUnit: BaseUnit.gram,
-              entry: const QuantityEntry(amount: '', unit: QuantityUnit.kilogram),
+              entry: const QuantityEntry(
+                amount: '',
+                unit: QuantityUnit.kilogram,
+              ),
               onChanged: (_) {},
               labelText: 'Quantity',
               semanticLabel: 'Enter exact quantity',
@@ -139,13 +162,18 @@ void main() {
       );
     });
 
-    testWidgets('all interactive controls meet 48x48 touch target minimum', (tester) async {
+    testWidgets('all interactive controls meet 48x48 touch target minimum', (
+      tester,
+    ) async {
       await tester.pumpWidget(
         MaterialApp(
           home: Scaffold(
             body: QuantityUnitField(
               baseUnit: BaseUnit.gram,
-              entry: const QuantityEntry(amount: '1', unit: QuantityUnit.kilogram),
+              entry: const QuantityEntry(
+                amount: '1',
+                unit: QuantityUnit.kilogram,
+              ),
               onChanged: (_) {},
               labelText: 'Quantity',
             ),
@@ -156,7 +184,9 @@ void main() {
       final textFieldSize = tester.getSize(find.byType(TextField));
       expect(textFieldSize.height, greaterThanOrEqualTo(48.0));
 
-      final dropdownSize = tester.getSize(find.byType(DropdownButton<QuantityUnit>));
+      final dropdownSize = tester.getSize(
+        find.byType(DropdownButton<QuantityUnit>),
+      );
       expect(dropdownSize.height, greaterThanOrEqualTo(48.0));
       expect(dropdownSize.width, greaterThanOrEqualTo(48.0));
     });

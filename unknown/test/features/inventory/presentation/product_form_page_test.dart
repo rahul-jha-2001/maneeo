@@ -6,9 +6,11 @@ import 'package:unknown/core/models/quantity.dart';
 import 'package:unknown/core/providers/repository_providers.dart';
 import 'package:unknown/features/inventory/application/quantity_entry.dart';
 import 'package:unknown/features/inventory/domain/product.dart';
+import 'package:unknown/features/inventory/presentation/product_form/post_save_stock_sheet.dart';
 import 'package:unknown/features/inventory/presentation/product_form/product_form_state.dart';
 import 'package:unknown/features/inventory/presentation/product_form/product_identity_step.dart';
 import 'package:unknown/features/inventory/presentation/product_form_page.dart';
+import 'package:unknown/features/inventory/presentation/receive_stock_page.dart';
 
 import 'inventory_page_test.dart';
 
@@ -215,36 +217,32 @@ void main() {
       },
     );
 
-    testWidgets(
-      'base unit is locked when product is already saved',
-      (tester) async {
-        final existingProduct = product(name: 'Sugar', baseUnit: BaseUnit.gram);
-        final repo = FakeProductRepository([existingProduct]);
+    testWidgets('base unit is locked when product is already saved', (
+      tester,
+    ) async {
+      final existingProduct = product(name: 'Sugar', baseUnit: BaseUnit.gram);
+      final repo = FakeProductRepository([existingProduct]);
 
-        await tester.pumpProductForm(
-          repository: repo,
-          product: existingProduct,
-        );
+      await tester.pumpProductForm(repository: repo, product: existingProduct);
 
-        // Lock banner should be visible on step 1
-        expect(find.byIcon(Icons.lock_outline), findsOneWidget);
-        expect(
-          find.textContaining('Locked because this product is already saved.'),
-          findsOneWidget,
-        );
+      // Lock banner should be visible on step 1
+      expect(find.byIcon(Icons.lock_outline), findsOneWidget);
+      expect(
+        find.textContaining('Locked because this product is already saved.'),
+        findsOneWidget,
+      );
 
-        // Tap Why? dialog
-        await tester.tap(find.text('Why?'));
-        await tester.pumpAndSettle();
-        expect(find.text('Why is this locked?'), findsOneWidget);
-        expect(
-          find.textContaining(
-            'Previous stock and sales are recorded in this unit',
-          ),
-          findsOneWidget,
-        );
-      },
-    );
+      // Tap Why? dialog
+      await tester.tap(find.text('Why?'));
+      await tester.pumpAndSettle();
+      expect(find.text('Why is this locked?'), findsOneWidget);
+      expect(
+        find.textContaining(
+          'Previous stock and sales are recorded in this unit',
+        ),
+        findsOneWidget,
+      );
+    });
 
     testWidgets('Continue and Back retains every step-1 value', (tester) async {
       final repo = FakeProductRepository();
@@ -284,7 +282,9 @@ void main() {
       expect(find.text('250'), findsOneWidget);
     });
 
-    testWidgets('cancelling basis-change confirmation preserves prior state', (tester) async {
+    testWidgets('cancelling basis-change confirmation preserves prior state', (
+      tester,
+    ) async {
       // Create a form with existing draft packs
       var state = ProductFormState(
         name: 'Turmeric Powder',
@@ -295,7 +295,10 @@ void main() {
         baseUnit: BaseUnit.gram,
         saleMode: DefaultSaleMode.looseQuantity,
         defaultOptionId: null,
-        priceBasis: const QuantityEntry(amount: '1', unit: QuantityUnit.kilogram),
+        priceBasis: const QuantityEntry(
+          amount: '1',
+          unit: QuantityUnit.kilogram,
+        ),
         defaultPack: null,
         sellingPrice: '120',
         costPrice: '',
@@ -353,126 +356,171 @@ void main() {
       expect(state.activePacks, hasLength(1));
     });
 
-    testWidgets('DuplicateBarcodeException on product barcode navigates to Step 0 and displays message', (tester) async {
-      final repo = FakeProductRepository();
-      repo.createError = const DuplicateBarcodeException('Barcode already assigned.', {'barcode': '890123'});
-      await tester.pumpProductForm(repository: repo);
+    testWidgets(
+      'DuplicateBarcodeException on product barcode navigates to Step 0 and displays message',
+      (tester) async {
+        final repo = FakeProductRepository();
+        repo.createError = const DuplicateBarcodeException(
+          'Barcode already assigned.',
+          {'barcode': '890123'},
+        );
+        await tester.pumpProductForm(repository: repo);
 
-      await tester.enterText(find.byKey(productNameKey), 'Test Soap');
-      await tester.enterText(find.byKey(productBarcodeKey), '890123');
-      await tester.continueToSellingStep();
+        await tester.enterText(find.byKey(productNameKey), 'Test Soap');
+        await tester.enterText(find.byKey(productBarcodeKey), '890123');
+        await tester.continueToSellingStep();
 
-      await tester.enterText(find.byKey(productSellingPriceKey), '25');
-      await tester.tapSaveProduct();
-      await tester.pumpAndSettle();
+        await tester.enterText(find.byKey(productSellingPriceKey), '25');
+        await tester.tapSaveProduct();
+        await tester.pumpAndSettle();
 
-      // Navigated back to Step 0
-      expect(find.byKey(productNameKey), findsOneWidget);
-      expect(find.text('Barcode already assigned.'), findsOneWidget);
-      expect(find.text('Test Soap'), findsOneWidget);
-      expect(find.text('890123'), findsOneWidget);
-    });
+        // Navigated back to Step 0
+        expect(find.byKey(productNameKey), findsOneWidget);
+        expect(find.text('Barcode already assigned.'), findsOneWidget);
+        expect(find.text('Test Soap'), findsOneWidget);
+        expect(find.text('890123'), findsOneWidget);
+      },
+    );
 
-    testWidgets('DuplicateBarcodeException on pack barcode stays on Step 1 and displays message', (tester) async {
-      final repo = FakeProductRepository();
-      repo.createError = const DuplicateBarcodeException('Barcode already assigned.', {'barcode': '890999'});
-      await tester.pumpProductForm(repository: repo);
+    testWidgets(
+      'DuplicateBarcodeException on pack barcode stays on Step 1 and displays message',
+      (tester) async {
+        final repo = FakeProductRepository();
+        repo.createError = const DuplicateBarcodeException(
+          'Barcode already assigned.',
+          {'barcode': '890999'},
+        );
+        await tester.pumpProductForm(repository: repo);
 
-      await tester.enterText(find.byKey(productNameKey), 'Test Soap');
-      await tester.continueToSellingStep();
-      await tester.enterText(find.byKey(productSellingPriceKey), '25');
+        await tester.enterText(find.byKey(productNameKey), 'Test Soap');
+        await tester.continueToSellingStep();
+        await tester.enterText(find.byKey(productSellingPriceKey), '25');
 
-      // Add a pack with duplicate barcode
-      await tester.tap(find.byKey(const ValueKey('add-selling-option')));
-      await tester.pumpAndSettle();
-      await tester.enterText(find.byKey(const ValueKey('option-sheet-name')), 'Bundle of 3');
-      await tester.enterText(find.byKey(const ValueKey('option-sheet-amount')), '3');
-      await tester.enterText(find.byKey(const ValueKey('option-sheet-price')), '70');
-      await tester.enterText(find.byKey(const ValueKey('pack-sheet-barcode')), '890999');
-      await tester.tap(find.byKey(const ValueKey('option-sheet-save')));
-      await tester.pumpAndSettle();
+        // Add a pack with duplicate barcode
+        await tester.tap(find.byKey(const ValueKey('add-selling-option')));
+        await tester.pumpAndSettle();
+        await tester.enterText(
+          find.byKey(const ValueKey('option-sheet-name')),
+          'Bundle of 3',
+        );
+        await tester.enterText(
+          find.byKey(const ValueKey('option-sheet-amount')),
+          '3',
+        );
+        await tester.enterText(
+          find.byKey(const ValueKey('option-sheet-price')),
+          '70',
+        );
+        await tester.enterText(
+          find.byKey(const ValueKey('pack-sheet-barcode')),
+          '890999',
+        );
+        await tester.tap(find.byKey(const ValueKey('option-sheet-save')));
+        await tester.pumpAndSettle();
 
-      await tester.tapSaveProduct();
-      await tester.pumpAndSettle();
+        await tester.tapSaveProduct();
+        await tester.pumpAndSettle();
 
-      // Remains on Step 1
-      expect(find.byKey(productSellingPriceKey), findsOneWidget);
-      expect(find.text('Barcode already assigned.'), findsOneWidget);
-    });
+        // Remains on Step 1
+        expect(find.byKey(productSellingPriceKey), findsOneWidget);
+        expect(find.text('Barcode already assigned.'), findsOneWidget);
+      },
+    );
 
-    testWidgets('BaseUnitLockedException returns to Step 0 and displays locked stock basis', (tester) async {
-      final existing = product(name: 'Wheat Flour', baseUnit: BaseUnit.gram);
-      final repo = FakeProductRepository([existing]);
-      repo.updateError = const BaseUnitLockedException('Base unit cannot be changed once transactions exist.');
+    testWidgets(
+      'BaseUnitLockedException returns to Step 0 and displays locked stock basis',
+      (tester) async {
+        final existing = product(name: 'Wheat Flour', baseUnit: BaseUnit.gram);
+        final repo = FakeProductRepository([existing]);
+        repo.updateError = const BaseUnitLockedException(
+          'Base unit cannot be changed once transactions exist.',
+        );
 
-      await tester.pumpProductForm(repository: repo, product: existing);
-      await tester.continueToSellingStep();
+        await tester.pumpProductForm(repository: repo, product: existing);
+        await tester.continueToSellingStep();
 
-      await tester.tapSaveProduct();
-      await tester.pumpAndSettle();
+        await tester.tapSaveProduct();
+        await tester.pumpAndSettle();
 
-      // Returns to Step 0
-      expect(find.byKey(productNameKey), findsOneWidget);
-      expect(find.text('Base unit cannot be changed once transactions exist.'), findsOneWidget);
-    });
+        // Returns to Step 0
+        expect(find.byKey(productNameKey), findsOneWidget);
+        expect(
+          find.text('Base unit cannot be changed once transactions exist.'),
+          findsOneWidget,
+        );
+      },
+    );
 
-    testWidgets('VersionConflictException preserves input and prompts to retry', (tester) async {
-      final existing = product(name: 'Sugar', baseUnit: BaseUnit.gram);
-      final repo = FakeProductRepository([existing]);
-      repo.updateError = const VersionConflictException();
+    testWidgets(
+      'VersionConflictException preserves input and prompts to retry',
+      (tester) async {
+        final existing = product(name: 'Sugar', baseUnit: BaseUnit.gram);
+        final repo = FakeProductRepository([existing]);
+        repo.updateError = const VersionConflictException();
 
-      await tester.pumpProductForm(repository: repo, product: existing);
-      await tester.enterText(find.byKey(productNameKey), 'Refined Sugar');
-      await tester.continueToSellingStep();
+        await tester.pumpProductForm(repository: repo, product: existing);
+        await tester.enterText(find.byKey(productNameKey), 'Refined Sugar');
+        await tester.continueToSellingStep();
 
-      await tester.tapSaveProduct();
-      await tester.pumpAndSettle();
+        await tester.tapSaveProduct();
+        await tester.pumpAndSettle();
 
-      expect(find.text('This product was modified elsewhere. Please review and retry.'), findsOneWidget);
+        expect(
+          find.text(
+            'This product was modified elsewhere. Please review and retry.',
+          ),
+          findsOneWidget,
+        );
 
-      // Navigate back to Step 0 and verify input preserved
-      await tester.tap(find.byTooltip('Back to product details'));
-      await tester.pumpAndSettle();
-      expect(find.text('Refined Sugar'), findsOneWidget);
-    });
+        // Navigate back to Step 0 and verify input preserved
+        await tester.tap(find.byTooltip('Back to product details'));
+        await tester.pumpAndSettle();
+        expect(find.text('Refined Sugar'), findsOneWidget);
+      },
+    );
 
-    testWidgets('uncertain retry retains idempotency key, but editing input generates a new key', (tester) async {
-      final repo = FakeProductRepository();
-      repo.createError = const NetworkUnavailableException();
+    testWidgets(
+      'uncertain retry retains idempotency key, but editing input generates a new key',
+      (tester) async {
+        final repo = FakeProductRepository();
+        repo.createError = const NetworkUnavailableException();
 
-      await tester.pumpProductForm(repository: repo);
-      await tester.enterText(find.byKey(productNameKey), 'Shampoo');
-      await tester.continueToSellingStep();
-      await tester.enterText(find.byKey(productSellingPriceKey), '120');
+        await tester.pumpProductForm(repository: repo);
+        await tester.enterText(find.byKey(productNameKey), 'Shampoo');
+        await tester.continueToSellingStep();
+        await tester.enterText(find.byKey(productSellingPriceKey), '120');
 
-      // First submit - fails with network error
-      await tester.tapSaveProduct();
-      await tester.pumpAndSettle();
+        // First submit - fails with network error
+        await tester.tapSaveProduct();
+        await tester.pumpAndSettle();
 
-      expect(repo.createKeys, hasLength(1));
-      final firstKey = repo.createKeys.first;
-      expect(firstKey, isNotNull);
+        expect(repo.createKeys, hasLength(1));
+        final firstKey = repo.createKeys.first;
+        expect(firstKey, isNotNull);
 
-      // Retry without editing
-      await tester.tapSaveProduct();
-      await tester.pumpAndSettle();
+        // Retry without editing
+        await tester.tapSaveProduct();
+        await tester.pumpAndSettle();
 
-      expect(repo.createKeys, hasLength(2));
-      expect(repo.createKeys[1], firstKey);
+        expect(repo.createKeys, hasLength(2));
+        expect(repo.createKeys[1], firstKey);
 
-      // Edit input
-      await tester.enterText(find.byKey(productSellingPriceKey), '125');
-      await tester.pumpAndSettle();
+        // Edit input
+        await tester.enterText(find.byKey(productSellingPriceKey), '125');
+        await tester.pumpAndSettle();
 
-      // Submit again
-      await tester.tapSaveProduct();
-      await tester.pumpAndSettle();
+        // Submit again
+        await tester.tapSaveProduct();
+        await tester.pumpAndSettle();
 
-      expect(repo.createKeys, hasLength(3));
-      expect(repo.createKeys[2], isNot(firstKey));
-    });
+        expect(repo.createKeys, hasLength(3));
+        expect(repo.createKeys[2], isNot(firstKey));
+      },
+    );
 
-    testWidgets('successful guarded deletion deletes product and closes page', (tester) async {
+    testWidgets('successful guarded deletion deletes product and closes page', (
+      tester,
+    ) async {
       final existing = product(name: 'Old Detergent');
       final repo = FakeProductRepository([existing]);
 
@@ -490,90 +538,305 @@ void main() {
       expect(repo.products, isEmpty);
     });
 
-    testWidgets('ProductInUseException explains reason without losing form state', (tester) async {
-      final existing = product(name: 'Active Product');
+    testWidgets(
+      'ProductInUseException explains reason without losing form state',
+      (tester) async {
+        final existing = product(name: 'Active Product');
+        final repo = FakeProductRepository([existing]);
+        repo.deleteError = const ProductInUseException(
+          'Product has stock ledger entries.',
+          reason: ProductHistoryReason.stockHistory,
+        );
+
+        await tester.pumpProductForm(repository: repo, product: existing);
+        await tester.enterText(
+          find.byKey(productNameKey),
+          'Active Product Modified',
+        );
+
+        await tester.tap(find.byKey(const ValueKey('delete-product-button')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
+        await tester.pumpAndSettle();
+
+        expect(
+          find.textContaining(
+            'Cannot delete product with existing stock movements.',
+          ),
+          findsOneWidget,
+        );
+        // Input retained
+        expect(find.text('Active Product Modified'), findsOneWidget);
+
+        // Now test billHistory
+        repo.deleteError = const ProductInUseException(
+          'Product has bill lines.',
+          reason: ProductHistoryReason.billHistory,
+        );
+        await tester.tap(find.byKey(const ValueKey('delete-product-button')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
+        await tester.pumpAndSettle();
+
+        expect(
+          find.textContaining('Cannot delete product that has been billed.'),
+          findsOneWidget,
+        );
+      },
+    );
+
+    testWidgets(
+      'retiring saved pack shows Undo in SnackBar and restoring restores it to active packs',
+      (tester) async {
+        final savedOption = SellingOption(
+          id: 'opt-box',
+          productId: 'soap-id',
+          label: 'Box of 6',
+          baseUnitsPerInputUnit: 6,
+          pricePaise: 15000,
+          pricedBaseQuantity: 6,
+          sortOrder: 1,
+          kind: SellingOptionKind.fixed,
+          isActive: true,
+        );
+        final existing = product(name: 'Soap').copyWith(
+          sellingOptions: [
+            ...product(name: 'Soap').sellingOptions,
+            savedOption,
+          ],
+        );
+        final repo = FakeProductRepository([existing]);
+
+        await tester.pumpProductForm(repository: repo, product: existing);
+        await tester.continueToSellingStep();
+
+        // Box of 6 should be present
+        expect(find.text('Box of 6'), findsOneWidget);
+
+        // Remove the pack
+        await tester.tap(find.byKey(const ValueKey('remove-option-0')));
+        await tester.pumpAndSettle();
+
+        // Dialog appears
+        expect(find.text('Stop selling Box of 6?'), findsOneWidget);
+        await tester.tap(find.text('Stop selling'));
+        await tester.pumpAndSettle();
+
+        // Moved to retired/Previously sold
+        expect(find.text('Stopped selling Box of 6'), findsOneWidget);
+        expect(find.widgetWithText(SnackBarAction, 'Undo'), findsOneWidget);
+
+        // Tap Undo
+        await tester.tap(find.widgetWithText(SnackBarAction, 'Undo'));
+        await tester.pumpAndSettle();
+
+        // Restored back to active packs
+        expect(find.text('Box of 6'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'new product save displays post-save bottom sheet and Done returns product with 0 stock',
+      (tester) async {
+        final repo = FakeProductRepository();
+        Product? returnedProduct;
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [productRepositoryProvider.overrideWithValue(repo)],
+            child: MaterialApp(
+              home: Builder(
+                builder: (context) => ElevatedButton(
+                  onPressed: () async {
+                    returnedProduct = await Navigator.of(context).push<Product>(
+                      MaterialPageRoute(
+                        builder: (_) => const ProductFormPage(),
+                      ),
+                    );
+                  },
+                  child: const Text('Open'),
+                ),
+              ),
+            ),
+          ),
+        );
+
+        await tester.tap(find.text('Open'));
+        await tester.pumpAndSettle();
+
+        await tester.enterText(find.byKey(productNameKey), 'Salt');
+        await tester.continueToSellingStep();
+        await tester.enterText(find.byKey(productSellingPriceKey), '20');
+        await tester.tapSaveProduct();
+        await tester.pumpAndSettle();
+
+        expect(find.text('Product saved'), findsOneWidget);
+        expect(
+          find.text('Salt has zero stock until you record what arrived.'),
+          findsOneWidget,
+        );
+        expect(find.byKey(postSaveAddStockKey), findsOneWidget);
+        expect(find.byKey(postSaveDoneKey), findsOneWidget);
+
+        await tester.tap(find.byKey(postSaveDoneKey));
+        await tester.pumpAndSettle();
+
+        expect(find.byType(ProductFormPage), findsNothing);
+        expect(returnedProduct, isNotNull);
+        expect(returnedProduct!.name, 'Salt');
+        expect(returnedProduct!.stockBaseQuantity, 0);
+      },
+    );
+
+    testWidgets(
+      'new product save: tapping Add stock now pushes ReceiveStockPage and returns updated product',
+      (tester) async {
+        final repo = FakeProductRepository();
+        Product? returnedProduct;
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [productRepositoryProvider.overrideWithValue(repo)],
+            child: MaterialApp(
+              home: Builder(
+                builder: (context) => ElevatedButton(
+                  onPressed: () async {
+                    returnedProduct = await Navigator.of(context).push<Product>(
+                      MaterialPageRoute(
+                        builder: (_) => const ProductFormPage(),
+                      ),
+                    );
+                  },
+                  child: const Text('Open'),
+                ),
+              ),
+            ),
+          ),
+        );
+
+        await tester.tap(find.text('Open'));
+        await tester.pumpAndSettle();
+
+        await tester.enterText(find.byKey(productNameKey), 'Soap');
+        await tester.continueToSellingStep();
+        await tester.enterText(find.byKey(productSellingPriceKey), '30');
+        await tester.tapSaveProduct();
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byKey(postSaveAddStockKey));
+        await tester.pumpAndSettle();
+
+        expect(find.byType(ReceiveStockPage), findsOneWidget);
+        expect(find.text('Soap'), findsOneWidget);
+
+        // Increment pack count to 5
+        for (var i = 0; i < 4; i++) {
+          await tester.tap(find.byKey(receiveStockPackIncKey));
+          await tester.pumpAndSettle();
+        }
+
+        await tester.tap(find.byKey(receiveStockSubmitKey));
+        await tester.pumpAndSettle();
+
+        expect(find.byType(ReceiveStockPage), findsNothing);
+        expect(find.byType(ProductFormPage), findsNothing);
+        expect(returnedProduct, isNotNull);
+        expect(returnedProduct!.stockBaseQuantity, 5);
+      },
+    );
+
+    testWidgets(
+      'new product save: cancelling ReceiveStockPage preserves 0-stock product',
+      (tester) async {
+        final repo = FakeProductRepository();
+        Product? returnedProduct;
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [productRepositoryProvider.overrideWithValue(repo)],
+            child: MaterialApp(
+              home: Builder(
+                builder: (context) => ElevatedButton(
+                  onPressed: () async {
+                    returnedProduct = await Navigator.of(context).push<Product>(
+                      MaterialPageRoute(
+                        builder: (_) => const ProductFormPage(),
+                      ),
+                    );
+                  },
+                  child: const Text('Open'),
+                ),
+              ),
+            ),
+          ),
+        );
+
+        await tester.tap(find.text('Open'));
+        await tester.pumpAndSettle();
+
+        await tester.enterText(find.byKey(productNameKey), 'Sugar');
+        await tester.continueToSellingStep();
+        await tester.enterText(find.byKey(productSellingPriceKey), '40');
+        await tester.tapSaveProduct();
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byKey(postSaveAddStockKey));
+        await tester.pumpAndSettle();
+
+        expect(find.byType(ReceiveStockPage), findsOneWidget);
+
+        // Cancel / pop ReceiveStockPage via back button in AppBar
+        await tester.tap(find.byTooltip('Back'));
+        await tester.pumpAndSettle();
+
+        expect(find.byType(ReceiveStockPage), findsNothing);
+        expect(find.byType(ProductFormPage), findsNothing);
+        expect(returnedProduct, isNotNull);
+        expect(returnedProduct!.name, 'Sugar');
+        expect(returnedProduct!.stockBaseQuantity, 0);
+      },
+    );
+
+    testWidgets('editing existing product bypasses post-save bottom sheet', (
+      tester,
+    ) async {
+      final existing = product(name: 'Existing Shampoo', stock: 10);
       final repo = FakeProductRepository([existing]);
-      repo.deleteError = const ProductInUseException(
-        'Product has stock ledger entries.',
-        reason: ProductHistoryReason.stockHistory,
+      Product? returnedProduct;
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [productRepositoryProvider.overrideWithValue(repo)],
+          child: MaterialApp(
+            home: Builder(
+              builder: (context) => ElevatedButton(
+                onPressed: () async {
+                  returnedProduct = await Navigator.of(context).push<Product>(
+                    MaterialPageRoute(
+                      builder: (_) => ProductFormPage(product: existing),
+                    ),
+                  );
+                },
+                child: const Text('Open'),
+              ),
+            ),
+          ),
+        ),
       );
 
-      await tester.pumpProductForm(repository: repo, product: existing);
-      await tester.enterText(find.byKey(productNameKey), 'Active Product Modified');
-
-      await tester.tap(find.byKey(const ValueKey('delete-product-button')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
-      await tester.pumpAndSettle();
-
-      expect(
-        find.textContaining('Cannot delete product with existing stock movements.'),
-        findsOneWidget,
-      );
-      // Input retained
-      expect(find.text('Active Product Modified'), findsOneWidget);
-
-      // Now test billHistory
-      repo.deleteError = const ProductInUseException(
-        'Product has bill lines.',
-        reason: ProductHistoryReason.billHistory,
-      );
-      await tester.tap(find.byKey(const ValueKey('delete-product-button')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
+      await tester.tap(find.text('Open'));
       await tester.pumpAndSettle();
 
-      expect(
-        find.textContaining('Cannot delete product that has been billed.'),
-        findsOneWidget,
-      );
-    });
-
-    testWidgets('retiring saved pack shows Undo in SnackBar and restoring restores it to active packs', (tester) async {
-      final savedOption = SellingOption(
-        id: 'opt-box',
-        productId: 'soap-id',
-        label: 'Box of 6',
-        baseUnitsPerInputUnit: 6,
-        pricePaise: 15000,
-        pricedBaseQuantity: 6,
-        sortOrder: 1,
-        kind: SellingOptionKind.fixed,
-        isActive: true,
-      );
-      final existing = product(name: 'Soap').copyWith(
-        sellingOptions: [
-          ...product(name: 'Soap').sellingOptions,
-          savedOption,
-        ],
-      );
-      final repo = FakeProductRepository([existing]);
-
-      await tester.pumpProductForm(repository: repo, product: existing);
       await tester.continueToSellingStep();
-
-      // Box of 6 should be present
-      expect(find.text('Box of 6'), findsOneWidget);
-
-      // Remove the pack
-      await tester.tap(find.byKey(const ValueKey('remove-option-0')));
+      await tester.enterText(find.byKey(productSellingPriceKey), '99');
+      await tester.tapSaveProduct();
       await tester.pumpAndSettle();
 
-      // Dialog appears
-      expect(find.text('Stop selling Box of 6?'), findsOneWidget);
-      await tester.tap(find.text('Stop selling'));
-      await tester.pumpAndSettle();
-
-      // Moved to retired/Previously sold
-      expect(find.text('Stopped selling Box of 6'), findsOneWidget);
-      expect(find.widgetWithText(SnackBarAction, 'Undo'), findsOneWidget);
-
-      // Tap Undo
-      await tester.tap(find.widgetWithText(SnackBarAction, 'Undo'));
-      await tester.pumpAndSettle();
-
-      // Restored back to active packs
-      expect(find.text('Box of 6'), findsOneWidget);
+      // Sheet does NOT appear
+      expect(find.byKey(postSaveAddStockKey), findsNothing);
+      expect(find.byType(ProductFormPage), findsNothing);
+      expect(returnedProduct, isNotNull);
+      expect(returnedProduct!.defaultSellingPricePaise, 9900);
     });
   });
 }

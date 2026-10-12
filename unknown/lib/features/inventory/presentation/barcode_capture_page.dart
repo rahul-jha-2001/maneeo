@@ -13,10 +13,7 @@ final inventoryScannerBuilderProvider = Provider<InventoryScannerBuilder>((
 });
 
 class BarcodeCapturePage extends ConsumerStatefulWidget {
-  const BarcodeCapturePage({
-    this.title = 'Scan barcode',
-    super.key,
-  });
+  const BarcodeCapturePage({this.title = 'Scan barcode', super.key});
 
   final String title;
 

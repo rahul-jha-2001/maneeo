@@ -27,7 +27,8 @@ class ProductIdentityStep extends ConsumerStatefulWidget {
   final VoidCallback? onPickPhoto;
 
   @override
-  ConsumerState<ProductIdentityStep> createState() => _ProductIdentityStepState();
+  ConsumerState<ProductIdentityStep> createState() =>
+      _ProductIdentityStepState();
 }
 
 class _ProductIdentityStepState extends ConsumerState<ProductIdentityStep> {
@@ -120,9 +121,18 @@ class _ProductIdentityStepState extends ConsumerState<ProductIdentityStep> {
       BaseUnit.gram || BaseUnit.millilitre => DefaultSaleMode.looseQuantity,
     };
     final priceBasis = switch (unit) {
-      BaseUnit.piece => const QuantityEntry(amount: '1', unit: QuantityUnit.item),
-      BaseUnit.gram => const QuantityEntry(amount: '1', unit: QuantityUnit.kilogram),
-      BaseUnit.millilitre => const QuantityEntry(amount: '1', unit: QuantityUnit.litre),
+      BaseUnit.piece => const QuantityEntry(
+        amount: '1',
+        unit: QuantityUnit.item,
+      ),
+      BaseUnit.gram => const QuantityEntry(
+        amount: '1',
+        unit: QuantityUnit.kilogram,
+      ),
+      BaseUnit.millilitre => const QuantityEntry(
+        amount: '1',
+        unit: QuantityUnit.litre,
+      ),
     };
 
     setState(() {
@@ -360,14 +370,11 @@ class _ProductIdentityStepState extends ConsumerState<ProductIdentityStep> {
             ],
           ),
           const SizedBox(height: 8),
-          Text(
-            switch (_currentState.baseUnit) {
-              BaseUnit.piece => 'Items count individually',
-              BaseUnit.gram => 'Weight stores grams',
-              BaseUnit.millilitre => 'Volume stores millilitres',
-            },
-            style: theme.textTheme.bodySmall,
-          ),
+          Text(switch (_currentState.baseUnit) {
+            BaseUnit.piece => 'Items count individually',
+            BaseUnit.gram => 'Weight stores grams',
+            BaseUnit.millilitre => 'Volume stores millilitres',
+          }, style: theme.textTheme.bodySmall),
         ],
 
         const SizedBox(height: 24),
@@ -375,9 +382,7 @@ class _ProductIdentityStepState extends ConsumerState<ProductIdentityStep> {
         // 7. Continue
         FilledButton(
           onPressed: _validateAndContinue,
-          style: FilledButton.styleFrom(
-            minimumSize: const Size.fromHeight(48),
-          ),
+          style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
           child: const Text('Continue'),
         ),
       ],

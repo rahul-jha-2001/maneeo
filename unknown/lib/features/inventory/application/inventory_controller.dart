@@ -256,7 +256,9 @@ final class InventoryController {
     }
     final trimmedReason = reason.trim();
     if (trimmedReason.isEmpty) {
-      throw const ValidationException('Reason is required for stock correction');
+      throw const ValidationException(
+        'Reason is required for stock correction',
+      );
     }
     final updated = await repository.adjustStock(
       StockAdjustment(
@@ -327,8 +329,6 @@ int _parsePaise(String input, String label) {
   final fractional = (match.group(2) ?? '').padRight(2, '0');
   return whole * 100 + (fractional.isEmpty ? 0 : int.parse(fractional));
 }
-
-
 
 String? _optional(String input) {
   final normalized = input.trim();

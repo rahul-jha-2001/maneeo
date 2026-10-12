@@ -62,7 +62,10 @@ void main() {
         baseUnit: BaseUnit.gram,
         saleMode: DefaultSaleMode.looseQuantity,
         defaultOptionId: 'opt-rice',
-        priceBasis: const QuantityEntry(amount: '1', unit: QuantityUnit.kilogram),
+        priceBasis: const QuantityEntry(
+          amount: '1',
+          unit: QuantityUnit.kilogram,
+        ),
         defaultPack: null,
         sellingPrice: '60',
         costPrice: '',
@@ -169,7 +172,10 @@ void main() {
         baseUnit: BaseUnit.gram,
         saleMode: DefaultSaleMode.looseQuantity,
         defaultOptionId: 'opt-primary',
-        priceBasis: const QuantityEntry(amount: '1', unit: QuantityUnit.kilogram),
+        priceBasis: const QuantityEntry(
+          amount: '1',
+          unit: QuantityUnit.kilogram,
+        ),
         defaultPack: null,
         sellingPrice: '40',
         costPrice: '',
@@ -239,12 +245,18 @@ void main() {
         baseUnit: BaseUnit.gram,
         saleMode: DefaultSaleMode.looseQuantity,
         defaultOptionId: null,
-        priceBasis: const QuantityEntry(amount: '1', unit: QuantityUnit.kilogram),
+        priceBasis: const QuantityEntry(
+          amount: '1',
+          unit: QuantityUnit.kilogram,
+        ),
         defaultPack: null,
         sellingPrice: '44',
         costPrice: '',
         costBasisBaseQuantity: null,
-        lowStockAlert: const QuantityEntry(amount: '2.5', unit: QuantityUnit.kilogram),
+        lowStockAlert: const QuantityEntry(
+          amount: '2.5',
+          unit: QuantityUnit.kilogram,
+        ),
         activePacks: const [],
         retiredPacks: const [],
       );
@@ -263,7 +275,10 @@ void main() {
         baseUnit: BaseUnit.gram,
         saleMode: DefaultSaleMode.looseQuantity,
         defaultOptionId: null,
-        priceBasis: const QuantityEntry(amount: '1', unit: QuantityUnit.kilogram),
+        priceBasis: const QuantityEntry(
+          amount: '1',
+          unit: QuantityUnit.kilogram,
+        ),
         defaultPack: null,
         sellingPrice: '20',
         costPrice: '   ',
@@ -313,7 +328,10 @@ void main() {
         baseUnit: BaseUnit.gram,
         saleMode: DefaultSaleMode.looseQuantity,
         defaultOptionId: null,
-        priceBasis: const QuantityEntry(amount: '1', unit: QuantityUnit.kilogram),
+        priceBasis: const QuantityEntry(
+          amount: '1',
+          unit: QuantityUnit.kilogram,
+        ),
         defaultPack: null,
         sellingPrice: '50',
         costPrice: '35',
@@ -331,7 +349,9 @@ void main() {
               .having(
                 (e) => e.message,
                 'message',
-                contains('Confirm the quantity this cost applies to before saving'),
+                contains(
+                  'Confirm the quantity this cost applies to before saving',
+                ),
               ),
         ),
       );

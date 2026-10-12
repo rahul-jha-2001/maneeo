@@ -340,6 +340,155 @@ void main() {
     expect(find.byType(ReceiveStockPage), findsOneWidget);
   });
 
+  testWidgets(
+    'routes scanned pack barcode to receive stock with preselected selling option',
+    (tester) async {
+      final base = product(name: 'Soap', barcode: '222', stock: 4);
+      final prodWithPack = base.copyWith(
+        sellingOptions: [
+          ...base.sellingOptions,
+          const SellingOption(
+            id: 'pack-opt-6',
+            productId: 'soap-id',
+            label: 'Box of 6',
+            baseUnitsPerInputUnit: 6,
+            pricedBaseQuantity: 6,
+            pricePaise: 5000,
+            kind: SellingOptionKind.fixed,
+            isActive: true,
+            sortOrder: 1,
+          ),
+        ],
+      );
+      final repository = FakeProductRepository([prodWithPack]);
+      repository.onResolveBarcode = (code) async => StoreAssignmentResolution(
+        prodWithPack,
+        sellingOptionId: 'pack-opt-6',
+      );
+
+      await tester.pumpInventory(
+        repository,
+        scannerBuilder: (onDetected) => FilledButton(
+          key: const ValueKey('emit-scan'),
+          onPressed: () => onDetected('pack-barcode-123'),
+          child: const Text('Emit scan'),
+        ),
+      );
+
+      await tester.tap(find.byKey(inventoryScanButtonKey));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('emit-scan')));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(ReceiveStockPage), findsOneWidget);
+      expect(find.text('Box of 6'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'shows snackbar when scanned pack is retired or no longer available, and does not open stock entry',
+    (tester) async {
+      final prod = product(name: 'Soap', barcode: '222', stock: 4);
+      final repository = FakeProductRepository([prod]);
+      repository.onResolveBarcode = (code) async =>
+          StoreAssignmentResolution(prod, sellingOptionId: 'non-existent-pack');
+
+      await tester.pumpInventory(
+        repository,
+        scannerBuilder: (onDetected) => FilledButton(
+          key: const ValueKey('emit-scan'),
+          onPressed: () => onDetected('stale-code'),
+          child: const Text('Emit scan'),
+        ),
+      );
+
+      await tester.tap(find.byKey(inventoryScanButtonKey));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('emit-scan')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 750));
+
+      expect(find.text('This pack is no longer available'), findsOneWidget);
+      expect(find.byType(ReceiveStockPage), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'routes catalogue suggestion barcode to product form with suggestion',
+    (tester) async {
+      final repository = FakeProductRepository();
+      const suggestion = CatalogSuggestion(
+        catalogEntryId: 'cat-sugg-1',
+        code: '8901234567890',
+        suggestedName: 'Maggi 2-Minute Noodles',
+        brand: 'Nestle',
+        suggestedCategory: 'Instant Food',
+        source: 'shared_catalog',
+        confidence: CatalogConfidence.high,
+      );
+      repository.onResolveBarcode = (code) async =>
+          const CatalogSuggestionResolution(suggestion);
+
+      await tester.pumpInventory(
+        repository,
+        scannerBuilder: (onDetected) => FilledButton(
+          key: const ValueKey('emit-scan'),
+          onPressed: () => onDetected('8901234567890'),
+          child: const Text('Emit scan'),
+        ),
+      );
+
+      await tester.tap(find.byKey(inventoryScanButtonKey));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('emit-scan')));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(ProductFormPage), findsOneWidget);
+      final nameField = tester.widget<TextFormField>(
+        find.byKey(productNameKey),
+      );
+      expect(nameField.controller!.text, 'Maggi 2-Minute Noodles');
+    },
+  );
+
+  testWidgets(
+    'scanned barcode error displays retry action and retries lookup',
+    (tester) async {
+      final prod = product(name: 'Soap', barcode: '222', stock: 4);
+      final repository = FakeProductRepository([prod]);
+      repository.resolveBarcodeError = const NetworkUnavailableException(
+        'No network connection',
+      );
+
+      await tester.pumpInventory(
+        repository,
+        scannerBuilder: (onDetected) => FilledButton(
+          key: const ValueKey('emit-scan'),
+          onPressed: () => onDetected('222'),
+          child: const Text('Emit scan'),
+        ),
+      );
+
+      await tester.tap(find.byKey(inventoryScanButtonKey));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('emit-scan')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 750));
+
+      expect(find.text('No network connection'), findsOneWidget);
+      expect(find.widgetWithText(SnackBarAction, 'Retry'), findsOneWidget);
+      expect(find.byType(ReceiveStockPage), findsNothing);
+
+      // Clear error and tap Retry
+      repository.resolveBarcodeError = null;
+      await tester.tap(find.widgetWithText(SnackBarAction, 'Retry'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(ReceiveStockPage), findsOneWidget);
+      expect(find.text('Soap'), findsOneWidget);
+    },
+  );
+
   testWidgets('validates required name and non-negative prices', (
     tester,
   ) async {
@@ -466,17 +615,11 @@ void main() {
 
       // Same serialized paise/base quantities: retain the key.
       await submit(costPrice: '40', sellingPrice: '50');
-      await submit(
-        costPrice: '40.00',
-        sellingPrice: '50.00',
-      );
+      await submit(costPrice: '40.00', sellingPrice: '50.00');
       expect(repository.createKeys[1], repository.createKeys[0]);
 
       // Different serialized price: generate a new key.
-      await submit(
-        costPrice: '40.00',
-        sellingPrice: '51.00',
-      );
+      await submit(costPrice: '40.00', sellingPrice: '51.00');
       expect(repository.createKeys[2], isNot(repository.createKeys[0]));
     },
   );
@@ -684,7 +827,7 @@ extension on WidgetTester {
             () => _TestInventorySessionController(effectiveSession),
           ),
         ],
-        child: const MaterialApp(home: InventoryPage()),
+        child: const MaterialApp(home: Scaffold(body: InventoryPage())),
       ),
     );
     await pump();
@@ -823,8 +966,15 @@ final class FakeProductRepository implements ProductRepository {
     return product;
   }
 
+  Future<BarcodeResolution> Function(String code)? onResolveBarcode;
+  AppException? resolveBarcodeError;
+
   @override
   Future<BarcodeResolution> resolveBarcode(String code) async {
+    if (resolveBarcodeError case final error?) throw error;
+    if (onResolveBarcode != null) {
+      return onResolveBarcode!(code);
+    }
     final prod = await findByBarcode(code);
     if (prod == null) return const UnknownBarcodeResolution();
     return StoreAssignmentResolution(prod);
@@ -856,10 +1006,18 @@ final class FakeProductRepository implements ProductRepository {
     if (index >= 0) {
       final p = products[index];
       final delta = switch (receipt) {
-        PackStockReceipt r => r.packCount * (p.sellingOptions.where((o) => o.id == r.sellingOptionId).firstOrNull?.baseUnitsPerInputUnit ?? 1),
+        PackStockReceipt r =>
+          r.packCount *
+              (p.sellingOptions
+                      .where((o) => o.id == r.sellingOptionId)
+                      .firstOrNull
+                      ?.baseUnitsPerInputUnit ??
+                  1),
         CustomStockReceipt r => int.tryParse(r.inputQuantity) ?? 0,
       };
-      final updated = p.copyWith(stockBaseQuantity: p.stockBaseQuantity + delta);
+      final updated = p.copyWith(
+        stockBaseQuantity: p.stockBaseQuantity + delta,
+      );
       products[index] = updated;
       return updated;
     }

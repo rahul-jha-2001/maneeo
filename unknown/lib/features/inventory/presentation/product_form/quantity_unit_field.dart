@@ -84,7 +84,10 @@ class _QuantityUnitFieldState extends State<QuantityUnitField> {
               DropdownMenuItem(
                 value: unit,
                 child: ConstrainedBox(
-                  constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+                  constraints: const BoxConstraints(
+                    minWidth: 48,
+                    minHeight: 48,
+                  ),
                   child: Center(
                     child: Text(
                       unit.symbol,

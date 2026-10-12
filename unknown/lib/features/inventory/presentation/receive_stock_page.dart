@@ -47,10 +47,11 @@ class _ReceiveStockPageState extends ConsumerState<ReceiveStockPage> {
   @override
   void initState() {
     super.initState();
-    _availablePacks = widget.product.sellingOptions
-        .where((opt) => opt.isActive && opt.kind == SellingOptionKind.fixed)
-        .toList()
-      ..sort((a, b) => a.sortOrder.compareTo(b.sortOrder));
+    _availablePacks =
+        widget.product.sellingOptions
+            .where((opt) => opt.isActive && opt.kind == SellingOptionKind.fixed)
+            .toList()
+          ..sort((a, b) => a.sortOrder.compareTo(b.sortOrder));
 
     _customUnit = switch (widget.product.baseUnit) {
       BaseUnit.piece => ReceiptInputUnit.piece,
@@ -62,7 +63,9 @@ class _ReceiveStockPageState extends ConsumerState<ReceiveStockPage> {
       _isCustom = true;
     } else {
       if (widget.preselectedSellingOptionId != null &&
-          _availablePacks.any((p) => p.id == widget.preselectedSellingOptionId)) {
+          _availablePacks.any(
+            (p) => p.id == widget.preselectedSellingOptionId,
+          )) {
         _selectedPack = _availablePacks.firstWhere(
           (p) => p.id == widget.preselectedSellingOptionId,
         );
@@ -156,7 +159,8 @@ class _ReceiveStockPageState extends ConsumerState<ReceiveStockPage> {
         packCount: _packCount,
         totalCostPaise: costPaise,
       );
-      currentSig = 'pack:${_selectedPack!.id}:$_packCount:${_totalCostController.text.trim()}';
+      currentSig =
+          'pack:${_selectedPack!.id}:$_packCount:${_totalCostController.text.trim()}';
     } else {
       final qty = _customQuantityController.text.trim();
       if (qty.isEmpty) {
@@ -171,7 +175,8 @@ class _ReceiveStockPageState extends ConsumerState<ReceiveStockPage> {
         inputUnit: _customUnit,
         totalCostPaise: costPaise,
       );
-      currentSig = 'custom:$qty:${_customUnit.name}:${_totalCostController.text.trim()}';
+      currentSig =
+          'custom:$qty:${_customUnit.name}:${_totalCostController.text.trim()}';
     }
 
     if (_lastSubmissionSignature != currentSig) {
@@ -181,11 +186,13 @@ class _ReceiveStockPageState extends ConsumerState<ReceiveStockPage> {
     final key = _idempotencyKey!;
 
     try {
-      final updated = await ref.read(inventoryControllerProvider).receiveStock(
-        productId: widget.product.id,
-        receipt: receipt,
-        idempotencyKey: key,
-      );
+      final updated = await ref
+          .read(inventoryControllerProvider)
+          .receiveStock(
+            productId: widget.product.id,
+            receipt: receipt,
+            idempotencyKey: key,
+          );
       _idempotencyKey = null;
       _lastSubmissionSignature = null;
       if (mounted) {
@@ -232,7 +239,10 @@ class _ReceiveStockPageState extends ConsumerState<ReceiveStockPage> {
     return switch (baseUnit) {
       BaseUnit.piece => const [ReceiptInputUnit.piece],
       BaseUnit.gram => const [ReceiptInputUnit.kilogram, ReceiptInputUnit.gram],
-      BaseUnit.millilitre => const [ReceiptInputUnit.litre, ReceiptInputUnit.millilitre],
+      BaseUnit.millilitre => const [
+        ReceiptInputUnit.litre,
+        ReceiptInputUnit.millilitre,
+      ],
     };
   }
 
@@ -255,9 +265,7 @@ class _ReceiveStockPageState extends ConsumerState<ReceiveStockPage> {
         : 'Receive stock';
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Receive stock'),
-      ),
+      appBar: AppBar(title: const Text('Receive stock')),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -356,17 +364,17 @@ class _ReceiveStockPageState extends ConsumerState<ReceiveStockPage> {
                   spacing: 12,
                   runSpacing: 8,
                   children: [
-                    Text(
-                      'Number of packs',
-                      style: theme.textTheme.titleMedium,
-                    ),
+                    Text('Number of packs', style: theme.textTheme.titleMedium),
                     Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         IconButton.filledTonal(
                           key: receiveStockPackDecKey,
                           icon: const Icon(Icons.remove),
-                          constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+                          constraints: const BoxConstraints(
+                            minWidth: 48,
+                            minHeight: 48,
+                          ),
                           onPressed: _packCount > 1
                               ? () => setState(() => _packCount--)
                               : null,
@@ -383,7 +391,10 @@ class _ReceiveStockPageState extends ConsumerState<ReceiveStockPage> {
                         IconButton.filledTonal(
                           key: receiveStockPackIncKey,
                           icon: const Icon(Icons.add),
-                          constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+                          constraints: const BoxConstraints(
+                            minWidth: 48,
+                            minHeight: 48,
+                          ),
                           onPressed: () => setState(() => _packCount++),
                         ),
                       ],
@@ -402,7 +413,9 @@ class _ReceiveStockPageState extends ConsumerState<ReceiveStockPage> {
                     child: TextFormField(
                       key: receiveStockQuantityKey,
                       controller: _customQuantityController,
-                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
                       decoration: const InputDecoration(
                         labelText: 'Quantity',
                         border: OutlineInputBorder(),
@@ -420,7 +433,9 @@ class _ReceiveStockPageState extends ConsumerState<ReceiveStockPage> {
                         border: OutlineInputBorder(),
                       ),
                       items: [
-                        for (final u in _compatibleUnits(widget.product.baseUnit))
+                        for (final u in _compatibleUnits(
+                          widget.product.baseUnit,
+                        ))
                           DropdownMenuItem(
                             value: u,
                             child: Text(_unitLabel(u)),
@@ -441,7 +456,9 @@ class _ReceiveStockPageState extends ConsumerState<ReceiveStockPage> {
             TextFormField(
               key: receiveStockTotalCostKey,
               controller: _totalCostController,
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
               decoration: const InputDecoration(
                 labelText: 'Total purchase cost (optional) (₹)',
                 prefixText: '₹ ',
@@ -457,7 +474,9 @@ class _ReceiveStockPageState extends ConsumerState<ReceiveStockPage> {
               Container(
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
-                  color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
+                  color: theme.colorScheme.surfaceContainerHighest.withValues(
+                    alpha: 0.5,
+                  ),
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(color: theme.colorScheme.outlineVariant),
                 ),

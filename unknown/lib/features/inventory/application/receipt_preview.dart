@@ -27,8 +27,13 @@ ReceiptPreview previewPackReceipt({
     throw const ValidationException('Pack count must be positive');
   }
   final baseQuantity = packCount * option.baseUnitsPerInputUnit;
-  final quantityText = _formatBaseQuantityForProduct(baseQuantity, product.baseUnit);
-  final totalCostText = totalCostPaise != null ? '₹${formatPaiseToRupees(totalCostPaise)}' : null;
+  final quantityText = _formatBaseQuantityForProduct(
+    baseQuantity,
+    product.baseUnit,
+  );
+  final totalCostText = totalCostPaise != null
+      ? '₹${formatPaiseToRupees(totalCostPaise)}'
+      : null;
   final costEstimateText = _calculateCostEstimate(
     totalCostPaise: totalCostPaise,
     baseQuantity: baseQuantity,
@@ -60,7 +65,9 @@ ReceiptPreview previewCustomReceipt({
     baseQuantity: baseQuantity,
     baseUnit: product.baseUnit,
   );
-  final totalCostText = totalCostPaise != null ? '₹${formatPaiseToRupees(totalCostPaise)}' : null;
+  final totalCostText = totalCostPaise != null
+      ? '₹${formatPaiseToRupees(totalCostPaise)}'
+      : null;
   final costEstimateText = _calculateCostEstimate(
     totalCostPaise: totalCostPaise,
     baseQuantity: baseQuantity,
@@ -150,7 +157,8 @@ String? _calculateCostEstimate({
       }
       return null;
     case BaseUnit.gram:
-      final isKg = inputUnit == ReceiptInputUnit.kilogram ||
+      final isKg =
+          inputUnit == ReceiptInputUnit.kilogram ||
           (inputUnit == null && baseQuantity >= 1000);
       if (isKg) {
         if ((totalCostPaise * 1000) % baseQuantity == 0) {
@@ -165,7 +173,8 @@ String? _calculateCostEstimate({
       }
       return null;
     case BaseUnit.millilitre:
-      final isLitre = inputUnit == ReceiptInputUnit.litre ||
+      final isLitre =
+          inputUnit == ReceiptInputUnit.litre ||
           (inputUnit == null && baseQuantity >= 1000);
       if (isLitre) {
         if ((totalCostPaise * 1000) % baseQuantity == 0) {

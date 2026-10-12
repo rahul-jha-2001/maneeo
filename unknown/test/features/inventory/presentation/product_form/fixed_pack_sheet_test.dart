@@ -37,7 +37,9 @@ void main() {
   }
 
   group('FixedPackSheet validation & behavior', () {
-    testWidgets('validates required name, price and contained quantity', (tester) async {
+    testWidgets('validates required name, price and contained quantity', (
+      tester,
+    ) async {
       PackEntry? result;
       await tester.pumpWidget(
         buildTestHost(
@@ -61,10 +63,7 @@ void main() {
 
     testWidgets('rejects non-negative price failure', (tester) async {
       await tester.pumpWidget(
-        buildTestHost(
-          baseUnit: BaseUnit.gram,
-          activePacks: const [],
-        ),
+        buildTestHost(baseUnit: BaseUnit.gram, activePacks: const []),
       );
 
       await tester.tap(find.text('Open Sheet'));
@@ -81,10 +80,7 @@ void main() {
 
     testWidgets('item pack requires at least 2 items', (tester) async {
       await tester.pumpWidget(
-        buildTestHost(
-          baseUnit: BaseUnit.piece,
-          activePacks: const [],
-        ),
+        buildTestHost(baseUnit: BaseUnit.piece, activePacks: const []),
       );
 
       await tester.tap(find.text('Open Sheet'));
@@ -99,7 +95,9 @@ void main() {
       expect(find.text('A pack must contain at least 2 items'), findsOneWidget);
     });
 
-    testWidgets('rejects duplicate active pack name case-insensitively', (tester) async {
+    testWidgets('rejects duplicate active pack name case-insensitively', (
+      tester,
+    ) async {
       final existingPacks = [
         const PackEntry(
           id: 'pack-1',
@@ -112,10 +110,7 @@ void main() {
       ];
 
       await tester.pumpWidget(
-        buildTestHost(
-          baseUnit: BaseUnit.gram,
-          activePacks: existingPacks,
-        ),
+        buildTestHost(baseUnit: BaseUnit.gram, activePacks: existingPacks),
       );
 
       await tester.tap(find.text('Open Sheet'));
@@ -130,7 +125,9 @@ void main() {
       expect(find.text('A pack with this name already exists'), findsOneWidget);
     });
 
-    testWidgets('rejects duplicate barcode within unsaved active packs', (tester) async {
+    testWidgets('rejects duplicate barcode within unsaved active packs', (
+      tester,
+    ) async {
       final existingPacks = [
         const PackEntry(
           id: 'pack-1',
@@ -143,10 +140,7 @@ void main() {
       ];
 
       await tester.pumpWidget(
-        buildTestHost(
-          baseUnit: BaseUnit.gram,
-          activePacks: existingPacks,
-        ),
+        buildTestHost(baseUnit: BaseUnit.gram, activePacks: existingPacks),
       );
 
       await tester.tap(find.text('Open Sheet'));
@@ -159,26 +153,29 @@ void main() {
       await tester.tap(find.byKey(packSheetSaveKey));
       await tester.pumpAndSettle();
 
-      expect(find.text('Barcode is already in use by another pack'), findsOneWidget);
-    });
-
-    testWidgets('displays consequence copy when pack name and amount are valid', (tester) async {
-      await tester.pumpWidget(
-        buildTestHost(
-          baseUnit: BaseUnit.gram,
-          activePacks: const [],
-        ),
+      expect(
+        find.text('Barcode is already in use by another pack'),
+        findsOneWidget,
       );
-
-      await tester.tap(find.text('Open Sheet'));
-      await tester.pumpAndSettle();
-
-      await tester.enterText(find.byKey(packSheetNameKey), '5 kg bag');
-      await tester.enterText(find.byKey(packSheetAmountKey), '5');
-      await tester.pumpAndSettle();
-
-      expect(find.text('1 5 kg bag removes 5 kg from stock'), findsOneWidget);
     });
+
+    testWidgets(
+      'displays consequence copy when pack name and amount are valid',
+      (tester) async {
+        await tester.pumpWidget(
+          buildTestHost(baseUnit: BaseUnit.gram, activePacks: const []),
+        );
+
+        await tester.tap(find.text('Open Sheet'));
+        await tester.pumpAndSettle();
+
+        await tester.enterText(find.byKey(packSheetNameKey), '5 kg bag');
+        await tester.enterText(find.byKey(packSheetAmountKey), '5');
+        await tester.pumpAndSettle();
+
+        expect(find.text('1 5 kg bag removes 5 kg from stock'), findsOneWidget);
+      },
+    );
 
     testWidgets('scanBarcode populates barcode field', (tester) async {
       await tester.pumpWidget(
@@ -196,89 +193,101 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(
-        tester.widget<TextFormField>(find.byKey(packSheetBarcodeKey)).controller!.text,
+        tester
+            .widget<TextFormField>(find.byKey(packSheetBarcodeKey))
+            .controller!
+            .text,
         '8909998887771',
       );
     });
 
-    testWidgets('editing existing pack preserves ID and populates initial values', (tester) async {
-      const existingPack = PackEntry(
-        id: 'pack-existing-42',
-        name: 'Packet of 10',
-        contains: QuantityEntry(amount: '10', unit: QuantityUnit.item),
-        price: '90',
-        barcode: '8901112223334',
-        isActive: true,
-      );
+    testWidgets(
+      'editing existing pack preserves ID and populates initial values',
+      (tester) async {
+        const existingPack = PackEntry(
+          id: 'pack-existing-42',
+          name: 'Packet of 10',
+          contains: QuantityEntry(amount: '10', unit: QuantityUnit.item),
+          price: '90',
+          barcode: '8901112223334',
+          isActive: true,
+        );
 
-      PackEntry? savedResult;
-      await tester.pumpWidget(
-        buildTestHost(
-          baseUnit: BaseUnit.piece,
-          activePacks: [existingPack],
-          existing: existingPack,
-          onResult: (res) => savedResult = res,
-        ),
-      );
+        PackEntry? savedResult;
+        await tester.pumpWidget(
+          buildTestHost(
+            baseUnit: BaseUnit.piece,
+            activePacks: [existingPack],
+            existing: existingPack,
+            onResult: (res) => savedResult = res,
+          ),
+        );
 
-      await tester.tap(find.text('Open Sheet'));
-      await tester.pumpAndSettle();
+        await tester.tap(find.text('Open Sheet'));
+        await tester.pumpAndSettle();
 
-      expect(
-        tester.widget<TextFormField>(find.byKey(packSheetNameKey)).controller!.text,
-        'Packet of 10',
-      );
-      expect(
-        tester.widget<TextFormField>(find.byKey(packSheetPriceKey)).controller!.text,
-        '90',
-      );
+        expect(
+          tester
+              .widget<TextFormField>(find.byKey(packSheetNameKey))
+              .controller!
+              .text,
+          'Packet of 10',
+        );
+        expect(
+          tester
+              .widget<TextFormField>(find.byKey(packSheetPriceKey))
+              .controller!
+              .text,
+          '90',
+        );
 
-      // Edit price
-      await tester.enterText(find.byKey(packSheetPriceKey), '95');
-      await tester.tap(find.byKey(packSheetSaveKey));
-      await tester.pumpAndSettle();
+        // Edit price
+        await tester.enterText(find.byKey(packSheetPriceKey), '95');
+        await tester.tap(find.byKey(packSheetSaveKey));
+        await tester.pumpAndSettle();
 
-      expect(savedResult, isNotNull);
-      expect(savedResult!.id, 'pack-existing-42');
-      expect(savedResult!.name, 'Packet of 10');
-      expect(savedResult!.price, '95');
-      expect(savedResult!.barcode, '8901112223334');
-      expect(savedResult!.isActive, isTrue);
-    });
+        expect(savedResult, isNotNull);
+        expect(savedResult!.id, 'pack-existing-42');
+        expect(savedResult!.name, 'Packet of 10');
+        expect(savedResult!.price, '95');
+        expect(savedResult!.barcode, '8901112223334');
+        expect(savedResult!.isActive, isTrue);
+      },
+    );
 
-    testWidgets('compact phone with 200% text scale and 300px keyboard inset keeps actions reachable', (tester) async {
-      tester.view.physicalSize = const Size(360, 640);
-      tester.view.devicePixelRatio = 1.0;
-      tester.platformDispatcher.textScaleFactorTestValue = 2.0;
-      addTearDown(() {
-        tester.view.resetPhysicalSize();
-        tester.view.resetDevicePixelRatio();
-        tester.platformDispatcher.clearTextScaleFactorTestValue();
-      });
+    testWidgets(
+      'compact phone with 200% text scale and 300px keyboard inset keeps actions reachable',
+      (tester) async {
+        tester.view.physicalSize = const Size(360, 640);
+        tester.view.devicePixelRatio = 1.0;
+        tester.platformDispatcher.textScaleFactorTestValue = 2.0;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+          tester.platformDispatcher.clearTextScaleFactorTestValue();
+        });
 
-      await tester.pumpWidget(
-        buildTestHost(
-          baseUnit: BaseUnit.gram,
-          activePacks: const [],
-        ),
-      );
+        await tester.pumpWidget(
+          buildTestHost(baseUnit: BaseUnit.gram, activePacks: const []),
+        );
 
-      await tester.tap(find.text('Open Sheet'));
-      await tester.pumpAndSettle();
+        await tester.tap(find.text('Open Sheet'));
+        await tester.pumpAndSettle();
 
-      // Apply simulated keyboard inset
-      tester.view.viewInsets = const FakeViewPadding(bottom: 300);
-      addTearDown(() => tester.view.resetViewInsets());
-      await tester.pumpAndSettle();
+        // Apply simulated keyboard inset
+        tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+        addTearDown(() => tester.view.resetViewInsets());
+        await tester.pumpAndSettle();
 
-      // Ensure Save button is visible and reachable via scrolling
-      await tester.scrollUntilVisible(
-        find.byKey(packSheetSaveKey),
-        100,
-        scrollable: find.byType(Scrollable).last,
-      );
+        // Ensure Save button is visible and reachable via scrolling
+        await tester.scrollUntilVisible(
+          find.byKey(packSheetSaveKey),
+          100,
+          scrollable: find.byType(Scrollable).last,
+        );
 
-      expect(find.byKey(packSheetSaveKey), findsOneWidget);
-    });
+        expect(find.byKey(packSheetSaveKey), findsOneWidget);
+      },
+    );
   });
 }

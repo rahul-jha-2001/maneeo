@@ -57,7 +57,8 @@ final class _CaptureRepository implements ProductRepository {
             id: draft.sellingOptions[i].id ?? 'opt-$i',
             productId: 'prod-new',
             label: draft.sellingOptions[i].label,
-            baseUnitsPerInputUnit: draft.sellingOptions[i].baseUnitsPerInputUnit,
+            baseUnitsPerInputUnit:
+                draft.sellingOptions[i].baseUnitsPerInputUnit,
             pricePaise: draft.sellingOptions[i].pricePaise,
             pricedBaseQuantity: draft.sellingOptions[i].pricedBaseQuantity,
             sortOrder: i,
@@ -308,92 +309,99 @@ void main() {
       expect(draft.sellingOptions[0].barcode, '890999-pack');
     });
 
-    test('productMutationIdentity is deterministic and rotates when basis changes', () {
-      final controller = InventoryController(
-        repository: _CaptureRepository(),
-        imageStore: _FakeImageStore(),
-        invalidateProducts: () {},
-      );
+    test(
+      'productMutationIdentity is deterministic and rotates when basis changes',
+      () {
+        final controller = InventoryController(
+          repository: _CaptureRepository(),
+          imageStore: _FakeImageStore(),
+          invalidateProducts: () {},
+        );
 
-      const inputA = ProductFormInput(
-        name: 'Sugar',
-        barcode: '',
-        category: '',
-        costPrice: '40',
-        costBasisBaseQuantity: 1000,
-        defaultSellingPrice: '50',
-        baseUnit: BaseUnit.gram,
-        lowStockThresholdBaseQuantity: null,
-        catalogEntryId: 'cat-sugar',
-        selectedImagePath: null,
-        sellingOptions: [
-          SellingOptionInput(
-            id: 'opt-1',
-            label: '1 kg',
-            baseUnitsPerInputUnit: 1000,
-            price: '50',
-            pricedBaseQuantity: 1000,
-            kind: SellingOptionKind.measured,
-            barcode: null,
-          ),
-        ],
-      );
+        const inputA = ProductFormInput(
+          name: 'Sugar',
+          barcode: '',
+          category: '',
+          costPrice: '40',
+          costBasisBaseQuantity: 1000,
+          defaultSellingPrice: '50',
+          baseUnit: BaseUnit.gram,
+          lowStockThresholdBaseQuantity: null,
+          catalogEntryId: 'cat-sugar',
+          selectedImagePath: null,
+          sellingOptions: [
+            SellingOptionInput(
+              id: 'opt-1',
+              label: '1 kg',
+              baseUnitsPerInputUnit: 1000,
+              price: '50',
+              pricedBaseQuantity: 1000,
+              kind: SellingOptionKind.measured,
+              barcode: null,
+            ),
+          ],
+        );
 
-      const inputAIdentical = ProductFormInput(
-        name: 'Sugar',
-        barcode: '',
-        category: '',
-        costPrice: '40',
-        costBasisBaseQuantity: 1000,
-        defaultSellingPrice: '50',
-        baseUnit: BaseUnit.gram,
-        lowStockThresholdBaseQuantity: null,
-        catalogEntryId: 'cat-sugar',
-        selectedImagePath: null,
-        sellingOptions: [
-          SellingOptionInput(
-            id: 'opt-1',
-            label: '1 kg',
-            baseUnitsPerInputUnit: 1000,
-            price: '50',
-            pricedBaseQuantity: 1000,
-            kind: SellingOptionKind.measured,
-            barcode: null,
-          ),
-        ],
-      );
+        const inputAIdentical = ProductFormInput(
+          name: 'Sugar',
+          barcode: '',
+          category: '',
+          costPrice: '40',
+          costBasisBaseQuantity: 1000,
+          defaultSellingPrice: '50',
+          baseUnit: BaseUnit.gram,
+          lowStockThresholdBaseQuantity: null,
+          catalogEntryId: 'cat-sugar',
+          selectedImagePath: null,
+          sellingOptions: [
+            SellingOptionInput(
+              id: 'opt-1',
+              label: '1 kg',
+              baseUnitsPerInputUnit: 1000,
+              price: '50',
+              pricedBaseQuantity: 1000,
+              kind: SellingOptionKind.measured,
+              barcode: null,
+            ),
+          ],
+        );
 
-      const inputBChangedBasis = ProductFormInput(
-        name: 'Sugar',
-        barcode: '',
-        category: '',
-        costPrice: '40',
-        costBasisBaseQuantity: 5000, // Changed from 1000
-        defaultSellingPrice: '50',
-        baseUnit: BaseUnit.gram,
-        lowStockThresholdBaseQuantity: null,
-        catalogEntryId: 'cat-sugar',
-        selectedImagePath: null,
-        sellingOptions: [
-          SellingOptionInput(
-            id: 'opt-1',
-            label: '1 kg',
-            baseUnitsPerInputUnit: 1000,
-            price: '50',
-            pricedBaseQuantity: 1000,
-            kind: SellingOptionKind.measured,
-            barcode: null,
-          ),
-        ],
-      );
+        const inputBChangedBasis = ProductFormInput(
+          name: 'Sugar',
+          barcode: '',
+          category: '',
+          costPrice: '40',
+          costBasisBaseQuantity: 5000, // Changed from 1000
+          defaultSellingPrice: '50',
+          baseUnit: BaseUnit.gram,
+          lowStockThresholdBaseQuantity: null,
+          catalogEntryId: 'cat-sugar',
+          selectedImagePath: null,
+          sellingOptions: [
+            SellingOptionInput(
+              id: 'opt-1',
+              label: '1 kg',
+              baseUnitsPerInputUnit: 1000,
+              price: '50',
+              pricedBaseQuantity: 1000,
+              kind: SellingOptionKind.measured,
+              barcode: null,
+            ),
+          ],
+        );
 
-      final keyA1 = controller.productMutationIdentity(input: inputA);
-      final keyA2 = controller.productMutationIdentity(input: inputAIdentical);
-      final keyB = controller.productMutationIdentity(input: inputBChangedBasis);
+        final keyA1 = controller.productMutationIdentity(input: inputA);
+        final keyA2 = controller.productMutationIdentity(
+          input: inputAIdentical,
+        );
+        final keyB = controller.productMutationIdentity(
+          input: inputBChangedBasis,
+        );
 
-      expect(keyA1, equals(keyA2));
-      expect(keyA1, isNot(equals(keyB)));
-    });
+        expect(keyA1, equals(keyA2));
+        expect(keyA1, isNot(equals(keyB)));
+      },
+    );
 
     group('receiveStock', () {
       test('forwards PackStockReceipt unchanged without client base delta, forwards key, and invalidates', () async {
