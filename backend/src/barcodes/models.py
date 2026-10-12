@@ -105,6 +105,7 @@ class StoreBarcodeAssignment(Base, UUIDPrimaryKeyMixin):
     )
     catalog_entry_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True),
+        ForeignKey("shared_barcode_catalog_entries.id", ondelete="SET NULL"),
         nullable=True,
     )
     created_by_user_id: Mapped[uuid.UUID] = mapped_column(
