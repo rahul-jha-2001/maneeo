@@ -229,6 +229,24 @@ class InvalidCreditDueDateException(ValidationException):
         super().__init__(code="invalid_credit_due_date", message=message, details=details)
 
 
+class InvalidFixedQuantityException(ValidationException):
+    def __init__(
+        self,
+        message: str = "This option is sold in whole packs",
+        details: dict[str, Any] | None = None,
+    ) -> None:
+        super().__init__(code="invalid_fixed_quantity", message=message, details=details)
+
+
+class BaseUnitLockedException(ValidationException):
+    def __init__(
+        self,
+        message: str = "Base unit cannot be changed once transactions exist",
+        details: dict[str, Any] | None = None,
+    ) -> None:
+        super().__init__(code="base_unit_locked", message=message, details=details)
+
+
 class InitialStoreRequiredException(AppException):
     def __init__(
         self,

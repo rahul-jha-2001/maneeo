@@ -358,3 +358,100 @@ def test_selling_option_kind_backfill(
     assert rows[opt_gram_1] == ("measured", True)
     assert rows[opt_gram_2] == ("fixed", True)
     assert rows[opt_piece_1] == ("fixed", True)
+
+
+def test_bill_line_kind_and_base_unit_backfill(migration_db: MigrationDatabase) -> None:
+    # 1. Upgrade to revision immediately before 65952068ce7b (i.e. f9b908434e1e)
+    assert migration_db.run_alembic("upgrade", "f9b908434e1e").returncode == 0
+
+    user_id = uuid.uuid4()
+    store_id = uuid.uuid4()
+    prod_id = uuid.uuid4()
+    opt_id = uuid.uuid4()
+    bill_id = uuid.uuid4()
+    line_id = uuid.uuid4()
+
+    migration_db.execute(
+        "INSERT INTO users (id, firebase_uid, phone_number, display_name, "
+        "is_active, created_at, updated_at) "
+        "VALUES (%s, %s, %s, %s, TRUE, now(), now())",
+        (user_id, "fb-backfill-user", "+919988776601", "Backfill User"),
+    )
+    migration_db.execute(
+        "INSERT INTO stores (id, name, currency_code, join_code, created_at, updated_at) "
+        "VALUES (%s, %s, %s, %s, now(), now())",
+        (store_id, "Backfill Bill Store", "INR", "8K4M1R"),
+    )
+    migration_db.execute(
+        "INSERT INTO products (id, store_id, name, base_unit, cost_price_paise, "
+        "default_selling_price_paise, stock_base_quantity, version, created_at, updated_at) "
+        "VALUES (%s, %s, %s, %s, 0, 0, 0, 1, now(), now())",
+        (prod_id, store_id, "Sugar", "gram"),
+    )
+    migration_db.execute(
+        "INSERT INTO selling_options (id, store_id, product_id, label, "
+        "base_units_per_input_unit, price_paise, priced_base_quantity, "
+        "sort_order, kind, is_active, version, created_at, updated_at) "
+        "VALUES (%s, %s, %s, %s, 1000, 5000, 1000, 0, 'measured', TRUE, 1, now(), now())",
+        (opt_id, store_id, prod_id, "1 kg"),
+    )
+    migration_db.execute(
+        "INSERT INTO bills (id, store_id, number, status, total_paise, "
+        "creator_user_id, version, created_at, updated_at) "
+        "VALUES (%s, %s, %s, %s, %s, %s, 1, now(), now())",
+        (bill_id, store_id, 1, "draft", 12500, user_id),
+    )
+    # Notice: at f9b908434e1e, bill_lines does not have selling_option_kind or product_base_unit
+    migration_db.execute(
+        "INSERT INTO bill_lines (id, store_id, bill_id, product_id, product_name, "
+        "selling_option_id, selling_option_label, base_units_per_input_unit, "
+        "base_quantity, unit_price_paise, priced_base_quantity, line_total_paise, created_at) "
+        "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, now())",
+        (
+            line_id,
+            store_id,
+            bill_id,
+            prod_id,
+            "Sugar",
+            opt_id,
+            "1 kg",
+            1000,
+            2500,
+            5000,
+            1000,
+            12500,
+        ),
+    )
+
+    # 2. Upgrade to head
+    upgrade = migration_db.run_alembic("upgrade", "head")
+    assert upgrade.returncode == 0, upgrade.stderr
+
+    with psycopg.connect(migration_db.url) as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT selling_option_kind, product_base_unit FROM bill_lines WHERE id = %s",
+                (line_id,),
+            )
+            row = cur.fetchone()
+
+    assert row is not None
+    assert row[0] == "measured"
+    assert row[1] == "gram"
+
+    # 3. Downgrade back to f9b908434e1e
+    downgrade = migration_db.run_alembic("downgrade", "f9b908434e1e")
+    assert downgrade.returncode == 0, downgrade.stderr
+
+    with psycopg.connect(migration_db.url) as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT column_name FROM information_schema.columns "
+                "WHERE table_name = 'bill_lines' "
+                "AND column_name IN ('selling_option_kind', 'product_base_unit')"
+            )
+            assert len(cur.fetchall()) == 0
+
+    # 4. Upgrade back to head
+    re_upgrade = migration_db.run_alembic("upgrade", "head")
+    assert re_upgrade.returncode == 0, re_upgrade.stderr

@@ -232,3 +232,373 @@ async def test_billing_draft_lifecycle_and_snapshots() -> None:
         )
         assert checkout_cancelled.status_code == 409
         assert checkout_cancelled.json()["error"]["code"] == "bill_not_draft"
+
+
+@pytest.mark.asyncio
+async def test_fixed_pack_rejects_fractional_quantity_on_add() -> None:
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        _, _, headers = await bootstrap_test_store(
+            client=client,
+            uid="pack-owner-1",
+            phone="+919811223301",
+            store_name="Pack Store 1",
+        )
+        prod_res = await client.post(
+            "/api/v1/products",
+            headers={**headers, "Idempotency-Key": str(uuid.uuid4())},
+            json={
+                "name": "Basmati Rice Sack",
+                "base_unit": "gram",
+                "cost_price_paise": 100000,
+                "default_selling_price_paise": 135000,
+                "opening_stock_base_quantity": 100000,
+                "selling_options": [
+                    {
+                        "label": "25 kg sack",
+                        "base_units_per_input_unit": 25000,
+                        "price_paise": 135000,
+                        "priced_base_quantity": 25000,
+                        "sort_order": 0,
+                        "kind": "fixed",
+                    }
+                ],
+            },
+        )
+        assert prod_res.status_code == 201
+        prod = prod_res.json()
+        opt_id = prod["selling_options"][0]["id"]
+
+        bill_res = await client.post(
+            "/api/v1/bills",
+            headers={**headers, "Idempotency-Key": str(uuid.uuid4())},
+        )
+        bill_id = bill_res.json()["id"]
+
+        # 12500 is fractional pack (0.5 packs)
+        res = await client.post(
+            f"/api/v1/bills/{bill_id}/lines",
+            headers={**headers, "If-Match": '"1"', "Idempotency-Key": str(uuid.uuid4())},
+            json={
+                "selling_option_id": opt_id,
+                "base_quantity": 12500,
+            },
+        )
+        assert res.status_code == 422
+        err = res.json()["error"]
+        assert err["code"] == "invalid_fixed_quantity"
+        assert err["details"]["pack_base_quantity"] == 25000
+
+
+@pytest.mark.asyncio
+async def test_fixed_pack_rejects_fractional_quantity_on_patch() -> None:
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        _, _, headers = await bootstrap_test_store(
+            client=client,
+            uid="pack-owner-2",
+            phone="+919811223302",
+            store_name="Pack Store 2",
+        )
+        prod_res = await client.post(
+            "/api/v1/products",
+            headers={**headers, "Idempotency-Key": str(uuid.uuid4())},
+            json={
+                "name": "Basmati Rice Sack",
+                "base_unit": "gram",
+                "cost_price_paise": 100000,
+                "default_selling_price_paise": 135000,
+                "opening_stock_base_quantity": 100000,
+                "selling_options": [
+                    {
+                        "label": "25 kg sack",
+                        "base_units_per_input_unit": 25000,
+                        "price_paise": 135000,
+                        "priced_base_quantity": 25000,
+                        "sort_order": 0,
+                        "kind": "fixed",
+                    }
+                ],
+            },
+        )
+        prod = prod_res.json()
+        opt_id = prod["selling_options"][0]["id"]
+
+        bill_res = await client.post(
+            "/api/v1/bills",
+            headers={**headers, "Idempotency-Key": str(uuid.uuid4())},
+        )
+        bill_id = bill_res.json()["id"]
+
+        add_res = await client.post(
+            f"/api/v1/bills/{bill_id}/lines",
+            headers={**headers, "If-Match": '"1"', "Idempotency-Key": str(uuid.uuid4())},
+            json={
+                "selling_option_id": opt_id,
+                "base_quantity": 25000,
+            },
+        )
+        assert add_res.status_code == 200
+        line_id = add_res.json()["lines"][0]["id"]
+
+        # PATCH to non-multiple 30000
+        patch_res = await client.patch(
+            f"/api/v1/bills/{bill_id}/lines/{line_id}",
+            headers={**headers, "If-Match": '"2"', "Idempotency-Key": str(uuid.uuid4())},
+            json={"base_quantity": 30000},
+        )
+        assert patch_res.status_code == 422
+        assert patch_res.json()["error"]["code"] == "invalid_fixed_quantity"
+
+
+@pytest.mark.asyncio
+async def test_two_fixed_packs_priced_at_twice_pack_price() -> None:
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        _, _, headers = await bootstrap_test_store(
+            client=client,
+            uid="pack-owner-3",
+            phone="+919811223303",
+            store_name="Pack Store 3",
+        )
+        prod_res = await client.post(
+            "/api/v1/products",
+            headers={**headers, "Idempotency-Key": str(uuid.uuid4())},
+            json={
+                "name": "Basmati Rice Sack",
+                "base_unit": "gram",
+                "cost_price_paise": 100000,
+                "default_selling_price_paise": 135000,
+                "opening_stock_base_quantity": 100000,
+                "selling_options": [
+                    {
+                        "label": "25 kg sack",
+                        "base_units_per_input_unit": 25000,
+                        "price_paise": 135000,
+                        "priced_base_quantity": 25000,
+                        "sort_order": 0,
+                        "kind": "fixed",
+                    }
+                ],
+            },
+        )
+        prod = prod_res.json()
+        opt_id = prod["selling_options"][0]["id"]
+
+        bill_res = await client.post(
+            "/api/v1/bills",
+            headers={**headers, "Idempotency-Key": str(uuid.uuid4())},
+        )
+        bill_id = bill_res.json()["id"]
+
+        add_res = await client.post(
+            f"/api/v1/bills/{bill_id}/lines",
+            headers={**headers, "If-Match": '"1"', "Idempotency-Key": str(uuid.uuid4())},
+            json={
+                "selling_option_id": opt_id,
+                "base_quantity": 50000,
+            },
+        )
+        assert add_res.status_code == 200
+        bill_data = add_res.json()
+        assert bill_data["lines"][0]["line_total_paise"] == 270000
+        assert bill_data["total_paise"] == 270000
+
+
+@pytest.mark.asyncio
+async def test_measured_line_prices_exactly() -> None:
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        _, _, headers = await bootstrap_test_store(
+            client=client,
+            uid="measured-owner-1",
+            phone="+919811223304",
+            store_name="Measured Store",
+        )
+        prod_res = await client.post(
+            "/api/v1/products",
+            headers={**headers, "Idempotency-Key": str(uuid.uuid4())},
+            json={
+                "name": "Loose Sugar",
+                "base_unit": "gram",
+                "cost_price_paise": 4000,
+                "default_selling_price_paise": 6000,
+                "opening_stock_base_quantity": 100000,
+                "selling_options": [
+                    {
+                        "label": "per kg",
+                        "base_units_per_input_unit": 1000,
+                        "price_paise": 6000,
+                        "priced_base_quantity": 1000,
+                        "sort_order": 0,
+                        "kind": "measured",
+                    }
+                ],
+            },
+        )
+        prod = prod_res.json()
+        opt_id = prod["selling_options"][0]["id"]
+
+        # Bill 1: 2500 g -> 15000 paise
+        bill1_res = await client.post(
+            "/api/v1/bills",
+            headers={**headers, "Idempotency-Key": str(uuid.uuid4())},
+        )
+        bill1_id = bill1_res.json()["id"]
+        add1 = await client.post(
+            f"/api/v1/bills/{bill1_id}/lines",
+            headers={**headers, "If-Match": '"1"', "Idempotency-Key": str(uuid.uuid4())},
+            json={"selling_option_id": opt_id, "base_quantity": 2500},
+        )
+        assert add1.status_code == 200
+        assert add1.json()["lines"][0]["line_total_paise"] == 15000
+
+        # Bill 2: 2355 g -> 14130 paise
+        bill2_res = await client.post(
+            "/api/v1/bills",
+            headers={**headers, "Idempotency-Key": str(uuid.uuid4())},
+        )
+        bill2_id = bill2_res.json()["id"]
+        add2 = await client.post(
+            f"/api/v1/bills/{bill2_id}/lines",
+            headers={**headers, "If-Match": '"1"', "Idempotency-Key": str(uuid.uuid4())},
+            json={"selling_option_id": opt_id, "base_quantity": 2355},
+        )
+        assert add2.status_code == 200
+        assert add2.json()["lines"][0]["line_total_paise"] == 14130
+
+
+@pytest.mark.asyncio
+async def test_add_line_rejects_inactive_option() -> None:
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        _, _, headers = await bootstrap_test_store(
+            client=client,
+            uid="inactive-opt-owner",
+            phone="+919811223305",
+            store_name="Inactive Opt Store",
+        )
+        prod_res = await client.post(
+            "/api/v1/products",
+            headers={**headers, "Idempotency-Key": str(uuid.uuid4())},
+            json={
+                "name": "Tea",
+                "base_unit": "gram",
+                "cost_price_paise": 2000,
+                "default_selling_price_paise": 3000,
+                "opening_stock_base_quantity": 10000,
+                "selling_options": [
+                    {
+                        "label": "Loose 100g",
+                        "base_units_per_input_unit": 100,
+                        "price_paise": 3000,
+                        "priced_base_quantity": 100,
+                        "sort_order": 0,
+                    },
+                    {
+                        "label": "Loose 500g",
+                        "base_units_per_input_unit": 500,
+                        "price_paise": 14000,
+                        "priced_base_quantity": 500,
+                        "sort_order": 1,
+                    },
+                ],
+            },
+        )
+        prod = prod_res.json()
+        prod_id = prod["id"]
+        opt2_id = prod["selling_options"][1]["id"]
+
+        # Bill opt2 on a draft bill so it has bill references
+        b1_res = await client.post(
+            "/api/v1/bills",
+            headers={**headers, "Idempotency-Key": str(uuid.uuid4())},
+        )
+        b1_id = b1_res.json()["id"]
+        await client.post(
+            f"/api/v1/bills/{b1_id}/lines",
+            headers={**headers, "If-Match": '"1"', "Idempotency-Key": str(uuid.uuid4())},
+            json={"selling_option_id": opt2_id, "base_quantity": 500},
+        )
+
+        # Deactivate opt2 by omitting it from product PATCH
+        patch_res = await client.patch(
+            f"/api/v1/products/{prod_id}",
+            headers={**headers, "If-Match": '"1"', "Idempotency-Key": str(uuid.uuid4())},
+            json={
+                "selling_options": [
+                    {
+                        "id": prod["selling_options"][0]["id"],
+                        "label": "Loose 100g",
+                        "base_units_per_input_unit": 100,
+                        "price_paise": 3000,
+                        "priced_base_quantity": 100,
+                        "sort_order": 0,
+                    }
+                ]
+            },
+        )
+        assert patch_res.status_code == 200
+        patch_data = patch_res.json()
+        assert len(patch_data["selling_options"]) == 1
+        assert len(patch_data["retired_selling_options"]) == 1
+        assert patch_data["retired_selling_options"][0]["id"] == opt2_id
+
+        # New draft bill attempting to add opt2
+        b2_res = await client.post(
+            "/api/v1/bills",
+            headers={**headers, "Idempotency-Key": str(uuid.uuid4())},
+        )
+        b2_id = b2_res.json()["id"]
+        add_inactive = await client.post(
+            f"/api/v1/bills/{b2_id}/lines",
+            headers={**headers, "If-Match": '"1"', "Idempotency-Key": str(uuid.uuid4())},
+            json={"selling_option_id": opt2_id, "base_quantity": 500},
+        )
+        assert add_inactive.status_code == 409
+        assert add_inactive.json()["error"]["code"] == "selling_option_inactive"
+
+
+@pytest.mark.asyncio
+async def test_bill_line_response_includes_option_kind_and_base_unit() -> None:
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        _, _, headers = await bootstrap_test_store(
+            client=client,
+            uid="snapshot-owner-1",
+            phone="+919811223306",
+            store_name="Snapshot Store",
+        )
+        prod_res = await client.post(
+            "/api/v1/products",
+            headers={**headers, "Idempotency-Key": str(uuid.uuid4())},
+            json={
+                "name": "Sunflower Oil",
+                "base_unit": "millilitre",
+                "cost_price_paise": 12000,
+                "default_selling_price_paise": 15000,
+                "opening_stock_base_quantity": 50000,
+                "selling_options": [
+                    {
+                        "label": "1 L Pouch",
+                        "base_units_per_input_unit": 1000,
+                        "price_paise": 15000,
+                        "priced_base_quantity": 1000,
+                        "sort_order": 0,
+                        "kind": "fixed",
+                    }
+                ],
+            },
+        )
+        prod = prod_res.json()
+        opt_id = prod["selling_options"][0]["id"]
+
+        bill_res = await client.post(
+            "/api/v1/bills",
+            headers={**headers, "Idempotency-Key": str(uuid.uuid4())},
+        )
+        bill_id = bill_res.json()["id"]
+
+        add_res = await client.post(
+            f"/api/v1/bills/{bill_id}/lines",
+            headers={**headers, "If-Match": '"1"', "Idempotency-Key": str(uuid.uuid4())},
+            json={"selling_option_id": opt_id, "base_quantity": 1000},
+        )
+        assert add_res.status_code == 200
+        line = add_res.json()["lines"][0]
+        assert line["selling_option_kind"] == "fixed"
+        assert line["product_base_unit"] == "millilitre"

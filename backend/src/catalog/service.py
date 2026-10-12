@@ -19,6 +19,7 @@ from src.catalog.schemas import (
 )
 from src.inventory.models import InventoryLedgerEntry
 from src.shared.errors import (
+    BaseUnitLockedException,
     ConflictException,
     NotFoundException,
     SellingOptionInactiveException,
@@ -323,8 +324,20 @@ class CatalogService:
                 )
             )
             if has_ledger:
-                raise ValidationException(
-                    "Cannot change base unit for a product that already has ledger entries"
+                raise BaseUnitLockedException(
+                    "Cannot change base unit for a product that already has ledger entries",
+                    details={"reason": "stock_history"},
+                )
+            has_bill_line = await db.scalar(
+                select(BillLine.id).where(
+                    BillLine.product_id == product.id,
+                    BillLine.store_id == tenant.store_id,
+                )
+            )
+            if has_bill_line:
+                raise BaseUnitLockedException(
+                    "Cannot change base unit for a product that has bill lines",
+                    details={"reason": "bill_history"},
                 )
             product.base_unit = request.base_unit
 

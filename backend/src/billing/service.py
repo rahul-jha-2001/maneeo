@@ -2,6 +2,7 @@ import base64
 import json
 import uuid
 from datetime import datetime
+from typing import Any, cast
 
 from sqlalchemy import func, select, tuple_
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -21,7 +22,9 @@ from src.catalog.models import Product, SellingOption
 from src.customers.schemas import CustomerResponse
 from src.shared.errors import (
     ConflictException,
+    InvalidFixedQuantityException,
     NotFoundException,
+    SellingOptionInactiveException,
     ValidationException,
     VersionConflictException,
 )
@@ -59,6 +62,14 @@ def _decode_updated_cursor(cursor: str) -> tuple[datetime, uuid.UUID]:
         raise ValidationException("Invalid billing cursor", code="invalid_cursor") from err
 
 
+def _require_whole_packs(kind: str, base_quantity: int, pack_base_quantity: int) -> None:
+    if kind == "fixed" and base_quantity % pack_base_quantity != 0:
+        raise InvalidFixedQuantityException(
+            message="This option is sold in whole packs",
+            details={"pack_base_quantity": pack_base_quantity},
+        )
+
+
 def _to_bill_response(bill: Bill) -> BillResponse:
     lines_sorted = sorted(bill.lines, key=lambda item: item.created_at)
 
@@ -70,6 +81,8 @@ def _to_bill_response(bill: Bill) -> BillResponse:
             product_name=line.product_name,
             selling_option_id=line.selling_option_id,
             selling_option_label=line.selling_option_label,
+            selling_option_kind=cast(Any, line.selling_option_kind),
+            product_base_unit=cast(Any, line.product_base_unit),
             base_units_per_input_unit=line.base_units_per_input_unit,
             base_quantity=line.base_quantity,
             unit_price_paise=line.unit_price_paise,
@@ -371,6 +384,15 @@ class BillingService:
         if not selling_opt:
             raise NotFoundException("Selling option not found")
 
+        if not selling_opt.is_active:
+            raise SellingOptionInactiveException("Selling option is inactive")
+
+        _require_whole_packs(
+            selling_opt.kind,
+            request.base_quantity,
+            selling_opt.base_units_per_input_unit,
+        )
+
         if request.product_id and selling_opt.product_id != request.product_id:
             raise ValidationException("Selling option does not belong to the specified product")
 
@@ -419,6 +441,8 @@ class BillingService:
                 product_name=product.name,
                 selling_option_id=selling_opt.id,
                 selling_option_label=selling_opt.label,
+                selling_option_kind=selling_opt.kind,
+                product_base_unit=product.base_unit,
                 base_units_per_input_unit=selling_opt.base_units_per_input_unit,
                 base_quantity=request.base_quantity,
                 unit_price_paise=selling_opt.price_paise,
@@ -503,6 +527,11 @@ class BillingService:
             bill.lines.remove(line)
             await db.delete(line)
         else:
+            _require_whole_packs(
+                line.selling_option_kind,
+                request.base_quantity,
+                line.base_units_per_input_unit,
+            )
             line.base_quantity = request.base_quantity
             line.line_total_paise = price_for_base_quantity(
                 base_quantity=request.base_quantity,

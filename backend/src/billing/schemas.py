@@ -16,6 +16,8 @@ class BillLineResponse(BaseModel):
     product_name: str
     selling_option_id: uuid.UUID
     selling_option_label: str
+    selling_option_kind: Literal["measured", "fixed"]
+    product_base_unit: Literal["piece", "gram", "millilitre"]
     base_units_per_input_unit: int
     base_quantity: int
     unit_price_paise: int

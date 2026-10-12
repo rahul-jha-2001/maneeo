@@ -50,6 +50,8 @@ class SnapshotBillLine(BaseModel):
     product_name: str = Field(min_length=1, max_length=255)
     selling_option_id: uuid.UUID
     selling_option_label: str = Field(min_length=1, max_length=100)
+    selling_option_kind: Literal["measured", "fixed"] | None = None
+    product_base_unit: Literal["piece", "gram", "millilitre"] | None = None
     base_units_per_input_unit: int = Field(gt=0)
     base_quantity: int = Field(gt=0)
     unit_price_paise: int = Field(ge=0)

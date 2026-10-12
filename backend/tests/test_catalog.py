@@ -1120,3 +1120,66 @@ async def test_legacy_round_trip_cannot_reactivate_retired_option() -> None:
         assert len(data2["retired_selling_options"]) == 1
         assert data2["retired_selling_options"][0]["id"] == opt500["id"]
         assert data2["retired_selling_options"][0]["is_active"] is False
+
+
+@pytest.mark.asyncio
+async def test_base_unit_change_rejected_after_draft_bill_line() -> None:
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        _, _, headers = await bootstrap_test_store(
+            client=client,
+            uid="lock-unit-owner",
+            phone="+919811223307",
+            store_name="Lock Unit Store",
+        )
+        prod_res = await client.post(
+            "/api/v1/products",
+            headers={**headers, "Idempotency-Key": str(uuid.uuid4())},
+            json={
+                "name": "Zero Stock Item",
+                "base_unit": "piece",
+                "cost_price_paise": 1000,
+                "default_selling_price_paise": 2000,
+                "opening_stock_base_quantity": 0,
+                "selling_options": [
+                    {
+                        "label": "1 piece",
+                        "base_units_per_input_unit": 1,
+                        "price_paise": 2000,
+                        "priced_base_quantity": 1,
+                        "sort_order": 0,
+                        "kind": "fixed",
+                    }
+                ],
+            },
+        )
+        assert prod_res.status_code == 201
+        prod = prod_res.json()
+        opt_id = prod["selling_options"][0]["id"]
+
+        bill_res = await client.post(
+            "/api/v1/bills",
+            headers={**headers, "Idempotency-Key": str(uuid.uuid4())},
+        )
+        bill_id = bill_res.json()["id"]
+
+        add_res = await client.post(
+            f"/api/v1/bills/{bill_id}/lines",
+            headers={**headers, "If-Match": '"1"', "Idempotency-Key": str(uuid.uuid4())},
+            json={"selling_option_id": opt_id, "base_quantity": 1},
+        )
+        assert add_res.status_code == 200
+
+        # Try to change base_unit on product with zero stock but having bill history
+        patch_res = await client.patch(
+            f"/api/v1/products/{prod['id']}",
+            headers={
+                **headers,
+                "If-Match": f'"{prod["version"]}"',
+                "Idempotency-Key": str(uuid.uuid4()),
+            },
+            json={"base_unit": "gram"},
+        )
+        assert patch_res.status_code == 422
+        err = patch_res.json()["error"]
+        assert err["code"] == "base_unit_locked"
+        assert err["details"]["reason"] == "bill_history"

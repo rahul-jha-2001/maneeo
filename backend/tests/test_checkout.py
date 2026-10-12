@@ -2,6 +2,7 @@ import uuid
 from datetime import UTC, date, datetime
 
 import pytest
+from httpx import ASGITransport, AsyncClient
 from pydantic import ValidationError
 
 from src.billing.models import Bill
@@ -9,6 +10,8 @@ from src.billing.schemas import (
     CheckoutRequestAdapter,
 )
 from src.billing.service import _to_bill_response
+from src.main import app
+from tests.conftest import bootstrap_test_store
 
 
 def test_checkout_schema_validation_and_method_discrimination() -> None:
@@ -540,3 +543,98 @@ async def test_checkout_validation_errors_do_not_echo_sensitive_request_values()
         assert response.json()["error"]["code"] == "validation_error"
         assert private_phone not in response.text
         assert private_reference not in response.text
+
+
+@pytest.mark.asyncio
+async def test_checkout_allows_line_on_option_deactivated_after_add() -> None:
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        _, _, headers = await bootstrap_test_store(
+            client=client,
+            uid="deactivated-checkout-owner",
+            phone="+919811002205",
+            store_name="Deactivated Option Checkout Store",
+        )
+        prod_res = await client.post(
+            "/api/v1/products",
+            headers={**headers, "Idempotency-Key": str(uuid.uuid4())},
+            json={
+                "name": "Wheat Grain",
+                "base_unit": "gram",
+                "cost_price_paise": 2000,
+                "default_selling_price_paise": 3000,
+                "opening_stock_base_quantity": 50000,
+                "selling_options": [
+                    {
+                        "label": "1 kg",
+                        "base_units_per_input_unit": 1000,
+                        "price_paise": 3000,
+                        "priced_base_quantity": 1000,
+                        "sort_order": 0,
+                        "kind": "measured",
+                    },
+                    {
+                        "label": "25 kg sack",
+                        "base_units_per_input_unit": 25000,
+                        "price_paise": 70000,
+                        "priced_base_quantity": 25000,
+                        "sort_order": 1,
+                        "kind": "fixed",
+                    },
+                ],
+            },
+        )
+        assert prod_res.status_code == 201
+        prod = prod_res.json()
+        opt1 = prod["selling_options"][0]
+        opt2 = prod["selling_options"][1]
+
+        # 1. Create draft bill and add Option 2 (sack)
+        bill_res = await client.post(
+            "/api/v1/bills",
+            headers={**headers, "Idempotency-Key": str(uuid.uuid4())},
+        )
+        bill = bill_res.json()
+        bill_id = bill["id"]
+
+        add_res = await client.post(
+            f"/api/v1/bills/{bill_id}/lines",
+            headers={
+                **headers,
+                "If-Match": f'"{bill["version"]}"',
+                "Idempotency-Key": str(uuid.uuid4()),
+            },
+            json={"selling_option_id": opt2["id"], "base_quantity": 25000},
+        )
+        assert add_res.status_code == 200
+        bill_version = add_res.json()["version"]
+
+        # 2. Deactivate Option 2 via product PATCH (keep only Option 1)
+        patch_res = await client.patch(
+            f"/api/v1/products/{prod['id']}",
+            headers={
+                **headers,
+                "If-Match": f'"{prod["version"]}"',
+                "Idempotency-Key": str(uuid.uuid4()),
+            },
+            json={"selling_options": [opt1]},
+        )
+        assert patch_res.status_code == 200
+        assert len(patch_res.json()["retired_selling_options"]) == 1
+
+        # 3. Checkout allows the already-added line even though option was deactivated
+        checkout_res = await client.post(
+            f"/api/v1/bills/{bill_id}/checkout",
+            headers={
+                **headers,
+                "If-Match": f'"{bill_version}"',
+                "Idempotency-Key": str(uuid.uuid4()),
+            },
+            json={"method": "cash", "amount_tendered_paise": 70000},
+        )
+        assert checkout_res.status_code == 200
+        assert checkout_res.json()["status"] == "completed"
+
+        # 4. Verify product stock fell by 25000 (from 50000 to 25000)
+        prod_after = await client.get(f"/api/v1/products/{prod['id']}", headers=headers)
+        assert prod_after.status_code == 200
+        assert prod_after.json()["stock_base_quantity"] == 25000

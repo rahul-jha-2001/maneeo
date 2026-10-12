@@ -214,10 +214,12 @@ class ImportService:
             if sorted_opts:
                 first_option_ids.add(sorted_opts[0].id)
 
+        opt_kinds: dict[uuid.UUID, str] = {}
         for opt in request.selling_options:
             p_base_unit = prod_map[opt.product_id].base_unit
             is_first = opt.id in first_option_ids
             opt_kind = opt.kind or derive_option_kind(p_base_unit, is_first)
+            opt_kinds[opt.id] = opt_kind
             db_opt = SellingOption(
                 id=opt.id,
                 store_id=tenant.store_id,
@@ -251,6 +253,10 @@ class ImportService:
         await db.flush()
 
         for line in request.bill_lines:
+            line_kind = (
+                line.selling_option_kind or opt_kinds.get(line.selling_option_id) or "measured"
+            )
+            line_base_unit = line.product_base_unit or prod_map[line.product_id].base_unit
             db_line = BillLine(
                 id=line.id,
                 store_id=tenant.store_id,
@@ -259,6 +265,8 @@ class ImportService:
                 product_name=line.product_name,
                 selling_option_id=line.selling_option_id,
                 selling_option_label=line.selling_option_label,
+                selling_option_kind=line_kind,
+                product_base_unit=line_base_unit,
                 base_units_per_input_unit=line.base_units_per_input_unit,
                 base_quantity=line.base_quantity,
                 unit_price_paise=line.unit_price_paise,

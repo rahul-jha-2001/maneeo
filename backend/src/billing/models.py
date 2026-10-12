@@ -105,6 +105,14 @@ class BillLine(Base, UUIDPrimaryKeyMixin):
             "line_total_paise >= 0",
             name="chk_bill_lines_line_total_paise_non_negative",
         ),
+        CheckConstraint(
+            "selling_option_kind IN ('measured', 'fixed')",
+            name="chk_bill_lines_selling_option_kind",
+        ),
+        CheckConstraint(
+            "product_base_unit IN ('piece', 'gram', 'millilitre')",
+            name="chk_bill_lines_product_base_unit",
+        ),
     )
 
     store_id: Mapped[uuid.UUID] = mapped_column(
@@ -136,6 +144,14 @@ class BillLine(Base, UUIDPrimaryKeyMixin):
     )
     selling_option_label: Mapped[str] = mapped_column(
         String(100),
+        nullable=False,
+    )
+    selling_option_kind: Mapped[str] = mapped_column(
+        String(20),
+        nullable=False,
+    )
+    product_base_unit: Mapped[str] = mapped_column(
+        String(20),
         nullable=False,
     )
     base_units_per_input_unit: Mapped[int] = mapped_column(
