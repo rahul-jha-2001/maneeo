@@ -690,27 +690,37 @@ Ledger rendering uses snapshots, not live options and not inferred division:
 - If an option has since been deleted, the snapshotted label still renders.
 - Dates use local presentation from stored UTC; quantities use exact formatting.
 
-- [ ] **Step 1: Write failing correction tests** for increase/decrease, exact conversion, required reason, uncertain retry, changed-input key rotation and compact keyboard layout.
-- [ ] **Step 2: Write failing ledger tests** for pack/custom receipt snapshots, deleted-option label, optional total cost, correction reason and no receipt fields.
-- [ ] **Step 3: Run** the focused presentation files. Expected: compile or expectation failure.
-- [ ] **Step 4: Implement** the correction sheet and ledger formatting; add **Correct stock instead** to the receipt page.
-- [ ] **Step 5: Delete** `stock_entry_sheet.dart` and update all imports/references.
-- [ ] **Step 6: Verify** inventory tests, full Flutter suite and `flutter analyze`.
-- [ ] **Step 7: Commit** `feat(inventory): separate stock corrections and show receipt history`.
+- [x] **Step 1: Write failing correction tests** for increase/decrease, exact conversion, required reason, uncertain retry, changed-input key rotation and compact keyboard layout.
+- [x] **Step 2: Write failing ledger tests** for pack/custom receipt snapshots, deleted-option label, optional total cost, correction reason and no receipt fields.
+- [x] **Step 3: Run** the focused presentation files. Expected: compile or expectation failure.
+- [x] **Step 4: Implement** the correction sheet and ledger formatting; add **Correct stock instead** to the receipt page.
+- [x] **Step 5: Delete** `stock_entry_sheet.dart` and update all imports/references.
+- [x] **Step 6: Verify** inventory tests, full Flutter suite and `flutter analyze`.
+- [x] **Step 7: Commit** `feat(inventory): separate stock corrections and show receipt history`.
 
 **Acceptance:** Receipts and corrections are distinct user actions, and the ledger explains what was originally entered even after product changes.
 
 ## Phase Exit Gate
 
-- [ ] `dart format --output=none --set-exit-if-changed lib test` exits 0.
-- [ ] `flutter analyze` reports no issues.
-- [ ] `flutter test --concurrency=1 --no-pub` passes completely.
-- [ ] `rg -n "productOpeningStockKey|StockEntrySheet|_stockUnitMultiplier|_primaryConversion" lib test` returns no matches.
-- [ ] `rg -n "deltaBaseQuantity" lib/features/inventory/presentation lib/features/inventory/application` finds correction code only, never receipt code.
-- [ ] `rg -n "double\.tryParse|\.round\(\)|toStringAsFixed" lib/features/inventory` finds no persisted quantity or money conversion.
-- [ ] `wc -l lib/features/inventory/presentation/product_form_page.dart` is 400 or fewer.
-- [ ] Run `graphify update .` from the monorepo root.
-- [ ] Record commit hashes for Tasks 10A–13D in the parent plan before Phase E.
+- [x] `dart format --output=none --set-exit-if-changed lib test` exits 0.
+- [x] `flutter analyze` reports no issues.
+- [x] `flutter test --concurrency=1 --no-pub` passes completely (369/369 tests passed).
+- [x] `rg -n "productOpeningStockKey|StockEntrySheet|_stockUnitMultiplier|_primaryConversion" lib test` returns no matches.
+- [x] `rg -n "deltaBaseQuantity" lib/features/inventory/presentation lib/features/inventory/application` finds correction code only, never receipt code.
+- [x] `rg -n "double\.tryParse|\.round\(\)|toStringAsFixed" lib/features/inventory` finds no persisted quantity or money conversion.
+- [x] `wc -l lib/features/inventory/presentation/product_form_page.dart` is 400 or fewer (400 lines).
+- [x] Run `graphify update .` from the monorepo root.
+- [x] Record commit hashes for Tasks 10A–13D in the parent plan before Phase E:
+  - Task 10A: `11792e5` (`feat(inventory): add exact product form state`)
+  - Task 10B: `c2db787` (`feat(inventory): add product identity and stock basis step`)
+  - Task 11A: `5dbf680` (`feat(inventory): map product sales and explicit cost basis`)
+  - Task 11B: `fbacc55` (`feat(inventory): add explicit ways-to-sell product step`)
+  - Task 12A: `067c72f` (`feat(inventory): add fixed-pack editor`)
+  - Task 12B: `5e7f860` (`feat(inventory): complete product setup and pack lifecycle`)
+  - Task 13A: `9b144e2` (`feat(inventory): add exact stock receipt commands`)
+  - Task 13B: `5dd82e5` (`feat(inventory): receive stock by pack or custom quantity`)
+  - Task 13C: `72a1f8e` (`feat(inventory): connect product save and barcode stock flows`)
+  - Task 13D: `03be3e0` (`feat(inventory): separate stock corrections and show receipt history`)
 
 ## Out of Scope
 
