@@ -334,6 +334,9 @@ class _BillingPageState extends ConsumerState<BillingPage>
     if (resolution is ScanResolutionNotFound) {
       _showMessage('Product not found');
       _showUnknownBarcodeSheet(barcode, bill);
+    } else if (resolution is ScanResolutionSuggestion) {
+      _showMessage('Catalog suggestion');
+      _showUnknownBarcodeSheet(barcode, bill);
     } else if (resolution is ScanResolutionNeedsQuantity) {
       setState(() => _promptingQuantity = true);
       controller.pauseScanner(ScannerPauseReason.sheetOpen);
@@ -341,7 +344,7 @@ class _BillingPageState extends ConsumerState<BillingPage>
         final selection = await showQuantitySheet(
           context: context,
           product: resolution.product,
-          preselected: resolution.preselectedOption,
+          preselected: resolution.preselected,
           billNumber: bill.number,
           onRouteBuilt: _trackTransientRouteContext,
         );

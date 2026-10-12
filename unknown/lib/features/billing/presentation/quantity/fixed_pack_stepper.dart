@@ -36,8 +36,9 @@ class _FixedPackStepperState extends State<FixedPackStepper> {
       _packCount = 1;
     }
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted)
+      if (mounted) {
         widget.onChanged(_packCount * widget.option.baseUnitsPerInputUnit);
+      }
     });
   }
 

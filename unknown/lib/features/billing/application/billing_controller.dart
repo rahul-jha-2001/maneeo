@@ -5,6 +5,7 @@ import 'package:unknown/features/billing/domain/bill.dart';
 import 'package:unknown/features/billing/domain/checkout.dart';
 import 'package:unknown/features/billing/domain/sale_decision.dart';
 import 'package:unknown/features/inventory/data/product_repository.dart';
+import 'package:unknown/features/inventory/domain/barcode_resolution.dart';
 import 'package:unknown/features/inventory/domain/product.dart';
 import 'package:uuid/uuid.dart';
 
@@ -29,8 +30,8 @@ final class BillingController {
     return draft;
   }
 
-  Future<Product?> findByBarcode(String barcode) {
-    return productRepository.findByBarcode(barcode);
+  Future<BarcodeResolution> resolveBarcode(String barcode) {
+    return productRepository.resolveBarcode(barcode);
   }
 
   int parseBaseQuantity(SellingOption option, String input) {

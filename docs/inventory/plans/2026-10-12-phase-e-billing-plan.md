@@ -252,12 +252,12 @@ Resolution algorithm inside `acceptDetection`:
 7. The direct-add idempotency payload identity includes bill ID, product ID, option ID and base quantity. Network-uncertain retry reuses the key; terminal validation or version conflict releases it.
 8. Success feedback occurs only after the server returns the updated bill. A bill/store switch during the request discards the visual result and never writes it into the new workspace.
 
-- [ ] **Step 1: Write failing controller tests** for fixed pack → exactly one add with its pack quantity; generic measured → quantity resolution; generic one-item fixed → direct add one; suggestion → no add; unknown → no add; no active option → reject; stale/missing/measured scanned option ID → `InvalidScannedOption`, no add and no quantity sheet; network-uncertain retry reuses key; bill switch during lookup/add discards the result.
-- [ ] **Step 2: Write failing page tests** proving `NeedsSheet.preselected` reaches Task 14B and success haptic/audio/highlight occurs only after a confirmed result.
-- [ ] **Step 3:** Run the focused controller and scanning tests. Expected: fail.
-- [ ] **Step 4:** Implement the state, controller and page branches. Preserve existing camera pause reasons and duplicate-detection acknowledgement behavior.
-- [ ] **Step 5:** Run all billing tests, analysis and formatting. Confirm `rg -n "findByBarcode" lib/features/billing` returns nothing.
-- [ ] **Step 6:** Commit `feat(billing): resolve product and pack scans safely`.
+- [x] **Step 1: Write failing controller tests** for fixed pack → exactly one add with its pack quantity; generic measured → quantity resolution; generic one-item fixed → direct add one; suggestion → no add; unknown → no add; no active option → reject; stale/missing/measured scanned option ID → `InvalidScannedOption`, no add and no quantity sheet; network-uncertain retry reuses key; bill switch during lookup/add discards the result.
+- [x] **Step 2: Write failing page tests** proving `NeedsSheet.preselected` reaches Task 14B and success haptic/audio/highlight occurs only after a confirmed result.
+- [x] **Step 3:** Run the focused controller and scanning tests. Expected: fail.
+- [x] **Step 4:** Implement the state, controller and page branches. Preserve existing camera pause reasons and duplicate-detection acknowledgement behavior.
+- [x] **Step 5:** Run all billing tests, analysis and formatting. Confirm `rg -n "findByBarcode" lib/features/billing` returns nothing.
+- [x] **Step 6:** Commit `feat(billing): resolve product and pack scans safely`.
 
 **Acceptance:** One valid pack scan adds one pack; an invalid pack assignment never guesses another sale path.
 

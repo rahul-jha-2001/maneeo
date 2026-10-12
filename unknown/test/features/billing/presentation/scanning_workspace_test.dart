@@ -15,6 +15,7 @@ import 'package:unknown/features/billing/presentation/workspace/billing_scanner_
 import 'package:unknown/features/billing/presentation/workspace/product_search_sheet.dart';
 import 'package:unknown/features/billing/presentation/workspace/unknown_barcode_sheet.dart';
 import 'package:unknown/features/inventory/data/product_repository.dart';
+import 'package:unknown/features/inventory/domain/barcode_resolution.dart';
 import 'package:unknown/features/inventory/domain/product.dart';
 import 'package:unknown/features/inventory/presentation/product_form_page.dart';
 
@@ -316,6 +317,80 @@ void main() {
       expect(billingRepo.addedLines.first.baseQuantity, 5000);
     },
   );
+
+  testWidgets(
+    'direct fixed-pack scan adds pack quantity directly without opening quantity sheet',
+    (tester) async {
+      final bill = _makeBill(id: 'b-1', number: 1);
+      final packProduct = Product(
+        id: 'p-tea',
+        name: 'Assam Tea',
+        costPricePaise: 3000,
+        defaultSellingPricePaise: 4500,
+        stockBaseQuantity: 20000,
+        baseUnit: BaseUnit.gram,
+        sellingOptions: const [
+          SellingOption(
+            id: 'opt-tea-500g',
+            productId: 'p-tea',
+            label: '500g pouch',
+            barcode: '555666',
+            baseUnitsPerInputUnit: 500,
+            pricePaise: 4500,
+            pricedBaseQuantity: 500,
+            sortOrder: 0,
+            kind: SellingOptionKind.fixed,
+            isActive: true,
+          ),
+        ],
+        createdAt: DateTime.utc(2026, 10, 1),
+        updatedAt: DateTime.utc(2026, 10, 1),
+      );
+      productRepo.products = [packProduct];
+      currentScanCode = '555666';
+
+      await tester.pumpWidget(buildTestApp(drafts: [bill]));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const ValueKey('emit-scan')));
+      await tester.pumpAndSettle();
+
+      // No quantity sheet should be shown
+      expect(find.byKey(quantityInputKey), findsNothing);
+
+      // Line is added with exact pack base quantity (500g)
+      expect(billingRepo.addedLines, hasLength(1));
+      expect(billingRepo.addedLines.first.baseQuantity, 500);
+      expect(billingRepo.addedLines.first.sellingOption.id, 'opt-tea-500g');
+    },
+  );
+
+  testWidgets(
+    'catalog suggestion barcode opens unknown barcode recovery sheet with zero lines added',
+    (tester) async {
+      final bill = _makeBill(id: 'b-1', number: 1);
+      productRepo.barcodeResolutions['777888'] =
+          const CatalogSuggestionResolution(
+            CatalogSuggestion(
+              catalogEntryId: 'cat-1',
+              code: '777888',
+              suggestedName: 'Parle-G Biscuit',
+              source: 'gs1',
+              confidence: CatalogConfidence.high,
+            ),
+          );
+      currentScanCode = '777888';
+
+      await tester.pumpWidget(buildTestApp(drafts: [bill]));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const ValueKey('emit-scan')));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(UnknownBarcodeSheet), findsOneWidget);
+      expect(billingRepo.addedLines, isEmpty);
+    },
+  );
 }
 
 Bill _makeBill({
@@ -397,6 +472,27 @@ class _MockBillingRepo implements BillingRepository {
 
 class _MockProductRepo implements ProductRepository {
   List<Product> products = [];
+  final Map<String, BarcodeResolution> barcodeResolutions = {};
+  Future<BarcodeResolution> Function(String code)? customResolve;
+
+  @override
+  Future<BarcodeResolution> resolveBarcode(String code) async {
+    if (customResolve != null) return customResolve!(code);
+    if (barcodeResolutions.containsKey(code)) {
+      return barcodeResolutions[code]!;
+    }
+    for (final p in products) {
+      if (p.barcode == code) {
+        return StoreAssignmentResolution(p);
+      }
+      for (final opt in p.allSellingOptions) {
+        if (opt.barcode == code) {
+          return StoreAssignmentResolution(p, sellingOptionId: opt.id);
+        }
+      }
+    }
+    return const UnknownBarcodeResolution();
+  }
 
   @override
   Future<Product?> findByBarcode(String barcode) async {

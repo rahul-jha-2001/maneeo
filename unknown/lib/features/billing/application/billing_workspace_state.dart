@@ -1,4 +1,5 @@
 import 'package:unknown/features/billing/domain/bill.dart';
+import 'package:unknown/features/inventory/domain/barcode_resolution.dart';
 import 'package:unknown/features/inventory/domain/product.dart';
 
 enum ScannerStatus {
@@ -46,21 +47,34 @@ sealed class ScanResolution {
   const ScanResolution();
 }
 
-final class ScanResolutionSuccess extends ScanResolution {
-  const ScanResolutionSuccess(this.product, this.bill);
-  final Product product;
-  final Bill bill;
+final class ScanResolutionSuggestion extends ScanResolution {
+  const ScanResolutionSuggestion(this.suggestion, this.session);
+  final CatalogSuggestion suggestion;
+  final ScanSession session;
 }
 
 final class ScanResolutionNeedsQuantity extends ScanResolution {
   const ScanResolutionNeedsQuantity(
     this.product,
-    this.session, {
-    this.preselectedOption,
+    this.preselected,
+    this.session,
+  );
+  final Product product;
+  final SellingOption preselected;
+  final ScanSession session;
+}
+
+final class ScanResolutionSuccess extends ScanResolution {
+  const ScanResolutionSuccess({
+    required this.product,
+    required this.option,
+    required this.baseQuantity,
+    required this.bill,
   });
   final Product product;
-  final ScanSession session;
-  final SellingOption? preselectedOption;
+  final SellingOption option;
+  final int baseQuantity;
+  final Bill bill;
 }
 
 final class ScanResolutionNotFound extends ScanResolution {
