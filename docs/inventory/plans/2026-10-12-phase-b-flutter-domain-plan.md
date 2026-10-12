@@ -536,37 +536,31 @@ Rules:
 
 Callers switch exhaustively. Invalid/no-active results show an explanation and make no bill mutation. Phase E later wires backend re-resolution for `InvalidScannedOption`.
 
-- [ ] **Step 1: Write failing table tests:**
-
-  | Product | Scanned option | Expected |
-  |---|---|---|
-  | piece, fixed 1 | none | `DirectAdd(option, 1)` |
-  | piece, item + packet 12 | none | `NeedsSheet(item)` |
-  | piece, item + packet 12 | packet | `DirectAdd(packet, 12)` |
-  | gram, measured only | none | `NeedsSheet(measured)` |
-  | gram, measured + sack | sack | `DirectAdd(sack, 25000)` |
-  | gram, measured + sack | measured ID | `InvalidScannedOption` |
-  | gram, measured + retired sack | retired ID | `InvalidScannedOption` |
-  | any active options | unknown ID | `InvalidScannedOption` |
-  | all options retired | none | `NoActiveOption` |
-
-- [ ] **Step 2: Run** the focused domain test. Expected: compile failure.
-- [ ] **Step 3: Implement**, remove both `requiresQuantity` functions and update all three callers.
-- [ ] **Step 4: Add caller tests** proving invalid/stale scans make zero `addLine` calls and generic measured selection opens the sheet.
-- [ ] **Step 5: Verify** billing tests, analyze, and `rg -n "requiresQuantity" lib test` returning no matches.
-- [ ] **Step 6: Commit** `refactor(billing): centralize safe sale decisions`.
+- [x] **Step 1: Write failing table tests** in `test/features/billing/domain/sale_decision_test.dart`.
+- [x] **Step 2: Run** the focused domain test. Expected: compile failure.
+- [x] **Step 3: Implement**, remove both `requiresQuantity` functions and update all three callers.
+- [x] **Step 4: Add caller tests** proving invalid/stale scans make zero `addLine` calls and generic measured selection opens the sheet.
+- [x] **Step 5: Verify** billing tests, analyze, and `rg -n "requiresQuantity" lib test` returning no matches.
+- [x] **Step 6: Commit** `refactor(billing): centralize safe sale decisions` (`9d1a129`).
 
 **Acceptance:** A stale pack scan can never silently become a one-item or loose sale.
 
 ## Phase Exit Gate
 
-- [ ] `dart format --output=none --set-exit-if-changed lib test` exits 0.
-- [ ] `flutter analyze` reports no issues.
-- [ ] `flutter test --concurrency=1 --no-pub` passes completely.
-- [ ] `rg -n "receipt.*delta_base_quantity|delta_base_quantity.*receipt" lib test` finds only negative assertions/tests, not request construction.
-- [ ] `rg -n "requiresQuantity" lib test` returns no matches.
-- [ ] Run `graphify update .` from the monorepo root.
-- [ ] Record commit hashes for Tasks 8A–8F and 9 in the parent plan before Phase C.
+- [x] `dart format --output=none --set-exit-if-changed lib test` exits 0.
+- [x] `flutter analyze` reports no issues.
+- [x] `flutter test --concurrency=1 --no-pub` passes completely (256/256 tests passed).
+- [x] `rg -n "receipt.*delta_base_quantity|delta_base_quantity.*receipt" lib test` finds only negative assertions/tests, not request construction.
+- [x] `rg -n "requiresQuantity" lib test` returns no matches.
+- [x] Run `graphify update .` from the monorepo root.
+- [x] Record commit hashes for Tasks 8A–8F and 9 in the parent plan before Phase C:
+  - Task 8A: `5521464` (`feat(inventory): model option lifecycle and cost basis`)
+  - Task 8B: `81ad656` (`feat(inventory): map product cost and option lifecycle contracts`)
+  - Task 8C: `d335cc3` (`feat(inventory): resolve barcodes and guard product deletion`)
+  - Task 8D: `0889196` (`feat(inventory): map exact stock receipt commands`)
+  - Task 8E: `83dcd34` (`feat(cache): persist option lifecycle and receipt snapshots`)
+  - Task 8F: `8e1ef0d` (`feat(billing): retain sale and stock snapshots on lines`)
+  - Task 9: `9d1a129` (`refactor(billing): centralize safe sale decisions`)
 
 ## Downstream Plan Warning
 
