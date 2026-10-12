@@ -6,6 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.billing.models import Bill, BillLine
 from src.catalog.models import Product, SellingOption
+from src.catalog.schemas import derive_option_kind
 from src.imports.schemas import (
     MobileSnapshotImportRequest,
     MobileSnapshotImportResponse,
@@ -204,7 +205,19 @@ class ImportService:
             db.add(db_product)
         await db.flush()
 
+        product_options: dict[uuid.UUID, list[SnapshotSellingOption]] = defaultdict(list)
         for opt in request.selling_options:
+            product_options[opt.product_id].append(opt)
+        first_option_ids: set[uuid.UUID] = set()
+        for opts in product_options.values():
+            sorted_opts = sorted(opts, key=lambda x: (x.sort_order, str(x.id)))
+            if sorted_opts:
+                first_option_ids.add(sorted_opts[0].id)
+
+        for opt in request.selling_options:
+            p_base_unit = prod_map[opt.product_id].base_unit
+            is_first = opt.id in first_option_ids
+            opt_kind = opt.kind or derive_option_kind(p_base_unit, is_first)
             db_opt = SellingOption(
                 id=opt.id,
                 store_id=tenant.store_id,
@@ -214,6 +227,8 @@ class ImportService:
                 price_paise=opt.price_paise,
                 priced_base_quantity=opt.priced_base_quantity,
                 sort_order=opt.sort_order,
+                kind=opt_kind,
+                is_active=True,
             )
             db.add(db_opt)
         await db.flush()

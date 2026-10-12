@@ -566,3 +566,224 @@ async def test_delete_product() -> None:
             headers=headers,
         )
         assert get_res.status_code == 404
+
+
+@pytest.mark.asyncio
+async def test_selling_option_kinds_round_trip() -> None:
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        _, _, headers = await bootstrap_test_store(
+            client=client,
+            uid="owner-kinds-round-trip",
+            phone="+919100000001",
+            store_name="Kinds Store",
+        )
+
+        res = await client.post(
+            "/api/v1/products",
+            headers={**headers, "Idempotency-Key": str(uuid.uuid4())},
+            json={
+                "name": "Sona Masoori Rice",
+                "base_unit": "gram",
+                "cost_price_paise": 105000,
+                "cost_basis_base_quantity": 25000,
+                "selling_options": [
+                    {
+                        "label": "1 kg loose",
+                        "kind": "measured",
+                        "base_units_per_input_unit": 1000,
+                        "price_paise": 6000,
+                        "priced_base_quantity": 1000,
+                        "sort_order": 0,
+                    },
+                    {
+                        "label": "25 kg sack",
+                        "kind": "fixed",
+                        "base_units_per_input_unit": 25000,
+                        "price_paise": 135000,
+                        "priced_base_quantity": 25000,
+                        "sort_order": 1,
+                    },
+                ],
+            },
+        )
+        assert res.status_code == 201
+        data = res.json()
+        assert len(data["selling_options"]) == 2
+        opt0 = data["selling_options"][0]
+        opt1 = data["selling_options"][1]
+        assert opt0["kind"] == "measured"
+        assert opt0["is_active"] is True
+        assert opt1["kind"] == "fixed"
+        assert opt1["is_active"] is True
+
+
+@pytest.mark.asyncio
+async def test_kind_is_derived_when_omitted() -> None:
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        _, _, headers = await bootstrap_test_store(
+            client=client,
+            uid="owner-kind-derived",
+            phone="+919100000002",
+            store_name="Derived Store",
+        )
+
+        res = await client.post(
+            "/api/v1/products",
+            headers={**headers, "Idempotency-Key": str(uuid.uuid4())},
+            json={
+                "name": "Loose Mustard Oil",
+                "base_unit": "millilitre",
+                "selling_options": [
+                    {
+                        "label": "1 litre bottle",
+                        "base_units_per_input_unit": 1000,
+                        "price_paise": 15000,
+                        "priced_base_quantity": 1000,
+                        "sort_order": 0,
+                    },
+                    {
+                        "label": "15 litre tin",
+                        "base_units_per_input_unit": 15000,
+                        "price_paise": 200000,
+                        "priced_base_quantity": 15000,
+                        "sort_order": 1,
+                    },
+                ],
+            },
+        )
+        assert res.status_code == 201
+        data = res.json()
+        assert data["selling_options"][0]["kind"] == "measured"
+        assert data["selling_options"][0]["is_active"] is True
+        assert data["selling_options"][1]["kind"] == "fixed"
+        assert data["selling_options"][1]["is_active"] is True
+
+
+@pytest.mark.asyncio
+async def test_measured_option_rejected_on_piece_product() -> None:
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        _, _, headers = await bootstrap_test_store(
+            client=client,
+            uid="owner-measured-piece",
+            phone="+919100000003",
+            store_name="Piece Store",
+        )
+
+        res = await client.post(
+            "/api/v1/products",
+            headers={**headers, "Idempotency-Key": str(uuid.uuid4())},
+            json={
+                "name": "Soap",
+                "base_unit": "piece",
+                "selling_options": [
+                    {
+                        "label": "1 bar",
+                        "kind": "measured",
+                        "base_units_per_input_unit": 1,
+                        "price_paise": 4000,
+                        "priced_base_quantity": 1,
+                        "sort_order": 0,
+                    }
+                ],
+            },
+        )
+        assert res.status_code == 422
+        assert res.json()["error"]["code"] == "invalid_selling_option"
+
+
+@pytest.mark.asyncio
+async def test_fixed_option_requires_equal_quantities() -> None:
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        _, _, headers = await bootstrap_test_store(
+            client=client,
+            uid="owner-fixed-unequal",
+            phone="+919100000004",
+            store_name="Fixed Store",
+        )
+
+        res = await client.post(
+            "/api/v1/products",
+            headers={**headers, "Idempotency-Key": str(uuid.uuid4())},
+            json={
+                "name": "Wheat Flour",
+                "base_unit": "gram",
+                "selling_options": [
+                    {
+                        "label": "5 kg bag",
+                        "kind": "fixed",
+                        "base_units_per_input_unit": 5000,
+                        "price_paise": 20000,
+                        "priced_base_quantity": 1000,  # unequal!
+                        "sort_order": 0,
+                    }
+                ],
+            },
+        )
+        assert res.status_code == 422
+        assert res.json()["error"]["code"] == "invalid_selling_option"
+
+
+@pytest.mark.asyncio
+async def test_cost_basis_round_trips() -> None:
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        _, _, headers = await bootstrap_test_store(
+            client=client,
+            uid="owner-cost-basis",
+            phone="+919100000005",
+            store_name="Cost Store",
+        )
+
+        res = await client.post(
+            "/api/v1/products",
+            headers={**headers, "Idempotency-Key": str(uuid.uuid4())},
+            json={
+                "name": "Toor Dal",
+                "base_unit": "gram",
+                "cost_price_paise": 105000,
+                "cost_basis_base_quantity": 25000,
+                "selling_options": [
+                    {
+                        "label": "1 kg",
+                        "base_units_per_input_unit": 1000,
+                        "price_paise": 12000,
+                        "priced_base_quantity": 1000,
+                    }
+                ],
+            },
+        )
+        assert res.status_code == 201
+        data = res.json()
+        assert data["cost_price_paise"] == 105000
+        assert data["cost_basis_base_quantity"] == 25000
+
+
+@pytest.mark.asyncio
+async def test_old_client_may_omit_cost_basis() -> None:
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        _, _, headers = await bootstrap_test_store(
+            client=client,
+            uid="owner-omit-cost-basis",
+            phone="+919100000006",
+            store_name="Omit Cost Store",
+        )
+
+        res = await client.post(
+            "/api/v1/products",
+            headers={**headers, "Idempotency-Key": str(uuid.uuid4())},
+            json={
+                "name": "Salt",
+                "base_unit": "gram",
+                "cost_price_paise": 1800,
+                "selling_options": [
+                    {
+                        "label": "1 kg packet",
+                        "base_units_per_input_unit": 1000,
+                        "price_paise": 2500,
+                        "priced_base_quantity": 1000,
+                    }
+                ],
+            },
+        )
+        assert res.status_code == 201
+        data = res.json()
+        assert data["cost_basis_base_quantity"] is None

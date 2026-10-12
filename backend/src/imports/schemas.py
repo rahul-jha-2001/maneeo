@@ -4,6 +4,8 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from src.catalog.schemas import SellingOptionKind
+
 
 class SnapshotSellingOption(BaseModel):
     id: uuid.UUID
@@ -13,6 +15,7 @@ class SnapshotSellingOption(BaseModel):
     price_paise: int = Field(ge=0)
     priced_base_quantity: int = Field(gt=0)
     sort_order: int = 0
+    kind: SellingOptionKind | None = None
 
 
 class SnapshotProduct(BaseModel):

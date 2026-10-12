@@ -1,7 +1,36 @@
 import uuid
 from datetime import datetime
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field, field_validator, model_validator
+
+from src.shared.errors import ValidationException
+
+SellingOptionKind = Literal["measured", "fixed"]
+
+
+def derive_option_kind(base_unit: str, is_first: bool) -> SellingOptionKind:
+    return "measured" if base_unit in ("gram", "millilitre") and is_first else "fixed"
+
+
+def validate_option_rules(base_unit: str, options: list[Any]) -> None:
+    for opt in options:
+        opt_kind = getattr(opt, "kind", None)
+        base_units = getattr(opt, "base_units_per_input_unit", None)
+        priced_qty = getattr(opt, "priced_base_quantity", None)
+        if opt_kind == "measured" and base_unit == "piece":
+            raise ValidationException(
+                code="invalid_selling_option",
+                message="Measured selling options are not permitted on piece products",
+            )
+        if opt_kind == "fixed" and base_units != priced_qty:
+            raise ValidationException(
+                code="invalid_selling_option",
+                message=(
+                    "Fixed selling options require base_units_per_input_unit to match "
+                    "priced_base_quantity"
+                ),
+            )
 
 
 def _validate_unique_option_ids(options: list["SellingOptionInput"]) -> None:
@@ -17,6 +46,7 @@ class SellingOptionInput(BaseModel):
     price_paise: int = Field(..., ge=0)
     priced_base_quantity: int = Field(..., gt=0)
     sort_order: int = Field(default=0, ge=0)
+    kind: SellingOptionKind | None = None
 
     @field_validator("label")
     @classmethod
@@ -35,6 +65,8 @@ class SellingOptionResponse(BaseModel):
     priced_base_quantity: int
     sort_order: int
     version: int
+    kind: SellingOptionKind
+    is_active: bool
 
 
 class ProductCreateRequest(BaseModel):
@@ -43,6 +75,7 @@ class ProductCreateRequest(BaseModel):
     image_key: str | None = Field(default=None, max_length=255)
     category: str | None = Field(default=None, max_length=100)
     cost_price_paise: int = Field(default=0, ge=0)
+    cost_basis_base_quantity: int | None = Field(default=None, gt=0)
     default_selling_price_paise: int = Field(default=0, ge=0)
     base_unit: str = Field(..., pattern="^(piece|gram|millilitre)$")
     opening_stock_base_quantity: int = Field(default=0, ge=0)
@@ -69,6 +102,7 @@ class ProductUpdateRequest(BaseModel):
     image_key: str | None = Field(default=None, max_length=255)
     category: str | None = Field(default=None, max_length=100)
     cost_price_paise: int | None = Field(default=None, ge=0)
+    cost_basis_base_quantity: int | None = Field(default=None, gt=0)
     default_selling_price_paise: int | None = Field(default=None, ge=0)
     base_unit: str | None = Field(default=None, pattern="^(piece|gram|millilitre)$")
     low_stock_threshold: int | None = Field(default=None, ge=0)
@@ -99,6 +133,7 @@ class ProductResponse(BaseModel):
     image_key: str | None
     category: str | None
     cost_price_paise: int
+    cost_basis_base_quantity: int | None = None
     default_selling_price_paise: int
     base_unit: str
     stock_base_quantity: int

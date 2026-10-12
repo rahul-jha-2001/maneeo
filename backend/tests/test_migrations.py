@@ -291,3 +291,70 @@ def test_billing_migration_downgrade_succeeds_when_empty(
     assert migration_db.run_alembic("upgrade", "head").returncode == 0
     downgrade = migration_db.run_alembic("downgrade", "d1e4c82b09a1")
     assert downgrade.returncode == 0, downgrade.stderr
+
+
+def test_selling_option_kind_backfill(
+    migration_db: MigrationDatabase,
+) -> None:
+    assert migration_db.run_alembic("upgrade", "f4c8a21d9b70").returncode == 0
+
+    store_id = uuid.uuid4()
+    p_gram_id = uuid.uuid4()
+    p_piece_id = uuid.uuid4()
+    opt_gram_1 = uuid.uuid4()
+    opt_gram_2 = uuid.uuid4()
+    opt_piece_1 = uuid.uuid4()
+
+    migration_db.execute(
+        "INSERT INTO stores (id, name, currency_code, join_code, created_at, updated_at) "
+        "VALUES (%s, %s, %s, %s, now(), now())",
+        (store_id, "Backfill Store", "INR", "8K4M1Q"),
+    )
+    migration_db.execute(
+        "INSERT INTO products (id, store_id, name, base_unit, cost_price_paise, "
+        "default_selling_price_paise, stock_base_quantity, version, created_at, updated_at) "
+        "VALUES (%s, %s, %s, %s, 0, 0, 0, 1, now(), now())",
+        (p_gram_id, store_id, "Gram Product", "gram"),
+    )
+    migration_db.execute(
+        "INSERT INTO products (id, store_id, name, base_unit, cost_price_paise, "
+        "default_selling_price_paise, stock_base_quantity, version, created_at, updated_at) "
+        "VALUES (%s, %s, %s, %s, 0, 0, 0, 1, now(), now())",
+        (p_piece_id, store_id, "Piece Product", "piece"),
+    )
+    migration_db.execute(
+        "INSERT INTO selling_options (id, store_id, product_id, label, "
+        "base_units_per_input_unit, price_paise, priced_base_quantity, "
+        "sort_order, version, created_at, updated_at) "
+        "VALUES (%s, %s, %s, %s, 1000, 5000, 1000, 0, 1, now(), now())",
+        (opt_gram_1, store_id, p_gram_id, "1 kg"),
+    )
+    migration_db.execute(
+        "INSERT INTO selling_options (id, store_id, product_id, label, "
+        "base_units_per_input_unit, price_paise, priced_base_quantity, "
+        "sort_order, version, created_at, updated_at) "
+        "VALUES (%s, %s, %s, %s, 25000, 120000, 25000, 1, 1, now(), now())",
+        (opt_gram_2, store_id, p_gram_id, "25 kg sack"),
+    )
+    migration_db.execute(
+        "INSERT INTO selling_options (id, store_id, product_id, label, "
+        "base_units_per_input_unit, price_paise, priced_base_quantity, "
+        "sort_order, version, created_at, updated_at) "
+        "VALUES (%s, %s, %s, %s, 1, 1000, 1, 0, 1, now(), now())",
+        (opt_piece_1, store_id, p_piece_id, "1 piece"),
+    )
+
+    upgrade = migration_db.run_alembic("upgrade", "head")
+    assert upgrade.returncode == 0, upgrade.stderr
+
+    with psycopg.connect(migration_db.url) as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT id, kind, is_active FROM selling_options WHERE id IN (%s, %s, %s)",
+                (opt_gram_1, opt_gram_2, opt_piece_1),
+            )
+            rows = {row[0]: (row[1], row[2]) for row in cur.fetchall()}
+
+    assert rows[opt_gram_1] == ("measured", True)
+    assert rows[opt_gram_2] == ("fixed", True)
+    assert rows[opt_piece_1] == ("fixed", True)

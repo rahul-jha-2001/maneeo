@@ -1,4 +1,5 @@
 import uuid
+from typing import Any, cast
 
 from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -11,7 +12,10 @@ from src.catalog.schemas import (
     ProductListResponse,
     ProductResponse,
     ProductUpdateRequest,
+    SellingOptionKind,
     SellingOptionResponse,
+    derive_option_kind,
+    validate_option_rules,
 )
 from src.inventory.models import InventoryLedgerEntry
 from src.shared.errors import (
@@ -34,6 +38,7 @@ def _to_product_response(product: Product) -> ProductResponse:
         image_key=product.image_key,
         category=product.category,
         cost_price_paise=product.cost_price_paise,
+        cost_basis_base_quantity=product.cost_basis_base_quantity,
         default_selling_price_paise=product.default_selling_price_paise,
         base_unit=product.base_unit,
         stock_base_quantity=product.stock_base_quantity,
@@ -48,6 +53,8 @@ def _to_product_response(product: Product) -> ProductResponse:
                 priced_base_quantity=opt.priced_base_quantity,
                 sort_order=opt.sort_order,
                 version=opt.version,
+                kind=cast(SellingOptionKind, opt.kind),
+                is_active=opt.is_active,
             )
             for opt in product.selling_options
         ],
@@ -100,6 +107,30 @@ class CatalogService:
                     message=f"Barcode '{cleaned_barcode}' already exists in this store",
                 )
 
+        # Resolve option kinds in deterministic order
+        indexed_options = list(enumerate(request.selling_options))
+        sorted_options = sorted(
+            indexed_options,
+            key=lambda x: (x[1].sort_order if x[1].sort_order is not None else x[0], x[0]),
+        )
+        resolved_kinds: dict[int, str] = {}
+        for rank, (orig_idx, opt) in enumerate(sorted_options):
+            resolved_kinds[orig_idx] = opt.kind or derive_option_kind(request.base_unit, rank == 0)
+
+        class _OptKindProxy:
+            def __init__(self, opt: Any, kind: str) -> None:
+                self.kind = kind
+                self.base_units_per_input_unit = opt.base_units_per_input_unit
+                self.priced_base_quantity = opt.priced_base_quantity
+
+        validate_option_rules(
+            request.base_unit,
+            [
+                _OptKindProxy(opt, resolved_kinds[idx])
+                for idx, opt in enumerate(request.selling_options)
+            ],
+        )
+
         product = Product(
             store_id=tenant.store_id,
             name=request.name.strip(),
@@ -107,6 +138,7 @@ class CatalogService:
             image_key=request.image_key,
             category=request.category,
             cost_price_paise=request.cost_price_paise,
+            cost_basis_base_quantity=request.cost_basis_base_quantity,
             default_selling_price_paise=request.default_selling_price_paise,
             base_unit=request.base_unit,
             stock_base_quantity=request.opening_stock_base_quantity,
@@ -125,6 +157,8 @@ class CatalogService:
                 price_paise=opt.price_paise,
                 priced_base_quantity=opt.priced_base_quantity,
                 sort_order=opt.sort_order if opt.sort_order else idx,
+                kind=resolved_kinds[idx],
+                is_active=True,
             )
             db.add(selling_opt)
 
@@ -308,6 +342,8 @@ class CatalogService:
             )
         if request.cost_price_paise is not None:
             product.cost_price_paise = request.cost_price_paise
+        if "cost_basis_base_quantity" in request.model_fields_set:
+            product.cost_basis_base_quantity = request.cost_basis_base_quantity
         if request.default_selling_price_paise is not None:
             product.default_selling_price_paise = request.default_selling_price_paise
         if "low_stock_threshold" in request.model_fields_set:
@@ -337,6 +373,32 @@ class CatalogService:
                         code="selling_option_in_use",
                     )
 
+            target_base_unit = request.base_unit if request.base_unit else product.base_unit
+            indexed_options = list(enumerate(request.selling_options))
+            sorted_options = sorted(
+                indexed_options,
+                key=lambda x: (x[1].sort_order if x[1].sort_order is not None else x[0], x[0]),
+            )
+            resolved_kinds = {}
+            for rank, (orig_idx, opt) in enumerate(sorted_options):
+                resolved_kinds[orig_idx] = opt.kind or derive_option_kind(
+                    target_base_unit, rank == 0
+                )
+
+            class _OptKindProxy:
+                def __init__(self, opt: Any, kind: str) -> None:
+                    self.kind = kind
+                    self.base_units_per_input_unit = opt.base_units_per_input_unit
+                    self.priced_base_quantity = opt.priced_base_quantity
+
+            validate_option_rules(
+                target_base_unit,
+                [
+                    _OptKindProxy(opt, resolved_kinds[idx])
+                    for idx, opt in enumerate(request.selling_options)
+                ],
+            )
+
             product.selling_options.clear()
             for idx, opt in enumerate(request.selling_options):
                 selling_opt = SellingOption(
@@ -348,6 +410,8 @@ class CatalogService:
                     price_paise=opt.price_paise,
                     priced_base_quantity=opt.priced_base_quantity,
                     sort_order=opt.sort_order if opt.sort_order else idx,
+                    kind=resolved_kinds[idx],
+                    is_active=True,
                 )
                 product.selling_options.append(selling_opt)
 
