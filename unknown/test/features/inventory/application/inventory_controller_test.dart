@@ -95,6 +95,8 @@ void main() {
             pricePaise: 6000,
             pricedBaseQuantity: 1000,
             sortOrder: 0,
+            kind: SellingOptionKind.measured,
+            isActive: true,
           ),
           SellingOption(
             id: 'opt-5kg',
@@ -104,6 +106,8 @@ void main() {
             pricePaise: 29000,
             pricedBaseQuantity: 5000,
             sortOrder: 1,
+            kind: SellingOptionKind.fixed,
+            isActive: true,
           ),
           SellingOption(
             id: 'opt-25kg',
@@ -113,6 +117,8 @@ void main() {
             pricePaise: 140000,
             pricedBaseQuantity: 25000,
             sortOrder: 2,
+            kind: SellingOptionKind.fixed,
+            isActive: true,
           ),
         ],
       );

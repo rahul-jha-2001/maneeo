@@ -342,6 +342,8 @@ Product _createPieceProduct({
         pricePaise: 1000,
         pricedBaseQuantity: 1,
         sortOrder: 0,
+        kind: SellingOptionKind.fixed,
+        isActive: true,
       ),
     ],
   );

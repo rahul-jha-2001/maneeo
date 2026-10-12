@@ -2,13 +2,26 @@ import 'package:unknown/core/models/quantity.dart';
 
 enum StockTransactionType { opening, addition, correction, sale }
 
+enum SellingOptionKind {
+  measured,
+  fixed;
+
+  static SellingOptionKind fromWire(String value) => switch (value) {
+    'measured' => SellingOptionKind.measured,
+    'fixed' => SellingOptionKind.fixed,
+    _ => throw FormatException('Unknown selling option kind: $value'),
+  };
+}
+
 final class ProductDraft {
   const ProductDraft({
     this.barcode,
+    this.catalogEntryId,
     required this.name,
     this.imagePath,
     this.category,
     required this.costPricePaise,
+    this.costBasisBaseQuantity,
     required this.defaultSellingPricePaise,
     required this.baseUnit,
     this.openingStockBaseQuantity = 0,
@@ -17,10 +30,12 @@ final class ProductDraft {
   });
 
   final String? barcode;
+  final String? catalogEntryId;
   final String name;
   final String? imagePath;
   final String? category;
   final int costPricePaise;
+  final int? costBasisBaseQuantity;
   final int defaultSellingPricePaise;
   final BaseUnit baseUnit;
   final int openingStockBaseQuantity;
@@ -30,16 +45,22 @@ final class ProductDraft {
 
 final class SellingOptionDraft {
   const SellingOptionDraft({
+    this.id,
     required this.label,
     required this.baseUnitsPerInputUnit,
     required this.pricePaise,
     required this.pricedBaseQuantity,
+    required this.kind,
+    this.barcode,
   });
 
+  final String? id;
   final String label;
   final int baseUnitsPerInputUnit;
   final int pricePaise;
   final int pricedBaseQuantity;
+  final SellingOptionKind kind;
+  final String? barcode;
 }
 
 final class SellingOption {
@@ -51,6 +72,9 @@ final class SellingOption {
     required this.pricePaise,
     required this.pricedBaseQuantity,
     required this.sortOrder,
+    required this.kind,
+    required this.isActive,
+    this.barcode,
     this.version = 1,
   });
 
@@ -61,8 +85,13 @@ final class SellingOption {
   final int pricePaise;
   final int pricedBaseQuantity;
   final int sortOrder;
+  final SellingOptionKind kind;
+  final bool isActive;
+  final String? barcode;
   final int version;
 }
+
+const _notProvided = Object();
 
 final class Product {
   const Product({
@@ -72,11 +101,13 @@ final class Product {
     this.imagePath,
     this.category,
     required this.costPricePaise,
+    this.costBasisBaseQuantity,
     required this.defaultSellingPricePaise,
     required this.baseUnit,
     required this.stockBaseQuantity,
     this.lowStockThresholdBaseQuantity,
     required this.sellingOptions,
+    this.retiredSellingOptions = const [],
     required this.createdAt,
     required this.updatedAt,
     this.version = 1,
@@ -88,14 +119,25 @@ final class Product {
   final String? imagePath;
   final String? category;
   final int costPricePaise;
+  final int? costBasisBaseQuantity;
   final int defaultSellingPricePaise;
   final BaseUnit baseUnit;
   final int stockBaseQuantity;
   final int? lowStockThresholdBaseQuantity;
   final List<SellingOption> sellingOptions;
+  final List<SellingOption> retiredSellingOptions;
   final DateTime createdAt;
   final DateTime updatedAt;
   final int version;
+
+  List<SellingOption> get activeSellingOptions =>
+      ([...sellingOptions]..sort((a, b) => a.sortOrder.compareTo(b.sortOrder)));
+
+  List<SellingOption> get allSellingOptions => [
+    ...activeSellingOptions,
+    ...([...retiredSellingOptions]
+      ..sort((a, b) => a.sortOrder.compareTo(b.sortOrder))),
+  ];
 
   bool get isLowStock {
     final threshold = lowStockThresholdBaseQuantity;
@@ -108,11 +150,13 @@ final class Product {
     String? imagePath,
     String? category,
     int? costPricePaise,
+    Object? costBasisBaseQuantity = _notProvided,
     int? defaultSellingPricePaise,
     BaseUnit? baseUnit,
     int? stockBaseQuantity,
     int? lowStockThresholdBaseQuantity,
     List<SellingOption>? sellingOptions,
+    List<SellingOption>? retiredSellingOptions,
     DateTime? updatedAt,
     int? version,
   }) {
@@ -123,6 +167,9 @@ final class Product {
       imagePath: imagePath ?? this.imagePath,
       category: category ?? this.category,
       costPricePaise: costPricePaise ?? this.costPricePaise,
+      costBasisBaseQuantity: identical(costBasisBaseQuantity, _notProvided)
+          ? this.costBasisBaseQuantity
+          : costBasisBaseQuantity as int?,
       defaultSellingPricePaise:
           defaultSellingPricePaise ?? this.defaultSellingPricePaise,
       baseUnit: baseUnit ?? this.baseUnit,
@@ -130,6 +177,8 @@ final class Product {
       lowStockThresholdBaseQuantity:
           lowStockThresholdBaseQuantity ?? this.lowStockThresholdBaseQuantity,
       sellingOptions: sellingOptions ?? this.sellingOptions,
+      retiredSellingOptions:
+          retiredSellingOptions ?? this.retiredSellingOptions,
       createdAt: createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       version: version ?? this.version,

@@ -179,10 +179,13 @@ final class DriftProductRepository implements ProductRepository {
         product.sellingOptions
             .map(
               (option) => SellingOptionDraft(
+                id: option.id,
                 label: option.label,
                 baseUnitsPerInputUnit: option.baseUnitsPerInputUnit,
                 pricePaise: option.pricePaise,
                 pricedBaseQuantity: option.pricedBaseQuantity,
+                kind: option.kind,
+                barcode: option.barcode,
               ),
             )
             .toList(),
@@ -305,8 +308,13 @@ final class DriftProductRepository implements ProductRepository {
       stockBaseQuantity: row.stockBaseQuantity,
       lowStockThresholdBaseQuantity: row.lowStockThresholdBaseQuantity,
       sellingOptions: optionRows
-          .map(
-            (option) => SellingOption(
+          .map((option) {
+            final isLoose =
+                row.baseUnit == 'gram' || row.baseUnit == 'millilitre';
+            final kind = (isLoose && option.sortOrder == 0)
+                ? SellingOptionKind.measured
+                : SellingOptionKind.fixed;
+            return SellingOption(
               id: option.id,
               productId: option.productId,
               label: option.label,
@@ -314,8 +322,10 @@ final class DriftProductRepository implements ProductRepository {
               pricePaise: option.pricePaise,
               pricedBaseQuantity: option.pricedBaseQuantity,
               sortOrder: option.sortOrder,
-            ),
-          )
+              kind: kind,
+              isActive: true,
+            );
+          })
           .toList(growable: false),
       createdAt: row.createdAt.toUtc(),
       updatedAt: row.updatedAt.toUtc(),
@@ -381,10 +391,13 @@ final class DriftProductRepository implements ProductRepository {
       options: product.sellingOptions
           .map(
             (option) => SellingOptionDraft(
+              id: option.id,
               label: option.label,
               baseUnitsPerInputUnit: option.baseUnitsPerInputUnit,
               pricePaise: option.pricePaise,
               pricedBaseQuantity: option.pricedBaseQuantity,
+              kind: option.kind,
+              barcode: option.barcode,
             ),
           )
           .toList(),

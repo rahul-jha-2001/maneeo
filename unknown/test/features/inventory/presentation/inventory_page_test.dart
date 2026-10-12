@@ -837,11 +837,15 @@ Product product({
       SellingOption(
         id: '$id-option',
         productId: id,
-        label: 'piece',
+        label: baseUnit == BaseUnit.piece ? 'piece' : 'unit',
         baseUnitsPerInputUnit: 1,
         pricePaise: 1000,
         pricedBaseQuantity: 1,
         sortOrder: 0,
+        kind: (baseUnit == BaseUnit.gram || baseUnit == BaseUnit.millilitre)
+            ? SellingOptionKind.measured
+            : SellingOptionKind.fixed,
+        isActive: true,
       ),
     ],
     createdAt: now,

@@ -280,6 +280,11 @@ class RemoteProductRepository implements ProductRepository {
       pricePaise: json['price_paise'] as int,
       pricedBaseQuantity: json['priced_base_quantity'] as int,
       sortOrder: json['sort_order'] as int? ?? 0,
+      kind: json['kind'] != null
+          ? SellingOptionKind.fromWire(json['kind'] as String)
+          : SellingOptionKind.fixed,
+      isActive: json['is_active'] as bool? ?? true,
+      barcode: json['barcode'] as String?,
       version: json['version'] as int? ?? 1,
     );
   }

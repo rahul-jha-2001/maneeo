@@ -117,22 +117,35 @@ final class InventoryController {
     if (input.name.trim().isEmpty) {
       throw const ValidationException('Name is required');
     }
-    final options = input.sellingOptions
-        .map(
-          (option) => SellingOptionDraft(
-            label: option.label.trim(),
-            baseUnitsPerInputUnit: _parsePositiveInteger(
-              option.baseUnitsPerInputUnit,
-              'Selling-unit conversion',
-            ),
-            pricePaise: _parsePaise(option.price, 'Selling price'),
-            pricedBaseQuantity: _parsePositiveInteger(
-              option.pricedBaseQuantity,
-              'Priced quantity',
-            ),
+    final isLoose =
+        input.baseUnit == BaseUnit.gram ||
+        input.baseUnit == BaseUnit.millilitre;
+    final options = <SellingOptionDraft>[];
+    for (var i = 0; i < input.sellingOptions.length; i++) {
+      final option = input.sellingOptions[i];
+      final kind = (isLoose && i == 0)
+          ? SellingOptionKind.measured
+          : SellingOptionKind.fixed;
+      options.add(
+        SellingOptionDraft(
+          id: option.id,
+          label: option.label.trim(),
+          baseUnitsPerInputUnit: _parsePositiveInteger(
+            option.baseUnitsPerInputUnit,
+            'Selling-unit conversion',
           ),
-        )
-        .toList(growable: false);
+          pricePaise: _parsePaise(
+            i == 0 ? input.defaultSellingPrice : option.price,
+            'Selling price',
+          ),
+          pricedBaseQuantity: _parsePositiveInteger(
+            option.pricedBaseQuantity,
+            'Priced quantity',
+          ),
+          kind: kind,
+        ),
+      );
+    }
     if (options.isEmpty) {
       throw const ValidationException('Add at least one selling option');
     }
@@ -179,9 +192,15 @@ final class InventoryController {
     if (input.name.trim().isEmpty) {
       throw const ValidationException('Name is required');
     }
+    final isLoose =
+        input.baseUnit == BaseUnit.gram ||
+        input.baseUnit == BaseUnit.millilitre;
     final options = <SellingOption>[];
     for (var index = 0; index < input.sellingOptions.length; index++) {
       final option = input.sellingOptions[index];
+      final kind = (isLoose && index == 0)
+          ? SellingOptionKind.measured
+          : SellingOptionKind.fixed;
       options.add(
         SellingOption(
           id: option.id ?? '',
@@ -200,6 +219,8 @@ final class InventoryController {
             'Priced quantity',
           ),
           sortOrder: index,
+          kind: kind,
+          isActive: true,
         ),
       );
     }

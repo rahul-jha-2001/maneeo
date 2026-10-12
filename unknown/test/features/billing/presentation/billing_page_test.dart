@@ -147,6 +147,7 @@ void main() {
             baseUnitsPerInputUnit: 1,
             pricePaise: 2,
             pricedBaseQuantity: 1,
+            kind: SellingOptionKind.measured,
           ),
         ],
       ),
@@ -910,6 +911,7 @@ ProductDraft pieceDraft({
         baseUnitsPerInputUnit: 1,
         pricePaise: 1000,
         pricedBaseQuantity: 1,
+        kind: SellingOptionKind.fixed,
       ),
     ],
   );
@@ -929,6 +931,7 @@ ProductDraft riceDraft({int stock = 0}) {
         baseUnitsPerInputUnit: 1000,
         pricePaise: 5300,
         pricedBaseQuantity: 1000,
+        kind: SellingOptionKind.measured,
       ),
     ],
   );
