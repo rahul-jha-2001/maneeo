@@ -44,6 +44,14 @@ Implementation plan: [docs/billing/plans/2026-10-10-billing-backend-implementati
 - `PATCH /api/v1/bills/{bill_id}/lines/{line_id}`
   - **Permission**: `billing.update`
   - Updates line quantity. Requires `If-Match` and `Idempotency-Key`.
+  - Optional `selling_option_id` atomically replaces the line's selling option with another
+    active option of the same product (one transaction, one version bump). If the bill already
+    has a line for the target option, the quantity is merged into it and the source line removed.
+    The body's `base_quantity` is the target-option quantity and must respect fixed-pack
+    multiples. Errors: `422 invalid_bill_line_update` (`base_quantity` 0 with an option),
+    `422 invalid_selling_option` (option belongs to another product),
+    `422 invalid_fixed_quantity`, `409 selling_option_inactive`, `404` (unknown option),
+    `409 version_conflict`, `409 idempotency_conflict` (key reused with a different body).
 - `DELETE /api/v1/bills/{bill_id}/lines/{line_id}`
   - **Permission**: `billing.update`
   - Deletes line from draft. Requires `If-Match` and `Idempotency-Key`.

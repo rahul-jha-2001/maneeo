@@ -341,13 +341,13 @@ class UpdateBillLineRequest(BaseModel):
 - Network-uncertain retry with the same key and identical body returns the same response. Reusing the key with another option or quantity returns the existing idempotency conflict.
 - A target option retired before lock/validation returns `409 selling_option_inactive`; no part of the line changes.
 
-- [ ] **Step 1: Write failing API tests** for successful loose→sack replacement; replacement into an option already present merges atomically; same-option quantity update unchanged; cross-product rejection; retired target rejection; invalid fixed multiple; delete-with-option rejection; stale `If-Match`; and response snapshots/total/version.
-- [ ] **Step 2: Write failing idempotency tests** for identical retry and changed-payload conflict. Assert injected validation failure leaves the original line and total unchanged.
-- [ ] **Step 3:** Run `./scripts/run_tests.sh tests/test_billing.py tests/test_idempotency_concurrency.py`. Expected: fail.
-- [ ] **Step 4:** Implement the schema and service changes inside the existing transaction.
-- [ ] **Step 5:** Re-run the focused tests, then full `./scripts/run_tests.sh`.
-- [ ] **Step 6:** Document the optional field and errors in `backend/README.md`.
-- [ ] **Step 7:** Commit `feat(billing): replace bill line option atomically`.
+- [x] **Step 1: Write failing API tests** for successful loose→sack replacement; replacement into an option already present merges atomically; same-option quantity update unchanged; cross-product rejection; retired target rejection; invalid fixed multiple; delete-with-option rejection; stale `If-Match`; and response snapshots/total/version.
+- [x] **Step 2: Write failing idempotency tests** for identical retry and changed-payload conflict. Assert injected validation failure leaves the original line and total unchanged.
+- [x] **Step 3:** Run `./scripts/run_tests.sh tests/test_billing.py tests/test_idempotency_concurrency.py`. Expected: fail.
+- [x] **Step 4:** Implement the schema and service changes inside the existing transaction.
+- [x] **Step 5:** Re-run the focused tests, then full `./scripts/run_tests.sh`.
+- [x] **Step 6:** Document the optional field and errors in `backend/README.md`.
+- [x] **Step 7:** Commit `feat(billing): replace bill line option atomically`.
 
 **Acceptance:** Every failed replacement leaves the original line unchanged; every successful replacement produces exactly one line with the intended option.
 

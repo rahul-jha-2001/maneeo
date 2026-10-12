@@ -87,6 +87,10 @@ class AddBillLineRequest(BaseModel):
 
 class UpdateBillLineRequest(BaseModel):
     base_quantity: int = Field(ge=0, description="Base quantity (0 deletes the line)")
+    selling_option_id: uuid.UUID | None = Field(
+        default=None,
+        description="Replace the line's selling option with another option of the same product",
+    )
 
 
 class CashCheckoutRequest(BaseModel):

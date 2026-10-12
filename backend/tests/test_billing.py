@@ -602,3 +602,329 @@ async def test_bill_line_response_includes_option_kind_and_base_unit() -> None:
         line = add_res.json()["lines"][0]
         assert line["selling_option_kind"] == "fixed"
         assert line["product_base_unit"] == "millilitre"
+
+
+async def _replace_fixture(
+    client: AsyncClient, uid: str, phone: str
+) -> tuple[dict[str, str], dict[str, Any], str]:
+    """Store with a rice product (loose per-kg + 25 kg sack) and one empty draft bill."""
+    _, _, headers = await bootstrap_test_store(
+        client=client, uid=uid, phone=phone, store_name=f"Replace {uid}"
+    )
+    prod_res = await client.post(
+        "/api/v1/products",
+        headers={**headers, "Idempotency-Key": str(uuid.uuid4())},
+        json={
+            "name": "Basmati Rice",
+            "base_unit": "gram",
+            "cost_price_paise": 100000,
+            "default_selling_price_paise": 6000,
+            "opening_stock_base_quantity": 200000,
+            "selling_options": [
+                {
+                    "label": "per kg",
+                    "base_units_per_input_unit": 1000,
+                    "price_paise": 6000,
+                    "priced_base_quantity": 1000,
+                    "sort_order": 0,
+                    "kind": "measured",
+                },
+                {
+                    "label": "25 kg sack",
+                    "base_units_per_input_unit": 25000,
+                    "price_paise": 135000,
+                    "priced_base_quantity": 25000,
+                    "sort_order": 1,
+                    "kind": "fixed",
+                },
+            ],
+        },
+    )
+    assert prod_res.status_code == 201, prod_res.text
+    bill_res = await client.post(
+        "/api/v1/bills", headers={**headers, "Idempotency-Key": str(uuid.uuid4())}
+    )
+    return headers, prod_res.json(), bill_res.json()["id"]
+
+
+async def _add_line(
+    client: AsyncClient,
+    headers: dict[str, str],
+    bill_id: str,
+    version: int,
+    option_id: str,
+    base_quantity: int,
+) -> dict[str, Any]:
+    res = await client.post(
+        f"/api/v1/bills/{bill_id}/lines",
+        headers={**headers, "If-Match": f'"{version}"', "Idempotency-Key": str(uuid.uuid4())},
+        json={"selling_option_id": option_id, "base_quantity": base_quantity},
+    )
+    assert res.status_code == 200, res.text
+    return cast(dict[str, Any], res.json())
+
+
+def _patch_line(
+    client: AsyncClient,
+    headers: dict[str, str],
+    bill_id: str,
+    line_id: str,
+    version: int,
+    body: dict[str, Any],
+    key: uuid.UUID | None = None,
+) -> Any:
+    return client.patch(
+        f"/api/v1/bills/{bill_id}/lines/{line_id}",
+        headers={
+            **headers,
+            "If-Match": f'"{version}"',
+            "Idempotency-Key": str(key or uuid.uuid4()),
+        },
+        json=body,
+    )
+
+
+@pytest.mark.asyncio
+async def test_patch_line_replaces_option_loose_to_sack() -> None:
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        headers, prod, bill_id = await _replace_fixture(client, "repl-owner-1", "+919811223310")
+        loose_id, sack_id = (o["id"] for o in prod["selling_options"])
+        bill = await _add_line(client, headers, bill_id, 1, loose_id, 25000)
+        line_id = bill["lines"][0]["id"]
+
+        res = await _patch_line(
+            client,
+            headers,
+            bill_id,
+            line_id,
+            2,
+            {"base_quantity": 25000, "selling_option_id": sack_id},
+        )
+
+        assert res.status_code == 200, res.text
+        body = res.json()
+        assert body["version"] == 3
+        assert body["total_paise"] == 135000
+        assert len(body["lines"]) == 1
+        line = body["lines"][0]
+        assert line["selling_option_id"] == sack_id
+        assert line["selling_option_label"] == "25 kg sack"
+        assert line["selling_option_kind"] == "fixed"
+        assert line["base_units_per_input_unit"] == 25000
+        assert line["unit_price_paise"] == 135000
+        assert line["priced_base_quantity"] == 25000
+        assert line["base_quantity"] == 25000
+        assert line["line_total_paise"] == 135000
+        assert line["product_name"] == "Basmati Rice"
+        assert line["product_base_unit"] == "gram"
+
+
+@pytest.mark.asyncio
+async def test_patch_line_replacement_merges_into_existing_target_line() -> None:
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        headers, prod, bill_id = await _replace_fixture(client, "repl-owner-2", "+919811223311")
+        loose_id, sack_id = (o["id"] for o in prod["selling_options"])
+        await _add_line(client, headers, bill_id, 1, sack_id, 25000)
+        bill = await _add_line(client, headers, bill_id, 2, loose_id, 5000)
+        loose_line = next(ln for ln in bill["lines"] if ln["selling_option_id"] == loose_id)
+
+        res = await _patch_line(
+            client,
+            headers,
+            bill_id,
+            loose_line["id"],
+            3,
+            {"base_quantity": 25000, "selling_option_id": sack_id},
+        )
+
+        assert res.status_code == 200, res.text
+        body = res.json()
+        assert body["version"] == 4
+        assert len(body["lines"]) == 1
+        assert body["lines"][0]["selling_option_id"] == sack_id
+        assert body["lines"][0]["base_quantity"] == 50000
+        assert body["lines"][0]["line_total_paise"] == 270000
+        assert body["total_paise"] == 270000
+
+
+@pytest.mark.asyncio
+async def test_patch_line_without_option_keeps_quantity_only_behaviour() -> None:
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        headers, prod, bill_id = await _replace_fixture(client, "repl-owner-3", "+919811223312")
+        loose_id = prod["selling_options"][0]["id"]
+        bill = await _add_line(client, headers, bill_id, 1, loose_id, 25000)
+        line_id = bill["lines"][0]["id"]
+
+        res = await _patch_line(client, headers, bill_id, line_id, 2, {"base_quantity": 2000})
+
+        assert res.status_code == 200, res.text
+        body = res.json()
+        assert body["lines"][0]["id"] == line_id
+        assert body["lines"][0]["selling_option_id"] == loose_id
+        assert body["lines"][0]["base_quantity"] == 2000
+        assert body["total_paise"] == 12000
+
+
+@pytest.mark.asyncio
+async def test_patch_line_rejects_option_from_another_product() -> None:
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        headers, prod, bill_id = await _replace_fixture(client, "repl-owner-4", "+919811223313")
+        loose_id = prod["selling_options"][0]["id"]
+        other = await client.post(
+            "/api/v1/products",
+            headers={**headers, "Idempotency-Key": str(uuid.uuid4())},
+            json={
+                "name": "Salt",
+                "base_unit": "piece",
+                "cost_price_paise": 1000,
+                "default_selling_price_paise": 2000,
+                "opening_stock_base_quantity": 50,
+                "selling_options": [
+                    {
+                        "label": "1 pc",
+                        "base_units_per_input_unit": 1,
+                        "price_paise": 2000,
+                        "priced_base_quantity": 1,
+                    }
+                ],
+            },
+        )
+        other_opt = other.json()["selling_options"][0]["id"]
+        bill = await _add_line(client, headers, bill_id, 1, loose_id, 3000)
+        line_id = bill["lines"][0]["id"]
+
+        res = await _patch_line(
+            client,
+            headers,
+            bill_id,
+            line_id,
+            2,
+            {"base_quantity": 1, "selling_option_id": other_opt},
+        )
+
+        assert res.status_code == 422
+        assert res.json()["error"]["code"] == "invalid_selling_option"
+        current = (await client.get(f"/api/v1/bills/{bill_id}", headers=headers)).json()
+        assert current["version"] == 2
+        assert current["lines"][0]["selling_option_id"] == loose_id
+        assert current["lines"][0]["base_quantity"] == 3000
+
+
+@pytest.mark.asyncio
+async def test_patch_line_rejects_retired_target_option() -> None:
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        headers, prod, bill_id = await _replace_fixture(client, "repl-owner-5", "+919811223314")
+        loose, sack = prod["selling_options"]
+        bill = await _add_line(client, headers, bill_id, 1, loose["id"], 3000)
+        line_id = bill["lines"][0]["id"]
+        # A referenced option is retired (not deleted) when omitted from the product PATCH.
+        other_bill = await client.post(
+            "/api/v1/bills", headers={**headers, "Idempotency-Key": str(uuid.uuid4())}
+        )
+        await _add_line(client, headers, other_bill.json()["id"], 1, sack["id"], 25000)
+
+        retire = await client.patch(
+            f"/api/v1/products/{prod['id']}",
+            headers={**headers, "If-Match": '"1"', "Idempotency-Key": str(uuid.uuid4())},
+            json={
+                "selling_options": [
+                    {
+                        "id": loose["id"],
+                        "label": "per kg",
+                        "base_units_per_input_unit": 1000,
+                        "price_paise": 6000,
+                        "priced_base_quantity": 1000,
+                        "sort_order": 0,
+                        "kind": "measured",
+                    }
+                ]
+            },
+        )
+        assert retire.status_code == 200, retire.text
+
+        res = await _patch_line(
+            client,
+            headers,
+            bill_id,
+            line_id,
+            2,
+            {"base_quantity": 25000, "selling_option_id": sack["id"]},
+        )
+
+        assert res.status_code == 409
+        assert res.json()["error"]["code"] == "selling_option_inactive"
+        current = (await client.get(f"/api/v1/bills/{bill_id}", headers=headers)).json()
+        assert current["version"] == 2
+        assert current["lines"][0]["selling_option_id"] == loose["id"]
+
+
+@pytest.mark.asyncio
+async def test_patch_line_replacement_validates_target_pack_multiple() -> None:
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        headers, prod, bill_id = await _replace_fixture(client, "repl-owner-6", "+919811223315")
+        loose_id, sack_id = (o["id"] for o in prod["selling_options"])
+        bill = await _add_line(client, headers, bill_id, 1, loose_id, 30000)
+        line_id = bill["lines"][0]["id"]
+
+        res = await _patch_line(
+            client,
+            headers,
+            bill_id,
+            line_id,
+            2,
+            {"base_quantity": 30000, "selling_option_id": sack_id},
+        )
+
+        assert res.status_code == 422
+        assert res.json()["error"]["code"] == "invalid_fixed_quantity"
+        current = (await client.get(f"/api/v1/bills/{bill_id}", headers=headers)).json()
+        assert current["version"] == 2
+        assert current["total_paise"] == 180000
+        assert current["lines"][0]["selling_option_id"] == loose_id
+
+
+@pytest.mark.asyncio
+async def test_patch_line_zero_quantity_with_option_is_rejected() -> None:
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        headers, prod, bill_id = await _replace_fixture(client, "repl-owner-7", "+919811223316")
+        loose_id, sack_id = (o["id"] for o in prod["selling_options"])
+        bill = await _add_line(client, headers, bill_id, 1, loose_id, 3000)
+        line_id = bill["lines"][0]["id"]
+
+        res = await _patch_line(
+            client,
+            headers,
+            bill_id,
+            line_id,
+            2,
+            {"base_quantity": 0, "selling_option_id": sack_id},
+        )
+
+        assert res.status_code == 422
+        assert res.json()["error"]["code"] == "invalid_bill_line_update"
+        current = (await client.get(f"/api/v1/bills/{bill_id}", headers=headers)).json()
+        assert len(current["lines"]) == 1
+        assert current["version"] == 2
+
+
+@pytest.mark.asyncio
+async def test_patch_line_replacement_with_stale_version_conflicts() -> None:
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        headers, prod, bill_id = await _replace_fixture(client, "repl-owner-8", "+919811223317")
+        loose_id, sack_id = (o["id"] for o in prod["selling_options"])
+        bill = await _add_line(client, headers, bill_id, 1, loose_id, 25000)
+        line_id = bill["lines"][0]["id"]
+
+        res = await _patch_line(
+            client,
+            headers,
+            bill_id,
+            line_id,
+            1,
+            {"base_quantity": 25000, "selling_option_id": sack_id},
+        )
+
+        assert res.status_code == 409
+        assert res.json()["error"]["code"] == "version_conflict"
+        current = (await client.get(f"/api/v1/bills/{bill_id}", headers=headers)).json()
+        assert current["lines"][0]["selling_option_id"] == loose_id
