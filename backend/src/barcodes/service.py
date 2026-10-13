@@ -13,6 +13,8 @@ from src.barcodes.schemas import (
     BarcodeResolution,
     CatalogSuggestion,
     CatalogSuggestionResolution,
+    InactiveOptionResolution,
+    InactiveProductResolution,
     StoreAssignmentResolution,
     UnknownResolution,
 )
@@ -404,6 +406,13 @@ class BarcodeResolutionService:
                             opt
                             for opt in product.selling_options
                             if opt.id == assignment.selling_option_id
+                # Ownership never lapses with availability, so an inactive owner
+                # is reported as such and never falls through to the catalogue.
+                if not product.is_active:
+                    return InactiveProductResolution(
+                        resolution="inactive_product",
+                        product=_to_product_response(product),
+                    )
                         ),
                         None,
                     )
@@ -413,8 +422,13 @@ class BarcodeResolutionService:
                             product=_to_product_response(product),
                             selling_option_id=assignment.selling_option_id,
                         )
-                    # A stale pack assignment is ignored;
-                    # never substitute a different generic barcode
+                    if target_opt is not None:
+                        # Never substitute a different option or the generic code.
+                        return InactiveOptionResolution(
+                            resolution="inactive_option",
+                            product=_to_product_response(product),
+                            selling_option_id=target_opt.id,
+                        )
                 else:
                     return StoreAssignmentResolution(
                         resolution="store_assignment",

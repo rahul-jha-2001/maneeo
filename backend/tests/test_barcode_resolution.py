@@ -272,7 +272,7 @@ async def test_other_store_assignment_is_invisible() -> None:
 
 
 @pytest.mark.asyncio
-async def test_deactivated_pack_does_not_resolve_as_pack() -> None:
+async def test_deactivated_pack_is_reported_as_inactive_option() -> None:
     pack_code = "890100060006"
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
         _, _, headers = await bootstrap_test_store(
@@ -353,11 +353,14 @@ async def test_deactivated_pack_does_not_resolve_as_pack() -> None:
             headers=headers,
         )
         assert res.status_code == 200
-        assert res.json() == {"resolution": "unknown"}
+        body = res.json()
+        assert body["resolution"] == "inactive_option"
+        assert body["selling_option_id"] is not None
+        assert body["product"]["id"] == prod_id
 
 
 @pytest.mark.asyncio
-async def test_deactivated_pack_does_not_fall_back_to_different_generic_code() -> None:
+async def test_inactive_pack_never_falls_back_to_generic_code() -> None:
     generic_code = "890100070001"
     pack_code = "890100070002"
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
@@ -439,7 +442,8 @@ async def test_deactivated_pack_does_not_fall_back_to_different_generic_code() -
             headers=headers,
         )
         assert res_pack.status_code == 200
-        assert res_pack.json() == {"resolution": "unknown"}
+        assert res_pack.json()["resolution"] == "inactive_option"
+        assert res_pack.json()["product"]["id"] == prod["id"]
 
 
 @pytest.mark.asyncio

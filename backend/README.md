@@ -152,6 +152,17 @@ Implementation plan: [docs/billing/plans/2026-10-10-billing-backend-implementati
         "selling_option_id": "<uuid-or-null>"
       }
       ```
+    - **Inactive Product** (the store owns the code but the product is not currently active; the
+      client must not sell it, and Inventory may offer to restore it):
+      ```json
+      { "resolution": "inactive_product", "product": { "is_active": false, ... } }
+      ```
+    - **Inactive Option** (the store owns this exact pack code but that selling option is not
+      currently sold; never falls back to another option or the generic code):
+      ```json
+      { "resolution": "inactive_option", "product": { ... }, "selling_option_id": "<uuid>" }
+      ```
+      Store ownership is checked before the shared catalogue, whatever its availability.
     - **Catalog Suggestion**:
       ```json
       {
