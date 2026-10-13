@@ -436,7 +436,21 @@ class _ProductIdentityStepState extends ConsumerState<ProductIdentityStep> {
         FilledButton(
           onPressed: _validateAndContinue,
           style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
-          child: const Text('Continue'),
+          // Names where it goes, so it reads as the next step of this form and
+          // not as a generic confirm.
+          child: const Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Flexible(
+                child: Text(
+                  'Next: Selling options',
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              SizedBox(width: 8),
+              Icon(Icons.arrow_forward, size: 18),
+            ],
+          ),
         ),
       ],
     );

@@ -494,7 +494,9 @@ void main() {
     await tester.pumpForm(repository);
 
     // Attempting to continue without name shows error
-    await tester.tap(find.widgetWithText(FilledButton, 'Continue'));
+    await tester.tap(
+      find.widgetWithText(FilledButton, 'Next: Selling options'),
+    );
     await tester.pumpAndSettle();
     expect(find.text('Name is required'), findsOneWidget);
 
@@ -759,7 +761,10 @@ void main() {
 
 extension on WidgetTester {
   Future<void> continueToSellingStep() async {
-    final continueButton = find.widgetWithText(FilledButton, 'Continue');
+    final continueButton = find.widgetWithText(
+      FilledButton,
+      'Next: Selling options',
+    );
     if (continueButton.evaluate().isNotEmpty) {
       await ensureVisible(continueButton);
       await tap(continueButton);

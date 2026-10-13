@@ -30,7 +30,10 @@ extension on WidgetTester {
   }
 
   Future<void> continueToSellingStep() async {
-    final continueButton = find.widgetWithText(FilledButton, 'Continue');
+    final continueButton = find.widgetWithText(
+      FilledButton,
+      'Next: Selling options',
+    );
     await ensureVisible(continueButton);
     await tap(continueButton);
     await pumpAndSettle();
@@ -47,6 +50,27 @@ extension on WidgetTester {
 }
 
 void main() {
+  group('ProductFormPage steps', () {
+    testWidgets('names the next step and tracks where the user is', (
+      tester,
+    ) async {
+      await tester.pumpProductForm();
+
+      expect(find.text('Step 1 of 2 · Product details'), findsOneWidget);
+      expect(
+        find.widgetWithText(FilledButton, 'Next: Selling options'),
+        findsOneWidget,
+      );
+      expect(find.text('Continue'), findsNothing);
+
+      await tester.enterText(find.byKey(productNameKey), 'Sugar');
+      await tester.continueToSellingStep();
+
+      expect(find.text('Step 2 of 2 · Selling options'), findsOneWidget);
+      expect(find.text('Step 1 of 2 · Product details'), findsNothing);
+    });
+  });
+
   group('ProductFormPage unsaved changes', () {
     Future<void> openForm(WidgetTester tester) async {
       await tester.pumpWidget(
@@ -315,7 +339,9 @@ void main() {
       await tester.pumpAndSettle();
 
       // Advance to Step 2
-      await tester.tap(find.widgetWithText(FilledButton, 'Continue'));
+      await tester.tap(
+        find.widgetWithText(FilledButton, 'Next: Selling options'),
+      );
       await tester.pumpAndSettle();
 
       // On Step 2, enter selling price
@@ -334,7 +360,9 @@ void main() {
       expect(find.text('Weight stores grams'), findsOneWidget);
 
       // Advance again to Step 2
-      await tester.tap(find.widgetWithText(FilledButton, 'Continue'));
+      await tester.tap(
+        find.widgetWithText(FilledButton, 'Next: Selling options'),
+      );
       await tester.pumpAndSettle();
 
       // Selling price entered before is still intact

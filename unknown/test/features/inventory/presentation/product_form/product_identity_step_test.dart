@@ -150,7 +150,9 @@ void main() {
         ),
       );
 
-      await tester.tap(find.widgetWithText(FilledButton, 'Continue'));
+      await tester.tap(
+        find.widgetWithText(FilledButton, 'Next: Selling options'),
+      );
       await tester.pumpAndSettle();
 
       expect(continued, isFalse);
@@ -300,7 +302,10 @@ void main() {
         );
 
         expect(find.byKey(productNameKey), findsOneWidget);
-        expect(find.widgetWithText(FilledButton, 'Continue'), findsOneWidget);
+        expect(
+          find.widgetWithText(FilledButton, 'Next: Selling options'),
+          findsOneWidget,
+        );
       },
     );
   });

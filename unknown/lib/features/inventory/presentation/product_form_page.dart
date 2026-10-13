@@ -570,75 +570,137 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
             ],
           ],
         ),
-        body: _currentStep == 0
-            ? SingleChildScrollView(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    if (_error case final error?) ...[
-                      Semantics(
-                        liveRegion: true,
-                        child: Text(
-                          error,
-                          style: TextStyle(
-                            color: Theme.of(context).colorScheme.error,
+        body: Column(
+          children: [
+            _StepHeader(step: _currentStep),
+            Expanded(
+              child: _currentStep == 0
+                  ? SingleChildScrollView(
+                      padding: const EdgeInsets.all(16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          if (_error case final error?) ...[
+                            Semantics(
+                              liveRegion: true,
+                              child: Text(
+                                error,
+                                style: TextStyle(
+                                  color: Theme.of(context).colorScheme.error,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 16),
+                          ],
+                          if (_latestConflictProduct case final latest?) ...[
+                            _buildVersionConflictCard(latest),
+                            const SizedBox(height: 16),
+                          ],
+                          ProductIdentityStep(
+                            state: _formState,
+                            isExistingProduct: widget.product != null,
+                            savedBarcode: _currentProduct?.barcode,
+                            onChangeBarcode: _changeProductBarcode,
+                            currentStockBaseQuantity:
+                                _currentProduct?.stockBaseQuantity,
+                            suggestion: widget.suggestion,
+                            barcodeErrorText: _productBarcodeError,
+                            onStateChanged: (s) => setState(() {
+                              if (s.barcode != _formState.barcode) {
+                                _productBarcodeError = null;
+                              }
+                              _formState = s;
+                            }),
+                            onContinue: () => setState(() => _currentStep = 1),
+                            onPickPhoto: _pickPhoto,
+                          ),
+                        ],
+                      ),
+                    )
+                  : Column(
+                      children: [
+                        if (_latestConflictProduct case final latest?)
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                            child: _buildVersionConflictCard(latest),
+                          ),
+                        Expanded(
+                          child: WaysToSellStep(
+                            state: _formState,
+                            errorMessage: _error,
+                            onChanged: (next) =>
+                                setState(() => _formState = next),
+                            onSave: _save,
+                            isSaving: _saving,
+                            existingProduct: _currentProduct,
+                            onAddPack: _openSellingOptionSheet,
+                            onEditPack: (index) =>
+                                _openSellingOptionSheet(index: index),
+                            onRemovePack: _handleRemovePack,
+                            onRestorePack: _handleRestorePack,
+                            onSwitchOffDefault: _handleSwitchOffDefault,
+                            onChangePackBarcode: _changePackBarcode,
                           ),
                         ),
-                      ),
-                      const SizedBox(height: 16),
-                    ],
-                    if (_latestConflictProduct case final latest?) ...[
-                      _buildVersionConflictCard(latest),
-                      const SizedBox(height: 16),
-                    ],
-                    ProductIdentityStep(
-                      state: _formState,
-                      isExistingProduct: widget.product != null,
-                      savedBarcode: _currentProduct?.barcode,
-                      onChangeBarcode: _changeProductBarcode,
-                      currentStockBaseQuantity:
-                          _currentProduct?.stockBaseQuantity,
-                      suggestion: widget.suggestion,
-                      barcodeErrorText: _productBarcodeError,
-                      onStateChanged: (s) => setState(() {
-                        if (s.barcode != _formState.barcode) {
-                          _productBarcodeError = null;
-                        }
-                        _formState = s;
-                      }),
-                      onContinue: () => setState(() => _currentStep = 1),
-                      onPickPhoto: _pickPhoto,
+                      ],
                     ),
-                  ],
-                ),
-              )
-            : Column(
-                children: [
-                  if (_latestConflictProduct case final latest?)
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                      child: _buildVersionConflictCard(latest),
-                    ),
-                  Expanded(
-                    child: WaysToSellStep(
-                      state: _formState,
-                      errorMessage: _error,
-                      onChanged: (next) => setState(() => _formState = next),
-                      onSave: _save,
-                      isSaving: _saving,
-                      existingProduct: _currentProduct,
-                      onAddPack: _openSellingOptionSheet,
-                      onEditPack: (index) =>
-                          _openSellingOptionSheet(index: index),
-                      onRemovePack: _handleRemovePack,
-                      onRestorePack: _handleRestorePack,
-                      onSwitchOffDefault: _handleSwitchOffDefault,
-                      onChangePackBarcode: _changePackBarcode,
-                    ),
-                  ),
-                ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Says where the user is in the two-step form and what the other step is.
+class _StepHeader extends StatelessWidget {
+  const _StepHeader({required this.step});
+
+  final int step;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final caption = step == 0
+        ? 'Step 1 of 2 · Product details'
+        : 'Step 2 of 2 · Selling options';
+
+    Widget segment(bool reached) => Expanded(
+      child: Container(
+        height: 4,
+        decoration: BoxDecoration(
+          color: reached ? scheme.primary : scheme.surfaceContainerHighest,
+          borderRadius: BorderRadius.circular(2),
+        ),
+      ),
+    );
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Semantics(
+            header: true,
+            child: Text(
+              caption,
+              style: theme.textTheme.labelLarge?.copyWith(
+                color: scheme.onSurfaceVariant,
               ),
+            ),
+          ),
+          const SizedBox(height: 8),
+          ExcludeSemantics(
+            child: Row(
+              children: [
+                segment(true),
+                const SizedBox(width: 6),
+                segment(step == 1),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }

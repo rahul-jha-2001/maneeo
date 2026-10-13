@@ -255,7 +255,7 @@ void main() {
       );
       await tester.tap(find.text('Open'));
       await tester.pumpAndSettle();
-      final next = find.widgetWithText(FilledButton, 'Continue');
+      final next = find.widgetWithText(FilledButton, 'Next: Selling options');
       if (next.evaluate().isNotEmpty) {
         await tester.ensureVisible(next);
         await tester.tap(next);
