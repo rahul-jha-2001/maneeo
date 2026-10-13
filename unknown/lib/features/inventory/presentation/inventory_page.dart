@@ -145,9 +145,20 @@ class _InventoryPageState extends ConsumerState<InventoryPage> {
     final canWriteCatalog = currentStore?.can('catalog.write') ?? false;
     final canAdjustStock = currentStore?.can('inventory.adjust') ?? false;
 
-    return Material(
-      color: Colors.transparent,
-      child: Padding(
+    // Room under the last row so the Add product button never covers it.
+    final listPadding = EdgeInsets.only(bottom: canWriteCatalog ? 88 : 16);
+
+    return Scaffold(
+      backgroundColor: Colors.transparent,
+      floatingActionButton: canWriteCatalog
+          ? FloatingActionButton.extended(
+              key: addProductButtonKey,
+              onPressed: () => _openProductForm(context),
+              icon: const Icon(Icons.add),
+              label: const Text('Add product'),
+            )
+          : null,
+      body: Padding(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
         child: Column(
           children: [
@@ -183,15 +194,6 @@ class _InventoryPageState extends ConsumerState<InventoryPage> {
                   ),
                   icon: const Icon(Icons.visibility_off_outlined),
                 ),
-                if (canWriteCatalog) ...[
-                  const SizedBox(width: 8),
-                  FilledButton.icon(
-                    key: addProductButtonKey,
-                    onPressed: () => _openProductForm(context),
-                    icon: const Icon(Icons.add),
-                    label: const Text('Add product'),
-                  ),
-                ],
               ],
             ),
             const SizedBox(height: 12),
@@ -217,6 +219,7 @@ class _InventoryPageState extends ConsumerState<InventoryPage> {
                     },
                     child: displayItems.isEmpty
                         ? ListView(
+                            padding: listPadding,
                             physics: const AlwaysScrollableScrollPhysics(),
                             children: [
                               const SizedBox(height: 120),
@@ -228,6 +231,7 @@ class _InventoryPageState extends ConsumerState<InventoryPage> {
                           )
                         : ListView.separated(
                             controller: _scrollController,
+                            padding: listPadding,
                             physics: const AlwaysScrollableScrollPhysics(),
                             itemCount: displayItems.length + (_hasMore ? 1 : 0),
                             separatorBuilder: (_, _) =>
@@ -511,21 +515,42 @@ class _ProductTile extends StatelessWidget {
               )
             : const CircleAvatar(child: Icon(Icons.inventory_2_outlined)),
         title: Text(product.name, maxLines: 2, overflow: TextOverflow.ellipsis),
-        subtitle: Text(
-          '${formatBaseQuantity(product.baseUnit, product.stockBaseQuantity)} • '
-          '${Money.fromPaise(product.defaultSellingPricePaise).format()}',
+        // Low stock reads as words beside the quantity, not as one more icon
+        // competing with the row's actions for width.
+        isThreeLine: product.isLowStock,
+        subtitle: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              '${formatBaseQuantity(product.baseUnit, product.stockBaseQuantity)}'
+              ' • ${Money.fromPaise(product.defaultSellingPricePaise).format()}',
+            ),
+            if (product.isLowStock)
+              Padding(
+                padding: const EdgeInsets.only(top: 2),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.warning_amber_rounded,
+                      size: 16,
+                      color: Theme.of(context).colorScheme.error,
+                    ),
+                    const SizedBox(width: 4),
+                    Text(
+                      'Low stock',
+                      style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                        color: Theme.of(context).colorScheme.error,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+          ],
         ),
         trailing: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (product.isLowStock)
-              const Padding(
-                padding: EdgeInsets.only(right: 4),
-                child: Icon(
-                  Icons.warning_amber_rounded,
-                  semanticLabel: 'Low stock',
-                ),
-              ),
             IconButton(
               key: ValueKey('ledger-${product.id}'),
               tooltip: 'Stock history',
