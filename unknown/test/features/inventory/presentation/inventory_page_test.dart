@@ -893,6 +893,14 @@ final class FakeProductRepository implements ProductRepository {
   AppException? transactionsError;
 
   @override
+  Future<Product> changeBarcode(
+    Product product, {
+    String? sellingOptionId,
+    required String? code,
+    required String idempotencyKey,
+  }) => throw UnimplementedError('changeBarcode');
+
+  @override
   Future<Product> deactivateProduct(
     Product product, {
     required String idempotencyKey,

@@ -237,6 +237,14 @@ final class _EmptyBillingRepository implements BillingRepository {
 
 final class _EmptyProductRepository implements ProductRepository {
   @override
+  Future<Product> changeBarcode(
+    Product product, {
+    String? sellingOptionId,
+    required String? code,
+    required String idempotencyKey,
+  }) => throw UnimplementedError('changeBarcode');
+
+  @override
   Future<Product> deactivateProduct(
     Product product, {
     required String idempotencyKey,

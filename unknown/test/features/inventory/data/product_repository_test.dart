@@ -38,6 +38,62 @@ void main() {
     expect(loaded.sellingOptions[1].label, 'sack');
   });
 
+  group('changeBarcode', () {
+    test(
+      'replaces a product barcode and the old one stops resolving',
+      () async {
+        final created = await repository.createProduct(
+          riceDraft(barcode: 'old-code', openingStock: 0),
+        );
+
+        final changed = await repository.changeBarcode(
+          created,
+          code: 'new-code',
+          idempotencyKey: 'k1',
+        );
+
+        expect(changed.barcode, 'new-code');
+        expect(
+          await repository.resolveBarcode('old-code'),
+          isA<UnknownBarcodeResolution>(),
+        );
+        expect(
+          await repository.resolveBarcode('new-code'),
+          isA<StoreAssignmentResolution>(),
+        );
+      },
+    );
+
+    test('can clear it', () async {
+      final created = await repository.createProduct(
+        riceDraft(barcode: 'old-code', openingStock: 0),
+      );
+
+      final changed = await repository.changeBarcode(
+        created,
+        code: null,
+        idempotencyKey: 'k1',
+      );
+
+      expect(changed.barcode, isNull);
+    });
+
+    test('refuses a code another product owns and changes nothing', () async {
+      final first = await repository.createProduct(
+        riceDraft(barcode: 'code-a', openingStock: 0),
+      );
+      await repository.createProduct(
+        riceDraft(barcode: 'code-b', openingStock: 0),
+      );
+
+      await expectLater(
+        repository.changeBarcode(first, code: 'code-b', idempotencyKey: 'k'),
+        throwsA(isA<ValidationException>()),
+      );
+      expect((await repository.getById(first.id))!.barcode, 'code-a');
+    });
+  });
+
   group('lifecycle', () {
     test('deactivating hides the product from the default list only', () async {
       final kept = await repository.createProduct(

@@ -359,6 +359,22 @@ class RemoteProductRepository implements ProductRepository {
     required String idempotencyKey,
   }) => _setLifecycle(product, 'restore', idempotencyKey);
 
+  @override
+  Future<Product> changeBarcode(
+    Product product, {
+    String? sellingOptionId,
+    required String? code,
+    required String idempotencyKey,
+  }) async {
+    final response = await apiClient.put(
+      '/api/v1/products/${product.id}/barcode',
+      body: {'code': code, 'selling_option_id': ?sellingOptionId},
+      ifMatch: product.version,
+      idempotencyKey: idempotencyKey,
+    );
+    return _mapProductFromJson(response as Map<String, dynamic>);
+  }
+
   Future<Product> _setLifecycle(
     Product product,
     String action,

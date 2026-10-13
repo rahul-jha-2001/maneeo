@@ -50,6 +50,16 @@ abstract interface class ProductRepository {
     Product product, {
     required String idempotencyKey,
   });
+
+  /// Replaces (or, with a null [code], clears) a saved barcode. This is the
+  /// only way to change one: an ordinary product save never replaces or
+  /// clears a saved barcode. The previous assignment is kept as history.
+  Future<Product> changeBarcode(
+    Product product, {
+    String? sellingOptionId,
+    required String? code,
+    required String idempotencyKey,
+  });
 }
 
 final class DriftProductRepository implements ProductRepository {
@@ -364,6 +374,57 @@ final class DriftProductRepository implements ProductRepository {
     Product product, {
     required String idempotencyKey,
   }) => _setActive(product.id, true);
+
+  @override
+  Future<Product> changeBarcode(
+    Product product, {
+    String? sellingOptionId,
+    required String? code,
+    required String idempotencyKey,
+  }) async {
+    final normalized = _normalizeOptional(code);
+    final existing = await getById(product.id);
+    if (existing == null) {
+      throw const NotFoundException('Product not found');
+    }
+    if (normalized != null) {
+      final productOwner = await (_database.select(
+        _database.products,
+      )..where((table) => table.barcode.equals(normalized))).getSingleOrNull();
+      final optionOwner = await (_database.select(
+        _database.sellingOptions,
+      )..where((table) => table.barcode.equals(normalized))).getSingleOrNull();
+      final takenByProduct =
+          productOwner != null &&
+          (sellingOptionId != null || productOwner.id != product.id);
+      final takenByOption =
+          optionOwner != null && optionOwner.id != sellingOptionId;
+      if (takenByProduct || takenByOption) {
+        throw const ValidationException('Barcode is already in use');
+      }
+    }
+    if (sellingOptionId == null) {
+      await (_database.update(
+        _database.products,
+      )..where((table) => table.id.equals(product.id))).write(
+        ProductsCompanion(barcode: Value(normalized), updatedAt: Value(_now())),
+      );
+    } else {
+      final option = existing.sellingOptions
+          .followedBy(existing.retiredSellingOptions)
+          .where((o) => o.id == sellingOptionId)
+          .firstOrNull;
+      if (option == null || option.kind != SellingOptionKind.fixed) {
+        throw const ValidationException(
+          'Only a fixed pack can have its own barcode',
+        );
+      }
+      await (_database.update(_database.sellingOptions)
+            ..where((table) => table.id.equals(sellingOptionId)))
+          .write(SellingOptionsCompanion(barcode: Value(normalized)));
+    }
+    return (await getById(product.id))!;
+  }
 
   Future<Product> _setActive(String productId, bool active) async {
     final existing = await getById(productId);

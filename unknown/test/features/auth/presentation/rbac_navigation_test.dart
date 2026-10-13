@@ -237,6 +237,14 @@ void main() {
 
 final class _EmptyProductRepository implements ProductRepository {
   @override
+  Future<Product> changeBarcode(
+    Product product, {
+    String? sellingOptionId,
+    required String? code,
+    required String idempotencyKey,
+  }) => throw UnimplementedError('changeBarcode');
+
+  @override
   Future<Product> deactivateProduct(
     Product product, {
     required String idempotencyKey,
@@ -300,6 +308,14 @@ final class _EmptyProductRepository implements ProductRepository {
 final class _SingleProductRepository implements ProductRepository {
   _SingleProductRepository({required this.product});
   final Product product;
+
+  @override
+  Future<Product> changeBarcode(
+    Product product, {
+    String? sellingOptionId,
+    required String? code,
+    required String idempotencyKey,
+  }) => throw UnimplementedError('changeBarcode');
 
   @override
   Future<Product> deactivateProduct(

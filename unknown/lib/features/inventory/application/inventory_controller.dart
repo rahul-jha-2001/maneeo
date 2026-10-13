@@ -378,6 +378,29 @@ final class InventoryController {
     }
   }
 
+  /// Deliberately replaces or clears a saved barcode (version-checked,
+  /// idempotent, previous assignment kept as history by the server).
+  Future<Product> changeBarcode(
+    Product product, {
+    String? sellingOptionId,
+    required String? code,
+    required String idempotencyKey,
+  }) async {
+    try {
+      final updated = await repository.changeBarcode(
+        product,
+        sellingOptionId: sellingOptionId,
+        code: code,
+        idempotencyKey: idempotencyKey,
+      );
+      invalidateProducts();
+      return updated;
+    } on VersionConflictException {
+      invalidateProducts();
+      rethrow;
+    }
+  }
+
   Future<Product> restoreProduct(
     Product product, {
     required String idempotencyKey,

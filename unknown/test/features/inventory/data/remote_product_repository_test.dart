@@ -6,7 +6,12 @@ import 'package:unknown/features/inventory/domain/barcode_resolution.dart';
 import 'package:unknown/features/inventory/domain/product.dart';
 
 class _FakeApiClient extends Fake implements ApiClient {
-  _FakeApiClient({this.getHandler, this.postHandler, this.patchHandler});
+  _FakeApiClient({
+    this.getHandler,
+    this.postHandler,
+    this.patchHandler,
+    this.putHandler,
+  });
 
   final Future<dynamic> Function(String path, Map<String, String>? queryParams)?
   getHandler;
@@ -24,6 +29,13 @@ class _FakeApiClient extends Fake implements ApiClient {
     int? ifMatch,
   )?
   patchHandler;
+  final Future<dynamic> Function(
+    String path,
+    dynamic body,
+    String? idempotencyKey,
+    int? ifMatch,
+  )?
+  putHandler;
 
   @override
   Future<dynamic> get(
@@ -76,6 +88,21 @@ class _FakeApiClient extends Fake implements ApiClient {
       return patchHandler!(path, body, idempotencyKey, ifMatch);
     }
     throw UnimplementedError('PATCH $path');
+  }
+
+  @override
+  Future<dynamic> put(
+    String path, {
+    dynamic body,
+    String? idempotencyKey,
+    int? ifMatch,
+    Map<String, String>? headers,
+    bool includeStoreContext = true,
+  }) async {
+    if (putHandler != null) {
+      return putHandler!(path, body, idempotencyKey, ifMatch);
+    }
+    throw UnimplementedError('PUT $path');
   }
 }
 
@@ -134,6 +161,67 @@ void main() {
     'created_at': '2026-10-12T10:00:00.000Z',
     'updated_at': '2026-10-12T12:00:00.000Z',
   };
+
+  group('RemoteProductRepository - changeBarcode', () {
+    test('puts the new code with version and key, product level', () async {
+      String? seenPath;
+      dynamic seenBody;
+      int? seenIfMatch;
+      String? seenKey;
+      final repo = RemoteProductRepository(
+        apiClient: _FakeApiClient(
+          getHandler: (path, _) async => productJson(),
+          putHandler: (path, body, key, ifMatch) async {
+            seenPath = path;
+            seenBody = body;
+            seenIfMatch = ifMatch;
+            seenKey = key;
+            return productJson(version: 3)..['barcode'] = '890900009999';
+          },
+        ),
+      );
+      final product = await _productFrom(productJson());
+
+      final updated = await repo.changeBarcode(
+        product,
+        code: '890900009999',
+        idempotencyKey: 'key-9',
+      );
+
+      expect(seenPath, '/api/v1/products/p-1/barcode');
+      expect(seenBody, {'code': '890900009999'});
+      expect(seenIfMatch, 2);
+      expect(seenKey, 'key-9');
+      expect(updated.barcode, '890900009999');
+      expect(updated.version, 3);
+    });
+
+    test('names the pack and can clear the code', () async {
+      dynamic seenBody;
+      final repo = RemoteProductRepository(
+        apiClient: _FakeApiClient(
+          getHandler: (path, _) async => productJson(),
+          putHandler: (path, body, key, ifMatch) async {
+            seenBody = body;
+            return productJson(version: 3);
+          },
+        ),
+      );
+      final product = await _productFrom(productJson());
+
+      await repo.changeBarcode(
+        product,
+        sellingOptionId: '00000000-0000-4000-8000-000000000001',
+        code: null,
+        idempotencyKey: 'key-10',
+      );
+
+      expect(seenBody, {
+        'code': null,
+        'selling_option_id': '00000000-0000-4000-8000-000000000001',
+      });
+    });
+  });
 
   group('RemoteProductRepository - product and option lifecycle', () {
     test(

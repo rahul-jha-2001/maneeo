@@ -99,6 +99,14 @@ final class _CaptureRepository implements ProductRepository {
   Future<Product?> getById(String id) async => null;
 
   @override
+  Future<Product> changeBarcode(
+    Product product, {
+    String? sellingOptionId,
+    required String? code,
+    required String idempotencyKey,
+  }) => throw UnimplementedError('changeBarcode');
+
+  @override
   Future<Product> deactivateProduct(
     Product product, {
     required String idempotencyKey,

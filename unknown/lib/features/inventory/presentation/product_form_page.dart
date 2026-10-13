@@ -7,6 +7,7 @@ import 'package:unknown/features/inventory/application/product_form_mapper.dart'
 import 'package:unknown/features/inventory/domain/barcode_resolution.dart';
 import 'package:unknown/features/inventory/domain/product.dart';
 import 'package:unknown/features/inventory/presentation/barcode_capture_page.dart';
+import 'package:unknown/features/inventory/presentation/product_form/change_barcode_dialog.dart';
 import 'package:unknown/features/inventory/presentation/product_form/fixed_pack_sheet.dart';
 import 'package:unknown/features/inventory/presentation/product_form/product_lifecycle_dialogs.dart';
 import 'package:unknown/features/inventory/presentation/product_form/product_form_state.dart';
@@ -46,6 +47,10 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
   late ProductFormState _formState;
   String? _error;
   var _saving = false;
+
+  /// Idempotency keys for in-flight barcode changes, so an uncertain network
+  /// result is retried with the same key.
+  final Map<String, String> _barcodeChangeKeys = {};
   String? _idempotencyKey;
   String? _deleteIdempotencyKey;
   String? _submittedPayloadSignature;
@@ -264,6 +269,7 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
       activePacks: _formState.activePacks,
       existing: existing,
       scanBarcode: _scanPackBarcode,
+      changeBarcode: _changePackBarcode,
     );
 
     if (result != null && mounted) {
@@ -275,6 +281,114 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
       }
       setState(() => _formState = _formState.copyWith(activePacks: active));
     }
+  }
+
+  Future<void> _changeProductBarcode() async {
+    final product = _currentProduct;
+    final current = product?.barcode;
+    if (product == null || current == null || current.isEmpty) return;
+    final updated = await _runBarcodeChange(
+      product: product,
+      subject: product.name,
+      current: current,
+    );
+    if (updated != null && mounted) {
+      setState(
+        () => _formState = _formState.copyWith(barcode: updated.barcode ?? ''),
+      );
+    }
+  }
+
+  /// Returns the pack's new code ('' when removed), or null when unchanged.
+  Future<String?> _changePackBarcode(PackEntry pack) async {
+    final product = _currentProduct;
+    final id = pack.id;
+    final current = pack.barcode;
+    if (product == null || id == null || current == null || current.isEmpty) {
+      return null;
+    }
+    final updated = await _runBarcodeChange(
+      product: product,
+      subject: pack.name,
+      current: current,
+      sellingOptionId: id,
+    );
+    if (updated == null) return null;
+    final saved = updated.allSellingOptions
+        .where((option) => option.id == id)
+        .firstOrNull
+        ?.barcode;
+    if (mounted) {
+      // Keep the unsaved form in step with what the server now holds, so a
+      // later save resends the saved code rather than the old one.
+      setState(() {
+        _formState = _formState.copyWith(
+          activePacks: [
+            for (final p in _formState.activePacks)
+              p.id == id ? p.copyWith(barcode: saved) : p,
+          ],
+        );
+      });
+    }
+    return saved ?? '';
+  }
+
+  Future<Product?> _runBarcodeChange({
+    required Product product,
+    required String subject,
+    required String current,
+    String? sellingOptionId,
+  }) async {
+    final choice = await showChangeBarcodeDialog(
+      context: context,
+      subjectName: subject,
+      currentCode: current,
+      scanBarcode: _scanPackBarcode,
+    );
+    if (choice == null || !mounted) return null;
+
+    final identity =
+        '${product.id}:${product.version}:${sellingOptionId ?? ''}:'
+        '${choice.code ?? ''}';
+    final key = _barcodeChangeKeys.putIfAbsent(
+      identity,
+      () => const Uuid().v4(),
+    );
+    final messenger = ScaffoldMessenger.of(context);
+    void say(String message) => messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+
+    try {
+      final updated = await ref
+          .read(inventoryControllerProvider)
+          .changeBarcode(
+            product,
+            sellingOptionId: sellingOptionId,
+            code: choice.code,
+            idempotencyKey: key,
+          );
+      _barcodeChangeKeys.remove(identity);
+      if (mounted) setState(() => _currentProduct = updated);
+      say(choice.code == null ? 'Barcode removed' : 'Barcode changed');
+      return updated;
+    } on NetworkUnavailableException catch (error) {
+      // Uncertain: keep the key so retrying cannot apply the change twice.
+      say(error.message);
+    } on VersionConflictException {
+      _barcodeChangeKeys.remove(identity);
+      say(
+        'This product changed since you opened it. Close it, review the '
+        'latest version and try again.',
+      );
+    } on AppException catch (error) {
+      _barcodeChangeKeys.remove(identity);
+      say(error.message);
+    } catch (error) {
+      _barcodeChangeKeys.remove(identity);
+      say('Could not change the barcode: $error');
+    }
+    return null;
   }
 
   /// Turns an inactive pack back on. It keeps its id and barcode.
@@ -388,6 +502,8 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
                     ProductIdentityStep(
                       state: _formState,
                       isExistingProduct: widget.product != null,
+                      savedBarcode: _currentProduct?.barcode,
+                      onChangeBarcode: _changeProductBarcode,
                       suggestion: widget.suggestion,
                       onStateChanged: (s) => setState(() => _formState = s),
                       onContinue: () => setState(() => _currentStep = 1),

@@ -5,6 +5,7 @@ import 'package:unknown/core/providers/repository_providers.dart';
 import 'package:unknown/features/inventory/application/quantity_entry.dart';
 import 'package:unknown/features/inventory/domain/barcode_resolution.dart';
 import 'package:unknown/features/inventory/presentation/barcode_capture_page.dart';
+import 'package:unknown/features/inventory/presentation/product_form/change_barcode_dialog.dart';
 import 'package:unknown/features/inventory/presentation/product_form/product_form_state.dart';
 import 'package:unknown/features/inventory/presentation/product_form_page.dart';
 
@@ -12,6 +13,8 @@ class ProductIdentityStep extends ConsumerStatefulWidget {
   const ProductIdentityStep({
     required this.state,
     required this.isExistingProduct,
+    this.savedBarcode,
+    this.onChangeBarcode,
     this.suggestion,
     required this.onStateChanged,
     required this.onContinue,
@@ -21,6 +24,11 @@ class ProductIdentityStep extends ConsumerStatefulWidget {
 
   final ProductFormState state;
   final bool isExistingProduct;
+
+  /// The barcode as saved on the server. When present it can only be changed
+  /// through [onChangeBarcode], never by typing into the form.
+  final String? savedBarcode;
+  final VoidCallback? onChangeBarcode;
   final CatalogSuggestion? suggestion;
   final ValueChanged<ProductFormState> onStateChanged;
   final VoidCallback onContinue;
@@ -37,6 +45,11 @@ class _ProductIdentityStepState extends ConsumerState<ProductIdentityStep> {
   late final TextEditingController _barcodeController;
   late final TextEditingController _categoryController;
   String? _nameError;
+
+  bool get _barcodeLocked =>
+      widget.isExistingProduct &&
+      (widget.savedBarcode?.isNotEmpty ?? false) &&
+      widget.onChangeBarcode != null;
 
   @override
   void initState() {
@@ -248,17 +261,30 @@ class _ProductIdentityStepState extends ConsumerState<ProductIdentityStep> {
         TextFormField(
           key: productBarcodeKey,
           controller: _barcodeController,
+          readOnly: _barcodeLocked,
           decoration: InputDecoration(
             labelText: 'Barcode (optional)',
             border: const OutlineInputBorder(),
-            suffixIcon: IconButton(
-              key: const ValueKey('scan-product-barcode-button'),
-              icon: const Icon(Icons.qr_code_scanner),
-              constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-              padding: const EdgeInsets.all(12),
-              tooltip: 'Scan barcode',
-              onPressed: _scanBarcode,
-            ),
+            suffixIcon: _barcodeLocked
+                ? TextButton(
+                    key: changeProductBarcodeKey,
+                    style: TextButton.styleFrom(
+                      minimumSize: const Size(48, 48),
+                    ),
+                    onPressed: widget.onChangeBarcode,
+                    child: const Text('Change'),
+                  )
+                : IconButton(
+                    key: const ValueKey('scan-product-barcode-button'),
+                    icon: const Icon(Icons.qr_code_scanner),
+                    constraints: const BoxConstraints(
+                      minWidth: 48,
+                      minHeight: 48,
+                    ),
+                    padding: const EdgeInsets.all(12),
+                    tooltip: 'Scan barcode',
+                    onPressed: _scanBarcode,
+                  ),
           ),
           onChanged: _onBarcodeChanged,
         ),
