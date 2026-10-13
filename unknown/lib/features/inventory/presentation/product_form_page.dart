@@ -208,7 +208,8 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
         setState(() {
           _latestConflictProduct = latest;
           _error =
-              'This product was modified elsewhere. Please review and retry.';
+              'Someone else changed this product. Review the latest saved '
+              'version below, then save again.';
         });
       }
     } on ValidationException catch (error) {
@@ -562,7 +563,7 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
               ),
               IconButton(
                 key: const ValueKey('deactivate-product-button'),
-                icon: const Icon(Icons.visibility_off_outlined),
+                icon: const Icon(Icons.archive_outlined),
                 tooltip: 'Stop carrying product',
                 onPressed: _saving ? null : _confirmDeactivate,
               ),

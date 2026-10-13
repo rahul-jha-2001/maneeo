@@ -402,7 +402,10 @@ void main() {
       // Dialog appears
       expect(find.text('Change how stock is counted?'), findsOneWidget);
       expect(
-        find.text('This will clear incompatible selling options and packs.'),
+        find.text(
+          'The pack sizes and other ways to sell you added for this '
+          'product will be removed.',
+        ),
         findsOneWidget,
       );
 
@@ -557,7 +560,8 @@ void main() {
 
         expect(
           find.text(
-            'This product was modified elsewhere. Please review and retry.',
+            'Someone else changed this product. Review the latest saved '
+            'version below, then save again.',
           ),
           findsOneWidget,
         );

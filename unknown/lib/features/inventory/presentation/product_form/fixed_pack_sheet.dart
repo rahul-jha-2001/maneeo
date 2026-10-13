@@ -122,7 +122,7 @@ class _FixedPackSheetState extends State<FixedPackSheet> {
   String? _amountValidator(String? value) {
     if (value == null ||
         !RegExp(r'^\d+(?:\.\d{1,2})?$').hasMatch(value.trim())) {
-      return 'Enter a non-negative amount';
+      return 'Enter an amount like 40 or 40.50';
     }
     return null;
   }
@@ -249,7 +249,8 @@ class _FixedPackSheetState extends State<FixedPackSheet> {
                 key: packSheetNameKey,
                 controller: _nameController,
                 decoration: const InputDecoration(
-                  labelText: 'Option name (e.g. 5 kg bag, Packet of 10)',
+                  labelText: 'Option name',
+                  hintText: 'e.g. 5 kg bag, Packet of 10',
                   border: OutlineInputBorder(),
                 ),
                 validator: (val) {
@@ -298,7 +299,7 @@ class _FixedPackSheetState extends State<FixedPackSheet> {
                   decimal: true,
                 ),
                 decoration: const InputDecoration(
-                  labelText: 'Selling price (₹)',
+                  labelText: 'Selling price',
                   prefixText: '₹ ',
                   border: OutlineInputBorder(),
                 ),

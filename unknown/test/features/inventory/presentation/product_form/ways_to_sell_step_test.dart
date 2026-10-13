@@ -35,7 +35,7 @@ void main() {
 
         // Selling price per item
         expect(find.byKey(productSellingPriceKey), findsOneWidget);
-        expect(find.text('Selling price per item (₹)'), findsOneWidget);
+        expect(find.text('Selling price per item'), findsOneWidget);
 
         // Mode choice cards should NOT be shown
         expect(find.text('Loose quantity'), findsNothing);
@@ -94,10 +94,8 @@ void main() {
         expect(find.text('Custom'), findsOneWidget);
 
         // Cost basis names 1 kg
-        expect(
-          find.textContaining('Estimated purchase cost for 1 kg'),
-          findsOneWidget,
-        );
+        expect(find.text('Estimated purchase cost (optional)'), findsOneWidget);
+        expect(find.text('Cost for 1 kg'), findsOneWidget);
 
         // Tap 500 g preset
         await tester.tap(find.text('500 g'));

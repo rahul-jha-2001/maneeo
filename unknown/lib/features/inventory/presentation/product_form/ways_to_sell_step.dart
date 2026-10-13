@@ -97,7 +97,7 @@ class _WaysToSellStepState extends State<WaysToSellStep> {
   String? _amountValidator(String? value) {
     if (value == null ||
         !RegExp(r'^\d+(?:\.\d{1,2})?$').hasMatch(value.trim())) {
-      return 'Enter a non-negative amount';
+      return 'Enter an amount like 40 or 40.50';
     }
     return null;
   }
@@ -359,7 +359,7 @@ class _WaysToSellStepState extends State<WaysToSellStep> {
                   decimal: true,
                 ),
                 decoration: const InputDecoration(
-                  labelText: 'Selling price per item (₹)',
+                  labelText: 'Selling price per item',
                   prefixText: '₹ ',
                   border: OutlineInputBorder(),
                 ),
@@ -561,7 +561,7 @@ class _WaysToSellStepState extends State<WaysToSellStep> {
                   decimal: true,
                 ),
                 decoration: InputDecoration(
-                  labelText: 'Selling price for $basisDisplay (₹)',
+                  labelText: 'Selling price for $basisDisplay',
                   prefixText: '₹ ',
                   border: const OutlineInputBorder(),
                 ),
@@ -580,7 +580,8 @@ class _WaysToSellStepState extends State<WaysToSellStep> {
                 key: const ValueKey('default-pack-name'),
                 controller: _defaultPackNameController,
                 decoration: const InputDecoration(
-                  labelText: 'Pack name (e.g. 500 g pouch, 1 kg bag)',
+                  labelText: 'Pack name',
+                  hintText: 'e.g. 500 g pouch, 1 kg bag',
                   border: OutlineInputBorder(),
                 ),
                 validator: (val) {
@@ -644,7 +645,7 @@ class _WaysToSellStepState extends State<WaysToSellStep> {
                   decimal: true,
                 ),
                 decoration: const InputDecoration(
-                  labelText: 'Selling price per pack (₹)',
+                  labelText: 'Selling price per pack',
                   prefixText: '₹ ',
                   border: OutlineInputBorder(),
                 ),
@@ -738,8 +739,8 @@ class _WaysToSellStepState extends State<WaysToSellStep> {
                 decimal: true,
               ),
               decoration: InputDecoration(
-                labelText:
-                    'Estimated purchase cost for $costBasisLabel (optional) (₹)',
+                labelText: 'Estimated purchase cost (optional)',
+                helperText: 'Cost for $costBasisLabel',
                 prefixText: '₹ ',
                 border: const OutlineInputBorder(),
               ),
@@ -893,7 +894,7 @@ class _WaysToSellStepState extends State<WaysToSellStep> {
                         ),
                       )
                     : const Text(
-                        'Save Product',
+                        'Save product',
                         style: TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.bold,

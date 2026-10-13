@@ -77,7 +77,7 @@ void main() {
       await tester.tap(find.byKey(packSheetSaveKey));
       await tester.pumpAndSettle();
 
-      expect(find.text('Enter a non-negative amount'), findsOneWidget);
+      expect(find.text('Enter an amount like 40 or 40.50'), findsOneWidget);
     });
 
     testWidgets('item pack requires at least 2 items', (tester) async {

@@ -116,7 +116,8 @@ class _ProductIdentityStepState extends ConsumerState<ProductIdentityStep> {
         builder: (ctx) => AlertDialog(
           title: const Text('Change how stock is counted?'),
           content: const Text(
-            'This will clear incompatible selling options and packs.',
+            'The pack sizes and other ways to sell you added for this '
+            'product will be removed.',
           ),
           actions: [
             TextButton(
@@ -338,7 +339,7 @@ class _ProductIdentityStepState extends ConsumerState<ProductIdentityStep> {
             label: Text(
               _currentState.selectedImagePath == null
                   ? 'Add product photo'
-                  : 'Photo selected',
+                  : 'Change product photo',
             ),
           ),
           const SizedBox(height: 24),

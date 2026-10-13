@@ -507,7 +507,7 @@ void main() {
     await tester.tapSaveProduct();
     await tester.pumpAndSettle();
 
-    expect(find.text('Enter a non-negative amount'), findsOneWidget);
+    expect(find.text('Enter an amount like 40 or 40.50'), findsOneWidget);
     expect(repository.createdDrafts, isEmpty);
   });
 
