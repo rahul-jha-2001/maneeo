@@ -329,7 +329,19 @@ async def test_deactivated_pack_does_not_resolve_as_pack() -> None:
                         "base_units_per_input_unit": 1,
                         "price_paise": 200,
                         "priced_base_quantity": 1,
-                    }
+                        "is_active": True,
+                    },
+                    {
+                        "id": next(o for o in prod["selling_options"] if o["label"] == "Pack 5")[
+                            "id"
+                        ],
+                        "label": "Pack 5",
+                        "kind": "fixed",
+                        "base_units_per_input_unit": 5,
+                        "price_paise": 900,
+                        "priced_base_quantity": 5,
+                        "is_active": False,
+                    },
                 ]
             },
         )
@@ -403,7 +415,19 @@ async def test_deactivated_pack_does_not_fall_back_to_different_generic_code() -
                         "base_units_per_input_unit": 1,
                         "price_paise": 200,
                         "priced_base_quantity": 1,
-                    }
+                        "is_active": True,
+                    },
+                    {
+                        "id": next(o for o in prod["selling_options"] if o["label"] == "Pack 5")[
+                            "id"
+                        ],
+                        "label": "Pack 5",
+                        "kind": "fixed",
+                        "base_units_per_input_unit": 5,
+                        "price_paise": 900,
+                        "priced_base_quantity": 5,
+                        "is_active": False,
+                    },
                 ]
             },
         )

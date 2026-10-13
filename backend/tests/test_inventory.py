@@ -672,7 +672,9 @@ async def test_receipt_rejects_inactive_pack_option() -> None:
                         "base_units_per_input_unit": 1,
                         "price_paise": 20,
                         "priced_base_quantity": 1,
-                    }
+                        "is_active": True,
+                    },
+                    {**opt_pack, "is_active": False},
                 ]
             },
         )

@@ -59,6 +59,9 @@ class SellingOptionInput(BaseModel):
     sort_order: int = Field(default=0, ge=0)
     kind: SellingOptionKind | None = None
     barcode: str | None = Field(default=None, max_length=64)
+    # Required on update for every existing option; ignored (always active) for
+    # a new one, where only an explicit false is refused.
+    is_active: bool | None = None
 
     @field_validator("label")
     @classmethod
@@ -107,6 +110,8 @@ class ProductCreateRequest(BaseModel):
     @model_validator(mode="after")
     def validate_selling_option_ids(self) -> "ProductCreateRequest":
         _validate_unique_option_ids(self.selling_options)
+        if any(option.is_active is False for option in self.selling_options):
+            raise ValueError("a new selling option must be active")
         return self
 
 
@@ -156,7 +161,6 @@ class ProductResponse(BaseModel):
     is_active: bool = True
     deactivated_at: datetime | None = None
     selling_options: list[SellingOptionResponse]
-    retired_selling_options: list[SellingOptionResponse] = Field(default_factory=list)
     created_at: datetime
     updated_at: datetime
 

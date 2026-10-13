@@ -616,10 +616,11 @@ async def test_checkout_allows_line_on_option_deactivated_after_add() -> None:
                 "If-Match": f'"{prod["version"]}"',
                 "Idempotency-Key": str(uuid.uuid4()),
             },
-            json={"selling_options": [opt1]},
+            json={"selling_options": [opt1, {**opt2, "is_active": False}]},
         )
         assert patch_res.status_code == 200
-        assert len(patch_res.json()["retired_selling_options"]) == 1
+        turned_off = next(o for o in patch_res.json()["selling_options"] if o["id"] == opt2["id"])
+        assert turned_off["is_active"] is False
 
         # 3. Checkout allows the already-added line even though option was deactivated
         checkout_res = await client.post(

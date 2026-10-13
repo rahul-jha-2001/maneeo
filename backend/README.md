@@ -119,7 +119,18 @@ Implementation plan: [docs/billing/plans/2026-10-10-billing-backend-implementati
   - Reversible lifecycle. Stock, ledger, bill history, selling options and barcode ownership are kept.
   - Requires `If-Match` and `Idempotency-Key`. Each real change increments `version`; repeating the
     request for the state the product is already in changes nothing.
-  - An inactive product (`is_active: false`, `deactivated_at` set) cannot be added to a bill or
+- `PATCH /api/v1/products/{id}` selling options are an explicit, complete list:
+  - Every existing option must be sent, each with `is_active`. A missing option is
+    `422 selling_options_incomplete`; a missing `is_active` is `422 selling_option_state_required`.
+  - Options are never removed by omission. Turn one off with `is_active: false`; it stays in
+    `selling_options` (the single list of all options) with the same id and barcode ownership, and
+    can be edited while inactive or turned back on with `is_active: true`.
+  - A new option (no id) is always active; `is_active: false` on it is `422`.
+  - The product must keep at least one active option (`422 invalid_selling_option`). The whole list
+    is applied in one transaction and bumps the product version once.
+  - Turning an option off never releases its barcode: another product claiming the code gets
+    `409 duplicate_barcode`.
+- An inactive product (`is_active: false`, `deactivated_at` set) cannot be added to a bill or
     used as a line-option replacement target, and cannot receive stock: `409 product_inactive`.
     Stock corrections and lines already on a draft bill are unaffected.
 - `DELETE /api/v1/products/{id}`

@@ -14,6 +14,7 @@ from src.catalog.schemas import (
     ProductListResponse,
     ProductResponse,
     ProductUpdateRequest,
+    SellingOptionInput,
     SellingOptionKind,
     SellingOptionResponse,
     derive_option_kind,
@@ -23,7 +24,6 @@ from src.inventory.models import InventoryLedgerEntry
 from src.shared.errors import (
     BaseUnitLockedException,
     NotFoundException,
-    SellingOptionInactiveException,
     ValidationException,
     VersionConflictException,
 )
@@ -34,8 +34,6 @@ from src.stores.dependencies import TenantContext
 
 
 def _to_product_response(product: Product) -> ProductResponse:
-    active_options = [opt for opt in product.selling_options if opt.is_active]
-    retired_options = [opt for opt in product.selling_options if not opt.is_active]
     barcode_assignments = getattr(product, "barcode_assignments", None)
     if barcode_assignments is not None:
         active_generic = next(
@@ -80,22 +78,7 @@ def _to_product_response(product: Product) -> ProductResponse:
                 is_active=opt.is_active,
                 barcode=active_option_codes.get(opt.id),
             )
-            for opt in active_options
-        ],
-        retired_selling_options=[
-            SellingOptionResponse(
-                id=opt.id,
-                label=opt.label,
-                base_units_per_input_unit=opt.base_units_per_input_unit,
-                price_paise=opt.price_paise,
-                priced_base_quantity=opt.priced_base_quantity,
-                sort_order=opt.sort_order,
-                version=opt.version,
-                kind=cast(SellingOptionKind, opt.kind),
-                is_active=opt.is_active,
-                barcode=None,
-            )
-            for opt in retired_options
+            for opt in sorted(product.selling_options, key=lambda o: (o.sort_order, str(o.id)))
         ],
         created_at=product.created_at,
         updated_at=product.updated_at,
@@ -423,167 +406,9 @@ class CatalogService:
             )
 
         if request.selling_options is not None:
-            # 1. Existing options by ID
-            existing_by_id = {opt.id: opt for opt in product.selling_options}
-
-            # 2. Resolve submitted option kinds in deterministic order
-            target_base_unit = request.base_unit if request.base_unit else product.base_unit
-            indexed_options = list(enumerate(request.selling_options))
-            sorted_options = sorted(
-                indexed_options,
-                key=lambda x: (x[1].sort_order if x[1].sort_order is not None else x[0], x[0]),
+            await CatalogService._apply_option_update(
+                db, tenant, product, request.selling_options, request.base_unit
             )
-            resolved_kinds = {}
-            for rank, (orig_idx, opt) in enumerate(sorted_options):
-                resolved_kinds[orig_idx] = opt.kind or derive_option_kind(
-                    target_base_unit, rank == 0
-                )
-
-            class _OptKindProxy:
-                def __init__(self, opt: Any, kind: str) -> None:
-                    self.kind = kind
-                    self.base_units_per_input_unit = opt.base_units_per_input_unit
-                    self.priced_base_quantity = opt.priced_base_quantity
-                    self.barcode = opt.barcode
-
-            validate_option_rules(
-                target_base_unit,
-                [
-                    _OptKindProxy(opt, resolved_kinds[idx])
-                    for idx, opt in enumerate(request.selling_options)
-                ],
-            )
-
-            # 3 & 4. Update existing active in place, or insert new
-            submitted_existing_ids = set()
-            for idx, opt_input in enumerate(request.selling_options):
-                if opt_input.id is not None:
-                    if opt_input.id in existing_by_id:
-                        opt_row = existing_by_id[opt_input.id]
-                        if not opt_row.is_active:
-                            raise SellingOptionInactiveException(
-                                "Cannot modify an inactive selling option"
-                            )
-                        opt_row.label = opt_input.label.strip()
-                        opt_row.base_units_per_input_unit = opt_input.base_units_per_input_unit
-                        opt_row.price_paise = opt_input.price_paise
-                        opt_row.priced_base_quantity = opt_input.priced_base_quantity
-                        opt_row.sort_order = (
-                            opt_input.sort_order if opt_input.sort_order is not None else idx
-                        )
-                        opt_row.kind = resolved_kinds[idx]
-                        opt_row.version += 1
-                        submitted_existing_ids.add(opt_input.id)
-                        if "barcode" in opt_input.model_fields_set:
-                            await BarcodeAssignmentService.set_option_code(
-                                db=db,
-                                tenant=tenant,
-                                product=product,
-                                option=opt_row,
-                                code=opt_input.barcode,
-                            )
-                    else:
-                        other_opt = await db.scalar(
-                            select(SellingOption).where(
-                                SellingOption.id == opt_input.id,
-                                SellingOption.store_id == tenant.store_id,
-                            )
-                        )
-                        if other_opt is not None:
-                            if not other_opt.is_active:
-                                raise SellingOptionInactiveException(
-                                    "Cannot modify an inactive selling option"
-                                )
-                            if other_opt.product_id != product.id:
-                                raise ValidationException(
-                                    "Selling option belongs to another product"
-                                )
-                        new_opt = SellingOption(
-                            id=opt_input.id,
-                            store_id=tenant.store_id,
-                            product_id=product.id,
-                            label=opt_input.label.strip(),
-                            base_units_per_input_unit=opt_input.base_units_per_input_unit,
-                            price_paise=opt_input.price_paise,
-                            priced_base_quantity=opt_input.priced_base_quantity,
-                            sort_order=(
-                                opt_input.sort_order if opt_input.sort_order is not None else idx
-                            ),
-                            kind=resolved_kinds[idx],
-                            is_active=True,
-                        )
-                        product.selling_options.append(new_opt)
-                        if opt_input.barcode:
-                            await BarcodeAssignmentService.set_option_code(
-                                db=db,
-                                tenant=tenant,
-                                product=product,
-                                option=new_opt,
-                                code=opt_input.barcode,
-                            )
-                else:
-                    new_opt = SellingOption(
-                        id=uuid.uuid4(),
-                        store_id=tenant.store_id,
-                        product_id=product.id,
-                        label=opt_input.label.strip(),
-                        base_units_per_input_unit=opt_input.base_units_per_input_unit,
-                        price_paise=opt_input.price_paise,
-                        priced_base_quantity=opt_input.priced_base_quantity,
-                        sort_order=(
-                            opt_input.sort_order if opt_input.sort_order is not None else idx
-                        ),
-                        kind=resolved_kinds[idx],
-                        is_active=True,
-                    )
-                    product.selling_options.append(new_opt)
-                    if opt_input.barcode:
-                        await BarcodeAssignmentService.set_option_code(
-                            db=db,
-                            tenant=tenant,
-                            product=product,
-                            option=new_opt,
-                            code=opt_input.barcode,
-                        )
-
-            # 5. Deactivate omitted active options referenced by bills, delete unbilled ones
-            previously_active_omitted = [
-                opt
-                for opt in list(product.selling_options)
-                if opt.id in existing_by_id
-                and opt.id not in submitted_existing_ids
-                and existing_by_id[opt.id].is_active
-            ]
-            if previously_active_omitted:
-                omitted_ids = [opt.id for opt in previously_active_omitted]
-                billed_ids = set(
-                    (
-                        await db.scalars(
-                            select(BillLine.selling_option_id).where(
-                                BillLine.store_id == tenant.store_id,
-                                BillLine.selling_option_id.in_(omitted_ids),
-                            )
-                        )
-                    ).all()
-                )
-                for omitted_opt in previously_active_omitted:
-                    await BarcodeAssignmentService.deactivate_for_option(
-                        db=db,
-                        tenant=tenant,
-                        option_id=omitted_opt.id,
-                    )
-                    if omitted_opt.id in billed_ids:
-                        omitted_opt.is_active = False
-                    else:
-                        product.selling_options.remove(omitted_opt)
-
-            # 6. Validate that at least one active option remains
-            active_count = sum(1 for opt in product.selling_options if opt.is_active)
-            if active_count == 0:
-                raise ValidationException(
-                    code="invalid_selling_option",
-                    message="Product must have at least one active selling option",
-                )
 
         product.version += 1
         await db.flush()
@@ -604,6 +429,119 @@ class CatalogService:
         )
         await db.commit()
         return resp
+
+    @staticmethod
+    async def _apply_option_update(
+        db: AsyncSession,
+        tenant: TenantContext,
+        product: Product,
+        submitted: list[SellingOptionInput],
+        requested_base_unit: str | None,
+    ) -> None:
+        """Apply the complete, explicit option list for a product.
+
+        Every existing option must be present and say whether it is active.
+        Options are never removed here; they are only switched off. Ownership of
+        barcodes is untouched by activation changes.
+        """
+        existing_by_id = {opt.id: opt for opt in product.selling_options}
+        submitted_ids = {opt.id for opt in submitted if opt.id is not None}
+
+        if set(existing_by_id) - submitted_ids:
+            raise ValidationException(
+                code="selling_options_incomplete",
+                message="Submit every existing selling option; turn one off instead of omitting it",
+            )
+        for opt_input in submitted:
+            if opt_input.id in existing_by_id:
+                if opt_input.is_active is None:
+                    raise ValidationException(
+                        code="selling_option_state_required",
+                        message="Each existing selling option must say whether it is active",
+                    )
+            elif opt_input.is_active is False:
+                raise ValidationException(
+                    code="invalid_selling_option",
+                    message="A new selling option must be active",
+                )
+
+        target_base_unit = requested_base_unit if requested_base_unit else product.base_unit
+        sorted_options = sorted(
+            enumerate(submitted),
+            key=lambda x: (x[1].sort_order if x[1].sort_order is not None else x[0], x[0]),
+        )
+        resolved_kinds: dict[int, str] = {}
+        for rank, (orig_idx, opt) in enumerate(sorted_options):
+            existing = existing_by_id.get(opt.id) if opt.id is not None else None
+            resolved_kinds[orig_idx] = (
+                opt.kind
+                or (existing.kind if existing is not None else None)
+                or derive_option_kind(target_base_unit, rank == 0)
+            )
+
+        class _OptKindProxy:
+            def __init__(self, opt: Any, kind: str) -> None:
+                self.kind = kind
+                self.base_units_per_input_unit = opt.base_units_per_input_unit
+                self.priced_base_quantity = opt.priced_base_quantity
+                self.barcode = opt.barcode
+
+        validate_option_rules(
+            target_base_unit,
+            [_OptKindProxy(opt, resolved_kinds[idx]) for idx, opt in enumerate(submitted)],
+        )
+
+        for idx, opt_input in enumerate(submitted):
+            sort_order = opt_input.sort_order if opt_input.sort_order is not None else idx
+            row = existing_by_id.get(opt_input.id) if opt_input.id is not None else None
+            if row is not None:
+                row.label = opt_input.label.strip()
+                row.base_units_per_input_unit = opt_input.base_units_per_input_unit
+                row.price_paise = opt_input.price_paise
+                row.priced_base_quantity = opt_input.priced_base_quantity
+                row.sort_order = sort_order
+                row.kind = resolved_kinds[idx]
+                assert opt_input.is_active is not None
+                row.is_active = opt_input.is_active
+                row.version += 1
+                if "barcode" in opt_input.model_fields_set:
+                    await BarcodeAssignmentService.set_option_code(
+                        db=db, tenant=tenant, product=product, option=row, code=opt_input.barcode
+                    )
+                continue
+
+            if opt_input.id is not None:
+                other_opt = await db.scalar(
+                    select(SellingOption).where(
+                        SellingOption.id == opt_input.id,
+                        SellingOption.store_id == tenant.store_id,
+                    )
+                )
+                if other_opt is not None and other_opt.product_id != product.id:
+                    raise ValidationException("Selling option belongs to another product")
+            new_opt = SellingOption(
+                id=opt_input.id or uuid.uuid4(),
+                store_id=tenant.store_id,
+                product_id=product.id,
+                label=opt_input.label.strip(),
+                base_units_per_input_unit=opt_input.base_units_per_input_unit,
+                price_paise=opt_input.price_paise,
+                priced_base_quantity=opt_input.priced_base_quantity,
+                sort_order=sort_order,
+                kind=resolved_kinds[idx],
+                is_active=True,
+            )
+            product.selling_options.append(new_opt)
+            if opt_input.barcode:
+                await BarcodeAssignmentService.set_option_code(
+                    db=db, tenant=tenant, product=product, option=new_opt, code=opt_input.barcode
+                )
+
+        if not any(opt.is_active for opt in product.selling_options):
+            raise ValidationException(
+                code="invalid_selling_option",
+                message="Product must have at least one active selling option",
+            )
 
     @staticmethod
     async def _set_lifecycle(

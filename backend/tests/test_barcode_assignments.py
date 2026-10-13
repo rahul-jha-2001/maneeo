@@ -616,7 +616,7 @@ async def test_barcode_on_measured_option_rejected() -> None:
 
 
 @pytest.mark.asyncio
-async def test_deactivating_option_deactivates_its_barcode() -> None:
+async def test_deactivating_option_keeps_its_barcode_ownership() -> None:
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
         _, store_id_str, headers = await bootstrap_test_store(
             client=client,
@@ -684,7 +684,7 @@ async def test_deactivating_option_deactivates_its_barcode() -> None:
         )
         assert add_line_res.status_code == 200
 
-        # Update product omitting Pack 10 -> moves to retired
+        # Turning Pack 10 off keeps it in the list and keeps its barcode owner.
         patch_res = await client.patch(
             f"/api/v1/products/{prod_id}",
             headers={
@@ -695,22 +695,24 @@ async def test_deactivating_option_deactivates_its_barcode() -> None:
             json={
                 "selling_options": [
                     {
-                        "id": single_opt["id"],
-                        "label": single_opt["label"],
-                        "base_units_per_input_unit": single_opt["base_units_per_input_unit"],
-                        "price_paise": single_opt["price_paise"],
-                        "priced_base_quantity": single_opt["priced_base_quantity"],
-                        "kind": single_opt["kind"],
+                        "id": o["id"],
+                        "label": o["label"],
+                        "base_units_per_input_unit": o["base_units_per_input_unit"],
+                        "price_paise": o["price_paise"],
+                        "priced_base_quantity": o["priced_base_quantity"],
+                        "kind": o["kind"],
+                        "is_active": o["id"] != str(pack_opt_id),
                     }
                 ]
             },
         )
         assert patch_res.status_code == 200
+                    for o in (single_opt, pack_opt)
         patched = patch_res.json()
-        assert len(patched["retired_selling_options"]) == 1
-        assert patched["retired_selling_options"][0]["barcode"] is None
+        patched_pack = next(o for o in patched["selling_options"] if o["id"] == str(pack_opt_id))
+        assert patched_pack["is_active"] is False
+        assert patched_pack["barcode"] == pack_code
 
-        # Check DB assignment for pack_opt is deactivated
         async with async_session_factory() as db:
             assignments = (
                 await db.scalars(
@@ -721,10 +723,10 @@ async def test_deactivating_option_deactivates_its_barcode() -> None:
                 )
             ).all()
         assert len(assignments) == 1
-        assert assignments[0].is_active is False
-        assert assignments[0].deactivated_at is not None
+        assert assignments[0].is_active is True
+        assert assignments[0].deactivated_at is None
 
-        # Frees barcode to be reused by another product
+        # The code stays reserved even though the pack is not currently sold.
         r_reuse = await client.post(
             "/api/v1/products",
             headers={**headers, "Idempotency-Key": str(uuid.uuid4())},
@@ -745,7 +747,8 @@ async def test_deactivating_option_deactivates_its_barcode() -> None:
                 ],
             },
         )
-        assert r_reuse.status_code == 201
+        assert r_reuse.status_code == 409
+        assert r_reuse.json()["error"]["code"] == "duplicate_barcode"
 
 
 @pytest.mark.asyncio
@@ -883,6 +886,7 @@ async def test_only_one_active_code_per_fixed_option() -> None:
                     }
                 ]
             },
+                        "is_active": True,
         )
         assert r2.status_code == 200
         patched = r2.json()

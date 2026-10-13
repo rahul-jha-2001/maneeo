@@ -516,7 +516,7 @@ async def test_add_line_rejects_inactive_option() -> None:
             json={"selling_option_id": opt2_id, "base_quantity": 500},
         )
 
-        # Deactivate opt2 by omitting it from product PATCH
+        # Turn opt2 off explicitly; it stays in the list
         patch_res = await client.patch(
             f"/api/v1/products/{prod_id}",
             headers={**headers, "If-Match": '"1"', "Idempotency-Key": str(uuid.uuid4())},
@@ -529,15 +529,25 @@ async def test_add_line_rejects_inactive_option() -> None:
                         "price_paise": 3000,
                         "priced_base_quantity": 100,
                         "sort_order": 0,
-                    }
+                        "is_active": True,
+                    },
+                    {
+                        "id": opt2_id,
+                        "label": "Loose 500g",
+                        "base_units_per_input_unit": 500,
+                        "price_paise": 14000,
+                        "priced_base_quantity": 500,
+                        "sort_order": 1,
+                        "is_active": False,
+                    },
                 ]
             },
         )
         assert patch_res.status_code == 200
         patch_data = patch_res.json()
-        assert len(patch_data["selling_options"]) == 1
-        assert len(patch_data["retired_selling_options"]) == 1
-        assert patch_data["retired_selling_options"][0]["id"] == opt2_id
+        assert len(patch_data["selling_options"]) == 2
+        turned_off = next(o for o in patch_data["selling_options"] if o["id"] == opt2_id)
+        assert turned_off["is_active"] is False
 
         # New draft bill attempting to add opt2
         b2_res = await client.post(
@@ -817,12 +827,6 @@ async def test_patch_line_rejects_retired_target_option() -> None:
         loose, sack = prod["selling_options"]
         bill = await _add_line(client, headers, bill_id, 1, loose["id"], 3000)
         line_id = bill["lines"][0]["id"]
-        # A referenced option is retired (not deleted) when omitted from the product PATCH.
-        other_bill = await client.post(
-            "/api/v1/bills", headers={**headers, "Idempotency-Key": str(uuid.uuid4())}
-        )
-        await _add_line(client, headers, other_bill.json()["id"], 1, sack["id"], 25000)
-
         retire = await client.patch(
             f"/api/v1/products/{prod['id']}",
             headers={**headers, "If-Match": '"1"', "Idempotency-Key": str(uuid.uuid4())},
@@ -836,7 +840,18 @@ async def test_patch_line_rejects_retired_target_option() -> None:
                         "priced_base_quantity": 1000,
                         "sort_order": 0,
                         "kind": "measured",
-                    }
+                        "is_active": True,
+                    },
+                    {
+                        "id": sack["id"],
+                        "label": "25 kg sack",
+                        "base_units_per_input_unit": 25000,
+                        "price_paise": 135000,
+                        "priced_base_quantity": 25000,
+                        "sort_order": 1,
+                        "kind": "fixed",
+                        "is_active": False,
+                    },
                 ]
             },
         )
