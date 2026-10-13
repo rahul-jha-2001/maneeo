@@ -849,9 +849,10 @@ void main() {
         await sessionController.bootstrap();
         await tester.pumpAndSettle();
 
-        // 5. Billing workspace is automatically unmounted and view falls back to Inventory
+        // 5. Billing workspace is automatically unmounted and view falls back to Home.
         expect(find.byType(BillingPage), findsNothing);
-        expect(find.byType(InventoryPage), findsOneWidget);
+        expect(find.byType(InventoryPage), findsNothing);
+        expect(find.text('Products and stock'), findsOneWidget);
         expect(find.text('Billing'), findsNothing);
       },
     );

@@ -12,6 +12,7 @@ import 'package:unknown/features/billing/presentation/billing_page.dart';
 import 'package:unknown/features/inventory/data/product_repository.dart';
 import 'package:unknown/features/inventory/domain/barcode_resolution.dart';
 import 'package:unknown/features/inventory/domain/product.dart';
+import 'package:unknown/features/inventory/presentation/inventory_page.dart';
 
 class _ReadyStaffSessionController extends SessionController {
   @override
@@ -125,7 +126,7 @@ void main() {
 
       expect(find.text('Inventory'), findsWidgets);
       expect(find.text('Billing'), findsOneWidget);
-      expect(find.byType(NavigationDestination), findsNWidgets(2));
+      expect(find.byType(NavigationDestination), findsNothing);
       expect(find.text('INVENTORY + CASHIER'), findsOneWidget);
       expect(find.byType(BillingPage), findsNothing);
 
@@ -135,13 +136,13 @@ void main() {
       expect(find.text('No active bills'), findsOneWidget);
       expect(find.byType(BillingPage), findsOneWidget);
 
-      await tester.tap(find.byKey(billingOverflowMenuKey));
+      await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
-
       await tester.tap(find.text('Inventory'));
       await tester.pumpAndSettle();
 
       expect(find.byType(BillingPage), findsNothing);
+      expect(find.byType(InventoryPage), findsOneWidget);
     },
   );
 
@@ -169,8 +170,8 @@ void main() {
     );
 
     expect(find.text('OWNER'), findsOneWidget);
-    expect(find.text('Users'), findsOneWidget);
-    expect(find.byType(NavigationDestination), findsNWidgets(3));
+    expect(find.text('Staff'), findsOneWidget);
+    expect(find.byType(NavigationDestination), findsNothing);
   });
 }
 

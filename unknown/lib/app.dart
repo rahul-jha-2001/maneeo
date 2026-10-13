@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:unknown/core/providers/repository_providers.dart';
 import 'package:unknown/features/auth/application/session_controller.dart';
-import 'package:unknown/features/auth/domain/auth_models.dart';
 import 'package:unknown/features/auth/presentation/pending_approval_page.dart';
 import 'package:unknown/features/auth/presentation/phone_sign_in_page.dart';
 import 'package:unknown/features/auth/presentation/profile_setup_page.dart';
@@ -10,6 +9,7 @@ import 'package:unknown/features/auth/presentation/store_action_page.dart';
 import 'package:unknown/features/auth/presentation/store_selection_page.dart';
 import 'package:unknown/features/auth/presentation/users_page.dart';
 import 'package:unknown/features/billing/presentation/billing_page.dart';
+import 'package:unknown/features/home/presentation/home_page.dart';
 import 'package:unknown/features/inventory/presentation/inventory_page.dart';
 
 class UnknownApp extends ConsumerWidget {
@@ -21,7 +21,11 @@ class UnknownApp extends ConsumerWidget {
       title: 'Retail Billing',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF1B6B52)),
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: const Color(0xFF1B6B52),
+          surface: const Color(0xFFF7F6F1),
+        ),
+        scaffoldBackgroundColor: const Color(0xFFF7F6F1),
         useMaterial3: true,
       ),
       home: const _AppRoot(),
@@ -88,247 +92,86 @@ class _AppRoot extends ConsumerWidget {
           ),
         ),
       ),
-      SessionReady(:final selectedStore, :final allStores) => _HomePage(
-        selectedStore: selectedStore,
-        hasMultipleStores: allStores.length > 1,
-      ),
+      SessionReady(:final user, :final selectedStore, :final allStores) =>
+        HomePage(
+          user: user,
+          selectedStore: selectedStore,
+          hasMultipleStores: allStores.length > 1,
+          onOpenBilling: () => _openWorkspace(
+            context,
+            workspace: const BillingPage(),
+            permission: 'billing.read',
+            storeId: selectedStore.storeId,
+          ),
+          onOpenInventory: () => _openWorkspace(
+            context,
+            workspace: const InventoryPage(),
+            permission: 'inventory.read',
+            storeId: selectedStore.storeId,
+          ),
+          onOpenStaff: () => _openWorkspace(
+            context,
+            workspace: const UsersPage(),
+            permission: 'store.users.manage',
+            storeId: selectedStore.storeId,
+          ),
+          onSwitchStore: () {
+            Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => StoreSelectionPage(stores: allStores),
+              ),
+            );
+          },
+          onSignOut: () =>
+              ref.read(sessionControllerProvider.notifier).signOut(),
+        ),
     };
   }
-}
 
-class _AppDestination {
-  const _AppDestination({
-    required this.title,
-    required this.icon,
-    required this.selectedIcon,
-    required this.page,
-  });
-
-  final String title;
-  final IconData icon;
-  final IconData selectedIcon;
-  final Widget page;
-}
-
-class _HomePage extends StatefulWidget {
-  const _HomePage({
-    required this.selectedStore,
-    required this.hasMultipleStores,
-  });
-
-  final StoreMembershipSummary selectedStore;
-  final bool hasMultipleStores;
-
-  @override
-  State<_HomePage> createState() => _HomePageState();
-}
-
-class _HomePageState extends State<_HomePage> {
-  var _selectedIndex = 0;
-
-  List<_AppDestination> _getDestinations() {
-    final store = widget.selectedStore;
-    final destinations = <_AppDestination>[];
-
-    if (store.can('inventory.read')) {
-      destinations.add(
-        const _AppDestination(
-          title: 'Inventory',
-          icon: Icons.inventory_2_outlined,
-          selectedIcon: Icons.inventory_2,
-          page: InventoryPage(),
+  void _openWorkspace(
+    BuildContext context, {
+    required Widget workspace,
+    required String permission,
+    required String storeId,
+  }) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => _WorkspacePermissionGuard(
+          permission: permission,
+          storeId: storeId,
+          child: workspace,
         ),
-      );
-    }
-
-    if (store.can('billing.read')) {
-      destinations.add(
-        _AppDestination(
-          title: 'Billing',
-          icon: Icons.receipt_long_outlined,
-          selectedIcon: Icons.receipt_long,
-          page: BillingPage(
-            onNavigateWorkspace: (target) {
-              final idx = destinations.indexWhere((d) => d.title == target);
-              if (idx != -1) {
-                setState(() {
-                  _selectedIndex = idx;
-                });
-              }
-            },
-          ),
-        ),
-      );
-    }
-
-    if (store.can('store.users.manage')) {
-      destinations.add(
-        const _AppDestination(
-          title: 'Users',
-          icon: Icons.people_outline,
-          selectedIcon: Icons.people,
-          page: UsersPage(),
-        ),
-      );
-    }
-
-    return destinations;
-  }
-
-  int? _previousNonBillingIndex;
-
-  @override
-  Widget build(BuildContext context) {
-    final destinations = _getDestinations();
-    final effectiveIndex = destinations.isEmpty
-        ? 0
-        : (_selectedIndex >= destinations.length ? 0 : _selectedIndex);
-
-    final isBillingActive =
-        destinations.isNotEmpty &&
-        destinations[effectiveIndex].title == 'Billing';
-
-    return Consumer(
-      builder: (context, ref, child) {
-        return PopScope(
-          canPop: !isBillingActive || _previousNonBillingIndex == null,
-          onPopInvokedWithResult: (didPop, result) {
-            if (didPop) return;
-            if (isBillingActive && _previousNonBillingIndex != null) {
-              setState(() {
-                _selectedIndex = _previousNonBillingIndex!;
-                _previousNonBillingIndex = null;
-              });
-            }
-          },
-          child: Scaffold(
-            appBar: isBillingActive
-                ? null
-                : AppBar(
-                    title: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            if (destinations.isNotEmpty)
-                              Text(destinations[effectiveIndex].title)
-                            else
-                              const Text('Store'),
-                            const SizedBox(width: 8),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                                vertical: 2,
-                              ),
-                              decoration: BoxDecoration(
-                                color: Theme.of(context)
-                                    .colorScheme
-                                    .primaryContainer,
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                              child: Text(
-                                widget.selectedStore.roleBadgeLabel,
-                                style: Theme.of(context).textTheme.labelSmall
-                                    ?.copyWith(
-                                      color: Theme.of(context)
-                                          .colorScheme
-                                          .onPrimaryContainer,
-                                      fontWeight: FontWeight.bold,
-                                      letterSpacing: 0.5,
-                                    ),
-                              ),
-                            ),
-                          ],
-                        ),
-                        Text(
-                          widget.selectedStore.storeName,
-                          style: Theme.of(context).textTheme.bodySmall
-                              ?.copyWith(
-                                color: Theme.of(context)
-                                    .colorScheme
-                                    .onSurfaceVariant,
-                              ),
-                        ),
-                      ],
-                    ),
-                    actions: [
-                      PopupMenuButton<String>(
-                        icon: const Icon(Icons.more_vert),
-                        onSelected: (value) {
-                          if (value == 'switch_store') {
-                            final session = ref.read(sessionControllerProvider);
-                            if (session is SessionReady) {
-                              Navigator.of(context).push(
-                                MaterialPageRoute(
-                                  builder: (_) => StoreSelectionPage(
-                                    stores: session.allStores,
-                                  ),
-                                ),
-                              );
-                            }
-                          } else if (value == 'sign_out') {
-                            ref
-                                .read(sessionControllerProvider.notifier)
-                                .signOut();
-                          }
-                        },
-                        itemBuilder: (context) => [
-                          if (widget.hasMultipleStores)
-                            const PopupMenuItem(
-                              value: 'switch_store',
-                              child: Row(
-                                children: [
-                                  Icon(Icons.swap_horiz, size: 20),
-                                  SizedBox(width: 8),
-                                  Text('Switch Store'),
-                                ],
-                              ),
-                            ),
-                          const PopupMenuItem(
-                            value: 'sign_out',
-                            child: Row(
-                              children: [
-                                Icon(Icons.logout, size: 20),
-                                SizedBox(width: 8),
-                                Text('Sign Out'),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-            body: destinations.isNotEmpty
-                ? destinations[effectiveIndex].page
-                : const Center(
-                    child: Text(
-                      'No features accessible with current permissions.',
-                    ),
-                  ),
-            bottomNavigationBar: (!isBillingActive && destinations.length >= 2)
-                ? NavigationBar(
-                    selectedIndex: effectiveIndex,
-                    onDestinationSelected: (index) {
-                      setState(() {
-                        if (!isBillingActive) {
-                          _previousNonBillingIndex = _selectedIndex;
-                        }
-                        _selectedIndex = index;
-                      });
-                    },
-                    destinations: destinations.map((d) {
-                      return NavigationDestination(
-                        icon: Icon(d.icon),
-                        selectedIcon: Icon(d.selectedIcon),
-                        label: d.title,
-                      );
-                    }).toList(),
-                  )
-                : null,
-          ),
-        );
-      },
+      ),
     );
+  }
+}
+
+class _WorkspacePermissionGuard extends ConsumerWidget {
+  const _WorkspacePermissionGuard({
+    required this.permission,
+    required this.storeId,
+    required this.child,
+  });
+
+  final String permission;
+  final String storeId;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    ref.listen<SessionState>(sessionControllerProvider, (previous, next) {
+      final remainsAllowed =
+          next is SessionReady &&
+          next.selectedStore.storeId == storeId &&
+          next.selectedStore.can(permission);
+      if (!remainsAllowed) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (context.mounted) {
+            Navigator.of(context).maybePop();
+          }
+        });
+      }
+    });
+    return child;
   }
 }

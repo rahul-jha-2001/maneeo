@@ -35,7 +35,7 @@ void main() {
   );
 
   testWidgets(
-    'Inventory-only staff sees only Inventory destination and INVENTORY badge',
+    'Inventory-only staff launches Inventory from Home and Back returns Home',
     (tester) async {
       final session = SessionReady(
         user: testUser,
@@ -66,16 +66,26 @@ void main() {
         ),
       );
 
+      expect(find.text('Test Store'), findsOneWidget);
       expect(find.text('INVENTORY'), findsOneWidget);
-      // Exactly 1 destination means no NavigationBar (requires >= 2)
+      expect(find.text('Products and stock'), findsOneWidget);
       expect(find.byType(NavigationBar), findsNothing);
-      expect(find.byType(InventoryPage), findsOneWidget);
+      expect(find.byType(InventoryPage), findsNothing);
       expect(find.byType(BillingPage), findsNothing);
+
+      await tester.tap(find.text('Inventory'));
+      await tester.pumpAndSettle();
+      expect(find.byType(InventoryPage), findsOneWidget);
+
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.text('Products and stock'), findsOneWidget);
+      expect(find.byType(InventoryPage), findsNothing);
     },
   );
 
   testWidgets(
-    'Cashier-only staff sees only Billing destination and CASHIER badge',
+    'Cashier-only staff launches Billing from Home and Back returns Home',
     (tester) async {
       final session = SessionReady(
         user: testUser,
@@ -109,10 +119,21 @@ void main() {
         ),
       );
 
+      expect(find.text('Test Store'), findsOneWidget);
       expect(find.text('CASHIER'), findsOneWidget);
+      expect(find.text('Scan items and create a bill'), findsOneWidget);
       expect(find.byType(NavigationBar), findsNothing);
-      expect(find.byType(BillingPage), findsOneWidget);
+      expect(find.byType(BillingPage), findsNothing);
       expect(find.byType(InventoryPage), findsNothing);
+
+      await tester.tap(find.text('Billing'));
+      await tester.pumpAndSettle();
+      expect(find.byType(BillingPage), findsOneWidget);
+
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.text('Scan items and create a bill'), findsOneWidget);
+      expect(find.byType(BillingPage), findsNothing);
     },
   );
 
