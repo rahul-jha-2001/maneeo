@@ -77,6 +77,17 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(InventoryPage), findsOneWidget);
 
+      final workspaceScaffold = find.ancestor(
+        of: find.byType(InventoryPage),
+        matching: find.byType(Scaffold),
+      );
+      expect(workspaceScaffold, findsOneWidget);
+      expect(
+        tester.widget<Scaffold>(workspaceScaffold).backgroundColor,
+        const Color(0xFFF7F6F1),
+      );
+      expect(find.widgetWithText(AppBar, 'Inventory'), findsOneWidget);
+
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
       expect(find.text('Products and stock'), findsOneWidget);
@@ -129,6 +140,13 @@ void main() {
       await tester.tap(find.text('Billing'));
       await tester.pumpAndSettle();
       expect(find.byType(BillingPage), findsOneWidget);
+      expect(
+        find.ancestor(
+          of: find.byType(BillingPage),
+          matching: find.byType(SafeArea),
+        ),
+        findsNothing,
+      );
 
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();

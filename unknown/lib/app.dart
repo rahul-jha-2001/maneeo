@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:unknown/core/presentation/workspace_page.dart';
 import 'package:unknown/core/providers/repository_providers.dart';
 import 'package:unknown/features/auth/application/session_controller.dart';
 import 'package:unknown/features/auth/presentation/pending_approval_page.dart';
@@ -99,18 +100,22 @@ class _AppRoot extends ConsumerWidget {
           hasMultipleStores: allStores.length > 1,
           onOpenBilling: () => _openWorkspace(
             context,
+            title: 'Billing',
             workspace: const BillingPage(),
             permission: 'billing.read',
             storeId: selectedStore.storeId,
+            immersive: true,
           ),
           onOpenInventory: () => _openWorkspace(
             context,
+            title: 'Inventory',
             workspace: const InventoryPage(),
             permission: 'inventory.read',
             storeId: selectedStore.storeId,
           ),
           onOpenStaff: () => _openWorkspace(
             context,
+            title: 'Staff',
             workspace: const UsersPage(),
             permission: 'store.users.manage',
             storeId: selectedStore.storeId,
@@ -130,16 +135,22 @@ class _AppRoot extends ConsumerWidget {
 
   void _openWorkspace(
     BuildContext context, {
+    required String title,
     required Widget workspace,
     required String permission,
     required String storeId,
+    bool immersive = false,
   }) {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => _WorkspacePermissionGuard(
           permission: permission,
           storeId: storeId,
-          child: workspace,
+          child: WorkspacePage(
+            title: title,
+            immersive: immersive,
+            child: workspace,
+          ),
         ),
       ),
     );
