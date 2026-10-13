@@ -339,6 +339,18 @@ class _InventoryPageState extends ConsumerState<InventoryPage> {
           await Navigator.of(context).push<Product>(
             MaterialPageRoute(
               builder: (_) => ProductFormPage(
+        case InactiveProductResolution():
+          ScaffoldMessenger.of(context)
+            ..hideCurrentSnackBar()
+            ..showSnackBar(
+              const SnackBar(content: Text('This product is inactive')),
+            );
+        case InactiveOptionResolution():
+          ScaffoldMessenger.of(context)
+            ..hideCurrentSnackBar()
+            ..showSnackBar(
+              const SnackBar(content: Text('This pack is not currently sold')),
+            );
                 initialBarcode: barcode,
                 suggestion: suggestion,
               ),

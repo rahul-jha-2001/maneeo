@@ -15,6 +15,8 @@ class Products extends Table {
   TextColumn get baseUnit => text()();
   IntColumn get stockBaseQuantity => integer().withDefault(const Constant(0))();
   IntColumn get lowStockThresholdBaseQuantity => integer().nullable()();
+  BoolColumn get isActive => boolean().withDefault(const Constant(true))();
+  DateTimeColumn get deactivatedAt => dateTime().nullable()();
   DateTimeColumn get createdAt => dateTime()();
   DateTimeColumn get updatedAt => dateTime()();
 
@@ -161,7 +163,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase(super.executor);
 
   @override
-  int get schemaVersion => 4;
+  int get schemaVersion => 5;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -212,6 +214,10 @@ class AppDatabase extends _$AppDatabase {
         );
         await migrator.addColumn(billLines, billLines.sellingOptionKind);
         await migrator.addColumn(billLines, billLines.productBaseUnit);
+      }
+      if (from < 5) {
+        await migrator.addColumn(products, products.isActive);
+        await migrator.addColumn(products, products.deactivatedAt);
       }
     },
     beforeOpen: (details) async {

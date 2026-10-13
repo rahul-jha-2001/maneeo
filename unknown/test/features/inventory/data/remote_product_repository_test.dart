@@ -97,7 +97,230 @@ class _FakeApiClient extends Fake implements ApiClient {
   }
 }
 
+Future<Product> _productFrom(Map<String, dynamic> json) async {
+  // Goes through the repository mapping so tests start from a real Product.
+  final repo = RemoteProductRepository(
+    apiClient: _FakeApiClient(getHandler: (path, _) async => json),
+  );
+  return (await repo.getById('p-1'))!;
+}
+
 void main() {
+  Map<String, dynamic> productJson({
+    bool isActive = true,
+    String? deactivatedAt,
+    int version = 2,
+    List<Map<String, dynamic>>? options,
+  }) => {
+    'id': 'p-1',
+    'name': 'Choco Pie',
+    'barcode': '890900000001',
+    'cost_price_paise': 1000,
+    'default_selling_price_paise': 1500,
+    'base_unit': 'piece',
+    'stock_base_quantity': 120,
+    'version': version,
+    'is_active': isActive,
+    'deactivated_at': deactivatedAt,
+    'selling_options':
+        options ??
+        [
+          {
+            'id': '00000000-0000-4000-8000-000000000001',
+            'label': 'Single pie',
+            'base_units_per_input_unit': 1,
+            'price_paise': 1500,
+            'priced_base_quantity': 1,
+            'sort_order': 0,
+            'kind': 'fixed',
+            'is_active': true,
+            'version': 1,
+          },
+          {
+            'id': '00000000-0000-4000-8000-000000000002',
+            'label': 'Box of 12',
+            'base_units_per_input_unit': 12,
+            'price_paise': 16000,
+            'priced_base_quantity': 12,
+            'sort_order': 1,
+            'kind': 'fixed',
+            'is_active': false,
+            'barcode': '890900000002',
+            'version': 3,
+          },
+        ],
+    'created_at': '2026-10-12T10:00:00.000Z',
+    'updated_at': '2026-10-12T12:00:00.000Z',
+  };
+
+  group('RemoteProductRepository - product and option lifecycle', () {
+    test(
+      'splits the single options list by is_active and maps lifecycle',
+      () async {
+        final client = _FakeApiClient(
+          getHandler: (path, _) async => productJson(
+            isActive: false,
+            deactivatedAt: '2026-10-13T08:00:00.000Z',
+          ),
+        );
+
+        final product = await RemoteProductRepository(apiClient: client)
+            .getById('p-1');
+
+        expect(product!.isActive, isFalse);
+        expect(product.deactivatedAt, DateTime.utc(2026, 10, 13, 8));
+        expect(product.sellingOptions.map((o) => o.id), [
+          '00000000-0000-4000-8000-000000000001',
+        ]);
+        expect(product.retiredSellingOptions.map((o) => o.id), [
+          '00000000-0000-4000-8000-000000000002',
+        ]);
+        expect(product.retiredSellingOptions.single.isActive, isFalse);
+        expect(product.retiredSellingOptions.single.barcode, '890900000002');
+      },
+    );
+
+    test('a product without lifecycle fields is active', () async {
+      final json = productJson()
+        ..remove('is_active')
+        ..remove('deactivated_at');
+      final client = _FakeApiClient(getHandler: (path, _) async => json);
+
+      final product = await RemoteProductRepository(apiClient: client)
+          .getById('p-1');
+
+      expect(product!.isActive, isTrue);
+    });
+
+    test('listProducts asks for inactive or all only when requested', () async {
+      final queries = <Map<String, String>?>[];
+      final client = _FakeApiClient(
+        getHandler: (path, params) async {
+          queries.add(params);
+          return {'items': <dynamic>[]};
+        },
+      );
+      final repo = RemoteProductRepository(apiClient: client);
+
+      await repo.listProducts();
+      await repo.listProducts(status: ProductListStatus.inactive);
+      await repo.listProducts(status: ProductListStatus.all);
+
+      expect(queries[0]!.containsKey('status'), isFalse);
+      expect(queries[1]!['status'], 'inactive');
+      expect(queries[2]!['status'], 'all');
+    });
+
+    test(
+      'deactivateProduct posts with version and key and maps the result',
+      () async {
+        String? seenPath;
+        int? seenIfMatch;
+        String? seenKey;
+        final client = _FakeApiClient(
+          postHandler: (path, body, key, ifMatch) async {
+            seenPath = path;
+            seenIfMatch = ifMatch;
+            seenKey = key;
+            return productJson(
+              isActive: false,
+              deactivatedAt: '2026-10-13T08:00:00.000Z',
+              version: 3,
+            );
+          },
+        );
+        final repo = RemoteProductRepository(apiClient: client);
+        final current = await _productFrom(productJson());
+
+        final result = await repo.deactivateProduct(
+          current,
+          idempotencyKey: 'key-1',
+        );
+
+        expect(seenPath, '/api/v1/products/p-1/deactivate');
+        expect(seenIfMatch, 2);
+        expect(seenKey, 'key-1');
+        expect(result.isActive, isFalse);
+        expect(result.version, 3);
+      },
+    );
+
+    test('restoreProduct posts to the restore route', () async {
+      String? seenPath;
+      final client = _FakeApiClient(
+        postHandler: (path, body, key, ifMatch) async {
+          seenPath = path;
+          return productJson(version: 4);
+        },
+      );
+      final repo = RemoteProductRepository(apiClient: client);
+
+      final result = await repo.restoreProduct(
+        await _productFrom(productJson(isActive: false, version: 3)),
+        idempotencyKey: 'key-2',
+      );
+
+      expect(seenPath, '/api/v1/products/p-1/restore');
+      expect(result.isActive, isTrue);
+    });
+
+    test(
+      'updateProduct sends every option with an explicit is_active',
+      () async {
+        Map<String, dynamic>? sent;
+        final client = _FakeApiClient(
+          patchHandler: (path, body, key, ifMatch) async {
+            sent = body as Map<String, dynamic>;
+            return productJson(version: 3);
+          },
+        );
+        final repo = RemoteProductRepository(apiClient: client);
+
+        await repo.updateProduct(await _productFrom(productJson()));
+
+        final options = (sent!['selling_options'] as List).cast<Map>();
+        expect(options, hasLength(2));
+        final byLabel = {for (final o in options) o['label']: o};
+        expect(byLabel['Single pie']!['is_active'], true);
+        expect(byLabel['Box of 12']!['is_active'], false);
+        expect(byLabel['Box of 12']!['barcode'], '890900000002');
+      },
+    );
+
+    test(
+      'inactive_product and inactive_option resolutions are typed',
+      () async {
+        final responses = <Map<String, dynamic>>[
+          {
+            'resolution': 'inactive_product',
+            'product': productJson(isActive: false),
+          },
+          {
+            'resolution': 'inactive_option',
+            'product': productJson(),
+            'selling_option_id': '00000000-0000-4000-8000-000000000002',
+          },
+        ];
+        final client = _FakeApiClient(
+          getHandler: (path, params) async => responses.removeAt(0),
+        );
+        final repo = RemoteProductRepository(apiClient: client);
+
+        final first = await repo.resolveBarcode('890900000001');
+        final second = await repo.resolveBarcode('890900000002');
+
+        expect(first, isA<InactiveProductResolution>());
+        expect((first as InactiveProductResolution).product.isActive, isFalse);
+        expect(second, isA<InactiveOptionResolution>());
+        expect(
+          (second as InactiveOptionResolution).sellingOptionId,
+          '00000000-0000-4000-8000-000000000002',
+        );
+        expect(second.product.id, 'p-1');
+      },
+    );
+  });
+
   group('RemoteProductRepository - JSON mapping', () {
     test('parses cost basis, option barcodes, active/retired options, and UTC timestamps', () async {
       final client = _FakeApiClient(
@@ -126,8 +349,6 @@ void main() {
               'barcode': null,
               'version': 1,
             },
-          ],
-          'retired_selling_options': [
             {
               'id': 'opt-retired',
               'label': 'Old 5 kg',
@@ -257,7 +478,7 @@ void main() {
     );
 
     test(
-      'throws FormatException on unexpected lifecycle in selling_options',
+      'throws FormatException when a selling option has no boolean is_active',
       () async {
         final client = _FakeApiClient(
           getHandler: (path, _) async => {
@@ -276,7 +497,7 @@ void main() {
                 'priced_base_quantity': 1,
                 'sort_order': 0,
                 'kind': 'fixed',
-                'is_active': false,
+                'is_active': 'no',
               },
             ],
             'created_at': '2026-10-12T10:00:00.000Z',
@@ -362,7 +583,7 @@ void main() {
     );
 
     test(
-      'update sends cost basis, active options only, and never retired options',
+      'update sends cost basis and every option, inactive ones explicitly off',
       () async {
         Map<String, dynamic>? recordedBody;
         final client = _FakeApiClient(
@@ -387,8 +608,6 @@ void main() {
                   'kind': 'measured',
                   'is_active': true,
                 },
-              ],
-              'retired_selling_options': [
                 {
                   'id': '33333333-3333-4333-8333-333333333333',
                   'label': 'Old Sack',
@@ -449,14 +668,17 @@ void main() {
         expect(recordedBody, isNotNull);
         expect(recordedBody!['cost_basis_base_quantity'], 1000);
         final sentOptions = recordedBody!['selling_options'] as List<dynamic>;
-        expect(sentOptions, hasLength(1));
-        final sentOptionIds = sentOptions
-            .map((o) => (o as Map<String, dynamic>)['id'])
-            .toList();
-        expect(sentOptionIds, contains('22222222-2222-4222-8222-222222222222'));
+        expect(sentOptions, hasLength(2));
+        final byId = {
+          for (final o in sentOptions.cast<Map<String, dynamic>>()) o['id']: o,
+        };
         expect(
-          sentOptionIds,
-          isNot(contains('33333333-3333-4333-8333-333333333333')),
+          byId['22222222-2222-4222-8222-222222222222']!['is_active'],
+          isTrue,
+        );
+        expect(
+          byId['33333333-3333-4333-8333-333333333333']!['is_active'],
+          isFalse,
         );
       },
     );

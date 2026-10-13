@@ -291,6 +291,13 @@ final class InvalidFixedQuantityException extends AppException {
   ]) : super(code: 'invalid_fixed_quantity', details: details);
 }
 
+final class ProductInactiveException extends AppException {
+  const ProductInactiveException([
+    super.message = 'This product is inactive.',
+    Map<String, dynamic>? details,
+  ]) : super(code: 'product_inactive', details: details);
+}
+
 final class SellingOptionInactiveException extends AppException {
   const SellingOptionInactiveException([
     super.message = 'Selling option is inactive.',

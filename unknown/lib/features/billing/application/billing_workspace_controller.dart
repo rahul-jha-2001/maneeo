@@ -273,6 +273,18 @@ class BillingWorkspaceController extends Notifier<BillingWorkspaceState> {
         );
         return ScanResolutionSuggestion(suggestion, session);
 
+      case InactiveProductResolution():
+        state = state.copyWith(scannerStatus: ScannerStatus.rejected);
+        return const ScanResolutionRejected(
+          'This product is not currently active. Restore it from Inventory before selling.',
+        );
+
+      case InactiveOptionResolution():
+        state = state.copyWith(scannerStatus: ScannerStatus.rejected);
+        return const ScanResolutionRejected(
+          'This pack is not currently sold. Turn it on in Inventory before selling.',
+        );
+
       case StoreAssignmentResolution(:final product, :final sellingOptionId):
         final decision = decideSale(product, scannedOptionId: sellingOptionId);
 

@@ -37,6 +37,88 @@ void main() {
     expect(loaded.sellingOptions[1].label, 'sack');
   });
 
+  group('lifecycle', () {
+    test('deactivating hides the product from the default list only', () async {
+      final kept = await repository.createProduct(
+        riceDraft(barcode: 'kept-1', openingStock: 1000),
+      );
+      final dropped = await repository.createProduct(
+        riceDraft(barcode: 'dropped-1', openingStock: 2000),
+      );
+
+      final off = await repository.deactivateProduct(
+        dropped,
+        idempotencyKey: 'k-off',
+      );
+
+      expect(off.isActive, isFalse);
+      expect(off.deactivatedAt, isNotNull);
+      expect(off.stockBaseQuantity, 2000);
+      expect(off.barcode, 'dropped-1');
+      expect(off.sellingOptions, hasLength(2));
+      final active = await repository.listProducts();
+      final inactive = await repository.listProducts(
+        status: ProductListStatus.inactive,
+      );
+      final all = await repository.listProducts(status: ProductListStatus.all);
+      expect(active.map((p) => p.id), [kept.id]);
+      expect(inactive.map((p) => p.id), [dropped.id]);
+      expect(all.map((p) => p.id).toSet(), {kept.id, dropped.id});
+      expect((await repository.getById(dropped.id))!.isActive, isFalse);
+    });
+
+    test('restoring returns the same product active', () async {
+      final created = await repository.createProduct(
+        riceDraft(barcode: 'r-1', openingStock: 500),
+      );
+      final off = await repository.deactivateProduct(
+        created,
+        idempotencyKey: 'k-off',
+      );
+
+      final on = await repository.restoreProduct(off, idempotencyKey: 'k-on');
+
+      expect(on.id, created.id);
+      expect(on.isActive, isTrue);
+      expect(on.deactivatedAt, isNull);
+      expect(on.stockBaseQuantity, 500);
+      expect((await repository.listProducts()).map((p) => p.id), [created.id]);
+    });
+
+    test('an inactive product keeps its barcode reserved', () async {
+      final created = await repository.createProduct(
+        riceDraft(barcode: 'reserved-1', openingStock: 0),
+      );
+      await repository.deactivateProduct(created, idempotencyKey: 'k-off');
+
+      await expectLater(
+        repository.createProduct(riceDraft(barcode: 'reserved-1')),
+        throwsA(isA<ValidationException>()),
+      );
+    });
+
+    test('an inactive product cannot receive stock', () async {
+      final created = await repository.createProduct(
+        riceDraft(barcode: 'ns-1', openingStock: 0),
+      );
+      final off = await repository.deactivateProduct(
+        created,
+        idempotencyKey: 'k-off',
+      );
+
+      await expectLater(
+        repository.adjustStock(
+          StockAdjustment(
+            productId: off.id,
+            deltaBaseQuantity: 1000,
+            type: StockTransactionType.addition,
+          ),
+        ),
+        throwsA(isA<ProductInactiveException>()),
+      );
+    });
+  });
+
   test('creates a searchable product without a barcode', () async {
     final created = await repository.createProduct(
       riceDraft(barcode: null, openingStock: 1000),

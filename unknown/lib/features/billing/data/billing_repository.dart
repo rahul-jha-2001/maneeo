@@ -173,6 +173,12 @@ final class DriftBillingRepository implements BillingRepository {
         input.billId,
         expectedVersion: billVersion,
       );
+      final productRow = await (_database.select(
+        _database.products,
+      )..where((table) => table.id.equals(input.product.id))).getSingleOrNull();
+      if (productRow != null && !productRow.isActive) {
+        throw const ProductInactiveException();
+      }
       final existingLine =
           await (_database.select(_database.billLines)..where(
                 (table) =>

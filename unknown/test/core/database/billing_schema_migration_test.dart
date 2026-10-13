@@ -234,12 +234,15 @@ void main() {
     final sqliteAfter = sqlite3.open(dbFile.path);
     final pragmaVersion =
         sqliteAfter.select('PRAGMA user_version').first.values.first as int;
-    expect(pragmaVersion, 4);
+    expect(pragmaVersion, 5);
 
     final productRow = sqliteAfter
         .select("SELECT * FROM products WHERE id = 'p-v3'")
         .first;
     expect(productRow['cost_basis_base_quantity'], isNull);
+    // v5: existing products become active and carry no deactivation time.
+    expect(productRow['is_active'], 1);
+    expect(productRow['deactivated_at'], isNull);
 
     final optionRow = sqliteAfter
         .select("SELECT * FROM selling_options WHERE id = 'opt-v3'")

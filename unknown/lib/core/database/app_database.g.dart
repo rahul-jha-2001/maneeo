@@ -127,6 +127,33 @@ class $ProductsTable extends Products
         type: DriftSqlType.int,
         requiredDuringInsert: false,
       );
+  static const VerificationMeta _isActiveMeta = const VerificationMeta(
+    'isActive',
+  );
+  @override
+  late final GeneratedColumn<bool> isActive = GeneratedColumn<bool>(
+    'is_active',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("is_active" IN (0, 1))',
+    ),
+    defaultValue: const Constant(true),
+  );
+  static const VerificationMeta _deactivatedAtMeta = const VerificationMeta(
+    'deactivatedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> deactivatedAt =
+      GeneratedColumn<DateTime>(
+        'deactivated_at',
+        aliasedName,
+        true,
+        type: DriftSqlType.dateTime,
+        requiredDuringInsert: false,
+      );
   static const VerificationMeta _createdAtMeta = const VerificationMeta(
     'createdAt',
   );
@@ -162,6 +189,8 @@ class $ProductsTable extends Products
     baseUnit,
     stockBaseQuantity,
     lowStockThresholdBaseQuantity,
+    isActive,
+    deactivatedAt,
     createdAt,
     updatedAt,
   ];
@@ -265,6 +294,21 @@ class $ProductsTable extends Products
         ),
       );
     }
+    if (data.containsKey('is_active')) {
+      context.handle(
+        _isActiveMeta,
+        isActive.isAcceptableOrUnknown(data['is_active']!, _isActiveMeta),
+      );
+    }
+    if (data.containsKey('deactivated_at')) {
+      context.handle(
+        _deactivatedAtMeta,
+        deactivatedAt.isAcceptableOrUnknown(
+          data['deactivated_at']!,
+          _deactivatedAtMeta,
+        ),
+      );
+    }
     if (data.containsKey('created_at')) {
       context.handle(
         _createdAtMeta,
@@ -334,6 +378,14 @@ class $ProductsTable extends Products
         DriftSqlType.int,
         data['${effectivePrefix}low_stock_threshold_base_quantity'],
       ),
+      isActive: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}is_active'],
+      )!,
+      deactivatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}deactivated_at'],
+      ),
       createdAt: attachedDatabase.typeMapping.read(
         DriftSqlType.dateTime,
         data['${effectivePrefix}created_at'],
@@ -363,6 +415,8 @@ class ProductRow extends DataClass implements Insertable<ProductRow> {
   final String baseUnit;
   final int stockBaseQuantity;
   final int? lowStockThresholdBaseQuantity;
+  final bool isActive;
+  final DateTime? deactivatedAt;
   final DateTime createdAt;
   final DateTime updatedAt;
   const ProductRow({
@@ -377,6 +431,8 @@ class ProductRow extends DataClass implements Insertable<ProductRow> {
     required this.baseUnit,
     required this.stockBaseQuantity,
     this.lowStockThresholdBaseQuantity,
+    required this.isActive,
+    this.deactivatedAt,
     required this.createdAt,
     required this.updatedAt,
   });
@@ -408,6 +464,10 @@ class ProductRow extends DataClass implements Insertable<ProductRow> {
         lowStockThresholdBaseQuantity,
       );
     }
+    map['is_active'] = Variable<bool>(isActive);
+    if (!nullToAbsent || deactivatedAt != null) {
+      map['deactivated_at'] = Variable<DateTime>(deactivatedAt);
+    }
     map['created_at'] = Variable<DateTime>(createdAt);
     map['updated_at'] = Variable<DateTime>(updatedAt);
     return map;
@@ -437,6 +497,10 @@ class ProductRow extends DataClass implements Insertable<ProductRow> {
           lowStockThresholdBaseQuantity == null && nullToAbsent
           ? const Value.absent()
           : Value(lowStockThresholdBaseQuantity),
+      isActive: Value(isActive),
+      deactivatedAt: deactivatedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(deactivatedAt),
       createdAt: Value(createdAt),
       updatedAt: Value(updatedAt),
     );
@@ -465,6 +529,8 @@ class ProductRow extends DataClass implements Insertable<ProductRow> {
       lowStockThresholdBaseQuantity: serializer.fromJson<int?>(
         json['lowStockThresholdBaseQuantity'],
       ),
+      isActive: serializer.fromJson<bool>(json['isActive']),
+      deactivatedAt: serializer.fromJson<DateTime?>(json['deactivatedAt']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
     );
@@ -488,6 +554,8 @@ class ProductRow extends DataClass implements Insertable<ProductRow> {
       'lowStockThresholdBaseQuantity': serializer.toJson<int?>(
         lowStockThresholdBaseQuantity,
       ),
+      'isActive': serializer.toJson<bool>(isActive),
+      'deactivatedAt': serializer.toJson<DateTime?>(deactivatedAt),
       'createdAt': serializer.toJson<DateTime>(createdAt),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
     };
@@ -505,6 +573,8 @@ class ProductRow extends DataClass implements Insertable<ProductRow> {
     String? baseUnit,
     int? stockBaseQuantity,
     Value<int?> lowStockThresholdBaseQuantity = const Value.absent(),
+    bool? isActive,
+    Value<DateTime?> deactivatedAt = const Value.absent(),
     DateTime? createdAt,
     DateTime? updatedAt,
   }) => ProductRow(
@@ -524,6 +594,10 @@ class ProductRow extends DataClass implements Insertable<ProductRow> {
     lowStockThresholdBaseQuantity: lowStockThresholdBaseQuantity.present
         ? lowStockThresholdBaseQuantity.value
         : this.lowStockThresholdBaseQuantity,
+    isActive: isActive ?? this.isActive,
+    deactivatedAt: deactivatedAt.present
+        ? deactivatedAt.value
+        : this.deactivatedAt,
     createdAt: createdAt ?? this.createdAt,
     updatedAt: updatedAt ?? this.updatedAt,
   );
@@ -550,6 +624,10 @@ class ProductRow extends DataClass implements Insertable<ProductRow> {
       lowStockThresholdBaseQuantity: data.lowStockThresholdBaseQuantity.present
           ? data.lowStockThresholdBaseQuantity.value
           : this.lowStockThresholdBaseQuantity,
+      isActive: data.isActive.present ? data.isActive.value : this.isActive,
+      deactivatedAt: data.deactivatedAt.present
+          ? data.deactivatedAt.value
+          : this.deactivatedAt,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
     );
@@ -571,6 +649,8 @@ class ProductRow extends DataClass implements Insertable<ProductRow> {
           ..write(
             'lowStockThresholdBaseQuantity: $lowStockThresholdBaseQuantity, ',
           )
+          ..write('isActive: $isActive, ')
+          ..write('deactivatedAt: $deactivatedAt, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt')
           ..write(')'))
@@ -590,6 +670,8 @@ class ProductRow extends DataClass implements Insertable<ProductRow> {
     baseUnit,
     stockBaseQuantity,
     lowStockThresholdBaseQuantity,
+    isActive,
+    deactivatedAt,
     createdAt,
     updatedAt,
   );
@@ -609,6 +691,8 @@ class ProductRow extends DataClass implements Insertable<ProductRow> {
           other.stockBaseQuantity == this.stockBaseQuantity &&
           other.lowStockThresholdBaseQuantity ==
               this.lowStockThresholdBaseQuantity &&
+          other.isActive == this.isActive &&
+          other.deactivatedAt == this.deactivatedAt &&
           other.createdAt == this.createdAt &&
           other.updatedAt == this.updatedAt);
 }
@@ -625,6 +709,8 @@ class ProductsCompanion extends UpdateCompanion<ProductRow> {
   final Value<String> baseUnit;
   final Value<int> stockBaseQuantity;
   final Value<int?> lowStockThresholdBaseQuantity;
+  final Value<bool> isActive;
+  final Value<DateTime?> deactivatedAt;
   final Value<DateTime> createdAt;
   final Value<DateTime> updatedAt;
   final Value<int> rowid;
@@ -640,6 +726,8 @@ class ProductsCompanion extends UpdateCompanion<ProductRow> {
     this.baseUnit = const Value.absent(),
     this.stockBaseQuantity = const Value.absent(),
     this.lowStockThresholdBaseQuantity = const Value.absent(),
+    this.isActive = const Value.absent(),
+    this.deactivatedAt = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.rowid = const Value.absent(),
@@ -656,6 +744,8 @@ class ProductsCompanion extends UpdateCompanion<ProductRow> {
     required String baseUnit,
     this.stockBaseQuantity = const Value.absent(),
     this.lowStockThresholdBaseQuantity = const Value.absent(),
+    this.isActive = const Value.absent(),
+    this.deactivatedAt = const Value.absent(),
     required DateTime createdAt,
     required DateTime updatedAt,
     this.rowid = const Value.absent(),
@@ -678,6 +768,8 @@ class ProductsCompanion extends UpdateCompanion<ProductRow> {
     Expression<String>? baseUnit,
     Expression<int>? stockBaseQuantity,
     Expression<int>? lowStockThresholdBaseQuantity,
+    Expression<bool>? isActive,
+    Expression<DateTime>? deactivatedAt,
     Expression<DateTime>? createdAt,
     Expression<DateTime>? updatedAt,
     Expression<int>? rowid,
@@ -697,6 +789,8 @@ class ProductsCompanion extends UpdateCompanion<ProductRow> {
       if (stockBaseQuantity != null) 'stock_base_quantity': stockBaseQuantity,
       if (lowStockThresholdBaseQuantity != null)
         'low_stock_threshold_base_quantity': lowStockThresholdBaseQuantity,
+      if (isActive != null) 'is_active': isActive,
+      if (deactivatedAt != null) 'deactivated_at': deactivatedAt,
       if (createdAt != null) 'created_at': createdAt,
       if (updatedAt != null) 'updated_at': updatedAt,
       if (rowid != null) 'rowid': rowid,
@@ -715,6 +809,8 @@ class ProductsCompanion extends UpdateCompanion<ProductRow> {
     Value<String>? baseUnit,
     Value<int>? stockBaseQuantity,
     Value<int?>? lowStockThresholdBaseQuantity,
+    Value<bool>? isActive,
+    Value<DateTime?>? deactivatedAt,
     Value<DateTime>? createdAt,
     Value<DateTime>? updatedAt,
     Value<int>? rowid,
@@ -734,6 +830,8 @@ class ProductsCompanion extends UpdateCompanion<ProductRow> {
       stockBaseQuantity: stockBaseQuantity ?? this.stockBaseQuantity,
       lowStockThresholdBaseQuantity:
           lowStockThresholdBaseQuantity ?? this.lowStockThresholdBaseQuantity,
+      isActive: isActive ?? this.isActive,
+      deactivatedAt: deactivatedAt ?? this.deactivatedAt,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       rowid: rowid ?? this.rowid,
@@ -782,6 +880,12 @@ class ProductsCompanion extends UpdateCompanion<ProductRow> {
         lowStockThresholdBaseQuantity.value,
       );
     }
+    if (isActive.present) {
+      map['is_active'] = Variable<bool>(isActive.value);
+    }
+    if (deactivatedAt.present) {
+      map['deactivated_at'] = Variable<DateTime>(deactivatedAt.value);
+    }
     if (createdAt.present) {
       map['created_at'] = Variable<DateTime>(createdAt.value);
     }
@@ -810,6 +914,8 @@ class ProductsCompanion extends UpdateCompanion<ProductRow> {
           ..write(
             'lowStockThresholdBaseQuantity: $lowStockThresholdBaseQuantity, ',
           )
+          ..write('isActive: $isActive, ')
+          ..write('deactivatedAt: $deactivatedAt, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('rowid: $rowid')
@@ -5316,6 +5422,8 @@ typedef $$ProductsTableCreateCompanionBuilder = ProductsCompanion Function({
   required String baseUnit,
   Value<int> stockBaseQuantity,
   Value<int?> lowStockThresholdBaseQuantity,
+  Value<bool> isActive,
+  Value<DateTime?> deactivatedAt,
   required DateTime createdAt,
   required DateTime updatedAt,
   Value<int> rowid,
@@ -5332,6 +5440,8 @@ typedef $$ProductsTableUpdateCompanionBuilder = ProductsCompanion Function({
   Value<String> baseUnit,
   Value<int> stockBaseQuantity,
   Value<int?> lowStockThresholdBaseQuantity,
+  Value<bool> isActive,
+  Value<DateTime?> deactivatedAt,
   Value<DateTime> createdAt,
   Value<DateTime> updatedAt,
   Value<int> rowid,
@@ -5460,6 +5570,16 @@ class $$ProductsTableFilterComposer
 
   ColumnFilters<int> get lowStockThresholdBaseQuantity => $composableBuilder(
     column: $table.lowStockThresholdBaseQuantity,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get isActive => $composableBuilder(
+    column: $table.isActive,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get deactivatedAt => $composableBuilder(
+    column: $table.deactivatedAt,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -5613,6 +5733,16 @@ class $$ProductsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<bool> get isActive => $composableBuilder(
+    column: $table.isActive,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get deactivatedAt => $composableBuilder(
+    column: $table.deactivatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<DateTime> get createdAt => $composableBuilder(
     column: $table.createdAt,
     builder: (column) => ColumnOrderings(column),
@@ -5673,6 +5803,14 @@ class $$ProductsTableAnnotationComposer
 
   GeneratedColumn<int> get lowStockThresholdBaseQuantity => $composableBuilder(
     column: $table.lowStockThresholdBaseQuantity,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get isActive =>
+      $composableBuilder(column: $table.isActive, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get deactivatedAt => $composableBuilder(
+    column: $table.deactivatedAt,
     builder: (column) => column,
   );
 
@@ -5803,6 +5941,8 @@ class $$ProductsTableTableManager
                 Value<int> stockBaseQuantity = const Value.absent(),
                 Value<int?> lowStockThresholdBaseQuantity =
                     const Value.absent(),
+                Value<bool> isActive = const Value.absent(),
+                Value<DateTime?> deactivatedAt = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
@@ -5818,6 +5958,8 @@ class $$ProductsTableTableManager
                 baseUnit: baseUnit,
                 stockBaseQuantity: stockBaseQuantity,
                 lowStockThresholdBaseQuantity: lowStockThresholdBaseQuantity,
+                isActive: isActive,
+                deactivatedAt: deactivatedAt,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
                 rowid: rowid,
@@ -5836,6 +5978,8 @@ class $$ProductsTableTableManager
                 Value<int> stockBaseQuantity = const Value.absent(),
                 Value<int?> lowStockThresholdBaseQuantity =
                     const Value.absent(),
+                Value<bool> isActive = const Value.absent(),
+                Value<DateTime?> deactivatedAt = const Value.absent(),
                 required DateTime createdAt,
                 required DateTime updatedAt,
                 Value<int> rowid = const Value.absent(),
@@ -5851,6 +5995,8 @@ class $$ProductsTableTableManager
                 baseUnit: baseUnit,
                 stockBaseQuantity: stockBaseQuantity,
                 lowStockThresholdBaseQuantity: lowStockThresholdBaseQuantity,
+                isActive: isActive,
+                deactivatedAt: deactivatedAt,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
                 rowid: rowid,

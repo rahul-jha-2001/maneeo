@@ -542,6 +542,27 @@ void main() {
     expect(updated.totalPaise, 0);
   });
 
+  test('an inactive product cannot be added to a bill', () async {
+    final soap = await products.createProduct(pieceDraft(stock: 10));
+    final off = await products.deactivateProduct(soap, idempotencyKey: 'k-off');
+    final draft = await bills.createDraft(idempotencyKey: 'k-create');
+
+    await expectLater(
+      bills.addLine(
+        AddBillLine(
+          billId: draft.id,
+          product: off,
+          sellingOption: off.sellingOptions.single,
+          baseQuantity: 1,
+        ),
+        billVersion: draft.version,
+        idempotencyKey: 'k-add',
+      ),
+      throwsA(isA<ProductInactiveException>()),
+    );
+    expect((await bills.getById(draft.id))!.lines, isEmpty);
+  });
+
   group('option replacement', () {
     Future<Product> riceWithSack() => products.createProduct(
       const ProductDraft(

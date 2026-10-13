@@ -99,10 +99,23 @@ final class _CaptureRepository implements ProductRepository {
   Future<Product?> getById(String id) async => null;
 
   @override
+  Future<Product> deactivateProduct(
+    Product product, {
+    required String idempotencyKey,
+  }) => throw UnimplementedError('deactivateProduct');
+
+  @override
+  Future<Product> restoreProduct(
+    Product product, {
+    required String idempotencyKey,
+  }) => throw UnimplementedError('restoreProduct');
+
+  @override
   Future<List<Product>> listProducts({
     String query = '',
     int limit = 50,
     int offset = 0,
+    ProductListStatus status = ProductListStatus.active,
   }) async => [];
 
   @override

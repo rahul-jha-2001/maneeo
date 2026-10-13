@@ -13,6 +13,7 @@ abstract interface class ProductRepository {
     String query = '',
     int limit = 50,
     int offset = 0,
+    ProductListStatus status = ProductListStatus.active,
   });
 
   Future<Product?> findByBarcode(String barcode);
@@ -39,6 +40,18 @@ abstract interface class ProductRepository {
   Future<BarcodeResolution> resolveBarcode(String code);
 
   Future<void> deleteProduct(Product product, {required String idempotencyKey});
+
+  /// Reversible "stop carrying". Stock, history, options and barcode ownership
+  /// are kept.
+  Future<Product> deactivateProduct(
+    Product product, {
+    required String idempotencyKey,
+  });
+
+  Future<Product> restoreProduct(
+    Product product, {
+    required String idempotencyKey,
+  });
 }
 
 final class DriftProductRepository implements ProductRepository {
@@ -55,6 +68,7 @@ final class DriftProductRepository implements ProductRepository {
     String query = '',
     int limit = 50,
     int offset = 0,
+    ProductListStatus status = ProductListStatus.active,
   }) async {
     final normalized = query.trim().toLowerCase();
     final statement = _database.select(_database.products)
@@ -62,6 +76,14 @@ final class DriftProductRepository implements ProductRepository {
       ..limit(limit, offset: offset);
     if (normalized.isNotEmpty) {
       statement.where((table) => table.name.lower().contains(normalized));
+    }
+    switch (status) {
+      case ProductListStatus.active:
+        statement.where((table) => table.isActive.equals(true));
+      case ProductListStatus.inactive:
+        statement.where((table) => table.isActive.equals(false));
+      case ProductListStatus.all:
+        break;
     }
     final rows = await statement.get();
     return Future.wait(rows.map(_loadProduct));
@@ -71,6 +93,7 @@ final class DriftProductRepository implements ProductRepository {
   Stream<List<Product>> watchProducts({String query = ''}) {
     final normalized = query.trim().toLowerCase();
     final statement = _database.select(_database.products)
+      ..where((table) => table.isActive.equals(true))
       ..orderBy([(table) => OrderingTerm.asc(table.name)]);
     if (normalized.isNotEmpty) {
       statement.where((table) => table.name.lower().contains(normalized));
@@ -238,6 +261,9 @@ final class DriftProductRepository implements ProductRepository {
       if (row == null) {
         throw const NotFoundException('Product not found');
       }
+      if (!row.isActive && adjustment.type == StockTransactionType.addition) {
+        throw const ProductInactiveException();
+      }
       final updatedStock = row.stockBaseQuantity + adjustment.deltaBaseQuantity;
       if (updatedStock < 0) {
         throw InsufficientStockException(
@@ -333,6 +359,38 @@ final class DriftProductRepository implements ProductRepository {
     )..where((table) => table.id.equals(id))).go();
   }
 
+  @override
+  Future<Product> deactivateProduct(
+    Product product, {
+    required String idempotencyKey,
+  }) => _setActive(product.id, false);
+
+  @override
+  Future<Product> restoreProduct(
+    Product product, {
+    required String idempotencyKey,
+  }) => _setActive(product.id, true);
+
+  Future<Product> _setActive(String productId, bool active) async {
+    final existing = await getById(productId);
+    if (existing == null) {
+      throw const NotFoundException('Product not found');
+    }
+    if (existing.isActive != active) {
+      final now = _now();
+      await (_database.update(
+        _database.products,
+      )..where((table) => table.id.equals(productId))).write(
+        ProductsCompanion(
+          isActive: Value(active),
+          deactivatedAt: Value(active ? null : now),
+          updatedAt: Value(now),
+        ),
+      );
+    }
+    return (await getById(productId))!;
+  }
+
   Future<Product> _loadProduct(ProductRow row) async {
     final baseUnit = BaseUnit.fromWire(row.baseUnit);
 
@@ -378,6 +436,8 @@ final class DriftProductRepository implements ProductRepository {
       baseUnit: baseUnit,
       stockBaseQuantity: row.stockBaseQuantity,
       lowStockThresholdBaseQuantity: row.lowStockThresholdBaseQuantity,
+      isActive: row.isActive,
+      deactivatedAt: row.deactivatedAt,
       sellingOptions: activeOptions,
       retiredSellingOptions: retiredOptions,
       createdAt: row.createdAt.toUtc(),

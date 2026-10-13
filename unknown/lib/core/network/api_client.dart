@@ -324,6 +324,8 @@ class ApiClient {
           throw const AccessRequestDecidedException();
         } else if (code == 'owner_membership_immutable') {
           throw const OwnerMembershipImmutableException();
+        } else if (code == 'product_inactive') {
+          throw ProductInactiveException(message, details);
         } else if (code == 'insufficient_stock') {
           final shortage = StockShortage.tryParse(details);
           if (shortage != null) {

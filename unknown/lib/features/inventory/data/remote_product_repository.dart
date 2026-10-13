@@ -36,11 +36,13 @@ class RemoteProductRepository implements ProductRepository {
     String query = '',
     int limit = 50,
     int offset = 0,
+    ProductListStatus status = ProductListStatus.active,
   }) async {
     final queryParams = <String, String>{
       'limit': limit.toString(),
       'offset': offset.toString(),
       if (query.trim().isNotEmpty) 'query': query.trim(),
+      if (status != ProductListStatus.active) 'status': status.name,
     };
 
     final response = await apiClient.get(
@@ -156,7 +158,7 @@ class RemoteProductRepository implements ProductRepository {
       'default_selling_price_paise': product.defaultSellingPricePaise,
       'base_unit': product.baseUnit.name,
       'low_stock_threshold': product.lowStockThresholdBaseQuantity,
-      'selling_options': product.activeSellingOptions
+      'selling_options': product.allSellingOptions
           .map(
             (option) => {
               'id': _isValidUuid(option.id) ? option.id : null,
@@ -169,6 +171,9 @@ class RemoteProductRepository implements ProductRepository {
               'barcode': option.barcode?.trim().isEmpty == true
                   ? null
                   : option.barcode?.trim(),
+              // Always explicit. A not-yet-saved option (no real id) is new and
+              // therefore active.
+              'is_active': _isValidUuid(option.id) ? option.isActive : true,
             },
           )
           .toList(),
@@ -307,6 +312,24 @@ class RemoteProductRepository implements ProductRepository {
           _mapProductFromJson(productJson),
           sellingOptionId: response['selling_option_id'] as String?,
         );
+      case 'inactive_product':
+        final productJson = response['product'];
+        if (productJson is! Map<String, dynamic>) {
+          throw const FormatException('inactive_product missing product');
+        }
+        return InactiveProductResolution(_mapProductFromJson(productJson));
+      case 'inactive_option':
+        final productJson = response['product'];
+        final optionId = response['selling_option_id'];
+        if (productJson is! Map<String, dynamic> || optionId is! String) {
+          throw const FormatException(
+            'inactive_option missing product or selling_option_id',
+          );
+        }
+        return InactiveOptionResolution(
+          _mapProductFromJson(productJson),
+          sellingOptionId: optionId,
+        );
       case 'catalog_suggestion':
         final suggestionJson = response['suggestion'];
         if (suggestionJson is! Map<String, dynamic>) {
@@ -334,6 +357,31 @@ class RemoteProductRepository implements ProductRepository {
       ifMatch: product.version,
       idempotencyKey: idempotencyKey,
     );
+  }
+
+  @override
+  Future<Product> deactivateProduct(
+    Product product, {
+    required String idempotencyKey,
+  }) => _setLifecycle(product, 'deactivate', idempotencyKey);
+
+  @override
+  Future<Product> restoreProduct(
+    Product product, {
+    required String idempotencyKey,
+  }) => _setLifecycle(product, 'restore', idempotencyKey);
+
+  Future<Product> _setLifecycle(
+    Product product,
+    String action,
+    String idempotencyKey,
+  ) async {
+    final response = await apiClient.post(
+      '/api/v1/products/${product.id}/$action',
+      ifMatch: product.version,
+      idempotencyKey: idempotencyKey,
+    );
+    return _mapProductFromJson(response as Map<String, dynamic>);
   }
 
   CatalogSuggestion _mapCatalogSuggestionFromJson(Map<String, dynamic> json) {
@@ -366,28 +414,20 @@ class RemoteProductRepository implements ProductRepository {
       _ => throw FormatException('Unknown base unit: $baseUnitStr'),
     };
 
+    // The API returns every option in one list; the domain keeps the sellable
+    // ones apart from the ones the shopkeeper has switched off.
     final rawOptions = json['selling_options'] as List<dynamic>? ?? [];
-    final options = rawOptions
+    final mapped = rawOptions
         .map(
           (optJson) => _mapSellingOptionFromJson(
             optJson as Map<String, dynamic>,
             json['id'] as String,
-            expectedActive: true,
           ),
         )
         .toList();
-
-    final rawRetiredOptions =
-        json['retired_selling_options'] as List<dynamic>? ?? [];
-    final retiredOptions = rawRetiredOptions
-        .map(
-          (optJson) => _mapSellingOptionFromJson(
-            optJson as Map<String, dynamic>,
-            json['id'] as String,
-            expectedActive: false,
-          ),
-        )
-        .toList();
+    final options = mapped.where((o) => o.isActive).toList();
+    final retiredOptions = mapped.where((o) => !o.isActive).toList();
+    final deactivatedAt = json['deactivated_at'] as String?;
 
     return Product(
       id: json['id'] as String,
@@ -406,16 +446,19 @@ class RemoteProductRepository implements ProductRepository {
       createdAt: DateTime.parse(json['created_at'] as String).toUtc(),
       updatedAt: DateTime.parse(json['updated_at'] as String).toUtc(),
       version: json['version'] as int? ?? 1,
+      isActive: json['is_active'] as bool? ?? true,
+      deactivatedAt: deactivatedAt == null
+          ? null
+          : DateTime.parse(deactivatedAt).toUtc(),
     );
   }
 
   SellingOption _mapSellingOptionFromJson(
     Map<String, dynamic> json,
-    String productId, {
-    required bool expectedActive,
-  }) {
+    String productId,
+  ) {
     final active = json['is_active'];
-    if (active is! bool || active != expectedActive) {
+    if (active is! bool) {
       throw FormatException('Unexpected selling option lifecycle: $active');
     }
     return SellingOption(

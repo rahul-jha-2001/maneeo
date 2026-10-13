@@ -231,6 +231,24 @@ void main() {
       );
     }
 
+    test('maps 409 product_inactive to ProductInactiveException', () async {
+      final client = clientReturning({
+        'code': 'product_inactive',
+        'message': 'Product is inactive',
+      });
+
+      await expectLater(
+        client.post('/api/v1/bills/b1/lines'),
+        throwsA(
+          isA<ProductInactiveException>().having(
+            (e) => e.code,
+            'code',
+            'product_inactive',
+          ),
+        ),
+      );
+    });
+
     test('maps product_in_use with bill_history and stock_history to ProductInUseException', () async {
       final clientBill = ApiClient(
         config: config,

@@ -83,6 +83,7 @@ class _PermissionsProductRepo implements ProductRepository {
     String query = '',
     int limit = 50,
     int offset = 0,
+    ProductListStatus status = ProductListStatus.active,
   }) async => const [];
 
   @override
