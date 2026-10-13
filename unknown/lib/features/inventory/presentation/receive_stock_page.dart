@@ -32,7 +32,8 @@ class ReceiveStockPage extends ConsumerStatefulWidget {
 }
 
 class _ReceiveStockPageState extends ConsumerState<ReceiveStockPage> {
-  late final List<SellingOption> _availablePacks;
+  late List<SellingOption> _availablePacks;
+  late Product _product;
   bool _isCustom = false;
   SellingOption? _selectedPack;
   int _packCount = 1;
@@ -42,6 +43,7 @@ class _ReceiveStockPageState extends ConsumerState<ReceiveStockPage> {
   final _totalCostController = TextEditingController();
 
   String? _error;
+  String? _costError;
   bool _isSubmitting = false;
   String? _idempotencyKey;
   String? _lastSubmissionSignature;
@@ -49,13 +51,14 @@ class _ReceiveStockPageState extends ConsumerState<ReceiveStockPage> {
   @override
   void initState() {
     super.initState();
+    _product = widget.product;
     _availablePacks =
-        widget.product.sellingOptions
+        _product.sellingOptions
             .where((opt) => opt.isActive && opt.kind == SellingOptionKind.fixed)
             .toList()
           ..sort((a, b) => a.sortOrder.compareTo(b.sortOrder));
 
-    _customUnit = switch (widget.product.baseUnit) {
+    _customUnit = switch (_product.baseUnit) {
       BaseUnit.piece => ReceiptInputUnit.piece,
       BaseUnit.gram => ReceiptInputUnit.kilogram,
       BaseUnit.millilitre => ReceiptInputUnit.litre,
@@ -84,12 +87,33 @@ class _ReceiveStockPageState extends ConsumerState<ReceiveStockPage> {
     super.dispose();
   }
 
+  String? _validateCostInput(String input) {
+    final trimmed = input.trim();
+    if (trimmed.isEmpty) return null;
+    if (trimmed.contains('.')) {
+      final parts = trimmed.split('.');
+      if (parts.length > 2 || parts[1].length > 2) {
+        return 'Cost cannot have more than 2 decimal places';
+      }
+    }
+    if (!RegExp(r'^\d+(\.\d{1,2})?$').hasMatch(trimmed)) {
+      return 'Enter a valid non-negative amount';
+    }
+    final wholePart = trimmed.split('.').first;
+    if (wholePart.length > 9) {
+      return 'Amount is too large';
+    }
+    return null;
+  }
+
   int? _parseCostPaise(String input) {
     final trimmed = input.trim();
     if (trimmed.isEmpty) return null;
     final match = RegExp(r'^(\d+)(?:\.(\d{1,2}))?$').firstMatch(trimmed);
     if (match == null) return null;
-    final whole = int.parse(match.group(1)!);
+    final wholeStr = match.group(1)!;
+    if (wholeStr.length > 9) return null;
+    final whole = int.parse(wholeStr);
     final fractional = (match.group(2) ?? '').padRight(2, '0');
     return whole * 100 + (fractional.isEmpty ? 0 : int.parse(fractional));
   }
@@ -116,11 +140,13 @@ class _ReceiveStockPageState extends ConsumerState<ReceiveStockPage> {
   }
 
   ReceiptPreview? _computePreview() {
+    final costValidation = _validateCostInput(_totalCostController.text);
+    if (costValidation != null) return null;
     final costPaise = _parseCostPaise(_totalCostController.text);
     if (!_isCustom && _selectedPack != null) {
       try {
         return previewPackReceipt(
-          product: widget.product,
+          product: _product,
           option: _selectedPack!,
           packCount: _packCount,
           totalCostPaise: costPaise,
@@ -133,7 +159,7 @@ class _ReceiveStockPageState extends ConsumerState<ReceiveStockPage> {
       if (qty.isEmpty) return null;
       try {
         return previewCustomReceipt(
-          product: widget.product,
+          product: _product,
           inputQuantity: qty,
           inputUnit: _customUnit,
           totalCostPaise: costPaise,
@@ -146,9 +172,19 @@ class _ReceiveStockPageState extends ConsumerState<ReceiveStockPage> {
   }
 
   Future<void> _submit() async {
+    final costValidation = _validateCostInput(_totalCostController.text);
+    if (costValidation != null) {
+      setState(() {
+        _isSubmitting = false;
+        _costError = costValidation;
+      });
+      return;
+    }
+
     setState(() {
       _isSubmitting = true;
       _error = null;
+      _costError = null;
     });
 
     final costPaise = _parseCostPaise(_totalCostController.text);
@@ -191,7 +227,7 @@ class _ReceiveStockPageState extends ConsumerState<ReceiveStockPage> {
       final updated = await ref
           .read(inventoryControllerProvider)
           .receiveStock(
-            productId: widget.product.id,
+            productId: _product.id,
             receipt: receipt,
             idempotencyKey: key,
           );
@@ -215,11 +251,11 @@ class _ReceiveStockPageState extends ConsumerState<ReceiveStockPage> {
     } on InvalidStockReceiptException catch (e) {
       _idempotencyKey = null;
       _lastSubmissionSignature = null;
-      if (mounted) setState(() => _error = e.message);
+      await _refreshProductOnPackError(e.message);
     } on SellingOptionInactiveException catch (e) {
       _idempotencyKey = null;
       _lastSubmissionSignature = null;
-      if (mounted) setState(() => _error = e.message);
+      await _refreshProductOnPackError(e.message);
     } on NetworkUnavailableException catch (e) {
       // Retain idempotency key for uncertain network retry
       if (mounted) setState(() => _error = e.message);
@@ -235,6 +271,38 @@ class _ReceiveStockPageState extends ConsumerState<ReceiveStockPage> {
     } finally {
       if (mounted) setState(() => _isSubmitting = false);
     }
+  }
+
+  Future<void> _refreshProductOnPackError(String message) async {
+    try {
+      final latest = await ref
+          .read(productRepositoryProvider)
+          .getById(_product.id);
+      if (!mounted) return;
+      if (latest != null) {
+        setState(() {
+          _product = latest;
+          _availablePacks =
+              latest.sellingOptions
+                  .where(
+                    (opt) =>
+                        opt.isActive && opt.kind == SellingOptionKind.fixed,
+                  )
+                  .toList()
+                ..sort((a, b) => a.sortOrder.compareTo(b.sortOrder));
+          if (_availablePacks.isEmpty) {
+            _isCustom = true;
+            _selectedPack = null;
+          } else if (_selectedPack == null ||
+              !_availablePacks.any((p) => p.id == _selectedPack!.id)) {
+            _selectedPack = _availablePacks.first;
+          }
+          _error = message;
+        });
+        return;
+      }
+    } catch (_) {}
+    if (mounted) setState(() => _error = message);
   }
 
   List<ReceiptInputUnit> _compatibleUnits(BaseUnit baseUnit) {
@@ -461,12 +529,23 @@ class _ReceiveStockPageState extends ConsumerState<ReceiveStockPage> {
               keyboardType: const TextInputType.numberWithOptions(
                 decimal: true,
               ),
-              decoration: const InputDecoration(
+              decoration: InputDecoration(
                 labelText: 'Total purchase cost (optional) (₹)',
                 prefixText: '₹ ',
-                border: OutlineInputBorder(),
+                border: const OutlineInputBorder(),
+                errorText: _costError,
               ),
-              onChanged: (_) => setState(() {}),
+              onChanged: (_) {
+                if (_costError != null) {
+                  setState(
+                    () => _costError = _validateCostInput(
+                      _totalCostController.text,
+                    ),
+                  );
+                } else {
+                  setState(() {});
+                }
+              },
             ),
 
             const SizedBox(height: 24),

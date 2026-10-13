@@ -136,7 +136,8 @@ class StockLedgerSheet extends ConsumerWidget {
                           final Color deltaColor;
                           String? secondaryText;
 
-                          if (tx.type == StockTransactionType.addition) {
+                          if (tx.type == StockTransactionType.addition &&
+                              tx.receiptKind != null) {
                             isPositive = true;
                             deltaColor = Colors.green.shade700;
                             if (tx.receiptKind == StockReceiptKind.pack) {
@@ -160,7 +161,7 @@ class StockLedgerSheet extends ConsumerWidget {
                               secondaryText = tx.reason;
                             }
                           } else {
-                            // Non-receipt movements (stock corrections, adjustments)
+                            // Non-receipt movements (stock corrections, adjustments, legacy additions)
                             final correctionDelta = tx.deltaBaseQuantity;
                             isPositive = correctionDelta > 0;
                             deltaColor = isPositive

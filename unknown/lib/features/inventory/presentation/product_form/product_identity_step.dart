@@ -15,7 +15,9 @@ class ProductIdentityStep extends ConsumerStatefulWidget {
     required this.isExistingProduct,
     this.savedBarcode,
     this.onChangeBarcode,
+    this.currentStockBaseQuantity,
     this.suggestion,
+    this.barcodeErrorText,
     required this.onStateChanged,
     required this.onContinue,
     this.onPickPhoto,
@@ -29,7 +31,9 @@ class ProductIdentityStep extends ConsumerStatefulWidget {
   /// through [onChangeBarcode], never by typing into the form.
   final String? savedBarcode;
   final VoidCallback? onChangeBarcode;
+  final int? currentStockBaseQuantity;
   final CatalogSuggestion? suggestion;
+  final String? barcodeErrorText;
   final ValueChanged<ProductFormState> onStateChanged;
   final VoidCallback onContinue;
   final VoidCallback? onPickPhoto;
@@ -131,7 +135,8 @@ class _ProductIdentityStepState extends ConsumerState<ProductIdentityStep> {
 
     final saleMode = switch (unit) {
       BaseUnit.piece => DefaultSaleMode.item,
-      BaseUnit.gram || BaseUnit.millilitre => DefaultSaleMode.looseQuantity,
+      BaseUnit.gram => DefaultSaleMode.looseQuantity,
+      BaseUnit.millilitre => DefaultSaleMode.fixedPackOnly,
     };
     final priceBasis = switch (unit) {
       BaseUnit.piece => const QuantityEntry(
@@ -147,13 +152,24 @@ class _ProductIdentityStepState extends ConsumerState<ProductIdentityStep> {
         unit: QuantityUnit.litre,
       ),
     };
+    final defaultPack = switch (unit) {
+      BaseUnit.millilitre => const PackEntry(
+        id: null,
+        name: '1 litre pack',
+        contains: QuantityEntry(amount: '1', unit: QuantityUnit.litre),
+        price: '',
+        barcode: null,
+        isActive: true,
+      ),
+      _ => null,
+    };
 
     setState(() {
       _currentState = _currentState.copyWith(
         baseUnit: unit,
         saleMode: saleMode,
         priceBasis: priceBasis,
-        defaultPack: null,
+        defaultPack: defaultPack,
         activePacks: const [],
         retiredPacks: const [],
       );
@@ -212,6 +228,12 @@ class _ProductIdentityStepState extends ConsumerState<ProductIdentityStep> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final photoPicker = ref.watch(productPhotoPickerProvider);
+    final verifiedAt = widget.suggestion?.lastVerifiedAt;
+    final verifiedLabel = verifiedAt == null
+        ? 'Verification date unavailable'
+        : 'Verified ${verifiedAt.toUtc().year.toString().padLeft(4, '0')}-'
+              '${verifiedAt.toUtc().month.toString().padLeft(2, '0')}-'
+              '${verifiedAt.toUtc().day.toString().padLeft(2, '0')}';
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -233,6 +255,7 @@ class _ProductIdentityStepState extends ConsumerState<ProductIdentityStep> {
                     child: Text(
                       'Suggested from ${widget.suggestion!.source} · '
                       '${widget.suggestion!.confidence.name} confidence. '
+                      '$verifiedLabel. '
                       'Check every field before saving.',
                       style: theme.textTheme.bodySmall,
                     ),
@@ -265,6 +288,7 @@ class _ProductIdentityStepState extends ConsumerState<ProductIdentityStep> {
           decoration: InputDecoration(
             labelText: 'Barcode (optional)',
             border: const OutlineInputBorder(),
+            errorText: widget.barcodeErrorText,
             suffixIcon: _barcodeLocked
                 ? TextButton(
                     key: changeProductBarcodeKey,
@@ -355,10 +379,17 @@ class _ProductIdentityStepState extends ConsumerState<ProductIdentityStep> {
                     ],
                   ),
                   const SizedBox(height: 4),
-                  const Text(
+                  Text(
                     'Locked because this product is already saved.',
-                    style: TextStyle(fontSize: 13),
+                    style: theme.textTheme.bodySmall,
                   ),
+                  if (widget.currentStockBaseQuantity case final stock?) ...[
+                    const SizedBox(height: 4),
+                    Text(
+                      'Current stock: ${formatBaseQuantity(_currentState.baseUnit, stock)}',
+                      style: theme.textTheme.bodySmall,
+                    ),
+                  ],
                 ],
               ),
             ),

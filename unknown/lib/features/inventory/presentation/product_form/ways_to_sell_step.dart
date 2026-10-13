@@ -1,7 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:unknown/core/errors/app_exception.dart';
 import 'package:unknown/core/models/quantity.dart';
 import 'package:unknown/features/inventory/application/quantity_entry.dart';
+import 'package:unknown/features/inventory/domain/product.dart';
 import 'package:unknown/features/inventory/presentation/product_form/other_ways_section.dart';
+import 'package:unknown/features/inventory/presentation/product_form/fixed_pack_sheet.dart'
+    show packSheetChangeBarcodeKey;
 import 'package:unknown/features/inventory/presentation/product_form/product_form_state.dart';
 import 'package:unknown/features/inventory/presentation/product_form/quantity_unit_field.dart';
 import 'package:unknown/features/inventory/presentation/product_form_page.dart';
@@ -14,12 +18,15 @@ class WaysToSellStep extends StatefulWidget {
     required this.onSave,
     this.errorMessage,
     this.isSaving = false,
+    this.existingProduct,
     this.isExistingProduct = false,
+    this.hasExistingMeasuredOption,
     this.onAddPack,
     this.onEditPack,
     this.onRemovePack,
     this.onRestorePack,
     this.onSwitchOffDefault,
+    this.onChangePackBarcode,
   });
 
   final ProductFormState state;
@@ -27,12 +34,26 @@ class WaysToSellStep extends StatefulWidget {
   final VoidCallback onSave;
   final String? errorMessage;
   final bool isSaving;
+  final Product? existingProduct;
   final bool isExistingProduct;
+  final bool? hasExistingMeasuredOption;
+
+  bool get effectiveHasExistingMeasuredOption =>
+      hasExistingMeasuredOption ??
+      (existingProduct?.activeSellingOptions.any(
+            (opt) => opt.kind == SellingOptionKind.measured,
+          ) ??
+          false);
+
   final VoidCallback? onAddPack;
   final ValueChanged<int>? onEditPack;
   final ValueChanged<int>? onRemovePack;
   final ValueChanged<int>? onRestorePack;
   final VoidCallback? onSwitchOffDefault;
+
+  /// Replaces or removes the saved barcode of a pack that already exists.
+  /// Returns the new code ('' when removed) or null when nothing changed.
+  final Future<String?> Function(PackEntry pack)? onChangePackBarcode;
 
   @override
   State<WaysToSellStep> createState() => _WaysToSellStepState();
@@ -44,8 +65,33 @@ class _WaysToSellStepState extends State<WaysToSellStep> {
   late final TextEditingController _costPriceController;
   late final TextEditingController _defaultPackNameController;
   late final TextEditingController _defaultPackPriceController;
+  late final TextEditingController _defaultPackBarcodeController;
+
+  /// A saved default pack's barcode is changed only through the deliberate
+  /// Change action, never by typing over it.
+  bool get _defaultPackBarcodeLocked {
+    final pack = widget.state.defaultPack;
+    return widget.onChangePackBarcode != null &&
+        widget.existingProduct != null &&
+        pack?.id != null &&
+        (pack?.barcode?.trim().isNotEmpty ?? false);
+  }
+
+  Future<void> _changeDefaultPackBarcode() async {
+    final pack = widget.state.defaultPack;
+    if (pack == null) return;
+    final newCode = await widget.onChangePackBarcode!(pack);
+    if (newCode == null || !mounted) return;
+    _defaultPackBarcodeController.text = newCode;
+    widget.onChanged(
+      widget.state.copyWith(
+        defaultPack: pack.copyWith(barcode: newCode.isEmpty ? null : newCode),
+      ),
+    );
+  }
 
   String? _costNotice;
+  String? _defaultPackContainsError;
   bool _isCustomBasis = false;
 
   String? _amountValidator(String? value) {
@@ -69,8 +115,39 @@ class _WaysToSellStepState extends State<WaysToSellStep> {
     _defaultPackPriceController = TextEditingController(
       text: widget.state.defaultPack?.price ?? widget.state.sellingPrice,
     );
+    _defaultPackBarcodeController = TextEditingController(
+      text: widget.state.defaultPack?.barcode ?? '',
+    );
 
     _isCustomBasis = _computeIsCustomBasis(widget.state.priceBasis);
+
+    final isVolume = widget.state.baseUnit == BaseUnit.millilitre;
+    final isLooseVolumeDisabled =
+        isVolume && !widget.effectiveHasExistingMeasuredOption;
+    if (isLooseVolumeDisabled &&
+        widget.state.saleMode == DefaultSaleMode.looseQuantity) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        _onBasisOrModeChanged(
+          widget.state.copyWith(
+            saleMode: DefaultSaleMode.fixedPackOnly,
+            defaultPack:
+                widget.state.defaultPack ??
+                const PackEntry(
+                  id: null,
+                  name: '1 litre pack',
+                  contains: QuantityEntry(
+                    amount: '1',
+                    unit: QuantityUnit.litre,
+                  ),
+                  price: '',
+                  barcode: null,
+                  isActive: true,
+                ),
+          ),
+        );
+      });
+    }
   }
 
   bool _computeIsCustomBasis(QuantityEntry basis) {
@@ -115,6 +192,13 @@ class _WaysToSellStepState extends State<WaysToSellStep> {
         widget.state.defaultPack?.name != oldWidget.state.defaultPack?.name) {
       _defaultPackNameController.text = widget.state.defaultPack?.name ?? '';
     }
+    if (widget.state.defaultPack?.barcode !=
+            _defaultPackBarcodeController.text &&
+        widget.state.defaultPack?.barcode !=
+            oldWidget.state.defaultPack?.barcode) {
+      _defaultPackBarcodeController.text =
+          widget.state.defaultPack?.barcode ?? '';
+    }
   }
 
   @override
@@ -123,6 +207,7 @@ class _WaysToSellStepState extends State<WaysToSellStep> {
     _costPriceController.dispose();
     _defaultPackNameController.dispose();
     _defaultPackPriceController.dispose();
+    _defaultPackBarcodeController.dispose();
     super.dispose();
   }
 
@@ -172,7 +257,8 @@ class _WaysToSellStepState extends State<WaysToSellStep> {
     };
 
     final isVolume = state.baseUnit == BaseUnit.millilitre;
-    final isLooseVolumeDisabled = isVolume && !widget.isExistingProduct;
+    final isLooseVolumeDisabled =
+        isVolume && !widget.effectiveHasExistingMeasuredOption;
 
     final summary = _buildSummary();
 
@@ -497,6 +583,14 @@ class _WaysToSellStepState extends State<WaysToSellStep> {
                   labelText: 'Pack name (e.g. 500 g pouch, 1 kg bag)',
                   border: OutlineInputBorder(),
                 ),
+                validator: (val) {
+                  if (state.saleMode == DefaultSaleMode.fixedPackOnly) {
+                    if (val == null || val.trim().isEmpty) {
+                      return 'Pack name is required';
+                    }
+                  }
+                  return null;
+                },
                 onChanged: (name) {
                   final currentPack =
                       state.defaultPack ??
@@ -521,7 +615,9 @@ class _WaysToSellStepState extends State<WaysToSellStep> {
                 baseUnit: state.baseUnit,
                 entry: state.defaultPack?.contains ?? state.priceBasis,
                 labelText: 'Pack contains',
+                errorText: _defaultPackContainsError,
                 onChanged: (contains) {
+                  setState(() => _defaultPackContainsError = null);
                   final currentPack =
                       state.defaultPack ??
                       PackEntry(
@@ -573,6 +669,59 @@ class _WaysToSellStepState extends State<WaysToSellStep> {
                     state.copyWith(
                       sellingPrice: val,
                       defaultPack: currentPack.copyWith(price: val),
+                    ),
+                  );
+                },
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                key: const ValueKey('default-pack-barcode'),
+                controller: _defaultPackBarcodeController,
+                readOnly: _defaultPackBarcodeLocked,
+                decoration: InputDecoration(
+                  labelText: 'Pack barcode (optional)',
+                  border: const OutlineInputBorder(),
+                  suffixIcon: _defaultPackBarcodeLocked
+                      ? TextButton(
+                          key: packSheetChangeBarcodeKey,
+                          style: TextButton.styleFrom(
+                            minimumSize: const Size(48, 48),
+                          ),
+                          onPressed: _changeDefaultPackBarcode,
+                          child: const Text('Change'),
+                        )
+                      : null,
+                ),
+                validator: (value) {
+                  final barcode = value?.trim() ?? '';
+                  if (barcode.isEmpty) return null;
+                  final conflictsWithProduct =
+                      state.barcode.trim().isNotEmpty &&
+                      state.barcode.trim() == barcode;
+                  final conflictsWithAnotherPack = state.activePacks.any(
+                    (pack) => pack.barcode?.trim() == barcode,
+                  );
+                  if (conflictsWithProduct || conflictsWithAnotherPack) {
+                    return 'Barcode is already in use';
+                  }
+                  return null;
+                },
+                onChanged: (value) {
+                  final currentPack =
+                      state.defaultPack ??
+                      PackEntry(
+                        id: null,
+                        name: _defaultPackNameController.text,
+                        contains: state.priceBasis,
+                        price: state.sellingPrice,
+                        barcode: null,
+                        isActive: true,
+                      );
+                  widget.onChanged(
+                    state.copyWith(
+                      defaultPack: currentPack.copyWith(
+                        barcode: value.trim().isEmpty ? null : value,
+                      ),
                     ),
                   );
                 },
@@ -651,29 +800,25 @@ class _WaysToSellStepState extends State<WaysToSellStep> {
             const SizedBox(height: 20),
 
             // Pack sizes & other options
-            // Every mode manages its other ways to sell here, including a
-            // pack-only product, so a stopped option can always be restored.
-            ...[
-              OtherWaysSection(
-                baseUnit: state.baseUnit,
-                activePacks: state.activePacks,
-                retiredPacks: state.retiredPacks,
-                onAddPack: widget.onAddPack ?? () {},
-                onEditPack: (index) => widget.onEditPack?.call(index),
-                onRemovePack: (index) => widget.onRemovePack?.call(index),
-                onRestorePack: (index) => widget.onRestorePack?.call(index),
-                defaultOption: state.canSwitchOffDefault
-                    ? state.defaultOptionSummary
-                    : null,
-                onSwitchOffDefault: state.canSwitchOffDefault
-                    ? widget.onSwitchOffDefault
-                    : null,
-                hasDefaultOption:
-                    state.saleMode != DefaultSaleMode.fixedPackOnly ||
-                    state.defaultPack != null,
-              ),
-              const SizedBox(height: 20),
-            ],
+            OtherWaysSection(
+              baseUnit: state.baseUnit,
+              activePacks: state.activePacks,
+              retiredPacks: state.retiredPacks,
+              onAddPack: widget.onAddPack ?? () {},
+              onEditPack: (index) => widget.onEditPack?.call(index),
+              onRemovePack: (index) => widget.onRemovePack?.call(index),
+              onRestorePack: (index) => widget.onRestorePack?.call(index),
+              defaultOption: state.canSwitchOffDefault
+                  ? state.defaultOptionSummary
+                  : null,
+              onSwitchOffDefault: state.canSwitchOffDefault
+                  ? widget.onSwitchOffDefault
+                  : null,
+              hasDefaultOption:
+                  state.saleMode != DefaultSaleMode.fixedPackOnly ||
+                  state.defaultPack != null,
+            ),
+            const SizedBox(height: 20),
 
             // Summary banner
             if (summary != null) ...[
@@ -712,7 +857,16 @@ class _WaysToSellStepState extends State<WaysToSellStep> {
                 onPressed: widget.isSaving
                     ? null
                     : () {
-                        if (_formKey.currentState?.validate() != true) return;
+                        final containsErr = _validateDefaultPackContains();
+                        setState(() => _defaultPackContainsError = containsErr);
+                        if (_formKey.currentState?.validate() != true ||
+                            containsErr != null) {
+                          return;
+                        }
+                        if (isLooseVolumeDisabled &&
+                            state.saleMode == DefaultSaleMode.looseQuantity) {
+                          return;
+                        }
                         widget.onSave();
                       },
                 child: widget.isSaving
@@ -741,6 +895,30 @@ class _WaysToSellStepState extends State<WaysToSellStep> {
         ),
       ),
     );
+  }
+
+  String? _validateDefaultPackContains() {
+    if (widget.state.saleMode != DefaultSaleMode.fixedPackOnly) return null;
+    final contains =
+        widget.state.defaultPack?.contains ?? widget.state.priceBasis;
+    final amountText = contains.amount.trim();
+    if (amountText.isEmpty) {
+      return 'Quantity is required';
+    }
+    final int? parsedQty;
+    try {
+      parsedQty = quantityEntryToBaseQuantity(
+        contains,
+        expectedBaseUnit: widget.state.baseUnit,
+        emptyIsNull: false,
+      );
+    } on ValidationException catch (e) {
+      return e.message;
+    }
+    if (parsedQty == null || parsedQty <= 0) {
+      return 'Enter a valid positive quantity';
+    }
+    return null;
   }
 
   String? _buildSummary() {

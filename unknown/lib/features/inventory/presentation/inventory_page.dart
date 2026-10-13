@@ -315,7 +315,7 @@ class _InventoryPageState extends ConsumerState<InventoryPage> {
     await _resolveBarcode(barcode);
   }
 
-  Future<void> _resolveBarcode(String barcode) async {
+  Future<void> _resolveBarcode(String barcode, {bool isRetry = false}) async {
     try {
       final resolution = await ref
           .read(productRepositoryProvider)
@@ -339,6 +339,11 @@ class _InventoryPageState extends ConsumerState<InventoryPage> {
                 preselectedSellingOptionId: sellingOptionId,
               );
             } else {
+              ref.invalidate(inventoryProductsProvider);
+              if (!isRetry) {
+                await _resolveBarcode(barcode, isRetry: true);
+                return;
+              }
               ScaffoldMessenger.of(context)
                 ..hideCurrentSnackBar()
                 ..showSnackBar(
@@ -346,7 +351,6 @@ class _InventoryPageState extends ConsumerState<InventoryPage> {
                     content: Text('This pack is no longer available'),
                   ),
                 );
-              ref.invalidate(inventoryProductsProvider);
             }
           }
         case InactiveProductResolution(:final product):

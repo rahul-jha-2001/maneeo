@@ -153,6 +153,35 @@ void main() {
       expect(find.text('correction'), findsOneWidget);
     });
 
+    testWidgets(
+      'renders legacy addition with signed normalized quantity when receiptKind is null',
+      (tester) async {
+        final prod = product(
+          name: 'Sugar',
+          baseUnit: BaseUnit.gram,
+          stock: 10000,
+        );
+        final tx = StockTransaction(
+          id: 'tx-legacy',
+          productId: prod.id,
+          deltaBaseQuantity: 10000,
+          type: StockTransactionType.addition,
+          createdAt: DateTime.utc(2026, 9, 20, 10, 0),
+          receiptKind: null,
+        );
+        final repository = FakeProductRepository(
+          [prod],
+          {
+            prod.id: [tx],
+          },
+        );
+
+        await tester.pumpLedgerSheet(product: prod, repository: repository);
+
+        expect(find.textContaining('+10 kg'), findsOneWidget);
+      },
+    );
+
     testWidgets('renders empty state when no transactions exist', (
       tester,
     ) async {

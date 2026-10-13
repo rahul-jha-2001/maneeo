@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:unknown/core/errors/app_exception.dart';
 import 'package:unknown/core/models/quantity.dart';
 import 'package:unknown/features/inventory/application/quantity_entry.dart';
 import 'package:unknown/features/inventory/presentation/product_form/product_form_state.dart';
@@ -18,6 +19,7 @@ Future<PackEntry?> showFixedPackSheet({
   required BuildContext context,
   required BaseUnit baseUnit,
   required List<PackEntry> activePacks,
+  Set<String> reservedBarcodes = const {},
   PackEntry? existing,
   Future<String?> Function()? scanBarcode,
   Future<String?> Function(PackEntry pack)? changeBarcode,
@@ -30,6 +32,7 @@ Future<PackEntry?> showFixedPackSheet({
     builder: (ctx) => FixedPackSheet(
       baseUnit: baseUnit,
       activePacks: activePacks,
+      reservedBarcodes: reservedBarcodes,
       existing: existing,
       scanBarcode: scanBarcode,
       changeBarcode: changeBarcode,
@@ -42,6 +45,7 @@ class FixedPackSheet extends StatefulWidget {
     super.key,
     required this.baseUnit,
     required this.activePacks,
+    this.reservedBarcodes = const {},
     this.existing,
     this.scanBarcode,
     this.changeBarcode,
@@ -49,6 +53,7 @@ class FixedPackSheet extends StatefulWidget {
 
   final BaseUnit baseUnit;
   final List<PackEntry> activePacks;
+  final Set<String> reservedBarcodes;
   final PackEntry? existing;
   final Future<String?> Function()? scanBarcode;
 
@@ -129,10 +134,18 @@ class _FixedPackSheetState extends State<FixedPackSheet> {
       return false;
     }
 
-    final parsedQty = quantityEntryToBaseQuantity(
-      _contains,
-      expectedBaseUnit: widget.baseUnit,
-    );
+    final int? parsedQty;
+    try {
+      parsedQty = quantityEntryToBaseQuantity(
+        _contains,
+        expectedBaseUnit: widget.baseUnit,
+        emptyIsNull: false,
+      );
+    } on ValidationException catch (e) {
+      setState(() => _containsError = e.message);
+      return false;
+    }
+
     if (parsedQty == null || parsedQty <= 0) {
       setState(() => _containsError = 'Enter a valid positive quantity');
       return false;
@@ -328,16 +341,19 @@ class _FixedPackSheetState extends State<FixedPackSheet> {
                 validator: (val) {
                   final trimmed = val?.trim() ?? '';
                   if (trimmed.isEmpty) return null;
-                  final isDuplicate = widget.activePacks
-                      .where((p) => p.id != widget.existing?.id)
-                      .any(
-                        (p) =>
-                            p.barcode != null &&
-                            p.barcode!.trim().toLowerCase() ==
-                                trimmed.toLowerCase(),
+                  final isDuplicate =
+                      widget.activePacks
+                          .where((p) => p.id != widget.existing?.id)
+                          .any(
+                            (p) =>
+                                p.barcode != null &&
+                                p.barcode!.trim() == trimmed,
+                          ) ||
+                      widget.reservedBarcodes.any(
+                        (barcode) => barcode.trim() == trimmed,
                       );
                   if (isDuplicate) {
-                    return 'Barcode is already in use by another pack';
+                    return 'Barcode is already in use';
                   }
                   return null;
                 },

@@ -120,14 +120,14 @@ void main() {
         expect(draft.defaultSellingPricePaise, 6000);
         expect(draft.openingStockBaseQuantity, 0);
         expect(draft.sellingOptions.first.label, 'kg');
-        expect(draft.sellingOptions.first.baseUnitsPerInputUnit, 1000);
+        expect(draft.sellingOptions.first.baseUnitsPerInputUnit, 1);
         expect(draft.sellingOptions.first.pricedBaseQuantity, 1000);
         expect(draft.sellingOptions.first.pricePaise, 6000);
       },
     );
 
     testWidgets(
-      'selecting volume exposes 1 litre basis and saves factor 1000',
+      'selecting volume on new product defaults to 1 litre fixed pack',
       (tester) async {
         final repo = FakeProductRepository();
         await tester.pumpProductForm(repository: repo);
@@ -139,25 +139,23 @@ void main() {
 
         await tester.continueToSellingStep();
 
-        expect(find.text('1 litre'), findsOneWidget);
+        expect(find.text('1 litre pack'), findsOneWidget);
         await tester.enterText(find.byKey(productSellingPriceKey), '140');
-        await tester.pumpAndSettle();
-
-        expect(
-          find.textContaining(
-            'Customers enter quantity in litre · ₹140 per 1 litre · stock stored in millilitres',
-          ),
-          findsOneWidget,
+        await tester.enterText(
+          find.byKey(const ValueKey('default-pack-barcode')),
+          '890OIL1L',
         );
+        await tester.pumpAndSettle();
 
         await tester.tapSaveProduct();
         await tester.pumpAndSettle();
 
         final draft = repo.createdDrafts.single;
         expect(draft.baseUnit, BaseUnit.millilitre);
-        expect(draft.sellingOptions.first.label, 'litre');
+        expect(draft.sellingOptions.first.label, '1 litre pack');
         expect(draft.sellingOptions.first.baseUnitsPerInputUnit, 1000);
-        expect(draft.sellingOptions.first.pricedBaseQuantity, 1000);
+        expect(draft.sellingOptions.first.kind, SellingOptionKind.fixed);
+        expect(draft.sellingOptions.first.barcode, '890OIL1L');
       },
     );
 
@@ -361,8 +359,12 @@ void main() {
       (tester) async {
         final repo = FakeProductRepository();
         repo.createError = const DuplicateBarcodeException(
-          'Barcode already assigned.',
-          {'barcode': '890123'},
+          'Barcode is already in use in this store',
+          {
+            'product_id': 'prod-existing',
+            'selling_option_id': null,
+            'barcode': '890123',
+          },
         );
         await tester.pumpProductForm(repository: repo);
 
@@ -376,9 +378,22 @@ void main() {
 
         // Navigated back to Step 0
         expect(find.byKey(productNameKey), findsOneWidget);
-        expect(find.text('Barcode already assigned.'), findsOneWidget);
+        expect(
+          find.text('Barcode is already in use in this store'),
+          findsOneWidget,
+        );
         expect(find.text('Test Soap'), findsOneWidget);
         expect(find.text('890123'), findsOneWidget);
+        final barcodeDecorator = tester.widget<InputDecorator>(
+          find.descendant(
+            of: find.byKey(productBarcodeKey),
+            matching: find.byType(InputDecorator),
+          ),
+        );
+        expect(
+          barcodeDecorator.decoration.errorText,
+          'Barcode is already in use in this store',
+        );
       },
     );
 
@@ -387,8 +402,12 @@ void main() {
       (tester) async {
         final repo = FakeProductRepository();
         repo.createError = const DuplicateBarcodeException(
-          'Barcode already assigned.',
-          {'barcode': '890999'},
+          'Barcode is already in use in this store',
+          {
+            'product_id': 'prod-existing',
+            'selling_option_id': 'opt-existing',
+            'barcode': '890999',
+          },
         );
         await tester.pumpProductForm(repository: repo);
 
@@ -423,7 +442,10 @@ void main() {
 
         // Remains on Step 1
         expect(find.byKey(productSellingPriceKey), findsOneWidget);
-        expect(find.text('Barcode already assigned.'), findsOneWidget);
+        expect(
+          find.text('Barcode is already in use in this store'),
+          findsOneWidget,
+        );
       },
     );
 
@@ -458,6 +480,13 @@ void main() {
         final repo = FakeProductRepository([existing]);
         repo.updateError = const VersionConflictException();
 
+        // Simulate another device changing the server copy before refresh.
+        repo.products[0] = existing.copyWith(
+          name: 'Sugar — server edit',
+          defaultSellingPricePaise: 7200,
+          version: existing.version + 1,
+        );
+
         await tester.pumpProductForm(repository: repo, product: existing);
         await tester.enterText(find.byKey(productNameKey), 'Refined Sugar');
         await tester.continueToSellingStep();
@@ -471,6 +500,9 @@ void main() {
           ),
           findsOneWidget,
         );
+        expect(find.text('Latest saved version'), findsOneWidget);
+        expect(find.textContaining('Sugar — server edit'), findsOneWidget);
+        expect(find.textContaining('₹72.00'), findsOneWidget);
 
         // Navigate back to Step 0 and verify input preserved
         await tester.tap(find.byTooltip('Back to product details'));
@@ -833,5 +865,47 @@ void main() {
       expect(returnedProduct, isNotNull);
       expect(returnedProduct!.defaultSellingPricePaise, 9900);
     });
+
+    testWidgets(
+      'new volume product defaults to fixed pack only, disables loose volume and saves fixed pack',
+      (tester) async {
+        final repo = FakeProductRepository();
+        await tester.pumpProductForm(repository: repo);
+
+        // Step 0: Name and select By volume
+        await tester.enterText(find.byKey(productNameKey), 'Coconut Oil');
+        await tester.tap(find.text('By volume'));
+        await tester.pumpAndSettle();
+        await tester.continueToSellingStep();
+
+        // Step 1: Ways to sell
+        // Loose card is disabled
+        expect(find.text('Loose quantity'), findsOneWidget);
+        expect(
+          find.text('Loose volume sales are not enabled yet'),
+          findsOneWidget,
+        );
+        // Tapping loose card does not change mode
+        await tester.tap(find.text('Loose quantity'));
+        await tester.pumpAndSettle();
+
+        // Default pack name is initialized to 1 litre pack
+        expect(find.text('1 litre pack'), findsOneWidget);
+
+        // Enter selling price and save
+        await tester.enterText(find.byKey(productSellingPriceKey), '220');
+        await tester.tapSaveProduct();
+        await tester.pumpAndSettle();
+
+        final draft = repo.createdDrafts.single;
+        expect(draft.name, 'Coconut Oil');
+        expect(draft.baseUnit, BaseUnit.millilitre);
+        expect(draft.sellingOptions, hasLength(1));
+        final packOpt = draft.sellingOptions.single;
+        expect(packOpt.kind, SellingOptionKind.fixed);
+        expect(packOpt.label, '1 litre pack');
+        expect(packOpt.baseUnitsPerInputUnit, 1000);
+      },
+    );
   });
 }

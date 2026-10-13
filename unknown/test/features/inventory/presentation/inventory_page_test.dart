@@ -105,7 +105,7 @@ void main() {
     final draft = repository.createdDrafts.single;
     expect(draft.baseUnit, BaseUnit.gram);
     expect(draft.sellingOptions.single.label, 'kg');
-    expect(draft.sellingOptions.single.baseUnitsPerInputUnit, 1000);
+    expect(draft.sellingOptions.single.baseUnitsPerInputUnit, 1);
     expect(draft.sellingOptions.single.pricePaise, 5300);
     expect(draft.sellingOptions.single.pricedBaseQuantity, 1000);
   });

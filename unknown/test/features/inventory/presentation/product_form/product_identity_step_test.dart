@@ -90,7 +90,7 @@ void main() {
     testWidgets('displays suggestion banner with editable content', (
       tester,
     ) async {
-      const suggestion = CatalogSuggestion(
+      final suggestion = CatalogSuggestion(
         catalogEntryId: 'cat-123',
         code: '8901234567890',
         suggestedName: 'Sunflower Oil 1L',
@@ -99,6 +99,7 @@ void main() {
         netContentUnit: BaseUnit.millilitre,
         source: 'brand_database',
         confidence: CatalogConfidence.high,
+        lastVerifiedAt: DateTime.utc(2026, 10, 1),
       );
 
       final state = ProductFormState.blank(suggestion: suggestion);
@@ -123,6 +124,7 @@ void main() {
         find.textContaining('Suggested from brand_database · high confidence'),
         findsOneWidget,
       );
+      expect(find.textContaining('Verified 2026-10-01'), findsOneWidget);
       expect(find.text('Sunflower Oil 1L'), findsOneWidget);
       expect(find.text('8901234567890'), findsOneWidget);
       expect(find.text('Oils'), findsOneWidget);
@@ -192,6 +194,7 @@ void main() {
                 body: ProductIdentityStep(
                   state: state,
                   isExistingProduct: true,
+                  currentStockBaseQuantity: product.stockBaseQuantity,
                   onStateChanged: (_) {},
                   onContinue: () {},
                 ),
@@ -201,6 +204,7 @@ void main() {
         );
 
         expect(find.text('Counted by item · stored in pieces'), findsOneWidget);
+        expect(find.text('Current stock: 10 items'), findsOneWidget);
         expect(find.text('Why?'), findsOneWidget);
 
         await tester.tap(find.text('Why?'));

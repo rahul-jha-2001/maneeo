@@ -69,7 +69,7 @@ ProductFormInput productFormStateToInput(ProductFormState state) {
         SellingOptionInput(
           id: state.defaultOptionId,
           label: label,
-          baseUnitsPerInputUnit: pricedQty,
+          baseUnitsPerInputUnit: 1,
           price: state.sellingPrice,
           pricedBaseQuantity: pricedQty,
           kind: SellingOptionKind.measured,

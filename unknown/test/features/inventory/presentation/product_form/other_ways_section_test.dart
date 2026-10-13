@@ -255,6 +255,7 @@ void main() {
           ),
         ),
       );
+      await tester.ensureVisible(find.text('Not currently sold'));
       await tester.tap(find.text('Not currently sold'));
       await tester.pumpAndSettle();
 

@@ -342,37 +342,6 @@ final class InventoryController {
     return updated;
   }
 
-  @Deprecated('Use receiveStock or correctStock instead')
-  Future<Product> adjustStock({
-    required String productId,
-    required String delta,
-    required String reason,
-    String? idempotencyKey,
-  }) async {
-    final parsed = int.tryParse(delta.trim());
-    if (parsed == null || parsed == 0) {
-      throw const ValidationException('Enter a non-zero whole quantity');
-    }
-    if (parsed < 0 && reason.trim().isEmpty) {
-      throw const ValidationException(
-        'A reason is required when reducing stock',
-      );
-    }
-    final updated = await repository.adjustStock(
-      StockAdjustment(
-        productId: productId,
-        deltaBaseQuantity: parsed,
-        type: parsed > 0
-            ? StockTransactionType.addition
-            : StockTransactionType.correction,
-        reason: _optional(reason),
-      ),
-      idempotencyKey: idempotencyKey,
-    );
-    invalidateProducts();
-    return updated;
-  }
-
   /// Reversible "stop carrying". Stock, history and barcode ownership stay.
   Future<Product> deactivateProduct(
     Product product, {
