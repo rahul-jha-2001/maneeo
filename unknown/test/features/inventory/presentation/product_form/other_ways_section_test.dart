@@ -297,6 +297,70 @@ void main() {
       expect(find.text('Box of 6'), findsOneWidget);
     });
 
+    testWidgets('each switch is announced with what it sells and its state', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      const on = PackEntry(
+        id: 'pack-a',
+        name: 'Box of 6',
+        contains: QuantityEntry(amount: '6', unit: QuantityUnit.item),
+        price: '210',
+        barcode: null,
+        isActive: true,
+      );
+      const off = PackEntry(
+        id: 'pack-b',
+        name: 'Box of 12',
+        contains: QuantityEntry(amount: '12', unit: QuantityUnit.item),
+        price: '400',
+        barcode: null,
+        isActive: false,
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: OtherWaysSection(
+                baseUnit: BaseUnit.piece,
+                activePacks: const [on],
+                retiredPacks: const [off],
+                onAddPack: () {},
+                onEditPack: (_) {},
+                onRemovePack: (_) {},
+                onRestorePack: (_) {},
+                hasDefaultOption: true,
+              ),
+            ),
+          ),
+        ),
+      );
+
+      final onNode = tester.getSemantics(
+        find.byKey(const ValueKey('pack-active-switch-0')),
+      );
+      final offNode = tester.getSemantics(
+        find.byKey(const ValueKey('pack-restore-switch-0')),
+      );
+      expect(
+        onNode,
+        isSemantics(
+          label: 'Sell Box of 6',
+          hasToggledState: true,
+          isToggled: true,
+        ),
+      );
+      expect(
+        offNode,
+        isSemantics(
+          label: 'Sell Box of 12',
+          hasToggledState: true,
+          isToggled: false,
+        ),
+      );
+      semantics.dispose();
+    });
+
     testWidgets('rows fit 360 x 640 at 200% text', (tester) async {
       const saved = PackEntry(
         id: 'pack-a',

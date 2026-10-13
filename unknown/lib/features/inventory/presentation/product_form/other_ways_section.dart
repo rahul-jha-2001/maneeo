@@ -128,11 +128,17 @@ class OtherWaysSection extends StatelessWidget {
                   ),
                   children: [
                     for (var i = 0; i < rows.length; i++) ...[
-                      const Divider(height: 1),
+                      Divider(
+                        height: 1,
+                        color: theme.colorScheme.outlineVariant,
+                      ),
                       rows[i],
                     ],
                     if (mustStayOn) ...[
-                      const Divider(height: 1),
+                      Divider(
+                        height: 1,
+                        color: theme.colorScheme.outlineVariant,
+                      ),
                       Padding(
                         padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
                         child: Text(
@@ -197,46 +203,10 @@ class _ActivePackRow extends StatelessWidget {
       child: Row(
         children: [
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  pack.name,
-                  style: theme.textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  '₹${pack.price} · $containsText',
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                ),
-                if (pack.barcode case final barcode?) ...[
-                  const SizedBox(height: 4),
-                  Row(
-                    children: [
-                      Icon(
-                        Icons.qr_code,
-                        size: 14,
-                        color: theme.colorScheme.outline,
-                      ),
-                      const SizedBox(width: 4),
-                      Flexible(
-                        child: Text(
-                          barcode,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.labelSmall?.copyWith(
-                            color: theme.colorScheme.outline,
-                            fontFamily: 'monospace',
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ],
+            child: _WayDetails(
+              name: pack.name,
+              detail: '₹${pack.price} · $containsText',
+              barcode: pack.barcode,
             ),
           ),
           // A measured option is edited in the default section, not as a
@@ -291,39 +261,16 @@ class _RetiredPackRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       child: Row(
         children: [
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  pack.name,
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                ),
-                Text(
-                  '₹${pack.price} · $containsText · Not sold',
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                ),
-                if (pack.barcode case final barcode?) ...[
-                  const SizedBox(height: 2),
-                  Text(
-                    barcode,
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                      fontFamily: 'monospace',
-                    ),
-                  ),
-                ],
-              ],
+            child: _WayDetails(
+              name: pack.name,
+              detail: '₹${pack.price} · $containsText · Not sold',
+              barcode: pack.barcode,
+              dimmed: true,
             ),
           ),
           Semantics(
@@ -356,31 +303,13 @@ class _DefaultOptionRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     return Padding(
       key: const ValueKey('default-option-row'),
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       child: Row(
         children: [
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  label,
-                  style: theme.textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  detail,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                ),
-              ],
-            ),
+            child: _WayDetails(name: label, detail: detail),
           ),
           if (onSwitchOff != null)
             Semantics(
@@ -396,6 +325,64 @@ class _DefaultOptionRow extends StatelessWidget {
             ),
         ],
       ),
+    );
+  }
+}
+
+/// Name, price line and optional barcode of one way to sell. Switched-off
+/// rows use the same type as live ones, only quieter, so a row does not change
+/// size when it is turned on or off.
+class _WayDetails extends StatelessWidget {
+  const _WayDetails({
+    required this.name,
+    required this.detail,
+    this.barcode,
+    this.dimmed = false,
+  });
+
+  final String name;
+  final String detail;
+  final String? barcode;
+  final bool dimmed;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final muted = scheme.onSurfaceVariant;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          name,
+          style: theme.textTheme.titleSmall?.copyWith(
+            fontWeight: FontWeight.bold,
+            color: dimmed ? muted : null,
+          ),
+        ),
+        const SizedBox(height: 2),
+        Text(detail, style: theme.textTheme.bodySmall?.copyWith(color: muted)),
+        if (barcode case final code?) ...[
+          const SizedBox(height: 4),
+          Row(
+            children: [
+              Icon(Icons.qr_code, size: 14, color: muted),
+              const SizedBox(width: 4),
+              Flexible(
+                child: Text(
+                  code,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: muted,
+                    fontFamily: 'monospace',
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ],
     );
   }
 }
