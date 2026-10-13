@@ -28,6 +28,7 @@ from src.shared.errors import (
     VersionConflictException,
 )
 from src.shared.idempotency import ScopedIdempotency
+from src.shared.models import utc_now
 from src.shared.request_hash import canonical_request_hash
 from src.stores.dependencies import TenantContext
 
@@ -64,6 +65,8 @@ def _to_product_response(product: Product) -> ProductResponse:
         stock_base_quantity=product.stock_base_quantity,
         low_stock_threshold=product.low_stock_threshold,
         version=product.version,
+        is_active=product.is_active,
+        deactivated_at=product.deactivated_at,
         selling_options=[
             SellingOptionResponse(
                 id=opt.id,
@@ -291,12 +294,17 @@ class CatalogService:
         query: str | None = None,
         limit: int = 50,
         offset: int = 0,
+        status: str = "active",
     ) -> ProductListResponse:
         stmt = (
             select(Product)
             .options(selectinload(Product.selling_options))
             .where(Product.store_id == tenant.store_id)
         )
+        if status == "active":
+            stmt = stmt.where(Product.is_active.is_(True))
+        elif status == "inactive":
+            stmt = stmt.where(Product.is_active.is_(False))
         if query and query.strip():
             term = f"%{query.strip()}%"
             stmt = stmt.where(or_(Product.name.ilike(term), Product.barcode == query.strip()))
@@ -596,6 +604,93 @@ class CatalogService:
         )
         await db.commit()
         return resp
+
+    @staticmethod
+    async def _set_lifecycle(
+        db: AsyncSession,
+        tenant: TenantContext,
+        product_id: uuid.UUID,
+        expected_version: int,
+        idempotency_key: uuid.UUID,
+        *,
+        activate: bool,
+    ) -> ProductResponse:
+        action = "restore" if activate else "deactivate"
+        request_hash = canonical_request_hash(
+            path_params={"product_id": product_id},
+            body={},
+            preconditions={"if_match": expected_version},
+        )
+        claim = await ScopedIdempotency.claim(
+            db=db,
+            scope_type="store_user",
+            scope_id=f"{tenant.store_id}:{tenant.user_id}",
+            http_method="POST",
+            route_template=f"/api/v1/products/{{id}}/{action}",
+            idempotency_key=idempotency_key,
+            request_hash=request_hash,
+            user_id=tenant.user_id,
+            store_id=tenant.store_id,
+        )
+        if not claim.is_owner:
+            assert claim.response_body is not None
+            return ProductResponse.model_validate_json(claim.response_body)
+
+        product = await db.scalar(
+            select(Product)
+            .options(selectinload(Product.selling_options))
+            .where(Product.id == product_id, Product.store_id == tenant.store_id)
+            .with_for_update()
+        )
+        if product is None:
+            raise NotFoundException("Product not found")
+        if product.version != expected_version:
+            raise VersionConflictException(
+                message="Version conflict. Product has been modified by another request.",
+                details={"current_version": product.version},
+            )
+
+        # Already in the requested state: nothing to change and no version bump.
+        if product.is_active != activate:
+            product.is_active = activate
+            product.deactivated_at = None if activate else utc_now()
+            product.deactivated_by_user_id = None if activate else tenant.user_id
+            product.version += 1
+            await db.flush()
+
+        resp = _to_product_response(product)
+        await ScopedIdempotency.complete(
+            db=db,
+            claim=claim,
+            response_code=200,
+            response_body=resp.model_dump_json(),
+        )
+        await db.commit()
+        return resp
+
+    @staticmethod
+    async def deactivate_product(
+        db: AsyncSession,
+        tenant: TenantContext,
+        product_id: uuid.UUID,
+        expected_version: int,
+        idempotency_key: uuid.UUID,
+    ) -> ProductResponse:
+        return await CatalogService._set_lifecycle(
+            db, tenant, product_id, expected_version, idempotency_key, activate=False
+        )
+
+    @staticmethod
+    async def restore_product(
+        db: AsyncSession,
+        tenant: TenantContext,
+        product_id: uuid.UUID,
+        expected_version: int,
+        idempotency_key: uuid.UUID,
+    ) -> ProductResponse:
+        return await CatalogService._set_lifecycle(
+            db, tenant, product_id, expected_version, idempotency_key, activate=True
+        )
 
     @staticmethod
     async def delete_product(

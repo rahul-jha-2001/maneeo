@@ -153,6 +153,8 @@ class ProductResponse(BaseModel):
     stock_base_quantity: int
     low_stock_threshold: int | None
     version: int
+    is_active: bool = True
+    deactivated_at: datetime | None = None
     selling_options: list[SellingOptionResponse]
     retired_selling_options: list[SellingOptionResponse] = Field(default_factory=list)
     created_at: datetime

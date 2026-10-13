@@ -24,6 +24,7 @@ from src.shared.errors import (
     ConflictException,
     InvalidFixedQuantityException,
     NotFoundException,
+    ProductInactiveException,
     SellingOptionInactiveException,
     ValidationException,
     VersionConflictException,
@@ -405,6 +406,8 @@ class BillingService:
         )
         if not product:
             raise NotFoundException("Product not found")
+        if not product.is_active:
+            raise ProductInactiveException()
 
         # Check if line with same selling option and pricing already exists on bill
         existing_line = next(
@@ -560,6 +563,14 @@ class BillingService:
                 )
             if not target.is_active:
                 raise SellingOptionInactiveException("Selling option is inactive")
+            target_product = await db.scalar(
+                select(Product).where(
+                    Product.id == target.product_id,
+                    Product.store_id == tenant.store_id,
+                )
+            )
+            if target_product is None or not target_product.is_active:
+                raise ProductInactiveException()
             _require_whole_packs(
                 target.kind,
                 request.base_quantity,
