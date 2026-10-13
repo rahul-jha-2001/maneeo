@@ -47,6 +47,67 @@ extension on WidgetTester {
 }
 
 void main() {
+  group('ProductFormPage unsaved changes', () {
+    Future<void> openForm(WidgetTester tester) async {
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            productRepositoryProvider.overrideWithValue(
+              FakeProductRepository(),
+            ),
+          ],
+          child: MaterialApp(
+            home: Builder(
+              builder: (context) => Scaffold(
+                body: TextButton(
+                  onPressed: () => Navigator.of(context).push<void>(
+                    MaterialPageRoute(builder: (_) => const ProductFormPage()),
+                  ),
+                  child: const Text('Open'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('Open'));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('an untouched form closes without asking', (tester) async {
+      await openForm(tester);
+
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(find.byType(ProductFormPage), findsNothing);
+    });
+
+    testWidgets('edits are kept on Keep editing and dropped on Discard', (
+      tester,
+    ) async {
+      await openForm(tester);
+      await tester.enterText(find.byKey(productNameKey), 'Sugar');
+      await tester.pump();
+
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.text('Discard changes?'), findsOneWidget);
+
+      await tester.tap(find.text('Keep editing'));
+      await tester.pumpAndSettle();
+      expect(find.byType(ProductFormPage), findsOneWidget);
+      expect(find.text('Sugar'), findsOneWidget);
+
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Discard'));
+      await tester.pumpAndSettle();
+      expect(find.byType(ProductFormPage), findsNothing);
+    });
+  });
+
   group('ProductFormPage UX Remediation', () {
     testWidgets(
       'new piece product displays no additional selling-option card and saves synthesized primary option',
@@ -617,7 +678,7 @@ void main() {
     );
 
     testWidgets(
-      'retiring saved pack shows Undo in SnackBar and restoring restores it to active packs',
+      'retiring saved pack shows a one-second SnackBar without Undo',
       (tester) async {
         final savedOption = SellingOption(
           id: 'opt-box',
@@ -644,20 +705,22 @@ void main() {
         // Box of 6 should be present
         expect(find.text('Box of 6'), findsOneWidget);
 
-        // Turn the pack off; no confirmation dialog, Undo is offered instead
+        // Turn the pack off; no confirmation dialog or recovery action.
         await tester.tap(find.byKey(const ValueKey('pack-active-switch-0')));
-        await tester.pumpAndSettle();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
         expect(find.byType(AlertDialog), findsNothing);
 
-        // Moved to Not currently sold
         expect(find.text('Stopped selling Box of 6'), findsOneWidget);
-        expect(find.widgetWithText(SnackBarAction, 'Undo'), findsOneWidget);
+        expect(find.byType(SnackBarAction), findsNothing);
 
-        // Tap Undo
-        await tester.tap(find.widgetWithText(SnackBarAction, 'Undo'));
+        await tester.pump(const Duration(seconds: 1));
         await tester.pumpAndSettle();
+        expect(find.text('Stopped selling Box of 6'), findsNothing);
 
-        // Restored back to active packs
+        // The option remains available under the inactive section.
+        await tester.tap(find.text('Not currently sold'));
+        await tester.pumpAndSettle();
         expect(find.text('Box of 6'), findsOneWidget);
       },
     );

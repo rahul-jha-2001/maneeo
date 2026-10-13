@@ -770,9 +770,14 @@ class _WaysToSellStepState extends State<WaysToSellStep> {
             ),
             if (_costNotice != null) ...[
               const SizedBox(height: 6),
-              Text(
-                _costNotice!,
-                style: TextStyle(fontSize: 12, color: theme.colorScheme.error),
+              Semantics(
+                liveRegion: true,
+                child: Text(
+                  _costNotice!,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
               ),
             ],
 
@@ -808,7 +813,7 @@ class _WaysToSellStepState extends State<WaysToSellStep> {
               onEditPack: (index) => widget.onEditPack?.call(index),
               onRemovePack: (index) => widget.onRemovePack?.call(index),
               onRestorePack: (index) => widget.onRestorePack?.call(index),
-              defaultOption: state.canSwitchOffDefault
+              defaultOption: state.defaultOptionId != null
                   ? state.defaultOptionSummary
                   : null,
               onSwitchOffDefault: state.canSwitchOffDefault
@@ -845,7 +850,13 @@ class _WaysToSellStepState extends State<WaysToSellStep> {
 
             // Error display if any
             if (widget.errorMessage case final error?) ...[
-              Text(error, style: TextStyle(color: theme.colorScheme.error)),
+              Semantics(
+                liveRegion: true,
+                child: Text(
+                  error,
+                  style: TextStyle(color: theme.colorScheme.error),
+                ),
+              ),
               const SizedBox(height: 12),
             ],
 
@@ -978,55 +989,70 @@ class _ModeChoiceCard extends StatelessWidget {
               ? theme.colorScheme.surfaceContainerLow
               : theme.colorScheme.surface);
 
-    return InkWell(
-      onTap: isDisabled ? null : onTap,
+    final shape = RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(12),
-      child: Container(
-        constraints: const BoxConstraints(minHeight: 80),
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          color: bgColor,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: borderColor, width: isSelected ? 2 : 1),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Row(
+      side: BorderSide(color: borderColor, width: isSelected ? 2 : 1),
+    );
+
+    // One radio-like control: say what it is, whether it is chosen and, when
+    // it is off, why. The visual children are excluded so they are not read
+    // a second time as loose text.
+    return Semantics(
+      container: true,
+      button: true,
+      inMutuallyExclusiveGroup: true,
+      selected: isSelected,
+      enabled: !isDisabled,
+      label: '$title. ${disabledReason ?? subtitle}',
+      onTap: isDisabled ? null : onTap,
+      excludeSemantics: true,
+      child: Material(
+        color: bgColor,
+        shape: shape,
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: isDisabled ? null : onTap,
+          customBorder: shape,
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 80),
+            padding: const EdgeInsets.all(12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Expanded(
-                  child: Text(
-                    title,
-                    style: TextStyle(
-                      fontWeight: FontWeight.bold,
-                      color: isDisabled
-                          ? theme.disabledColor
-                          : (isSelected
-                                ? theme.colorScheme.primary
-                                : theme.colorScheme.onSurface),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        title,
+                        style: TextStyle(
+                          fontWeight: FontWeight.bold,
+                          color: isDisabled
+                              ? theme.disabledColor
+                              : (isSelected
+                                    ? theme.colorScheme.primary
+                                    : theme.colorScheme.onSurface),
+                        ),
+                      ),
                     ),
+                    if (isSelected)
+                      Icon(
+                        Icons.check_circle,
+                        size: 18,
+                        color: theme.colorScheme.primary,
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  disabledReason ?? subtitle,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
                   ),
                 ),
-                if (isSelected)
-                  Icon(
-                    Icons.check_circle,
-                    size: 18,
-                    color: theme.colorScheme.primary,
-                  ),
               ],
             ),
-            const SizedBox(height: 4),
-            Text(
-              disabledReason ?? subtitle,
-              style: TextStyle(
-                fontSize: 12,
-                color: isDisabled
-                    ? theme.colorScheme.error
-                    : theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
-          ],
+          ),
         ),
       ),
     );

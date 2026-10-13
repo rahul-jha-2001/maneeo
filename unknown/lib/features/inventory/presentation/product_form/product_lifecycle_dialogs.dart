@@ -3,6 +3,28 @@ import 'package:unknown/core/errors/app_exception.dart';
 import 'package:unknown/features/inventory/application/inventory_controller.dart';
 import 'package:unknown/features/inventory/domain/product.dart';
 
+/// Asks before leaving the product form with edits that were not saved.
+Future<bool?> showDiscardProductChangesDialog({required BuildContext context}) {
+  return showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      scrollable: true,
+      title: const Text('Discard changes?'),
+      content: const Text('Your edits to this product have not been saved.'),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(ctx).pop(false),
+          child: const Text('Keep editing'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.of(ctx).pop(true),
+          child: const Text('Discard'),
+        ),
+      ],
+    ),
+  );
+}
+
 /// Asks before a product is made inactive. Nothing is deleted: stock, history,
 /// ways to sell and barcode ownership are kept and the product can be restored.
 Future<bool?> showDeactivateProductDialog({

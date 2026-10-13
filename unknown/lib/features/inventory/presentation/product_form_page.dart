@@ -45,6 +45,10 @@ class ProductFormPage extends ConsumerStatefulWidget {
 class _ProductFormPageState extends ConsumerState<ProductFormPage> {
   int _currentStep = 0;
   late ProductFormState _formState;
+
+  /// The values the form opened with (or last matched the server). Leaving
+  /// with anything different asks before discarding.
+  late ProductFormState _baselineState;
   String? _error,
       _idempotencyKey,
       _deleteIdempotencyKey,
@@ -68,6 +72,14 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
             suggestion: widget.suggestion,
             initialBarcode: widget.initialBarcode,
           );
+    _baselineState = _formState;
+  }
+
+  bool get _hasUnsavedChanges => !_formState.hasSameValuesAs(_baselineState);
+
+  Future<void> _confirmDiscard() async {
+    final discard = await showDiscardProductChangesDialog(context: context);
+    if (discard == true && mounted) Navigator.of(context).pop();
   }
 
   void _clearIdempotency() {
@@ -303,9 +315,12 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
       current: current,
     );
     if (updated != null && mounted) {
-      setState(
-        () => _formState = _formState.copyWith(barcode: updated.barcode ?? ''),
-      );
+      setState(() {
+        final barcode = updated.barcode ?? '';
+        _formState = _formState.copyWith(barcode: barcode);
+        // Already saved on the server, so it is not an unsaved edit.
+        _baselineState = _baselineState.copyWith(barcode: barcode);
+      });
     }
   }
 
@@ -332,11 +347,15 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
       // Keep the unsaved form in step with what the server now holds, so a
       // later save resends the saved code rather than the old one.
       setState(() {
+        List<PackEntry> withSaved(List<PackEntry> packs) => [
+          for (final p in packs) p.id == id ? p.copyWith(barcode: saved) : p,
+        ];
         _formState = _formState.copyWith(
-          activePacks: [
-            for (final p in _formState.activePacks)
-              p.id == id ? p.copyWith(barcode: saved) : p,
-          ],
+          activePacks: withSaved(_formState.activePacks),
+        );
+        // Already saved on the server, so it is not an unsaved edit.
+        _baselineState = _baselineState.copyWith(
+          activePacks: withSaved(_baselineState.activePacks),
         );
       });
     }
@@ -403,8 +422,7 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
 
   /// Turns an inactive pack back on. It keeps its id and barcode.
   /// Stops selling the default way to sell. The next active one takes over,
-  /// the stopped one stays on the product (type and pricing intact), and Undo
-  /// puts the form back exactly as it was.
+  /// and the stopped one stays on the product with its type and pricing intact.
   void _handleSwitchOffDefault() {
     final before = _formState;
     final next = before.switchDefaultOff();
@@ -416,10 +434,7 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
       ..showSnackBar(
         SnackBar(
           content: Text('Stopped selling $name'),
-          action: SnackBarAction(
-            label: 'Undo',
-            onPressed: () => setState(() => _formState = before),
-          ),
+          duration: const Duration(seconds: 1),
         ),
       );
   }
@@ -458,20 +473,7 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
         ..showSnackBar(
           SnackBar(
             content: Text('Stopped selling ${pack.name}'),
-            action: SnackBarAction(
-              label: 'Undo',
-              onPressed: () => setState(() {
-                final unretired = _formState.retiredPacks
-                    .where((p) => p.id != pack.id)
-                    .toList();
-                final reactivated = List<PackEntry>.from(_formState.activePacks)
-                  ..insert(index.clamp(0, _formState.activePacks.length), pack);
-                _formState = _formState.copyWith(
-                  activePacks: reactivated,
-                  retiredPacks: unretired,
-                );
-              }),
-            ),
+            duration: const Duration(seconds: 1),
           ),
         );
     } else {
@@ -510,6 +512,7 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
                 TextButton(
                   onPressed: () => setState(() {
                     _formState = ProductFormState.fromProduct(latest);
+                    _baselineState = _formState;
                     _latestConflictProduct = null;
                     _error = null;
                     _currentStep = 0;
@@ -527,9 +530,14 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
   @override
   Widget build(BuildContext context) {
     return PopScope(
-      canPop: _currentStep == 0,
+      canPop: _currentStep == 0 && !_saving && !_hasUnsavedChanges,
       onPopInvokedWithResult: (didPop, result) {
-        if (!didPop && _currentStep == 1) setState(() => _currentStep = 0);
+        if (didPop || _saving) return;
+        if (_currentStep == 1) {
+          setState(() => _currentStep = 0);
+        } else {
+          _confirmDiscard();
+        }
       },
       child: Scaffold(
         appBar: AppBar(
@@ -568,10 +576,13 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     if (_error case final error?) ...[
-                      Text(
-                        error,
-                        style: TextStyle(
-                          color: Theme.of(context).colorScheme.error,
+                      Semantics(
+                        liveRegion: true,
+                        child: Text(
+                          error,
+                          style: TextStyle(
+                            color: Theme.of(context).colorScheme.error,
+                          ),
                         ),
                       ),
                       const SizedBox(height: 16),

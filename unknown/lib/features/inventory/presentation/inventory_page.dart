@@ -7,6 +7,7 @@ import 'package:unknown/core/errors/app_exception.dart';
 import 'package:unknown/core/models/money.dart';
 import 'package:unknown/core/providers/repository_providers.dart';
 import 'package:unknown/features/auth/application/session_controller.dart';
+import 'package:unknown/features/inventory/application/quantity_entry.dart';
 import 'package:unknown/features/inventory/domain/barcode_resolution.dart';
 import 'package:unknown/features/inventory/domain/product.dart';
 import 'package:unknown/features/inventory/presentation/barcode_capture_page.dart';
@@ -78,19 +79,35 @@ class _InventoryPageState extends ConsumerState<InventoryPage> {
   Future<void> _loadMore() async {
     if (_isLoadingMore || !_hasMore) return;
     setState(() => _isLoadingMore = true);
+    // The search can change while a page is in flight; that page then belongs
+    // to a list that is no longer on screen and must not be appended to it.
+    final query = _query;
     try {
       final currentCount = _pagedItems?.length ?? 0;
       final nextBatch = await ref
           .read(productRepositoryProvider)
-          .listProducts(query: _query, offset: currentCount, limit: 50);
-      if (mounted) {
+          .listProducts(query: query, offset: currentCount, limit: 50);
+      if (mounted && query == _query) {
         setState(() {
           _pagedItems = [...?_pagedItems, ...nextBatch];
           _hasMore = nextBatch.length >= 50;
         });
       }
-    } catch (_) {
-      // Retain hasMore so retry is possible
+    } catch (error) {
+      // hasMore stays set, so the Load more button remains as the retry.
+      if (mounted && query == _query) {
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(
+              content: Text(
+                error is AppException
+                    ? error.message
+                    : 'Could not load more products. Try again.',
+              ),
+            ),
+          );
+      }
     } finally {
       if (mounted) setState(() => _isLoadingMore = false);
     }
@@ -201,9 +218,12 @@ class _InventoryPageState extends ConsumerState<InventoryPage> {
                     child: displayItems.isEmpty
                         ? ListView(
                             physics: const AlwaysScrollableScrollPhysics(),
-                            children: const [
-                              SizedBox(height: 120),
-                              _EmptyInventory(),
+                            children: [
+                              const SizedBox(height: 120),
+                              _EmptyInventory(
+                                query: _query.trim(),
+                                canAddProducts: canWriteCatalog,
+                              ),
                             ],
                           )
                         : ListView.separated(
@@ -274,7 +294,8 @@ class _InventoryPageState extends ConsumerState<InventoryPage> {
                         Text(
                           error is AppException
                               ? error.message
-                              : 'Could not load inventory: $error',
+                              : 'Could not load inventory. Check your '
+                                    'connection and try again.',
                           textAlign: TextAlign.center,
                         ),
                         const SizedBox(height: 16),
@@ -417,20 +438,43 @@ class _InventoryPageState extends ConsumerState<InventoryPage> {
 }
 
 class _EmptyInventory extends StatelessWidget {
-  const _EmptyInventory();
+  const _EmptyInventory({required this.query, required this.canAddProducts});
+
+  /// The trimmed search text; empty when nothing is being searched.
+  final String query;
+  final bool canAddProducts;
 
   @override
   Widget build(BuildContext context) {
-    return const Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(Icons.inventory_2_outlined, size: 48),
-          SizedBox(height: 12),
-          Text('No products yet'),
-          SizedBox(height: 4),
-          Text('Add your first product'),
-        ],
+    final searching = query.isNotEmpty;
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              searching ? Icons.search_off : Icons.inventory_2_outlined,
+              size: 48,
+            ),
+            const SizedBox(height: 12),
+            Text(
+              searching ? 'No products match "$query"' : 'No products yet',
+              textAlign: TextAlign.center,
+              maxLines: 3,
+              overflow: TextOverflow.ellipsis,
+            ),
+            const SizedBox(height: 4),
+            Text(
+              searching
+                  ? 'Check the spelling or try a different name.'
+                  : canAddProducts
+                  ? 'Add your first product'
+                  : 'Products added to this store will appear here.',
+              textAlign: TextAlign.center,
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -466,9 +510,9 @@ class _ProductTile extends StatelessWidget {
                 ),
               )
             : const CircleAvatar(child: Icon(Icons.inventory_2_outlined)),
-        title: Text(product.name),
+        title: Text(product.name, maxLines: 2, overflow: TextOverflow.ellipsis),
         subtitle: Text(
-          '${product.stockBaseQuantity} ${product.baseUnit.name} • '
+          '${formatBaseQuantity(product.baseUnit, product.stockBaseQuantity)} • '
           '${Money.fromPaise(product.defaultSellingPricePaise).format()}',
         ),
         trailing: Row(
@@ -477,7 +521,10 @@ class _ProductTile extends StatelessWidget {
             if (product.isLowStock)
               const Padding(
                 padding: EdgeInsets.only(right: 4),
-                child: Icon(Icons.warning_amber_rounded),
+                child: Icon(
+                  Icons.warning_amber_rounded,
+                  semanticLabel: 'Low stock',
+                ),
               ),
             IconButton(
               key: ValueKey('ledger-${product.id}'),

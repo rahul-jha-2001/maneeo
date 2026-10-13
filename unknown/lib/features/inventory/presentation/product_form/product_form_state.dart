@@ -118,6 +118,34 @@ final class ProductFormState {
   /// The saved option currently shown as the default way to sell, if any.
   final SellingOption? defaultSource;
 
+  /// Whether every user-editable value matches [other]. Used to tell a form
+  /// the user has changed from one they only opened.
+  bool hasSameValuesAs(ProductFormState other) =>
+      name == other.name &&
+      barcode == other.barcode &&
+      category == other.category &&
+      selectedImagePath == other.selectedImagePath &&
+      catalogEntryId == other.catalogEntryId &&
+      baseUnit == other.baseUnit &&
+      saleMode == other.saleMode &&
+      defaultOptionId == other.defaultOptionId &&
+      priceBasis == other.priceBasis &&
+      defaultPack == other.defaultPack &&
+      sellingPrice == other.sellingPrice &&
+      costPrice == other.costPrice &&
+      costBasisBaseQuantity == other.costBasisBaseQuantity &&
+      lowStockAlert == other.lowStockAlert &&
+      _samePacks(activePacks, other.activePacks) &&
+      _samePacks(retiredPacks, other.retiredPacks);
+
+  static bool _samePacks(List<PackEntry> a, List<PackEntry> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
+  }
+
   /// The default option can be switched off only when it is saved and another
   /// way to sell stays on.
   bool get canSwitchOffDefault =>

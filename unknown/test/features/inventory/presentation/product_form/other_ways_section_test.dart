@@ -171,6 +171,44 @@ void main() {
     });
 
     testWidgets(
+      'promoted default remains visible when no additional active packs remain',
+      (tester) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: OtherWaysSection(
+                baseUnit: BaseUnit.piece,
+                activePacks: const [],
+                retiredPacks: const [],
+                hasDefaultOption: true,
+                defaultOption: const (label: '5 pack', detail: '₹490'),
+                onAddPack: () {},
+                onEditPack: (_) {},
+                onRemovePack: (_) {},
+              ),
+            ),
+          ),
+        );
+
+        expect(
+          find.byKey(const ValueKey('default-option-row')),
+          findsOneWidget,
+        );
+        expect(find.text('5 pack'), findsOneWidget);
+        expect(find.text('₹490'), findsOneWidget);
+
+        expect(
+          find.byKey(const ValueKey('default-option-switch')),
+          findsNothing,
+        );
+        expect(
+          find.text('At least one way to sell must stay on'),
+          findsOneWidget,
+        );
+      },
+    );
+
+    testWidgets(
       'inactive packs sit under Not currently sold and can be turned back on',
       (tester) async {
         const retiredPack = PackEntry(

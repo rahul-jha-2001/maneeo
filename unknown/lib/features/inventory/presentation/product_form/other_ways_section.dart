@@ -70,20 +70,20 @@ class OtherWaysSection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (activePacks.isNotEmpty) ...[
+        if (defaultOption != null || activePacks.isNotEmpty) ...[
           Text(
-            'OTHER WAYS TO SELL',
+            'WAYS TO SELL',
             style: theme.textTheme.labelMedium?.copyWith(
               fontWeight: FontWeight.bold,
               letterSpacing: 1.1,
             ),
           ),
           const SizedBox(height: 8),
-          if (defaultOption != null && onSwitchOffDefault != null) ...[
+          if (defaultOption != null) ...[
             _DefaultOptionRow(
               label: defaultOption!.label,
               detail: defaultOption!.detail,
-              onSwitchOff: onSwitchOffDefault!,
+              onSwitchOff: onSwitchOffDefault,
             ),
             const SizedBox(height: 8),
           ],
@@ -98,7 +98,9 @@ class OtherWaysSection extends StatelessWidget {
             ),
             const SizedBox(height: 8),
           ],
-          if (!_canSwitchOff && activePacks.any((p) => p.id != null)) ...[
+          if (!_canSwitchOff &&
+              (defaultOption != null ||
+                  activePacks.any((p) => p.id != null))) ...[
             Text(
               'At least one way to sell must stay on',
               style: theme.textTheme.bodySmall?.copyWith(
@@ -376,7 +378,7 @@ class _DefaultOptionRow extends StatelessWidget {
 
   final String label;
   final String detail;
-  final VoidCallback onSwitchOff;
+  final VoidCallback? onSwitchOff;
 
   @override
   Widget build(BuildContext context) {
@@ -411,17 +413,18 @@ class _DefaultOptionRow extends StatelessWidget {
               ],
             ),
           ),
-          Semantics(
-            label: 'Sell $label',
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-              child: Switch(
-                key: const ValueKey('default-option-switch'),
-                value: true,
-                onChanged: (_) => onSwitchOff(),
+          if (onSwitchOff != null)
+            Semantics(
+              label: 'Sell $label',
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+                child: Switch(
+                  key: const ValueKey('default-option-switch'),
+                  value: true,
+                  onChanged: (_) => onSwitchOff!(),
+                ),
               ),
             ),
-          ),
         ],
       ),
     );
