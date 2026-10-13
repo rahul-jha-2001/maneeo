@@ -120,17 +120,30 @@ final class DriftProductRepository implements ProductRepository {
     final normalized = _normalizeOptional(barcode);
     if (normalized == null) return const UnknownBarcodeResolution();
 
-    final product = await findByBarcode(normalized);
+    Product? product = await findByBarcode(normalized);
+    if (product == null) {
+      // A pack code belongs to a selling option, active or not.
+      final optionRow = await (_database.select(
+        _database.sellingOptions,
+      )..where((table) => table.barcode.equals(normalized))).getSingleOrNull();
+      if (optionRow != null) product = await getById(optionRow.productId);
+    }
     if (product == null) return const UnknownBarcodeResolution();
 
-    String? sellingOptionId;
+    // Ownership never lapses with availability: report it instead of unknown.
+    if (!product.isActive) return InactiveProductResolution(product);
+
+    SellingOption? matched;
     for (final option in product.allSellingOptions) {
       if (option.barcode == normalized) {
-        sellingOptionId = option.id;
+        matched = option;
         break;
       }
     }
-    return StoreAssignmentResolution(product, sellingOptionId: sellingOptionId);
+    if (matched != null && !matched.isActive) {
+      return InactiveOptionResolution(product, sellingOptionId: matched.id);
+    }
+    return StoreAssignmentResolution(product, sellingOptionId: matched?.id);
   }
 
   @override

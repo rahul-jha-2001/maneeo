@@ -518,34 +518,32 @@ void main() {
       },
     );
 
-    testWidgets('successful guarded deletion deletes product and closes page', (
+    testWidgets('confirmed deactivation keeps the product and its stock', (
       tester,
     ) async {
-      final existing = product(name: 'Old Detergent');
+      final existing = product(name: 'Old Detergent', stock: 7);
       final repo = FakeProductRepository([existing]);
 
       await tester.pumpProductForm(repository: repo, product: existing);
 
-      // Tap delete button in AppBar
-      await tester.tap(find.byKey(const ValueKey('delete-product-button')));
+      await tester.tap(find.byKey(const ValueKey('deactivate-product-button')));
       await tester.pumpAndSettle();
 
-      // Confirm dialog
-      expect(find.text('Delete product'), findsOneWidget);
-      await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
+      expect(find.text('Stop carrying product?'), findsOneWidget);
+      await tester.tap(find.widgetWithText(FilledButton, 'Make inactive'));
       await tester.pumpAndSettle();
 
-      expect(repo.products, isEmpty);
+      expect(repo.products.single.isActive, isFalse);
+      expect(repo.products.single.stockBaseQuantity, 7);
     });
 
     testWidgets(
-      'ProductInUseException explains reason without losing form state',
+      'a failed deactivation explains why without losing form state',
       (tester) async {
         final existing = product(name: 'Active Product');
         final repo = FakeProductRepository([existing]);
-        repo.deleteError = const ProductInUseException(
-          'Product has stock ledger entries.',
-          reason: ProductHistoryReason.stockHistory,
+        repo.deactivateError = const ValidationException(
+          'This product cannot be made inactive right now.',
         );
 
         await tester.pumpProductForm(repository: repo, product: existing);
@@ -554,34 +552,35 @@ void main() {
           'Active Product Modified',
         );
 
-        await tester.tap(find.byKey(const ValueKey('delete-product-button')));
+        await tester.tap(
+          find.byKey(const ValueKey('deactivate-product-button')),
+        );
         await tester.pumpAndSettle();
-        await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
+        await tester.tap(find.widgetWithText(FilledButton, 'Make inactive'));
         await tester.pumpAndSettle();
 
         expect(
-          find.textContaining(
-            'Cannot delete product with existing stock movements.',
-          ),
+          find.textContaining('cannot be made inactive right now'),
           findsOneWidget,
         );
-        // Input retained
+        // Input retained, product untouched
         expect(find.text('Active Product Modified'), findsOneWidget);
+        expect(repo.products.single.isActive, isTrue);
 
-        // Now test billHistory
-        repo.deleteError = const ProductInUseException(
-          'Product has bill lines.',
-          reason: ProductHistoryReason.billHistory,
+        // A stale version asks the user to review rather than overwriting.
+        repo.deactivateError = const VersionConflictException('stale');
+        await tester.tap(
+          find.byKey(const ValueKey('deactivate-product-button')),
         );
-        await tester.tap(find.byKey(const ValueKey('delete-product-button')));
         await tester.pumpAndSettle();
-        await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
+        await tester.tap(find.widgetWithText(FilledButton, 'Make inactive'));
         await tester.pumpAndSettle();
 
         expect(
-          find.textContaining('Cannot delete product that has been billed.'),
+          find.textContaining('changed since you opened it'),
           findsOneWidget,
         );
+        expect(repo.products.single.isActive, isTrue);
       },
     );
 

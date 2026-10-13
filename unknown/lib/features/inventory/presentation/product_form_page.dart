@@ -8,7 +8,7 @@ import 'package:unknown/features/inventory/domain/barcode_resolution.dart';
 import 'package:unknown/features/inventory/domain/product.dart';
 import 'package:unknown/features/inventory/presentation/barcode_capture_page.dart';
 import 'package:unknown/features/inventory/presentation/product_form/fixed_pack_sheet.dart';
-import 'package:unknown/features/inventory/presentation/product_form/product_delete_dialog.dart';
+import 'package:unknown/features/inventory/presentation/product_form/product_lifecycle_dialogs.dart';
 import 'package:unknown/features/inventory/presentation/product_form/product_form_state.dart';
 import 'package:unknown/features/inventory/presentation/product_form/product_identity_step.dart';
 import 'package:unknown/features/inventory/presentation/product_form/post_save_stock_sheet.dart';
@@ -216,10 +216,10 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
     }
   }
 
-  Future<void> _confirmDelete() async {
+  Future<void> _confirmDeactivate() async {
     final product = _currentProduct;
     if (product == null) return;
-    final confirmed = await showDeleteProductDialog(
+    final confirmed = await showDeactivateProductDialog(
       context: context,
       productName: product.name,
     );
@@ -227,15 +227,16 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
 
     final key = _deleteIdempotencyKey ??= const Uuid().v4();
     setState(() => _saving = true);
-    final error = await executeProductDeletion(
+    final error = await executeProductDeactivation(
       controller: ref.read(inventoryControllerProvider),
       product: product,
       idempotencyKey: key,
     );
     if (!mounted) return;
     if (error == null) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text('Deleted "${product.name}"')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('"${product.name}" is now inactive')),
+      );
       Navigator.of(context).pop();
     } else {
       setState(() {
@@ -346,13 +347,10 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
                 ),
               ),
               IconButton(
-                key: const ValueKey('delete-product-button'),
-                icon: Icon(
-                  Icons.delete_outline,
-                  color: Theme.of(context).colorScheme.error,
-                ),
-                tooltip: 'Delete product',
-                onPressed: _saving ? null : _confirmDelete,
+                key: const ValueKey('deactivate-product-button'),
+                icon: const Icon(Icons.visibility_off_outlined),
+                tooltip: 'Stop carrying product',
+                onPressed: _saving ? null : _confirmDeactivate,
               ),
             ],
           ],

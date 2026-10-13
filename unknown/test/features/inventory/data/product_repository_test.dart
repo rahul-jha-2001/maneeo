@@ -4,6 +4,7 @@ import 'package:unknown/core/database/app_database.dart';
 import 'package:unknown/core/errors/app_exception.dart';
 import 'package:unknown/core/models/quantity.dart';
 import 'package:unknown/features/inventory/data/product_repository.dart';
+import 'package:unknown/features/inventory/domain/barcode_resolution.dart';
 import 'package:unknown/features/inventory/domain/product.dart';
 
 void main() {
@@ -83,6 +84,69 @@ void main() {
       expect(on.deactivatedAt, isNull);
       expect(on.stockBaseQuantity, 500);
       expect((await repository.listProducts()).map((p) => p.id), [created.id]);
+    });
+
+    test('resolving reports an inactive product, never unknown', () async {
+      final created = await repository.createProduct(
+        riceDraft(barcode: 'res-1', openingStock: 0),
+      );
+      await repository.deactivateProduct(created, idempotencyKey: 'k-off');
+
+      final resolution = await repository.resolveBarcode('res-1');
+
+      expect(resolution, isA<InactiveProductResolution>());
+      expect((resolution as InactiveProductResolution).product.id, created.id);
+    });
+
+    test('resolving a pack code reports whether the pack is sold', () async {
+      final created = await repository.createProduct(
+        ProductDraft(
+          name: 'Choco Pie',
+          barcode: 'pie-1',
+          costPricePaise: 1000,
+          defaultSellingPricePaise: 1500,
+          baseUnit: BaseUnit.piece,
+          sellingOptions: const [
+            SellingOptionDraft(
+              label: 'Single',
+              baseUnitsPerInputUnit: 1,
+              pricePaise: 1500,
+              pricedBaseQuantity: 1,
+              kind: SellingOptionKind.fixed,
+            ),
+            SellingOptionDraft(
+              label: 'Box of 12',
+              baseUnitsPerInputUnit: 12,
+              pricePaise: 16000,
+              pricedBaseQuantity: 12,
+              kind: SellingOptionKind.fixed,
+              barcode: 'box-1',
+            ),
+          ],
+        ),
+      );
+      final box = created.sellingOptions.firstWhere(
+        (o) => o.label == 'Box of 12',
+      );
+      final single = created.sellingOptions.firstWhere(
+        (o) => o.label == 'Single',
+      );
+
+      final active = await repository.resolveBarcode('box-1');
+      expect(active, isA<StoreAssignmentResolution>());
+      expect((active as StoreAssignmentResolution).sellingOptionId, box.id);
+
+      await repository.updateProduct(
+        created.copyWith(
+          sellingOptions: [single],
+          retiredSellingOptions: [box.copyWith(isActive: false)],
+        ),
+      );
+
+      final inactive = await repository.resolveBarcode('box-1');
+      expect(inactive, isA<InactiveOptionResolution>());
+      expect((inactive as InactiveOptionResolution).sellingOptionId, box.id);
+      expect(inactive.product.isActive, isTrue);
     });
 
     test('an inactive product keeps its barcode reserved', () async {

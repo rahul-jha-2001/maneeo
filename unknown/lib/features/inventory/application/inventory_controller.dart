@@ -304,6 +304,41 @@ final class InventoryController {
     return updated;
   }
 
+  /// Reversible "stop carrying". Stock, history and barcode ownership stay.
+  Future<Product> deactivateProduct(
+    Product product, {
+    required String idempotencyKey,
+  }) async {
+    try {
+      final updated = await repository.deactivateProduct(
+        product,
+        idempotencyKey: idempotencyKey,
+      );
+      invalidateProducts();
+      return updated;
+    } on VersionConflictException {
+      invalidateProducts();
+      rethrow;
+    }
+  }
+
+  Future<Product> restoreProduct(
+    Product product, {
+    required String idempotencyKey,
+  }) async {
+    try {
+      final updated = await repository.restoreProduct(
+        product,
+        idempotencyKey: idempotencyKey,
+      );
+      invalidateProducts();
+      return updated;
+    } on VersionConflictException {
+      invalidateProducts();
+      rethrow;
+    }
+  }
+
   Future<void> deleteProduct(
     Product product, {
     required String idempotencyKey,

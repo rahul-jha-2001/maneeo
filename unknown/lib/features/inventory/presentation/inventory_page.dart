@@ -10,7 +10,9 @@ import 'package:unknown/features/auth/application/session_controller.dart';
 import 'package:unknown/features/inventory/domain/barcode_resolution.dart';
 import 'package:unknown/features/inventory/domain/product.dart';
 import 'package:unknown/features/inventory/presentation/barcode_capture_page.dart';
+import 'package:unknown/features/inventory/presentation/inactive_products_page.dart';
 import 'package:unknown/features/inventory/presentation/product_form_page.dart';
+import 'package:unknown/features/inventory/presentation/product_restore_flow.dart';
 import 'package:unknown/features/inventory/presentation/receive_stock_page.dart';
 import 'package:unknown/features/inventory/presentation/stock_ledger_sheet.dart';
 
@@ -23,6 +25,7 @@ export 'package:unknown/features/inventory/presentation/barcode_capture_page.dar
 const inventorySearchKey = ValueKey('inventory-search');
 const addProductButtonKey = ValueKey('add-product');
 const inventoryScanButtonKey = ValueKey('scan-product');
+const inactiveProductsButtonKey = ValueKey('inactive-products');
 
 final searchDebounceDurationProvider = Provider<Duration>((ref) {
   if (Platform.environment.containsKey('FLUTTER_TEST')) {
@@ -151,6 +154,17 @@ class _InventoryPageState extends ConsumerState<InventoryPage> {
                   tooltip: 'Scan product',
                   onPressed: () => _openScanner(context),
                   icon: const Icon(Icons.qr_code_scanner),
+                ),
+                const SizedBox(width: 8),
+                IconButton.outlined(
+                  key: inactiveProductsButtonKey,
+                  tooltip: 'Inactive products',
+                  onPressed: () => Navigator.of(context).push<void>(
+                    MaterialPageRoute(
+                      builder: (_) => const InactiveProductsPage(),
+                    ),
+                  ),
+                  icon: const Icon(Icons.visibility_off_outlined),
                 ),
                 if (canWriteCatalog) ...[
                   const SizedBox(width: 8),
@@ -335,22 +349,27 @@ class _InventoryPageState extends ConsumerState<InventoryPage> {
               ref.invalidate(inventoryProductsProvider);
             }
           }
-        case CatalogSuggestionResolution(:final suggestion):
-          await Navigator.of(context).push<Product>(
-            MaterialPageRoute(
-              builder: (_) => ProductFormPage(
-        case InactiveProductResolution():
-          ScaffoldMessenger.of(context)
-            ..hideCurrentSnackBar()
-            ..showSnackBar(
-              const SnackBar(content: Text('This product is inactive')),
-            );
-        case InactiveOptionResolution():
+        case InactiveProductResolution(:final product):
+          // Never restores silently: show the product and ask first.
+          final restored = await confirmAndRestoreProduct(
+            context: context,
+            ref: ref,
+            product: product,
+          );
+          if (restored != null && mounted) {
+            await _openStockEntry(context, restored);
+          }
+        case InactiveOptionResolution(:final product):
           ScaffoldMessenger.of(context)
             ..hideCurrentSnackBar()
             ..showSnackBar(
               const SnackBar(content: Text('This pack is not currently sold')),
             );
+          await _openProductForm(context, product: product);
+        case CatalogSuggestionResolution(:final suggestion):
+          await Navigator.of(context).push<Product>(
+            MaterialPageRoute(
+              builder: (_) => ProductFormPage(
                 initialBarcode: barcode,
                 suggestion: suggestion,
               ),
