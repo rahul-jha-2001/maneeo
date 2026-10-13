@@ -3,7 +3,7 @@
 > Execute, verify and commit one lettered task at a time. Use `superpowers:test-driven-development` per task.
 
 **Spec:** [`../specs/2026-10-13-product-and-selling-option-lifecycle-design.md`](../specs/2026-10-13-product-and-selling-option-lifecycle-design.md)
-**Status:** Executing. There are no older clients, so the spec's old-client compatibility rules are dropped.
+**Status:** Implemented (B1–B3, F1–F4). There are no older clients, so the spec's old-client compatibility rules are dropped.
 
 ## Rulings
 
@@ -31,3 +31,32 @@
 ## Exit gate
 
 Backend suite green, Flutter suite green, `flutter analyze` and format clean, `graphify update .`, spec acceptance scenarios 1–13 covered by tests.
+
+## Completion
+
+| Task | Commit |
+|---|---|
+| B1 Product lifecycle (backend) | `7752e13` |
+| B2 Selling-option lifecycle (backend) | `9653d5f` |
+| B3 Barcode resolution (backend) | `27cad96` |
+| F1 Flutter domain and data | `08eedfe` (its `inventory_page.dart` hunk was invalid; repaired in F2) |
+| F2 Inventory UI | `c430ea2` |
+| F3 Product form: Ways to sell | `a547edc` |
+| F4 Billing | `0616851` |
+
+### Acceptance scenarios
+
+| # | Scenario | Covered by |
+|---|---|---|
+| 1 | Deactivate a stocked, billed product | `test_product_lifecycle` (stock kept, hidden from list, existing draft line still checks out) |
+| 2 | Inventory scan, cancel, no change | `product_lifecycle_flow_test` |
+| 3 | Inventory scan, confirm, same stock and options | `product_lifecycle_flow_test` |
+| 4 | Billing scan of inactive product adds nothing, restores nothing | `billing_workspace_controller_test`, `billing_page_test` |
+| 5 | Option off: barcode still owned, not sellable | `test_inactive_barcode_resolution`, `test_option_lifecycle` |
+| 6 | Option on again: same id and barcode | `test_option_lifecycle`, `ways_to_sell_lifecycle_test` |
+| 7–9 | One stock pool; box deducts 12, sack deducts 25,000 g | Existing fixed/measured pricing and checkout tests (`test_billing`, `test_checkout`); no dedicated Choco Pie or cigarette fixtures |
+| 10–11 | Generic code opens the option card; exact pack code adds one pack | Phase E scanning tests |
+| 12 | Disabling every option is refused, nothing partial | `test_option_lifecycle`, `other_ways_section_test` |
+| 13 | Stale version recovers without overwriting | `test_product_lifecycle`, `test_option_lifecycle`, form conflict tests |
+
+Open items: device verification of the lifecycle flows; a way to correct a wrongly entered barcode (explicitly a future workflow in the spec).
