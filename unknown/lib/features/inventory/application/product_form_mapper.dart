@@ -120,6 +120,30 @@ ProductFormInput productFormStateToInput(ProductFormState state) {
     );
   }
 
+  // Packs switched off stay on the product. They are sent explicitly so the
+  // server keeps them (with their barcodes) instead of seeing an omission.
+  final retired = <SellingOptionInput>[];
+  for (final pack in state.retiredPacks) {
+    final containedQty =
+        quantityEntryToBaseQuantity(
+          pack.contains,
+          expectedBaseUnit: state.baseUnit,
+        ) ??
+        1;
+    retired.add(
+      SellingOptionInput(
+        id: pack.id,
+        label: pack.name,
+        baseUnitsPerInputUnit: containedQty,
+        price: pack.price,
+        pricedBaseQuantity: containedQty,
+        kind: SellingOptionKind.fixed,
+        barcode: pack.barcode,
+        isActive: false,
+      ),
+    );
+  }
+
   final defaultSellingPrice = switch (state.saleMode) {
     DefaultSaleMode.item || DefaultSaleMode.looseQuantity => state.sellingPrice,
     DefaultSaleMode.fixedPackOnly =>
@@ -136,6 +160,7 @@ ProductFormInput productFormStateToInput(ProductFormState state) {
     baseUnit: state.baseUnit,
     lowStockThresholdBaseQuantity: lowStockThresholdBaseQuantity,
     sellingOptions: options,
+    retiredSellingOptions: retired,
     selectedImagePath: state.selectedImagePath,
     catalogEntryId: state.catalogEntryId,
   );

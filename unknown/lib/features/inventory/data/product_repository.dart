@@ -512,10 +512,9 @@ final class DriftProductRepository implements ProductRepository {
       final option = incomingOptions[index];
       final existing = existingById[option.id];
       if (existing != null) {
-        // Never convert a retired row to active during ordinary local product edit
-        final bool finalActive = (!existing.isActive && option.isActive)
-            ? false
-            : option.isActive;
+        // The caller states the lifecycle explicitly; an inactive option
+        // can be turned back on and keeps its id and barcode.
+        final bool finalActive = option.isActive;
 
         await (_database.update(
           _database.sellingOptions,

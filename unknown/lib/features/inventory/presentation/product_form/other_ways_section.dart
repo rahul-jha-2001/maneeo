@@ -12,6 +12,8 @@ class OtherWaysSection extends StatelessWidget {
     required this.onAddPack,
     required this.onEditPack,
     required this.onRemovePack,
+    this.onRestorePack,
+    this.hasDefaultOption = true,
   });
 
   final BaseUnit baseUnit;
@@ -19,41 +21,18 @@ class OtherWaysSection extends StatelessWidget {
   final List<PackEntry> retiredPacks;
   final VoidCallback onAddPack;
   final ValueChanged<int> onEditPack;
+
+  /// A saved pack is switched off (never deleted); an unsaved one is dropped.
   final ValueChanged<int> onRemovePack;
 
-  Future<void> _handleRemove(BuildContext context, int index) async {
-    final pack = activePacks[index];
-    if (pack.id == null) {
-      onRemovePack(index);
-      return;
-    }
+  /// Switches an inactive pack, by its index in [retiredPacks], back on.
+  final ValueChanged<int>? onRestorePack;
 
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text('Stop selling ${pack.name}?'),
-        content: const Text('Past bills keep it.'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: Theme.of(ctx).colorScheme.error,
-              foregroundColor: Theme.of(ctx).colorScheme.onError,
-            ),
-            onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('Stop selling'),
-          ),
-        ],
-      ),
-    );
+  /// Whether the product has an always-on default option besides these packs.
+  /// Without one, the last active pack cannot be switched off.
+  final bool hasDefaultOption;
 
-    if (confirmed == true) {
-      onRemovePack(index);
-    }
-  }
+  bool get _canSwitchOff => (hasDefaultOption ? 1 : 0) + activePacks.length > 1;
 
   String _formatContains(QuantityEntry entry) {
     final unitStr = switch (entry.unit) {
@@ -89,7 +68,17 @@ class OtherWaysSection extends StatelessWidget {
               pack: activePacks[i],
               containsText: _formatContains(activePacks[i].contains),
               onEdit: () => onEditPack(i),
-              onRemove: () => _handleRemove(context, i),
+              onRemove: () => onRemovePack(i),
+              onSwitchOff: _canSwitchOff ? () => onRemovePack(i) : null,
+            ),
+            const SizedBox(height: 8),
+          ],
+          if (!_canSwitchOff && activePacks.any((p) => p.id != null)) ...[
+            Text(
+              'At least one way to sell must stay on',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
             ),
             const SizedBox(height: 8),
           ],
@@ -118,23 +107,27 @@ class OtherWaysSection extends StatelessWidget {
               key: const ValueKey('retired-packs-accordion'),
               tilePadding: EdgeInsets.zero,
               title: Text(
-                'Previously sold',
+                'Not currently sold',
                 style: theme.textTheme.titleSmall?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
                   fontWeight: FontWeight.w600,
                 ),
               ),
               subtitle: Text(
-                '${retiredPacks.length} no longer sold',
+                '${retiredPacks.length} inactive',
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: theme.colorScheme.outline,
                 ),
               ),
               children: [
-                for (final pack in retiredPacks) ...[
+                for (var i = 0; i < retiredPacks.length; i++) ...[
                   _RetiredPackRow(
-                    pack: pack,
-                    containsText: _formatContains(pack.contains),
+                    index: i,
+                    pack: retiredPacks[i],
+                    containsText: _formatContains(retiredPacks[i].contains),
+                    onRestore: onRestorePack == null
+                        ? null
+                        : () => onRestorePack!(i),
                   ),
                   const SizedBox(height: 6),
                 ],
@@ -154,6 +147,7 @@ class _ActivePackRow extends StatelessWidget {
     required this.containsText,
     required this.onEdit,
     required this.onRemove,
+    required this.onSwitchOff,
   });
 
   final int index;
@@ -161,6 +155,9 @@ class _ActivePackRow extends StatelessWidget {
   final String containsText;
   final VoidCallback onEdit;
   final VoidCallback onRemove;
+
+  /// Null when this is the last active option and cannot be switched off.
+  final VoidCallback? onSwitchOff;
 
   @override
   Widget build(BuildContext context) {
@@ -203,11 +200,14 @@ class _ActivePackRow extends StatelessWidget {
                         color: theme.colorScheme.outline,
                       ),
                       const SizedBox(width: 4),
-                      Text(
-                        barcode,
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          color: theme.colorScheme.outline,
-                          fontFamily: 'monospace',
+                      Flexible(
+                        child: Text(
+                          barcode,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: theme.colorScheme.outline,
+                            fontFamily: 'monospace',
+                          ),
                         ),
                       ),
                     ],
@@ -223,13 +223,27 @@ class _ActivePackRow extends StatelessWidget {
             tooltip: 'Edit ${pack.name}',
             onPressed: onEdit,
           ),
-          IconButton(
-            key: ValueKey('remove-option-$index'),
-            constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-            icon: Icon(Icons.delete_outline, color: theme.colorScheme.error),
-            tooltip: 'Remove ${pack.name}',
-            onPressed: onRemove,
-          ),
+          if (pack.id == null)
+            // Never saved: nothing to keep, so it is simply dropped.
+            IconButton(
+              key: ValueKey('remove-option-$index'),
+              constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+              icon: Icon(Icons.delete_outline, color: theme.colorScheme.error),
+              tooltip: 'Remove ${pack.name}',
+              onPressed: onRemove,
+            )
+          else
+            Semantics(
+              label: 'Sell ${pack.name}',
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+                child: Switch(
+                  key: ValueKey('pack-active-switch-$index'),
+                  value: true,
+                  onChanged: onSwitchOff == null ? null : (_) => onSwitchOff!(),
+                ),
+              ),
+            ),
         ],
       ),
     );
@@ -237,10 +251,17 @@ class _ActivePackRow extends StatelessWidget {
 }
 
 class _RetiredPackRow extends StatelessWidget {
-  const _RetiredPackRow({required this.pack, required this.containsText});
+  const _RetiredPackRow({
+    required this.index,
+    required this.pack,
+    required this.containsText,
+    required this.onRestore,
+  });
 
+  final int index;
   final PackEntry pack;
   final String containsText;
+  final VoidCallback? onRestore;
 
   @override
   Widget build(BuildContext context) {
@@ -262,7 +283,6 @@ class _RetiredPackRow extends StatelessWidget {
                   pack.name,
                   style: theme.textTheme.bodyMedium?.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,
-                    decoration: TextDecoration.lineThrough,
                   ),
                 ),
                 Text(
@@ -271,20 +291,45 @@ class _RetiredPackRow extends StatelessWidget {
                     color: theme.colorScheme.outline,
                   ),
                 ),
+                if (pack.barcode case final barcode?) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    barcode,
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: theme.colorScheme.outline,
+                      fontFamily: 'monospace',
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 4),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 2,
+                  ),
+                  decoration: BoxDecoration(
+                    color: theme.colorScheme.surfaceContainerHighest,
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                  child: Text(
+                    'Inactive',
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: theme.colorScheme.outline,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
               ],
             ),
           ),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-            decoration: BoxDecoration(
-              color: theme.colorScheme.surfaceContainerHighest,
-              borderRadius: BorderRadius.circular(4),
-            ),
-            child: Text(
-              'No longer sold',
-              style: theme.textTheme.labelSmall?.copyWith(
-                color: theme.colorScheme.outline,
-                fontWeight: FontWeight.bold,
+          Semantics(
+            label: 'Sell ${pack.name}',
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+              child: Switch(
+                key: ValueKey('pack-restore-switch-$index'),
+                value: false,
+                onChanged: onRestore == null ? null : (_) => onRestore!(),
               ),
             ),
           ),

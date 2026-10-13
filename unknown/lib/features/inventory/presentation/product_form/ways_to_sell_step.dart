@@ -18,6 +18,7 @@ class WaysToSellStep extends StatefulWidget {
     this.onAddPack,
     this.onEditPack,
     this.onRemovePack,
+    this.onRestorePack,
   });
 
   final ProductFormState state;
@@ -29,6 +30,7 @@ class WaysToSellStep extends StatefulWidget {
   final VoidCallback? onAddPack;
   final ValueChanged<int>? onEditPack;
   final ValueChanged<int>? onRemovePack;
+  final ValueChanged<int>? onRestorePack;
 
   @override
   State<WaysToSellStep> createState() => _WaysToSellStepState();
@@ -655,6 +657,10 @@ class _WaysToSellStepState extends State<WaysToSellStep> {
                 onAddPack: widget.onAddPack ?? () {},
                 onEditPack: (index) => widget.onEditPack?.call(index),
                 onRemovePack: (index) => widget.onRemovePack?.call(index),
+                onRestorePack: (index) => widget.onRestorePack?.call(index),
+                hasDefaultOption:
+                    state.saleMode != DefaultSaleMode.fixedPackOnly ||
+                    state.defaultPack != null,
               ),
               const SizedBox(height: 20),
             ],

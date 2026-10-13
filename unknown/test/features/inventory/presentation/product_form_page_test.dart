@@ -612,16 +612,12 @@ void main() {
         // Box of 6 should be present
         expect(find.text('Box of 6'), findsOneWidget);
 
-        // Remove the pack
-        await tester.tap(find.byKey(const ValueKey('remove-option-0')));
+        // Turn the pack off; no confirmation dialog, Undo is offered instead
+        await tester.tap(find.byKey(const ValueKey('pack-active-switch-0')));
         await tester.pumpAndSettle();
+        expect(find.byType(AlertDialog), findsNothing);
 
-        // Dialog appears
-        expect(find.text('Stop selling Box of 6?'), findsOneWidget);
-        await tester.tap(find.text('Stop selling'));
-        await tester.pumpAndSettle();
-
-        // Moved to retired/Previously sold
+        // Moved to Not currently sold
         expect(find.text('Stopped selling Box of 6'), findsOneWidget);
         expect(find.widgetWithText(SnackBarAction, 'Undo'), findsOneWidget);
 

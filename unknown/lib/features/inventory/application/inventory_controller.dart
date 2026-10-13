@@ -15,6 +15,7 @@ final class SellingOptionInput {
     required this.pricedBaseQuantity,
     this.kind = SellingOptionKind.fixed,
     this.barcode,
+    this.isActive = true,
   });
 
   final String? id;
@@ -24,6 +25,11 @@ final class SellingOptionInput {
   final int pricedBaseQuantity;
   final SellingOptionKind kind;
   final String? barcode;
+
+  /// False for a way to sell the shopkeeper switched off. It stays on the
+  /// product with its id and barcode, and is sent so the server never has to
+  /// guess from an omission.
+  final bool isActive;
 }
 
 final class ProductFormInput {
@@ -37,6 +43,7 @@ final class ProductFormInput {
     required this.baseUnit,
     this.lowStockThresholdBaseQuantity,
     required this.sellingOptions,
+    this.retiredSellingOptions = const [],
     this.selectedImagePath,
     this.catalogEntryId,
   });
@@ -50,6 +57,7 @@ final class ProductFormInput {
   final BaseUnit baseUnit;
   final int? lowStockThresholdBaseQuantity;
   final List<SellingOptionInput> sellingOptions;
+  final List<SellingOptionInput> retiredSellingOptions;
   final String? selectedImagePath;
   final String? catalogEntryId;
 }
@@ -102,6 +110,18 @@ final class InventoryController {
             'kind': input.sellingOptions[index].kind.name,
             'barcode': _optional(input.sellingOptions[index].barcode ?? ''),
             'sort_order': index,
+          },
+      ],
+      'inactive_selling_options': <Object?>[
+        for (final option in input.retiredSellingOptions)
+          <String, Object?>{
+            'id': option.id,
+            'label': option.label.trim(),
+            'base_units_per_input_unit': option.baseUnitsPerInputUnit,
+            'price_paise': _parsePaise(option.price, 'Selling price'),
+            'priced_base_quantity': option.pricedBaseQuantity,
+            'kind': option.kind.name,
+            'barcode': _optional(option.barcode ?? ''),
           },
       ],
     });
@@ -197,6 +217,27 @@ final class InventoryController {
       throw const ValidationException('Add at least one selling option');
     }
 
+    final inactive = <SellingOption>[
+      for (var index = 0; index < input.retiredSellingOptions.length; index++)
+        SellingOption(
+          id: input.retiredSellingOptions[index].id ?? '',
+          productId: existing.id,
+          label: input.retiredSellingOptions[index].label.trim(),
+          baseUnitsPerInputUnit:
+              input.retiredSellingOptions[index].baseUnitsPerInputUnit,
+          pricePaise: _parsePaise(
+            input.retiredSellingOptions[index].price,
+            'Selling price',
+          ),
+          pricedBaseQuantity:
+              input.retiredSellingOptions[index].pricedBaseQuantity,
+          sortOrder: options.length + index,
+          kind: input.retiredSellingOptions[index].kind,
+          barcode: _optional(input.retiredSellingOptions[index].barcode ?? ''),
+          isActive: false,
+        ),
+    ];
+
     String? imagePath = existing.imagePath;
     if (input.selectedImagePath case final selected?) {
       if (selected != existing.imagePath) {
@@ -220,6 +261,7 @@ final class InventoryController {
           imagePath: imagePath,
           lowStockThresholdBaseQuantity: input.lowStockThresholdBaseQuantity,
           sellingOptions: options,
+          retiredSellingOptions: inactive,
         ),
         idempotencyKey: idempotencyKey,
       );

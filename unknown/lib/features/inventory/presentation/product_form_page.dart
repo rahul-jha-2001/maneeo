@@ -277,6 +277,21 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
     }
   }
 
+  /// Turns an inactive pack back on. It keeps its id and barcode.
+  void _handleRestorePack(int index) {
+    if (index < 0 || index >= _formState.retiredPacks.length) return;
+    final pack = _formState.retiredPacks[index];
+    final retired = List<PackEntry>.from(_formState.retiredPacks)
+      ..removeAt(index);
+    final active = [..._formState.activePacks, pack.copyWith(isActive: true)];
+    setState(
+      () => _formState = _formState.copyWith(
+        activePacks: active,
+        retiredPacks: retired,
+      ),
+    );
+  }
+
   void _handleRemovePack(int index) {
     final pack = _formState.activePacks[index];
     final active = List<PackEntry>.from(_formState.activePacks)
@@ -391,6 +406,7 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
                 onAddPack: () => _openSellingOptionSheet(),
                 onEditPack: (index) => _openSellingOptionSheet(index: index),
                 onRemovePack: _handleRemovePack,
+                onRestorePack: _handleRestorePack,
               ),
       ),
     );

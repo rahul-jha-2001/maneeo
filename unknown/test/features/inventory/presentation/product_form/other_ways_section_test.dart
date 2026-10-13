@@ -5,6 +5,8 @@ import 'package:unknown/features/inventory/application/quantity_entry.dart';
 import 'package:unknown/features/inventory/presentation/product_form/other_ways_section.dart';
 import 'package:unknown/features/inventory/presentation/product_form/product_form_state.dart';
 
+import '../../../../support/compact_device.dart';
+
 void main() {
   group('OtherWaysSection', () {
     testWidgets(
@@ -86,69 +88,100 @@ void main() {
       },
     );
 
-    testWidgets(
-      'removing saved active pack prompts with confirmation dialog before removing',
-      (tester) async {
-        const savedPack = PackEntry(
-          id: 'pack-saved-101',
-          name: '10 kg Bag',
-          contains: QuantityEntry(amount: '10', unit: QuantityUnit.kilogram),
-          price: '400',
-          barcode: null,
-          isActive: true,
-        );
+    testWidgets('a saved pack is a switch that turns off without a dialog', (
+      tester,
+    ) async {
+      const savedPack = PackEntry(
+        id: 'pack-saved-101',
+        name: '10 kg Bag',
+        contains: QuantityEntry(amount: '10', unit: QuantityUnit.kilogram),
+        price: '400',
+        barcode: null,
+        isActive: true,
+      );
 
-        int? removedIndex;
+      int? removedIndex;
 
-        await tester.pumpWidget(
-          MaterialApp(
-            home: Scaffold(
-              body: OtherWaysSection(
-                baseUnit: BaseUnit.gram,
-                activePacks: const [savedPack],
-                retiredPacks: const [],
-                onAddPack: () {},
-                onEditPack: (_) {},
-                onRemovePack: (i) => removedIndex = i,
-              ),
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: OtherWaysSection(
+              baseUnit: BaseUnit.gram,
+              activePacks: const [savedPack],
+              retiredPacks: const [],
+              onAddPack: () {},
+              onEditPack: (_) {},
+              onRemovePack: (i) => removedIndex = i,
+              onRestorePack: (_) {},
             ),
           ),
-        );
+        ),
+      );
 
-        // Tap remove
-        await tester.tap(find.byKey(const ValueKey('remove-option-0')));
-        await tester.pumpAndSettle();
+      final toggle = find.byKey(const ValueKey('pack-active-switch-0'));
+      expect(tester.widget<Switch>(toggle).value, isTrue);
+      // A saved pack is switched off, never deleted.
+      expect(find.byKey(const ValueKey('remove-option-0')), findsNothing);
 
-        // Dialog appears
-        expect(find.text('Stop selling 10 kg Bag?'), findsOneWidget);
-        expect(find.text('Past bills keep it.'), findsOneWidget);
+      await tester.tap(toggle);
+      await tester.pumpAndSettle();
 
-        // Cancel
-        await tester.tap(find.text('Cancel'));
-        await tester.pumpAndSettle();
-        expect(removedIndex, isNull);
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(removedIndex, 0);
+    });
 
-        // Tap remove again and confirm
-        await tester.tap(find.byKey(const ValueKey('remove-option-0')));
-        await tester.pumpAndSettle();
-        await tester.tap(find.text('Stop selling'));
-        await tester.pumpAndSettle();
+    testWidgets('turning the only active option off is not offered', (
+      tester,
+    ) async {
+      const onlyPack = PackEntry(
+        id: 'pack-only',
+        name: 'Single carton',
+        contains: QuantityEntry(amount: '12', unit: QuantityUnit.item),
+        price: '120',
+        barcode: null,
+        isActive: true,
+      );
+      int? removedIndex;
 
-        expect(removedIndex, 0);
-      },
-    );
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: OtherWaysSection(
+              baseUnit: BaseUnit.piece,
+              activePacks: const [onlyPack],
+              retiredPacks: const [],
+              hasDefaultOption: false,
+              onAddPack: () {},
+              onEditPack: (_) {},
+              onRemovePack: (i) => removedIndex = i,
+              onRestorePack: (_) {},
+            ),
+          ),
+        ),
+      );
+
+      final toggle = find.byKey(const ValueKey('pack-active-switch-0'));
+      expect(tester.widget<Switch>(toggle).onChanged, isNull);
+      expect(
+        find.text('At least one way to sell must stay on'),
+        findsOneWidget,
+      );
+      await tester.tap(toggle, warnIfMissed: false);
+      expect(removedIndex, isNull);
+    });
 
     testWidgets(
-      'displays retired packs in collapsed Previously sold section with no edit/remove actions',
+      'inactive packs sit under Not currently sold and can be turned back on',
       (tester) async {
         const retiredPack = PackEntry(
           id: 'pack-retired-99',
           name: 'Old 2 kg Pouch',
           contains: QuantityEntry(amount: '2', unit: QuantityUnit.kilogram),
           price: '95',
-          barcode: null,
+          barcode: '8901111111111',
           isActive: false,
         );
+        int? restoredIndex;
 
         await tester.pumpWidget(
           MaterialApp(
@@ -160,26 +193,77 @@ void main() {
                 onAddPack: () {},
                 onEditPack: (_) {},
                 onRemovePack: (_) {},
+                onRestorePack: (i) => restoredIndex = i,
               ),
             ),
           ),
         );
 
-        // Section exists
-        expect(find.text('Previously sold'), findsOneWidget);
-        expect(find.text('Old 2 kg Pouch'), findsNothing); // Collapsed
+        expect(find.text('Not currently sold'), findsOneWidget);
+        expect(find.text('Old 2 kg Pouch'), findsNothing); // collapsed
 
-        // Expand
-        await tester.tap(find.text('Previously sold'));
+        await tester.tap(find.text('Not currently sold'));
         await tester.pumpAndSettle();
 
         expect(find.text('Old 2 kg Pouch'), findsOneWidget);
-        expect(find.text('No longer sold'), findsOneWidget);
-        // No edit or remove buttons for retired packs
+        expect(find.text('Inactive'), findsOneWidget);
+        // The barcode stays visible: ownership survives the switch.
+        expect(find.text('8901111111111'), findsOneWidget);
         expect(find.byKey(const ValueKey('edit-option-0')), findsNothing);
-        expect(find.byKey(const ValueKey('remove-option-0')), findsNothing);
+        final toggle = find.byKey(const ValueKey('pack-restore-switch-0'));
+        expect(tester.widget<Switch>(toggle).value, isFalse);
+
+        await tester.tap(toggle);
+        await tester.pumpAndSettle();
+        expect(restoredIndex, 0);
       },
     );
+
+    testWidgets('rows fit 360 x 640 at 200% text', (tester) async {
+      const saved = PackEntry(
+        id: 'pack-a',
+        name: 'Family pack with a long descriptive name',
+        contains: QuantityEntry(amount: '10', unit: QuantityUnit.kilogram),
+        price: '1350',
+        barcode: '8901234567890',
+        isActive: true,
+      );
+      const retired = PackEntry(
+        id: 'pack-b',
+        name: 'Old festival carton with a long name',
+        contains: QuantityEntry(amount: '25', unit: QuantityUnit.kilogram),
+        price: '2700',
+        barcode: '8909999999999',
+        isActive: false,
+      );
+
+      await pumpCompactDevice(
+        tester,
+        MaterialApp(
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: OtherWaysSection(
+                baseUnit: BaseUnit.gram,
+                activePacks: const [saved],
+                retiredPacks: const [retired],
+                onAddPack: () {},
+                onEditPack: (_) {},
+                onRemovePack: (_) {},
+                onRestorePack: (_) {},
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('Not currently sold'));
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      final toggle = tester.getSize(
+        find.byKey(const ValueKey('pack-active-switch-0')),
+      );
+      expect(toggle.height, greaterThanOrEqualTo(48));
+    });
 
     testWidgets(
       'stable IDs: removing first of three preserves remaining pack identity',
@@ -236,10 +320,8 @@ void main() {
           ),
         );
 
-        // Remove Pack A (index 0)
-        await tester.tap(find.byKey(const ValueKey('remove-option-0')));
-        await tester.pumpAndSettle();
-        await tester.tap(find.text('Stop selling'));
+        // Turn Pack A (index 0) off
+        await tester.tap(find.byKey(const ValueKey('pack-active-switch-0')));
         await tester.pumpAndSettle();
 
         // Remaining items are Pack B and Pack C
