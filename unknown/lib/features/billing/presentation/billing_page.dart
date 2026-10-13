@@ -599,6 +599,17 @@ class _BillingPageState extends ConsumerState<BillingPage>
         .where((o) => o.id == line.sellingOptionId)
         .firstOrNull;
 
+    // An inactive product's line may still change quantity, but only on the
+    // option it already uses; it can neither move to another way to sell nor be
+    // reinterpreted against an option that is switched off.
+    if (!product.isActive && current == null) {
+      _showMessage(
+        'This product is not currently active. Restore it from Inventory '
+        'to change this line.',
+      );
+      return;
+    }
+
     setState(() => _promptingQuantity = true);
     controller.pauseScanner(ScannerPauseReason.sheetOpen);
     try {
@@ -608,6 +619,7 @@ class _BillingPageState extends ConsumerState<BillingPage>
         billNumber: bill.number,
         preselected: current,
         initialBaseQuantity: current == null ? null : line.baseQuantity,
+        allowOptionChange: product.isActive,
         intent: QuantitySheetIntent.edit,
         onRouteBuilt: _trackTransientRouteContext,
       );

@@ -613,6 +613,156 @@ void main() {
     expect(usedKeys[0], usedKeys[1]);
   });
 
+  group('inactive products and packs', () {
+    const inactiveProductCopy =
+        'This product is not currently active. Restore it from Inventory before selling.';
+    const inactivePackCopy =
+        'This pack is not currently sold. Turn it on in Inventory before selling.';
+    late Bill bill;
+
+    setUp(() async {
+      bill = _createBill(id: 'bill-1', number: 1);
+      fakeBillingRepo.drafts = [bill];
+      await controller.loadInitial();
+    });
+
+    ScanSession sessionFor(String barcode) => ScanSession(
+      id: 'session-1',
+      billId: 'bill-1',
+      billVersion: bill.version,
+      barcode: barcode,
+      detectedAt: DateTime.utc(2026, 10, 13),
+      generation: controller.state.generation,
+      storeId: controller.state.storeId,
+    );
+
+    test(
+      'an inactive product adds nothing and says where to restore it',
+      () async {
+        final soap = _createPieceProduct(
+          id: 'p-1',
+          barcode: '8901234567890',
+          name: 'Soap',
+        ).copyWith(isActive: false);
+        fakeProductRepo.barcodeResolutions['8901234567890'] =
+            InactiveProductResolution(soap);
+
+        final res = await controller.acceptDetection('8901234567890');
+
+        expect(res, isA<ScanResolutionRejected>());
+        expect((res as ScanResolutionRejected).reason, inactiveProductCopy);
+        expect(fakeBillingRepo.addCalls, isEmpty);
+        expect(controller.state.scannerStatus, ScannerStatus.ready);
+        expect(controller.state.currentSession, isNull);
+      },
+    );
+
+    test('an inactive pack adds nothing and never falls back', () async {
+      final soap = _createPieceProduct(
+        id: 'p-1',
+        barcode: '8901234567890',
+        name: 'Soap',
+      );
+      fakeProductRepo.barcodeResolutions['8909999999999'] =
+          InactiveOptionResolution(soap, sellingOptionId: 'opt-box');
+
+      final res = await controller.acceptDetection('8909999999999');
+
+      expect(res, isA<ScanResolutionRejected>());
+      expect((res as ScanResolutionRejected).reason, inactivePackCopy);
+      expect(fakeBillingRepo.addCalls, isEmpty);
+      expect(controller.state.scannerStatus, ScannerStatus.ready);
+    });
+
+    test(
+      'a product deactivated between scan and add is refused cleanly',
+      () async {
+        final soap = _createPieceProduct(
+          id: 'p-1',
+          barcode: '8901234567890',
+          name: 'Soap',
+        );
+        fakeProductRepo.products['8901234567890'] = soap;
+        fakeBillingRepo.customAdd = (input, v, key) async {
+          throw const ProductInactiveException();
+        };
+
+        final res = await controller.acceptDetection('8901234567890');
+
+        expect(res, isA<ScanResolutionRejected>());
+        expect((res as ScanResolutionRejected).reason, inactiveProductCopy);
+        expect(controller.state.errorMessage, inactiveProductCopy);
+        expect(controller.state.scannerStatus, ScannerStatus.ready);
+      },
+    );
+
+    test('the quantity-sheet path reports it instead of throwing', () async {
+      final soap = _createPieceProduct(
+        id: 'p-1',
+        barcode: '8901234567890',
+        name: 'Soap',
+      );
+      fakeBillingRepo.customAdd = (input, v, key) async {
+        throw const ProductInactiveException();
+      };
+
+      await controller.addResolvedProduct(
+        session: sessionFor('8901234567890'),
+        product: soap,
+        sellingOption: soap.sellingOptions.single,
+        baseQuantity: 1,
+      );
+
+      expect(controller.state.errorMessage, inactiveProductCopy);
+      expect(controller.state.mutationInFlight, isFalse);
+      expect(controller.state.scannerStatus, ScannerStatus.ready);
+    });
+
+    test('a pack switched off meanwhile is refused cleanly on add', () async {
+      final soap = _createPieceProduct(
+        id: 'p-1',
+        barcode: '8901234567890',
+        name: 'Soap',
+      );
+      fakeBillingRepo.customAdd = (input, v, key) async {
+        throw const SellingOptionInactiveException();
+      };
+
+      await controller.addResolvedProduct(
+        session: sessionFor('8901234567890'),
+        product: soap,
+        sellingOption: soap.sellingOptions.single,
+        baseQuantity: 1,
+      );
+
+      expect(controller.state.errorMessage, inactivePackCopy);
+      expect(controller.state.mutationInFlight, isFalse);
+    });
+
+    test(
+      'changing the way to sell on an inactive product keeps the line',
+      () async {
+        fakeBillingRepo.customUpdate = (lineId, qty, optionId, key) async {
+          throw const ProductInactiveException();
+        };
+
+        await controller.updateActiveBillLineQuantity(
+          'l-1',
+          25000,
+          sellingOptionId: 'opt-sack',
+        );
+
+        expect(controller.state.activeBill?.id, 'bill-1');
+        expect(controller.state.mutationInFlight, isFalse);
+        expect(
+          controller.state.errorMessage,
+          'This product is not currently active. Its quantity can still be '
+          'changed, but not the way it is sold.',
+        );
+      },
+    );
+  });
+
   group('stock shortage marker', () {
     const shortage = StockShortage(
       productId: 'p-1',

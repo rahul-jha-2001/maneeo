@@ -639,6 +639,187 @@ void main() {
     },
   );
 
+  group('inactive products in Billing', () {
+    Future<Product> pieWithBox() => products.createProduct(
+      const ProductDraft(
+        barcode: 'pie-code',
+        name: 'Choco Pie',
+        costPricePaise: 1000,
+        defaultSellingPricePaise: 1500,
+        baseUnit: BaseUnit.piece,
+        openingStockBaseQuantity: 240,
+        sellingOptions: [
+          SellingOptionDraft(
+            label: 'Single pie',
+            baseUnitsPerInputUnit: 1,
+            pricePaise: 1500,
+            pricedBaseQuantity: 1,
+            kind: SellingOptionKind.fixed,
+          ),
+          SellingOptionDraft(
+            label: 'Box of 12',
+            baseUnitsPerInputUnit: 12,
+            pricePaise: 16000,
+            pricedBaseQuantity: 12,
+            kind: SellingOptionKind.fixed,
+            barcode: 'box-code',
+          ),
+        ],
+      ),
+    );
+
+    billingTestWidgets(
+      'scanning an inactive product adds nothing and points to Inventory',
+      (tester) async {
+        final pie = await pieWithBox();
+        final draft = await bills.createDraftAuto();
+        await products.deactivateProduct(pie, idempotencyKey: 'off');
+        await tester.pumpBilling(products, bills, scanValue: 'pie-code');
+
+        await tester.tap(find.byKey(emitBillingScanKey));
+        await tester.pumpAndSettle();
+
+        expect(
+          find.text(
+            'This product is not currently active. Restore it from Inventory before selling.',
+          ),
+          findsOneWidget,
+        );
+        expect((await bills.getById(draft.id))!.lines, isEmpty);
+        expect(find.byType(BottomSheet), findsNothing);
+      },
+    );
+
+    billingTestWidgets(
+      'manual product search never offers an inactive product',
+      (tester) async {
+        final pie = await pieWithBox();
+        await bills.createDraftAuto();
+        await products.createProduct(pieceDraft(stock: 5));
+        await products.deactivateProduct(pie, idempotencyKey: 'off');
+        await tester.pumpBilling(products, bills);
+
+        await tester.tap(find.byKey(searchBillingProductKey));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Choco Pie'), findsNothing);
+        expect(find.text('Soap'), findsOneWidget);
+      },
+    );
+
+    billingTestWidgets(
+      'scanning a switched-off pack adds nothing and does not fall back',
+      (tester) async {
+        final pie = await pieWithBox();
+        final draft = await bills.createDraftAuto();
+        final single = pie.sellingOptions.firstWhere(
+          (o) => o.label == 'Single pie',
+        );
+        final box = pie.sellingOptions.firstWhere(
+          (o) => o.label == 'Box of 12',
+        );
+        await products.updateProduct(
+          pie.copyWith(
+            sellingOptions: [single],
+            retiredSellingOptions: [box.copyWith(isActive: false)],
+          ),
+        );
+        await tester.pumpBilling(products, bills, scanValue: 'box-code');
+
+        await tester.tap(find.byKey(emitBillingScanKey));
+        await tester.pumpAndSettle();
+
+        expect(
+          find.text(
+            'This pack is not currently sold. Turn it on in Inventory before selling.',
+          ),
+          findsOneWidget,
+        );
+        expect((await bills.getById(draft.id))!.lines, isEmpty);
+      },
+    );
+
+    billingTestWidgets(
+      'a line already on the bill can change quantity but not its way to sell',
+      (tester) async {
+        final pie = await pieWithBox();
+        final draft = await bills.createDraftAuto();
+        final box = pie.sellingOptions.firstWhere(
+          (o) => o.label == 'Box of 12',
+        );
+        final withLine = await bills.addLineAuto(
+          AddBillLine(
+            billId: draft.id,
+            product: pie,
+            sellingOption: box,
+            baseQuantity: 12,
+          ),
+        );
+        final lineId = withLine.lines.single.id;
+        await products.deactivateProduct(pie, idempotencyKey: 'off');
+        await tester.pumpBilling(products, bills);
+
+        await tester.tap(find.byKey(ValueKey('edit-quantity-line-$lineId')));
+        await tester.pumpAndSettle();
+
+        // Only the line's own option is offered; no switching to another way.
+        expect(
+          find.byType(DropdownButtonFormField<SellingOption>),
+          findsNothing,
+        );
+        await tester.tap(find.byKey(quantityIncrementKey));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(addQuantityKey));
+        await tester.pumpAndSettle();
+
+        final line = (await bills.getById(draft.id))!.lines.single;
+        expect(line.sellingOptionId, box.id);
+        expect(line.baseQuantity, 24);
+      },
+    );
+
+    billingTestWidgets(
+      'an inactive product cannot have its line reopened on a switched-off pack',
+      (tester) async {
+        final pie = await pieWithBox();
+        final draft = await bills.createDraftAuto();
+        final single = pie.sellingOptions.firstWhere(
+          (o) => o.label == 'Single pie',
+        );
+        final box = pie.sellingOptions.firstWhere(
+          (o) => o.label == 'Box of 12',
+        );
+        final withLine = await bills.addLineAuto(
+          AddBillLine(
+            billId: draft.id,
+            product: pie,
+            sellingOption: box,
+            baseQuantity: 12,
+          ),
+        );
+        final lineId = withLine.lines.single.id;
+        final updated = await products.updateProduct(
+          pie.copyWith(
+            sellingOptions: [single],
+            retiredSellingOptions: [box.copyWith(isActive: false)],
+          ),
+        );
+        await products.deactivateProduct(updated, idempotencyKey: 'off');
+        await tester.pumpBilling(products, bills);
+
+        await tester.tap(find.byKey(ValueKey('edit-quantity-line-$lineId')));
+        await tester.pumpAndSettle();
+
+        expect(find.byKey(addQuantityKey), findsNothing);
+        expect(
+          find.textContaining('This product is not currently active'),
+          findsOneWidget,
+        );
+        expect((await bills.getById(draft.id))!.lines.single.baseQuantity, 12);
+      },
+    );
+  });
+
   group('compact phone layout', () {
     Future<void> compact(WidgetTester tester, {double textScale = 2.0}) async {
       tester.view.physicalSize = const Size(360, 640);

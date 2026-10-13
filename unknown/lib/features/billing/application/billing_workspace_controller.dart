@@ -19,6 +19,16 @@ import 'package:unknown/features/inventory/domain/barcode_resolution.dart';
 import 'package:unknown/features/inventory/domain/product.dart';
 import 'package:uuid/uuid.dart';
 
+/// Billing never restores or re-enables anything: it only refuses and points
+/// the cashier to Inventory.
+const _inactiveProductMessage =
+    'This product is not currently active. Restore it from Inventory before selling.';
+const _inactivePackMessage =
+    'This pack is not currently sold. Turn it on in Inventory before selling.';
+const _inactiveProductLineMessage =
+    'This product is not currently active. Its quantity can still be changed, '
+    'but not the way it is sold.';
+
 class BillingWorkspaceController extends Notifier<BillingWorkspaceState> {
   BillingWorkspaceController({
     BillingRepository? billingRepository,
@@ -274,16 +284,20 @@ class BillingWorkspaceController extends Notifier<BillingWorkspaceState> {
         return ScanResolutionSuggestion(suggestion, session);
 
       case InactiveProductResolution():
-        state = state.copyWith(scannerStatus: ScannerStatus.rejected);
-        return const ScanResolutionRejected(
-          'This product is not currently active. Restore it from Inventory before selling.',
+        state = state.copyWith(
+          scannerStatus: ScannerStatus.ready,
+          currentSession: () => null,
+          errorMessage: () => _inactiveProductMessage,
         );
+        return const ScanResolutionRejected(_inactiveProductMessage);
 
       case InactiveOptionResolution():
-        state = state.copyWith(scannerStatus: ScannerStatus.rejected);
-        return const ScanResolutionRejected(
-          'This pack is not currently sold. Turn it on in Inventory before selling.',
+        state = state.copyWith(
+          scannerStatus: ScannerStatus.ready,
+          currentSession: () => null,
+          errorMessage: () => _inactivePackMessage,
         );
+        return const ScanResolutionRejected(_inactivePackMessage);
 
       case StoreAssignmentResolution(:final product, :final sellingOptionId):
         final decision = decideSale(product, scannedOptionId: sellingOptionId);
@@ -377,6 +391,32 @@ class BillingWorkspaceController extends Notifier<BillingWorkspaceState> {
                 errorMessage: () => e.message,
               );
               return ScanResolutionRejected(e.message);
+            } on ProductInactiveException {
+              if (!_isCurrentStoreOperation(operation) ||
+                  session.generation != state.generation ||
+                  session.billId != state.activeBillId) {
+                return const ScanResolutionDiscarded();
+              }
+              _mutationKeys.remove(payloadKey);
+              state = state.copyWith(
+                scannerStatus: ScannerStatus.ready,
+                currentSession: () => null,
+                errorMessage: () => _inactiveProductMessage,
+              );
+              return const ScanResolutionRejected(_inactiveProductMessage);
+            } on SellingOptionInactiveException {
+              if (!_isCurrentStoreOperation(operation) ||
+                  session.generation != state.generation ||
+                  session.billId != state.activeBillId) {
+                return const ScanResolutionDiscarded();
+              }
+              _mutationKeys.remove(payloadKey);
+              state = state.copyWith(
+                scannerStatus: ScannerStatus.ready,
+                currentSession: () => null,
+                errorMessage: () => _inactivePackMessage,
+              );
+              return const ScanResolutionRejected(_inactivePackMessage);
             } catch (e) {
               if (!_isCurrentStoreOperation(operation) ||
                   session.generation != state.generation ||
@@ -488,6 +528,24 @@ class BillingWorkspaceController extends Notifier<BillingWorkspaceState> {
         scannerStatus: ScannerStatus.ready,
         currentSession: () => null,
       );
+    } on ProductInactiveException {
+      if (!_isCurrentStoreOperation(operation)) return;
+      _mutationKeys.remove(payloadKey);
+      state = state.copyWith(
+        mutationInFlight: false,
+        scannerStatus: ScannerStatus.ready,
+        currentSession: () => null,
+        errorMessage: () => _inactiveProductMessage,
+      );
+    } on SellingOptionInactiveException {
+      if (!_isCurrentStoreOperation(operation)) return;
+      _mutationKeys.remove(payloadKey);
+      state = state.copyWith(
+        mutationInFlight: false,
+        scannerStatus: ScannerStatus.ready,
+        currentSession: () => null,
+        errorMessage: () => _inactivePackMessage,
+      );
     } on NetworkUnavailableException catch (e) {
       if (!_isCurrentStoreOperation(operation)) return;
       state = state.copyWith(
@@ -535,6 +593,14 @@ class BillingWorkspaceController extends Notifier<BillingWorkspaceState> {
       _mutationKeys.remove(payloadKey);
       _updateDraftInList(updated);
       state = state.copyWith(mutationInFlight: false);
+    } on ProductInactiveException {
+      if (!_isCurrentStoreOperation(operation)) return;
+      _mutationKeys.remove(payloadKey);
+      await refresh();
+      state = state.copyWith(
+        mutationInFlight: false,
+        errorMessage: () => _inactiveProductLineMessage,
+      );
     } on SellingOptionInactiveException {
       if (!_isCurrentStoreOperation(operation)) return;
       _mutationKeys.remove(payloadKey);

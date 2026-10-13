@@ -301,6 +301,12 @@ final class DriftBillingRepository implements BillingRepository {
         if (!target.isActive) {
           throw const SellingOptionInactiveException();
         }
+        final owner = await (_database.select(
+          _database.products,
+        )..where((table) => table.id.equals(target.productId))).getSingle();
+        if (!owner.isActive) {
+          throw const ProductInactiveException();
+        }
         if (target.kind == SellingOptionKind.fixed.name &&
             baseQuantity % target.baseUnitsPerInputUnit != 0) {
           throw const InvalidFixedQuantityException();

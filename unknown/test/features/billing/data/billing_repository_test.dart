@@ -563,6 +563,77 @@ void main() {
     expect((await bills.getById(draft.id))!.lines, isEmpty);
   });
 
+  test(
+    'an inactive product keeps its line quantity but not a new option',
+    () async {
+      final rice = await products.createProduct(
+        const ProductDraft(
+          barcode: 'rice-inactive',
+          name: 'Rice',
+          costPricePaise: 4000,
+          defaultSellingPricePaise: 6000,
+          baseUnit: BaseUnit.gram,
+          openingStockBaseQuantity: 100000,
+          sellingOptions: [
+            SellingOptionDraft(
+              label: 'kg',
+              baseUnitsPerInputUnit: 1000,
+              pricePaise: 6000,
+              pricedBaseQuantity: 1000,
+              kind: SellingOptionKind.measured,
+            ),
+            SellingOptionDraft(
+              label: 'sack',
+              baseUnitsPerInputUnit: 25000,
+              pricePaise: 135000,
+              pricedBaseQuantity: 25000,
+              kind: SellingOptionKind.fixed,
+            ),
+          ],
+        ),
+      );
+      final kg = rice.sellingOptions.firstWhere((o) => o.label == 'kg');
+      final sack = rice.sellingOptions.firstWhere((o) => o.label == 'sack');
+      final draft = await bills.createDraft(idempotencyKey: 'k-create');
+      final withLine = await bills.addLine(
+        AddBillLine(
+          billId: draft.id,
+          product: rice,
+          sellingOption: kg,
+          baseQuantity: 25000,
+        ),
+        billVersion: draft.version,
+        idempotencyKey: 'k-add',
+      );
+      await products.deactivateProduct(rice, idempotencyKey: 'k-off');
+      final lineId = withLine.lines.single.id;
+
+      await expectLater(
+        bills.updateLineQuantity(
+          billId: draft.id,
+          billVersion: withLine.version,
+          lineId: lineId,
+          baseQuantity: 25000,
+          sellingOptionId: sack.id,
+          idempotencyKey: 'k-swap',
+        ),
+        throwsA(isA<ProductInactiveException>()),
+      );
+      final unchanged = (await bills.getById(draft.id))!;
+      expect(unchanged.version, withLine.version);
+      expect(unchanged.lines.single.sellingOptionId, kg.id);
+
+      final edited = await bills.updateLineQuantity(
+        billId: draft.id,
+        billVersion: withLine.version,
+        lineId: lineId,
+        baseQuantity: 5000,
+        idempotencyKey: 'k-qty',
+      );
+      expect(edited.lines.single.baseQuantity, 5000);
+    },
+  );
+
   group('option replacement', () {
     Future<Product> riceWithSack() => products.createProduct(
       const ProductDraft(
