@@ -394,14 +394,6 @@ final class InventoryController {
       rethrow;
     }
   }
-
-  Future<void> deleteProduct(
-    Product product, {
-    required String idempotencyKey,
-  }) async {
-    await repository.deleteProduct(product, idempotencyKey: idempotencyKey);
-    invalidateProducts();
-  }
 }
 
 int _parseCostPaise(String input) {

@@ -6,12 +6,7 @@ import 'package:unknown/features/inventory/domain/barcode_resolution.dart';
 import 'package:unknown/features/inventory/domain/product.dart';
 
 class _FakeApiClient extends Fake implements ApiClient {
-  _FakeApiClient({
-    this.getHandler,
-    this.postHandler,
-    this.patchHandler,
-    this.deleteHandler,
-  });
+  _FakeApiClient({this.getHandler, this.postHandler, this.patchHandler});
 
   final Future<dynamic> Function(String path, Map<String, String>? queryParams)?
   getHandler;
@@ -29,12 +24,6 @@ class _FakeApiClient extends Fake implements ApiClient {
     int? ifMatch,
   )?
   patchHandler;
-  final Future<dynamic> Function(
-    String path, {
-    String? idempotencyKey,
-    int? ifMatch,
-  })?
-  deleteHandler;
 
   @override
   Future<dynamic> get(
@@ -56,13 +45,6 @@ class _FakeApiClient extends Fake implements ApiClient {
     Map<String, String>? headers,
     bool includeStoreContext = true,
   }) async {
-    if (deleteHandler != null) {
-      return deleteHandler!(
-        path,
-        idempotencyKey: idempotencyKey,
-        ifMatch: ifMatch,
-      );
-    }
     throw UnimplementedError('DELETE $path');
   }
 
@@ -874,46 +856,6 @@ void main() {
         );
       },
     );
-  });
-
-  group('RemoteProductRepository - deleteProduct', () {
-    test('sends If-Match version and idempotency key', () async {
-      String? capturedPath;
-      String? capturedKey;
-      int? capturedIfMatch;
-
-      final client = _FakeApiClient(
-        deleteHandler: (path, {idempotencyKey, ifMatch}) async {
-          capturedPath = path;
-          capturedKey = idempotencyKey;
-          capturedIfMatch = ifMatch;
-          return null;
-        },
-      );
-
-      final repo = RemoteProductRepository(apiClient: client);
-      final product = Product(
-        id: '11111111-1111-4111-8111-111111111111',
-        name: 'Delete Me',
-        costPricePaise: 100,
-        defaultSellingPricePaise: 200,
-        baseUnit: BaseUnit.piece,
-        stockBaseQuantity: 0,
-        sellingOptions: [],
-        version: 5,
-        createdAt: DateTime.utc(2026, 1, 1),
-        updatedAt: DateTime.utc(2026, 1, 1),
-      );
-
-      await repo.deleteProduct(product, idempotencyKey: 'idemp-delete-1234');
-
-      expect(
-        capturedPath,
-        '/api/v1/products/11111111-1111-4111-8111-111111111111',
-      );
-      expect(capturedIfMatch, 5);
-      expect(capturedKey, 'idemp-delete-1234');
-    });
   });
 
   group('RemoteProductRepository - receiveStock', () {

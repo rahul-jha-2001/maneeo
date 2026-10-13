@@ -152,12 +152,6 @@ final class _CaptureRepository implements ProductRepository {
       updatedAt: DateTime.utc(2026, 10, 1),
     );
   }
-
-  @override
-  Future<void> deleteProduct(
-    Product product, {
-    required String idempotencyKey,
-  }) async {}
 }
 
 void main() {

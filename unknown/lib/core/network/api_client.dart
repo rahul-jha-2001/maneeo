@@ -250,19 +250,7 @@ class ApiClient {
       message = 'Server error (${response.statusCode})';
     }
 
-    if (code == 'product_in_use') {
-      final reasonStr = details?['reason'] as String?;
-      if (reasonStr == null) {
-        throw FormatException(
-          'Missing reason in product_in_use details: $details',
-        );
-      }
-      throw ProductInUseException(
-        message,
-        reason: ProductHistoryReason.fromWire(reasonStr),
-        details: details,
-      );
-    } else if (code == 'duplicate_barcode') {
+    if (code == 'duplicate_barcode') {
       throw DuplicateBarcodeException(message, details);
     } else if (code == 'selling_option_inactive') {
       throw SellingOptionInactiveException(message, details);

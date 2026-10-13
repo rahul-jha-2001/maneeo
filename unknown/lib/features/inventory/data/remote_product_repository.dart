@@ -348,18 +348,6 @@ class RemoteProductRepository implements ProductRepository {
   }
 
   @override
-  Future<void> deleteProduct(
-    Product product, {
-    required String idempotencyKey,
-  }) async {
-    await apiClient.delete(
-      '/api/v1/products/${product.id}',
-      ifMatch: product.version,
-      idempotencyKey: idempotencyKey,
-    );
-  }
-
-  @override
   Future<Product> deactivateProduct(
     Product product, {
     required String idempotencyKey,

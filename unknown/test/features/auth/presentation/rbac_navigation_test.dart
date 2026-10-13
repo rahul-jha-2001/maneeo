@@ -295,12 +295,6 @@ final class _EmptyProductRepository implements ProductRepository {
     required StockReceipt receipt,
     required String idempotencyKey,
   }) => throw UnsupportedError('Not used');
-
-  @override
-  Future<void> deleteProduct(
-    Product product, {
-    required String idempotencyKey,
-  }) async {}
 }
 
 final class _SingleProductRepository implements ProductRepository {
@@ -366,12 +360,6 @@ final class _SingleProductRepository implements ProductRepository {
     required StockReceipt receipt,
     required String idempotencyKey,
   }) => throw UnsupportedError('Not used');
-
-  @override
-  Future<void> deleteProduct(
-    Product product, {
-    required String idempotencyKey,
-  }) async {}
 }
 
 final class _EmptyBillingRepository implements BillingRepository {

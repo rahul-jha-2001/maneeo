@@ -39,8 +39,6 @@ abstract interface class ProductRepository {
 
   Future<BarcodeResolution> resolveBarcode(String code);
 
-  Future<void> deleteProduct(Product product, {required String idempotencyKey});
-
   /// Reversible "stop carrying". Stock, history, options and barcode ownership
   /// are kept.
   Future<Product> deactivateProduct(
@@ -353,23 +351,6 @@ final class DriftProductRepository implements ProductRepository {
           ),
         )
         .toList(growable: false);
-  }
-
-  @override
-  Future<void> deleteProduct(
-    Product product, {
-    required String idempotencyKey,
-  }) async {
-    final id = product.id;
-    await (_database.delete(
-      _database.sellingOptions,
-    )..where((table) => table.productId.equals(id))).go();
-    await (_database.delete(
-      _database.stockTransactions,
-    )..where((table) => table.productId.equals(id))).go();
-    await (_database.delete(
-      _database.products,
-    )..where((table) => table.id.equals(id))).go();
   }
 
   @override

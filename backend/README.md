@@ -114,6 +114,8 @@ Implementation plan: [docs/billing/plans/2026-10-10-billing-backend-implementati
 
 - `GET /api/v1/products?status=active|inactive|all`
   - Defaults to `active`. Inactive products are returned only when asked for.
+- There is no physical delete. Stopping a product is `POST /api/v1/products/{id}/deactivate`;
+  `DELETE /api/v1/products/{id}` is not a route (405).
 - `POST /api/v1/products/{id}/deactivate` and `POST /api/v1/products/{id}/restore`
   - **Permission**: `catalog.write`
   - Reversible lifecycle. Stock, ledger, bill history, selling options and barcode ownership are kept.
@@ -245,7 +247,6 @@ All errors return `{"error": {"code": "...", "message": "...", "details": {...}}
 | 409 | `customer_phone_conflict` | Concurrency race on same-store customer phone |
 | 409 | `insufficient_stock` | One or more items do not have enough stock to fulfill bill |
 | 409 | `duplicate_barcode` | Barcode is already assigned to a product or fixed option in this store |
-| 409 | `product_in_use` | Product cannot be deleted due to ledger history or bill line references |
 | 422 | `invalid_credit_due_date` | Credit due date is earlier than today in `Asia/Kolkata` |
 | 422 | `invalid_cursor` | Keyset pagination cursor is malformed or invalid |
 | 422 | `invalid_selling_option` | Selling option violates kind, unit-family, or barcode invariants |

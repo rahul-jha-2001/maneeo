@@ -262,28 +262,6 @@ final class CustomerNotFoundException extends AppException {
   ]) : super(code: 'customer_not_found', details: details);
 }
 
-enum ProductHistoryReason {
-  billHistory,
-  stockHistory;
-
-  static ProductHistoryReason fromWire(String value) => switch (value) {
-    'bill_history' => ProductHistoryReason.billHistory,
-    'stock_history' => ProductHistoryReason.stockHistory,
-    _ => throw FormatException('Unknown product history reason: $value'),
-  };
-}
-
-final class ProductInUseException extends AppException {
-  const ProductInUseException(
-    super.message, {
-    required this.reason,
-    super.code = 'product_in_use',
-    super.details,
-  });
-
-  final ProductHistoryReason reason;
-}
-
 final class InvalidFixedQuantityException extends AppException {
   const InvalidFixedQuantityException([
     super.message = 'This option is sold in whole packs.',

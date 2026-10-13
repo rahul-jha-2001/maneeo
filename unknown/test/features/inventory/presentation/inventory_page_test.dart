@@ -888,7 +888,6 @@ final class FakeProductRepository implements ProductRepository {
   final Map<String, List<StockTransaction>> transactionsByProduct = {};
   AppException? createError;
   AppException? updateError;
-  AppException? deleteError;
   AppException? deactivateError;
   AppException? adjustError;
   AppException? transactionsError;
@@ -1080,15 +1079,6 @@ final class FakeProductRepository implements ProductRepository {
       return updated;
     }
     throw const NotFoundException('Product not found');
-  }
-
-  @override
-  Future<void> deleteProduct(
-    Product product, {
-    required String idempotencyKey,
-  }) async {
-    if (deleteError case final error?) throw error;
-    products.removeWhere((item) => item.id == product.id);
   }
 }
 
