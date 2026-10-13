@@ -109,6 +109,66 @@ void main() {
     });
   });
 
+  group('options the form cannot represent', () {
+    test('saving never rewrites an inactive measured option', () async {
+      final created = await repository.createProduct(
+        const ProductDraft(
+          name: 'Loose Tea',
+          costPricePaise: 4000,
+          costBasisBaseQuantity: 1000,
+          defaultSellingPricePaise: 6000,
+          baseUnit: BaseUnit.gram,
+          openingStockBaseQuantity: 5000,
+          sellingOptions: [
+            SellingOptionDraft(
+              label: 'kg',
+              baseUnitsPerInputUnit: 1,
+              pricePaise: 6000,
+              pricedBaseQuantity: 1000,
+              kind: SellingOptionKind.measured,
+            ),
+            SellingOptionDraft(
+              label: 'Per 100 g',
+              baseUnitsPerInputUnit: 1,
+              pricePaise: 800,
+              pricedBaseQuantity: 100,
+              kind: SellingOptionKind.measured,
+            ),
+          ],
+        ),
+      );
+      final kg = created.sellingOptions.firstWhere((o) => o.label == 'kg');
+      final per100 = created.sellingOptions.firstWhere(
+        (o) => o.label == 'Per 100 g',
+      );
+      final stored = await repository.updateProduct(
+        created.copyWith(
+          sellingOptions: [kg],
+          retiredSellingOptions: [per100.copyWith(isActive: false)],
+        ),
+      );
+      final controller = InventoryController(
+        repository: repository,
+        imageStore: ProductImageStore(),
+        invalidateProducts: () {},
+      );
+
+      await controller.updateProduct(
+        existing: stored,
+        input: productFormStateToInput(ProductFormState.fromProduct(stored)),
+      );
+
+      final after = (await repository.getById(created.id))!;
+      final kept = after.retiredSellingOptions.single;
+      expect(kept.id, per100.id);
+      expect(kept.isActive, isFalse);
+      expect(kept.kind, SellingOptionKind.measured);
+      expect(kept.baseUnitsPerInputUnit, 1);
+      expect(kept.pricePaise, 800);
+      expect(kept.pricedBaseQuantity, 100);
+    });
+  });
+
   group('saving from the form', () {
     Future<void> openForm(WidgetTester tester, Product product) async {
       await tester.pumpWidget(

@@ -217,26 +217,40 @@ final class InventoryController {
       throw const ValidationException('Add at least one selling option');
     }
 
-    final inactive = <SellingOption>[
-      for (var index = 0; index < input.retiredSellingOptions.length; index++)
+    // The form represents every other way to sell as a fixed pack, so it cannot
+    // faithfully round-trip an option that is not one (a measured option) or
+    // one that is already switched off and not editable here. Those are echoed
+    // back exactly as stored; only the switched-off pack the user just turned
+    // off is rebuilt from the form.
+    final storedById = <String, SellingOption>{
+      for (final option in existing.allSellingOptions) option.id: option,
+    };
+    final inactive = <SellingOption>[];
+    for (var index = 0; index < input.retiredSellingOptions.length; index++) {
+      final option = input.retiredSellingOptions[index];
+      final stored = option.id == null ? null : storedById[option.id];
+      if (stored != null &&
+          (!stored.isActive || stored.kind != SellingOptionKind.fixed)) {
+        inactive.add(
+          stored.copyWith(isActive: false, sortOrder: options.length + index),
+        );
+        continue;
+      }
+      inactive.add(
         SellingOption(
-          id: input.retiredSellingOptions[index].id ?? '',
+          id: option.id ?? '',
           productId: existing.id,
-          label: input.retiredSellingOptions[index].label.trim(),
-          baseUnitsPerInputUnit:
-              input.retiredSellingOptions[index].baseUnitsPerInputUnit,
-          pricePaise: _parsePaise(
-            input.retiredSellingOptions[index].price,
-            'Selling price',
-          ),
-          pricedBaseQuantity:
-              input.retiredSellingOptions[index].pricedBaseQuantity,
+          label: option.label.trim(),
+          baseUnitsPerInputUnit: option.baseUnitsPerInputUnit,
+          pricePaise: _parsePaise(option.price, 'Selling price'),
+          pricedBaseQuantity: option.pricedBaseQuantity,
           sortOrder: options.length + index,
-          kind: input.retiredSellingOptions[index].kind,
-          barcode: _optional(input.retiredSellingOptions[index].barcode ?? ''),
+          kind: option.kind,
+          barcode: _optional(option.barcode ?? ''),
           isActive: false,
         ),
-    ];
+      );
+    }
 
     String? imagePath = existing.imagePath;
     if (input.selectedImagePath case final selected?) {
