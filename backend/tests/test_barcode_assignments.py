@@ -518,6 +518,10 @@ async def test_pack_barcode_conflicts_with_other_product_barcode() -> None:
             },
         )
         assert r2.status_code == 409
+        details = r2.json()["error"]["details"]
+        assert details["barcode"] == "890222200002"
+        assert details["product_id"] == r1.json()["id"]
+        assert details["selling_option_id"] is None
         err = r2.json()
         assert err["error"]["code"] == "duplicate_barcode"
         assert err["error"]["message"] == "Barcode is already in use in this store"

@@ -45,6 +45,7 @@ class BarcodeAssignmentService:
     def _build_duplicate_conflict(
         product_id: uuid.UUID | str | None,
         selling_option_id: uuid.UUID | str | None = None,
+        barcode: str | None = None,
     ) -> ConflictException:
         return ConflictException(
             code="duplicate_barcode",
@@ -54,6 +55,7 @@ class BarcodeAssignmentService:
                 "selling_option_id": (
                     str(selling_option_id) if selling_option_id is not None else None
                 ),
+                "barcode": barcode,
             },
         )
 
@@ -78,6 +80,7 @@ class BarcodeAssignmentService:
             raise BarcodeAssignmentService._build_duplicate_conflict(
                 product_id=row.product_id,
                 selling_option_id=row.selling_option_id,
+                barcode=norm_code,
             )
 
     @staticmethod
@@ -101,6 +104,7 @@ class BarcodeAssignmentService:
             raise BarcodeAssignmentService._build_duplicate_conflict(
                 product_id=row.product_id,
                 selling_option_id=row.selling_option_id,
+                barcode=norm_code,
             )
         existing_prod_id = await db.scalar(
             select(Product.id).where(
@@ -112,10 +116,12 @@ class BarcodeAssignmentService:
             raise BarcodeAssignmentService._build_duplicate_conflict(
                 product_id=existing_prod_id,
                 selling_option_id=None,
+                barcode=norm_code,
             )
         raise BarcodeAssignmentService._build_duplicate_conflict(
             product_id=None,
             selling_option_id=None,
+            barcode=norm_code,
         )
 
     @staticmethod

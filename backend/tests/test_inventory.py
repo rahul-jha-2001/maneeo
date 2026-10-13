@@ -123,6 +123,18 @@ async def test_stock_adjustments_and_idempotency() -> None:
         )
         assert bad_corr.status_code == 422
 
+        # Positive corrections are audit events too and require an explanation.
+        positive_corr_without_reason = await client.post(
+            f"/api/v1/products/{prod_id}/stock-adjustments",
+            headers={**headers, "Idempotency-Key": str(uuid.uuid4())},
+            json={
+                "delta_base_quantity": 2,
+                "type": "correction",
+                "reason": "   ",
+            },
+        )
+        assert positive_corr_without_reason.status_code == 422
+
         # Database-backed text limits must be enforced at the API boundary.
         # Otherwise an oversized mobile payload reaches PostgreSQL as a 500.
         oversized_reason = await client.post(

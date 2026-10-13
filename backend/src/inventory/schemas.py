@@ -52,8 +52,8 @@ class StockAdjustmentRequest(BaseModel):
                 raise ValueError("delta_base_quantity is required when receipt is absent")
             if self.delta_base_quantity == 0:
                 raise ValueError("delta_base_quantity must not be zero")
-            if self.delta_base_quantity < 0 and not self.reason:
-                raise ValueError("Negative stock corrections require a non-empty reason")
+            if self.type == "correction" and not self.reason:
+                raise ValueError("Stock corrections require a non-empty reason")
         return self
 
 
