@@ -510,7 +510,6 @@ async def test_product_edit_can_clear_optional_metadata_with_explicit_nulls() ->
                 "Idempotency-Key": str(uuid.uuid4()),
             },
             json={
-                "barcode": None,
                 "image_key": None,
                 "category": None,
                 "low_stock_threshold": None,
@@ -519,7 +518,8 @@ async def test_product_edit_can_clear_optional_metadata_with_explicit_nulls() ->
 
         assert updated.status_code == 200, updated.text
         body = updated.json()
-        assert body["barcode"] is None
+        # The saved barcode is not an ordinary optional field any more.
+        assert body["barcode"] == "8901000000100"
         assert body["image_key"] is None
         assert body["category"] is None
         assert body["low_stock_threshold"] is None

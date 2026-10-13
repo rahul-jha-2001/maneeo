@@ -126,6 +126,7 @@ class BarcodeAssignmentService:
         code: str | None,
         origin: str = "manual",
         catalog_entry_id: uuid.UUID | None = None,
+        deactivation_reason: str | None = None,
     ) -> None:
         norm_code = BarcodeAssignmentService.normalize(code)
 
@@ -146,10 +147,13 @@ class BarcodeAssignmentService:
                 # Unchanged
                 product.barcode = norm_code
                 return
-            # Deactivate existing assignment
+            # Deactivate existing assignment; the row is kept as history.
             active_assignment.is_active = False
             active_assignment.deactivated_at = utc_now()
             active_assignment.deactivated_by_user_id = tenant.user_id
+            active_assignment.deactivation_reason = deactivation_reason or (
+                "cleared" if norm_code is None else "changed"
+            )
             await db.flush()
 
         if norm_code is None:
@@ -212,6 +216,7 @@ class BarcodeAssignmentService:
         code: str | None,
         origin: str = "manual",
         catalog_entry_id: uuid.UUID | None = None,
+        deactivation_reason: str | None = None,
     ) -> None:
         norm_code = BarcodeAssignmentService.normalize(code)
 
@@ -230,10 +235,13 @@ class BarcodeAssignmentService:
             if active_assignment.code == norm_code:
                 # Unchanged
                 return
-            # Deactivate existing assignment
+            # Deactivate existing assignment; the row is kept as history.
             active_assignment.is_active = False
             active_assignment.deactivated_at = utc_now()
             active_assignment.deactivated_by_user_id = tenant.user_id
+            active_assignment.deactivation_reason = deactivation_reason or (
+                "cleared" if norm_code is None else "changed"
+            )
             await db.flush()
 
         if norm_code is None:
@@ -400,12 +408,6 @@ class BarcodeResolutionService:
                 )
             )
             if product is not None:
-                if assignment.selling_option_id is not None:
-                    target_opt = next(
-                        (
-                            opt
-                            for opt in product.selling_options
-                            if opt.id == assignment.selling_option_id
                 # Ownership never lapses with availability, so an inactive owner
                 # is reported as such and never falls through to the catalogue.
                 if not product.is_active:
@@ -413,6 +415,12 @@ class BarcodeResolutionService:
                         resolution="inactive_product",
                         product=_to_product_response(product),
                     )
+                if assignment.selling_option_id is not None:
+                    target_opt = next(
+                        (
+                            opt
+                            for opt in product.selling_options
+                            if opt.id == assignment.selling_option_id
                         ),
                         None,
                     )

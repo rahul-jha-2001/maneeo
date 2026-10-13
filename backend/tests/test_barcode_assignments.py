@@ -68,7 +68,7 @@ async def test_product_barcode_creates_generic_assignment() -> None:
 
 
 @pytest.mark.asyncio
-async def test_clearing_barcode_deactivates_assignment_and_frees_code() -> None:
+async def test_clearing_barcode_with_the_change_action_keeps_history_and_frees_code() -> None:
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
         _, store_id_str, headers = await bootstrap_test_store(
             client=client,
@@ -103,8 +103,8 @@ async def test_clearing_barcode_deactivates_assignment_and_frees_code() -> None:
         prod1 = res1.json()
         prod1_id = uuid.UUID(prod1["id"])
 
-        # 2. Clear barcode on product 1
-        patch1 = await client.patch(
+        # 2. A normal edit cannot clear it; the deliberate action can
+        refused = await client.patch(
             f"/api/v1/products/{prod1_id}",
             headers={
                 **headers,
@@ -112,6 +112,16 @@ async def test_clearing_barcode_deactivates_assignment_and_frees_code() -> None:
                 "Idempotency-Key": str(uuid.uuid4()),
             },
             json={"barcode": None},
+        )
+        assert refused.status_code == 422
+        patch1 = await client.put(
+            f"/api/v1/products/{prod1_id}/barcode",
+            headers={
+                **headers,
+                "If-Match": f'"{prod1["version"]}"',
+                "Idempotency-Key": str(uuid.uuid4()),
+            },
+            json={"code": None},
         )
         assert patch1.status_code == 200
         assert patch1.json()["barcode"] is None
@@ -187,14 +197,14 @@ async def test_only_one_active_generic_code_per_product() -> None:
         prod = res.json()
         prod_id = uuid.UUID(prod["id"])
 
-        patch = await client.patch(
-            f"/api/v1/products/{prod_id}",
+        patch = await client.put(
+            f"/api/v1/products/{prod_id}/barcode",
             headers={
                 **headers,
                 "If-Match": f'"{prod["version"]}"',
                 "Idempotency-Key": str(uuid.uuid4()),
             },
-            json={"barcode": "8901234567893"},
+            json={"code": "8901234567893"},
         )
         assert patch.status_code == 200
         assert patch.json()["barcode"] == "8901234567893"
@@ -703,11 +713,11 @@ async def test_deactivating_option_keeps_its_barcode_ownership() -> None:
                         "kind": o["kind"],
                         "is_active": o["id"] != str(pack_opt_id),
                     }
+                    for o in (single_opt, pack_opt)
                 ]
             },
         )
         assert patch_res.status_code == 200
-                    for o in (single_opt, pack_opt)
         patched = patch_res.json()
         patched_pack = next(o for o in patched["selling_options"] if o["id"] == str(pack_opt_id))
         assert patched_pack["is_active"] is False
@@ -865,28 +875,15 @@ async def test_only_one_active_code_per_fixed_option() -> None:
         opt = prod["selling_options"][0]
         opt_id = uuid.UUID(opt["id"])
 
-        # Update option with new barcode
-        r2 = await client.patch(
-            f"/api/v1/products/{prod_id}",
+        # Change the pack's barcode with the deliberate action
+        r2 = await client.put(
+            f"/api/v1/products/{prod_id}/barcode",
             headers={
                 **headers,
                 "Idempotency-Key": str(uuid.uuid4()),
                 "If-Match": f'"{prod["version"]}"',
             },
-            json={
-                "selling_options": [
-                    {
-                        "id": str(opt_id),
-                        "label": opt["label"],
-                        "base_units_per_input_unit": opt["base_units_per_input_unit"],
-                        "price_paise": opt["price_paise"],
-                        "priced_base_quantity": opt["priced_base_quantity"],
-                        "kind": opt["kind"],
-                        "barcode": "890777700002",
-                    }
-                ]
-            },
-                        "is_active": True,
+            json={"code": "890777700002", "selling_option_id": str(opt_id)},
         )
         assert r2.status_code == 200
         patched = r2.json()

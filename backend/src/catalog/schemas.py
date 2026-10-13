@@ -2,7 +2,7 @@ import uuid
 from datetime import datetime
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from src.shared.errors import ValidationException
 
@@ -142,6 +142,19 @@ class ProductUpdateRequest(BaseModel):
         if self.selling_options is not None:
             _validate_unique_option_ids(self.selling_options)
         return self
+
+
+class ChangeBarcodeRequest(BaseModel):
+    """Deliberate replacement (or clearing) of a saved barcode.
+
+    Without `selling_option_id` the product's own code is changed; with it,
+    that fixed pack's code is changed. `code: null` clears it.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    code: str | None = Field(default=None, max_length=64)
+    selling_option_id: uuid.UUID | None = None
 
 
 class ProductResponse(BaseModel):

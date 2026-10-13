@@ -122,6 +122,12 @@ class StoreBarcodeAssignment(Base, UUIDPrimaryKeyMixin):
         DateTime(timezone=True),
         nullable=True,
     )
+    # Why the assignment stopped being current: "changed" (replaced by a new
+    # code) or "cleared". The row itself is the retained audit history.
+    deactivation_reason: Mapped[str | None] = mapped_column(
+        String(32),
+        nullable=True,
+    )
     deactivated_by_user_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True),
         ForeignKey("users.id", ondelete="SET NULL"),

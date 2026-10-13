@@ -10,6 +10,7 @@ from src.barcodes.service import BarcodeAssignmentService, BarcodeResolutionServ
 from src.billing.models import BillLine
 from src.catalog.models import Product, SellingOption
 from src.catalog.schemas import (
+    ChangeBarcodeRequest,
     ProductCreateRequest,
     ProductListResponse,
     ProductResponse,
@@ -374,6 +375,9 @@ class CatalogService:
             product.base_unit = request.base_unit
 
         if "barcode" in request.model_fields_set:
+            await CatalogService._refuse_silent_barcode_change(
+                db, tenant, product.id, None, request.barcode
+            )
             await BarcodeAssignmentService.set_product_code(
                 db=db,
                 tenant=tenant,
@@ -421,6 +425,139 @@ class CatalogService:
         assert loaded is not None
         resp = _to_product_response(loaded)
 
+        await ScopedIdempotency.complete(
+            db=db,
+            claim=claim,
+            response_code=200,
+            response_body=resp.model_dump_json(),
+        )
+        await db.commit()
+        return resp
+
+    @staticmethod
+    async def _current_code(
+        db: AsyncSession,
+        tenant: TenantContext,
+        product_id: uuid.UUID,
+        option_id: uuid.UUID | None,
+    ) -> str | None:
+        stmt = select(StoreBarcodeAssignment.code).where(
+            StoreBarcodeAssignment.store_id == tenant.store_id,
+            StoreBarcodeAssignment.product_id == product_id,
+            StoreBarcodeAssignment.is_active.is_(True),
+        )
+        if option_id is None:
+            stmt = stmt.where(StoreBarcodeAssignment.selling_option_id.is_(None))
+        else:
+            stmt = stmt.where(StoreBarcodeAssignment.selling_option_id == option_id)
+        return cast(str | None, await db.scalar(stmt))
+
+    @staticmethod
+    async def _refuse_silent_barcode_change(
+        db: AsyncSession,
+        tenant: TenantContext,
+        product_id: uuid.UUID,
+        option_id: uuid.UUID | None,
+        requested: str | None,
+    ) -> None:
+        """An ordinary edit may add a first barcode or resend the saved one.
+
+        Replacing or clearing a saved barcode is a deliberate action with its
+        own confirmation, version check and history (`change_barcode`).
+        """
+        current = await CatalogService._current_code(db, tenant, product_id, option_id)
+        if current is None:
+            return
+        if BarcodeAssignmentService.normalize(requested) != current:
+            raise ValidationException(
+                code="barcode_change_not_allowed",
+                message="Use Change barcode to replace or clear a saved barcode",
+            )
+
+    @staticmethod
+    async def change_barcode(
+        db: AsyncSession,
+        tenant: TenantContext,
+        product_id: uuid.UUID,
+        request: ChangeBarcodeRequest,
+        expected_version: int,
+        idempotency_key: uuid.UUID,
+    ) -> ProductResponse:
+        request_hash = canonical_request_hash(
+            path_params={"product_id": product_id},
+            body=request.model_dump(mode="json"),
+            preconditions={"if_match": expected_version},
+        )
+        claim = await ScopedIdempotency.claim(
+            db=db,
+            scope_type="store_user",
+            scope_id=f"{tenant.store_id}:{tenant.user_id}",
+            http_method="PUT",
+            route_template="/api/v1/products/{id}/barcode",
+            idempotency_key=idempotency_key,
+            request_hash=request_hash,
+            user_id=tenant.user_id,
+            store_id=tenant.store_id,
+        )
+        if not claim.is_owner:
+            assert claim.response_body is not None
+            return ProductResponse.model_validate_json(claim.response_body)
+
+        product = await db.scalar(
+            select(Product)
+            .options(selectinload(Product.selling_options))
+            .where(Product.id == product_id, Product.store_id == tenant.store_id)
+            .with_for_update()
+        )
+        if product is None:
+            raise NotFoundException("Product not found")
+        if product.version != expected_version:
+            raise VersionConflictException(
+                message="Version conflict. Product has been modified by another request.",
+                details={"current_version": product.version},
+            )
+
+        option: SellingOption | None = None
+        if request.selling_option_id is not None:
+            option = next(
+                (o for o in product.selling_options if o.id == request.selling_option_id),
+                None,
+            )
+            if option is None or option.kind != "fixed":
+                raise ValidationException(
+                    code="invalid_selling_option",
+                    message="Only a fixed pack of this product can have its own barcode",
+                )
+
+        wanted = BarcodeAssignmentService.normalize(request.code)
+        current = await CatalogService._current_code(
+            db, tenant, product.id, option.id if option else None
+        )
+        if wanted != current:
+            if option is None:
+                await BarcodeAssignmentService.set_product_code(
+                    db=db, tenant=tenant, product=product, code=wanted, origin="manual"
+                )
+            else:
+                await BarcodeAssignmentService.set_option_code(
+                    db=db,
+                    tenant=tenant,
+                    product=product,
+                    option=option,
+                    code=wanted,
+                    origin="manual",
+                )
+                option.version += 1
+            product.version += 1
+        await db.flush()
+
+        loaded = await db.scalar(
+            select(Product)
+            .options(selectinload(Product.selling_options))
+            .where(Product.id == product.id)
+        )
+        assert loaded is not None
+        resp = _to_product_response(loaded)
         await ScopedIdempotency.complete(
             db=db,
             claim=claim,
@@ -505,6 +642,9 @@ class CatalogService:
                 row.is_active = opt_input.is_active
                 row.version += 1
                 if "barcode" in opt_input.model_fields_set:
+                    await CatalogService._refuse_silent_barcode_change(
+                        db, tenant, product.id, row.id, opt_input.barcode
+                    )
                     await BarcodeAssignmentService.set_option_code(
                         db=db, tenant=tenant, product=product, option=row, code=opt_input.barcode
                     )

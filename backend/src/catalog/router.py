@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, Query, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.catalog.schemas import (
+    ChangeBarcodeRequest,
     ProductCreateRequest,
     ProductListResponse,
     ProductResponse,
@@ -126,6 +127,28 @@ async def restore_product(
 ) -> ProductResponse:
     product = await CatalogService.restore_product(
         db, tenant, product_id, expected_version, idempotency_key
+    )
+    response.headers["ETag"] = f'"{product.version}"'
+    return product
+
+
+@catalog_router.put("/{product_id}/barcode", response_model=ProductResponse)
+async def change_barcode(
+    product_id: uuid.UUID,
+    request: ChangeBarcodeRequest,
+    response: Response,
+    expected_version: int = Depends(require_if_match),
+    idempotency_key: uuid.UUID = Depends(require_idempotency_key),
+    tenant: TenantContext = Depends(require_permission("catalog.write")),
+    db: AsyncSession = Depends(get_db_session),
+) -> ProductResponse:
+    product = await CatalogService.change_barcode(
+        db,
+        tenant,
+        product_id,
+        request,
+        expected_version=expected_version,
+        idempotency_key=idempotency_key,
     )
     response.headers["ETag"] = f'"{product.version}"'
     return product
