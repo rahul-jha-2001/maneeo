@@ -7,6 +7,7 @@ import 'package:unknown/features/inventory/application/receipt_preview.dart';
 import 'package:unknown/features/inventory/domain/product.dart';
 import 'package:unknown/features/inventory/presentation/stock_correction_sheet.dart';
 import 'package:uuid/uuid.dart';
+import 'package:unknown/features/inventory/presentation/section_label.dart';
 
 const receiveStockSubmitKey = ValueKey('receive-stock-submit');
 const receiveStockCorrectInsteadKey = ValueKey('receive-stock-correct-instead');
@@ -374,13 +375,7 @@ class _ReceiveStockPageState extends ConsumerState<ReceiveStockPage> {
             ],
 
             // "Received as" section
-            Text(
-              'RECEIVED AS',
-              style: theme.textTheme.labelMedium?.copyWith(
-                fontWeight: FontWeight.bold,
-                letterSpacing: 1.1,
-              ),
-            ),
+            const SectionLabel('Received as'),
             const SizedBox(height: 8),
 
             // Fixed packs cards
@@ -564,13 +559,7 @@ class _ReceiveStockPageState extends ConsumerState<ReceiveStockPage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      'RECEIPT SUMMARY',
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        fontWeight: FontWeight.bold,
-                        letterSpacing: 1.1,
-                      ),
-                    ),
+                    const SectionLabel('Receipt summary'),
                     const SizedBox(height: 8),
                     Text(
                       'Adds ${preview.quantityText} to stock',

@@ -252,12 +252,12 @@ class _StockCorrectionSheetState extends ConsumerState<StockCorrectionSheet> {
                   key: correctionSubmitKey,
                   onPressed: _submitting ? null : _submit,
                   child: _submitting
-                      ? const SizedBox(
+                      ? SizedBox(
                           width: 20,
                           height: 20,
                           child: CircularProgressIndicator(
                             strokeWidth: 2,
-                            color: Colors.white,
+                            color: theme.colorScheme.onPrimary,
                           ),
                         )
                       : const Text('Save correction'),

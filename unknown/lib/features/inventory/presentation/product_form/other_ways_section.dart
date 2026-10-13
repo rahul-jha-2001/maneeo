@@ -3,6 +3,7 @@ import 'package:unknown/core/models/quantity.dart';
 import 'package:unknown/features/inventory/application/quantity_entry.dart';
 import 'package:unknown/features/inventory/domain/product.dart';
 import 'package:unknown/features/inventory/presentation/product_form/product_form_state.dart';
+import 'package:unknown/features/inventory/presentation/section_label.dart';
 
 class OtherWaysSection extends StatelessWidget {
   const OtherWaysSection({
@@ -71,13 +72,7 @@ class OtherWaysSection extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (defaultOption != null || activePacks.isNotEmpty) ...[
-          Text(
-            'WAYS TO SELL',
-            style: theme.textTheme.labelMedium?.copyWith(
-              fontWeight: FontWeight.bold,
-              letterSpacing: 1.1,
-            ),
-          ),
+          const SectionLabel('Ways to sell'),
           const SizedBox(height: 8),
           if (defaultOption != null) ...[
             _DefaultOptionRow(

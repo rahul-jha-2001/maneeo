@@ -8,6 +8,7 @@ import 'package:unknown/features/inventory/presentation/barcode_capture_page.dar
 import 'package:unknown/features/inventory/presentation/product_form/change_barcode_dialog.dart';
 import 'package:unknown/features/inventory/presentation/product_form/product_form_state.dart';
 import 'package:unknown/features/inventory/presentation/product_form_page.dart';
+import 'package:unknown/features/inventory/presentation/section_label.dart';
 
 class ProductIdentityStep extends ConsumerStatefulWidget {
   const ProductIdentityStep({
@@ -346,13 +347,7 @@ class _ProductIdentityStepState extends ConsumerState<ProductIdentityStep> {
         ],
 
         // 5. Stock Counting Basis
-        Text(
-          'HOW IS STOCK COUNTED?',
-          style: theme.textTheme.titleSmall?.copyWith(
-            fontWeight: FontWeight.bold,
-            letterSpacing: 1.1,
-          ),
-        ),
+        const SectionLabel('How is stock counted?'),
         const SizedBox(height: 8),
 
         if (widget.isExistingProduct)

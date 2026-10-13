@@ -9,6 +9,7 @@ import 'package:unknown/features/inventory/presentation/product_form/fixed_pack_
 import 'package:unknown/features/inventory/presentation/product_form/product_form_state.dart';
 import 'package:unknown/features/inventory/presentation/product_form/quantity_unit_field.dart';
 import 'package:unknown/features/inventory/presentation/product_form_page.dart';
+import 'package:unknown/features/inventory/presentation/section_label.dart';
 
 class WaysToSellStep extends StatefulWidget {
   const WaysToSellStep({
@@ -280,13 +281,7 @@ class _WaysToSellStepState extends State<WaysToSellStep> {
 
             // Mode Selection for weight/volume
             if (state.baseUnit != BaseUnit.piece) ...[
-              Text(
-                'HOW DO YOU SELL IT?',
-                style: theme.textTheme.labelMedium?.copyWith(
-                  fontWeight: FontWeight.bold,
-                  letterSpacing: 1.1,
-                ),
-              ),
+              const SectionLabel('How do you sell it?'),
               const SizedBox(height: 8),
               Row(
                 children: [
@@ -374,13 +369,7 @@ class _WaysToSellStepState extends State<WaysToSellStep> {
                 },
               ),
             ] else if (state.saleMode == DefaultSaleMode.looseQuantity) ...[
-              Text(
-                'PRICE BASIS',
-                style: theme.textTheme.labelMedium?.copyWith(
-                  fontWeight: FontWeight.bold,
-                  letterSpacing: 1.1,
-                ),
-              ),
+              const SectionLabel('Price basis'),
               const SizedBox(height: 8),
               Wrap(
                 spacing: 8,
@@ -884,22 +873,16 @@ class _WaysToSellStepState extends State<WaysToSellStep> {
                 child: widget.isSaving
                     ? Semantics(
                         label: 'Saving product',
-                        child: const SizedBox(
+                        child: SizedBox(
                           width: 24,
                           height: 24,
                           child: CircularProgressIndicator(
                             strokeWidth: 2.5,
-                            valueColor: AlwaysStoppedAnimation(Colors.white),
+                            color: theme.colorScheme.onPrimary,
                           ),
                         ),
                       )
-                    : const Text(
-                        'Save product',
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
+                    : const Text('Save product'),
               ),
             ),
             const SizedBox(height: 24),
