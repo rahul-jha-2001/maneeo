@@ -90,6 +90,41 @@ void main() {
       expect(decision, equals(DirectAdd(optItem, 1)));
     });
 
+    test('only a 25 kg sack -> DirectAdd(sack, 25000)', () {
+      final p = makeProduct(baseUnit: BaseUnit.gram, activeOptions: [optSack]);
+      expect(decideSale(p), equals(DirectAdd(optSack, 25000)));
+    });
+
+    test('only a pack of 10 cigarettes -> DirectAdd(pack, 10)', () {
+      const pack10 = SellingOption(
+        id: 'opt-pack10',
+        productId: 'prod-1',
+        label: 'Pack of 10',
+        kind: SellingOptionKind.fixed,
+        baseUnitsPerInputUnit: 10,
+        pricePaise: 12000,
+        pricedBaseQuantity: 10,
+        sortOrder: 0,
+        isActive: true,
+      );
+      final p = makeProduct(baseUnit: BaseUnit.piece, activeOptions: [pack10]);
+      expect(decideSale(p), equals(DirectAdd(pack10, 10)));
+    });
+
+    test('one measured option still asks for the amount', () {
+      final p = makeProduct(baseUnit: BaseUnit.gram, activeOptions: [optKg]);
+      expect(decideSale(p), equals(NeedsSheet(optKg)));
+    });
+
+    test('a switched-off option does not count towards the decision', () {
+      final p = makeProduct(
+        baseUnit: BaseUnit.gram,
+        activeOptions: [optSack],
+        retiredOptions: [optKg.copyWith(isActive: false)],
+      );
+      expect(decideSale(p), equals(DirectAdd(optSack, 25000)));
+    });
+
     test(
       'piece, item + packet 12 without scanned option -> NeedsSheet(item)',
       () {

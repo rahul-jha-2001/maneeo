@@ -562,6 +562,41 @@ void main() {
   });
 
   billingTestWidgets(
+    'a product whose only way to sell is a sack adds one sack directly',
+    (tester) async {
+      await products.createProduct(
+        ProductDraft(
+          barcode: 'sack-code',
+          name: 'Rice Sack',
+          costPricePaise: 100000,
+          defaultSellingPricePaise: 135000,
+          baseUnit: BaseUnit.gram,
+          openingStockBaseQuantity: 100000,
+          sellingOptions: const [
+            SellingOptionDraft(
+              label: '25 kg sack',
+              baseUnitsPerInputUnit: 25000,
+              pricePaise: 135000,
+              pricedBaseQuantity: 25000,
+              kind: SellingOptionKind.fixed,
+            ),
+          ],
+        ),
+      );
+      final draft = await bills.createDraftAuto();
+      await tester.pumpBilling(products, bills, scanValue: 'sack-code');
+
+      await tester.tap(find.byKey(emitBillingScanKey));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(addQuantityKey), findsNothing);
+      final line = (await bills.getById(draft.id))!.lines.single;
+      expect(line.baseQuantity, 25000);
+      expect(line.lineTotalPaise, 135000);
+    },
+  );
+
+  billingTestWidgets(
     'uses stepper buttons in quantity sheet to adjust quantity before adding',
     (tester) async {
       await products.createProduct(
@@ -578,6 +613,14 @@ void main() {
               baseUnitsPerInputUnit: 1000,
               pricePaise: 5300,
               pricedBaseQuantity: 1000,
+              kind: SellingOptionKind.fixed,
+            ),
+            // A second active option is what makes the cashier choose.
+            SellingOptionDraft(
+              label: 'Half sack',
+              baseUnitsPerInputUnit: 500,
+              pricePaise: 2700,
+              pricedBaseQuantity: 500,
               kind: SellingOptionKind.fixed,
             ),
           ],
