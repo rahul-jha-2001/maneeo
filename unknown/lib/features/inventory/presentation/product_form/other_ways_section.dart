@@ -68,43 +68,87 @@ class OtherWaysSection extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
 
+    final rows = <Widget>[
+      if (defaultOption != null)
+        _DefaultOptionRow(
+          label: defaultOption!.label,
+          detail: defaultOption!.detail,
+          onSwitchOff: onSwitchOffDefault,
+        ),
+      for (var i = 0; i < activePacks.length; i++)
+        _ActivePackRow(
+          index: i,
+          pack: activePacks[i],
+          containsText: _detailText(activePacks[i], baseUnit),
+          onEdit: () => onEditPack(i),
+          onRemove: () => onRemovePack(i),
+          onSwitchOff: _canSwitchOff ? () => onRemovePack(i) : null,
+        ),
+      for (var i = 0; i < retiredPacks.length; i++)
+        _RetiredPackRow(
+          index: i,
+          pack: retiredPacks[i],
+          containsText: _detailText(retiredPacks[i], baseUnit),
+          onRestore: onRestorePack == null ? null : () => onRestorePack!(i),
+        ),
+    ];
+    final onCount = (defaultOption != null ? 1 : 0) + activePacks.length;
+    final offCount = retiredPacks.length;
+    final mustStayOn =
+        !_canSwitchOff &&
+        (defaultOption != null || activePacks.any((p) => p.id != null));
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (defaultOption != null || activePacks.isNotEmpty) ...[
-          const SectionLabel('Ways to sell'),
-          const SizedBox(height: 8),
-          if (defaultOption != null) ...[
-            _DefaultOptionRow(
-              label: defaultOption!.label,
-              detail: defaultOption!.detail,
-              onSwitchOff: onSwitchOffDefault,
+        if (rows.isNotEmpty)
+          // Every way to sell, on or off, in one place. Turning one off keeps
+          // it in the list so it can be turned back on from the same spot.
+          DecoratedBox(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: theme.colorScheme.outlineVariant),
             ),
-            const SizedBox(height: 8),
-          ],
-          for (var i = 0; i < activePacks.length; i++) ...[
-            _ActivePackRow(
-              index: i,
-              pack: activePacks[i],
-              containsText: _detailText(activePacks[i], baseUnit),
-              onEdit: () => onEditPack(i),
-              onRemove: () => onRemovePack(i),
-              onSwitchOff: _canSwitchOff ? () => onRemovePack(i) : null,
-            ),
-            const SizedBox(height: 8),
-          ],
-          if (!_canSwitchOff &&
-              (defaultOption != null ||
-                  activePacks.any((p) => p.id != null))) ...[
-            Text(
-              'At least one way to sell must stay on',
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(12),
+              child: Theme(
+                data: theme.copyWith(dividerColor: Colors.transparent),
+                child: ExpansionTile(
+                  key: const ValueKey('ways-to-sell-dropdown'),
+                  initiallyExpanded: true,
+                  tilePadding: const EdgeInsets.symmetric(horizontal: 16),
+                  title: const SectionLabel('Ways to sell'),
+                  subtitle: Text(
+                    offCount == 0
+                        ? '$onCount on'
+                        : '$onCount on · $offCount off',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                  children: [
+                    for (var i = 0; i < rows.length; i++) ...[
+                      const Divider(height: 1),
+                      rows[i],
+                    ],
+                    if (mustStayOn) ...[
+                      const Divider(height: 1),
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                        child: Text(
+                          'At least one way to sell must stay on',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
               ),
             ),
-            const SizedBox(height: 8),
-          ],
-        ],
+          ),
+        if (rows.isNotEmpty) const SizedBox(height: 12),
 
         // Add action
         OutlinedButton.icon(
@@ -119,44 +163,6 @@ class OtherWaysSection extends StatelessWidget {
                 : 'Add another pack size or selling option',
           ),
         ),
-
-        // Retired packs section
-        if (retiredPacks.isNotEmpty) ...[
-          const SizedBox(height: 16),
-          Theme(
-            data: theme.copyWith(dividerColor: Colors.transparent),
-            child: ExpansionTile(
-              key: const ValueKey('retired-packs-accordion'),
-              tilePadding: EdgeInsets.zero,
-              title: Text(
-                'Not currently sold',
-                style: theme.textTheme.titleSmall?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              subtitle: Text(
-                '${retiredPacks.length} inactive',
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.outline,
-                ),
-              ),
-              children: [
-                for (var i = 0; i < retiredPacks.length; i++) ...[
-                  _RetiredPackRow(
-                    index: i,
-                    pack: retiredPacks[i],
-                    containsText: _detailText(retiredPacks[i], baseUnit),
-                    onRestore: onRestorePack == null
-                        ? null
-                        : () => onRestorePack!(i),
-                  ),
-                  const SizedBox(height: 6),
-                ],
-              ],
-            ),
-          ),
-        ],
       ],
     );
   }
@@ -185,14 +191,9 @@ class _ActivePackRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
 
-    return Container(
+    return Padding(
       key: ValueKey('pack-row-$index'),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: theme.colorScheme.outlineVariant),
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       child: Row(
         children: [
           Expanded(
@@ -292,12 +293,8 @@ class _RetiredPackRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
 
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.3),
-        borderRadius: BorderRadius.circular(8),
-      ),
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       child: Row(
         children: [
           Expanded(
@@ -311,9 +308,9 @@ class _RetiredPackRow extends StatelessWidget {
                   ),
                 ),
                 Text(
-                  '₹${pack.price} · $containsText',
+                  '₹${pack.price} · $containsText · Not sold',
                   style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.outline,
+                    color: theme.colorScheme.onSurfaceVariant,
                   ),
                 ),
                 if (pack.barcode case final barcode?) ...[
@@ -321,29 +318,11 @@ class _RetiredPackRow extends StatelessWidget {
                   Text(
                     barcode,
                     style: theme.textTheme.labelSmall?.copyWith(
-                      color: theme.colorScheme.outline,
+                      color: theme.colorScheme.onSurfaceVariant,
                       fontFamily: 'monospace',
                     ),
                   ),
                 ],
-                const SizedBox(height: 4),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 2,
-                  ),
-                  decoration: BoxDecoration(
-                    color: theme.colorScheme.surfaceContainerHighest,
-                    borderRadius: BorderRadius.circular(4),
-                  ),
-                  child: Text(
-                    'Inactive',
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      color: theme.colorScheme.outline,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ),
               ],
             ),
           ),
@@ -378,14 +357,9 @@ class _DefaultOptionRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Container(
+    return Padding(
       key: const ValueKey('default-option-row'),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: theme.colorScheme.outlineVariant),
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       child: Row(
         children: [
           Expanded(

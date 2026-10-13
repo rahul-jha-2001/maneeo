@@ -312,12 +312,10 @@ void main() {
       await openForm(tester, off);
 
       await tester.scrollUntilVisible(
-        find.text('Not currently sold'),
+        find.byKey(const ValueKey('pack-restore-switch-0')),
         300,
         scrollable: find.byType(Scrollable).first,
       );
-      await tester.tap(find.text('Not currently sold'));
-      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('pack-restore-switch-0')));
       await tester.pumpAndSettle();
       await save(tester);

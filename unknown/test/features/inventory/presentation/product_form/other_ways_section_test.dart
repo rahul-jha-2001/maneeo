@@ -209,7 +209,7 @@ void main() {
     );
 
     testWidgets(
-      'inactive packs sit under Not currently sold and can be turned back on',
+      'inactive packs stay in Ways to sell, switched off, and can be turned back on',
       (tester) async {
         const retiredPack = PackEntry(
           id: 'pack-retired-99',
@@ -237,14 +237,10 @@ void main() {
           ),
         );
 
-        expect(find.text('Not currently sold'), findsOneWidget);
-        expect(find.text('Old 2 kg Pouch'), findsNothing); // collapsed
-
-        await tester.tap(find.text('Not currently sold'));
-        await tester.pumpAndSettle();
-
+        expect(find.text('Ways to sell'), findsOneWidget);
+        expect(find.text('0 on · 1 off'), findsOneWidget);
         expect(find.text('Old 2 kg Pouch'), findsOneWidget);
-        expect(find.text('Inactive'), findsOneWidget);
+        expect(find.textContaining('Not sold'), findsOneWidget);
         // The barcode stays visible: ownership survives the switch.
         expect(find.text('8901111111111'), findsOneWidget);
         expect(find.byKey(const ValueKey('edit-option-0')), findsNothing);
@@ -256,6 +252,50 @@ void main() {
         expect(restoredIndex, 0);
       },
     );
+
+    testWidgets('the Ways to sell dropdown collapses and reopens', (
+      tester,
+    ) async {
+      const pack = PackEntry(
+        id: 'pack-a',
+        name: 'Box of 6',
+        contains: QuantityEntry(amount: '6', unit: QuantityUnit.item),
+        price: '210',
+        barcode: null,
+        isActive: true,
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: OtherWaysSection(
+                baseUnit: BaseUnit.piece,
+                activePacks: const [pack],
+                retiredPacks: const [],
+                onAddPack: () {},
+                onEditPack: (_) {},
+                onRemovePack: (_) {},
+              ),
+            ),
+          ),
+        ),
+      );
+
+      expect(find.text('Box of 6'), findsOneWidget);
+
+      await tester.tap(find.text('Ways to sell'));
+      await tester.pumpAndSettle();
+      expect(find.text('Box of 6'), findsNothing);
+      // Adding stays reachable while the list is closed.
+      expect(
+        find.byKey(const ValueKey('add-another-selling-option')),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.text('Ways to sell'));
+      await tester.pumpAndSettle();
+      expect(find.text('Box of 6'), findsOneWidget);
+    });
 
     testWidgets('rows fit 360 x 640 at 200% text', (tester) async {
       const saved = PackEntry(
@@ -293,9 +333,6 @@ void main() {
           ),
         ),
       );
-      await tester.ensureVisible(find.text('Not currently sold'));
-      await tester.tap(find.text('Not currently sold'));
-      await tester.pumpAndSettle();
 
       expect(tester.takeException(), isNull);
       final toggle = tester.getSize(

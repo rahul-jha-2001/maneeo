@@ -261,12 +261,10 @@ void main() {
         await tester.pumpWidget(const SizedBox());
         await open(tester, off);
         await tester.scrollUntilVisible(
-          find.text('Not currently sold'),
+          find.byKey(const ValueKey('pack-restore-switch-0')),
           300,
           scrollable: _verticalScrollable,
         );
-        await tester.tap(find.text('Not currently sold'));
-        await tester.pumpAndSettle();
         await tester.tap(find.byKey(const ValueKey('pack-restore-switch-0')));
         await tester.pumpAndSettle();
         await save(tester);
@@ -325,12 +323,10 @@ void main() {
       await open(tester, off);
 
       await tester.scrollUntilVisible(
-        find.text('Not currently sold'),
+        find.text('Loose per kg'),
         300,
         scrollable: _verticalScrollable,
       );
-      await tester.tap(find.text('Not currently sold'));
-      await tester.pumpAndSettle();
 
       expect(find.text('Loose per kg'), findsOneWidget);
       expect(find.textContaining('per 1 kg'), findsOneWidget);

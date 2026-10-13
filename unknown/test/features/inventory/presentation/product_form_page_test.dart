@@ -722,9 +722,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text('Stopped selling Box of 6'), findsNothing);
 
-        // The option remains available under the inactive section.
-        await tester.tap(find.text('Not currently sold'));
-        await tester.pumpAndSettle();
+        // The option stays in the list, switched off.
         expect(find.text('Box of 6'), findsOneWidget);
       },
     );
