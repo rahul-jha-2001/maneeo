@@ -117,6 +117,14 @@ final inventoryProductsProvider = FutureProvider.family<List<Product>, String>((
   return ref.watch(productRepositoryProvider).listProducts(query: query);
 });
 
+/// Products the shopkeeper stopped carrying (reversible; nothing is deleted).
+final inactiveProductsProvider = FutureProvider<List<Product>>((ref) async {
+  ref.watch(selectedStoreIdProvider);
+  return ref
+      .watch(productRepositoryProvider)
+      .listProducts(status: ProductListStatus.inactive);
+});
+
 final productLedgerProvider =
     FutureProvider.family<List<StockTransaction>, String>((
       ref,
@@ -134,6 +142,7 @@ final inventoryControllerProvider = Provider<InventoryController>((ref) {
     imageStore: ref.watch(productImageStoreProvider),
     invalidateProducts: () {
       ref.invalidate(inventoryProductsProvider);
+      ref.invalidate(inactiveProductsProvider);
       ref.invalidate(productLedgerProvider);
     },
   );

@@ -4,6 +4,7 @@ import 'package:unknown/core/database/app_database.dart';
 import 'package:unknown/core/errors/app_exception.dart';
 import 'package:unknown/core/models/quantity.dart';
 import 'package:unknown/features/inventory/data/product_repository.dart';
+import 'package:unknown/features/inventory/domain/barcode_resolution.dart';
 import 'package:unknown/features/inventory/domain/product.dart';
 
 void main() {
@@ -35,6 +36,207 @@ void main() {
     expect(loaded.sellingOptions[0].label, 'kg');
     expect(loaded.sellingOptions[0].baseUnitsPerInputUnit, 1000);
     expect(loaded.sellingOptions[1].label, 'sack');
+  });
+
+  group('changeBarcode', () {
+    test(
+      'replaces a product barcode and the old one stops resolving',
+      () async {
+        final created = await repository.createProduct(
+          riceDraft(barcode: 'old-code', openingStock: 0),
+        );
+
+        final changed = await repository.changeBarcode(
+          created,
+          code: 'new-code',
+          idempotencyKey: 'k1',
+        );
+
+        expect(changed.barcode, 'new-code');
+        expect(
+          await repository.resolveBarcode('old-code'),
+          isA<UnknownBarcodeResolution>(),
+        );
+        expect(
+          await repository.resolveBarcode('new-code'),
+          isA<StoreAssignmentResolution>(),
+        );
+      },
+    );
+
+    test('can clear it', () async {
+      final created = await repository.createProduct(
+        riceDraft(barcode: 'old-code', openingStock: 0),
+      );
+
+      final changed = await repository.changeBarcode(
+        created,
+        code: null,
+        idempotencyKey: 'k1',
+      );
+
+      expect(changed.barcode, isNull);
+    });
+
+    test('refuses a code another product owns and changes nothing', () async {
+      final first = await repository.createProduct(
+        riceDraft(barcode: 'code-a', openingStock: 0),
+      );
+      await repository.createProduct(
+        riceDraft(barcode: 'code-b', openingStock: 0),
+      );
+
+      await expectLater(
+        repository.changeBarcode(first, code: 'code-b', idempotencyKey: 'k'),
+        throwsA(isA<ValidationException>()),
+      );
+      expect((await repository.getById(first.id))!.barcode, 'code-a');
+    });
+  });
+
+  group('lifecycle', () {
+    test('deactivating hides the product from the default list only', () async {
+      final kept = await repository.createProduct(
+        riceDraft(barcode: 'kept-1', openingStock: 1000),
+      );
+      final dropped = await repository.createProduct(
+        riceDraft(barcode: 'dropped-1', openingStock: 2000),
+      );
+
+      final off = await repository.deactivateProduct(
+        dropped,
+        idempotencyKey: 'k-off',
+      );
+
+      expect(off.isActive, isFalse);
+      expect(off.deactivatedAt, isNotNull);
+      expect(off.stockBaseQuantity, 2000);
+      expect(off.barcode, 'dropped-1');
+      expect(off.sellingOptions, hasLength(2));
+      final active = await repository.listProducts();
+      final inactive = await repository.listProducts(
+        status: ProductListStatus.inactive,
+      );
+      final all = await repository.listProducts(status: ProductListStatus.all);
+      expect(active.map((p) => p.id), [kept.id]);
+      expect(inactive.map((p) => p.id), [dropped.id]);
+      expect(all.map((p) => p.id).toSet(), {kept.id, dropped.id});
+      expect((await repository.getById(dropped.id))!.isActive, isFalse);
+    });
+
+    test('restoring returns the same product active', () async {
+      final created = await repository.createProduct(
+        riceDraft(barcode: 'r-1', openingStock: 500),
+      );
+      final off = await repository.deactivateProduct(
+        created,
+        idempotencyKey: 'k-off',
+      );
+
+      final on = await repository.restoreProduct(off, idempotencyKey: 'k-on');
+
+      expect(on.id, created.id);
+      expect(on.isActive, isTrue);
+      expect(on.deactivatedAt, isNull);
+      expect(on.stockBaseQuantity, 500);
+      expect((await repository.listProducts()).map((p) => p.id), [created.id]);
+    });
+
+    test('resolving reports an inactive product, never unknown', () async {
+      final created = await repository.createProduct(
+        riceDraft(barcode: 'res-1', openingStock: 0),
+      );
+      await repository.deactivateProduct(created, idempotencyKey: 'k-off');
+
+      final resolution = await repository.resolveBarcode('res-1');
+
+      expect(resolution, isA<InactiveProductResolution>());
+      expect((resolution as InactiveProductResolution).product.id, created.id);
+    });
+
+    test('resolving a pack code reports whether the pack is sold', () async {
+      final created = await repository.createProduct(
+        ProductDraft(
+          name: 'Choco Pie',
+          barcode: 'pie-1',
+          costPricePaise: 1000,
+          defaultSellingPricePaise: 1500,
+          baseUnit: BaseUnit.piece,
+          sellingOptions: const [
+            SellingOptionDraft(
+              label: 'Single',
+              baseUnitsPerInputUnit: 1,
+              pricePaise: 1500,
+              pricedBaseQuantity: 1,
+              kind: SellingOptionKind.fixed,
+            ),
+            SellingOptionDraft(
+              label: 'Box of 12',
+              baseUnitsPerInputUnit: 12,
+              pricePaise: 16000,
+              pricedBaseQuantity: 12,
+              kind: SellingOptionKind.fixed,
+              barcode: 'box-1',
+            ),
+          ],
+        ),
+      );
+      final box = created.sellingOptions.firstWhere(
+        (o) => o.label == 'Box of 12',
+      );
+      final single = created.sellingOptions.firstWhere(
+        (o) => o.label == 'Single',
+      );
+
+      final active = await repository.resolveBarcode('box-1');
+      expect(active, isA<StoreAssignmentResolution>());
+      expect((active as StoreAssignmentResolution).sellingOptionId, box.id);
+
+      await repository.updateProduct(
+        created.copyWith(
+          sellingOptions: [single],
+          retiredSellingOptions: [box.copyWith(isActive: false)],
+        ),
+      );
+
+      final inactive = await repository.resolveBarcode('box-1');
+      expect(inactive, isA<InactiveOptionResolution>());
+      expect((inactive as InactiveOptionResolution).sellingOptionId, box.id);
+      expect(inactive.product.isActive, isTrue);
+    });
+
+    test('an inactive product keeps its barcode reserved', () async {
+      final created = await repository.createProduct(
+        riceDraft(barcode: 'reserved-1', openingStock: 0),
+      );
+      await repository.deactivateProduct(created, idempotencyKey: 'k-off');
+
+      await expectLater(
+        repository.createProduct(riceDraft(barcode: 'reserved-1')),
+        throwsA(isA<ValidationException>()),
+      );
+    });
+
+    test('an inactive product cannot receive stock', () async {
+      final created = await repository.createProduct(
+        riceDraft(barcode: 'ns-1', openingStock: 0),
+      );
+      final off = await repository.deactivateProduct(
+        created,
+        idempotencyKey: 'k-off',
+      );
+
+      await expectLater(
+        repository.adjustStock(
+          StockAdjustment(
+            productId: off.id,
+            deltaBaseQuantity: 1000,
+            type: StockTransactionType.addition,
+          ),
+        ),
+        throwsA(isA<ProductInactiveException>()),
+      );
+    });
   });
 
   test('creates a searchable product without a barcode', () async {

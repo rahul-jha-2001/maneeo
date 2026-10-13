@@ -44,6 +44,14 @@ Implementation plan: [docs/billing/plans/2026-10-10-billing-backend-implementati
 - `PATCH /api/v1/bills/{bill_id}/lines/{line_id}`
   - **Permission**: `billing.update`
   - Updates line quantity. Requires `If-Match` and `Idempotency-Key`.
+  - Optional `selling_option_id` atomically replaces the line's selling option with another
+    active option of the same product (one transaction, one version bump). If the bill already
+    has a line for the target option, the quantity is merged into it and the source line removed.
+    The body's `base_quantity` is the target-option quantity and must respect fixed-pack
+    multiples. Errors: `422 invalid_bill_line_update` (`base_quantity` 0 with an option),
+    `422 invalid_selling_option` (option belongs to another product),
+    `422 invalid_fixed_quantity`, `409 selling_option_inactive`, `404` (unknown option),
+    `409 version_conflict`, `409 idempotency_conflict` (key reused with a different body).
 - `DELETE /api/v1/bills/{bill_id}/lines/{line_id}`
   - **Permission**: `billing.update`
   - Deletes line from draft. Requires `If-Match` and `Idempotency-Key`.
@@ -104,6 +112,29 @@ Implementation plan: [docs/billing/plans/2026-10-10-billing-backend-implementati
 
 ### 5. Catalog & Products
 
+- `GET /api/v1/products?status=active|inactive|all`
+  - Defaults to `active`. Inactive products are returned only when asked for.
+- There is no physical delete. Stopping a product is `POST /api/v1/products/{id}/deactivate`;
+  `DELETE /api/v1/products/{id}` is not a route (405).
+- `POST /api/v1/products/{id}/deactivate` and `POST /api/v1/products/{id}/restore`
+  - **Permission**: `catalog.write`
+  - Reversible lifecycle. Stock, ledger, bill history, selling options and barcode ownership are kept.
+  - Requires `If-Match` and `Idempotency-Key`. Each real change increments `version`; repeating the
+    request for the state the product is already in changes nothing.
+- `PATCH /api/v1/products/{id}` selling options are an explicit, complete list:
+  - Every existing option must be sent, each with `is_active`. A missing option is
+    `422 selling_options_incomplete`; a missing `is_active` is `422 selling_option_state_required`.
+  - Options are never removed by omission. Turn one off with `is_active: false`; it stays in
+    `selling_options` (the single list of all options) with the same id and barcode ownership, and
+    can be edited while inactive or turned back on with `is_active: true`.
+  - A new option (no id) is always active; `is_active: false` on it is `422`.
+  - The product must keep at least one active option (`422 invalid_selling_option`). The whole list
+    is applied in one transaction and bumps the product version once.
+  - Turning an option off never releases its barcode: another product claiming the code gets
+    `409 duplicate_barcode`.
+- An inactive product (`is_active: false`, `deactivated_at` set) cannot be added to a bill or
+    used as a line-option replacement target, and cannot receive stock: `409 product_inactive`.
+    Stock corrections and lines already on a draft bill are unaffected.
 - `DELETE /api/v1/products/{id}`
   - **Permission**: `catalog.manage`
   - Deletes an unused product and deactivates any active barcode assignments.
@@ -123,6 +154,17 @@ Implementation plan: [docs/billing/plans/2026-10-10-billing-backend-implementati
         "selling_option_id": "<uuid-or-null>"
       }
       ```
+    - **Inactive Product** (the store owns the code but the product is not currently active; the
+      client must not sell it, and Inventory may offer to restore it):
+      ```json
+      { "resolution": "inactive_product", "product": { "is_active": false, ... } }
+      ```
+    - **Inactive Option** (the store owns this exact pack code but that selling option is not
+      currently sold; never falls back to another option or the generic code):
+      ```json
+      { "resolution": "inactive_option", "product": { ... }, "selling_option_id": "<uuid>" }
+      ```
+      Store ownership is checked before the shared catalogue, whatever its availability.
     - **Catalog Suggestion**:
       ```json
       {
@@ -205,7 +247,6 @@ All errors return `{"error": {"code": "...", "message": "...", "details": {...}}
 | 409 | `customer_phone_conflict` | Concurrency race on same-store customer phone |
 | 409 | `insufficient_stock` | One or more items do not have enough stock to fulfill bill |
 | 409 | `duplicate_barcode` | Barcode is already assigned to a product or fixed option in this store |
-| 409 | `product_in_use` | Product cannot be deleted due to ledger history or bill line references |
 | 422 | `invalid_credit_due_date` | Credit due date is earlier than today in `Asia/Kolkata` |
 | 422 | `invalid_cursor` | Keyset pagination cursor is malformed or invalid |
 | 422 | `invalid_selling_option` | Selling option violates kind, unit-family, or barcode invariants |

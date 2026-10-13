@@ -1,9 +1,11 @@
 import uuid
+from typing import Literal
 
 from fastapi import APIRouter, Depends, Query, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.catalog.schemas import (
+    ChangeBarcodeRequest,
     ProductCreateRequest,
     ProductListResponse,
     ProductResponse,
@@ -42,12 +44,13 @@ async def list_products(
     limit: int = Query(default=50, ge=1, le=100),
     offset: int = Query(default=0, ge=0),
     cursor: str | None = None,
+    status: Literal["active", "inactive", "all"] = "active",
     tenant: TenantContext = Depends(require_permission("catalog.read")),
     db: AsyncSession = Depends(get_db_session),
 ) -> ProductListResponse:
     eff_offset = int(cursor) if cursor and cursor.isdigit() and int(cursor) >= 0 else offset
     return await CatalogService.list_products(
-        db, tenant, query=query, limit=limit, offset=eff_offset
+        db, tenant, query=query, limit=limit, offset=eff_offset, status=status
     )
 
 
@@ -97,22 +100,55 @@ async def update_product(
     return product
 
 
-@catalog_router.delete(
-    "/{product_id}",
-    status_code=status.HTTP_204_NO_CONTENT,
-)
-async def delete_product(
+@catalog_router.post("/{product_id}/deactivate", response_model=ProductResponse)
+async def deactivate_product(
     product_id: uuid.UUID,
+    response: Response,
     expected_version: int = Depends(require_if_match),
     idempotency_key: uuid.UUID = Depends(require_idempotency_key),
     tenant: TenantContext = Depends(require_permission("catalog.write")),
     db: AsyncSession = Depends(get_db_session),
-) -> Response:
-    await CatalogService.delete_product(
-        db=db,
-        tenant=tenant,
-        product_id=product_id,
+) -> ProductResponse:
+    product = await CatalogService.deactivate_product(
+        db, tenant, product_id, expected_version, idempotency_key
+    )
+    response.headers["ETag"] = f'"{product.version}"'
+    return product
+
+
+@catalog_router.post("/{product_id}/restore", response_model=ProductResponse)
+async def restore_product(
+    product_id: uuid.UUID,
+    response: Response,
+    expected_version: int = Depends(require_if_match),
+    idempotency_key: uuid.UUID = Depends(require_idempotency_key),
+    tenant: TenantContext = Depends(require_permission("catalog.write")),
+    db: AsyncSession = Depends(get_db_session),
+) -> ProductResponse:
+    product = await CatalogService.restore_product(
+        db, tenant, product_id, expected_version, idempotency_key
+    )
+    response.headers["ETag"] = f'"{product.version}"'
+    return product
+
+
+@catalog_router.put("/{product_id}/barcode", response_model=ProductResponse)
+async def change_barcode(
+    product_id: uuid.UUID,
+    request: ChangeBarcodeRequest,
+    response: Response,
+    expected_version: int = Depends(require_if_match),
+    idempotency_key: uuid.UUID = Depends(require_idempotency_key),
+    tenant: TenantContext = Depends(require_permission("catalog.write")),
+    db: AsyncSession = Depends(get_db_session),
+) -> ProductResponse:
+    product = await CatalogService.change_barcode(
+        db,
+        tenant,
+        product_id,
+        request,
         expected_version=expected_version,
         idempotency_key=idempotency_key,
     )
-    return Response(status_code=status.HTTP_204_NO_CONTENT)
+    response.headers["ETag"] = f'"{product.version}"'
+    return product

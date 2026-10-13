@@ -13,6 +13,7 @@ from src.inventory.schemas import (
 )
 from src.shared.errors import (
     NotFoundException,
+    ProductInactiveException,
     ValidationException,
 )
 from src.shared.idempotency import ScopedIdempotency
@@ -64,6 +65,8 @@ class InventoryService:
         )
         if not product:
             raise NotFoundException("Product not found")
+        if not product.is_active and request.type == "addition":
+            raise ProductInactiveException()
 
         receipt_kind: str | None = None
         receipt_selling_option_id: uuid.UUID | None = None

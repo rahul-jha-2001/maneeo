@@ -44,40 +44,44 @@ class BillingActionBar extends StatelessWidget {
       ),
       child: SafeArea(
         top: false,
-        child: Row(
-          children: [
-            Expanded(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    '${lines.length} ${lines.length == 1 ? 'item' : 'items'}',
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: colorScheme.onSurfaceVariant,
-                    ),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            // Side by side only when the totals and both buttons fit. At large
+            // text or on narrow phones the buttons move under the total and
+            // share the row, so labels wrap instead of squeezing the total.
+            final textScale = MediaQuery.textScalerOf(context).scale(1);
+            final stacked = textScale > 1.15 || constraints.maxWidth < 360;
+
+            final summary = Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '${lines.length} ${lines.length == 1 ? 'item' : 'items'}',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: colorScheme.onSurfaceVariant,
                   ),
-                  Text(
-                    Money.fromPaise(totalPaise).format(),
-                    style: theme.textTheme.titleLarge?.copyWith(
-                      fontWeight: FontWeight.bold,
-                      color: colorScheme.primary,
-                    ),
+                ),
+                Text(
+                  Money.fromPaise(totalPaise).format(),
+                  style: theme.textTheme.titleLarge?.copyWith(
+                    fontWeight: FontWeight.bold,
+                    color: colorScheme.primary,
                   ),
-                ],
-              ),
-            ),
-            OutlinedButton.icon(
+                ),
+              ],
+            );
+            final search = OutlinedButton.icon(
               key: searchBillingProductKey,
               onPressed: onSearchItem,
               icon: const Icon(Icons.search, size: 18),
               label: const Text('Search item'),
-            ),
-            const SizedBox(width: 8),
-            FilledButton(
+            );
+            final pay = FilledButton(
               key: completeBillButtonKey,
               onPressed: isPayEnabled ? onPay : null,
               style: FilledButton.styleFrom(
+                minimumSize: const Size(0, 48),
                 padding: const EdgeInsets.symmetric(
                   horizontal: 20,
                   vertical: 12,
@@ -85,10 +89,37 @@ class BillingActionBar extends StatelessWidget {
               ),
               child: Text(
                 'Pay ${Money.fromPaise(totalPaise).format()}',
+                textAlign: TextAlign.center,
                 style: const TextStyle(fontWeight: FontWeight.bold),
               ),
-            ),
-          ],
+            );
+
+            if (!stacked) {
+              return Row(
+                children: [
+                  Expanded(child: summary),
+                  search,
+                  const SizedBox(width: 8),
+                  pay,
+                ],
+              );
+            }
+            return Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                summary,
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Expanded(child: search),
+                    const SizedBox(width: 8),
+                    Expanded(child: pay),
+                  ],
+                ),
+              ],
+            );
+          },
         ),
       ),
     );

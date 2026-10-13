@@ -15,6 +15,7 @@ final class SellingOptionInput {
     required this.pricedBaseQuantity,
     this.kind = SellingOptionKind.fixed,
     this.barcode,
+    this.isActive = true,
   });
 
   final String? id;
@@ -24,6 +25,11 @@ final class SellingOptionInput {
   final int pricedBaseQuantity;
   final SellingOptionKind kind;
   final String? barcode;
+
+  /// False for a way to sell the shopkeeper switched off. It stays on the
+  /// product with its id and barcode, and is sent so the server never has to
+  /// guess from an omission.
+  final bool isActive;
 }
 
 final class ProductFormInput {
@@ -37,6 +43,7 @@ final class ProductFormInput {
     required this.baseUnit,
     this.lowStockThresholdBaseQuantity,
     required this.sellingOptions,
+    this.retiredSellingOptions = const [],
     this.selectedImagePath,
     this.catalogEntryId,
   });
@@ -50,6 +57,7 @@ final class ProductFormInput {
   final BaseUnit baseUnit;
   final int? lowStockThresholdBaseQuantity;
   final List<SellingOptionInput> sellingOptions;
+  final List<SellingOptionInput> retiredSellingOptions;
   final String? selectedImagePath;
   final String? catalogEntryId;
 }
@@ -102,6 +110,18 @@ final class InventoryController {
             'kind': input.sellingOptions[index].kind.name,
             'barcode': _optional(input.sellingOptions[index].barcode ?? ''),
             'sort_order': index,
+          },
+      ],
+      'inactive_selling_options': <Object?>[
+        for (final option in input.retiredSellingOptions)
+          <String, Object?>{
+            'id': option.id,
+            'label': option.label.trim(),
+            'base_units_per_input_unit': option.baseUnitsPerInputUnit,
+            'price_paise': _parsePaise(option.price, 'Selling price'),
+            'priced_base_quantity': option.pricedBaseQuantity,
+            'kind': option.kind.name,
+            'barcode': _optional(option.barcode ?? ''),
           },
       ],
     });
@@ -197,6 +217,54 @@ final class InventoryController {
       throw const ValidationException('Add at least one selling option');
     }
 
+    // The form represents every other way to sell as a fixed pack, so it cannot
+    // faithfully round-trip an option that is not one (a measured option) or
+    // one that is already switched off and not editable here. Those are echoed
+    // back exactly as stored; only the switched-off pack the user just turned
+    // off is rebuilt from the form.
+    final storedById = <String, SellingOption>{
+      for (final option in existing.allSellingOptions) option.id: option,
+    };
+    // Safety net: an option that is not a plain fixed pack keeps the kind and
+    // pricing basis it was saved with, whatever the form handed back.
+    for (var index = 0; index < options.length; index++) {
+      final stored = storedById[options[index].id];
+      if (stored != null && stored.kind != SellingOptionKind.fixed) {
+        options[index] = options[index].copyWith(
+          kind: stored.kind,
+          baseUnitsPerInputUnit: stored.baseUnitsPerInputUnit,
+          pricedBaseQuantity: stored.pricedBaseQuantity,
+          barcode: stored.barcode,
+        );
+      }
+    }
+    final inactive = <SellingOption>[];
+    for (var index = 0; index < input.retiredSellingOptions.length; index++) {
+      final option = input.retiredSellingOptions[index];
+      final stored = option.id == null ? null : storedById[option.id];
+      if (stored != null &&
+          (!stored.isActive || stored.kind != SellingOptionKind.fixed)) {
+        inactive.add(
+          stored.copyWith(isActive: false, sortOrder: options.length + index),
+        );
+        continue;
+      }
+      inactive.add(
+        SellingOption(
+          id: option.id ?? '',
+          productId: existing.id,
+          label: option.label.trim(),
+          baseUnitsPerInputUnit: option.baseUnitsPerInputUnit,
+          pricePaise: _parsePaise(option.price, 'Selling price'),
+          pricedBaseQuantity: option.pricedBaseQuantity,
+          sortOrder: options.length + index,
+          kind: option.kind,
+          barcode: _optional(option.barcode ?? ''),
+          isActive: false,
+        ),
+      );
+    }
+
     String? imagePath = existing.imagePath;
     if (input.selectedImagePath case final selected?) {
       if (selected != existing.imagePath) {
@@ -220,6 +288,7 @@ final class InventoryController {
           imagePath: imagePath,
           lowStockThresholdBaseQuantity: input.lowStockThresholdBaseQuantity,
           sellingOptions: options,
+          retiredSellingOptions: inactive,
         ),
         idempotencyKey: idempotencyKey,
       );
@@ -273,43 +342,62 @@ final class InventoryController {
     return updated;
   }
 
-  @Deprecated('Use receiveStock or correctStock instead')
-  Future<Product> adjustStock({
-    required String productId,
-    required String delta,
-    required String reason,
-    String? idempotencyKey,
-  }) async {
-    final parsed = int.tryParse(delta.trim());
-    if (parsed == null || parsed == 0) {
-      throw const ValidationException('Enter a non-zero whole quantity');
-    }
-    if (parsed < 0 && reason.trim().isEmpty) {
-      throw const ValidationException(
-        'A reason is required when reducing stock',
-      );
-    }
-    final updated = await repository.adjustStock(
-      StockAdjustment(
-        productId: productId,
-        deltaBaseQuantity: parsed,
-        type: parsed > 0
-            ? StockTransactionType.addition
-            : StockTransactionType.correction,
-        reason: _optional(reason),
-      ),
-      idempotencyKey: idempotencyKey,
-    );
-    invalidateProducts();
-    return updated;
-  }
-
-  Future<void> deleteProduct(
+  /// Reversible "stop carrying". Stock, history and barcode ownership stay.
+  Future<Product> deactivateProduct(
     Product product, {
     required String idempotencyKey,
   }) async {
-    await repository.deleteProduct(product, idempotencyKey: idempotencyKey);
-    invalidateProducts();
+    try {
+      final updated = await repository.deactivateProduct(
+        product,
+        idempotencyKey: idempotencyKey,
+      );
+      invalidateProducts();
+      return updated;
+    } on VersionConflictException {
+      invalidateProducts();
+      rethrow;
+    }
+  }
+
+  /// Deliberately replaces or clears a saved barcode (version-checked,
+  /// idempotent, previous assignment kept as history by the server).
+  Future<Product> changeBarcode(
+    Product product, {
+    String? sellingOptionId,
+    required String? code,
+    required String idempotencyKey,
+  }) async {
+    try {
+      final updated = await repository.changeBarcode(
+        product,
+        sellingOptionId: sellingOptionId,
+        code: code,
+        idempotencyKey: idempotencyKey,
+      );
+      invalidateProducts();
+      return updated;
+    } on VersionConflictException {
+      invalidateProducts();
+      rethrow;
+    }
+  }
+
+  Future<Product> restoreProduct(
+    Product product, {
+    required String idempotencyKey,
+  }) async {
+    try {
+      final updated = await repository.restoreProduct(
+        product,
+        idempotencyKey: idempotencyKey,
+      );
+      invalidateProducts();
+      return updated;
+    } on VersionConflictException {
+      invalidateProducts();
+      rethrow;
+    }
   }
 }
 

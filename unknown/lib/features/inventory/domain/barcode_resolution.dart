@@ -50,6 +50,20 @@ final class StoreAssignmentResolution extends BarcodeResolution {
   final String? sellingOptionId;
 }
 
+/// The store owns this code but the product is not currently active.
+final class InactiveProductResolution extends BarcodeResolution {
+  const InactiveProductResolution(this.product);
+  final Product product;
+}
+
+/// The store owns this exact pack code but that option is not currently sold.
+/// It never falls back to another option or a generic sale.
+final class InactiveOptionResolution extends BarcodeResolution {
+  const InactiveOptionResolution(this.product, {required this.sellingOptionId});
+  final Product product;
+  final String sellingOptionId;
+}
+
 final class CatalogSuggestionResolution extends BarcodeResolution {
   const CatalogSuggestionResolution(this.suggestion);
   final CatalogSuggestion suggestion;

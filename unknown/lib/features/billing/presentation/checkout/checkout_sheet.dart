@@ -18,11 +18,13 @@ const checkoutCloseKey = ValueKey('checkout-close');
 const checkoutBackKey = ValueKey('checkout-back');
 const checkoutRetryKey = ValueKey('checkout-retry');
 
-Future<void> showCheckoutSheet({
+/// Shows checkout. Resolves to the shortage when checkout was refused for
+/// lack of stock, so the workspace can return the cashier to the draft.
+Future<BillStockShortage?> showCheckoutSheet({
   required BuildContext context,
   ValueChanged<BuildContext>? onRouteBuilt,
 }) {
-  return showModalBottomSheet<void>(
+  return showModalBottomSheet<BillStockShortage>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
@@ -46,6 +48,16 @@ class _CheckoutSheetState extends ConsumerState<CheckoutSheet> {
   @override
   Widget build(BuildContext context) {
     ref.listen<CheckoutState>(checkoutControllerProvider, (prev, next) {
+      final shortage = next.stockShortage;
+      final shortageBillId = next.shortageBillId;
+      if (next.status == CheckoutStatus.stockShortage &&
+          shortage != null &&
+          shortageBillId != null &&
+          mounted) {
+        Navigator.of(context)
+            .pop(BillStockShortage(billId: shortageBillId, shortage: shortage));
+        return;
+      }
       if (next.status == CheckoutStatus.closed &&
           next.errorMessage != null &&
           mounted) {

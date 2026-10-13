@@ -7,8 +7,9 @@ import 'package:unknown/features/inventory/application/product_form_mapper.dart'
 import 'package:unknown/features/inventory/domain/barcode_resolution.dart';
 import 'package:unknown/features/inventory/domain/product.dart';
 import 'package:unknown/features/inventory/presentation/barcode_capture_page.dart';
+import 'package:unknown/features/inventory/presentation/product_form/change_barcode_dialog.dart';
 import 'package:unknown/features/inventory/presentation/product_form/fixed_pack_sheet.dart';
-import 'package:unknown/features/inventory/presentation/product_form/product_delete_dialog.dart';
+import 'package:unknown/features/inventory/presentation/product_form/product_lifecycle_dialogs.dart';
 import 'package:unknown/features/inventory/presentation/product_form/product_form_state.dart';
 import 'package:unknown/features/inventory/presentation/product_form/product_identity_step.dart';
 import 'package:unknown/features/inventory/presentation/product_form/post_save_stock_sheet.dart';
@@ -16,14 +17,14 @@ import 'package:unknown/features/inventory/presentation/product_form/ways_to_sel
 import 'package:unknown/features/inventory/presentation/stock_ledger_sheet.dart';
 import 'package:uuid/uuid.dart';
 
-const productNameKey = ValueKey('product-name');
-const productBarcodeKey = ValueKey('product-barcode');
-const productCategoryKey = ValueKey('product-category');
-const productCostPriceKey = ValueKey('product-cost-price');
-const productSellingPriceKey = ValueKey('product-selling-price');
-const productBaseUnitKey = ValueKey('product-base-unit');
-const pickProductPhotoKey = ValueKey('pick-product-photo');
-const saveProductKey = ValueKey('save-product');
+const productNameKey = ValueKey('product-name'),
+    productBarcodeKey = ValueKey('product-barcode'),
+    productCategoryKey = ValueKey('product-category'),
+    productCostPriceKey = ValueKey('product-cost-price'),
+    productSellingPriceKey = ValueKey('product-selling-price'),
+    productBaseUnitKey = ValueKey('product-base-unit'),
+    pickProductPhotoKey = ValueKey('pick-product-photo'),
+    saveProductKey = ValueKey('save-product');
 
 class ProductFormPage extends ConsumerStatefulWidget {
   const ProductFormPage({
@@ -44,12 +45,18 @@ class ProductFormPage extends ConsumerStatefulWidget {
 class _ProductFormPageState extends ConsumerState<ProductFormPage> {
   int _currentStep = 0;
   late ProductFormState _formState;
-  String? _error;
+  String? _error,
+      _idempotencyKey,
+      _deleteIdempotencyKey,
+      _submittedPayloadSignature;
   var _saving = false;
-  String? _idempotencyKey;
-  String? _deleteIdempotencyKey;
-  String? _submittedPayloadSignature;
+
+  /// Idempotency keys for in-flight barcode changes, so an uncertain network
+  /// result is retried with the same key.
+  final Map<String, String> _barcodeChangeKeys = {};
   Product? _currentProduct;
+  Product? _latestConflictProduct;
+  String? _productBarcodeError;
 
   @override
   void initState() {
@@ -139,33 +146,35 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
       _clearIdempotency();
       if (!mounted) return;
       setState(() => _saving = false);
+      if (!Navigator.of(context).canPop()) return;
       if (_currentProduct != null) {
-        if (Navigator.of(context).canPop()) {
-          ScaffoldMessenger.of(context)
-            ..hideCurrentSnackBar()
-            ..showSnackBar(const SnackBar(content: Text('Product saved')));
-          Navigator.of(context).pop(savedProduct);
-        }
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(const SnackBar(content: Text('Product saved')));
+        Navigator.of(context).pop(savedProduct);
       } else {
-        final result = await showPostSaveStockSheet(
+        final res = await showPostSaveStockSheet(
           context: context,
           product: savedProduct,
         );
         if (mounted && Navigator.of(context).canPop()) {
-          Navigator.of(context).pop(result);
+          Navigator.of(context).pop(res);
         }
       }
     } on DuplicateBarcodeException catch (error) {
       _clearIdempotency();
       if (mounted) {
-        final b = error.details?['barcode'] as String?;
-        final isPack = b != null
-            ? _formState.activePacks.any((p) => p.barcode == b)
-            : error.details?['field'] == 'pack_barcode' ||
-                  error.details?['option_id'] != null;
+        final b = (error.details?['barcode'] as String?)?.trim();
+        final isPack = b != null && b.isNotEmpty
+            ? (_formState.activePacks.any((p) => p.barcode?.trim() == b) ||
+                  _formState.defaultPack?.barcode?.trim() == b)
+            : error.details?['selling_option_id'] != null ||
+                  error.details?['option_id'] != null ||
+                  error.details?['field'] == 'pack_barcode';
         setState(() {
           _currentStep = isPack ? 1 : 0;
-          _error = error.message;
+          _error = isPack ? error.message : null;
+          _productBarcodeError = isPack ? null : error.message;
         });
       }
     } on BaseUnitLockedException catch (error) {
@@ -182,12 +191,13 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
       }
     } on VersionConflictException {
       _clearIdempotency();
-      await _refreshCurrentProduct();
+      final latest = await _refreshCurrentProduct();
       if (mounted) {
-        setState(
-          () => _error =
-              'This product was modified elsewhere. Please review and retry.',
-        );
+        setState(() {
+          _latestConflictProduct = latest;
+          _error =
+              'This product was modified elsewhere. Please review and retry.';
+        });
       }
     } on ValidationException catch (error) {
       _clearIdempotency();
@@ -216,10 +226,10 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
     }
   }
 
-  Future<void> _confirmDelete() async {
+  Future<void> _confirmDeactivate() async {
     final product = _currentProduct;
     if (product == null) return;
-    final confirmed = await showDeleteProductDialog(
+    final confirmed = await showDeactivateProductDialog(
       context: context,
       productName: product.name,
     );
@@ -227,15 +237,16 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
 
     final key = _deleteIdempotencyKey ??= const Uuid().v4();
     setState(() => _saving = true);
-    final error = await executeProductDeletion(
+    final error = await executeProductDeactivation(
       controller: ref.read(inventoryControllerProvider),
       product: product,
       idempotencyKey: key,
     );
     if (!mounted) return;
     if (error == null) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text('Deleted "${product.name}"')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('"${product.name}" is now inactive')),
+      );
       Navigator.of(context).pop();
     } else {
       setState(() {
@@ -245,12 +256,11 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
     }
   }
 
-  Future<String?> _scanPackBarcode() async => Navigator.of(context)
-      .push<String>(
-        MaterialPageRoute(
-          builder: (_) => const BarcodeCapturePage(title: 'Scan pack barcode'),
-        ),
-      );
+  Future<String?> _scanPackBarcode() => Navigator.of(context).push<String>(
+    MaterialPageRoute(
+      builder: (_) => const BarcodeCapturePage(title: 'Scan pack barcode'),
+    ),
+  );
 
   Future<void> _openSellingOptionSheet({int? index}) async {
     final existing = (index != null && index < _formState.activePacks.length)
@@ -261,8 +271,15 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
       context: context,
       baseUnit: _formState.baseUnit,
       activePacks: _formState.activePacks,
+      reservedBarcodes: {
+        if (_formState.barcode.trim().isNotEmpty) _formState.barcode.trim(),
+        if (_formState.defaultPack?.barcode?.trim() case final barcode?
+            when barcode.isNotEmpty)
+          barcode,
+      },
       existing: existing,
       scanBarcode: _scanPackBarcode,
+      changeBarcode: _changePackBarcode,
     );
 
     if (result != null && mounted) {
@@ -274,6 +291,151 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
       }
       setState(() => _formState = _formState.copyWith(activePacks: active));
     }
+  }
+
+  Future<void> _changeProductBarcode() async {
+    final product = _currentProduct;
+    final current = product?.barcode;
+    if (product == null || current == null || current.isEmpty) return;
+    final updated = await _runBarcodeChange(
+      product: product,
+      subject: product.name,
+      current: current,
+    );
+    if (updated != null && mounted) {
+      setState(
+        () => _formState = _formState.copyWith(barcode: updated.barcode ?? ''),
+      );
+    }
+  }
+
+  /// Returns the pack's new code ('' when removed), or null when unchanged.
+  Future<String?> _changePackBarcode(PackEntry pack) async {
+    final product = _currentProduct;
+    final id = pack.id;
+    final current = pack.barcode;
+    if (product == null || id == null || current == null || current.isEmpty) {
+      return null;
+    }
+    final updated = await _runBarcodeChange(
+      product: product,
+      subject: pack.name,
+      current: current,
+      sellingOptionId: id,
+    );
+    if (updated == null) return null;
+    final saved = updated.allSellingOptions
+        .where((option) => option.id == id)
+        .firstOrNull
+        ?.barcode;
+    if (mounted) {
+      // Keep the unsaved form in step with what the server now holds, so a
+      // later save resends the saved code rather than the old one.
+      setState(() {
+        _formState = _formState.copyWith(
+          activePacks: [
+            for (final p in _formState.activePacks)
+              p.id == id ? p.copyWith(barcode: saved) : p,
+          ],
+        );
+      });
+    }
+    return saved ?? '';
+  }
+
+  Future<Product?> _runBarcodeChange({
+    required Product product,
+    required String subject,
+    required String current,
+    String? sellingOptionId,
+  }) async {
+    final choice = await showChangeBarcodeDialog(
+      context: context,
+      subjectName: subject,
+      currentCode: current,
+      scanBarcode: _scanPackBarcode,
+    );
+    if (choice == null || !mounted) return null;
+
+    final identity =
+        '${product.id}:${product.version}:${sellingOptionId ?? ''}:'
+        '${choice.code ?? ''}';
+    final key = _barcodeChangeKeys.putIfAbsent(
+      identity,
+      () => const Uuid().v4(),
+    );
+    final messenger = ScaffoldMessenger.of(context);
+    void say(String message) => messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+
+    try {
+      final updated = await ref
+          .read(inventoryControllerProvider)
+          .changeBarcode(
+            product,
+            sellingOptionId: sellingOptionId,
+            code: choice.code,
+            idempotencyKey: key,
+          );
+      _barcodeChangeKeys.remove(identity);
+      if (mounted) setState(() => _currentProduct = updated);
+      say(choice.code == null ? 'Barcode removed' : 'Barcode changed');
+      return updated;
+    } on NetworkUnavailableException catch (error) {
+      // Uncertain: keep the key so retrying cannot apply the change twice.
+      say(error.message);
+    } on VersionConflictException {
+      _barcodeChangeKeys.remove(identity);
+      say(
+        'This product changed since you opened it. Close it, review the '
+        'latest version and try again.',
+      );
+    } on AppException catch (error) {
+      _barcodeChangeKeys.remove(identity);
+      say(error.message);
+    } catch (error) {
+      _barcodeChangeKeys.remove(identity);
+      say('Could not change the barcode: $error');
+    }
+    return null;
+  }
+
+  /// Turns an inactive pack back on. It keeps its id and barcode.
+  /// Stops selling the default way to sell. The next active one takes over,
+  /// the stopped one stays on the product (type and pricing intact), and Undo
+  /// puts the form back exactly as it was.
+  void _handleSwitchOffDefault() {
+    final before = _formState;
+    final next = before.switchDefaultOff();
+    if (next == null) return;
+    final name = before.defaultOptionSummary?.label ?? 'this option';
+    setState(() => _formState = next);
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text('Stopped selling $name'),
+          action: SnackBarAction(
+            label: 'Undo',
+            onPressed: () => setState(() => _formState = before),
+          ),
+        ),
+      );
+  }
+
+  void _handleRestorePack(int index) {
+    if (index < 0 || index >= _formState.retiredPacks.length) return;
+    final pack = _formState.retiredPacks[index];
+    final retired = List<PackEntry>.from(_formState.retiredPacks)
+      ..removeAt(index);
+    final active = [..._formState.activePacks, pack.copyWith(isActive: true)];
+    setState(
+      () => _formState = _formState.copyWith(
+        activePacks: active,
+        retiredPacks: retired,
+      ),
+    );
   }
 
   void _handleRemovePack(int index) {
@@ -317,6 +479,51 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
     }
   }
 
+  Widget _buildVersionConflictCard(Product latest) {
+    final wholeRupees = latest.defaultSellingPricePaise ~/ 100;
+    final paise = latest.defaultSellingPricePaise % 100;
+    final formattedPrice = '$wholeRupees.${paise.toString().padLeft(2, '0')}';
+    return Card(
+      color: Theme.of(context).colorScheme.errorContainer,
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Latest saved version',
+              style: Theme.of(context).textTheme.titleSmall,
+            ),
+            const SizedBox(height: 4),
+            Text('${latest.name} · ₹$formattedPrice'),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              children: [
+                TextButton(
+                  onPressed: () => setState(() {
+                    _latestConflictProduct = null;
+                    _error = null;
+                  }),
+                  child: const Text('Keep my edits'),
+                ),
+                TextButton(
+                  onPressed: () => setState(() {
+                    _formState = ProductFormState.fromProduct(latest);
+                    _latestConflictProduct = null;
+                    _error = null;
+                    _currentStep = 0;
+                  }),
+                  child: const Text('Load latest'),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return PopScope(
@@ -346,13 +553,10 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
                 ),
               ),
               IconButton(
-                key: const ValueKey('delete-product-button'),
-                icon: Icon(
-                  Icons.delete_outline,
-                  color: Theme.of(context).colorScheme.error,
-                ),
-                tooltip: 'Delete product',
-                onPressed: _saving ? null : _confirmDelete,
+                key: const ValueKey('deactivate-product-button'),
+                icon: const Icon(Icons.visibility_off_outlined),
+                tooltip: 'Stop carrying product',
+                onPressed: _saving ? null : _confirmDeactivate,
               ),
             ],
           ],
@@ -372,27 +576,56 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
                       ),
                       const SizedBox(height: 16),
                     ],
+                    if (_latestConflictProduct case final latest?) ...[
+                      _buildVersionConflictCard(latest),
+                      const SizedBox(height: 16),
+                    ],
                     ProductIdentityStep(
                       state: _formState,
                       isExistingProduct: widget.product != null,
+                      savedBarcode: _currentProduct?.barcode,
+                      onChangeBarcode: _changeProductBarcode,
+                      currentStockBaseQuantity:
+                          _currentProduct?.stockBaseQuantity,
                       suggestion: widget.suggestion,
-                      onStateChanged: (s) => setState(() => _formState = s),
+                      barcodeErrorText: _productBarcodeError,
+                      onStateChanged: (s) => setState(() {
+                        if (s.barcode != _formState.barcode) {
+                          _productBarcodeError = null;
+                        }
+                        _formState = s;
+                      }),
                       onContinue: () => setState(() => _currentStep = 1),
                       onPickPhoto: _pickPhoto,
                     ),
                   ],
                 ),
               )
-            : WaysToSellStep(
-                state: _formState,
-                errorMessage: _error,
-                onChanged: (next) => setState(() => _formState = next),
-                onSave: _save,
-                isSaving: _saving,
-                isExistingProduct: _currentProduct != null,
-                onAddPack: () => _openSellingOptionSheet(),
-                onEditPack: (index) => _openSellingOptionSheet(index: index),
-                onRemovePack: _handleRemovePack,
+            : Column(
+                children: [
+                  if (_latestConflictProduct case final latest?)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                      child: _buildVersionConflictCard(latest),
+                    ),
+                  Expanded(
+                    child: WaysToSellStep(
+                      state: _formState,
+                      errorMessage: _error,
+                      onChanged: (next) => setState(() => _formState = next),
+                      onSave: _save,
+                      isSaving: _saving,
+                      existingProduct: _currentProduct,
+                      onAddPack: _openSellingOptionSheet,
+                      onEditPack: (index) =>
+                          _openSellingOptionSheet(index: index),
+                      onRemovePack: _handleRemovePack,
+                      onRestorePack: _handleRestorePack,
+                      onSwitchOffDefault: _handleSwitchOffDefault,
+                      onChangePackBarcode: _changePackBarcode,
+                    ),
+                  ),
+                ],
               ),
       ),
     );

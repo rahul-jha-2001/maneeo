@@ -285,15 +285,56 @@ void main() {
     expect(controller.state.errorMessage, contains('Bill changed'));
   });
 
-  test('insufficient stock closes checkout and reports detail', () async {
-    billingRepo.throwInsufficientStock = true;
+  group('stock shortage', () {
+    test('ends in a terminal shortage result for the captured bill', () async {
+      billingRepo.throwInsufficientStock = true;
 
-    await controller.open(testBill);
-    controller.selectCash();
-    await controller.submit();
+      await controller.open(testBill);
+      controller.selectCash();
+      await controller.submit();
 
-    expect(controller.state.status, CheckoutStatus.closed);
-    expect(controller.state.errorMessage, contains('Insufficient stock'));
+      final state = controller.state;
+      expect(state.status, CheckoutStatus.stockShortage);
+      expect(state.shortageBillId, 'b-1');
+      expect(state.stockShortage?.productId, 'p-1');
+      expect(state.stockShortage?.availableBaseQuantity, 0);
+      expect(state.stockShortage?.requiredBaseQuantity, 1);
+      expect(state.bill?.id, 'b-1');
+      expect(state.bill?.lines, hasLength(1));
+      expect(state.errorMessage, isNull);
+    });
+
+    test(
+      'same payload retry keeps the key, changed bill gets a new one',
+      () async {
+        billingRepo.throwInsufficientStock = true;
+        await controller.open(testBill);
+        controller.selectCash();
+        await controller.submit();
+        final firstKey = billingRepo.checkoutKeys.single;
+
+        await controller.open(testBill);
+        controller.selectCash();
+        await controller.submit();
+        expect(billingRepo.checkoutKeys.last, firstKey);
+
+        await controller.open(testBill.copyWith(version: 2));
+        controller.selectCash();
+        await controller.submit();
+        expect(billingRepo.checkoutKeys.last, isNot(firstKey));
+      },
+    );
+
+    test('other terminal failures keep their previous behaviour', () async {
+      billingRepo.throwVersionConflict = true;
+
+      await controller.open(testBill);
+      controller.selectCash();
+      await controller.submit();
+
+      expect(controller.state.status, CheckoutStatus.closed);
+      expect(controller.state.stockShortage, isNull);
+    });
   });
 }
 
@@ -332,7 +373,14 @@ class _MockBillingRepo implements BillingRepository {
       throw const VersionConflictException('Conflict');
     }
     if (throwInsufficientStock) {
-      throw const InsufficientStockException('Insufficient stock for item');
+      throw const InsufficientStockException(
+        'Insufficient stock for Item 1',
+        shortage: StockShortage(
+          productId: 'p-1',
+          availableBaseQuantity: 0,
+          requiredBaseQuantity: 1,
+        ),
+      );
     }
 
     return Bill(

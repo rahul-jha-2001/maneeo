@@ -1,11 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:unknown/core/errors/app_exception.dart';
-import 'package:unknown/core/models/quantity.dart' as quantity;
-import 'package:unknown/core/models/quantity.dart' show formatQuantity;
 import 'package:unknown/core/providers/repository_providers.dart';
 import 'package:unknown/features/auth/application/session_controller.dart';
+import 'package:unknown/features/auth/domain/auth_models.dart';
 import 'package:unknown/features/billing/application/billing_workspace_controller.dart';
 import 'package:unknown/features/billing/application/billing_workspace_state.dart';
 import 'package:unknown/features/billing/application/checkout_controller.dart';
@@ -22,6 +20,7 @@ import 'package:unknown/features/billing/presentation/workspace/billing_scanner_
 import 'package:unknown/features/billing/presentation/workspace/product_search_sheet.dart';
 import 'package:unknown/features/billing/presentation/workspace/recent_bill_bar.dart';
 import 'package:unknown/features/billing/presentation/workspace/unknown_barcode_sheet.dart';
+import 'package:unknown/features/inventory/domain/barcode_resolution.dart';
 import 'package:unknown/features/inventory/domain/product.dart';
 import 'package:unknown/features/inventory/presentation/product_form_page.dart';
 import 'package:unknown/features/scanner/presentation/barcode_scanner_view.dart';
@@ -46,8 +45,6 @@ export 'package:unknown/features/billing/presentation/workspace/recent_bill_bar.
     show allBillsButtonKey, createDraftButtonKey;
 
 const billingProductSearchInputKey = ValueKey('billing-product-search-input');
-const editLineQuantityInputKey = ValueKey('edit-line-quantity-input');
-const editLineQuantitySaveKey = ValueKey('edit-line-quantity-save');
 
 typedef BillingScannerBuilder = Widget Function(
   ValueChanged<String> onDetected,
@@ -137,101 +134,140 @@ class _BillingPageState extends ConsumerState<BillingPage>
 
     return Material(
       color: Theme.of(context).colorScheme.surface,
-      child: Column(
-        children: [
-          if (currentStore != null)
-            BillingHeader(
-              selectedStore: currentStore,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          // The camera area yields to the cart and pay actions on short
+          // screens: a quarter of the height, never above its normal size.
+          final scannerHeight = (constraints.maxHeight * 0.25).clamp(
+            120.0,
+            defaultScannerPanelHeight,
+          );
+          return _buildWorkspace(
+            context,
+            state: state,
+            sessionState: sessionState,
+            currentStore: currentStore,
+            active: active,
+            canCreate: canCreate,
+            canUpdate: canUpdate,
+            canComplete: canComplete,
+            scannerHeight: scannerHeight,
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _buildWorkspace(
+    BuildContext context, {
+    required BillingWorkspaceState state,
+    required SessionState sessionState,
+    required StoreMembershipSummary? currentStore,
+    required Bill? active,
+    required bool canCreate,
+    required bool canUpdate,
+    required bool canComplete,
+    required double scannerHeight,
+  }) {
+    return Column(
+      children: [
+        if (currentStore != null)
+          BillingHeader(
+            selectedStore: currentStore,
+            activeBill: active,
+            hasMultipleStores:
+                sessionState is SessionReady &&
+                sessionState.allStores.length > 1,
+            onRenameBill: (name) => active != null && canUpdate
+                ? ref
+                      .read(billingWorkspaceControllerProvider.notifier)
+                      .renameActiveBill(name)
+                : null,
+            onCancelBill: () =>
+                active != null ? _showCancelDialog(active) : null,
+            onNavigateWorkspace: widget.onNavigateWorkspace,
+            onSwitchStore: () => _showSwitchStoreDialog(sessionState),
+            onSignOut: () =>
+                ref.read(sessionControllerProvider.notifier).signOut(),
+          ),
+        if (state.isLoading && state.drafts.isEmpty)
+          const Expanded(child: Center(child: CircularProgressIndicator()))
+        else if (state.drafts.isEmpty)
+          Expanded(child: _buildEmptyState(canCreate: canCreate))
+        else ...[
+          if (active != null)
+            BillingScannerPanel(
               activeBill: active,
-              hasMultipleStores:
-                  sessionState is SessionReady &&
-                  sessionState.allStores.length > 1,
-              onRenameBill: (name) => active != null && canUpdate
-                  ? ref
-                        .read(billingWorkspaceControllerProvider.notifier)
-                        .renameActiveBill(name)
-                  : null,
-              onCancelBill: () =>
-                  active != null ? _showCancelDialog(active) : null,
-              onNavigateWorkspace: widget.onNavigateWorkspace,
-              onSwitchStore: () => _showSwitchStoreDialog(sessionState),
-              onSignOut: () =>
-                  ref.read(sessionControllerProvider.notifier).signOut(),
-            ),
-          if (state.isLoading && state.drafts.isEmpty)
-            const Expanded(child: Center(child: CircularProgressIndicator()))
-          else if (state.drafts.isEmpty)
-            Expanded(child: _buildEmptyState(canCreate: canCreate))
-          else ...[
-            if (active != null)
-              BillingScannerPanel(
-                activeBill: active,
-                status: state.scannerStatus,
-                isCollapsed: state.isCameraCollapsed,
-                isPaused:
-                    !canUpdate ||
-                    _searching ||
-                    _promptingQuantity ||
-                    state.isScannerPaused,
-                scannerBuilder: ref.watch(billingScannerBuilderProvider),
-                onScan: (barcode) =>
-                    canUpdate ? _handleScan(active, barcode) : null,
-                onToggleCollapse: () => ref
-                    .read(billingWorkspaceControllerProvider.notifier)
-                    .toggleCameraCollapsed(),
-                onRetryCamera: () => ref
-                    .read(billingWorkspaceControllerProvider.notifier)
-                    .resetScanner(),
-              ),
-            RecentBillBar(
-              drafts: state.drafts,
-              activeBillId: active?.id,
-              onSelectBill: (id) => ref
+              status: state.scannerStatus,
+              isCollapsed: state.isCameraCollapsed,
+              height: scannerHeight,
+              isPaused:
+                  !canUpdate ||
+                  _searching ||
+                  _promptingQuantity ||
+                  state.isScannerPaused,
+              confirmation: state.scanConfirmation,
+              scannerBuilder: ref.watch(billingScannerBuilderProvider),
+              onScan: (barcode) =>
+                  canUpdate ? _handleScan(active, barcode) : null,
+              onToggleCollapse: () => ref
                   .read(billingWorkspaceControllerProvider.notifier)
-                  .activateBill(id),
-              onOpenAllBills: () => _showAllBillsSheet(
-                context,
-                state,
-                active!,
-                canCreate: canCreate,
-              ),
-              onNewBill: canCreate ? _startBill : null,
+                  .toggleCameraCollapsed(),
+              onRetryCamera: () => ref
+                  .read(billingWorkspaceControllerProvider.notifier)
+                  .resetScanner(),
             ),
-            if (state.mutationInFlight)
-              const LinearProgressIndicator(minHeight: 2),
-            if (active != null) ...[
-              Expanded(
-                child: BillCart(
-                  bill: active,
-                  isBusy: state.mutationInFlight,
-                  canEdit: canUpdate,
-                  highlightedLineId: state.lastAddedLineId,
-                  onIncrementLine: (line) => ref
-                      .read(billingWorkspaceControllerProvider.notifier)
-                      .updateActiveBillLineQuantity(
-                        line.id,
-                        line.baseQuantity + line.baseUnitsPerInputUnit,
-                      ),
-                  onDecrementLine: (line) => _decrementLine(line),
-                  onDeleteLine: (line) => ref
-                      .read(billingWorkspaceControllerProvider.notifier)
-                      .removeActiveBillLine(line.id),
-                  onEditQuantity: (line) => _showEditQuantityDialog(line),
-                ),
+          RecentBillBar(
+            drafts: state.drafts,
+            activeBillId: active?.id,
+            onSelectBill: (id) => ref
+                .read(billingWorkspaceControllerProvider.notifier)
+                .activateBill(id),
+            onOpenAllBills: () => _showAllBillsSheet(
+              context,
+              state,
+              active!,
+              canCreate: canCreate,
+            ),
+            onNewBill: canCreate ? _startBill : null,
+          ),
+          if (state.mutationInFlight)
+            const LinearProgressIndicator(minHeight: 2),
+          if (active != null) ...[
+            Expanded(
+              child: BillCart(
+                bill: active,
+                isBusy: state.mutationInFlight,
+                canEdit: canUpdate,
+                highlightedLineId: state.lastAddedLineId,
+                stockShortage: state.stockShortage?.billId == active.id
+                    ? state.stockShortage?.shortage
+                    : null,
+                onIncrementLine: (line) => ref
+                    .read(billingWorkspaceControllerProvider.notifier)
+                    .updateActiveBillLineQuantity(
+                      line.id,
+                      line.baseQuantity + line.baseUnitsPerInputUnit,
+                    ),
+                onDecrementLine: (line) => _decrementLine(line),
+                onDeleteLine: (line) => ref
+                    .read(billingWorkspaceControllerProvider.notifier)
+                    .removeActiveBillLine(line.id),
+                onEditQuantity: (line) => _editLine(line),
               ),
-              if (currentStore != null)
-                BillingActionBar(
-                  bill: active,
-                  canCheckout: canComplete,
-                  onSearchItem: canUpdate
-                      ? () => _searchForProduct(active)
-                      : null,
-                  onPay: () => _handlePay(active),
-                ),
-            ],
+            ),
+            if (currentStore != null)
+              BillingActionBar(
+                bill: active,
+                canCheckout: canComplete,
+                onSearchItem: canUpdate
+                    ? () => _searchForProduct(active)
+                    : null,
+                onPay: () => _handlePay(active),
+              ),
           ],
         ],
-      ),
+      ],
     );
   }
 
@@ -334,6 +370,13 @@ class _BillingPageState extends ConsumerState<BillingPage>
     if (resolution is ScanResolutionNotFound) {
       _showMessage('Product not found');
       _showUnknownBarcodeSheet(barcode, bill);
+    } else if (resolution is ScanResolutionSuggestion) {
+      _showMessage('Catalog suggestion');
+      _showUnknownBarcodeSheet(
+        barcode,
+        bill,
+        suggestion: resolution.suggestion,
+      );
     } else if (resolution is ScanResolutionNeedsQuantity) {
       setState(() => _promptingQuantity = true);
       controller.pauseScanner(ScannerPauseReason.sheetOpen);
@@ -341,36 +384,16 @@ class _BillingPageState extends ConsumerState<BillingPage>
         final selection = await showQuantitySheet(
           context: context,
           product: resolution.product,
-          initialOption: resolution.preselectedOption,
+          preselected: resolution.preselected,
           billNumber: bill.number,
           onRouteBuilt: _trackTransientRouteContext,
-          validate: (option, input) {
-            try {
-              return quantity.parseBaseQuantity(
-                input: input,
-                baseUnitsPerInputUnit: option.baseUnitsPerInputUnit,
-              );
-            } on ArgumentError catch (error) {
-              if (error.message.toString().contains('cannot be represented')) {
-                throw const ValidationException(
-                  'Quantity is smaller than the base unit',
-                );
-              }
-              throw const ValidationException('Enter a positive quantity');
-            }
-          },
         );
         if (selection != null) {
-          final baseQuantity = quantity.parseBaseQuantity(
-            input: selection.quantityInput,
-            baseUnitsPerInputUnit:
-                selection.sellingOption.baseUnitsPerInputUnit,
-          );
           await controller.addResolvedProduct(
             session: resolution.session,
             product: resolution.product,
             sellingOption: selection.sellingOption,
-            baseQuantity: baseQuantity,
+            baseQuantity: selection.baseQuantity,
           );
           HapticFeedback.mediumImpact();
           SystemSound.play(SystemSoundType.click);
@@ -387,7 +410,11 @@ class _BillingPageState extends ConsumerState<BillingPage>
     }
   }
 
-  void _showUnknownBarcodeSheet(String barcode, Bill bill) {
+  void _showUnknownBarcodeSheet(
+    String barcode,
+    Bill bill, {
+    CatalogSuggestion? suggestion,
+  }) {
     final controller = ref.read(billingWorkspaceControllerProvider.notifier);
     controller.pauseScanner(ScannerPauseReason.sheetOpen);
 
@@ -404,12 +431,16 @@ class _BillingPageState extends ConsumerState<BillingPage>
         UnknownBarcodeSheet(
           barcode: barcode,
           hasCatalogWrite: canWriteCatalog,
+          suggestion: suggestion,
           onCreateProduct: () async {
             final created = await Navigator.of(context).push<Product>(
               MaterialPageRoute(
                 builder: (routeContext) => _trackTransientRoute(
                   routeContext,
-                  ProductFormPage(initialBarcode: barcode),
+                  ProductFormPage(
+                    initialBarcode: barcode,
+                    suggestion: suggestion,
+                  ),
                 ),
               ),
             );
@@ -506,32 +537,11 @@ class _BillingPageState extends ConsumerState<BillingPage>
           final selection = await showQuantitySheet(
             context: context,
             product: product,
-            initialOption: preselected,
+            preselected: preselected,
+            billNumber: bill.number,
             onRouteBuilt: _trackTransientRouteContext,
-            validate: (option, input) {
-              try {
-                return quantity.parseBaseQuantity(
-                  input: input,
-                  baseUnitsPerInputUnit: option.baseUnitsPerInputUnit,
-                );
-              } on ArgumentError catch (error) {
-                if (error.message.toString().contains(
-                  'cannot be represented',
-                )) {
-                  throw const ValidationException(
-                    'Quantity is smaller than the base unit',
-                  );
-                }
-                throw const ValidationException('Enter a positive quantity');
-              }
-            },
           );
           if (selection != null) {
-            final baseQuantity = quantity.parseBaseQuantity(
-              input: selection.quantityInput,
-              baseUnitsPerInputUnit:
-                  selection.sellingOption.baseUnitsPerInputUnit,
-            );
             final session = ScanSession(
               id: const Uuid().v4(),
               billId: bill.id,
@@ -547,7 +557,7 @@ class _BillingPageState extends ConsumerState<BillingPage>
               session: session,
               product: product,
               sellingOption: selection.sellingOption,
-              baseQuantity: baseQuantity,
+              baseQuantity: selection.baseQuantity,
             );
             HapticFeedback.mediumImpact();
             SystemSound.play(SystemSoundType.click);
@@ -565,80 +575,70 @@ class _BillingPageState extends ConsumerState<BillingPage>
     }
   }
 
-  Future<void> _showEditQuantityDialog(BillLine line) async {
+  Future<void> _editLine(BillLine line) async {
     if (!_canUpdate) return;
-    final currentFormatted = formatQuantity(
-      baseQuantity: line.baseQuantity,
-      baseUnitsPerInputUnit: line.baseUnitsPerInputUnit,
-    );
-    final controller = TextEditingController(text: currentFormatted);
-    controller.selection = TextSelection(
-      baseOffset: 0,
-      extentOffset: currentFormatted.length,
-    );
-    String? errorText;
+    final controller = ref.read(billingWorkspaceControllerProvider.notifier);
+    final bill = ref.read(billingWorkspaceControllerProvider).activeBill;
+    if (bill == null) return;
 
-    await showDialog<void>(
-      context: context,
-      builder: (dialogContext) {
-        return _trackTransientRoute(
-          dialogContext,
-          StatefulBuilder(
-            builder: (context, setDialogState) {
-              Future<void> submit() async {
-                try {
-                  final newBaseQuantity = quantity.parseBaseQuantity(
-                    input: controller.text,
-                    baseUnitsPerInputUnit: line.baseUnitsPerInputUnit,
-                  );
-                  Navigator.of(dialogContext).pop();
-                  await ref
-                      .read(billingWorkspaceControllerProvider.notifier)
-                      .updateActiveBillLineQuantity(line.id, newBaseQuantity);
-                } on AppException catch (e) {
-                  setDialogState(() {
-                    errorText = e.message;
-                  });
-                } on ArgumentError {
-                  setDialogState(() {
-                    errorText = 'Enter a valid quantity';
-                  });
-                }
-              }
+    final product = await ref
+        .read(productRepositoryProvider)
+        .getById(line.productId);
+    if (!mounted) return;
+    if (product == null) {
+      _showMessage('This product is no longer available');
+      return;
+    }
+    if (ref.read(billingWorkspaceControllerProvider).activeBill?.id !=
+        bill.id) {
+      return;
+    }
 
-              return AlertDialog(
-                title: Text('Edit quantity for ${line.productName}'),
-                content: TextField(
-                  key: editLineQuantityInputKey,
-                  controller: controller,
-                  autofocus: true,
-                  keyboardType: const TextInputType.numberWithOptions(
-                    decimal: true,
-                  ),
-                  decoration: InputDecoration(
-                    labelText: 'Quantity (${line.sellingOptionLabel})',
-                    border: const OutlineInputBorder(),
-                    errorText: errorText,
-                  ),
-                  onSubmitted: (_) => submit(),
-                ),
-                actions: [
-                  TextButton(
-                    onPressed: () => Navigator.of(dialogContext).pop(),
-                    child: const Text('Cancel'),
-                  ),
-                  FilledButton(
-                    key: editLineQuantitySaveKey,
-                    onPressed: submit,
-                    child: const Text('Update'),
-                  ),
-                ],
-              );
-            },
-          ),
-        );
-      },
-    );
+    // Reinterpret the line's number only against its own still-active option.
+    final current = product.activeSellingOptions
+        .where((o) => o.id == line.sellingOptionId)
+        .firstOrNull;
+
+    // An inactive product's line may still change quantity, but only on the
+    // option it already uses; it can neither move to another way to sell nor be
+    // reinterpreted against an option that is switched off.
+    if (!product.isActive && current == null) {
+      _showMessage(
+        'This product is not currently active. Restore it from Inventory '
+        'to change this line.',
+      );
+      return;
+    }
+
+    setState(() => _promptingQuantity = true);
+    controller.pauseScanner(ScannerPauseReason.sheetOpen);
+    try {
+      final selection = await showQuantitySheet(
+        context: context,
+        product: product,
+        billNumber: bill.number,
+        preselected: current,
+        initialBaseQuantity: current == null ? null : line.baseQuantity,
+        allowOptionChange: product.isActive,
+        intent: QuantitySheetIntent.edit,
+        onRouteBuilt: _trackTransientRouteContext,
+      );
+      if (selection == null || !mounted) return;
+      if (ref.read(billingWorkspaceControllerProvider).activeBill?.id !=
+          bill.id) {
+        return;
+      }
+      await controller.updateActiveBillLineQuantity(
+        line.id,
+        selection.baseQuantity,
+        sellingOptionId: selection.sellingOption.id == line.sellingOptionId
+            ? null
+            : selection.sellingOption.id,
+      );
+    } finally {
+      controller.resumeScanner(ScannerPauseReason.sheetOpen);
+      if (mounted) setState(() => _promptingQuantity = false);
+    }
   }
 
   Future<void> _showCancelDialog(Bill bill) async {
@@ -760,11 +760,16 @@ class _BillingPageState extends ConsumerState<BillingPage>
     try {
       await ref.read(checkoutControllerProvider.notifier).open(bill);
       if (!mounted) return;
-      await showCheckoutSheet(
+      final shortage = await showCheckoutSheet(
         context: context,
         onRouteBuilt: _trackTransientRouteContext,
       );
       if (!mounted) return;
+      if (shortage != null) {
+        ref.read(checkoutControllerProvider.notifier).close();
+        workspaceController.applyStockShortage(shortage);
+        return;
+      }
       final checkoutState = ref.read(checkoutControllerProvider);
       if (checkoutState.status == CheckoutStatus.closed &&
           checkoutState.errorMessage != null) {

@@ -207,6 +207,7 @@ final class _EmptyBillingRepository implements BillingRepository {
     required int billVersion,
     required String lineId,
     required int baseQuantity,
+    String? sellingOptionId,
     required String idempotencyKey,
   }) => throw UnsupportedError('Not used by this test');
 
@@ -236,10 +237,31 @@ final class _EmptyBillingRepository implements BillingRepository {
 
 final class _EmptyProductRepository implements ProductRepository {
   @override
+  Future<Product> changeBarcode(
+    Product product, {
+    String? sellingOptionId,
+    required String? code,
+    required String idempotencyKey,
+  }) => throw UnimplementedError('changeBarcode');
+
+  @override
+  Future<Product> deactivateProduct(
+    Product product, {
+    required String idempotencyKey,
+  }) => throw UnimplementedError('deactivateProduct');
+
+  @override
+  Future<Product> restoreProduct(
+    Product product, {
+    required String idempotencyKey,
+  }) => throw UnimplementedError('restoreProduct');
+
+  @override
   Future<List<Product>> listProducts({
     String query = '',
     int limit = 50,
     int offset = 0,
+    ProductListStatus status = ProductListStatus.active,
   }) async => const [];
 
   @override
@@ -282,10 +304,4 @@ final class _EmptyProductRepository implements ProductRepository {
     required StockReceipt receipt,
     required String idempotencyKey,
   }) => throw UnsupportedError('Not used by this test');
-
-  @override
-  Future<void> deleteProduct(
-    Product product, {
-    required String idempotencyKey,
-  }) async {}
 }

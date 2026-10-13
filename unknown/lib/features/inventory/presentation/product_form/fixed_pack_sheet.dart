@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:unknown/core/errors/app_exception.dart';
 import 'package:unknown/core/models/quantity.dart';
 import 'package:unknown/features/inventory/application/quantity_entry.dart';
 import 'package:unknown/features/inventory/presentation/product_form/product_form_state.dart';
@@ -12,13 +13,16 @@ const packSheetBarcodeKey = ValueKey('pack-sheet-barcode');
 const packSheetScanBarcodeKey = ValueKey('pack-sheet-scan-barcode');
 const packSheetSaveKey = ValueKey('option-sheet-save');
 const packSheetCancelKey = ValueKey('option-sheet-cancel');
+const packSheetChangeBarcodeKey = ValueKey('change-pack-barcode');
 
 Future<PackEntry?> showFixedPackSheet({
   required BuildContext context,
   required BaseUnit baseUnit,
   required List<PackEntry> activePacks,
+  Set<String> reservedBarcodes = const {},
   PackEntry? existing,
   Future<String?> Function()? scanBarcode,
+  Future<String?> Function(PackEntry pack)? changeBarcode,
 }) {
   return showModalBottomSheet<PackEntry>(
     context: context,
@@ -28,8 +32,10 @@ Future<PackEntry?> showFixedPackSheet({
     builder: (ctx) => FixedPackSheet(
       baseUnit: baseUnit,
       activePacks: activePacks,
+      reservedBarcodes: reservedBarcodes,
       existing: existing,
       scanBarcode: scanBarcode,
+      changeBarcode: changeBarcode,
     ),
   );
 }
@@ -39,14 +45,21 @@ class FixedPackSheet extends StatefulWidget {
     super.key,
     required this.baseUnit,
     required this.activePacks,
+    this.reservedBarcodes = const {},
     this.existing,
     this.scanBarcode,
+    this.changeBarcode,
   });
 
   final BaseUnit baseUnit;
   final List<PackEntry> activePacks;
+  final Set<String> reservedBarcodes;
   final PackEntry? existing;
   final Future<String?> Function()? scanBarcode;
+
+  /// Replaces or removes the saved barcode of an existing pack. Returns the
+  /// new code ('' when removed) or null when nothing changed.
+  final Future<String?> Function(PackEntry pack)? changeBarcode;
 
   @override
   State<FixedPackSheet> createState() => _FixedPackSheetState();
@@ -92,6 +105,20 @@ class _FixedPackSheetState extends State<FixedPackSheet> {
     super.dispose();
   }
 
+  bool get _barcodeLocked =>
+      widget.changeBarcode != null &&
+      widget.existing?.id != null &&
+      (widget.existing?.barcode?.trim().isNotEmpty ?? false);
+
+  Future<void> _handleChangeBarcode() async {
+    final existing = widget.existing;
+    if (existing == null) return;
+    final newCode = await widget.changeBarcode!(existing);
+    if (newCode != null && mounted) {
+      setState(() => _barcodeController.text = newCode);
+    }
+  }
+
   String? _amountValidator(String? value) {
     if (value == null ||
         !RegExp(r'^\d+(?:\.\d{1,2})?$').hasMatch(value.trim())) {
@@ -107,10 +134,18 @@ class _FixedPackSheetState extends State<FixedPackSheet> {
       return false;
     }
 
-    final parsedQty = quantityEntryToBaseQuantity(
-      _contains,
-      expectedBaseUnit: widget.baseUnit,
-    );
+    final int? parsedQty;
+    try {
+      parsedQty = quantityEntryToBaseQuantity(
+        _contains,
+        expectedBaseUnit: widget.baseUnit,
+        emptyIsNull: false,
+      );
+    } on ValidationException catch (e) {
+      setState(() => _containsError = e.message);
+      return false;
+    }
+
     if (parsedQty == null || parsedQty <= 0) {
       setState(() => _containsError = 'Enter a valid positive quantity');
       return false;
@@ -281,10 +316,20 @@ class _FixedPackSheetState extends State<FixedPackSheet> {
               TextFormField(
                 key: packSheetBarcodeKey,
                 controller: _barcodeController,
+                readOnly: _barcodeLocked,
                 decoration: InputDecoration(
                   labelText: 'Barcode (optional)',
                   border: const OutlineInputBorder(),
-                  suffixIcon: widget.scanBarcode != null
+                  suffixIcon: _barcodeLocked
+                      ? TextButton(
+                          key: packSheetChangeBarcodeKey,
+                          style: TextButton.styleFrom(
+                            minimumSize: const Size(48, 48),
+                          ),
+                          onPressed: _handleChangeBarcode,
+                          child: const Text('Change'),
+                        )
+                      : widget.scanBarcode != null
                       ? IconButton(
                           key: packSheetScanBarcodeKey,
                           icon: const Icon(Icons.qr_code_scanner),
@@ -296,16 +341,19 @@ class _FixedPackSheetState extends State<FixedPackSheet> {
                 validator: (val) {
                   final trimmed = val?.trim() ?? '';
                   if (trimmed.isEmpty) return null;
-                  final isDuplicate = widget.activePacks
-                      .where((p) => p.id != widget.existing?.id)
-                      .any(
-                        (p) =>
-                            p.barcode != null &&
-                            p.barcode!.trim().toLowerCase() ==
-                                trimmed.toLowerCase(),
+                  final isDuplicate =
+                      widget.activePacks
+                          .where((p) => p.id != widget.existing?.id)
+                          .any(
+                            (p) =>
+                                p.barcode != null &&
+                                p.barcode!.trim() == trimmed,
+                          ) ||
+                      widget.reservedBarcodes.any(
+                        (barcode) => barcode.trim() == trimmed,
                       );
                   if (isDuplicate) {
-                    return 'Barcode is already in use by another pack';
+                    return 'Barcode is already in use';
                   }
                   return null;
                 },

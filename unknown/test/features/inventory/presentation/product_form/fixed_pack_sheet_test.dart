@@ -10,6 +10,7 @@ void main() {
     required BaseUnit baseUnit,
     required List<PackEntry> activePacks,
     PackEntry? existing,
+    Set<String> reservedBarcodes = const {},
     Future<String?> Function()? scanBarcode,
     ValueChanged<PackEntry?>? onResult,
   }) {
@@ -24,6 +25,7 @@ void main() {
                   baseUnit: baseUnit,
                   activePacks: activePacks,
                   existing: existing,
+                  reservedBarcodes: reservedBarcodes,
                   scanBarcode: scanBarcode,
                 );
                 onResult?.call(result);
@@ -95,6 +97,45 @@ void main() {
       expect(find.text('A pack must contain at least 2 items'), findsOneWidget);
     });
 
+    testWidgets('rejects malformed contained quantity with inline error', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        buildTestHost(baseUnit: BaseUnit.gram, activePacks: const []),
+      );
+
+      await tester.tap(find.text('Open Sheet'));
+      await tester.pumpAndSettle();
+
+      await tester.enterText(find.byKey(packSheetNameKey), 'Pack');
+      await tester.enterText(find.byKey(packSheetAmountKey), 'invalid_qty');
+      await tester.enterText(find.byKey(packSheetPriceKey), '20');
+      await tester.tap(find.byKey(packSheetSaveKey));
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('positive number'), findsOneWidget);
+    });
+
+    testWidgets(
+      'rejects non-representable contained quantity with inline error',
+      (tester) async {
+        await tester.pumpWidget(
+          buildTestHost(baseUnit: BaseUnit.gram, activePacks: const []),
+        );
+
+        await tester.tap(find.text('Open Sheet'));
+        await tester.pumpAndSettle();
+
+        await tester.enterText(find.byKey(packSheetNameKey), 'Pack');
+        await tester.enterText(find.byKey(packSheetAmountKey), '0.0001');
+        await tester.enterText(find.byKey(packSheetPriceKey), '20');
+        await tester.tap(find.byKey(packSheetSaveKey));
+        await tester.pumpAndSettle();
+
+        expect(find.textContaining('cannot be represented'), findsOneWidget);
+      },
+    );
+
     testWidgets('rejects duplicate active pack name case-insensitively', (
       tester,
     ) async {
@@ -153,10 +194,61 @@ void main() {
       await tester.tap(find.byKey(packSheetSaveKey));
       await tester.pumpAndSettle();
 
-      expect(
-        find.text('Barcode is already in use by another pack'),
-        findsOneWidget,
+      expect(find.text('Barcode is already in use'), findsOneWidget);
+    });
+
+    testWidgets('compares barcode identity case-sensitively', (tester) async {
+      PackEntry? result;
+      const existingPacks = [
+        PackEntry(
+          id: 'pack-1',
+          name: 'Uppercase pack',
+          contains: QuantityEntry(amount: '5', unit: QuantityUnit.kilogram),
+          price: '200',
+          barcode: 'ABC123',
+          isActive: true,
+        ),
+      ];
+
+      await tester.pumpWidget(
+        buildTestHost(
+          baseUnit: BaseUnit.gram,
+          activePacks: existingPacks,
+          onResult: (value) => result = value,
+        ),
       );
+
+      await tester.tap(find.text('Open Sheet'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(packSheetNameKey), 'Lowercase pack');
+      await tester.enterText(find.byKey(packSheetAmountKey), '10');
+      await tester.enterText(find.byKey(packSheetPriceKey), '380');
+      await tester.enterText(find.byKey(packSheetBarcodeKey), 'abc123');
+      await tester.tap(find.byKey(packSheetSaveKey));
+      await tester.pumpAndSettle();
+
+      expect(result?.barcode, 'abc123');
+    });
+
+    testWidgets('rejects a barcode reserved by the product', (tester) async {
+      await tester.pumpWidget(
+        buildTestHost(
+          baseUnit: BaseUnit.gram,
+          activePacks: const [],
+          reservedBarcodes: const {'PRODUCT-001'},
+        ),
+      );
+
+      await tester.tap(find.text('Open Sheet'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(packSheetNameKey), '5 kg sack');
+      await tester.enterText(find.byKey(packSheetAmountKey), '5');
+      await tester.enterText(find.byKey(packSheetPriceKey), '200');
+      await tester.enterText(find.byKey(packSheetBarcodeKey), ' PRODUCT-001 ');
+      await tester.tap(find.byKey(packSheetSaveKey));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Barcode is already in use'), findsOneWidget);
     });
 
     testWidgets(

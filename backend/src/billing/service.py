@@ -24,6 +24,7 @@ from src.shared.errors import (
     ConflictException,
     InvalidFixedQuantityException,
     NotFoundException,
+    ProductInactiveException,
     SellingOptionInactiveException,
     ValidationException,
     VersionConflictException,
@@ -405,6 +406,8 @@ class BillingService:
         )
         if not product:
             raise NotFoundException("Product not found")
+        if not product.is_active:
+            raise ProductInactiveException()
 
         # Check if line with same selling option and pricing already exists on bill
         existing_line = next(
@@ -523,10 +526,16 @@ class BillingService:
         if not line:
             raise NotFoundException("Bill line not found")
 
+        target_option_id = request.selling_option_id
         if request.base_quantity == 0:
+            if target_option_id is not None:
+                raise ValidationException(
+                    "A line cannot be deleted and re-optioned in one update",
+                    code="invalid_bill_line_update",
+                )
             bill.lines.remove(line)
             await db.delete(line)
-        else:
+        elif target_option_id is None or target_option_id == line.selling_option_id:
             _require_whole_packs(
                 line.selling_option_kind,
                 request.base_quantity,
@@ -538,6 +547,71 @@ class BillingService:
                 price_paise=line.unit_price_paise,
                 priced_base_quantity=line.priced_base_quantity,
             )
+        else:
+            target = await db.scalar(
+                select(SellingOption).where(
+                    SellingOption.id == target_option_id,
+                    SellingOption.store_id == tenant.store_id,
+                )
+            )
+            if not target:
+                raise NotFoundException("Selling option not found")
+            if target.product_id != line.product_id:
+                raise ValidationException(
+                    "Selling option does not belong to this line's product",
+                    code="invalid_selling_option",
+                )
+            if not target.is_active:
+                raise SellingOptionInactiveException("Selling option is inactive")
+            target_product = await db.scalar(
+                select(Product).where(
+                    Product.id == target.product_id,
+                    Product.store_id == tenant.store_id,
+                )
+            )
+            if target_product is None or not target_product.is_active:
+                raise ProductInactiveException()
+            _require_whole_packs(
+                target.kind,
+                request.base_quantity,
+                target.base_units_per_input_unit,
+            )
+
+            # Same semantic line already on the bill: merge into it, as add_line does.
+            merge_into = next(
+                (
+                    item
+                    for item in bill.lines
+                    if item.id != line.id
+                    and item.product_id == line.product_id
+                    and item.selling_option_id == target.id
+                    and item.unit_price_paise == target.price_paise
+                    and item.priced_base_quantity == target.priced_base_quantity
+                ),
+                None,
+            )
+            if merge_into is not None:
+                merge_into.base_quantity += request.base_quantity
+                merge_into.line_total_paise = price_for_base_quantity(
+                    base_quantity=merge_into.base_quantity,
+                    price_paise=merge_into.unit_price_paise,
+                    priced_base_quantity=merge_into.priced_base_quantity,
+                )
+                bill.lines.remove(line)
+                await db.delete(line)
+            else:
+                line.selling_option_id = target.id
+                line.selling_option_label = target.label
+                line.selling_option_kind = target.kind
+                line.base_units_per_input_unit = target.base_units_per_input_unit
+                line.unit_price_paise = target.price_paise
+                line.priced_base_quantity = target.priced_base_quantity
+                line.base_quantity = request.base_quantity
+                line.line_total_paise = price_for_base_quantity(
+                    base_quantity=request.base_quantity,
+                    price_paise=target.price_paise,
+                    priced_base_quantity=target.priced_base_quantity,
+                )
 
         bill.total_paise = sum(item.line_total_paise for item in bill.lines)
         bill.version += 1

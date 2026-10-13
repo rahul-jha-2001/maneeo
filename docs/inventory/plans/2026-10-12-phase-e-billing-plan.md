@@ -119,11 +119,11 @@ Rules:
 - `quickBaseQuantities`: gram `[500, 1000, 2000]`, millilitre `[250, 500, 1000]`, piece `[]`.
 - Quantity display always calls Phase C `formatBaseQuantity`; this task does not duplicate it.
 
-- [ ] **Step 1: Write failing tests** for 2,500 g at 6,000 paise/1,000 g → 15,000; 2,355 g → 14,130; 500 g at 999 paise/1,000 g → 500; legacy conversion 1,000 with 3,000 paise/500 g and 2,500 g → 15,000; two 25 kg sacks → 270,000; over-stock projection floors at zero; invalid fixed multiple throws; formatting and quick quantities match the rules above.
-- [ ] **Step 2:** Run `flutter test --concurrency=1 --no-pub test/features/billing/domain/quantity_preview_test.dart`. Expected: fail because the file/API does not exist.
-- [ ] **Step 3:** Implement only the pure functions.
-- [ ] **Step 4:** Run the focused test, `flutter analyze`, formatting check and `rg -n "double|toStringAsFixed|\.round\(" lib/features/billing/domain/quantity_preview.dart`. The grep must return no calculation code.
-- [ ] **Step 5:** Commit `feat(billing): add exact quantity preview primitives`.
+- [x] **Step 1: Write failing tests** for 2,500 g at 6,000 paise/1,000 g → 15,000; 2,355 g → 14,130; 500 g at 999 paise/1,000 g → 500; legacy conversion 1,000 with 3,000 paise/500 g and 2,500 g → 15,000; two 25 kg sacks → 270,000; over-stock projection floors at zero; invalid fixed multiple throws; formatting and quick quantities match the rules above.
+- [x] **Step 2:** Run `flutter test --concurrency=1 --no-pub test/features/billing/domain/quantity_preview_test.dart`. Expected: fail because the file/API does not exist.
+- [x] **Step 3:** Implement only the pure functions.
+- [x] **Step 4:** Run the focused test, `flutter analyze`, formatting check and `rg -n "double|toStringAsFixed|\.round\(" lib/features/billing/domain/quantity_preview.dart`. The grep must return no calculation code.
+- [x] **Step 5:** Commit `feat(billing): add exact quantity preview primitives`.
 
 **Acceptance:** Preview values match the backend’s integer half-up rule for every fixture.
 
@@ -183,13 +183,13 @@ Sheet behavior:
 - The sheet is scrollable, applies `viewInsets.bottom`, and keeps actions in the scroll content. Back dismisses the keyboard before dismissing the sheet.
 - Maintain stable test keys `quantityInputKey`, `quantityDecrementKey`, `quantityIncrementKey`, `addQuantityKey` on their new equivalents.
 
-- [ ] **Step 1: Write failing widget tests** for measured quick/Custom exclusivity; exact 2.355 kg price; nonrepresentable 0.0005 kg error; fixed integer stepper with no `TextField`; inactive options absent; option switch reset; above-stock disabled state without clamping; result contains base quantity 2,500; selected semantics and announced total.
-- [ ] **Step 2: Add integration failures** at both `billing_page.dart` call sites: `NeedsSheet.preselected` reaches the sheet and `selection.baseQuantity` is sent unchanged. Assert no caller-side parse remains.
-- [ ] **Step 3: Add compact-device coverage** using `pumpCompactLargeText`: 360 × 640, 200% text, 300 keyboard inset, wrapping chips, scroll-reachable Add button and no overflow.
-- [ ] **Step 4:** Run the quantity and billing-page tests. Expected: fail.
-- [ ] **Step 5:** Implement the controls, sheet and both call-site migrations. Delete the `validate` callback, old dropdown and `double` preview logic.
-- [ ] **Step 6:** Run `flutter test --concurrency=1 --no-pub test/features/billing`, `flutter analyze`, formatting check, and `rg -n "double\.tryParse|toStringAsFixed|\.round\(" lib/features/billing/presentation/quantity_sheet.dart lib/features/billing/presentation/quantity`. The grep must find no quantity/money calculation.
-- [ ] **Step 7:** Commit `feat(billing): build exact loose and pack quantity sheet`.
+- [x] **Step 1: Write failing widget tests** for measured quick/Custom exclusivity; exact 2.355 kg price; nonrepresentable 0.0005 kg error; fixed integer stepper with no `TextField`; inactive options absent; option switch reset; above-stock disabled state without clamping; result contains base quantity 2,500; selected semantics and announced total.
+- [x] **Step 2: Add integration failures** at both `billing_page.dart` call sites: `NeedsSheet.preselected` reaches the sheet and `selection.baseQuantity` is sent unchanged. Assert no caller-side parse remains.
+- [x] **Step 3: Add compact-device coverage** using `pumpCompactLargeText`: 360 × 640, 200% text, 300 keyboard inset, wrapping chips, scroll-reachable Add button and no overflow.
+- [x] **Step 4:** Run the quantity and billing-page tests. Expected: fail.
+- [x] **Step 5:** Implement the controls, sheet and both call-site migrations. Delete the `validate` callback, old dropdown and `double` preview logic.
+- [x] **Step 6:** Run `flutter test --concurrency=1 --no-pub test/features/billing`, `flutter analyze`, formatting check, and `rg -n "double\.tryParse|toStringAsFixed|\.round\(" lib/features/billing/presentation/quantity_sheet.dart lib/features/billing/presentation/quantity`. The grep must find no quantity/money calculation.
+- [x] **Step 7:** Commit `feat(billing): build exact loose and pack quantity sheet`.
 
 **Acceptance:** A pack cannot be fractional, one exact base quantity leaves the sheet, and the visible total equals the server result.
 
@@ -252,12 +252,12 @@ Resolution algorithm inside `acceptDetection`:
 7. The direct-add idempotency payload identity includes bill ID, product ID, option ID and base quantity. Network-uncertain retry reuses the key; terminal validation or version conflict releases it.
 8. Success feedback occurs only after the server returns the updated bill. A bill/store switch during the request discards the visual result and never writes it into the new workspace.
 
-- [ ] **Step 1: Write failing controller tests** for fixed pack → exactly one add with its pack quantity; generic measured → quantity resolution; generic one-item fixed → direct add one; suggestion → no add; unknown → no add; no active option → reject; stale/missing/measured scanned option ID → `InvalidScannedOption`, no add and no quantity sheet; network-uncertain retry reuses key; bill switch during lookup/add discards the result.
-- [ ] **Step 2: Write failing page tests** proving `NeedsSheet.preselected` reaches Task 14B and success haptic/audio/highlight occurs only after a confirmed result.
-- [ ] **Step 3:** Run the focused controller and scanning tests. Expected: fail.
-- [ ] **Step 4:** Implement the state, controller and page branches. Preserve existing camera pause reasons and duplicate-detection acknowledgement behavior.
-- [ ] **Step 5:** Run all billing tests, analysis and formatting. Confirm `rg -n "findByBarcode" lib/features/billing` returns nothing.
-- [ ] **Step 6:** Commit `feat(billing): resolve product and pack scans safely`.
+- [x] **Step 1: Write failing controller tests** for fixed pack → exactly one add with its pack quantity; generic measured → quantity resolution; generic one-item fixed → direct add one; suggestion → no add; unknown → no add; no active option → reject; stale/missing/measured scanned option ID → `InvalidScannedOption`, no add and no quantity sheet; network-uncertain retry reuses key; bill switch during lookup/add discards the result.
+- [x] **Step 2: Write failing page tests** proving `NeedsSheet.preselected` reaches Task 14B and success haptic/audio/highlight occurs only after a confirmed result.
+- [x] **Step 3:** Run the focused controller and scanning tests. Expected: fail.
+- [x] **Step 4:** Implement the state, controller and page branches. Preserve existing camera pause reasons and duplicate-detection acknowledgement behavior.
+- [x] **Step 5:** Run all billing tests, analysis and formatting. Confirm `rg -n "findByBarcode" lib/features/billing` returns nothing.
+- [x] **Step 6:** Commit `feat(billing): resolve product and pack scans safely`.
 
 **Acceptance:** One valid pack scan adds one pack; an invalid pack assignment never guesses another sale path.
 
@@ -297,12 +297,12 @@ Behavior:
 - Confirmed pack feedback shows `<option label> added · <line total>` and `Uses <base quantity> from stock`. Single-item feedback may omit the stock note.
 - Feedback uses text, icon and semantics, not color alone. It is cleared when the active bill changes.
 
-- [ ] **Step 1: Write failing widget tests** for suggestion copy/provenance, catalogue-write gating, prefilled creation, no mutation before save, normal sale decision after save, confirmed pack feedback and clearing on bill switch.
-- [ ] **Step 2:** Add 200% text coverage for the suggestion sheet and confirmation region.
-- [ ] **Step 3:** Run scanning and permission tests. Expected: fail.
-- [ ] **Step 4:** Implement the sheet, page wiring and feedback display.
-- [ ] **Step 5:** Run all billing tests, analysis and formatting.
-- [ ] **Step 6:** Commit `feat(billing): present catalogue suggestions and pack scan feedback`.
+- [x] **Step 1: Write failing widget tests** for suggestion copy/provenance, catalogue-write gating, prefilled creation, no mutation before save, normal sale decision after save, confirmed pack feedback and clearing on bill switch.
+- [x] **Step 2:** Add 200% text coverage for the suggestion sheet and confirmation region.
+- [x] **Step 3:** Run scanning and permission tests. Expected: fail.
+- [x] **Step 4:** Implement the sheet, page wiring and feedback display.
+- [x] **Step 5:** Run all billing tests, analysis and formatting.
+- [x] **Step 6:** Commit `feat(billing): present catalogue suggestions and pack scan feedback`.
 
 **Acceptance:** A suggestion cannot become a bill line until an authorized user creates a store product and explicitly completes its sale flow.
 
@@ -341,13 +341,13 @@ class UpdateBillLineRequest(BaseModel):
 - Network-uncertain retry with the same key and identical body returns the same response. Reusing the key with another option or quantity returns the existing idempotency conflict.
 - A target option retired before lock/validation returns `409 selling_option_inactive`; no part of the line changes.
 
-- [ ] **Step 1: Write failing API tests** for successful loose→sack replacement; replacement into an option already present merges atomically; same-option quantity update unchanged; cross-product rejection; retired target rejection; invalid fixed multiple; delete-with-option rejection; stale `If-Match`; and response snapshots/total/version.
-- [ ] **Step 2: Write failing idempotency tests** for identical retry and changed-payload conflict. Assert injected validation failure leaves the original line and total unchanged.
-- [ ] **Step 3:** Run `./scripts/run_tests.sh tests/test_billing.py tests/test_idempotency_concurrency.py`. Expected: fail.
-- [ ] **Step 4:** Implement the schema and service changes inside the existing transaction.
-- [ ] **Step 5:** Re-run the focused tests, then full `./scripts/run_tests.sh`.
-- [ ] **Step 6:** Document the optional field and errors in `backend/README.md`.
-- [ ] **Step 7:** Commit `feat(billing): replace bill line option atomically`.
+- [x] **Step 1: Write failing API tests** for successful loose→sack replacement; replacement into an option already present merges atomically; same-option quantity update unchanged; cross-product rejection; retired target rejection; invalid fixed multiple; delete-with-option rejection; stale `If-Match`; and response snapshots/total/version.
+- [x] **Step 2: Write failing idempotency tests** for identical retry and changed-payload conflict. Assert injected validation failure leaves the original line and total unchanged.
+- [x] **Step 3:** Run `./scripts/run_tests.sh tests/test_billing.py tests/test_idempotency_concurrency.py`. Expected: fail.
+- [x] **Step 4:** Implement the schema and service changes inside the existing transaction.
+- [x] **Step 5:** Re-run the focused tests, then full `./scripts/run_tests.sh`.
+- [x] **Step 6:** Document the optional field and errors in `backend/README.md`.
+- [x] **Step 7:** Commit `feat(billing): replace bill line option atomically`.
 
 **Acceptance:** Every failed replacement leaves the original line unchanged; every successful replacement produces exactly one line with the intended option.
 
@@ -411,13 +411,13 @@ Behavior:
 - `SellingOptionInactiveException` or version conflict refreshes the bill/product and preserves the draft. Network uncertainty retains the same payload key.
 - Existing cart keys remain stable for regression tests and accessibility focus.
 
-- [ ] **Step 1: Write failing pure tests** for measured gram, measured millilitre, one/two sacks, fixed single items and renamed live option not affecting snapshot output.
-- [ ] **Step 2: Write failing repository tests** for PATCH without and with `selling_option_id`, response mapping and idempotency key retention on uncertainty.
-- [ ] **Step 3: Write failing widget/controller tests** for measured no-stepper, fixed one-pack step, same-option edit, atomic option replacement, inactive target recovery, other draft unchanged and 200% text layout.
-- [ ] **Step 4:** Run focused tests. Expected: fail.
-- [ ] **Step 5:** Implement presentation, repository mapping and cart/page wiring.
-- [ ] **Step 6:** Run all billing tests, analysis and formatting. Confirm `rg -n "remove.*add|deleteLine.*addLine" lib/features/billing` finds no option-replacement sequence.
-- [ ] **Step 7:** Commit `feat(billing): render and edit bill lines by sale kind`.
+- [x] **Step 1: Write failing pure tests** for measured gram, measured millilitre, one/two sacks, fixed single items and renamed live option not affecting snapshot output.
+- [x] **Step 2: Write failing repository tests** for PATCH without and with `selling_option_id`, response mapping and idempotency key retention on uncertainty.
+- [x] **Step 3: Write failing widget/controller tests** for measured no-stepper, fixed one-pack step, same-option edit, atomic option replacement, inactive target recovery, other draft unchanged and 200% text layout.
+- [x] **Step 4:** Run focused tests. Expected: fail.
+- [x] **Step 5:** Implement presentation, repository mapping and cart/page wiring.
+- [x] **Step 6:** Run all billing tests, analysis and formatting. Confirm `rg -n "remove.*add|deleteLine.*addLine" lib/features/billing` finds no option-replacement sequence.
+- [x] **Step 7:** Commit `feat(billing): render and edit bill lines by sale kind`.
 
 **Acceptance:** A line’s meaning comes from its snapshot, and option change is one atomic mutation.
 
@@ -478,13 +478,13 @@ Recovery rules:
 - Editing/removing any matching line or refreshing the bill clears the marker, because required quantity may have changed. Switching active bill also clears it.
 - Other drafts, neighboring lines and payment inputs remain unchanged.
 
-- [ ] **Step 1: Write failing API/adapter tests** for typed mapping and malformed-details fallback; Drift produces product ID, available and aggregate required values.
-- [ ] **Step 2: Write failing controller tests** proving shortage retains the draft and bill ID, other terminal failures keep their prior behavior, and a payload-changing retry receives a new key.
-- [ ] **Step 3: Write failing flow tests** for sheet close, one matching line, two lines of the same product, another open draft unchanged, focus placement, marker clearing on edit/remove/refresh/switch and 200% text semantics.
-- [ ] **Step 4:** Run focused tests. Expected: fail.
-- [ ] **Step 5:** Implement typed error mapping, checkout result and workspace/cart recovery.
-- [ ] **Step 6:** Run `flutter test --concurrency=1 --no-pub`, `flutter analyze` and formatting check.
-- [ ] **Step 7:** Commit `feat(billing): recover draft after aggregate stock shortage`.
+- [x] **Step 1: Write failing API/adapter tests** for typed mapping and malformed-details fallback; Drift produces product ID, available and aggregate required values.
+- [x] **Step 2: Write failing controller tests** proving shortage retains the draft and bill ID, other terminal failures keep their prior behavior, and a payload-changing retry receives a new key.
+- [x] **Step 3: Write failing flow tests** for sheet close, one matching line, two lines of the same product, another open draft unchanged, focus placement, marker clearing on edit/remove/refresh/switch and 200% text semantics.
+- [x] **Step 4:** Run focused tests. Expected: fail.
+- [x] **Step 5:** Implement typed error mapping, checkout result and workspace/cart recovery.
+- [x] **Step 6:** Run `flutter test --concurrency=1 --no-pub`, `flutter analyze` and formatting check.
+- [x] **Step 7:** Commit `feat(billing): recover draft after aggregate stock shortage`.
 
 **Acceptance:** A shortage returns to the exact draft, identifies every contributing line for the product, and never mutates another open bill.
 
@@ -492,12 +492,12 @@ Recovery rules:
 
 ## Phase Exit Gate
 
-- [ ] Backend full verification is green after Task 16A.
-- [ ] `flutter test --concurrency=1 --no-pub` is green.
-- [ ] `flutter analyze` is clean.
-- [ ] `dart format --output=none --set-exit-if-changed lib test` is clean.
-- [ ] `rg -n "findByBarcode" lib/features/billing` returns no legacy billing lookup.
-- [ ] `rg -n "double\.tryParse|toStringAsFixed|\.round\(" lib/features/billing/presentation/quantity_sheet.dart lib/features/billing/presentation/quantity lib/features/billing/domain/quantity_preview.dart` finds no quantity/money calculation.
+- [x] Backend full verification is green after Task 16A.
+- [x] `flutter test --concurrency=1 --no-pub` is green.
+- [x] `flutter analyze` is clean.
+- [x] `dart format --output=none --set-exit-if-changed lib test` is clean.
+- [x] `rg -n "findByBarcode" lib/features/billing` returns no legacy billing lookup.
+- [x] `rg -n "double\.tryParse|toStringAsFixed|\.round\(" lib/features/billing/presentation/quantity_sheet.dart lib/features/billing/presentation/quantity lib/features/billing/domain/quantity_preview.dart` finds no quantity/money calculation.
 - [ ] Device verification covers pack scan, generic measured scan, manual selection, atomic option change, two open bills competing for stock, checkout shortage recovery, uncertain retry, 360 × 640, 200% text and keyboard open.
-- [ ] Run `graphify update .` from the repository root after code changes.
+- [x] Run `graphify update .` from the repository root after code changes.
 - [ ] Only after all gates pass, proceed to Task 17 in the parent plan.

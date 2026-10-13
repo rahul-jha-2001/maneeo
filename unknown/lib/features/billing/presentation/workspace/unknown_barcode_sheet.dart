@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:unknown/features/inventory/domain/barcode_resolution.dart';
 
 const unknownBarcodeCreateKey = ValueKey('unknown-barcode-create');
 const unknownBarcodeAssignKey = ValueKey('unknown-barcode-assign');
@@ -10,6 +11,7 @@ class UnknownBarcodeSheet extends StatelessWidget {
   const UnknownBarcodeSheet({
     required this.barcode,
     required this.hasCatalogWrite,
+    this.suggestion,
     required this.onCreateProduct,
     required this.onAssignBarcode,
     required this.onSearchItem,
@@ -19,6 +21,7 @@ class UnknownBarcodeSheet extends StatelessWidget {
 
   final String barcode;
   final bool hasCatalogWrite;
+  final CatalogSuggestion? suggestion;
   final VoidCallback onCreateProduct;
   final VoidCallback onAssignBarcode;
   final VoidCallback onSearchItem;
@@ -27,9 +30,10 @@ class UnknownBarcodeSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final isSuggestion = suggestion != null;
 
     return SafeArea(
-      child: Padding(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(24, 20, 24, 24),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -40,12 +44,16 @@ class UnknownBarcodeSheet extends StatelessWidget {
                 Container(
                   padding: const EdgeInsets.all(10),
                   decoration: BoxDecoration(
-                    color: theme.colorScheme.errorContainer,
+                    color: isSuggestion
+                        ? theme.colorScheme.primaryContainer
+                        : theme.colorScheme.errorContainer,
                     shape: BoxShape.circle,
                   ),
                   child: Icon(
-                    Icons.qr_code_scanner,
-                    color: theme.colorScheme.onErrorContainer,
+                    isSuggestion ? Icons.auto_awesome : Icons.qr_code_scanner,
+                    color: isSuggestion
+                        ? theme.colorScheme.onPrimaryContainer
+                        : theme.colorScheme.onErrorContainer,
                     size: 28,
                   ),
                 ),
@@ -55,7 +63,9 @@ class UnknownBarcodeSheet extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Unknown Barcode',
+                        isSuggestion
+                            ? 'Not in this shop yet'
+                            : 'Unknown Barcode',
                         style: theme.textTheme.titleMedium?.copyWith(
                           fontWeight: FontWeight.bold,
                         ),
@@ -74,10 +84,88 @@ class UnknownBarcodeSheet extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 16),
-            Text(
-              'This barcode is not linked to any product in your catalog.',
-              style: theme.textTheme.bodyMedium,
-            ),
+            if (isSuggestion) ...[
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: theme.colorScheme.surfaceContainerHighest,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: theme.colorScheme.outlineVariant),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Icon(
+                          Icons.info_outline,
+                          size: 16,
+                          color: theme.colorScheme.primary,
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            'Catalogue Suggestion · Not store data',
+                            style: theme.textTheme.labelMedium?.copyWith(
+                              color: theme.colorScheme.primary,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      suggestion!.suggestedName,
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    if (suggestion!.brand case final brand?
+                        when brand.isNotEmpty) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        'Brand: $brand',
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 12,
+                      runSpacing: 4,
+                      children: [
+                        Text(
+                          'Source: ${suggestion!.source}',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                        Text(
+                          'Confidence: ${_confidenceLabel(suggestion!.confidence)}',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                        if (suggestion!.lastVerifiedAt case final verifiedAt?)
+                          Text(
+                            'Verified: ${_formatDate(verifiedAt)}',
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ] else ...[
+              Text(
+                'This barcode is not linked to any product in your catalog.',
+                style: theme.textTheme.bodyMedium,
+              ),
+            ],
             const SizedBox(height: 24),
             if (hasCatalogWrite) ...[
               FilledButton.icon(
@@ -87,7 +175,11 @@ class UnknownBarcodeSheet extends StatelessWidget {
                   onCreateProduct();
                 },
                 icon: const Icon(Icons.add_box_outlined),
-                label: const Text('Create New Product'),
+                label: Text(
+                  isSuggestion
+                      ? 'Add "${suggestion!.suggestedName}"'
+                      : 'Create New Product',
+                ),
               ),
               const SizedBox(height: 10),
               OutlinedButton.icon(
@@ -147,5 +239,19 @@ class UnknownBarcodeSheet extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  static String _confidenceLabel(CatalogConfidence confidence) =>
+      switch (confidence) {
+        CatalogConfidence.high => 'High',
+        CatalogConfidence.medium => 'Medium',
+        CatalogConfidence.low => 'Low',
+      };
+
+  static String _formatDate(DateTime dt) {
+    final y = dt.year.toString().padLeft(4, '0');
+    final m = dt.month.toString().padLeft(2, '0');
+    final d = dt.day.toString().padLeft(2, '0');
+    return '$y-$m-$d';
   }
 }

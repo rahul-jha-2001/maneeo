@@ -105,7 +105,7 @@ void main() {
     final draft = repository.createdDrafts.single;
     expect(draft.baseUnit, BaseUnit.gram);
     expect(draft.sellingOptions.single.label, 'kg');
-    expect(draft.sellingOptions.single.baseUnitsPerInputUnit, 1000);
+    expect(draft.sellingOptions.single.baseUnitsPerInputUnit, 1);
     expect(draft.sellingOptions.single.pricePaise, 5300);
     expect(draft.sellingOptions.single.pricedBaseQuantity, 1000);
   });
@@ -204,7 +204,7 @@ void main() {
   });
 
   testWidgets(
-    'delete button in ProductFormPage AppBar displays confirmation dialog and deletes product',
+    'deactivate button in ProductFormPage AppBar confirms and makes the product inactive',
     (tester) async {
       final existing = product(name: 'Soap', barcode: '222', stock: 4);
       final repository = FakeProductRepository([existing]);
@@ -213,35 +213,33 @@ void main() {
       await tester.tap(find.text('Soap'));
       await tester.pumpAndSettle();
 
-      // Verify AppBar delete button exists, and bottom delete button does NOT exist
+      // The AppBar offers a reversible deactivation, not deletion.
       expect(
-        find.byKey(const ValueKey('delete-product-button')),
+        find.byKey(const ValueKey('deactivate-product-button')),
         findsOneWidget,
       );
-      expect(
-        find.byKey(const ValueKey('delete-product-form-button')),
-        findsNothing,
-      );
+      expect(find.byKey(const ValueKey('delete-product-button')), findsNothing);
 
-      await tester.tap(find.byKey(const ValueKey('delete-product-button')));
+      await tester.tap(find.byKey(const ValueKey('deactivate-product-button')));
       await tester.pumpAndSettle();
 
       expect(
         find.descendant(
           of: find.byType(AlertDialog),
-          matching: find.text('Delete product'),
+          matching: find.text('Stop carrying product?'),
         ),
         findsOneWidget,
       );
       expect(
-        find.textContaining('Are you sure you want to delete "Soap"?'),
+        find.textContaining('"Soap" will be hidden from Inventory and Billing'),
         findsOneWidget,
       );
 
-      await tester.tap(find.text('Delete'));
+      await tester.tap(find.text('Make inactive'));
       await tester.pumpAndSettle();
 
-      expect(repository.products, isEmpty);
+      expect(repository.products.single.isActive, isFalse);
+      expect(repository.products.single.stockBaseQuantity, 4);
     },
   );
 
@@ -890,19 +888,61 @@ final class FakeProductRepository implements ProductRepository {
   final Map<String, List<StockTransaction>> transactionsByProduct = {};
   AppException? createError;
   AppException? updateError;
-  AppException? deleteError;
+  AppException? deactivateError;
   AppException? adjustError;
   AppException? transactionsError;
+
+  @override
+  Future<Product> changeBarcode(
+    Product product, {
+    String? sellingOptionId,
+    required String? code,
+    required String idempotencyKey,
+  }) => throw UnimplementedError('changeBarcode');
+
+  @override
+  Future<Product> deactivateProduct(
+    Product product, {
+    required String idempotencyKey,
+  }) async {
+    if (deactivateError case final error?) throw error;
+    final index = products.indexWhere((item) => item.id == product.id);
+    final updated = product.copyWith(
+      isActive: false,
+      deactivatedAt: DateTime.utc(2026, 10, 13),
+    );
+    products[index] = updated;
+    return updated;
+  }
+
+  @override
+  Future<Product> restoreProduct(
+    Product product, {
+    required String idempotencyKey,
+  }) async {
+    final index = products.indexWhere((item) => item.id == product.id);
+    final updated = product.copyWith(isActive: true, deactivatedAt: null);
+    products[index] = updated;
+    return updated;
+  }
 
   @override
   Future<List<Product>> listProducts({
     String query = '',
     int limit = 50,
     int offset = 0,
+    ProductListStatus status = ProductListStatus.active,
   }) async {
     final normalized = query.trim().toLowerCase();
     return products
         .where((item) => item.name.toLowerCase().contains(normalized))
+        .where(
+          (item) => switch (status) {
+            ProductListStatus.active => item.isActive,
+            ProductListStatus.inactive => !item.isActive,
+            ProductListStatus.all => true,
+          },
+        )
         .skip(offset)
         .take(limit)
         .toList();
@@ -1047,15 +1087,6 @@ final class FakeProductRepository implements ProductRepository {
       return updated;
     }
     throw const NotFoundException('Product not found');
-  }
-
-  @override
-  Future<void> deleteProduct(
-    Product product, {
-    required String idempotencyKey,
-  }) async {
-    if (deleteError case final error?) throw error;
-    products.removeWhere((item) => item.id == product.id);
   }
 }
 

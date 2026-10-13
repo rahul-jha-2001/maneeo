@@ -152,7 +152,9 @@ void main() {
               'error': {
                 'code': code,
                 'message': 'Test failure for $code',
-                'details': {'test': true},
+                'details': code == 'insufficient_stock'
+                    ? {'product_id': 'p-1', 'available': 1, 'required': 2}
+                    : {'test': true},
               },
             }),
             status,

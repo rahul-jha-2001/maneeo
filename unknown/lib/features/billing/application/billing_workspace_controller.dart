@@ -2,15 +2,32 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:unknown/core/errors/app_exception.dart';
+import 'package:unknown/core/models/money.dart';
+import 'package:unknown/core/models/quantity.dart';
 import 'package:unknown/core/providers/repository_providers.dart';
 import 'package:unknown/features/billing/application/billing_workspace_state.dart';
+import 'package:unknown/features/billing/application/checkout_state.dart'
+    show BillStockShortage;
 import 'package:unknown/features/billing/data/billing_repository.dart';
 import 'package:unknown/features/billing/domain/bill.dart';
 import 'package:unknown/features/billing/domain/checkout.dart';
+import 'package:unknown/features/billing/domain/quantity_preview.dart';
 import 'package:unknown/features/billing/domain/sale_decision.dart';
+import 'package:unknown/features/inventory/application/quantity_entry.dart';
 import 'package:unknown/features/inventory/data/product_repository.dart';
+import 'package:unknown/features/inventory/domain/barcode_resolution.dart';
 import 'package:unknown/features/inventory/domain/product.dart';
 import 'package:uuid/uuid.dart';
+
+/// Billing never restores or re-enables anything: it only refuses and points
+/// the cashier to Inventory.
+const _inactiveProductMessage =
+    'This product is not currently active. Restore it from Inventory before selling.';
+const _inactivePackMessage =
+    'This pack is not currently sold. Turn it on in Inventory before selling.';
+const _inactiveProductLineMessage =
+    'This product is not currently active. Its quantity can still be changed, '
+    'but not the way it is sold.';
 
 class BillingWorkspaceController extends Notifier<BillingWorkspaceState> {
   BillingWorkspaceController({
@@ -160,6 +177,7 @@ class BillingWorkspaceController extends Notifier<BillingWorkspaceState> {
           : ScannerStatus.ready,
       lastAddedLineId: () => null,
       lastAddedProductName: () => null,
+      scanConfirmation: () => null,
     );
   }
 
@@ -224,11 +242,12 @@ class BillingWorkspaceController extends Notifier<BillingWorkspaceState> {
     state = state.copyWith(
       scannerStatus: ScannerStatus.lookingUp,
       currentSession: () => session,
+      scanConfirmation: () => null,
     );
 
-    final Product? product;
+    final BarcodeResolution resolution;
     try {
-      product = await _productRepo.findByBarcode(rawBarcode);
+      resolution = await _productRepo.resolveBarcode(rawBarcode);
     } catch (e) {
       if (!_isCurrentStoreOperation(operation) ||
           session.generation != state.generation ||
@@ -249,125 +268,197 @@ class BillingWorkspaceController extends Notifier<BillingWorkspaceState> {
       return const ScanResolutionDiscarded();
     }
 
-    if (product == null) {
-      state = state.copyWith(
-        scannerStatus: ScannerStatus.notFound,
-        currentSession: () => session,
-      );
-      return ScanResolutionNotFound(rawBarcode, session);
-    }
-
-    final String trimmedBarcode = rawBarcode.trim();
-    String? scannedOptionId;
-    for (final option in product.allSellingOptions) {
-      if (option.barcode == trimmedBarcode) {
-        scannedOptionId = option.id;
-        break;
-      }
-    }
-
-    final decision = decideSale(product, scannedOptionId: scannedOptionId);
-
-    switch (decision) {
-      case DirectAdd(:final option, :final baseQuantity):
-        state = state.copyWith(scannerStatus: ScannerStatus.adding);
-        final payloadKey =
-            '${session.billId}-${product.id}-${option.id}-$baseQuantity';
-        final key = _mutationKeys[payloadKey] ?? _uuid.v4();
-        _mutationKeys[payloadKey] = key;
-        try {
-          final updatedBill = await _billingRepo.addLine(
-            AddBillLine(
-              billId: session.billId,
-              product: product,
-              sellingOption: option,
-              baseQuantity: baseQuantity,
-            ),
-            billVersion: session.billVersion,
-            idempotencyKey: key,
-          );
-          if (!_isCurrentStoreOperation(operation)) {
-            return const ScanResolutionDiscarded();
-          }
-          _mutationKeys.remove(payloadKey);
-
-          _updateDraftInList(updatedBill);
-
-          final productName = product.name;
-          state = state.copyWith(
-            scannerStatus: state.isScannerPaused
-                ? state.scannerStatus
-                : ScannerStatus.ready,
-            currentSession: () => null,
-            lastAddedLineId: () => updatedBill.lines.lastOrNull?.id,
-            lastAddedProductName: () => productName,
-          );
-          return ScanResolutionSuccess(product, updatedBill);
-        } on VersionConflictException {
-          if (!_isCurrentStoreOperation(operation)) {
-            return const ScanResolutionDiscarded();
-          }
-          _mutationKeys.remove(payloadKey);
-          await refresh();
-          state = state.copyWith(
-            scannerStatus: ScannerStatus.ready,
-            currentSession: () => null,
-          );
-          return const ScanResolutionDiscarded();
-        } on NetworkUnavailableException catch (e) {
-          if (!_isCurrentStoreOperation(operation)) {
-            return const ScanResolutionDiscarded();
-          }
-          state = state.copyWith(
-            scannerStatus: ScannerStatus.ready,
-            currentSession: () => null,
-            errorMessage: () => e.message,
-          );
-          return ScanResolutionRejected(e.message);
-        } catch (e) {
-          if (!_isCurrentStoreOperation(operation)) {
-            return const ScanResolutionDiscarded();
-          }
-          _mutationKeys.remove(payloadKey);
-          state = state.copyWith(
-            scannerStatus: ScannerStatus.ready,
-            currentSession: () => null,
-            errorMessage: () => e.toString(),
-          );
-          return ScanResolutionRejected(e.toString());
-        }
-
-      case NeedsSheet(:final preselected):
+    switch (resolution) {
+      case UnknownBarcodeResolution():
         state = state.copyWith(
-          scannerStatus: ScannerStatus.needsQuantity,
+          scannerStatus: ScannerStatus.notFound,
           currentSession: () => session,
         );
-        return ScanResolutionNeedsQuantity(
-          product,
-          session,
-          preselectedOption: preselected,
-        );
+        return ScanResolutionNotFound(rawBarcode, session);
 
-      case NoActiveOption():
+      case CatalogSuggestionResolution(:final suggestion):
+        state = state.copyWith(
+          scannerStatus: ScannerStatus.ready,
+          currentSession: () => session,
+        );
+        return ScanResolutionSuggestion(suggestion, session);
+
+      case InactiveProductResolution():
         state = state.copyWith(
           scannerStatus: ScannerStatus.ready,
           currentSession: () => null,
-          errorMessage: () => 'Product has no active selling options',
+          errorMessage: () => _inactiveProductMessage,
         );
-        return const ScanResolutionRejected(
-          'Product has no active selling options',
-        );
+        return const ScanResolutionRejected(_inactiveProductMessage);
 
-      case InvalidScannedOption(:final scannedOptionId):
+      case InactiveOptionResolution():
         state = state.copyWith(
           scannerStatus: ScannerStatus.ready,
           currentSession: () => null,
-          errorMessage: () =>
-              'Invalid or inactive scanned option ($scannedOptionId)',
+          errorMessage: () => _inactivePackMessage,
         );
-        return ScanResolutionRejected(
-          'Invalid or inactive scanned option ($scannedOptionId)',
-        );
+        return const ScanResolutionRejected(_inactivePackMessage);
+
+      case StoreAssignmentResolution(:final product, :final sellingOptionId):
+        final decision = decideSale(product, scannedOptionId: sellingOptionId);
+
+        switch (decision) {
+          case DirectAdd(:final option, :final baseQuantity):
+            state = state.copyWith(scannerStatus: ScannerStatus.adding);
+            final payloadKey =
+                '${session.billId}-${product.id}-${option.id}-$baseQuantity';
+            final key = _mutationKeys[payloadKey] ?? _uuid.v4();
+            _mutationKeys[payloadKey] = key;
+            try {
+              final updatedBill = await _billingRepo.addLine(
+                AddBillLine(
+                  billId: session.billId,
+                  product: product,
+                  sellingOption: option,
+                  baseQuantity: baseQuantity,
+                ),
+                billVersion: session.billVersion,
+                idempotencyKey: key,
+              );
+              if (!_isCurrentStoreOperation(operation)) {
+                return const ScanResolutionDiscarded();
+              }
+              _updateDraftInList(updatedBill);
+              _mutationKeys.remove(payloadKey);
+
+              if (session.generation != state.generation ||
+                  session.billId != state.activeBillId) {
+                return const ScanResolutionDiscarded();
+              }
+
+              final preview = previewLine(
+                option: option,
+                baseQuantity: baseQuantity,
+                stockBaseQuantity: product.stockBaseQuantity,
+              );
+              final totalStr = Money.fromPaise(preview.totalPaise).format();
+              final cleanTotal = totalStr.endsWith('.00')
+                  ? totalStr.substring(0, totalStr.length - 3)
+                  : totalStr;
+              final headline = '${option.label} added · $cleanTotal';
+              final subline =
+                  (product.baseUnit == BaseUnit.piece && baseQuantity == 1)
+                  ? null
+                  : 'Uses ${formatBaseQuantity(product.baseUnit, baseQuantity)} from stock';
+              final confirmation = ScanConfirmation(
+                headline: headline,
+                subline: subline,
+              );
+
+              final productName = product.name;
+              state = state.copyWith(
+                scannerStatus: state.isScannerPaused
+                    ? state.scannerStatus
+                    : ScannerStatus.ready,
+                currentSession: () => null,
+                lastAddedLineId: () => updatedBill.lines.lastOrNull?.id,
+                lastAddedProductName: () => productName,
+                scanConfirmation: () => confirmation,
+              );
+              return ScanResolutionSuccess(
+                product: product,
+                option: option,
+                baseQuantity: baseQuantity,
+                bill: updatedBill,
+              );
+            } on VersionConflictException {
+              if (!_isCurrentStoreOperation(operation) ||
+                  session.generation != state.generation ||
+                  session.billId != state.activeBillId) {
+                return const ScanResolutionDiscarded();
+              }
+              _mutationKeys.remove(payloadKey);
+              await refresh();
+              state = state.copyWith(
+                scannerStatus: ScannerStatus.ready,
+                currentSession: () => null,
+              );
+              return const ScanResolutionDiscarded();
+            } on NetworkUnavailableException catch (e) {
+              if (!_isCurrentStoreOperation(operation) ||
+                  session.generation != state.generation ||
+                  session.billId != state.activeBillId) {
+                return const ScanResolutionDiscarded();
+              }
+              state = state.copyWith(
+                scannerStatus: ScannerStatus.ready,
+                currentSession: () => null,
+                errorMessage: () => e.message,
+              );
+              return ScanResolutionRejected(e.message);
+            } on ProductInactiveException {
+              if (!_isCurrentStoreOperation(operation) ||
+                  session.generation != state.generation ||
+                  session.billId != state.activeBillId) {
+                return const ScanResolutionDiscarded();
+              }
+              _mutationKeys.remove(payloadKey);
+              state = state.copyWith(
+                scannerStatus: ScannerStatus.ready,
+                currentSession: () => null,
+                errorMessage: () => _inactiveProductMessage,
+              );
+              return const ScanResolutionRejected(_inactiveProductMessage);
+            } on SellingOptionInactiveException {
+              if (!_isCurrentStoreOperation(operation) ||
+                  session.generation != state.generation ||
+                  session.billId != state.activeBillId) {
+                return const ScanResolutionDiscarded();
+              }
+              _mutationKeys.remove(payloadKey);
+              state = state.copyWith(
+                scannerStatus: ScannerStatus.ready,
+                currentSession: () => null,
+                errorMessage: () => _inactivePackMessage,
+              );
+              return const ScanResolutionRejected(_inactivePackMessage);
+            } catch (e) {
+              if (!_isCurrentStoreOperation(operation) ||
+                  session.generation != state.generation ||
+                  session.billId != state.activeBillId) {
+                return const ScanResolutionDiscarded();
+              }
+              _mutationKeys.remove(payloadKey);
+              state = state.copyWith(
+                scannerStatus: ScannerStatus.ready,
+                currentSession: () => null,
+                errorMessage: () => e.toString(),
+              );
+              return ScanResolutionRejected(e.toString());
+            }
+
+          case NeedsSheet(:final preselected):
+            state = state.copyWith(
+              scannerStatus: ScannerStatus.needsQuantity,
+              currentSession: () => session,
+            );
+            return ScanResolutionNeedsQuantity(product, preselected, session);
+
+          case NoActiveOption():
+            state = state.copyWith(
+              scannerStatus: ScannerStatus.ready,
+              currentSession: () => null,
+              errorMessage: () => 'This product has no active selling option',
+            );
+            return const ScanResolutionRejected(
+              'This product has no active selling option',
+            );
+
+          case InvalidScannedOption():
+            state = state.copyWith(
+              scannerStatus: ScannerStatus.ready,
+              currentSession: () => null,
+              errorMessage: () => 'That pack barcode is no longer valid. Review the product before selling.',
+            );
+            return const ScanResolutionRejected(
+              'That pack barcode is no longer valid. Review the product before selling.',
+            );
+        }
     }
   }
 
@@ -400,6 +491,24 @@ class BillingWorkspaceController extends Notifier<BillingWorkspaceState> {
       _mutationKeys.remove(payloadKey);
 
       _updateDraftInList(updatedBill);
+      final preview = previewLine(
+        option: sellingOption,
+        baseQuantity: baseQuantity,
+        stockBaseQuantity: product.stockBaseQuantity,
+      );
+      final totalStr = Money.fromPaise(preview.totalPaise).format();
+      final cleanTotal = totalStr.endsWith('.00')
+          ? totalStr.substring(0, totalStr.length - 3)
+          : totalStr;
+      final headline = '${sellingOption.label} added · $cleanTotal';
+      final subline = (product.baseUnit == BaseUnit.piece && baseQuantity == 1)
+          ? null
+          : 'Uses ${formatBaseQuantity(product.baseUnit, baseQuantity)} from stock';
+      final confirmation = ScanConfirmation(
+        headline: headline,
+        subline: subline,
+      );
+
       state = state.copyWith(
         mutationInFlight: false,
         scannerStatus: state.isScannerPaused
@@ -408,6 +517,7 @@ class BillingWorkspaceController extends Notifier<BillingWorkspaceState> {
         currentSession: () => null,
         lastAddedLineId: () => updatedBill.lines.lastOrNull?.id,
         lastAddedProductName: () => product.name,
+        scanConfirmation: () => confirmation,
       );
     } on VersionConflictException {
       if (!_isCurrentStoreOperation(operation)) return;
@@ -417,6 +527,24 @@ class BillingWorkspaceController extends Notifier<BillingWorkspaceState> {
         mutationInFlight: false,
         scannerStatus: ScannerStatus.ready,
         currentSession: () => null,
+      );
+    } on ProductInactiveException {
+      if (!_isCurrentStoreOperation(operation)) return;
+      _mutationKeys.remove(payloadKey);
+      state = state.copyWith(
+        mutationInFlight: false,
+        scannerStatus: ScannerStatus.ready,
+        currentSession: () => null,
+        errorMessage: () => _inactiveProductMessage,
+      );
+    } on SellingOptionInactiveException {
+      if (!_isCurrentStoreOperation(operation)) return;
+      _mutationKeys.remove(payloadKey);
+      state = state.copyWith(
+        mutationInFlight: false,
+        scannerStatus: ScannerStatus.ready,
+        currentSession: () => null,
+        errorMessage: () => _inactivePackMessage,
       );
     } on NetworkUnavailableException catch (e) {
       if (!_isCurrentStoreOperation(operation)) return;
@@ -435,15 +563,19 @@ class BillingWorkspaceController extends Notifier<BillingWorkspaceState> {
     }
   }
 
+  /// Updates one line's quantity, optionally replacing its selling option in
+  /// the same single PATCH. A retry of the same intended payload reuses the
+  /// idempotency key; a changed payload gets a new one.
   Future<void> updateActiveBillLineQuantity(
     String lineId,
-    int baseQuantity,
-  ) async {
+    int baseQuantity, {
+    String? sellingOptionId,
+  }) async {
     final active = state.activeBill;
     if (active == null) return;
     final operation = _captureStoreOperation();
 
-    final payloadKey = 'set-$lineId-$baseQuantity';
+    final payloadKey = 'set-$lineId-$baseQuantity-${sellingOptionId ?? ''}';
     final key = _mutationKeys[payloadKey] ?? _uuid.v4();
     _mutationKeys[payloadKey] = key;
 
@@ -454,12 +586,29 @@ class BillingWorkspaceController extends Notifier<BillingWorkspaceState> {
         billVersion: active.version,
         lineId: lineId,
         baseQuantity: baseQuantity,
+        sellingOptionId: sellingOptionId,
         idempotencyKey: key,
       );
       if (!_isCurrentStoreOperation(operation)) return;
       _mutationKeys.remove(payloadKey);
       _updateDraftInList(updated);
       state = state.copyWith(mutationInFlight: false);
+    } on ProductInactiveException {
+      if (!_isCurrentStoreOperation(operation)) return;
+      _mutationKeys.remove(payloadKey);
+      await refresh();
+      state = state.copyWith(
+        mutationInFlight: false,
+        errorMessage: () => _inactiveProductLineMessage,
+      );
+    } on SellingOptionInactiveException {
+      if (!_isCurrentStoreOperation(operation)) return;
+      _mutationKeys.remove(payloadKey);
+      await refresh();
+      state = state.copyWith(
+        mutationInFlight: false,
+        errorMessage: () => 'That selling option is no longer available. The line is unchanged.',
+      );
     } on VersionConflictException {
       if (!_isCurrentStoreOperation(operation)) return;
       _mutationKeys.remove(payloadKey);
@@ -656,6 +805,15 @@ class BillingWorkspaceController extends Notifier<BillingWorkspaceState> {
     if (remaining.isEmpty) {
       unawaited(createOrReuseEmptyDraft());
     }
+  }
+
+  /// Marks a checkout shortage on the active bill. A result for any other
+  /// bill (switched away, completed, refreshed out of the list) is dropped so
+  /// the marker never lands on a different draft.
+  void applyStockShortage(BillStockShortage result) {
+    final active = state.activeBill;
+    if (active == null || active.id != result.billId) return;
+    state = state.copyWith(stockShortage: () => result);
   }
 
   void pauseScanner(ScannerPauseReason reason) {

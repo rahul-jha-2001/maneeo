@@ -112,9 +112,13 @@ class RemoteBillingRepository implements BillingRepository {
     required int billVersion,
     required String lineId,
     required int baseQuantity,
+    String? sellingOptionId,
     required String idempotencyKey,
   }) async {
-    final body = {'base_quantity': baseQuantity};
+    final body = {
+      'base_quantity': baseQuantity,
+      'selling_option_id': ?sellingOptionId,
+    };
 
     final response = await apiClient.patch(
       '/api/v1/bills/$billId/lines/$lineId',

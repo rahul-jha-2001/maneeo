@@ -13,6 +13,8 @@ from src.barcodes.schemas import (
     BarcodeResolution,
     CatalogSuggestion,
     CatalogSuggestionResolution,
+    InactiveOptionResolution,
+    InactiveProductResolution,
     StoreAssignmentResolution,
     UnknownResolution,
 )
@@ -43,6 +45,7 @@ class BarcodeAssignmentService:
     def _build_duplicate_conflict(
         product_id: uuid.UUID | str | None,
         selling_option_id: uuid.UUID | str | None = None,
+        barcode: str | None = None,
     ) -> ConflictException:
         return ConflictException(
             code="duplicate_barcode",
@@ -52,6 +55,7 @@ class BarcodeAssignmentService:
                 "selling_option_id": (
                     str(selling_option_id) if selling_option_id is not None else None
                 ),
+                "barcode": barcode,
             },
         )
 
@@ -76,6 +80,7 @@ class BarcodeAssignmentService:
             raise BarcodeAssignmentService._build_duplicate_conflict(
                 product_id=row.product_id,
                 selling_option_id=row.selling_option_id,
+                barcode=norm_code,
             )
 
     @staticmethod
@@ -99,6 +104,7 @@ class BarcodeAssignmentService:
             raise BarcodeAssignmentService._build_duplicate_conflict(
                 product_id=row.product_id,
                 selling_option_id=row.selling_option_id,
+                barcode=norm_code,
             )
         existing_prod_id = await db.scalar(
             select(Product.id).where(
@@ -110,10 +116,12 @@ class BarcodeAssignmentService:
             raise BarcodeAssignmentService._build_duplicate_conflict(
                 product_id=existing_prod_id,
                 selling_option_id=None,
+                barcode=norm_code,
             )
         raise BarcodeAssignmentService._build_duplicate_conflict(
             product_id=None,
             selling_option_id=None,
+            barcode=norm_code,
         )
 
     @staticmethod
@@ -124,6 +132,7 @@ class BarcodeAssignmentService:
         code: str | None,
         origin: str = "manual",
         catalog_entry_id: uuid.UUID | None = None,
+        deactivation_reason: str | None = None,
     ) -> None:
         norm_code = BarcodeAssignmentService.normalize(code)
 
@@ -144,10 +153,13 @@ class BarcodeAssignmentService:
                 # Unchanged
                 product.barcode = norm_code
                 return
-            # Deactivate existing assignment
+            # Deactivate existing assignment; the row is kept as history.
             active_assignment.is_active = False
             active_assignment.deactivated_at = utc_now()
             active_assignment.deactivated_by_user_id = tenant.user_id
+            active_assignment.deactivation_reason = deactivation_reason or (
+                "cleared" if norm_code is None else "changed"
+            )
             await db.flush()
 
         if norm_code is None:
@@ -210,6 +222,7 @@ class BarcodeAssignmentService:
         code: str | None,
         origin: str = "manual",
         catalog_entry_id: uuid.UUID | None = None,
+        deactivation_reason: str | None = None,
     ) -> None:
         norm_code = BarcodeAssignmentService.normalize(code)
 
@@ -228,10 +241,13 @@ class BarcodeAssignmentService:
             if active_assignment.code == norm_code:
                 # Unchanged
                 return
-            # Deactivate existing assignment
+            # Deactivate existing assignment; the row is kept as history.
             active_assignment.is_active = False
             active_assignment.deactivated_at = utc_now()
             active_assignment.deactivated_by_user_id = tenant.user_id
+            active_assignment.deactivation_reason = deactivation_reason or (
+                "cleared" if norm_code is None else "changed"
+            )
             await db.flush()
 
         if norm_code is None:
@@ -398,6 +414,13 @@ class BarcodeResolutionService:
                 )
             )
             if product is not None:
+                # Ownership never lapses with availability, so an inactive owner
+                # is reported as such and never falls through to the catalogue.
+                if not product.is_active:
+                    return InactiveProductResolution(
+                        resolution="inactive_product",
+                        product=_to_product_response(product),
+                    )
                 if assignment.selling_option_id is not None:
                     target_opt = next(
                         (
@@ -413,8 +436,13 @@ class BarcodeResolutionService:
                             product=_to_product_response(product),
                             selling_option_id=assignment.selling_option_id,
                         )
-                    # A stale pack assignment is ignored;
-                    # never substitute a different generic barcode
+                    if target_opt is not None:
+                        # Never substitute a different option or the generic code.
+                        return InactiveOptionResolution(
+                            resolution="inactive_option",
+                            product=_to_product_response(product),
+                            selling_option_id=target_opt.id,
+                        )
                 else:
                     return StoreAssignmentResolution(
                         resolution="store_assignment",

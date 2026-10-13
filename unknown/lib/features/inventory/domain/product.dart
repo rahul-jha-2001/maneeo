@@ -190,6 +190,9 @@ final class SellingOption {
 
 const _notProvided = Object();
 
+/// Which products a list request returns. The default is active only.
+enum ProductListStatus { active, inactive, all }
+
 final class Product {
   const Product({
     required this.id,
@@ -208,6 +211,8 @@ final class Product {
     required this.createdAt,
     required this.updatedAt,
     this.version = 1,
+    this.isActive = true,
+    this.deactivatedAt,
   });
 
   final String id;
@@ -226,6 +231,11 @@ final class Product {
   final DateTime createdAt;
   final DateTime updatedAt;
   final int version;
+
+  /// False when the shopkeeper stopped carrying the product. An inactive
+  /// product keeps its stock, options and barcode ownership.
+  final bool isActive;
+  final DateTime? deactivatedAt;
 
   List<SellingOption> get activeSellingOptions =>
       ([...sellingOptions]..sort((a, b) => a.sortOrder.compareTo(b.sortOrder)));
@@ -256,6 +266,8 @@ final class Product {
     List<SellingOption>? retiredSellingOptions,
     DateTime? updatedAt,
     int? version,
+    bool? isActive,
+    Object? deactivatedAt = _notProvided,
   }) {
     return Product(
       id: id,
@@ -279,6 +291,10 @@ final class Product {
       createdAt: createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       version: version ?? this.version,
+      isActive: isActive ?? this.isActive,
+      deactivatedAt: identical(deactivatedAt, _notProvided)
+          ? this.deactivatedAt
+          : deactivatedAt as DateTime?,
     );
   }
 }

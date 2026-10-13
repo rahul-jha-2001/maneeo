@@ -2,14 +2,18 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:unknown/core/errors/app_exception.dart';
 import 'package:unknown/core/models/quantity.dart';
 import 'package:unknown/core/providers/repository_providers.dart';
 import 'package:unknown/features/billing/application/billing_workspace_controller.dart';
+import 'package:unknown/features/billing/application/checkout_state.dart'
+    show BillStockShortage;
 import 'package:unknown/features/billing/application/billing_workspace_state.dart';
 import 'package:unknown/features/billing/data/billing_repository.dart';
 import 'package:unknown/features/billing/domain/bill.dart';
 import 'package:unknown/features/billing/domain/checkout.dart';
 import 'package:unknown/features/inventory/data/product_repository.dart';
+import 'package:unknown/features/inventory/domain/barcode_resolution.dart';
 import 'package:unknown/features/inventory/domain/product.dart';
 
 void main() {
@@ -226,7 +230,7 @@ void main() {
     addCompleter.complete(updatedB1);
 
     final resolution = await resolutionFuture;
-    expect(resolution, isA<ScanResolutionSuccess>());
+    expect(resolution, isA<ScanResolutionDiscarded>());
     // Bill-1 was updated in drafts list, but activeBill remains bill-2!
     final bill1InState = controller.state.drafts.firstWhere(
       (b) => b.id == 'bill-1',
@@ -350,6 +354,10 @@ void main() {
 
     final res = await controller.acceptDetection('8909999999999');
     expect(res, isA<ScanResolutionRejected>());
+    expect(
+      (res as ScanResolutionRejected).reason,
+      'That pack barcode is no longer valid. Review the product before selling.',
+    );
     expect(fakeBillingRepo.addCalls, isEmpty);
   });
 
@@ -386,10 +394,7 @@ void main() {
 
     final res = await controller.acceptDetection('8901111111111');
     expect(res, isA<ScanResolutionNeedsQuantity>());
-    expect(
-      (res as ScanResolutionNeedsQuantity).preselectedOption?.id,
-      'opt-kg',
-    );
+    expect((res as ScanResolutionNeedsQuantity).preselected.id, 'opt-kg');
     expect(fakeBillingRepo.addCalls, isEmpty);
   });
 
@@ -427,7 +432,469 @@ void main() {
 
     final res = await controller.acceptDetection('8902222222222');
     expect(res, isA<ScanResolutionRejected>());
+    expect(
+      (res as ScanResolutionRejected).reason,
+      'This product has no active selling option',
+    );
     expect(fakeBillingRepo.addCalls, isEmpty);
+  });
+
+  test(
+    'fixed pack scan makes exactly one add with its pack quantity',
+    () async {
+      final b1 = _createBill(id: 'bill-1', number: 1);
+      fakeBillingRepo.drafts = [b1];
+      await controller.loadInitial();
+
+      final product = Product(
+        id: 'p-tea',
+        name: 'Assam Tea',
+        costPricePaise: 3000,
+        defaultSellingPricePaise: 4500,
+        stockBaseQuantity: 20000,
+        baseUnit: BaseUnit.gram,
+        sellingOptions: const [
+          SellingOption(
+            id: 'opt-tea-500g',
+            productId: 'p-tea',
+            label: '500g pouch',
+            barcode: '8905555555555',
+            baseUnitsPerInputUnit: 500,
+            pricePaise: 4500,
+            pricedBaseQuantity: 500,
+            sortOrder: 0,
+            kind: SellingOptionKind.fixed,
+            isActive: true,
+          ),
+        ],
+        createdAt: DateTime.utc(2026, 1, 1),
+        updatedAt: DateTime.utc(2026, 1, 1),
+      );
+      fakeProductRepo.products['8905555555555'] = product;
+
+      final res = await controller.acceptDetection('8905555555555');
+      expect(res, isA<ScanResolutionSuccess>());
+      final success = res as ScanResolutionSuccess;
+      expect(success.product.id, 'p-tea');
+      expect(success.option.id, 'opt-tea-500g');
+      expect(success.baseQuantity, 500);
+
+      expect(fakeBillingRepo.addCalls, hasLength(1));
+      expect(fakeBillingRepo.addCalls.single.baseQuantity, 500);
+      expect(fakeBillingRepo.addCalls.single.sellingOption.id, 'opt-tea-500g');
+    },
+  );
+
+  test('generic one-item fixed scan directly adds one item', () async {
+    final b1 = _createBill(id: 'bill-1', number: 1);
+    fakeBillingRepo.drafts = [b1];
+    await controller.loadInitial();
+
+    final product = _createPieceProduct(
+      id: 'p-soap',
+      barcode: '8901234567890',
+      name: 'Soap',
+    );
+    fakeProductRepo.products['8901234567890'] = product;
+
+    final res = await controller.acceptDetection('8901234567890');
+    expect(res, isA<ScanResolutionSuccess>());
+    final success = res as ScanResolutionSuccess;
+    expect(success.baseQuantity, 1);
+    expect(fakeBillingRepo.addCalls, hasLength(1));
+    expect(fakeBillingRepo.addCalls.single.baseQuantity, 1);
+  });
+
+  test('catalog suggestion returns ScanResolutionSuggestion and zero addLine calls', () async {
+    final b1 = _createBill(id: 'bill-1', number: 1);
+    fakeBillingRepo.drafts = [b1];
+    await controller.loadInitial();
+
+    fakeProductRepo.barcodeResolutions['8907777777777'] =
+        const CatalogSuggestionResolution(
+          CatalogSuggestion(
+            catalogEntryId: 'cat-1',
+            code: '8907777777777',
+            suggestedName: 'Parle-G Biscuit',
+            source: 'gs1',
+            confidence: CatalogConfidence.high,
+          ),
+        );
+
+    final res = await controller.acceptDetection('8907777777777');
+    expect(res, isA<ScanResolutionSuggestion>());
+    expect(fakeBillingRepo.addCalls, isEmpty);
+  });
+
+  test(
+    'unknown barcode returns ScanResolutionNotFound and zero addLine calls',
+    () async {
+      final b1 = _createBill(id: 'bill-1', number: 1);
+      fakeBillingRepo.drafts = [b1];
+      await controller.loadInitial();
+
+      final res = await controller.acceptDetection('8900000000000');
+      expect(res, isA<ScanResolutionNotFound>());
+      expect(fakeBillingRepo.addCalls, isEmpty);
+    },
+  );
+
+  test('scanned option ID pointing to measured option returns InvalidScannedOption rejection', () async {
+    final b1 = _createBill(id: 'bill-1', number: 1);
+    fakeBillingRepo.drafts = [b1];
+    await controller.loadInitial();
+
+    final product = Product(
+      id: 'p-loose',
+      barcode: '8901111111111',
+      name: 'Loose Rice',
+      costPricePaise: 50,
+      defaultSellingPricePaise: 100,
+      baseUnit: BaseUnit.gram,
+      stockBaseQuantity: 10000,
+      createdAt: DateTime.utc(2026, 1, 1),
+      updatedAt: DateTime.utc(2026, 1, 1),
+      sellingOptions: const [
+        SellingOption(
+          id: 'opt-kg',
+          productId: 'p-loose',
+          label: 'kg',
+          baseUnitsPerInputUnit: 1000,
+          pricePaise: 5000,
+          pricedBaseQuantity: 1000,
+          sortOrder: 0,
+          kind: SellingOptionKind.measured,
+          isActive: true,
+        ),
+      ],
+    );
+    fakeProductRepo.barcodeResolutions['8901111111111'] =
+        StoreAssignmentResolution(product, sellingOptionId: 'opt-kg');
+
+    final res = await controller.acceptDetection('8901111111111');
+    expect(res, isA<ScanResolutionRejected>());
+    expect(
+      (res as ScanResolutionRejected).reason,
+      'That pack barcode is no longer valid. Review the product before selling.',
+    );
+    expect(fakeBillingRepo.addCalls, isEmpty);
+  });
+
+  test('network-uncertain retry reuses the same idempotency key', () async {
+    final b1 = _createBill(id: 'bill-1', number: 1);
+    fakeBillingRepo.drafts = [b1];
+    await controller.loadInitial();
+
+    final soap = _createPieceProduct(
+      id: 'p-1',
+      barcode: '8901234567890',
+      name: 'Soap',
+    );
+    fakeProductRepo.products['8901234567890'] = soap;
+
+    var attempt = 0;
+    final usedKeys = <String>[];
+    fakeBillingRepo.customAdd = (input, v, key) async {
+      attempt++;
+      usedKeys.add(key);
+      if (attempt == 1) {
+        throw const NetworkUnavailableException('Connection failed');
+      }
+      return b1.copyWith(version: v + 1);
+    };
+
+    final res1 = await controller.acceptDetection('8901234567890');
+    expect(res1, isA<ScanResolutionRejected>());
+
+    final res2 = await controller.acceptDetection('8901234567890');
+    expect(res2, isA<ScanResolutionSuccess>());
+
+    expect(usedKeys, hasLength(2));
+    expect(usedKeys[0], usedKeys[1]);
+  });
+
+  group('inactive products and packs', () {
+    const inactiveProductCopy =
+        'This product is not currently active. Restore it from Inventory before selling.';
+    const inactivePackCopy =
+        'This pack is not currently sold. Turn it on in Inventory before selling.';
+    late Bill bill;
+
+    setUp(() async {
+      bill = _createBill(id: 'bill-1', number: 1);
+      fakeBillingRepo.drafts = [bill];
+      await controller.loadInitial();
+    });
+
+    ScanSession sessionFor(String barcode) => ScanSession(
+      id: 'session-1',
+      billId: 'bill-1',
+      billVersion: bill.version,
+      barcode: barcode,
+      detectedAt: DateTime.utc(2026, 10, 13),
+      generation: controller.state.generation,
+      storeId: controller.state.storeId,
+    );
+
+    test(
+      'an inactive product adds nothing and says where to restore it',
+      () async {
+        final soap = _createPieceProduct(
+          id: 'p-1',
+          barcode: '8901234567890',
+          name: 'Soap',
+        ).copyWith(isActive: false);
+        fakeProductRepo.barcodeResolutions['8901234567890'] =
+            InactiveProductResolution(soap);
+
+        final res = await controller.acceptDetection('8901234567890');
+
+        expect(res, isA<ScanResolutionRejected>());
+        expect((res as ScanResolutionRejected).reason, inactiveProductCopy);
+        expect(fakeBillingRepo.addCalls, isEmpty);
+        expect(controller.state.scannerStatus, ScannerStatus.ready);
+        expect(controller.state.currentSession, isNull);
+      },
+    );
+
+    test('an inactive pack adds nothing and never falls back', () async {
+      final soap = _createPieceProduct(
+        id: 'p-1',
+        barcode: '8901234567890',
+        name: 'Soap',
+      );
+      fakeProductRepo.barcodeResolutions['8909999999999'] =
+          InactiveOptionResolution(soap, sellingOptionId: 'opt-box');
+
+      final res = await controller.acceptDetection('8909999999999');
+
+      expect(res, isA<ScanResolutionRejected>());
+      expect((res as ScanResolutionRejected).reason, inactivePackCopy);
+      expect(fakeBillingRepo.addCalls, isEmpty);
+      expect(controller.state.scannerStatus, ScannerStatus.ready);
+    });
+
+    test(
+      'a product deactivated between scan and add is refused cleanly',
+      () async {
+        final soap = _createPieceProduct(
+          id: 'p-1',
+          barcode: '8901234567890',
+          name: 'Soap',
+        );
+        fakeProductRepo.products['8901234567890'] = soap;
+        fakeBillingRepo.customAdd = (input, v, key) async {
+          throw const ProductInactiveException();
+        };
+
+        final res = await controller.acceptDetection('8901234567890');
+
+        expect(res, isA<ScanResolutionRejected>());
+        expect((res as ScanResolutionRejected).reason, inactiveProductCopy);
+        expect(controller.state.errorMessage, inactiveProductCopy);
+        expect(controller.state.scannerStatus, ScannerStatus.ready);
+      },
+    );
+
+    test('the quantity-sheet path reports it instead of throwing', () async {
+      final soap = _createPieceProduct(
+        id: 'p-1',
+        barcode: '8901234567890',
+        name: 'Soap',
+      );
+      fakeBillingRepo.customAdd = (input, v, key) async {
+        throw const ProductInactiveException();
+      };
+
+      await controller.addResolvedProduct(
+        session: sessionFor('8901234567890'),
+        product: soap,
+        sellingOption: soap.sellingOptions.single,
+        baseQuantity: 1,
+      );
+
+      expect(controller.state.errorMessage, inactiveProductCopy);
+      expect(controller.state.mutationInFlight, isFalse);
+      expect(controller.state.scannerStatus, ScannerStatus.ready);
+    });
+
+    test('a pack switched off meanwhile is refused cleanly on add', () async {
+      final soap = _createPieceProduct(
+        id: 'p-1',
+        barcode: '8901234567890',
+        name: 'Soap',
+      );
+      fakeBillingRepo.customAdd = (input, v, key) async {
+        throw const SellingOptionInactiveException();
+      };
+
+      await controller.addResolvedProduct(
+        session: sessionFor('8901234567890'),
+        product: soap,
+        sellingOption: soap.sellingOptions.single,
+        baseQuantity: 1,
+      );
+
+      expect(controller.state.errorMessage, inactivePackCopy);
+      expect(controller.state.mutationInFlight, isFalse);
+    });
+
+    test(
+      'changing the way to sell on an inactive product keeps the line',
+      () async {
+        fakeBillingRepo.customUpdate = (lineId, qty, optionId, key) async {
+          throw const ProductInactiveException();
+        };
+
+        await controller.updateActiveBillLineQuantity(
+          'l-1',
+          25000,
+          sellingOptionId: 'opt-sack',
+        );
+
+        expect(controller.state.activeBill?.id, 'bill-1');
+        expect(controller.state.mutationInFlight, isFalse);
+        expect(
+          controller.state.errorMessage,
+          'This product is not currently active. Its quantity can still be '
+          'changed, but not the way it is sold.',
+        );
+      },
+    );
+  });
+
+  group('stock shortage marker', () {
+    const shortage = StockShortage(
+      productId: 'p-1',
+      availableBaseQuantity: 25000,
+      requiredBaseQuantity: 30000,
+    );
+
+    test('applies to the active bill only', () async {
+      final b1 = _createBill(id: 'bill-1', number: 1);
+      final b2 = _createBill(id: 'bill-2', number: 2);
+      fakeBillingRepo.drafts = [b1, b2];
+      await controller.loadInitial();
+      final activeId = controller.state.activeBill!.id;
+      final otherId = activeId == 'bill-1' ? 'bill-2' : 'bill-1';
+
+      controller.applyStockShortage(
+        BillStockShortage(billId: otherId, shortage: shortage),
+      );
+      expect(controller.state.stockShortage, isNull);
+
+      controller.applyStockShortage(
+        BillStockShortage(billId: activeId, shortage: shortage),
+      );
+      expect(controller.state.stockShortage?.billId, activeId);
+      expect(controller.state.drafts, hasLength(2));
+    });
+
+    test('clears on refresh and when the active bill changes', () async {
+      final b1 = _createBill(id: 'bill-1', number: 1);
+      final b2 = _createBill(id: 'bill-2', number: 2);
+      fakeBillingRepo.drafts = [b1, b2];
+      await controller.loadInitial();
+      final activeId = controller.state.activeBill!.id;
+
+      controller.applyStockShortage(
+        BillStockShortage(billId: activeId, shortage: shortage),
+      );
+      await controller.refresh();
+      expect(controller.state.stockShortage, isNull);
+
+      controller.applyStockShortage(
+        BillStockShortage(billId: activeId, shortage: shortage),
+      );
+      final other = activeId == 'bill-1' ? 'bill-2' : 'bill-1';
+      await controller.activateBill(other);
+      expect(controller.state.stockShortage, isNull);
+    });
+
+    test('clears when a line mutation succeeds', () async {
+      final b1 = _createBill(id: 'bill-1', number: 1);
+      fakeBillingRepo.drafts = [b1];
+      await controller.loadInitial();
+      controller.applyStockShortage(
+        const BillStockShortage(billId: 'bill-1', shortage: shortage),
+      );
+
+      await controller.updateActiveBillLineQuantity('l-1', 1000);
+
+      expect(controller.state.stockShortage, isNull);
+    });
+  });
+
+  group('line updates', () {
+    late Bill bill;
+
+    setUp(() async {
+      bill = _createBill(id: 'bill-1', number: 1);
+      fakeBillingRepo.drafts = [bill];
+      await controller.loadInitial();
+    });
+
+    test('uncertain retry of the same option change reuses its key', () async {
+      var attempt = 0;
+      final used = <(String?, String)>[];
+      fakeBillingRepo.customUpdate = (lineId, qty, optionId, key) async {
+        attempt++;
+        used.add((optionId, key));
+        if (attempt == 1) {
+          throw const NetworkUnavailableException('Connection failed');
+        }
+        return bill.copyWith(version: 2);
+      };
+
+      await controller.updateActiveBillLineQuantity(
+        'l-1',
+        25000,
+        sellingOptionId: 'opt-sack',
+      );
+      await controller.updateActiveBillLineQuantity(
+        'l-1',
+        25000,
+        sellingOptionId: 'opt-sack',
+      );
+
+      expect(used, hasLength(2));
+      expect(used[0].$1, 'opt-sack');
+      expect(used[0].$2, used[1].$2);
+    });
+
+    test('a changed payload gets a new key', () async {
+      final keys = <String>[];
+      fakeBillingRepo.customUpdate = (lineId, qty, optionId, key) async {
+        keys.add(key);
+        throw const NetworkUnavailableException('Connection failed');
+      };
+
+      await controller.updateActiveBillLineQuantity('l-1', 25000);
+      await controller.updateActiveBillLineQuantity(
+        'l-1',
+        25000,
+        sellingOptionId: 'opt-sack',
+      );
+
+      expect(keys, hasLength(2));
+      expect(keys[0], isNot(keys[1]));
+    });
+
+    test('inactive target reloads the bill and keeps the draft', () async {
+      fakeBillingRepo.customUpdate = (lineId, qty, optionId, key) async {
+        throw const SellingOptionInactiveException();
+      };
+
+      await controller.updateActiveBillLineQuantity(
+        'l-1',
+        25000,
+        sellingOptionId: 'opt-retired',
+      );
+
+      expect(controller.state.activeBill?.id, 'bill-1');
+      expect(controller.state.mutationInFlight, isFalse);
+      expect(controller.state.errorMessage, contains('no longer available'));
+    });
   });
 }
 
@@ -500,7 +967,33 @@ BillLine _createLine({required String billId}) {
 
 class _FakeProductRepository implements ProductRepository {
   final Map<String, Product> products = {};
+  final Map<String, BarcodeResolution> barcodeResolutions = {};
+  Future<BarcodeResolution> Function(String code)? customResolve;
   Future<Product?> Function(String barcode)? customLookup;
+
+  @override
+  Future<BarcodeResolution> resolveBarcode(String code) async {
+    if (customResolve != null) return customResolve!(code);
+    if (customLookup != null) {
+      final product = await customLookup!(code);
+      if (product == null) return const UnknownBarcodeResolution();
+      final option = product.allSellingOptions
+          .where((o) => o.barcode == code)
+          .firstOrNull;
+      return StoreAssignmentResolution(product, sellingOptionId: option?.id);
+    }
+    if (barcodeResolutions.containsKey(code)) {
+      return barcodeResolutions[code]!;
+    }
+    final product = products[code];
+    if (product != null) {
+      final option = product.allSellingOptions
+          .where((o) => o.barcode == code)
+          .firstOrNull;
+      return StoreAssignmentResolution(product, sellingOptionId: option?.id);
+    }
+    return const UnknownBarcodeResolution();
+  }
 
   @override
   Future<Product?> findByBarcode(String barcode) {
@@ -524,6 +1017,13 @@ class _FakeBillingRepository implements BillingRepository {
   customAdd;
   Future<BillPage> Function(int limit, String? cursor)? customList;
   Future<Bill> Function(String idempotencyKey)? customCreate;
+  Future<Bill> Function(
+    String lineId,
+    int baseQuantity,
+    String? sellingOptionId,
+    String idempotencyKey,
+  )?
+  customUpdate;
 
   @override
   Future<BillPage> listDrafts({int limit = 50, String? cursor}) async {
@@ -616,8 +1116,17 @@ class _FakeBillingRepository implements BillingRepository {
     required int billVersion,
     required String lineId,
     required int baseQuantity,
+    String? sellingOptionId,
     required String idempotencyKey,
   }) async {
+    if (customUpdate != null) {
+      return customUpdate!(
+        lineId,
+        baseQuantity,
+        sellingOptionId,
+        idempotencyKey,
+      );
+    }
     return drafts.firstWhere((b) => b.id == billId);
   }
 }

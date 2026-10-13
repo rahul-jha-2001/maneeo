@@ -90,7 +90,10 @@ class BillingHeader extends StatelessWidget {
                     ],
                   ),
                   const SizedBox(height: 2),
-                  Row(
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 2,
+                    crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
                       Text(
                         selectedStore.storeName,
@@ -98,14 +101,12 @@ class BillingHeader extends StatelessWidget {
                           color: colorScheme.onSurfaceVariant,
                         ),
                       ),
-                      const SizedBox(width: 6),
                       Text(
                         '•',
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: colorScheme.onSurfaceVariant,
                         ),
                       ),
-                      const SizedBox(width: 6),
                       Text(
                         selectedStore.roleBadgeLabel,
                         style: theme.textTheme.bodySmall?.copyWith(
@@ -113,7 +114,6 @@ class BillingHeader extends StatelessWidget {
                           fontWeight: FontWeight.w600,
                         ),
                       ),
-                      const SizedBox(width: 6),
                       Container(
                         width: 6,
                         height: 6,

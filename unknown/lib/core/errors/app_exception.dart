@@ -32,12 +32,57 @@ final class NotFoundException extends AppException {
   });
 }
 
+/// Stock shortage for one product, aggregated across every bill line that
+/// sells it. Quantities are integer base units.
+final class StockShortage {
+  const StockShortage({
+    required this.productId,
+    required this.availableBaseQuantity,
+    required this.requiredBaseQuantity,
+  });
+
+  final String productId;
+  final int availableBaseQuantity;
+  final int requiredBaseQuantity;
+
+  /// Parses backend `insufficient_stock.details`; returns null when any field
+  /// is missing or malformed so callers never invent zero quantities.
+  static StockShortage? tryParse(Map<String, dynamic>? details) {
+    if (details == null) return null;
+    final productId = details['product_id'];
+    final available = details['available'];
+    final required = details['required'];
+    if (productId is! String || productId.isEmpty) return null;
+    if (available is! int || available < 0) return null;
+    if (required is! int || required <= 0) return null;
+    return StockShortage(
+      productId: productId,
+      availableBaseQuantity: available,
+      requiredBaseQuantity: required,
+    );
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is StockShortage &&
+      other.productId == productId &&
+      other.availableBaseQuantity == availableBaseQuantity &&
+      other.requiredBaseQuantity == requiredBaseQuantity;
+
+  @override
+  int get hashCode =>
+      Object.hash(productId, availableBaseQuantity, requiredBaseQuantity);
+}
+
 final class InsufficientStockException extends AppException {
   const InsufficientStockException(
     super.message, {
+    required this.shortage,
     super.code = 'insufficient_stock',
     super.details,
   });
+
+  final StockShortage shortage;
 }
 
 final class AuthRequiredException extends AppException {
@@ -217,33 +262,18 @@ final class CustomerNotFoundException extends AppException {
   ]) : super(code: 'customer_not_found', details: details);
 }
 
-enum ProductHistoryReason {
-  billHistory,
-  stockHistory;
-
-  static ProductHistoryReason fromWire(String value) => switch (value) {
-    'bill_history' => ProductHistoryReason.billHistory,
-    'stock_history' => ProductHistoryReason.stockHistory,
-    _ => throw FormatException('Unknown product history reason: $value'),
-  };
-}
-
-final class ProductInUseException extends AppException {
-  const ProductInUseException(
-    super.message, {
-    required this.reason,
-    super.code = 'product_in_use',
-    super.details,
-  });
-
-  final ProductHistoryReason reason;
-}
-
 final class InvalidFixedQuantityException extends AppException {
   const InvalidFixedQuantityException([
     super.message = 'This option is sold in whole packs.',
     Map<String, dynamic>? details,
   ]) : super(code: 'invalid_fixed_quantity', details: details);
+}
+
+final class ProductInactiveException extends AppException {
+  const ProductInactiveException([
+    super.message = 'This product is inactive.',
+    Map<String, dynamic>? details,
+  ]) : super(code: 'product_inactive', details: details);
 }
 
 final class SellingOptionInactiveException extends AppException {

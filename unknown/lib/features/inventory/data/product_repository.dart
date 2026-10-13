@@ -13,6 +13,7 @@ abstract interface class ProductRepository {
     String query = '',
     int limit = 50,
     int offset = 0,
+    ProductListStatus status = ProductListStatus.active,
   });
 
   Future<Product?> findByBarcode(String barcode);
@@ -38,7 +39,27 @@ abstract interface class ProductRepository {
 
   Future<BarcodeResolution> resolveBarcode(String code);
 
-  Future<void> deleteProduct(Product product, {required String idempotencyKey});
+  /// Reversible "stop carrying". Stock, history, options and barcode ownership
+  /// are kept.
+  Future<Product> deactivateProduct(
+    Product product, {
+    required String idempotencyKey,
+  });
+
+  Future<Product> restoreProduct(
+    Product product, {
+    required String idempotencyKey,
+  });
+
+  /// Replaces (or, with a null [code], clears) a saved barcode. This is the
+  /// only way to change one: an ordinary product save never replaces or
+  /// clears a saved barcode. The previous assignment is kept as history.
+  Future<Product> changeBarcode(
+    Product product, {
+    String? sellingOptionId,
+    required String? code,
+    required String idempotencyKey,
+  });
 }
 
 final class DriftProductRepository implements ProductRepository {
@@ -55,6 +76,7 @@ final class DriftProductRepository implements ProductRepository {
     String query = '',
     int limit = 50,
     int offset = 0,
+    ProductListStatus status = ProductListStatus.active,
   }) async {
     final normalized = query.trim().toLowerCase();
     final statement = _database.select(_database.products)
@@ -62,6 +84,14 @@ final class DriftProductRepository implements ProductRepository {
       ..limit(limit, offset: offset);
     if (normalized.isNotEmpty) {
       statement.where((table) => table.name.lower().contains(normalized));
+    }
+    switch (status) {
+      case ProductListStatus.active:
+        statement.where((table) => table.isActive.equals(true));
+      case ProductListStatus.inactive:
+        statement.where((table) => table.isActive.equals(false));
+      case ProductListStatus.all:
+        break;
     }
     final rows = await statement.get();
     return Future.wait(rows.map(_loadProduct));
@@ -71,6 +101,7 @@ final class DriftProductRepository implements ProductRepository {
   Stream<List<Product>> watchProducts({String query = ''}) {
     final normalized = query.trim().toLowerCase();
     final statement = _database.select(_database.products)
+      ..where((table) => table.isActive.equals(true))
       ..orderBy([(table) => OrderingTerm.asc(table.name)]);
     if (normalized.isNotEmpty) {
       statement.where((table) => table.name.lower().contains(normalized));
@@ -97,17 +128,30 @@ final class DriftProductRepository implements ProductRepository {
     final normalized = _normalizeOptional(barcode);
     if (normalized == null) return const UnknownBarcodeResolution();
 
-    final product = await findByBarcode(normalized);
+    Product? product = await findByBarcode(normalized);
+    if (product == null) {
+      // A pack code belongs to a selling option, active or not.
+      final optionRow = await (_database.select(
+        _database.sellingOptions,
+      )..where((table) => table.barcode.equals(normalized))).getSingleOrNull();
+      if (optionRow != null) product = await getById(optionRow.productId);
+    }
     if (product == null) return const UnknownBarcodeResolution();
 
-    String? sellingOptionId;
+    // Ownership never lapses with availability: report it instead of unknown.
+    if (!product.isActive) return InactiveProductResolution(product);
+
+    SellingOption? matched;
     for (final option in product.allSellingOptions) {
       if (option.barcode == normalized) {
-        sellingOptionId = option.id;
+        matched = option;
         break;
       }
     }
-    return StoreAssignmentResolution(product, sellingOptionId: sellingOptionId);
+    if (matched != null && !matched.isActive) {
+      return InactiveOptionResolution(product, sellingOptionId: matched.id);
+    }
+    return StoreAssignmentResolution(product, sellingOptionId: matched?.id);
   }
 
   @override
@@ -238,10 +282,18 @@ final class DriftProductRepository implements ProductRepository {
       if (row == null) {
         throw const NotFoundException('Product not found');
       }
+      if (!row.isActive && adjustment.type == StockTransactionType.addition) {
+        throw const ProductInactiveException();
+      }
       final updatedStock = row.stockBaseQuantity + adjustment.deltaBaseQuantity;
       if (updatedStock < 0) {
-        throw const InsufficientStockException(
+        throw InsufficientStockException(
           'Stock cannot be reduced below zero',
+          shortage: StockShortage(
+            productId: row.id,
+            availableBaseQuantity: row.stockBaseQuantity,
+            requiredBaseQuantity: -adjustment.deltaBaseQuantity,
+          ),
         );
       }
       final timestamp = _now();
@@ -312,20 +364,86 @@ final class DriftProductRepository implements ProductRepository {
   }
 
   @override
-  Future<void> deleteProduct(
+  Future<Product> deactivateProduct(
     Product product, {
     required String idempotencyKey,
+  }) => _setActive(product.id, false);
+
+  @override
+  Future<Product> restoreProduct(
+    Product product, {
+    required String idempotencyKey,
+  }) => _setActive(product.id, true);
+
+  @override
+  Future<Product> changeBarcode(
+    Product product, {
+    String? sellingOptionId,
+    required String? code,
+    required String idempotencyKey,
   }) async {
-    final id = product.id;
-    await (_database.delete(
-      _database.sellingOptions,
-    )..where((table) => table.productId.equals(id))).go();
-    await (_database.delete(
-      _database.stockTransactions,
-    )..where((table) => table.productId.equals(id))).go();
-    await (_database.delete(
-      _database.products,
-    )..where((table) => table.id.equals(id))).go();
+    final normalized = _normalizeOptional(code);
+    final existing = await getById(product.id);
+    if (existing == null) {
+      throw const NotFoundException('Product not found');
+    }
+    if (normalized != null) {
+      final productOwner = await (_database.select(
+        _database.products,
+      )..where((table) => table.barcode.equals(normalized))).getSingleOrNull();
+      final optionOwner = await (_database.select(
+        _database.sellingOptions,
+      )..where((table) => table.barcode.equals(normalized))).getSingleOrNull();
+      final takenByProduct =
+          productOwner != null &&
+          (sellingOptionId != null || productOwner.id != product.id);
+      final takenByOption =
+          optionOwner != null && optionOwner.id != sellingOptionId;
+      if (takenByProduct || takenByOption) {
+        throw const ValidationException('Barcode is already in use');
+      }
+    }
+    if (sellingOptionId == null) {
+      await (_database.update(
+        _database.products,
+      )..where((table) => table.id.equals(product.id))).write(
+        ProductsCompanion(barcode: Value(normalized), updatedAt: Value(_now())),
+      );
+    } else {
+      final option = existing.sellingOptions
+          .followedBy(existing.retiredSellingOptions)
+          .where((o) => o.id == sellingOptionId)
+          .firstOrNull;
+      if (option == null || option.kind != SellingOptionKind.fixed) {
+        throw const ValidationException(
+          'Only a fixed pack can have its own barcode',
+        );
+      }
+      await (_database.update(_database.sellingOptions)
+            ..where((table) => table.id.equals(sellingOptionId)))
+          .write(SellingOptionsCompanion(barcode: Value(normalized)));
+    }
+    return (await getById(product.id))!;
+  }
+
+  Future<Product> _setActive(String productId, bool active) async {
+    final existing = await getById(productId);
+    if (existing == null) {
+      throw const NotFoundException('Product not found');
+    }
+    if (existing.isActive != active) {
+      final now = _now();
+      await (_database.update(
+        _database.products,
+      )..where((table) => table.id.equals(productId))).write(
+        ProductsCompanion(
+          isActive: Value(active),
+          deactivatedAt: Value(active ? null : now),
+          updatedAt: Value(now),
+        ),
+      );
+    }
+    return (await getById(productId))!;
   }
 
   Future<Product> _loadProduct(ProductRow row) async {
@@ -373,6 +491,8 @@ final class DriftProductRepository implements ProductRepository {
       baseUnit: baseUnit,
       stockBaseQuantity: row.stockBaseQuantity,
       lowStockThresholdBaseQuantity: row.lowStockThresholdBaseQuantity,
+      isActive: row.isActive,
+      deactivatedAt: row.deactivatedAt,
       sellingOptions: activeOptions,
       retiredSellingOptions: retiredOptions,
       createdAt: row.createdAt.toUtc(),
@@ -434,10 +554,9 @@ final class DriftProductRepository implements ProductRepository {
       final option = incomingOptions[index];
       final existing = existingById[option.id];
       if (existing != null) {
-        // Never convert a retired row to active during ordinary local product edit
-        final bool finalActive = (!existing.isActive && option.isActive)
-            ? false
-            : option.isActive;
+        // The caller states the lifecycle explicitly; an inactive option
+        // can be turned back on and keeps its id and barcode.
+        final bool finalActive = option.isActive;
 
         await (_database.update(
           _database.sellingOptions,

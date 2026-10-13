@@ -94,10 +94,10 @@ SaleDecision decideSale(Product product, {String? scannedOptionId}) {
     return const NoActiveOption();
   }
 
-  if (active.length == 1 &&
-      active.first.kind == SellingOptionKind.fixed &&
-      active.first.baseUnitsPerInputUnit == 1) {
-    return DirectAdd(active.first, 1);
+  // One active fixed option: add one selling unit (one item, one sack, one
+  // pack) without asking. Only a measured option needs an amount.
+  if (active.length == 1 && active.first.kind == SellingOptionKind.fixed) {
+    return DirectAdd(active.first, active.first.baseUnitsPerInputUnit);
   }
 
   return NeedsSheet(active.first);

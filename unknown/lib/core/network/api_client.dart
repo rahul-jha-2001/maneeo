@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:developer' as developer;
 import 'dart:io';
 
 import 'package:http/http.dart' as http;
@@ -249,19 +250,7 @@ class ApiClient {
       message = 'Server error (${response.statusCode})';
     }
 
-    if (code == 'product_in_use') {
-      final reasonStr = details?['reason'] as String?;
-      if (reasonStr == null) {
-        throw FormatException(
-          'Missing reason in product_in_use details: $details',
-        );
-      }
-      throw ProductInUseException(
-        message,
-        reason: ProductHistoryReason.fromWire(reasonStr),
-        details: details,
-      );
-    } else if (code == 'duplicate_barcode') {
+    if (code == 'duplicate_barcode') {
       throw DuplicateBarcodeException(message, details);
     } else if (code == 'selling_option_inactive') {
       throw SellingOptionInactiveException(message, details);
@@ -323,11 +312,22 @@ class ApiClient {
           throw const AccessRequestDecidedException();
         } else if (code == 'owner_membership_immutable') {
           throw const OwnerMembershipImmutableException();
+        } else if (code == 'product_inactive') {
+          throw ProductInactiveException(message, details);
         } else if (code == 'insufficient_stock') {
-          throw InsufficientStockException(
-            message,
-            code: code,
-            details: details,
+          final shortage = StockShortage.tryParse(details);
+          if (shortage != null) {
+            throw InsufficientStockException(
+              message,
+              shortage: shortage,
+              code: code,
+              details: details,
+            );
+          }
+          developer.log(
+            'insufficient_stock response had missing or malformed details',
+            name: 'ApiClient',
+            level: 900,
           );
         }
         throw ConflictException(message, code, details);

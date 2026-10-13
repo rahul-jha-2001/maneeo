@@ -69,7 +69,7 @@ ProductFormInput productFormStateToInput(ProductFormState state) {
         SellingOptionInput(
           id: state.defaultOptionId,
           label: label,
-          baseUnitsPerInputUnit: pricedQty,
+          baseUnitsPerInputUnit: 1,
           price: state.sellingPrice,
           pricedBaseQuantity: pricedQty,
           kind: SellingOptionKind.measured,
@@ -99,25 +99,50 @@ ProductFormInput productFormStateToInput(ProductFormState state) {
       }
   }
 
-  // Additional active fixed packs
-  for (final pack in state.activePacks) {
+  // Turns a pack row back into an option. A row built from something other
+  // than a plain fixed pack (a measured "per kg" option) keeps its real kind
+  // and pricing basis; the form only ever offers it a switch.
+  SellingOptionInput packInput(PackEntry pack, {required bool isActive}) {
+    final source = pack.source;
+    if (source != null && source.kind != SellingOptionKind.fixed) {
+      return SellingOptionInput(
+        id: pack.id,
+        label: pack.name,
+        baseUnitsPerInputUnit: source.baseUnitsPerInputUnit,
+        price: pack.price,
+        pricedBaseQuantity: source.pricedBaseQuantity,
+        kind: source.kind,
+        isActive: isActive,
+      );
+    }
     final containedQty =
         quantityEntryToBaseQuantity(
           pack.contains,
           expectedBaseUnit: state.baseUnit,
         ) ??
         1;
-    options.add(
-      SellingOptionInput(
-        id: pack.id,
-        label: pack.name,
-        baseUnitsPerInputUnit: containedQty,
-        price: pack.price,
-        pricedBaseQuantity: containedQty,
-        kind: SellingOptionKind.fixed,
-        barcode: pack.barcode,
-      ),
+    return SellingOptionInput(
+      id: pack.id,
+      label: pack.name,
+      baseUnitsPerInputUnit: containedQty,
+      price: pack.price,
+      pricedBaseQuantity: containedQty,
+      kind: SellingOptionKind.fixed,
+      barcode: pack.barcode,
+      isActive: isActive,
     );
+  }
+
+  // Additional active packs
+  for (final pack in state.activePacks) {
+    options.add(packInput(pack, isActive: true));
+  }
+
+  // Packs switched off stay on the product. They are sent explicitly so the
+  // server keeps them (with their barcodes) instead of seeing an omission.
+  final retired = <SellingOptionInput>[];
+  for (final pack in state.retiredPacks) {
+    retired.add(packInput(pack, isActive: false));
   }
 
   final defaultSellingPrice = switch (state.saleMode) {
@@ -136,6 +161,7 @@ ProductFormInput productFormStateToInput(ProductFormState state) {
     baseUnit: state.baseUnit,
     lowStockThresholdBaseQuantity: lowStockThresholdBaseQuantity,
     sellingOptions: options,
+    retiredSellingOptions: retired,
     selectedImagePath: state.selectedImagePath,
     catalogEntryId: state.catalogEntryId,
   );

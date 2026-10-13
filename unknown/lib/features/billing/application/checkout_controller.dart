@@ -351,11 +351,14 @@ class CheckoutController extends Notifier<CheckoutState> {
       );
     } on InsufficientStockException catch (e) {
       if (!_isCurrentStoreOperation(operation)) return;
-      _mutationKeys.remove(payloadKey);
+      // The key is kept: the payload (bill id + version + amounts) is part of
+      // the payload key, so any edit that changes it receives a new key.
       _lastPayloadKey = null;
       state = state.copyWith(
-        status: CheckoutStatus.closed,
-        errorMessage: () => e.message,
+        status: CheckoutStatus.stockShortage,
+        stockShortage: () => e.shortage,
+        shortageBillId: () => bill.id,
+        errorMessage: () => null,
       );
     } on NetworkUnavailableException catch (e) {
       if (!_isCurrentStoreOperation(operation)) return;
@@ -449,11 +452,14 @@ class CheckoutController extends Notifier<CheckoutState> {
       );
     } on InsufficientStockException catch (e) {
       if (!_isCurrentStoreOperation(operation)) return;
-      _mutationKeys.remove(payloadKey);
+      // The key is kept: the payload (bill id + version + amounts) is part of
+      // the payload key, so any edit that changes it receives a new key.
       _lastPayloadKey = null;
       state = state.copyWith(
-        status: CheckoutStatus.closed,
-        errorMessage: () => e.message,
+        status: CheckoutStatus.stockShortage,
+        stockShortage: () => e.shortage,
+        shortageBillId: () => bill.id,
+        errorMessage: () => null,
       );
     } on NetworkUnavailableException catch (e) {
       if (!_isCurrentStoreOperation(operation)) return;

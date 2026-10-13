@@ -296,6 +296,7 @@ async def test_product_edit_updates_existing_selling_option_referenced_by_bill()
                         "base_units_per_input_unit": 1,
                         "price_paise": 1200,
                         "priced_base_quantity": 1,
+                        "is_active": True,
                     }
                 ]
             },
@@ -391,7 +392,7 @@ async def test_product_create_rejects_blank_names_and_labels_at_api_boundary() -
 
 
 @pytest.mark.asyncio
-async def test_removing_billed_option_moves_it_to_retired_options() -> None:
+async def test_turning_off_a_billed_option_keeps_it_listed_as_inactive() -> None:
     async with AsyncClient(
         transport=ASGITransport(app=app, raise_app_exceptions=False),
         base_url="http://test",
@@ -454,22 +455,19 @@ async def test_removing_billed_option_moves_it_to_retired_options() -> None:
                 "If-Match": f'"{product["version"]}"',
                 "Idempotency-Key": str(uuid.uuid4()),
             },
-            json={"selling_options": [retained_option]},
+            json={"selling_options": [retained_option, {**used_option, "is_active": False}]},
         )
 
         assert removed.status_code == 200, removed.text
         updated_data = removed.json()
-        assert len(updated_data["selling_options"]) == 1
-        assert updated_data["selling_options"][0]["id"] == retained_option["id"]
-        assert len(updated_data["retired_selling_options"]) == 1
-        retired = updated_data["retired_selling_options"][0]
-        assert retired["id"] == used_option["id"]
-        assert retired["is_active"] is False
+        assert len(updated_data["selling_options"]) == 2
+        by_id = {o["id"]: o for o in updated_data["selling_options"]}
+        assert by_id[retained_option["id"]]["is_active"] is True
+        assert by_id[used_option["id"]]["is_active"] is False
 
         product_after = await client.get(f"/api/v1/products/{product['id']}", headers=headers)
         assert product_after.status_code == 200
-        assert len(product_after.json()["selling_options"]) == 1
-        assert len(product_after.json()["retired_selling_options"]) == 1
+        assert len(product_after.json()["selling_options"]) == 2
 
 
 @pytest.mark.asyncio
@@ -512,7 +510,6 @@ async def test_product_edit_can_clear_optional_metadata_with_explicit_nulls() ->
                 "Idempotency-Key": str(uuid.uuid4()),
             },
             json={
-                "barcode": None,
                 "image_key": None,
                 "category": None,
                 "low_stock_threshold": None,
@@ -521,232 +518,57 @@ async def test_product_edit_can_clear_optional_metadata_with_explicit_nulls() ->
 
         assert updated.status_code == 200, updated.text
         body = updated.json()
-        assert body["barcode"] is None
+        # The saved barcode is not an ordinary optional field any more.
+        assert body["barcode"] == "8901000000100"
         assert body["image_key"] is None
         assert body["category"] is None
         assert body["low_stock_threshold"] is None
 
 
 @pytest.mark.asyncio
-async def test_delete_unused_product() -> None:
+async def test_products_cannot_be_physically_deleted() -> None:
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
         _, _, headers = await bootstrap_test_store(
             client=client,
-            uid="owner-delete-unused",
-            phone="+919123456799",
-            store_name="Delete Store",
+            uid="no-delete-owner",
+            phone="+919811227700",
+            store_name="No Delete Store",
         )
-
-        res = await client.post(
+        created = await client.post(
             "/api/v1/products",
             headers={**headers, "Idempotency-Key": str(uuid.uuid4())},
             json={
-                "name": "Temporary Product",
-                "barcode": "999888777666",
-                "cost_price_paise": 1000,
-                "default_selling_price_paise": 1500,
+                "name": "Accidental Item",
                 "base_unit": "piece",
-                "opening_stock_base_quantity": 0,
+                "cost_price_paise": 100,
+                "default_selling_price_paise": 200,
                 "selling_options": [
                     {
                         "label": "1 pc",
                         "base_units_per_input_unit": 1,
-                        "price_paise": 1500,
+                        "price_paise": 200,
                         "priced_base_quantity": 1,
+                        "kind": "fixed",
                     }
                 ],
             },
         )
-        assert res.status_code == 201
-        prod = res.json()
-        prod_id = prod["id"]
+        product = created.json()
 
-        del_res = await client.delete(
-            f"/api/v1/products/{prod_id}",
+        res = await client.delete(
+            f"/api/v1/products/{product['id']}",
             headers={
                 **headers,
-                "If-Match": f'"{prod["version"]}"',
+                "If-Match": f'"{product["version"]}"',
                 "Idempotency-Key": str(uuid.uuid4()),
             },
         )
-        assert del_res.status_code == 204
 
-        get_res = await client.get(
-            f"/api/v1/products/{prod_id}",
-            headers=headers,
-        )
-        assert get_res.status_code == 404
-
-
-@pytest.mark.asyncio
-async def test_delete_refuses_product_with_stock_history() -> None:
-    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-        _, _, headers = await bootstrap_test_store(
-            client=client,
-            uid="owner-delete-stock-hist",
-            phone="+919123456798",
-            store_name="Delete Stock Store",
-        )
-
-        res = await client.post(
-            "/api/v1/products",
-            headers={**headers, "Idempotency-Key": str(uuid.uuid4())},
-            json={
-                "name": "Stocked Product",
-                "base_unit": "piece",
-                "cost_price_paise": 1000,
-                "default_selling_price_paise": 1500,
-                "opening_stock_base_quantity": 5,
-                "selling_options": [
-                    {
-                        "label": "1 pc",
-                        "base_units_per_input_unit": 1,
-                        "price_paise": 1500,
-                        "priced_base_quantity": 1,
-                    }
-                ],
-            },
-        )
-        assert res.status_code == 201
-        prod = res.json()
-        prod_id = prod["id"]
-
-        del_res = await client.delete(
-            f"/api/v1/products/{prod_id}",
-            headers={
-                **headers,
-                "If-Match": f'"{prod["version"]}"',
-                "Idempotency-Key": str(uuid.uuid4()),
-            },
-        )
-        assert del_res.status_code == 422
-        err = del_res.json()["error"]
-        assert err["code"] == "product_in_use"
-        assert err["details"]["reason"] == "stock_history"
-
-        # Verify ledger entry still exists
-        ledger_res = await client.get(
-            f"/api/v1/products/{prod_id}/ledger",
-            headers=headers,
-        )
-        assert ledger_res.status_code == 200
-        assert len(ledger_res.json()) == 1
-
-
-@pytest.mark.asyncio
-async def test_delete_refuses_product_with_bill_history() -> None:
-    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-        _, _, headers = await bootstrap_test_store(
-            client=client,
-            uid="owner-delete-bill-hist",
-            phone="+919123456797",
-            store_name="Delete Bill Store",
-        )
-
-        res = await client.post(
-            "/api/v1/products",
-            headers={**headers, "Idempotency-Key": str(uuid.uuid4())},
-            json={
-                "name": "Billed Product",
-                "base_unit": "piece",
-                "cost_price_paise": 1000,
-                "default_selling_price_paise": 1500,
-                "opening_stock_base_quantity": 0,
-                "selling_options": [
-                    {
-                        "label": "1 pc",
-                        "base_units_per_input_unit": 1,
-                        "price_paise": 1500,
-                        "priced_base_quantity": 1,
-                    }
-                ],
-            },
-        )
-        assert res.status_code == 201
-        prod = res.json()
-        prod_id = prod["id"]
-        opt_id = prod["selling_options"][0]["id"]
-
-        # Create draft bill and add line
-        bill_res = await client.post(
-            "/api/v1/bills",
-            headers={**headers, "Idempotency-Key": str(uuid.uuid4())},
-        )
-        bill_id = bill_res.json()["id"]
-        await client.post(
-            f"/api/v1/bills/{bill_id}/lines",
-            headers={**headers, "If-Match": '"1"', "Idempotency-Key": str(uuid.uuid4())},
-            json={"selling_option_id": opt_id, "base_quantity": 1},
-        )
-
-        del_res = await client.delete(
-            f"/api/v1/products/{prod_id}",
-            headers={
-                **headers,
-                "If-Match": f'"{prod["version"]}"',
-                "Idempotency-Key": str(uuid.uuid4()),
-            },
-        )
-        assert del_res.status_code == 422
-        err = del_res.json()["error"]
-        assert err["code"] == "product_in_use"
-        assert err["details"]["reason"] == "bill_history"
-
-
-@pytest.mark.asyncio
-async def test_delete_requires_if_match_and_rejects_stale_version() -> None:
-    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-        _, _, headers = await bootstrap_test_store(
-            client=client,
-            uid="owner-delete-concurrency",
-            phone="+919123456796",
-            store_name="Delete Concurrency Store",
-        )
-
-        res = await client.post(
-            "/api/v1/products",
-            headers={**headers, "Idempotency-Key": str(uuid.uuid4())},
-            json={
-                "name": "Concurrency Product",
-                "base_unit": "piece",
-                "cost_price_paise": 1000,
-                "default_selling_price_paise": 1500,
-                "opening_stock_base_quantity": 0,
-                "selling_options": [
-                    {
-                        "label": "1 pc",
-                        "base_units_per_input_unit": 1,
-                        "price_paise": 1500,
-                        "priced_base_quantity": 1,
-                    }
-                ],
-            },
-        )
-        prod = res.json()
-        prod_id = prod["id"]
-
-        # Missing If-Match -> 428
-        no_match = await client.delete(
-            f"/api/v1/products/{prod_id}",
-            headers={
-                **headers,
-                "Idempotency-Key": str(uuid.uuid4()),
-            },
-        )
-        assert no_match.status_code == 428
-        assert no_match.json()["error"]["code"] == "precondition_required"
-
-        # Stale If-Match -> 409
-        stale_match = await client.delete(
-            f"/api/v1/products/{prod_id}",
-            headers={
-                **headers,
-                "If-Match": '"99"',
-                "Idempotency-Key": str(uuid.uuid4()),
-            },
-        )
-        assert stale_match.status_code == 409
-        assert stale_match.json()["error"]["code"] == "version_conflict"
+        # There is no delete route: "deleting" a product is deactivating it.
+        assert res.status_code == 405
+        still_there = await client.get(f"/api/v1/products/{product['id']}", headers=headers)
+        assert still_there.status_code == 200
+        assert still_there.json()["version"] == product["version"]
 
 
 @pytest.mark.asyncio
@@ -971,7 +793,7 @@ async def test_old_client_may_omit_cost_basis() -> None:
 
 
 @pytest.mark.asyncio
-async def test_removing_unbilled_option_deletes_it() -> None:
+async def test_omitting_an_unbilled_option_is_rejected() -> None:
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
         _, _, headers = await bootstrap_test_store(
             client=client,
@@ -1016,10 +838,10 @@ async def test_removing_unbilled_option_deletes_it() -> None:
             },
             json={"selling_options": [retained]},
         )
-        assert patch_res.status_code == 200
-        data = patch_res.json()
-        assert len(data["selling_options"]) == 1
-        assert len(data["retired_selling_options"]) == 0
+        assert patch_res.status_code == 422
+        assert patch_res.json()["error"]["code"] == "selling_options_incomplete"
+        after = (await client.get(f"/api/v1/products/{prod['id']}", headers=headers)).json()
+        assert len(after["selling_options"]) == len(prod["selling_options"])
 
 
 @pytest.mark.asyncio
@@ -1067,6 +889,7 @@ async def test_update_preserves_option_id_and_increments_version() -> None:
                         "base_units_per_input_unit": 1000,
                         "price_paise": 9800,
                         "priced_base_quantity": 1000,
+                        "is_active": True,
                     }
                 ]
             },
@@ -1119,7 +942,7 @@ async def test_update_rejects_product_with_no_active_option() -> None:
 
 
 @pytest.mark.asyncio
-async def test_resubmitting_retired_option_does_not_reactivate_it() -> None:
+async def test_inactive_option_is_reactivated_only_by_explicit_true() -> None:
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
         _, _, headers = await bootstrap_test_store(
             client=client,
@@ -1177,12 +1000,13 @@ async def test_resubmitting_retired_option_does_not_reactivate_it() -> None:
                 "If-Match": f'"{prod["version"]}"',
                 "Idempotency-Key": str(uuid.uuid4()),
             },
-            json={"selling_options": [opt1]},
+            json={"selling_options": [opt1, {**opt5, "is_active": False}]},
         )
         assert patch1.status_code == 200
         updated_prod = patch1.json()
-        assert len(updated_prod["retired_selling_options"]) == 1
+        assert [o["is_active"] for o in updated_prod["selling_options"]].count(False) == 1
 
+        # Editing while explicitly inactive keeps it inactive.
         patch2 = await client.patch(
             f"/api/v1/products/{prod['id']}",
             headers={
@@ -1193,22 +1017,32 @@ async def test_resubmitting_retired_option_does_not_reactivate_it() -> None:
             json={
                 "selling_options": [
                     opt1,
-                    {
-                        "id": opt5["id"],
-                        "label": "5 kg reactivated",
-                        "base_units_per_input_unit": 5000,
-                        "price_paise": 21000,
-                        "priced_base_quantity": 5000,
-                    },
+                    {**opt5, "label": "5 kg renamed", "price_paise": 21000, "is_active": False},
                 ]
             },
         )
-        assert patch2.status_code == 409
-        assert patch2.json()["error"]["code"] == "selling_option_inactive"
+        assert patch2.status_code == 200
+        renamed = next(o for o in patch2.json()["selling_options"] if o["id"] == opt5["id"])
+        assert renamed["is_active"] is False
+        assert renamed["label"] == "5 kg renamed"
+
+        # Only an explicit true brings it back, with the same id.
+        patch3 = await client.patch(
+            f"/api/v1/products/{prod['id']}",
+            headers={
+                **headers,
+                "If-Match": f'"{patch2.json()["version"]}"',
+                "Idempotency-Key": str(uuid.uuid4()),
+            },
+            json={"selling_options": [opt1, {**opt5, "is_active": True}]},
+        )
+        assert patch3.status_code == 200
+        back = next(o for o in patch3.json()["selling_options"] if o["id"] == opt5["id"])
+        assert back["is_active"] is True
 
 
 @pytest.mark.asyncio
-async def test_legacy_round_trip_cannot_reactivate_retired_option() -> None:
+async def test_round_tripping_the_listed_options_keeps_inactive_state() -> None:
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
         _, _, headers = await bootstrap_test_store(
             client=client,
@@ -1266,14 +1100,14 @@ async def test_legacy_round_trip_cannot_reactivate_retired_option() -> None:
                 "If-Match": f'"{prod["version"]}"',
                 "Idempotency-Key": str(uuid.uuid4()),
             },
-            json={"selling_options": [opt250]},
+            json={"selling_options": [opt250, {**opt500, "is_active": False}]},
         )
         assert patch1.status_code == 200
 
         get_res = await client.get(f"/api/v1/products/{prod['id']}", headers=headers)
         assert get_res.status_code == 200
         get_data = get_res.json()
-        assert len(get_data["selling_options"]) == 1
+        assert len(get_data["selling_options"]) == 2
 
         patch2 = await client.patch(
             f"/api/v1/products/{prod['id']}",
@@ -1289,10 +1123,9 @@ async def test_legacy_round_trip_cannot_reactivate_retired_option() -> None:
         )
         assert patch2.status_code == 200
         data2 = patch2.json()
-        assert len(data2["selling_options"]) == 1
-        assert len(data2["retired_selling_options"]) == 1
-        assert data2["retired_selling_options"][0]["id"] == opt500["id"]
-        assert data2["retired_selling_options"][0]["is_active"] is False
+        assert len(data2["selling_options"]) == 2
+        again = next(o for o in data2["selling_options"] if o["id"] == opt500["id"])
+        assert again["is_active"] is False
 
 
 @pytest.mark.asyncio

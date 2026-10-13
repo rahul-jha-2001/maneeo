@@ -423,6 +423,148 @@ void main() {
         expect(keys[1], isNot(keys[0]));
       },
     );
+
+    testWidgets(
+      'rejects excessive decimals in purchase cost and prevents submission',
+      (tester) async {
+        var called = false;
+        final repo = FakeProductRepository([riceProduct]);
+        repo.onReceiveStock =
+            ({
+              required String productId,
+              required StockReceipt receipt,
+              required String idempotencyKey,
+            }) async {
+              called = true;
+              return riceProduct;
+            };
+
+        await tester.pumpWidget(
+          createTestWidget(product: riceProduct, repository: repo),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.enterText(find.byKey(receiveStockTotalCostKey), '12.345');
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byKey(receiveStockSubmitKey));
+        await tester.pumpAndSettle();
+
+        expect(called, isFalse);
+        expect(
+          find.text('Cost cannot have more than 2 decimal places'),
+          findsOneWidget,
+        );
+      },
+    );
+
+    testWidgets(
+      'rejects invalid characters in purchase cost and prevents submission',
+      (tester) async {
+        var called = false;
+        final repo = FakeProductRepository([riceProduct]);
+        repo.onReceiveStock =
+            ({
+              required String productId,
+              required StockReceipt receipt,
+              required String idempotencyKey,
+            }) async {
+              called = true;
+              return riceProduct;
+            };
+
+        await tester.pumpWidget(
+          createTestWidget(product: riceProduct, repository: repo),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.enterText(find.byKey(receiveStockTotalCostKey), 'abc');
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byKey(receiveStockSubmitKey));
+        await tester.pumpAndSettle();
+
+        expect(called, isFalse);
+        expect(find.text('Enter a valid non-negative amount'), findsOneWidget);
+      },
+    );
+
+    testWidgets('rejects very large purchase cost and prevents submission', (
+      tester,
+    ) async {
+      var called = false;
+      final repo = FakeProductRepository([riceProduct]);
+      repo.onReceiveStock =
+          ({
+            required String productId,
+            required StockReceipt receipt,
+            required String idempotencyKey,
+          }) async {
+            called = true;
+            return riceProduct;
+          };
+
+      await tester.pumpWidget(
+        createTestWidget(product: riceProduct, repository: repo),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.enterText(
+        find.byKey(receiveStockTotalCostKey),
+        '12345678901',
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(receiveStockSubmitKey));
+      await tester.pumpAndSettle();
+
+      expect(called, isFalse);
+      expect(find.text('Amount is too large'), findsOneWidget);
+    });
+
+    testWidgets(
+      'inactive pack failure reloads product and updates selected pack choice',
+      (tester) async {
+        final repo = FakeProductRepository([riceProduct]);
+        repo.onReceiveStock =
+            ({
+              required String productId,
+              required StockReceipt receipt,
+              required String idempotencyKey,
+            }) async {
+              // Server deactivated opt-sack-25kg; update repo's copy of product
+              final updatedSellingOptions = riceProduct.sellingOptions
+                  .map(
+                    (opt) => opt.id == 'opt-sack-25kg'
+                        ? opt.copyWith(isActive: false)
+                        : opt,
+                  )
+                  .toList();
+              repo.products[0] = riceProduct.copyWith(
+                sellingOptions: updatedSellingOptions,
+              );
+              throw const SellingOptionInactiveException(
+                'This pack is no longer active.',
+              );
+            };
+
+        await tester.pumpWidget(
+          createTestWidget(product: riceProduct, repository: repo),
+        );
+        await tester.pumpAndSettle();
+
+        // Initially 25 kg sack is selected
+        expect(find.text('25 kg sack'), findsOneWidget);
+
+        await tester.tap(find.byKey(receiveStockSubmitKey));
+        await tester.pumpAndSettle();
+
+        // Displays error message
+        expect(find.text('This pack is no longer active.'), findsOneWidget);
+        // Switched to remaining active pack (10 kg bag)
+        expect(find.text('10 kg bag'), findsOneWidget);
+      },
+    );
   });
 
   group('ReceiveStockPage compact device accessibility', () {

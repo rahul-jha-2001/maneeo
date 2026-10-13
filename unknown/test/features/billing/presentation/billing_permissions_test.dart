@@ -20,6 +20,7 @@ import 'package:unknown/features/billing/presentation/billing_page.dart';
 import 'package:unknown/features/billing/presentation/checkout/payment_selection_view.dart';
 import 'package:unknown/features/billing/presentation/workspace/unknown_barcode_sheet.dart';
 import 'package:unknown/features/inventory/data/product_repository.dart';
+import 'package:unknown/features/inventory/domain/barcode_resolution.dart';
 import 'package:unknown/features/inventory/domain/product.dart';
 import 'package:unknown/core/models/quantity.dart';
 import 'package:unknown/features/inventory/presentation/inventory_page.dart';
@@ -82,6 +83,7 @@ class _PermissionsProductRepo implements ProductRepository {
     String query = '',
     int limit = 50,
     int offset = 0,
+    ProductListStatus status = ProductListStatus.active,
   }) async => const [];
 
   @override
@@ -609,6 +611,42 @@ void main() {
         );
         await tester.pumpAndSettle();
 
+        expect(find.byKey(unknownBarcodeCreateKey), findsNothing);
+        expect(find.byKey(unknownBarcodeAssignKey), findsNothing);
+        expect(find.byKey(unknownBarcodeAskOwnerKey), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'UnknownBarcodeSheet with suggestion hides Add/Assign when lacking catalog.write and shows Ask Store Owner',
+      (tester) async {
+        const suggestion = CatalogSuggestion(
+          catalogEntryId: 'cat-1',
+          code: '112233',
+          suggestedName: 'Parle-G Biscuit',
+          source: 'gs1',
+          confidence: CatalogConfidence.high,
+        );
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: UnknownBarcodeSheet(
+                barcode: '112233',
+                hasCatalogWrite: false,
+                suggestion: suggestion,
+                onCreateProduct: () {},
+                onAssignBarcode: () {},
+                onSearchItem: () {},
+                onScanAgain: () {},
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('Not in this shop yet'), findsOneWidget);
+        expect(find.text('Parle-G Biscuit'), findsOneWidget);
         expect(find.byKey(unknownBarcodeCreateKey), findsNothing);
         expect(find.byKey(unknownBarcodeAssignKey), findsNothing);
         expect(find.byKey(unknownBarcodeAskOwnerKey), findsOneWidget);

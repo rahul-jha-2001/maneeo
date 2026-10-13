@@ -1,11 +1,15 @@
 import 'package:flutter/material.dart';
+import 'package:unknown/core/errors/app_exception.dart';
 import 'package:unknown/core/models/money.dart';
-import 'package:unknown/core/models/quantity.dart';
 import 'package:unknown/features/billing/domain/bill.dart';
+import 'package:unknown/features/billing/domain/line_presentation.dart';
+import 'package:unknown/features/inventory/application/quantity_entry.dart';
 
 const emptyCartViewKey = ValueKey('empty-cart-view');
 
-class BillCart extends StatelessWidget {
+const stockShortageBannerKey = ValueKey('stock-shortage-banner');
+
+class BillCart extends StatefulWidget {
   const BillCart({
     required this.bill,
     required this.onIncrementLine,
@@ -13,6 +17,7 @@ class BillCart extends StatelessWidget {
     required this.onEditQuantity,
     required this.onDeleteLine,
     this.highlightedLineId,
+    this.stockShortage,
     this.isBusy = false,
     this.canEdit = true,
     super.key,
@@ -24,11 +29,60 @@ class BillCart extends StatelessWidget {
   final ValueChanged<BillLine> onEditQuantity;
   final ValueChanged<BillLine> onDeleteLine;
   final String? highlightedLineId;
+
+  /// Checkout refused this product for lack of stock. Every line of the
+  /// product is marked: the backend aggregates the requirement per product.
+  final StockShortage? stockShortage;
   final bool isBusy;
   final bool canEdit;
 
   @override
+  State<BillCart> createState() => _BillCartState();
+}
+
+class _BillCartState extends State<BillCart> {
+  final FocusNode _shortageFocus = FocusNode(debugLabel: 'shortage-quantity');
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.stockShortage != null) _focusAfterFrame();
+  }
+
+  @override
+  void didUpdateWidget(BillCart oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.stockShortage != null &&
+        widget.stockShortage != oldWidget.stockShortage) {
+      _focusAfterFrame();
+    }
+  }
+
+  void _focusAfterFrame() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _shortageFocus.context != null) {
+        _shortageFocus.requestFocus();
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _shortageFocus.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final bill = widget.bill;
+    final onIncrementLine = widget.onIncrementLine;
+    final onDecrementLine = widget.onDecrementLine;
+    final onEditQuantity = widget.onEditQuantity;
+    final onDeleteLine = widget.onDeleteLine;
+    final highlightedLineId = widget.highlightedLineId;
+    final isBusy = widget.isBusy;
+    final canEdit = widget.canEdit;
+    final shortage = widget.stockShortage;
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final lines = bill?.lines ?? const [];
@@ -68,6 +122,13 @@ class BillCart extends StatelessWidget {
       );
     }
 
+    final firstShort = shortage == null
+        ? -1
+        : lines.indexWhere((line) => line.productId == shortage.productId);
+    final firstEditableShort = (shortage == null || isBusy || !canEdit)
+        ? -1
+        : firstShort;
+
     return ListView.separated(
       padding: const EdgeInsets.only(top: 8, bottom: 80),
       itemCount: lines.length,
@@ -81,15 +142,17 @@ class BillCart extends StatelessWidget {
         final line = lines[index];
         final isHighlighted = line.id == highlightedLineId;
 
-        final qtyLabel = formatQuantity(
-          baseQuantity: line.baseQuantity,
-          baseUnitsPerInputUnit: line.baseUnitsPerInputUnit,
-        );
+        final presentation = presentLine(line);
+        final editable = !isBusy && canEdit;
+        final isShort =
+            shortage != null && line.productId == shortage.productId;
 
-        return AnimatedContainer(
+        final row = AnimatedContainer(
           duration: const Duration(milliseconds: 300),
           key: ValueKey('cart-line-${line.id}'),
-          color: isHighlighted
+          color: isShort
+              ? colorScheme.errorContainer.withAlpha(110)
+              : isHighlighted
               ? colorScheme.primaryContainer.withAlpha(90)
               : Colors.transparent,
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
@@ -107,22 +170,38 @@ class BillCart extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 2),
-                    Row(
-                      children: [
-                        Text(
-                          Money.fromPaise(line.unitPricePaise).format(),
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: colorScheme.onSurfaceVariant,
-                          ),
-                        ),
-                        Text(
-                          ' / ${line.sellingOptionLabel}',
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: colorScheme.outline,
-                          ),
-                        ),
-                      ],
+                    Text(
+                      presentation.detail,
+                      key: ValueKey('line-detail-${line.id}'),
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: colorScheme.onSurfaceVariant,
+                      ),
                     ),
+                    if (isShort)
+                      Padding(
+                        key: ValueKey('shortage-line-${line.id}'),
+                        padding: const EdgeInsets.only(top: 4),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.warning_amber_rounded,
+                              size: 16,
+                              color: colorScheme.error,
+                            ),
+                            const SizedBox(width: 4),
+                            Flexible(
+                              child: Text(
+                                'Short on stock',
+                                style: theme.textTheme.labelMedium?.copyWith(
+                                  color: colorScheme.error,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                   ],
                 ),
               ),
@@ -134,19 +213,21 @@ class BillCart extends StatelessWidget {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    IconButton(
-                      key: ValueKey('decrement-line-${line.id}'),
-                      icon: const Icon(Icons.remove, size: 18),
-                      visualDensity: VisualDensity.compact,
-                      onPressed: (isBusy || !canEdit)
-                          ? null
-                          : () => onDecrementLine(line),
-                    ),
+                    if (presentation.usesStepper)
+                      IconButton(
+                        key: ValueKey('decrement-line-${line.id}'),
+                        icon: const Icon(Icons.remove, size: 18),
+                        visualDensity: VisualDensity.compact,
+                        onPressed: editable
+                            ? () => onDecrementLine(line)
+                            : null,
+                      ),
                     InkWell(
                       key: ValueKey('edit-quantity-line-${line.id}'),
-                      onTap: (isBusy || !canEdit)
-                          ? null
-                          : () => onEditQuantity(line),
+                      focusNode: index == firstEditableShort
+                          ? _shortageFocus
+                          : null,
+                      onTap: editable ? () => onEditQuantity(line) : null,
                       borderRadius: BorderRadius.circular(4),
                       child: Padding(
                         padding: const EdgeInsets.symmetric(
@@ -154,21 +235,22 @@ class BillCart extends StatelessWidget {
                           vertical: 4,
                         ),
                         child: Text(
-                          qtyLabel,
+                          presentation.quantityLabel,
                           style: theme.textTheme.titleSmall?.copyWith(
                             fontWeight: FontWeight.bold,
                           ),
                         ),
                       ),
                     ),
-                    IconButton(
-                      key: ValueKey('increment-line-${line.id}'),
-                      icon: const Icon(Icons.add, size: 18),
-                      visualDensity: VisualDensity.compact,
-                      onPressed: (isBusy || !canEdit)
-                          ? null
-                          : () => onIncrementLine(line),
-                    ),
+                    if (presentation.usesStepper)
+                      IconButton(
+                        key: ValueKey('increment-line-${line.id}'),
+                        icon: const Icon(Icons.add, size: 18),
+                        visualDensity: VisualDensity.compact,
+                        onPressed: editable
+                            ? () => onIncrementLine(line)
+                            : null,
+                      ),
                   ],
                 ),
               ),
@@ -193,6 +275,57 @@ class BillCart extends StatelessWidget {
               ),
             ],
           ),
+        );
+
+        if (shortage == null || index != firstShort) return row;
+        final unit = line.productBaseUnit;
+        final message =
+            'These items need '
+            '${formatBaseQuantity(unit, shortage.requiredBaseQuantity)}; '
+            'only ${formatBaseQuantity(unit, shortage.availableBaseQuantity)} '
+            'is available';
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Semantics(
+              liveRegion: true,
+              container: true,
+              label: message,
+              child: ExcludeSemantics(
+                child: Container(
+                  key: stockShortageBannerKey,
+                  margin: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: colorScheme.errorContainer,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(
+                        Icons.inventory_2_outlined,
+                        size: 20,
+                        color: colorScheme.onErrorContainer,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          message,
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: colorScheme.onErrorContainer,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            row,
+          ],
         );
       },
     );

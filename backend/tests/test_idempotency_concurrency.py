@@ -352,3 +352,128 @@ async def test_delete_line_records_delete_route_not_patch(
             preconditions={"if_match": 2},
         )
         assert record.request_hash == expected_hash
+
+
+async def _replacement_bill(harness: ApiHarness) -> tuple[str, str, str, str]:
+    """Returns (bill_id, line_id, loose_option_id, sack_option_id); bill is at version 2."""
+    res = await harness.client.post(
+        "/api/v1/products",
+        headers={**harness.headers, "Idempotency-Key": str(uuid.uuid4())},
+        json={
+            "name": f"Rice {uuid.uuid4()}",
+            "cost_price_paise": 1000,
+            "default_selling_price_paise": 6000,
+            "base_unit": "gram",
+            "opening_stock_base_quantity": 200000,
+            "selling_options": [
+                {
+                    "label": "per kg",
+                    "base_units_per_input_unit": 1000,
+                    "price_paise": 6000,
+                    "priced_base_quantity": 1000,
+                    "sort_order": 0,
+                    "kind": "measured",
+                },
+                {
+                    "label": "25 kg sack",
+                    "base_units_per_input_unit": 25000,
+                    "price_paise": 135000,
+                    "priced_base_quantity": 25000,
+                    "sort_order": 1,
+                    "kind": "fixed",
+                },
+            ],
+        },
+    )
+    assert res.status_code == 201, res.text
+    loose_id, sack_id = (o["id"] for o in res.json()["selling_options"])
+    bill = await harness.client.post(
+        "/api/v1/bills", headers={**harness.headers, "Idempotency-Key": str(uuid.uuid4())}
+    )
+    bill_id = bill.json()["id"]
+    added = await harness.client.post(
+        f"/api/v1/bills/{bill_id}/lines",
+        headers={**harness.headers, "If-Match": '"1"', "Idempotency-Key": str(uuid.uuid4())},
+        json={"selling_option_id": loose_id, "base_quantity": 25000},
+    )
+    assert added.status_code == 200, added.text
+    return bill_id, added.json()["lines"][0]["id"], loose_id, sack_id
+
+
+@pytest.mark.asyncio
+async def test_option_replacement_retry_with_same_key_returns_same_response(
+    api_harness: ApiHarness,
+) -> None:
+    bill_id, line_id, _, sack_id = await _replacement_bill(api_harness)
+    key = uuid.uuid4()
+    body = {"base_quantity": 25000, "selling_option_id": sack_id}
+    headers = {**api_harness.headers, "If-Match": '"2"', "Idempotency-Key": str(key)}
+    url = f"/api/v1/bills/{bill_id}/lines/{line_id}"
+
+    first = await api_harness.client.patch(url, headers=headers, json=body)
+    retry = await api_harness.client.patch(url, headers=headers, json=body)
+
+    assert first.status_code == retry.status_code == 200
+    assert retry.json() == first.json()
+    assert retry.json()["version"] == 3
+    current = (
+        await api_harness.client.get(f"/api/v1/bills/{bill_id}", headers=api_harness.headers)
+    ).json()
+    assert current["version"] == 3
+    assert len(current["lines"]) == 1
+
+
+@pytest.mark.asyncio
+async def test_option_replacement_key_reused_with_other_payload_conflicts(
+    api_harness: ApiHarness,
+) -> None:
+    bill_id, line_id, loose_id, sack_id = await _replacement_bill(api_harness)
+    key = uuid.uuid4()
+    headers = {**api_harness.headers, "If-Match": '"2"', "Idempotency-Key": str(key)}
+    url = f"/api/v1/bills/{bill_id}/lines/{line_id}"
+
+    first = await api_harness.client.patch(
+        url, headers=headers, json={"base_quantity": 25000, "selling_option_id": sack_id}
+    )
+    assert first.status_code == 200
+
+    other_option = await api_harness.client.patch(
+        url, headers=headers, json={"base_quantity": 25000, "selling_option_id": loose_id}
+    )
+    other_qty = await api_harness.client.patch(
+        url, headers=headers, json={"base_quantity": 50000, "selling_option_id": sack_id}
+    )
+
+    for res in (other_option, other_qty):
+        assert res.status_code == 409
+        assert res.json()["error"]["code"] == "idempotency_conflict"
+    current = (
+        await api_harness.client.get(f"/api/v1/bills/{bill_id}", headers=api_harness.headers)
+    ).json()
+    assert current["lines"][0]["selling_option_id"] == sack_id
+    assert current["lines"][0]["base_quantity"] == 25000
+
+
+@pytest.mark.asyncio
+async def test_failed_option_replacement_leaves_line_and_total_unchanged(
+    api_harness: ApiHarness,
+) -> None:
+    bill_id, line_id, loose_id, sack_id = await _replacement_bill(api_harness)
+    before = (
+        await api_harness.client.get(f"/api/v1/bills/{bill_id}", headers=api_harness.headers)
+    ).json()
+
+    res = await api_harness.client.patch(
+        f"/api/v1/bills/{bill_id}/lines/{line_id}",
+        headers={**api_harness.headers, "If-Match": '"2"', "Idempotency-Key": str(uuid.uuid4())},
+        json={"base_quantity": 30000, "selling_option_id": sack_id},
+    )
+
+    assert res.status_code == 422
+    after = (
+        await api_harness.client.get(f"/api/v1/bills/{bill_id}", headers=api_harness.headers)
+    ).json()
+    assert after["lines"] == before["lines"]
+    assert after["total_paise"] == before["total_paise"]
+    assert after["version"] == before["version"]
+    assert after["lines"][0]["selling_option_id"] == loose_id

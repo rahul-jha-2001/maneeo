@@ -26,6 +26,21 @@ class StoreAssignmentResolution(BaseModel):
     selling_option_id: uuid.UUID | None = None
 
 
+class InactiveProductResolution(BaseModel):
+    """The store owns this code but the product is not currently active."""
+
+    resolution: Literal["inactive_product"] = "inactive_product"
+    product: ProductResponse
+
+
+class InactiveOptionResolution(BaseModel):
+    """The store owns this exact pack code but that option is not currently sold."""
+
+    resolution: Literal["inactive_option"] = "inactive_option"
+    product: ProductResponse
+    selling_option_id: uuid.UUID
+
+
 class CatalogSuggestionResolution(BaseModel):
     resolution: Literal["catalog_suggestion"] = "catalog_suggestion"
     suggestion: CatalogSuggestion
@@ -36,6 +51,10 @@ class UnknownResolution(BaseModel):
 
 
 BarcodeResolution = Annotated[
-    StoreAssignmentResolution | CatalogSuggestionResolution | UnknownResolution,
+    StoreAssignmentResolution
+    | InactiveProductResolution
+    | InactiveOptionResolution
+    | CatalogSuggestionResolution
+    | UnknownResolution,
     Field(discriminator="resolution"),
 ]
