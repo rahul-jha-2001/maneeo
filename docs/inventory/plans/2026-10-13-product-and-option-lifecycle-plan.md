@@ -60,3 +60,17 @@ Backend suite green, Flutter suite green, `flutter analyze` and format clean, `g
 | 13 | Stale version recovers without overwriting | `test_product_lifecycle`, `test_option_lifecycle`, form conflict tests |
 
 Open items: device verification of the lifecycle flows; a way to correct a wrongly entered barcode (explicitly a future workflow in the spec).
+
+### Follow-up review fixes
+
+| Fix | Commit |
+|---|---|
+| Single active fixed option adds directly (any size) | `accc6a8` |
+| Physical product deletion removed (route, service, Flutter) | `58293cb` |
+| Deliberate Change barcode: backend (`PUT /products/{id}/barcode`, history kept) | `039a730` |
+| Deliberate Change barcode: form action and confirmation | `1a9c076` |
+| Option kind and pricing basis preserved through the form; default option in the lifecycle list | see `git log` (latest `fix(inventory): keep every option's kind…`) |
+
+Barcode change semantics: an ordinary product or option save may add a first barcode or resend the saved one;
+replacing or clearing it is `422 barcode_change_not_allowed`. The previous assignment is kept with who, when and
+why (`changed` or `cleared`). A code that was changed away from becomes available to another product.
