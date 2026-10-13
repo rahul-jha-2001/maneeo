@@ -19,6 +19,7 @@ class WaysToSellStep extends StatefulWidget {
     this.onEditPack,
     this.onRemovePack,
     this.onRestorePack,
+    this.onSwitchOffDefault,
   });
 
   final ProductFormState state;
@@ -31,6 +32,7 @@ class WaysToSellStep extends StatefulWidget {
   final ValueChanged<int>? onEditPack;
   final ValueChanged<int>? onRemovePack;
   final ValueChanged<int>? onRestorePack;
+  final VoidCallback? onSwitchOffDefault;
 
   @override
   State<WaysToSellStep> createState() => _WaysToSellStepState();
@@ -649,7 +651,9 @@ class _WaysToSellStepState extends State<WaysToSellStep> {
             const SizedBox(height: 20),
 
             // Pack sizes & other options
-            if (state.saleMode != DefaultSaleMode.fixedPackOnly) ...[
+            // Every mode manages its other ways to sell here, including a
+            // pack-only product, so a stopped option can always be restored.
+            ...[
               OtherWaysSection(
                 baseUnit: state.baseUnit,
                 activePacks: state.activePacks,
@@ -658,6 +662,12 @@ class _WaysToSellStepState extends State<WaysToSellStep> {
                 onEditPack: (index) => widget.onEditPack?.call(index),
                 onRemovePack: (index) => widget.onRemovePack?.call(index),
                 onRestorePack: (index) => widget.onRestorePack?.call(index),
+                defaultOption: state.canSwitchOffDefault
+                    ? state.defaultOptionSummary
+                    : null,
+                onSwitchOffDefault: state.canSwitchOffDefault
+                    ? widget.onSwitchOffDefault
+                    : null,
                 hasDefaultOption:
                     state.saleMode != DefaultSaleMode.fixedPackOnly ||
                     state.defaultPack != null,

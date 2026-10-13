@@ -392,6 +392,28 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
   }
 
   /// Turns an inactive pack back on. It keeps its id and barcode.
+  /// Stops selling the default way to sell. The next active one takes over,
+  /// the stopped one stays on the product (type and pricing intact), and Undo
+  /// puts the form back exactly as it was.
+  void _handleSwitchOffDefault() {
+    final before = _formState;
+    final next = before.switchDefaultOff();
+    if (next == null) return;
+    final name = before.defaultOptionSummary?.label ?? 'this option';
+    setState(() => _formState = next);
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text('Stopped selling $name'),
+          action: SnackBarAction(
+            label: 'Undo',
+            onPressed: () => setState(() => _formState = before),
+          ),
+        ),
+      );
+  }
+
   void _handleRestorePack(int index) {
     if (index < 0 || index >= _formState.retiredPacks.length) return;
     final pack = _formState.retiredPacks[index];
@@ -523,6 +545,7 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
                 onEditPack: (index) => _openSellingOptionSheet(index: index),
                 onRemovePack: _handleRemovePack,
                 onRestorePack: _handleRestorePack,
+                onSwitchOffDefault: _handleSwitchOffDefault,
               ),
       ),
     );

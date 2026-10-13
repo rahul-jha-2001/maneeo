@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:unknown/core/models/quantity.dart';
 import 'package:unknown/features/inventory/application/quantity_entry.dart';
+import 'package:unknown/features/inventory/domain/product.dart';
 import 'package:unknown/features/inventory/presentation/product_form/product_form_state.dart';
 
 class OtherWaysSection extends StatelessWidget {
@@ -14,6 +15,8 @@ class OtherWaysSection extends StatelessWidget {
     required this.onRemovePack,
     this.onRestorePack,
     this.hasDefaultOption = true,
+    this.defaultOption,
+    this.onSwitchOffDefault,
   });
 
   final BaseUnit baseUnit;
@@ -32,7 +35,21 @@ class OtherWaysSection extends StatelessWidget {
   /// Without one, the last active pack cannot be switched off.
   final bool hasDefaultOption;
 
+  /// The default option's row, shown first in the list so it can be stopped
+  /// like any other way to sell. Null when it must stay on.
+  final ({String label, String detail})? defaultOption;
+  final VoidCallback? onSwitchOffDefault;
+
   bool get _canSwitchOff => (hasDefaultOption ? 1 : 0) + activePacks.length > 1;
+
+  /// A measured option is priced per an amount, not "contains" one; say so.
+  String _detailText(PackEntry pack, BaseUnit baseUnit) {
+    final source = pack.source;
+    if (source != null && source.kind == SellingOptionKind.measured) {
+      return 'per ${formatBaseQuantity(baseUnit, source.pricedBaseQuantity)}';
+    }
+    return _formatContains(pack.contains);
+  }
 
   String _formatContains(QuantityEntry entry) {
     final unitStr = switch (entry.unit) {
@@ -62,11 +79,19 @@ class OtherWaysSection extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 8),
+          if (defaultOption != null && onSwitchOffDefault != null) ...[
+            _DefaultOptionRow(
+              label: defaultOption!.label,
+              detail: defaultOption!.detail,
+              onSwitchOff: onSwitchOffDefault!,
+            ),
+            const SizedBox(height: 8),
+          ],
           for (var i = 0; i < activePacks.length; i++) ...[
             _ActivePackRow(
               index: i,
               pack: activePacks[i],
-              containsText: _formatContains(activePacks[i].contains),
+              containsText: _detailText(activePacks[i], baseUnit),
               onEdit: () => onEditPack(i),
               onRemove: () => onRemovePack(i),
               onSwitchOff: _canSwitchOff ? () => onRemovePack(i) : null,
@@ -124,7 +149,7 @@ class OtherWaysSection extends StatelessWidget {
                   _RetiredPackRow(
                     index: i,
                     pack: retiredPacks[i],
-                    containsText: _formatContains(retiredPacks[i].contains),
+                    containsText: _detailText(retiredPacks[i], baseUnit),
                     onRestore: onRestorePack == null
                         ? null
                         : () => onRestorePack!(i),
@@ -216,13 +241,16 @@ class _ActivePackRow extends StatelessWidget {
               ],
             ),
           ),
-          IconButton(
-            key: ValueKey('edit-option-$index'),
-            constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-            icon: const Icon(Icons.edit_outlined),
-            tooltip: 'Edit ${pack.name}',
-            onPressed: onEdit,
-          ),
+          // A measured option is edited in the default section, not as a
+          // pack; here it can only be switched on or off.
+          if (!pack.isMeasured)
+            IconButton(
+              key: ValueKey('edit-option-$index'),
+              constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+              icon: const Icon(Icons.edit_outlined),
+              tooltip: 'Edit ${pack.name}',
+              onPressed: onEdit,
+            ),
           if (pack.id == null)
             // Never saved: nothing to keep, so it is simply dropped.
             IconButton(
@@ -330,6 +358,67 @@ class _RetiredPackRow extends StatelessWidget {
                 key: ValueKey('pack-restore-switch-$index'),
                 value: false,
                 onChanged: onRestore == null ? null : (_) => onRestore!(),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _DefaultOptionRow extends StatelessWidget {
+  const _DefaultOptionRow({
+    required this.label,
+    required this.detail,
+    required this.onSwitchOff,
+  });
+
+  final String label;
+  final String detail;
+  final VoidCallback onSwitchOff;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Container(
+      key: const ValueKey('default-option-row'),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: theme.colorScheme.outlineVariant),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  label,
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  detail,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Semantics(
+            label: 'Sell $label',
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+              child: Switch(
+                key: const ValueKey('default-option-switch'),
+                value: true,
+                onChanged: (_) => onSwitchOff(),
               ),
             ),
           ),

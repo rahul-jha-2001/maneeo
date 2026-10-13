@@ -225,6 +225,19 @@ final class InventoryController {
     final storedById = <String, SellingOption>{
       for (final option in existing.allSellingOptions) option.id: option,
     };
+    // Safety net: an option that is not a plain fixed pack keeps the kind and
+    // pricing basis it was saved with, whatever the form handed back.
+    for (var index = 0; index < options.length; index++) {
+      final stored = storedById[options[index].id];
+      if (stored != null && stored.kind != SellingOptionKind.fixed) {
+        options[index] = options[index].copyWith(
+          kind: stored.kind,
+          baseUnitsPerInputUnit: stored.baseUnitsPerInputUnit,
+          pricedBaseQuantity: stored.pricedBaseQuantity,
+          barcode: stored.barcode,
+        );
+      }
+    }
     final inactive = <SellingOption>[];
     for (var index = 0; index < input.retiredSellingOptions.length; index++) {
       final option = input.retiredSellingOptions[index];

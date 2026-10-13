@@ -13,6 +13,7 @@ final class PackEntry {
     required this.price,
     required this.barcode,
     required this.isActive,
+    this.source,
   });
 
   final String? id;
@@ -22,6 +23,14 @@ final class PackEntry {
   final String? barcode;
   final bool isActive;
 
+  /// The saved option this entry was built from. The form can only draw an
+  /// option as a name, contents and price, so anything that is not a plain
+  /// fixed pack (a measured "per kg" option) keeps its real kind and pricing
+  /// basis here and is sent back as such.
+  final SellingOption? source;
+
+  bool get isMeasured => source?.kind == SellingOptionKind.measured;
+
   PackEntry copyWith({
     String? id,
     String? name,
@@ -29,6 +38,7 @@ final class PackEntry {
     String? price,
     Object? barcode = _notProvided,
     bool? isActive,
+    Object? source = _notProvided,
   }) {
     return PackEntry(
       id: id ?? this.id,
@@ -39,6 +49,9 @@ final class PackEntry {
           ? this.barcode
           : (barcode as String?),
       isActive: isActive ?? this.isActive,
+      source: identical(source, _notProvided)
+          ? this.source
+          : (source as SellingOption?),
     );
   }
 
@@ -82,6 +95,7 @@ final class ProductFormState {
     required this.lowStockAlert,
     required this.activePacks,
     required this.retiredPacks,
+    this.defaultSource,
   });
 
   final String name;
@@ -100,6 +114,76 @@ final class ProductFormState {
   final QuantityEntry? lowStockAlert;
   final List<PackEntry> activePacks;
   final List<PackEntry> retiredPacks;
+
+  /// The saved option currently shown as the default way to sell, if any.
+  final SellingOption? defaultSource;
+
+  /// The default option can be switched off only when it is saved and another
+  /// way to sell stays on.
+  bool get canSwitchOffDefault =>
+      defaultOptionId != null && activePacks.isNotEmpty;
+
+  /// Label and price line for the default option's row in the lifecycle list.
+  ({String label, String detail})? get defaultOptionSummary {
+    final source = defaultSource;
+    final pack = defaultPack;
+    final label = pack?.name ?? source?.label;
+    if (label == null) return null;
+    final price = pack?.price ?? sellingPrice;
+    final detail = switch (saleMode) {
+      DefaultSaleMode.looseQuantity =>
+        '₹$price per ${priceBasis.amount} ${priceBasis.unit.symbol}',
+      DefaultSaleMode.fixedPackOnly => '₹$price',
+      DefaultSaleMode.item => '₹$price each',
+    };
+    return (label: label, detail: detail);
+  }
+
+  /// Stops selling the default option and promotes the next active one, so
+  /// the form always has a default. The old default stays on the product as an
+  /// inactive option with its type and pricing basis intact.
+  ProductFormState? switchDefaultOff() {
+    if (!canSwitchOffDefault) return null;
+    final PackEntry? old = saleMode == DefaultSaleMode.fixedPackOnly
+        ? defaultPack?.copyWith(isActive: false)
+        : (defaultSource == null
+              ? null
+              : _sellingOptionToPackEntry(
+                  defaultSource!.copyWith(isActive: false),
+                  baseUnit,
+                ));
+    if (old == null) return null;
+
+    final next = activePacks.first;
+    final rest = activePacks.skip(1).toList();
+    final retired = [...retiredPacks, old];
+    final source = next.source;
+    if (source != null && source.kind == SellingOptionKind.measured) {
+      return copyWith(
+        saleMode: DefaultSaleMode.looseQuantity,
+        defaultOptionId: next.id,
+        defaultSource: source,
+        priceBasis: _baseQuantityToQuantityEntry(
+          source.pricedBaseQuantity,
+          baseUnit,
+        ),
+        sellingPrice: next.price,
+        defaultPack: null,
+        activePacks: rest,
+        retiredPacks: retired,
+      );
+    }
+    return copyWith(
+      saleMode: DefaultSaleMode.fixedPackOnly,
+      defaultOptionId: next.id,
+      defaultSource: source,
+      priceBasis: _defaultPriceBasisForUnit(baseUnit),
+      sellingPrice: next.price,
+      defaultPack: next,
+      activePacks: rest,
+      retiredPacks: retired,
+    );
+  }
 
   bool get needsCostBasisConfirmation =>
       costPrice.trim().isNotEmpty && costBasisBaseQuantity == null;
@@ -166,7 +250,14 @@ final class ProductFormState {
     final String sellingPrice;
     final List<PackEntry> activePacks;
 
-    if (product.baseUnit == BaseUnit.piece) {
+    // A piece product is sold "by the item" only while its first active option
+    // really is one piece. If the single piece is switched off and a box is
+    // first, the box is a pack and must stay one.
+    final firstIsOneItem =
+        primaryOpt == null ||
+        (primaryOpt.kind == SellingOptionKind.fixed &&
+            primaryOpt.baseUnitsPerInputUnit == 1);
+    if (product.baseUnit == BaseUnit.piece && firstIsOneItem) {
       saleMode = DefaultSaleMode.item;
       defaultPack = null;
       priceBasis = const QuantityEntry(amount: '1', unit: QuantityUnit.item);
@@ -239,6 +330,7 @@ final class ProductFormState {
       lowStockAlert: lowStockAlert,
       activePacks: activePacks,
       retiredPacks: retiredPacks,
+      defaultSource: primaryOpt,
     );
   }
 
@@ -259,6 +351,7 @@ final class ProductFormState {
     Object? lowStockAlert = _notProvided,
     List<PackEntry>? activePacks,
     List<PackEntry>? retiredPacks,
+    Object? defaultSource = _notProvided,
   }) {
     return ProductFormState(
       name: name ?? this.name,
@@ -289,6 +382,9 @@ final class ProductFormState {
           : (lowStockAlert as QuantityEntry?),
       activePacks: activePacks ?? this.activePacks,
       retiredPacks: retiredPacks ?? this.retiredPacks,
+      defaultSource: identical(defaultSource, _notProvided)
+          ? this.defaultSource
+          : (defaultSource as SellingOption?),
     );
   }
 }
@@ -350,6 +446,7 @@ PackEntry _sellingOptionToPackEntry(SellingOption opt, BaseUnit baseUnit) {
     price: formatPaiseToRupees(opt.pricePaise),
     barcode: opt.barcode,
     isActive: opt.isActive,
+    source: opt,
   );
 }
 

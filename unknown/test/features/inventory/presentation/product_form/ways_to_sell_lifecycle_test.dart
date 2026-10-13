@@ -109,6 +109,71 @@ void main() {
     });
   });
 
+  group('safety net in the controller', () {
+    test(
+      'an active measured option handed back as fixed stays measured',
+      () async {
+        final created = await repository.createProduct(
+          const ProductDraft(
+            name: 'Loose Tea',
+            costPricePaise: 4000,
+            costBasisBaseQuantity: 1000,
+            defaultSellingPricePaise: 6000,
+            baseUnit: BaseUnit.gram,
+            openingStockBaseQuantity: 5000,
+            sellingOptions: [
+              SellingOptionDraft(
+                label: 'kg',
+                baseUnitsPerInputUnit: 1,
+                pricePaise: 6000,
+                pricedBaseQuantity: 1000,
+                kind: SellingOptionKind.measured,
+              ),
+            ],
+          ),
+        );
+        final kg = created.sellingOptions.single;
+        final controller = InventoryController(
+          repository: repository,
+          imageStore: ProductImageStore(),
+          invalidateProducts: () {},
+        );
+
+        // What a form that cannot draw "per kg" would hand back: a fixed pack.
+        await controller.updateProduct(
+          existing: created,
+          input: ProductFormInput(
+            name: 'Loose Tea',
+            barcode: '',
+            category: '',
+            costPrice: '40',
+            costBasisBaseQuantity: 1000,
+            defaultSellingPrice: '65',
+            baseUnit: BaseUnit.gram,
+            sellingOptions: [
+              SellingOptionInput(
+                id: kg.id,
+                label: 'kg',
+                baseUnitsPerInputUnit: 1000,
+                price: '65',
+                pricedBaseQuantity: 1000,
+                kind: SellingOptionKind.fixed,
+              ),
+            ],
+          ),
+        );
+
+        final after = (await repository.getById(created.id))!
+            .sellingOptions
+            .single;
+        expect(after.kind, SellingOptionKind.measured);
+        expect(after.baseUnitsPerInputUnit, 1);
+        expect(after.pricedBaseQuantity, 1000);
+        expect(after.pricePaise, 6500);
+      },
+    );
+  });
+
   group('options the form cannot represent', () {
     test('saving never rewrites an inactive measured option', () async {
       final created = await repository.createProduct(
