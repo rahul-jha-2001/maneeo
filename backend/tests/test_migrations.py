@@ -10,7 +10,6 @@ from typing import Any
 import psycopg
 import pytest
 
-
 BACKEND_DIR = Path(__file__).resolve().parents[1]
 
 

@@ -1,7 +1,20 @@
+import io
+import math
+import os
+
+import numpy as np
 import pytest
+from PIL import Image
 from sqlalchemy import text
 
 from src.shared.database import async_session_factory
+from src.visual.embedder import (
+    EMBEDDING_DIM,
+    MODEL_ID,
+    OnnxEmbedder,
+    pack_vector,
+    unpack_vector,
+)
 
 
 @pytest.mark.asyncio
@@ -16,22 +29,6 @@ async def test_product_images_has_embedding_columns() -> None:
         )
         found = {r[0]: r[1] for r in rows}
     assert found == {"embedding": "YES", "embedding_model": "YES"}
-
-
-import io
-import math
-import os
-
-import numpy as np
-from PIL import Image
-
-from src.visual.embedder import (
-    EMBEDDING_DIM,
-    MODEL_ID,
-    OnnxEmbedder,
-    pack_vector,
-    unpack_vector,
-)
 
 
 def test_pack_unpack_round_trip() -> None:

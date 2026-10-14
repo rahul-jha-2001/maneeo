@@ -66,4 +66,5 @@ class OnnxEmbedder:
         norm = float(np.linalg.norm(vector))
         if norm == 0.0 or vector.shape[0] != EMBEDDING_DIM:
             raise ValueError("embedding model returned an unusable vector")
-        return (vector / norm).tolist()
+        normalised: list[float] = (vector / norm).tolist()
+        return normalised
