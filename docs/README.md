@@ -35,6 +35,7 @@ This directory is the single canonical location for project documentation. Do no
 ## Backend
 
 - [Backend and Flutter local entity relationship diagrams](architecture/entity-relationship-diagram.md) — authoritative PostgreSQL schema and separate on-device Drift schema
+- [Product, barcode, selling-option and billing boundaries](architecture/product-barcode-billing-boundaries.md) — current coupling map, responsibility tables, entity model, runtime flows and recommended decoupling direction
 - [Firebase backend foundation design](backend/specs/2026-10-07-backend-foundation-firebase-design.md) — current design
 - [Firebase backend remediation plan](backend/plans/2026-10-08-firebase-backend-remediation-plan.md) — implemented
 - [Original backend foundation design](backend/specs/2026-10-07-backend-foundation-design.md) — superseded
