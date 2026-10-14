@@ -459,3 +459,14 @@ class ImageLimitReachedException(ConflictException):
         details: dict[str, Any] | None = None,
     ) -> None:
         super().__init__(code="image_limit_reached", message=message, details=details)
+
+
+class MatchingUnavailableException(AppException):
+    def __init__(
+        self,
+        message: str = "Product suggestions are not available right now",
+        details: dict[str, Any] | None = None,
+    ) -> None:
+        super().__init__(
+            code="matching_unavailable", message=message, status_code=503, details=details
+        )

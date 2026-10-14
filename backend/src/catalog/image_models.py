@@ -54,6 +54,8 @@ class ProductImage(Base, UUIDPrimaryKeyMixin):
     # Blobs are deferred so metadata queries (list/reorder/delete/dedupe) never pull them.
     content: Mapped[bytes] = mapped_column(LargeBinary, nullable=False, deferred=True)
     thumbnail: Mapped[bytes] = mapped_column(LargeBinary, nullable=False, deferred=True)
+    embedding: Mapped[bytes | None] = mapped_column(LargeBinary, nullable=True, deferred=True)
+    embedding_model: Mapped[str | None] = mapped_column(String(64), nullable=True)
     content_type: Mapped[str] = mapped_column(String(32), nullable=False)
     width: Mapped[int] = mapped_column(Integer, nullable=False)
     height: Mapped[int] = mapped_column(Integer, nullable=False)

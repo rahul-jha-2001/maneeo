@@ -20,6 +20,8 @@ class Settings(BaseSettings):
     FIREBASE_CREDENTIALS_PATH: str | None = Field(default=None)
     CORS_ORIGINS: list[str] = Field(default=["*"])
     DB_TIMEOUT_SECONDS: float = Field(default=10.0)
+    EMBEDDING_MODEL_PATH: str | None = Field(default=None)
+    MATCH_MIN_SCORE: float = Field(default=0.5, ge=-1.0, le=1.0)
 
     @model_validator(mode="after")
     def validate_production_safety(self) -> "Settings":

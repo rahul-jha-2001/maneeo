@@ -11,3 +11,6 @@ firebase-adminsdk-*.json
 
 # Local Graphify indexing cache
 /graphify-out/cache/
+
+# Embedding model weights are downloaded, never committed
+models/
