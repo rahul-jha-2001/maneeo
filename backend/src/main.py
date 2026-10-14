@@ -12,6 +12,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import text
 from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
 
+import src.catalog.image_models  # noqa: F401
 from src.barcodes.router import barcodes_router
 from src.billing.router import billing_router
 from src.catalog.router import catalog_router

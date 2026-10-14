@@ -441,3 +441,23 @@ class InvalidRoleException(ValidationException):
         details: dict[str, Any] | None = None,
     ) -> None:
         super().__init__(code="invalid_role", message=message, details=details)
+
+
+class InvalidImageException(AppException):
+    def __init__(
+        self,
+        message: str = "The image could not be read",
+        details: dict[str, Any] | None = None,
+    ) -> None:
+        super().__init__(
+            code="invalid_image", message=message, status_code=422, details=details
+        )
+
+
+class ImageLimitReachedException(ConflictException):
+    def __init__(
+        self,
+        message: str = "This product already has the maximum number of photos",
+        details: dict[str, Any] | None = None,
+    ) -> None:
+        super().__init__(code="image_limit_reached", message=message, details=details)
