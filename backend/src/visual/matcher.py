@@ -137,6 +137,8 @@ async def match(
 
     best: dict[uuid.UUID, float] = {}
     for product_id, raw in rows:
+        if raw is None:
+            continue
         vector = unpack_vector(bytes(raw))
         if vector.shape[0] != query.shape[0]:
             continue
