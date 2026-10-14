@@ -1,0 +1,96 @@
+# Suggestions for Items Without a Barcode in Billing (Visual Recognition, Sub-project C)
+
+**Status:** Draft. Decisions recorded from discussion; one decision (camera route) awaits confirmation. Not yet reviewed.
+**Date:** 2026-10-15
+**Scope:** Flutter billing workspace plus a small backend response change
+**Depends on:** Sub-project B, `2026-10-14-product-image-embeddings-design.md` (merged)
+
+## Purpose
+
+When an item has no barcode, the cashier should reach the right product in fewer
+taps than searching. The app shows the most likely barcode-less products as
+one-tap chips. This is a showcase and a **non-blocking fallback**: billing works
+exactly as it does today without it, and a failure shows nothing.
+
+## Decisions made
+
+| Decision | Choice | Reason |
+|---|---|---|
+| Suggestion source | `POST /api/v1/product-matches` (phase B) | Already built; acts as the verifier, so a false trigger only costs one request and returns nothing |
+| Object finding | **Google ML Kit object detection** (class-agnostic: use the box, ignore its coarse labels) | On-device, free, no training; works per frame so it does not depend on camera motion |
+| Why not a COCO detector | Loose goods are not COCO classes | Would often see nothing |
+| Why not classical CV alone | Frame differencing and background subtraction assume a fixed camera; the phone is sometimes handheld | Unreliable in the mixed setup |
+| Camera setup | Mixed (stand and handheld) | Must degrade safely |
+| Tap on a chip | Reuse the existing search-add path (`_addProductFromSearch` -> `decideSale`) | Same quantity sheet, same bill-line command, no new billing concept |
+| Failure behaviour | Show nothing; never block, delay or error in billing | Fallback only |
+
+## Finding that shapes the design
+
+The billing camera is owned by `mobile_scanner` 7.4.2. Verified in the plugin
+source: it exposes no still capture and no frame stream; `BarcodeCapture.image`
+is delivered only with a barcode detection (and only if `returnImage` is true).
+"No barcode in view" is exactly when it provides nothing. A frame must come from
+elsewhere, and only one component can own the camera at a time.
+
+`mobile_scanner` is imported in exactly one file
+(`features/scanner/presentation/barcode_scanner_view.dart`) and every caller
+(billing, inventory scan page) consumes it through `scannerBuilder(onDetected)`
+returning a `String`. Replacing the engine is therefore contained to one widget.
+
+## Camera route (needs confirmation)
+
+| Route | Description | Risk |
+|---|---|---|
+| **A. Staged (recommended)** | A **Suggest** button. Tapping pauses the barcode scanner briefly, takes one still, runs ML Kit object detection on that still, crops the object, calls the endpoint, shows chips, resumes scanning. | Barcode hot path untouched. One extra tap and a short camera handover. No auto-detect. |
+| B. Replace the scanner | Move billing to the `camera` plugin with ML Kit barcode scanning and object detection on one live stream; enables auto-suggest. | Rewrites the scanning hot path; speed and accuracy must be re-validated on the owner's device (a low-end phone); collides with the open scanner-speed repairs. |
+
+Recommendation: **A now; B only if the showcase proves its worth, behind a
+provider switch that keeps the old widget, measured first, and after the
+scanner audit's P0 busy-safe handoff repair lands.**
+
+## Backend change required
+
+The match response currently returns only `product_id` and `score`. Chips need a
+name and a thumbnail, and a Product to feed the add path. Add `name` and
+`primary_image_id` to each match (cheap join in `match`), so the phone does not
+fetch each product separately.
+
+## Behaviour (route A)
+
+1. The cashier taps **Suggest** (available when billing is editable and the
+   user has `catalog.read`).
+2. The scanner pauses (`ScannerPauseReason`), one still is captured, and the
+   scanner resumes in a `finally` block whatever happens.
+3. ML Kit finds the most prominent object; the still is cropped to its box
+   (falling back to the centre crosshair window when nothing is found).
+4. The crop is sent to the endpoint with a short timeout.
+5. Up to 3 to 5 chips appear above the cart. Tapping one runs the existing add
+   path. A barcode scan, bill switch, or a new Suggest clears the chips.
+6. Empty result, timeout, `503` or any error: show nothing (a brief "No
+   suggestion" hint at most).
+
+## Open questions
+
+- Still capture mechanism: the `camera` plugin handover versus the system camera
+  through `image_picker`. A short on-device check decides.
+- **Spike (throwaway, needs approval):** does ML Kit box loose items (onion, a
+  sweet, a bag of goods) reliably on the owner's phone? Result decides whether
+  the crop step is worth keeping or the crosshair crop is enough.
+- Chip placement and count in the billing layout.
+- Cool-down between Suggest taps.
+
+## Non-goals
+
+- Replacing the billing scanner (route B) in this phase.
+- Automatic triggering without a button.
+- Feedback capture for accepted and rejected suggestions.
+- Telling apart sizes of one branded product.
+- Any change to checkout, stock or bill-line semantics.
+
+## Acceptance criteria
+
+- With the match endpoint unavailable, billing and barcode scanning behave
+  exactly as before.
+- Tapping a suggestion adds the product through the same path as search.
+- Barcode scanning speed and accuracy are unchanged (measured before and after).
+- A failed or empty suggestion never shows an error to the cashier.
