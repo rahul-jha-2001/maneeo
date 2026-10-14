@@ -41,19 +41,43 @@ change any app screen, or add anything to a bill.
 ## Model selection (first deliverable of B)
 
 Before the index is built around a model, the candidates are compared on the
-same labelled photos using the evaluation harness (below):
+same labelled photos using the evaluation harness (below).
 
-1. Collect a small labelled set from real packs: at least 10 products, each
-   with 3 or more photos taken the way a shopkeeper would (different angle,
-   light and background). Hold one photo per product out as the query.
-2. Run each candidate through `scripts/eval_retrieval.py` and record top-1,
-   top-5, and the score distributions of correct and incorrect matches.
-3. Record the comparison and the chosen `model_id` in
+**How the product will actually be photographed.** Shopkeepers will mostly
+photograph the pack front, or the part of it that carries a label. At billing,
+the camera will often see only part of the pack, not the whole front. The
+evaluation therefore uses three query sets, reported separately:
+
+| Query set | What it simulates | Source |
+|---|---|---|
+| **Front / label** | A clean view of the front or label | Shopper photos filtered to front or label views |
+| **Partial** | Part of the pack in the crosshair (35 to 60 percent of the front, plus a central label band) | Deterministic crops of each gallery front image |
+| **Any view** (diagnostic only) | Backs, sides and clutter | All shopper photos; a pessimistic floor, not a target |
+
+Steps:
+
+1. Collect a labelled set from real packs: at least 10 products, each with 3 or
+   more photos taken the way a shopkeeper would (different angle, light and
+   background). Hold one photo per product out as the query. A public starter
+   set of 25 Indian FMCG products is used until the owner's own photos exist.
+2. Run each candidate through `scripts/eval_retrieval.py` for each query set and
+   record top-1, top-5, and the score distributions of correct and incorrect
+   matches.
+3. Also evaluate **multi-crop indexing**: embedding each stored photo as the
+   full image plus a few overlapping crops (all keyed to the same `image_id`),
+   which should help when the query shows only part of the pack. It is adopted
+   only if it improves the Partial set without lowering the Front / label set.
+4. Record the comparison and the chosen `model_id` and indexing mode in
    `docs/inventory/research/` so the decision can be revisited.
 
-Expectation, from published retail-retrieval results: top-5 is good while
-top-1 is weak when packs differ only in size or flavour. The selection criterion
-is therefore **top-5 accuracy first, top-1 second**, plus CPU latency.
+Expectations, from published retail-retrieval results and from the nature of
+packaging: top-5 is good while top-1 is weak when packs differ only in size or
+flavour. Packs of one brand line often **share the same label and differ only
+in size** (for example Sprite 250 ml and 2.25 L, Parle-G 75 g and 100 g); no
+image model can separate those from the label alone. The selection criterion is
+therefore **top-5 accuracy on the Front / label and Partial sets first, top-1
+second**, plus CPU latency. Resolving which size was meant is left to the
+cashier's confirmation of the selling option (phase C).
 
 ## Components
 
@@ -211,8 +235,10 @@ uses this index rather than a full-table scan.
   on the same labelled photos, and the comparison and the choice are recorded
   in `docs/inventory/research/`.
 - Matching a different photo of a stored product returns that product in the
-  top 5 on the evaluation set, with the measured top-1 and top-5 accuracy
-  recorded in the evaluation report.
+  top 5 on the Front / label and Partial query sets, with the measured top-1
+  and top-5 accuracy for each set recorded in the evaluation report. The target
+  value is agreed with the owner after the first measurement; the report must
+  show variants that share a label separately.
 - The search query plan for a store uses the `(store_id, model_id)` index.
 - A store never receives another store's product in a match.
 - Deleting a photo or product removes its vectors; the reconcile pass leaves no
