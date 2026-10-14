@@ -5,7 +5,11 @@ from fastapi import APIRouter, Depends, File, Response, UploadFile, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.catalog.image_processing import MAX_RAW_BYTES
-from src.catalog.image_schemas import ProductImageListResponse, ProductImageResponse
+from src.catalog.image_schemas import (
+    ProductImageListResponse,
+    ProductImageResponse,
+    ReorderImagesRequest,
+)
 from src.catalog.image_service import ProductImageService
 from src.shared.database import get_db_session
 from src.shared.errors import InvalidImageException
@@ -40,6 +44,16 @@ async def list_images(
     return await ProductImageService.list_images(db, tenant, product_id)
 
 
+@image_router.put("/order", response_model=ProductImageListResponse)
+async def reorder_images(
+    product_id: uuid.UUID,
+    request: ReorderImagesRequest,
+    tenant: TenantContext = Depends(require_permission("catalog.write")),
+    db: AsyncSession = Depends(get_db_session),
+) -> ProductImageListResponse:
+    return await ProductImageService.reorder(db, tenant, product_id, request.image_ids)
+
+
 @image_router.get("/{image_id}")
 async def get_image(
     product_id: uuid.UUID,
@@ -56,3 +70,14 @@ async def get_image(
         media_type=content_type,
         headers={"Cache-Control": "private, max-age=3600", "ETag": f'"{sha}-{size}"'},
     )
+
+
+@image_router.delete("/{image_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_image(
+    product_id: uuid.UUID,
+    image_id: uuid.UUID,
+    tenant: TenantContext = Depends(require_permission("catalog.write")),
+    db: AsyncSession = Depends(get_db_session),
+) -> Response:
+    await ProductImageService.delete(db, tenant, product_id, image_id)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)

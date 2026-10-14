@@ -7,16 +7,18 @@ from src.catalog.image_models import MAX_IMAGES_PER_PRODUCT, ProductImage
 from src.catalog.image_processing import process_image
 from src.catalog.image_schemas import ProductImageListResponse, ProductImageResponse
 from src.catalog.models import Product
-from src.shared.errors import ImageLimitReachedException, NotFoundException
+from src.shared.errors import (
+    ImageLimitReachedException,
+    NotFoundException,
+    ValidationException,
+)
 from src.stores.dependencies import TenantContext
 
 
 async def _owned_product(
     db: AsyncSession, tenant: TenantContext, product_id: uuid.UUID, *, lock: bool = False
 ) -> Product:
-    stmt = select(Product).where(
-        Product.id == product_id, Product.store_id == tenant.store_id
-    )
+    stmt = select(Product).where(Product.id == product_id, Product.store_id == tenant.store_id)
     if lock:
         stmt = stmt.with_for_update()
     product = await db.scalar(stmt)
@@ -43,14 +45,12 @@ class ProductImageService:
             return ProductImageResponse.model_validate(existing), False
 
         count = await db.scalar(
-            select(func.count()).select_from(ProductImage).where(
-                ProductImage.product_id == product_id
-            )
+            select(func.count())
+            .select_from(ProductImage)
+            .where(ProductImage.product_id == product_id)
         )
         if (count or 0) >= MAX_IMAGES_PER_PRODUCT:
-            raise ImageLimitReachedException(
-                details={"max_images": MAX_IMAGES_PER_PRODUCT}
-            )
+            raise ImageLimitReachedException(details={"max_images": MAX_IMAGES_PER_PRODUCT})
 
         image = ProductImage(
             store_id=tenant.store_id,
@@ -106,3 +106,53 @@ class ProductImageService:
             raise NotFoundException("Image not found")
         data = image.thumbnail if thumb else image.content
         return data, image.content_type, image.content_sha256
+
+    @staticmethod
+    async def reorder(
+        db: AsyncSession,
+        tenant: TenantContext,
+        product_id: uuid.UUID,
+        image_ids: list[uuid.UUID],
+    ) -> ProductImageListResponse:
+        await _owned_product(db, tenant, product_id, lock=True)
+        rows = (
+            await db.scalars(select(ProductImage).where(ProductImage.product_id == product_id))
+        ).all()
+        by_id = {r.id: r for r in rows}
+        if len(image_ids) != len(set(image_ids)) or set(image_ids) != set(by_id):
+            raise ValidationException(
+                "image_ids must list every photo of this product exactly once",
+                code="invalid_image_order",
+            )
+        for position, image_id in enumerate(image_ids):
+            by_id[image_id].position = position
+        await db.commit()
+        return await ProductImageService.list_images(db, tenant, product_id)
+
+    @staticmethod
+    async def delete(
+        db: AsyncSession,
+        tenant: TenantContext,
+        product_id: uuid.UUID,
+        image_id: uuid.UUID,
+    ) -> None:
+        await _owned_product(db, tenant, product_id, lock=True)
+        image = await db.scalar(
+            select(ProductImage).where(
+                ProductImage.id == image_id, ProductImage.product_id == product_id
+            )
+        )
+        if image is None:
+            return
+        await db.delete(image)
+        await db.flush()
+        remaining = (
+            await db.scalars(
+                select(ProductImage)
+                .where(ProductImage.product_id == product_id)
+                .order_by(ProductImage.position)
+            )
+        ).all()
+        for position, row in enumerate(remaining):
+            row.position = position
+        await db.commit()

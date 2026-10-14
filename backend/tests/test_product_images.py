@@ -1,3 +1,4 @@
+import asyncio
 import io
 import uuid
 
@@ -15,10 +16,7 @@ from tests.conftest import bootstrap_test_store
 async def test_product_images_table_has_expected_constraints() -> None:
     async with async_session_factory() as session:
         rows = await session.execute(
-            text(
-                "SELECT conname FROM pg_constraint "
-                "WHERE conrelid = 'product_images'::regclass"
-            )
+            text("SELECT conname FROM pg_constraint WHERE conrelid = 'product_images'::regclass")
         )
         names = {r[0] for r in rows}
     assert "uq_product_images_product_sha" in names
@@ -134,6 +132,7 @@ async def test_other_store_cannot_see_or_fetch_images() -> None:
         for method, path in [
             ("GET", f"/api/v1/products/{pid}/images"),
             ("GET", f"/api/v1/products/{pid}/images/{img['id']}"),
+            ("DELETE", f"/api/v1/products/{pid}/images/{img['id']}"),
         ]:
             res = await client.request(method, path, headers=headers_b)
             assert res.status_code == 404, (method, path, res.text)
@@ -156,3 +155,147 @@ async def test_inactive_product_images_are_not_served() -> None:
 
         res = await client.get(f"/api/v1/products/{pid}/images/{img['id']}", headers=headers)
         assert res.status_code == 404
+
+
+@pytest.mark.asyncio
+async def test_sixth_image_is_rejected() -> None:
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        _, _, headers = await bootstrap_test_store(client)
+        pid = await _create_product(client, headers)
+        for i in range(5):
+            res = await _upload(client, headers, pid, _jpeg_bytes((i * 40, 10, 10)))
+            assert res.status_code == 201
+        res = await _upload(client, headers, pid, _jpeg_bytes((250, 250, 250)))
+        assert res.status_code == 409
+        assert res.json()["error"]["code"] == "image_limit_reached"
+
+
+@pytest.mark.asyncio
+async def test_concurrent_uploads_at_four_photos_allow_exactly_one() -> None:
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        _, _, headers = await bootstrap_test_store(client)
+        pid = await _create_product(client, headers)
+        for i in range(4):
+            assert (
+                await _upload(client, headers, pid, _jpeg_bytes((i * 40, 5, 5)))
+            ).status_code == 201
+
+        results = await asyncio.gather(
+            _upload(client, headers, pid, _jpeg_bytes((11, 200, 11))),
+            _upload(client, headers, pid, _jpeg_bytes((12, 12, 200))),
+        )
+        assert sorted(r.status_code for r in results) == [201, 409]
+        listed = await client.get(f"/api/v1/products/{pid}/images", headers=headers)
+        assert len(listed.json()["items"]) == 5
+
+
+@pytest.mark.asyncio
+async def test_reorder_and_delete_compacts_positions() -> None:
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        _, _, headers = await bootstrap_test_store(client)
+        pid = await _create_product(client, headers)
+        ids = []
+        for i in range(3):
+            ids.append(
+                (await _upload(client, headers, pid, _jpeg_bytes((i * 60, 9, 9)))).json()["id"]
+            )
+
+        res = await client.put(
+            f"/api/v1/products/{pid}/images/order",
+            headers=headers,
+            json={"image_ids": [ids[2], ids[0], ids[1]]},
+        )
+        assert res.status_code == 200
+        assert [i["id"] for i in res.json()["items"]] == [ids[2], ids[0], ids[1]]
+
+        deleted = await client.delete(f"/api/v1/products/{pid}/images/{ids[2]}", headers=headers)
+        assert deleted.status_code == 204
+        again = await client.delete(f"/api/v1/products/{pid}/images/{ids[2]}", headers=headers)
+        assert again.status_code == 204
+
+        listed = (await client.get(f"/api/v1/products/{pid}/images", headers=headers)).json()
+        assert [(i["id"], i["position"]) for i in listed["items"]] == [(ids[0], 0), (ids[1], 1)]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("mode", ["missing", "duplicate", "foreign"])
+async def test_bad_reorder_is_rejected_and_order_unchanged(mode: str) -> None:
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        _, _, headers = await bootstrap_test_store(client)
+        pid = await _create_product(client, headers)
+        other = await _create_product(client, headers, name="Other")
+        a = (await _upload(client, headers, pid, _jpeg_bytes((1, 90, 1)))).json()["id"]
+        b = (await _upload(client, headers, pid, _jpeg_bytes((2, 91, 2)))).json()["id"]
+        foreign = (await _upload(client, headers, other, _jpeg_bytes((3, 92, 3)))).json()["id"]
+        bad = {"missing": [a], "duplicate": [a, a], "foreign": [a, foreign]}[mode]
+
+        res = await client.put(
+            f"/api/v1/products/{pid}/images/order", headers=headers, json={"image_ids": bad}
+        )
+        assert res.status_code == 422
+        listed = (await client.get(f"/api/v1/products/{pid}/images", headers=headers)).json()
+        assert [i["id"] for i in listed["items"]] == [a, b]
+
+
+async def _join_as(
+    client: AsyncClient,
+    owner_headers: dict[str, str],
+    store_id: str,
+    uid: str,
+    phone: str,
+    role: str,
+) -> dict[str, str]:
+    token = f"fake-token:{uid}:{phone}"
+    boot = await client.post(
+        "/api/v1/auth/bootstrap",
+        headers={"Authorization": f"Bearer {token}", "Idempotency-Key": str(uuid.uuid4())},
+        json={"display_name": "Staff"},
+    )
+    assert boot.status_code == 200, boot.text
+    code = (await client.get("/api/v1/stores/current/join-code", headers=owner_headers)).json()[
+        "join_code"
+    ]
+    req = await client.post(
+        "/api/v1/store-access-requests",
+        headers={"Authorization": f"Bearer {token}", "Idempotency-Key": str(uuid.uuid4())},
+        json={"join_code": code},
+    )
+    assert req.status_code == 201, req.text
+    approve = await client.post(
+        f"/api/v1/stores/current/access-requests/{req.json()['id']}/approve",
+        headers={
+            **owner_headers,
+            "If-Match": '"1"',
+            "Idempotency-Key": str(uuid.uuid4()),
+        },
+        json={"role_codes": [role]},
+    )
+    assert approve.status_code == 200, approve.text
+    return {"Authorization": f"Bearer {token}", "X-Store-ID": store_id}
+
+
+@pytest.mark.asyncio
+async def test_cashier_can_read_but_not_write_images() -> None:
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        _, store_id, owner = await bootstrap_test_store(client)
+        pid = await _create_product(client, owner)
+        img = (await _upload(client, owner, pid, _jpeg_bytes())).json()
+        cashier = await _join_as(client, owner, store_id, "cashier-uid", "+919800000010", "cashier")
+
+        assert (
+            await client.get(f"/api/v1/products/{pid}/images", headers=cashier)
+        ).status_code == 200
+        assert (
+            await client.get(f"/api/v1/products/{pid}/images/{img['id']}", headers=cashier)
+        ).status_code == 200
+        assert (await _upload(client, cashier, pid, _jpeg_bytes((5, 5, 5)))).status_code == 403
+        assert (
+            await client.put(
+                f"/api/v1/products/{pid}/images/order",
+                headers=cashier,
+                json={"image_ids": [img["id"]]},
+            )
+        ).status_code == 403
+        assert (
+            await client.delete(f"/api/v1/products/{pid}/images/{img['id']}", headers=cashier)
+        ).status_code == 403
