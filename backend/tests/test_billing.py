@@ -943,3 +943,88 @@ async def test_patch_line_replacement_with_stale_version_conflicts() -> None:
         assert res.json()["error"]["code"] == "version_conflict"
         current = (await client.get(f"/api/v1/bills/{bill_id}", headers=headers)).json()
         assert current["lines"][0]["selling_option_id"] == loose_id
+
+
+@pytest.mark.asyncio
+async def test_completed_bill_snapshot_survives_live_product_edits() -> None:
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        _, _, headers = await bootstrap_test_store(
+            client=client,
+            uid="snap-owner-1",
+            phone="+919811223399",
+            store_name="Snapshot Mart",
+        )
+        prod_res = await client.post(
+            "/api/v1/products",
+            headers={**headers, "Idempotency-Key": str(uuid.uuid4())},
+            json={
+                "name": "Original rice",
+                "barcode": "8901111999888",
+                "cost_price_paise": 4000,
+                "default_selling_price_paise": 6000,
+                "base_unit": "gram",
+                "opening_stock_base_quantity": 50000,
+                "selling_options": [
+                    {
+                        "label": "1 kg",
+                        "base_units_per_input_unit": 1000,
+                        "price_paise": 6000,
+                        "priced_base_quantity": 1000,
+                    }
+                ],
+            },
+        )
+        assert prod_res.status_code == 201
+        prod = prod_res.json()
+        prod_id = prod["id"]
+        opt_id = prod["selling_options"][0]["id"]
+
+        bill_res = await client.post(
+            "/api/v1/bills",
+            headers={**headers, "Idempotency-Key": str(uuid.uuid4())},
+        )
+        assert bill_res.status_code == 201
+        bill_id = bill_res.json()["id"]
+
+        line_res = await client.post(
+            f"/api/v1/bills/{bill_id}/lines",
+            headers={**headers, "If-Match": '"1"', "Idempotency-Key": str(uuid.uuid4())},
+            json={"selling_option_id": opt_id, "base_quantity": 1000},
+        )
+        assert line_res.status_code == 200
+
+        chk_res = await client.post(
+            f"/api/v1/bills/{bill_id}/checkout",
+            headers={**headers, "If-Match": '"2"', "Idempotency-Key": str(uuid.uuid4())},
+            json={"method": "cash", "amount_tendered_paise": 6000},
+        )
+        assert chk_res.status_code == 200
+
+        current_prod = (await client.get(f"/api/v1/products/{prod_id}", headers=headers)).json()
+        patch_res = await client.patch(
+            f"/api/v1/products/{prod_id}",
+            headers={
+                **headers,
+                "If-Match": f'"{current_prod["version"]}"',
+                "Idempotency-Key": str(uuid.uuid4()),
+            },
+            json={
+                "name": "Renamed rice",
+                "selling_options": [
+                    {
+                        "id": opt_id,
+                        "label": "1 kg",
+                        "base_units_per_input_unit": 1000,
+                        "price_paise": 9999,
+                        "priced_base_quantity": 1000,
+                        "is_active": True,
+                    }
+                ],
+            },
+        )
+        assert patch_res.status_code == 200
+
+        historical = await client.get(f"/api/v1/bills/{bill_id}", headers=headers)
+        line = historical.json()["lines"][0]
+        assert line["product_name"] == "Original rice"
+        assert line["unit_price_paise"] == 6000

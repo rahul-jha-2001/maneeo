@@ -7,7 +7,7 @@ from sqlalchemy.orm import selectinload
 
 from src.barcodes.models import StoreBarcodeAssignment
 from src.barcodes.service import BarcodeAssignmentService, BarcodeResolutionService
-from src.billing.models import BillLine
+from src.billing.models import Bill, BillLine
 from src.catalog.models import Product, SellingOption
 from src.catalog.schemas import (
     ChangeBarcodeRequest,
@@ -361,16 +361,19 @@ class CatalogService:
                     "Cannot change base unit for a product that already has ledger entries",
                     details={"reason": "stock_history"},
                 )
-            has_bill_line = await db.scalar(
-                select(BillLine.id).where(
+            open_draft_line = await db.scalar(
+                select(BillLine.id)
+                .join(Bill, Bill.id == BillLine.bill_id)
+                .where(
                     BillLine.product_id == product.id,
                     BillLine.store_id == tenant.store_id,
+                    Bill.status == "draft",
                 )
             )
-            if has_bill_line:
+            if open_draft_line:
                 raise BaseUnitLockedException(
-                    "Cannot change base unit for a product that has bill lines",
-                    details={"reason": "bill_history"},
+                    "Remove this product from open bills before changing how stock is counted",
+                    details={"reason": "open_draft"},
                 )
             product.base_unit = request.base_unit
 

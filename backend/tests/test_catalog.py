@@ -144,6 +144,7 @@ async def test_catalog_lifecycle_and_optimistic_concurrency() -> None:
         )
         assert base_unit_res.status_code == 422
         assert "Cannot change base unit" in base_unit_res.json()["error"]["message"]
+        assert base_unit_res.json()["error"]["details"]["reason"] == "stock_history"
 
         # 10. Valid update with correct If-Match -> bumps version
         update_res = await client.patch(
@@ -1129,7 +1130,7 @@ async def test_round_tripping_the_listed_options_keeps_inactive_state() -> None:
 
 
 @pytest.mark.asyncio
-async def test_base_unit_change_rejected_after_draft_bill_line() -> None:
+async def test_open_draft_blocks_base_unit_change_without_stock_history() -> None:
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
         _, _, headers = await bootstrap_test_store(
             client=client,
@@ -1175,7 +1176,7 @@ async def test_base_unit_change_rejected_after_draft_bill_line() -> None:
         )
         assert add_res.status_code == 200
 
-        # Try to change base_unit on product with zero stock but having bill history
+        # Try to change base_unit on product with zero stock but having draft bill
         patch_res = await client.patch(
             f"/api/v1/products/{prod['id']}",
             headers={
@@ -1188,4 +1189,4 @@ async def test_base_unit_change_rejected_after_draft_bill_line() -> None:
         assert patch_res.status_code == 422
         err = patch_res.json()["error"]
         assert err["code"] == "base_unit_locked"
-        assert err["details"]["reason"] == "bill_history"
+        assert err["details"]["reason"] == "open_draft"
