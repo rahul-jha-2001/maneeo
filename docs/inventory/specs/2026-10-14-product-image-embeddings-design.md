@@ -31,7 +31,7 @@ to a bill.
 | Model | Small image-embedding model through ONNX Runtime (default candidate: DINOv2-small, 384-dim), behind an `ImageEmbedder` interface | No training, no PyTorch, replaceable |
 | Vector storage | An `embedding` column on the existing `product_images` table; similarity computed in-process | A store has tens to hundreds of barcode-less products, so no vector database, extension or extra container is needed |
 | Search | Exact cosine similarity over the store's candidate photos | Full recall at this size, trivially correct |
-| Embedding timing | After upload, off the event loop; photos still missing an embedding are filled at the next match request | No queue, worker or backfill service |
+| Embedding timing | When a barcode-less product's photo is saved, off the event loop. Never at match time | Matching stays fast and read-only; no queue or worker |
 | Auto-add | Never; a match is a suggestion | Cashier confirms |
 
 If this feature outgrows a few thousand photos per store, the vectors move to a
@@ -70,10 +70,22 @@ separate cleanup is needed.
 
 ### Indexing
 
-1. `ProductImageService.upload` commits the photo (unchanged).
-2. It then calls `index_image` in the thread pool.
-3. If embedding fails, the photo stays saved with a null embedding and the error
-   is logged. **An embedding failure never fails or rolls back an upload.**
+A photo is embedded when its product has no active barcode assignment:
+
+1. **On upload.** `ProductImageService.upload` commits the photo (unchanged),
+   then, if the product has no active barcode assignment, calls `index_image`
+   in the thread pool. A product that has a barcode is not embedded.
+2. **When a product becomes barcode-less.** Clearing a product's barcode embeds
+   that product's photos that have no embedding yet.
+3. **Existing photos.** Photos uploaded before this feature exist without an
+   embedding. `python -m src.visual.embed_missing` embeds the photos of
+   barcode-less products that have none. It is run by hand once; nothing runs it
+   automatically.
+4. If embedding fails, the photo stays saved with a null embedding and the error
+   is logged. **An embedding failure never fails or rolls back an upload or a
+   barcode change.**
+
+Embedding never happens while serving a match request.
 
 ### Matching
 
@@ -88,10 +100,9 @@ separate cleanup is needed.
 ```
 
 1. Load the candidate photos: active products in the store with no active
-   barcode assignment, selecting only `(product_id, embedding)`.
-2. Embed any candidate photo whose embedding is null or from another model, at
-   most 25 per request, and save them.
-3. Embed the query image, score every candidate photo by cosine similarity, take
+   barcode assignment, selecting only `(product_id, embedding)` where the
+   embedding is present and comes from the current model.
+2. Embed the query image, score every candidate photo by cosine similarity, take
    the best score per product, return the top `k` (default 5) at or above
    `MATCH_MIN_SCORE`.
 
@@ -99,6 +110,8 @@ Rules:
 
 - Only the caller's store is ever searched.
 - No candidates, or none above the minimum score, returns `matches: []`.
+- A barcode-less product whose photos have no embedding yet is simply not
+  suggested; the match request never creates embeddings.
 - A returned id is a suggestion; no billing route accepts it as a bill line.
 - The first result is not guaranteed to be right. Callers show several.
 
@@ -124,10 +137,16 @@ Rules:
   matcher is otherwise tested with a fake `ImageEmbedder`.
 - **Matcher:** ranking by similarity; best score per product; excludes products
   that have a barcode, inactive products and other stores' products;
-  `MATCH_MIN_SCORE` cuts weak matches; a null embedding is filled lazily and
-  capped at 25 per request.
-- **Upload:** a successful embed stores the vector; a failing embedder still
-  returns `201` and leaves the embedding null.
+  `MATCH_MIN_SCORE` cuts weak matches; photos with no embedding are skipped and
+  a match request writes nothing to the database.
+- **Upload:** a photo of a barcode-less product gets an embedding; a photo of a
+  product that has a barcode does not; a failing embedder still returns `201`
+  and leaves the embedding null.
+- **Barcode cleared:** clearing a product's barcode embeds its photos that have
+  none; adding a barcode leaves existing embeddings untouched but excludes the
+  product from matches.
+- **embed_missing command:** embeds only barcode-less products' photos without an
+  embedding, and is safe to re-run.
 - **API:** permissions, cross-store isolation, `422` and `503`.
 - **Deletion:** deleting a photo removes its embedding.
 - Tests that touch a database use a test database (`backend/scripts/run_tests.sh`),
@@ -136,7 +155,7 @@ Rules:
 ## Non-goals
 
 - A vector database, `pgvector`, an approximate-nearest-neighbour index, a
-  backfill service, a reconcile job.
+  background backfill service, a reconcile job, or embedding at match time.
 - Recognising barcoded products or telling apart sizes of one branded product.
 - Detecting or cropping an object in a live camera frame (phase C).
 - Any Flutter change.
@@ -146,7 +165,9 @@ Rules:
 
 ## Acceptance criteria
 
-- Uploading a photo of a barcode-less product stores its embedding.
+- Uploading a photo of a barcode-less product stores its embedding; uploading
+  a photo of a product that has a barcode does not.
+- A match request never writes to the database.
 - Matching a different photo of that product returns it among the top 5 on a
   small hand-made check set of the owner's own items; the observed result is
   written in the pull request description.
