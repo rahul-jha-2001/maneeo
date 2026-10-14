@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:unknown/core/errors/app_exception.dart';
 import 'package:unknown/core/models/quantity.dart';
 import 'package:unknown/core/network/api_client.dart';
 import 'package:unknown/features/inventory/data/remote_product_repository.dart';
@@ -11,6 +12,7 @@ class _FakeApiClient extends Fake implements ApiClient {
     this.postHandler,
     this.patchHandler,
     this.putHandler,
+    this.deleteHandler,
   });
 
   final Future<dynamic> Function(String path, Map<String, String>? queryParams)?
@@ -36,6 +38,13 @@ class _FakeApiClient extends Fake implements ApiClient {
     int? ifMatch,
   )?
   putHandler;
+  final Future<dynamic> Function(
+    String path,
+    dynamic body,
+    String? idempotencyKey,
+    int? ifMatch,
+  )?
+  deleteHandler;
 
   @override
   Future<dynamic> get(
@@ -57,6 +66,9 @@ class _FakeApiClient extends Fake implements ApiClient {
     Map<String, String>? headers,
     bool includeStoreContext = true,
   }) async {
+    if (deleteHandler != null) {
+      return deleteHandler!(path, body, idempotencyKey, ifMatch);
+    }
     throw UnimplementedError('DELETE $path');
   }
 
@@ -1173,6 +1185,85 @@ void main() {
       expect(
         () => repo.listStockTransactions('p1'),
         throwsA(isA<FormatException>()),
+      );
+    });
+  });
+
+  group('RemoteProductRepository - permanentlyDeleteUnusedProduct', () {
+    test('sends DELETE with If-Match and Idempotency-Key', () async {
+      String? capturedPath;
+      String? capturedKey;
+      int? capturedIfMatch;
+
+      final client = _FakeApiClient(
+        deleteHandler: (path, body, idempotencyKey, ifMatch) async {
+          capturedPath = path;
+          capturedKey = idempotencyKey;
+          capturedIfMatch = ifMatch;
+          return null;
+        },
+      );
+
+      final repo = RemoteProductRepository(apiClient: client);
+      final product = Product(
+        id: 'prod-delete-1',
+        name: 'Unused Item',
+        costPricePaise: 100,
+        defaultSellingPricePaise: 200,
+        baseUnit: BaseUnit.piece,
+        stockBaseQuantity: 0,
+        sellingOptions: const [],
+        version: 3,
+        createdAt: DateTime.utc(2026, 10, 1),
+        updatedAt: DateTime.utc(2026, 10, 1),
+      );
+
+      await repo.permanentlyDeleteUnusedProduct(
+        product,
+        idempotencyKey: 'delete-key',
+      );
+
+      expect(capturedPath, '/api/v1/products/prod-delete-1');
+      expect(capturedIfMatch, 3);
+      expect(capturedKey, 'delete-key');
+    });
+
+    test('propagates ProductNotDeletableException with reasons', () async {
+      final client = _FakeApiClient(
+        deleteHandler: (path, body, idempotencyKey, ifMatch) async {
+          throw const ProductNotDeletableException(
+            'Cannot delete product',
+            ['nonzero_stock', 'ledger_history'],
+          );
+        },
+      );
+
+      final repo = RemoteProductRepository(apiClient: client);
+      final product = Product(
+        id: 'prod-delete-2',
+        name: 'Used Item',
+        costPricePaise: 100,
+        defaultSellingPricePaise: 200,
+        baseUnit: BaseUnit.piece,
+        stockBaseQuantity: 5,
+        sellingOptions: const [],
+        version: 1,
+        createdAt: DateTime.utc(2026, 10, 1),
+        updatedAt: DateTime.utc(2026, 10, 1),
+      );
+
+      expect(
+        () => repo.permanentlyDeleteUnusedProduct(
+          product,
+          idempotencyKey: 'delete-key-2',
+        ),
+        throwsA(
+          isA<ProductNotDeletableException>().having(
+            (e) => e.reasons,
+            'reasons',
+            ['nonzero_stock', 'ledger_history'],
+          ),
+        ),
       );
     });
   });

@@ -119,6 +119,12 @@ final class _CaptureRepository implements ProductRepository {
   }) => throw UnimplementedError('restoreProduct');
 
   @override
+  Future<void> permanentlyDeleteUnusedProduct(
+    Product product, {
+    required String idempotencyKey,
+  }) => throw UnimplementedError('permanentlyDeleteUnusedProduct');
+
+  @override
   Future<List<Product>> listProducts({
     String query = '',
     int limit = 50,

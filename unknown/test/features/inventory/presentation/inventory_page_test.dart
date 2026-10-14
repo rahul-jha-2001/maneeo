@@ -932,6 +932,14 @@ final class FakeProductRepository implements ProductRepository {
   }
 
   @override
+  Future<void> permanentlyDeleteUnusedProduct(
+    Product product, {
+    required String idempotencyKey,
+  }) async {
+    products.removeWhere((item) => item.id == product.id);
+  }
+
+  @override
   Future<List<Product>> listProducts({
     String query = '',
     int limit = 50,

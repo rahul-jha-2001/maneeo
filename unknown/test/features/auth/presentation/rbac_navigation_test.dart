@@ -296,6 +296,12 @@ final class _EmptyProductRepository implements ProductRepository {
   }) => throw UnimplementedError('restoreProduct');
 
   @override
+  Future<void> permanentlyDeleteUnusedProduct(
+    Product product, {
+    required String idempotencyKey,
+  }) => throw UnimplementedError('permanentlyDeleteUnusedProduct');
+
+  @override
   Future<List<Product>> listProducts({
     String query = '',
     int limit = 50,
@@ -367,6 +373,12 @@ final class _SingleProductRepository implements ProductRepository {
     Product product, {
     required String idempotencyKey,
   }) => throw UnimplementedError('restoreProduct');
+
+  @override
+  Future<void> permanentlyDeleteUnusedProduct(
+    Product product, {
+    required String idempotencyKey,
+  }) => throw UnimplementedError('permanentlyDeleteUnusedProduct');
 
   @override
   Future<List<Product>> listProducts({

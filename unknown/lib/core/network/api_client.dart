@@ -314,6 +314,12 @@ class ApiClient {
           throw const OwnerMembershipImmutableException();
         } else if (code == 'product_inactive') {
           throw ProductInactiveException(message, details);
+        } else if (code == 'product_not_deletable') {
+          final reasonsList = details?['reasons'];
+          final reasons = (reasonsList is List)
+              ? reasonsList.map((e) => e.toString()).toList()
+              : const <String>[];
+          throw ProductNotDeletableException(message, reasons, details);
         } else if (code == 'insufficient_stock') {
           final shortage = StockShortage.tryParse(details);
           if (shortage != null) {

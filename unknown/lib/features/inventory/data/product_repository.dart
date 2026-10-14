@@ -60,6 +60,14 @@ abstract interface class ProductRepository {
     required String? code,
     required String idempotencyKey,
   });
+
+  /// Permanently removes a product that has never been stocked or billed.
+  /// Throws [ProductNotDeletableException] if the product has any stock,
+  /// ledger history, or billing history.
+  Future<void> permanentlyDeleteUnusedProduct(
+    Product product, {
+    required String idempotencyKey,
+  });
 }
 
 final class DriftProductRepository implements ProductRepository {
@@ -374,6 +382,43 @@ final class DriftProductRepository implements ProductRepository {
     Product product, {
     required String idempotencyKey,
   }) => _setActive(product.id, true);
+
+  @override
+  Future<void> permanentlyDeleteUnusedProduct(
+    Product product, {
+    required String idempotencyKey,
+  }) async {
+    final existing = await getById(product.id);
+    if (existing == null) {
+      throw const NotFoundException('Product not found');
+    }
+    final reasons = <String>[];
+    if (existing.stockBaseQuantity > 0) {
+      reasons.add('nonzero_stock');
+    }
+    final txs = await listStockTransactions(product.id);
+    if (txs.isNotEmpty) {
+      reasons.add('ledger_history');
+    }
+    final billLines = await (_database.select(_database.billLines)
+          ..where((table) => table.productId.equals(product.id)))
+        .get();
+    if (billLines.isNotEmpty) {
+      reasons.add('bill_history');
+    }
+    if (reasons.isNotEmpty) {
+      throw ProductNotDeletableException(
+        'This product cannot be deleted because it has history. Deactivate it instead.',
+        reasons,
+      );
+    }
+    await (_database.delete(_database.sellingOptions)
+          ..where((table) => table.productId.equals(product.id)))
+        .go();
+    await (_database.delete(_database.products)
+          ..where((table) => table.id.equals(product.id)))
+        .go();
+  }
 
   @override
   Future<Product> changeBarcode(

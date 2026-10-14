@@ -360,6 +360,18 @@ class RemoteProductRepository implements ProductRepository {
   }) => _setLifecycle(product, 'restore', idempotencyKey);
 
   @override
+  Future<void> permanentlyDeleteUnusedProduct(
+    Product product, {
+    required String idempotencyKey,
+  }) async {
+    await apiClient.delete(
+      '/api/v1/products/${product.id}',
+      ifMatch: product.version,
+      idempotencyKey: idempotencyKey,
+    );
+  }
+
+  @override
   Future<Product> changeBarcode(
     Product product, {
     String? sellingOptionId,

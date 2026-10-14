@@ -9,6 +9,7 @@ import 'package:unknown/features/inventory/domain/product.dart';
 import 'package:unknown/features/inventory/presentation/barcode_capture_page.dart';
 import 'package:unknown/features/inventory/presentation/product_form/change_barcode_dialog.dart';
 import 'package:unknown/features/inventory/presentation/product_form/fixed_pack_sheet.dart';
+import 'package:unknown/features/inventory/presentation/product_form/product_delete_dialog.dart';
 import 'package:unknown/features/inventory/presentation/product_form/product_lifecycle_dialogs.dart';
 import 'package:unknown/features/inventory/presentation/product_form/product_form_state.dart';
 import 'package:unknown/features/inventory/presentation/product_form/product_identity_step.dart';
@@ -239,15 +240,7 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
     }
   }
 
-  Future<void> _confirmDeactivate() async {
-    final product = _currentProduct;
-    if (product == null) return;
-    final confirmed = await showDeactivateProductDialog(
-      context: context,
-      productName: product.name,
-    );
-    if (confirmed != true || !mounted) return;
-
+  Future<void> _performDeactivate(Product product) async {
     final key = _deleteIdempotencyKey ??= const Uuid().v4();
     setState(() => _saving = true);
     final error = await executeProductDeactivation(
@@ -266,6 +259,65 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
         _error = error;
         _saving = false;
       });
+    }
+  }
+
+  Future<void> _confirmDeactivate() async {
+    final product = _currentProduct;
+    if (product == null) return;
+
+    final choice = await showProductRemovalDialog(
+      context: context,
+      productName: product.name,
+    );
+    if (choice == null || choice == ProductRemovalChoice.cancel || !mounted) {
+      return;
+    }
+
+    if (choice == ProductRemovalChoice.deactivate) {
+      await _performDeactivate(product);
+      return;
+    }
+
+    if (choice == ProductRemovalChoice.deletePermanently) {
+      final confirmed = await showPermanentDeleteConfirmDialog(
+        context: context,
+        productName: product.name,
+      );
+      if (confirmed != true || !mounted) return;
+
+      final key = _deleteIdempotencyKey ??= const Uuid().v4();
+      setState(() => _saving = true);
+      try {
+        await ref
+            .read(inventoryControllerProvider)
+            .permanentlyDeleteUnusedProduct(product, idempotencyKey: key);
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('"${product.name}" deleted permanently')),
+        );
+        Navigator.of(context).pop();
+      } on ProductNotDeletableException catch (e) {
+        if (!mounted) return;
+        setState(() {
+          _error = e.message;
+          _saving = false;
+        });
+        final wantDeactivate = await showCannotDeleteProductDialog(
+          context: context,
+          productName: product.name,
+          reasons: e.reasons,
+        );
+        if (wantDeactivate == true && mounted) {
+          await _performDeactivate(product);
+        }
+      } catch (error) {
+        if (!mounted) return;
+        setState(() {
+          _error = 'Could not delete product: $error';
+          _saving = false;
+        });
+      }
     }
   }
 

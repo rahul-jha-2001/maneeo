@@ -360,6 +360,23 @@ final class InventoryController {
     }
   }
 
+  /// Permanently deletes an unused product (must have 0 stock, no ledger, no bills).
+  Future<void> permanentlyDeleteUnusedProduct(
+    Product product, {
+    required String idempotencyKey,
+  }) async {
+    try {
+      await repository.permanentlyDeleteUnusedProduct(
+        product,
+        idempotencyKey: idempotencyKey,
+      );
+      invalidateProducts();
+    } on VersionConflictException {
+      invalidateProducts();
+      rethrow;
+    }
+  }
+
   /// Deliberately replaces or clears a saved barcode (version-checked,
   /// idempotent, previous assignment kept as history by the server).
   Future<Product> changeBarcode(

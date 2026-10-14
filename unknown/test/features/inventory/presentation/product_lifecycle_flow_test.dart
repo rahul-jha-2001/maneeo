@@ -151,6 +151,10 @@ final class _FlakyRestoreRepository implements ProductRepository {
         positional[0],
         idempotencyKey: named[#idempotencyKey],
       ),
+      #permanentlyDeleteUnusedProduct => mirror.permanentlyDeleteUnusedProduct(
+        positional[0],
+        idempotencyKey: named[#idempotencyKey],
+      ),
       #watchProducts => mirror.watchProducts(query: named[#query] ?? ''),
       _ => super.noSuchMethod(invocation),
     };
@@ -208,6 +212,162 @@ void main() {
       expect((await repository.getById(pie.id))!.isActive, isTrue);
       expect(find.byType(ProductFormPage), findsOneWidget);
     });
+  });
+
+  group('two-level removal choices from product form', () {
+    testWidgets('primary action in removal dialog is Make inactive', (
+      tester,
+    ) async {
+      final pie = await repository.createProduct(_pie());
+      await tester.pumpWidget(_app(repository, ProductFormPage(product: pie)));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const ValueKey('deactivate-product-button')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Stop carrying product?'), findsOneWidget);
+      expect(
+        find.widgetWithText(FilledButton, 'Make inactive'),
+        findsOneWidget,
+      );
+      expect(
+        find.widgetWithText(TextButton, 'Delete permanently'),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.widgetWithText(FilledButton, 'Make inactive'));
+      await tester.pumpAndSettle();
+
+      final stored = (await repository.getById(pie.id))!;
+      expect(stored.isActive, isFalse);
+      expect(find.byType(ProductFormPage), findsNothing);
+    });
+
+    testWidgets(
+      'Delete permanently is visually secondary and requires explicit second confirmation',
+      (tester) async {
+        final pie = await repository.createProduct(_pie());
+        await tester.pumpWidget(
+          _app(repository, ProductFormPage(product: pie)),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(
+          find.byKey(const ValueKey('deactivate-product-button')),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.widgetWithText(TextButton, 'Delete permanently'));
+        await tester.pumpAndSettle();
+
+        expect(
+          find.textContaining(
+            'Only products that have never been stocked or billed can be permanently deleted',
+          ),
+          findsOneWidget,
+        );
+
+        // Cancel on the second dialog changes nothing
+        await tester.tap(find.widgetWithText(TextButton, 'Cancel'));
+        await tester.pumpAndSettle();
+
+        expect((await repository.getById(pie.id))!.isActive, isTrue);
+        expect(find.byType(ProductFormPage), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'product_not_deletable leaves the product visible and offers Make inactive',
+      (tester) async {
+        final pie = await repository.createProduct(_pie());
+        await tester.pumpWidget(
+          _app(repository, ProductFormPage(product: pie)),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(
+          find.byKey(const ValueKey('deactivate-product-button')),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.widgetWithText(TextButton, 'Delete permanently'));
+        await tester.pumpAndSettle();
+
+        await tester.tap(
+          find.widgetWithText(FilledButton, 'Delete permanently'),
+        );
+        await tester.pumpAndSettle();
+
+        // Product cannot be deleted because pie has stock (24) and ledger transactions.
+        // Form stays visible
+        expect(find.byType(ProductFormPage), findsOneWidget);
+        expect(find.text('This product still has stock.'), findsOneWidget);
+        expect(
+          find.text('Stock movements have already been recorded.'),
+          findsOneWidget,
+        );
+        // Offers Make inactive in the error dialog
+        expect(
+          find.widgetWithText(FilledButton, 'Make inactive'),
+          findsOneWidget,
+        );
+
+        // Accepting the offer makes the product inactive and closes form
+        await tester.tap(find.widgetWithText(FilledButton, 'Make inactive'));
+        await tester.pumpAndSettle();
+
+        final stored = (await repository.getById(pie.id))!;
+        expect(stored.isActive, isFalse);
+        expect(find.byType(ProductFormPage), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'success permanently deletes product and removes from local state',
+      (tester) async {
+        final unused = await repository.createProduct(
+          ProductDraft(
+            name: 'Accidental Item',
+            barcode: 'unused-barcode',
+            costPricePaise: 100,
+            defaultSellingPricePaise: 200,
+            baseUnit: BaseUnit.piece,
+            openingStockBaseQuantity: 0,
+            sellingOptions: const [
+              SellingOptionDraft(
+                label: '1 pc',
+                baseUnitsPerInputUnit: 1,
+                pricePaise: 200,
+                pricedBaseQuantity: 1,
+                kind: SellingOptionKind.fixed,
+              ),
+            ],
+          ),
+        );
+        await tester.pumpWidget(
+          _app(repository, ProductFormPage(product: unused)),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(
+          find.byKey(const ValueKey('deactivate-product-button')),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.widgetWithText(TextButton, 'Delete permanently'));
+        await tester.pumpAndSettle();
+
+        await tester.tap(
+          find.widgetWithText(FilledButton, 'Delete permanently'),
+        );
+        await tester.pumpAndSettle();
+
+        // Form closed
+        expect(find.byType(ProductFormPage), findsNothing);
+        // Product gone from repository
+        expect(await repository.getById(unused.id), isNull);
+      },
+    );
   });
 
   group('inactive products view', () {
