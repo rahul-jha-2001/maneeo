@@ -7,7 +7,7 @@ from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 
 from src.main import app
-from src.shared.database import async_session_factory
+from src.shared.database import async_session_factory, engine
 from src.visual.embedder import pack_vector, unpack_vector
 from src.visual.matcher import index_image, index_product, is_barcodeless, match
 from tests.conftest import bootstrap_test_store
@@ -208,3 +208,26 @@ async def test_match_empty_min_score_and_no_writes() -> None:
             miss = await match(s, embedder, store_id, jpeg(RED), k=5, min_score=0.9)
         assert [m.product_id for m in hit] == [uuid.UUID(pid)]
         assert miss == []
+
+
+class _PoolProbeEmbedder(FakeEmbedder):
+    """Records how many pooled DB connections are checked out while the model runs."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.checked_out: list[int] = []
+
+    def embed(self, data: bytes) -> list[float]:
+        self.checked_out.append(engine.sync_engine.pool.checkedout())  # type: ignore[attr-defined]
+        return super().embed(data)
+
+
+@pytest.mark.asyncio
+async def test_index_image_holds_no_db_connection_while_the_model_runs() -> None:
+    async with _store_ctx() as (client, _, headers):
+        pid, _ = await create_product(client, headers)
+        await upload_photo(client, headers, pid, jpeg(RED))
+        image_id = await _first_image_id(pid)
+        probe = _PoolProbeEmbedder()
+        assert await index_image(async_session_factory, probe, image_id) is True
+        assert probe.checked_out == [0]

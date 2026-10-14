@@ -42,7 +42,11 @@ async def index_image(
     embedder: ImageEmbedder,
     image_id: uuid.UUID,
 ) -> bool:
-    """Embed one photo if its product is barcode-less. Never raises."""
+    """Embed one photo if its product is barcode-less. Never raises.
+
+    No database connection is held while the model runs: the content is read in one
+    short session and the vector is written in another.
+    """
     try:
         async with session_factory() as db:
             row = (
@@ -57,16 +61,17 @@ async def index_image(
             content = await db.scalar(
                 select(ProductImage.content).where(ProductImage.id == image_id)
             )
-            if content is None:
-                return False
-            vector = await run_in_threadpool(embedder.embed, bytes(content))
+        if content is None:
+            return False
+        vector = await run_in_threadpool(embedder.embed, bytes(content))
+        async with session_factory() as db:
             await db.execute(
                 update(ProductImage)
                 .where(ProductImage.id == image_id)
                 .values(embedding=pack_vector(vector), embedding_model=embedder.model_id)
             )
             await db.commit()
-            return True
+        return True
     except Exception:
         logger.exception("Embedding photo %s failed", image_id)
         return False
