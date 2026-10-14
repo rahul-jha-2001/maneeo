@@ -14,6 +14,7 @@ import 'package:unknown/features/billing/data/remote_customer_repository.dart';
 import 'package:unknown/features/billing/data/remote_payment_profile_repository.dart';
 import 'package:unknown/features/billing/domain/bill.dart';
 import 'package:unknown/features/inventory/application/inventory_controller.dart';
+import 'package:unknown/features/inventory/data/product_image_repository.dart';
 import 'package:unknown/features/inventory/data/product_repository.dart';
 import 'package:unknown/features/inventory/data/remote_product_repository.dart';
 import 'package:unknown/features/inventory/domain/product.dart';
@@ -64,6 +65,10 @@ final apiClientProvider = Provider<ApiClient>((ref) {
 
 final storeUsersRepositoryProvider = Provider<StoreUsersRepository>((ref) {
   return RemoteStoreUsersRepository(apiClient: ref.watch(apiClientProvider));
+});
+
+final productImageRepositoryProvider = Provider<ProductImageRepository>((ref) {
+  return RemoteProductImageRepository(apiClient: ref.watch(apiClientProvider));
 });
 
 final productRepositoryProvider = Provider<ProductRepository>((ref) {
