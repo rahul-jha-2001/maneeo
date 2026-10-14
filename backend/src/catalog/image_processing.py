@@ -4,13 +4,13 @@ from dataclasses import dataclass
 
 from PIL import Image, ImageOps
 
+from src.catalog.image_models import MAX_STORED_BYTES
 from src.shared.errors import InvalidImageException
 
 MAX_RAW_BYTES = 5 * 1024 * 1024
 MAX_PIXELS = 40_000_000
 FULL_EDGE = 1024
 THUMB_EDGE = 256
-MAX_STORED_BYTES = 524288
 _ACCEPTED_FORMATS = {"JPEG", "MPO", "PNG"}
 _QUALITIES = (85, 75, 65, 50)
 

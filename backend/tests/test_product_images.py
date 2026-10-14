@@ -1,12 +1,16 @@
 import asyncio
 import io
+import threading
 import uuid
 
 import pytest
 from httpx import ASGITransport, AsyncClient, Response
 from PIL import Image
-from sqlalchemy import text
+from sqlalchemy import inspect, text
 
+from src.catalog import image_service
+from src.catalog.image_models import ProductImage
+from src.catalog.image_processing import ProcessedImage
 from src.main import app
 from src.shared.database import async_session_factory
 from tests.conftest import bootstrap_test_store
@@ -92,6 +96,9 @@ async def test_upload_list_and_fetch_image() -> None:
             f"/api/v1/products/{pid}/images/{body['id']}?size=thumb", headers=headers
         )
         assert max(Image.open(io.BytesIO(thumb.content)).size) <= 256
+        assert thumb.content != full.content
+        assert full.headers["x-content-type-options"] == "nosniff"
+        assert thumb.headers["x-content-type-options"] == "nosniff"
 
 
 @pytest.mark.asyncio
@@ -335,3 +342,93 @@ async def test_deleting_primary_photo_promotes_next_in_summary() -> None:
         got = (await client.get(f"/api/v1/products/{pid}", headers=headers)).json()
         assert got["image_count"] == 1
         assert got["primary_image_id"] == second["id"]
+
+
+def test_image_blob_columns_are_deferred() -> None:
+    attrs = inspect(ProductImage).column_attrs
+    assert attrs["content"].deferred
+    assert attrs["thumbnail"].deferred
+    assert not attrs["content_type"].deferred
+
+
+@pytest.mark.asyncio
+async def test_image_processing_runs_off_the_event_loop_thread(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    threads: list[int] = []
+    real = image_service.process_image
+
+    def spy(raw: bytes) -> ProcessedImage:
+        threads.append(threading.get_ident())
+        return real(raw)
+
+    monkeypatch.setattr(image_service, "process_image", spy)
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        _, _, headers = await bootstrap_test_store(client)
+        pid = await _create_product(client, headers)
+        res = await _upload(client, headers, pid, _jpeg_bytes())
+        assert res.status_code == 201, res.text
+    assert threads and threads[0] != threading.get_ident()
+
+
+@pytest.mark.asyncio
+async def test_permanently_deleting_product_removes_its_photos() -> None:
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        _, _, headers = await bootstrap_test_store(client)
+        created = await client.post(
+            "/api/v1/products",
+            headers={**headers, "Idempotency-Key": str(uuid.uuid4())},
+            json={
+                "name": "Accidental",
+                "base_unit": "piece",
+                "cost_price_paise": 100,
+                "default_selling_price_paise": 200,
+                "selling_options": [
+                    {
+                        "label": "1 pc",
+                        "base_units_per_input_unit": 1,
+                        "price_paise": 200,
+                        "priced_base_quantity": 1,
+                    }
+                ],
+            },
+        )
+        assert created.status_code == 201, created.text
+        product = created.json()
+        pid = product["id"]
+        assert (await _upload(client, headers, pid, _jpeg_bytes())).status_code == 201
+
+        res = await client.delete(
+            f"/api/v1/products/{pid}",
+            headers={
+                **headers,
+                "If-Match": f'"{product["version"]}"',
+                "Idempotency-Key": str(uuid.uuid4()),
+            },
+        )
+        assert res.status_code == 204, res.text
+
+    async with async_session_factory() as session:
+        remaining = await session.scalar(
+            text("SELECT count(*) FROM product_images WHERE product_id = :id"), {"id": pid}
+        )
+    assert remaining == 0
+
+
+@pytest.mark.asyncio
+async def test_inactive_product_summary_does_not_advertise_photos() -> None:
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        _, _, headers = await bootstrap_test_store(client)
+        pid = await _create_product(client, headers)
+        assert (await _upload(client, headers, pid, _jpeg_bytes())).status_code == 201
+
+        async with async_session_factory() as session:
+            await session.execute(
+                text("UPDATE products SET is_active = false WHERE id = :id"), {"id": pid}
+            )
+            await session.commit()
+
+        got = (await client.get(f"/api/v1/products/{pid}", headers=headers)).json()
+        assert got["is_active"] is False
+        assert got["image_count"] == 0
+        assert got["primary_image_id"] is None

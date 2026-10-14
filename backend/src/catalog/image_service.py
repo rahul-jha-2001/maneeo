@@ -3,6 +3,7 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from starlette.concurrency import run_in_threadpool
 
 from src.catalog.image_models import MAX_IMAGES_PER_PRODUCT, ProductImage
 from src.catalog.image_processing import process_image
@@ -34,10 +35,16 @@ async def _owned_product(
 class ProductImageService:
     @staticmethod
     async def attach_summary(db: AsyncSession, responses: list["ProductResponse"]) -> None:
-        """Fill primary_image_id / image_count for a batch of responses in 2 queries."""
-        if not responses:
+        """Fill primary_image_id / image_count for a batch of responses in 2 queries.
+
+        Inactive products never serve their bytes, so they advertise no photos.
+        """
+        for response in responses:
+            response.image_count = 0
+            response.primary_image_id = None
+        ids = [r.id for r in responses if r.is_active]
+        if not ids:
             return
-        ids = [r.id for r in responses]
         count_rows = (
             await db.execute(
                 select(ProductImage.product_id, func.count())
@@ -55,14 +62,16 @@ class ProductImageService:
         ).all()
         primary = {row[0]: row[1] for row in primary_rows}
         for response in responses:
-            response.image_count = counts.get(response.id, 0)
-            response.primary_image_id = primary.get(response.id)
+            if response.is_active:
+                response.image_count = counts.get(response.id, 0)
+                response.primary_image_id = primary.get(response.id)
 
     @staticmethod
     async def upload(
         db: AsyncSession, tenant: TenantContext, product_id: uuid.UUID, raw: bytes
     ) -> tuple[ProductImageResponse, bool]:
-        processed = process_image(raw)  # validate before taking any lock
+        # CPU-bound decode/resize: keep it off the event loop; validate before taking any lock.
+        processed = await run_in_threadpool(process_image, raw)
         await _owned_product(db, tenant, product_id, lock=True)
 
         existing = await db.scalar(
@@ -127,15 +136,18 @@ class ProductImageService:
         product = await _owned_product(db, tenant, product_id)
         if not product.is_active:
             raise NotFoundException("Image not found")
-        image = await db.scalar(
-            select(ProductImage).where(
-                ProductImage.id == image_id, ProductImage.product_id == product_id
+        blob = ProductImage.thumbnail if thumb else ProductImage.content
+        row = (
+            await db.execute(
+                select(blob, ProductImage.content_type, ProductImage.content_sha256).where(
+                    ProductImage.id == image_id, ProductImage.product_id == product_id
+                )
             )
-        )
-        if image is None:
+        ).one_or_none()
+        if row is None:
             raise NotFoundException("Image not found")
-        data = image.thumbnail if thumb else image.content
-        return data, image.content_type, image.content_sha256
+        data, content_type, sha = row
+        return data, content_type, sha
 
     @staticmethod
     async def reorder(

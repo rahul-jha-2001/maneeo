@@ -449,9 +449,7 @@ class InvalidImageException(AppException):
         message: str = "The image could not be read",
         details: dict[str, Any] | None = None,
     ) -> None:
-        super().__init__(
-            code="invalid_image", message=message, status_code=422, details=details
-        )
+        super().__init__(code="invalid_image", message=message, status_code=422, details=details)
 
 
 class ImageLimitReachedException(ConflictException):

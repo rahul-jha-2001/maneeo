@@ -51,8 +51,9 @@ class ProductImage(Base, UUIDPrimaryKeyMixin):
 
     store_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
     product_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
-    content: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
-    thumbnail: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
+    # Blobs are deferred so metadata queries (list/reorder/delete/dedupe) never pull them.
+    content: Mapped[bytes] = mapped_column(LargeBinary, nullable=False, deferred=True)
+    thumbnail: Mapped[bytes] = mapped_column(LargeBinary, nullable=False, deferred=True)
     content_type: Mapped[str] = mapped_column(String(32), nullable=False)
     width: Mapped[int] = mapped_column(Integer, nullable=False)
     height: Mapped[int] = mapped_column(Integer, nullable=False)

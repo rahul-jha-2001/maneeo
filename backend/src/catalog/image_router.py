@@ -68,7 +68,11 @@ async def get_image(
     return Response(
         content=data,
         media_type=content_type,
-        headers={"Cache-Control": "private, max-age=3600", "ETag": f'"{sha}-{size}"'},
+        headers={
+            "Cache-Control": "private, max-age=3600",
+            "ETag": f'"{sha}-{size}"',
+            "X-Content-Type-Options": "nosniff",
+        },
     )
 
 
