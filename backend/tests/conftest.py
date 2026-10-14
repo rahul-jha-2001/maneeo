@@ -9,6 +9,7 @@ from sqlalchemy import text
 from src.identity.firebase import FakeFirebaseTokenVerifier, get_token_verifier
 from src.main import app
 from src.shared.database import async_session_factory
+from src.visual.deps import get_embedder
 
 
 @pytest_asyncio.fixture(autouse=True)
@@ -29,6 +30,18 @@ def fake_firebase_verifier() -> Iterator[FakeFirebaseTokenVerifier]:
     app.dependency_overrides[get_token_verifier] = lambda: fake
     yield fake
     app.dependency_overrides.pop(get_token_verifier, None)
+
+
+@pytest.fixture(autouse=True)
+def no_real_embedder() -> Iterator[None]:
+    """Never load the real model in tests, even when EMBEDDING_MODEL_PATH is set.
+
+    Tests that want an embedder install a fake with
+    ``app.dependency_overrides[get_embedder] = ...`` after this fixture has run.
+    """
+    app.dependency_overrides[get_embedder] = lambda: None
+    yield
+    app.dependency_overrides.pop(get_embedder, None)
 
 
 async def bootstrap_test_store(
