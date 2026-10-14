@@ -84,10 +84,9 @@ A photo is embedded when its product has no active barcode assignment:
    in the thread pool. A product that has a barcode is not embedded.
 2. **When a product becomes barcode-less.** Clearing a product's barcode embeds
    that product's photos that have no embedding yet.
-3. **Existing photos.** Photos uploaded before this feature exist without an
-   embedding. `python -m src.visual.embed_missing` embeds the photos of
-   barcode-less products that have none. It is run by hand once; nothing runs it
-   automatically.
+3. **Existing photos.** Photos uploaded before this feature are not embedded
+   and are not backfilled; they are test data. Such a product is simply not
+   suggested until a new photo of it is uploaded.
 4. If embedding fails, the photo stays saved with a null embedding and the error
    is logged. **An embedding failure never fails or rolls back an upload or a
    barcode change.**
@@ -155,8 +154,7 @@ Rules:
 - **Barcode cleared:** clearing a product's barcode embeds its photos that have
   none; adding a barcode leaves existing embeddings untouched but excludes the
   product from matches.
-- **embed_missing command:** embeds only barcode-less products' photos without an
-  embedding, and is safe to re-run.
+
 - **API:** permissions, cross-store isolation, `422` and `503`.
 - **Deletion:** deleting a photo removes its embedding.
 - Tests that touch a database use a test database (`backend/scripts/run_tests.sh`),
