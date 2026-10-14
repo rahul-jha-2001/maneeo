@@ -1,6 +1,6 @@
 # Product Image Embeddings and Matching (Visual Recognition, Sub-project B)
 
-**Status:** Proposed design, awaiting review
+**Status:** Proposed design, awaiting review (revised after external research)
 **Date:** 2026-10-14
 **Scope:** Backend only: embedding generation, vector storage, a product-match query, backfill and an evaluation harness
 **Depends on:** Sub-project A, `2026-10-14-product-images-design.md` (merged)
@@ -29,14 +29,31 @@ change any app screen, or add anything to a bill.
 | Decision | Choice | Reason |
 |---|---|---|
 | Compute (v1) | Backend, CPU | Consistent results, easy to improve |
-| Compute (later) | On-device model and index | Stated future plan; B must keep model and store behind interfaces |
-| Embedding model | DINOv2-small, 384-dim, via ONNX Runtime (no PyTorch) | Small, strong at instance retrieval, exports to mobile |
+| Compute (later) | On-device model and index | Stated future plan; B must keep model and store behind interfaces. Feasibility of any chosen model on a phone is **to be validated**; it is not assumed |
+| Embedding model | **Chosen by measurement** on the owner's own photos. Default candidate: DINOv2-small, 384-dim, via ONNX Runtime (no PyTorch). Also evaluated: CLIP ViT-B/32 and a MobileNet-class baseline | Public evidence on retail instance recognition is mixed and no head-to-head result exists; backbone choice matters less than fine-tuning, so measure before committing |
 | Fine-tuning | None in v1 | Roadmap constraint |
 | Vector store (dev) | pgvector in a **separate** Postgres container | Simplest for dev; leaves the main database untouched |
 | Vector store (production) | A proper vector database, chosen later | Stated by the owner; `VectorStore` is an interface |
 | Embedding timing | Inline after upload, off the event loop, never blocking the upload | No queue or worker needed |
 | Match granularity | Per product, best score over its photos | Billing acts on products, not photos |
 | Auto-add | Never; a match is a suggestion | Roadmap exit gate |
+
+## Model selection (first deliverable of B)
+
+Before the index is built around a model, the candidates are compared on the
+same labelled photos using the evaluation harness (below):
+
+1. Collect a small labelled set from real packs: at least 10 products, each
+   with 3 or more photos taken the way a shopkeeper would (different angle,
+   light and background). Hold one photo per product out as the query.
+2. Run each candidate through `scripts/eval_retrieval.py` and record top-1,
+   top-5, and the score distributions of correct and incorrect matches.
+3. Record the comparison and the chosen `model_id` in
+   `docs/inventory/research/` so the decision can be revisited.
+
+Expectation, from published retail-retrieval results: top-5 is good while
+top-1 is weak when packs differ only in size or flavour. The selection criterion
+is therefore **top-5 accuracy first, top-1 second**, plus CPU latency.
 
 ## Components
 
@@ -49,9 +66,11 @@ A new package `backend/src/visual/`.
 | `MatchService` | Orchestrates the above for the rest of the app | `index_image`, `forget_image`, `forget_product`, `match` |
 | `ObjectCropper` (seam) | Isolate the product in a frame | `crop(data: bytes) -> bytes`; identity in B, implemented in C |
 
-`OnnxDinoV2Embedder` is the v1 `ImageEmbedder`: resize to 256, center-crop to
-224, normalise with ImageNet mean and standard deviation, run on CPU through
-`onnxruntime`, L2-normalise the output.
+`OnnxDinoV2Embedder` is the default-candidate `ImageEmbedder`: resize to 256,
+center-crop to 224, normalise with ImageNet mean and standard deviation, run on
+CPU through `onnxruntime`, L2-normalise the output. Other candidates (for
+example CLIP ViT-B/32) are further `ImageEmbedder` implementations; the one
+selected by the model-selection step is the v1 default.
 
 `PgVectorStore` is the dev `VectorStore`. It uses its own connection URL and
 never joins to the main database.
@@ -75,7 +94,12 @@ commercial use when the model is fetched.
 | `created_at` | timestamptz | |
 
 Search is exact cosine distance within one `(store_id, model_id)`. A store holds
-tens to a few thousand photos, so no approximate index is required.
+tens to a few thousand photos, so **no approximate-nearest-neighbour (HNSW or
+IVF) index is used**: pgvector's HNSW applies filters after the index scan and
+can silently lose results for a selective tenant filter, while an exact scan
+has full recall. A B-tree index on `(store_id, model_id)` is created so a query
+reads only that store's vectors. An integration test asserts the query plan
+uses this index rather than a full-table scan.
 
 ### Main database, table `product_images` (migration)
 
@@ -115,6 +139,9 @@ tens to a few thousand photos, so no approximate index is required.
   They start conservative and are set from the evaluation harness.
 - No photos in the store returns `matches: []`, never an error.
 - A returned id is a suggestion. It is not accepted by any billing route.
+- Expect the top candidate to be wrong often when products differ only in pack
+  size or flavour. The API therefore always returns several candidates with
+  scores, and the caller must not treat the first as the answer.
 
 ### Errors
 
@@ -169,15 +196,24 @@ tens to a few thousand photos, so no approximate index is required.
 - Search by name, category or favourites.
 - Fine-tuning or training a model; on-device inference.
 - Choosing or building the production vector database.
-- An approximate-nearest-neighbour index.
+- An approximate-nearest-neighbour index (see Data for why exact search is used).
+- Telling look-alike variants apart (pack size, flavour) beyond what the
+  embedding provides. Disambiguation through the product's selling options, or
+  text read from the pack, belongs to sub-project C or later.
+- Claiming or building an on-device model; its feasibility is to be validated
+  separately.
 
 ## Acceptance criteria
 
 - Uploading a photo produces a vector in the vector store, and the photo's
   `embedding_status` is `ready`.
+- The embedding model was chosen from at least two candidates by running them
+  on the same labelled photos, and the comparison and the choice are recorded
+  in `docs/inventory/research/`.
 - Matching a different photo of a stored product returns that product in the
   top 5 on the evaluation set, with the measured top-1 and top-5 accuracy
   recorded in the evaluation report.
+- The search query plan for a store uses the `(store_id, model_id)` index.
 - A store never receives another store's product in a match.
 - Deleting a photo or product removes its vectors; the reconcile pass leaves no
   vector without a photo.
