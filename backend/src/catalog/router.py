@@ -152,3 +152,17 @@ async def change_barcode(
     )
     response.headers["ETag"] = f'"{product.version}"'
     return product
+
+
+@catalog_router.delete("/{product_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def permanently_delete_unused_product(
+    product_id: uuid.UUID,
+    expected_version: int = Depends(require_if_match),
+    idempotency_key: uuid.UUID = Depends(require_idempotency_key),
+    tenant: TenantContext = Depends(require_permission("catalog.write")),
+    db: AsyncSession = Depends(get_db_session),
+) -> Response:
+    await CatalogService.permanently_delete_unused_product(
+        db, tenant, product_id, expected_version, idempotency_key
+    )
+    return Response(status_code=status.HTTP_204_NO_CONTENT)

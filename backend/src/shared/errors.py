@@ -173,6 +173,17 @@ class BillNotDraftException(ConflictException):
         super().__init__(code="bill_not_draft", message=message, details=details)
 
 
+class ProductNotDeletableException(ConflictException):
+    def __init__(
+        self,
+        message: str = (
+            "This product cannot be deleted because it has history. Deactivate it instead."
+        ),
+        details: dict[str, Any] | None = None,
+    ) -> None:
+        super().__init__(code="product_not_deletable", message=message, details=details)
+
+
 class EmptyBillException(AppException):
     def __init__(
         self,

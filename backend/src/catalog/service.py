@@ -25,6 +25,7 @@ from src.inventory.models import InventoryLedgerEntry
 from src.shared.errors import (
     BaseUnitLockedException,
     NotFoundException,
+    ProductNotDeletableException,
     ValidationException,
     VersionConflictException,
 )
@@ -772,3 +773,89 @@ class CatalogService:
         return await CatalogService._set_lifecycle(
             db, tenant, product_id, expected_version, idempotency_key, activate=True
         )
+
+    @staticmethod
+    async def permanently_delete_unused_product(
+        db: AsyncSession,
+        tenant: TenantContext,
+        product_id: uuid.UUID,
+        expected_version: int,
+        idempotency_key: uuid.UUID,
+    ) -> None:
+        request_hash = canonical_request_hash(
+            path_params={"product_id": product_id},
+            body={},
+            preconditions={"if_match": expected_version},
+        )
+        claim = await ScopedIdempotency.claim(
+            db=db,
+            scope_type="store_user",
+            scope_id=f"{tenant.store_id}:{tenant.user_id}",
+            http_method="DELETE",
+            route_template="/api/v1/products/{product_id}",
+            idempotency_key=idempotency_key,
+            request_hash=request_hash,
+            user_id=tenant.user_id,
+            store_id=tenant.store_id,
+        )
+        if not claim.is_owner:
+            return
+
+        product = await db.scalar(
+            select(Product)
+            .options(
+                selectinload(Product.selling_options),
+                selectinload(Product.barcode_assignments),
+            )
+            .where(Product.id == product_id, Product.store_id == tenant.store_id)
+            .with_for_update()
+        )
+        if product is None:
+            raise NotFoundException("Product not found")
+
+        if product.version != expected_version:
+            raise VersionConflictException(
+                message="Version conflict. Product has been modified by another request.",
+                details={"current_version": product.version},
+            )
+
+        reasons: list[str] = []
+        if product.stock_base_quantity > 0:
+            reasons.append("nonzero_stock")
+
+        has_ledger = await db.scalar(
+            select(InventoryLedgerEntry.id).where(
+                InventoryLedgerEntry.product_id == product.id,
+                InventoryLedgerEntry.store_id == tenant.store_id,
+            )
+        )
+        if has_ledger:
+            reasons.append("ledger_history")
+
+        has_bill = await db.scalar(
+            select(BillLine.id).where(
+                BillLine.product_id == product.id,
+                BillLine.store_id == tenant.store_id,
+            )
+        )
+        if has_bill:
+            reasons.append("bill_history")
+
+        if reasons:
+            raise ProductNotDeletableException(
+                "This product cannot be deleted because it has history. Deactivate it instead.",
+                details={"reasons": reasons},
+            )
+
+        await db.delete(product)
+        await db.flush()
+
+        await ScopedIdempotency.complete(
+            db=db,
+            claim=claim,
+            response_code=204,
+            response_body="",
+            user_id=tenant.user_id,
+            store_id=tenant.store_id,
+        )
+        await db.commit()
