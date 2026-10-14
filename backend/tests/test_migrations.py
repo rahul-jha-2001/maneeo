@@ -1,12 +1,17 @@
 import os
 import subprocess
+import sys
 import uuid
 from collections.abc import Iterator
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
 
 import psycopg
 import pytest
+
+
+BACKEND_DIR = Path(__file__).resolve().parents[1]
 
 
 @dataclass
@@ -19,8 +24,8 @@ class MigrationDatabase:
         env["DATABASE_URL"] = self.url
         env.pop("PYTHONPATH", None)
         return subprocess.run(
-            [".venv/bin/alembic", *args],
-            cwd="/home/rahul/some-shit/backend",
+            [sys.executable, "-m", "alembic", *args],
+            cwd=str(BACKEND_DIR),
             env=env,
             capture_output=True,
             text=True,
