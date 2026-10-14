@@ -19,6 +19,7 @@ from src.stores.models import Role, Store, StoreMembership
 ALL_PERMISSIONS: frozenset[str] = frozenset(
     {
         "store.read",
+        "store.manage",
         "store.users.manage",
         "catalog.read",
         "catalog.write",

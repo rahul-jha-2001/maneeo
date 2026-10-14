@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.billing.checkout_service import CheckoutService
 from src.billing.schemas import (
     AddBillLineRequest,
+    BillCostResponse,
     BillListResponse,
     BillResponse,
     CheckoutRequest,
@@ -70,6 +71,19 @@ async def get_bill(
     )
     response.headers["ETag"] = f'"{res.version}"'
     return res
+
+
+@billing_router.get("/{bill_id}/cost", response_model=BillCostResponse)
+async def get_bill_cost(
+    bill_id: uuid.UUID,
+    db: AsyncSession = Depends(get_db_session),
+    tenant: TenantContext = Depends(require_permission("store.manage")),
+) -> BillCostResponse:
+    return await BillingService.get_bill_cost(
+        db=db,
+        tenant=tenant,
+        bill_id=bill_id,
+    )
 
 
 @billing_router.patch("/{bill_id}", response_model=BillResponse)

@@ -113,6 +113,30 @@ class BillLine(Base, UUIDPrimaryKeyMixin):
             "product_base_unit IN ('piece', 'gram', 'millilitre')",
             name="chk_bill_lines_product_base_unit",
         ),
+        CheckConstraint(
+            "cost_price_paise IS NULL OR cost_price_paise >= 0",
+            name="chk_bill_lines_cost_price_non_negative",
+        ),
+        CheckConstraint(
+            "cost_basis_base_quantity IS NULL OR cost_basis_base_quantity > 0",
+            name="chk_bill_lines_cost_basis_positive",
+        ),
+        CheckConstraint(
+            "line_cost_total_paise IS NULL OR line_cost_total_paise >= 0",
+            name="chk_bill_lines_line_cost_total_non_negative",
+        ),
+        CheckConstraint(
+            "("
+            "cost_price_paise IS NULL AND "
+            "cost_basis_base_quantity IS NULL AND "
+            "line_cost_total_paise IS NULL"
+            ") OR ("
+            "cost_price_paise IS NOT NULL AND "
+            "cost_basis_base_quantity IS NOT NULL AND "
+            "line_cost_total_paise IS NOT NULL"
+            ")",
+            name="chk_bill_lines_cost_fields_all_or_none",
+        ),
     )
 
     store_id: Mapped[uuid.UUID] = mapped_column(
@@ -173,6 +197,18 @@ class BillLine(Base, UUIDPrimaryKeyMixin):
     line_total_paise: Mapped[int] = mapped_column(
         Integer,
         nullable=False,
+    )
+    cost_price_paise: Mapped[int | None] = mapped_column(
+        Integer,
+        nullable=True,
+    )
+    cost_basis_base_quantity: Mapped[int | None] = mapped_column(
+        Integer,
+        nullable=True,
+    )
+    line_cost_total_paise: Mapped[int | None] = mapped_column(
+        Integer,
+        nullable=True,
     )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),

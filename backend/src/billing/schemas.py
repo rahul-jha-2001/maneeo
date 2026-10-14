@@ -139,3 +139,18 @@ CheckoutRequest = Annotated[
     Field(discriminator="method"),
 ]
 CheckoutRequestAdapter: TypeAdapter[CheckoutRequest] = TypeAdapter(CheckoutRequest)
+
+
+class BillLineCostResponse(BaseModel):
+    bill_line_id: uuid.UUID
+    cost_price_paise: int | None
+    cost_basis_base_quantity: int | None
+    line_cost_total_paise: int | None
+
+
+class BillCostResponse(BaseModel):
+    bill_id: uuid.UUID
+    total_revenue_paise: int
+    total_cost_paise: int | None
+    gross_profit_paise: int | None
+    lines: list[BillLineCostResponse]

@@ -639,3 +639,308 @@ async def test_checkout_allows_line_on_option_deactivated_after_add() -> None:
         prod_after = await client.get(f"/api/v1/products/{prod['id']}", headers=headers)
         assert prod_after.status_code == 200
         assert prod_after.json()["stock_base_quantity"] == 25000
+
+
+@pytest.mark.asyncio
+async def test_checkout_snapshots_known_product_cost_on_every_bill_line() -> None:
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        _, _, headers = await bootstrap_test_store(
+            client=client,
+            uid="cost-snap-owner-1",
+            phone="+919811223381",
+            store_name="Cost Snap Store 1",
+        )
+        prod_res = await client.post(
+            "/api/v1/products",
+            headers={**headers, "Idempotency-Key": str(uuid.uuid4())},
+            json={
+                "name": "Known Cost Rice",
+                "cost_price_paise": 100000,
+                "cost_basis_base_quantity": 25000,
+                "default_selling_price_paise": 150000,
+                "base_unit": "gram",
+                "opening_stock_base_quantity": 50000,
+                "selling_options": [
+                    {
+                        "label": "5 kg",
+                        "base_units_per_input_unit": 5000,
+                        "price_paise": 35000,
+                        "priced_base_quantity": 5000,
+                    }
+                ],
+            },
+        )
+        assert prod_res.status_code == 201
+        opt_id = prod_res.json()["selling_options"][0]["id"]
+
+        bill_res = await client.post(
+            "/api/v1/bills",
+            headers={**headers, "Idempotency-Key": str(uuid.uuid4())},
+        )
+        bill_id = bill_res.json()["id"]
+
+        line_res = await client.post(
+            f"/api/v1/bills/{bill_id}/lines",
+            headers={**headers, "If-Match": '"1"', "Idempotency-Key": str(uuid.uuid4())},
+            json={"selling_option_id": opt_id, "base_quantity": 5000},
+        )
+        assert line_res.status_code == 200
+
+        chk_res = await client.post(
+            f"/api/v1/bills/{bill_id}/checkout",
+            headers={**headers, "If-Match": '"2"', "Idempotency-Key": str(uuid.uuid4())},
+            json={"method": "cash", "amount_tendered_paise": 35000},
+        )
+        assert chk_res.status_code == 200
+
+        cost_res = await client.get(f"/api/v1/bills/{bill_id}/cost", headers=headers)
+        assert cost_res.status_code == 200
+        cost_data = cost_res.json()
+        assert cost_data["bill_id"] == bill_id
+        assert cost_data["total_revenue_paise"] == 35000
+        assert cost_data["total_cost_paise"] == 20000
+        assert cost_data["gross_profit_paise"] == 15000
+        assert len(cost_data["lines"]) == 1
+        line_cost = cost_data["lines"][0]
+        assert line_cost["cost_price_paise"] == 100000
+        assert line_cost["cost_basis_base_quantity"] == 25000
+        assert line_cost["line_cost_total_paise"] == 20000
+
+
+@pytest.mark.asyncio
+async def test_checkout_keeps_cost_null_when_product_cost_basis_is_unknown() -> None:
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        _, _, headers = await bootstrap_test_store(
+            client=client,
+            uid="cost-null-owner",
+            phone="+919811223382",
+            store_name="Cost Null Store",
+        )
+        prod_res = await client.post(
+            "/api/v1/products",
+            headers={**headers, "Idempotency-Key": str(uuid.uuid4())},
+            json={
+                "name": "Unknown Cost Rice",
+                "default_selling_price_paise": 10000,
+                "base_unit": "gram",
+                "opening_stock_base_quantity": 50000,
+                "selling_options": [
+                    {
+                        "label": "1 kg",
+                        "base_units_per_input_unit": 1000,
+                        "price_paise": 10000,
+                        "priced_base_quantity": 1000,
+                    }
+                ],
+            },
+        )
+        assert prod_res.status_code == 201
+        opt_id = prod_res.json()["selling_options"][0]["id"]
+
+        bill_res = await client.post(
+            "/api/v1/bills",
+            headers={**headers, "Idempotency-Key": str(uuid.uuid4())},
+        )
+        bill_id = bill_res.json()["id"]
+
+        await client.post(
+            f"/api/v1/bills/{bill_id}/lines",
+            headers={**headers, "If-Match": '"1"', "Idempotency-Key": str(uuid.uuid4())},
+            json={"selling_option_id": opt_id, "base_quantity": 1000},
+        )
+
+        chk_res = await client.post(
+            f"/api/v1/bills/{bill_id}/checkout",
+            headers={**headers, "If-Match": '"2"', "Idempotency-Key": str(uuid.uuid4())},
+            json={"method": "cash", "amount_tendered_paise": 10000},
+        )
+        assert chk_res.status_code == 200
+
+        cost_res = await client.get(f"/api/v1/bills/{bill_id}/cost", headers=headers)
+        assert cost_res.status_code == 200
+        cost_data = cost_res.json()
+        assert cost_data["total_revenue_paise"] == 10000
+        assert cost_data["total_cost_paise"] is None
+        assert cost_data["gross_profit_paise"] is None
+        assert len(cost_data["lines"]) == 1
+        line_cost = cost_data["lines"][0]
+        assert line_cost["cost_price_paise"] is None
+        assert line_cost["cost_basis_base_quantity"] is None
+        assert line_cost["line_cost_total_paise"] is None
+
+
+@pytest.mark.asyncio
+async def test_product_cost_change_after_checkout_does_not_rewrite_bill_cost() -> None:
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        _, _, headers = await bootstrap_test_store(
+            client=client,
+            uid="cost-immutable-owner",
+            phone="+919811223383",
+            store_name="Cost Immutable Store",
+        )
+        prod_res = await client.post(
+            "/api/v1/products",
+            headers={**headers, "Idempotency-Key": str(uuid.uuid4())},
+            json={
+                "name": "Cost Test Item",
+                "cost_price_paise": 100000,
+                "cost_basis_base_quantity": 25000,
+                "default_selling_price_paise": 150000,
+                "base_unit": "gram",
+                "opening_stock_base_quantity": 50000,
+                "selling_options": [
+                    {
+                        "label": "5 kg",
+                        "base_units_per_input_unit": 5000,
+                        "price_paise": 35000,
+                        "priced_base_quantity": 5000,
+                    }
+                ],
+            },
+        )
+        prod_id = prod_res.json()["id"]
+        opt_id = prod_res.json()["selling_options"][0]["id"]
+
+        bill_res = await client.post(
+            "/api/v1/bills",
+            headers={**headers, "Idempotency-Key": str(uuid.uuid4())},
+        )
+        bill_id = bill_res.json()["id"]
+
+        await client.post(
+            f"/api/v1/bills/{bill_id}/lines",
+            headers={**headers, "If-Match": '"1"', "Idempotency-Key": str(uuid.uuid4())},
+            json={"selling_option_id": opt_id, "base_quantity": 5000},
+        )
+
+        chk_res = await client.post(
+            f"/api/v1/bills/{bill_id}/checkout",
+            headers={**headers, "If-Match": '"2"', "Idempotency-Key": str(uuid.uuid4())},
+            json={"method": "cash", "amount_tendered_paise": 35000},
+        )
+        assert chk_res.status_code == 200
+
+        # Change live product cost
+        current_prod = (await client.get(f"/api/v1/products/{prod_id}", headers=headers)).json()
+        patch_res = await client.patch(
+            f"/api/v1/products/{prod_id}",
+            headers={
+                **headers,
+                "If-Match": f'"{current_prod["version"]}"',
+                "Idempotency-Key": str(uuid.uuid4()),
+            },
+            json={"cost_price_paise": 200000},
+        )
+        assert patch_res.status_code == 200
+
+        # Verify historical bill cost remains 20000
+        cost_res = await client.get(f"/api/v1/bills/{bill_id}/cost", headers=headers)
+        assert cost_res.status_code == 200
+        cost_data = cost_res.json()
+        assert cost_data["total_cost_paise"] == 20000
+        assert cost_data["lines"][0]["line_cost_total_paise"] == 20000
+
+
+@pytest.mark.asyncio
+async def test_bill_cost_endpoint_requires_store_manage() -> None:
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        _, store_id, owner_headers = await bootstrap_test_store(
+            client=client,
+            uid="cost-perm-owner",
+            phone="+919811223384",
+            store_name="Cost Perm Store",
+        )
+        # Register a cashier user without store.manage
+        cashier_token = "fake-token:cost-cashier-uid:+919811223385"
+        cashier_auth = {"Authorization": f"Bearer {cashier_token}"}
+        await client.post(
+            "/api/v1/auth/bootstrap",
+            headers={**cashier_auth, "Idempotency-Key": str(uuid.uuid4())},
+            json={"display_name": "Cashier User"},
+        )
+        jc_res = await client.get("/api/v1/stores/current/join-code", headers=owner_headers)
+        join_code = jc_res.json()["join_code"]
+
+        req_res = await client.post(
+            "/api/v1/store-access-requests",
+            headers={**cashier_auth, "Idempotency-Key": str(uuid.uuid4())},
+            json={"join_code": join_code},
+        )
+        req_id = req_res.json()["id"]
+
+        await client.post(
+            f"/api/v1/stores/current/access-requests/{req_id}/approve",
+            headers={**owner_headers, "If-Match": '"1"', "Idempotency-Key": str(uuid.uuid4())},
+            json={"role_codes": ["cashier"]},
+        )
+        cashier_headers = {**cashier_auth, "X-Store-ID": store_id}
+
+        bill_res = await client.post(
+            "/api/v1/bills",
+            headers={**owner_headers, "Idempotency-Key": str(uuid.uuid4())},
+        )
+        bill_id = bill_res.json()["id"]
+
+        # Cashier calling GET /cost -> 403 Forbidden
+        cost_res = await client.get(f"/api/v1/bills/{bill_id}/cost", headers=cashier_headers)
+        assert cost_res.status_code == 403
+
+
+@pytest.mark.asyncio
+async def test_standard_bill_response_never_contains_cost_fields() -> None:
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        _, _, headers = await bootstrap_test_store(
+            client=client,
+            uid="cost-leak-owner",
+            phone="+919811223386",
+            store_name="Cost Leak Store",
+        )
+        prod_res = await client.post(
+            "/api/v1/products",
+            headers={**headers, "Idempotency-Key": str(uuid.uuid4())},
+            json={
+                "name": "Leak Check Item",
+                "cost_price_paise": 100000,
+                "cost_basis_base_quantity": 25000,
+                "default_selling_price_paise": 150000,
+                "base_unit": "gram",
+                "opening_stock_base_quantity": 50000,
+                "selling_options": [
+                    {
+                        "label": "5 kg",
+                        "base_units_per_input_unit": 5000,
+                        "price_paise": 35000,
+                        "priced_base_quantity": 5000,
+                    }
+                ],
+            },
+        )
+        opt_id = prod_res.json()["selling_options"][0]["id"]
+
+        bill_res = await client.post(
+            "/api/v1/bills",
+            headers={**headers, "Idempotency-Key": str(uuid.uuid4())},
+        )
+        bill_id = bill_res.json()["id"]
+        await client.post(
+            f"/api/v1/bills/{bill_id}/lines",
+            headers={**headers, "If-Match": '"1"', "Idempotency-Key": str(uuid.uuid4())},
+            json={"selling_option_id": opt_id, "base_quantity": 5000},
+        )
+        await client.post(
+            f"/api/v1/bills/{bill_id}/checkout",
+            headers={**headers, "If-Match": '"2"', "Idempotency-Key": str(uuid.uuid4())},
+            json={"method": "cash", "amount_tendered_paise": 35000},
+        )
+
+        std_bill = (await client.get(f"/api/v1/bills/{bill_id}", headers=headers)).json()
+        forbidden_keys = {
+            "cost_price_paise",
+            "cost_basis_base_quantity",
+            "line_cost_total_paise",
+            "total_cost_paise",
+            "gross_profit_paise",
+        }
+        assert not (forbidden_keys & set(std_bill.keys()))
+        for line in std_bill.get("lines", []):
+            assert not (forbidden_keys & set(line.keys()))

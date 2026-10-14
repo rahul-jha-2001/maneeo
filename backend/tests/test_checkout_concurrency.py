@@ -6,7 +6,7 @@ import pytest
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import func, select
 
-from src.billing.models import Bill, BillSettlement
+from src.billing.models import Bill, BillLine, BillSettlement
 from src.catalog.models import Product
 from src.customers.models import Customer
 from src.inventory.models import InventoryLedgerEntry
@@ -286,3 +286,76 @@ async def test_checkout_injected_failure_rollback() -> None:
         prod = await session.scalar(select(Product).where(Product.id == uuid.UUID(prod_id)))
         assert prod is not None
         assert prod.stock_base_quantity == 10
+
+
+@pytest.mark.asyncio
+async def test_checkout_failure_rolls_back_line_cost_snapshots() -> None:
+    transport = ASGITransport(app=app, raise_app_exceptions=False)
+    async with AsyncClient(transport=transport, base_url="http://test") as client:
+        _, _, headers = await bootstrap_test_store(
+            client=client,
+            uid="cost-rollback-owner",
+            phone="+919811009977",
+            store_name="Cost Rollback Store",
+        )
+
+        prod_res = await client.post(
+            "/api/v1/products",
+            headers={**headers, "Idempotency-Key": str(uuid.uuid4())},
+            json={
+                "name": "Basmati Rice 25kg",
+                "barcode": "8905544332277",
+                "cost_price_paise": 100000,
+                "cost_basis_base_quantity": 25000,
+                "default_selling_price_paise": 150000,
+                "base_unit": "gram",
+                "opening_stock_base_quantity": 50000,
+                "selling_options": [
+                    {
+                        "label": "5 kg",
+                        "base_units_per_input_unit": 5000,
+                        "price_paise": 30000,
+                        "priced_base_quantity": 5000,
+                    }
+                ],
+            },
+        )
+        opt_id = prod_res.json()["selling_options"][0]["id"]
+
+        bill_res = await client.post(
+            "/api/v1/bills",
+            headers={**headers, "Idempotency-Key": str(uuid.uuid4())},
+        )
+        bill_id = bill_res.json()["id"]
+        line_res = await client.post(
+            f"/api/v1/bills/{bill_id}/lines",
+            headers={**headers, "If-Match": '"1"', "Idempotency-Key": str(uuid.uuid4())},
+            json={"selling_option_id": opt_id, "base_quantity": 5000},
+        )
+        line_id = line_res.json()["lines"][0]["id"]
+
+        # Monkeypatch ScopedIdempotency.complete to simulate crash during checkout
+        with patch(
+            "src.shared.idempotency.ScopedIdempotency.complete",
+            side_effect=RuntimeError(
+                "Simulated server crash during checkout after cost calculation"
+            ),
+        ):
+            res = await client.post(
+                f"/api/v1/bills/{bill_id}/checkout",
+                headers={**headers, "If-Match": '"2"', "Idempotency-Key": str(uuid.uuid4())},
+                json={"method": "cash", "amount_tendered_paise": 30000},
+            )
+            assert res.status_code == 500
+
+    # Verify line cost was rolled back
+    async with async_session_factory() as session:
+        bill = await session.scalar(select(Bill).where(Bill.id == uuid.UUID(bill_id)))
+        assert bill is not None
+        assert bill.status == "draft"
+
+        line = await session.scalar(select(BillLine).where(BillLine.id == uuid.UUID(line_id)))
+        assert line is not None
+        assert line.cost_price_paise is None
+        assert line.cost_basis_base_quantity is None
+        assert line.line_cost_total_paise is None

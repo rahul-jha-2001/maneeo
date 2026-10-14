@@ -587,3 +587,25 @@ def test_barcode_assignment_backfill(migration_db: MigrationDatabase) -> None:
     # 4. Re-upgrade to head
     re_upgrade = migration_db.run_alembic("upgrade", "head")
     assert re_upgrade.returncode == 0, re_upgrade.stderr
+
+
+def test_bill_line_cost_snapshot_metadata_is_registered() -> None:
+    from sqlalchemy import Table
+
+    from src.billing.models import BillLine
+
+    table = BillLine.__table__
+    assert isinstance(table, Table)
+    cols = table.columns
+    assert "cost_price_paise" in cols
+    assert cols["cost_price_paise"].nullable is True
+    assert "cost_basis_base_quantity" in cols
+    assert cols["cost_basis_base_quantity"].nullable is True
+    assert "line_cost_total_paise" in cols
+    assert cols["line_cost_total_paise"].nullable is True
+
+    check_names = {c.name for c in table.constraints if hasattr(c, "name")}
+    assert "chk_bill_lines_cost_price_non_negative" in check_names
+    assert "chk_bill_lines_cost_basis_positive" in check_names
+    assert "chk_bill_lines_line_cost_total_non_negative" in check_names
+    assert "chk_bill_lines_cost_fields_all_or_none" in check_names

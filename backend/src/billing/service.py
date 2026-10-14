@@ -11,6 +11,8 @@ from sqlalchemy.orm import selectinload
 from src.billing.models import Bill, BillLine, BillSettlement
 from src.billing.schemas import (
     AddBillLineRequest,
+    BillCostResponse,
+    BillLineCostResponse,
     BillLineResponse,
     BillListResponse,
     BillResponse,
@@ -197,6 +199,54 @@ class BillingService:
         if not bill:
             raise NotFoundException("Bill not found")
         return _to_bill_response(bill)
+
+    @staticmethod
+    async def get_bill_cost(
+        db: AsyncSession,
+        tenant: TenantContext,
+        bill_id: uuid.UUID,
+    ) -> BillCostResponse:
+        bill = await db.scalar(
+            select(Bill)
+            .options(selectinload(Bill.lines))
+            .where(Bill.id == bill_id, Bill.store_id == tenant.store_id)
+        )
+        if not bill:
+            raise NotFoundException("Bill not found")
+
+        line_costs: list[BillLineCostResponse] = []
+        any_unknown = False
+        total_cost = 0
+
+        for line in bill.lines:
+            line_costs.append(
+                BillLineCostResponse(
+                    bill_line_id=line.id,
+                    cost_price_paise=line.cost_price_paise,
+                    cost_basis_base_quantity=line.cost_basis_base_quantity,
+                    line_cost_total_paise=line.line_cost_total_paise,
+                )
+            )
+            if line.line_cost_total_paise is None:
+                any_unknown = True
+            else:
+                total_cost += line.line_cost_total_paise
+
+        total_revenue = bill.total_paise
+        if any_unknown or not bill.lines:
+            final_total_cost = None
+            final_gross_profit = None
+        else:
+            final_total_cost = total_cost
+            final_gross_profit = total_revenue - total_cost
+
+        return BillCostResponse(
+            bill_id=bill.id,
+            total_revenue_paise=total_revenue,
+            total_cost_paise=final_total_cost,
+            gross_profit_paise=final_gross_profit,
+            lines=line_costs,
+        )
 
     @staticmethod
     async def list_bills(

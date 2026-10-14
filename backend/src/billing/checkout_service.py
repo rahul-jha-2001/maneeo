@@ -33,6 +33,7 @@ from src.shared.errors import (
 )
 from src.shared.idempotency import ScopedIdempotency
 from src.shared.models import utc_now
+from src.shared.money import price_for_base_quantity
 from src.shared.request_hash import canonical_request_hash
 from src.stores.dependencies import TenantContext
 
@@ -188,6 +189,22 @@ class CheckoutService:
                         "available": prod.stock_base_quantity,
                         "required": required_qty,
                     },
+                )
+
+        # Snapshot product cost
+        for line in bill.lines:
+            product = prod_map[line.product_id]
+            if product.cost_basis_base_quantity is None:
+                line.cost_price_paise = None
+                line.cost_basis_base_quantity = None
+                line.line_cost_total_paise = None
+            else:
+                line.cost_price_paise = product.cost_price_paise
+                line.cost_basis_base_quantity = product.cost_basis_base_quantity
+                line.line_cost_total_paise = price_for_base_quantity(
+                    base_quantity=line.base_quantity,
+                    price_paise=product.cost_price_paise,
+                    priced_base_quantity=product.cost_basis_base_quantity,
                 )
 
         # 7. Deduct stock and record ledger entries
