@@ -24,6 +24,13 @@ if TYPE_CHECKING:
 
 class Store(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     __tablename__ = "stores"
+    __table_args__ = (
+        CheckConstraint(
+            "store_type IN ('kirana_grocery', 'pharmacy', 'stationery', 'hardware', "
+            "'clothing', 'electronics_mobile', 'food_beverage', 'general_retail')",
+            name="chk_stores_store_type",
+        ),
+    )
 
     name: Mapped[str] = mapped_column(
         String(255),
@@ -32,6 +39,10 @@ class Store(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     currency_code: Mapped[str] = mapped_column(
         String(3),
         default="INR",
+        nullable=False,
+    )
+    store_type: Mapped[str] = mapped_column(
+        String(40),
         nullable=False,
     )
     join_code: Mapped[str] = mapped_column(

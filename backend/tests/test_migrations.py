@@ -509,6 +509,34 @@ def test_database_restricts_product_delete_with_ledger_history(
             assert row[0] == 1
 
 
+def test_store_type_migration_backfills_and_constrains_existing_stores(
+    migration_db: MigrationDatabase,
+) -> None:
+    assert migration_db.run_alembic("upgrade", "e4a1c7d90b26").returncode == 0
+    store_id = uuid.uuid4()
+    migration_db.execute(
+        "INSERT INTO stores (id, name, currency_code, join_code, created_at, updated_at) "
+        "VALUES (%s, %s, %s, %s, now(), now())",
+        (store_id, "Existing General Store", "INR", "8K4M2T"),
+    )
+
+    upgrade = migration_db.run_alembic("upgrade", "head")
+    assert upgrade.returncode == 0, upgrade.stderr
+    assert (
+        migration_db.scalar(
+            "SELECT store_type FROM stores WHERE id = %s",
+            (store_id,),
+        )
+        == "general_retail"
+    )
+
+    with pytest.raises(psycopg.errors.CheckViolation):
+        migration_db.execute(
+            "UPDATE stores SET store_type = 'unknown' WHERE id = %s",
+            (store_id,),
+        )
+
+
 def test_barcode_assignment_backfill(migration_db: MigrationDatabase) -> None:
     # 1. Upgrade to revision before 0b3b78c33ecc (i.e. 73c1987d2eb0)
     assert migration_db.run_alembic("upgrade", "73c1987d2eb0").returncode == 0
