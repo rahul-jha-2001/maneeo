@@ -15,6 +15,7 @@ from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoin
 import src.catalog.image_models  # noqa: F401
 from src.barcodes.router import barcodes_router
 from src.billing.router import billing_router
+from src.catalog.image_router import image_router
 from src.catalog.router import catalog_router
 from src.customers.router import customers_router
 from src.identity.router import auth_router
@@ -157,6 +158,7 @@ app.include_router(auth_router)
 app.include_router(stores_router)
 app.include_router(store_access_requests_router)
 app.include_router(catalog_router)
+app.include_router(image_router)
 app.include_router(barcodes_router)
 app.include_router(inventory_router)
 app.include_router(billing_router)
