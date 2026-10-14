@@ -1,4 +1,5 @@
 import uuid
+from typing import TYPE_CHECKING
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -14,6 +15,9 @@ from src.shared.errors import (
 )
 from src.stores.dependencies import TenantContext
 
+if TYPE_CHECKING:
+    from src.catalog.schemas import ProductResponse
+
 
 async def _owned_product(
     db: AsyncSession, tenant: TenantContext, product_id: uuid.UUID, *, lock: bool = False
@@ -28,6 +32,32 @@ async def _owned_product(
 
 
 class ProductImageService:
+    @staticmethod
+    async def attach_summary(db: AsyncSession, responses: list["ProductResponse"]) -> None:
+        """Fill primary_image_id / image_count for a batch of responses in 2 queries."""
+        if not responses:
+            return
+        ids = [r.id for r in responses]
+        count_rows = (
+            await db.execute(
+                select(ProductImage.product_id, func.count())
+                .where(ProductImage.product_id.in_(ids))
+                .group_by(ProductImage.product_id)
+            )
+        ).all()
+        counts = {row[0]: row[1] for row in count_rows}
+        primary_rows = (
+            await db.execute(
+                select(ProductImage.product_id, ProductImage.id).where(
+                    ProductImage.product_id.in_(ids), ProductImage.position == 0
+                )
+            )
+        ).all()
+        primary = {row[0]: row[1] for row in primary_rows}
+        for response in responses:
+            response.image_count = counts.get(response.id, 0)
+            response.primary_image_id = primary.get(response.id)
+
     @staticmethod
     async def upload(
         db: AsyncSession, tenant: TenantContext, product_id: uuid.UUID, raw: bytes

@@ -299,3 +299,39 @@ async def test_cashier_can_read_but_not_write_images() -> None:
         assert (
             await client.delete(f"/api/v1/products/{pid}/images/{img['id']}", headers=cashier)
         ).status_code == 403
+
+
+@pytest.mark.asyncio
+async def test_product_responses_carry_image_summary() -> None:
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        _, _, headers = await bootstrap_test_store(client)
+        pid = await _create_product(client, headers)
+        empty = (await client.get(f"/api/v1/products/{pid}", headers=headers)).json()
+        assert empty["image_count"] == 0 and empty["primary_image_id"] is None
+
+        first = (await _upload(client, headers, pid, _jpeg_bytes((9, 9, 200)))).json()
+        await _upload(client, headers, pid, _jpeg_bytes((9, 200, 9)))
+
+        got = (await client.get(f"/api/v1/products/{pid}", headers=headers)).json()
+        assert got["image_count"] == 2
+        assert got["primary_image_id"] == first["id"]
+
+        listed = (await client.get("/api/v1/products", headers=headers)).json()
+        row = next(p for p in listed["items"] if p["id"] == pid)
+        assert row["image_count"] == 2 and row["primary_image_id"] == first["id"]
+
+
+@pytest.mark.asyncio
+async def test_deleting_primary_photo_promotes_next_in_summary() -> None:
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        _, _, headers = await bootstrap_test_store(client)
+        pid = await _create_product(client, headers)
+        first = (await _upload(client, headers, pid, _jpeg_bytes((9, 9, 200)))).json()
+        second = (await _upload(client, headers, pid, _jpeg_bytes((9, 200, 9)))).json()
+
+        res = await client.delete(f"/api/v1/products/{pid}/images/{first['id']}", headers=headers)
+        assert res.status_code == 204
+
+        got = (await client.get(f"/api/v1/products/{pid}", headers=headers)).json()
+        assert got["image_count"] == 1
+        assert got["primary_image_id"] == second["id"]

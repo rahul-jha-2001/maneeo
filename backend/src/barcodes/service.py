@@ -19,6 +19,7 @@ from src.barcodes.schemas import (
     UnknownResolution,
 )
 from src.catalog.models import Product, SellingOption
+from src.catalog.schemas import ProductResponse
 from src.shared.errors import ConflictException, ValidationException
 from src.shared.models import utc_now
 from src.stores.dependencies import TenantContext
@@ -385,7 +386,13 @@ class BarcodeResolutionService:
         tenant: TenantContext,
         code: str,
     ) -> BarcodeResolution:
+        from src.catalog.image_service import ProductImageService
         from src.catalog.service import _to_product_response
+
+        async def _summarised(product: Product) -> ProductResponse:
+            resp = _to_product_response(product)
+            await ProductImageService.attach_summary(db, [resp])
+            return resp
 
         # 1. Normalize. An empty code is unknown.
         try:
@@ -419,7 +426,7 @@ class BarcodeResolutionService:
                 if not product.is_active:
                     return InactiveProductResolution(
                         resolution="inactive_product",
-                        product=_to_product_response(product),
+                        product=await _summarised(product),
                     )
                 if assignment.selling_option_id is not None:
                     target_opt = next(
@@ -433,20 +440,20 @@ class BarcodeResolutionService:
                     if target_opt is not None and target_opt.is_active:
                         return StoreAssignmentResolution(
                             resolution="store_assignment",
-                            product=_to_product_response(product),
+                            product=await _summarised(product),
                             selling_option_id=assignment.selling_option_id,
                         )
                     if target_opt is not None:
                         # Never substitute a different option or the generic code.
                         return InactiveOptionResolution(
                             resolution="inactive_option",
-                            product=_to_product_response(product),
+                            product=await _summarised(product),
                             selling_option_id=target_opt.id,
                         )
                 else:
                     return StoreAssignmentResolution(
                         resolution="store_assignment",
-                        product=_to_product_response(product),
+                        product=await _summarised(product),
                         selling_option_id=None,
                     )
 

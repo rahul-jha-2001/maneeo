@@ -173,6 +173,8 @@ class ProductResponse(BaseModel):
     version: int
     is_active: bool = True
     deactivated_at: datetime | None = None
+    primary_image_id: uuid.UUID | None = None
+    image_count: int = 0
     selling_options: list[SellingOptionResponse]
     created_at: datetime
     updated_at: datetime

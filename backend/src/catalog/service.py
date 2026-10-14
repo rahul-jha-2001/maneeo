@@ -8,6 +8,7 @@ from sqlalchemy.orm import selectinload
 from src.barcodes.models import StoreBarcodeAssignment
 from src.barcodes.service import BarcodeAssignmentService, BarcodeResolutionService
 from src.billing.models import Bill, BillLine
+from src.catalog.image_service import ProductImageService
 from src.catalog.models import Product, SellingOption
 from src.catalog.schemas import (
     ChangeBarcodeRequest,
@@ -112,7 +113,9 @@ class CatalogService:
         )
         if not claim.is_owner:
             assert claim.response_body is not None
-            return ProductResponse.model_validate_json(claim.response_body)
+            replay = ProductResponse.model_validate_json(claim.response_body)
+            await ProductImageService.attach_summary(db, [replay])
+            return replay
 
         # Resolve option kinds in deterministic order
         indexed_options = list(enumerate(request.selling_options))
@@ -221,6 +224,7 @@ class CatalogService:
         )
         assert loaded is not None
         resp = _to_product_response(loaded)
+        await ProductImageService.attach_summary(db, [resp])
 
         await ScopedIdempotency.complete(
             db=db,
@@ -244,7 +248,9 @@ class CatalogService:
         )
         if not product:
             raise NotFoundException("Product not found")
-        return _to_product_response(product)
+        resp = _to_product_response(product)
+        await ProductImageService.attach_summary(db, [resp])
+        return resp
 
     @staticmethod
     async def get_by_barcode(
@@ -270,7 +276,9 @@ class CatalogService:
         )
         if not product:
             raise NotFoundException("Product with specified barcode not found")
-        return _to_product_response(product)
+        resp = _to_product_response(product)
+        await ProductImageService.attach_summary(db, [resp])
+        return resp
 
     @staticmethod
     async def list_products(
@@ -299,8 +307,10 @@ class CatalogService:
         )
         items = (await db.scalars(stmt)).all()
         next_cursor = str(offset + len(items)) if len(items) == limit else None
+        responses = [_to_product_response(p) for p in items]
+        await ProductImageService.attach_summary(db, responses)
         return ProductListResponse(
-            items=[_to_product_response(p) for p in items],
+            items=responses,
             next_cursor=next_cursor,
         )
 
@@ -331,7 +341,9 @@ class CatalogService:
         )
         if not claim.is_owner:
             assert claim.response_body is not None
-            return ProductResponse.model_validate_json(claim.response_body)
+            replay = ProductResponse.model_validate_json(claim.response_body)
+            await ProductImageService.attach_summary(db, [replay])
+            return replay
 
         product = await db.scalar(
             select(Product)
@@ -428,6 +440,7 @@ class CatalogService:
         )
         assert loaded is not None
         resp = _to_product_response(loaded)
+        await ProductImageService.attach_summary(db, [resp])
 
         await ScopedIdempotency.complete(
             db=db,
@@ -505,7 +518,9 @@ class CatalogService:
         )
         if not claim.is_owner:
             assert claim.response_body is not None
-            return ProductResponse.model_validate_json(claim.response_body)
+            replay = ProductResponse.model_validate_json(claim.response_body)
+            await ProductImageService.attach_summary(db, [replay])
+            return replay
 
         product = await db.scalar(
             select(Product)
@@ -562,6 +577,7 @@ class CatalogService:
         )
         assert loaded is not None
         resp = _to_product_response(loaded)
+        await ProductImageService.attach_summary(db, [resp])
         await ScopedIdempotency.complete(
             db=db,
             claim=claim,
@@ -716,7 +732,9 @@ class CatalogService:
         )
         if not claim.is_owner:
             assert claim.response_body is not None
-            return ProductResponse.model_validate_json(claim.response_body)
+            replay = ProductResponse.model_validate_json(claim.response_body)
+            await ProductImageService.attach_summary(db, [replay])
+            return replay
 
         product = await db.scalar(
             select(Product)
@@ -741,6 +759,7 @@ class CatalogService:
             await db.flush()
 
         resp = _to_product_response(product)
+        await ProductImageService.attach_summary(db, [resp])
         await ScopedIdempotency.complete(
             db=db,
             claim=claim,
