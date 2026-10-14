@@ -1,7 +1,7 @@
 import uuid
 from typing import Literal
 
-from fastapi import APIRouter, Depends, File, Response, UploadFile, status
+from fastapi import APIRouter, BackgroundTasks, Depends, File, Response, UploadFile, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.catalog.image_processing import MAX_RAW_BYTES
@@ -11,9 +11,12 @@ from src.catalog.image_schemas import (
     ReorderImagesRequest,
 )
 from src.catalog.image_service import ProductImageService
-from src.shared.database import get_db_session
+from src.shared.database import async_session_factory, get_db_session
 from src.shared.errors import InvalidImageException
 from src.stores.dependencies import TenantContext, require_permission
+from src.visual.deps import get_embedder
+from src.visual.embedder import ImageEmbedder
+from src.visual.matcher import index_image
 
 image_router = APIRouter(prefix="/api/v1/products/{product_id}/images", tags=["catalog-images"])
 
@@ -22,9 +25,11 @@ image_router = APIRouter(prefix="/api/v1/products/{product_id}/images", tags=["c
 async def upload_image(
     product_id: uuid.UUID,
     response: Response,
+    background: BackgroundTasks,
     file: UploadFile = File(...),
     tenant: TenantContext = Depends(require_permission("catalog.write")),
     db: AsyncSession = Depends(get_db_session),
+    embedder: ImageEmbedder | None = Depends(get_embedder),
 ) -> ProductImageResponse:
     raw = await file.read(MAX_RAW_BYTES + 1)
     if len(raw) > MAX_RAW_BYTES:
@@ -32,6 +37,9 @@ async def upload_image(
     image, created = await ProductImageService.upload(db, tenant, product_id, raw)
     if not created:
         response.status_code = status.HTTP_200_OK
+    elif embedder is not None:
+        # Barcode-less products only (index_image checks); never blocks or fails the upload.
+        background.add_task(index_image, async_session_factory, embedder, image.id)
     return image
 
 

@@ -26,6 +26,7 @@ from src.shared.config import get_settings
 from src.shared.database import async_session_factory
 from src.shared.errors import AppException
 from src.stores.router import store_access_requests_router, stores_router
+from src.visual.router import visual_router
 
 settings = get_settings()
 logger = logging.getLogger(__name__)
@@ -159,6 +160,7 @@ app.include_router(stores_router)
 app.include_router(store_access_requests_router)
 app.include_router(catalog_router)
 app.include_router(image_router)
+app.include_router(visual_router)
 app.include_router(barcodes_router)
 app.include_router(inventory_router)
 app.include_router(billing_router)

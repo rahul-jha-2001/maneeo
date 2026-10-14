@@ -1,9 +1,10 @@
 import uuid
 from typing import Literal
 
-from fastapi import APIRouter, Depends, Query, Response, status
+from fastapi import APIRouter, BackgroundTasks, Depends, Query, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.barcodes.service import BarcodeAssignmentService
 from src.catalog.schemas import (
     ChangeBarcodeRequest,
     ProductCreateRequest,
@@ -12,9 +13,12 @@ from src.catalog.schemas import (
     ProductUpdateRequest,
 )
 from src.catalog.service import CatalogService
-from src.shared.database import get_db_session
+from src.shared.database import async_session_factory, get_db_session
 from src.shared.dependencies import require_idempotency_key, require_if_match
 from src.stores.dependencies import TenantContext, require_permission
+from src.visual.deps import get_embedder
+from src.visual.embedder import ImageEmbedder
+from src.visual.matcher import index_product
 
 catalog_router = APIRouter(prefix="/api/v1/products", tags=["catalog"])
 
@@ -137,10 +141,12 @@ async def change_barcode(
     product_id: uuid.UUID,
     request: ChangeBarcodeRequest,
     response: Response,
+    background: BackgroundTasks,
     expected_version: int = Depends(require_if_match),
     idempotency_key: uuid.UUID = Depends(require_idempotency_key),
     tenant: TenantContext = Depends(require_permission("catalog.write")),
     db: AsyncSession = Depends(get_db_session),
+    embedder: ImageEmbedder | None = Depends(get_embedder),
 ) -> ProductResponse:
     product = await CatalogService.change_barcode(
         db,
@@ -150,6 +156,11 @@ async def change_barcode(
         expected_version=expected_version,
         idempotency_key=idempotency_key,
     )
+    if embedder is not None and BarcodeAssignmentService.normalize(request.code) is None:
+        # The product may now be barcode-less: embed its photos (re-checked inside; never raises).
+        background.add_task(
+            index_product, async_session_factory, embedder, tenant.store_id, product_id
+        )
     response.headers["ETag"] = f'"{product.version}"'
     return product
 
