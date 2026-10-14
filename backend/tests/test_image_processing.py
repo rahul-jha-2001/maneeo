@@ -68,3 +68,53 @@ def test_too_many_pixels_is_rejected_before_decoding() -> None:
     Image.new("1", (7000, 7000)).save(buf, "PNG")  # 49M pixels, tiny file
     with pytest.raises(InvalidImageException):
         process_image(buf.getvalue())
+
+
+def _png(size: tuple[int, int] = (64, 64)) -> bytes:
+    buf = io.BytesIO()
+    Image.new("RGB", size, (10, 120, 200)).save(buf, "PNG")
+    return buf.getvalue()
+
+
+def test_png_with_corrupt_idat_is_rejected() -> None:
+    raw = bytearray(_png())
+    idat = raw.index(b"IDAT")
+    for i in range(idat + 4, min(idat + 24, len(raw) - 16)):
+        raw[i] = 0xFF
+    with pytest.raises(InvalidImageException):
+        process_image(bytes(raw))
+
+
+def test_png_with_broken_chunk_is_rejected() -> None:
+    raw = _png()
+    broken = raw[:33] + b"\x00\x00\x00\x05junkX" + raw[33:60]
+    with pytest.raises(InvalidImageException):
+        process_image(broken)
+
+
+def test_truncated_jpeg_with_valid_header_is_rejected() -> None:
+    raw = _jpeg((800, 600))
+    with pytest.raises(InvalidImageException):
+        process_image(raw[: len(raw) // 3])
+
+
+def test_decompression_bomb_is_rejected() -> None:
+    buf = io.BytesIO()
+    Image.new("1", (15000, 15000)).save(buf, "PNG")  # 225M pixels
+    with pytest.raises(InvalidImageException):
+        process_image(buf.getvalue())
+
+
+def test_input_over_5mb_is_rejected() -> None:
+    with pytest.raises(InvalidImageException):
+        process_image(b"\xff\xd8\xff" + b"0" * (5 * 1024 * 1024 + 1))
+
+
+def test_mpo_is_accepted() -> None:
+    buf = io.BytesIO()
+    img = Image.new("RGB", (120, 80), (1, 2, 3))
+    img.save(buf, "MPO", save_all=True, append_images=[Image.new("RGB", (120, 80))])
+    raw = buf.getvalue()
+    assert Image.open(io.BytesIO(raw)).format == "MPO"
+    result = process_image(raw)
+    assert Image.open(io.BytesIO(result.content)).format == "JPEG"

@@ -2,7 +2,7 @@ import hashlib
 import io
 from dataclasses import dataclass
 
-from PIL import Image, ImageOps, UnidentifiedImageError
+from PIL import Image, ImageOps
 
 from src.shared.errors import InvalidImageException
 
@@ -11,7 +11,7 @@ MAX_PIXELS = 40_000_000
 FULL_EDGE = 1024
 THUMB_EDGE = 256
 MAX_STORED_BYTES = 524288
-_ACCEPTED_FORMATS = {"JPEG", "PNG"}
+_ACCEPTED_FORMATS = {"JPEG", "MPO", "PNG"}
 _QUALITIES = (85, 75, 65, 50)
 
 
@@ -53,7 +53,7 @@ def process_image(raw: bytes) -> ProcessedImage:
                 image = image.convert("RGB")
     except InvalidImageException:
         raise
-    except (UnidentifiedImageError, OSError, ValueError, Image.DecompressionBombError):
+    except Exception:  # noqa: BLE001 - any Pillow decode failure is bad input, never a 500
         raise InvalidImageException("The image could not be read") from None
 
     image.thumbnail((FULL_EDGE, FULL_EDGE))
