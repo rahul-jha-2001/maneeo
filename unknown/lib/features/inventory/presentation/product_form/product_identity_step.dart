@@ -22,6 +22,7 @@ class ProductIdentityStep extends ConsumerStatefulWidget {
     required this.onStateChanged,
     required this.onContinue,
     this.onPickPhoto,
+    this.photosSection,
     super.key,
   });
 
@@ -38,6 +39,9 @@ class ProductIdentityStep extends ConsumerStatefulWidget {
   final ValueChanged<ProductFormState> onStateChanged;
   final VoidCallback onContinue;
   final VoidCallback? onPickPhoto;
+
+  /// Shown between the identity fields and the stock basis.
+  final Widget? photosSection;
 
   @override
   ConsumerState<ProductIdentityStep> createState() =>
@@ -343,6 +347,11 @@ class _ProductIdentityStepState extends ConsumerState<ProductIdentityStep> {
                   : 'Change product photo',
             ),
           ),
+          const SizedBox(height: 24),
+        ],
+
+        if (widget.photosSection case final photos?) ...[
+          photos,
           const SizedBox(height: 24),
         ],
 

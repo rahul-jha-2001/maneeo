@@ -1,8 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:unknown/core/errors/app_exception.dart';
 import 'package:unknown/core/providers/repository_providers.dart';
+import 'package:unknown/features/auth/application/session_controller.dart';
 import 'package:unknown/features/inventory/application/inventory_controller.dart';
+import 'package:unknown/features/inventory/application/product_photos_controller.dart';
 import 'package:unknown/features/inventory/application/product_form_mapper.dart';
 import 'package:unknown/features/inventory/domain/barcode_resolution.dart';
 import 'package:unknown/features/inventory/domain/product.dart';
@@ -13,6 +17,7 @@ import 'package:unknown/features/inventory/presentation/product_form/product_del
 import 'package:unknown/features/inventory/presentation/product_form/product_lifecycle_dialogs.dart';
 import 'package:unknown/features/inventory/presentation/product_form/product_form_state.dart';
 import 'package:unknown/features/inventory/presentation/product_form/product_identity_step.dart';
+import 'package:unknown/features/inventory/presentation/product_form/product_photos_section.dart';
 import 'package:unknown/features/inventory/presentation/product_form/post_save_stock_sheet.dart';
 import 'package:unknown/features/inventory/presentation/product_form/ways_to_sell_step.dart';
 import 'package:unknown/features/inventory/presentation/stock_ledger_sheet.dart';
@@ -61,6 +66,7 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
   final Map<String, String> _barcodeChangeKeys = {};
   Product? _currentProduct;
   Product? _latestConflictProduct;
+  late final ProductPhotosController _photos;
   String? _productBarcodeError;
 
   @override
@@ -74,9 +80,28 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
             initialBarcode: widget.initialBarcode,
           );
     _baselineState = _formState;
+    _photos = ref.read(productPhotosControllerFactoryProvider)(
+      _currentProduct?.id,
+    )..addListener(_onPhotosChanged);
+    if (_currentProduct != null) unawaited(_photos.load());
   }
 
-  bool get _hasUnsavedChanges => !_formState.hasSameValuesAs(_baselineState);
+  @override
+  void dispose() {
+    _photos
+      ..removeListener(_onPhotosChanged)
+      ..dispose();
+    super.dispose();
+  }
+
+  /// Pending photos decide whether leaving asks first, so rebuild on change.
+  void _onPhotosChanged() {
+    if (mounted) setState(() {});
+  }
+
+  bool get _hasUnsavedChanges =>
+      !_formState.hasSameValuesAs(_baselineState) ||
+      _photos.slots.any((s) => s.status == PhotoSlotStatus.pending);
 
   Future<void> _confirmDiscard() async {
     final discard = await showDiscardProductChangesDialog(context: context);
@@ -155,10 +180,24 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
           input,
           idempotencyKey: key,
         );
+        // Photos never block the save: failures stay as retryable slots.
+        await _photos.uploadPending(savedProduct.id);
       }
       _clearIdempotency();
       if (!mounted) return;
       setState(() => _saving = false);
+      if (_currentProduct == null && _photos.hasFailures) {
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            const SnackBar(
+              content: Text(
+                'Product saved. Some photos did not upload; open the product '
+                'to retry.',
+              ),
+            ),
+          );
+      }
       if (!Navigator.of(context).canPop()) return;
       if (_currentProduct != null) {
         ScaffoldMessenger.of(context)
@@ -582,6 +621,11 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
 
   @override
   Widget build(BuildContext context) {
+    final sessionState = ref.watch(sessionControllerProvider);
+    final currentStore = sessionState is SessionReady
+        ? sessionState.selectedStore
+        : null;
+    final canWriteCatalog = currentStore?.can('catalog.write') ?? false;
     return PopScope(
       canPop: _currentStep == 0 && !_saving && !_hasUnsavedChanges,
       onPopInvokedWithResult: (didPop, result) {
@@ -665,6 +709,10 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
                             }),
                             onContinue: () => setState(() => _currentStep = 1),
                             onPickPhoto: _pickPhoto,
+                            photosSection: ProductPhotosSection(
+                              controller: _photos,
+                              canWrite: canWriteCatalog,
+                            ),
                           ),
                         ],
                       ),

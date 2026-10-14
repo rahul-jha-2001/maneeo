@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:unknown/core/config/app_config.dart';
 import 'package:unknown/core/network/api_client.dart';
@@ -14,6 +16,7 @@ import 'package:unknown/features/billing/data/remote_customer_repository.dart';
 import 'package:unknown/features/billing/data/remote_payment_profile_repository.dart';
 import 'package:unknown/features/billing/domain/bill.dart';
 import 'package:unknown/features/inventory/application/inventory_controller.dart';
+import 'package:unknown/features/inventory/application/product_photos_controller.dart';
 import 'package:unknown/features/inventory/data/product_image_repository.dart';
 import 'package:unknown/features/inventory/data/product_repository.dart';
 import 'package:unknown/features/inventory/data/remote_product_repository.dart';
@@ -70,6 +73,20 @@ final storeUsersRepositoryProvider = Provider<StoreUsersRepository>((ref) {
 final productImageRepositoryProvider = Provider<ProductImageRepository>((ref) {
   return RemoteProductImageRepository(apiClient: ref.watch(apiClientProvider));
 });
+
+typedef PhotoCapture = Future<Uint8List?> Function({required bool camera});
+
+/// Null when the platform cannot capture; the app entry point overrides it.
+final photoCaptureProvider = Provider<PhotoCapture?>((ref) => null);
+
+/// Builds the product form's photos controller. Tests override it to run the
+/// photo checks synchronously instead of on a background isolate.
+final productPhotosControllerFactoryProvider =
+    Provider<ProductPhotosController Function(String? productId)>((ref) {
+      final repository = ref.watch(productImageRepositoryProvider);
+      return (productId) =>
+          ProductPhotosController(repository: repository, productId: productId);
+    });
 
 final productRepositoryProvider = Provider<ProductRepository>((ref) {
   return RemoteProductRepository(apiClient: ref.watch(apiClientProvider));
