@@ -36,6 +36,7 @@ async def bootstrap_test_store(
     uid: str = "test-owner-uid",
     phone: str = "+919876543210",
     store_name: str = "Test Supermarket",
+    store_type: str = "general_retail",
     display_name: str = "Test Owner",
 ) -> tuple[str, str, dict[str, str]]:
     token = f"fake-token:{uid}:{phone}"
@@ -57,7 +58,7 @@ async def bootstrap_test_store(
             "Authorization": f"Bearer {token}",
             "Idempotency-Key": store_idem_key,
         },
-        json={"name": store_name},
+        json={"name": store_name, "store_type": store_type},
     )
     assert res_store.status_code in (200, 201), res_store.text
     store_id = str(res_store.json()["id"])

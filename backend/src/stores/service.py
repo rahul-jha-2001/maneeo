@@ -90,6 +90,7 @@ class StoreService:
                     id=candidate_id,
                     name=name,
                     currency_code="INR",
+                    store_type=request.store_type,
                     join_code=candidate,
                     created_at=now,
                     updated_at=now,
@@ -121,6 +122,7 @@ class StoreService:
             id=created_store_id,
             name=name,
             currency_code="INR",
+            store_type=request.store_type,
             join_code=join_code,
             created_at=now,
         )
