@@ -6,7 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.concurrency import run_in_threadpool
 
 from src.catalog.image_models import MAX_IMAGES_PER_PRODUCT, ProductImage
-from src.catalog.image_processing import process_image
+from src.catalog.image_processing import process_image as process_image
 from src.catalog.image_schemas import ProductImageListResponse, ProductImageResponse
 from src.catalog.models import Product
 from src.shared.errors import (
