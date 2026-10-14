@@ -17,6 +17,12 @@ of searching.
 This is a showcase feature. It must be small, easy to understand, and cheap to
 run. It suggests; the cashier always chooses.
 
+**It is a fallback assist, not part of the billing path.** It is used only when
+a scan finds no barcode, to save the cashier some taps when it can. Billing
+must work exactly as it does today without it: if the model, the matcher or the
+network is unavailable, slow, or returns nothing, the cashier's existing flow
+(search, quick add) is unchanged and no error is shown to them.
+
 This sub-project only produces the suggestion list for an image. It does not
 detect an object in a live camera frame, change any app screen, or add anything
 to a bill.
@@ -33,6 +39,7 @@ to a bill.
 | Search | Exact cosine similarity over the store's candidate photos | Full recall at this size, trivially correct |
 | Embedding timing | When a barcode-less product's photo is saved, off the event loop. Never at match time | Matching stays fast and read-only; no queue or worker |
 | Auto-add | Never; a match is a suggestion | Cashier confirms |
+| Billing dependency | None. Billing never waits on, requires or fails because of this feature | It is a convenience; the existing flow is the guarantee |
 
 If this feature outgrows a few thousand photos per store, the vectors move to a
 proper vector database behind the same `ProductMatcher` interface. That is out
@@ -113,6 +120,9 @@ Rules:
 - A barcode-less product whose photos have no embedding yet is simply not
   suggested; the match request never creates embeddings.
 - A returned id is a suggestion; no billing route accepts it as a bill line.
+- The caller (phase C) treats `503`, timeouts and empty results as "no
+  suggestions" and shows nothing; it must not block or delay the normal flow
+  while waiting.
 - The first result is not guaranteed to be right. Callers show several.
 
 ### Errors
@@ -174,5 +184,7 @@ Rules:
 - A product that has a barcode, an inactive product, or another store's product
   never appears in a match.
 - An embedding failure never blocks a photo upload or a product save.
+- With the matcher disabled, unconfigured or failing, every billing flow behaves
+  exactly as before this feature.
 - Deleting a photo removes its embedding.
 - No match response can be used to add an item to a bill.
