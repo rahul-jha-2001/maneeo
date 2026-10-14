@@ -69,6 +69,12 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
   late final ProductPhotosController _photos;
   String? _productBarcodeError;
 
+  /// A product this form just created whose photos did not all upload. The
+  /// form stays open on it so they can be retried; the usual post-save step
+  /// runs once they are all up or the user leaves.
+  Product? _createdAwaitingPhotos;
+  var _finishingCreate = false;
+
   @override
   void initState() {
     super.initState();
@@ -96,16 +102,52 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
 
   /// Pending photos decide whether leaving asks first, so rebuild on change.
   void _onPhotosChanged() {
-    if (mounted) setState(() {});
+    if (!mounted) return;
+    setState(() {});
+    final created = _createdAwaitingPhotos;
+    final settled = _photos.slots.every(
+      (s) => s.status == PhotoSlotStatus.uploaded,
+    );
+    if (created != null && settled) {
+      // Not from inside the controller's notify: finish on the next frame.
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => unawaited(_finishCreatedProduct()),
+      );
+    }
   }
 
   bool get _hasUnsavedChanges =>
       !_formState.hasSameValuesAs(_baselineState) ||
-      _photos.slots.any((s) => s.status == PhotoSlotStatus.pending);
+      _photos.slots.any(
+        (s) =>
+            s.status == PhotoSlotStatus.pending ||
+            s.status == PhotoSlotStatus.failed,
+      );
 
   Future<void> _confirmDiscard() async {
     final discard = await showDiscardProductChangesDialog(context: context);
-    if (discard == true && mounted) Navigator.of(context).pop();
+    if (discard != true || !mounted) return;
+    if (_createdAwaitingPhotos != null) {
+      await _finishCreatedProduct();
+    } else {
+      Navigator.of(context).pop();
+    }
+  }
+
+  /// The usual end of creating a product: offer to add stock, then close.
+  Future<void> _finishCreatedProduct() async {
+    final created = _createdAwaitingPhotos;
+    if (created == null || _finishingCreate || !mounted) return;
+    _finishingCreate = true;
+    _createdAwaitingPhotos = null;
+    if (!Navigator.of(context).canPop()) return;
+    final res = await showPostSaveStockSheet(
+      context: context,
+      product: created,
+    );
+    if (mounted && Navigator.of(context).canPop()) {
+      Navigator.of(context).pop(res);
+    }
   }
 
   void _clearIdempotency() {
@@ -187,16 +229,26 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
       if (!mounted) return;
       setState(() => _saving = false);
       if (_currentProduct == null && _photos.hasFailures) {
+        // Keep the failed photos retryable: stay open on the saved product,
+        // exactly as when editing it.
+        setState(() {
+          _currentProduct = savedProduct;
+          _formState = ProductFormState.fromProduct(savedProduct);
+          _baselineState = _formState;
+          _createdAwaitingPhotos = savedProduct;
+          _currentStep = 0;
+        });
         ScaffoldMessenger.of(context)
           ..hideCurrentSnackBar()
           ..showSnackBar(
             const SnackBar(
               content: Text(
-                'Product saved. Some photos did not upload; open the product '
-                'to retry.',
+                'Product saved. Some photos did not upload — tap retry or '
+                'leave to discard them.',
               ),
             ),
           );
+        return;
       }
       if (!Navigator.of(context).canPop()) return;
       if (_currentProduct != null) {
@@ -694,7 +746,7 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
                           ],
                           ProductIdentityStep(
                             state: _formState,
-                            isExistingProduct: widget.product != null,
+                            isExistingProduct: _currentProduct != null,
                             savedBarcode: _currentProduct?.barcode,
                             onChangeBarcode: _changeProductBarcode,
                             currentStockBaseQuantity:

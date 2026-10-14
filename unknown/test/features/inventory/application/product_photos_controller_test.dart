@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -25,7 +26,15 @@ class FakeProductImageRepository implements ProductImageRepository {
   final uploads = <(String, Uint8List)>[];
   final deletes = <(String, String)>[];
   final fetches = <String>[];
+  final reorders = <(String, List<String>)>[];
   var listCalls = 0;
+
+  /// When set, list() waits for it before answering.
+  Completer<void>? listGate;
+
+  /// Ids handed out by the next uploads, one per call, while non-empty.
+  final uploadIds = <String>[];
+  Object? reorderError;
 
   /// Thrown by the next uploads, one per call, while non-empty.
   final uploadErrors = <Object>[];
@@ -38,6 +47,7 @@ class FakeProductImageRepository implements ProductImageRepository {
   @override
   Future<List<ProductImageInfo>> list(String productId) async {
     listCalls++;
+    if (listGate case final gate?) await gate.future;
     if (listError case final error?) throw error;
     return existing;
   }
@@ -46,7 +56,9 @@ class FakeProductImageRepository implements ProductImageRepository {
   Future<ProductImageInfo> upload(String productId, Uint8List jpegBytes) async {
     uploads.add((productId, jpegBytes));
     if (uploadErrors.isNotEmpty) throw uploadErrors.removeAt(0);
-    final id = 'img-${_nextId++}';
+    final id = uploadIds.isNotEmpty
+        ? uploadIds.removeAt(0)
+        : 'img-${_nextId++}';
     return ProductImageInfo(id: id, productId: productId, position: _nextId);
   }
 
@@ -64,7 +76,14 @@ class FakeProductImageRepository implements ProductImageRepository {
   Future<List<ProductImageInfo>> reorder(
     String productId,
     List<String> orderedIds,
-  ) async => existing;
+  ) async {
+    reorders.add((productId, orderedIds));
+    if (reorderError case final error?) throw error;
+    return [
+      for (final (i, id) in orderedIds.indexed)
+        ProductImageInfo(id: id, productId: productId, position: i),
+    ];
+  }
 
   @override
   Future<void> delete(String productId, String imageId) async {
@@ -149,7 +168,7 @@ void main() {
     expect(controller.slots.single.status, PhotoSlotStatus.failed);
     final failedBytes = controller.slots.single.bytes;
 
-    await controller.retry(0);
+    await controller.retry(controller.slots[0]);
 
     expect(repo.uploads, hasLength(2));
     expect(repo.uploads.last.$2, same(failedBytes));
@@ -201,7 +220,7 @@ void main() {
       final pendingController = makeController(repo);
       await pendingController.add(testJpeg());
 
-      await pendingController.remove(0);
+      await pendingController.remove(pendingController.slots[0]);
 
       expect(pendingController.slots, isEmpty);
       expect(repo.deletes, isEmpty);
@@ -210,7 +229,7 @@ void main() {
       await uploadedController.add(testJpeg());
       final imageId = uploadedController.slots.single.info!.id;
 
-      await uploadedController.remove(0);
+      await uploadedController.remove(uploadedController.slots[0]);
 
       expect(repo.deletes, [('p-1', imageId)]);
       expect(uploadedController.slots, isEmpty);
@@ -223,7 +242,7 @@ void main() {
     await controller.add(testJpeg());
     repo.deleteError = const NetworkUnavailableException();
 
-    await expectLater(controller.remove(0), completes);
+    await expectLater(controller.remove(controller.slots[0]), completes);
 
     expect(controller.slots.single.status, PhotoSlotStatus.uploaded);
     expect(controller.lastError, isNotNull);
@@ -332,4 +351,162 @@ void main() {
     expect(assessment, isA<PhotoAssessment>());
     expect(img.decodeJpg(controller.slots.single.bytes!), isNotNull);
   });
+
+  test('a photo uploaded while load() is in flight is kept', () async {
+    final repo = FakeProductImageRepository()
+      ..uploadErrors.add(const NetworkUnavailableException())
+      ..existing = const [
+        ProductImageInfo(id: 'x0', productId: 'p-1', position: 0),
+      ];
+    final controller = makeController(repo, productId: 'p-1');
+    await controller.add(testJpeg());
+    expect(controller.slots.single.status, PhotoSlotStatus.failed);
+
+    final gate = repo.listGate = Completer<void>();
+    final loading = controller.load();
+    await controller.uploadPending('p-1');
+    expect(controller.slots.single.info!.id, 'img-0');
+    gate.complete();
+    await loading;
+
+    expect(controller.slots.map((s) => s.info?.id), ['x0', 'img-0']);
+  });
+
+  test('load drops an uploaded photo the server no longer has', () async {
+    final repo = FakeProductImageRepository()
+      ..existing = const [
+        ProductImageInfo(id: 'a', productId: 'p-1', position: 0),
+        ProductImageInfo(id: 'b', productId: 'p-1', position: 1),
+      ];
+    final controller = makeController(repo, productId: 'p-1');
+    await controller.load();
+    final firstSlotId = controller.slots.first.id;
+    repo.existing = const [
+      ProductImageInfo(id: 'a', productId: 'p-1', position: 0),
+    ];
+
+    await controller.load();
+
+    expect(controller.slots.map((s) => s.info!.id), ['a']);
+    expect(controller.slots.single.id, firstSlotId);
+  });
+
+  test('cannot add while load() is in flight', () async {
+    final repo = FakeProductImageRepository();
+    final controller = makeController(repo, productId: 'p-1');
+    final gate = repo.listGate = Completer<void>();
+
+    final loading = controller.load();
+    expect(controller.isLoading, isTrue);
+    expect(controller.canAdd, isFalse);
+    await controller.add(testJpeg());
+    expect(controller.slots, isEmpty);
+
+    gate.complete();
+    await loading;
+    expect(controller.isLoading, isFalse);
+    expect(controller.canAdd, isTrue);
+  });
+
+  test(
+    'remove targets the tapped slot even after load() shifts slots',
+    () async {
+      final repo = FakeProductImageRepository();
+      final controller = makeController(repo, productId: 'p-1');
+      await controller.add(testJpeg());
+      final tapped = controller.slots.single;
+      repo.existing = [
+        const ProductImageInfo(id: 'x0', productId: 'p-1', position: 0),
+        tapped.info!,
+      ];
+      await controller.load();
+      expect(controller.slots.map((s) => s.info!.id), ['x0', 'img-0']);
+
+      await controller.remove(tapped);
+
+      expect(repo.deletes, [('p-1', 'img-0')]);
+      expect(controller.slots.map((s) => s.info!.id), ['x0']);
+    },
+  );
+
+  test('remove and retry of a slot that is gone do nothing', () async {
+    final repo = FakeProductImageRepository();
+    final controller = makeController(repo, productId: 'p-1');
+    await controller.add(testJpeg());
+    final stale = controller.slots.single;
+    await controller.remove(stale);
+    expect(repo.deletes, hasLength(1));
+
+    await controller.remove(stale);
+    await controller.retry(stale);
+
+    expect(repo.deletes, hasLength(1));
+    expect(repo.uploads, hasLength(1));
+  });
+
+  test(
+    'makePrimary moves the photo first and keeps the others in order',
+    () async {
+      final repo = FakeProductImageRepository()
+        ..existing = const [
+          ProductImageInfo(id: 'a', productId: 'p-1', position: 0),
+          ProductImageInfo(id: 'b', productId: 'p-1', position: 1),
+          ProductImageInfo(id: 'c', productId: 'p-1', position: 2),
+        ];
+      final controller = makeController(repo, productId: 'p-1');
+      await controller.load();
+
+      final ok = await controller.makePrimary(controller.slots[2]);
+
+      expect(ok, isTrue);
+      expect(repo.reorders.single.$1, 'p-1');
+      expect(repo.reorders.single.$2, ['c', 'a', 'b']);
+      expect(controller.slots.map((s) => s.info!.id), ['c', 'a', 'b']);
+      expect(controller.slots.map((s) => s.info!.position), [0, 1, 2]);
+    },
+  );
+
+  test('a failed makePrimary changes nothing locally', () async {
+    final repo = FakeProductImageRepository()
+      ..existing = const [
+        ProductImageInfo(id: 'a', productId: 'p-1', position: 0),
+        ProductImageInfo(id: 'b', productId: 'p-1', position: 1),
+      ]
+      ..reorderError = const NetworkUnavailableException();
+    final controller = makeController(repo, productId: 'p-1');
+    await controller.load();
+
+    final ok = await controller.makePrimary(controller.slots[1]);
+
+    expect(ok, isFalse);
+    expect(controller.slots.map((s) => s.info!.id), ['a', 'b']);
+  });
+
+  test('makePrimary ignores pending slots', () async {
+    final repo = FakeProductImageRepository();
+    final controller = makeController(repo);
+    await controller.add(testJpeg());
+
+    expect(await controller.makePrimary(controller.slots.single), isFalse);
+    expect(repo.reorders, isEmpty);
+  });
+
+  test(
+    'an upload resolving to an image already shown drops the duplicate',
+    () async {
+      final repo = FakeProductImageRepository()
+        ..uploadIds.addAll(['same', 'same']);
+      final controller = makeController(repo);
+      await controller.add(testJpeg());
+      await controller.add(testJpeg());
+      expect(controller.slots, hasLength(2));
+
+      await controller.uploadPending('p-1');
+
+      expect(repo.uploads, hasLength(2));
+      expect(controller.slots, hasLength(1));
+      expect(controller.slots.single.info!.id, 'same');
+      expect(controller.slots.single.status, PhotoSlotStatus.uploaded);
+    },
+  );
 }

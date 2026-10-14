@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -298,6 +299,128 @@ void main() {
         expect(find.byKey(productPhotoTileKey), findsNothing);
       },
     );
+    testWidgets(
+      'a delete confirmed after a load shifts the row deletes the tapped photo',
+      (tester) async {
+        final repo = FakeProductImageRepository();
+        final controller = _controller(repo, productId: 'p-1');
+        await controller.add(testJpeg());
+        final tapped = controller.slots.single.info!;
+        await tester.pumpSection(controller);
+
+        repo
+          ..existing = [
+            const ProductImageInfo(id: 'x0', productId: 'p-1', position: 0),
+            tapped,
+          ]
+          ..listGate = Completer<void>();
+        unawaited(controller.load());
+        await tester.pump();
+
+        await tester.tap(find.byKey(deleteProductPhotoKey));
+        await tester.pumpAndSettle();
+        expect(find.text('Delete this photo?'), findsOneWidget);
+
+        // The load finishes while the dialog is open: the tapped photo moves.
+        repo.listGate!.complete();
+        await tester.pumpAndSettle();
+        expect(find.byKey(productPhotoTileKey), findsNWidgets(2));
+
+        await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
+        await tester.pumpAndSettle();
+
+        expect(repo.deletes.map((d) => d.$2), [tapped.id]);
+        expect(controller.slots.map((s) => s.info!.id), ['x0']);
+      },
+    );
+
+    testWidgets('the Add tile is disabled while photos are loading', (
+      tester,
+    ) async {
+      final repo = FakeProductImageRepository()..listGate = Completer<void>();
+      final controller = _controller(repo, productId: 'p-1');
+      unawaited(controller.load());
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            photoCaptureProvider.overrideWithValue(_captureReturning(testJpeg)),
+          ],
+          child: MaterialApp(
+            home: Scaffold(
+              body: ProductPhotosSection(
+                controller: controller,
+                canWrite: true,
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.byKey(addProductPhotoKey));
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.text('Take photo'), findsNothing);
+
+      repo.listGate!.complete();
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(addProductPhotoKey));
+      await tester.pumpAndSettle();
+      expect(find.text('Take photo'), findsOneWidget);
+    });
+
+    testWidgets('Make main photo is offered on every uploaded photo but the '
+        'first, and reorders', (tester) async {
+      final repo = FakeProductImageRepository()..existing = _existing(3);
+      final controller = _controller(repo, productId: 'p-1');
+      await controller.load();
+      await tester.pumpSection(controller);
+
+      expect(find.byKey(makePrimaryProductPhotoKey), findsNWidgets(2));
+
+      await tester.tap(find.byKey(makePrimaryProductPhotoKey).last);
+      await tester.pumpAndSettle();
+
+      expect(repo.reorders.single.$2, ['img-x2', 'img-x0', 'img-x1']);
+      expect(controller.slots.map((s) => s.info!.id), [
+        'img-x2',
+        'img-x0',
+        'img-x1',
+      ]);
+    });
+
+    testWidgets('Make main photo is not offered read-only or on unsaved '
+        'photos', (tester) async {
+      final repo = FakeProductImageRepository()..existing = _existing(2);
+      final readOnly = _controller(repo, productId: 'p-1');
+      await readOnly.load();
+      await tester.pumpSection(readOnly, canWrite: false);
+      expect(find.byKey(makePrimaryProductPhotoKey), findsNothing);
+
+      final pending = _controller(FakeProductImageRepository());
+      await pending.add(testJpeg(seed: 1));
+      await pending.add(testJpeg(seed: 2));
+      await tester.pumpSection(pending);
+      expect(find.byKey(makePrimaryProductPhotoKey), findsNothing);
+    });
+
+    testWidgets('a failed Make main photo says so and keeps the order', (
+      tester,
+    ) async {
+      final repo = FakeProductImageRepository()
+        ..existing = _existing(2)
+        ..reorderError = const NetworkUnavailableException();
+      final controller = _controller(repo, productId: 'p-1');
+      await controller.load();
+      await tester.pumpSection(controller);
+
+      await tester.tap(find.byKey(makePrimaryProductPhotoKey));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text('Could not change the main photo. Try again.'),
+        findsOneWidget,
+      );
+      expect(controller.slots.map((s) => s.info!.id), ['img-x0', 'img-x1']);
+    });
   });
 
   group('Photos in the product form', () {
@@ -415,9 +538,8 @@ void main() {
       expect(find.textContaining('Some photos did not upload'), findsNothing);
     });
 
-    testWidgets('a failed photo upload still saves and says so', (
-      tester,
-    ) async {
+    testWidgets('a failed photo on a new product keeps the form open to '
+        'retry, then finishes the save', (tester) async {
       images.uploadErrors.add(const NetworkUnavailableException());
       await openNewProductForm(tester);
       await addPhoto(tester);
@@ -425,14 +547,43 @@ void main() {
       await saveBiscuit(tester);
 
       expect(products.createdDrafts, hasLength(1));
-      expect(find.byKey(postSaveDoneKey), findsOneWidget);
+      expect(find.byKey(postSaveDoneKey), findsNothing);
+      expect(find.byType(ProductFormPage), findsOneWidget);
       expect(
         find.text(
-          'Product saved. Some photos did not upload; open the product to '
-          'retry.',
+          'Product saved. Some photos did not upload — tap retry or leave to '
+          'discard them.',
         ),
         findsOneWidget,
       );
+      expect(find.text('Not uploaded, retry'), findsOneWidget);
+
+      await tester.ensureVisible(find.byKey(retryProductPhotoKey));
+      await tester.tap(find.byKey(retryProductPhotoKey));
+      await tester.pumpAndSettle();
+
+      expect(images.uploads.map((u) => u.$1), ['biscuit-id', 'biscuit-id']);
+      expect(products.createdDrafts, hasLength(1));
+      expect(find.byKey(postSaveDoneKey), findsOneWidget);
+      await tester.tap(find.byKey(postSaveDoneKey));
+      await tester.pumpAndSettle();
+      expect(find.byType(ProductFormPage), findsNothing);
+    });
+
+    testWidgets('leaving with a failed photo asks before discarding it', (
+      tester,
+    ) async {
+      images.uploadErrors.add(const NetworkUnavailableException());
+      await openNewProductForm(tester);
+      await addPhoto(tester);
+      await saveBiscuit(tester);
+      expect(find.text('Not uploaded, retry'), findsOneWidget);
+
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+
+      expect(find.text('Discard changes?'), findsOneWidget);
+      expect(find.byType(ProductFormPage), findsOneWidget);
     });
   });
 }

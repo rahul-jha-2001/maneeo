@@ -10,6 +10,7 @@ const addProductPhotoKey = ValueKey('add-product-photo'),
     retryProductPhotoKey = ValueKey('retry-product-photo'),
     deleteProductPhotoKey = ValueKey('delete-product-photo'),
     useAnywayPhotoKey = ValueKey('use-anyway-photo'),
+    makePrimaryProductPhotoKey = ValueKey('make-primary-product-photo'),
     productPhotoTileKey = ValueKey('product-photo-tile');
 
 const _tileSize = 72.0;
@@ -149,7 +150,14 @@ class _ProductPhotosSectionState extends ConsumerState<ProductPhotosSection> {
     );
   }
 
-  Future<void> _confirmDelete(int index, PhotoSlot slot) async {
+  Future<void> _makePrimary(PhotoSlot slot) async {
+    final ok = await _photos.makePrimary(slot);
+    if (!ok && mounted) _say('Could not change the main photo. Try again.');
+  }
+
+  /// [slot] is resolved again by identity after the dialog, so a row that
+  /// shifted meanwhile cannot make this delete another photo.
+  Future<void> _confirmDelete(PhotoSlot slot) async {
     if (slot.status == PhotoSlotStatus.uploaded) {
       final confirmed = await showDialog<bool>(
         context: context,
@@ -170,7 +178,7 @@ class _ProductPhotosSectionState extends ConsumerState<ProductPhotosSection> {
       );
       if (confirmed != true || !mounted) return;
     }
-    await _photos.remove(index);
+    await _photos.remove(slot);
   }
 
   @override
@@ -183,7 +191,7 @@ class _ProductPhotosSectionState extends ConsumerState<ProductPhotosSection> {
       listenable: _photos,
       builder: (context, _) {
         final slots = _photos.slots;
-        final showAdd = widget.canWrite && _photos.canAdd && capture != null;
+        final showAdd = widget.canWrite && _photos.hasRoom && capture != null;
         final error = _photos.lastError;
 
         return Column(
@@ -206,19 +214,26 @@ class _ProductPhotosSectionState extends ConsumerState<ProductPhotosSection> {
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    for (final (index, slot) in slots.indexed) ...[
+                    for (final slot in slots) ...[
                       _PhotoTile(
-                        key: ValueKey(('product-photo', index)),
+                        key: ValueKey(('product-photo', slot.id)),
                         slot: slot,
                         controller: _photos,
                         canWrite: widget.canWrite,
-                        onRetry: () => _photos.retry(index),
-                        onDelete: () => _confirmDelete(index, slot),
+                        onRetry: () => _photos.retry(slot),
+                        onDelete: () => _confirmDelete(slot),
+                        onMakePrimary:
+                            widget.canWrite && _photos.canMakePrimary(slot)
+                            ? () => _makePrimary(slot)
+                            : null,
                       ),
                       const SizedBox(width: 8),
                     ],
                     if (showAdd)
-                      _AddPhotoTile(busy: _busy, onTap: () => _onAdd(capture)),
+                      _AddPhotoTile(
+                        busy: _busy || _photos.isLoading,
+                        onTap: () => _onAdd(capture),
+                      ),
                   ],
                 ),
               ),
@@ -295,6 +310,7 @@ class _PhotoTile extends StatelessWidget {
     required this.canWrite,
     required this.onRetry,
     required this.onDelete,
+    this.onMakePrimary,
     super.key,
   });
 
@@ -303,6 +319,9 @@ class _PhotoTile extends StatelessWidget {
   final bool canWrite;
   final VoidCallback onRetry;
   final VoidCallback onDelete;
+
+  /// Set only when this uploaded photo can become the main one.
+  final VoidCallback? onMakePrimary;
 
   @override
   Widget build(BuildContext context) {
@@ -366,6 +385,23 @@ class _PhotoTile extends StatelessWidget {
                       tooltip: 'Retry upload',
                       icon: const Icon(Icons.refresh),
                       onPressed: onRetry,
+                    ),
+                  ),
+                if (onMakePrimary case final makePrimary?)
+                  Positioned(
+                    bottom: 2,
+                    left: 2,
+                    child: IconButton(
+                      key: makePrimaryProductPhotoKey,
+                      tooltip: 'Make main photo',
+                      onPressed: makePrimary,
+                      icon: const Icon(Icons.star_outline, size: 16),
+                      style: IconButton.styleFrom(
+                        backgroundColor: scheme.surface.withValues(alpha: 0.85),
+                        minimumSize: const Size.square(28),
+                        padding: EdgeInsets.zero,
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
                     ),
                   ),
                 if (canWrite && slot.status != PhotoSlotStatus.uploading)

@@ -6,7 +6,12 @@ import 'package:unknown/features/inventory/domain/product_image.dart';
 enum PhotoSlotStatus { pending, uploading, uploaded, failed }
 
 final class PhotoSlot {
-  PhotoSlot({required this.status, this.bytes, this.info});
+  PhotoSlot({required this.id, required this.status, this.bytes, this.info});
+
+  /// Stable local identity of the slot. Actions take the slot, not its
+  /// index, so a list that shifts underneath (a finishing load) cannot make
+  /// them hit another photo.
+  final int id;
 
   final PhotoSlotStatus status;
 
@@ -28,13 +33,15 @@ Future<Uint8List> _prepareInBackground(Uint8List bytes) =>
     compute(preparePhotoForUpload, bytes);
 
 final class _Entry {
-  _Entry(this.status, {this.bytes, this.info});
+  _Entry(this.id, this.status, {this.bytes, this.info});
 
+  final int id;
   PhotoSlotStatus status;
   Uint8List? bytes;
   ProductImageInfo? info;
 
-  PhotoSlot get snapshot => PhotoSlot(status: status, bytes: bytes, info: info);
+  PhotoSlot get snapshot =>
+      PhotoSlot(id: id, status: status, bytes: bytes, info: info);
 }
 
 /// Photos of one product in the product form.
@@ -61,11 +68,20 @@ class ProductPhotosController extends ChangeNotifier {
   final Map<String, Future<Uint8List>> _thumbnails = {};
   String? _lastError;
   var _disposed = false;
+  var _nextLocalId = 0;
+  var _loads = 0;
 
   List<PhotoSlot> get slots =>
       List.unmodifiable(_entries.map((entry) => entry.snapshot));
 
-  bool get canAdd => _entries.length < maxPhotos;
+  /// Fewer than [maxPhotos] photos, so an Add tile belongs in the row.
+  bool get hasRoom => _entries.length < maxPhotos;
+
+  /// While the existing photos are still loading the count is unknown, so
+  /// adding waits for the load.
+  bool get canAdd => hasRoom && !isLoading;
+
+  bool get isLoading => _loads > 0;
 
   bool get hasFailures =>
       _entries.any((entry) => entry.status == PhotoSlotStatus.failed);
@@ -97,20 +113,64 @@ class ProductPhotosController extends ChangeNotifier {
   Future<void> load() async {
     final productId = _productId;
     if (productId == null) return;
+    // Uploaded slots known before the request; one of these missing from the
+    // answer was deleted elsewhere. Anything uploaded while the request was
+    // in flight is newer than the answer and is kept.
+    final knownBefore = {
+      for (final entry in _entries)
+        if (entry.status == PhotoSlotStatus.uploaded) entry,
+    };
+    _loads++;
+    _notify();
     try {
-      final images = [...await _repository.list(productId)]
-        ..sort((a, b) => a.position.compareTo(b.position));
-      _entries
-        ..removeWhere((entry) => entry.status == PhotoSlotStatus.uploaded)
-        ..insertAll(0, [
-          for (final info in images)
-            _Entry(PhotoSlotStatus.uploaded, info: info),
-        ]);
+      final images = await _repository.list(productId);
+      _mergeServerImages(images, dropMissing: knownBefore);
       _lastError = null;
     } on Object {
       _lastError = 'Could not load photos.';
+    } finally {
+      _loads--;
     }
     _notify();
+  }
+
+  /// Puts the server's photos first, in its order, reusing the slots already
+  /// showing them. Uploaded slots the server did not mention are dropped only
+  /// when in [dropMissing]; every other slot keeps its relative order after.
+  void _mergeServerImages(
+    List<ProductImageInfo> images, {
+    required Set<_Entry> dropMissing,
+  }) {
+    final sorted = [...images]
+      ..sort((a, b) => a.position.compareTo(b.position));
+    final byImageId = {
+      for (final entry in _entries)
+        if (entry.status == PhotoSlotStatus.uploaded) entry.info!.id: entry,
+    };
+    final serverEntries = [
+      for (final info in sorted)
+        (byImageId[info.id]?..info = info) ??
+            _Entry(_nextLocalId++, PhotoSlotStatus.uploaded, info: info),
+    ];
+    final serverIds = {for (final info in sorted) info.id};
+    final rest = [
+      for (final entry in _entries)
+        if (entry.status != PhotoSlotStatus.uploaded ||
+            (!serverIds.contains(entry.info!.id) &&
+                !dropMissing.contains(entry)))
+          entry,
+    ];
+    _entries
+      ..clear()
+      ..addAll(serverEntries)
+      ..addAll(rest);
+  }
+
+  _Entry? _find(PhotoSlot slot) {
+    for (final entry in _entries) {
+      if (entry.id == slot.id) return entry;
+    }
+    return null;
   }
 
   Future<void> add(Uint8List original) async {
@@ -123,7 +183,11 @@ class ProductPhotosController extends ChangeNotifier {
     }
     // Another add may have filled the last slot while this one was prepared.
     if (!canAdd || _disposed) return;
-    final entry = _Entry(PhotoSlotStatus.pending, bytes: prepared);
+    final entry = _Entry(
+      _nextLocalId++,
+      PhotoSlotStatus.pending,
+      bytes: prepared,
+    );
     _entries.add(entry);
     _notify();
     if (_productId != null) await _upload(entry);
@@ -145,16 +209,22 @@ class ProductPhotosController extends ChangeNotifier {
     }
   }
 
-  Future<void> retry(int index) async {
-    if (index < 0 || index >= _entries.length) return;
-    final entry = _entries[index];
-    if (entry.status != PhotoSlotStatus.failed || _productId == null) return;
+  /// Uploads a failed [slot] again. Does nothing if the slot is gone.
+  Future<void> retry(PhotoSlot slot) async {
+    final entry = _find(slot);
+    if (entry == null ||
+        entry.status != PhotoSlotStatus.failed ||
+        _productId == null) {
+      return;
+    }
     await _upload(entry);
   }
 
-  Future<void> remove(int index) async {
-    if (index < 0 || index >= _entries.length) return;
-    final entry = _entries[index];
+  /// Removes [slot]; an uploaded photo is deleted on the server. Does nothing
+  /// if the slot is gone.
+  Future<void> remove(PhotoSlot slot) async {
+    final entry = _find(slot);
+    if (entry == null) return;
     switch (entry.status) {
       case PhotoSlotStatus.uploading:
         // Wait for the upload to settle; removing now would orphan it.
@@ -175,6 +245,45 @@ class ProductPhotosController extends ChangeNotifier {
     _notify();
   }
 
+  /// Whether [slot] is uploaded but not the product's main (first) photo.
+  bool canMakePrimary(PhotoSlot slot) {
+    final uploaded = _entries.where(
+      (entry) => entry.status == PhotoSlotStatus.uploaded,
+    );
+    return slot.status == PhotoSlotStatus.uploaded &&
+        uploaded.isNotEmpty &&
+        uploaded.first.id != slot.id;
+  }
+
+  /// Makes [slot] the main photo, keeping the others in their order. Returns
+  /// false, changing nothing, when it is not possible or the server refuses.
+  Future<bool> makePrimary(PhotoSlot slot) async {
+    final productId = _productId;
+    final entry = _find(slot);
+    if (productId == null ||
+        entry == null ||
+        entry.status != PhotoSlotStatus.uploaded) {
+      return false;
+    }
+    final uploaded = [
+      for (final e in _entries)
+        if (e.status == PhotoSlotStatus.uploaded) e,
+    ];
+    final ordered = [
+      entry.info!.id,
+      for (final e in uploaded)
+        if (!identical(e, entry)) e.info!.id,
+    ];
+    try {
+      final images = await _repository.reorder(productId, ordered);
+      _mergeServerImages(images, dropMissing: uploaded.toSet());
+      _notify();
+      return true;
+    } on Object {
+      return false;
+    }
+  }
+
   Future<void> _upload(_Entry entry) async {
     final productId = _productId;
     final bytes = entry.bytes;
@@ -183,12 +292,20 @@ class ProductPhotosController extends ChangeNotifier {
     _notify();
     try {
       final info = await _repository.upload(productId, bytes);
-      entry
-        ..status = PhotoSlotStatus.uploaded
-        ..info = info
-        ..bytes = null;
-      // Show what was just uploaded without fetching it back.
-      _thumbnails[info.id] = Future.value(bytes);
+      final alreadyShown = _entries.any(
+        (other) => !identical(other, entry) && other.info?.id == info.id,
+      );
+      if (alreadyShown) {
+        // The server already had this exact photo (same bytes): one tile.
+        _entries.remove(entry);
+      } else {
+        entry
+          ..status = PhotoSlotStatus.uploaded
+          ..info = info
+          ..bytes = null;
+        // Show what was just uploaded without fetching it back.
+        _thumbnails[info.id] = Future.value(bytes);
+      }
     } on Object {
       entry.status = PhotoSlotStatus.failed;
     }
