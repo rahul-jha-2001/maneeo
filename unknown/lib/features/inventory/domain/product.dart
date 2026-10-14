@@ -213,6 +213,8 @@ final class Product {
     this.version = 1,
     this.isActive = true,
     this.deactivatedAt,
+    this.primaryImageId,
+    this.imageCount = 0,
   });
 
   final String id;
@@ -236,6 +238,10 @@ final class Product {
   /// product keeps its stock, options and barcode ownership.
   final bool isActive;
   final DateTime? deactivatedAt;
+
+  /// The photo shown in lists, or null when the product has none.
+  final String? primaryImageId;
+  final int imageCount;
 
   List<SellingOption> get activeSellingOptions =>
       ([...sellingOptions]..sort((a, b) => a.sortOrder.compareTo(b.sortOrder)));
@@ -268,6 +274,8 @@ final class Product {
     int? version,
     bool? isActive,
     Object? deactivatedAt = _notProvided,
+    Object? primaryImageId = _notProvided,
+    int? imageCount,
   }) {
     return Product(
       id: id,
@@ -295,6 +303,10 @@ final class Product {
       deactivatedAt: identical(deactivatedAt, _notProvided)
           ? this.deactivatedAt
           : deactivatedAt as DateTime?,
+      primaryImageId: identical(primaryImageId, _notProvided)
+          ? this.primaryImageId
+          : primaryImageId as String?,
+      imageCount: imageCount ?? this.imageCount,
     );
   }
 }

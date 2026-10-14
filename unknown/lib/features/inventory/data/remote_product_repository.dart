@@ -466,6 +466,8 @@ class RemoteProductRepository implements ProductRepository {
       deactivatedAt: deactivatedAt == null
           ? null
           : DateTime.parse(deactivatedAt).toUtc(),
+      primaryImageId: json['primary_image_id'] as String?,
+      imageCount: json['image_count'] as int? ?? 0,
     );
   }
 

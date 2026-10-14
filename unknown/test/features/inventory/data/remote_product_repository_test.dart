@@ -404,6 +404,20 @@ void main() {
   });
 
   group('RemoteProductRepository - JSON mapping', () {
+    test('maps primary image id and image count, defaulting when absent', () async {
+      final withImages = await _productFrom(
+        productJson()
+          ..['primary_image_id'] = 'img-1'
+          ..['image_count'] = 2,
+      );
+      expect(withImages.primaryImageId, 'img-1');
+      expect(withImages.imageCount, 2);
+
+      final without = await _productFrom(productJson());
+      expect(without.primaryImageId, isNull);
+      expect(without.imageCount, 0);
+    });
+
     test('parses cost basis, option barcodes, active/retired options, and UTC timestamps', () async {
       final client = _FakeApiClient(
         getHandler: (path, _) async => {

@@ -13,6 +13,7 @@ import 'package:unknown/features/inventory/domain/product.dart';
 import 'package:unknown/features/inventory/presentation/barcode_capture_page.dart';
 import 'package:unknown/features/inventory/presentation/inactive_products_page.dart';
 import 'package:unknown/features/inventory/presentation/product_form_page.dart';
+import 'package:unknown/features/inventory/presentation/product_thumbnail.dart';
 import 'package:unknown/features/inventory/presentation/product_restore_flow.dart';
 import 'package:unknown/features/inventory/presentation/receive_stock_page.dart';
 import 'package:unknown/features/inventory/presentation/stock_ledger_sheet.dart';
@@ -500,20 +501,28 @@ class _ProductTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final imagePath = product.imagePath;
+    final localOrIcon = imagePath != null && File(imagePath).existsSync()
+        ? ClipRRect(
+            borderRadius: BorderRadius.circular(8),
+            child: Image.file(
+              File(imagePath),
+              width: 48,
+              height: 48,
+              fit: BoxFit.cover,
+            ),
+          )
+        : const CircleAvatar(child: Icon(Icons.inventory_2_outlined));
+    final primaryImageId = product.primaryImageId;
     return Card(
       child: ListTile(
         onTap: onTap,
-        leading: imagePath != null && File(imagePath).existsSync()
-            ? ClipRRect(
-                borderRadius: BorderRadius.circular(8),
-                child: Image.file(
-                  File(imagePath),
-                  width: 48,
-                  height: 48,
-                  fit: BoxFit.cover,
-                ),
-              )
-            : const CircleAvatar(child: Icon(Icons.inventory_2_outlined)),
+        leading: primaryImageId == null
+            ? localOrIcon
+            : ProductThumbnail(
+                productId: product.id,
+                imageId: primaryImageId,
+                fallback: localOrIcon,
+              ),
         title: Text(product.name, maxLines: 2, overflow: TextOverflow.ellipsis),
         // Low stock reads as words beside the quantity, not as one more icon
         // competing with the row's actions for width.

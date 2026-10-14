@@ -1,15 +1,19 @@
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:image/image.dart' as img;
 import 'package:unknown/core/errors/app_exception.dart';
 import 'package:unknown/core/models/quantity.dart';
 import 'package:unknown/core/providers/repository_providers.dart';
 import 'package:unknown/core/storage/product_image_store.dart';
 import 'package:unknown/features/auth/application/session_controller.dart';
 import 'package:unknown/features/auth/domain/auth_models.dart';
+import 'package:unknown/features/inventory/data/product_image_repository.dart';
 import 'package:unknown/features/inventory/data/product_repository.dart';
+import 'package:unknown/features/inventory/domain/product_image.dart';
 import 'package:unknown/features/inventory/domain/barcode_resolution.dart';
 import 'package:unknown/features/inventory/domain/product.dart';
 import 'package:unknown/features/inventory/presentation/inventory_page.dart';
@@ -17,6 +21,41 @@ import 'package:unknown/features/inventory/presentation/product_form_page.dart';
 import 'package:unknown/features/inventory/presentation/receive_stock_page.dart';
 
 void main() {
+  group('product thumbnail', () {
+    testWidgets('shows the primary photo, and the fallback without one', (
+      tester,
+    ) async {
+      final images = _ThumbRepository();
+      await tester.pumpInventory(
+        FakeProductRepository([
+          product(name: 'Rice', primaryImageId: 'img-1', imageCount: 1),
+          product(name: 'Soap'),
+        ]),
+        imageRepository: images,
+      );
+      await tester.pump();
+
+      expect(find.byType(Image), findsOneWidget);
+      expect(images.fetches, [('rice-id', 'img-1', true)]);
+      expect(find.byIcon(Icons.inventory_2_outlined), findsOneWidget);
+    });
+
+    testWidgets('falls back quietly when the fetch fails', (tester) async {
+      final images = _ThumbRepository()..fail = true;
+      await tester.pumpInventory(
+        FakeProductRepository([
+          product(name: 'Rice', primaryImageId: 'img-1', imageCount: 1),
+        ]),
+        imageRepository: images,
+      );
+      await tester.pump();
+
+      expect(tester.takeException(), isNull);
+      expect(find.byType(Image), findsNothing);
+      expect(find.byIcon(Icons.inventory_2_outlined), findsOneWidget);
+    });
+  });
+
   testWidgets('fails closed when store/session info is absent', (tester) async {
     final repository = FakeProductRepository([
       product(name: 'Rice', barcode: '111', stock: 10),
@@ -785,6 +824,7 @@ extension on WidgetTester {
     FakeProductRepository repository, {
     Widget Function(ValueChanged<String>)? scannerBuilder,
     SessionState? sessionState,
+    ProductImageRepository? imageRepository,
   }) async {
     final effectiveSession =
         sessionState ??
@@ -827,6 +867,8 @@ extension on WidgetTester {
       ProviderScope(
         overrides: [
           productRepositoryProvider.overrideWithValue(repository),
+          if (imageRepository != null)
+            productImageRepositoryProvider.overrideWithValue(imageRepository),
           if (scannerBuilder != null)
             inventoryScannerBuilderProvider.overrideWithValue(scannerBuilder),
           sessionControllerProvider.overrideWith(
@@ -1109,6 +1151,8 @@ Product product({
   int stock = 0,
   String? imagePath,
   BaseUnit baseUnit = BaseUnit.piece,
+  String? primaryImageId,
+  int imageCount = 0,
 }) {
   final id = '${name.toLowerCase().replaceAll(' ', '-')}-id';
   final now = DateTime.utc(2026, 10, 6);
@@ -1117,6 +1161,8 @@ Product product({
     barcode: barcode,
     name: name,
     imagePath: imagePath,
+    primaryImageId: primaryImageId,
+    imageCount: imageCount,
     costPricePaise: 800,
     costBasisBaseQuantity: 1,
     defaultSellingPricePaise: 1000,
@@ -1149,4 +1195,38 @@ class _TestInventorySessionController extends SessionController {
 
   @override
   SessionState build() => _state;
+}
+
+class _ThumbRepository implements ProductImageRepository {
+  final fetches = <(String, String, bool)>[];
+  var fail = false;
+
+  @override
+  Future<Uint8List> fetch(
+    String productId,
+    String imageId, {
+    bool thumbnail = true,
+  }) async {
+    fetches.add((productId, imageId, thumbnail));
+    if (fail) throw const FormatException('boom');
+    return Uint8List.fromList(img.encodeJpg(img.Image(width: 8, height: 8)));
+  }
+
+  @override
+  Future<List<ProductImageInfo>> list(String productId) =>
+      throw UnimplementedError();
+
+  @override
+  Future<ProductImageInfo> upload(String productId, Uint8List jpegBytes) =>
+      throw UnimplementedError();
+
+  @override
+  Future<List<ProductImageInfo>> reorder(
+    String productId,
+    List<String> orderedIds,
+  ) => throw UnimplementedError();
+
+  @override
+  Future<void> delete(String productId, String imageId) =>
+      throw UnimplementedError();
 }
