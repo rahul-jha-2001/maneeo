@@ -2,8 +2,10 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:developer' as developer;
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
+import 'package:http_parser/http_parser.dart';
 import 'package:unknown/core/config/app_config.dart';
 import 'package:unknown/core/errors/app_exception.dart';
 
@@ -133,14 +135,16 @@ class ApiClient {
     bool includeStoreContext = true,
     bool isRetry = false,
   }) async {
-    final token = await tokenProvider(forceRefresh: isRetry);
     final requestHeaders = <String, String>{'Accept': 'application/json'};
     if (body != null) {
       requestHeaders['Content-Type'] = 'application/json';
     }
-    if (token != null) {
-      requestHeaders['Authorization'] = 'Bearer $token';
-    }
+    requestHeaders.addAll(
+      await _authHeaders(
+        forceRefresh: isRetry,
+        includeStoreContext: includeStoreContext,
+      ),
+    );
     if (idempotencyKey != null) {
       requestHeaders['Idempotency-Key'] = idempotencyKey;
     }
@@ -151,25 +155,105 @@ class ApiClient {
       requestHeaders.addAll(headers);
     }
 
+    final request = http.Request(method, _buildUri(path, queryParams));
+    request.headers.addAll(requestHeaders);
+    if (body != null) {
+      request.body = jsonEncode(body);
+    }
+    final response = await _sendRaw(request);
+
+    if (response.statusCode == 401 && !isRetry) {
+      // Force refresh token once and retry
+      return _sendWithRetry(
+        method: method,
+        path: path,
+        queryParams: queryParams,
+        body: body,
+        idempotencyKey: idempotencyKey,
+        ifMatch: ifMatch,
+        headers: headers,
+        includeStoreContext: includeStoreContext,
+        isRetry: true,
+      );
+    }
+    return _decodeOrThrow(response);
+  }
+
+  Future<dynamic> postMultipart(
+    String path, {
+    required String fieldName,
+    required List<int> bytes,
+    required String filename,
+    String contentType = 'image/jpeg',
+    bool isRetry = false,
+  }) async {
+    final headers = await _authHeaders(forceRefresh: isRetry);
+    headers['Accept'] = 'application/json';
+    final request = http.MultipartRequest('POST', _buildUri(path, null))
+      ..headers.addAll(headers)
+      ..files.add(
+        http.MultipartFile.fromBytes(
+          fieldName,
+          bytes,
+          filename: filename,
+          contentType: MediaType.parse(contentType),
+        ),
+      );
+    final response = await _sendRaw(request);
+    if (response.statusCode == 401 && !isRetry) {
+      return postMultipart(
+        path,
+        fieldName: fieldName,
+        bytes: bytes,
+        filename: filename,
+        contentType: contentType,
+        isRetry: true,
+      );
+    }
+    return _decodeOrThrow(response);
+  }
+
+  Future<Uint8List> getBytes(
+    String path, {
+    Map<String, String>? queryParams,
+    bool isRetry = false,
+  }) async {
+    final headers = await _authHeaders(forceRefresh: isRetry);
+    final request = http.Request('GET', _buildUri(path, queryParams))
+      ..headers.addAll(headers);
+    final response = await _sendRaw(request);
+    if (response.statusCode == 401 && !isRetry) {
+      return getBytes(path, queryParams: queryParams, isRetry: true);
+    }
+    if (response.statusCode >= 200 && response.statusCode < 300) {
+      return response.bodyBytes;
+    }
+    _decodeOrThrow(response);
+    throw const UnexpectedServerException('Unreachable');
+  }
+
+  Future<Map<String, String>> _authHeaders({
+    bool forceRefresh = false,
+    bool includeStoreContext = true,
+  }) async {
+    final token = await tokenProvider(forceRefresh: forceRefresh);
+    final result = <String, String>{};
+    if (token != null) {
+      result['Authorization'] = 'Bearer $token';
+    }
     if (includeStoreContext) {
       final storeId = storeIdProvider();
-      if (storeId != null && !requestHeaders.containsKey('X-Store-ID')) {
-        requestHeaders['X-Store-ID'] = storeId;
+      if (storeId != null) {
+        result['X-Store-ID'] = storeId;
       }
     }
+    return result;
+  }
 
-    final uri = _buildUri(path, queryParams);
-
-    http.Response response;
+  Future<http.Response> _sendRaw(http.BaseRequest request) async {
     try {
-      final request = http.Request(method, uri);
-      request.headers.addAll(requestHeaders);
-      if (body != null) {
-        request.body = jsonEncode(body);
-      }
-
-      final streamedResponse = await _httpClient.send(request).timeout(timeout);
-      response = await http.Response.fromStream(streamedResponse);
+      final streamed = await _httpClient.send(request).timeout(timeout);
+      return await http.Response.fromStream(streamed);
     } on SocketException {
       throw const NetworkUnavailableException();
     } on http.ClientException {
@@ -182,26 +266,14 @@ class ApiClient {
       if (e is AppException) rethrow;
       throw NetworkUnavailableException(e.toString());
     }
+  }
 
+  /// Decodes a 2xx JSON response (204/empty -> null); otherwise throws.
+  dynamic _decodeOrThrow(http.Response response) {
     if (response.statusCode == 401) {
-      if (!isRetry) {
-        // Force refresh token once and retry
-        return _sendWithRetry(
-          method: method,
-          path: path,
-          queryParams: queryParams,
-          body: body,
-          idempotencyKey: idempotencyKey,
-          ifMatch: ifMatch,
-          headers: headers,
-          includeStoreContext: includeStoreContext,
-          isRetry: true,
-        );
-      }
       onSessionExpired?.call();
       throw const AuthRequiredException();
     }
-
     if (response.statusCode >= 200 && response.statusCode < 300) {
       if (response.statusCode == 204 || response.body.isEmpty) {
         return null;
@@ -214,7 +286,6 @@ class ApiClient {
         );
       }
     }
-
     _handleErrorResponse(response);
   }
 
