@@ -264,3 +264,48 @@ Run the full verification gate (migrations, formatting, linting, type checks, an
 ```bash
 ./scripts/run_tests.sh
 ```
+
+## Product suggestions for items without a barcode
+
+An optional fallback for billing: when a scan finds no barcode, the app can send a
+photo to `POST /api/v1/product-matches` and get the store's most likely
+**barcode-less** products back (top 5, with a cosine score). It only suggests; the
+cashier chooses, and no billing route accepts a match as a bill line.
+
+**Billing never depends on it.** With no model configured the route returns
+`503 matching_unavailable`; uploads, product saves and billing behave exactly as before.
+
+- **Model:** DINOv2-small through ONNX Runtime on CPU (Apache-2.0). Fetch it once:
+
+  ```bash
+  python scripts/fetch_embedding_model.py          # writes models/dinov2-small.onnx
+  export EMBEDDING_MODEL_PATH=$PWD/models/dinov2-small.onnx
+  ```
+
+  Weights are never committed (`models/` is git-ignored).
+- **Settings:** `EMBEDDING_MODEL_PATH`, `MATCH_MIN_SCORE` (default `0.5`; a starting
+  value, tune it with your own items).
+- **When photos are embedded:** when a photo of a product with no active barcode is
+  uploaded, and when a product's barcode is cleared. Photos uploaded before this
+  feature are not backfilled. Matching itself never embeds stored photos.
+- **Candidates:** active products in the caller's store with no active barcode
+  assignment (generic or pack level). Vectors live in `product_images.embedding`.
+- **Try the model on your own photos:**
+  `python scripts/check_matches.py <folder>` where the folder is
+  `<item>/<photo>.jpg` (2+ photos per item; the first is the reference).
+
+### Running the tests
+
+Never run `pytest` against the development database: the fixtures TRUNCATE users,
+stores and memberships. Use a dedicated database, migrated to head, for example:
+
+```bash
+createdb -h localhost -p 5434 -U postgres retail_db_test_mine
+DATABASE_URL=postgresql+psycopg://postgres:postgres@localhost:5434/retail_db_test_mine \
+  .venv/bin/alembic upgrade head
+DATABASE_URL=postgresql+psycopg://postgres:postgres@localhost:5434/retail_db_test_mine \
+  .venv/bin/pytest -q
+```
+
+Tests never load the real model (a suite-wide fixture disables it); the one
+real-model test runs only when `EMBEDDING_MODEL_PATH` is set.
