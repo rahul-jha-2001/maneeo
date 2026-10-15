@@ -19,6 +19,7 @@ enum ScannerStatus {
 
 enum ScannerPauseReason {
   sheetOpen,
+  suggestionCapture,
   checkoutOpen,
   manualReview,
   backgrounded,

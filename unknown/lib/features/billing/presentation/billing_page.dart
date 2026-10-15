@@ -18,6 +18,10 @@ import 'package:unknown/features/billing/presentation/workspace/billing_action_b
 import 'package:unknown/features/billing/presentation/workspace/billing_header.dart';
 import 'package:unknown/features/billing/presentation/workspace/billing_scanner_panel.dart';
 import 'package:unknown/features/billing/presentation/workspace/product_search_sheet.dart';
+import 'package:unknown/features/billing/presentation/workspace/suggestion_chips.dart';
+import 'package:unknown/features/suggestions/application/suggestion_controller.dart';
+import 'package:unknown/features/suggestions/application/suggestion_providers.dart';
+import 'package:unknown/features/suggestions/domain/product_suggestion.dart';
 import 'package:unknown/features/billing/presentation/workspace/recent_bill_bar.dart';
 import 'package:unknown/features/billing/presentation/workspace/unknown_barcode_sheet.dart';
 import 'package:unknown/features/inventory/domain/barcode_resolution.dart';
@@ -72,6 +76,7 @@ class _BillingPageState extends ConsumerState<BillingPage>
     with WidgetsBindingObserver {
   var _searching = false;
   var _promptingQuantity = false;
+  String? _suggestionBillId;
   final Set<Route<dynamic>> _transientRoutes = {};
 
   @override
@@ -121,6 +126,16 @@ class _BillingPageState extends ConsumerState<BillingPage>
       }
     });
 
+    // Chips belong to the bill they were made for; clear them on a switch.
+    ref.listen(
+      billingWorkspaceControllerProvider.select(
+        (s) => (s.activeBill ?? s.drafts.firstOrNull)?.id,
+      ),
+      (prev, next) {
+        if (prev != next && _suggestionBillId != null) _clearSuggestions();
+      },
+    );
+
     final state = ref.watch(billingWorkspaceControllerProvider);
     final sessionState = ref.watch(sessionControllerProvider);
     final currentStore = sessionState is SessionReady
@@ -169,6 +184,10 @@ class _BillingPageState extends ConsumerState<BillingPage>
     required bool canComplete,
     required double scannerHeight,
   }) {
+    final suggestionsOn = ref.watch(suggestionsEnabledProvider);
+    final suggestionState = suggestionsOn
+        ? ref.watch(suggestionControllerProvider)
+        : const SuggestionState();
     return Column(
       children: [
         if (currentStore != null)
@@ -234,6 +253,14 @@ class _BillingPageState extends ConsumerState<BillingPage>
           if (state.mutationInFlight)
             const LinearProgressIndicator(minHeight: 2),
           if (active != null) ...[
+            if (suggestionsOn &&
+                suggestionState.status == SuggestionStatus.ready &&
+                _suggestionBillId == active.id)
+              SuggestionChips(
+                suggestions: suggestionState.suggestions,
+                onPick: (s) => _addSuggested(active, s),
+                onDismiss: _clearSuggestions,
+              ),
             Expanded(
               child: BillCart(
                 bill: active,
@@ -262,6 +289,16 @@ class _BillingPageState extends ConsumerState<BillingPage>
                 canCheckout: canComplete,
                 onSearchItem: canUpdate
                     ? () => _searchForProduct(active)
+                    : null,
+                showSuggest: suggestionsOn,
+                onSuggest:
+                    suggestionsOn &&
+                        canUpdate &&
+                        state.scannerStatus == ScannerStatus.ready &&
+                        !_searching &&
+                        !_promptingQuantity &&
+                        suggestionState.status != SuggestionStatus.working
+                    ? () => _suggest(active)
                     : null,
                 onPay: () => _handlePay(active),
               ),
@@ -314,6 +351,35 @@ class _BillingPageState extends ConsumerState<BillingPage>
     }
   }
 
+  Future<void> _suggest(Bill bill) async {
+    if (!_canUpdate) return;
+    final workspace = ref.read(billingWorkspaceControllerProvider.notifier);
+    _suggestionBillId = bill.id;
+    await ref
+        .read(suggestionControllerProvider.notifier)
+        .suggest(
+          pauseScanner: () =>
+              workspace.pauseScanner(ScannerPauseReason.suggestionCapture),
+          resumeScanner: () =>
+              workspace.resumeScanner(ScannerPauseReason.suggestionCapture),
+        );
+  }
+
+  void _clearSuggestions() {
+    _suggestionBillId = null;
+    ref.read(suggestionControllerProvider.notifier).clear();
+  }
+
+  Future<void> _addSuggested(Bill bill, ProductSuggestion suggestion) async {
+    if (!_canUpdate) return;
+    final product = await ref
+        .read(productRepositoryProvider)
+        .getById(suggestion.productId);
+    _clearSuggestions();
+    if (product == null || !product.isActive || !mounted) return;
+    await _addProductFromSearch(bill, product);
+  }
+
   Future<void> _startBill() async {
     if (!_canCreate) return;
     try {
@@ -363,6 +429,7 @@ class _BillingPageState extends ConsumerState<BillingPage>
 
   Future<void> _handleScan(Bill bill, String barcode) async {
     if (!_canUpdate) return;
+    if (_suggestionBillId != null) _clearSuggestions();
     final controller = ref.read(billingWorkspaceControllerProvider.notifier);
     final resolution = await controller.acceptDetection(barcode);
     if (!mounted) return;

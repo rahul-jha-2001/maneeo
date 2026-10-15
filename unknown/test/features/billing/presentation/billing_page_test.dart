@@ -1,8 +1,10 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:unknown/core/database/app_database.dart';
 import 'package:unknown/core/errors/app_exception.dart';
@@ -24,8 +26,16 @@ import 'package:unknown/features/billing/presentation/checkout/checkout_success_
 import 'package:unknown/features/billing/presentation/checkout/payment_selection_view.dart';
 import 'package:unknown/features/billing/presentation/quantity_sheet.dart';
 import 'package:unknown/features/billing/presentation/workspace/bill_cart.dart';
+import 'package:unknown/features/billing/presentation/workspace/billing_action_bar.dart'
+    show suggestBillingItemKey;
+import 'package:unknown/features/billing/presentation/workspace/suggestion_chips.dart';
 import 'package:unknown/features/inventory/data/product_repository.dart';
 import 'package:unknown/features/inventory/domain/product.dart';
+import 'package:unknown/features/suggestions/application/object_cropper.dart';
+import 'package:unknown/features/suggestions/application/suggestion_providers.dart';
+import 'package:unknown/features/suggestions/data/product_match_repository.dart';
+import 'package:unknown/features/suggestions/data/still_capture.dart';
+import 'package:unknown/features/suggestions/domain/product_suggestion.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../../support/compact_device.dart';
@@ -1331,6 +1341,194 @@ void main() {
       expect(decKey, isNot(equals(incKey)));
     },
   );
+  group('barcode-less suggestions', () {
+    billingTestWidgets(
+      'flag off: no Suggest button and no chips, scanning still adds a product',
+      (tester) async {
+        await products.createProduct(pieceDraft(stock: 10));
+        final draft = await bills.createDraftAuto();
+        await tester.pumpBilling(
+          products,
+          bills,
+          scanValue: 'soap-code',
+          extraOverrides: [suggestionsEnabledProvider.overrideWithValue(false)],
+        );
+
+        expect(find.byKey(suggestBillingItemKey), findsNothing);
+        expect(find.byKey(suggestionChipsKey), findsNothing);
+
+        await tester.tap(find.byKey(emitBillingScanKey));
+        await tester.pumpAndSettle();
+        expect((await bills.getById(draft.id))!.lines.single.baseQuantity, 1);
+      },
+    );
+
+    billingTestWidgets(
+      'flag on: Suggest shows chips and tapping a chip adds the product',
+      (tester) async {
+        final onion = await products.createProduct(
+          pieceDraft(name: 'Loose onion', barcode: null, stock: 20),
+        );
+        final draft = await bills.createDraftAuto();
+        await tester.pumpBilling(
+          products,
+          bills,
+          extraOverrides: _suggestionOverrides([
+            ProductSuggestion(
+              productId: onion.id,
+              name: 'Loose onion',
+              score: 0.9,
+            ),
+          ]),
+        );
+
+        await tester.tap(find.byKey(suggestBillingItemKey));
+        await tester.pumpAndSettle();
+        expect(find.byKey(suggestionChipKey(onion.id)), findsOneWidget);
+
+        await tester.tap(find.byKey(suggestionChipKey(onion.id)));
+        await tester.pumpAndSettle();
+
+        expect((await bills.getById(draft.id))!.lines.single.baseQuantity, 1);
+        expect(find.byKey(suggestionChipsKey), findsNothing);
+      },
+    );
+
+    billingTestWidgets(
+      'a failing suggestion request shows no chips and scanning keeps working',
+      (tester) async {
+        await products.createProduct(pieceDraft(stock: 10));
+        final draft = await bills.createDraftAuto();
+        await tester.pumpBilling(
+          products,
+          bills,
+          scanValue: 'soap-code',
+          extraOverrides: _suggestionOverrides(
+            const [],
+            error: Exception('503 matching_unavailable'),
+          ),
+        );
+
+        await tester.tap(find.byKey(suggestBillingItemKey));
+        await tester.pumpAndSettle();
+        expect(find.byKey(suggestionChipsKey), findsNothing);
+
+        await tester.tap(find.byKey(emitBillingScanKey));
+        await tester.pumpAndSettle();
+        expect((await bills.getById(draft.id))!.lines.single.baseQuantity, 1);
+      },
+    );
+
+    billingTestWidgets(
+      'a chip for a product that no longer exists clears the chips without crashing',
+      (tester) async {
+        final draft = await bills.createDraftAuto();
+        await tester.pumpBilling(
+          products,
+          bills,
+          extraOverrides: _suggestionOverrides(const [
+            ProductSuggestion(
+              productId: 'does-not-exist',
+              name: 'Ghost',
+              score: 0.5,
+            ),
+          ]),
+        );
+
+        await tester.tap(find.byKey(suggestBillingItemKey));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(suggestionChipKey('does-not-exist')));
+        await tester.pumpAndSettle();
+
+        expect(find.byKey(suggestionChipsKey), findsNothing);
+        expect((await bills.getById(draft.id))!.lines, isEmpty);
+      },
+    );
+
+    billingTestWidgets('a barcode scan clears the chips', (tester) async {
+      await products.createProduct(pieceDraft(stock: 10));
+      final onion = await products.createProduct(
+        pieceDraft(name: 'Loose onion', barcode: null, stock: 20),
+      );
+      await bills.createDraftAuto();
+      await tester.pumpBilling(
+        products,
+        bills,
+        scanValue: 'soap-code',
+        extraOverrides: _suggestionOverrides([
+          ProductSuggestion(
+            productId: onion.id,
+            name: 'Loose onion',
+            score: 0.9,
+          ),
+        ]),
+      );
+
+      await tester.tap(find.byKey(suggestBillingItemKey));
+      await tester.pumpAndSettle();
+      expect(find.byKey(suggestionChipsKey), findsOneWidget);
+
+      await tester.tap(find.byKey(emitBillingScanKey));
+      await tester.pumpAndSettle();
+      expect(find.byKey(suggestionChipsKey), findsNothing);
+    });
+
+    billingTestWidgets('chips are not shown on another bill', (tester) async {
+      final onion = await products.createProduct(
+        pieceDraft(name: 'Loose onion', barcode: null, stock: 20),
+      );
+      await bills.createDraftAuto();
+      await bills.createDraftAuto();
+      await tester.pumpBilling(
+        products,
+        bills,
+        extraOverrides: _suggestionOverrides([
+          ProductSuggestion(
+            productId: onion.id,
+            name: 'Loose onion',
+            score: 0.9,
+          ),
+        ]),
+      );
+
+      await tester.tap(find.byKey(suggestBillingItemKey));
+      await tester.pumpAndSettle();
+      expect(find.byKey(suggestionChipsKey), findsOneWidget);
+
+      await tester.tap(find.text('Bill #1').last);
+      await tester.pumpAndSettle();
+      expect(find.byKey(suggestionChipsKey), findsNothing);
+
+      await tester.tap(find.text('Bill #2').last);
+      await tester.pumpAndSettle();
+      expect(find.byKey(suggestionChipsKey), findsNothing);
+    });
+
+    billingTestWidgets('Suggest is disabled while the search sheet is open', (
+      tester,
+    ) async {
+      await products.createProduct(pieceDraft(stock: 10));
+      await bills.createDraftAuto();
+      await tester.pumpBilling(
+        products,
+        bills,
+        extraOverrides: _suggestionOverrides(const []),
+      );
+
+      var button = tester.widget<OutlinedButton>(
+        find.byKey(suggestBillingItemKey),
+      );
+      expect(button.onPressed, isNotNull);
+
+      await tester.tap(find.byKey(searchBillingProductKey));
+      await tester.pumpAndSettle();
+
+      button = tester.widget<OutlinedButton>(
+        find.byKey(suggestBillingItemKey, skipOffstage: false),
+      );
+      expect(button.onPressed, isNull);
+    });
+  });
 }
 
 final class _TrackingBillingRepository implements BillingRepository {
@@ -1474,6 +1672,7 @@ extension on WidgetTester {
     BillingRepository bills, {
     String scanValue = 'unused',
     SessionState? sessionState,
+    List<Override> extraOverrides = const [],
   }) async {
     final effectiveSession =
         sessionState ??
@@ -1545,6 +1744,7 @@ extension on WidgetTester {
               ],
             ),
           ),
+          ...extraOverrides,
         ],
         child: const MaterialApp(home: Scaffold(body: BillingPage())),
       ),
@@ -1647,3 +1847,42 @@ ProductDraft riceDraft({int stock = 0}) {
     ],
   );
 }
+
+class _FakeCapture implements StillCapture {
+  @override
+  Future<Uint8List?> capture() async => Uint8List.fromList([1, 2, 3]);
+}
+
+class _PassthroughCropper extends ObjectCropper {
+  _PassthroughCropper() : super(findBox: _noBox);
+
+  static Future<Rect?> _noBox(String _) async => null;
+
+  @override
+  Future<Uint8List> crop(Uint8List jpeg) async => jpeg;
+}
+
+class _FakeMatches implements ProductMatchRepository {
+  _FakeMatches(this.suggestions, {this.error});
+
+  final List<ProductSuggestion> suggestions;
+  final Object? error;
+
+  @override
+  Future<List<ProductSuggestion>> match(Uint8List jpegBytes) async {
+    if (error != null) throw error!;
+    return suggestions;
+  }
+}
+
+List<Override> _suggestionOverrides(
+  List<ProductSuggestion> suggestions, {
+  Object? error,
+}) => [
+  suggestionsEnabledProvider.overrideWithValue(true),
+  stillCaptureProvider.overrideWithValue(_FakeCapture()),
+  objectCropperProvider.overrideWithValue(_PassthroughCropper()),
+  productMatchRepositoryProvider.overrideWithValue(
+    _FakeMatches(suggestions, error: error),
+  ),
+];

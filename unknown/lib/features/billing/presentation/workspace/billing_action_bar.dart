@@ -4,6 +4,7 @@ import 'package:unknown/features/billing/domain/bill.dart';
 
 const searchBillingProductKey = ValueKey('search-billing-product');
 const completeBillButtonKey = ValueKey('complete-bill');
+const suggestBillingItemKey = ValueKey('suggest-billing-item');
 
 class BillingActionBar extends StatelessWidget {
   const BillingActionBar({
@@ -11,6 +12,8 @@ class BillingActionBar extends StatelessWidget {
     required this.canCheckout,
     this.onSearchItem,
     required this.onPay,
+    this.onSuggest,
+    this.showSuggest = false,
     super.key,
   });
 
@@ -18,6 +21,11 @@ class BillingActionBar extends StatelessWidget {
   final bool canCheckout;
   final VoidCallback? onSearchItem;
   final VoidCallback onPay;
+
+  /// Photographs an item without a barcode and suggests products. Only shown
+  /// when [showSuggest] is true; with it false the layout is exactly as before.
+  final VoidCallback? onSuggest;
+  final bool showSuggest;
 
   @override
   Widget build(BuildContext context) {
@@ -93,6 +101,41 @@ class BillingActionBar extends StatelessWidget {
                 style: const TextStyle(fontWeight: FontWeight.bold),
               ),
             );
+
+            if (showSuggest) {
+              final suggest = OutlinedButton.icon(
+                key: suggestBillingItemKey,
+                onPressed: onSuggest,
+                icon: const Icon(Icons.auto_awesome, size: 18),
+                label: const Text('Suggest'),
+              );
+              return Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (stacked) ...[
+                    summary,
+                    const SizedBox(height: 8),
+                    pay,
+                  ] else
+                    Row(
+                      children: [
+                        Expanded(child: summary),
+                        const SizedBox(width: 8),
+                        pay,
+                      ],
+                    ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Expanded(child: search),
+                      const SizedBox(width: 8),
+                      Expanded(child: suggest),
+                    ],
+                  ),
+                ],
+              );
+            }
 
             if (!stacked) {
               return Row(
