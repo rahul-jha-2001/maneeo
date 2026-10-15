@@ -8,6 +8,7 @@ class OnboardingScaffold extends StatelessWidget {
     required this.content,
     this.illustration,
     this.footer,
+    this.actions = const [],
   });
 
   final String title;
@@ -15,6 +16,7 @@ class OnboardingScaffold extends StatelessWidget {
   final Widget content;
   final Widget? illustration;
   final Widget? footer;
+  final List<Widget> actions;
 
   @override
   Widget build(BuildContext context) {
@@ -23,6 +25,9 @@ class OnboardingScaffold extends StatelessWidget {
     final largeText = media.textScaler.scale(16) >= 27;
 
     return Scaffold(
+      appBar: actions.isEmpty
+          ? null
+          : AppBar(automaticallyImplyLeading: false, actions: actions),
       body: SafeArea(
         child: LayoutBuilder(
           builder: (context, constraints) {
