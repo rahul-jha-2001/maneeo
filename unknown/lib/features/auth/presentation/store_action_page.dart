@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:unknown/core/providers/repository_providers.dart';
 import 'package:unknown/features/auth/application/session_controller.dart';
 import 'package:unknown/features/auth/domain/join_code.dart';
+import 'package:unknown/features/auth/domain/store_type.dart';
 
 const createStoreOptionKey = ValueKey('option-create-store');
 const joinStoreOptionKey = ValueKey('option-join-store');
@@ -33,7 +34,9 @@ class _StoreActionPageState extends ConsumerState<StoreActionPage> {
   void _submitCreate() {
     final name = _storeNameController.text.trim();
     if (name.isEmpty) return;
-    ref.read(sessionControllerProvider.notifier).createStore(name);
+    ref
+        .read(sessionControllerProvider.notifier)
+        .createStore(name, StoreType.generalRetail);
   }
 
   void _submitJoin() {

@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:unknown/core/providers/repository_providers.dart';
 import 'package:unknown/features/auth/application/session_controller.dart';
 import 'package:unknown/features/auth/domain/auth_models.dart';
+import 'package:unknown/features/auth/domain/store_type.dart';
 import 'package:unknown/features/auth/presentation/store_action_page.dart';
 
 class _FakeStoreActionSessionController extends SessionController {
@@ -17,7 +18,7 @@ class _FakeStoreActionSessionController extends SessionController {
   SessionState build() => initialState;
 
   @override
-  Future<void> createStore(String storeName) async {
+  Future<void> createStore(String storeName, StoreType storeType) async {
     createdStoreName = storeName;
   }
 

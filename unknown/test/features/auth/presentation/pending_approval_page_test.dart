@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:unknown/core/providers/repository_providers.dart';
 import 'package:unknown/features/auth/application/session_controller.dart';
 import 'package:unknown/features/auth/domain/auth_models.dart';
+import 'package:unknown/features/auth/domain/store_type.dart';
 import 'package:unknown/features/auth/presentation/pending_approval_page.dart';
 
 class _FakePendingSessionController extends SessionController {
@@ -22,7 +23,7 @@ class _FakePendingSessionController extends SessionController {
   }
 
   @override
-  Future<void> createStore(String storeName) async {
+  Future<void> createStore(String storeName, StoreType storeType) async {
     createdStoreName = storeName;
   }
 }
