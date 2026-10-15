@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:unknown/core/theme/app_colors.dart';
 import 'package:unknown/features/auth/domain/auth_models.dart';
 
 const homeBillingCardKey = ValueKey('home-billing-card');
@@ -38,7 +39,7 @@ class HomePage extends StatelessWidget {
           title: 'Billing',
           description: 'Scan items and create a bill',
           asset: 'assets/illustrations/home/home_billing.png',
-          color: const Color(0xFFDCEEE5),
+          color: AppColors.actionContainer,
           onTap: onOpenBilling,
           isHero: true,
         ),
@@ -48,7 +49,7 @@ class HomePage extends StatelessWidget {
           title: 'Inventory',
           description: 'Products and stock',
           asset: 'assets/illustrations/home/home_inventory.png',
-          color: const Color(0xFFF4E5BE),
+          color: AppColors.copperContainer,
           onTap: onOpenInventory,
         ),
       if (selectedStore.can('store.users.manage'))
@@ -57,7 +58,7 @@ class HomePage extends StatelessWidget {
           title: 'Staff',
           description: 'Manage store access',
           asset: 'assets/illustrations/home/home_staff.png',
-          color: const Color(0xFFE9E1F2),
+          color: AppColors.raised,
           onTap: onOpenStaff,
         ),
     ];
@@ -66,11 +67,11 @@ class HomePage extends StatelessWidget {
       value: const SystemUiOverlayStyle(
         statusBarColor: Colors.transparent,
         statusBarIconBrightness: Brightness.dark,
-        systemNavigationBarColor: Color(0xFFF7F6F1),
+        systemNavigationBarColor: AppColors.canvas,
         systemNavigationBarIconBrightness: Brightness.dark,
       ),
       child: Scaffold(
-        backgroundColor: const Color(0xFFF7F6F1),
+        backgroundColor: AppColors.canvas,
         body: SafeArea(
           child: Stack(
             children: [
@@ -156,7 +157,7 @@ class _HomeHeader extends StatelessWidget {
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: theme.textTheme.headlineSmall?.copyWith(
-                  color: const Color(0xFF173F33),
+                  color: AppColors.ink,
                   fontWeight: FontWeight.w800,
                   height: 1.05,
                   letterSpacing: -0.4,
@@ -165,7 +166,7 @@ class _HomeHeader extends StatelessWidget {
               const SizedBox(height: 7),
               DecoratedBox(
                 decoration: BoxDecoration(
-                  color: const Color(0xFFE1EEE7),
+                  color: AppColors.actionContainer,
                   borderRadius: BorderRadius.circular(999),
                 ),
                 child: Padding(
@@ -176,7 +177,7 @@ class _HomeHeader extends StatelessWidget {
                   child: Text(
                     selectedStore.roleBadgeLabel,
                     style: theme.textTheme.labelSmall?.copyWith(
-                      color: const Color(0xFF245845),
+                      color: AppColors.action,
                       fontWeight: FontWeight.w800,
                       letterSpacing: 0.7,
                     ),
@@ -253,11 +254,11 @@ class _HomeHeader extends StatelessWidget {
               width: 52,
               height: 52,
               decoration: BoxDecoration(
-                color: const Color(0xFF173F33),
+                color: AppColors.ink,
                 shape: BoxShape.circle,
                 boxShadow: const [
                   BoxShadow(
-                    color: Color(0x1F173F33),
+                    color: Color(0x1F20242A),
                     blurRadius: 16,
                     offset: Offset(0, 6),
                   ),
@@ -278,7 +279,7 @@ class _HomeHeader extends StatelessWidget {
                     bottom: 3,
                     child: DecoratedBox(
                       decoration: BoxDecoration(
-                        color: Color(0xFFF7F6F1),
+                        color: AppColors.canvas,
                         shape: BoxShape.circle,
                       ),
                       child: Padding(
@@ -286,7 +287,7 @@ class _HomeHeader extends StatelessWidget {
                         child: Icon(
                           Icons.keyboard_arrow_down_rounded,
                           size: 15,
-                          color: Color(0xFF173F33),
+                          color: AppColors.ink,
                         ),
                       ),
                     ),
@@ -404,7 +405,7 @@ class _HomeWorkspaceCard extends StatelessWidget {
                         Text(
                           definition.title,
                           style: theme.textTheme.headlineSmall?.copyWith(
-                            color: const Color(0xFF173F33),
+                            color: AppColors.ink,
                             fontWeight: FontWeight.w800,
                             letterSpacing: -0.3,
                           ),
@@ -413,7 +414,7 @@ class _HomeWorkspaceCard extends StatelessWidget {
                         Text(
                           definition.description,
                           style: theme.textTheme.bodyMedium?.copyWith(
-                            color: const Color(0xFF315F50),
+                            color: AppColors.mutedInk,
                             fontWeight: FontWeight.w600,
                             height: 1.25,
                           ),
@@ -430,7 +431,7 @@ class _HomeWorkspaceCard extends StatelessWidget {
                             child: Icon(
                               Icons.arrow_forward_rounded,
                               size: 20,
-                              color: Color(0xFF173F33),
+                              color: AppColors.ink,
                             ),
                           ),
                         ),

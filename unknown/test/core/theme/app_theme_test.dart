@@ -11,6 +11,12 @@ void main() {
     expect(theme.colorScheme.surface, AppColors.surface);
     expect(theme.scaffoldBackgroundColor, AppColors.canvas);
     expect(theme.colorScheme.onSurface, AppColors.ink);
+    expect(theme.colorScheme.secondary, AppColors.copper);
+    expect(theme.colorScheme.secondaryContainer, AppColors.copperContainer);
+    expect(theme.colorScheme.tertiary, AppColors.success);
+    expect(theme.colorScheme.tertiaryContainer, AppColors.successContainer);
+    expect(theme.colorScheme.error, AppColors.error);
+    expect(theme.colorScheme.surfaceContainerHigh, AppColors.surfaceHigh);
   });
 
   test('filled buttons preserve a minimum 48 pixel touch target', () {

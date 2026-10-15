@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:unknown/core/theme/app_colors.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:unknown/core/errors/app_exception.dart';
@@ -140,7 +141,7 @@ class _UsersPageState extends ConsumerState<UsersPage> {
                     padding: EdgeInsets.only(top: 8, left: 16),
                     child: Text(
                       'At least one role must be selected',
-                      style: TextStyle(color: Colors.red, fontSize: 12),
+                      style: TextStyle(color: AppColors.error, fontSize: 12),
                     ),
                   ),
               ],
@@ -189,7 +190,7 @@ class _UsersPageState extends ConsumerState<UsersPage> {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text('Network error. Please refresh before trying again.'),
-            backgroundColor: Colors.red,
+            backgroundColor: AppColors.error,
           ),
         );
       }
@@ -198,7 +199,7 @@ class _UsersPageState extends ConsumerState<UsersPage> {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text('Network error. Please refresh before trying again.'),
-            backgroundColor: Colors.red,
+            backgroundColor: AppColors.error,
           ),
         );
       }
@@ -206,7 +207,7 @@ class _UsersPageState extends ConsumerState<UsersPage> {
       await _loadData();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(e.message), backgroundColor: Colors.red),
+          SnackBar(content: Text(e.message), backgroundColor: AppColors.error),
         );
       }
     } finally {
@@ -229,7 +230,7 @@ class _UsersPageState extends ConsumerState<UsersPage> {
           ),
           FilledButton(
             onPressed: () => Navigator.of(ctx).pop(true),
-            style: FilledButton.styleFrom(backgroundColor: Colors.red),
+            style: FilledButton.styleFrom(backgroundColor: AppColors.error),
             child: const Text('Reject'),
           ),
         ],
@@ -261,7 +262,7 @@ class _UsersPageState extends ConsumerState<UsersPage> {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text('Network error. Please refresh before trying again.'),
-            backgroundColor: Colors.red,
+            backgroundColor: AppColors.error,
           ),
         );
       }
@@ -270,7 +271,7 @@ class _UsersPageState extends ConsumerState<UsersPage> {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text('Network error. Please refresh before trying again.'),
-            backgroundColor: Colors.red,
+            backgroundColor: AppColors.error,
           ),
         );
       }
@@ -278,7 +279,7 @@ class _UsersPageState extends ConsumerState<UsersPage> {
       await _loadData();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(e.message), backgroundColor: Colors.red),
+          SnackBar(content: Text(e.message), backgroundColor: AppColors.error),
         );
       }
     } finally {
@@ -334,7 +335,7 @@ class _UsersPageState extends ConsumerState<UsersPage> {
                     padding: EdgeInsets.only(top: 8, left: 16),
                     child: Text(
                       'Active staff must have at least one role',
-                      style: TextStyle(color: Colors.red, fontSize: 12),
+                      style: TextStyle(color: AppColors.error, fontSize: 12),
                     ),
                   ),
               ],
@@ -383,7 +384,7 @@ class _UsersPageState extends ConsumerState<UsersPage> {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text('Network error. Please refresh before trying again.'),
-            backgroundColor: Colors.red,
+            backgroundColor: AppColors.error,
           ),
         );
       }
@@ -392,7 +393,7 @@ class _UsersPageState extends ConsumerState<UsersPage> {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text('Network error. Please refresh before trying again.'),
-            backgroundColor: Colors.red,
+            backgroundColor: AppColors.error,
           ),
         );
       }
@@ -400,7 +401,7 @@ class _UsersPageState extends ConsumerState<UsersPage> {
       await _loadData();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(e.message), backgroundColor: Colors.red),
+          SnackBar(content: Text(e.message), backgroundColor: AppColors.error),
         );
       }
     } finally {
@@ -423,7 +424,7 @@ class _UsersPageState extends ConsumerState<UsersPage> {
           ),
           FilledButton(
             onPressed: () => Navigator.of(ctx).pop(true),
-            style: FilledButton.styleFrom(backgroundColor: Colors.red),
+            style: FilledButton.styleFrom(backgroundColor: AppColors.error),
             child: const Text('Suspend'),
           ),
         ],
@@ -456,7 +457,7 @@ class _UsersPageState extends ConsumerState<UsersPage> {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text('Network error. Please refresh before trying again.'),
-            backgroundColor: Colors.red,
+            backgroundColor: AppColors.error,
           ),
         );
       }
@@ -465,7 +466,7 @@ class _UsersPageState extends ConsumerState<UsersPage> {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text('Network error. Please refresh before trying again.'),
-            backgroundColor: Colors.red,
+            backgroundColor: AppColors.error,
           ),
         );
       }
@@ -473,7 +474,7 @@ class _UsersPageState extends ConsumerState<UsersPage> {
       await _loadData();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(e.message), backgroundColor: Colors.red),
+          SnackBar(content: Text(e.message), backgroundColor: AppColors.error),
         );
       }
     } finally {
@@ -506,7 +507,7 @@ class _UsersPageState extends ConsumerState<UsersPage> {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text('Network error. Please refresh before trying again.'),
-            backgroundColor: Colors.red,
+            backgroundColor: AppColors.error,
           ),
         );
       }
@@ -515,7 +516,7 @@ class _UsersPageState extends ConsumerState<UsersPage> {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text('Network error. Please refresh before trying again.'),
-            backgroundColor: Colors.red,
+            backgroundColor: AppColors.error,
           ),
         );
       }
@@ -523,7 +524,7 @@ class _UsersPageState extends ConsumerState<UsersPage> {
       await _loadData();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(e.message), backgroundColor: Colors.red),
+          SnackBar(content: Text(e.message), backgroundColor: AppColors.error),
         );
       }
     } finally {
@@ -546,7 +547,7 @@ class _UsersPageState extends ConsumerState<UsersPage> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.error_outline, size: 48, color: Colors.red),
+              const Icon(Icons.error_outline, size: 48, color: AppColors.error),
               const SizedBox(height: 12),
               Text(_errorMessage!, textAlign: TextAlign.center),
               const SizedBox(height: 16),
@@ -709,7 +710,7 @@ class _UsersPageState extends ConsumerState<UsersPage> {
                         key: rejectRequestButtonKey(req.id),
                         onPressed: inFlight ? null : () => _reject(req),
                         style: OutlinedButton.styleFrom(
-                          foregroundColor: Colors.red,
+                          foregroundColor: AppColors.error,
                         ),
                         child: const Text('Reject'),
                       ),
@@ -812,7 +813,7 @@ class _UsersPageState extends ConsumerState<UsersPage> {
                       IconButton(
                         key: suspendStaffButtonKey(mem.id),
                         tooltip: 'Suspend Staff',
-                        icon: const Icon(Icons.block, color: Colors.orange),
+                        icon: const Icon(Icons.block, color: AppColors.warning),
                         onPressed: inFlight ? null : () => _suspend(mem),
                       ),
                     ],
@@ -831,7 +832,7 @@ class _UsersPageState extends ConsumerState<UsersPage> {
                   'Suspended Staff',
                   style: theme.textTheme.titleMedium?.copyWith(
                     fontWeight: FontWeight.bold,
-                    color: Colors.red,
+                    color: AppColors.error,
                   ),
                 ),
                 const SizedBox(width: 8),
@@ -841,14 +842,14 @@ class _UsersPageState extends ConsumerState<UsersPage> {
                     vertical: 2,
                   ),
                   decoration: BoxDecoration(
-                    color: Colors.red.shade100,
+                    color: AppColors.errorContainer,
                     borderRadius: BorderRadius.circular(10),
                   ),
                   child: Text(
                     '${suspendedStaff.length}',
                     style: theme.textTheme.labelSmall?.copyWith(
                       fontWeight: FontWeight.bold,
-                      color: Colors.red.shade900,
+                      color: AppColors.error,
                     ),
                   ),
                 ),
@@ -860,7 +861,7 @@ class _UsersPageState extends ConsumerState<UsersPage> {
                 'reactivate-${mem.id}',
               );
               return Card(
-                color: Colors.grey.shade50,
+                color: AppColors.surfaceLow,
                 child: ListTile(
                   title: Text(
                     mem.displayName,

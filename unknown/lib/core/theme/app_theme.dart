@@ -10,13 +10,28 @@ abstract final class AppTheme {
       onPrimaryContainer: AppColors.ink,
       secondary: AppColors.copper,
       onSecondary: Colors.white,
+      secondaryContainer: AppColors.copperContainer,
+      onSecondaryContainer: AppColors.ink,
+      tertiary: AppColors.success,
+      onTertiary: Colors.white,
+      tertiaryContainer: AppColors.successContainer,
+      onTertiaryContainer: AppColors.ink,
       surface: AppColors.surface,
       onSurface: AppColors.ink,
       onSurfaceVariant: AppColors.mutedInk,
-      outline: Color(0xFF777D86),
-      outlineVariant: Color(0xFFD5D1CA),
-      error: Color(0xFFBA1A1A),
+      surfaceDim: AppColors.raised,
+      surfaceBright: AppColors.surface,
+      surfaceContainerLowest: AppColors.surface,
+      surfaceContainerLow: AppColors.surfaceLow,
+      surfaceContainer: AppColors.raised,
+      surfaceContainerHigh: AppColors.surfaceHigh,
+      surfaceContainerHighest: AppColors.surfaceHighest,
+      outline: AppColors.faintInk,
+      outlineVariant: AppColors.outlineSoft,
+      error: AppColors.error,
       onError: Colors.white,
+      errorContainer: AppColors.errorContainer,
+      onErrorContainer: AppColors.ink,
     );
     const roundedRectangle = RoundedRectangleBorder(
       borderRadius: BorderRadius.all(Radius.circular(18)),
@@ -50,7 +65,7 @@ abstract final class AppTheme {
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.all(Radius.circular(14)),
-          borderSide: BorderSide(color: Color(0xFFD5D1CA)),
+          borderSide: BorderSide(color: AppColors.outlineSoft),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.all(Radius.circular(14)),
@@ -70,7 +85,7 @@ abstract final class AppTheme {
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
           minimumSize: const Size(48, 52),
-          side: const BorderSide(color: Color(0xFFB9B5AE)),
+          side: const BorderSide(color: AppColors.outline),
           shape: const RoundedRectangleBorder(
             borderRadius: BorderRadius.all(Radius.circular(14)),
           ),
@@ -95,6 +110,21 @@ abstract final class AppTheme {
         color: AppColors.action,
         linearTrackColor: AppColors.actionContainer,
       ),
+      dialogTheme: const DialogThemeData(
+        backgroundColor: AppColors.surface,
+        surfaceTintColor: Colors.transparent,
+      ),
+      popupMenuTheme: const PopupMenuThemeData(
+        color: AppColors.surface,
+        surfaceTintColor: Colors.transparent,
+      ),
+      snackBarTheme: const SnackBarThemeData(
+        backgroundColor: AppColors.ink,
+        contentTextStyle: TextStyle(color: Colors.white),
+        actionTextColor: AppColors.actionContainer,
+        behavior: SnackBarBehavior.floating,
+      ),
+      dividerTheme: const DividerThemeData(color: AppColors.outlineSoft),
       focusColor: AppColors.actionContainer,
     );
   }
