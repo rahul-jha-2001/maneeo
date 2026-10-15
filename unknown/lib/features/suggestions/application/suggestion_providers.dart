@@ -23,3 +23,9 @@ final productMatchRepositoryProvider = Provider<ProductMatchRepository>(
   (ref) =>
       RemoteProductMatchRepository(apiClient: ref.watch(apiClientProvider)),
 );
+
+/// Upper bound for one whole suggestion (capture, crop and request). A camera or
+/// plugin that never answers must not leave the scanner paused.
+final suggestionTimeoutProvider = Provider<Duration>(
+  (ref) => const Duration(seconds: 25),
+);

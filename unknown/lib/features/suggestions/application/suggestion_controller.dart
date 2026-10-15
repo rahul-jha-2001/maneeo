@@ -33,15 +33,9 @@ class SuggestionController extends Notifier<SuggestionState> {
     state = const SuggestionState(status: SuggestionStatus.working);
     pauseScanner();
     try {
-      final still = await ref.read(stillCaptureProvider).capture();
-      if (still == null) {
-        state = const SuggestionState(status: SuggestionStatus.empty);
-        return;
-      }
-      final cropped = await ref.read(objectCropperProvider).crop(still);
-      final results = await ref
-          .read(productMatchRepositoryProvider)
-          .match(cropped);
+      final results = await _findSuggestions().timeout(
+        ref.read(suggestionTimeoutProvider),
+      );
       state = results.isEmpty
           ? const SuggestionState(status: SuggestionStatus.empty)
           : SuggestionState(
@@ -53,6 +47,13 @@ class SuggestionController extends Notifier<SuggestionState> {
     } finally {
       resumeScanner();
     }
+  }
+
+  Future<List<ProductSuggestion>> _findSuggestions() async {
+    final still = await ref.read(stillCaptureProvider).capture();
+    if (still == null) return const [];
+    final cropped = await ref.read(objectCropperProvider).crop(still);
+    return ref.read(productMatchRepositoryProvider).match(cropped);
   }
 
   void clear() => state = const SuggestionState();

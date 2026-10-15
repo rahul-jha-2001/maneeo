@@ -65,9 +65,11 @@ ProviderContainer _container({
   required StillCapture capture,
   required ObjectCropper cropper,
   required ProductMatchRepository repo,
+  Duration? timeout,
 }) {
   final c = ProviderContainer(
     overrides: [
+      if (timeout != null) suggestionTimeoutProvider.overrideWithValue(timeout),
       suggestionsEnabledProvider.overrideWithValue(enabled),
       stillCaptureProvider.overrideWithValue(capture),
       objectCropperProvider.overrideWithValue(cropper),
@@ -229,5 +231,47 @@ void main() {
     final state = c.read(suggestionControllerProvider);
     expect(state.status, SuggestionStatus.idle);
     expect(state.suggestions, isEmpty);
+  });
+
+  test(
+    'a capture that never completes is cut off and the scanner is resumed once',
+    () async {
+      var paused = 0, resumed = 0;
+      final c = _container(
+        capture: _Capture(_photo, gate: Completer<void>()), // never completes
+        cropper: _Cropper(),
+        repo: _Repo(result: const [_onion]),
+        timeout: const Duration(milliseconds: 100),
+      );
+      await c
+          .read(suggestionControllerProvider.notifier)
+          .suggest(pauseScanner: () => paused++, resumeScanner: () => resumed++)
+          .timeout(const Duration(seconds: 3));
+
+      final state = c.read(suggestionControllerProvider);
+      expect(state.status, SuggestionStatus.empty);
+      expect((paused, resumed), (1, 1));
+    },
+  );
+
+  test('after a timeout a new suggestion can start', () async {
+    final c = _container(
+      capture: _Capture(_photo, gate: Completer<void>()),
+      cropper: _Cropper(),
+      repo: _Repo(result: const [_onion]),
+      timeout: const Duration(milliseconds: 50),
+    );
+    final controller = c.read(suggestionControllerProvider.notifier);
+    await controller
+        .suggest(pauseScanner: () {}, resumeScanner: () {})
+        .timeout(const Duration(seconds: 3));
+    expect(c.read(suggestionControllerProvider).status, SuggestionStatus.empty);
+    // status is not stuck on "working", so the next tap is accepted
+    var paused = 0;
+    final second = controller
+        .suggest(pauseScanner: () => paused++, resumeScanner: () {})
+        .timeout(const Duration(seconds: 3));
+    await second;
+    expect(paused, 1);
   });
 }

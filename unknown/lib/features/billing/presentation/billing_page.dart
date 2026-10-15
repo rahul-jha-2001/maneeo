@@ -372,11 +372,19 @@ class _BillingPageState extends ConsumerState<BillingPage>
 
   Future<void> _addSuggested(Bill bill, ProductSuggestion suggestion) async {
     if (!_canUpdate) return;
-    final product = await ref
-        .read(productRepositoryProvider)
-        .getById(suggestion.productId);
+    final Product? product;
+    try {
+      product = await ref
+          .read(productRepositoryProvider)
+          .getById(suggestion.productId);
+    } on Object {
+      // Network or server failure: say so and keep the chips so it can be retried.
+      if (mounted) _showMessage('Could not add that item');
+      return;
+    }
+    if (!mounted) return;
     _clearSuggestions();
-    if (product == null || !product.isActive || !mounted) return;
+    if (product == null || !product.isActive) return;
     await _addProductFromSearch(bill, product);
   }
 

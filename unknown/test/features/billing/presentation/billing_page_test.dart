@@ -30,6 +30,7 @@ import 'package:unknown/features/billing/presentation/workspace/billing_scanner_
     show suggestBillingItemKey;
 import 'package:unknown/features/billing/presentation/workspace/suggestion_chips.dart';
 import 'package:unknown/features/inventory/data/product_repository.dart';
+import 'package:unknown/features/inventory/domain/barcode_resolution.dart';
 import 'package:unknown/features/inventory/domain/product.dart';
 import 'package:unknown/features/suggestions/application/object_cropper.dart';
 import 'package:unknown/features/suggestions/application/suggestion_providers.dart';
@@ -1504,6 +1505,37 @@ void main() {
       expect(find.byKey(suggestionChipsKey), findsNothing);
     });
 
+    billingTestWidgets(
+      'a failed product lookup after a chip tap says so, keeps the chips and adds nothing',
+      (tester) async {
+        final onion = await products.createProduct(
+          pieceDraft(name: 'Loose onion', barcode: null, stock: 20),
+        );
+        final draft = await bills.createDraftAuto();
+        await tester.pumpBilling(
+          _GetByIdFails(products),
+          bills,
+          extraOverrides: _suggestionOverrides([
+            ProductSuggestion(
+              productId: onion.id,
+              name: 'Loose onion',
+              score: 0.9,
+            ),
+          ]),
+        );
+
+        await tester.tap(find.byKey(suggestBillingItemKey));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(suggestionChipKey(onion.id)));
+        await tester.pumpAndSettle();
+
+        expect(tester.takeException(), isNull);
+        expect(find.text('Could not add that item'), findsOneWidget);
+        expect(find.byKey(suggestionChipsKey), findsOneWidget);
+        expect((await bills.getById(draft.id))!.lines, isEmpty);
+      },
+    );
+
     billingTestWidgets('Suggest is disabled while the search sheet is open', (
       tester,
     ) async {
@@ -1884,3 +1916,102 @@ List<Override> _suggestionOverrides(
     _FakeMatches(suggestions, error: error),
   ),
 ];
+
+/// Delegates to a real repository but fails `getById`, like a dropped network.
+class _GetByIdFails implements ProductRepository {
+  _GetByIdFails(this._inner);
+
+  final ProductRepository _inner;
+
+  @override
+  Future<Product?> getById(String id) async =>
+      throw const NetworkUnavailableException();
+
+  @override
+  Stream<List<Product>> watchProducts({String query = ''}) =>
+      _inner.watchProducts(query: query);
+
+  @override
+  Future<List<Product>> listProducts({
+    String query = '',
+    int limit = 50,
+    int offset = 0,
+    ProductListStatus status = ProductListStatus.active,
+  }) => _inner.listProducts(
+    query: query,
+    limit: limit,
+    offset: offset,
+    status: status,
+  );
+
+  @override
+  Future<Product?> findByBarcode(String barcode) =>
+      _inner.findByBarcode(barcode);
+
+  @override
+  Future<Product> createProduct(ProductDraft draft, {String? idempotencyKey}) =>
+      _inner.createProduct(draft, idempotencyKey: idempotencyKey);
+
+  @override
+  Future<Product> updateProduct(Product product, {String? idempotencyKey}) =>
+      _inner.updateProduct(product, idempotencyKey: idempotencyKey);
+
+  @override
+  Future<Product> adjustStock(
+    StockAdjustment adjustment, {
+    String? idempotencyKey,
+  }) => _inner.adjustStock(adjustment, idempotencyKey: idempotencyKey);
+
+  @override
+  Future<Product> receiveStock({
+    required String productId,
+    required StockReceipt receipt,
+    required String idempotencyKey,
+  }) => _inner.receiveStock(
+    productId: productId,
+    receipt: receipt,
+    idempotencyKey: idempotencyKey,
+  );
+
+  @override
+  Future<List<StockTransaction>> listStockTransactions(String productId) =>
+      _inner.listStockTransactions(productId);
+
+  @override
+  Future<BarcodeResolution> resolveBarcode(String code) =>
+      _inner.resolveBarcode(code);
+
+  @override
+  Future<Product> deactivateProduct(
+    Product product, {
+    required String idempotencyKey,
+  }) => _inner.deactivateProduct(product, idempotencyKey: idempotencyKey);
+
+  @override
+  Future<Product> restoreProduct(
+    Product product, {
+    required String idempotencyKey,
+  }) => _inner.restoreProduct(product, idempotencyKey: idempotencyKey);
+
+  @override
+  Future<Product> changeBarcode(
+    Product product, {
+    String? sellingOptionId,
+    required String? code,
+    required String idempotencyKey,
+  }) => _inner.changeBarcode(
+    product,
+    sellingOptionId: sellingOptionId,
+    code: code,
+    idempotencyKey: idempotencyKey,
+  );
+
+  @override
+  Future<void> permanentlyDeleteUnusedProduct(
+    Product product, {
+    required String idempotencyKey,
+  }) => _inner.permanentlyDeleteUnusedProduct(
+    product,
+    idempotencyKey: idempotencyKey,
+  );
+}

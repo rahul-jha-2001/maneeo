@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:camera/camera.dart';
@@ -18,7 +19,7 @@ final class CameraStillCapture implements StillCapture {
   Future<Uint8List?> capture() async {
     CameraController? controller;
     try {
-      final cameras = await availableCameras();
+      final cameras = await availableCameras().timeout(timeout);
       if (cameras.isEmpty) return null;
       final back = cameras.firstWhere(
         (c) => c.lensDirection == CameraLensDirection.back,
@@ -35,10 +36,11 @@ final class CameraStillCapture implements StillCapture {
     } on Object {
       return null;
     } finally {
-      try {
-        await controller?.dispose();
-      } on Object {
-        // releasing is best effort
+      // dispose() waits for initialize(); if that hung, awaiting it here would
+      // hang the whole suggestion. Release in the background instead.
+      final c = controller;
+      if (c != null) {
+        unawaited(c.dispose().then((_) {}, onError: (Object _) {}));
       }
     }
   }
