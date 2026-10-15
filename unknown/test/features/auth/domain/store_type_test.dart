@@ -5,17 +5,17 @@ import 'package:unknown/features/auth/domain/store_type.dart';
 void main() {
   test('StoreType maps every supported API value and label', () {
     const expected = <StoreType, (String, String)>{
-      StoreType.kiranaGrocery: ('kirana_grocery', 'Kirana & grocery'),
+      StoreType.kiranaGrocery: ('kirana_grocery', 'Kirana / Grocery'),
       StoreType.pharmacy: ('pharmacy', 'Pharmacy'),
       StoreType.stationery: ('stationery', 'Stationery'),
       StoreType.hardware: ('hardware', 'Hardware'),
       StoreType.clothing: ('clothing', 'Clothing'),
       StoreType.electronicsMobile: (
         'electronics_mobile',
-        'Electronics & mobile',
+        'Electronics / Mobile',
       ),
-      StoreType.foodBeverage: ('food_beverage', 'Food & beverage'),
-      StoreType.generalRetail: ('general_retail', 'General retail'),
+      StoreType.foodBeverage: ('food_beverage', 'Food & Beverage'),
+      StoreType.generalRetail: ('general_retail', 'Other retail'),
     };
 
     for (final entry in expected.entries) {

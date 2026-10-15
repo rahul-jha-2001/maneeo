@@ -20,14 +20,14 @@ enum StoreType {
   };
 
   String get label => switch (this) {
-    StoreType.kiranaGrocery => 'Kirana & grocery',
+    StoreType.kiranaGrocery => 'Kirana / Grocery',
     StoreType.pharmacy => 'Pharmacy',
     StoreType.stationery => 'Stationery',
     StoreType.hardware => 'Hardware',
     StoreType.clothing => 'Clothing',
-    StoreType.electronicsMobile => 'Electronics & mobile',
-    StoreType.foodBeverage => 'Food & beverage',
-    StoreType.generalRetail => 'General retail',
+    StoreType.electronicsMobile => 'Electronics / Mobile',
+    StoreType.foodBeverage => 'Food & Beverage',
+    StoreType.generalRetail => 'Other retail',
   };
 
   static StoreType fromApi(String value) {

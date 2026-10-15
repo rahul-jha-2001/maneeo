@@ -4,13 +4,18 @@ import 'package:unknown/core/providers/repository_providers.dart';
 import 'package:unknown/features/auth/application/session_controller.dart';
 import 'package:unknown/features/auth/domain/join_code.dart';
 import 'package:unknown/features/auth/domain/store_type.dart';
+import 'package:unknown/features/auth/presentation/create_store_page.dart';
+import 'package:unknown/features/auth/presentation/join_store_page.dart';
+import 'package:unknown/features/auth/presentation/store_path_page.dart';
 
-const createStoreOptionKey = ValueKey('option-create-store');
-const joinStoreOptionKey = ValueKey('option-join-store');
-const storeNameInputKey = ValueKey('store-name-input');
-const submitCreateStoreButtonKey = ValueKey('submit-create-store');
-const joinCodeInputKey = ValueKey('join-code-input');
-const submitJoinCodeButtonKey = ValueKey('submit-join-code');
+export 'package:unknown/features/auth/presentation/create_store_page.dart'
+    show storeNameInputKey, storeTypeSelectorKey, submitCreateStoreButtonKey;
+export 'package:unknown/features/auth/presentation/join_store_page.dart'
+    show joinCodeInputKey, submitJoinCodeButtonKey;
+export 'package:unknown/features/auth/presentation/store_path_page.dart'
+    show createStoreOptionKey, joinStoreOptionKey;
+
+enum _StoreActionView { choose, create, join }
 
 class StoreActionPage extends ConsumerStatefulWidget {
   const StoreActionPage({super.key});
@@ -20,9 +25,10 @@ class StoreActionPage extends ConsumerStatefulWidget {
 }
 
 class _StoreActionPageState extends ConsumerState<StoreActionPage> {
-  var _selectedAction = 0; // 0: Create Store, 1: Join Store
+  var _view = _StoreActionView.choose;
   final _storeNameController = TextEditingController();
   final _joinCodeController = TextEditingController();
+  StoreType? _storeType;
 
   @override
   void dispose() {
@@ -31,200 +37,95 @@ class _StoreActionPageState extends ConsumerState<StoreActionPage> {
     super.dispose();
   }
 
-  void _submitCreate() {
-    final name = _storeNameController.text.trim();
-    if (name.isEmpty) return;
-    ref
-        .read(sessionControllerProvider.notifier)
-        .createStore(name, StoreType.generalRetail);
-  }
-
-  void _submitJoin() {
-    final code = _joinCodeController.text.trim();
-    if (code.isEmpty) return;
-    ref.read(sessionControllerProvider.notifier).submitAccessRequest(code);
-  }
-
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final sessionState = ref.watch(sessionControllerProvider);
-    final isSubmitting =
-        sessionState is SessionNeedsStoreAction && sessionState.isSubmitting;
-    final errorMessage = sessionState is SessionNeedsStoreAction
-        ? sessionState.error?.message
-        : null;
-
-    final userName = sessionState is SessionNeedsStoreAction
-        ? sessionState.user.displayName
-        : '';
+    final session = ref.watch(sessionControllerProvider);
+    final submitting =
+        session is SessionNeedsStoreAction && session.isSubmitting;
+    final error = session is SessionNeedsStoreAction ? session.error : null;
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Store Access'),
+        leading: _view == _StoreActionView.choose
+            ? null
+            : IconButton(
+                tooltip: 'Back',
+                onPressed: submitting
+                    ? null
+                    : () => setState(() => _view = _StoreActionView.choose),
+                icon: const Icon(Icons.arrow_back_rounded),
+              ),
         actions: [
           IconButton(
-            icon: const Icon(Icons.logout),
-            tooltip: 'Sign Out',
-            onPressed: () =>
-                ref.read(sessionControllerProvider.notifier).signOut(),
+            tooltip: 'Sign out',
+            onPressed: submitting
+                ? null
+                : () => ref.read(sessionControllerProvider.notifier).signOut(),
+            icon: const Icon(Icons.logout_rounded),
           ),
         ],
       ),
       body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(24, 12, 24, 32),
+          child: Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 440),
               child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Icon(
-                    Icons.store_mall_directory_rounded,
-                    size: 64,
-                    color: theme.colorScheme.primary,
-                  ),
-                  const SizedBox(height: 16),
-                  Text(
-                    userName.isNotEmpty ? 'Welcome, $userName!' : 'Welcome!',
-                    textAlign: TextAlign.center,
-                    style: theme.textTheme.headlineMedium?.copyWith(
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    'You can start your own store as owner, or join an existing store with a join code.',
-                    textAlign: TextAlign.center,
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                  const SizedBox(height: 24),
-                  SegmentedButton<int>(
-                    segments: const [
-                      ButtonSegment(
-                        value: 0,
-                        label: Text('Create Store', key: createStoreOptionKey),
-                        icon: Icon(Icons.add_business_outlined),
+                  AnimatedSwitcher(
+                    duration: MediaQuery.disableAnimationsOf(context)
+                        ? Duration.zero
+                        : const Duration(milliseconds: 180),
+                    child: switch (_view) {
+                      _StoreActionView.choose => StorePathPage(
+                        key: const ValueKey('store-path'),
+                        onCreate: () =>
+                            setState(() => _view = _StoreActionView.create),
+                        onJoin: () =>
+                            setState(() => _view = _StoreActionView.join),
                       ),
-                      ButtonSegment(
-                        value: 1,
-                        label: Text('Join Store', key: joinStoreOptionKey),
-                        icon: Icon(Icons.group_add_outlined),
+                      _StoreActionView.create => CreateStorePage(
+                        key: const ValueKey('create-store'),
+                        nameController: _storeNameController,
+                        selectedType: _storeType,
+                        isSubmitting: submitting,
+                        onTypeChanged: (value) =>
+                            setState(() => _storeType = value),
+                        onSubmit: () {
+                          final type = _storeType;
+                          if (type == null) return;
+                          ref
+                              .read(sessionControllerProvider.notifier)
+                              .createStore(
+                                _storeNameController.text.trim(),
+                                type,
+                              );
+                        },
                       ),
-                    ],
-                    selected: {_selectedAction},
-                    onSelectionChanged: (selected) {
-                      setState(() => _selectedAction = selected.first);
+                      _StoreActionView.join => JoinStorePage(
+                        key: const ValueKey('join-store'),
+                        controller: _joinCodeController,
+                        isSubmitting: submitting,
+                        onSubmit: () => ref
+                            .read(sessionControllerProvider.notifier)
+                            .submitAccessRequest(
+                              normalizeJoinCode(_joinCodeController.text),
+                            ),
+                      ),
                     },
                   ),
-                  const SizedBox(height: 24),
-                  if (errorMessage != null) ...[
-                    Container(
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: theme.colorScheme.errorContainer,
-                        borderRadius: BorderRadius.circular(10),
+                  if (error != null) ...[
+                    const SizedBox(height: 20),
+                    Semantics(
+                      liveRegion: true,
+                      child: Text(
+                        error.message,
+                        style: TextStyle(
+                          color: Theme.of(context).colorScheme.error,
+                        ),
                       ),
-                      child: Row(
-                        children: [
-                          Icon(
-                            Icons.error_outline,
-                            color: theme.colorScheme.error,
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              errorMessage,
-                              style: TextStyle(
-                                color: theme.colorScheme.onErrorContainer,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                  ],
-                  if (_selectedAction == 0) ...[
-                    // Create Store Section
-                    TextField(
-                      key: storeNameInputKey,
-                      controller: _storeNameController,
-                      textCapitalization: TextCapitalization.words,
-                      decoration: const InputDecoration(
-                        labelText: 'Store Name',
-                        hintText: 'e.g. Rahul Kirana Store',
-                        border: OutlineInputBorder(),
-                        prefixIcon: Icon(Icons.storefront_outlined),
-                      ),
-                      onSubmitted: (_) => _submitCreate(),
-                    ),
-                    const SizedBox(height: 24),
-                    FilledButton(
-                      key: submitCreateStoreButtonKey,
-                      onPressed: isSubmitting ? null : _submitCreate,
-                      style: FilledButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(vertical: 16),
-                      ),
-                      child: isSubmitting
-                          ? const SizedBox(
-                              height: 20,
-                              width: 20,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : const Text(
-                              'Create Store',
-                              style: TextStyle(fontSize: 16),
-                            ),
-                    ),
-                  ] else ...[
-                    // Join Store Section
-                    TextField(
-                      key: joinCodeInputKey,
-                      controller: _joinCodeController,
-                      textCapitalization: TextCapitalization.characters,
-                      decoration: const InputDecoration(
-                        labelText: 'Store Join Code',
-                        hintText: 'e.g. 7K3M9Q',
-                        border: OutlineInputBorder(),
-                        prefixIcon: Icon(Icons.pin_outlined),
-                        helperText:
-                            'Enter the 6-character code given by store owner',
-                      ),
-                      onChanged: (val) {
-                        final norm = normalizeJoinCode(val);
-                        if (norm != val) {
-                          _joinCodeController.value = TextEditingValue(
-                            text: norm,
-                            selection: TextSelection.collapsed(
-                              offset: norm.length,
-                            ),
-                          );
-                        }
-                      },
-                      onSubmitted: (_) => _submitJoin(),
-                    ),
-                    const SizedBox(height: 24),
-                    FilledButton(
-                      key: submitJoinCodeButtonKey,
-                      onPressed: isSubmitting ? null : _submitJoin,
-                      style: FilledButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(vertical: 16),
-                      ),
-                      child: isSubmitting
-                          ? const SizedBox(
-                              height: 20,
-                              width: 20,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : const Text(
-                              'Request Access',
-                              style: TextStyle(fontSize: 16),
-                            ),
                     ),
                   ],
                 ],
