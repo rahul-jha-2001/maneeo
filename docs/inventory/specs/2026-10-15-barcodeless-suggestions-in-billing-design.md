@@ -1,6 +1,6 @@
 # Suggestions for Items Without a Barcode in Billing (Visual Recognition, Sub-project C)
 
-**Status:** Draft. Decisions recorded from discussion; one decision (camera route) awaits confirmation. Not yet reviewed.
+**Status:** Draft, decisions confirmed (camera route A, ML Kit crop kept after an on-device spike). Awaiting review before the plan.
 **Date:** 2026-10-15
 **Scope:** Flutter billing workspace plus a small backend response change
 **Depends on:** Sub-project B, `2026-10-14-product-image-embeddings-design.md` (merged)
@@ -37,16 +37,40 @@ elsewhere, and only one component can own the camera at a time.
 (billing, inventory scan page) consumes it through `scannerBuilder(onDetected)`
 returning a `String`. Replacing the engine is therefore contained to one widget.
 
-## Camera route (needs confirmation)
+## Camera route (confirmed: A)
 
 | Route | Description | Risk |
 |---|---|---|
 | **A. Staged (recommended)** | A **Suggest** button. Tapping pauses the barcode scanner briefly, takes one still, runs ML Kit object detection on that still, crops the object, calls the endpoint, shows chips, resumes scanning. | Barcode hot path untouched. One extra tap and a short camera handover. No auto-detect. |
 | B. Replace the scanner | Move billing to the `camera` plugin with ML Kit barcode scanning and object detection on one live stream; enables auto-suggest. | Rewrites the scanning hot path; speed and accuracy must be re-validated on the owner's device (a low-end phone); collides with the open scanner-speed repairs. |
 
-Recommendation: **A now; B only if the showcase proves its worth, behind a
-provider switch that keeps the old widget, measured first, and after the
-scanner audit's P0 busy-safe handoff repair lands.**
+Decision: **A.** B only if the showcase proves its worth, behind a provider
+switch that keeps the old widget, measured first, and after the scanner audit's
+P0 busy-safe handoff repair lands.
+
+## Spike result: ML Kit object detection (2026-10-15)
+
+A throwaway screen (branch `spike/mlkit-object-detection`, not to be merged)
+ran ML Kit object detection in stream mode on a Samsung SM-E066B, debug build,
+back camera, most prominent object only. About 2.3 minutes, 819 frames, objects
+held by hand and resting.
+
+| Measure | Result |
+|---|---|
+| Frames with a box | 72% overall; 31 of 46 three-second windows at 60% or more |
+| Empty scene | 0% (no false boxes while nothing was in view) |
+| Box size | 9% to 59% of the frame |
+| Time per frame | 10 to 30 ms early, 60 to 115 ms later, occasionally 170 to 250 ms (debug mode, phone warming) |
+| Labels | Only the coarse "Home good"; useless, ignored by design |
+| Errors | None |
+| Owner's visual verdict | "Working fine" |
+
+Reading: ML Kit reliably says "a prominent object is here and roughly where".
+Stream-mode boxes flicker between frames, which does not matter because the
+design needs one good box at the moment of the tap. The crop step is kept, with
+the centre crosshair window as the fallback when no box is found. Not measured:
+single still-image mode (what route A uses), a release build, and box accuracy
+beyond the owner's visual judgement.
 
 ## Backend change required
 
@@ -71,11 +95,10 @@ fetch each product separately.
 
 ## Open questions
 
-- Still capture mechanism: the `camera` plugin handover versus the system camera
-  through `image_picker`. A short on-device check decides.
-- **Spike (throwaway, needs approval):** does ML Kit box loose items (onion, a
-  sweet, a bag of goods) reliably on the owner's phone? Result decides whether
-  the crop step is worth keeping or the crosshair crop is enough.
+- Camera handover cost: how long pausing `mobile_scanner`, taking a still with
+  the `camera` plugin and resuming takes on the owner's phone, and whether the
+  scanner resumes reliably. Measured in the first plan task; if it is too slow
+  or flaky, fall back to the system camera through `image_picker`.
 - Chip placement and count in the billing layout.
 - Cool-down between Suggest taps.
 
