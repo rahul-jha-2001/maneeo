@@ -79,6 +79,21 @@ name and a thumbnail, and a Product to feed the add path. Add `name` and
 `primary_image_id` to each match (cheap join in `match`), so the phone does not
 fetch each product separately.
 
+## Feature switch (requirement)
+
+Both flows exist at once: the current barcode flow and the new suggestion flow.
+One constant turns the new flow off so the app behaves exactly as it does today.
+
+- `kBarcodelessSuggestionsEnabled` in `lib/core/config/feature_flags.dart`,
+  default `true`, overridable at build time with
+  `--dart-define=SUGGESTIONS_ENABLED=false`, and exposed to widgets through
+  `suggestionsEnabledProvider` (overridable in tests).
+- When it is `false`: no Suggest button, no chips, no camera plugin use, no ML
+  Kit call, no network call. The billing widget tree and behaviour are the same
+  as before this feature.
+- Nothing in the existing barcode flow is modified to make this work; the new
+  flow only adds to the action bar, the billing page and new files.
+
 ## Behaviour (route A)
 
 1. The cashier taps **Suggest** (available when billing is editable and the
@@ -112,6 +127,8 @@ fetch each product separately.
 
 ## Acceptance criteria
 
+- With `kBarcodelessSuggestionsEnabled = false`, every existing billing and
+  scanner test passes unchanged and the Suggest button and chips are absent.
 - With the match endpoint unavailable, billing and barcode scanning behave
   exactly as before.
 - Tapping a suggestion adds the product through the same path as search.
