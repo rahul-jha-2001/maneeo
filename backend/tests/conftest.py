@@ -8,8 +8,16 @@ from sqlalchemy import text
 
 from src.identity.firebase import FakeFirebaseTokenVerifier, get_token_verifier
 from src.main import app
+from src.shared.config import get_settings
 from src.shared.database import async_session_factory
 from src.visual.deps import get_embedder
+from tests.db_guard import UnsafeTestDatabaseError, assert_test_database
+
+# Must run before any fixture can touch the database.
+try:
+    assert_test_database(get_settings().DATABASE_URL)
+except UnsafeTestDatabaseError as error:
+    pytest.exit(str(error), returncode=2)
 
 
 @pytest_asyncio.fixture(autouse=True)
