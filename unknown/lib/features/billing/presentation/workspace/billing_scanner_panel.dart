@@ -149,20 +149,6 @@ class BillingScannerPanel extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 8),
-                if (showSuggest) ...[
-                  IconButton.filledTonal(
-                    key: suggestBillingItemKey,
-                    tooltip: 'Suggest products',
-                    style: IconButton.styleFrom(
-                      backgroundColor: Colors.black.withValues(alpha: 0.6),
-                      foregroundColor: Colors.white,
-                      visualDensity: VisualDensity.compact,
-                    ),
-                    onPressed: onSuggest,
-                    icon: const Icon(Icons.auto_awesome, size: 18),
-                  ),
-                  const SizedBox(width: 8),
-                ],
                 FilledButton.tonalIcon(
                   key: reviewBillButtonKey,
                   style: FilledButton.styleFrom(
@@ -189,9 +175,27 @@ class BillingScannerPanel extends StatelessWidget {
           Positioned(
             bottom: 8,
             left: 16,
-            right: 16,
+            right: showSuggest ? 56 : 16,
             child: _buildStatusBanner(context),
           ),
+
+          // Suggest products for an item without a barcode (feature switch)
+          if (showSuggest)
+            Positioned(
+              right: 8,
+              bottom: 8,
+              child: IconButton.filledTonal(
+                key: suggestBillingItemKey,
+                tooltip: 'Suggest products',
+                style: IconButton.styleFrom(
+                  backgroundColor: Colors.black.withValues(alpha: 0.6),
+                  foregroundColor: Colors.white,
+                  visualDensity: VisualDensity.compact,
+                ),
+                onPressed: onSuggest,
+                icon: const Icon(Icons.auto_awesome, size: 18),
+              ),
+            ),
         ],
       ),
     );
