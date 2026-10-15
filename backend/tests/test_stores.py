@@ -41,6 +41,22 @@ async def test_store_creation_requires_and_returns_valid_store_type() -> None:
         assert created.status_code == 201, created.text
         assert created.json()["store_type"] == "kirana_grocery"
 
+        store_id = created.json()["id"]
+        current = await client.get(
+            "/api/v1/stores/current",
+            headers={**auth_headers, "X-Store-ID": store_id},
+        )
+        assert current.status_code == 200, current.text
+        assert current.json()["store_type"] == "kirana_grocery"
+
+        refreshed = await client.post(
+            "/api/v1/auth/bootstrap",
+            headers={**auth_headers, "Idempotency-Key": str(uuid.uuid4())},
+            json={},
+        )
+        assert refreshed.status_code == 200, refreshed.text
+        assert refreshed.json()["stores"][0]["store_type"] == "kirana_grocery"
+
 
 @pytest.mark.asyncio
 async def test_tenant_isolation_and_store_context() -> None:

@@ -3,12 +3,15 @@ from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from src.stores.types import StoreType
+
 
 class StoreMembershipSummary(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     store_id: uuid.UUID
     store_name: str
+    store_type: StoreType
     is_owner: bool
     roles: list[str]
     permissions: list[str]

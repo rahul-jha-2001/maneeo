@@ -17,6 +17,7 @@ from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from src.shared.models import Base, TimestampMixin, UUIDPrimaryKeyMixin
+from src.stores.types import StoreType
 
 if TYPE_CHECKING:
     from src.identity.models import User
@@ -41,7 +42,7 @@ class Store(Base, UUIDPrimaryKeyMixin, TimestampMixin):
         default="INR",
         nullable=False,
     )
-    store_type: Mapped[str] = mapped_column(
+    store_type: Mapped[StoreType] = mapped_column(
         String(40),
         nullable=False,
     )

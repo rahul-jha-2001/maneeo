@@ -4,16 +4,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-StoreType = Literal[
-    "kirana_grocery",
-    "pharmacy",
-    "stationery",
-    "hardware",
-    "clothing",
-    "electronics_mobile",
-    "food_beverage",
-    "general_retail",
-]
+from src.stores.types import StoreType
 
 
 class StoreDetailResponse(BaseModel):
@@ -22,6 +13,7 @@ class StoreDetailResponse(BaseModel):
     id: uuid.UUID
     name: str
     currency_code: str
+    store_type: StoreType
     created_at: datetime
 
 

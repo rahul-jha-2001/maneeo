@@ -205,6 +205,7 @@ class IdentityService:
                 StoreMembershipSummary(
                     store_id=store.id,
                     store_name=store.name,
+                    store_type=store.store_type,
                     is_owner=is_owner,
                     roles=roles,
                     permissions=permissions,
