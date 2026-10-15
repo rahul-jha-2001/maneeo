@@ -3,14 +3,14 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:unknown/features/auth/data/onboarding_preferences.dart';
 
 class _MemoryPreferences implements SharedPreferencesAsync {
-  bool? value;
+  final values = <String, bool>{};
 
   @override
-  Future<bool?> getBool(String key) async => value;
+  Future<bool?> getBool(String key) async => values[key];
 
   @override
   Future<void> setBool(String key, bool value) async {
-    this.value = value;
+    values[key] = value;
   }
 
   @override

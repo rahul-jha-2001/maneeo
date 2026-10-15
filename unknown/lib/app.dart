@@ -5,11 +5,11 @@ import 'package:unknown/core/providers/repository_providers.dart';
 import 'package:unknown/core/theme/app_theme.dart';
 import 'package:unknown/features/auth/application/session_controller.dart';
 import 'package:unknown/features/auth/presentation/pending_approval_page.dart';
-import 'package:unknown/features/auth/presentation/phone_sign_in_page.dart';
 import 'package:unknown/features/auth/presentation/profile_setup_page.dart';
 import 'package:unknown/features/auth/presentation/store_action_page.dart';
 import 'package:unknown/features/auth/presentation/store_selection_page.dart';
 import 'package:unknown/features/auth/presentation/users_page.dart';
+import 'package:unknown/features/auth/presentation/welcome_page.dart';
 import 'package:unknown/features/billing/presentation/billing_page.dart';
 import 'package:unknown/features/home/presentation/home_page.dart';
 import 'package:unknown/features/inventory/presentation/inventory_page.dart';
@@ -48,7 +48,7 @@ class _AppRoot extends ConsumerWidget {
           ),
         ),
       ),
-      SessionSignedOut() => const PhoneSignInPage(),
+      SessionSignedOut() => const SignedOutWelcomeGate(),
       SessionNeedsProfile() => const ProfileSetupPage(),
       SessionNeedsStoreAction() => const StoreActionPage(),
       SessionPendingApproval(:final user, :final pendingRequests) =>
