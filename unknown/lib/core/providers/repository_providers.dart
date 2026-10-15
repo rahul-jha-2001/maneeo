@@ -6,6 +6,7 @@ import 'package:unknown/core/network/api_client.dart';
 import 'package:unknown/core/storage/product_image_store.dart';
 import 'package:unknown/features/auth/application/session_controller.dart';
 import 'package:unknown/features/auth/data/auth_gateway.dart';
+import 'package:unknown/features/auth/data/onboarding_preferences.dart';
 import 'package:unknown/features/auth/data/store_users_repository.dart';
 import 'package:unknown/features/billing/application/billing_controller.dart';
 import 'package:unknown/features/billing/data/billing_repository.dart';
@@ -28,6 +29,10 @@ final appConfigProvider = Provider<AppConfig>((ref) {
 
 final authGatewayProvider = Provider<AuthGateway>((ref) {
   return FirebaseAuthGateway();
+});
+
+final onboardingPreferencesProvider = Provider<OnboardingPreferences>((ref) {
+  return SharedPreferencesOnboardingPreferences();
 });
 
 class SelectedStoreIdNotifier extends Notifier<String?> {
