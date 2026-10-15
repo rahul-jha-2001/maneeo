@@ -1,6 +1,6 @@
 # Suggestions for Items Without a Barcode in Billing (Visual Recognition, Sub-project C)
 
-**Status:** Draft, decisions confirmed (camera route A, ML Kit crop kept after an on-device spike). Awaiting review before the plan.
+**Status:** Implemented on branch `feature/barcodeless-suggestions-billing`; verified on one device (see On-device result).
 **Date:** 2026-10-15
 **Scope:** Flutter billing workspace plus a small backend response change
 **Depends on:** Sub-project B, `2026-10-14-product-image-embeddings-design.md` (merged)
@@ -71,6 +71,25 @@ design needs one good box at the moment of the tap. The crop step is kept, with
 the centre crosshair window as the fallback when no box is found. Not measured:
 single still-image mode (what route A uses), a release build, and box accuracy
 beyond the owner's visual judgement.
+
+## On-device result (2026-10-15)
+
+Run in debug mode on a Samsung SM-E066B against the dev backend over a USB tunnel,
+suggestion flow on, with the model loaded.
+
+| Check | Result |
+|---|---|
+| Suggest with a barcode-less item that has a stored photo | Chips appeared; tapping one added the product (owner: "works") |
+| Backend log | 3 `product-matches` calls, all `200`; thumbnail fetch, product lookup and `POST /bills/{id}/lines` followed a chip tap; no errors |
+| Scanner resumed after Suggest | Yes, per the owner |
+| Barcode scan of a packaged item on the device | **Not visible in the log**; covered by the existing automated tests only |
+| Time from tap to chips, camera handover time | **Not measured numerically** (the owner judged it acceptable); needs instrumentation if it matters |
+| Switch off (`--dart-define=SUGGESTIONS_ENABLED=false`) on the device | Not run on the device; equivalence is covered by tests (no button, no chips, scanning adds a product) |
+
+Placement note: the Suggest control is an icon at the bottom-right of the camera
+panel. It was moved out of the action bar (three existing compact-layout tests
+forbid an extra row) and out of the panel header (overflowed by 27 px at 360 px
+width and 200% text).
 
 ## Backend change required
 
