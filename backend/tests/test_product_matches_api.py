@@ -65,6 +65,9 @@ async def test_upload_of_barcodeless_product_is_embedded_and_matchable(
         assert res.status_code == 200, res.text
         body = res.json()
         assert body["model_id"] == fake_embedder.model_id
+        first = body["matches"][0]
+        assert first["name"] == "Loose Onion"
+        assert first["primary_image_id"] is not None
         assert [m["product_id"] for m in body["matches"]][:1] == [pid]
         assert 0.0 < body["matches"][0]["score"] <= 1.0001
 

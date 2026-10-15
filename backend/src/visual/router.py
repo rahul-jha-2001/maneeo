@@ -46,5 +46,13 @@ async def product_matches(
         raise MatchingUnavailableException() from None
     return ProductMatchResponse(
         model_id=embedder.model_id,
-        matches=[ProductMatchItem(product_id=m.product_id, score=m.score) for m in results],
+        matches=[
+            ProductMatchItem(
+                product_id=m.product_id,
+                name=m.name,
+                primary_image_id=m.primary_image_id,
+                score=m.score,
+            )
+            for m in results
+        ],
     )

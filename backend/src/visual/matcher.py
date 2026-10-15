@@ -20,6 +20,8 @@ logger = logging.getLogger(__name__)
 class Match:
     product_id: uuid.UUID
     score: float
+    name: str = ""
+    primary_image_id: uuid.UUID | None = None
 
 
 def _has_active_barcode(product_id: Any, store_id: Any) -> Any:
@@ -122,7 +124,7 @@ async def match(
     query = np.asarray(await run_in_threadpool(embedder.embed, data), dtype=np.float32)
     rows = (
         await db.execute(
-            select(ProductImage.product_id, ProductImage.embedding)
+            select(ProductImage.product_id, Product.name, ProductImage.embedding)
             .join(
                 Product,
                 and_(
@@ -141,15 +143,32 @@ async def match(
     ).all()
 
     best: dict[uuid.UUID, float] = {}
-    for product_id, raw in rows:
+    names: dict[uuid.UUID, str] = {}
+    for product_id, name, raw in rows:
         if raw is None:
             continue
         vector = unpack_vector(bytes(raw))
         if vector.shape[0] != query.shape[0]:
             continue
         score = float(np.dot(query, vector))
+        names[product_id] = name
         if score > best.get(product_id, -2.0):
             best[product_id] = score
 
     ranked = sorted(best.items(), key=lambda item: item[1], reverse=True)
-    return [Match(product_id=p, score=s) for p, s in ranked if s >= min_score][:k]
+    top = [(p, s) for p, s in ranked if s >= min_score][:k]
+    if not top:
+        return []
+    primary_rows = (
+        await db.execute(
+            select(ProductImage.product_id, ProductImage.id).where(
+                ProductImage.store_id == store_id,
+                ProductImage.product_id.in_([p for p, _ in top]),
+                ProductImage.position == 0,
+            )
+        )
+    ).all()
+    primary = dict(primary_rows)
+    return [
+        Match(product_id=p, score=s, name=names[p], primary_image_id=primary.get(p)) for p, s in top
+    ]

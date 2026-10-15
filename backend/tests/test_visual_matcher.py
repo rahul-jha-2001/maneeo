@@ -231,3 +231,16 @@ async def test_index_image_holds_no_db_connection_while_the_model_runs() -> None
         probe = _PoolProbeEmbedder()
         assert await index_image(async_session_factory, probe, image_id) is True
         assert probe.checked_out == [0]
+
+
+@pytest.mark.asyncio
+async def test_match_results_carry_name_and_primary_image_id() -> None:
+    async with _store_ctx() as (client, store_id, headers):
+        embedder = FakeEmbedder()
+        pid, _ = await create_product(client, headers, "Loose Onion")
+        await upload_photo(client, headers, pid, jpeg(RED))
+        await index_product(async_session_factory, embedder, store_id, uuid.UUID(pid))
+        primary = await _first_image_id(pid)
+        async with async_session_factory() as s:
+            results = await match(s, embedder, store_id, jpeg(RED), k=5, min_score=0.0)
+        assert [(m.name, m.primary_image_id) for m in results] == [("Loose Onion", primary)]
