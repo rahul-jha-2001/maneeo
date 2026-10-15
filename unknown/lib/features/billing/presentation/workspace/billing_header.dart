@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:unknown/core/theme/app_colors.dart';
 import 'package:unknown/features/auth/domain/auth_models.dart';
 import 'package:unknown/features/billing/domain/bill.dart';
 
@@ -118,7 +119,7 @@ class BillingHeader extends StatelessWidget {
                         width: 6,
                         height: 6,
                         decoration: const BoxDecoration(
-                          color: Colors.green,
+                          color: AppColors.success,
                           shape: BoxShape.circle,
                         ),
                       ),
@@ -167,12 +168,12 @@ class BillingHeader extends StatelessWidget {
                           Icon(
                             Icons.cancel_outlined,
                             size: 20,
-                            color: Colors.red,
+                            color: AppColors.error,
                           ),
                           SizedBox(width: 12),
                           Text(
                             'Cancel Bill',
-                            style: TextStyle(color: Colors.red),
+                            style: TextStyle(color: AppColors.error),
                           ),
                         ],
                       ),
@@ -283,7 +284,7 @@ class BillingHeader extends StatelessWidget {
           ),
           FilledButton(
             key: cancelBillButtonKey,
-            style: FilledButton.styleFrom(backgroundColor: Colors.red),
+            style: FilledButton.styleFrom(backgroundColor: AppColors.error),
             onPressed: () {
               Navigator.of(dialogCtx).pop();
               onCancelBill();

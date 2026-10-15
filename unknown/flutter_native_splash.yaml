@@ -1,0 +1,17 @@
+flutter_native_splash:
+  color: "#F7F5F1"
+  image: assets/brand/placeholder_storefront.png
+  color_dark: "#F7F5F1"
+  image_dark: assets/brand/placeholder_storefront.png
+
+  android_12:
+    color: "#F7F5F1"
+    image: assets/brand/placeholder_storefront.png
+    icon_background_color: "#F7F5F1"
+    color_dark: "#F7F5F1"
+    image_dark: assets/brand/placeholder_storefront.png
+    icon_background_color_dark: "#F7F5F1"
+
+  android: true
+  ios: true
+  web: false

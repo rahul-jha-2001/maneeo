@@ -126,7 +126,7 @@ async def test_identity_and_bootstrap_flow() -> None:
                 "Authorization": f"Bearer {token1}",
                 "Idempotency-Key": store_key,
             },
-            json={"name": "My Super Store"},
+            json={"name": "My Super Store", "store_type": "kirana_grocery"},
         )
         assert res_create_store.status_code == 201
         store_data = res_create_store.json()

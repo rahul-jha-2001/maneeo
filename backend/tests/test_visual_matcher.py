@@ -33,7 +33,9 @@ async def _first_image_id(product_id: str) -> uuid.UUID:
             text("SELECT id FROM product_images WHERE product_id = :p ORDER BY position LIMIT 1"),
             {"p": product_id},
         )
-        return row.scalar_one()
+        image_id = row.scalar_one()
+        assert isinstance(image_id, uuid.UUID)
+        return image_id
 
 
 async def _embedding_state(image_id: uuid.UUID) -> tuple[bytes | None, str | None]:

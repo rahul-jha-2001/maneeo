@@ -2,8 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:unknown/app.dart';
-import 'package:unknown/core/providers/repository_providers.dart';
 import 'package:unknown/core/models/quantity.dart';
+import 'package:unknown/core/providers/repository_providers.dart';
+import 'package:unknown/core/theme/app_colors.dart';
 import 'package:unknown/features/auth/application/session_controller.dart';
 import 'package:unknown/features/auth/domain/auth_models.dart';
 import 'package:unknown/features/billing/data/billing_repository.dart';
@@ -84,7 +85,7 @@ void main() {
       expect(workspaceScaffold, findsOneWidget);
       expect(
         tester.widget<Scaffold>(workspaceScaffold).backgroundColor,
-        const Color(0xFFF7F6F1),
+        AppColors.canvas,
       );
       expect(find.widgetWithText(AppBar, 'Inventory'), findsOneWidget);
 

@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:unknown/core/errors/app_exception.dart';
 import 'package:unknown/core/providers/repository_providers.dart';
+import 'package:unknown/features/auth/presentation/widgets/onboarding_scaffold.dart';
 
 class PhoneSignInPage extends ConsumerStatefulWidget {
   const PhoneSignInPage({super.key});
@@ -20,6 +21,7 @@ class _PhoneSignInPageState extends ConsumerState<PhoneSignInPage> {
   bool _isLoading = false;
   String? _verificationId;
   String? _errorMessage;
+  bool _otpSubmissionStarted = false;
 
   @override
   void dispose() {
@@ -30,15 +32,20 @@ class _PhoneSignInPageState extends ConsumerState<PhoneSignInPage> {
   }
 
   String _formatPhoneNumber(String raw) {
-    final cleaned = raw.replaceAll(RegExp(r'\s+'), '').trim();
-    if (cleaned.startsWith('+')) return cleaned;
-    return '+91$cleaned';
+    final digits = raw.replaceAll(RegExp(r'\D'), '');
+    return '+91$digits';
+  }
+
+  String _maskedPhoneNumber() {
+    final digits = _phoneController.text;
+    if (digits.length < 4) return '+91 ••••••••••';
+    return '+91 ••••••${digits.substring(digits.length - 4)}';
   }
 
   Future<void> _sendOtp() async {
     final rawNumber = _phoneController.text.trim();
-    if (rawNumber.isEmpty) {
-      setState(() => _errorMessage = 'Please enter your phone number.');
+    if (!RegExp(r'^\d{10}$').hasMatch(rawNumber)) {
+      setState(() => _errorMessage = 'Enter a valid 10-digit mobile number.');
       return;
     }
 
@@ -57,6 +64,7 @@ class _PhoneSignInPageState extends ConsumerState<PhoneSignInPage> {
           _isCodeSent = true;
           _isLoading = false;
           _verificationId = verificationId;
+          _otpSubmissionStarted = false;
         });
       },
       onVerificationFailed: (error) {
@@ -74,6 +82,7 @@ class _PhoneSignInPageState extends ConsumerState<PhoneSignInPage> {
   }
 
   Future<void> _verifyOtp() async {
+    if (_otpSubmissionStarted || _isLoading) return;
     final code = _otpController.text.trim();
     if (code.isEmpty || code.length < 6) {
       setState(() => _errorMessage = 'Please enter the 6-digit SMS code.');
@@ -88,6 +97,7 @@ class _PhoneSignInPageState extends ConsumerState<PhoneSignInPage> {
     }
 
     setState(() {
+      _otpSubmissionStarted = true;
       _isLoading = true;
       _errorMessage = null;
     });
@@ -102,12 +112,14 @@ class _PhoneSignInPageState extends ConsumerState<PhoneSignInPage> {
     } on AppException catch (e) {
       if (!mounted) return;
       setState(() {
+        _otpSubmissionStarted = false;
         _isLoading = false;
         _errorMessage = e.message;
       });
     } catch (e) {
       if (!mounted) return;
       setState(() {
+        _otpSubmissionStarted = false;
         _isLoading = false;
         _errorMessage = e.toString();
       });
@@ -117,148 +129,117 @@ class _PhoneSignInPageState extends ConsumerState<PhoneSignInPage> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-
-    return Scaffold(
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 420),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Icon(
-                    Icons.store_mall_directory_rounded,
-                    size: 64,
-                    color: theme.colorScheme.primary,
+    return OnboardingScaffold(
+      title: _isCodeSent
+          ? 'Enter the 6-digit code'
+          : 'Enter your mobile number',
+      body: _isCodeSent
+          ? 'We sent an SMS code to ${_maskedPhoneNumber()}.'
+          : "We'll send a verification code by SMS.",
+      content: AutofillGroup(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (_errorMessage != null) ...[
+              Semantics(
+                liveRegion: true,
+                child: Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: theme.colorScheme.errorContainer,
+                    borderRadius: BorderRadius.circular(14),
                   ),
-                  const SizedBox(height: 16),
-                  Text(
-                    'Retail Inventory & Billing',
-                    textAlign: TextAlign.center,
-                    style: theme.textTheme.headlineMedium?.copyWith(
-                      fontWeight: FontWeight.bold,
-                    ),
+                  child: Text(
+                    _errorMessage!,
+                    style: TextStyle(color: theme.colorScheme.onErrorContainer),
                   ),
-                  const SizedBox(height: 8),
-                  Text(
-                    _isCodeSent
-                        ? 'Enter the 6-digit verification code sent to ${_formatPhoneNumber(_phoneController.text)}'
-                        : 'Sign in with your mobile number to access your store inventory and billing.',
-                    textAlign: TextAlign.center,
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                  const SizedBox(height: 32),
-                  if (_errorMessage != null) ...[
-                    Container(
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: theme.colorScheme.errorContainer,
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: Row(
-                        children: [
-                          Icon(
-                            Icons.error_outline,
-                            color: theme.colorScheme.error,
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              _errorMessage!,
-                              style: TextStyle(
-                                color: theme.colorScheme.onErrorContainer,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                  ],
-                  if (!_isCodeSent) ...[
-                    TextField(
-                      controller: _phoneController,
-                      keyboardType: TextInputType.phone,
-                      autofocus: true,
-                      decoration: const InputDecoration(
-                        labelText: 'Mobile Number',
-                        prefixText: '+91 ',
-                        hintText: '9977636633',
-                        border: OutlineInputBorder(),
-                        prefixIcon: Icon(Icons.phone),
-                      ),
-                      onSubmitted: (_) => _sendOtp(),
-                    ),
-                    const SizedBox(height: 20),
-                    FilledButton(
-                      onPressed: _isLoading ? null : _sendOtp,
-                      style: FilledButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(vertical: 16),
-                      ),
-                      child: _isLoading
-                          ? const SizedBox(
-                              height: 20,
-                              width: 20,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : const Text(
-                              'Get OTP',
-                              style: TextStyle(fontSize: 16),
-                            ),
-                    ),
-                  ] else ...[
-                    _OtpCodeInput(
-                      controller: _otpController,
-                      focusNode: _otpFocusNode,
-                      autofocus: true,
-                      enabled: !_isLoading,
-                      onChanged: (_) {
-                        if (_errorMessage != null) {
-                          setState(() => _errorMessage = null);
-                        }
-                      },
-                      onSubmitted: (_) => _verifyOtp(),
-                    ),
-                    const SizedBox(height: 12),
-                    FilledButton(
-                      onPressed: _isLoading ? null : _verifyOtp,
-                      style: FilledButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(vertical: 16),
-                      ),
-                      child: _isLoading
-                          ? const SizedBox(
-                              height: 20,
-                              width: 20,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : const Text(
-                              'Verify & Continue',
-                              style: TextStyle(fontSize: 16),
-                            ),
-                    ),
-                    const SizedBox(height: 12),
-                    TextButton(
-                      onPressed: _isLoading
-                          ? null
-                          : () {
-                              setState(() {
-                                _isCodeSent = false;
-                                _otpController.clear();
-                                _errorMessage = null;
-                              });
-                            },
-                      child: const Text('Change Phone Number'),
-                    ),
-                  ],
-                ],
+                ),
               ),
-            ),
-          ),
+              const SizedBox(height: 16),
+            ],
+            if (!_isCodeSent) ...[
+              TextField(
+                key: const ValueKey('phone-number-field'),
+                controller: _phoneController,
+                keyboardType: TextInputType.phone,
+                textInputAction: TextInputAction.done,
+                autofocus: true,
+                autofillHints: const [AutofillHints.telephoneNumberNational],
+                inputFormatters: [
+                  FilteringTextInputFormatter.digitsOnly,
+                  LengthLimitingTextInputFormatter(10),
+                ],
+                decoration: const InputDecoration(
+                  labelText: 'Mobile number',
+                  prefixText: '+91  ',
+                  hintText: '9977636633',
+                ),
+                onChanged: (_) {
+                  if (_errorMessage != null) {
+                    setState(() => _errorMessage = null);
+                  }
+                },
+                onSubmitted: (_) => _sendOtp(),
+              ),
+              const SizedBox(height: 20),
+              FilledButton(
+                onPressed: _isLoading ? null : _sendOtp,
+                child: _isLoading
+                    ? const SizedBox.square(
+                        dimension: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Text('Send code'),
+              ),
+            ] else ...[
+              _OtpCodeInput(
+                controller: _otpController,
+                focusNode: _otpFocusNode,
+                autofocus: true,
+                enabled: !_isLoading,
+                onChanged: (code) {
+                  if (_errorMessage != null) {
+                    setState(() => _errorMessage = null);
+                  }
+                  if (code.length == 6 && !_otpSubmissionStarted) {
+                    _verifyOtp();
+                  }
+                },
+                onSubmitted: (_) => _verifyOtp(),
+              ),
+              const SizedBox(height: 18),
+              FilledButton(
+                onPressed: _isLoading ? null : _verifyOtp,
+                child: _isLoading
+                    ? const SizedBox.square(
+                        dimension: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Text('Verify and continue'),
+              ),
+              const SizedBox(height: 6),
+              TextButton(
+                onPressed: _isLoading
+                    ? null
+                    : () {
+                        setState(() {
+                          _isCodeSent = false;
+                          _otpSubmissionStarted = false;
+                          _otpController.clear();
+                          _errorMessage = null;
+                        });
+                      },
+                child: const Text('Change number'),
+              ),
+              Text(
+                'You can request another code after the current SMS attempt finishes.',
+                textAlign: TextAlign.center,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ],
+          ],
         ),
       ),
     );
@@ -329,7 +310,9 @@ class _OtpCodeInput extends StatelessWidget {
                       Expanded(
                         child: AnimatedContainer(
                           key: ValueKey('otp-digit-$index'),
-                          duration: const Duration(milliseconds: 140),
+                          duration: MediaQuery.disableAnimationsOf(context)
+                              ? Duration.zero
+                              : const Duration(milliseconds: 140),
                           height: 58,
                           alignment: Alignment.center,
                           decoration: BoxDecoration(

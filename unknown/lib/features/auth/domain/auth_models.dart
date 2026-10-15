@@ -1,7 +1,10 @@
+import 'package:unknown/features/auth/domain/store_type.dart';
+
 class StoreMembershipSummary {
   const StoreMembershipSummary({
     required this.storeId,
     required this.storeName,
+    this.storeType = StoreType.generalRetail,
     required this.isOwner,
     required this.roles,
     required this.permissions,
@@ -12,6 +15,7 @@ class StoreMembershipSummary {
 
   final String storeId;
   final String storeName;
+  final StoreType storeType;
   final bool isOwner;
   final Set<String> roles;
   final Set<String> permissions;
@@ -41,6 +45,9 @@ class StoreMembershipSummary {
     return StoreMembershipSummary(
       storeId: json['store_id'] as String,
       storeName: json['store_name'] as String,
+      storeType: StoreType.fromApi(
+        json['store_type'] as String? ?? StoreType.generalRetail.apiValue,
+      ),
       isOwner: json['is_owner'] as bool? ?? (json['role'] == 'owner'),
       roles: rawRoles.map((e) => e.toString()).toSet(),
       permissions: rawPerms.map((e) => e.toString()).toSet(),
@@ -53,6 +60,7 @@ class StoreMembershipSummary {
   Map<String, dynamic> toJson() => {
     'store_id': storeId,
     'store_name': storeName,
+    'store_type': storeType.apiValue,
     'is_owner': isOwner,
     'roles': roles.toList(),
     'permissions': permissions.toList(),

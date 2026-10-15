@@ -64,6 +64,7 @@ async def get_current_store(
         id=tenant.store.id,
         name=tenant.store.name,
         currency_code=tenant.store.currency_code,
+        store_type=tenant.store.store_type,
         created_at=tenant.store.created_at,
     )
 

@@ -145,7 +145,10 @@ class _CreditCheckoutViewState extends State<CreditCheckoutView> {
                       ),
                     )
                   : (matched != null
-                        ? const Icon(Icons.check_circle, color: Colors.green)
+                        ? Icon(
+                            Icons.check_circle,
+                            color: theme.colorScheme.tertiary,
+                          )
                         : null),
             ),
           ),
@@ -154,12 +157,12 @@ class _CreditCheckoutViewState extends State<CreditCheckoutView> {
             const SizedBox(height: 8),
             Row(
               children: [
-                const Icon(Icons.person, size: 16, color: Colors.green),
+                Icon(Icons.person, size: 16, color: theme.colorScheme.tertiary),
                 const SizedBox(width: 6),
                 Text(
                   'Existing Customer: ${matched.displayName}',
                   style: theme.textTheme.bodySmall?.copyWith(
-                    color: Colors.green.shade800,
+                    color: theme.colorScheme.tertiary,
                     fontWeight: FontWeight.bold,
                   ),
                 ),

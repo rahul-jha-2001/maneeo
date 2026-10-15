@@ -65,7 +65,10 @@ async def test_join_code_collision_retry() -> None:
                     "Authorization": f"Bearer {owner2_token}",
                     "Idempotency-Key": store_idem_key,
                 },
-                json={"name": "Second Store Retried"},
+                json={
+                    "name": "Second Store Retried",
+                    "store_type": "kirana_grocery",
+                },
             )
 
         assert res_store.status_code == 201
@@ -95,7 +98,10 @@ async def test_join_code_collision_retry() -> None:
         res_replay = await client.post(
             "/api/v1/stores",
             headers={"Authorization": f"Bearer {owner2_token}", "Idempotency-Key": store_idem_key},
-            json={"name": "Second Store Retried"},
+            json={
+                "name": "Second Store Retried",
+                "store_type": "kirana_grocery",
+            },
         )
         assert res_replay.status_code == 201
         assert res_replay.json()["id"] == second_store_id

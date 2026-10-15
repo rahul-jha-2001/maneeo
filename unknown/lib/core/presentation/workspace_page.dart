@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:unknown/core/theme/app_colors.dart';
 
 /// Shared route chrome for top-level workspaces opened from Home.
 ///
@@ -19,7 +20,7 @@ class WorkspacePage extends StatelessWidget {
   final bool immersive;
   final List<Widget> actions;
 
-  static const backgroundColor = Color(0xFFF7F6F1);
+  static const backgroundColor = AppColors.canvas;
 
   @override
   Widget build(BuildContext context) {

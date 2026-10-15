@@ -9,6 +9,8 @@ import 'package:unknown/features/auth/presentation/phone_sign_in_page.dart';
 class _OtpAuthGateway implements AuthGateway {
   String? submittedVerificationId;
   String? submittedCode;
+  String? requestedPhoneNumber;
+  var otpSubmissions = 0;
 
   @override
   Stream<String?> get authStateChanges => const Stream.empty();
@@ -27,6 +29,7 @@ class _OtpAuthGateway implements AuthGateway {
     required String verificationId,
     required String smsCode,
   }) async {
+    otpSubmissions += 1;
     submittedVerificationId = verificationId;
     submittedCode = smsCode;
   }
@@ -41,6 +44,7 @@ class _OtpAuthGateway implements AuthGateway {
     required void Function(AppException error) onVerificationFailed,
     required void Function(String verificationId) onCodeAutoRetrievalTimeout,
   }) async {
+    requestedPhoneNumber = phoneNumber;
     onCodeSent('verification-123', null);
   }
 }
@@ -57,8 +61,11 @@ void main() {
       ),
     );
 
-    await tester.enterText(find.byType(TextField), '9977636633');
-    await tester.tap(find.text('Get OTP'));
+    await tester.enterText(
+      find.byKey(const ValueKey('phone-number-field')),
+      '9977636633',
+    );
+    await tester.tap(find.text('Send code'));
     await tester.pump();
 
     for (var index = 0; index < 6; index++) {
@@ -69,8 +76,6 @@ void main() {
       find.byKey(const ValueKey('otp-code-field')),
       '123456',
     );
-    await tester.pump();
-    await tester.tap(find.text('Verify & Continue'));
     await tester.pump();
 
     expect(gateway.submittedVerificationId, 'verification-123');
@@ -88,17 +93,109 @@ void main() {
       ),
     );
 
-    await tester.enterText(find.byType(TextField), '9977636633');
-    await tester.tap(find.text('Get OTP'));
+    await tester.enterText(
+      find.byKey(const ValueKey('phone-number-field')),
+      '9977636633',
+    );
+    await tester.tap(find.text('Send code'));
     await tester.pump();
     await tester.enterText(
       find.byKey(const ValueKey('otp-code-field')),
       '12345',
     );
-    await tester.tap(find.text('Verify & Continue'));
+    await tester.tap(find.text('Verify and continue'));
     await tester.pump();
 
     expect(find.text('Please enter the 6-digit SMS code.'), findsOneWidget);
     expect(gateway.submittedCode, isNull);
+  });
+
+  testWidgets('phone input validates ten digits before calling Firebase', (
+    tester,
+  ) async {
+    final gateway = _OtpAuthGateway();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [authGatewayProvider.overrideWithValue(gateway)],
+        child: const MaterialApp(home: PhoneSignInPage()),
+      ),
+    );
+
+    await tester.enterText(
+      find.byKey(const ValueKey('phone-number-field')),
+      '12345',
+    );
+    await tester.tap(find.text('Send code'));
+    await tester.pump();
+
+    expect(find.text('Enter a valid 10-digit mobile number.'), findsOneWidget);
+    expect(gateway.requestedPhoneNumber, isNull);
+  });
+
+  testWidgets('valid phone is sent to Firebase in E.164 form', (tester) async {
+    final gateway = _OtpAuthGateway();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [authGatewayProvider.overrideWithValue(gateway)],
+        child: const MaterialApp(home: PhoneSignInPage()),
+      ),
+    );
+
+    await tester.enterText(
+      find.byKey(const ValueKey('phone-number-field')),
+      '9977636633',
+    );
+    await tester.tap(find.text('Send code'));
+    await tester.pump();
+
+    expect(gateway.requestedPhoneNumber, '+919977636633');
+    expect(find.text('Enter the 6-digit code'), findsOneWidget);
+  });
+
+  testWidgets('six OTP digits auto-submit exactly once', (tester) async {
+    final gateway = _OtpAuthGateway();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [authGatewayProvider.overrideWithValue(gateway)],
+        child: const MaterialApp(home: PhoneSignInPage()),
+      ),
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('phone-number-field')),
+      '9977636633',
+    );
+    await tester.tap(find.text('Send code'));
+    await tester.pump();
+    await tester.enterText(
+      find.byKey(const ValueKey('otp-code-field')),
+      '123456',
+    );
+    await tester.pump();
+
+    expect(gateway.submittedCode, '123456');
+    expect(gateway.otpSubmissions, 1);
+  });
+
+  testWidgets('phone state fits 360x640 at 200 percent text', (tester) async {
+    tester.view.physicalSize = const Size(360, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [authGatewayProvider.overrideWithValue(_OtpAuthGateway())],
+        child: MaterialApp(
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context)
+                .copyWith(textScaler: const TextScaler.linear(2)),
+            child: child!,
+          ),
+          home: const PhoneSignInPage(),
+        ),
+      ),
+    );
+
+    expect(tester.takeException(), isNull);
+    expect(find.text('Send code'), findsOneWidget);
   });
 }

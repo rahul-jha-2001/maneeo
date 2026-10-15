@@ -65,7 +65,7 @@ class CheckoutSuccessView extends StatelessWidget {
             decoration: BoxDecoration(
               color: isCredit
                   ? theme.colorScheme.tertiaryContainer
-                  : Colors.green.shade100,
+                  : theme.colorScheme.tertiaryContainer,
               shape: BoxShape.circle,
             ),
             child: Icon(
@@ -73,7 +73,7 @@ class CheckoutSuccessView extends StatelessWidget {
               size: 56,
               color: isCredit
                   ? theme.colorScheme.onTertiaryContainer
-                  : Colors.green.shade800,
+                  : theme.colorScheme.tertiary,
             ),
           ),
         ),

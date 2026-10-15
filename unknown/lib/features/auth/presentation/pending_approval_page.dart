@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:unknown/core/providers/repository_providers.dart';
 import 'package:unknown/features/auth/application/session_controller.dart';
 import 'package:unknown/features/auth/domain/auth_models.dart';
+import 'package:unknown/features/auth/domain/store_type.dart';
 
 const refreshPendingRequestsButtonKey = ValueKey('refresh-pending-requests');
 const createStoreFromPendingButtonKey = ValueKey('create-store-from-pending');
@@ -43,7 +44,9 @@ class PendingApprovalPage extends ConsumerWidget {
               final name = controller.text.trim();
               if (name.isNotEmpty) {
                 Navigator.of(ctx).pop();
-                ref.read(sessionControllerProvider.notifier).createStore(name);
+                ref
+                    .read(sessionControllerProvider.notifier)
+                    .createStore(name, StoreType.generalRetail);
               }
             },
             child: const Text('Create'),

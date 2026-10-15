@@ -2,13 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:unknown/core/presentation/workspace_page.dart';
 import 'package:unknown/core/providers/repository_providers.dart';
+import 'package:unknown/core/theme/app_theme.dart';
 import 'package:unknown/features/auth/application/session_controller.dart';
 import 'package:unknown/features/auth/presentation/pending_approval_page.dart';
-import 'package:unknown/features/auth/presentation/phone_sign_in_page.dart';
 import 'package:unknown/features/auth/presentation/profile_setup_page.dart';
 import 'package:unknown/features/auth/presentation/store_action_page.dart';
 import 'package:unknown/features/auth/presentation/store_selection_page.dart';
 import 'package:unknown/features/auth/presentation/users_page.dart';
+import 'package:unknown/features/auth/presentation/welcome_page.dart';
 import 'package:unknown/features/billing/presentation/billing_page.dart';
 import 'package:unknown/features/home/presentation/home_page.dart';
 import 'package:unknown/features/inventory/presentation/inventory_page.dart';
@@ -21,14 +22,7 @@ class UnknownApp extends ConsumerWidget {
     return MaterialApp(
       title: 'Retail Billing',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: const Color(0xFF1B6B52),
-          surface: const Color(0xFFF7F6F1),
-        ),
-        scaffoldBackgroundColor: const Color(0xFFF7F6F1),
-        useMaterial3: true,
-      ),
+      theme: AppTheme.light(),
       home: const _AppRoot(),
     );
   }
@@ -54,7 +48,7 @@ class _AppRoot extends ConsumerWidget {
           ),
         ),
       ),
-      SessionSignedOut() => const PhoneSignInPage(),
+      SessionSignedOut() => const SignedOutWelcomeGate(),
       SessionNeedsProfile() => const ProfileSetupPage(),
       SessionNeedsStoreAction() => const StoreActionPage(),
       SessionPendingApproval(:final user, :final pendingRequests) =>
@@ -69,7 +63,11 @@ class _AppRoot extends ConsumerWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(Icons.error_outline, size: 48, color: Colors.red),
+                Icon(
+                  Icons.error_outline,
+                  size: 48,
+                  color: Theme.of(context).colorScheme.error,
+                ),
                 const SizedBox(height: 16),
                 Text(
                   error.message,

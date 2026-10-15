@@ -7,6 +7,7 @@ import 'package:unknown/core/providers/repository_providers.dart';
 import 'package:unknown/features/auth/data/auth_gateway.dart';
 import 'package:unknown/features/auth/domain/auth_models.dart';
 import 'package:unknown/features/auth/domain/join_code.dart';
+import 'package:unknown/features/auth/domain/store_type.dart';
 import 'package:uuid/uuid.dart';
 
 sealed class SessionState {
@@ -121,6 +122,8 @@ class SessionController extends Notifier<SessionState> {
   String? _selectedStoreId;
   String? _lastBootstrappedUid;
   var _isBootstrapping = false;
+  String? _retainedCreateStoreIdentity;
+  String? _retainedCreateStoreKey;
 
   String? get currentStoreId => _selectedStoreId;
 
@@ -237,7 +240,7 @@ class SessionController extends Notifier<SessionState> {
     }
   }
 
-  Future<void> createStore(String storeName) async {
+  Future<void> createStore(String storeName, StoreType storeType) async {
     final current = state;
     final trimmed = storeName.trim();
     if (trimmed.isEmpty) {
@@ -253,17 +256,34 @@ class SessionController extends Notifier<SessionState> {
       state = current.copyWith(isSubmitting: true, error: null);
     }
 
+    final requestIdentity = '$trimmed\u0000${storeType.apiValue}';
+    if (_retainedCreateStoreIdentity != requestIdentity) {
+      _retainedCreateStoreIdentity = requestIdentity;
+      _retainedCreateStoreKey = _uuid.v4();
+    }
+    final key = _retainedCreateStoreKey!;
+
     try {
-      final key = _uuid.v4();
       await _apiClient.post(
         '/api/v1/stores',
-        body: {'name': trimmed},
+        body: {'name': trimmed, 'store_type': storeType.apiValue},
         idempotencyKey: key,
         includeStoreContext: false,
       );
 
+      _clearRetainedCreateStoreRequest();
       await bootstrap();
+    } on NetworkUnavailableException catch (e) {
+      if (state is SessionNeedsStoreAction) {
+        state = (state as SessionNeedsStoreAction).copyWith(
+          isSubmitting: false,
+          error: e,
+        );
+      } else {
+        state = SessionError(error: e);
+      }
     } on AppException catch (e) {
+      _clearRetainedCreateStoreRequest();
       if (state is SessionNeedsStoreAction) {
         state = (state as SessionNeedsStoreAction).copyWith(
           isSubmitting: false,
@@ -273,6 +293,7 @@ class SessionController extends Notifier<SessionState> {
         state = SessionError(error: e);
       }
     } catch (e) {
+      _clearRetainedCreateStoreRequest();
       final err = UnexpectedServerException(e.toString());
       if (state is SessionNeedsStoreAction) {
         state = (state as SessionNeedsStoreAction).copyWith(
@@ -283,6 +304,11 @@ class SessionController extends Notifier<SessionState> {
         state = SessionError(error: err);
       }
     }
+  }
+
+  void _clearRetainedCreateStoreRequest() {
+    _retainedCreateStoreIdentity = null;
+    _retainedCreateStoreKey = null;
   }
 
   Future<void> submitAccessRequest(String joinCode) async {

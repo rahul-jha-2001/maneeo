@@ -7,6 +7,7 @@ import 'package:unknown/core/network/api_client.dart';
 import 'package:unknown/core/providers/repository_providers.dart';
 import 'package:unknown/features/auth/application/session_controller.dart';
 import 'package:unknown/features/auth/data/auth_gateway.dart';
+import 'package:unknown/features/auth/domain/store_type.dart';
 
 class FakeAuthGateway implements AuthGateway {
   FakeAuthGateway({this.initialUid, this.initialPhone});
@@ -258,7 +259,7 @@ void main() {
 
       await container
           .read(sessionControllerProvider.notifier)
-          .createStore('Rahul Store');
+          .createStore('Rahul Store', StoreType.kiranaGrocery);
 
       final state = container.read(sessionControllerProvider);
       expect(state, isA<SessionReady>());
@@ -267,6 +268,65 @@ void main() {
       expect(ready.selectedStore.isOwner, isTrue);
       expect(ready.selectedStore.roleBadgeLabel, 'OWNER');
       expect(container.read(selectedStoreIdProvider), 'store-1');
+    });
+
+    test('createStore sends type and retains its key only for the same uncertain retry', () async {
+      final calls = <({Map<String, dynamic> body, String key})>[];
+      var attempts = 0;
+      final apiClient = FakeApiClient(
+        postHandler: (path, body, key) async {
+          if (path == '/api/v1/auth/bootstrap') {
+            return {
+              'user': {
+                'id': 'user-1',
+                'firebase_uid': 'uid-123',
+                'phone_number': '+919977636633',
+                'display_name': 'Rahul Kumar',
+                'is_active': true,
+                'created_at': DateTime.now().toIso8601String(),
+                'updated_at': DateTime.now().toIso8601String(),
+              },
+              'stores': [],
+              'pending_access_requests': [],
+              'is_new_user': false,
+            };
+          }
+          if (path == '/api/v1/stores') {
+            attempts += 1;
+            calls.add((
+              body: Map<String, dynamic>.from(body as Map),
+              key: key!,
+            ));
+            throw const NetworkUnavailableException();
+          }
+          throw UnimplementedError();
+        },
+      );
+      final container = ProviderContainer(
+        overrides: [
+          authGatewayProvider.overrideWithValue(
+            FakeAuthGateway(initialUid: 'uid-123'),
+          ),
+          apiClientProvider.overrideWithValue(apiClient),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      container.read(sessionControllerProvider);
+      await Future<void>.delayed(Duration.zero);
+      final controller = container.read(sessionControllerProvider.notifier);
+
+      await controller.createStore('  Rahul Store  ', StoreType.kiranaGrocery);
+      await controller.createStore('Rahul Store', StoreType.kiranaGrocery);
+      await controller.createStore('Rahul Store', StoreType.pharmacy);
+
+      expect(attempts, 3);
+      expect(calls.first.body, {
+        'name': 'Rahul Store',
+        'store_type': 'kirana_grocery',
+      });
+      expect(calls[1].key, calls.first.key);
+      expect(calls[2].key, isNot(calls.first.key));
     });
 
     test('submitAccessRequest transitions to SessionPendingApproval', () async {

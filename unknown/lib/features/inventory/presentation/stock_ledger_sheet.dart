@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:unknown/core/theme/app_colors.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:unknown/core/errors/app_exception.dart';
 import 'package:unknown/core/models/money.dart';
@@ -139,7 +140,7 @@ class StockLedgerSheet extends ConsumerWidget {
                           if (tx.type == StockTransactionType.addition &&
                               tx.receiptKind != null) {
                             isPositive = true;
-                            deltaColor = Colors.green.shade700;
+                            deltaColor = AppColors.success;
                             if (tx.receiptKind == StockReceiptKind.pack) {
                               deltaText =
                                   '${tx.receiptInputQuantity ?? ''} × ${tx.receiptUnitLabel ?? ''}'
@@ -165,7 +166,7 @@ class StockLedgerSheet extends ConsumerWidget {
                             final correctionDelta = tx.deltaBaseQuantity;
                             isPositive = correctionDelta > 0;
                             deltaColor = isPositive
-                                ? Colors.green.shade700
+                                ? AppColors.success
                                 : theme.colorScheme.error;
                             final formatted = formatBaseQuantity(
                               product.baseUnit,
@@ -185,7 +186,7 @@ class StockLedgerSheet extends ConsumerWidget {
                             ),
                             leading: CircleAvatar(
                               backgroundColor: isPositive
-                                  ? Colors.green.shade50
+                                  ? AppColors.successContainer
                                   : theme.colorScheme.errorContainer,
                               child: Icon(
                                 isPositive

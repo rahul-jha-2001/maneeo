@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:unknown/core/theme/app_colors.dart';
 import 'package:unknown/features/billing/application/billing_workspace_state.dart';
 import 'package:unknown/features/billing/domain/bill.dart';
 
@@ -218,7 +219,7 @@ class BillingScannerPanel extends StatelessWidget {
             ),
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
             decoration: BoxDecoration(
-              color: Colors.green.shade800.withValues(alpha: 0.9),
+              color: AppColors.success.withValues(alpha: 0.94),
               borderRadius: BorderRadius.circular(20),
             ),
             child: Column(
@@ -285,22 +286,22 @@ class BillingScannerPanel extends StatelessWidget {
         label = 'Adding to bill…';
         break;
       case ScannerStatus.added:
-        bg = Colors.green.shade800.withValues(alpha: 0.9);
+        bg = AppColors.success.withValues(alpha: 0.94);
         icon = const Icon(Icons.check_circle, color: Colors.white, size: 16);
         label = 'Item added';
         break;
       case ScannerStatus.rejected:
-        bg = Colors.red.shade800.withValues(alpha: 0.9);
+        bg = AppColors.error.withValues(alpha: 0.94);
         icon = const Icon(Icons.error_outline, color: Colors.white, size: 16);
         label = 'Could not add item';
         break;
       case ScannerStatus.needsQuantity:
-        bg = Colors.amber.shade900.withValues(alpha: 0.9);
+        bg = AppColors.warning.withValues(alpha: 0.94);
         icon = const Icon(Icons.scale, color: Colors.white, size: 16);
         label = 'Select quantity';
         break;
       case ScannerStatus.notFound:
-        bg = Colors.deepOrange.shade800.withValues(alpha: 0.9);
+        bg = AppColors.copper.withValues(alpha: 0.94);
         icon = const Icon(Icons.help_outline, color: Colors.white, size: 16);
         label = 'Barcode not found';
         break;

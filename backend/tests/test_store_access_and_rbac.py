@@ -16,6 +16,7 @@ async def test_rbac_and_store_access_full_lifecycle() -> None:
             uid="owner-uid",
             phone="+919800000001",
             store_name="Flagship Supermart",
+            store_type="pharmacy",
             display_name="Boss Owner",
         )
 
@@ -205,6 +206,7 @@ async def test_rbac_and_store_access_full_lifecycle() -> None:
         s1_stores = res_s1_me.json()["stores"]
         assert len(s1_stores) == 1
         assert s1_stores[0]["store_id"] == store_id
+        assert s1_stores[0]["store_type"] == "pharmacy"
         assert s1_stores[0]["is_owner"] is False
         assert s1_stores[0]["roles"] == ["inventory"]
         assert "inventory.read" in s1_stores[0]["permissions"]
@@ -216,6 +218,7 @@ async def test_rbac_and_store_access_full_lifecycle() -> None:
         # Staff 1 can read store details
         res_s1_store = await client.get("/api/v1/stores/current", headers=staff1_headers)
         assert res_s1_store.status_code == 200
+        assert res_s1_store.json()["store_type"] == "pharmacy"
 
         # Staff 1 cannot read join code -> 403 permission_denied
         res_s1_join = await client.get("/api/v1/stores/current/join-code", headers=staff1_headers)
