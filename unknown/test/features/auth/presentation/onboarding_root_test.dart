@@ -47,7 +47,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(preferences.seen, isTrue);
-    expect(find.text('Mobile Number'), findsOneWidget);
+    expect(find.text('Mobile number'), findsOneWidget);
   });
 
   testWidgets('preference write failure never blocks phone sign-in', (
@@ -68,6 +68,6 @@ void main() {
     await tester.tap(find.text('I already have an account'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Mobile Number'), findsOneWidget);
+    expect(find.text('Mobile number'), findsOneWidget);
   });
 }
