@@ -227,6 +227,16 @@ class _BillingPageState extends ConsumerState<BillingPage>
                   state.isScannerPaused,
               confirmation: state.scanConfirmation,
               scannerBuilder: ref.watch(billingScannerBuilderProvider),
+              showSuggest: suggestionsOn,
+              onSuggest:
+                  suggestionsOn &&
+                      canUpdate &&
+                      state.scannerStatus == ScannerStatus.ready &&
+                      !_searching &&
+                      !_promptingQuantity &&
+                      suggestionState.status != SuggestionStatus.working
+                  ? () => _suggest(active)
+                  : null,
               onScan: (barcode) =>
                   canUpdate ? _handleScan(active, barcode) : null,
               onToggleCollapse: () => ref
@@ -289,16 +299,6 @@ class _BillingPageState extends ConsumerState<BillingPage>
                 canCheckout: canComplete,
                 onSearchItem: canUpdate
                     ? () => _searchForProduct(active)
-                    : null,
-                showSuggest: suggestionsOn,
-                onSuggest:
-                    suggestionsOn &&
-                        canUpdate &&
-                        state.scannerStatus == ScannerStatus.ready &&
-                        !_searching &&
-                        !_promptingQuantity &&
-                        suggestionState.status != SuggestionStatus.working
-                    ? () => _suggest(active)
                     : null,
                 onPay: () => _handlePay(active),
               ),

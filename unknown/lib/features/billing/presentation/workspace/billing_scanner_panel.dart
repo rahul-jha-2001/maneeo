@@ -3,6 +3,7 @@ import 'package:unknown/features/billing/application/billing_workspace_state.dar
 import 'package:unknown/features/billing/domain/bill.dart';
 
 const reviewBillButtonKey = ValueKey('review-bill-button');
+const suggestBillingItemKey = ValueKey('suggest-billing-item');
 const resumeScanningButtonKey = ValueKey('resume-scanning-button');
 const scannerStatusBadgeKey = ValueKey('scanner-status-badge');
 const defaultScannerPanelHeight = 200.0;
@@ -18,6 +19,8 @@ class BillingScannerPanel extends StatelessWidget {
     required this.onScan,
     required this.onToggleCollapse,
     this.onRetryCamera,
+    this.onSuggest,
+    this.showSuggest = false,
     this.height = defaultScannerPanelHeight,
     super.key,
   });
@@ -31,6 +34,11 @@ class BillingScannerPanel extends StatelessWidget {
   final ValueChanged<String> onScan;
   final VoidCallback onToggleCollapse;
   final VoidCallback? onRetryCamera;
+
+  /// Photographs an item without a barcode and suggests products. Drawn only
+  /// when [showSuggest] is true; with it false the panel is exactly as before.
+  final VoidCallback? onSuggest;
+  final bool showSuggest;
 
   /// Height of the camera area. The page shrinks this on short screens so the
   /// cart and the pay actions keep room.
@@ -141,6 +149,20 @@ class BillingScannerPanel extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 8),
+                if (showSuggest) ...[
+                  IconButton.filledTonal(
+                    key: suggestBillingItemKey,
+                    tooltip: 'Suggest products',
+                    style: IconButton.styleFrom(
+                      backgroundColor: Colors.black.withValues(alpha: 0.6),
+                      foregroundColor: Colors.white,
+                      visualDensity: VisualDensity.compact,
+                    ),
+                    onPressed: onSuggest,
+                    icon: const Icon(Icons.auto_awesome, size: 18),
+                  ),
+                  const SizedBox(width: 8),
+                ],
                 FilledButton.tonalIcon(
                   key: reviewBillButtonKey,
                   style: FilledButton.styleFrom(

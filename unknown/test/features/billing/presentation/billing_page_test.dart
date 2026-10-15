@@ -26,7 +26,7 @@ import 'package:unknown/features/billing/presentation/checkout/checkout_success_
 import 'package:unknown/features/billing/presentation/checkout/payment_selection_view.dart';
 import 'package:unknown/features/billing/presentation/quantity_sheet.dart';
 import 'package:unknown/features/billing/presentation/workspace/bill_cart.dart';
-import 'package:unknown/features/billing/presentation/workspace/billing_action_bar.dart'
+import 'package:unknown/features/billing/presentation/workspace/billing_scanner_panel.dart'
     show suggestBillingItemKey;
 import 'package:unknown/features/billing/presentation/workspace/suggestion_chips.dart';
 import 'package:unknown/features/inventory/data/product_repository.dart';
@@ -1515,15 +1515,13 @@ void main() {
         extraOverrides: _suggestionOverrides(const []),
       );
 
-      var button = tester.widget<OutlinedButton>(
-        find.byKey(suggestBillingItemKey),
-      );
+      var button = tester.widget<IconButton>(find.byKey(suggestBillingItemKey));
       expect(button.onPressed, isNotNull);
 
       await tester.tap(find.byKey(searchBillingProductKey));
       await tester.pumpAndSettle();
 
-      button = tester.widget<OutlinedButton>(
+      button = tester.widget<IconButton>(
         find.byKey(suggestBillingItemKey, skipOffstage: false),
       );
       expect(button.onPressed, isNull);
