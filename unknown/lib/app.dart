@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:unknown/core/presentation/workspace_page.dart';
 import 'package:unknown/core/providers/repository_providers.dart';
+import 'package:unknown/core/theme/app_theme.dart';
 import 'package:unknown/features/auth/application/session_controller.dart';
 import 'package:unknown/features/auth/presentation/pending_approval_page.dart';
 import 'package:unknown/features/auth/presentation/phone_sign_in_page.dart';
@@ -21,14 +22,7 @@ class UnknownApp extends ConsumerWidget {
     return MaterialApp(
       title: 'Retail Billing',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: const Color(0xFF1B6B52),
-          surface: const Color(0xFFF7F6F1),
-        ),
-        scaffoldBackgroundColor: const Color(0xFFF7F6F1),
-        useMaterial3: true,
-      ),
+      theme: AppTheme.light(),
       home: const _AppRoot(),
     );
   }
