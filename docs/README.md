@@ -48,6 +48,10 @@ This directory is the single canonical location for project documentation. Do no
 - [Original backend foundation design](backend/specs/2026-10-07-backend-foundation-design.md) — superseded
 - [Original backend implementation plan](backend/plans/2026-10-07-backend-foundation-plan.md) — superseded
 
+## Compliance
+
+- [Google Play — India release compliance](compliance/2026-10-16-google-play-india-compliance.md) — Play account/store requirements for India, DPDP Act 2023 + Rules 2025 obligations, and a codebase audit of the Flutter app against them
+
 ## Audits
 
 - [Backend changes audit](audits/backend/2026-10-07-backend-changes-audit.md)

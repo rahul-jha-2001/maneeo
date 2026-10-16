@@ -1,0 +1,217 @@
+# Google Play — India Release Compliance
+
+> **Generated:** 2026-10-16
+> **Scope:** Publishing the Flutter Android app (`unknown/`) on Google Play for Indian users, plus the Indian-law obligations that apply to the product as built.
+> **Method:** Primary sources (Google Play Policy Centre / Play Console Help, Android Developers, MeitY, RBI, TRAI) cross-checked against the actual repository (`unknown/android/`, `unknown/lib/`, `unknown/pubspec.yaml`) and the product definition in `unknown/PRODUCT.md`.
+> **Status:** Research + codebase audit. Not legal advice; confirm financial, tax and data-protection positions with Indian counsel.
+
+---
+
+## 0. Executive summary
+
+The product is a **retail POS / inventory / barcode-billing app for small Indian shops**. It is **not** in any Google Play *regulated category* (no lending, gaming, trading, crypto), so the Play-specific India rules for PROG, SEBI and RBI do **not** apply. The real work is:
+
+1. **Generic Play release hygiene** — the app is currently a pre-release scaffold in several release-critical ways (debug signing, placeholder identity, no privacy policy, no account deletion).
+2. **India's DPDP Act 2023 + DPDP Rules 2025** — the app stores personal data of shop staff **and of the shops' customers** (names, phone numbers, credit/udhaar balances, UPI IDs). This is the largest legal exposure.
+3. **Google Play's own account/download gates** — identity verification, and (if a personal account) the closed-test gate of **12 testers × 14 continuous days**.
+
+### Audit verdict at a glance
+
+| Area | Status | Evidence |
+|---|---|---|
+| `targetSdk` meets the 31 Aug 2026 requirement (API 36) | ✅ Pass | `unknown/android/app/build.gradle.kts:31` via Flutter default `FlutterExtension.kt:34` |
+| HTTPS-only API in release builds | ✅ Pass | `unknown/lib/core/config/app_config.dart:13-24` |
+| No high-risk permissions (no SMS/call-log/location) | ✅ Pass | `unknown/android/app/src/main/AndroidManifest.xml:2-5` |
+| No third-party analytics/crash SDKs | ✅ Pass | `unknown/pubspec.yaml` (firebase_core, firebase_auth only) |
+| Release build signing | ❌ Fail | `build.gradle.kts:40-45` — signs with the **debug** keystore |
+| Privacy policy (URL + in-app) | ❌ Fail | zero `privacy` matches under `unknown/lib/` |
+| Account deletion flow | ❌ Fail | zero matches for account deletion under `unknown/lib/` |
+| Prominent disclosure before camera access | ❌ Fail | `barcode_scanner_view.dart` drives the scanner directly; only an `onPermissionDenied` callback exists |
+| Reviewer sign-in instructions | ❌ Fail | app is phone-OTP + membership-approval gated; no demo path defined |
+| App identity (`label`, `applicationId`) | ⚠️ Placeholder | `android:label="unknown"`, `com.rahul.unknown` |
+| DPDP consent notice / retention / grievance | ❌ Not implemented | no consent surface exists |
+| TRAI DLT registration for OTP SMS | ⚠️ Unknown | depends on Firebase/Auth SMS path in production |
+
+---
+
+## 1. Google Play account-level requirements (India)
+
+| Item | Requirement |
+|---|---|
+| Registration fee | One-time **US$25**, charged in INR + applicable GST |
+| Google account | **2-Step Verification required** before signup |
+| Payment method | Credit/debit card in the **legal name** used for the account (no prepaid, no PayPal) |
+| Identity verification | Government photo ID + **proof of address issued within 90 days**; the legal name and address must match **exactly** across ID, address proof, payments profile and the card. Mismatches are the most common rejection cause |
+| Account type | **Personal** is sufficient for this product. **Organization** (needs a **D-U-N-S number** from Dun & Bradstreet plus business registration documents) is only required for regulated categories — banking, lending, stock trading, crypto |
+| Device verification | New developer accounts must complete device verification (`support…/answer/14316361`) |
+| Closed-testing gate | **Personal accounts created after 13 Nov 2023 must run a closed test with 12 testers opted in continuously for 14 days** before production access can be requested. Dropping below 12 resets the window. Organization accounts are exempt (`support…/answer/14151465`) |
+
+**Separate from Play — Android Developer Verification (device-level).** Google is adding an on-device check that an app's developer identity is registered before a normal install, for **any** Android app on certified devices, sideloaded or not. Enforcement is reported to start **30 Sept 2026** in Brazil, Indonesia, Singapore and Thailand, with India expected in **2027**. Google states >99% of Play apps are already covered because it draws on the same identity data, so this mainly matters if APKs are ever distributed outside Play. Dates are subject to change.
+
+---
+
+## 2. Google Play's India-specific policy requirements
+
+The India section of Play's "Requirements for distributing apps in specific countries/regions" (`support…/answer/6223646`) covers **only gaming and finance**:
+
+- **Gaming apps** must comply with the **Promotion and Regulation of Online Gaming (PROG) Act, 2025** (Act No. 32 of 2025). Play prohibits distributing **"online money games"** in India — apps where users pay stakes in expectation of monetary winnings (rummy, poker, real-money fantasy). **Online social games and e-sports are allowed.** The **PROG Rules 2026** were notified (effective 1 May 2026) and the **Online Gaming Authority of India (OGAI)** was constituted 22 April 2026.
+- **Stock-trading / investment / securities apps** must comply with **SEBI** rules (SEBI Act 1992, SCRA 1956) and can earn a **"SEBI-verified" badge** by completing the financial-features declaration, holding an active SEBI registration, appearing in the BSE/NSE/MCX/NCDEX app registries, and keeping Play Console entity details consistent with regulatory filings.
+- **Lending apps** fall under the **RBI (Digital Lending) Directions, 2025** (8 May 2025). Lending may only be conducted by a **Regulated Entity** (bank, NBFC, HFC, AIFI) or its agent LSP. Since **15 June 2025** Play requires digital lending apps to be tied to an RE and listed in the **RBI Digital Lending App directory** (`support…/answer/16604194`). An app with no regulated entity behind it is illegal.
+- A **financial features declaration** in Play Console is mandatory for any app with financial features.
+
+**Relevance to this product: none of the above apply today.** They become relevant only if merchant credit/BNPL/advance features are added (→ RBI) or real-money gaming is introduced (→ PROG). The Customers/credit feature is **ledger bookkeeping** (recording that a shop sold on udhaar), not lending by the app operator.
+
+---
+
+## 3. Indian law that applies regardless of Play category
+
+### 3.1 DPDP Act 2023 + DPDP Rules 2025 — primary exposure
+
+The **Digital Personal Data Protection Rules, 2025** were notified **13 Nov 2025** and phase in over three dates:
+
+| Phase | Date | What activates |
+|---|---|---|
+| 1 | **13 Nov 2025** | Data Protection Board of India operational (complaints are being accepted now) |
+| 2 | **13 Nov 2026** | Consent Manager framework |
+| 3 | **13 May 2027** | Full substantive obligations — consent notices, rights fulfilment, breach notification, security safeguards, processor contracts |
+
+Departures from GDPR that matter for a mobile app:
+
+- **No "legitimate interests" basis.** Processing needs consent (or another narrow ground). This includes analytics.
+- Consent must be **free, specific, informed, unconditional and unambiguous**; bundling analytics consent into app use is risky.
+- **"Child" means under 18.** Verifiable parental consent is required, and **behavioural tracking/profiling/targeted advertising to children is banned**. Self-declared age is explicitly insufficient.
+- **Extraterritorial**: applies to any entity offering goods/services to individuals in India, with no revenue or user-count threshold.
+- Notice must be available in the **22 languages** of the 8th Schedule.
+- Data-principal rights: access, correction, erasure, grievance redressal, nomination — with short prescribed response timelines.
+- Penalties are **fixed maxima**, not turnover-based: up to **₹250 crore** (security safeguards), **₹200 crore** (consent / children's data), **₹50 crore** (rights), **₹20 crore** (non-compliance with Board orders). They apply equally to a one-person studio.
+
+**As applied to this product, the app operator is a Data Fiduciary for:**
+
+| Data principal | Personal data processed | Where |
+|---|---|---|
+| Shop owner / staff (app users) | Phone number, name, role/membership, store association | Firebase Auth (`unknown/lib/features/auth/data/auth_gateway.dart`), backend `users` |
+| The shop's **customers** | Name, phone number, credit/udhaar balances and due dates, purchase history | `unknown/lib/features/customers/domain/customer_summary.dart:42-60`, `lib/features/billing/presentation/checkout/credit_checkout_view.dart:6-10` |
+| Store business data | UPI VPA + payee name | `lib/features/billing/presentation/checkout/upi_setup_sheet.dart:8-9,82-83` |
+| Product data | Product photos, images sent to the visual matcher | `lib/features/inventory/data/image_picker_photo_capture.dart`, backend `visual/` |
+
+Consequences to design for: a plain-language consent notice surfaced at onboarding, purpose limitation (POS data must not be repurposed for marketing without separate consent), a retention and erasure path for customer records, a named grievance contact, a breach-notification runbook, and processor agreements covering Firebase/Google, hosting, and any image-processing pipeline. Note that **shop staff can be under 18** in family-run stores — if a user could be a minor, the child provisions apply.
+
+### 3.2 Other Indian regimes
+
+- **IT Act 2000 + IT (Intermediary Guidelines) Rules 2021** — applies to intermediaries/UGC hosts: grievance officer, ~36-hour action on complaints, monthly compliance reports above 5M users, DPO. A POS app is normally outside scope unless chat or user-generated content is added.
+- **CERT-In Directions (28 April 2022)** — report specified cyber incidents within **6 hours**; retain logs **180 days**; keep KYC/transaction records **5 years**; sync clocks via NTP.
+- **Consumer Protection (E-Commerce) Rules 2020** — relevant only if a marketplace/e-commerce surface is operated.
+- **TRAI / DLT** — A2P SMS to Indian numbers (including OTPs) requires **DLT registration**: Principal Entity, sender-ID (header) approval, and pre-approved content templates. This affects Firebase phone-auth OTP delivery in production.
+- **GST** — India-based developers self-determine and pay GST on Play sales to Indian users; Google charges and remits GST on behalf of non-India developers. Sales to foreign users are exports (file a LUT for zero-rating). Income tax/TDS applies to payouts.
+- **Advertising/content** — post-PROG, advertising of online money games is prohibited; Play ads policy and ASCI guidance apply.
+
+---
+
+## 4. Generic Play requirements that gate the release
+
+- **Target API level** — from **31 Aug 2026** new apps and updates must target **Android 16 / API 36**; existing apps need API 35+ to stay available to new users on newer devices. An extension to **1 Nov 2026** can be requested.
+- **Data safety form** — must accurately declare every SDK's collection and sharing.
+- **Privacy policy** — active HTTPS URL, linked on the store listing **and** inside the app, required when the app touches sensitive data or targets children.
+- **Account deletion** — in-app path plus a Console link, mandatory when the app lets users create accounts.
+- **Prominent disclosure + consent** before accessing sensitive data (camera, photos).
+- **App access instructions** for reviewers — mandatory when access is gated by login or approval.
+- **Content rating questionnaire**, target-audience and ads declarations, **Play App Signing**, Android App Bundle.
+- **Spam / minimum functionality** policy if the app is thin or a webview wrapper.
+
+---
+
+## 5. Codebase audit (evidence-backed)
+
+All paths are relative to the repository root.
+
+### 5.1 Passing
+
+- **Target API level.** `unknown/android/app/build.gradle.kts:31` sets `targetSdk = flutter.targetSdkVersion`; the vendored Flutter SDK resolves this to **36** (`.tooling/flutter/packages/flutter_tools/gradle/src/main/kotlin/FlutterExtension.kt:34`). `compileSdk` = 36, `minSdk` = 24. This already satisfies the 31 Aug 2026 requirement.
+- **Transport security.** `unknown/lib/core/config/app_config.dart:13-24` requires `API_BASE_URL` via `--dart-define` in release mode and **throws** unless it starts with `https://`. The cleartext default (`http://192.168.29.254:8000`) is debug/profile only.
+- **Permission surface.** `unknown/android/app/src/main/AndroidManifest.xml:2-5` declares only `INTERNET`, `CAMERA`, `VIBRATE`, plus `<uses-feature android:name="android.hardware.camera" android:required="false">`. No SMS, call-log, contacts, location or background-location permissions → **no Permissions Declaration Form** and no high-risk-permission review.
+- **Third-party SDK footprint.** `unknown/pubspec.yaml` adds only `firebase_core` and `firebase_auth` from Google. No Analytics, Crashlytics, Firestore, or ad SDKs → a smaller Data safety disclosure and fewer processor agreements.
+
+### 5.2 Failing / must fix before production
+
+1. **Release signing uses the debug keystore.**
+   `unknown/android/app/build.gradle.kts:40-45` — `signingConfig = signingConfigs.getByName("debug")` with the comment "Signing with the debug keys for now". A real upload key and **Play App Signing** enrolment are required.
+2. **No privacy policy anywhere in the app.**
+   A search for `privacy` under `unknown/lib/` returns nothing. Required (camera/photos, account creation, third-party personal data).
+3. **No account deletion flow.**
+   No account-deletion surface exists under `unknown/lib/`, yet the app creates Firebase Auth accounts → Play's account-deletion requirement is unmet.
+4. **No prominent disclosure before camera access.**
+   `unknown/lib/features/scanner/presentation/barcode_scanner_view.dart` starts `MobileScanner` and only exposes an `onPermissionDenied` callback. Play expects a disclosure screen that explains the camera use *before* the system permission prompt.
+5. **No reviewer sign-in path.**
+   The flow is phone OTP → store selection → membership approval (`lib/features/auth/presentation/`). Google's reviewers cannot get past this without instructions; Play requires sign-in details for gated apps.
+6. **Placeholder app identity.**
+   `android:label="unknown"` and `applicationId = "com.rahul.unknown"`. The store-facing name and package need a deliberate, brand-consistent decision before the first public listing.
+7. **No DPDP consent notice, retention policy, or grievance contact.**
+   No consent surface exists anywhere in the app.
+
+### 5.3 Data safety form inputs (draft)
+
+Based on the audit, the declaration must cover at least:
+
+| Data type | Collected | Shared | Purpose | Source in repo |
+|---|---|---|---|---|
+| Phone number | Yes | Firebase (auth) | Account management, authentication | `auth_gateway.dart:43,61` |
+| Name | Yes | Backend | Account / store membership | `features/auth/presentation/profile_setup_page.dart` |
+| Photos / camera (product images) | Yes | Backend / visual matcher | App functionality | `inventory/data/image_picker_photo_capture.dart` |
+| Camera (barcode frames) | On-device only | No | App functionality | `scanner/presentation/barcode_scanner_view.dart` |
+| Other personal info (customer names, phones) | Yes (third-party data principals) | Backend | App functionality (credit ledger) | `customers/domain/customer_summary.dart:42-60` |
+| Financial info (credit balances, dues, UPI VPA) | Yes | Backend | App functionality | `credit_checkout_view.dart`, `upi_setup_sheet.dart:82-83` |
+
+ML Kit object detection and barcode decoding run **on-device** (`google_mlkit_object_detection` in `pubspec.yaml`), so they should not be declared as off-device collection.
+
+---
+
+## 6. Release checklist
+
+### Account
+- [ ] Enable 2-Step Verification on the Google account
+- [ ] Prepare photo ID + proof of address issued within 90 days; make name/address match everywhere
+- [ ] Register, pay US$25, complete identity and device verification
+- [ ] Decide Personal vs Organization (Personal is sufficient for this product)
+
+### Technical
+- [ ] Replace the debug signing config with a real upload key; enrol in Play App Signing
+- [ ] Choose the store-facing app name and finalize `applicationId`
+- [ ] Confirm release builds are produced with `--dart-define=API_BASE_URL=https://…`
+- [ ] Build and upload an Android App Bundle
+
+### Store listing and declarations
+- [ ] Privacy policy live at an HTTPS URL, linked in Console **and** in-app
+- [ ] In-app account deletion path + Console deletion link
+- [ ] Data safety form matching §5.3
+- [ ] Prominent disclosure before the first camera/photo request
+- [ ] Content rating questionnaire, target audience, ads declaration
+- [ ] Reviewer sign-in instructions / demo store with a documented path through membership approval
+
+### India legal
+- [ ] DPDP consent notice at onboarding (plain language; plan for 22-language coverage)
+- [ ] Retention, erasure and grievance process for account and customer data
+- [ ] Processor agreements for Firebase/Google, hosting, and the image pipeline
+- [ ] CERT-In: 180-day log retention and a 6-hour incident-reporting path
+- [ ] DLT registration for OTP SMS if sending to Indian numbers in production
+- [ ] GST position confirmed before monetization
+
+### Process
+- [ ] If publishing from a personal account: recruit 12 testers, keep them opted in for 14 continuous days, then apply for production access
+- [ ] Re-check targets annually: the next API-level deadline is 31 Aug 2027
+
+---
+
+## 7. Sources
+
+- Play: [Requirements for distributing apps in specific countries/regions](https://support.google.com/googleplay/android-developer/answer/6223646?hl=en-IN) — India section (PROG Act, SEBI badge, RBI)
+- Play: [Prepare your app for review](https://support.google.com/googleplay/android-developer/answer/9859455?hl=en-IN)
+- Play: [App testing requirements for new personal developer accounts](https://support.google.com/googleplay/android-developer/answer/14151465)
+- Play: [Personal loans in India](https://support.google.com/googleplay/android-developer/answer/16604194?hl=en-IN)
+- Android: [Target API level requirement](https://developer.android.com/google/play/requirements/target-sdk)
+- Android: [Developer verification](https://developer.android.com/developer-verification)
+- MeitY: [PROG Act 2025 (PDF)](https://www.meity.gov.in/static/uploads/2025/10/8a7f103cefc68ed8aaa2ebc9a2ed7c13.pdf)
+- Digital India: [PROG Rules 2026](https://www.digitalindia.gov.in/press_release/promotion-and-regulation-of-online-gaming-rules-2026/)
+- RBI: [(Digital Lending) Directions, 2025](https://www.rbi.org.in/scripts/NotificationUser.aspx?Id=12848)
+- MeitY: DPDP Rules 2025 notified 13 Nov 2025 — [phased timeline](https://lawminded.in/article/dpdp-rules-2025-compliance-timeline)
+- Google: [India tax information](https://support.google.com/product-documentation/answer/15152449?hl=en-IN) · [GST and FIRC for India sales](https://support.google.com/paymentscenter/answer/7421525?hl=en-IN)
+- TRAI: [Advice to Senders / DLT](https://trai.gov.in/advice-to-senders)
