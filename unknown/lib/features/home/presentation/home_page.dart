@@ -4,6 +4,7 @@ import 'package:unknown/core/theme/app_colors.dart';
 import 'package:unknown/features/auth/domain/auth_models.dart';
 
 const homeBillingCardKey = ValueKey('home-billing-card');
+const homeBillsCardKey = ValueKey('home-bills-card');
 const homeInventoryCardKey = ValueKey('home-inventory-card');
 const homeStaffCardKey = ValueKey('home-staff-card');
 const homeProfileMenuKey = ValueKey('home-profile-menu');
@@ -15,6 +16,7 @@ class HomePage extends StatelessWidget {
     required this.selectedStore,
     required this.hasMultipleStores,
     required this.onOpenBilling,
+    required this.onOpenBills,
     required this.onOpenInventory,
     required this.onOpenStaff,
     required this.onSwitchStore,
@@ -25,6 +27,7 @@ class HomePage extends StatelessWidget {
   final StoreMembershipSummary selectedStore;
   final bool hasMultipleStores;
   final VoidCallback onOpenBilling;
+  final VoidCallback onOpenBills;
   final VoidCallback onOpenInventory;
   final VoidCallback onOpenStaff;
   final VoidCallback onSwitchStore;
@@ -42,6 +45,15 @@ class HomePage extends StatelessWidget {
           color: AppColors.actionContainer,
           onTap: onOpenBilling,
           isHero: true,
+        ),
+      if (selectedStore.can('billing.read'))
+        _WorkspaceDefinition(
+          key: homeBillsCardKey,
+          title: 'Bills',
+          description: 'Past bills and payments',
+          asset: 'assets/illustrations/home/home_billing.png',
+          color: AppColors.successContainer,
+          onTap: onOpenBills,
         ),
       if (selectedStore.can('inventory.read'))
         _WorkspaceDefinition(
@@ -320,37 +332,47 @@ class _WorkspaceLayout extends StatelessWidget {
         final useColumns = constraints.maxWidth >= 330 && textScale <= 1.4;
         final children = <Widget>[
           if (hero != null) _HomeWorkspaceCard(definition: hero, height: 224),
-          if (hero != null && secondary.isNotEmpty) const SizedBox(height: 16),
-          if (hero != null && secondary.isNotEmpty)
-            if (useColumns && secondary.length > 1)
+        ];
+
+        // Secondary cards pair up two per row on wide, single-scale screens;
+        // otherwise they stack. Rows of at most two keep three or more cards
+        // readable instead of squeezing them into one cramped line.
+        for (var start = 0; start < secondary.length; start += 2) {
+          final end = (start + 2 <= secondary.length)
+              ? start + 2
+              : secondary.length;
+          final row = secondary.sublist(start, end);
+          if (children.isNotEmpty) children.add(const SizedBox(height: 16));
+          if (useColumns && row.length == 2) {
+            children.add(
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  for (var index = 0; index < secondary.length; index++) ...[
+                  for (var index = 0; index < row.length; index++) ...[
                     if (index > 0) const SizedBox(width: 16),
                     Expanded(
                       child: _HomeWorkspaceCard(
-                        definition: secondary[index],
+                        definition: row[index],
                         height: 252,
                       ),
                     ),
                   ],
                 ],
-              )
-            else
-              for (var index = 0; index < secondary.length; index++) ...[
-                if (index > 0) const SizedBox(height: 16),
-                _HomeWorkspaceCard(definition: secondary[index], height: 220),
-              ],
-          if (hero == null)
-            for (var index = 0; index < secondary.length; index++) ...[
-              if (index > 0) const SizedBox(height: 16),
-              _HomeWorkspaceCard(
-                definition: secondary[index],
-                height: secondary.length == 1 ? 260 : 220,
               ),
-            ],
-        ];
+            );
+          } else {
+            final stackHeight = hero == null && secondary.length == 1
+                ? 260.0
+                : 220.0;
+            for (var index = 0; index < row.length; index++) {
+              if (index > 0) children.add(const SizedBox(height: 16));
+              children.add(
+                _HomeWorkspaceCard(definition: row[index], height: stackHeight),
+              );
+            }
+          }
+        }
+
         return Column(children: children);
       },
     );
@@ -404,6 +426,8 @@ class _HomeWorkspaceCard extends StatelessWidget {
                       children: [
                         Text(
                           definition.title,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
                           style: theme.textTheme.headlineSmall?.copyWith(
                             color: AppColors.ink,
                             fontWeight: FontWeight.w800,
@@ -411,12 +435,16 @@ class _HomeWorkspaceCard extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(height: 6),
-                        Text(
-                          definition.description,
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            color: AppColors.mutedInk,
-                            fontWeight: FontWeight.w600,
-                            height: 1.25,
+                        Flexible(
+                          child: Text(
+                            definition.description,
+                            maxLines: 3,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              color: AppColors.mutedInk,
+                              fontWeight: FontWeight.w600,
+                              height: 1.25,
+                            ),
                           ),
                         ),
                         const Spacer(),

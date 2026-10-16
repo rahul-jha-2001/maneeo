@@ -11,6 +11,7 @@ import 'package:unknown/features/auth/presentation/store_selection_page.dart';
 import 'package:unknown/features/auth/presentation/users_page.dart';
 import 'package:unknown/features/auth/presentation/welcome_page.dart';
 import 'package:unknown/features/billing/presentation/billing_page.dart';
+import 'package:unknown/features/billing/presentation/history/bills_page.dart';
 import 'package:unknown/features/home/presentation/home_page.dart';
 import 'package:unknown/features/inventory/presentation/inventory_page.dart';
 
@@ -103,6 +104,13 @@ class _AppRoot extends ConsumerWidget {
             permission: 'billing.read',
             storeId: selectedStore.storeId,
             immersive: true,
+          ),
+          onOpenBills: () => _openWorkspace(
+            context,
+            title: 'Bills',
+            workspace: const BillsPage(),
+            permission: 'billing.read',
+            storeId: selectedStore.storeId,
           ),
           onOpenInventory: () => _openWorkspace(
             context,
