@@ -1032,6 +1032,11 @@ class _FakeBillingRepository implements BillingRepository {
   }
 
   @override
+  Future<BillPage> listBills({
+    BillHistoryQuery query = const BillHistoryQuery(),
+  }) => throw UnimplementedError('Bill history is not used by this test');
+
+  @override
   Future<Bill> createDraft({required String idempotencyKey}) async {
     createCalls++;
     if (customCreate != null) return customCreate!(idempotencyKey);

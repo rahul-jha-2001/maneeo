@@ -1583,6 +1583,11 @@ final class _TrackingBillingRepository implements BillingRepository {
       _inner.listDrafts(limit: limit, cursor: cursor);
 
   @override
+  Future<BillPage> listBills({
+    BillHistoryQuery query = const BillHistoryQuery(),
+  }) => _inner.listBills(query: query);
+
+  @override
   Future<Bill?> getById(String billId) => _inner.getById(billId);
 
   @override

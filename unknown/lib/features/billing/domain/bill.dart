@@ -183,6 +183,78 @@ final class BillPage {
   final String? nextCursor;
 }
 
+/// Typed read filters for the newest-first Bills workspace and a customer's
+/// bill history. Only non-null values are serialized, so an unset filter never
+/// becomes an empty query parameter.
+final class BillHistoryQuery {
+  const BillHistoryQuery({
+    this.status,
+    this.method,
+    this.settlementStatus,
+    this.customerId,
+    this.search,
+    this.dateFrom,
+    this.dateTo,
+    this.limit = 50,
+    this.cursor,
+  });
+
+  /// Bill status (`draft`, `completed`, `cancelled`); omitted when null.
+  final String? status;
+  final SettlementMethod? method;
+  final SettlementStatus? settlementStatus;
+  final String? customerId;
+
+  /// Exact bill number, customer name or phone digits.
+  final String? search;
+
+  /// Inclusive Asia/Kolkata calendar dates.
+  final DateTime? dateFrom;
+  final DateTime? dateTo;
+  final int limit;
+  final String? cursor;
+
+  Map<String, String> toQueryParameters() {
+    final params = <String, String>{'limit': limit.toString()};
+    final statusValue = status?.trim();
+    if (statusValue != null && statusValue.isNotEmpty) {
+      params['status'] = statusValue;
+    }
+    if (method != null) {
+      params['method'] = method!.value;
+    }
+    if (settlementStatus != null) {
+      params['settlement_status'] = settlementStatus!.value;
+    }
+    final customer = customerId?.trim();
+    if (customer != null && customer.isNotEmpty) {
+      params['customer_id'] = customer;
+    }
+    final searchValue = search?.trim();
+    if (searchValue != null && searchValue.isNotEmpty) {
+      params['q'] = searchValue;
+    }
+    if (dateFrom != null) {
+      params['date_from'] = _formatIsoDate(dateFrom!);
+    }
+    if (dateTo != null) {
+      params['date_to'] = _formatIsoDate(dateTo!);
+    }
+    final cursorValue = cursor;
+    if (cursorValue != null && cursorValue.isNotEmpty) {
+      params['cursor'] = cursorValue;
+    }
+    return params;
+  }
+}
+
+String _formatIsoDate(DateTime date) {
+  final year = date.year.toString().padLeft(4, '0');
+  final month = date.month.toString().padLeft(2, '0');
+  final day = date.day.toString().padLeft(2, '0');
+  return '$year-$month-$day';
+}
+
 final class Bill {
   const Bill({
     required this.id,

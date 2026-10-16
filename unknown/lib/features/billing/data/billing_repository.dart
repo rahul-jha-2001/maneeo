@@ -11,6 +11,12 @@ import 'package:uuid/uuid.dart';
 abstract interface class BillingRepository {
   Future<BillPage> listDrafts({int limit = 50, String? cursor});
 
+  /// Newest-first bill history, optionally narrowed by [query]. Drafts, completed
+  /// and cancelled bills all appear unless [BillHistoryQuery.status] narrows them.
+  Future<BillPage> listBills({
+    BillHistoryQuery query = const BillHistoryQuery(),
+  });
+
   Future<Bill?> getById(String billId);
 
   Future<Bill> createDraft({required String idempotencyKey});
@@ -87,6 +93,111 @@ final class DriftBillingRepository implements BillingRepository {
 
     return BillPage(items: bills, nextCursor: nextCursor);
   }
+
+  @override
+  Future<BillPage> listBills({
+    BillHistoryQuery query = const BillHistoryQuery(),
+  }) async {
+    final statement = _database.select(_database.bills)
+      ..orderBy([(table) => OrderingTerm.desc(table.number)]);
+
+    final status = query.status?.trim();
+    if (status != null && status.isNotEmpty) {
+      statement.where((table) => table.status.equals(status));
+    }
+
+    final rows = await statement.get();
+    final limit = query.limit;
+    final cursorNumber = query.cursor != null
+        ? int.tryParse(query.cursor!)
+        : null;
+    final search = query.search?.trim();
+
+    final matches = <Bill>[];
+    for (final row in rows) {
+      if (cursorNumber != null && row.number >= cursorNumber) {
+        continue;
+      }
+      final bill = await _loadBill(row);
+      if (!_matchesHistoryQuery(bill, query, search)) {
+        continue;
+      }
+      matches.add(bill);
+      if (matches.length > limit) {
+        break;
+      }
+    }
+
+    final hasNext = matches.length > limit;
+    final pageItems = hasNext ? matches.sublist(0, limit) : matches;
+    final nextCursor = hasNext ? '${pageItems.last.number}' : null;
+    return BillPage(items: pageItems, nextCursor: nextCursor);
+  }
+
+  bool _matchesHistoryQuery(Bill bill, BillHistoryQuery query, String? search) {
+    final settlement = bill.settlement;
+    if (query.method != null && settlement?.method != query.method) {
+      return false;
+    }
+    if (query.settlementStatus != null &&
+        settlement?.status != query.settlementStatus) {
+      return false;
+    }
+
+    final customerId = query.customerId?.trim();
+    if (customerId != null &&
+        customerId.isNotEmpty &&
+        settlement?.customerId != customerId) {
+      return false;
+    }
+
+    if (query.dateFrom != null || query.dateTo != null) {
+      final created = bill.createdAt.toUtc();
+      if (query.dateFrom != null &&
+          created.isBefore(_startOfLocalDay(query.dateFrom!))) {
+        return false;
+      }
+      if (query.dateTo != null &&
+          !created.isBefore(
+            _startOfLocalDay(query.dateTo!).add(const Duration(days: 1)),
+          )) {
+        return false;
+      }
+    }
+
+    if (search != null && search.isNotEmpty) {
+      return _matchesSearch(bill, search);
+    }
+    return true;
+  }
+
+  /// Mirrors the backend: a digits-only term matches an exact bill number and/or
+  /// a customer phone; any other text matches the customer display name (and a
+  /// phone when it also contains digits).
+  bool _matchesSearch(Bill bill, String search) {
+    final digitsOnly = RegExp(r'^\d+$').hasMatch(search);
+    if (digitsOnly) {
+      final number = int.tryParse(search);
+      if (number != null && bill.number == number) {
+        return true;
+      }
+    }
+    final digits = search.replaceAll(RegExp(r'\D'), '');
+    final phone = bill.customer?.phoneNumber;
+    if (phone != null && digits.isNotEmpty && phone.contains(digits)) {
+      return true;
+    }
+    if (!digitsOnly) {
+      final name = bill.customer?.displayName.toLowerCase();
+      if (name != null && name.contains(search.toLowerCase())) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  DateTime _startOfLocalDay(DateTime date) =>
+      DateTime(date.year, date.month, date.day).toUtc();
 
   Stream<List<Bill>> watchDrafts() {
     final statement = _database.select(_database.bills)

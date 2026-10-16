@@ -42,6 +42,32 @@ class RemoteBillingRepository implements BillingRepository {
   }
 
   @override
+  Future<BillPage> listBills({
+    BillHistoryQuery query = const BillHistoryQuery(),
+  }) async {
+    final queryParams = <String, String>{
+      ...query.toQueryParameters(),
+      'sort': 'number_desc',
+    };
+
+    final response = await apiClient.get(
+      '/api/v1/bills',
+      queryParams: queryParams,
+    );
+
+    if (response is Map<String, dynamic>) {
+      final itemsRaw = response['items'] as List<dynamic>? ?? const [];
+      final items = itemsRaw
+          .map((json) => _mapBillFromJson(json as Map<String, dynamic>))
+          .toList(growable: false);
+      final nextCursor = response['next_cursor'] as String?;
+      return BillPage(items: items, nextCursor: nextCursor);
+    }
+
+    return const BillPage(items: []);
+  }
+
+  @override
   Future<Bill?> getById(String billId) async {
     try {
       final response = await apiClient.get('/api/v1/bills/$billId');

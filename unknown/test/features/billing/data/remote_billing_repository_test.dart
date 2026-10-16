@@ -139,6 +139,87 @@ void main() {
     },
   );
 
+  group('listBills', () {
+    test('sends typed filters with newest-first sort', () async {
+      await repository.listBills(
+        query: BillHistoryQuery(
+          status: 'completed',
+          method: SettlementMethod.credit,
+          settlementStatus: SettlementStatus.outstanding,
+          customerId: 'c-9',
+          search: 'Anita',
+          dateFrom: DateTime(2026, 10, 1),
+          dateTo: DateTime(2026, 10, 15),
+          limit: 20,
+          cursor: '150',
+        ),
+      );
+
+      final req = recordedRequests.single;
+      expect(req.method, 'GET');
+      expect(req.url.path, '/api/v1/bills');
+      final params = req.url.queryParameters;
+      expect(params['sort'], 'number_desc');
+      expect(params['status'], 'completed');
+      expect(params['method'], 'credit');
+      expect(params['settlement_status'], 'outstanding');
+      expect(params['customer_id'], 'c-9');
+      expect(params['q'], 'Anita');
+      expect(params['limit'], '20');
+      expect(params['cursor'], '150');
+      expect(params['date_from'], '2026-10-01');
+      expect(params['date_to'], '2026-10-15');
+    });
+
+    test('omits unset filters and defaults limit to 50', () async {
+      await repository.listBills();
+
+      final params = recordedRequests.single.url.queryParameters;
+      expect(params['limit'], '50');
+      expect(params['sort'], 'number_desc');
+      for (final key in [
+        'status',
+        'method',
+        'settlement_status',
+        'customer_id',
+        'q',
+        'cursor',
+        'date_from',
+        'date_to',
+      ]) {
+        expect(
+          params.containsKey(key),
+          isFalse,
+          reason: '$key must be omitted',
+        );
+      }
+    });
+
+    test('drops blank text filters', () async {
+      await repository.listBills(
+        query: const BillHistoryQuery(
+          status: '   ',
+          customerId: '',
+          search: '  ',
+        ),
+      );
+
+      final params = recordedRequests.single.url.queryParameters;
+      expect(params.containsKey('status'), isFalse);
+      expect(params.containsKey('customer_id'), isFalse);
+      expect(params.containsKey('q'), isFalse);
+    });
+
+    test('maps items and next_cursor into a BillPage', () async {
+      final page = await repository.listBills();
+
+      expect(page.items, hasLength(1));
+      expect(page.items.single.id, 'bill-1');
+      expect(page.items.single.number, 101);
+      expect(page.nextCursor, 'cursor-xyz-123');
+    });
+  });
+
   test('renameDraft sends PATCH with If-Match and Idempotency-Key', () async {
     final updated = await repository.renameDraft(
       billId: 'bill-1',

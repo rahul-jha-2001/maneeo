@@ -181,6 +181,11 @@ final class _EmptyBillingRepository implements BillingRepository {
       const BillPage(items: []);
 
   @override
+  Future<BillPage> listBills({
+    BillHistoryQuery query = const BillHistoryQuery(),
+  }) => throw UnimplementedError('Bill history is not used by this test');
+
+  @override
   Future<Bill?> getById(String billId) async => null;
 
   @override
