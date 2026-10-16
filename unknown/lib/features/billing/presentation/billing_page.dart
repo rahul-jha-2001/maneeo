@@ -69,6 +69,11 @@ final billingScannerBuilderProvider = Provider<BillingScannerBuilder>((ref) {
     onDetected: onDetected,
     compact: true,
     enableFeedback: true,
+    onPermissionDenied: () {
+      ref
+          .read(billingWorkspaceControllerProvider.notifier)
+          .setCameraAvailable(false);
+    },
   );
 });
 
@@ -143,6 +148,23 @@ class _BillingPageState extends ConsumerState<BillingPage>
     }
   }
 
+  void _handleBackNavigation() {
+    final state = ref.read(billingWorkspaceControllerProvider);
+    if (state.drawerState == BillingDrawerState.expanded) {
+      ref
+          .read(billingWorkspaceControllerProvider.notifier)
+          .finishBillReviewCollapse();
+      return;
+    }
+    if (widget.onNavigateWorkspace != null) {
+      widget.onNavigateWorkspace!('Home');
+      return;
+    }
+    if (Navigator.of(context).canPop()) {
+      Navigator.of(context).pop();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     ref.listen(selectedStoreIdProvider, (prev, next) {
@@ -181,28 +203,35 @@ class _BillingPageState extends ConsumerState<BillingPage>
     final canComplete = currentStore?.can('billing.complete') ?? false;
     final active = state.activeBill ?? state.drafts.firstOrNull;
 
-    return Material(
-      color: Theme.of(context).colorScheme.surface,
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          // The camera area yields to the cart and pay actions on short
-          // screens: a quarter of the height, never above its normal size.
-          final scannerHeight = (constraints.maxHeight * 0.25).clamp(
-            120.0,
-            defaultScannerPanelHeight,
-          );
-          return _buildWorkspace(
-            context,
-            state: state,
-            sessionState: sessionState,
-            currentStore: currentStore,
-            active: active,
-            canCreate: canCreate,
-            canUpdate: canUpdate,
-            canComplete: canComplete,
-            scannerHeight: scannerHeight,
-          );
-        },
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, result) {
+        if (didPop) return;
+        _handleBackNavigation();
+      },
+      child: Material(
+        color: Theme.of(context).colorScheme.surface,
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            // The camera area yields to the cart and pay actions on short
+            // screens: a quarter of the height, never above its normal size.
+            final scannerHeight = (constraints.maxHeight * 0.25).clamp(
+              120.0,
+              defaultScannerPanelHeight,
+            );
+            return _buildWorkspace(
+              context,
+              state: state,
+              sessionState: sessionState,
+              currentStore: currentStore,
+              active: active,
+              canCreate: canCreate,
+              canUpdate: canUpdate,
+              canComplete: canComplete,
+              scannerHeight: scannerHeight,
+            );
+          },
+        ),
       ),
     );
   }
@@ -238,6 +267,7 @@ class _BillingPageState extends ConsumerState<BillingPage>
 
     final scannerWidget = state.scannerStatus == ScannerStatus.cameraUnavailable
         ? ColoredBox(
+            key: const ValueKey('billing-camera-unavailable'),
             color: Colors.black,
             child: Center(
               child: Column(
@@ -265,10 +295,13 @@ class _BillingPageState extends ConsumerState<BillingPage>
               ),
             ),
           )
-        : builder(
-            _scannerController,
-            analysisEnabled,
-            (barcode) => canUpdate ? _handleScan(active, barcode) : null,
+        : KeyedSubtree(
+            key: const ValueKey('billing-scanner-active'),
+            child: builder(
+              _scannerController,
+              analysisEnabled,
+              (barcode) => canUpdate ? _handleScan(active, barcode) : null,
+            ),
           );
 
     return CameraFirstBillingWorkspace(
@@ -279,7 +312,7 @@ class _BillingPageState extends ConsumerState<BillingPage>
       drawerState: state.drawerState,
       confirmation: state.scanConfirmation,
       isTorchOn: _scannerController.value.torchState == TorchState.on,
-      onBack: () => Navigator.of(context).maybePop(),
+      onBack: _handleBackNavigation,
       onToggleTorch: () => unawaited(_scannerController.toggleTorch()),
       onOpenMenu: () {},
       overflowMenu: currentStore == null

@@ -164,7 +164,7 @@ Expected: all selected tests pass.
 - Consumes: integrated workspace and page-owned controller.
 - Produces: safe unavailable state, ordered Back behavior, torch cleanup, and stable camera subtree.
 
-- [ ] **Step 1: Add failing hardening tests**
+- [x] **Step 1: Add failing hardening tests**
 
 Test:
 
@@ -175,7 +175,7 @@ Test:
 - cart quantity and total updates do not replace the keyed scanner widget/controller;
 - leaving Billing turns off torch and disposes once.
 
-- [ ] **Step 2: Run focused hardening tests**
+- [x] **Step 2: Run focused hardening tests**
 
 ```bash
 ../.tooling/flutter/bin/flutter test test/features/billing/presentation/camera_first_billing_workspace_test.dart test/features/billing/presentation/billing_lifecycle_test.dart test/features/billing/presentation/scanning_workspace_test.dart
@@ -183,15 +183,15 @@ Test:
 
 Expected: new Back/fallback/isolation assertions fail before hardening.
 
-- [ ] **Step 3: Implement ordered Back behavior**
+- [x] **Step 3: Implement ordered Back behavior**
 
 Use `PopScope` at the Billing route boundary. Child routes remain Navigator-owned. When the route receives Back with no child route, collapse expanded review first; only invoke workspace exit while collapsed.
 
-- [ ] **Step 4: Isolate camera rendering and finish fallback behavior**
+- [x] **Step 4: Isolate camera rendering and finish fallback behavior**
 
 Keep the scanner child keyed and wrap repaint-heavy independent layers appropriately. Do not introduce `GlobalKey` reparenting or cache camera frames. Render camera-unavailable content beneath the same header/drawer stack and preserve manual actions.
 
-- [ ] **Step 5: Run tests and commit hardening**
+- [x] **Step 5: Run tests and commit hardening**
 
 ```bash
 ../.tooling/flutter/bin/dart format lib/features/billing/presentation lib/features/scanner/presentation test/features/billing/presentation

@@ -43,6 +43,8 @@ void main() {
       'billing.complete',
       'catalog.write',
     ],
+    ValueChanged<String>? onNavigateWorkspace,
+    BillingScannerBuilder? scannerBuilder,
   }) {
     billingRepo.drafts = List.of(drafts);
     return ProviderScope(
@@ -62,14 +64,19 @@ void main() {
           () => _MockSessionController(permissions: permissions),
         ),
         billingScannerBuilderProvider.overrideWithValue(
-          (controller, analysisEnabled, onDetected) => ElevatedButton(
-            key: const ValueKey('emit-scan'),
-            onPressed: () => onDetected(currentScanCode),
-            child: const Text('Scan'),
-          ),
+          scannerBuilder ??
+              (controller, analysisEnabled, onDetected) => ElevatedButton(
+                key: const ValueKey('emit-scan'),
+                onPressed: () => onDetected(currentScanCode),
+                child: const Text('Scan'),
+              ),
         ),
       ],
-      child: const MaterialApp(home: Scaffold(body: BillingPage())),
+      child: MaterialApp(
+        home: Scaffold(
+          body: BillingPage(onNavigateWorkspace: onNavigateWorkspace),
+        ),
+      ),
     );
   }
 
@@ -697,6 +704,192 @@ void main() {
       expect(find.text('500g pouch added · ₹45'), findsOneWidget);
       expect(find.text('Uses 500 g from stock'), findsOneWidget);
       expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'camera permission denial leaves Search, drawer header, and Review & Pay reachable',
+    (tester) async {
+      final bill = _makeBill(
+        id: 'b-1',
+        number: 1,
+        lines: [
+          BillLine(
+            id: 'l-1',
+            billId: 'b-1',
+            productId: 'p-soap',
+            productName: 'Soap',
+            sellingOptionId: 'opt-1',
+            sellingOptionLabel: 'piece',
+            baseUnitsPerInputUnit: 1,
+            baseQuantity: 1,
+            unitPricePaise: 1000,
+            pricedBaseQuantity: 1,
+            lineTotalPaise: 1000,
+            createdAt: DateTime.utc(2026, 10, 1),
+            sellingOptionKind: SellingOptionKind.fixed,
+            productBaseUnit: BaseUnit.piece,
+          ),
+        ],
+      );
+
+      await tester.pumpWidget(buildTestApp(drafts: [bill]));
+      await tester.pumpAndSettle();
+
+      // Trigger permission denial on the controller
+      final element = tester.element(find.byType(BillingPage));
+      final container = ProviderScope.containerOf(element);
+      container
+          .read(billingWorkspaceControllerProvider.notifier)
+          .setCameraAvailable(false);
+      await tester.pumpAndSettle();
+
+      // Search item is reachable
+      expect(find.byKey(searchBillingProductKey), findsOneWidget);
+      await tester.tap(find.byKey(searchBillingProductKey));
+      await tester.pumpAndSettle();
+      expect(find.byType(ProductSearchSheet), findsOneWidget);
+
+      // Close search sheet: returns to expanded review drawer
+      await tester.tap(find.byIcon(Icons.close));
+      await tester.pumpAndSettle();
+      expect(find.text('Back to scanning'), findsOneWidget);
+
+      // Drawer header is reachable and collapses to collapsed state
+      expect(find.byKey(billingDrawerHeaderKey), findsOneWidget);
+      await tester.tap(find.byKey(billingDrawerHeaderKey));
+      await tester.pumpAndSettle();
+      expect(find.text('Review bill'), findsOneWidget);
+
+      // Pay button is reachable and enabled
+      expect(find.byKey(completeBillButtonKey), findsOneWidget);
+      final payButton = tester.widget<FilledButton>(
+        find.byKey(completeBillButtonKey),
+      );
+      expect(payButton.onPressed, isNotNull);
+    },
+  );
+
+  testWidgets('Back closes child search sheet before collapsing the drawer', (
+    tester,
+  ) async {
+    final bill = _makeBill(id: 'b-1', number: 1);
+    await tester.pumpWidget(buildTestApp(drafts: [bill]));
+    await tester.pumpAndSettle();
+
+    // Expand drawer
+    await tester.tap(find.byKey(billingDrawerHeaderKey));
+    await tester.pumpAndSettle();
+    expect(find.text('Back to scanning'), findsOneWidget);
+
+    // Open search sheet
+    await tester.tap(find.byKey(searchBillingProductKey));
+    await tester.pumpAndSettle();
+    expect(find.byType(ProductSearchSheet), findsOneWidget);
+
+    // System Back closes search sheet first, leaving drawer expanded
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byType(ProductSearchSheet), findsNothing);
+    expect(find.text('Back to scanning'), findsOneWidget);
+
+    // Next system Back collapses the drawer
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('Review bill'), findsOneWidget);
+    expect(find.text('Back to scanning'), findsNothing);
+  });
+
+  testWidgets('Back on expanded drawer collapses without leaving Billing', (
+    tester,
+  ) async {
+    final bill = _makeBill(id: 'b-1', number: 1);
+    var navigatedTo = '';
+    await tester.pumpWidget(
+      buildTestApp(drafts: [bill], onNavigateWorkspace: (w) => navigatedTo = w),
+    );
+    await tester.pumpAndSettle();
+
+    // Expand drawer
+    await tester.tap(find.byKey(billingDrawerHeaderKey));
+    await tester.pumpAndSettle();
+    expect(find.text('Back to scanning'), findsOneWidget);
+
+    // System Back collapses drawer and does not exit Billing
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('Review bill'), findsOneWidget);
+    expect(find.text('Back to scanning'), findsNothing);
+    expect(navigatedTo, isEmpty);
+    expect(find.byType(BillingPage), findsOneWidget);
+  });
+
+  testWidgets(
+    'Back on collapsed drawer invokes the existing workspace navigation callback',
+    (tester) async {
+      final bill = _makeBill(id: 'b-1', number: 1);
+      var navigatedTo = '';
+      await tester.pumpWidget(
+        buildTestApp(
+          drafts: [bill],
+          onNavigateWorkspace: (w) => navigatedTo = w,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Drawer is collapsed. Trigger Back.
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+
+      expect(navigatedTo, 'Home');
+    },
+  );
+
+  testWidgets(
+    'cart quantity and total updates do not replace the keyed scanner widget',
+    (tester) async {
+      final soapProduct = Product(
+        id: 'p-soap',
+        name: 'Lifebuoy Soap',
+        barcode: '890123',
+        costPricePaise: 800,
+        defaultSellingPricePaise: 1000,
+        stockBaseQuantity: 50,
+        baseUnit: BaseUnit.piece,
+        sellingOptions: const [
+          SellingOption(
+            id: 'opt-soap',
+            productId: 'p-soap',
+            label: 'piece',
+            baseUnitsPerInputUnit: 1,
+            pricePaise: 1000,
+            pricedBaseQuantity: 1,
+            sortOrder: 0,
+            kind: SellingOptionKind.fixed,
+            isActive: true,
+          ),
+        ],
+        createdAt: DateTime.utc(2026, 10, 1),
+        updatedAt: DateTime.utc(2026, 10, 1),
+      );
+      productRepo.products = [soapProduct];
+      final bill = _makeBill(id: 'b-1', number: 1);
+
+      await tester.pumpWidget(buildTestApp(drafts: [bill]));
+      await tester.pumpAndSettle();
+
+      final cameraElementBefore = tester.element(
+        find.byKey(billingCameraLayerKey),
+      );
+
+      // Scan barcode
+      await tester.tap(find.byKey(const ValueKey('emit-scan')));
+      await tester.pumpAndSettle();
+
+      final cameraElementAfter = tester.element(
+        find.byKey(billingCameraLayerKey),
+      );
+      expect(identical(cameraElementBefore, cameraElementAfter), isTrue);
     },
   );
 }

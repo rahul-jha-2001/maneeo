@@ -63,7 +63,10 @@ class CameraFirstBillingWorkspace extends StatelessWidget {
           fit: StackFit.expand,
           children: [
             // 1. Edge-to-edge camera background layer
-            KeyedSubtree(key: billingCameraLayerKey, child: scanner),
+            KeyedSubtree(
+              key: billingCameraLayerKey,
+              child: RepaintBoundary(child: scanner),
+            ),
 
             // 2. Scan guide reticle & status overlay
             Positioned.fill(
