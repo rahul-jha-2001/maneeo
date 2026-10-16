@@ -139,6 +139,10 @@ void main() {
 
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
+      // The Billing/Bills/Customers cards push Inventory below the 600px
+      // test viewport, so scroll it into view before tapping.
+      await tester.ensureVisible(find.text('Inventory'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Inventory'));
       await tester.pumpAndSettle();
 
