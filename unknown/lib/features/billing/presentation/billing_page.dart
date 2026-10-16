@@ -18,9 +18,11 @@ import 'package:unknown/features/billing/presentation/quantity_sheet.dart';
 import 'package:unknown/features/billing/presentation/workspace/all_bills_sheet.dart';
 import 'package:unknown/features/billing/presentation/workspace/bill_cart.dart';
 import 'package:unknown/features/billing/presentation/workspace/billing_action_bar.dart';
+import 'package:unknown/features/billing/presentation/workspace/billing_bill_drawer.dart';
 import 'package:unknown/features/billing/presentation/workspace/billing_header.dart';
 import 'package:unknown/features/billing/presentation/workspace/billing_scanner_configuration.dart';
 import 'package:unknown/features/billing/presentation/workspace/billing_scanner_panel.dart';
+import 'package:unknown/features/billing/presentation/workspace/camera_first_billing_workspace.dart';
 import 'package:unknown/features/billing/presentation/workspace/product_search_sheet.dart';
 import 'package:unknown/features/billing/presentation/workspace/suggestion_chips.dart';
 import 'package:unknown/features/suggestions/application/suggestion_controller.dart';
@@ -220,98 +222,234 @@ class _BillingPageState extends ConsumerState<BillingPage>
     final suggestionState = suggestionsOn
         ? ref.watch(suggestionControllerProvider)
         : const SuggestionState();
-    return Column(
-      children: [
-        if (currentStore != null)
-          BillingHeader(
-            selectedStore: currentStore,
-            activeBill: active,
-            hasMultipleStores:
-                sessionState is SessionReady &&
-                sessionState.allStores.length > 1,
-            onRenameBill: (name) => active != null && canUpdate
-                ? ref
-                      .read(billingWorkspaceControllerProvider.notifier)
-                      .renameActiveBill(name)
-                : null,
-            onCancelBill: () =>
-                active != null ? _showCancelDialog(active) : null,
-            onNavigateWorkspace: widget.onNavigateWorkspace,
-            onSwitchStore: () => _showSwitchStoreDialog(sessionState),
-            onSignOut: () =>
-                ref.read(sessionControllerProvider.notifier).signOut(),
-          ),
-        if (state.isLoading && state.drafts.isEmpty)
-          const Expanded(child: Center(child: CircularProgressIndicator()))
-        else if (state.drafts.isEmpty)
-          Expanded(child: _buildEmptyState(canCreate: canCreate))
-        else ...[
-          if (active != null)
-            BillingScannerPanel(
-              activeBill: active,
-              status: state.scannerStatus,
-              drawerState: state.drawerState,
-              isCollapsed: state.drawerState == BillingDrawerState.expanded,
-              height: scannerHeight,
-              isPaused:
-                  !canUpdate ||
-                  _searching ||
-                  _promptingQuantity ||
-                  state.isScannerPaused,
-              confirmation: state.scanConfirmation,
-              scannerBuilder: (onScan) {
-                final builder = ref.watch(billingScannerBuilderProvider);
-                final analysisEnabled =
-                    canUpdate &&
-                    !_searching &&
-                    !_promptingQuantity &&
-                    !state.isScannerPaused &&
-                    state.scannerStatus == ScannerStatus.ready;
-                return builder(_scannerController, analysisEnabled, onScan);
-              },
-              showSuggest: suggestionsOn,
-              onSuggest:
-                  suggestionsOn &&
-                      canUpdate &&
-                      state.scannerStatus == ScannerStatus.ready &&
-                      !_searching &&
-                      !_promptingQuantity &&
-                      suggestionState.status != SuggestionStatus.working
-                  ? () => _suggest(active)
-                  : null,
-              onScan: (barcode) =>
-                  canUpdate ? _handleScan(active, barcode) : null,
-              onToggleCollapse: () {
-                final notifier = ref.read(
-                  billingWorkspaceControllerProvider.notifier,
-                );
-                if (state.drawerState == BillingDrawerState.expanded) {
-                  notifier.finishBillReviewCollapse();
-                } else {
-                  notifier.beginBillReview();
+    if (state.isLoading && state.drafts.isEmpty) {
+      return const Center(child: CircularProgressIndicator());
+    } else if (state.drafts.isEmpty || active == null) {
+      return _buildEmptyState(canCreate: canCreate);
+    }
+
+    final builder = ref.watch(billingScannerBuilderProvider);
+    final analysisEnabled =
+        canUpdate &&
+        !_searching &&
+        !_promptingQuantity &&
+        !state.isScannerPaused &&
+        state.scannerStatus == ScannerStatus.ready;
+
+    final scannerWidget = state.scannerStatus == ScannerStatus.cameraUnavailable
+        ? ColoredBox(
+            color: Colors.black,
+            child: Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(
+                    Icons.no_photography_outlined,
+                    color: Colors.white70,
+                    size: 48,
+                  ),
+                  const SizedBox(height: 12),
+                  const Text(
+                    'Camera unavailable',
+                    style: TextStyle(color: Colors.white, fontSize: 16),
+                  ),
+                  const SizedBox(height: 12),
+                  OutlinedButton.icon(
+                    onPressed: () => ref
+                        .read(billingWorkspaceControllerProvider.notifier)
+                        .resetScanner(),
+                    icon: const Icon(Icons.refresh, size: 16),
+                    label: const Text('Retry'),
+                  ),
+                ],
+              ),
+            ),
+          )
+        : builder(
+            _scannerController,
+            analysisEnabled,
+            (barcode) => canUpdate ? _handleScan(active, barcode) : null,
+          );
+
+    return CameraFirstBillingWorkspace(
+      key: cameraFirstWorkspaceKey,
+      scanner: scannerWidget,
+      activeBill: active,
+      scannerStatus: state.scannerStatus,
+      drawerState: state.drawerState,
+      confirmation: state.scanConfirmation,
+      isTorchOn: _scannerController.value.torchState == TorchState.on,
+      onBack: () => Navigator.of(context).maybePop(),
+      onToggleTorch: () => unawaited(_scannerController.toggleTorch()),
+      onOpenMenu: () {},
+      overflowMenu: currentStore == null
+          ? null
+          : PopupMenuButton<String>(
+              key: billingOverflowMenuKey,
+              icon: const Icon(Icons.more_vert, color: Colors.white),
+              tooltip: 'More options',
+              onSelected: (value) {
+                switch (value) {
+                  case 'rename':
+                    _showRenameDialog(active);
+                  case 'cancel':
+                    _showCancelDialog(active);
+                  case 'inventory':
+                    widget.onNavigateWorkspace?.call('Inventory');
+                  case 'users':
+                    widget.onNavigateWorkspace?.call('Users');
+                  case 'switch_store':
+                    _showSwitchStoreDialog(sessionState);
+                  case 'sign_out':
+                    ref.read(sessionControllerProvider.notifier).signOut();
                 }
               },
-              onRetryCamera: () => ref
-                  .read(billingWorkspaceControllerProvider.notifier)
-                  .resetScanner(),
+              itemBuilder: (context) => [
+                if (canUpdate)
+                  const PopupMenuItem(
+                    value: 'rename',
+                    child: Row(
+                      children: [
+                        Icon(Icons.edit_outlined, size: 20),
+                        SizedBox(width: 12),
+                        Text('Rename Bill'),
+                      ],
+                    ),
+                  ),
+                if (currentStore.can('billing.cancel'))
+                  const PopupMenuItem(
+                    key: cancelBillButtonKey,
+                    value: 'cancel',
+                    child: Row(
+                      children: [
+                        Icon(Icons.cancel_outlined, size: 20),
+                        SizedBox(width: 12),
+                        Text('Cancel Bill'),
+                      ],
+                    ),
+                  ),
+                if (widget.onNavigateWorkspace != null) ...[
+                  const PopupMenuDivider(),
+                  const PopupMenuItem(
+                    value: 'inventory',
+                    child: Row(
+                      children: [
+                        Icon(Icons.inventory_2_outlined, size: 20),
+                        SizedBox(width: 12),
+                        Text('Inventory'),
+                      ],
+                    ),
+                  ),
+                  const PopupMenuItem(
+                    value: 'users',
+                    child: Row(
+                      children: [
+                        Icon(Icons.people_outline, size: 20),
+                        SizedBox(width: 12),
+                        Text('Users'),
+                      ],
+                    ),
+                  ),
+                ],
+                if (sessionState is SessionReady &&
+                    sessionState.allStores.length > 1) ...[
+                  const PopupMenuDivider(),
+                  const PopupMenuItem(
+                    value: 'switch_store',
+                    child: Row(
+                      children: [
+                        Icon(Icons.store_outlined, size: 20),
+                        SizedBox(width: 12),
+                        Text('Switch Store'),
+                      ],
+                    ),
+                  ),
+                ],
+                const PopupMenuDivider(),
+                const PopupMenuItem(
+                  value: 'sign_out',
+                  child: Row(
+                    children: [
+                      Icon(Icons.logout, size: 20),
+                      SizedBox(width: 12),
+                      Text('Sign Out'),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+      onSuggest:
+          suggestionsOn &&
+              canUpdate &&
+              state.scannerStatus == ScannerStatus.ready &&
+              !_searching &&
+              !_promptingQuantity &&
+              suggestionState.status != SuggestionStatus.working
+          ? () => _suggest(active)
+          : null,
+      showSuggest: suggestionsOn,
+      recentBills: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (suggestionsOn &&
+              suggestionState.status == SuggestionStatus.ready &&
+              _suggestionBillId == active.id)
+            SuggestionChips(
+              suggestions: suggestionState.suggestions,
+              onPick: (s) => _addSuggested(active, s),
+              onDismiss: _clearSuggestions,
             ),
           RecentBillBar(
             drafts: state.drafts,
-            activeBillId: active?.id,
+            activeBillId: active.id,
             onSelectBill: (id) => ref
                 .read(billingWorkspaceControllerProvider.notifier)
                 .activateBill(id),
             onOpenAllBills: () => _showAllBillsSheet(
               context,
               state,
-              active!,
+              active,
               canCreate: canCreate,
             ),
             onNewBill: canCreate ? _startBill : null,
           ),
-          if (state.mutationInFlight)
-            const LinearProgressIndicator(minHeight: 2),
-          if (active != null) ...[
+        ],
+      ),
+      drawer: BillingBillDrawer(
+        state: state.drawerState,
+        bill: active,
+        collapsedConfirmation: state.lastAddedProductName != null
+            ? Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.check_circle_outline,
+                      color: Colors.green,
+                      size: 16,
+                    ),
+                    const SizedBox(width: 8),
+                    Text(
+                      'Last added: ',
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                    Expanded(
+                      child: Text(
+                        state.lastAddedProductName!,
+                        style: Theme.of(context).textTheme.bodySmall
+                            ?.copyWith(fontWeight: FontWeight.w600),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
+                ),
+              )
+            : const SizedBox.shrink(),
+        expandedCart: Column(
+          children: [
+            if (state.mutationInFlight)
+              const LinearProgressIndicator(minHeight: 2),
             if (suggestionsOn &&
                 suggestionState.status == SuggestionStatus.ready &&
                 _suggestionBillId == active.id)
@@ -342,18 +480,29 @@ class _BillingPageState extends ConsumerState<BillingPage>
                 onEditQuantity: (line) => _editLine(line),
               ),
             ),
-            if (currentStore != null)
-              BillingActionBar(
+          ],
+        ),
+        actions: currentStore == null
+            ? const SizedBox.shrink()
+            : BillingActionBar(
                 bill: active,
                 canCheckout: canComplete,
+                showSummary: false,
                 onSearchItem: canUpdate
                     ? () => _searchForProduct(active)
                     : null,
                 onPay: () => _handlePay(active),
               ),
-          ],
-        ],
-      ],
+        onExpandRequested: () => ref
+            .read(billingWorkspaceControllerProvider.notifier)
+            .beginBillReview(),
+        onCollapseRequested: () => ref
+            .read(billingWorkspaceControllerProvider.notifier)
+            .finishBillReviewCollapse(),
+        onCollapseAnimationCompleted: () => ref
+            .read(billingWorkspaceControllerProvider.notifier)
+            .finishBillReviewCollapse(),
+      ),
     );
   }
 
@@ -763,6 +912,40 @@ class _BillingPageState extends ConsumerState<BillingPage>
       controller.resumeScanner(ScannerPauseReason.sheetOpen);
       if (mounted) setState(() => _promptingQuantity = false);
     }
+  }
+
+  void _showRenameDialog(Bill bill) {
+    final textController = TextEditingController(text: bill.displayName ?? '');
+    showDialog<void>(
+      context: context,
+      builder: (dialogCtx) => AlertDialog(
+        title: const Text('Rename Bill'),
+        content: TextField(
+          controller: textController,
+          autofocus: true,
+          decoration: const InputDecoration(
+            labelText: 'Bill display name',
+            hintText: 'e.g. Counter 2, Table 5',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogCtx).pop(),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () {
+              Navigator.of(dialogCtx).pop();
+              final text = textController.text.trim();
+              ref
+                  .read(billingWorkspaceControllerProvider.notifier)
+                  .renameActiveBill(text.isEmpty ? null : text);
+            },
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
   }
 
   Future<void> _showCancelDialog(Bill bill) async {

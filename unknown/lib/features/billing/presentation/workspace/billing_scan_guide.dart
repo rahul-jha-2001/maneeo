@@ -41,24 +41,26 @@ class BillingScanGuide extends StatelessWidget {
             Positioned(
               top: constraints.maxHeight * 0.22,
               left: (constraints.maxWidth - guideWidth) / 2,
-              child: SizedBox(
-                width: guideWidth,
-                height: guideHeight,
-                child: Stack(
-                  children: [
-                    // Reticle frame border with rounded corners
-                    Container(
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(
-                          color: Colors.white.withValues(alpha: 0.6),
-                          width: 2,
+              child: IgnorePointer(
+                child: SizedBox(
+                  width: guideWidth,
+                  height: guideHeight,
+                  child: Stack(
+                    children: [
+                      // Reticle frame border with rounded corners
+                      Container(
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(
+                            color: Colors.white.withValues(alpha: 0.6),
+                            width: 2,
+                          ),
                         ),
                       ),
-                    ),
-                    // Corner accents
-                    _buildCornerAccents(guideWidth, guideHeight),
-                  ],
+                      // Corner accents
+                      _buildCornerAccents(guideWidth, guideHeight),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -68,11 +70,11 @@ class BillingScanGuide extends StatelessWidget {
               top: constraints.maxHeight * 0.22 + guideHeight + 16,
               left: 16,
               right: 16,
-              child: _buildStatusBanner(context),
+              child: IgnorePointer(child: _buildStatusBanner(context)),
             ),
 
             // Optional suggestion button
-            if (showSuggest && onSuggest != null)
+            if (showSuggest)
               Positioned(
                 top: constraints.maxHeight * 0.22 + guideHeight + 12,
                 right: 16,

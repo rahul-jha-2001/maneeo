@@ -17,8 +17,11 @@ import 'package:unknown/features/billing/data/customer_repository.dart';
 import 'package:unknown/features/billing/data/payment_profile_repository.dart';
 import 'package:unknown/features/billing/domain/bill.dart';
 import 'package:unknown/features/billing/domain/checkout.dart';
+import 'package:unknown/features/billing/application/billing_workspace_state.dart';
 import 'package:unknown/features/billing/domain/payment_profile.dart';
 import 'package:unknown/features/billing/presentation/billing_page.dart';
+import 'package:unknown/features/billing/presentation/workspace/billing_bill_drawer.dart';
+import 'package:unknown/features/billing/presentation/workspace/camera_first_billing_workspace.dart';
 import 'package:unknown/features/billing/presentation/checkout/cash_checkout_view.dart';
 import 'package:unknown/features/billing/presentation/checkout/checkout_sheet.dart'
     show checkoutSheetKey;
@@ -1558,6 +1561,91 @@ void main() {
       );
       expect(button.onPressed, isNull);
     });
+
+    group('Camera-First Billing Surface', () {
+      billingTestWidgets(
+        'collapsed state renders camera, active bill, recent bills, Search, and Review & Pay',
+        (tester) async {
+          final p = await products.createProduct(pieceDraft(stock: 10));
+          final b = await bills.createDraftAuto();
+          await bills.addLineAuto(
+            AddBillLine(
+              billId: b.id,
+              product: p,
+              sellingOption: p.sellingOptions.first,
+              baseQuantity: 1,
+            ),
+          );
+
+          await tester.pumpBilling(products, bills);
+          await tester.pumpAndSettle();
+
+          expect(find.byKey(billingCameraLayerKey), findsOneWidget);
+          expect(find.byKey(billingOverlayHeaderKey), findsOneWidget);
+          expect(find.byKey(billingRecentBillsRailKey), findsOneWidget);
+          expect(find.byKey(billingDrawerKey), findsOneWidget);
+          expect(find.byKey(searchBillingProductKey), findsOneWidget);
+          expect(find.byKey(completeBillButtonKey), findsOneWidget);
+          expect(find.text('Review bill'), findsOneWidget);
+        },
+      );
+
+      billingTestWidgets(
+        'tapping Review bill expands drawer, pauses scanner, and exposes cart lines',
+        (tester) async {
+          final p = await products.createProduct(
+            pieceDraft(name: 'Parle-G', stock: 10),
+          );
+          final b = await bills.createDraftAuto();
+          await bills.addLineAuto(
+            AddBillLine(
+              billId: b.id,
+              product: p,
+              sellingOption: p.sellingOptions.first,
+              baseQuantity: 1,
+            ),
+          );
+
+          await tester.pumpBilling(products, bills);
+          await tester.pumpAndSettle();
+
+          // Tap Review bill header
+          await tester.tap(find.byKey(billingDrawerHeaderKey));
+          await tester.pumpAndSettle();
+
+          // Drawer is expanded
+          expect(find.text('Back to scanning'), findsOneWidget);
+          expect(find.text('Parle-G'), findsOneWidget);
+          expect(find.text('Scanner paused while reviewing'), findsOneWidget);
+
+          // Tapping Back to scanning collapses and resumes scanner
+          await tester.tap(find.byKey(billingDrawerHeaderKey));
+          await tester.pumpAndSettle();
+
+          expect(find.text('Review bill'), findsOneWidget);
+          expect(find.text('Ready to scan'), findsOneWidget);
+        },
+      );
+
+      billingTestWidgets(
+        'selecting another draft while collapsed preserves the correct active target',
+        (tester) async {
+          await bills.createDraftAuto();
+          await bills.createDraftAuto();
+
+          await tester.pumpBilling(products, bills);
+          await tester.pumpAndSettle();
+
+          expect(find.textContaining('Bill #1'), findsWidgets);
+
+          // Switch to Bill #2 chip
+          await tester.tap(find.textContaining('Bill #2').first);
+          await tester.pumpAndSettle();
+
+          expect(find.textContaining('Bill #2'), findsWidgets);
+        },
+      );
+    });
   });
 }
 
@@ -1761,22 +1849,25 @@ extension on WidgetTester {
             () => _TestBillingSessionController(effectiveSession),
           ),
           billingScannerBuilderProvider.overrideWithValue(
-            (controller, analysisEnabled, onDetected) => Column(
-              children: [
-                FilledButton(
-                  key: emitBillingScanKey,
-                  onPressed: () => onDetected(scanValue),
-                  child: const Text('Emit scan'),
-                ),
-                FilledButton(
-                  key: emitBillingScanTwiceKey,
-                  onPressed: () {
-                    onDetected(scanValue);
-                    onDetected(scanValue);
-                  },
-                  child: const Text('Emit twice'),
-                ),
-              ],
+            (controller, analysisEnabled, onDetected) => Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  FilledButton(
+                    key: emitBillingScanKey,
+                    onPressed: () => onDetected(scanValue),
+                    child: const Text('Emit scan'),
+                  ),
+                  FilledButton(
+                    key: emitBillingScanTwiceKey,
+                    onPressed: () {
+                      onDetected(scanValue);
+                      onDetected(scanValue);
+                    },
+                    child: const Text('Emit twice'),
+                  ),
+                ],
+              ),
             ),
           ),
           ...extraOverrides,

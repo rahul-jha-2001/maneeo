@@ -15,6 +15,7 @@ class BillingCameraHeader extends StatelessWidget {
     required this.onBack,
     required this.onToggleTorch,
     required this.onOpenMenu,
+    this.overflowMenu,
     this.isTorchOn = false,
     super.key,
   });
@@ -25,6 +26,7 @@ class BillingCameraHeader extends StatelessWidget {
   final VoidCallback onBack;
   final VoidCallback onToggleTorch;
   final VoidCallback onOpenMenu;
+  final Widget? overflowMenu;
   final bool isTorchOn;
 
   String _formatStatusText() {
@@ -122,12 +124,13 @@ class BillingCameraHeader extends StatelessWidget {
             tooltip: isTorchOn ? 'Turn off flash' : 'Turn on flash',
             onPressed: onToggleTorch,
           ),
-          IconButton(
-            key: billingOverflowMenuKey,
-            icon: const Icon(Icons.more_vert, color: Colors.white),
-            tooltip: 'More options',
-            onPressed: onOpenMenu,
-          ),
+          overflowMenu ??
+              IconButton(
+                key: billingOverflowMenuKey,
+                icon: const Icon(Icons.more_vert, color: Colors.white),
+                tooltip: 'More options',
+                onPressed: onOpenMenu,
+              ),
         ],
       ),
     );

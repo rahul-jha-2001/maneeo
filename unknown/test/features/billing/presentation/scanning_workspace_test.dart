@@ -11,7 +11,9 @@ import 'package:unknown/features/billing/data/billing_repository.dart';
 import 'package:unknown/features/billing/domain/bill.dart';
 import 'package:unknown/features/billing/presentation/billing_page.dart';
 import 'package:unknown/features/billing/presentation/quantity_sheet.dart';
+import 'package:unknown/features/billing/presentation/workspace/billing_bill_drawer.dart';
 import 'package:unknown/features/billing/presentation/workspace/billing_scanner_panel.dart';
+import 'package:unknown/features/billing/presentation/workspace/camera_first_billing_workspace.dart';
 import 'package:unknown/features/billing/presentation/workspace/product_search_sheet.dart';
 import 'package:unknown/features/billing/presentation/workspace/unknown_barcode_sheet.dart';
 import 'package:unknown/features/inventory/data/product_repository.dart';
@@ -78,26 +80,24 @@ void main() {
       await tester.pumpWidget(buildTestApp(drafts: [bill]));
       await tester.pumpAndSettle();
 
-      expect(find.byType(BillingScannerPanel), findsOneWidget);
-      expect(find.byKey(reviewBillButtonKey), findsOneWidget);
+      expect(find.byKey(cameraFirstWorkspaceKey), findsOneWidget);
+      expect(find.byKey(billingDrawerHeaderKey), findsOneWidget);
+      expect(find.text('Review bill'), findsOneWidget);
 
-      // Tap review bill button to collapse camera
-      await tester.tap(find.byKey(reviewBillButtonKey));
+      // Tap drawer header to expand drawer and pause camera
+      await tester.tap(find.byKey(billingDrawerHeaderKey));
       await tester.pumpAndSettle();
 
-      // Verify collapsed panel with resume button
-      expect(find.byKey(resumeScanningButtonKey), findsOneWidget);
-      expect(
-        find.textContaining('Scanning paused for Bill #1'),
-        findsOneWidget,
-      );
+      // Verify expanded panel with back to scanning
+      expect(find.text('Back to scanning'), findsOneWidget);
+      expect(find.textContaining('Scanner paused'), findsOneWidget);
 
-      // Tap resume to restore camera
-      await tester.tap(find.byKey(resumeScanningButtonKey));
+      // Tap header to restore camera
+      await tester.tap(find.byKey(billingDrawerHeaderKey));
       await tester.pumpAndSettle();
 
-      expect(find.byKey(reviewBillButtonKey), findsOneWidget);
-      expect(find.byKey(resumeScanningButtonKey), findsNothing);
+      expect(find.text('Review bill'), findsOneWidget);
+      expect(find.text('Back to scanning'), findsNothing);
     },
   );
 

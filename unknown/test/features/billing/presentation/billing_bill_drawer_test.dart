@@ -91,7 +91,8 @@ void main() {
       );
 
       expect(find.text('Review bill'), findsOneWidget);
-      expect(find.text('3 items · ₹420'), findsOneWidget);
+      expect(find.text('3 items · '), findsOneWidget);
+      expect(find.text('₹420.00'), findsOneWidget);
       expect(
         tester.getSemantics(find.byKey(billingDrawerHeaderKey)).label,
         contains('Review Bill 24'),

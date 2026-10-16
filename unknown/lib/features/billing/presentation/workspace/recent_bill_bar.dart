@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:unknown/core/models/money.dart';
 import 'package:unknown/features/billing/domain/bill.dart';
 
 const allBillsButtonKey = ValueKey('all-bills-button');
@@ -30,32 +31,43 @@ class RecentBillBar extends StatelessWidget {
       child: Row(
         children: [
           Expanded(
-            child: ListView(
+            child: SingleChildScrollView(
               scrollDirection: Axis.horizontal,
-              children: [
-                for (final bill in recentDrafts) ...[
-                  ChoiceChip(
-                    key: ValueKey('bill-chip-${bill.id}'),
-                    selected: bill.id == activeBillId,
-                    label: Text(
-                      bill.displayName != null && bill.displayName!.isNotEmpty
-                          ? bill.displayName!
-                          : 'Bill #${bill.number}',
-                      style: const TextStyle(fontWeight: FontWeight.w600),
+              child: Row(
+                children: [
+                  for (final bill in recentDrafts) ...[
+                    ChoiceChip(
+                      key: ValueKey('bill-chip-${bill.id}'),
+                      selected: bill.id == activeBillId,
+                      avatar: bill.id == activeBillId
+                          ? const Icon(Icons.check, size: 16)
+                          : null,
+                      label: Text(
+                        bill.id == activeBillId
+                            ? (bill.displayName != null &&
+                                      bill.displayName!.isNotEmpty
+                                  ? '${bill.displayName!} (Bill #${bill.number}) · ${Money.fromPaise(bill.totalPaise).format()}'
+                                  : 'Bill #${bill.number} · ${Money.fromPaise(bill.totalPaise).format()}')
+                            : (bill.displayName != null &&
+                                      bill.displayName!.isNotEmpty
+                                  ? bill.displayName!
+                                  : 'Bill #${bill.number}'),
+                        style: const TextStyle(fontWeight: FontWeight.w600),
+                      ),
+                      onSelected: (selected) {
+                        if (selected) onSelectBill(bill.id);
+                      },
                     ),
-                    onSelected: (selected) {
-                      if (selected) onSelectBill(bill.id);
-                    },
+                    const SizedBox(width: 8),
+                  ],
+                  ActionChip(
+                    key: allBillsButtonKey,
+                    avatar: const Icon(Icons.list, size: 18),
+                    label: Text('All (${drafts.length})'),
+                    onPressed: onOpenAllBills,
                   ),
-                  const SizedBox(width: 8),
                 ],
-                ActionChip(
-                  key: allBillsButtonKey,
-                  avatar: const Icon(Icons.list, size: 18),
-                  label: Text('All (${drafts.length})'),
-                  onPressed: onOpenAllBills,
-                ),
-              ],
+              ),
             ),
           ),
           const SizedBox(width: 8),

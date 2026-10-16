@@ -11,6 +11,7 @@ class BillingActionBar extends StatelessWidget {
     required this.canCheckout,
     this.onSearchItem,
     required this.onPay,
+    this.showSummary = true,
     super.key,
   });
 
@@ -18,6 +19,7 @@ class BillingActionBar extends StatelessWidget {
   final bool canCheckout;
   final VoidCallback? onSearchItem;
   final VoidCallback onPay;
+  final bool showSummary;
 
   @override
   Widget build(BuildContext context) {
@@ -88,11 +90,21 @@ class BillingActionBar extends StatelessWidget {
                 ),
               ),
               child: Text(
-                'Pay ${Money.fromPaise(totalPaise).format()}',
+                'Review & Pay · ${Money.fromPaise(totalPaise).format()}',
                 textAlign: TextAlign.center,
                 style: const TextStyle(fontWeight: FontWeight.bold),
               ),
             );
+
+            if (!showSummary) {
+              return Row(
+                children: [
+                  Expanded(child: search),
+                  const SizedBox(width: 8),
+                  Expanded(child: pay),
+                ],
+              );
+            }
 
             if (!stacked) {
               return Row(

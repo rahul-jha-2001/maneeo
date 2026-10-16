@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:unknown/core/models/money.dart';
 import 'package:unknown/features/billing/application/billing_workspace_state.dart';
 import 'package:unknown/features/billing/domain/bill.dart';
 
@@ -32,7 +33,7 @@ class BillingBillDrawer extends StatefulWidget {
 
 class _BillingBillDrawerState extends State<BillingBillDrawer> {
   late final DraggableScrollableController _sheetController;
-  static const double _collapsedExtent = 0.26;
+  static const double _collapsedExtent = 0.32;
   static const double _expandedExtent = 0.90;
 
   bool _isAnimating = false;
@@ -152,11 +153,15 @@ class _BillingBillDrawerState extends State<BillingBillDrawer> {
                   ),
                   SafeArea(top: false, child: widget.actions),
                 ] else ...[
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    child: widget.collapsedConfirmation,
+                  Expanded(
+                    child: SingleChildScrollView(
+                      physics: const ClampingScrollPhysics(),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        child: widget.collapsedConfirmation,
+                      ),
+                    ),
                   ),
-                  const Spacer(),
                   SafeArea(top: false, child: widget.actions),
                 ],
               ],
@@ -172,13 +177,10 @@ class _BillingBillDrawerState extends State<BillingBillDrawer> {
     final colorScheme = theme.colorScheme;
     final bill = widget.bill;
     final itemCount = bill.lines.length;
-    final totalRupees = bill.totalPaise ~/ 100;
-
-    final summaryText =
-        '$itemCount ${itemCount == 1 ? 'item' : 'items'} · ₹$totalRupees';
+    final totalFormatted = Money.fromPaise(bill.totalPaise).format();
     final semanticLabel = isExpanded
         ? 'Collapse Bill ${bill.number} and resume scanner'
-        : 'Review Bill ${bill.number}, $itemCount ${itemCount == 1 ? 'item' : 'items'}, total $totalRupees rupees';
+        : 'Review Bill ${bill.number}, $itemCount ${itemCount == 1 ? 'item' : 'items'}, total $totalFormatted';
 
     return Semantics(
       key: billingDrawerHeaderKey,
@@ -250,12 +252,24 @@ class _BillingBillDrawerState extends State<BillingBillDrawer> {
                             ),
                           ),
                           const SizedBox(height: 2),
-                          Text(
-                            summaryText,
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: colorScheme.onSurfaceVariant,
-                              fontWeight: FontWeight.w500,
-                            ),
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                '$itemCount ${itemCount == 1 ? 'item' : 'items'} · ',
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: colorScheme.onSurfaceVariant,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
+                              Text(
+                                totalFormatted,
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: colorScheme.onSurfaceVariant,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
+                            ],
                           ),
                         ],
                       ),

@@ -18,6 +18,7 @@ import 'package:unknown/features/billing/domain/bill.dart';
 import 'package:unknown/features/billing/domain/payment_profile.dart';
 import 'package:unknown/features/billing/presentation/billing_page.dart';
 import 'package:unknown/features/billing/presentation/checkout/payment_selection_view.dart';
+import 'package:unknown/features/billing/presentation/workspace/billing_bill_drawer.dart';
 import 'package:unknown/features/billing/presentation/workspace/unknown_barcode_sheet.dart';
 import 'package:unknown/features/inventory/data/product_repository.dart';
 import 'package:unknown/features/inventory/domain/barcode_resolution.dart';
@@ -319,6 +320,10 @@ void main() {
         );
         expect(searchButton.onPressed, isNotNull);
 
+        // Expand drawer to expose cart lines
+        await tester.tap(find.byKey(billingDrawerHeaderKey));
+        await tester.pumpAndSettle();
+
         final incBtn = tester.widget<IconButton>(
           find.byKey(const ValueKey('increment-line-l-1')),
         );
@@ -407,6 +412,9 @@ void main() {
         expect(newBillButton.onPressed, isNull);
 
         // 4. Line mutation controls in BillCart are disabled
+        await tester.tap(find.byKey(billingDrawerHeaderKey));
+        await tester.pumpAndSettle();
+
         final incBtn = tester.widget<IconButton>(
           find.byKey(const ValueKey('increment-line-l-1')),
         );
@@ -428,6 +436,9 @@ void main() {
         expect(editQty.onTap, isNull);
 
         // 5. AllBillsSheet does not show Create New Bill
+        await tester.tap(find.byKey(billingDrawerHeaderKey));
+        await tester.pumpAndSettle();
+
         await tester.tap(find.byKey(allBillsButtonKey));
         await tester.pumpAndSettle();
         expect(find.text('Create New Bill'), findsNothing);
@@ -562,6 +573,10 @@ void main() {
           find.byKey(searchBillingProductKey),
         );
         expect(searchButton.onPressed, isNotNull);
+
+        // Expand drawer to expose cart lines
+        await tester.tap(find.byKey(billingDrawerHeaderKey));
+        await tester.pumpAndSettle();
 
         // Stepper buttons are enabled
         final incBtn = tester.widget<IconButton>(

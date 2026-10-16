@@ -7,8 +7,9 @@ import 'package:unknown/features/billing/presentation/workspace/billing_scan_gui
 export 'package:unknown/features/billing/presentation/workspace/billing_camera_header.dart'
     show billingHeaderBackKey, billingHeaderTorchKey;
 export 'package:unknown/features/billing/presentation/workspace/billing_scan_guide.dart'
-    show scannerStatusBadgeKey, suggestBillingItemKey;
+    show scannerStatusBadgeKey;
 
+const cameraFirstWorkspaceKey = ValueKey('camera-first-billing-workspace');
 const billingCameraLayerKey = ValueKey('billing-camera-layer');
 const billingOverlayHeaderKey = ValueKey('billing-overlay-header');
 const billingScanGuideKey = ValueKey('billing-scan-guide');
@@ -26,6 +27,7 @@ class CameraFirstBillingWorkspace extends StatelessWidget {
     required this.onBack,
     required this.onToggleTorch,
     required this.onOpenMenu,
+    this.overflowMenu,
     this.confirmation,
     this.isTorchOn = false,
     this.onSuggest,
@@ -42,6 +44,7 @@ class CameraFirstBillingWorkspace extends StatelessWidget {
   final VoidCallback onBack;
   final VoidCallback onToggleTorch;
   final VoidCallback onOpenMenu;
+  final Widget? overflowMenu;
   final ScanConfirmation? confirmation;
   final bool isTorchOn;
   final VoidCallback? onSuggest;
@@ -51,10 +54,7 @@ class CameraFirstBillingWorkspace extends StatelessWidget {
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        final collapsedExtent = (constraints.maxHeight * 0.26).clamp(
-          160.0,
-          220.0,
-        );
+        final collapsedExtent = constraints.maxHeight * 0.32;
 
         return Stack(
           fit: StackFit.expand,
@@ -89,6 +89,7 @@ class CameraFirstBillingWorkspace extends StatelessWidget {
                   onBack: onBack,
                   onToggleTorch: onToggleTorch,
                   onOpenMenu: onOpenMenu,
+                  overflowMenu: overflowMenu,
                   isTorchOn: isTorchOn,
                 ),
               ),
