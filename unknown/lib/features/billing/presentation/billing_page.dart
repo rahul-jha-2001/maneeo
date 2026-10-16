@@ -67,7 +67,7 @@ final billingScannerBuilderProvider = Provider<BillingScannerBuilder>((ref) {
     controller: controller,
     analysisEnabled: analysisEnabled,
     onDetected: onDetected,
-    compact: true,
+    cameraFirst: true,
     enableFeedback: false,
     onPermissionDenied: () {
       ref
@@ -108,6 +108,7 @@ class _BillingPageState extends ConsumerState<BillingPage>
   var _searching = false;
   var _promptingQuantity = false;
   String? _suggestionBillId;
+  ScannerPauseLease? _backgroundPauseLease;
   final Set<Route<dynamic>> _transientRoutes = {};
 
   @override
@@ -126,6 +127,8 @@ class _BillingPageState extends ConsumerState<BillingPage>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _backgroundPauseLease?.release();
+    _backgroundPauseLease = null;
     final controller = _scannerController;
     if (controller.value.torchState == TorchState.on) {
       unawaited(
@@ -145,11 +148,14 @@ class _BillingPageState extends ConsumerState<BillingPage>
     if (state == AppLifecycleState.inactive ||
         state == AppLifecycleState.paused ||
         state == AppLifecycleState.detached) {
-      controller.pauseScanner(ScannerPauseReason.backgrounded);
+      _backgroundPauseLease ??= controller.pauseScanner(
+        ScannerPauseReason.backgrounded,
+      );
       // Dismiss any open temporary sheets to prevent stale UI on resume
       _dismissTransientRoutes();
     } else if (state == AppLifecycleState.resumed) {
-      controller.resumeScanner(ScannerPauseReason.backgrounded);
+      _backgroundPauseLease?.release();
+      _backgroundPauseLease = null;
       controller.refresh();
     }
   }

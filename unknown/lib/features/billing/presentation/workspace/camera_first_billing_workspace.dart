@@ -5,7 +5,7 @@ import 'package:unknown/features/billing/presentation/workspace/billing_camera_h
 import 'package:unknown/features/billing/presentation/workspace/billing_scan_guide.dart';
 
 export 'package:unknown/features/billing/presentation/workspace/billing_camera_header.dart'
-    show billingHeaderBackKey, billingHeaderTorchKey;
+    show billingHeaderBackKey, billingHeaderSurfaceKey, billingHeaderTorchKey;
 export 'package:unknown/features/billing/presentation/workspace/billing_scan_guide.dart'
     show scannerStatusBadgeKey;
 

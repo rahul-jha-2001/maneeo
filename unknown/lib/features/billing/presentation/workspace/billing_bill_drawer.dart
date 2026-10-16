@@ -61,8 +61,16 @@ class _BillingBillDrawerState extends State<BillingBillDrawer> {
         _internalSheetController = DraggableScrollableController();
       }
     }
-    if (widget.state != oldWidget.state && _sheetController.isAttached) {
-      _animateToTargetState(widget.state);
+    if (widget.state != oldWidget.state) {
+      final targetState = widget.state;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted ||
+            widget.state != targetState ||
+            !_sheetController.isAttached) {
+          return;
+        }
+        _animateToTargetState(targetState);
+      });
     }
   }
 
@@ -224,9 +232,9 @@ class _BillingBillDrawerState extends State<BillingBillDrawer> {
       expanded: isExpanded,
       excludeSemantics: true,
       label: semanticLabel,
+      onTap: _handleHeaderTap,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTap: _handleHeaderTap,
         onVerticalDragUpdate: isExpanded
             ? (details) {
                 if (!_sheetController.isAttached) return;
@@ -324,15 +332,6 @@ class _BillingBillDrawerState extends State<BillingBillDrawer> {
                             ],
                           ),
                         ],
-                      ),
-                    ),
-                    ExcludeSemantics(
-                      child: Icon(
-                        isExpanded
-                            ? Icons.keyboard_arrow_down
-                            : Icons.keyboard_arrow_up,
-                        color: colorScheme.onSurfaceVariant,
-                        size: 28,
                       ),
                     ),
                   ],

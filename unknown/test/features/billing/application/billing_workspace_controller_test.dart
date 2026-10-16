@@ -658,6 +658,35 @@ void main() {
     expect(fakeBillingRepo.addCalls.single.baseQuantity, 1);
   });
 
+  test(
+    'starting a fresh bill clears feedback from the previous bill',
+    () async {
+      final b1 = _createBill(id: 'bill-1', number: 1);
+      fakeBillingRepo.drafts = [b1];
+      await controller.loadInitial();
+
+      final product = _createPieceProduct(
+        id: 'p-soap',
+        barcode: '8901234567890',
+        name: 'Soap',
+      );
+      fakeProductRepo.products['8901234567890'] = product;
+
+      expect(
+        await controller.acceptDetection('8901234567890'),
+        isA<ScanResolutionSuccess>(),
+      );
+      expect(controller.state.lastAddedProductName, 'Soap');
+      expect(controller.state.scanConfirmation, isNotNull);
+
+      await controller.createOrReuseEmptyDraft();
+
+      expect(controller.state.lastAddedLineId, isNull);
+      expect(controller.state.lastAddedProductName, isNull);
+      expect(controller.state.scanConfirmation, isNull);
+    },
+  );
+
   test('catalog suggestion returns ScanResolutionSuggestion and zero addLine calls', () async {
     final b1 = _createBill(id: 'bill-1', number: 1);
     fakeBillingRepo.drafts = [b1];
@@ -1170,6 +1199,34 @@ void main() {
         });
 
         controller.clearPauseReason(ScannerPauseReason.sheetOpen);
+        expect(controller.state.scannerPauseReasons, isEmpty);
+        expect(controller.state.scannerStatus, ScannerStatus.ready);
+      },
+    );
+
+    test(
+      'a cleared stale lease cannot release a newer lease for the same reason',
+      () async {
+        final b1 = _createBill(id: 'bill-1', number: 1);
+        fakeBillingRepo.drafts = [b1];
+        await controller.loadInitial();
+
+        final staleLease = controller.pauseScanner(
+          ScannerPauseReason.sheetOpen,
+        );
+        controller.clearPauseReason(ScannerPauseReason.sheetOpen);
+        final currentLease = controller.pauseScanner(
+          ScannerPauseReason.sheetOpen,
+        );
+
+        staleLease.release();
+
+        expect(controller.state.scannerPauseReasons, {
+          ScannerPauseReason.sheetOpen,
+        });
+        expect(controller.state.scannerStatus, ScannerStatus.paused);
+
+        currentLease.release();
         expect(controller.state.scannerPauseReasons, isEmpty);
         expect(controller.state.scannerStatus, ScannerStatus.ready);
       },

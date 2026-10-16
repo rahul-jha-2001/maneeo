@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:unknown/features/scanner/application/scan_gate.dart';
+import 'package:unknown/features/scanner/presentation/barcode_scan_window.dart';
 
 class BarcodeScannerView extends StatefulWidget {
   const BarcodeScannerView({
@@ -9,6 +10,7 @@ class BarcodeScannerView extends StatefulWidget {
     this.controller,
     this.analysisEnabled = true,
     this.compact = false,
+    this.cameraFirst = false,
     this.enableFeedback = true,
     this.onPermissionDenied,
     super.key,
@@ -18,6 +20,7 @@ class BarcodeScannerView extends StatefulWidget {
   final MobileScannerController? controller;
   final bool analysisEnabled;
   final bool compact;
+  final bool cameraFirst;
   final bool enableFeedback;
   final VoidCallback? onPermissionDenied;
 
@@ -49,14 +52,13 @@ class _BarcodeScannerViewState extends State<BarcodeScannerView> {
     final scanner = LayoutBuilder(
       builder: (context, constraints) {
         final layoutSize = constraints.biggest;
-        final scanWindowWidth = layoutSize.width * 0.78;
-        final scanWindowHeight = widget.compact
-            ? 92.0
-            : layoutSize.height * 0.34;
-        final scanWindow = Rect.fromCenter(
-          center: layoutSize.center(Offset.zero),
-          width: scanWindowWidth,
-          height: scanWindowHeight,
+        final scanWindow = calculateBarcodeScanWindow(
+          layoutSize,
+          layout: widget.cameraFirst
+              ? BarcodeScanWindowLayout.cameraFirst
+              : widget.compact
+              ? BarcodeScanWindowLayout.compact
+              : BarcodeScanWindowLayout.standard,
         );
 
         return ClipRRect(
@@ -93,18 +95,28 @@ class _BarcodeScannerViewState extends State<BarcodeScannerView> {
               );
             },
             overlayBuilder: (context, constraints) => IgnorePointer(
-              child: Center(
-                child: Container(
-                  width: scanWindowWidth,
-                  height: scanWindowHeight,
-                  decoration: BoxDecoration(
-                    border: Border.all(color: Colors.white, width: 2),
-                    borderRadius: BorderRadius.circular(16),
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  Positioned.fromRect(
+                    rect: scanWindow,
+                    child: widget.cameraFirst
+                        ? const _CornerScanFrame()
+                        : Container(
+                            decoration: BoxDecoration(
+                              border: Border.all(color: Colors.white, width: 2),
+                              borderRadius: BorderRadius.circular(16),
+                            ),
+                            child: const Center(
+                              child: Icon(
+                                Icons.add,
+                                color: Colors.white70,
+                                size: 28,
+                              ),
+                            ),
+                          ),
                   ),
-                  child: const Center(
-                    child: Icon(Icons.add, color: Colors.white70, size: 28),
-                  ),
-                ),
+                ],
               ),
             ),
           ),
@@ -112,11 +124,62 @@ class _BarcodeScannerViewState extends State<BarcodeScannerView> {
       },
     );
 
-    if (widget.compact) {
+    if (widget.compact && !widget.cameraFirst) {
       return SizedBox(height: 180, width: double.infinity, child: scanner);
     }
+    if (widget.cameraFirst) return scanner;
     return AspectRatio(aspectRatio: 3 / 4, child: scanner);
   }
+}
+
+class _CornerScanFrame extends StatelessWidget {
+  const _CornerScanFrame();
+
+  @override
+  Widget build(BuildContext context) {
+    return CustomPaint(painter: _CornerScanFramePainter());
+  }
+}
+
+class _CornerScanFramePainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    const length = 28.0;
+    const radius = 14.0;
+    final paint = Paint()
+      ..color = Colors.white
+      ..strokeWidth = 3.5
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round;
+
+    final path = Path()
+      ..moveTo(0, length)
+      ..lineTo(0, radius)
+      ..quadraticBezierTo(0, 0, radius, 0)
+      ..lineTo(length, 0)
+      ..moveTo(size.width - length, 0)
+      ..lineTo(size.width - radius, 0)
+      ..quadraticBezierTo(size.width, 0, size.width, radius)
+      ..lineTo(size.width, length)
+      ..moveTo(size.width, size.height - length)
+      ..lineTo(size.width, size.height - radius)
+      ..quadraticBezierTo(
+        size.width,
+        size.height,
+        size.width - radius,
+        size.height,
+      )
+      ..lineTo(size.width - length, size.height)
+      ..moveTo(length, size.height)
+      ..lineTo(radius, size.height)
+      ..quadraticBezierTo(0, size.height, 0, size.height - radius)
+      ..lineTo(0, size.height - length);
+
+    canvas.drawPath(path, paint);
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
 class _ScannerError extends StatelessWidget {

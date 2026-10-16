@@ -59,7 +59,7 @@ class BillingWorkspaceController extends Notifier<BillingWorkspaceState> {
   final ProductRepository? _injectedProductRepository;
   final Uuid _uuid;
   final Map<String, String> _mutationKeys = {};
-  final Map<ScannerPauseReason, int> _pauseCounts = {};
+  final Map<ScannerPauseReason, Set<String>> _pauseLeaseIds = {};
   int _storeEpoch = 0;
 
   BillingRepository get _billingRepo =>
@@ -73,7 +73,7 @@ class BillingWorkspaceController extends Notifier<BillingWorkspaceState> {
     final storeId = ref.watch(selectedStoreIdProvider);
     _storeEpoch++;
     _mutationKeys.clear();
-    _pauseCounts.clear();
+    _pauseLeaseIds.clear();
     return BillingWorkspaceState(isLoading: true, storeId: storeId);
   }
 
@@ -187,7 +187,7 @@ class BillingWorkspaceController extends Notifier<BillingWorkspaceState> {
   Future<void> activateBill(String billId) async {
     if (state.activeBillId == billId) return;
 
-    pauseScanner(ScannerPauseReason.billSwitching);
+    final pauseLease = pauseScanner(ScannerPauseReason.billSwitching);
     state = state.copyWith(
       activeBillId: () => billId,
       generation: state.generation + 1,
@@ -197,13 +197,25 @@ class BillingWorkspaceController extends Notifier<BillingWorkspaceState> {
       lastAddedProductName: () => null,
       scanConfirmation: () => null,
     );
-    resumeScanner(ScannerPauseReason.billSwitching);
+    pauseLease.release();
   }
 
   Future<Bill> createOrReuseEmptyDraft() async {
     final emptyDraft = state.drafts.where((b) => b.lines.isEmpty).firstOrNull;
     if (emptyDraft != null) {
+      final alreadyActive = state.activeBillId == emptyDraft.id;
       await activateBill(emptyDraft.id);
+      state = state.copyWith(
+        generation: alreadyActive ? state.generation + 1 : state.generation,
+        currentSession: () => null,
+        scannerStatus: state.isScannerPaused
+            ? state.scannerStatus
+            : ScannerStatus.ready,
+        lastAddedLineId: () => null,
+        lastAddedProductName: () => null,
+        scanConfirmation: () => null,
+        errorMessage: () => null,
+      );
       return emptyDraft;
     }
 
@@ -224,6 +236,9 @@ class BillingWorkspaceController extends Notifier<BillingWorkspaceState> {
             ? state.scannerStatus
             : ScannerStatus.ready,
         currentSession: () => null,
+        lastAddedLineId: () => null,
+        lastAddedProductName: () => null,
+        scanConfirmation: () => null,
       );
       return newDraft;
     } catch (e) {
@@ -856,11 +871,14 @@ class BillingWorkspaceController extends Notifier<BillingWorkspaceState> {
     return ScannerStatus.paused;
   }
 
-  Set<ScannerPauseReason> get _activePauseReasons =>
-      _pauseCounts.entries.where((e) => e.value > 0).map((e) => e.key).toSet();
+  Set<ScannerPauseReason> get _activePauseReasons => _pauseLeaseIds.entries
+      .where((entry) => entry.value.isNotEmpty)
+      .map((entry) => entry.key)
+      .toSet();
 
   ScannerPauseLease pauseScanner(ScannerPauseReason reason) {
-    _pauseCounts[reason] = (_pauseCounts[reason] ?? 0) + 1;
+    final leaseId = _uuid.v4();
+    _pauseLeaseIds.putIfAbsent(reason, () => <String>{}).add(leaseId);
     final updatedReasons = _activePauseReasons;
     state = state.copyWith(
       scannerPauseReasons: updatedReasons,
@@ -868,19 +886,25 @@ class BillingWorkspaceController extends Notifier<BillingWorkspaceState> {
       currentSession: () => null,
       scannerStatus: _resolveScannerStatus(pauseReasons: updatedReasons),
     );
-    return ScannerPauseLease._(_uuid.v4(), reason, () => resumeScanner(reason));
+    return ScannerPauseLease._(
+      leaseId,
+      reason,
+      () => _releasePauseLease(reason, leaseId),
+    );
   }
 
+  /// Compatibility release for callers that do not retain their lease.
+  /// New scoped work should release the [ScannerPauseLease] it acquired.
   void resumeScanner(ScannerPauseReason reason) {
-    final current = _pauseCounts[reason] ?? 0;
-    if (current > 0) {
-      final next = current - 1;
-      if (next == 0) {
-        _pauseCounts.remove(reason);
-      } else {
-        _pauseCounts[reason] = next;
-      }
-    }
+    final leaseId = _pauseLeaseIds[reason]?.firstOrNull;
+    if (leaseId == null) return;
+    _releasePauseLease(reason, leaseId);
+  }
+
+  void _releasePauseLease(ScannerPauseReason reason, String leaseId) {
+    final leases = _pauseLeaseIds[reason];
+    if (leases == null || !leases.remove(leaseId)) return;
+    if (leases.isEmpty) _pauseLeaseIds.remove(reason);
     final updatedReasons = _activePauseReasons;
     state = state.copyWith(
       scannerPauseReasons: updatedReasons,
@@ -889,8 +913,8 @@ class BillingWorkspaceController extends Notifier<BillingWorkspaceState> {
   }
 
   void clearPauseReason(ScannerPauseReason reason) {
-    if (!_pauseCounts.containsKey(reason)) return;
-    _pauseCounts.remove(reason);
+    if (!_pauseLeaseIds.containsKey(reason)) return;
+    _pauseLeaseIds.remove(reason);
     final updatedReasons = _activePauseReasons;
     state = state.copyWith(
       scannerPauseReasons: updatedReasons,
@@ -900,7 +924,7 @@ class BillingWorkspaceController extends Notifier<BillingWorkspaceState> {
 
   void beginBillReview() {
     if (state.drawerState == BillingDrawerState.expanded) return;
-    _pauseCounts[ScannerPauseReason.billExpanded] = 1;
+    _pauseLeaseIds[ScannerPauseReason.billExpanded] = {'bill-expanded'};
     final updatedReasons = _activePauseReasons;
     state = state.copyWith(
       drawerState: BillingDrawerState.expanded,
@@ -913,7 +937,7 @@ class BillingWorkspaceController extends Notifier<BillingWorkspaceState> {
 
   void finishBillReviewCollapse() {
     if (state.drawerState == BillingDrawerState.collapsed) return;
-    _pauseCounts.remove(ScannerPauseReason.billExpanded);
+    _pauseLeaseIds.remove(ScannerPauseReason.billExpanded);
     final updatedReasons = _activePauseReasons;
     state = state.copyWith(
       drawerState: BillingDrawerState.collapsed,
@@ -930,7 +954,7 @@ class BillingWorkspaceController extends Notifier<BillingWorkspaceState> {
   }
 
   void resetScanner() {
-    _pauseCounts.remove(ScannerPauseReason.error);
+    _pauseLeaseIds.remove(ScannerPauseReason.error);
     final updatedReasons = _activePauseReasons;
     state = state.copyWith(
       generation: state.generation + 1,

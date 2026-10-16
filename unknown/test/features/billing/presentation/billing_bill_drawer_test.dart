@@ -1,3 +1,5 @@
+import 'dart:ui' show SemanticsAction;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:unknown/core/models/quantity.dart';
@@ -92,9 +94,18 @@ void main() {
       expect(find.text('Review bill'), findsOneWidget);
       expect(find.text('3 items · '), findsOneWidget);
       expect(find.text('₹420.00'), findsOneWidget);
+      expect(find.byIcon(Icons.keyboard_arrow_up), findsNothing);
+      expect(find.byIcon(Icons.keyboard_arrow_down), findsNothing);
       expect(
         tester.getSemantics(find.byKey(billingDrawerHeaderKey)).label,
         contains('Review Bill 24'),
+      );
+      expect(
+        tester
+            .getSemantics(find.byKey(billingDrawerHeaderKey))
+            .getSemanticsData()
+            .hasAction(SemanticsAction.tap),
+        isTrue,
       );
 
       // Tap header to request expand
@@ -128,6 +139,8 @@ void main() {
       );
 
       expect(find.text('Back to scanning'), findsOneWidget);
+      expect(find.byIcon(Icons.keyboard_arrow_up), findsNothing);
+      expect(find.byIcon(Icons.keyboard_arrow_down), findsNothing);
       expect(
         tester.getSemantics(find.byKey(billingDrawerHeaderKey)).label,
         contains('Bill 24'),
@@ -137,6 +150,49 @@ void main() {
       await tester.tap(find.byKey(billingDrawerHeaderKey));
       expect(collapseRequested, isTrue);
       expect(expandRequested, isFalse);
+    },
+  );
+
+  testWidgets(
+    'one header tap collapses both drawer state and physical sheet extent',
+    (tester) async {
+      var drawerState = BillingDrawerState.expanded;
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: StatefulBuilder(
+              builder: (context, setState) => BillingBillDrawer(
+                state: drawerState,
+                bill: testBill,
+                collapsedConfirmation: const Text('Last added item'),
+                expandedCart: const Text('Cart line items'),
+                actions: const Text('Actions bar'),
+                onExpandRequested: () =>
+                    setState(() => drawerState = BillingDrawerState.expanded),
+                onCollapseRequested: () =>
+                    setState(() => drawerState = BillingDrawerState.collapsed),
+                onCollapseAnimationCompleted: () {},
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        tester.getTopLeft(find.byKey(billingDrawerHeaderKey)).dy,
+        lessThan(100),
+      );
+      await tester.tap(find.byKey(billingDrawerHeaderKey));
+      await tester.pumpAndSettle();
+
+      expect(drawerState, BillingDrawerState.collapsed);
+      expect(
+        tester.getTopLeft(find.byKey(billingDrawerHeaderKey)).dy,
+        greaterThan(300),
+      );
+      expect(find.text('Review bill'), findsOneWidget);
     },
   );
 

@@ -297,6 +297,67 @@ void main() {
 
   group('Billing App Lifecycle (Background / Resume)', () {
     testWidgets(
+      'inactive then paused acquires one lifecycle pause and resumed releases it',
+      (tester) async {
+        final sessionController = _LifecycleSessionController(
+          session: SessionReady(
+            user: user,
+            selectedStore: store1,
+            allStores: [store1, store2],
+          ),
+        );
+        billingRepo.store1Drafts = [
+          Bill(
+            id: 'b-lifecycle-sequence',
+            number: 1,
+            status: BillStatus.draft,
+            version: 1,
+            lines: const [],
+            createdAt: DateTime.utc(2026, 10, 1),
+            updatedAt: DateTime.utc(2026, 10, 1),
+          ),
+        ];
+
+        await tester.pumpWidget(
+          buildApp(
+            sessionController: sessionController,
+            home: const MaterialApp(home: Scaffold(body: BillingPage())),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final container = ProviderScope.containerOf(
+          tester.element(find.byType(BillingPage)),
+        );
+
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.inactive,
+        );
+        tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+        await tester.pump();
+
+        expect(
+          container
+              .read(billingWorkspaceControllerProvider)
+              .scannerPauseReasons,
+          contains(ScannerPauseReason.backgrounded),
+        );
+
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.resumed,
+        );
+        await tester.pumpAndSettle();
+
+        final state = container.read(billingWorkspaceControllerProvider);
+        expect(
+          state.scannerPauseReasons,
+          isNot(contains(ScannerPauseReason.backgrounded)),
+        );
+        expect(state.scannerStatus, ScannerStatus.ready);
+      },
+    );
+
+    testWidgets(
       'pauses scanner on background and resumes with draft reload on resume',
       (tester) async {
         final sessionController = _LifecycleSessionController(
@@ -864,7 +925,7 @@ void main() {
         expect(icon.icon, Icons.flash_off);
         expect(icon.color, Colors.white);
 
-        // 2. Pressing torch turns it on: value list updates reactively to flash_on and amber
+        // 2. Pressing torch turns it on: the header reacts with its warm status accent.
         await tester.tap(find.byKey(billingHeaderTorchKey));
         await tester.pumpAndSettle();
 
@@ -876,7 +937,7 @@ void main() {
           ),
         );
         expect(icon.icon, Icons.flash_on);
-        expect(icon.color, Colors.amber);
+        expect(icon.color, const Color(0xFFFFCC66));
 
         // 3. External controller torchState change reactively updates header
         fakeController.setTorchState(TorchState.off);
@@ -1027,6 +1088,7 @@ void main() {
       expect(widget, isA<BarcodeScannerView>());
       final scannerView = widget as BarcodeScannerView;
       expect(scannerView.enableFeedback, isFalse);
+      expect(scannerView.cameraFirst, isTrue);
     });
   });
 

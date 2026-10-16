@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:unknown/core/theme/app_colors.dart';
 import 'package:unknown/features/billing/application/billing_workspace_state.dart';
+import 'package:unknown/features/scanner/presentation/barcode_scan_window.dart';
 
 const scannerStatusBadgeKey = ValueKey('scanner-status-badge');
 const suggestBillingItemKey = ValueKey('suggest-billing-item');
@@ -32,42 +33,16 @@ class BillingScanGuide extends StatelessWidget {
       builder: (context, constraints) {
         // Place guide in the upper 45% of available space to remain clearly
         // above the collapsed bill drawer and recent-bills rail.
-        final guideWidth = (constraints.maxWidth * 0.72).clamp(240.0, 320.0);
-        final guideHeight = guideWidth * 0.62;
+        final scanWindow = calculateBarcodeScanWindow(
+          constraints.biggest,
+          layout: BarcodeScanWindowLayout.cameraFirst,
+        );
 
         return Stack(
           children: [
-            // Center-upper reticle frame
-            Positioned(
-              top: constraints.maxHeight * 0.22,
-              left: (constraints.maxWidth - guideWidth) / 2,
-              child: IgnorePointer(
-                child: SizedBox(
-                  width: guideWidth,
-                  height: guideHeight,
-                  child: Stack(
-                    children: [
-                      // Reticle frame border with rounded corners
-                      Container(
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(16),
-                          border: Border.all(
-                            color: Colors.white.withValues(alpha: 0.6),
-                            width: 2,
-                          ),
-                        ),
-                      ),
-                      // Corner accents
-                      _buildCornerAccents(guideWidth, guideHeight),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-
             // Status and confirmation badge positioned beneath reticle
             Positioned(
-              top: constraints.maxHeight * 0.22 + guideHeight + 16,
+              top: scanWindow.bottom + 16,
               left: 16,
               right: 16,
               child: IgnorePointer(child: _buildStatusBanner(context)),
@@ -76,7 +51,7 @@ class BillingScanGuide extends StatelessWidget {
             // Optional suggestion button
             if (showSuggest)
               Positioned(
-                top: constraints.maxHeight * 0.22,
+                top: scanWindow.top,
                 right: 16,
                 child: IconButton.filledTonal(
                   key: suggestBillingItemKey,
@@ -93,117 +68,6 @@ class BillingScanGuide extends StatelessWidget {
           ],
         );
       },
-    );
-  }
-
-  Widget _buildCornerAccents(double width, double height) {
-    const accentLength = 20.0;
-    const accentWidth = 3.5;
-    const color = Colors.white;
-
-    return Stack(
-      children: [
-        // Top-left
-        Positioned(
-          top: 0,
-          left: 0,
-          child: Container(
-            width: accentLength,
-            height: accentWidth,
-            decoration: const BoxDecoration(
-              color: color,
-              borderRadius: BorderRadius.only(topLeft: Radius.circular(16)),
-            ),
-          ),
-        ),
-        Positioned(
-          top: 0,
-          left: 0,
-          child: Container(
-            width: accentWidth,
-            height: accentLength,
-            decoration: const BoxDecoration(
-              color: color,
-              borderRadius: BorderRadius.only(topLeft: Radius.circular(16)),
-            ),
-          ),
-        ),
-        // Top-right
-        Positioned(
-          top: 0,
-          right: 0,
-          child: Container(
-            width: accentLength,
-            height: accentWidth,
-            decoration: const BoxDecoration(
-              color: color,
-              borderRadius: BorderRadius.only(topRight: Radius.circular(16)),
-            ),
-          ),
-        ),
-        Positioned(
-          top: 0,
-          right: 0,
-          child: Container(
-            width: accentWidth,
-            height: accentLength,
-            decoration: const BoxDecoration(
-              color: color,
-              borderRadius: BorderRadius.only(topRight: Radius.circular(16)),
-            ),
-          ),
-        ),
-        // Bottom-left
-        Positioned(
-          bottom: 0,
-          left: 0,
-          child: Container(
-            width: accentLength,
-            height: accentWidth,
-            decoration: const BoxDecoration(
-              color: color,
-              borderRadius: BorderRadius.only(bottomLeft: Radius.circular(16)),
-            ),
-          ),
-        ),
-        Positioned(
-          bottom: 0,
-          left: 0,
-          child: Container(
-            width: accentWidth,
-            height: accentLength,
-            decoration: const BoxDecoration(
-              color: color,
-              borderRadius: BorderRadius.only(bottomLeft: Radius.circular(16)),
-            ),
-          ),
-        ),
-        // Bottom-right
-        Positioned(
-          bottom: 0,
-          right: 0,
-          child: Container(
-            width: accentLength,
-            height: accentWidth,
-            decoration: const BoxDecoration(
-              color: color,
-              borderRadius: BorderRadius.only(bottomRight: Radius.circular(16)),
-            ),
-          ),
-        ),
-        Positioned(
-          bottom: 0,
-          right: 0,
-          child: Container(
-            width: accentWidth,
-            height: accentLength,
-            decoration: const BoxDecoration(
-              color: color,
-              borderRadius: BorderRadius.only(bottomRight: Radius.circular(16)),
-            ),
-          ),
-        ),
-      ],
     );
   }
 

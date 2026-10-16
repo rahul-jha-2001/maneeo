@@ -117,6 +117,100 @@ void main() {
   );
 
   testWidgets(
+    'billing header is a floating compact bar with bill and status inline',
+    (tester) async {
+      final bill = Bill(
+        id: 'b-header',
+        number: 24,
+        status: BillStatus.draft,
+        version: 1,
+        lines: const [],
+        createdAt: DateTime.utc(2026, 10, 1),
+        updatedAt: DateTime.utc(2026, 10, 1),
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: CameraFirstBillingWorkspace(
+              scanner: const SizedBox(),
+              activeBill: bill,
+              scannerStatus: ScannerStatus.ready,
+              drawerState: BillingDrawerState.collapsed,
+              drawer: const SizedBox(),
+              recentBills: const SizedBox(),
+              onBack: () {},
+              onToggleTorch: () {},
+              onOpenMenu: () {},
+            ),
+          ),
+        ),
+      );
+
+      final headerRect = tester.getRect(find.byKey(billingHeaderSurfaceKey));
+      final viewportWidth =
+          tester.view.physicalSize.width / tester.view.devicePixelRatio;
+      expect(headerRect.left, greaterThanOrEqualTo(12));
+      expect(headerRect.right, lessThanOrEqualTo(viewportWidth - 12));
+      expect(headerRect.height, inInclusiveRange(64, 80));
+
+      final billCenter = tester.getCenter(find.text('Bill #24'));
+      final statusCenter = tester.getCenter(find.text('Scanner ready'));
+      expect((billCenter.dy - statusCenter.dy).abs(), lessThan(4));
+    },
+  );
+
+  testWidgets('scan guide does not draw a second scanner frame', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final bill = Bill(
+      id: 'b-guide',
+      number: 24,
+      status: BillStatus.draft,
+      version: 1,
+      lines: const [],
+      createdAt: DateTime.utc(2026, 10, 1),
+      updatedAt: DateTime.utc(2026, 10, 1),
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: CameraFirstBillingWorkspace(
+            scanner: const SizedBox(),
+            activeBill: bill,
+            scannerStatus: ScannerStatus.ready,
+            drawerState: BillingDrawerState.collapsed,
+            drawer: const SizedBox(),
+            recentBills: const SizedBox(),
+            onBack: () {},
+            onToggleTorch: () {},
+            onOpenMenu: () {},
+          ),
+        ),
+      ),
+    );
+
+    final guideContainers = tester.widgetList<Container>(
+      find.descendant(
+        of: find.byKey(billingScanGuideKey),
+        matching: find.byType(Container),
+      ),
+    );
+    final outlinedContainers = guideContainers.where((container) {
+      final decoration = container.decoration;
+      return decoration is BoxDecoration && decoration.border != null;
+    });
+
+    expect(outlinedContainers, isEmpty);
+  });
+
+  testWidgets(
     'displays confirmation headline and subline when confirmation is active',
     (tester) async {
       final bill = Bill(
@@ -187,7 +281,7 @@ void main() {
         ),
       );
 
-      expect(find.text('Scanner paused while reviewing'), findsOneWidget);
+      expect(find.text('Review mode'), findsOneWidget);
       // Scan guide reticle is not rendered in expanded review state
       expect(find.byKey(scannerStatusBadgeKey), findsNothing);
     },
