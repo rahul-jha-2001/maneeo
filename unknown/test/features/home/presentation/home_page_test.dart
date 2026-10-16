@@ -7,8 +7,11 @@ import 'package:unknown/core/theme/app_theme.dart';
 import 'package:unknown/features/auth/application/session_controller.dart';
 import 'package:unknown/features/auth/domain/auth_models.dart';
 import 'package:unknown/features/billing/data/billing_repository.dart';
+import 'package:unknown/features/billing/data/customer_repository.dart';
 import 'package:unknown/features/billing/domain/bill.dart';
 import 'package:unknown/features/billing/presentation/history/bills_page.dart';
+import 'package:unknown/features/customers/domain/customer_summary.dart';
+import 'package:unknown/features/customers/presentation/customers_page.dart';
 import 'package:unknown/features/home/presentation/home_page.dart';
 
 import '../../../support/compact_device.dart';
@@ -48,6 +51,39 @@ void main() {
     expect(opened, 1);
   });
 
+  testWidgets('shows the Customers card when billing.read is granted', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      homeApp(store: _store(permissions: {'billing.read', 'inventory.read'})),
+    );
+
+    expect(find.byKey(homeCustomersCardKey), findsOneWidget);
+    expect(find.text('Customers'), findsOneWidget);
+    expect(find.text('Credit balances and history'), findsOneWidget);
+  });
+
+  testWidgets('hides the Customers card without billing.read', (tester) async {
+    await tester.pumpWidget(homeApp(store: _store(permissions: {})));
+
+    expect(find.byKey(homeCustomersCardKey), findsNothing);
+  });
+
+  testWidgets('opens Customers when its card is tapped', (tester) async {
+    var opened = 0;
+    await tester.pumpWidget(
+      homeApp(
+        store: _store(permissions: {'billing.read'}),
+        onOpenCustomers: () => opened++,
+      ),
+    );
+
+    await tester.tap(find.byKey(homeCustomersCardKey));
+    await tester.pump();
+
+    expect(opened, 1);
+  });
+
   testWidgets('the Home launcher reads no billing data', (tester) async {
     // Any repository call throws; Home must never trigger one.
     await tester.pumpWidget(
@@ -55,6 +91,16 @@ void main() {
     );
 
     expect(find.byKey(homeBillsCardKey), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the Home launcher reads no customer data', (tester) async {
+    // The customer repository throws on any call; Home must never trigger one.
+    await tester.pumpWidget(
+      homeApp(store: _store(permissions: {'billing.read'})),
+    );
+
+    expect(find.byKey(homeCustomersCardKey), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -74,6 +120,7 @@ void main() {
 
     expect(find.byKey(homeBillingCardKey), findsOneWidget);
     expect(find.byKey(homeBillsCardKey), findsOneWidget);
+    expect(find.byKey(homeCustomersCardKey), findsOneWidget);
     expect(find.byKey(homeInventoryCardKey), findsOneWidget);
     expect(find.byKey(homeStaffCardKey), findsOneWidget);
     expect(tester.takeException(), isNull);
@@ -100,15 +147,45 @@ void main() {
     expect(find.byType(BillsPage), findsOneWidget);
     expect(find.text('No bills yet'), findsOneWidget);
   });
+
+  testWidgets(
+    'the Home route opens the Customers workspace under billing.read',
+    (tester) async {
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            billingRepositoryProvider.overrideWithValue(
+              _EmptyBillingRepository(),
+            ),
+            customerRepositoryProvider.overrideWithValue(
+              _EmptyCustomerRepository(),
+            ),
+            sessionControllerProvider.overrideWith(_ReadySessionController.new),
+          ],
+          child: const UnknownApp(),
+        ),
+      );
+
+      await tester.tap(find.byKey(homeCustomersCardKey));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(CustomersPage), findsOneWidget);
+      expect(find.text('No customers yet'), findsOneWidget);
+    },
+  );
 }
 
 Widget homeApp({
   required StoreMembershipSummary store,
   bool hasMultipleStores = false,
   VoidCallback? onOpenBills,
+  VoidCallback? onOpenCustomers,
 }) {
   return ProviderScope(
-    overrides: [billingRepositoryProvider.overrideWithValue(_ThrowingRepo())],
+    overrides: [
+      billingRepositoryProvider.overrideWithValue(_ThrowingRepo()),
+      customerRepositoryProvider.overrideWithValue(_ThrowingCustomerRepo()),
+    ],
     child: MaterialApp(
       theme: AppTheme.light(),
       home: HomePage(
@@ -117,6 +194,7 @@ Widget homeApp({
         hasMultipleStores: hasMultipleStores,
         onOpenBilling: () {},
         onOpenBills: onOpenBills ?? () {},
+        onOpenCustomers: onOpenCustomers ?? () {},
         onOpenInventory: () {},
         onOpenStaff: () {},
         onSwitchStore: () {},
@@ -177,5 +255,21 @@ class _ThrowingRepo implements BillingRepository {
   @override
   dynamic noSuchMethod(Invocation invocation) {
     throw UnsupportedError('Home must not read billing data');
+  }
+}
+
+class _EmptyCustomerRepository implements CustomerRepository {
+  @override
+  Future<CustomerPage> listCustomers(CustomerDirectoryQuery query) async =>
+      const CustomerPage(items: []);
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _ThrowingCustomerRepo implements CustomerRepository {
+  @override
+  dynamic noSuchMethod(Invocation invocation) {
+    throw UnsupportedError('Home must not read customer data');
   }
 }

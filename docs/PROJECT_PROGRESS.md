@@ -243,3 +243,39 @@ All features are covered by automated unit and widget tests:
 ### Deferred Work & Next Steps
 - Deferred: Third-party Payment Service Provider (PSP) dynamic QR verification, customer credit repayments/ledger, physical thermal printer receipts, offline mutation synchronization.
 - **Next Action**: Create and execute the Flutter Billing Workspace & Checkout implementation plan to connect the mobile app to the new backend contracts.
+
+---
+
+## 10. Customers & Bill History (Flutter)
+
+> **Updated**: October 16, 2026  
+> **Repository**: `unknown` (Branch: `feat/customers-bill-history`)  
+> **Status**: Complete & Verified  
+> **Permission**: `billing.read` (reuses the existing billing permission; no new permission added)
+
+### Delivered Phases
+
+1. **Phase A — Read models & typed bill history reads** (`636d27a`, `a4f55ea`, `0202454`):
+   - `CustomerSummary`, `CustomerDirectoryQuery`, `CustomerCreditState`, `CustomerSort` and `CustomerPage` directory read models.
+   - Typed, store-scoped bill history reads with status/method/date filters and digits-only search scoped to bill number and phone.
+2. **Phase B — Shared bill history state & UI** (`e1302c7`, `7393939`, `98bbce5`):
+   - `BillHistoryController`/`BillHistoryState` owning pagination, debounced search, filter chips and store reset (discarding stale cross-store responses).
+   - Shared `BillHistoryCard` and read-only `BillDetailsPage`, reused unchanged by the Customers workspace.
+3. **Phase C — Customer directory, details & Home wiring** (`a7da661`, `21c736e`, `6ee059b`, `9f4ea7c`, and this task):
+   - `feat(customers): add directory read models` — repository contracts (`listCustomers`, `getCustomerSummary`) with local Drift and remote implementations; 404 maps to `NotFoundException`.
+   - `feat(customers): manage customer directory state` — `CustomerDirectoryController`/state with search, credit filter, sort, pagination, clear-filters and store reset.
+   - `feat(customers): add credit-first customer directory` — `CustomersPage` + `CustomerCreditCard` (outstanding credit leads).
+   - `feat(customers): add customer credit history details` — `CustomerDetailsPage` with identity/credit summary and the customer's newest-first history through a nested `BillHistoryController(customerId: ...)` scope; opens the same `BillDetailsPage` as the Bills workspace.
+   - `feat(customers): connect customer workspace to home` — permission-aware **Customers** card on Home (`billing.read`) and `CustomersPage` wired through the shared `WorkspacePage` guard. Home remains a pure launcher and reads no customer data.
+
+### Depth & Safety
+
+- Read-only: no edit, create or repayment actions; every amount is exact integer paise via `Money.format()`.
+- Every controller resets on store change; late responses from a previous store are discarded.
+- `CustomerDetailsPage` reuses the Phase B `BillHistoryCard`/`BillDetailsPage` and scopes history with `customerId` rather than forking any history UI.
+
+### Verification
+
+- Focused suites (Customer directory, details, remote customer repository, Home launcher, and the Phase B billing history suites) pass.
+- `flutter analyze`: 0 issues found. `dart format`: clean.
+

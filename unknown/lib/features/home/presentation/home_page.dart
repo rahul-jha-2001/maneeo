@@ -5,6 +5,7 @@ import 'package:unknown/features/auth/domain/auth_models.dart';
 
 const homeBillingCardKey = ValueKey('home-billing-card');
 const homeBillsCardKey = ValueKey('home-bills-card');
+const homeCustomersCardKey = ValueKey('home-customers-card');
 const homeInventoryCardKey = ValueKey('home-inventory-card');
 const homeStaffCardKey = ValueKey('home-staff-card');
 const homeProfileMenuKey = ValueKey('home-profile-menu');
@@ -17,6 +18,7 @@ class HomePage extends StatelessWidget {
     required this.hasMultipleStores,
     required this.onOpenBilling,
     required this.onOpenBills,
+    required this.onOpenCustomers,
     required this.onOpenInventory,
     required this.onOpenStaff,
     required this.onSwitchStore,
@@ -28,6 +30,7 @@ class HomePage extends StatelessWidget {
   final bool hasMultipleStores;
   final VoidCallback onOpenBilling;
   final VoidCallback onOpenBills;
+  final VoidCallback onOpenCustomers;
   final VoidCallback onOpenInventory;
   final VoidCallback onOpenStaff;
   final VoidCallback onSwitchStore;
@@ -54,6 +57,15 @@ class HomePage extends StatelessWidget {
           asset: 'assets/illustrations/home/home_billing.png',
           color: AppColors.successContainer,
           onTap: onOpenBills,
+        ),
+      if (selectedStore.can('billing.read'))
+        _WorkspaceDefinition(
+          key: homeCustomersCardKey,
+          title: 'Customers',
+          description: 'Credit balances and history',
+          asset: 'assets/illustrations/home/home_billing.png',
+          color: AppColors.warningContainer,
+          onTap: onOpenCustomers,
         ),
       if (selectedStore.can('inventory.read'))
         _WorkspaceDefinition(
