@@ -121,7 +121,8 @@ void main() {
               _EmptyBillingRepository(),
             ),
             billingScannerBuilderProvider.overrideWithValue(
-              (_) => const SizedBox.shrink(),
+              (controller, analysisEnabled, onDetected) =>
+                  const SizedBox.shrink(),
             ),
             sessionControllerProvider.overrideWith(
               () => _CustomSessionController(sessionState: session),
@@ -253,7 +254,8 @@ void main() {
               _SingleBillRepository(bill: dummyBill),
             ),
             billingScannerBuilderProvider.overrideWithValue(
-              (_) => const SizedBox.shrink(),
+              (controller, analysisEnabled, onDetected) =>
+                  const SizedBox.shrink(),
             ),
             sessionControllerProvider.overrideWith(
               () => _CustomSessionController(sessionState: session),

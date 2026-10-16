@@ -114,7 +114,8 @@ void main() {
               _EmptyBillingRepository(),
             ),
             billingScannerBuilderProvider.overrideWithValue(
-              (_) => const SizedBox.shrink(),
+              (controller, analysisEnabled, onDetected) =>
+                  const SizedBox.shrink(),
             ),
             sessionControllerProvider.overrideWith(
               _ReadyStaffSessionController.new,
@@ -159,7 +160,8 @@ void main() {
             _EmptyBillingRepository(),
           ),
           billingScannerBuilderProvider.overrideWithValue(
-            (_) => const SizedBox.shrink(),
+            (controller, analysisEnabled, onDetected) =>
+                const SizedBox.shrink(),
           ),
           sessionControllerProvider.overrideWith(
             _ReadyOwnerSessionController.new,

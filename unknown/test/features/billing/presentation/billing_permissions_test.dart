@@ -180,7 +180,7 @@ void main() {
         productRepositoryProvider.overrideWithValue(productRepo),
         sessionControllerProvider.overrideWith(() => sessionController),
         billingScannerBuilderProvider.overrideWithValue(
-          (_) => const SizedBox.shrink(),
+          (controller, analysisEnabled, onDetected) => const SizedBox.shrink(),
         ),
       ],
       child: home ?? const UnknownApp(),

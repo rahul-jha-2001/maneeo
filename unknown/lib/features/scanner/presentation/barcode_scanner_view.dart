@@ -6,6 +6,8 @@ import 'package:unknown/features/scanner/application/scan_gate.dart';
 class BarcodeScannerView extends StatefulWidget {
   const BarcodeScannerView({
     required this.onDetected,
+    this.controller,
+    this.analysisEnabled = true,
     this.compact = false,
     this.enableFeedback = true,
     this.onPermissionDenied,
@@ -13,6 +15,8 @@ class BarcodeScannerView extends StatefulWidget {
   });
 
   final ValueChanged<String> onDetected;
+  final MobileScannerController? controller;
+  final bool analysisEnabled;
   final bool compact;
   final bool enableFeedback;
   final VoidCallback? onPermissionDenied;
@@ -26,6 +30,7 @@ class _BarcodeScannerViewState extends State<BarcodeScannerView> {
   var _scannerGeneration = 0;
 
   void _handleCapture(BarcodeCapture capture) {
+    if (!widget.analysisEnabled) return;
     for (final barcode in capture.barcodes) {
       final value = barcode.rawValue;
       if (value != null && _gate.accept(value, DateTime.now().toUtc())) {
@@ -58,6 +63,7 @@ class _BarcodeScannerViewState extends State<BarcodeScannerView> {
           borderRadius: BorderRadius.circular(widget.compact ? 16 : 24),
           child: MobileScanner(
             key: ValueKey(_scannerGeneration),
+            controller: widget.controller,
             scanWindow: scanWindow,
             onDetect: _handleCapture,
             tapToFocus: true,

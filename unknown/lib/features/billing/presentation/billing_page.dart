@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:unknown/core/providers/repository_providers.dart';
 import 'package:unknown/features/auth/application/session_controller.dart';
 import 'package:unknown/features/auth/domain/auth_models.dart';
@@ -16,6 +19,7 @@ import 'package:unknown/features/billing/presentation/workspace/all_bills_sheet.
 import 'package:unknown/features/billing/presentation/workspace/bill_cart.dart';
 import 'package:unknown/features/billing/presentation/workspace/billing_action_bar.dart';
 import 'package:unknown/features/billing/presentation/workspace/billing_header.dart';
+import 'package:unknown/features/billing/presentation/workspace/billing_scanner_configuration.dart';
 import 'package:unknown/features/billing/presentation/workspace/billing_scanner_panel.dart';
 import 'package:unknown/features/billing/presentation/workspace/product_search_sheet.dart';
 import 'package:unknown/features/billing/presentation/workspace/suggestion_chips.dart';
@@ -51,22 +55,41 @@ export 'package:unknown/features/billing/presentation/workspace/recent_bill_bar.
 const billingProductSearchInputKey = ValueKey('billing-product-search-input');
 
 typedef BillingScannerBuilder = Widget Function(
+  MobileScannerController controller,
+  bool analysisEnabled,
   ValueChanged<String> onDetected,
 );
 
 final billingScannerBuilderProvider = Provider<BillingScannerBuilder>((ref) {
-  return (onDetected) => BarcodeScannerView(
+  return (controller, analysisEnabled, onDetected) => BarcodeScannerView(
+    controller: controller,
+    analysisEnabled: analysisEnabled,
     onDetected: onDetected,
     compact: true,
     enableFeedback: true,
   );
 });
 
+typedef BillingScannerControllerFactory = MobileScannerController Function({
+  bool autoZoom,
+});
+
+final billingScannerControllerFactoryProvider =
+    Provider<BillingScannerControllerFactory>((ref) {
+      return createBillingScannerController;
+    });
+
 class BillingPage extends ConsumerStatefulWidget {
-  const BillingPage({super.key, this.onPay, this.onNavigateWorkspace});
+  const BillingPage({
+    super.key,
+    this.onPay,
+    this.onNavigateWorkspace,
+    this.controllerFactory,
+  });
 
   final VoidCallback? onPay;
   final ValueChanged<String>? onNavigateWorkspace;
+  final BillingScannerControllerFactory? controllerFactory;
 
   @override
   ConsumerState<BillingPage> createState() => _BillingPageState();
@@ -74,6 +97,7 @@ class BillingPage extends ConsumerStatefulWidget {
 
 class _BillingPageState extends ConsumerState<BillingPage>
     with WidgetsBindingObserver {
+  late final MobileScannerController _scannerController;
   var _searching = false;
   var _promptingQuantity = false;
   String? _suggestionBillId;
@@ -83,6 +107,10 @@ class _BillingPageState extends ConsumerState<BillingPage>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    final BillingScannerControllerFactory factory =
+        widget.controllerFactory ??
+        ref.read(billingScannerControllerFactoryProvider);
+    _scannerController = factory();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       ref.read(billingWorkspaceControllerProvider.notifier).loadInitial();
     });
@@ -91,6 +119,10 @@ class _BillingPageState extends ConsumerState<BillingPage>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    if (_scannerController.value.torchState == TorchState.on) {
+      unawaited(_scannerController.toggleTorch());
+    }
+    _scannerController.dispose();
     super.dispose();
   }
 
@@ -218,7 +250,8 @@ class _BillingPageState extends ConsumerState<BillingPage>
             BillingScannerPanel(
               activeBill: active,
               status: state.scannerStatus,
-              isCollapsed: state.isCameraCollapsed,
+              drawerState: state.drawerState,
+              isCollapsed: state.drawerState == BillingDrawerState.expanded,
               height: scannerHeight,
               isPaused:
                   !canUpdate ||
@@ -226,7 +259,16 @@ class _BillingPageState extends ConsumerState<BillingPage>
                   _promptingQuantity ||
                   state.isScannerPaused,
               confirmation: state.scanConfirmation,
-              scannerBuilder: ref.watch(billingScannerBuilderProvider),
+              scannerBuilder: (onScan) {
+                final builder = ref.watch(billingScannerBuilderProvider);
+                final analysisEnabled =
+                    canUpdate &&
+                    !_searching &&
+                    !_promptingQuantity &&
+                    !state.isScannerPaused &&
+                    state.scannerStatus == ScannerStatus.ready;
+                return builder(_scannerController, analysisEnabled, onScan);
+              },
               showSuggest: suggestionsOn,
               onSuggest:
                   suggestionsOn &&
@@ -239,9 +281,16 @@ class _BillingPageState extends ConsumerState<BillingPage>
                   : null,
               onScan: (barcode) =>
                   canUpdate ? _handleScan(active, barcode) : null,
-              onToggleCollapse: () => ref
-                  .read(billingWorkspaceControllerProvider.notifier)
-                  .toggleCameraCollapsed(),
+              onToggleCollapse: () {
+                final notifier = ref.read(
+                  billingWorkspaceControllerProvider.notifier,
+                );
+                if (state.drawerState == BillingDrawerState.expanded) {
+                  notifier.finishBillReviewCollapse();
+                } else {
+                  notifier.beginBillReview();
+                }
+              },
               onRetryCamera: () => ref
                   .read(billingWorkspaceControllerProvider.notifier)
                   .resetScanner(),

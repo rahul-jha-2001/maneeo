@@ -1761,7 +1761,7 @@ extension on WidgetTester {
             () => _TestBillingSessionController(effectiveSession),
           ),
           billingScannerBuilderProvider.overrideWithValue(
-            (onDetected) => Column(
+            (controller, analysisEnabled, onDetected) => Column(
               children: [
                 FilledButton(
                   key: emitBillingScanKey,

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:unknown/app.dart';
 import 'package:unknown/core/providers/repository_providers.dart';
 import 'package:unknown/features/auth/application/session_controller.dart';
@@ -25,6 +26,7 @@ class _LifecycleTestBillingRepo implements BillingRepository {
   List<Bill> store1Drafts = [];
   List<Bill> store2Drafts = [];
   String currentStoreId = 's-1';
+  int addLineCallCount = 0;
 
   List<Bill> get activeDrafts =>
       currentStoreId == 's-1' ? store1Drafts : store2Drafts;
@@ -59,7 +61,37 @@ class _LifecycleTestBillingRepo implements BillingRepository {
   }
 
   @override
+  Future<Bill> addLine(
+    AddBillLine input, {
+    required int billVersion,
+    required String idempotencyKey,
+  }) async {
+    addLineCallCount++;
+    return activeDrafts.first;
+  }
+
+  @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _FakeLifecycleScannerController extends MobileScannerController {
+  _FakeLifecycleScannerController({TorchState torchState = TorchState.off}) {
+    value = value.copyWith(torchState: torchState);
+  }
+
+  int disposeCallCount = 0;
+  int toggleTorchCallCount = 0;
+
+  @override
+  Future<void> toggleTorch() async {
+    toggleTorchCallCount++;
+  }
+
+  @override
+  Future<void> dispose() async {
+    disposeCallCount++;
+    return super.dispose();
+  }
 }
 
 class _LifecyclePaymentProfileRepo implements PaymentProfileRepository {
@@ -209,7 +241,7 @@ void main() {
         productRepositoryProvider.overrideWithValue(productRepo),
         sessionControllerProvider.overrideWith(() => sessionController),
         billingScannerBuilderProvider.overrideWithValue(
-          (_) => const SizedBox.shrink(),
+          (controller, analysisEnabled, onDetected) => const SizedBox.shrink(),
         ),
       ],
       child: home,
@@ -535,6 +567,184 @@ void main() {
         // BillingPage is no longer accessible
         expect(find.byType(BillingPage), findsNothing);
         expect(find.text('Billing'), findsNothing);
+      },
+    );
+  });
+
+  group('Billing Scanner Controller Lifecycle', () {
+    testWidgets('billing retains one scanner controller across rebuilds', (
+      tester,
+    ) async {
+      final sessionController = _LifecycleSessionController(
+        session: SessionReady(
+          user: user,
+          selectedStore: store1,
+          allStores: [store1, store2],
+        ),
+      );
+      billingRepo.store1Drafts = [
+        Bill(
+          id: 'b-1',
+          number: 1,
+          status: BillStatus.draft,
+          version: 1,
+          lines: const [],
+          createdAt: DateTime.utc(2026, 10, 1),
+          updatedAt: DateTime.utc(2026, 10, 1),
+        ),
+      ];
+
+      final capturedControllers = <MobileScannerController>[];
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            billingRepositoryProvider.overrideWithValue(billingRepo),
+            paymentProfileRepositoryProvider.overrideWithValue(profileRepo),
+            customerRepositoryProvider.overrideWithValue(customerRepo),
+            productRepositoryProvider.overrideWithValue(productRepo),
+            sessionControllerProvider.overrideWith(() => sessionController),
+            billingScannerBuilderProvider.overrideWithValue((
+              controller,
+              analysisEnabled,
+              onDetected,
+            ) {
+              capturedControllers.add(controller);
+              return const SizedBox.shrink();
+            }),
+          ],
+          child: const MaterialApp(home: Scaffold(body: BillingPage())),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(capturedControllers, isNotEmpty);
+      final initialController = capturedControllers.first;
+
+      final element = tester.element(find.byType(BillingPage));
+      final container = ProviderScope.containerOf(element);
+      container
+          .read(billingWorkspaceControllerProvider.notifier)
+          .clearHighlight();
+      await tester.pump();
+
+      expect(capturedControllers.length, greaterThan(1));
+      for (final c in capturedControllers) {
+        expect(identical(c, initialController), isTrue);
+      }
+    });
+
+    testWidgets('review starts rejecting scanner callbacks before animation', (
+      tester,
+    ) async {
+      final sessionController = _LifecycleSessionController(
+        session: SessionReady(
+          user: user,
+          selectedStore: store1,
+          allStores: [store1, store2],
+        ),
+      );
+      billingRepo.store1Drafts = [
+        Bill(
+          id: 'b-1',
+          number: 1,
+          status: BillStatus.draft,
+          version: 1,
+          lines: const [],
+          createdAt: DateTime.utc(2026, 10, 1),
+          updatedAt: DateTime.utc(2026, 10, 1),
+        ),
+      ];
+
+      ValueChanged<String>? capturedOnDetected;
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            billingRepositoryProvider.overrideWithValue(billingRepo),
+            paymentProfileRepositoryProvider.overrideWithValue(profileRepo),
+            customerRepositoryProvider.overrideWithValue(customerRepo),
+            productRepositoryProvider.overrideWithValue(productRepo),
+            sessionControllerProvider.overrideWith(() => sessionController),
+            billingScannerBuilderProvider.overrideWithValue((
+              controller,
+              analysisEnabled,
+              onDetected,
+            ) {
+              capturedOnDetected = onDetected;
+              return const SizedBox.shrink();
+            }),
+          ],
+          child: const MaterialApp(home: Scaffold(body: BillingPage())),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final element = tester.element(find.byType(BillingPage));
+      final container = ProviderScope.containerOf(element);
+
+      container
+          .read(billingWorkspaceControllerProvider.notifier)
+          .beginBillReview();
+      capturedOnDetected?.call('123456');
+
+      expect(billingRepo.addLineCallCount, 0);
+    });
+
+    testWidgets(
+      'page disposal invokes controller disposal once and requests torch-off when needed',
+      (tester) async {
+        final sessionController = _LifecycleSessionController(
+          session: SessionReady(
+            user: user,
+            selectedStore: store1,
+            allStores: [store1, store2],
+          ),
+        );
+        billingRepo.store1Drafts = [
+          Bill(
+            id: 'b-1',
+            number: 1,
+            status: BillStatus.draft,
+            version: 1,
+            lines: const [],
+            createdAt: DateTime.utc(2026, 10, 1),
+            updatedAt: DateTime.utc(2026, 10, 1),
+          ),
+        ];
+
+        final fakeController = _FakeLifecycleScannerController(
+          torchState: TorchState.on,
+        );
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              billingRepositoryProvider.overrideWithValue(billingRepo),
+              paymentProfileRepositoryProvider.overrideWithValue(profileRepo),
+              customerRepositoryProvider.overrideWithValue(customerRepo),
+              productRepositoryProvider.overrideWithValue(productRepo),
+              sessionControllerProvider.overrideWith(() => sessionController),
+              billingScannerControllerFactoryProvider.overrideWithValue(
+                ({bool autoZoom = false}) => fakeController,
+              ),
+              billingScannerBuilderProvider.overrideWithValue(
+                (controller, analysisEnabled, onDetected) =>
+                    const SizedBox.shrink(),
+              ),
+            ],
+            child: const MaterialApp(home: Scaffold(body: BillingPage())),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.pumpWidget(
+          const MaterialApp(home: Scaffold(body: Text('Gone'))),
+        );
+        await tester.pumpAndSettle();
+
+        expect(fakeController.toggleTorchCallCount, 1);
+        expect(fakeController.disposeCallCount, 1);
       },
     );
   });

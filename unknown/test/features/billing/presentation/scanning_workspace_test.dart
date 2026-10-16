@@ -60,7 +60,7 @@ void main() {
           () => _MockSessionController(permissions: permissions),
         ),
         billingScannerBuilderProvider.overrideWithValue(
-          (onDetected) => ElevatedButton(
+          (controller, analysisEnabled, onDetected) => ElevatedButton(
             key: const ValueKey('emit-scan'),
             onPressed: () => onDetected(currentScanCode),
             child: const Text('Scan'),

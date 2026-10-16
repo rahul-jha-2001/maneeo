@@ -13,7 +13,8 @@ class BillingScannerPanel extends StatelessWidget {
   const BillingScannerPanel({
     required this.activeBill,
     required this.status,
-    required this.isCollapsed,
+    this.isCollapsed,
+    this.drawerState,
     required this.isPaused,
     this.confirmation,
     required this.scannerBuilder,
@@ -28,7 +29,8 @@ class BillingScannerPanel extends StatelessWidget {
 
   final Bill activeBill;
   final ScannerStatus status;
-  final bool isCollapsed;
+  final bool? isCollapsed;
+  final BillingDrawerState? drawerState;
   final bool isPaused;
   final ScanConfirmation? confirmation;
   final Widget Function(ValueChanged<String> onDetected) scannerBuilder;
@@ -45,11 +47,14 @@ class BillingScannerPanel extends StatelessWidget {
   /// cart and the pay actions keep room.
   final double height;
 
+  bool get _isReviewState =>
+      drawerState == BillingDrawerState.expanded || (isCollapsed ?? false);
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
 
-    if (isCollapsed) {
+    if (_isReviewState) {
       return Container(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         color: theme.colorScheme.surfaceContainerLow,
