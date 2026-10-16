@@ -19,7 +19,7 @@ Reading the camera stream directly gives every frame.
 - Frames with no barcode in the window: object detection on every 3rd frame,
   only once nothing was read for 1 s. An object whose box covers or contains the
   centre of the aim window, steady for 1 s, triggers one suggestion.
-  It fires again only after the object has left for 0.9 s.
+  It fires again only after the object has left for 2 s (checks come about once every 0.75 s, so one missed check must not reset it).
 - The trigger takes a photo from the running camera (no handover), then the
   existing path: crop, `/api/v1/product-matches`, chips.
 - The Suggest button stays as a manual trigger; with the switch on it also takes

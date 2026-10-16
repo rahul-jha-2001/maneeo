@@ -86,7 +86,7 @@ void main() {
     final rig = _Rig();
     final outcomes = [
       ...await rig.feedAll(20, _object),
-      ...await rig.feedAll(12, _none), // 1.5 s away
+      ...await rig.feedAll(20, _none), // 2.5 s away
       ...await rig.feedAll(20, _object),
     ];
     expect(outcomes.whereType<ObjectSteady>(), hasLength(2));

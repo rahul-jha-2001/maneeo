@@ -105,7 +105,9 @@ class _SingleCameraScannerState extends State<SingleCameraScanner> {
       final barcodes = BarcodeScanner(formats: [BarcodeFormat.all]);
       final objects = ObjectDetector(
         options: ObjectDetectorOptions(
-          mode: DetectionMode.stream,
+          // Single-image mode: stream mode tracks objects across consecutive frames
+          // and returns nothing when it is only asked about every third one.
+          mode: DetectionMode.single,
           classifyObjects: false,
           multipleObjects: false,
         ),

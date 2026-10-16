@@ -33,7 +33,7 @@ class ScanFramePipeline<F> {
     DateTime Function()? clock,
     this.steadyFor = const Duration(seconds: 1),
     this.quietBeforeObject = const Duration(seconds: 1),
-    this.lostAfter = const Duration(milliseconds: 900),
+    this.lostAfter = const Duration(seconds: 2),
     this.objectEveryNthFrame = 3,
   }) : _clock = clock ?? DateTime.now;
 
