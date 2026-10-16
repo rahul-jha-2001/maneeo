@@ -1824,6 +1824,9 @@ class _FakePaymentProfileRepository implements PaymentProfileRepository {
 class _FakeCustomerRepository implements CustomerRepository {
   @override
   Future<Customer?> lookupByPhone(String e164Phone) async => null;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 final class _FailingCreateBillingRepository implements BillingRepository {

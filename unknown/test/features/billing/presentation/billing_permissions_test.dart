@@ -71,6 +71,9 @@ class _PermissionsProfileRepo implements PaymentProfileRepository {
 class _PermissionsCustomerRepo implements CustomerRepository {
   @override
   Future<Customer?> lookupByPhone(String e164Phone) async => null;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 class _PermissionsProductRepo implements ProductRepository {
