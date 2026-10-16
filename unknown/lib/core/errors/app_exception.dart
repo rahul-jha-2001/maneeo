@@ -306,8 +306,7 @@ final class BaseUnitLockedException extends AppException {
 
 final class ProductNotDeletableException extends AppException {
   const ProductNotDeletableException([
-    super.message =
-        'This product cannot be deleted because it has history. Deactivate it instead.',
+    super.message = 'This product cannot be deleted because it has history. Deactivate it instead.',
     this.reasons = const [],
     Map<String, dynamic>? details,
   ]) : super(code: 'product_not_deletable', details: details);

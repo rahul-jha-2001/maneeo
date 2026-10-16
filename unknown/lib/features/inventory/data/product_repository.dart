@@ -400,9 +400,9 @@ final class DriftProductRepository implements ProductRepository {
     if (txs.isNotEmpty) {
       reasons.add('ledger_history');
     }
-    final billLines = await (_database.select(_database.billLines)
-          ..where((table) => table.productId.equals(product.id)))
-        .get();
+    final billLines = await (_database.select(
+      _database.billLines,
+    )..where((table) => table.productId.equals(product.id))).get();
     if (billLines.isNotEmpty) {
       reasons.add('bill_history');
     }
@@ -412,12 +412,12 @@ final class DriftProductRepository implements ProductRepository {
         reasons,
       );
     }
-    await (_database.delete(_database.sellingOptions)
-          ..where((table) => table.productId.equals(product.id)))
-        .go();
-    await (_database.delete(_database.products)
-          ..where((table) => table.id.equals(product.id)))
-        .go();
+    await (_database.delete(
+      _database.sellingOptions,
+    )..where((table) => table.productId.equals(product.id))).go();
+    await (_database.delete(
+      _database.products,
+    )..where((table) => table.id.equals(product.id))).go();
   }
 
   @override

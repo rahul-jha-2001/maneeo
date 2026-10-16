@@ -89,20 +89,21 @@ void main() {
     );
   });
 
-  test('fetch requests size=thumb by default and size=full when asked', () async {
-    final repo = repoFor(
-      (_) => http.Response.bytes([9, 8, 7], 200),
-    );
-    final thumb = await repo.fetch('p1', 'i1');
-    expect(thumb, [9, 8, 7]);
-    expect(seen!.method, 'GET');
-    expect(seen!.url.path, '/api/v1/products/p1/images/i1');
-    expect(seen!.url.queryParameters['size'], 'thumb');
+  test(
+    'fetch requests size=thumb by default and size=full when asked',
+    () async {
+      final repo = repoFor((_) => http.Response.bytes([9, 8, 7], 200));
+      final thumb = await repo.fetch('p1', 'i1');
+      expect(thumb, [9, 8, 7]);
+      expect(seen!.method, 'GET');
+      expect(seen!.url.path, '/api/v1/products/p1/images/i1');
+      expect(seen!.url.queryParameters['size'], 'thumb');
 
-    await repo.fetch('p1', 'i1', thumbnail: false);
-    expect(seen!.url.queryParameters['size'], 'full');
-    expect(calls, 2);
-  });
+      await repo.fetch('p1', 'i1', thumbnail: false);
+      expect(seen!.url.queryParameters['size'], 'full');
+      expect(calls, 2);
+    },
+  );
 
   test('reorder PUTs the ordered ids', () async {
     final repo = repoFor(

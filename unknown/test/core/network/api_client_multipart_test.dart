@@ -33,7 +33,8 @@ Future<dynamic> _upload(ApiClient c) => c.postMultipart(
   filename: 'p.jpg',
 );
 
-Future<dynamic> _fetch(ApiClient c) => c.getBytes('/api/v1/products/p1/images/i1');
+Future<dynamic> _fetch(ApiClient c) =>
+    c.getBytes('/api/v1/products/p1/images/i1');
 
 http.Response _err(int status, [Map<String, dynamic>? body]) =>
     http.Response(jsonEncode(body ?? {}), status);
@@ -62,30 +63,30 @@ void main() {
   });
 
   test('getBytes returns raw bytes', () async {
-    final mock = MockClient(
-      (_) async => http.Response.bytes([9, 8, 7], 200),
-    );
+    final mock = MockClient((_) async => http.Response.bytes([9, 8, 7], 200));
     final bytes = await _client(mock).getBytes('/api/v1/products/p1/images/i1');
     expect(bytes, Uint8List.fromList([9, 8, 7]));
   });
 
-  test('postMultipart body has file part with name, filename, type, bytes',
-      () async {
-    late http.Request seen;
-    final mock = MockClient((request) async {
-      seen = request;
-      return http.Response(jsonEncode({'id': 'x'}), 201);
-    });
-    await _upload(_client(mock));
-    expect(seen.method, 'POST');
-    final body = latin1.decode(seen.bodyBytes);
-    expect(body, contains('name="file"'));
-    expect(body, contains('filename="p.jpg"'));
-    expect(body.toLowerCase(), contains('content-type: image/jpeg'));
-    final marker = latin1.decode([13, 10, 13, 10]);
-    final start = body.indexOf(marker) + 4;
-    expect(seen.bodyBytes.sublist(start, start + 3), [1, 2, 3]);
-  });
+  test(
+    'postMultipart body has file part with name, filename, type, bytes',
+    () async {
+      late http.Request seen;
+      final mock = MockClient((request) async {
+        seen = request;
+        return http.Response(jsonEncode({'id': 'x'}), 201);
+      });
+      await _upload(_client(mock));
+      expect(seen.method, 'POST');
+      final body = latin1.decode(seen.bodyBytes);
+      expect(body, contains('name="file"'));
+      expect(body, contains('filename="p.jpg"'));
+      expect(body.toLowerCase(), contains('content-type: image/jpeg'));
+      final marker = latin1.decode([13, 10, 13, 10]);
+      final start = body.indexOf(marker) + 4;
+      expect(seen.bodyBytes.sublist(start, start + 3), [1, 2, 3]);
+    },
+  );
 
   test('postMultipart retries once on 401 with refreshed token', () async {
     final bodies = <List<int>>[];
@@ -94,7 +95,9 @@ void main() {
     final mock = MockClient((request) async {
       bodies.add(request.bodyBytes);
       auths.add(request.headers['Authorization']);
-      return n++ == 0 ? _err(401) : http.Response(jsonEncode({'id': 'ok'}), 201);
+      return n++ == 0
+          ? _err(401)
+          : http.Response(jsonEncode({'id': 'ok'}), 201);
     });
     final log = <bool>[];
     final result = await _upload(_client(mock, refreshLog: log));
