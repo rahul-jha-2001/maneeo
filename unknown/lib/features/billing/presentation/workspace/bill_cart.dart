@@ -20,6 +20,7 @@ class BillCart extends StatefulWidget {
     this.stockShortage,
     this.isBusy = false,
     this.canEdit = true,
+    this.scrollController,
     super.key,
   });
 
@@ -35,6 +36,7 @@ class BillCart extends StatefulWidget {
   final StockShortage? stockShortage;
   final bool isBusy;
   final bool canEdit;
+  final ScrollController? scrollController;
 
   @override
   State<BillCart> createState() => _BillCartState();
@@ -91,6 +93,7 @@ class _BillCartState extends State<BillCart> {
       return Center(
         key: emptyCartViewKey,
         child: SingleChildScrollView(
+          controller: widget.scrollController,
           padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -130,6 +133,7 @@ class _BillCartState extends State<BillCart> {
         : firstShort;
 
     return ListView.separated(
+      controller: widget.scrollController,
       padding: const EdgeInsets.only(top: 8, bottom: 80),
       itemCount: lines.length,
       separatorBuilder: (_, _) => Divider(
