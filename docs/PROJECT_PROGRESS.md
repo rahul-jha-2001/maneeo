@@ -255,13 +255,13 @@ All features are covered by automated unit and widget tests:
 
 ### Delivered Phases
 
-1. **Phase A — Read models & typed bill history reads** (`636d27a`, `a4f55ea`, `0202454`):
+1. **Phase A — Read models & typed bill history reads** (`077c2c9`, `a4f55ea`, `73bea69`, `0202454`):
    - `CustomerSummary`, `CustomerDirectoryQuery`, `CustomerCreditState`, `CustomerSort` and `CustomerPage` directory read models.
    - Typed, store-scoped bill history reads with status/method/date filters and digits-only search scoped to bill number and phone.
-2. **Phase B — Shared bill history state & UI** (`e1302c7`, `7393939`, `98bbce5`):
+2. **Phase B — Shared bill history state & UI** (`636d27a`, `e1302c7`, `7393939`, `98bbce5`):
    - `BillHistoryController`/`BillHistoryState` owning pagination, debounced search, filter chips and store reset (discarding stale cross-store responses).
    - Shared `BillHistoryCard` and read-only `BillDetailsPage`, reused unchanged by the Customers workspace.
-3. **Phase C — Customer directory, details & Home wiring** (`a7da661`, `21c736e`, `6ee059b`, `9f4ea7c`, and this task):
+3. **Phase C — Customer directory, details & Home wiring** (`a7da661`, `21c736e`, `6ee059b`, `9f4ea7c`, `86f19b4`):
    - `feat(customers): add directory read models` — repository contracts (`listCustomers`, `getCustomerSummary`) with local Drift and remote implementations; 404 maps to `NotFoundException`.
    - `feat(customers): manage customer directory state` — `CustomerDirectoryController`/state with search, credit filter, sort, pagination, clear-filters and store reset.
    - `feat(customers): add credit-first customer directory` — `CustomersPage` + `CustomerCreditCard` (outstanding credit leads).
@@ -277,5 +277,5 @@ All features are covered by automated unit and widget tests:
 ### Verification
 
 - Focused suites (Customer directory, details, remote customer repository, Home launcher, and the Phase B billing history suites) pass.
-- `flutter analyze`: 0 issues found. `dart format`: clean.
+- `flutter analyze`: 0 issues found. `dart format`: 0 changed across the 34 files this feature touches (the repo has 5 pre-existing, unrelated files a newer-SDK formatter would restyle; they are left untouched).
 
