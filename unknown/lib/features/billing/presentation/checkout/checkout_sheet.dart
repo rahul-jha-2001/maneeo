@@ -267,19 +267,19 @@ class _CheckoutSheetState extends ConsumerState<CheckoutSheet> {
       return CheckoutSuccessView(
         key: const ValueKey('checkout-success-view'),
         state: state,
-        onDoneNextBill: () {
+        onDoneNextBill: () async {
           controller.doneNextBill();
-          ref
+          await ref
               .read(billingWorkspaceControllerProvider.notifier)
               .handleBillCheckedOut(billId);
-          Navigator.of(context).pop();
+          if (context.mounted) Navigator.of(context).pop();
         },
-        onClose: () {
+        onClose: () async {
           controller.close();
-          ref
+          await ref
               .read(billingWorkspaceControllerProvider.notifier)
               .handleBillCheckedOut(billId);
-          Navigator.of(context).pop();
+          if (context.mounted) Navigator.of(context).pop();
         },
       );
     }

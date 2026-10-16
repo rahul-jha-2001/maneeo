@@ -14,9 +14,13 @@ import 'package:unknown/features/billing/data/billing_repository.dart';
 import 'package:unknown/features/billing/data/customer_repository.dart';
 import 'package:unknown/features/billing/data/payment_profile_repository.dart';
 import 'package:unknown/features/billing/domain/bill.dart';
+import 'package:unknown/features/billing/domain/checkout.dart';
 import 'package:unknown/features/billing/domain/payment_profile.dart';
 import 'package:unknown/features/billing/presentation/billing_page.dart';
+import 'package:unknown/features/billing/presentation/checkout/cash_checkout_view.dart';
 import 'package:unknown/features/billing/presentation/checkout/checkout_sheet.dart';
+import 'package:unknown/features/billing/presentation/checkout/checkout_success_view.dart';
+import 'package:unknown/features/billing/presentation/checkout/payment_selection_view.dart';
 import 'package:unknown/features/billing/presentation/workspace/all_bills_sheet.dart';
 import 'package:unknown/features/inventory/data/product_repository.dart';
 import 'package:unknown/features/inventory/domain/product.dart';
@@ -68,6 +72,20 @@ class _LifecycleTestBillingRepo implements BillingRepository {
   }) async {
     addLineCallCount++;
     return activeDrafts.first;
+  }
+
+  @override
+  Future<Bill> checkout({
+    required String billId,
+    required int billVersion,
+    required CheckoutRequest request,
+    required String idempotencyKey,
+  }) async {
+    final bill = activeDrafts.firstWhere((b) => b.id == billId);
+    return bill.copyWith(
+      status: BillStatus.completed,
+      version: billVersion + 1,
+    );
   }
 
   @override
@@ -745,6 +763,324 @@ void main() {
 
         expect(fakeController.toggleTorchCallCount, 1);
         expect(fakeController.disposeCallCount, 1);
+      },
+    );
+  });
+
+  group('Child-Flow Pause and Return Lifecycle', () {
+    testWidgets(
+      'product search acquires sheetOpen, and closing search returns to expanded review with scanner paused',
+      (tester) async {
+        final sessionController = _LifecycleSessionController(
+          session: SessionReady(
+            user: user,
+            selectedStore: store1,
+            allStores: [store1, store2],
+          ),
+        );
+        billingRepo.store1Drafts = [
+          Bill(
+            id: 'b-search',
+            number: 1,
+            status: BillStatus.draft,
+            version: 1,
+            lines: const [],
+            createdAt: DateTime.utc(2026, 10, 1),
+            updatedAt: DateTime.utc(2026, 10, 1),
+          ),
+        ];
+
+        await tester.pumpWidget(
+          buildApp(
+            sessionController: sessionController,
+            home: const MaterialApp(home: Scaffold(body: BillingPage())),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final element = tester.element(find.byType(BillingPage));
+        final container = ProviderScope.containerOf(element);
+
+        var wsState = container.read(billingWorkspaceControllerProvider);
+        expect(wsState.drawerState, BillingDrawerState.collapsed);
+
+        // Tap search button
+        await tester.tap(find.byKey(searchBillingProductKey));
+        await tester.pumpAndSettle();
+
+        wsState = container.read(billingWorkspaceControllerProvider);
+        expect(
+          wsState.scannerPauseReasons,
+          contains(ScannerPauseReason.sheetOpen),
+        );
+
+        // Dismiss search sheet via Navigator pop
+        Navigator.of(tester.element(find.byKey(billingProductSearchInputKey)))
+            .pop();
+        await tester.pumpAndSettle();
+
+        wsState = container.read(billingWorkspaceControllerProvider);
+        // sheetOpen is removed
+        expect(
+          wsState.scannerPauseReasons.contains(ScannerPauseReason.sheetOpen),
+          isFalse,
+        );
+        // Returns to expanded review
+        expect(wsState.drawerState, BillingDrawerState.expanded);
+        expect(wsState.isScannerPaused, isTrue);
+      },
+    );
+
+    testWidgets(
+      'checkout acquires checkoutOpen, and closing checkout returns to expanded review',
+      (tester) async {
+        final sessionController = _LifecycleSessionController(
+          session: SessionReady(
+            user: user,
+            selectedStore: store1,
+            allStores: [store1, store2],
+          ),
+        );
+        final bill = Bill(
+          id: 'b-checkout-final',
+          number: 12,
+          status: BillStatus.draft,
+          version: 1,
+          lines: [
+            BillLine(
+              id: 'l-1',
+              billId: 'b-checkout-final',
+              productId: 'p-1',
+              productName: 'Milk',
+              sellingOptionId: 'o-1',
+              sellingOptionLabel: 'pack',
+              sellingOptionKind: SellingOptionKind.fixed,
+              productBaseUnit: BaseUnit.piece,
+              baseUnitsPerInputUnit: 1,
+              baseQuantity: 1,
+              unitPricePaise: 3000,
+              pricedBaseQuantity: 1,
+              lineTotalPaise: 3000,
+              createdAt: DateTime.utc(2026, 10, 1),
+            ),
+          ],
+          createdAt: DateTime.utc(2026, 10, 1),
+          updatedAt: DateTime.utc(2026, 10, 1),
+        );
+        billingRepo.store1Drafts = [bill];
+
+        await tester.pumpWidget(
+          buildApp(
+            sessionController: sessionController,
+            home: const MaterialApp(home: Scaffold(body: BillingPage())),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final element = tester.element(find.byType(BillingPage));
+        final container = ProviderScope.containerOf(element);
+
+        // Tap Pay button
+        await tester.tap(find.byKey(completeBillButtonKey));
+        await tester.pumpAndSettle();
+
+        var wsState = container.read(billingWorkspaceControllerProvider);
+        expect(
+          wsState.scannerPauseReasons,
+          contains(ScannerPauseReason.checkoutOpen),
+        );
+
+        // Dismiss checkout sheet
+        Navigator.of(tester.element(find.byKey(checkoutSheetKey))).pop();
+        await tester.pumpAndSettle();
+
+        wsState = container.read(billingWorkspaceControllerProvider);
+        expect(
+          wsState.scannerPauseReasons.contains(ScannerPauseReason.checkoutOpen),
+          isFalse,
+        );
+        expect(wsState.drawerState, BillingDrawerState.expanded);
+      },
+    );
+
+    testWidgets(
+      'child route error releases only its own pause reason and leaves backgrounded or billExpanded intact',
+      (tester) async {
+        final sessionController = _LifecycleSessionController(
+          session: SessionReady(
+            user: user,
+            selectedStore: store1,
+            allStores: [store1, store2],
+          ),
+        );
+        billingRepo.store1Drafts = [
+          Bill(
+            id: 'b-error-test',
+            number: 1,
+            status: BillStatus.draft,
+            version: 1,
+            lines: const [],
+            createdAt: DateTime.utc(2026, 10, 1),
+            updatedAt: DateTime.utc(2026, 10, 1),
+          ),
+        ];
+
+        await tester.pumpWidget(
+          buildApp(
+            sessionController: sessionController,
+            home: const MaterialApp(home: Scaffold(body: BillingPage())),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final element = tester.element(find.byType(BillingPage));
+        final container = ProviderScope.containerOf(element);
+
+        // Put workspace in billExpanded and backgrounded state
+        container
+            .read(billingWorkspaceControllerProvider.notifier)
+            .beginBillReview();
+        container
+            .read(billingWorkspaceControllerProvider.notifier)
+            .pauseScanner(ScannerPauseReason.backgrounded);
+
+        var wsState = container.read(billingWorkspaceControllerProvider);
+        expect(
+          wsState.scannerPauseReasons,
+          contains(ScannerPauseReason.billExpanded),
+        );
+        expect(
+          wsState.scannerPauseReasons,
+          contains(ScannerPauseReason.backgrounded),
+        );
+
+        // Now acquire sheetOpen and simulate route error release
+        container
+            .read(billingWorkspaceControllerProvider.notifier)
+            .pauseScanner(ScannerPauseReason.sheetOpen);
+        wsState = container.read(billingWorkspaceControllerProvider);
+        expect(
+          wsState.scannerPauseReasons,
+          contains(ScannerPauseReason.sheetOpen),
+        );
+
+        // On error completion, only sheetOpen is resumed
+        container
+            .read(billingWorkspaceControllerProvider.notifier)
+            .resumeScanner(ScannerPauseReason.sheetOpen);
+
+        wsState = container.read(billingWorkspaceControllerProvider);
+        expect(
+          wsState.scannerPauseReasons.contains(ScannerPauseReason.sheetOpen),
+          isFalse,
+        );
+        expect(
+          wsState.scannerPauseReasons,
+          contains(ScannerPauseReason.billExpanded),
+        );
+        expect(
+          wsState.scannerPauseReasons,
+          contains(ScannerPauseReason.backgrounded),
+        );
+      },
+    );
+
+    testWidgets(
+      'checking out final draft keeps scanning paused until replacement draft is active',
+      (tester) async {
+        final sessionController = _LifecycleSessionController(
+          session: SessionReady(
+            user: user,
+            selectedStore: store1,
+            allStores: [store1, store2],
+          ),
+        );
+        final bill = Bill(
+          id: 'b-only-draft',
+          number: 5,
+          status: BillStatus.draft,
+          version: 1,
+          lines: [
+            BillLine(
+              id: 'l-1',
+              billId: 'b-only-draft',
+              productId: 'p-1',
+              productName: 'Soap',
+              sellingOptionId: 'o-1',
+              sellingOptionLabel: 'piece',
+              sellingOptionKind: SellingOptionKind.fixed,
+              productBaseUnit: BaseUnit.piece,
+              baseUnitsPerInputUnit: 1,
+              baseQuantity: 1,
+              unitPricePaise: 2000,
+              pricedBaseQuantity: 1,
+              lineTotalPaise: 2000,
+              createdAt: DateTime.utc(2026, 10, 1),
+            ),
+          ],
+          createdAt: DateTime.utc(2026, 10, 1),
+          updatedAt: DateTime.utc(2026, 10, 1),
+        );
+        billingRepo.store1Drafts = [bill];
+
+        await tester.pumpWidget(
+          buildApp(
+            sessionController: sessionController,
+            home: const MaterialApp(home: Scaffold(body: BillingPage())),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final element = tester.element(find.byType(BillingPage));
+        final container = ProviderScope.containerOf(element);
+
+        // Open checkout
+        await tester.tap(find.byKey(completeBillButtonKey));
+        await tester.pumpAndSettle();
+
+        // While checkout sheet is open, checkoutOpen pause reason is active
+        expect(
+          container
+              .read(billingWorkspaceControllerProvider)
+              .scannerPauseReasons,
+          contains(ScannerPauseReason.checkoutOpen),
+        );
+
+        // Select cash and submit
+        await tester.tap(find.byKey(payByCashKey));
+        await tester.pumpAndSettle();
+
+        final cashField = find.byKey(cashTenderInputKey);
+        if (cashField.evaluate().isNotEmpty) {
+          await tester.enterText(cashField, '20');
+        }
+        await tester.tap(find.byKey(confirmCashPaymentKey));
+        await tester.pumpAndSettle();
+
+        // Success view is visible
+        expect(find.byType(CheckoutSuccessView), findsOneWidget);
+        expect(
+          container
+              .read(billingWorkspaceControllerProvider)
+              .scannerPauseReasons,
+          contains(ScannerPauseReason.checkoutOpen),
+        );
+
+        // Tap Done Next Bill
+        await tester.tap(find.byKey(doneNextBillKey));
+        await tester.pumpAndSettle();
+
+        // Checkout sheet is closed
+        expect(find.byKey(checkoutSheetKey), findsNothing);
+
+        // Replacement draft is selected and active
+        final wsState = container.read(billingWorkspaceControllerProvider);
+        expect(wsState.drafts.isNotEmpty, isTrue);
+        expect(wsState.activeBill, isNotNull);
+        expect(
+          wsState.scannerPauseReasons.contains(ScannerPauseReason.checkoutOpen),
+          isFalse,
+        );
       },
     );
   });

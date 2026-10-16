@@ -793,7 +793,7 @@ class BillingWorkspaceController extends Notifier<BillingWorkspaceState> {
     }
   }
 
-  void handleBillCheckedOut(String billId) {
+  Future<void> handleBillCheckedOut(String billId) async {
     if (!state.drafts.any((bill) => bill.id == billId)) return;
     final remaining = state.drafts.where((b) => b.id != billId).toList();
     String? nextActiveId = remaining.firstOrNull?.id;
@@ -803,7 +803,7 @@ class BillingWorkspaceController extends Notifier<BillingWorkspaceState> {
       generation: state.generation + 1,
     );
     if (remaining.isEmpty) {
-      unawaited(createOrReuseEmptyDraft());
+      await createOrReuseEmptyDraft();
     }
   }
 
