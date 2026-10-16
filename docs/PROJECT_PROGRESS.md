@@ -322,7 +322,7 @@ All features are covered by automated unit and widget tests:
 
 ---
 
-## 11. Camera-First Billing Phase 2: Two-Detent Surface
+## 12. Camera-First Billing Phase 2: Two-Detent Surface
 
 > **Updated**: October 16, 2026  
 > **Repository**: `unknown` (Branch: `feature/camera-first-billing`)  
@@ -367,7 +367,7 @@ All features are covered by automated unit and widget tests:
 
 ---
 
-## 9. Phase 3: Flow Integration & Hardening (Completed & Verified)
+## 13. Phase 3: Flow Integration & Hardening (Completed & Verified)
 
 ### Objectives
 Harden all child flows (quantity sheets, manual search, unknown barcodes, checkout), serialize camera pause reasons across overlays, eliminate race conditions across multiple bills and lifecycle transitions, verify responsive layouts up to 200% font scale, and pass physical-device release gating.
