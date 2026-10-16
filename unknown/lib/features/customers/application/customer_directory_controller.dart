@@ -140,6 +140,12 @@ class CustomerDirectoryController extends Notifier<CustomerDirectoryState> {
     await loadInitial();
   }
 
+  Future<void> clearFilters() async {
+    if (!state.hasActiveFilters) return;
+    state = state.copyWith(search: '', creditState: CustomerCreditState.all);
+    await loadInitial();
+  }
+
   String _messageFor(Object error) =>
       error is AppException ? error.message : error.toString();
 }
