@@ -1,0 +1,43 @@
+{
+  "title": "Choose the first-run visual world",
+  "question": "Both directions are warm, trustworthy, and practical. Choose the material world that should define the logo, splash, welcome, and store setup flow.",
+  "options": [
+    {
+      "id": "brass-cashbox",
+      "label": "The Brass Cashbox",
+      "kicker": "THE ROLL",
+      "lineage": "compartmented shop cashboxes and carefully arranged counter trays",
+      "thesis": "A calm operating system built from warm metal, ordered compartments, and one unmistakable green mark.",
+      "palette": ["#173F35", "#F5F0E5", "#C49342", "#DCE6DE"],
+      "materials": ["brushed brass accents", "warm paper surfaces", "compartment geometry"],
+      "viewport": "An abstract four-compartment mark settles above a quiet welcome card; each setup step opens like one orderly section of a cashbox.",
+      "risk": "Too much metallic decoration would feel like jewellery rather than a working shop tool.",
+      "comp": ".impeccable/mocks/decision/brass-cashbox.png"
+    },
+    {
+      "id": "warm-ledger",
+      "label": "The Warm Ledger",
+      "kicker": "IMPECCABLE’S PICK",
+      "lineage": "well-kept Indian shop ledgers, stamps, ruled paper, and handwritten daily totals",
+      "thesis": "A familiar shop record refined into a modern, reassuring mobile workspace.",
+      "palette": ["#23483E", "#FBF4E8", "#D96B43", "#E8D8BC"],
+      "materials": ["fine ledger rules", "soft ink stamps", "uncoated paper warmth"],
+      "viewport": "A folded-line symbol becomes the app mark, then guides the user through phone, name, and store setup as one continuous record.",
+      "risk": "If the ruling and stamps become literal, it can drift toward accounting-app familiarity.",
+      "comp": ".impeccable/mocks/decision/warm-ledger.png"
+    }
+  ],
+  "reroll": {"registers": ["safer", "bolder"]},
+  "buildPath": {"value": "comp", "toggle": true},
+  "canon": true,
+  "canonCard": {
+    "label": "Clean Material onboarding",
+    "thesis": "A familiar Android onboarding flow executed with excellent typography and spacing.",
+    "palette": ["#FFFFFF", "#16201D", "#2F6B5B", "#E7EFEA"],
+    "materials": ["Material 3 surfaces", "simple vector iconography"],
+    "viewport": "Centered logo, short benefit statement, and a conventional primary button leading into stacked setup forms.",
+    "risk": "Easy to understand, but unlikely to create a memorable identity.",
+    "comp": ".impeccable/mocks/decision/canon.png"
+  },
+  "steer": true
+}
