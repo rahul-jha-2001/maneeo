@@ -25,12 +25,27 @@ Implementation plan: [docs/billing/plans/2026-10-10-billing-backend-implementati
   - Creates a new draft bill.
   - Requires `Idempotency-Key` header.
 - `GET /api/v1/bills`
-  - **Permission**: `billing.view`
-  - Query parameters:
+  - **Permission**: `billing.read`
+  - Lists store bills newest-first (`number_desc` keyset). Query parameters:
     - `status`: Filter by status (`draft`, `completed`, `cancelled`).
-    - `sort`: `updated_at_desc` (stable recency ordering) or default ascending id.
-    - `cursor`: Base64 opaque cursor token for keyset pagination.
+    - `sort`: `number_desc` (default) or `updated_at_desc` (stable recency ordering).
+    - `cursor`: Opaque keyset cursor returned by the previous page.
     - `limit`: Page limit (default 50, max 100).
+    - `customer_id`: UUID of one store customer; returns only bills settled against that customer.
+    - `method`: `cash`, `upi`, or `credit`.
+    - `settlement_status`: `paid` or `outstanding`.
+    - `q`: exact bill number, customer name (case-insensitive), or customer phone digits.
+    - `date_from` / `date_to`: inclusive `Asia/Kolkata` calendar dates (`YYYY-MM-DD`).
+  - Filters compose. Store scope is always applied before any optional filter, so a
+    cross-store `customer_id` simply returns no bills.
+    - `date_from > date_to` returns `422 validation_error` with `details.date_from` and
+      `details.date_to`. Unknown `method`/`settlement_status` values return `422 validation_error`.
+  - Example — paid UPI bills for one customer in a date window:
+    ```bash
+    curl -s "http://localhost:8000/api/v1/bills?method=upi&settlement_status=paid&\
+    customer_id=6f2a...&date_from=2026-05-01&date_to=2026-05-31" \
+      -H "Authorization: Bearer <token>" -H "X-Store-ID: <store-uuid>"
+    ```
 - `GET /api/v1/bills/{bill_id}`
   - **Permission**: `billing.view`
   - Fetches bill with line snapshots, settlement, and customer.
@@ -95,8 +110,36 @@ Implementation plan: [docs/billing/plans/2026-10-10-billing-backend-implementati
 
 ### 3. Customers
 
+- `GET /api/v1/customers`
+  - **Permission**: `billing.read`
+  - Searchable, filterable, sortable customer directory (credit summary first).
+  - Query parameters:
+    | Parameter | Values | Default |
+    | --- | --- | --- |
+    | `q` | customer-name text or phone digits | omitted |
+    | `credit_state` | `all`, `has_credit`, `overdue` | `all` |
+    | `sort` | `outstanding_desc`, `recent_purchase_desc`, `created_at_desc`, `name_asc` | `outstanding_desc` |
+    | `limit` | 1–100 (clamped) | 50 |
+    | `cursor` | opaque cursor returned by the API | omitted |
+  - Each item returns customer identity plus `outstanding_credit_paise`,
+    `outstanding_bill_count`, `overdue_credit_paise`, `overdue_bill_count`, and
+    `last_purchase_at` (may be `null`).
+  - Credit totals count only `credit` settlements whose status is `outstanding`. An entry is
+    overdue only when its non-null `credit_due_date` is earlier than the current date in
+    `Asia/Kolkata`; a null due date is outstanding but never overdue.
+  - Every query is store-scoped. User search text is escaped before `ILIKE`, so `%` and `_`
+    are matched literally, never as SQL wildcards.
+  - Example — overdue customers, highest credit first:
+    ```bash
+    curl -s "http://localhost:8000/api/v1/customers?credit_state=overdue&sort=outstanding_desc" \
+      -H "Authorization: Bearer <token>" -H "X-Store-ID: <store-uuid>"
+    ```
+- `GET /api/v1/customers/{customer_id}`
+  - **Permission**: `billing.read`
+  - Returns the same customer summary for one customer. A cross-store or missing id returns
+    the same `404 customer_not_found`, so tenant existence cannot be inferred.
 - `GET /api/v1/customers/lookup?phone_number={e164_or_standard_phone}`
-  - **Permission**: `billing.view`
+  - **Permission**: `billing.complete`
   - Returns `CustomerResponse` if found, or 404 `customer_not_found`.
   - Customer upsert occurs automatically inside the checkout transaction.
 
