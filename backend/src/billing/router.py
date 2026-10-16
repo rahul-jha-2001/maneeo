@@ -1,4 +1,5 @@
 import uuid
+from datetime import date
 from typing import Literal
 
 from fastapi import APIRouter, Depends, Response, status
@@ -17,6 +18,7 @@ from src.billing.schemas import (
 from src.billing.service import BillingService
 from src.shared.database import get_db_session
 from src.shared.dependencies import require_idempotency_key, require_if_match
+from src.shared.errors import ValidationException
 from src.stores.dependencies import TenantContext, require_permission
 
 billing_router = APIRouter(prefix="/api/v1/bills", tags=["billing"])
@@ -44,9 +46,20 @@ async def list_bills(
     sort: Literal["number_desc", "updated_at_desc"] = "number_desc",
     limit: int = 50,
     cursor: str | None = None,
+    customer_id: uuid.UUID | None = None,
+    method: Literal["cash", "upi", "credit"] | None = None,
+    settlement_status: Literal["paid", "outstanding"] | None = None,
+    q: str | None = None,
+    date_from: date | None = None,
+    date_to: date | None = None,
     db: AsyncSession = Depends(get_db_session),
     tenant: TenantContext = Depends(require_permission("billing.read")),
 ) -> BillListResponse:
+    if date_from is not None and date_to is not None and date_from > date_to:
+        raise ValidationException(
+            "date_from must not be after date_to",
+            details={"date_from": date_from.isoformat(), "date_to": date_to.isoformat()},
+        )
     return await BillingService.list_bills(
         db=db,
         tenant=tenant,
@@ -54,6 +67,12 @@ async def list_bills(
         sort=sort,
         limit=limit,
         cursor=cursor,
+        customer_id=customer_id,
+        method=method,
+        settlement_status=settlement_status,
+        q=q,
+        date_from=date_from,
+        date_to=date_to,
     )
 
 

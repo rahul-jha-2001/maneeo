@@ -1,10 +1,12 @@
 import base64
 import json
+import re
 import uuid
-from datetime import datetime
+from datetime import UTC, date, datetime, timedelta
 from typing import Any, cast
+from zoneinfo import ZoneInfo
 
-from sqlalchemy import func, select, tuple_
+from sqlalchemy import func, or_, select, tuple_
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -21,6 +23,7 @@ from src.billing.schemas import (
     UpdateBillRequest,
 )
 from src.catalog.models import Product, SellingOption
+from src.customers.models import Customer
 from src.customers.schemas import CustomerResponse
 from src.shared.errors import (
     ConflictException,
@@ -35,8 +38,11 @@ from src.shared.idempotency import ScopedIdempotency
 from src.shared.models import utc_now
 from src.shared.money import price_for_base_quantity
 from src.shared.request_hash import canonical_request_hash
+from src.shared.sql_filters import escape_like
 from src.stores.dependencies import TenantContext
 from src.stores.models import Store
+
+_KOLKATA = ZoneInfo("Asia/Kolkata")
 
 
 def _encode_updated_cursor(updated_at: datetime, bill_id: uuid.UUID) -> str:
@@ -256,6 +262,12 @@ class BillingService:
         sort: str = "number_desc",
         limit: int = 50,
         cursor: str | None = None,
+        customer_id: uuid.UUID | None = None,
+        method: str | None = None,
+        settlement_status: str | None = None,
+        q: str | None = None,
+        date_from: date | None = None,
+        date_to: date | None = None,
     ) -> BillListResponse:
         limit = min(max(1, limit), 100)
         stmt = (
@@ -268,6 +280,45 @@ class BillingService:
         )
         if status:
             stmt = stmt.where(Bill.status == status)
+
+        # Date bounds are inclusive Asia/Kolkata calendar dates compared against
+        # the bill's UTC created_at timestamp.
+        if date_from is not None:
+            start = datetime(date_from.year, date_from.month, date_from.day, tzinfo=_KOLKATA)
+            stmt = stmt.where(Bill.created_at >= start.astimezone(UTC))
+        if date_to is not None:
+            day_after = date_to + timedelta(days=1)
+            end = datetime(day_after.year, day_after.month, day_after.day, tzinfo=_KOLKATA)
+            stmt = stmt.where(Bill.created_at < end.astimezone(UTC))
+
+        search = q.strip() if q and q.strip() else None
+        needs_settlement = (
+            method is not None
+            or settlement_status is not None
+            or customer_id is not None
+            or search is not None
+        )
+        if needs_settlement:
+            # One settlement per bill, so this join never duplicates bill rows.
+            stmt = stmt.outerjoin(BillSettlement, BillSettlement.bill_id == Bill.id)
+        if method is not None:
+            stmt = stmt.where(BillSettlement.method == method)
+        if settlement_status is not None:
+            stmt = stmt.where(BillSettlement.status == settlement_status)
+        if customer_id is not None:
+            stmt = stmt.where(BillSettlement.customer_id == customer_id)
+
+        if search is not None:
+            stmt = stmt.outerjoin(Customer, Customer.id == BillSettlement.customer_id)
+            search_conditions: list[Any] = [
+                Customer.display_name.ilike(f"%{escape_like(search)}%", escape="\\")
+            ]
+            if search.isdigit():
+                search_conditions.append(Bill.number == int(search))
+            digits = re.sub(r"\D", "", search)
+            if digits:
+                search_conditions.append(Customer.phone_number.ilike(f"%{digits}%"))
+            stmt = stmt.where(or_(*search_conditions))
 
         if sort == "updated_at_desc":
             if cursor:
