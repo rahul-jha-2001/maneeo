@@ -310,11 +310,15 @@ class BillingService:
 
         if search is not None:
             stmt = stmt.outerjoin(Customer, Customer.id == BillSettlement.customer_id)
-            search_conditions: list[Any] = [
-                Customer.display_name.ilike(f"%{escape_like(search)}%", escape="\\")
-            ]
+            # A digits-only query targets an exact bill number and/or a phone; any
+            # other text searches the customer name. Phone search still runs for a
+            # numeric term so partial phone input keeps working.
             if search.isdigit():
-                search_conditions.append(Bill.number == int(search))
+                search_conditions: list[Any] = [Bill.number == int(search)]
+            else:
+                search_conditions = [
+                    Customer.display_name.ilike(f"%{escape_like(search)}%", escape="\\")
+                ]
             digits = re.sub(r"\D", "", search)
             if digits:
                 search_conditions.append(Customer.phone_number.ilike(f"%{digits}%"))
