@@ -1117,6 +1117,63 @@ void main() {
         expect(controller.state.scannerStatus, ScannerStatus.paused);
       },
     );
+
+    test('nested pauseScanner calls for same reason require matching releases before unpausing', () async {
+      final b1 = _createBill(id: 'bill-1', number: 1);
+      fakeBillingRepo.drafts = [b1];
+      await controller.loadInitial();
+      expect(controller.state.scannerStatus, ScannerStatus.ready);
+
+      // Acquire two nested leases for sheetOpen (e.g. unknown barcode sheet -> product search)
+      final lease1 = controller.pauseScanner(ScannerPauseReason.sheetOpen);
+      final lease2 = controller.pauseScanner(ScannerPauseReason.sheetOpen);
+
+      expect(controller.state.scannerPauseReasons, {
+        ScannerPauseReason.sheetOpen,
+      });
+      expect(controller.state.scannerStatus, ScannerStatus.paused);
+      expect(lease1.isReleased, isFalse);
+      expect(lease2.isReleased, isFalse);
+
+      // Releasing first lease keeps sheetOpen active and scanner paused
+      lease1.release();
+      expect(lease1.isReleased, isTrue);
+      expect(controller.state.scannerPauseReasons, {
+        ScannerPauseReason.sheetOpen,
+      });
+      expect(controller.state.scannerStatus, ScannerStatus.paused);
+
+      // Releasing lease1 again is idempotent
+      lease1.release();
+      expect(controller.state.scannerPauseReasons, {
+        ScannerPauseReason.sheetOpen,
+      });
+
+      // Releasing second lease removes sheetOpen and unpauses scanner
+      lease2.release();
+      expect(lease2.isReleased, isTrue);
+      expect(controller.state.scannerPauseReasons, isEmpty);
+      expect(controller.state.scannerStatus, ScannerStatus.ready);
+    });
+
+    test(
+      'clearPauseReason clears all counts for a reason immediately',
+      () async {
+        final b1 = _createBill(id: 'bill-1', number: 1);
+        fakeBillingRepo.drafts = [b1];
+        await controller.loadInitial();
+
+        controller.pauseScanner(ScannerPauseReason.sheetOpen);
+        controller.pauseScanner(ScannerPauseReason.sheetOpen);
+        expect(controller.state.scannerPauseReasons, {
+          ScannerPauseReason.sheetOpen,
+        });
+
+        controller.clearPauseReason(ScannerPauseReason.sheetOpen);
+        expect(controller.state.scannerPauseReasons, isEmpty);
+        expect(controller.state.scannerStatus, ScannerStatus.ready);
+      },
+    );
   });
 }
 

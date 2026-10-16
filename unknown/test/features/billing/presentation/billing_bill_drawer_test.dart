@@ -144,11 +144,13 @@ void main() {
     tester,
   ) async {
     var expandRequested = false;
+    final sheetController = DraggableScrollableController();
 
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
           body: BillingBillDrawer(
+            sheetController: sheetController,
             state: BillingDrawerState.collapsed,
             bill: testBill,
             collapsedConfirmation: const Text('Last added item'),
@@ -162,15 +164,24 @@ void main() {
       ),
     );
 
-    // Drag upward slightly
+    // 1. Drag upward below midpoint (screen height is 600, collapsed is ~216, midpoint is ~378)
+    // Dragging -50px moves sheet to ~266px (<378px midpoint), so it snaps back down to collapsed.
+    await tester.drag(find.byKey(billingDrawerHeaderKey), const Offset(0, -50));
+    await tester.pumpAndSettle();
+
+    expect(expandRequested, isFalse);
+    expect(sheetController.size, closeTo(0.36, 0.02));
+
+    // 2. Drag upward past midpoint (-220px moves sheet to ~436px > 378px midpoint),
+    // so it snaps to expanded (0.90) and fires onExpandRequested.
     await tester.drag(
       find.byKey(billingDrawerHeaderKey),
-      const Offset(0, -100),
+      const Offset(0, -220),
     );
     await tester.pumpAndSettle();
 
-    // Drawer should have fired onExpandRequested
     expect(expandRequested, isTrue);
+    expect(sheetController.size, closeTo(0.90, 0.02));
   });
 
   testWidgets(
@@ -213,6 +224,54 @@ void main() {
       // Cart offset reduced, but collapse was not requested
       expect(scrollController.offset, lessThan(200));
       expect(collapseRequested, isFalse);
+    },
+  );
+
+  testWidgets(
+    'expanded drawer header drag snaps to nearest detent on both sides of midpoint',
+    (tester) async {
+      var collapseRequested = false;
+      var collapseCompleted = false;
+      final sheetController = DraggableScrollableController();
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: BillingBillDrawer(
+              sheetController: sheetController,
+              state: BillingDrawerState.expanded,
+              bill: testBill,
+              collapsedConfirmation: const Text('Last added item'),
+              expandedCart: ListView(children: const [Text('Cart line items')]),
+              actions: const Text('Actions bar'),
+              onExpandRequested: () {},
+              onCollapseRequested: () => collapseRequested = true,
+              onCollapseAnimationCompleted: () => collapseCompleted = true,
+            ),
+          ),
+        ),
+      );
+
+      // 1. Drag downward slightly staying above midpoint (e.g. 50px down)
+      await tester.drag(
+        find.byKey(billingDrawerHeaderKey),
+        const Offset(0, 50),
+      );
+      await tester.pumpAndSettle();
+
+      expect(collapseRequested, isFalse);
+      expect(sheetController.size, closeTo(0.90, 0.02));
+
+      // 2. Drag downward past midpoint (e.g. 250px down)
+      await tester.drag(
+        find.byKey(billingDrawerHeaderKey),
+        const Offset(0, 250),
+      );
+      await tester.pumpAndSettle();
+
+      expect(collapseRequested, isTrue);
+      expect(collapseCompleted, isTrue);
+      expect(sheetController.size, closeTo(0.36, 0.02));
     },
   );
 }

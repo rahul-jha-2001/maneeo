@@ -29,6 +29,23 @@ const _inactiveProductLineMessage =
     'This product is not currently active. Its quantity can still be changed, '
     'but not the way it is sold.';
 
+class ScannerPauseLease {
+  ScannerPauseLease._(this.id, this.reason, this._onRelease);
+
+  final String id;
+  final ScannerPauseReason reason;
+  final void Function() _onRelease;
+  bool _released = false;
+
+  bool get isReleased => _released;
+
+  void release() {
+    if (_released) return;
+    _released = true;
+    _onRelease();
+  }
+}
+
 class BillingWorkspaceController extends Notifier<BillingWorkspaceState> {
   BillingWorkspaceController({
     BillingRepository? billingRepository,
@@ -42,6 +59,7 @@ class BillingWorkspaceController extends Notifier<BillingWorkspaceState> {
   final ProductRepository? _injectedProductRepository;
   final Uuid _uuid;
   final Map<String, String> _mutationKeys = {};
+  final Map<ScannerPauseReason, int> _pauseCounts = {};
   int _storeEpoch = 0;
 
   BillingRepository get _billingRepo =>
@@ -55,6 +73,7 @@ class BillingWorkspaceController extends Notifier<BillingWorkspaceState> {
     final storeId = ref.watch(selectedStoreIdProvider);
     _storeEpoch++;
     _mutationKeys.clear();
+    _pauseCounts.clear();
     return BillingWorkspaceState(isLoading: true, storeId: storeId);
   }
 
@@ -837,22 +856,42 @@ class BillingWorkspaceController extends Notifier<BillingWorkspaceState> {
     return ScannerStatus.paused;
   }
 
-  void pauseScanner(ScannerPauseReason reason) {
-    final updatedReasons = Set<ScannerPauseReason>.from(
-      state.scannerPauseReasons,
-    )..add(reason);
+  Set<ScannerPauseReason> get _activePauseReasons =>
+      _pauseCounts.entries.where((e) => e.value > 0).map((e) => e.key).toSet();
+
+  ScannerPauseLease pauseScanner(ScannerPauseReason reason) {
+    _pauseCounts[reason] = (_pauseCounts[reason] ?? 0) + 1;
+    final updatedReasons = _activePauseReasons;
     state = state.copyWith(
       scannerPauseReasons: updatedReasons,
       generation: state.generation + 1,
       currentSession: () => null,
       scannerStatus: _resolveScannerStatus(pauseReasons: updatedReasons),
     );
+    return ScannerPauseLease._(_uuid.v4(), reason, () => resumeScanner(reason));
   }
 
   void resumeScanner(ScannerPauseReason reason) {
-    final updatedReasons = Set<ScannerPauseReason>.from(
-      state.scannerPauseReasons,
-    )..remove(reason);
+    final current = _pauseCounts[reason] ?? 0;
+    if (current > 0) {
+      final next = current - 1;
+      if (next == 0) {
+        _pauseCounts.remove(reason);
+      } else {
+        _pauseCounts[reason] = next;
+      }
+    }
+    final updatedReasons = _activePauseReasons;
+    state = state.copyWith(
+      scannerPauseReasons: updatedReasons,
+      scannerStatus: _resolveScannerStatus(pauseReasons: updatedReasons),
+    );
+  }
+
+  void clearPauseReason(ScannerPauseReason reason) {
+    if (!_pauseCounts.containsKey(reason)) return;
+    _pauseCounts.remove(reason);
+    final updatedReasons = _activePauseReasons;
     state = state.copyWith(
       scannerPauseReasons: updatedReasons,
       scannerStatus: _resolveScannerStatus(pauseReasons: updatedReasons),
@@ -861,9 +900,8 @@ class BillingWorkspaceController extends Notifier<BillingWorkspaceState> {
 
   void beginBillReview() {
     if (state.drawerState == BillingDrawerState.expanded) return;
-    final updatedReasons = Set<ScannerPauseReason>.from(
-      state.scannerPauseReasons,
-    )..add(ScannerPauseReason.billExpanded);
+    _pauseCounts[ScannerPauseReason.billExpanded] = 1;
+    final updatedReasons = _activePauseReasons;
     state = state.copyWith(
       drawerState: BillingDrawerState.expanded,
       scannerPauseReasons: updatedReasons,
@@ -875,9 +913,8 @@ class BillingWorkspaceController extends Notifier<BillingWorkspaceState> {
 
   void finishBillReviewCollapse() {
     if (state.drawerState == BillingDrawerState.collapsed) return;
-    final updatedReasons = Set<ScannerPauseReason>.from(
-      state.scannerPauseReasons,
-    )..remove(ScannerPauseReason.billExpanded);
+    _pauseCounts.remove(ScannerPauseReason.billExpanded);
+    final updatedReasons = _activePauseReasons;
     state = state.copyWith(
       drawerState: BillingDrawerState.collapsed,
       scannerPauseReasons: updatedReasons,
@@ -893,9 +930,8 @@ class BillingWorkspaceController extends Notifier<BillingWorkspaceState> {
   }
 
   void resetScanner() {
-    final updatedReasons = Set<ScannerPauseReason>.from(
-      state.scannerPauseReasons,
-    )..remove(ScannerPauseReason.error);
+    _pauseCounts.remove(ScannerPauseReason.error);
+    final updatedReasons = _activePauseReasons;
     state = state.copyWith(
       generation: state.generation + 1,
       currentSession: () => null,

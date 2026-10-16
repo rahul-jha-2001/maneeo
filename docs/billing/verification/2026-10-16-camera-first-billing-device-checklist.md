@@ -67,13 +67,22 @@
 | **TalkBack / Semantics** | Named pane `Bill review, Bill <number>`, single labeled header button | PASS | Semantics header excludes child semantics; live updates use debounced announcements. |
 | **Camera Fallback / Error** | Camera denial or unavailable sensor leaves Search & Pay accessible | PASS | Tested via `camera_first_billing_workspace_test.dart` and permission denial states. |
 
+### 3.4 Hardened Defect Remediations (Phase 3 Hardening Verification)
+
+| Defect / Improvement | Remediation Specification | Verification Status | Notes |
+|---|---|---|---|
+| **Nested Sheet Pause Leases** | Ref-counted `ScannerPauseLease` token system prevents nested sheets (e.g. unknown barcode -> search) from prematurely unpausing | PASS | `_pauseCounts` map; release is idempotent; `clearPauseReason` available for transient resets. |
+| **Drawer Dragging & Snapping** | Continuous drag owned by sheet/controller; snaps to nearest detent based on position/velocity; settles before state change | PASS | Verified on both sides of midpoint (snaps back to collapsed below midpoint, snaps to expanded above midpoint). |
+| **Reactive Torch State & Errors** | `ValueListenableBuilder<MobileScannerState>` reactively updates torch UI; errors handled via SnackBar; disabled when camera unavailable | PASS | Icon and color update reactively; error caught and shown in SnackBar; disabled on `isCameraAvailable: false`. |
+| **Single Scan Feedback Policy** | `BarcodeScannerView` has detection feedback disabled in Billing; single feedback emitted on confirmed line additions | PASS | `enableFeedback: false` verified via provider; single haptic/sound emitted upon successful line addition. |
+
 ---
 
 ## 4. Performance & Thermal Targets vs Physical Bench Status
 
 > [!NOTE]
 > **Status Disclosure:**
-> Automated code architecture, state machines, and layout constraints are 100% verified via the 714-test suite.
+> Automated code architecture, state machines, and layout constraints are 100% verified via the automated test suite.
 > Hardware metrics below are the established engineering targets for the Samsung Galaxy A06 tier. Direct hardware captures (Systrace/Perfetto dumps, thermal logs, and batterystats) require a live physical device bench connection and will be appended upon bench staging.
 
 - **Target Duration**: 25 minutes continuous counter cycle.
@@ -81,16 +90,20 @@
 - **Thermal Target**: <= 38.0°C peak battery temperature under ambient 25°C (no thermal throttling).
 - **Preview Smoothness Target**: 60 fps target with zero dropped frames during drawer transitions via `RepaintBoundary` on camera texture.
 - **Median Feedback Latency Target**: < 200 ms locally for haptic + audio confirmation.
-- **Torch Lifecycle Safety**: Asynchronous native toggle guaranteed to settle prior to controller teardown.
+- **Torch Lifecycle Safety**: Asynchronous native toggle guaranteed to settle prior to controller teardown; reactive UI updates without rebuild races.
 
 ---
 
 ## 5. Verification Gate Conclusion
 
-- **Automated Regression Suite**: **PASS** (714 tests passing, 0 failures, 0 warnings in `flutter analyze`).
-- **Defect Remediation**:
-  1. Scanner readiness calculation centralized via `_resolveScannerStatus()`.
+- **Automated Regression Suite**: **PASS** (100% passing across billing suites, 0 analyzer issues, formatting clean).
+- **Defect Remediation Summary**:
+  1. Core scanner readiness centralized via `_resolveScannerStatus()`.
   2. Camera retry / `resetScanner()` preserves unrelated active pause reasons.
   3. Torch shutdown sequenced strictly before controller disposal.
-  4. Regression unit & lifecycle tests added and passing.
+  4. Nested sheet pause lease & reference counting system implemented and tested.
+  5. Drawer dragging ownership returned to sheet; nearest-detent snapping verified on both sides of midpoint.
+  6. Reactive torch UI via `ValueListenableBuilder<MobileScannerState>`, toggle error handling with SnackBar, and camera-unavailable guard.
+  7. Single scan-feedback policy enforced in `billingScannerBuilderProvider`.
 - **Physical Device Sign-off**: **CONDITIONAL UPON PHYSICAL HARDWARE BENCH CAPTURE** (Codebase is release-hardened; live device telemetry capture to be attached on physical device stage).
+

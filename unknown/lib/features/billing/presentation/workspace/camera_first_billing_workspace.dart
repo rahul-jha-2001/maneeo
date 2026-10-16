@@ -25,7 +25,7 @@ class CameraFirstBillingWorkspace extends StatelessWidget {
     required this.drawer,
     required this.recentBills,
     required this.onBack,
-    required this.onToggleTorch,
+    this.onToggleTorch,
     required this.onOpenMenu,
     this.overflowMenu,
     this.confirmation,
@@ -42,7 +42,7 @@ class CameraFirstBillingWorkspace extends StatelessWidget {
   final Widget drawer;
   final Widget recentBills;
   final VoidCallback onBack;
-  final VoidCallback onToggleTorch;
+  final VoidCallback? onToggleTorch;
   final VoidCallback onOpenMenu;
   final Widget? overflowMenu;
   final ScanConfirmation? confirmation;

@@ -15,6 +15,7 @@ class BillingBillDrawer extends StatefulWidget {
     required this.onExpandRequested,
     required this.onCollapseRequested,
     required this.onCollapseAnimationCompleted,
+    this.sheetController,
     super.key,
   });
 
@@ -26,13 +27,16 @@ class BillingBillDrawer extends StatefulWidget {
   final VoidCallback onExpandRequested;
   final VoidCallback onCollapseRequested;
   final VoidCallback onCollapseAnimationCompleted;
+  final DraggableScrollableController? sheetController;
 
   @override
   State<BillingBillDrawer> createState() => _BillingBillDrawerState();
 }
 
 class _BillingBillDrawerState extends State<BillingBillDrawer> {
-  late final DraggableScrollableController _sheetController;
+  DraggableScrollableController? _internalSheetController;
+  DraggableScrollableController get _sheetController =>
+      widget.sheetController ?? _internalSheetController!;
   static const double _expandedExtent = 0.90;
 
   bool _isAnimating = false;
@@ -40,12 +44,23 @@ class _BillingBillDrawerState extends State<BillingBillDrawer> {
   @override
   void initState() {
     super.initState();
-    _sheetController = DraggableScrollableController();
+    if (widget.sheetController == null) {
+      _internalSheetController = DraggableScrollableController();
+    }
   }
 
   @override
   void didUpdateWidget(BillingBillDrawer oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (widget.sheetController != oldWidget.sheetController) {
+      if (oldWidget.sheetController == null) {
+        _internalSheetController?.dispose();
+        _internalSheetController = null;
+      }
+      if (widget.sheetController == null) {
+        _internalSheetController = DraggableScrollableController();
+      }
+    }
     if (widget.state != oldWidget.state && _sheetController.isAttached) {
       _animateToTargetState(widget.state);
     }
@@ -56,20 +71,13 @@ class _BillingBillDrawerState extends State<BillingBillDrawer> {
     return (0.36 * textScale.clamp(1.0, 2.0)).clamp(0.34, 0.72);
   }
 
-  Future<void> _animateToTargetState(BillingDrawerState targetState) async {
+  Future<void> _animateToExtent(double targetExtent) async {
     _isAnimating = true;
-    final targetExtent = targetState == BillingDrawerState.expanded
-        ? _expandedExtent
-        : _getCollapsedExtent(context);
-
     final disableAnimations =
         MediaQuery.maybeDisableAnimationsOf(context) ?? false;
     if (disableAnimations) {
       _sheetController.jumpTo(targetExtent);
       _isAnimating = false;
-      if (mounted && targetState == BillingDrawerState.collapsed) {
-        widget.onCollapseAnimationCompleted();
-      }
       return;
     }
 
@@ -79,9 +87,6 @@ class _BillingBillDrawerState extends State<BillingBillDrawer> {
         duration: const Duration(milliseconds: 250),
         curve: Curves.easeOutCubic,
       );
-      if (mounted && targetState == BillingDrawerState.collapsed) {
-        widget.onCollapseAnimationCompleted();
-      }
     } finally {
       if (mounted) {
         _isAnimating = false;
@@ -89,9 +94,19 @@ class _BillingBillDrawerState extends State<BillingBillDrawer> {
     }
   }
 
+  Future<void> _animateToTargetState(BillingDrawerState targetState) async {
+    final targetExtent = targetState == BillingDrawerState.expanded
+        ? _expandedExtent
+        : _getCollapsedExtent(context);
+    await _animateToExtent(targetExtent);
+    if (mounted && targetState == BillingDrawerState.collapsed) {
+      widget.onCollapseAnimationCompleted();
+    }
+  }
+
   @override
   void dispose() {
-    _sheetController.dispose();
+    _internalSheetController?.dispose();
     super.dispose();
   }
 
@@ -108,12 +123,14 @@ class _BillingBillDrawerState extends State<BillingBillDrawer> {
 
     final collapsedExtent = _getCollapsedExtent(context);
 
+    // Only decide collapsed versus expanded after settling at the snap boundaries.
     if (widget.state == BillingDrawerState.collapsed &&
-        notification.extent > collapsedExtent + 0.05) {
+        notification.extent >= _expandedExtent - 0.01) {
       widget.onExpandRequested();
     } else if (widget.state == BillingDrawerState.expanded &&
-        notification.extent < 0.80) {
+        notification.extent <= collapsedExtent + 0.01) {
       widget.onCollapseRequested();
+      widget.onCollapseAnimationCompleted();
     }
 
     if (notification.extent <= collapsedExtent + 0.01 &&
@@ -169,7 +186,7 @@ class _BillingBillDrawerState extends State<BillingBillDrawer> {
                   )
                 : SingleChildScrollView(
                     controller: scrollController,
-                    physics: const ClampingScrollPhysics(),
+                    physics: const AlwaysScrollableScrollPhysics(),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       mainAxisSize: MainAxisSize.min,
@@ -210,23 +227,40 @@ class _BillingBillDrawerState extends State<BillingBillDrawer> {
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: _handleHeaderTap,
-        onVerticalDragUpdate: (details) {
-          final delta = details.primaryDelta ?? 0;
-          if (widget.state == BillingDrawerState.collapsed && delta < -5) {
-            widget.onExpandRequested();
-          } else if (widget.state == BillingDrawerState.expanded && delta > 5) {
-            widget.onCollapseRequested();
-          }
-        },
-        onVerticalDragEnd: (details) {
-          final velocity = details.primaryVelocity ?? 0;
-          if (widget.state == BillingDrawerState.collapsed && velocity < -50) {
-            widget.onExpandRequested();
-          } else if (widget.state == BillingDrawerState.expanded &&
-              velocity > 50) {
-            widget.onCollapseRequested();
-          }
-        },
+        onVerticalDragUpdate: isExpanded
+            ? (details) {
+                if (!_sheetController.isAttached) return;
+                final height = MediaQuery.sizeOf(context).height;
+                if (height <= 0) return;
+                final delta = details.primaryDelta ?? 0;
+                final collapsedExtent = _getCollapsedExtent(context);
+                final newExtent = (_sheetController.size - (delta / height))
+                    .clamp(collapsedExtent, _expandedExtent);
+                _sheetController.jumpTo(newExtent);
+              }
+            : null,
+        onVerticalDragEnd: isExpanded
+            ? (details) async {
+                if (!_sheetController.isAttached) return;
+                final collapsedExtent = _getCollapsedExtent(context);
+                final midpoint = (collapsedExtent + _expandedExtent) / 2;
+                final velocity = details.primaryVelocity ?? 0;
+                final target = velocity > 300
+                    ? collapsedExtent
+                    : velocity < -300
+                    ? _expandedExtent
+                    : (_sheetController.size < midpoint
+                          ? collapsedExtent
+                          : _expandedExtent);
+                await _animateToExtent(target);
+                if (target <= collapsedExtent + 0.01) {
+                  widget.onCollapseRequested();
+                  widget.onCollapseAnimationCompleted();
+                } else {
+                  widget.onExpandRequested();
+                }
+              }
+            : null,
         child: InkWell(
           onTap: _handleHeaderTap,
           child: Container(

@@ -13,7 +13,7 @@ class BillingCameraHeader extends StatelessWidget {
     required this.scannerStatus,
     required this.drawerState,
     required this.onBack,
-    required this.onToggleTorch,
+    this.onToggleTorch,
     required this.onOpenMenu,
     this.overflowMenu,
     this.isTorchOn = false,
@@ -24,7 +24,7 @@ class BillingCameraHeader extends StatelessWidget {
   final ScannerStatus scannerStatus;
   final BillingDrawerState drawerState;
   final VoidCallback onBack;
-  final VoidCallback onToggleTorch;
+  final VoidCallback? onToggleTorch;
   final VoidCallback onOpenMenu;
   final Widget? overflowMenu;
   final bool isTorchOn;

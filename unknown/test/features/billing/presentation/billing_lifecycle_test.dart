@@ -24,8 +24,11 @@ import 'package:unknown/features/billing/presentation/checkout/checkout_sheet.da
 import 'package:unknown/features/billing/presentation/checkout/checkout_success_view.dart';
 import 'package:unknown/features/billing/presentation/checkout/payment_selection_view.dart';
 import 'package:unknown/features/billing/presentation/workspace/all_bills_sheet.dart';
+import 'package:unknown/features/billing/presentation/workspace/camera_first_billing_workspace.dart'
+    show billingHeaderTorchKey;
 import 'package:unknown/features/inventory/data/product_repository.dart';
 import 'package:unknown/features/inventory/domain/product.dart';
+import 'package:unknown/features/scanner/presentation/barcode_scanner_view.dart';
 import 'package:unknown/core/models/quantity.dart';
 
 class _LifecycleTestBillingRepo implements BillingRepository {
@@ -98,21 +101,34 @@ class _FakeLifecycleScannerController extends MobileScannerController {
   _FakeLifecycleScannerController({
     TorchState torchState = TorchState.off,
     this.torchCompleter,
+    this.throwOnToggle = false,
   }) {
     value = value.copyWith(torchState: torchState);
   }
 
   final Completer<void>? torchCompleter;
+  final bool throwOnToggle;
   int disposeCallCount = 0;
   int toggleTorchCallCount = 0;
   bool disposedWhileTorchPending = false;
 
+  void setTorchState(TorchState newState) {
+    value = value.copyWith(torchState: newState);
+  }
+
   @override
   Future<void> toggleTorch() async {
     toggleTorchCallCount++;
+    if (throwOnToggle) {
+      throw Exception('Hardware failure');
+    }
     if (torchCompleter != null) {
       await torchCompleter!.future;
     }
+    final next = value.torchState == TorchState.on
+        ? TorchState.off
+        : TorchState.on;
+    value = value.copyWith(torchState: next);
   }
 
   @override
@@ -789,6 +805,229 @@ void main() {
         expect(fakeController.disposedWhileTorchPending, isFalse);
       },
     );
+
+    testWidgets(
+      'torch button reactively reflects torch state changes and handles errors cleanly',
+      (tester) async {
+        final sessionController = _LifecycleSessionController(
+          session: SessionReady(
+            user: user,
+            selectedStore: store1,
+            allStores: [store1, store2],
+          ),
+        );
+        billingRepo.store1Drafts = [
+          Bill(
+            id: 'b-torch-test',
+            number: 1,
+            status: BillStatus.draft,
+            version: 1,
+            lines: const [],
+            createdAt: DateTime.utc(2026, 10, 1),
+            updatedAt: DateTime.utc(2026, 10, 1),
+          ),
+        ];
+
+        final fakeController = _FakeLifecycleScannerController(
+          torchState: TorchState.off,
+        );
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              billingRepositoryProvider.overrideWithValue(billingRepo),
+              paymentProfileRepositoryProvider.overrideWithValue(profileRepo),
+              customerRepositoryProvider.overrideWithValue(customerRepo),
+              productRepositoryProvider.overrideWithValue(productRepo),
+              sessionControllerProvider.overrideWith(() => sessionController),
+              billingScannerControllerFactoryProvider.overrideWithValue(
+                ({bool autoZoom = false}) => fakeController,
+              ),
+              billingScannerBuilderProvider.overrideWithValue(
+                (controller, analysisEnabled, onDetected) =>
+                    const SizedBox.shrink(),
+              ),
+            ],
+            child: const MaterialApp(home: Scaffold(body: BillingPage())),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // 1. Initial torch is off: icon is flash_off and color is white
+        expect(find.byKey(billingHeaderTorchKey), findsOneWidget);
+        var icon = tester.widget<Icon>(
+          find.descendant(
+            of: find.byKey(billingHeaderTorchKey),
+            matching: find.byType(Icon),
+          ),
+        );
+        expect(icon.icon, Icons.flash_off);
+        expect(icon.color, Colors.white);
+
+        // 2. Pressing torch turns it on: value list updates reactively to flash_on and amber
+        await tester.tap(find.byKey(billingHeaderTorchKey));
+        await tester.pumpAndSettle();
+
+        expect(fakeController.toggleTorchCallCount, 1);
+        icon = tester.widget<Icon>(
+          find.descendant(
+            of: find.byKey(billingHeaderTorchKey),
+            matching: find.byType(Icon),
+          ),
+        );
+        expect(icon.icon, Icons.flash_on);
+        expect(icon.color, Colors.amber);
+
+        // 3. External controller torchState change reactively updates header
+        fakeController.setTorchState(TorchState.off);
+        await tester.pumpAndSettle();
+
+        icon = tester.widget<Icon>(
+          find.descendant(
+            of: find.byKey(billingHeaderTorchKey),
+            matching: find.byType(Icon),
+          ),
+        );
+        expect(icon.icon, Icons.flash_off);
+      },
+    );
+
+    testWidgets('torch toggle error displays a SnackBar and does not crash', (
+      tester,
+    ) async {
+      final sessionController = _LifecycleSessionController(
+        session: SessionReady(
+          user: user,
+          selectedStore: store1,
+          allStores: [store1, store2],
+        ),
+      );
+      billingRepo.store1Drafts = [
+        Bill(
+          id: 'b-torch-err',
+          number: 1,
+          status: BillStatus.draft,
+          version: 1,
+          lines: const [],
+          createdAt: DateTime.utc(2026, 10, 1),
+          updatedAt: DateTime.utc(2026, 10, 1),
+        ),
+      ];
+
+      final fakeController = _FakeLifecycleScannerController(
+        throwOnToggle: true,
+      );
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            billingRepositoryProvider.overrideWithValue(billingRepo),
+            paymentProfileRepositoryProvider.overrideWithValue(profileRepo),
+            customerRepositoryProvider.overrideWithValue(customerRepo),
+            productRepositoryProvider.overrideWithValue(productRepo),
+            sessionControllerProvider.overrideWith(() => sessionController),
+            billingScannerControllerFactoryProvider.overrideWithValue(
+              ({bool autoZoom = false}) => fakeController,
+            ),
+            billingScannerBuilderProvider.overrideWithValue(
+              (controller, analysisEnabled, onDetected) =>
+                  const SizedBox.shrink(),
+            ),
+          ],
+          child: const MaterialApp(home: Scaffold(body: BillingPage())),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(billingHeaderTorchKey));
+      await tester.pumpAndSettle();
+
+      expect(fakeController.toggleTorchCallCount, 1);
+      expect(
+        find.textContaining(
+          'Flashlight could not be toggled: Exception: Hardware failure',
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('torch toggle button is disabled when camera is unavailable', (
+      tester,
+    ) async {
+      final sessionController = _LifecycleSessionController(
+        session: SessionReady(
+          user: user,
+          selectedStore: store1,
+          allStores: [store1, store2],
+        ),
+      );
+      billingRepo.store1Drafts = [
+        Bill(
+          id: 'b-cam-unavail',
+          number: 1,
+          status: BillStatus.draft,
+          version: 1,
+          lines: const [],
+          createdAt: DateTime.utc(2026, 10, 1),
+          updatedAt: DateTime.utc(2026, 10, 1),
+        ),
+      ];
+
+      final fakeController = _FakeLifecycleScannerController();
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            billingRepositoryProvider.overrideWithValue(billingRepo),
+            paymentProfileRepositoryProvider.overrideWithValue(profileRepo),
+            customerRepositoryProvider.overrideWithValue(customerRepo),
+            productRepositoryProvider.overrideWithValue(productRepo),
+            sessionControllerProvider.overrideWith(() => sessionController),
+            billingScannerControllerFactoryProvider.overrideWithValue(
+              ({bool autoZoom = false}) => fakeController,
+            ),
+            billingScannerBuilderProvider.overrideWithValue(
+              (controller, analysisEnabled, onDetected) =>
+                  const SizedBox.shrink(),
+            ),
+          ],
+          child: const MaterialApp(home: Scaffold(body: BillingPage())),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final element = tester.element(find.byType(BillingPage));
+      final container = ProviderScope.containerOf(element);
+
+      // Mark camera unavailable
+      container
+          .read(billingWorkspaceControllerProvider.notifier)
+          .setCameraAvailable(false);
+      await tester.pumpAndSettle();
+
+      // IconButton has null onPressed
+      final iconButton = tester.widget<IconButton>(
+        find.byKey(billingHeaderTorchKey),
+      );
+      expect(iconButton.onPressed, isNull);
+
+      // Tapping does nothing
+      await tester.tap(find.byKey(billingHeaderTorchKey));
+      await tester.pump();
+      expect(fakeController.toggleTorchCallCount, 0);
+    });
+
+    test('billingScannerBuilderProvider disables detection feedback in BarcodeScannerView to prevent duplicate feedback', () {
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+
+      final builder = container.read(billingScannerBuilderProvider);
+      final widget = builder(MobileScannerController(), true, (_) {});
+
+      expect(widget, isA<BarcodeScannerView>());
+      final scannerView = widget as BarcodeScannerView;
+      expect(scannerView.enableFeedback, isFalse);
+    });
   });
 
   group('Child-Flow Pause and Return Lifecycle', () {
