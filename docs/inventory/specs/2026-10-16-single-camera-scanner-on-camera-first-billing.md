@@ -16,9 +16,10 @@ Reading the camera stream directly gives every frame.
   are scanned with ML Kit; one is accepted only when its centre is inside the
   aim window (the same window `mobile_scanner` used), so a neighbouring pack is
   not scanned.
-- Frames with no barcode in the window: object detection on every 3rd frame,
-  only once nothing was read for 1 s. An object whose box covers or contains the
-  centre of the aim window, steady for 1 s, triggers one suggestion.
+- Frames with no barcode in the window: object detection on the whole camera view, on every 3rd frame,
+  only once nothing was read for 1 s. Any object ML Kit finds in the view (it
+  returns the most prominent one), steady for 1 s, triggers one suggestion. The
+  corner frame limits barcodes only, not objects.
   It fires again only after the object has left for 2 s (checks come about once every 0.75 s, so one missed check must not reset it).
 - The trigger takes a photo from the running camera (no handover), then the
   existing path: crop, `/api/v1/product-matches`, chips.

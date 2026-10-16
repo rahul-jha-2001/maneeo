@@ -166,7 +166,6 @@ class _SingleCameraScannerState extends State<SingleCameraScanner> {
     _statObjectsSeen += objects.length;
     if (_viewport.isEmpty) return objects.isNotEmpty;
     final aim = _aim;
-    var inAim = false;
     for (final o in objects) {
       final mapped = mapToViewport(
         o.boundingBox,
@@ -177,12 +176,10 @@ class _SingleCameraScannerState extends State<SingleCameraScanner> {
           'raw=${_fmt(o.boundingBox)} mapped=${_fmt(mapped)} aim=${_fmt(aim)} '
           'viewport=${_viewport.width.round()}x${_viewport.height.round()} '
           'upright=${_upright.width.round()}x${_upright.height.round()}';
-      if (objectInAim(mapped, aim)) {
-        inAim = true;
-        _statObjectsInAim++;
-      }
+      if (objectInAim(mapped, aim)) _statObjectsInAim++;
     }
-    return inAim;
+    // The whole camera view counts: the corner frame only limits barcodes.
+    return objects.isNotEmpty;
   }
 
   String _fmt(Rect r) =>
