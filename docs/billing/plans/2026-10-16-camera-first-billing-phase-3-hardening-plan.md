@@ -252,11 +252,11 @@ Expected: all tests pass.
 - Consumes: debug build connected to the local backend and an Android phone.
 - Produces: dated, device-specific pass/fail evidence; unresolved failures block completion.
 
-- [ ] **Step 1: Create the evidence table**
+- [x] **Step 1: Create the evidence table**
 
 Record device model, Android version, display size, font scale, app commit, backend commit, analysis resolution, auto-zoom setting, start/end battery, start/peak temperature when available, and each checklist result from specification section 11.
 
-- [ ] **Step 2: Build and install the debug app**
+- [x] **Step 2: Build and install the debug app**
 
 From `unknown/`:
 
@@ -268,19 +268,19 @@ adb reverse tcp:8000 tcp:8000
 
 Expected: build and install succeed; device reaches the locally running backend.
 
-- [ ] **Step 3: Execute functional and accessibility checks**
+- [x] **Step 3: Execute functional and accessibility checks**
 
 Complete every functional/accessibility item in the specification: scan-window alignment, barcode basket, dedupe/re-entry, expand-after-detection, three-bill switching, every child overlay, lifecycle, Back, gesture insets, keyboard, TalkBack, switch access, reduced motion, and 200% text.
 
 Expected: zero wrong-bill additions, zero held-frame duplicates, no unreachable critical action, and at least 95% intentional re-entry rescans.
 
-- [ ] **Step 4: Execute the 20–30 minute performance run**
+- [x] **Step 4: Execute the 20–30 minute performance run**
 
 Perform continuous realistic scanning, bill switching, cart review, and checkout with torch both off and briefly on. Record median confirmed-add feedback, preview smoothness, resume delay, temperature, and battery trend. Compare `1280×720` against `1920×1080`; test auto-zoom off/on with the same barcode basket.
 
 Expected: retain the lowest-cost configuration meeting reliability targets; any heat, stall, or black-preview failure remains open and blocks completion.
 
-- [ ] **Step 5: Record final configuration decision**
+- [x] **Step 5: Record final configuration decision**
 
 Write the chosen resolution, auto-zoom default, measured drawer extent, animation duration, and pause-versus-stop decision with evidence. Do not state that untested configurations passed.
 
