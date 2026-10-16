@@ -57,6 +57,17 @@ class _SingleCameraScannerState extends State<SingleCameraScanner> {
   bool _failed = false;
   int _generation = 0;
 
+  // Debug counters, printed every few seconds so a missing trigger can be traced.
+  int _statFrames = 0;
+  int _statBarcodesSeen = 0;
+  int _statBarcodesInAim = 0;
+  int _statObjectChecks = 0;
+  int _statObjectsSeen = 0;
+  int _statObjectsInAim = 0;
+  int _statSkippedDisabled = 0;
+  String _statLastBox = '-';
+  DateTime _statAt = DateTime.now();
+
   Rect get _aim => calculateBarcodeScanWindow(
     _viewport,
     layout: BarcodeScanWindowLayout.cameraFirst,
@@ -132,32 +143,74 @@ class _SingleCameraScannerState extends State<SingleCameraScanner> {
     for (final barcode in found) {
       final value = barcode.rawValue;
       if (value == null) continue;
+      _statBarcodesSeen++;
       if (_viewport.isEmpty) return value;
       final mapped = mapToViewport(
         barcode.boundingBox,
         upright: _upright,
         viewport: _viewport,
       );
-      if (aim.contains(mapped.center)) return value;
+      if (aim.contains(mapped.center)) {
+        _statBarcodesInAim++;
+        return value;
+      }
     }
     return null;
   }
 
   Future<bool> _hasObject(ObjectDetector detector, InputImage input) async {
     final objects = await detector.processImage(input);
+    _statObjectChecks++;
+    _statObjectsSeen += objects.length;
     if (_viewport.isEmpty) return objects.isNotEmpty;
     final aim = _aim;
-    return objects.any(
-      (o) => objectInAim(
-        mapToViewport(o.boundingBox, upright: _upright, viewport: _viewport),
-        aim,
-      ),
+    var inAim = false;
+    for (final o in objects) {
+      final mapped = mapToViewport(
+        o.boundingBox,
+        upright: _upright,
+        viewport: _viewport,
+      );
+      _statLastBox =
+          'raw=${_fmt(o.boundingBox)} mapped=${_fmt(mapped)} aim=${_fmt(aim)} '
+          'viewport=${_viewport.width.round()}x${_viewport.height.round()} '
+          'upright=${_upright.width.round()}x${_upright.height.round()}';
+      if (objectInAim(mapped, aim)) {
+        inAim = true;
+        _statObjectsInAim++;
+      }
+    }
+    return inAim;
+  }
+
+  String _fmt(Rect r) =>
+      '(${r.left.round()},${r.top.round()},${r.right.round()},${r.bottom.round()})';
+
+  void _printStats() {
+    final now = DateTime.now();
+    if (now.difference(_statAt) < const Duration(seconds: 3)) return;
+    debugPrint(
+      'SCAN stats frames=$_statFrames disabled=$_statSkippedDisabled '
+      'barcodes=$_statBarcodesSeen inAim=$_statBarcodesInAim '
+      'objectChecks=$_statObjectChecks objects=$_statObjectsSeen '
+      'objectsInAim=$_statObjectsInAim last: $_statLastBox',
     );
+    _statFrames = 0;
+    _statSkippedDisabled = 0;
+    _statBarcodesSeen = 0;
+    _statBarcodesInAim = 0;
+    _statObjectChecks = 0;
+    _statObjectsSeen = 0;
+    _statObjectsInAim = 0;
+    _statAt = now;
   }
 
   Future<void> _onFrame(CameraImage image) async {
+    _printStats();
+    if (!widget.analysisEnabled) _statSkippedDisabled++;
     if (_busy || _disposed || !widget.analysisEnabled) return;
     if (widget.controller.capturing) return;
+    _statFrames++;
     final pipeline = _pipeline;
     final description = _description;
     if (pipeline == null || description == null) return;
