@@ -274,4 +274,52 @@ void main() {
     await second;
     expect(paused, 1);
   });
+
+  test(
+    'suggestFrom uses the grabbed frame and never pauses anything',
+    () async {
+      final capture = _Capture(_photo);
+      final c = _container(
+        capture: capture,
+        cropper: _Cropper(),
+        repo: _Repo(result: const [_onion]),
+      );
+      await c
+          .read(suggestionControllerProvider.notifier)
+          .suggestFrom(() async => _photo);
+      final state = c.read(suggestionControllerProvider);
+      expect(state.status, SuggestionStatus.ready);
+      expect(capture.calls, 0); // the still-capture plugin is not used
+    },
+  );
+
+  test('suggestFrom with no frame is empty and sends no request', () async {
+    final repo = _Repo(result: const [_onion]);
+    final c = _container(
+      capture: _Capture(_photo),
+      cropper: _Cropper(),
+      repo: repo,
+    );
+    await c
+        .read(suggestionControllerProvider.notifier)
+        .suggestFrom(() async => null);
+    expect(c.read(suggestionControllerProvider).status, SuggestionStatus.empty);
+    expect(repo.calls, 0);
+  });
+
+  test('a result that arrives after clear is dropped', () async {
+    final gate = Completer<Uint8List?>();
+    final c = _container(
+      capture: _Capture(_photo),
+      cropper: _Cropper(),
+      repo: _Repo(result: const [_onion]),
+    );
+    final controller = c.read(suggestionControllerProvider.notifier);
+    final run = controller.suggestFrom(() => gate.future);
+    await Future<void>.delayed(Duration.zero);
+    controller.clear();
+    gate.complete(_photo);
+    await run;
+    expect(c.read(suggestionControllerProvider).status, SuggestionStatus.idle);
+  });
 }

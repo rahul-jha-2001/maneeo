@@ -101,7 +101,7 @@ class _BarcodeScannerViewState extends State<BarcodeScannerView> {
                   Positioned.fromRect(
                     rect: scanWindow,
                     child: widget.cameraFirst
-                        ? const _CornerScanFrame()
+                        ? const CornerScanFrame()
                         : Container(
                             decoration: BoxDecoration(
                               border: Border.all(color: Colors.white, width: 2),
@@ -132,8 +132,8 @@ class _BarcodeScannerViewState extends State<BarcodeScannerView> {
   }
 }
 
-class _CornerScanFrame extends StatelessWidget {
-  const _CornerScanFrame();
+class CornerScanFrame extends StatelessWidget {
+  const CornerScanFrame({super.key});
 
   @override
   Widget build(BuildContext context) {

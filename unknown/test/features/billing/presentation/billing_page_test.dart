@@ -1602,6 +1602,154 @@ void main() {
       expect(button.onPressed, isNull);
     });
 
+    group('single-camera scanner (automatic suggestions)', () {
+      List<Override> autoOverrides(
+        List<ProductSuggestion> suggestions, {
+        Object? error,
+        StillCapture? capture,
+      }) => [
+        ..._suggestionOverrides(suggestions, error: error, capture: capture),
+        autoSuggestEnabledProvider.overrideWithValue(true),
+        billingSingleCameraScannerBuilderProvider.overrideWithValue(
+          (controller, analysisEnabled, onDetected, onObjectSteady) => Align(
+            alignment: Alignment.topCenter,
+            child: Padding(
+              padding: const EdgeInsets.only(top: 80),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  FilledButton(
+                    key: emitBillingScanKey,
+                    onPressed: () => onDetected('soap-code'),
+                    child: const Text('Emit scan'),
+                  ),
+                  FilledButton(
+                    key: emitObjectSteadyKey,
+                    onPressed: () => onObjectSteady(
+                      () async => Uint8List.fromList([1, 2, 3]),
+                    ),
+                    child: const Text('Object steady'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ];
+
+      billingTestWidgets(
+        'a steady object shows chips with no tap, and a chip adds the product',
+        (tester) async {
+          final onion = await products.createProduct(
+            pieceDraft(name: 'Loose onion', barcode: null, stock: 20),
+          );
+          final draft = await bills.createDraftAuto();
+          await tester.pumpBilling(
+            products,
+            bills,
+            extraOverrides: autoOverrides([
+              ProductSuggestion(
+                productId: onion.id,
+                name: 'Loose onion',
+                score: 0.9,
+              ),
+            ]),
+          );
+
+          await tester.tap(find.byKey(emitObjectSteadyKey));
+          await tester.pumpAndSettle();
+          expect(find.byKey(suggestionChipKey(onion.id)), findsOneWidget);
+
+          await tester.tap(find.byKey(suggestionChipKey(onion.id)));
+          await tester.pumpAndSettle();
+          expect((await bills.getById(draft.id))!.lines.single.baseQuantity, 1);
+        },
+      );
+
+      billingTestWidgets('a barcode scan clears the chips', (tester) async {
+        await products.createProduct(pieceDraft(stock: 10));
+        final onion = await products.createProduct(
+          pieceDraft(name: 'Loose onion', barcode: null, stock: 20),
+        );
+        await bills.createDraftAuto();
+        await tester.pumpBilling(
+          products,
+          bills,
+          extraOverrides: autoOverrides([
+            ProductSuggestion(
+              productId: onion.id,
+              name: 'Loose onion',
+              score: 0.9,
+            ),
+          ]),
+        );
+        await tester.tap(find.byKey(emitObjectSteadyKey));
+        await tester.pumpAndSettle();
+        expect(find.byKey(suggestionChipsKey), findsOneWidget);
+
+        await tester.tap(find.byKey(emitBillingScanKey));
+        await tester.pumpAndSettle();
+        expect(find.byKey(suggestionChipsKey), findsNothing);
+      });
+
+      billingTestWidgets(
+        'a failing request shows no chips and scanning keeps working',
+        (tester) async {
+          final draft = await bills.createDraftAuto();
+          await products.createProduct(pieceDraft(stock: 10));
+          await tester.pumpBilling(
+            products,
+            bills,
+            extraOverrides: autoOverrides(const [], error: Exception('503')),
+          );
+          await tester.tap(find.byKey(emitObjectSteadyKey));
+          await tester.pumpAndSettle();
+          expect(find.byKey(suggestionChipsKey), findsNothing);
+
+          await tester.tap(find.byKey(emitBillingScanKey));
+          await tester.pumpAndSettle();
+          expect((await bills.getById(draft.id))!.lines.single.baseQuantity, 1);
+        },
+      );
+
+      billingTestWidgets(
+        'the manual Suggest button stays and does not open a second camera',
+        (tester) async {
+          await products.createProduct(pieceDraft(stock: 10));
+          await bills.createDraftAuto();
+          final capture = _CountingCapture();
+          await tester.pumpBilling(
+            products,
+            bills,
+            extraOverrides: autoOverrides(const [], capture: capture),
+          );
+          expect(find.byKey(suggestBillingItemKey), findsOneWidget);
+
+          await tester.tap(find.byKey(suggestBillingItemKey));
+          await tester.pumpAndSettle();
+          expect(capture.calls, 0);
+        },
+      );
+
+      billingTestWidgets('with the second switch off the old scanner stays', (
+        tester,
+      ) async {
+        await products.createProduct(pieceDraft(stock: 10));
+        await bills.createDraftAuto();
+        await tester.pumpBilling(
+          products,
+          bills,
+          extraOverrides: [
+            ..._suggestionOverrides(const []),
+            autoSuggestEnabledProvider.overrideWithValue(false),
+          ],
+        );
+        expect(find.byKey(suggestBillingItemKey), findsOneWidget);
+        expect(find.byKey(emitObjectSteadyKey), findsNothing);
+        expect(find.byKey(emitBillingScanKey), findsOneWidget);
+      });
+    });
+
     group('Camera-First Billing Surface', () {
       billingTestWidgets(
         'collapsed state renders camera, active bill, recent bills, Search, and Review & Pay',
@@ -1951,6 +2099,7 @@ class _TestBillingSessionController extends SessionController {
 }
 
 const emitBillingScanKey = ValueKey('emit-billing-scan');
+const emitObjectSteadyKey = ValueKey('emit-object-steady');
 const emitBillingScanTwiceKey = ValueKey('emit-billing-scan-twice');
 
 class _FakePaymentProfileRepository implements PaymentProfileRepository {
@@ -2039,6 +2188,16 @@ ProductDraft riceDraft({int stock = 0}) {
   );
 }
 
+class _CountingCapture implements StillCapture {
+  int calls = 0;
+
+  @override
+  Future<Uint8List?> capture() async {
+    calls++;
+    return Uint8List.fromList([1, 2, 3]);
+  }
+}
+
 class _FakeCapture implements StillCapture {
   @override
   Future<Uint8List?> capture() async => Uint8List.fromList([1, 2, 3]);
@@ -2069,9 +2228,10 @@ class _FakeMatches implements ProductMatchRepository {
 List<Override> _suggestionOverrides(
   List<ProductSuggestion> suggestions, {
   Object? error,
+  StillCapture? capture,
 }) => [
   suggestionsEnabledProvider.overrideWithValue(true),
-  stillCaptureProvider.overrideWithValue(_FakeCapture()),
+  stillCaptureProvider.overrideWithValue(capture ?? _FakeCapture()),
   objectCropperProvider.overrideWithValue(_PassthroughCropper()),
   productMatchRepositoryProvider.overrideWithValue(
     _FakeMatches(suggestions, error: error),
