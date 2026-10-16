@@ -3,11 +3,17 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:unknown/core/providers/repository_providers.dart';
 import 'package:unknown/features/auth/presentation/phone_sign_in_page.dart';
 import 'package:unknown/features/auth/presentation/widgets/onboarding_scaffold.dart';
+import 'package:unknown/features/legal/presentation/legal_document_page.dart';
 
 class WelcomePage extends StatelessWidget {
-  const WelcomePage({super.key, required this.onContinue});
+  const WelcomePage({
+    super.key,
+    required this.onContinue,
+    required this.onOpenPrivacyPolicy,
+  });
 
   final VoidCallback onContinue;
+  final VoidCallback onOpenPrivacyPolicy;
 
   @override
   Widget build(BuildContext context) {
@@ -37,6 +43,12 @@ class WelcomePage extends StatelessWidget {
           TextButton(
             onPressed: onContinue,
             child: const Text('I already have an account'),
+          ),
+          const SizedBox(height: 4),
+          TextButton(
+            key: const ValueKey('welcome-privacy-policy'),
+            onPressed: onOpenPrivacyPolicy,
+            child: const Text('Privacy policy'),
           ),
         ],
       ),
@@ -81,12 +93,26 @@ class _SignedOutWelcomeGateState extends ConsumerState<SignedOutWelcomeGate> {
     }
   }
 
+  void _openPrivacyPolicy() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => const LegalDocumentPage(
+          title: 'Privacy policy',
+          assetPath: LegalDocumentPage.privacyPolicyAsset,
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return switch (_hasSeenWelcome) {
       null => const Scaffold(body: Center(child: CircularProgressIndicator())),
       true => const PhoneSignInPage(),
-      false => WelcomePage(onContinue: _continue),
+      false => WelcomePage(
+        onContinue: _continue,
+        onOpenPrivacyPolicy: _openPrivacyPolicy,
+      ),
     };
   }
 }

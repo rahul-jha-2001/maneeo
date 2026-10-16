@@ -15,6 +15,8 @@ import 'package:unknown/features/billing/presentation/history/bills_page.dart';
 import 'package:unknown/features/customers/presentation/customers_page.dart';
 import 'package:unknown/features/home/presentation/home_page.dart';
 import 'package:unknown/features/inventory/presentation/inventory_page.dart';
+import 'package:unknown/features/legal/presentation/account_deletion_page.dart';
+import 'package:unknown/features/legal/presentation/legal_document_page.dart';
 
 class UnknownApp extends ConsumerWidget {
   const UnknownApp({super.key});
@@ -143,6 +145,28 @@ class _AppRoot extends ConsumerWidget {
           },
           onSignOut: () =>
               ref.read(sessionControllerProvider.notifier).signOut(),
+          onOpenPrivacyPolicy: () {
+            Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => const LegalDocumentPage(
+                  title: 'Privacy policy',
+                  assetPath: LegalDocumentPage.privacyPolicyAsset,
+                ),
+              ),
+            );
+          },
+          onDeleteAccount: () {
+            Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => AccountDeletionPage(
+                  phoneNumber: user.phoneNumber,
+                  displayName: user.displayName,
+                  onSignOut: () =>
+                      ref.read(sessionControllerProvider.notifier).signOut(),
+                ),
+              ),
+            );
+          },
         ),
     };
   }

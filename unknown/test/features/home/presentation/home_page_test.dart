@@ -13,6 +13,8 @@ import 'package:unknown/features/billing/presentation/history/bills_page.dart';
 import 'package:unknown/features/customers/domain/customer_summary.dart';
 import 'package:unknown/features/customers/presentation/customers_page.dart';
 import 'package:unknown/features/home/presentation/home_page.dart';
+import 'package:unknown/features/legal/presentation/account_deletion_page.dart';
+import 'package:unknown/features/legal/presentation/legal_document_page.dart';
 
 import '../../../support/compact_device.dart';
 
@@ -173,6 +175,59 @@ void main() {
       expect(find.text('No customers yet'), findsOneWidget);
     },
   );
+
+  testWidgets('the account menu opens the privacy policy in-app', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          billingRepositoryProvider.overrideWithValue(
+            _EmptyBillingRepository(),
+          ),
+          customerRepositoryProvider.overrideWithValue(
+            _EmptyCustomerRepository(),
+          ),
+          sessionControllerProvider.overrideWith(_ReadySessionController.new),
+        ],
+        child: const UnknownApp(),
+      ),
+    );
+
+    await tester.tap(find.byKey(homeProfileMenuKey));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Privacy policy'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(LegalDocumentPage), findsOneWidget);
+    expect(find.text('Data we collect'), findsOneWidget);
+  });
+
+  testWidgets('the account menu offers account deletion', (tester) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          billingRepositoryProvider.overrideWithValue(
+            _EmptyBillingRepository(),
+          ),
+          customerRepositoryProvider.overrideWithValue(
+            _EmptyCustomerRepository(),
+          ),
+          sessionControllerProvider.overrideWith(_ReadySessionController.new),
+        ],
+        child: const UnknownApp(),
+      ),
+    );
+
+    await tester.tap(find.byKey(homeProfileMenuKey));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Delete account'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(AccountDeletionPage), findsOneWidget);
+    expect(find.text('What is deleted'), findsOneWidget);
+    expect(find.text('What is kept'), findsOneWidget);
+  });
 }
 
 Widget homeApp({
@@ -180,6 +235,8 @@ Widget homeApp({
   bool hasMultipleStores = false,
   VoidCallback? onOpenBills,
   VoidCallback? onOpenCustomers,
+  VoidCallback? onOpenPrivacyPolicy,
+  VoidCallback? onDeleteAccount,
 }) {
   return ProviderScope(
     overrides: [
@@ -199,6 +256,8 @@ Widget homeApp({
         onOpenStaff: () {},
         onSwitchStore: () {},
         onSignOut: () {},
+        onOpenPrivacyPolicy: onOpenPrivacyPolicy ?? () {},
+        onDeleteAccount: onDeleteAccount ?? () {},
       ),
     ),
   );

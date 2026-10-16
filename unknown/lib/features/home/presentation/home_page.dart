@@ -23,6 +23,8 @@ class HomePage extends StatelessWidget {
     required this.onOpenStaff,
     required this.onSwitchStore,
     required this.onSignOut,
+    required this.onOpenPrivacyPolicy,
+    required this.onDeleteAccount,
   });
 
   final UserProfile user;
@@ -35,6 +37,8 @@ class HomePage extends StatelessWidget {
   final VoidCallback onOpenStaff;
   final VoidCallback onSwitchStore;
   final VoidCallback onSignOut;
+  final VoidCallback onOpenPrivacyPolicy;
+  final VoidCallback onDeleteAccount;
 
   @override
   Widget build(BuildContext context) {
@@ -126,6 +130,8 @@ class HomePage extends StatelessWidget {
                         hasMultipleStores: hasMultipleStores,
                         onSwitchStore: onSwitchStore,
                         onSignOut: onSignOut,
+                        onOpenPrivacyPolicy: onOpenPrivacyPolicy,
+                        onDeleteAccount: onDeleteAccount,
                       ),
                     ),
                   ),
@@ -154,6 +160,8 @@ class _HomeHeader extends StatelessWidget {
     required this.hasMultipleStores,
     required this.onSwitchStore,
     required this.onSignOut,
+    required this.onOpenPrivacyPolicy,
+    required this.onDeleteAccount,
   });
 
   final UserProfile user;
@@ -161,6 +169,8 @@ class _HomeHeader extends StatelessWidget {
   final bool hasMultipleStores;
   final VoidCallback onSwitchStore;
   final VoidCallback onSignOut;
+  final VoidCallback onOpenPrivacyPolicy;
+  final VoidCallback onDeleteAccount;
 
   @override
   Widget build(BuildContext context) {
@@ -221,6 +231,10 @@ class _HomeHeader extends StatelessWidget {
                 break;
               case _AccountAction.switchStore:
                 onSwitchStore();
+              case _AccountAction.privacyPolicy:
+                onOpenPrivacyPolicy();
+              case _AccountAction.deleteAccount:
+                onDeleteAccount();
               case _AccountAction.signOut:
                 onSignOut();
             }
@@ -264,10 +278,26 @@ class _HomeHeader extends StatelessWidget {
                 ),
               ),
             const PopupMenuItem(
+              value: _AccountAction.privacyPolicy,
+              child: _AccountMenuRow(
+                icon: Icons.privacy_tip_outlined,
+                label: 'Privacy policy',
+              ),
+            ),
+            const PopupMenuItem(
               value: _AccountAction.signOut,
               child: _AccountMenuRow(
                 icon: Icons.logout_rounded,
                 label: 'Sign out',
+              ),
+            ),
+            const PopupMenuDivider(),
+            const PopupMenuItem(
+              value: _AccountAction.deleteAccount,
+              child: _AccountMenuRow(
+                icon: Icons.delete_outline_rounded,
+                label: 'Delete account',
+                destructive: true,
               ),
             ),
           ],
@@ -522,15 +552,25 @@ class _NoWorkspaceState extends StatelessWidget {
 }
 
 class _AccountMenuRow extends StatelessWidget {
-  const _AccountMenuRow({required this.icon, required this.label});
+  const _AccountMenuRow({
+    required this.icon,
+    required this.label,
+    this.destructive = false,
+  });
 
   final IconData icon;
   final String label;
+  final bool destructive;
 
   @override
   Widget build(BuildContext context) {
+    final color = destructive ? AppColors.error : null;
     return Row(
-      children: [Icon(icon, size: 20), const SizedBox(width: 12), Text(label)],
+      children: [
+        Icon(icon, size: 20, color: color),
+        const SizedBox(width: 12),
+        Text(label, style: TextStyle(color: color)),
+      ],
     );
   }
 }
@@ -555,4 +595,10 @@ class _WorkspaceDefinition {
   final bool isHero;
 }
 
-enum _AccountAction { identity, switchStore, signOut }
+enum _AccountAction {
+  identity,
+  switchStore,
+  privacyPolicy,
+  signOut,
+  deleteAccount,
+}

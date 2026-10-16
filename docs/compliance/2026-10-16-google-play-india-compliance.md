@@ -2,8 +2,8 @@
 
 > **Generated:** 2026-10-16
 > **Scope:** Publishing the Flutter Android app (`unknown/`) on Google Play for Indian users, plus the Indian-law obligations that apply to the product as built.
-> **Method:** Primary sources (Google Play Policy Centre / Play Console Help, Android Developers, MeitY, RBI, TRAI) cross-checked against the actual repository (`unknown/android/`, `unknown/lib/`, `unknown/pubspec.yaml`) and the product definition in `unknown/PRODUCT.md`.
-> **Status:** Research + codebase audit. Not legal advice; confirm financial, tax and data-protection positions with Indian counsel.
+> **Method:** Primary sources (Google Play Policy Centre / Play Console Help, Android Developers, MeITy, RBI, TRAI) cross-checked against the actual repository (`unknown/android/`, `unknown/lib/`, `unknown/pubspec.yaml`) and the product definition in `unknown/PRODUCT.md`.
+> **Status:** Research + codebase audit, plus the first round of release-compliance fixes (§5.2). Not legal advice; confirm financial, tax and data-protection positions with Indian counsel.
 
 ---
 
@@ -23,13 +23,13 @@ The product is a **retail POS / inventory / barcode-billing app for small Indian
 | HTTPS-only API in release builds | ✅ Pass | `unknown/lib/core/config/app_config.dart:13-24` |
 | No high-risk permissions (no SMS/call-log/location) | ✅ Pass | `unknown/android/app/src/main/AndroidManifest.xml:2-5` |
 | No third-party analytics/crash SDKs | ✅ Pass | `unknown/pubspec.yaml` (firebase_core, firebase_auth only) |
-| Release build signing | ❌ Fail | `build.gradle.kts:40-45` — signs with the **debug** keystore |
-| Privacy policy (URL + in-app) | ❌ Fail | zero `privacy` matches under `unknown/lib/` |
-| Account deletion flow | ❌ Fail | zero matches for account deletion under `unknown/lib/` |
-| Prominent disclosure before camera access | ❌ Fail | `barcode_scanner_view.dart` drives the scanner directly; only an `onPermissionDenied` callback exists |
+| Release build signing | 🟡 Config ready | `build.gradle.kts` now reads `key.properties` and falls back to debug only when absent; the keystore itself must still be generated — see [`android-release-signing.md`](./android-release-signing.md) |
+| Privacy policy (URL + in-app) | 🟡 Content + screen done | Draft policy at `unknown/assets/legal/privacy_policy.md`, rendered by `features/legal/presentation/legal_document_page.dart`, linked from Welcome and the home account menu. Needs review by counsel and an HTTPS URL |
+| Account deletion flow | 🟡 In-app path done | `features/legal/presentation/account_deletion_page.dart` from the home account menu. Self-serve deletion still needs a backend endpoint — see §5.4 |
+| Prominent disclosure before camera access | ✅ Done | `features/scanner/presentation/camera_disclosure_gate.dart`, wrapped around the scanner in `barcode_scanner_view.dart` |
 | Reviewer sign-in instructions | ❌ Fail | app is phone-OTP + membership-approval gated; no demo path defined |
 | App identity (`label`, `applicationId`) | ⚠️ Placeholder | `android:label="unknown"`, `com.rahul.unknown` |
-| DPDP consent notice / retention / grievance | ❌ Not implemented | no consent surface exists |
+| DPDP consent notice / retention / grievance | 🟡 Policy covers it; no consent capture | no consent surface exists in-app |
 | TRAI DLT registration for OTP SMS | ⚠️ Unknown | depends on Firebase/Auth SMS path in production |
 
 ---
@@ -131,24 +131,41 @@ All paths are relative to the repository root.
 - **Permission surface.** `unknown/android/app/src/main/AndroidManifest.xml:2-5` declares only `INTERNET`, `CAMERA`, `VIBRATE`, plus `<uses-feature android:name="android.hardware.camera" android:required="false">`. No SMS, call-log, contacts, location or background-location permissions → **no Permissions Declaration Form** and no high-risk-permission review.
 - **Third-party SDK footprint.** `unknown/pubspec.yaml` adds only `firebase_core` and `firebase_auth` from Google. No Analytics, Crashlytics, Firestore, or ad SDKs → a smaller Data safety disclosure and fewer processor agreements.
 
-### 5.2 Failing / must fix before production
+### 5.2 Implemented on this branch
 
-1. **Release signing uses the debug keystore.**
-   `unknown/android/app/build.gradle.kts:40-45` — `signingConfig = signingConfigs.getByName("debug")` with the comment "Signing with the debug keys for now". A real upload key and **Play App Signing** enrolment are required.
-2. **No privacy policy anywhere in the app.**
-   A search for `privacy` under `unknown/lib/` returns nothing. Required (camera/photos, account creation, third-party personal data).
-3. **No account deletion flow.**
-   No account-deletion surface exists under `unknown/lib/`, yet the app creates Firebase Auth accounts → Play's account-deletion requirement is unmet.
-4. **No prominent disclosure before camera access.**
-   `unknown/lib/features/scanner/presentation/barcode_scanner_view.dart` starts `MobileScanner` and only exposes an `onPermissionDenied` callback. Play expects a disclosure screen that explains the camera use *before* the system permission prompt.
-5. **No reviewer sign-in path.**
+| Item | What changed |
+|---|---|
+| Release signing | `unknown/android/app/build.gradle.kts` loads `android/key.properties` into a `release` signing config and falls back to the debug key only when the file is absent. `key.properties.example` is tracked; `key.properties`, `*.jks`, `*.keystore` were already ignored. |
+| Privacy policy | Canonical text at `unknown/assets/legal/privacy_policy.md`, parsed by `features/legal/application/legal_document.dart` and rendered by `features/legal/presentation/legal_document_page.dart`. Reachable from the Welcome screen **before sign-in** and from the home account menu. |
+| Camera prominent disclosure | `features/scanner/data/camera_disclosure_preferences.dart` records acknowledgment once per install. `features/scanner/presentation/camera_disclosure_gate.dart` renders the disclosure and withholds the camera widget until the user accepts, so the disclosure always precedes the system prompt. Wired inside `barcode_scanner_view.dart`, which is the single choke point for both billing and inventory scanning. |
+| Account deletion (in-app path) | `features/legal/presentation/account_deletion_page.dart`, entered from the home account menu. States what is deleted, what is retained, and the sole-owner blocker; requires explicit confirmation; produces a sendable request and signs the user out. |
+
+### 5.3 Remaining before production
+
+1. **Generate and register the upload keystore.**
+   The Gradle config is ready, but no keystore exists yet. Follow [`android-release-signing.md`](./android-release-signing.md), then enrol in **Play App Signing**.
+2. **Have the privacy policy reviewed and published.**
+   `unknown/assets/legal/privacy_policy.md` is a draft with unresolved placeholders (`[COMPANY LEGAL NAME]`, `[REGISTERED ADDRESS]`, `[GRIEVANCE EMAIL]`, `[DATE]`, `[PROVIDER DETAILS]`). It needs counsel review, then an HTTPS URL linked both in Console and in-app.
+3. **Self-serve account deletion.** See §5.4.
+4. **No reviewer sign-in path.**
    The flow is phone OTP → store selection → membership approval (`lib/features/auth/presentation/`). Google's reviewers cannot get past this without instructions; Play requires sign-in details for gated apps.
-6. **Placeholder app identity.**
+5. **Placeholder app identity.**
    `android:label="unknown"` and `applicationId = "com.rahul.unknown"`. The store-facing name and package need a deliberate, brand-consistent decision before the first public listing.
-7. **No DPDP consent notice, retention policy, or grievance contact.**
-   No consent surface exists anywhere in the app.
+6. **No DPDP consent capture.**
+   The policy describes consent, but the app records none: there is no consent notice at onboarding and no consent artefact to produce if the Data Protection Board asks. The privacy contact is currently a placeholder (`privacy@example.com` in `account_deletion_page.dart`).
 
-### 5.3 Data safety form inputs (draft)
+### 5.4 Backend follow-up — account deletion
+
+The in-app screen satisfies Play's "a way to request account deletion", but deletion is not yet self-serve: the app cannot delete the account, it hands the user a request to send. Closing that gap needs a backend endpoint, and the design questions are real:
+
+- **Store ownership.** `backend/src/identity/models.py` has `User.is_active`; memberships are managed in `backend/src/stores/router.py`. Deleting the sole owner of a store that still has other members would lock those staff out. Transfer or store deletion has to be resolved first.
+- **Billing history.** Bills are records other users and tax/accounting rules depend on, so they cannot cascade-delete with the user. They need to be de-identified (for example, keep the row, clear the personal link) rather than removed.
+- **Erasure vs. deactivation.** `is_active = false` is not erasure under the DPDP Act. A real erasure path must clear or anonymise the personal fields (`phone_number`, `display_name`) while preserving referential integrity.
+- **Firebase.** The Firebase Auth user must also be deleted, from a trusted server context.
+
+Recommended shape: add `DELETE /api/v1/auth/me` with the repo's existing idempotency-key and auth dependencies, implementing de-identification plus `is_active = false`, refusing when the caller is a store's sole owner and other members remain, and deleting the Firebase user afterwards. Then `account_deletion_page.dart` calls it instead of producing a request.
+
+### 5.5 Data safety form inputs (draft)
 
 Based on the audit, the declaration must cover at least:
 
@@ -174,21 +191,22 @@ ML Kit object detection and barcode decoding run **on-device** (`google_mlkit_ob
 - [ ] Decide Personal vs Organization (Personal is sufficient for this product)
 
 ### Technical
-- [ ] Replace the debug signing config with a real upload key; enrol in Play App Signing
+- [ ] Generate an upload keystore and create `android/key.properties`, then enrol in Play App Signing (Gradle is wired — see [`android-release-signing.md`](./android-release-signing.md))
 - [ ] Choose the store-facing app name and finalize `applicationId`
 - [ ] Confirm release builds are produced with `--dart-define=API_BASE_URL=https://…`
 - [ ] Build and upload an Android App Bundle
 
 ### Store listing and declarations
-- [ ] Privacy policy live at an HTTPS URL, linked in Console **and** in-app
-- [ ] In-app account deletion path + Console deletion link
-- [ ] Data safety form matching §5.3
-- [ ] Prominent disclosure before the first camera/photo request
+- [ ] Privacy policy reviewed by counsel, live at an HTTPS URL, linked in Console **and** in-app
+- [x] In-app privacy policy reachable before sign-in and from the account menu
+- [x] In-app account deletion path — still needs the Console deletion link and the backend endpoint (§5.4)
+- [ ] Data safety form matching §5.5
+- [x] Prominent disclosure before the first camera request
 - [ ] Content rating questionnaire, target audience, ads declaration
 - [ ] Reviewer sign-in instructions / demo store with a documented path through membership approval
 
 ### India legal
-- [ ] DPDP consent notice at onboarding (plain language; plan for 22-language coverage)
+- [ ] DPDP consent notice at onboarding (plain language; plan for 22-language coverage) — the policy text exists but no consent is captured
 - [ ] Retention, erasure and grievance process for account and customer data
 - [ ] Processor agreements for Firebase/Google, hosting, and the image pipeline
 - [ ] CERT-In: 180-day log retention and a 6-hour incident-reporting path
