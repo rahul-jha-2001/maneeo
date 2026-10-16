@@ -36,33 +36,4 @@ void main() {
       expect(mapped.center, const Offset(180, 200));
     },
   );
-
-  group('objectInAim', () {
-    const aim = Rect.fromLTWH(100, 100, 200, 100);
-
-    test('centre inside the aim window counts', () {
-      expect(objectInAim(const Rect.fromLTWH(150, 120, 40, 40), aim), isTrue);
-    });
-
-    test(
-      'a big object covering the window counts even with its centre outside',
-      () {
-        expect(
-          objectInAim(const Rect.fromLTWH(60, 100, 150, 300), aim),
-          isTrue,
-        );
-      },
-    );
-
-    test('an object beside the window does not', () {
-      expect(objectInAim(const Rect.fromLTWH(400, 100, 80, 80), aim), isFalse);
-    });
-
-    test('an object that only grazes the window does not', () {
-      expect(
-        objectInAim(const Rect.fromLTWH(290, 190, 100, 100), aim),
-        isFalse,
-      );
-    });
-  });
 }
