@@ -840,8 +840,42 @@ class BillingWorkspaceController extends Notifier<BillingWorkspaceState> {
     );
   }
 
-  void toggleCameraCollapsed() {
-    state = state.copyWith(isCameraCollapsed: !state.isCameraCollapsed);
+  void beginBillReview() {
+    if (state.drawerState == BillingDrawerState.expanded) return;
+    final updatedReasons = Set<ScannerPauseReason>.from(
+      state.scannerPauseReasons,
+    )..add(ScannerPauseReason.billExpanded);
+    state = state.copyWith(
+      drawerState: BillingDrawerState.expanded,
+      scannerPauseReasons: updatedReasons,
+      generation: state.generation + 1,
+      currentSession: () => null,
+      scannerStatus: ScannerStatus.paused,
+    );
+  }
+
+  void finishBillReviewCollapse() {
+    if (state.drawerState == BillingDrawerState.collapsed) return;
+    final updatedReasons = Set<ScannerPauseReason>.from(
+      state.scannerPauseReasons,
+    )..remove(ScannerPauseReason.billExpanded);
+    final isReady =
+        updatedReasons.isEmpty &&
+        state.isCameraAvailable &&
+        state.activeBill != null;
+    final ScannerStatus nextStatus;
+    if (isReady) {
+      nextStatus = ScannerStatus.ready;
+    } else if (!state.isCameraAvailable) {
+      nextStatus = ScannerStatus.cameraUnavailable;
+    } else {
+      nextStatus = ScannerStatus.paused;
+    }
+    state = state.copyWith(
+      drawerState: BillingDrawerState.collapsed,
+      scannerPauseReasons: updatedReasons,
+      scannerStatus: nextStatus,
+    );
   }
 
   void setCameraAvailable(bool available) {

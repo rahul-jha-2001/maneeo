@@ -255,6 +255,38 @@ void main() {
     expect(controller.state.scannerStatus, ScannerStatus.ready);
   });
 
+  test('beginBillReview expands once and invalidates the current scan', () {
+    controller.beginBillReview();
+    final once = container.read(billingWorkspaceControllerProvider);
+    controller.beginBillReview();
+    final twice = container.read(billingWorkspaceControllerProvider);
+
+    expect(once.drawerState, BillingDrawerState.expanded);
+    expect(once.scannerPauseReasons, contains(ScannerPauseReason.billExpanded));
+    expect(once.currentSession, isNull);
+    expect(twice.generation, once.generation);
+  });
+
+  test('collapse removes only billExpanded and waits for other reasons', () {
+    controller.pauseScanner(ScannerPauseReason.sheetOpen);
+    controller.beginBillReview();
+    controller.finishBillReviewCollapse();
+
+    final state = container.read(billingWorkspaceControllerProvider);
+    expect(state.drawerState, BillingDrawerState.collapsed);
+    expect(state.scannerPauseReasons, {ScannerPauseReason.sheetOpen});
+    expect(state.isScannerPaused, isTrue);
+  });
+
+  test('finishBillReviewCollapse while collapsed is a no-op', () {
+    final initial = container.read(billingWorkspaceControllerProvider);
+    controller.finishBillReviewCollapse();
+    final after = container.read(billingWorkspaceControllerProvider);
+    expect(after.drawerState, BillingDrawerState.collapsed);
+    expect(after.generation, initial.generation);
+    expect(after.scannerPauseReasons, initial.scannerPauseReasons);
+  });
+
   test('createOrReuseEmptyDraft reuses existing empty draft instead of creating new', () async {
     final emptyDraft = _createBill(id: 'bill-empty', number: 1, lines: []);
     final fullDraft = _createBill(

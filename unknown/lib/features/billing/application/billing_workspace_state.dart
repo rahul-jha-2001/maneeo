@@ -17,11 +17,13 @@ enum ScannerStatus {
   paused,
 }
 
+enum BillingDrawerState { collapsed, expanded }
+
 enum ScannerPauseReason {
+  billExpanded,
   sheetOpen,
   suggestionCapture,
   checkoutOpen,
-  manualReview,
   backgrounded,
   error,
 }
@@ -119,7 +121,7 @@ final class BillingWorkspaceState {
     this.lastAddedProductName,
     this.scanConfirmation,
     this.isCameraAvailable = true,
-    this.isCameraCollapsed = false,
+    this.drawerState = BillingDrawerState.collapsed,
     this.errorMessage,
     this.scannerPauseReasons = const {},
     this.stockShortage,
@@ -140,7 +142,7 @@ final class BillingWorkspaceState {
   final String? lastAddedProductName;
   final ScanConfirmation? scanConfirmation;
   final bool isCameraAvailable;
-  final bool isCameraCollapsed;
+  final BillingDrawerState drawerState;
   final String? errorMessage;
   final Set<ScannerPauseReason> scannerPauseReasons;
 
@@ -160,8 +162,7 @@ final class BillingWorkspaceState {
   bool get isScannerPaused =>
       scannerPauseReasons.isNotEmpty ||
       scannerStatus == ScannerStatus.paused ||
-      !isCameraAvailable ||
-      isCameraCollapsed;
+      !isCameraAvailable;
 
   BillingWorkspaceState copyWith({
     List<Bill>? drafts,
@@ -179,7 +180,7 @@ final class BillingWorkspaceState {
     String? Function()? lastAddedProductName,
     ScanConfirmation? Function()? scanConfirmation,
     bool? isCameraAvailable,
-    bool? isCameraCollapsed,
+    BillingDrawerState? drawerState,
     String? Function()? errorMessage,
     Set<ScannerPauseReason>? scannerPauseReasons,
     BillStockShortage? Function()? stockShortage,
@@ -208,7 +209,7 @@ final class BillingWorkspaceState {
           ? scanConfirmation()
           : this.scanConfirmation,
       isCameraAvailable: isCameraAvailable ?? this.isCameraAvailable,
-      isCameraCollapsed: isCameraCollapsed ?? this.isCameraCollapsed,
+      drawerState: drawerState ?? this.drawerState,
       errorMessage: errorMessage != null ? errorMessage() : this.errorMessage,
       scannerPauseReasons: scannerPauseReasons ?? this.scannerPauseReasons,
       stockShortage: stockShortage != null
