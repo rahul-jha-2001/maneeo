@@ -279,3 +279,43 @@ All features are covered by automated unit and widget tests:
 - Focused suites (Customer directory, details, remote customer repository, Home launcher, and the Phase B billing history suites) pass.
 - `flutter analyze`: 0 issues found. `dart format`: 0 changed across the 34 files this feature touches (the repo has 5 pre-existing, unrelated files a newer-SDK formatter would restyle; they are left untouched).
 
+## 11. Camera-First Billing Phase 1: Lifecycle Foundation
+
+> **Updated**: October 16, 2026  
+> **Repository**: `unknown` (Branch: `feature/camera-first-billing`)  
+> **Specification**: `docs/billing/specs/2026-10-16-camera-first-billing-workspace-design.md`  
+> **Implementation Plan**: `docs/billing/plans/2026-10-16-camera-first-billing-phase-1-lifecycle-plan.md`  
+> **Status**: Complete & Verified (151 passing tests in focused billing and scanner suites)
+
+### Completed Tasks & Commit History
+
+1. **Task 1: Replace camera-collapse state with drawer intents** (Commit `d55acfa`):
+   - Added `BillingDrawerState { collapsed, expanded }` to `BillingWorkspaceState`.
+   - Replaced `isCameraCollapsed` boolean with `BillingDrawerState drawerState` defaulting to `collapsed`.
+   - Replaced `manualReview` with `ScannerPauseReason.billExpanded`.
+   - Updated `isScannerPaused` derivation rule to depend strictly on active pause reasons, scanner status, and camera availability.
+   - Replaced boolean toggle with idempotent `beginBillReview()` and `finishBillReviewCollapse()` controller intents.
+   - Pinned unit test coverage in `billing_workspace_controller_test.dart`.
+
+2. **Task 2: Pin the Billing scanner configuration** (Commit `1f36d52`):
+   - Created `createBillingScannerController({bool autoZoom = false})` in `billing_scanner_configuration.dart`.
+   - Explicitly configured analysis resolution `1280×720`, normal detection speed, `250 ms` timeout, retail barcode formats, and disabled image return / auto-zoom.
+   - Verified with unit tests in `billing_scanner_configuration_test.dart`.
+
+3. **Task 3: Give Billing one persistent scanner controller** (Commit `bb3982f`):
+   - Extended `BarcodeScannerView` to optionally accept `controller` and `analysisEnabled` without breaking other callers.
+   - Updated `BillingScannerBuilder` typedef to `Widget Function(MobileScannerController, bool, ValueChanged<String>)` and injected workspace controller on every build.
+   - Pinned route-lifetime controller ownership and safe torch-off disposal in `BillingPage`.
+   - Maintained compatibility wiring in `BillingScannerPanel` with `drawerState` support.
+   - Added controller persistence, rejection on review start, and torch-off disposal lifecycle tests in `billing_lifecycle_test.dart`.
+   - Updated all test scanner-builder overrides across the codebase.
+
+4. **Task 4: Phase 1 verification and handoff**:
+   - Static analysis: `flutter analyze` clean (0 issues).
+   - Code formatting: `dart format` clean across all touched files.
+   - RAM-guarded verification: Executed 151 focused tests in `test/features/billing/application/billing_workspace_controller_test.dart`, `test/features/billing/presentation`, `test/features/scanner`, `test/widget_test.dart`, and `test/features/auth/presentation/rbac_navigation_test.dart`.
+   - Knowledge graph: Refreshed with `graphify update .` (5603 nodes, 11509 edges, 283 communities).
+
+### Known Risks & Next Action
+- **Known Risks**: The full-screen camera background and two-detent drawer presentation are part of Phase 2; Phase 1 maintains temporary compatibility wiring with `BillingScannerPanel`.
+- **Next Action**: Execute Phase 2 (`docs/billing/plans/2026-10-16-camera-first-billing-phase-2-surface-plan.md`) only after Phase 1 review.
