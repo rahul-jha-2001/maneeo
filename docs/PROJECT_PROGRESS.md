@@ -319,3 +319,50 @@ All features are covered by automated unit and widget tests:
 ### Known Risks & Next Action
 - **Known Risks**: The full-screen camera background and two-detent drawer presentation are part of Phase 2; Phase 1 maintains temporary compatibility wiring with `BillingScannerPanel`.
 - **Next Action**: Execute Phase 2 (`docs/billing/plans/2026-10-16-camera-first-billing-phase-2-surface-plan.md`) only after Phase 1 review.
+
+---
+
+## 11. Camera-First Billing Phase 2: Two-Detent Surface
+
+> **Updated**: October 16, 2026  
+> **Repository**: `unknown` (Branch: `feature/camera-first-billing`)  
+> **Specification**: `docs/billing/specs/2026-10-16-camera-first-billing-workspace-design.md`  
+> **Implementation Plan**: `docs/billing/plans/2026-10-16-camera-first-billing-phase-2-surface-plan.md`  
+> **Status**: Complete & Verified (All focused presentation, workspace, accessibility, controller, shortage, and permissions test suites passing)
+
+### Completed Tasks & Commit History
+
+1. **Task 1: Build the camera-first composition shell** (Commit `c71a42f`):
+   - Created `CameraFirstBillingWorkspace` (`camera_first_billing_workspace.dart`) composing a stable background scanner, status overlay header, scan guide, floating recent-bills rail, and persistent drawer in one `Stack`.
+   - Created `BillingCameraHeader` (`billing_camera_header.dart`) displaying Back, bill identity, textual scanner status badge, torch toggle, and overflow menu.
+   - Created `BillingScanGuide` (`billing_scan_guide.dart`) rendering aiming brackets and scan feedback overlays.
+   - Added unit and widget tests in `camera_first_billing_workspace_test.dart`.
+
+2. **Task 2: Implement the persistent two-detent bill drawer** (Commit `20bafd8`):
+   - Created `BillingBillDrawer` (`billing_bill_drawer.dart`) using `DraggableScrollableSheet` with deterministic snap extents, non-dismissible drawer lifecycle, and single unified semantic header target.
+   - Extended `BillCart` (`bill_cart.dart`) with optional `ScrollController` parameter to support nested scrolling within the expanded drawer without breaking existing callers or shortage alerts.
+   - Added unit and widget tests in `billing_bill_drawer_test.dart` and regression checks in `stock_shortage_cart_test.dart`.
+
+3. **Task 3: Integrate the surface into `BillingPage`** (Commit `7fe4132`):
+   - Refactored `BillingPage` (`billing_page.dart`) from vertical column layout to full-screen `CameraFirstBillingWorkspace` orchestration.
+   - Adapted `RecentBillBar` (`recent_bill_bar.dart`) with floating overlay treatment and preserved all selection/creation callbacks.
+   - Adapted `BillingActionBar` (`billing_action_bar.dart`) for sticky drawer action rendering with unchanged search and checkout behavior.
+   - Reduced `BillingScannerPanel` (`billing_scanner_panel.dart`) to an unimported/compatible wrapper.
+   - Verified with tests in `billing_page_test.dart`, `multiple_bills_test.dart`, and `billing_permissions_test.dart`.
+
+4. **Task 4: Responsive and accessibility proof** (Commit `799a715`):
+   - Created `camera_first_billing_accessibility_test.dart` testing 360×640 viewport at 200% font scale, unified header semantics, and reduced motion.
+   - Added dynamic `_getCollapsedExtent` scaling from 0.32 up to 0.52 with `textScaler` to prevent text truncation at high font scales.
+   - Updated header subtitle layout to `Wrap` and `BillingActionBar` to stack buttons when vertical space is constrained.
+   - Implemented reduced-motion support via `MediaQuery.maybeDisableAnimationsOf(context)` jumping directly to detents.
+   - Verified that all interactive touch targets satisfy $\ge 48\text{dp}$.
+
+5. **Task 5: Phase 2 handoff & knowledge graph refresh**:
+   - Static analysis: `flutter analyze` clean (0 warnings / 0 errors).
+   - Code formatting: `dart format` clean across all modified files.
+   - Knowledge graph: Refreshed with `graphify update .` (5706 nodes, 11686 edges, 272 communities).
+   - Test suites: Verified all focused billing surface, controller, permissions, shortage, and accessibility suites pass with RAM guards.
+
+### Next Action
+- Execute Phase 3 (`docs/billing/plans/2026-10-16-camera-first-billing-phase-3-hardening-plan.md`) for error recovery, scanner performance hardening, and telemetry.
+
