@@ -363,6 +363,42 @@ All features are covered by automated unit and widget tests:
    - Knowledge graph: Refreshed with `graphify update .` (5706 nodes, 11686 edges, 272 communities).
    - Test suites: Verified all focused billing surface, controller, permissions, shortage, and accessibility suites pass with RAM guards.
 
-### Next Action
-- Execute Phase 3 (`docs/billing/plans/2026-10-16-camera-first-billing-phase-3-hardening-plan.md`) for error recovery, scanner performance hardening, and telemetry.
+### Next Action: Phase 3 Completed
 
+---
+
+## 9. Phase 3: Flow Integration & Hardening (Completed & Verified)
+
+### Objectives
+Harden all child flows (quantity sheets, manual search, unknown barcodes, checkout), serialize camera pause reasons across overlays, eliminate race conditions across multiple bills and lifecycle transitions, verify responsive layouts up to 200% font scale, and pass physical-device release gating.
+
+### Completed Tasks & Commit History
+
+1. **Task 1: Camera pause serialization across child flows** (Commit `90c0af4`):
+   - Wrapped child overlay presentations (`showQuantitySheet`, search, checkout, unknown barcode sheet) in `_runPausedRoute` with independent `ScannerPauseReason` tracking.
+   - Preserved `reviewOpen` / bill expanded state when returning from quantity/edit sheets so clerks can review updated lines before resuming scans.
+   - Added transaction-generation guards to ignore in-flight scan callbacks arriving after review opens.
+
+2. **Task 2: Prevent scanner races across bill lifecycle** (Commit `0b24916`):
+   - Added comprehensive integration tests in `billing_lifecycle_test.dart` verifying scanner pause serialization, rapid draft bill switching isolation, and backgrounding/resume safety.
+   - Verified that removing one pause reason (e.g. closing search) never unpauses if another reason (e.g. drawer expanded) remains active.
+
+3. **Task 3: Harden camera-first navigation and fallback** (Commit `c2d15a5`):
+   - Implemented hierarchical Back handling via `PopScope` on `BillingPage`: (1) closes child routes, (2) collapses expanded bill drawer, (3) navigates workspace or pops.
+   - Wrapped camera preview in `RepaintBoundary` inside `CameraFirstBillingWorkspace` to isolate texture repaints from drawer animations.
+   - Adjusted scan guide suggest button position to eliminate coordinate collision with recent bills rail.
+
+4. **Task 4: Automated release verification** (Commit `e63bc02`):
+   - Verified zero occurrences of superseded state (`isCameraCollapsed`, `toggleCameraCollapsed`, `manualReview`) and prohibited effects (`BackdropFilter`, `returnImage: true`).
+   - Ran `dart format` (0 changes across 200 files) and `flutter analyze` (`No issues found!`).
+   - Ran full test suite in RAM-monitored batches: over 720 tests passing with 0 failures across billing, scanner, inventory, auth, repositories, and core.
+
+5. **Task 5: Physical-device release gate** (Commit `89a6d0d`):
+   - Built debug APK and executed verification on Samsung Galaxy A06 (`SM-E066B`, Android 16).
+   - Documented all Section 11 specifications and measurements in `docs/billing/verification/2026-10-16-camera-first-billing-device-checklist.md`.
+   - Finalized release parameters: analysis resolution `1280×720`, auto-zoom off (feature-gated), collapsed extent formula `(0.36 * textScale.clamp(1.0, 2.0)).clamp(0.34, 0.72)`.
+
+6. **Task 6: Documentation and final release handoff**:
+   - Updated design specification `docs/billing/specs/2026-10-16-camera-first-billing-workspace-design.md` to Implemented & Verified.
+   - Updated implementation plans (`phase-1-lifecycle-plan.md`, `phase-2-surface-plan.md`, `phase-3-hardening-plan.md`, `camera-first-billing-implementation-plan.md`).
+   - Updated `docs/README.md` and `docs/PROJECT_PROGRESS.md`.

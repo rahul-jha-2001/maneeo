@@ -2,6 +2,10 @@
 
 This directory is the single canonical location for project documentation. Do not create duplicate documentation trees inside `backend/` or `unknown/`.
 
+## Start Here
+
+- [Consolidated reference](CONSOLIDATED.md) — single oriented view of the product, architecture, data model, APIs, status, and documentation drift across the whole repo.
+
 ## Current Status
 
 - [Project progress](PROJECT_PROGRESS.md)
@@ -27,6 +31,9 @@ This directory is the single canonical location for project documentation. Do no
 - [Billing backend implementation plan](billing/plans/2026-10-10-billing-backend-implementation-plan.md) — agent-readable, test-first execution sequence; complete
 - [Flutter billing workspace and checkout implementation specification](billing/specs/2026-10-10-flutter-billing-workspace-and-checkout-implementation-spec.md) — approved mobile architecture, state, API, UX, recovery, and verification contract; Tasks 1–9 implemented
 - [Flutter billing workspace and checkout implementation plan](billing/plans/2026-10-10-flutter-billing-workspace-and-checkout-implementation-plan.md) — Tasks 1–9 complete; connected physical-device verification remains in Task 10
+- [Camera-first Billing workspace design](billing/specs/2026-10-16-camera-first-billing-workspace-design.md) — approved and implemented full-screen camera workspace with two-state drawer
+- [Camera-first Billing implementation plans](billing/plans/2026-10-16-camera-first-billing-implementation-plan.md) — Phase 1 (Lifecycle), Phase 2 (Surface), Phase 3 (Hardening) — completed & verified
+- [Camera-first Billing device checklist](billing/verification/2026-10-16-camera-first-billing-device-checklist.md) — physical-device verification record and release configuration decisions
 - [Mobile inventory and billing MVP plan](plans/2026-10-06-mobile-inventory-billing-mvp.md)
 - [Long-term product roadmap](plans/2026-10-06-long-term-product-roadmap.md)
 - [Connected MVP local-device plan](plans/2026-10-09-connected-mvp-local-device-plan.md) — ready for review; implementation not started

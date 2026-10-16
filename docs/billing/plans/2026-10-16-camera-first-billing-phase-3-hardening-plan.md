@@ -296,23 +296,23 @@ Write the chosen resolution, auto-zoom default, measured drawer extent, animatio
 - Consumes: automated and physical verification evidence.
 - Produces: canonical implemented status and next action.
 
-- [ ] **Step 1: Update status accurately**
+- [x] **Step 1: Update status accurately**
 
 Mark the design implemented only if every automated and physical gate passed. Check completed task boxes, link the device evidence, record commits and commands/results, and list any deliberately deferred measured behavior.
 
-- [ ] **Step 2: Refresh the project graph**
+- [x] **Step 2: Refresh the project graph**
 
 Run from repository root: `graphify update .`
 
 Expected: graph update succeeds.
 
-- [ ] **Step 3: Verify documentation diff**
+- [x] **Step 3: Verify documentation diff**
 
 Run: `git diff --check`
 
 Expected: exit 0 with no whitespace errors.
 
-- [ ] **Step 4: Commit the release handoff**
+- [x] **Step 4: Commit the release handoff**
 
 Run this commit from the repository root:
 
