@@ -243,6 +243,27 @@ void main() {
       expect(find.textContaining('1 item'), findsWidgets);
     },
   );
+
+  testWidgets(
+    'rapid switching between recent bill chips settles on the final tapped bill',
+    (tester) async {
+      final b1 = _makeBill(id: 'b-1', number: 1, displayName: 'Counter 1');
+      final b2 = _makeBill(id: 'b-2', number: 2, displayName: 'Counter 2');
+      final b3 = _makeBill(id: 'b-3', number: 3, displayName: 'Counter 3');
+
+      await tester.pumpWidget(buildTestApp(drafts: [b1, b2, b3]));
+      await tester.pumpAndSettle();
+
+      // Tap Bill 2 then Bill 3 rapidly
+      await tester.tap(find.byKey(const ValueKey('bill-chip-b-2')));
+      await tester.pump(const Duration(milliseconds: 10));
+      await tester.tap(find.byKey(const ValueKey('bill-chip-b-3')));
+      await tester.pumpAndSettle();
+
+      // Active bill is Bill 3
+      expect(find.textContaining('Bill #3'), findsWidgets);
+    },
+  );
 }
 
 Bill _makeBill({

@@ -239,6 +239,126 @@ void main() {
     expect(controller.state.activeBillId, 'bill-2');
   });
 
+  test('detection accepted for Bill A, review opens before lookup returns: no mutation occurs', () async {
+    final b1 = _createBill(id: 'bill-1', number: 1);
+    fakeBillingRepo.drafts = [b1];
+    await controller.loadInitial();
+    expect(controller.state.activeBillId, 'bill-1');
+
+    final lookupCompleter = Completer<Product?>();
+    fakeProductRepo.customLookup = (barcode) => lookupCompleter.future;
+
+    final resolutionFuture = controller.acceptDetection('8901234567890');
+    expect(controller.state.scannerStatus, ScannerStatus.lookingUp);
+
+    // Review opens while lookup is in flight
+    controller.beginBillReview();
+    expect(controller.state.drawerState, BillingDrawerState.expanded);
+
+    // Lookup resolves
+    final soap = _createPieceProduct(
+      id: 'p-1',
+      barcode: '8901234567890',
+      name: 'Soap',
+    );
+    lookupCompleter.complete(soap);
+
+    final resolution = await resolutionFuture;
+    expect(resolution, isA<ScanResolutionDiscarded>());
+    expect(fakeBillingRepo.addCalls, isEmpty);
+  });
+
+  test('rapid A -> B -> A selection: only the final loaded identity resumes scanning', () async {
+    final b1 = _createBill(id: 'bill-1', number: 1);
+    final b2 = _createBill(id: 'bill-2', number: 2);
+    fakeBillingRepo.drafts = [b1, b2];
+    await controller.loadInitial();
+    expect(controller.state.activeBillId, 'bill-1');
+
+    // Rapid selection: switch to bill-2, then immediately back to bill-1
+    await controller.activateBill('bill-2');
+    await controller.activateBill('bill-1');
+
+    expect(controller.state.activeBillId, 'bill-1');
+    expect(controller.state.isScannerPaused, isFalse);
+    expect(controller.state.scannerStatus, ScannerStatus.ready);
+
+    // Scanning barcode now adds to bill-1
+    final soap = _createPieceProduct(
+      id: 'p-1',
+      barcode: '8901234567890',
+      name: 'Soap',
+    );
+    fakeProductRepo.products['8901234567890'] = soap;
+    final res = await controller.acceptDetection('8901234567890');
+    expect(res, isA<ScanResolutionSuccess>());
+    expect(fakeBillingRepo.addCalls.single.billId, 'bill-1');
+  });
+
+  test('foreground during bill switch: no scanner-ready state until the switch settles', () async {
+    final b1 = _createBill(id: 'bill-1', number: 1);
+    final b2 = _createBill(id: 'bill-2', number: 2);
+    fakeBillingRepo.drafts = [b1, b2];
+    await controller.loadInitial();
+
+    // App is in background
+    controller.pauseScanner(ScannerPauseReason.backgrounded);
+    expect(controller.state.isScannerPaused, isTrue);
+
+    // Begin bill switch
+    controller.pauseScanner(ScannerPauseReason.billSwitching);
+    controller.state = controller.state.copyWith(
+      activeBillId: () => 'bill-2',
+      scannerStatus: ScannerStatus.switchingBill,
+    );
+
+    // App resumes to foreground while billSwitching is active
+    controller.resumeScanner(ScannerPauseReason.backgrounded);
+    expect(controller.state.isScannerPaused, isTrue);
+    expect(controller.state.scannerStatus, ScannerStatus.paused);
+
+    // Bill switch settles
+    controller.resumeScanner(ScannerPauseReason.billSwitching);
+    expect(controller.state.isScannerPaused, isFalse);
+    expect(controller.state.scannerStatus, ScannerStatus.ready);
+    expect(controller.state.activeBillId, 'bill-2');
+  });
+
+  test('background during expansion, then collapse before resume: backgrounded keeps scanner paused', () {
+    final b1 = _createBill(id: 'bill-1', number: 1);
+    fakeBillingRepo.drafts = [b1];
+
+    // Expand drawer
+    controller.beginBillReview();
+    expect(
+      controller.state.scannerPauseReasons,
+      contains(ScannerPauseReason.billExpanded),
+    );
+
+    // Background app
+    controller.pauseScanner(ScannerPauseReason.backgrounded);
+    expect(
+      controller.state.scannerPauseReasons,
+      contains(ScannerPauseReason.backgrounded),
+    );
+
+    // Collapse completes while still backgrounded
+    controller.finishBillReviewCollapse();
+    expect(
+      controller.state.scannerPauseReasons.contains(
+        ScannerPauseReason.billExpanded,
+      ),
+      isFalse,
+    );
+    expect(controller.state.isScannerPaused, isTrue);
+    expect(controller.state.scannerStatus, ScannerStatus.paused);
+
+    // Foreground app
+    controller.resumeScanner(ScannerPauseReason.backgrounded);
+    expect(controller.state.isScannerPaused, isFalse);
+    expect(controller.state.scannerStatus, ScannerStatus.ready);
+  });
+
   test('scanner pauses during sheet and discards detections', () async {
     final b1 = _createBill(id: 'bill-1', number: 1);
     fakeBillingRepo.drafts = [b1];

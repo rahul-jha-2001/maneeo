@@ -168,17 +168,17 @@ class BillingWorkspaceController extends Notifier<BillingWorkspaceState> {
   Future<void> activateBill(String billId) async {
     if (state.activeBillId == billId) return;
 
+    pauseScanner(ScannerPauseReason.billSwitching);
     state = state.copyWith(
       activeBillId: () => billId,
       generation: state.generation + 1,
       currentSession: () => null,
-      scannerStatus: state.isScannerPaused
-          ? state.scannerStatus
-          : ScannerStatus.ready,
+      scannerStatus: ScannerStatus.switchingBill,
       lastAddedLineId: () => null,
       lastAddedProductName: () => null,
       scanConfirmation: () => null,
     );
+    resumeScanner(ScannerPauseReason.billSwitching);
   }
 
   Future<Bill> createOrReuseEmptyDraft() async {

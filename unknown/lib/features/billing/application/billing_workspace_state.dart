@@ -25,6 +25,7 @@ enum ScannerPauseReason {
   suggestionCapture,
   checkoutOpen,
   backgrounded,
+  billSwitching,
   error,
 }
 
