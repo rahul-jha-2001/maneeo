@@ -1,0 +1,122 @@
+import 'package:flutter/material.dart';
+import 'package:unknown/features/billing/application/billing_workspace_state.dart';
+import 'package:unknown/features/billing/domain/bill.dart';
+import 'package:unknown/features/billing/presentation/workspace/billing_camera_header.dart';
+import 'package:unknown/features/billing/presentation/workspace/billing_scan_guide.dart';
+
+export 'package:unknown/features/billing/presentation/workspace/billing_camera_header.dart'
+    show billingHeaderBackKey, billingHeaderTorchKey;
+export 'package:unknown/features/billing/presentation/workspace/billing_scan_guide.dart'
+    show scannerStatusBadgeKey, suggestBillingItemKey;
+
+const billingCameraLayerKey = ValueKey('billing-camera-layer');
+const billingOverlayHeaderKey = ValueKey('billing-overlay-header');
+const billingScanGuideKey = ValueKey('billing-scan-guide');
+const billingRecentBillsRailKey = ValueKey('billing-recent-bills-rail');
+const billingDrawerKey = ValueKey('billing-drawer');
+
+class CameraFirstBillingWorkspace extends StatelessWidget {
+  const CameraFirstBillingWorkspace({
+    required this.scanner,
+    required this.activeBill,
+    required this.scannerStatus,
+    required this.drawerState,
+    required this.drawer,
+    required this.recentBills,
+    required this.onBack,
+    required this.onToggleTorch,
+    required this.onOpenMenu,
+    this.confirmation,
+    this.isTorchOn = false,
+    this.onSuggest,
+    this.showSuggest = false,
+    super.key,
+  });
+
+  final Widget scanner;
+  final Bill activeBill;
+  final ScannerStatus scannerStatus;
+  final BillingDrawerState drawerState;
+  final Widget drawer;
+  final Widget recentBills;
+  final VoidCallback onBack;
+  final VoidCallback onToggleTorch;
+  final VoidCallback onOpenMenu;
+  final ScanConfirmation? confirmation;
+  final bool isTorchOn;
+  final VoidCallback? onSuggest;
+  final bool showSuggest;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final collapsedExtent = (constraints.maxHeight * 0.26).clamp(
+          160.0,
+          220.0,
+        );
+
+        return Stack(
+          fit: StackFit.expand,
+          children: [
+            // 1. Edge-to-edge camera background layer
+            KeyedSubtree(key: billingCameraLayerKey, child: scanner),
+
+            // 2. Scan guide reticle & status overlay
+            Positioned.fill(
+              key: billingScanGuideKey,
+              child: BillingScanGuide(
+                status: scannerStatus,
+                confirmation: confirmation,
+                drawerState: drawerState,
+                onSuggest: onSuggest,
+                showSuggest: showSuggest,
+              ),
+            ),
+
+            // 3. Safe-area top header
+            Positioned(
+              key: billingOverlayHeaderKey,
+              top: 0,
+              left: 0,
+              right: 0,
+              child: SafeArea(
+                bottom: false,
+                child: BillingCameraHeader(
+                  activeBill: activeBill,
+                  scannerStatus: scannerStatus,
+                  drawerState: drawerState,
+                  onBack: onBack,
+                  onToggleTorch: onToggleTorch,
+                  onOpenMenu: onOpenMenu,
+                  isTorchOn: isTorchOn,
+                ),
+              ),
+            ),
+
+            // 4. Floating recent bills rail above the collapsed drawer
+            Positioned(
+              key: billingRecentBillsRailKey,
+              left: 0,
+              right: 0,
+              bottom: collapsedExtent + 8,
+              child: IgnorePointer(
+                ignoring: drawerState == BillingDrawerState.expanded,
+                child: AnimatedOpacity(
+                  duration: const Duration(milliseconds: 200),
+                  opacity: drawerState == BillingDrawerState.collapsed
+                      ? 1.0
+                      : 0.0,
+                  child: recentBills,
+                ),
+              ),
+            ),
+
+            // 5. Persistent bill drawer
+            KeyedSubtree(key: billingDrawerKey, child: drawer),
+          ],
+        );
+      },
+    );
+  }
+}
