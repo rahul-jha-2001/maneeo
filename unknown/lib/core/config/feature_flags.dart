@@ -7,3 +7,13 @@ const bool kBarcodelessSuggestionsEnabled = bool.fromEnvironment(
   'SUGGESTIONS_ENABLED',
   defaultValue: true,
 );
+
+/// Second switch: scan barcodes and detect barcode-less items on one camera
+/// stream, and suggest products automatically. Needs
+/// [kBarcodelessSuggestionsEnabled]. `false` keeps the `mobile_scanner` widget
+/// and the Suggest button exactly as they are.
+/// Enable with `--dart-define=SINGLE_CAMERA_SCANNER=true`.
+const bool kSingleCameraScannerEnabled = bool.fromEnvironment(
+  'SINGLE_CAMERA_SCANNER',
+  defaultValue: false,
+);

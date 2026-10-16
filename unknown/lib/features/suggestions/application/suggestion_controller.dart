@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:unknown/features/suggestions/application/suggestion_providers.dart';
 import 'package:unknown/features/suggestions/domain/product_suggestion.dart';
@@ -15,6 +16,9 @@ final class SuggestionState {
 }
 
 class SuggestionController extends Notifier<SuggestionState> {
+  /// Bumped by [clear]; a result that finishes after a clear is dropped.
+  int _epoch = 0;
+
   @override
   SuggestionState build() => const SuggestionState();
 
@@ -27,36 +31,60 @@ class SuggestionController extends Notifier<SuggestionState> {
     required void Function() pauseScanner,
     required void Function() resumeScanner,
   }) async {
-    if (!ref.read(suggestionsEnabledProvider)) return;
-    if (state.status == SuggestionStatus.working) return;
-
-    state = const SuggestionState(status: SuggestionStatus.working);
+    if (!_canStart()) return;
     pauseScanner();
     try {
-      final results = await _findSuggestions().timeout(
-        ref.read(suggestionTimeoutProvider),
-      );
-      state = results.isEmpty
-          ? const SuggestionState(status: SuggestionStatus.empty)
-          : SuggestionState(
-              status: SuggestionStatus.ready,
-              suggestions: results,
-            );
-    } on Object {
-      state = const SuggestionState(status: SuggestionStatus.empty);
+      await _run(() => ref.read(stillCaptureProvider).capture());
     } finally {
       resumeScanner();
     }
   }
 
-  Future<List<ProductSuggestion>> _findSuggestions() async {
-    final still = await ref.read(stillCaptureProvider).capture();
+  /// Suggests from a frame taken off the live camera stream by [grab]. The
+  /// scanner is never paused: the camera stays with the scanner.
+  Future<void> suggestFrom(Future<Uint8List?> Function() grab) async {
+    if (!_canStart()) return;
+    await _run(grab);
+  }
+
+  bool _canStart() =>
+      ref.read(suggestionsEnabledProvider) &&
+      state.status != SuggestionStatus.working;
+
+  Future<void> _run(Future<Uint8List?> Function() grab) async {
+    final epoch = _epoch;
+    state = const SuggestionState(status: SuggestionStatus.working);
+    SuggestionState result;
+    try {
+      final found = await _findSuggestions(grab)
+          .timeout(ref.read(suggestionTimeoutProvider));
+      result = found.isEmpty
+          ? const SuggestionState(status: SuggestionStatus.empty)
+          : SuggestionState(status: SuggestionStatus.ready, suggestions: found);
+    } on Object catch (error) {
+      debugPrint('SCAN suggestion failed: $error');
+      result = const SuggestionState(status: SuggestionStatus.empty);
+    }
+    debugPrint(
+      'SCAN suggestion result: ${result.status.name} '
+      '${result.suggestions.length}',
+    );
+    if (epoch == _epoch) state = result;
+  }
+
+  Future<List<ProductSuggestion>> _findSuggestions(
+    Future<Uint8List?> Function() grab,
+  ) async {
+    final still = await grab();
     if (still == null) return const [];
     final cropped = await ref.read(objectCropperProvider).crop(still);
     return ref.read(productMatchRepositoryProvider).match(cropped);
   }
 
-  void clear() => state = const SuggestionState();
+  void clear() {
+    _epoch++;
+    state = const SuggestionState();
+  }
 }
 
 final suggestionControllerProvider =
