@@ -324,9 +324,10 @@ void main() {
     expect(controller.state.activeBillId, 'bill-2');
   });
 
-  test('background during expansion, then collapse before resume: backgrounded keeps scanner paused', () {
+  test('background during expansion, then collapse before resume: backgrounded keeps scanner paused', () async {
     final b1 = _createBill(id: 'bill-1', number: 1);
     fakeBillingRepo.drafts = [b1];
+    await controller.loadInitial();
 
     // Expand drawer
     controller.beginBillReview();
@@ -1047,6 +1048,75 @@ void main() {
       expect(controller.state.mutationInFlight, isFalse);
       expect(controller.state.errorMessage, contains('no longer available'));
     });
+  });
+
+  group('Scanner readiness centralization and retry pause-reason preservation', () {
+    test(
+      'resetScanner preserves existing pause reasons and clears only error',
+      () {
+        controller.pauseScanner(ScannerPauseReason.billExpanded);
+        controller.pauseScanner(ScannerPauseReason.error);
+        expect(controller.state.scannerPauseReasons, {
+          ScannerPauseReason.billExpanded,
+          ScannerPauseReason.error,
+        });
+
+        controller.resetScanner();
+        expect(controller.state.scannerPauseReasons, {
+          ScannerPauseReason.billExpanded,
+        });
+        expect(controller.state.isCameraAvailable, isTrue);
+        expect(controller.state.scannerStatus, ScannerStatus.paused);
+        expect(controller.state.isScannerPaused, isTrue);
+      },
+    );
+
+    test(
+      'setCameraAvailable(true) does not jump to ready if pause reasons exist',
+      () {
+        controller.pauseScanner(ScannerPauseReason.sheetOpen);
+        controller.setCameraAvailable(false);
+        expect(controller.state.scannerStatus, ScannerStatus.cameraUnavailable);
+
+        controller.setCameraAvailable(true);
+        expect(controller.state.scannerStatus, ScannerStatus.paused);
+        expect(controller.state.isScannerPaused, isTrue);
+
+        controller.resumeScanner(ScannerPauseReason.sheetOpen);
+        expect(
+          controller.state.scannerStatus,
+          ScannerStatus.paused,
+        ); // No active bill yet
+      },
+    );
+
+    test(
+      'resumeScanner respects camera unavailability and activeBill existence',
+      () async {
+        final b1 = _createBill(id: 'bill-1', number: 1);
+        fakeBillingRepo.drafts = [b1];
+        await controller.loadInitial();
+
+        // 1. Camera unavailable keeps status cameraUnavailable on resume
+        controller.setCameraAvailable(false);
+        controller.pauseScanner(ScannerPauseReason.sheetOpen);
+        expect(controller.state.scannerStatus, ScannerStatus.cameraUnavailable);
+        controller.resumeScanner(ScannerPauseReason.sheetOpen);
+        expect(controller.state.scannerStatus, ScannerStatus.cameraUnavailable);
+
+        // 2. Camera becomes available, returns to ready with active bill
+        controller.setCameraAvailable(true);
+        expect(controller.state.scannerStatus, ScannerStatus.ready);
+
+        // 3. If activeBill is null, resume leaves status paused
+        fakeBillingRepo.drafts = [];
+        await controller.refresh();
+        expect(controller.state.activeBill, isNull);
+        controller.pauseScanner(ScannerPauseReason.backgrounded);
+        controller.resumeScanner(ScannerPauseReason.backgrounded);
+        expect(controller.state.scannerStatus, ScannerStatus.paused);
+      },
+    );
   });
 }
 

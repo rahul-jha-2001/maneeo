@@ -126,10 +126,16 @@ class _BillingPageState extends ConsumerState<BillingPage>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    if (_scannerController.value.torchState == TorchState.on) {
-      unawaited(_scannerController.toggleTorch());
+    final controller = _scannerController;
+    if (controller.value.torchState == TorchState.on) {
+      unawaited(
+        controller.toggleTorch().catchError((_) {}).whenComplete(() {
+          controller.dispose();
+        }),
+      );
+    } else {
+      controller.dispose();
     }
-    _scannerController.dispose();
     super.dispose();
   }
 

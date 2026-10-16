@@ -816,6 +816,27 @@ class BillingWorkspaceController extends Notifier<BillingWorkspaceState> {
     state = state.copyWith(stockShortage: () => result);
   }
 
+  ScannerStatus _resolveScannerStatus({
+    Set<ScannerPauseReason>? pauseReasons,
+    bool? isCameraAvailable,
+    Bill? activeBill,
+    bool overrideActiveBill = false,
+  }) {
+    final cameraOk = isCameraAvailable ?? state.isCameraAvailable;
+    if (!cameraOk) {
+      return ScannerStatus.cameraUnavailable;
+    }
+    final reasons = pauseReasons ?? state.scannerPauseReasons;
+    final bill = overrideActiveBill
+        ? activeBill
+        : (activeBill ?? state.activeBill);
+    final isReady = reasons.isEmpty && bill != null;
+    if (isReady) {
+      return ScannerStatus.ready;
+    }
+    return ScannerStatus.paused;
+  }
+
   void pauseScanner(ScannerPauseReason reason) {
     final updatedReasons = Set<ScannerPauseReason>.from(
       state.scannerPauseReasons,
@@ -824,7 +845,7 @@ class BillingWorkspaceController extends Notifier<BillingWorkspaceState> {
       scannerPauseReasons: updatedReasons,
       generation: state.generation + 1,
       currentSession: () => null,
-      scannerStatus: ScannerStatus.paused,
+      scannerStatus: _resolveScannerStatus(pauseReasons: updatedReasons),
     );
   }
 
@@ -834,9 +855,7 @@ class BillingWorkspaceController extends Notifier<BillingWorkspaceState> {
     )..remove(reason);
     state = state.copyWith(
       scannerPauseReasons: updatedReasons,
-      scannerStatus: updatedReasons.isEmpty
-          ? ScannerStatus.ready
-          : ScannerStatus.paused,
+      scannerStatus: _resolveScannerStatus(pauseReasons: updatedReasons),
     );
   }
 
@@ -850,7 +869,7 @@ class BillingWorkspaceController extends Notifier<BillingWorkspaceState> {
       scannerPauseReasons: updatedReasons,
       generation: state.generation + 1,
       currentSession: () => null,
-      scannerStatus: ScannerStatus.paused,
+      scannerStatus: _resolveScannerStatus(pauseReasons: updatedReasons),
     );
   }
 
@@ -859,41 +878,33 @@ class BillingWorkspaceController extends Notifier<BillingWorkspaceState> {
     final updatedReasons = Set<ScannerPauseReason>.from(
       state.scannerPauseReasons,
     )..remove(ScannerPauseReason.billExpanded);
-    final isReady =
-        updatedReasons.isEmpty &&
-        state.isCameraAvailable &&
-        state.activeBill != null;
-    final ScannerStatus nextStatus;
-    if (isReady) {
-      nextStatus = ScannerStatus.ready;
-    } else if (!state.isCameraAvailable) {
-      nextStatus = ScannerStatus.cameraUnavailable;
-    } else {
-      nextStatus = ScannerStatus.paused;
-    }
     state = state.copyWith(
       drawerState: BillingDrawerState.collapsed,
       scannerPauseReasons: updatedReasons,
-      scannerStatus: nextStatus,
+      scannerStatus: _resolveScannerStatus(pauseReasons: updatedReasons),
     );
   }
 
   void setCameraAvailable(bool available) {
     state = state.copyWith(
       isCameraAvailable: available,
-      scannerStatus: available
-          ? ScannerStatus.ready
-          : ScannerStatus.cameraUnavailable,
+      scannerStatus: _resolveScannerStatus(isCameraAvailable: available),
     );
   }
 
   void resetScanner() {
+    final updatedReasons = Set<ScannerPauseReason>.from(
+      state.scannerPauseReasons,
+    )..remove(ScannerPauseReason.error);
     state = state.copyWith(
       generation: state.generation + 1,
       currentSession: () => null,
-      scannerPauseReasons: const {},
-      scannerStatus: ScannerStatus.ready,
       isCameraAvailable: true,
+      scannerPauseReasons: updatedReasons,
+      scannerStatus: _resolveScannerStatus(
+        isCameraAvailable: true,
+        pauseReasons: updatedReasons,
+      ),
     );
   }
 

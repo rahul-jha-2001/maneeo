@@ -13,18 +13,16 @@ import 'package:unknown/features/billing/domain/bill.dart';
 class BillHistoryController extends Notifier<BillHistoryState> {
   BillHistoryController({
     BillingRepository? billingRepository,
-    Duration searchDebounce = const Duration(milliseconds: 300),
-    String? customerId,
-  }) : _injectedBillingRepository = billingRepository,
-       _debounceDuration = searchDebounce,
-       _scopedCustomerId = customerId;
+    this._searchDebounce = const Duration(milliseconds: 300),
+    this._customerId,
+  }) : _injectedBillingRepository = billingRepository;
 
   final BillingRepository? _injectedBillingRepository;
-  final Duration _debounceDuration;
+  final Duration _searchDebounce;
 
   /// When set, every query is scoped to this customer (used by customer bill
   /// history). The Bills workspace leaves it null.
-  final String? _scopedCustomerId;
+  final String? _customerId;
 
   Timer? _debounce;
   int _seq = 0;
@@ -53,7 +51,7 @@ class BillHistoryController extends Notifier<BillHistoryState> {
     return BillHistoryQuery(
       status: state.status?.name,
       method: state.method,
-      customerId: _scopedCustomerId,
+      customerId: _customerId,
       search: trimmedSearch.isEmpty ? null : trimmedSearch,
       dateFrom: state.dateFrom,
       dateTo: state.dateTo,
@@ -132,7 +130,7 @@ class BillHistoryController extends Notifier<BillHistoryState> {
     if (state.search == value) return;
     state = state.copyWith(search: value);
     _debounce?.cancel();
-    _debounce = Timer(_debounceDuration, loadInitial);
+    _debounce = Timer(_searchDebounce, loadInitial);
   }
 
   Future<void> setStatus(BillStatus? status) async {

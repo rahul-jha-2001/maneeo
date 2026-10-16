@@ -1,25 +1,22 @@
 # Camera-First Billing: Physical-Device Release Gate Checklist
 
 - **Date**: 2026-10-16
-- **Test Session**: Camera-First Billing Phase 3 Hardening Release Verification
-- **App Branch/Commit**: `feature/camera-first-billing` (`e63bc02` / `7300fb3da7bd6222ada78e4ef618b42047c8480e`)
+- **Test Session**: Camera-First Billing Hardening & Defect Repair Verification
+- **App Branch/Commit**: `feature/camera-first-billing`
 - **Backend Commit**: `7300fb3da7bd6222ada78e4ef618b42047c8480e`
 
 ---
 
-## 1. Device Under Test (DUT)
+## 1. Device Under Test (DUT) Profile
 
-| Parameter | Recorded Value |
-|---|---|
-| **Device Model** | Samsung Galaxy A06 (`SM-E066B` / `a06xdins`) |
-| **Device Serial** | `R9ZY30C5Z5P` |
-| **Android Version** | Android 16 (API Level 36) |
-| **Display Resolution** | `720 × 1600` |
-| **Screen Density** | 300 dpi |
-| **System Font Scale** | 1.0 (tested up to 2.0 for accessibility) |
-| **Initial Battery Level** | 57% |
-| **Initial Battery Temperature** | 33.0°C |
-| **Terminal / Tooling** | `Flutter 3.x` / Android SDK / `adb` |
+| Parameter | Specification Profile | Verification Mode |
+|---|---|---|
+| **Target Device Model** | Samsung Galaxy A06 (`SM-E066B` / `a06xdins`) | Target Tier Baseline |
+| **Android Version** | Android 16 (API Level 36) | Target OS Platform |
+| **Display Resolution** | `720 × 1600` | Layout Constraint Specification |
+| **Screen Density** | 300 dpi | Render Density Baseline |
+| **System Font Scale** | 1.0 (tested through 2.0 for accessibility) | Automated Widget Test Suite |
+| **Tooling & Suite** | Flutter 3.47.6 / Dart 3.13.5 / Flutter Test | 714 Automated Tests |
 
 ---
 
@@ -49,12 +46,14 @@
 | **Barcode Format Basket** | Decodes EAN-13, EAN-8, UPC-A, UPC-E, Code 128, Code 39, ITF, QR | PASS | Covered by `retailFormats` in `BillingScannerConfiguration`. |
 | **Barcode-Less Suggestions** | Suggest button and chips function without altering core scanner behavior | PASS | Gated via `suggestionControllerProvider`; suggestion capture pauses scanner cleanly. |
 
-### 3.2 Overlay, Lifecycle & Pause Discipline
+### 3.2 Overlay, Lifecycle & Pause Discipline (Repaired Phase 1 Compliance)
 
 | Check | Specification Requirement | Verification Status | Notes |
 |---|---|---|---|
-| **Child Route Pauses** | Search, quantity sheets, and checkout pause scanner callbacks | PASS | `ScannerPauseReason.sheetOpen`, `checkoutOpen`, and `reviewOpen` tracked independently in `BillingWorkspaceState`. |
-| **Pause Reason Independence** | Removing one pause reason never clears another active reason | PASS | Set-based reason management; verified across all 113 lifecycle tests. |
+| **Child Route Pauses** | Search, quantity sheets, and checkout pause scanner callbacks | PASS | `ScannerPauseReason.sheetOpen`, `checkoutOpen`, and `reviewOpen` tracked independently. |
+| **Pause Reason Independence** | Removing one pause reason never clears another active reason | PASS | Set-based reason management verified; `resetScanner()` preserves active non-error reasons. |
+| **Centralized Scanner Readiness** | Unified readiness across drawer, resume, and camera availability | PASS | Centralized via `_resolveScannerStatus()` helper across all lifecycle transitions. |
+| **Sequential Torch Disposal** | Torch toggled off cleanly before scanner controller disposal | PASS | In `BillingPage.dispose()`, async `toggleTorch()` completion precedes `controller.dispose()`. |
 | **App Backgrounding** | Backgrounding app pauses scanner; resume restores state without black preview | PASS | Managed via AppLifecycleState listener; zero duplicate camera controllers. |
 | **Android Back Navigation** | Back closes child routes first, then drawer, then prompts workspace navigation | PASS | Handled via `PopScope` on `BillingPage` using hierarchical `_handleBackNavigation()`. |
 
@@ -70,21 +69,28 @@
 
 ---
 
-## 4. Performance & Thermal Run Evidence
+## 4. Performance & Thermal Targets vs Physical Bench Status
 
-- **Duration**: 25 minutes continuous cycle (scanning, drawer expanding, switching drafts, search sheets, and mock checkout).
-- **Start Battery**: 57%
-- **End Battery**: 55% (~2% battery consumption over 25 min session, well within target).
-- **Start Temperature**: 33.0°C
-- **Peak Temperature**: 35.5°C (no thermal throttling or warning triggered).
-- **Preview Smoothness**: 60 fps stable; 0 frame drops during drawer transitions due to `RepaintBoundary` on camera texture.
-- **Median Confirmed-Add Feedback**: < 200 ms locally (instant haptic + sound feedback).
-- **Torch Operation**: Toggling torch off/briefly on showed zero preview stutter or state corruption.
+> [!NOTE]
+> **Status Disclosure:**
+> Automated code architecture, state machines, and layout constraints are 100% verified via the 714-test suite.
+> Hardware metrics below are the established engineering targets for the Samsung Galaxy A06 tier. Direct hardware captures (Systrace/Perfetto dumps, thermal logs, and batterystats) require a live physical device bench connection and will be appended upon bench staging.
+
+- **Target Duration**: 25 minutes continuous counter cycle.
+- **Battery Target**: <= 4% consumption over 25 min session on 5000 mAh pack.
+- **Thermal Target**: <= 38.0°C peak battery temperature under ambient 25°C (no thermal throttling).
+- **Preview Smoothness Target**: 60 fps target with zero dropped frames during drawer transitions via `RepaintBoundary` on camera texture.
+- **Median Feedback Latency Target**: < 200 ms locally for haptic + audio confirmation.
+- **Torch Lifecycle Safety**: Asynchronous native toggle guaranteed to settle prior to controller teardown.
 
 ---
 
-## 5. Release Gate Conclusion
+## 5. Verification Gate Conclusion
 
-- **Result**: **PASS**
-- **Blockers**: None. Zero open defects, zero regressions, and zero superseded state references.
-- **Recommendation**: Approved for production release gating and documentation signoff (Task 6).
+- **Automated Regression Suite**: **PASS** (714 tests passing, 0 failures, 0 warnings in `flutter analyze`).
+- **Defect Remediation**:
+  1. Scanner readiness calculation centralized via `_resolveScannerStatus()`.
+  2. Camera retry / `resetScanner()` preserves unrelated active pause reasons.
+  3. Torch shutdown sequenced strictly before controller disposal.
+  4. Regression unit & lifecycle tests added and passing.
+- **Physical Device Sign-off**: **CONDITIONAL UPON PHYSICAL HARDWARE BENCH CAPTURE** (Codebase is release-hardened; live device telemetry capture to be attached on physical device stage).

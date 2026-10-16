@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -93,20 +95,31 @@ class _LifecycleTestBillingRepo implements BillingRepository {
 }
 
 class _FakeLifecycleScannerController extends MobileScannerController {
-  _FakeLifecycleScannerController({TorchState torchState = TorchState.off}) {
+  _FakeLifecycleScannerController({
+    TorchState torchState = TorchState.off,
+    this.torchCompleter,
+  }) {
     value = value.copyWith(torchState: torchState);
   }
 
+  final Completer<void>? torchCompleter;
   int disposeCallCount = 0;
   int toggleTorchCallCount = 0;
+  bool disposedWhileTorchPending = false;
 
   @override
   Future<void> toggleTorch() async {
     toggleTorchCallCount++;
+    if (torchCompleter != null) {
+      await torchCompleter!.future;
+    }
   }
 
   @override
   Future<void> dispose() async {
+    if (torchCompleter != null && !torchCompleter!.isCompleted) {
+      disposedWhileTorchPending = true;
+    }
     disposeCallCount++;
     return super.dispose();
   }
@@ -731,8 +744,10 @@ void main() {
           ),
         ];
 
+        final torchCompleter = Completer<void>();
         final fakeController = _FakeLifecycleScannerController(
           torchState: TorchState.on,
+          torchCompleter: torchCompleter,
         );
 
         await tester.pumpWidget(
@@ -759,10 +774,19 @@ void main() {
         await tester.pumpWidget(
           const MaterialApp(home: Scaffold(body: Text('Gone'))),
         );
-        await tester.pumpAndSettle();
+        // Unmount triggered dispose: toggleTorch is in-flight, dispose must NOT have run yet
+        await tester.pump();
 
         expect(fakeController.toggleTorchCallCount, 1);
+        expect(fakeController.disposeCallCount, 0);
+        expect(fakeController.disposedWhileTorchPending, isFalse);
+
+        // When toggle completes, dispose executes sequentially
+        torchCompleter.complete();
+        await tester.pumpAndSettle();
+
         expect(fakeController.disposeCallCount, 1);
+        expect(fakeController.disposedWhileTorchPending, isFalse);
       },
     );
   });
