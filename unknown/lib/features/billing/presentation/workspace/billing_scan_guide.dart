@@ -76,7 +76,7 @@ class BillingScanGuide extends StatelessWidget {
             // Optional suggestion button
             if (showSuggest)
               Positioned(
-                top: constraints.maxHeight * 0.22 + guideHeight + 12,
+                top: constraints.maxHeight * 0.22,
                 right: 16,
                 child: IconButton.filledTonal(
                   key: suggestBillingItemKey,

@@ -53,7 +53,7 @@ class _BillingBillDrawerState extends State<BillingBillDrawer> {
 
   double _getCollapsedExtent(BuildContext context) {
     final textScale = MediaQuery.textScalerOf(context).scale(1);
-    return (0.32 * textScale.clamp(1.0, 1.6)).clamp(0.32, 0.52);
+    return (0.36 * textScale.clamp(1.0, 2.0)).clamp(0.34, 0.72);
   }
 
   Future<void> _animateToTargetState(BillingDrawerState targetState) async {

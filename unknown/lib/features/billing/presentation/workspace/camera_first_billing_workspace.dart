@@ -55,8 +55,8 @@ class CameraFirstBillingWorkspace extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         final textScale = MediaQuery.textScalerOf(context).scale(1);
-        final collapsedExtentFraction = (0.32 * textScale.clamp(1.0, 1.6))
-            .clamp(0.32, 0.52);
+        final collapsedExtentFraction = (0.36 * textScale.clamp(1.0, 2.0))
+            .clamp(0.34, 0.72);
         final collapsedExtent = constraints.maxHeight * collapsedExtentFraction;
 
         return Stack(

@@ -273,6 +273,7 @@ void main() {
       ),
     );
     await tester.pumpBilling(products, bills);
+    await tester.openCart();
 
     expect(find.text('₹20.00'), findsWidgets);
     await tester.tap(
@@ -299,6 +300,7 @@ void main() {
       );
       final lineId = withLine.lines.single.id;
       await tester.pumpBilling(products, bills);
+      await tester.openCart();
 
       expect(find.text('1'), findsWidgets);
       expect(find.text('₹10.00'), findsWidgets);
@@ -337,6 +339,7 @@ void main() {
     final lineId = withLine.lines.single.id;
     final tracking = _TrackingBillingRepository(bills);
     await tester.pumpBilling(products, tracking);
+    await tester.openCart();
 
     await tester.tap(find.byKey(ValueKey('edit-quantity-line-$lineId')));
     await tester.pumpAndSettle();
@@ -403,6 +406,7 @@ void main() {
       final lineId = withLine.lines.single.id;
       final tracking = _TrackingBillingRepository(bills);
       await tester.pumpBilling(products, tracking);
+      await tester.openCart();
 
       expect(find.byKey(ValueKey('increment-line-$lineId')), findsNothing);
       expect(find.byKey(ValueKey('decrement-line-$lineId')), findsNothing);
@@ -435,6 +439,7 @@ void main() {
       );
       final lineId = withLine.lines.single.id;
       await tester.pumpBilling(products, bills);
+      await tester.openCart();
 
       expect(
         find.text('1 Sack (25 kg) · uses 25 kg from stock'),
@@ -471,6 +476,7 @@ void main() {
         final lineId = withLine.lines.single.id;
         final tracking = _TrackingBillingRepository(bills);
         await tester.pumpBilling(products, tracking);
+        await tester.openCart();
 
         await tester.tap(find.byKey(ValueKey('edit-quantity-line-$lineId')));
         await tester.pumpAndSettle();
@@ -511,6 +517,7 @@ void main() {
         final tracking = _TrackingBillingRepository(bills)
           ..updateLineError = const SellingOptionInactiveException();
         await tester.pumpBilling(products, tracking);
+        await tester.openCart();
 
         await tester.tap(find.byKey(ValueKey('edit-quantity-line-$lineId')));
         await tester.pumpAndSettle();
@@ -814,6 +821,7 @@ void main() {
         final lineId = withLine.lines.single.id;
         await products.deactivateProduct(pie, idempotencyKey: 'off');
         await tester.pumpBilling(products, bills);
+        await tester.openCart();
 
         await tester.tap(find.byKey(ValueKey('edit-quantity-line-$lineId')));
         await tester.pumpAndSettle();
@@ -862,6 +870,7 @@ void main() {
         );
         await products.deactivateProduct(updated, idempotencyKey: 'off');
         await tester.pumpBilling(products, bills);
+        await tester.openCart();
 
         await tester.tap(find.byKey(ValueKey('edit-quantity-line-$lineId')));
         await tester.pumpAndSettle();
@@ -909,6 +918,7 @@ void main() {
           expect(rect.right, lessThanOrEqualTo(360));
           expect(rect.bottom, lessThanOrEqualTo(640));
         }
+        await tester.openCart();
         expect(find.textContaining('Soap'), findsWidgets);
       },
     );
@@ -1051,6 +1061,14 @@ void main() {
           find.byKey(ValueKey('shortage-line-${fx.sackLine.id}')),
           findsOneWidget,
         );
+        await tester.scrollUntilVisible(
+          find.byKey(ValueKey('shortage-line-${fx.looseLine.id}')),
+          50,
+          scrollable: find.descendant(
+            of: find.byType(BillCart),
+            matching: find.byType(Scrollable),
+          ),
+        );
         expect(
           find.byKey(ValueKey('shortage-line-${fx.looseLine.id}')),
           findsOneWidget,
@@ -1074,6 +1092,22 @@ void main() {
       await payCash(tester);
       expect(message, findsOneWidget);
 
+      await tester.scrollUntilVisible(
+        find.byKey(ValueKey('remove-line-${fx.looseLine.id}')),
+        50,
+        scrollable: find.descendant(
+          of: find.byType(BillCart),
+          matching: find.byType(Scrollable),
+        ),
+      );
+      await tester.drag(
+        find.descendant(
+          of: find.byType(BillCart),
+          matching: find.byType(Scrollable),
+        ),
+        const Offset(0, -100),
+      );
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(ValueKey('remove-line-${fx.looseLine.id}')));
       await tester.pumpAndSettle();
 
@@ -1089,6 +1123,7 @@ void main() {
       await payCash(tester);
       expect(message, findsOneWidget);
 
+      await tester.collapseCart();
       await tester.tap(find.text('Bill #1').last);
       await tester.pumpAndSettle();
       await tester.tap(find.text('Bill #2').last);
@@ -1149,6 +1184,7 @@ void main() {
 
       final tracking = _TrackingBillingRepository(bills);
       await tester.pumpBilling(products, tracking);
+      await tester.openCart();
 
       // Increment line
       await tester.tap(find.byKey(ValueKey('increment-line-${line.id}')));
@@ -1188,6 +1224,7 @@ void main() {
           'Bill was modified elsewhere',
         );
       await tester.pumpBilling(products, tracking);
+      await tester.openCart();
 
       await tester.tap(find.byKey(ValueKey('increment-line-${line.id}')));
       await tester.pumpAndSettle();
@@ -1215,6 +1252,7 @@ void main() {
 
       final tracking = _TrackingBillingRepository(bills);
       await tester.pumpBilling(products, tracking);
+      await tester.openCart();
 
       final incButtonFinder = find.byKey(ValueKey('increment-line-${line.id}'));
       expect(tester.widget<IconButton>(incButtonFinder).onPressed, isNotNull);
@@ -1254,6 +1292,7 @@ void main() {
       expect(firstKey, isNotNull);
 
       // 1.0 kg should parse to the same base grams and reuse the key
+      await tester.collapseCart();
       await tester.tap(find.byKey(emitBillingScanKey));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Custom'));
@@ -1267,6 +1306,7 @@ void main() {
       expect(tracking.addLineKeys[1], equals(firstKey));
 
       // 2 kg should generate a new key
+      await tester.collapseCart();
       await tester.tap(find.byKey(emitBillingScanKey));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Custom'));
@@ -1300,6 +1340,7 @@ void main() {
       tracking.onUpdateLine = (lineId, qty, key) => completer.future;
 
       await tester.pumpBilling(products, tracking);
+      await tester.openCart();
 
       final incButtonFinder = find.byKey(ValueKey('increment-line-${line.id}'));
       final decButtonFinder = find.byKey(ValueKey('decrement-line-${line.id}'));
@@ -1848,26 +1889,32 @@ extension on WidgetTester {
             () => _TestBillingSessionController(effectiveSession),
           ),
           billingScannerBuilderProvider.overrideWithValue(
-            (controller, analysisEnabled, onDetected) => Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  FilledButton(
-                    key: emitBillingScanKey,
-                    onPressed: () => onDetected(scanValue),
-                    child: const Text('Emit scan'),
-                  ),
-                  FilledButton(
-                    key: emitBillingScanTwiceKey,
-                    onPressed: () {
-                      onDetected(scanValue);
-                      onDetected(scanValue);
-                    },
-                    child: const Text('Emit twice'),
-                  ),
-                ],
-              ),
-            ),
+            (controller, analysisEnabled, onDetected) => analysisEnabled
+                ? Align(
+                    alignment: Alignment.topCenter,
+                    child: Padding(
+                      padding: const EdgeInsets.only(top: 80),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          FilledButton(
+                            key: emitBillingScanKey,
+                            onPressed: () => onDetected(scanValue),
+                            child: const Text('Emit scan'),
+                          ),
+                          FilledButton(
+                            key: emitBillingScanTwiceKey,
+                            onPressed: () {
+                              onDetected(scanValue);
+                              onDetected(scanValue);
+                            },
+                            child: const Text('Emit twice'),
+                          ),
+                        ],
+                      ),
+                    ),
+                  )
+                : const SizedBox.shrink(),
           ),
           ...extraOverrides,
         ],
@@ -1875,6 +1922,22 @@ extension on WidgetTester {
       ),
     );
     await pumpAndSettle();
+  }
+
+  Future<void> openCart() async {
+    final drawerHeader = find.byKey(billingDrawerHeaderKey);
+    if (drawerHeader.evaluate().isNotEmpty) {
+      await tap(drawerHeader);
+      await pumpAndSettle();
+    }
+  }
+
+  Future<void> collapseCart() async {
+    final drawerHeader = find.byKey(billingDrawerHeaderKey);
+    if (drawerHeader.evaluate().isNotEmpty) {
+      await tap(drawerHeader);
+      await pumpAndSettle();
+    }
   }
 }
 

@@ -211,7 +211,7 @@ Expected: all selected tests pass.
 - Consumes: Tasks 1–3.
 - Produces: clean repository-wide automated evidence before device testing.
 
-- [ ] **Step 1: Scan for superseded state and unsafe effects**
+- [x] **Step 1: Scan for superseded state and unsafe effects**
 
 ```bash
 rg -n 'isCameraCollapsed|toggleCameraCollapsed|manualReview' lib test
@@ -220,7 +220,7 @@ rg -n 'BackdropFilter|returnImage:\s*true' lib/features/billing lib/features/sca
 
 Expected: zero superseded-state matches and zero prohibited effect/configuration matches.
 
-- [ ] **Step 2: Run formatting and analysis**
+- [x] **Step 2: Run formatting and analysis**
 
 ```bash
 ../.tooling/flutter/bin/dart format --output=none --set-exit-if-changed lib test
@@ -229,7 +229,7 @@ Expected: zero superseded-state matches and zero prohibited effect/configuration
 
 Expected: both commands exit 0; analyzer reports no issues.
 
-- [ ] **Step 3: Run all Billing and scanner tests**
+- [x] **Step 3: Run all Billing and scanner tests**
 
 ```bash
 ../.tooling/flutter/bin/flutter test test/features/billing test/features/scanner
@@ -237,7 +237,7 @@ Expected: both commands exit 0; analyzer reports no issues.
 
 Expected: all tests pass.
 
-- [ ] **Step 4: Run the complete Flutter suite**
+- [x] **Step 4: Run the complete Flutter suite**
 
 Run: `../.tooling/flutter/bin/flutter test`
 
