@@ -71,7 +71,6 @@ void main() {
     (tester) async {
       var expandRequested = false;
       var collapseRequested = false;
-      var collapseCompleted = false;
 
       await tester.pumpWidget(
         MaterialApp(
@@ -84,7 +83,7 @@ void main() {
               actions: const Text('Actions bar'),
               onExpandRequested: () => expandRequested = true,
               onCollapseRequested: () => collapseRequested = true,
-              onCollapseAnimationCompleted: () => collapseCompleted = true,
+              onCollapseAnimationCompleted: () {},
             ),
           ),
         ),
@@ -110,7 +109,6 @@ void main() {
     (tester) async {
       var expandRequested = false;
       var collapseRequested = false;
-      var collapseCompleted = false;
 
       await tester.pumpWidget(
         MaterialApp(
@@ -123,7 +121,7 @@ void main() {
               actions: const Text('Actions bar'),
               onExpandRequested: () => expandRequested = true,
               onCollapseRequested: () => collapseRequested = true,
-              onCollapseAnimationCompleted: () => collapseCompleted = true,
+              onCollapseAnimationCompleted: () {},
             ),
           ),
         ),
@@ -146,8 +144,6 @@ void main() {
     tester,
   ) async {
     var expandRequested = false;
-    var collapseRequested = false;
-    var collapseCompleted = false;
 
     await tester.pumpWidget(
       MaterialApp(
@@ -159,8 +155,8 @@ void main() {
             expandedCart: const Text('Cart line items'),
             actions: const Text('Actions bar'),
             onExpandRequested: () => expandRequested = true,
-            onCollapseRequested: () => collapseRequested = true,
-            onCollapseAnimationCompleted: () => collapseCompleted = true,
+            onCollapseRequested: () {},
+            onCollapseAnimationCompleted: () {},
           ),
         ),
       ),

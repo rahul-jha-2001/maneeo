@@ -33,19 +33,14 @@ class BillingBillDrawer extends StatefulWidget {
 
 class _BillingBillDrawerState extends State<BillingBillDrawer> {
   late final DraggableScrollableController _sheetController;
-  static const double _collapsedExtent = 0.32;
   static const double _expandedExtent = 0.90;
 
   bool _isAnimating = false;
-  double _lastReportedExtent = _collapsedExtent;
 
   @override
   void initState() {
     super.initState();
     _sheetController = DraggableScrollableController();
-    _lastReportedExtent = widget.state == BillingDrawerState.expanded
-        ? _expandedExtent
-        : _collapsedExtent;
   }
 
   @override
@@ -56,11 +51,27 @@ class _BillingBillDrawerState extends State<BillingBillDrawer> {
     }
   }
 
+  double _getCollapsedExtent(BuildContext context) {
+    final textScale = MediaQuery.textScalerOf(context).scale(1);
+    return (0.32 * textScale.clamp(1.0, 1.6)).clamp(0.32, 0.52);
+  }
+
   Future<void> _animateToTargetState(BillingDrawerState targetState) async {
     _isAnimating = true;
     final targetExtent = targetState == BillingDrawerState.expanded
         ? _expandedExtent
-        : _collapsedExtent;
+        : _getCollapsedExtent(context);
+
+    final disableAnimations =
+        MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    if (disableAnimations) {
+      _sheetController.jumpTo(targetExtent);
+      _isAnimating = false;
+      if (mounted && targetState == BillingDrawerState.collapsed) {
+        widget.onCollapseAnimationCompleted();
+      }
+      return;
+    }
 
     try {
       await _sheetController.animateTo(
@@ -93,18 +104,19 @@ class _BillingBillDrawerState extends State<BillingBillDrawer> {
   }
 
   void _onNotification(DraggableScrollableNotification notification) {
-    _lastReportedExtent = notification.extent;
     if (_isAnimating) return;
 
+    final collapsedExtent = _getCollapsedExtent(context);
+
     if (widget.state == BillingDrawerState.collapsed &&
-        notification.extent > 0.32) {
+        notification.extent > collapsedExtent + 0.05) {
       widget.onExpandRequested();
     } else if (widget.state == BillingDrawerState.expanded &&
         notification.extent < 0.80) {
       widget.onCollapseRequested();
     }
 
-    if (notification.extent <= _collapsedExtent + 0.01 &&
+    if (notification.extent <= collapsedExtent + 0.01 &&
         widget.state == BillingDrawerState.collapsed) {
       widget.onCollapseAnimationCompleted();
     }
@@ -113,7 +125,8 @@ class _BillingBillDrawerState extends State<BillingBillDrawer> {
   @override
   Widget build(BuildContext context) {
     final isExpanded = widget.state == BillingDrawerState.expanded;
-    final initialSize = isExpanded ? _expandedExtent : _collapsedExtent;
+    final collapsedExtent = _getCollapsedExtent(context);
+    final initialSize = isExpanded ? _expandedExtent : collapsedExtent;
 
     return NotificationListener<DraggableScrollableNotification>(
       onNotification: (notification) {
@@ -125,9 +138,9 @@ class _BillingBillDrawerState extends State<BillingBillDrawer> {
         snap: true,
         shouldCloseOnMinExtent: false,
         initialChildSize: initialSize,
-        minChildSize: _collapsedExtent,
+        minChildSize: collapsedExtent,
         maxChildSize: _expandedExtent,
-        snapSizes: const [_collapsedExtent, _expandedExtent],
+        snapSizes: [collapsedExtent, _expandedExtent],
         builder: (context, scrollController) {
           final theme = Theme.of(context);
           final colorScheme = theme.colorScheme;
@@ -137,35 +150,40 @@ class _BillingBillDrawerState extends State<BillingBillDrawer> {
             color: colorScheme.surface,
             borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
             clipBehavior: Clip.antiAlias,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                // Header (single tap target with unified semantics)
-                _buildHeader(context, isExpanded),
+            child: isExpanded
+                ? Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      // Header (single tap target with unified semantics)
+                      _buildHeader(context, isExpanded),
 
-                // Content area
-                if (isExpanded) ...[
-                  Expanded(
-                    child: PrimaryScrollController(
-                      controller: scrollController,
-                      child: widget.expandedCart,
-                    ),
-                  ),
-                  SafeArea(top: false, child: widget.actions),
-                ] else ...[
-                  Expanded(
-                    child: SingleChildScrollView(
-                      physics: const ClampingScrollPhysics(),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 16),
-                        child: widget.collapsedConfirmation,
+                      // Content area
+                      Expanded(
+                        child: PrimaryScrollController(
+                          controller: scrollController,
+                          child: widget.expandedCart,
+                        ),
                       ),
+                      SafeArea(top: false, child: widget.actions),
+                    ],
+                  )
+                : SingleChildScrollView(
+                    controller: scrollController,
+                    physics: const ClampingScrollPhysics(),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        // Header (single tap target with unified semantics)
+                        _buildHeader(context, isExpanded),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 16),
+                          child: widget.collapsedConfirmation,
+                        ),
+                        SafeArea(top: false, child: widget.actions),
+                      ],
                     ),
                   ),
-                  SafeArea(top: false, child: widget.actions),
-                ],
-              ],
-            ),
           );
         },
       ),
@@ -252,8 +270,8 @@ class _BillingBillDrawerState extends State<BillingBillDrawer> {
                             ),
                           ),
                           const SizedBox(height: 2),
-                          Row(
-                            mainAxisSize: MainAxisSize.min,
+                          Wrap(
+                            crossAxisAlignment: WrapCrossAlignment.center,
                             children: [
                               Text(
                                 '$itemCount ${itemCount == 1 ? 'item' : 'items'} · ',

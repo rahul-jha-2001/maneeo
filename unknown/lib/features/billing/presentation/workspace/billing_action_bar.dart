@@ -97,6 +97,13 @@ class BillingActionBar extends StatelessWidget {
             );
 
             if (!showSummary) {
+              if (stacked) {
+                return Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [search, const SizedBox(height: 8), pay],
+                );
+              }
               return Row(
                 children: [
                   Expanded(child: search),
