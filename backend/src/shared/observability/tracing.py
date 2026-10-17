@@ -3,6 +3,7 @@ import inspect
 from collections.abc import Awaitable, Callable
 from typing import Any, ParamSpec, TypeVar, cast
 
+from fastapi import FastAPI
 from opentelemetry import trace
 from opentelemetry.exporter.otlp.proto.grpc.trace_exporter import OTLPSpanExporter
 from opentelemetry.instrumentation.fastapi import FastAPIInstrumentor
@@ -24,6 +25,7 @@ R = TypeVar("R")
 # reconfigured (tests) without OpenTelemetry's "provider already set" error.
 _provider: TracerProvider | None = None
 _instrumented_engine: Engine | None = None
+_instrumented_app: FastAPI | None = None
 _MAX_STATEMENT_CHARS = 2000
 
 
@@ -61,15 +63,21 @@ def _tracer() -> trace.Tracer | None:
     return _provider.get_tracer(__name__) if _provider is not None else None
 
 
-def configure_tracing(settings: Settings, *, exporter: SpanExporter | None = None) -> None:
+def configure_tracing(
+    settings: Settings, *, exporter: SpanExporter | None = None, app: FastAPI | None = None
+) -> None:
     """Instrument the app and database. No-op when tracing is disabled and no exporter given."""
     global _provider
     shutdown_tracing()
     if exporter is None and not settings.OTEL_ENABLED:
         return
 
-    from src.main import app
     from src.shared.database import engine
+
+    if app is None:
+        from src.main import app as default_app
+
+        app = default_app
 
     provider = TracerProvider(
         resource=Resource.create(
@@ -90,9 +98,13 @@ def configure_tracing(settings: Settings, *, exporter: SpanExporter | None = Non
             )
         )
     _provider = provider
+    global _instrumented_app
     FastAPIInstrumentor.instrument_app(app, tracer_provider=provider)
-    # instrument_app only wraps the *next* stack build; rebuild so a running app is covered.
-    app.middleware_stack = app.build_middleware_stack()
+    _instrumented_app = app
+    # instrument_app only wraps the *next* stack build; rebuild a stack that already exists
+    # (a running app), but never start an app that is still being assembled.
+    if app.middleware_stack is not None:
+        app.middleware_stack = app.build_middleware_stack()
     global _instrumented_engine
     _instrumented_engine = engine.sync_engine
     event.listen(_instrumented_engine, "before_cursor_execute", _before_cursor_execute)
@@ -104,9 +116,10 @@ def shutdown_tracing() -> None:
     global _provider
     if _provider is None:
         return
-    from src.main import app
-
-    FastAPIInstrumentor.uninstrument_app(app)
+    global _instrumented_app
+    if _instrumented_app is not None:
+        FastAPIInstrumentor.uninstrument_app(_instrumented_app)
+        _instrumented_app = None
     global _instrumented_engine
     if _instrumented_engine is not None:
         event.remove(_instrumented_engine, "before_cursor_execute", _before_cursor_execute)

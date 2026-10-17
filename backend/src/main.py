@@ -49,7 +49,6 @@ app = FastAPI(
 )
 
 app.add_middleware(RequestContextMiddleware)
-configure_tracing(settings)
 
 # Compress large JSON payloads. Catalogue and embedding snapshots routinely
 # exceed 1 KiB and compress ~10x, so a device still receives small responses.
@@ -173,3 +172,6 @@ app.include_router(customers_router)
 app.include_router(payments_router)
 app.include_router(imports_router)
 app.include_router(sync_router)
+
+# Last, so the app is fully assembled before tracing wraps it.
+configure_tracing(settings)

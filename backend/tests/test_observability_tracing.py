@@ -140,3 +140,15 @@ async def test_request_id_attribute_on_request_span(spans: InMemorySpanExporter)
     assert server
     assert server[0].attributes is not None
     assert server[0].attributes["request_id"] == "trace-req-1"
+
+
+def test_configuring_tracing_does_not_start_an_unstarted_app() -> None:
+    from fastapi import FastAPI
+    from starlette.middleware.gzip import GZipMiddleware
+
+    fresh = FastAPI()
+    configure_tracing(get_settings(), exporter=InMemorySpanExporter(), app=fresh)
+    try:
+        fresh.add_middleware(GZipMiddleware)  # raises if tracing started the app
+    finally:
+        shutdown_tracing()
