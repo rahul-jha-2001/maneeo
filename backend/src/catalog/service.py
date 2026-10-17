@@ -34,6 +34,8 @@ from src.shared.idempotency import ScopedIdempotency
 from src.shared.models import utc_now
 from src.shared.request_hash import canonical_request_hash
 from src.stores.dependencies import TenantContext
+from src.sync.revisions import flush_sync_changes, mark_sync_changed
+from src.visual.matcher import is_barcodeless
 
 
 def _to_product_response(product: Product) -> ProductResponse:
@@ -86,6 +88,20 @@ def _to_product_response(product: Product) -> ProductResponse:
         created_at=product.created_at,
         updated_at=product.updated_at,
     )
+
+
+async def _recognition_eligible(db: AsyncSession, store_id: uuid.UUID, product: Product) -> bool:
+    """Whether activity and barcode state allow the product to serve embeddings.
+
+    A product is eligible for recognition when it is active and has no active
+    product- or pack-level barcode assignment. The presence of a stored vector
+    is deliberately ignored: writing vectors advances the embedding revision
+    separately, and clearing a barcode must bump the revision even before the
+    background embedding job has stored a vector.
+    """
+    if not product.is_active:
+        return False
+    return await is_barcodeless(db, store_id, product.id)
 
 
 class CatalogService:
@@ -226,12 +242,15 @@ class CatalogService:
         resp = _to_product_response(loaded)
         await ProductImageService.attach_summary(db, [resp])
 
+        mark_sync_changed(db, tenant.store_id, "catalog", "stock")
+
         await ScopedIdempotency.complete(
             db=db,
             claim=claim,
             response_code=201,
             response_body=resp.model_dump_json(),
         )
+        await flush_sync_changes(db)
         await db.commit()
         return resp
 
@@ -361,6 +380,8 @@ class CatalogService:
                 details={"current_version": product.version},
             )
 
+        eligible_before = await _recognition_eligible(db, tenant.store_id, product)
+
         # Base unit immutability check
         if request.base_unit and request.base_unit != product.base_unit:
             has_ledger = await db.scalar(
@@ -433,6 +454,10 @@ class CatalogService:
         product.version += 1
         await db.flush()
 
+        mark_sync_changed(db, tenant.store_id, "catalog")
+        if await _recognition_eligible(db, tenant.store_id, product) != eligible_before:
+            mark_sync_changed(db, tenant.store_id, "embeddings")
+
         loaded = await db.scalar(
             select(Product)
             .options(selectinload(Product.selling_options))
@@ -448,6 +473,7 @@ class CatalogService:
             response_code=200,
             response_body=resp.model_dump_json(),
         )
+        await flush_sync_changes(db)
         await db.commit()
         return resp
 
@@ -552,6 +578,7 @@ class CatalogService:
         current = await CatalogService._current_code(
             db, tenant, product.id, option.id if option else None
         )
+        eligible_before = await _recognition_eligible(db, tenant.store_id, product)
         if wanted != current:
             if option is None:
                 await BarcodeAssignmentService.set_product_code(
@@ -569,6 +596,10 @@ class CatalogService:
                 option.version += 1
             product.version += 1
         await db.flush()
+        if wanted != current:
+            mark_sync_changed(db, tenant.store_id, "catalog")
+            if await _recognition_eligible(db, tenant.store_id, product) != eligible_before:
+                mark_sync_changed(db, tenant.store_id, "embeddings")
 
         loaded = await db.scalar(
             select(Product)
@@ -584,6 +615,7 @@ class CatalogService:
             response_code=200,
             response_body=resp.model_dump_json(),
         )
+        await flush_sync_changes(db)
         await db.commit()
         return resp
 
@@ -750,6 +782,8 @@ class CatalogService:
                 details={"current_version": product.version},
             )
 
+        eligible_before = await _recognition_eligible(db, tenant.store_id, product)
+
         # Already in the requested state: nothing to change and no version bump.
         if product.is_active != activate:
             product.is_active = activate
@@ -757,6 +791,10 @@ class CatalogService:
             product.deactivated_by_user_id = None if activate else tenant.user_id
             product.version += 1
             await db.flush()
+
+            mark_sync_changed(db, tenant.store_id, "catalog")
+            if await _recognition_eligible(db, tenant.store_id, product) != eligible_before:
+                mark_sync_changed(db, tenant.store_id, "embeddings")
 
         resp = _to_product_response(product)
         await ProductImageService.attach_summary(db, [resp])
@@ -766,6 +804,7 @@ class CatalogService:
             response_code=200,
             response_body=resp.model_dump_json(),
         )
+        await flush_sync_changes(db)
         await db.commit()
         return resp
 
@@ -869,6 +908,8 @@ class CatalogService:
         await db.delete(product)
         await db.flush()
 
+        mark_sync_changed(db, tenant.store_id, "catalog", "stock", "embeddings")
+
         await ScopedIdempotency.complete(
             db=db,
             claim=claim,
@@ -877,4 +918,5 @@ class CatalogService:
             user_id=tenant.user_id,
             store_id=tenant.store_id,
         )
+        await flush_sync_changes(db)
         await db.commit()
