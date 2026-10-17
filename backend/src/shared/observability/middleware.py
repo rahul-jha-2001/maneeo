@@ -1,0 +1,130 @@
+import json
+import re
+import time
+import uuid
+from typing import Any
+
+from opentelemetry import trace
+from starlette.datastructures import Headers
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
+
+from src.shared.config import get_settings
+from src.shared.observability.logging import (
+    bind_request_context,
+    clear_request_context,
+    get_logger,
+)
+from src.shared.observability.redaction import redact
+
+REQUEST_ID_PATTERN = re.compile(r"^[A-Za-z0-9._:-]{1,128}$")
+MAX_RECORDED_BODY_BYTES = 8192
+_MUTATING_METHODS = frozenset({"POST", "PUT", "PATCH", "DELETE"})
+
+logger = get_logger(__name__)
+
+
+def _request_id(headers: Headers) -> str:
+    supplied = headers.get("x-request-id", "").strip()
+    return supplied if REQUEST_ID_PATTERN.fullmatch(supplied) else str(uuid.uuid4())
+
+
+def _level_for(status: int) -> str:
+    if status >= 500:
+        return "error"
+    if status >= 400:
+        return "warning"
+    return "info"
+
+
+def _parse_json_body(raw: bytes) -> Any | None:
+    try:
+        return redact(json.loads(raw.decode("utf-8")))
+    except (UnicodeDecodeError, ValueError):
+        return None
+
+
+class RequestContextMiddleware:
+    """Pure ASGI middleware: request id, log context, one request.completed event."""
+
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+
+        headers = Headers(scope=scope)
+        request_id = _request_id(headers)
+        scope.setdefault("state", {})["request_id"] = request_id
+        clear_request_context()
+        bind_request_context(request_id=request_id, method=scope["method"])
+        trace.get_current_span().set_attribute("request_id", request_id)
+
+        content_type = headers.get("content-type", "")
+        content_length = headers.get("content-length")
+        size = int(content_length) if content_length and content_length.isdigit() else None
+        recorded_body: Any | None = None
+        if (
+            get_settings().LOG_REQUEST_BODIES
+            and scope["method"] in _MUTATING_METHODS
+            and content_type.split(";")[0].strip().lower() == "application/json"
+            and size is not None
+            and size <= MAX_RECORDED_BODY_BYTES
+        ):
+            receive, recorded_body = await _buffer_body(receive)
+
+        status = 500
+        started = time.perf_counter()
+
+        async def send_wrapper(message: Message) -> None:
+            nonlocal status
+            if message["type"] == "http.response.start":
+                status = message["status"]
+                response_headers = list(message.get("headers", []))
+                response_headers.append((b"x-request-id", request_id.encode("latin-1")))
+                message = {**message, "headers": response_headers}
+            await send(message)
+
+        try:
+            await self.app(scope, receive, send_wrapper)
+        except Exception:
+            status = 500
+            raise
+        finally:
+            route = scope.get("route")
+            fields: dict[str, Any] = {
+                "status": status,
+                "route": getattr(route, "path", scope["path"]),
+                "duration_ms": round((time.perf_counter() - started) * 1000, 2),
+                "request_content_type": content_type or None,
+                "request_size": size,
+            }
+            if recorded_body is not None:
+                body = _parse_json_body(recorded_body)
+                if body is not None:
+                    fields["request_body"] = body
+            getattr(logger, _level_for(status))("request.completed", **fields)
+
+
+async def _buffer_body(receive: Receive) -> tuple[Receive, bytes]:
+    """Read the whole (small) body once, then replay it unchanged to the app."""
+    chunks: list[bytes] = []
+    more = True
+    while more:
+        message = await receive()
+        if message["type"] != "http.request":
+            break
+        chunks.append(message.get("body", b""))
+        more = message.get("more_body", False)
+    body = b"".join(chunks)
+    replayed = False
+
+    async def replay() -> Message:
+        nonlocal replayed
+        if not replayed:
+            replayed = True
+            return {"type": "http.request", "body": body, "more_body": False}
+        return await receive()
+
+    return replay, body

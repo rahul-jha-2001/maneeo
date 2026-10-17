@@ -1,16 +1,14 @@
 import logging
-import re
 import uuid
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, Request, Response, status
+from fastapi import FastAPI, Request, status
 from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy import text
-from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
 from starlette.middleware.gzip import GZipMiddleware
 
 import src.catalog.image_models  # noqa: F401
@@ -26,27 +24,16 @@ from src.payments.router import payments_router
 from src.shared.config import get_settings
 from src.shared.database import async_session_factory
 from src.shared.errors import AppException
+from src.shared.observability.logging import configure_logging, get_logger
+from src.shared.observability.middleware import RequestContextMiddleware
 from src.stores.router import store_access_requests_router, stores_router
 from src.sync.router import sync_router
 from src.visual.router import visual_router
 
 settings = get_settings()
+configure_logging(log_format=settings.LOG_FORMAT, level=settings.LOG_LEVEL)
 logger = logging.getLogger(__name__)
-REQUEST_ID_PATTERN = re.compile(r"^[A-Za-z0-9._:-]{1,128}$")
-
-
-class RequestIDMiddleware(BaseHTTPMiddleware):
-    async def dispatch(self, request: Request, call_next: RequestResponseEndpoint) -> Response:
-        supplied_request_id = request.headers.get("X-Request-ID", "").strip()
-        req_id = (
-            supplied_request_id
-            if REQUEST_ID_PATTERN.fullmatch(supplied_request_id)
-            else str(uuid.uuid4())
-        )
-        request.state.request_id = req_id
-        response = await call_next(request)
-        response.headers["X-Request-ID"] = req_id
-        return response
+events = get_logger(__name__)
 
 
 @asynccontextmanager
@@ -60,7 +47,7 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
-app.add_middleware(RequestIDMiddleware)
+app.add_middleware(RequestContextMiddleware)
 
 # Compress large JSON payloads. Catalogue and embedding snapshots routinely
 # exceed 1 KiB and compress ~10x, so a device still receives small responses.
@@ -81,6 +68,13 @@ if settings.CORS_ORIGINS:
 @app.exception_handler(AppException)
 async def app_exception_handler(request: Request, exc: AppException) -> JSONResponse:
     req_id = getattr(request.state, "request_id", str(uuid.uuid4()))
+    events.warning(
+        "request.rejected",
+        status=exc.status_code,
+        error_code=exc.code,
+        error_message=exc.message,
+        details=exc.details,
+    )
     return JSONResponse(
         status_code=exc.status_code,
         content={
@@ -119,10 +113,9 @@ async def validation_exception_handler(
 @app.exception_handler(Exception)
 async def generic_exception_handler(request: Request, exc: Exception) -> JSONResponse:
     req_id = getattr(request.state, "request_id", str(uuid.uuid4()))
-    logger.error(
-        "Unhandled request failure request_id=%s path=%s",
-        req_id,
-        request.url.path,
+    events.error(
+        "request.failed",
+        path=request.url.path,
         exc_info=(type(exc), exc, exc.__traceback__),
     )
     return JSONResponse(

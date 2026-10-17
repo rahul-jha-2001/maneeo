@@ -14,6 +14,7 @@ from src.shared.errors import (
     PermissionDeniedException,
     StoreNotFoundException,
 )
+from src.shared.observability.logging import bind_request_context
 from src.stores.models import Role, Store, StoreMembership
 
 ALL_PERMISSIONS: frozenset[str] = frozenset(
@@ -119,6 +120,7 @@ async def get_current_tenant(
         role_codes = frozenset(r.code for r in membership.roles)
         permissions = frozenset(p.code for r in membership.roles for p in r.permissions)
 
+    bind_request_context(store_id=str(store.id), role=",".join(sorted(role_codes)))
     return TenantContext(
         store=store,
         membership=membership,

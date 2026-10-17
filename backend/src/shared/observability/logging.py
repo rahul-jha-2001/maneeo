@@ -71,6 +71,7 @@ def configure_logging(
         structlog.processors.TimeStamper(fmt="iso", utc=True),
         _add_static_fields,
         _add_trace_ids,
+        structlog.processors.format_exc_info,
         redaction_processor,
     ]
     renderer: structlog.typing.Processor
