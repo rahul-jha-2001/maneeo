@@ -22,6 +22,7 @@ import 'package:unknown/features/inventory/data/product_image_repository.dart';
 import 'package:unknown/features/inventory/data/product_repository.dart';
 import 'package:unknown/features/inventory/data/remote_product_repository.dart';
 import 'package:unknown/features/inventory/domain/product.dart';
+import 'package:unknown/features/scanner/data/camera_disclosure_preferences.dart';
 
 final appConfigProvider = Provider<AppConfig>((ref) {
   return AppConfig.fromEnvironment();
@@ -34,6 +35,11 @@ final authGatewayProvider = Provider<AuthGateway>((ref) {
 final onboardingPreferencesProvider = Provider<OnboardingPreferences>((ref) {
   return SharedPreferencesOnboardingPreferences();
 });
+
+final cameraDisclosurePreferencesProvider =
+    Provider<CameraDisclosurePreferences>((ref) {
+      return SharedPreferencesCameraDisclosurePreferences();
+    });
 
 class SelectedStoreIdNotifier extends Notifier<String?> {
   @override

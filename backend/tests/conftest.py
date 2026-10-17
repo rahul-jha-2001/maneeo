@@ -6,7 +6,12 @@ import pytest_asyncio
 from httpx import AsyncClient
 from sqlalchemy import text
 
-from src.identity.firebase import FakeFirebaseTokenVerifier, get_token_verifier
+from src.identity.firebase import (
+    FakeFirebaseTokenVerifier,
+    FakeFirebaseUserAdmin,
+    get_token_verifier,
+    get_user_admin,
+)
 from src.main import app
 from src.shared.config import get_settings
 from src.shared.database import async_session_factory
@@ -38,6 +43,15 @@ def fake_firebase_verifier() -> Iterator[FakeFirebaseTokenVerifier]:
     app.dependency_overrides[get_token_verifier] = lambda: fake
     yield fake
     app.dependency_overrides.pop(get_token_verifier, None)
+
+
+@pytest.fixture(autouse=True)
+def fake_firebase_user_admin() -> Iterator[FakeFirebaseUserAdmin]:
+    """Never reach the real Firebase Admin SDK from tests."""
+    fake = FakeFirebaseUserAdmin()
+    app.dependency_overrides[get_user_admin] = lambda: fake
+    yield fake
+    app.dependency_overrides.pop(get_user_admin, None)
 
 
 @pytest.fixture(autouse=True)

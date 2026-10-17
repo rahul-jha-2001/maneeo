@@ -7,8 +7,14 @@ void main() {
     tester,
   ) async {
     var continues = 0;
+    var privacyOpens = 0;
     await tester.pumpWidget(
-      MaterialApp(home: WelcomePage(onContinue: () => continues += 1)),
+      MaterialApp(
+        home: WelcomePage(
+          onContinue: () => continues += 1,
+          onOpenPrivacyPolicy: () => privacyOpens += 1,
+        ),
+      ),
     );
 
     expect(find.text('Your shop, organised.'), findsOneWidget);
@@ -28,6 +34,11 @@ void main() {
     await tester.tap(find.text('I already have an account'));
     await tester.pump();
     expect(continues, 2);
+
+    // Play requires the privacy policy to be reachable before sign-in.
+    await tester.tap(find.text('Privacy policy'));
+    await tester.pump();
+    expect(privacyOpens, 1);
   });
 
   testWidgets('Welcome fits a compact screen at 200 percent text scale', (
@@ -41,7 +52,9 @@ void main() {
     await tester.pumpWidget(
       MediaQuery(
         data: const MediaQueryData(textScaler: TextScaler.linear(2)),
-        child: MaterialApp(home: WelcomePage(onContinue: () {})),
+        child: MaterialApp(
+          home: WelcomePage(onContinue: () {}, onOpenPrivacyPolicy: () {}),
+        ),
       ),
     );
 

@@ -84,6 +84,7 @@ flutter:
     - assets/brand/placeholder_storefront.png
     - assets/illustrations/home/
     - assets/illustrations/onboarding/
+    - assets/legal/
 
   # To add assets to your application, add an assets section, like this:
   # assets:

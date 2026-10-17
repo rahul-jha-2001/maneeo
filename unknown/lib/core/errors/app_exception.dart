@@ -313,3 +313,18 @@ final class ProductNotDeletableException extends AppException {
 
   final List<String> reasons;
 }
+
+/// Raised when the caller is the only owner of a shop that still has other
+/// staff. Deleting the account would leave those staff with a shop nobody can
+/// administer, so ownership has to be transferred or the staff removed first.
+final class SoleStoreOwnerCannotDeleteAccountException extends AppException {
+  const SoleStoreOwnerCannotDeleteAccountException([
+    super.message =
+        'You are the only owner of a shop that still has other staff.',
+    this.storeNames = const [],
+    Map<String, dynamic>? details,
+  ]) : super(code: 'sole_store_owner_cannot_delete_account', details: details);
+
+  /// Names of the shops blocking the deletion, when the server sent them.
+  final List<String> storeNames;
+}

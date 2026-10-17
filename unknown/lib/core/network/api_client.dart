@@ -391,6 +391,20 @@ class ApiClient {
               ? reasonsList.map((e) => e.toString()).toList()
               : const <String>[];
           throw ProductNotDeletableException(message, reasons, details);
+        } else if (code == 'sole_store_owner_cannot_delete_account') {
+          final storesValue = details?['stores'];
+          final storeNames = storesValue is List
+              ? storesValue
+                    .whereType<Map>()
+                    .map((store) => store['store_name']?.toString() ?? '')
+                    .where((name) => name.isNotEmpty)
+                    .toList()
+              : const <String>[];
+          throw SoleStoreOwnerCannotDeleteAccountException(
+            message,
+            storeNames,
+            details,
+          );
         } else if (code == 'insufficient_stock') {
           final shortage = StockShortage.tryParse(details);
           if (shortage != null) {

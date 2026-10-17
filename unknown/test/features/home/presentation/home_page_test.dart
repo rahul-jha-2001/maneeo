@@ -13,6 +13,8 @@ import 'package:unknown/features/billing/presentation/history/bills_page.dart';
 import 'package:unknown/features/customers/domain/customer_summary.dart';
 import 'package:unknown/features/customers/presentation/customers_page.dart';
 import 'package:unknown/features/home/presentation/home_page.dart';
+import 'package:unknown/features/legal/presentation/account_deletion_page.dart';
+import 'package:unknown/features/legal/presentation/legal_document_page.dart';
 
 import '../../../support/compact_device.dart';
 
@@ -114,7 +116,6 @@ void main() {
           isOwner: true,
           permissions: {'billing.read', 'inventory.read', 'store.users.manage'},
         ),
-        hasMultipleStores: true,
       ),
     );
 
@@ -173,11 +174,63 @@ void main() {
       expect(find.text('No customers yet'), findsOneWidget);
     },
   );
+
+  testWidgets('the profile page opens the privacy policy in-app', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          billingRepositoryProvider.overrideWithValue(
+            _EmptyBillingRepository(),
+          ),
+          customerRepositoryProvider.overrideWithValue(
+            _EmptyCustomerRepository(),
+          ),
+          sessionControllerProvider.overrideWith(_ReadySessionController.new),
+        ],
+        child: const UnknownApp(),
+      ),
+    );
+
+    await tester.tap(find.byKey(homeProfileButtonKey));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Privacy policy'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(LegalDocumentPage), findsOneWidget);
+    expect(find.text('Data we collect'), findsOneWidget);
+  });
+
+  testWidgets('the profile page offers account deletion', (tester) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          billingRepositoryProvider.overrideWithValue(
+            _EmptyBillingRepository(),
+          ),
+          customerRepositoryProvider.overrideWithValue(
+            _EmptyCustomerRepository(),
+          ),
+          sessionControllerProvider.overrideWith(_ReadySessionController.new),
+        ],
+        child: const UnknownApp(),
+      ),
+    );
+
+    await tester.tap(find.byKey(homeProfileButtonKey));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Delete account'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(AccountDeletionPage), findsOneWidget);
+    expect(find.text('What is deleted'), findsOneWidget);
+    expect(find.text('What is kept'), findsOneWidget);
+  });
 }
 
 Widget homeApp({
   required StoreMembershipSummary store,
-  bool hasMultipleStores = false,
   VoidCallback? onOpenBills,
   VoidCallback? onOpenCustomers,
 }) {
@@ -191,14 +244,12 @@ Widget homeApp({
       home: HomePage(
         user: _user(),
         selectedStore: store,
-        hasMultipleStores: hasMultipleStores,
         onOpenBilling: () {},
         onOpenBills: onOpenBills ?? () {},
         onOpenCustomers: onOpenCustomers ?? () {},
         onOpenInventory: () {},
         onOpenStaff: () {},
-        onSwitchStore: () {},
-        onSignOut: () {},
+        onOpenProfile: () {},
       ),
     ),
   );
