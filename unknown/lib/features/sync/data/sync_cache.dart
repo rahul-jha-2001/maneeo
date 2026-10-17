@@ -111,6 +111,81 @@ class SyncCache {
     });
   }
 
+  /// Atomically applies the authoritative [snapshot] stock quantities.
+  ///
+  /// [selectedStoreId] must equal [StockSnapshot.storeId] and the cached store
+  /// stamp; either mismatch rejects the snapshot before any row is touched.
+  ///
+  /// Stock is applied only on top of the catalogue that already contains every
+  /// product id in the snapshot: one unknown id rejects the *whole* snapshot, so
+  /// partial stock is never written. Each product's `stockBaseQuantity` and
+  /// `version` move together, with `version = max(local, response)` so a stale
+  /// response can never reduce the locally stored entity version. The
+  /// `stockRevision` and `stockSyncedAt` are written last in the same
+  /// transaction.
+  Future<void> applyStock(
+    StockSnapshot snapshot,
+    String selectedStoreId,
+  ) async {
+    _validateStoreId(selectedStoreId);
+    if (snapshot.storeId != selectedStoreId) {
+      throw SyncPayloadException(
+        'Snapshot store id "${snapshot.storeId}" does not match selected store '
+        '"$selectedStoreId".',
+        field: 'store_id',
+      );
+    }
+
+    // The coordinator clears the cache before switching stores. If a stamp for
+    // a different store is still present, refuse rather than mix stores.
+    final existingMetadata = await metadata();
+    if (existingMetadata != null &&
+        existingMetadata.storeId != selectedStoreId) {
+      throw SyncPayloadException(
+        'Cached store "${existingMetadata.storeId}" does not match selected '
+        'store "$selectedStoreId"; clear the cache before applying.',
+        field: 'store_id',
+      );
+    }
+
+    // Stock is only meaningful against products the catalogue already wrote.
+    // Every id is checked before the transaction; a single unknown id rejects
+    // the complete snapshot rather than applying a partial one.
+    final localVersions = <String, int>{
+      for (final row in await database.select(database.products).get())
+        row.id: row.version,
+    };
+    for (final item in snapshot.items) {
+      if (!localVersions.containsKey(item.productId)) {
+        throw SyncPayloadException(
+          'Stock snapshot references product "${item.productId}" that the '
+          'cached catalogue does not contain.',
+          field: 'product_id',
+        );
+      }
+    }
+
+    await database.transaction(() async {
+      for (final item in snapshot.items) {
+        final localVersion = localVersions[item.productId]!;
+        final mergedVersion = item.productVersion > localVersion
+            ? item.productVersion
+            : localVersion;
+        await (database.update(
+          database.products,
+        )..where((table) => table.id.equals(item.productId))).write(
+          ProductsCompanion(
+            stockBaseQuantity: Value(item.stockBaseQuantity),
+            version: Value(mergedVersion),
+          ),
+        );
+      }
+
+      // The revision is the commit marker and is always written last.
+      await _writeStockMetadata(snapshot, selectedStoreId);
+    });
+  }
+
   /// Clears every store-owned table named in spec §11.2 plus the sync metadata,
   /// then re-seeds the singleton with [newStoreId] and no committed revisions.
   ///
@@ -310,6 +385,38 @@ class SyncCache {
         storeId: Value(selectedStoreId),
         catalogRevision: Value(snapshot.revision),
         catalogSyncedAt: Value(syncedAt),
+      ),
+    );
+  }
+
+  // --- Stock application details -------------------------------------------
+
+  Future<void> _writeStockMetadata(
+    StockSnapshot snapshot,
+    String selectedStoreId,
+  ) async {
+    final syncedAt = _now();
+    final existing = await metadata();
+    if (existing == null) {
+      await database
+          .into(database.syncMetadata)
+          .insert(
+            SyncMetadataCompanion.insert(
+              id: const Value(_syncMetadataId),
+              storeId: selectedStoreId,
+              stockRevision: Value(snapshot.revision),
+              stockSyncedAt: Value(syncedAt),
+            ),
+          );
+      return;
+    }
+    await (database.update(
+      database.syncMetadata,
+    )..where((table) => table.id.equals(_syncMetadataId))).write(
+      SyncMetadataCompanion(
+        storeId: Value(selectedStoreId),
+        stockRevision: Value(snapshot.revision),
+        stockSyncedAt: Value(syncedAt),
       ),
     );
   }
