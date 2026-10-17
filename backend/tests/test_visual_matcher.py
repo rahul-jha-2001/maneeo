@@ -1,13 +1,16 @@
 import uuid
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from typing import ClassVar, cast
 
 import pytest
 from httpx import ASGITransport, AsyncClient
-from sqlalchemy import text
+from sqlalchemy import select, text
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from src.main import app
 from src.shared.database import async_session_factory, engine
+from src.sync.models import StoreSyncState
 from src.visual.embedder import pack_vector, unpack_vector
 from src.visual.matcher import index_image, index_product, is_barcodeless, match
 from tests.conftest import bootstrap_test_store
@@ -48,6 +51,51 @@ async def _embedding_state(image_id: uuid.UUID) -> tuple[bytes | None, str | Non
         return (bytes(emb) if emb is not None else None, model)
 
 
+async def _seed_sync_state(store_id: uuid.UUID) -> None:
+    async with async_session_factory() as s:
+        s.add(StoreSyncState(store_id=store_id))
+        await s.commit()
+
+
+async def _embedding_revision(store_id: uuid.UUID) -> int:
+    async with async_session_factory() as s:
+        revision = await s.scalar(
+            select(StoreSyncState.embedding_revision).where(StoreSyncState.store_id == store_id)
+        )
+    assert revision is not None
+    return revision
+
+
+class _CommitTracingSession(AsyncSession):
+    """Records the embedding revision visible inside each committing transaction.
+
+    Reading the value through the session's own connection at commit time proves
+    the revision increment was flushed in the same transaction as the vector
+    write, before that transaction committed.
+    """
+
+    commits: ClassVar[list[int]] = []
+
+    async def commit(self) -> None:
+        revision = await self.scalar(select(StoreSyncState.embedding_revision).limit(1))
+        if revision is not None:
+            type(self).commits.append(int(revision))
+        await super().commit()
+
+
+def _tracing_factory() -> async_sessionmaker[AsyncSession]:
+    _CommitTracingSession.commits = []
+    return cast(
+        async_sessionmaker[AsyncSession],
+        async_sessionmaker(
+            bind=engine,
+            class_=_CommitTracingSession,
+            expire_on_commit=False,
+            autoflush=False,
+        ),
+    )
+
+
 @pytest.mark.asyncio
 async def test_is_barcodeless_rules() -> None:
     async with _store_ctx() as (client, store_id, headers):
@@ -86,6 +134,26 @@ async def test_index_image_never_raises_and_leaves_embedding_null() -> None:
         image_id = await _first_image_id(plain)
         assert await index_image(async_session_factory, FakeEmbedder(fail=True), image_id) is False
         assert await _embedding_state(image_id) == (None, None)
+
+
+@pytest.mark.asyncio
+async def test_index_image_marks_embeddings_before_its_own_commit() -> None:
+    async with _store_ctx(uid="vis-commit", phone="+919100000010") as (client, store_id, headers):
+        await _seed_sync_state(store_id)
+        before = await _embedding_revision(store_id)
+        pid, _ = await create_product(client, headers)
+        await upload_photo(client, headers, pid, jpeg(RED))
+        image_id = await _first_image_id(pid)
+        embedder = FakeEmbedder()
+
+        assert await index_image(_tracing_factory(), embedder, image_id) is True
+
+        # Exactly one commit happened, and the embedding revision was already
+        # incremented inside that same vector-writing transaction.
+        assert _CommitTracingSession.commits == [before + 1]
+        assert await _embedding_revision(store_id) == before + 1
+        emb, model = await _embedding_state(image_id)
+        assert emb is not None and model == embedder.model_id
 
 
 @pytest.mark.asyncio

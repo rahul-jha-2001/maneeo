@@ -2,6 +2,8 @@ import 'package:drift/drift.dart';
 
 part 'app_database.g.dart';
 
+@TableIndex(name: 'products_barcode_idx', columns: {#barcode})
+@TableIndex(name: 'products_active_name_idx', columns: {#isActive, #name})
 @DataClassName('ProductRow')
 class Products extends Table {
   TextColumn get id => text()();
@@ -19,11 +21,17 @@ class Products extends Table {
   DateTimeColumn get deactivatedAt => dateTime().nullable()();
   DateTimeColumn get createdAt => dateTime()();
   DateTimeColumn get updatedAt => dateTime()();
+  IntColumn get version => integer().withDefault(const Constant(1))();
 
   @override
   Set<Column<Object>> get primaryKey => {id};
 }
 
+@TableIndex(
+  name: 'selling_options_product_active_sort_idx',
+  columns: {#productId, #isActive, #sortOrder},
+)
+@TableIndex(name: 'selling_options_barcode_idx', columns: {#barcode})
 @DataClassName('SellingOptionRow')
 class SellingOptions extends Table {
   TextColumn get id => text()();
@@ -37,6 +45,9 @@ class SellingOptions extends Table {
   TextColumn get kind => text().withDefault(const Constant('fixed'))();
   BoolColumn get isActive => boolean().withDefault(const Constant(true))();
   TextColumn get barcode => text().nullable()();
+  IntColumn get version => integer().withDefault(const Constant(1))();
+  DateTimeColumn get createdAt => dateTime().nullable()();
+  DateTimeColumn get updatedAt => dateTime().nullable()();
 
   @override
   Set<Column<Object>> get primaryKey => {id};
@@ -147,6 +158,47 @@ class StorePaymentProfiles extends Table {
   Set<Column<Object>> get primaryKey => {id};
 }
 
+/// The single row describing the one currently cached store's sync state.
+///
+/// The primary key is always the constant singleton [id] `1`; callers must not
+/// create additional rows.
+@DataClassName('SyncMetadataRow')
+class SyncMetadata extends Table {
+  IntColumn get id => integer()();
+  TextColumn get storeId => text()();
+  IntColumn get catalogRevision => integer().nullable()();
+  IntColumn get stockRevision => integer().nullable()();
+  IntColumn get embeddingRevision => integer().nullable()();
+  TextColumn get embeddingModelId => text().nullable()();
+  IntColumn get embeddingDimension => integer().nullable()();
+  DateTimeColumn get catalogSyncedAt => dateTime().nullable()();
+  DateTimeColumn get stockSyncedAt => dateTime().nullable()();
+  DateTimeColumn get embeddingsSyncedAt => dateTime().nullable()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+}
+
+/// Little-endian Float32 vectors keyed by the server image identifier.
+///
+/// [productId] is indexed but intentionally has no hard foreign key: embeddings
+/// are an independent cache that must survive a partial catalogue refresh.
+@TableIndex(
+  name: 'product_embeddings_product_model_idx',
+  columns: {#productId, #modelId},
+)
+@DataClassName('ProductEmbeddingRow')
+class ProductEmbeddings extends Table {
+  TextColumn get imageId => text()();
+  TextColumn get productId => text()();
+  TextColumn get modelId => text()();
+  IntColumn get dimension => integer()();
+  BlobColumn get vector => blob()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {imageId};
+}
+
 @DriftDatabase(
   tables: [
     Products,
@@ -157,13 +209,15 @@ class StorePaymentProfiles extends Table {
     Customers,
     BillSettlements,
     StorePaymentProfiles,
+    SyncMetadata,
+    ProductEmbeddings,
   ],
 )
 class AppDatabase extends _$AppDatabase {
   AppDatabase(super.executor);
 
   @override
-  int get schemaVersion => 5;
+  int get schemaVersion => 6;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -218,6 +272,23 @@ class AppDatabase extends _$AppDatabase {
       if (from < 5) {
         await migrator.addColumn(products, products.isActive);
         await migrator.addColumn(products, products.deactivatedAt);
+      }
+      if (from < 6) {
+        // Existing rows keep working with migration-safe defaults; downloaded
+        // backend versions are written explicitly and never forced back to 1.
+        await migrator.addColumn(products, products.version);
+        await migrator.addColumn(sellingOptions, sellingOptions.version);
+        await migrator.addColumn(sellingOptions, sellingOptions.createdAt);
+        await migrator.addColumn(sellingOptions, sellingOptions.updatedAt);
+        await migrator.createTable(syncMetadata);
+        await migrator.createTable(productEmbeddings);
+        // Create the same hot-path indexes a fresh install receives through
+        // `allSchemaEntities`.
+        await migrator.createIndex(productsBarcodeIdx);
+        await migrator.createIndex(productsActiveNameIdx);
+        await migrator.createIndex(sellingOptionsBarcodeIdx);
+        await migrator.createIndex(sellingOptionsProductActiveSortIdx);
+        await migrator.createIndex(productEmbeddingsProductModelIdx);
       }
     },
     beforeOpen: (details) async {

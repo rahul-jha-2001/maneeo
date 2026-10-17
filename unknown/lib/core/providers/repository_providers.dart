@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:unknown/core/config/app_config.dart';
+import 'package:unknown/core/database/database_provider.dart';
 import 'package:unknown/core/network/api_client.dart';
 import 'package:unknown/core/storage/product_image_store.dart';
 import 'package:unknown/features/auth/application/session_controller.dart';
@@ -9,6 +10,7 @@ import 'package:unknown/features/auth/data/auth_gateway.dart';
 import 'package:unknown/features/auth/data/onboarding_preferences.dart';
 import 'package:unknown/features/auth/data/store_users_repository.dart';
 import 'package:unknown/features/billing/application/billing_controller.dart';
+import 'package:unknown/features/billing/data/billing_catalog_reader.dart';
 import 'package:unknown/features/billing/data/billing_repository.dart';
 import 'package:unknown/features/billing/data/customer_repository.dart';
 import 'package:unknown/features/billing/data/payment_profile_repository.dart';
@@ -23,6 +25,12 @@ import 'package:unknown/features/inventory/data/product_repository.dart';
 import 'package:unknown/features/inventory/data/remote_product_repository.dart';
 import 'package:unknown/features/inventory/domain/product.dart';
 import 'package:unknown/features/scanner/data/camera_disclosure_preferences.dart';
+import 'package:unknown/features/sync/application/sync_providers.dart';
+import 'package:unknown/features/sync/domain/sync_models.dart';
+
+// Exposes the persistent device database provider alongside the rest of the
+// app's providers so the sync feature can consume it (see Task 8).
+export 'package:unknown/core/database/database_provider.dart';
 
 final appConfigProvider = Provider<AppConfig>((ref) {
   return AppConfig.fromEnvironment();
@@ -95,13 +103,49 @@ final photoCaptureProvider = Provider<PhotoCapture?>((ref) => null);
 final productPhotosControllerFactoryProvider =
     Provider<ProductPhotosController Function(String? productId)>((ref) {
       final repository = ref.watch(productImageRepositoryProvider);
-      return (productId) =>
-          ProductPhotosController(repository: repository, productId: productId);
+      final invalidateDatasets = ref.watch(syncDatasetInvalidationProvider);
+      return (productId) => ProductPhotosController(
+        repository: repository,
+        productId: productId,
+        invalidateDatasets: invalidateDatasets,
+      );
     });
 
 final productRepositoryProvider = Provider<ProductRepository>((ref) {
   return RemoteProductRepository(apiClient: ref.watch(apiClientProvider));
 });
+
+/// Marks the named device-cache datasets stale after a confirmed remote
+/// mutation and schedules one coalesced [SyncReason.mutation] check (§12.4).
+///
+/// Invalidation never erases valid cached rows: it records that a manifest
+/// confirmation is due. Application controllers receive this callback at their
+/// construction boundary rather than reaching for the sync coordinator
+/// themselves.
+final syncDatasetInvalidationProvider =
+    Provider<void Function(Set<SyncDataset>)>((ref) {
+      return (datasets) {
+        ref.read(syncControllerProvider.notifier).invalidate(datasets);
+      };
+    });
+
+/// Billing's local-only catalogue reader, backed by the device cache.
+///
+/// Billing scan/search/suggestion/line-edit reads go through this boundary.
+/// Inventory and product management keep using [productRepositoryProvider].
+final billingCatalogReaderProvider = Provider<BillingCatalogReader>((ref) {
+  return DriftBillingCatalogReader(
+    ref.watch(appDatabaseProvider),
+    selectedStoreId: ref.watch(selectedStoreIdProvider),
+  );
+});
+
+/// Local product search for the Billing search sheet.
+final billingProductSearchProvider =
+    FutureProvider.family<List<Product>, String>((ref, query) async {
+      ref.watch(selectedStoreIdProvider);
+      return ref.watch(billingCatalogReaderProvider).search(query);
+    });
 
 final billingRepositoryProvider = Provider<BillingRepository>((ref) {
   return RemoteBillingRepository(apiClient: ref.watch(apiClientProvider));
@@ -128,7 +172,7 @@ final billingDraftsProvider = FutureProvider<List<Bill>>((ref) async {
 final billingControllerProvider = Provider<BillingController>((ref) {
   return BillingController(
     billingRepository: ref.watch(billingRepositoryProvider),
-    productRepository: ref.watch(productRepositoryProvider),
+    catalogReader: ref.watch(billingCatalogReaderProvider),
     invalidateDrafts: () => ref.invalidate(billingDraftsProvider),
   );
 });
@@ -178,5 +222,6 @@ final inventoryControllerProvider = Provider<InventoryController>((ref) {
       ref.invalidate(inactiveProductsProvider);
       ref.invalidate(productLedgerProvider);
     },
+    invalidateDatasets: ref.watch(syncDatasetInvalidationProvider),
   );
 });

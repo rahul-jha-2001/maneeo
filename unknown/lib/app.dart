@@ -18,6 +18,8 @@ import 'package:unknown/features/inventory/presentation/inventory_page.dart';
 import 'package:unknown/features/legal/presentation/account_deletion_page.dart';
 import 'package:unknown/features/legal/presentation/legal_document_page.dart';
 import 'package:unknown/features/profile/presentation/profile_page.dart';
+import 'package:unknown/features/sync/application/sync_controller.dart';
+import 'package:unknown/features/sync/application/sync_providers.dart';
 
 class UnknownApp extends ConsumerWidget {
   const UnknownApp({super.key});
@@ -97,88 +99,90 @@ class _AppRoot extends ConsumerWidget {
         ),
       ),
       SessionReady(:final user, :final selectedStore, :final allStores) =>
-        HomePage(
-          user: user,
-          selectedStore: selectedStore,
-          onOpenBilling: () => _openWorkspace(
-            context,
-            title: 'Billing',
-            workspace: const BillingPage(),
-            permission: 'billing.read',
-            storeId: selectedStore.storeId,
-            immersive: true,
-          ),
-          onOpenBills: () => _openWorkspace(
-            context,
-            title: 'Bills',
-            workspace: const BillsPage(),
-            permission: 'billing.read',
-            storeId: selectedStore.storeId,
-          ),
-          onOpenCustomers: () => _openWorkspace(
-            context,
-            title: 'Customers',
-            workspace: const CustomersPage(),
-            permission: 'billing.read',
-            storeId: selectedStore.storeId,
-          ),
-          onOpenInventory: () => _openWorkspace(
-            context,
-            title: 'Inventory',
-            workspace: const InventoryPage(),
-            permission: 'inventory.read',
-            storeId: selectedStore.storeId,
-          ),
-          onOpenStaff: () => _openWorkspace(
-            context,
-            title: 'Staff',
-            workspace: const UsersPage(),
-            permission: 'store.users.manage',
-            storeId: selectedStore.storeId,
-          ),
-          onOpenProfile: () {
-            Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                builder: (_) => ProfilePage(
-                  user: user,
-                  selectedStore: selectedStore,
-                  hasMultipleStores: allStores.length > 1,
-                  onSwitchStore: () {
-                    Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => StoreSelectionPage(stores: allStores),
-                      ),
-                    );
-                  },
-                  onOpenPrivacyPolicy: () {
-                    Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => const LegalDocumentPage(
-                          title: 'Privacy policy',
-                          assetPath: LegalDocumentPage.privacyPolicyAsset,
+        _SyncLifecycle(
+          child: HomePage(
+            user: user,
+            selectedStore: selectedStore,
+            onOpenBilling: () => _openWorkspace(
+              context,
+              title: 'Billing',
+              workspace: const BillingPage(),
+              permission: 'billing.read',
+              storeId: selectedStore.storeId,
+              immersive: true,
+            ),
+            onOpenBills: () => _openWorkspace(
+              context,
+              title: 'Bills',
+              workspace: const BillsPage(),
+              permission: 'billing.read',
+              storeId: selectedStore.storeId,
+            ),
+            onOpenCustomers: () => _openWorkspace(
+              context,
+              title: 'Customers',
+              workspace: const CustomersPage(),
+              permission: 'billing.read',
+              storeId: selectedStore.storeId,
+            ),
+            onOpenInventory: () => _openWorkspace(
+              context,
+              title: 'Inventory',
+              workspace: const InventoryPage(),
+              permission: 'inventory.read',
+              storeId: selectedStore.storeId,
+            ),
+            onOpenStaff: () => _openWorkspace(
+              context,
+              title: 'Staff',
+              workspace: const UsersPage(),
+              permission: 'store.users.manage',
+              storeId: selectedStore.storeId,
+            ),
+            onOpenProfile: () {
+              Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => ProfilePage(
+                    user: user,
+                    selectedStore: selectedStore,
+                    hasMultipleStores: allStores.length > 1,
+                    onSwitchStore: () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => StoreSelectionPage(stores: allStores),
                         ),
-                      ),
-                    );
-                  },
-                  onSignOut: () =>
-                      ref.read(sessionControllerProvider.notifier).signOut(),
-                  onDeleteAccount: () {
-                    Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => AccountDeletionPage(
-                          phoneNumber: user.phoneNumber,
-                          displayName: user.displayName,
-                          onDeleteAccount: () => ref
-                              .read(sessionControllerProvider.notifier)
-                              .deleteAccount(),
+                      );
+                    },
+                    onOpenPrivacyPolicy: () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => const LegalDocumentPage(
+                            title: 'Privacy policy',
+                            assetPath: LegalDocumentPage.privacyPolicyAsset,
+                          ),
                         ),
-                      ),
-                    );
-                  },
+                      );
+                    },
+                    onSignOut: () =>
+                        ref.read(sessionControllerProvider.notifier).signOut(),
+                    onDeleteAccount: () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => AccountDeletionPage(
+                            phoneNumber: user.phoneNumber,
+                            displayName: user.displayName,
+                            onDeleteAccount: () => ref
+                                .read(sessionControllerProvider.notifier)
+                                .deleteAccount(),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
                 ),
-              ),
-            );
-          },
+              );
+            },
+          ),
         ),
     };
   }
@@ -235,4 +239,50 @@ class _WorkspacePermissionGuard extends ConsumerWidget {
     });
     return child;
   }
+}
+
+/// Schedules manifest-driven sync checks at the authenticated app root.
+///
+/// Startup runs once when the authenticated shell first appears; a resume
+/// check runs only after the app has been backgrounded past the stale interval.
+/// There is no continuous polling.
+class _SyncLifecycle extends ConsumerStatefulWidget {
+  const _SyncLifecycle({required this.child});
+
+  final Widget child;
+
+  @override
+  ConsumerState<_SyncLifecycle> createState() => _SyncLifecycleState();
+}
+
+class _SyncLifecycleState extends ConsumerState<_SyncLifecycle>
+    with WidgetsBindingObserver {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      ref
+          .read(syncControllerProvider.notifier)
+          .checkAndRefresh(reason: SyncReason.startup);
+    });
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed) return;
+    ref
+        .read(syncControllerProvider.notifier)
+        .checkAndRefresh(reason: SyncReason.appResume);
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }

@@ -62,7 +62,7 @@
 - Produces: `Provider<AppDatabase> appDatabaseProvider` that closes the database through `ref.onDispose`.
 - Constraint: no production provider may use `NativeDatabase.memory()`.
 
-- [ ] **Step 1: Write failing provider and reopen tests**
+- [x] **Step 1: Write failing provider and reopen tests**
 
 Add tests that override the opener with a temporary file and assert:
 
@@ -71,7 +71,7 @@ test('reopening the same file preserves committed rows', () async { ... });
 test('provider returns one database instance and closes it on disposal', () async { ... });
 ```
 
-- [ ] **Step 2: Run the focused test and confirm failure**
+- [x] **Step 2: Run the focused test and confirm failure**
 
 ```bash
 cd unknown
@@ -80,15 +80,15 @@ cd unknown
 
 Expected: FAIL because no production database provider exists.
 
-- [ ] **Step 3: Implement the production opener and provider**
+- [x] **Step 3: Implement the production opener and provider**
 
 Use `drift_flutter`'s `driftDatabase(name: 'retail_cache')`, which opens the native database asynchronously/off the UI isolate. Keep the opener injectable for file-backed tests. Register exactly one lazy provider instance and close it on disposal.
 
-- [ ] **Step 4: Run focused tests and analyze touched files**
+- [x] **Step 4: Run focused tests and analyze touched files**
 
 Expected: PASS; `flutter analyze` reports no issues.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add unknown/lib/core/database/database_provider.dart unknown/lib/core/providers/repository_providers.dart unknown/test/core/database/database_provider_test.dart
@@ -110,19 +110,19 @@ git commit -m "feat(sync): open persistent device database"
 - Produces: `SyncMetadata` singleton table and `ProductEmbeddings` table.
 - Produces: barcode, active-name, option-product, and embedding lookup indexes.
 
-- [ ] **Step 1: Write a failing v5-to-v6 file migration test**
+- [x] **Step 1: Write a failing v5-to-v6 file migration test**
 
 Create a real schema-v5 database containing a product, options, bill, historical bill line, customer, and settlement. Open it through the new `AppDatabase`; assert every old row survives and new columns/tables exist with safe migration defaults.
 
-- [ ] **Step 2: Write failing index and constraint tests**
+- [x] **Step 2: Write failing index and constraint tests**
 
 Assert singleton sync metadata, unique `imageId`, vector BLOB round-trip, persisted non-default product/option versions, and query plans/index metadata for barcode and product ID hot paths.
 
-- [ ] **Step 3: Run migration tests and confirm failure**
+- [x] **Step 3: Run migration tests and confirm failure**
 
 Expected: FAIL because schema version is still 5.
 
-- [ ] **Step 4: Implement schema v6 and migration**
+- [x] **Step 4: Implement schema v6 and migration**
 
 Add tables/columns with migration-safe defaults, then regenerate Drift code:
 
@@ -133,11 +133,11 @@ cd unknown
 
 Do not delete or recreate existing tables. Define indexes in the Drift schema so fresh installs and upgrades match.
 
-- [ ] **Step 5: Run all database migration tests**
+- [x] **Step 5: Run all database migration tests**
 
 Expected: PASS, including historical bill preservation.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add unknown/lib/core/database unknown/test/core/database
@@ -157,27 +157,27 @@ git commit -m "feat(sync): persist catalogue revisions and embeddings"
 - Produces: `abstract interface class SyncRepository` with `getManifest()`, `getCatalog()`, `getStock()`, and `getEmbeddings()`.
 - Produces: `RemoteSyncRepository(ApiClient)` mapped to `/api/v1/sync/*`.
 
-- [ ] **Step 1: Write failing JSON mapping tests**
+- [x] **Step 1: Write failing JSON mapping tests**
 
 Cover exact backend fields, UTC timestamps, inactive products/options, product and option versions, nullable barcodes, stock product versions, empty snapshots, and Base64 vector decoding.
 
-- [ ] **Step 2: Write malformed payload tests**
+- [x] **Step 2: Write malformed payload tests**
 
 Assert parsing rejects wrong store IDs at application time, unknown embedding encoding, dimension other than advertised, decoded vector length not equal to `dimension * 4`, missing IDs, and invalid revisions.
 
-- [ ] **Step 3: Run tests and confirm missing types**
+- [x] **Step 3: Run tests and confirm missing types**
 
 Expected: FAIL at compile time.
 
-- [ ] **Step 4: Implement immutable models and remote repository**
+- [x] **Step 4: Implement immutable models and remote repository**
 
 Keep raw vector bytes as `Uint8List`. Reuse the existing product domain mapping rules rather than creating a second interpretation of base units, option kinds, or lifecycle state. Do not add ETag handling to `ApiClient`.
 
-- [ ] **Step 5: Run model/repository tests**
+- [x] **Step 5: Run model/repository tests**
 
 Expected: PASS.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add unknown/lib/features/sync unknown/test/features/sync
@@ -196,27 +196,27 @@ git commit -m "feat(sync): add device sync API contracts"
 - Produces: `Future<void> applyCatalog(CatalogSnapshot snapshot, String selectedStoreId)`.
 - Produces: `Future<void> clearForStoreChange(String newStoreId)`.
 
-- [ ] **Step 1: Write failing complete-snapshot tests**
+- [x] **Step 1: Write failing complete-snapshot tests**
 
 Assert `applyCatalog` stores all products/options/barcodes/versions, separates active/inactive options correctly when read, removes obsolete unreferenced cache rows, and writes `catalogRevision` last in the same transaction. It preserves existing cached stock for retained products; a newly introduced product receives temporary stock `0` and is not exposed as sync-ready until the required stock snapshot succeeds.
 
-- [ ] **Step 2: Write atomic rejection and history tests**
+- [x] **Step 2: Write atomic rejection and history tests**
 
 Assert wrong-store and malformed snapshots change nothing. Inject a failure after row writes and assert old rows/revision survive. Assert historical bill lines remain unchanged and a referenced absent product is retained as a non-sellable shell if required by SQLite foreign keys.
 
-- [ ] **Step 3: Run focused tests and confirm failure**
+- [x] **Step 3: Run focused tests and confirm failure**
 
 Expected: FAIL because `SyncCache` is absent.
 
-- [ ] **Step 4: Implement catalogue application and store reset**
+- [x] **Step 4: Implement catalogue application and store reset**
 
 Validate before `database.transaction`. Inside it, upsert parents before options, reconcile authoritative IDs, and update metadata last. `clearForStoreChange` clears every table named in spec section 11.2 plus metadata in one transaction.
 
-- [ ] **Step 5: Run cache and existing repository tests**
+- [x] **Step 5: Run cache and existing repository tests**
 
 Expected: PASS; existing historical billing tests remain green.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add unknown/lib/features/sync/data/sync_cache.dart unknown/test/features/sync/data/sync_cache_catalog_test.dart
@@ -233,23 +233,23 @@ git commit -m "feat(sync): apply catalogue snapshots atomically"
 - Produces: `Future<void> applyStock(StockSnapshot snapshot, String selectedStoreId)`.
 - Consumes: persisted products and metadata from Tasks 2 and 4.
 
-- [ ] **Step 1: Write failing stock application tests**
+- [x] **Step 1: Write failing stock application tests**
 
 Assert every product's stock and product version update together, `stockRevision` commits last, missing product IDs reject the complete snapshot, wrong-store rejects, and injected failure rolls back quantities, versions, and revision.
 
-- [ ] **Step 2: Add ordering/staleness tests**
+- [x] **Step 2: Add ordering/staleness tests**
 
 Assert stock cannot apply before the corresponding catalogue contains all product IDs. Assert applying a stock response with a lower product version cannot reduce the locally stored entity version.
 
-- [ ] **Step 3: Implement minimal stock application**
+- [x] **Step 3: Implement minimal stock application**
 
 Validate all IDs first; transactionally update stock and `version = max(local, response.productVersion)`, then update metadata.
 
-- [ ] **Step 4: Run catalogue and stock cache tests**
+- [x] **Step 4: Run catalogue and stock cache tests**
 
 Expected: PASS.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add unknown/lib/features/sync/data/sync_cache.dart unknown/test/features/sync/data/sync_cache_stock_test.dart
@@ -266,23 +266,23 @@ git commit -m "feat(sync): apply stock snapshots atomically"
 - Produces: `Future<void> applyEmbeddings(EmbeddingSnapshot snapshot, String selectedStoreId)`.
 - Contract: a model/dimension change replaces all vectors; a same-model changed revision also applies the complete authoritative snapshot.
 
-- [ ] **Step 1: Write failing vector persistence tests**
+- [x] **Step 1: Write failing vector persistence tests**
 
 Assert byte-for-byte BLOB persistence, several vectors per product, absent vectors removed on complete replacement, metadata saved last, and vectors are queryable by product/model.
 
-- [ ] **Step 2: Write model and rollback tests**
+- [x] **Step 2: Write model and rollback tests**
 
 Assert new model ID replaces old vectors, mixed models never coexist, invalid length rejects before the transaction, wrong store rejects, and injected failure preserves the previous complete index and metadata.
 
-- [ ] **Step 3: Implement embedding application**
+- [x] **Step 3: Implement embedding application**
 
 Delete-and-insert the small authoritative vector set inside one transaction, then update embedding revision/model/dimension. Do not decode Float32 values during storage.
 
-- [ ] **Step 4: Run embedding cache tests**
+- [x] **Step 4: Run embedding cache tests**
 
 Expected: PASS.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add unknown/lib/features/sync/data/sync_cache.dart unknown/test/features/sync/data/sync_cache_embeddings_test.dart
@@ -307,27 +307,27 @@ git commit -m "feat(sync): cache product embeddings on device"
 - Produces: `billingCatalogReaderProvider` and `billingProductSearchProvider(query)`.
 - Inventory continues consuming `productRepositoryProvider -> RemoteProductRepository`.
 
-- [ ] **Step 1: Write failing local lookup tests**
+- [x] **Step 1: Write failing local lookup tests**
 
 Assert normalized product barcode resolves the product, fixed-option barcode resolves the exact option, measured/no-barcode products are searchable by name, inactive product/option results preserve lifecycle information, and lookup performs no HTTP request.
 
-- [ ] **Step 2: Write provider-boundary tests**
+- [x] **Step 2: Write provider-boundary tests**
 
 Assert Billing controller/workspace/search/suggestion/edit-line product retrieval uses `billingCatalogReaderProvider`, while Inventory providers and `InventoryController` still receive `RemoteProductRepository`.
 
-- [ ] **Step 3: Run focused Billing tests and confirm failure**
+- [x] **Step 3: Run focused Billing tests and confirm failure**
 
 Expected: Billing still reads `productRepositoryProvider`.
 
-- [ ] **Step 4: Implement reader and rewire Billing call sites**
+- [x] **Step 4: Implement reader and rewire Billing call sites**
 
 Move only Billing scan, search, suggestion product fetch, and line-edit product fetch to the reader. Do not make `DriftProductRepository` the global `ProductRepository`; its local write methods are not an offline authority.
 
-- [ ] **Step 5: Run Billing and Inventory presentation/application suites**
+- [x] **Step 5: Run Billing and Inventory presentation/application suites**
 
 Expected: PASS; tests prove Billing works with the remote product repository made to throw, while Inventory still calls it.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add unknown/lib/features/billing unknown/lib/core/providers/repository_providers.dart unknown/test/features/billing
@@ -351,29 +351,29 @@ git commit -m "feat(sync): read billing catalogue from device cache"
 - Produces: `SyncReason = startup | billingEntry | appResume | mutation`.
 - Produces: observable state containing per-dataset activity/error plus last successful timestamps; embeddings do not participate in Billing readiness.
 
-- [ ] **Step 1: Write failing ordering and no-change tests**
+- [x] **Step 1: Write failing ordering and no-change tests**
 
 Assert one manifest request, no snapshot request for matching revisions, catalogue before stock when both differ, independent embedding refresh, snapshot-returned revisions committed instead of manifest values, and cached Billing availability while refresh runs. On first installation, Billing becomes locally ready only after both the initial catalogue and stock snapshots commit.
 
-- [ ] **Step 2: Write concurrency and stale-session tests**
+- [x] **Step 2: Write concurrency and stale-session tests**
 
 Assert simultaneous startup/Billing-entry calls share one in-flight refresh, repeated resume inside the stale interval does nothing, a selected-store change clears cache before download, and a completion from an old store/session cannot write into the new cache.
 
 Also assert sign-out clears every store-owned cache table and sync metadata before the signed-out UI is exposed.
 
-- [ ] **Step 3: Write failure-policy tests**
+- [x] **Step 3: Write failure-policy tests**
 
 Assert manifest failure with cache retains usable Billing state and a quiet stale indicator, first-run failure exposes retry instead of empty inventory, catalogue failure prevents dependent stock application, embedding failure does not block Billing, and permission denial follows existing session re-bootstrap behaviour.
 
-- [ ] **Step 4: Implement the coordinator and providers**
+- [x] **Step 4: Implement the coordinator and providers**
 
 Compare local metadata to the manifest; run catalogue then stock, with embeddings independently. Coalesce with one stored in-flight future and capture selected store/epoch before every request and application. Schedule checks on authenticated app readiness, Billing entry, and stale app resume; do not poll continuously.
 
-- [ ] **Step 5: Run sync, lifecycle, and Billing suites**
+- [x] **Step 5: Run sync, lifecycle, and Billing suites**
 
 Expected: PASS with no duplicate HTTP calls or stale-store writes.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add unknown/lib/features/sync unknown/lib/app.dart unknown/lib/features/auth/application/session_controller.dart unknown/lib/features/billing unknown/test/features/sync unknown/test/features/auth/application/session_controller_test.dart unknown/test/features/billing
@@ -393,19 +393,19 @@ git commit -m "feat(sync): coordinate manifest-driven device refresh"
 - Produces: `SyncController.invalidate(Set<SyncDataset> datasets)` and scheduled `SyncReason.mutation` check.
 - Contract: invalidation never erases valid cached rows; it marks metadata stale and schedules confirmation.
 
-- [ ] **Step 1: Write failing mutation-invalidation tests**
+- [x] **Step 1: Write failing mutation-invalidation tests**
 
 Cover product create/edit/lifecycle/barcode/options, stock receipt/correction, successful checkout, and image upload/reorder/delete. Assert failed and uncertain mutations do not fabricate local success; successful mutations invalidate only the datasets named in the spec matrix.
 
-- [ ] **Step 2: Implement callbacks at application-controller boundaries**
+- [x] **Step 2: Implement callbacks at application-controller boundaries**
 
 Inject dataset invalidation callbacks rather than importing global providers into domain/data classes. Preserve current idempotency-key retention and uncertain-network behaviour.
 
-- [ ] **Step 3: Run controller and sync tests**
+- [x] **Step 3: Run controller and sync tests**
 
 Expected: PASS; existing inventory and checkout controller tests remain unchanged except explicit callback assertions.
 
-- [ ] **Step 4: Commit**
+- [x] **Step 4: Commit**
 
 ```bash
 git add unknown/lib/features/inventory/application unknown/lib/features/billing/application unknown/lib/features/sync unknown/test/features/sync
@@ -423,7 +423,7 @@ git commit -m "feat(sync): refresh cache after remote mutations"
 - Consumes: Tasks 1–9 and the implemented backend sync API.
 - Produces: verified persistent cache and recorded physical-device evidence.
 
-- [ ] **Step 1: Run formatting, analysis, and the complete Flutter suite**
+- [x] **Step 1: Run formatting, analysis, and the complete Flutter suite**
 
 ```bash
 cd unknown
@@ -434,15 +434,15 @@ cd unknown
 
 Expected: all commands exit `0` with no analyzer issues or test failures.
 
-- [ ] **Step 2: Run persistence and failure checks on a physical phone**
+- [ ] **Step 2: Run persistence and failure checks on a physical phone** (requires a physical device)
 
 Record evidence for cold start, warm Billing entry, 1,000-product refresh responsiveness, app kill during each snapshot application, network loss with cache, wrong/expired auth, background/resume coalescing, and scanner responsiveness while embeddings download.
 
-- [ ] **Step 3: Measure size and latency**
+- [ ] **Step 3: Measure size and latency** (requires a physical device)
 
 Record catalogue/stock/embedding response bytes, SQLite file size, manifest latency, each snapshot duration, Drift transaction duration, and scan/search latency before/after cache. Do not introduce binary vector transport unless measurements justify it.
 
-- [ ] **Step 4: Verify repository boundaries manually**
+- [ ] **Step 4: Verify repository boundaries manually** (requires a physical device)
 
 With product-list endpoints deliberately unavailable after initial sync, confirm Billing scan/search still find cached products, Inventory shows a recoverable network failure, and checkout still refuses to complete without the backend.
 
@@ -450,7 +450,7 @@ With product-list endpoints deliberately unavailable after initial sync, confirm
 
 Run `git diff --check` and confirm no database files, vectors, model weights, credentials, build artifacts, or unrelated files are staged.
 
-- [ ] **Step 6: Commit verification documentation**
+- [x] **Step 6: Commit verification documentation**
 
 ```bash
 git add docs/sync/verification docs/PROJECT_PROGRESS.md docs/sync/plans/2026-10-17-flutter-device-cache-and-sync-implementation-plan.md

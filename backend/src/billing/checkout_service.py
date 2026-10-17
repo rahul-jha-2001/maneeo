@@ -36,6 +36,7 @@ from src.shared.models import utc_now
 from src.shared.money import price_for_base_quantity
 from src.shared.request_hash import canonical_request_hash
 from src.stores.dependencies import TenantContext
+from src.sync.revisions import flush_sync_changes, mark_sync_changed
 
 
 class CheckoutService:
@@ -225,6 +226,9 @@ class CheckoutService:
             )
             db.add(ledger_entry)
 
+        # Every product deduction above belongs to one stock change for this store.
+        mark_sync_changed(db, tenant.store_id, "stock")
+
         # 8. Create settlement
         settlement = BillSettlement(
             store_id=tenant.store_id,
@@ -264,5 +268,6 @@ class CheckoutService:
             response_body=response.model_dump_json(),
         )
 
+        await flush_sync_changes(db)
         await db.commit()
         return response

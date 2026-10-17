@@ -176,6 +176,18 @@ class $ProductsTable extends Products
     type: DriftSqlType.dateTime,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _versionMeta = const VerificationMeta(
+    'version',
+  );
+  @override
+  late final GeneratedColumn<int> version = GeneratedColumn<int>(
+    'version',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(1),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -193,6 +205,7 @@ class $ProductsTable extends Products
     deactivatedAt,
     createdAt,
     updatedAt,
+    version,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -325,6 +338,12 @@ class $ProductsTable extends Products
     } else if (isInserting) {
       context.missing(_updatedAtMeta);
     }
+    if (data.containsKey('version')) {
+      context.handle(
+        _versionMeta,
+        version.isAcceptableOrUnknown(data['version']!, _versionMeta),
+      );
+    }
     return context;
   }
 
@@ -394,6 +413,10 @@ class $ProductsTable extends Products
         DriftSqlType.dateTime,
         data['${effectivePrefix}updated_at'],
       )!,
+      version: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}version'],
+      )!,
     );
   }
 
@@ -419,6 +442,7 @@ class ProductRow extends DataClass implements Insertable<ProductRow> {
   final DateTime? deactivatedAt;
   final DateTime createdAt;
   final DateTime updatedAt;
+  final int version;
   const ProductRow({
     required this.id,
     this.barcode,
@@ -435,6 +459,7 @@ class ProductRow extends DataClass implements Insertable<ProductRow> {
     this.deactivatedAt,
     required this.createdAt,
     required this.updatedAt,
+    required this.version,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -470,6 +495,7 @@ class ProductRow extends DataClass implements Insertable<ProductRow> {
     }
     map['created_at'] = Variable<DateTime>(createdAt);
     map['updated_at'] = Variable<DateTime>(updatedAt);
+    map['version'] = Variable<int>(version);
     return map;
   }
 
@@ -503,6 +529,7 @@ class ProductRow extends DataClass implements Insertable<ProductRow> {
           : Value(deactivatedAt),
       createdAt: Value(createdAt),
       updatedAt: Value(updatedAt),
+      version: Value(version),
     );
   }
 
@@ -533,6 +560,7 @@ class ProductRow extends DataClass implements Insertable<ProductRow> {
       deactivatedAt: serializer.fromJson<DateTime?>(json['deactivatedAt']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+      version: serializer.fromJson<int>(json['version']),
     );
   }
   @override
@@ -558,6 +586,7 @@ class ProductRow extends DataClass implements Insertable<ProductRow> {
       'deactivatedAt': serializer.toJson<DateTime?>(deactivatedAt),
       'createdAt': serializer.toJson<DateTime>(createdAt),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
+      'version': serializer.toJson<int>(version),
     };
   }
 
@@ -577,6 +606,7 @@ class ProductRow extends DataClass implements Insertable<ProductRow> {
     Value<DateTime?> deactivatedAt = const Value.absent(),
     DateTime? createdAt,
     DateTime? updatedAt,
+    int? version,
   }) => ProductRow(
     id: id ?? this.id,
     barcode: barcode.present ? barcode.value : this.barcode,
@@ -600,6 +630,7 @@ class ProductRow extends DataClass implements Insertable<ProductRow> {
         : this.deactivatedAt,
     createdAt: createdAt ?? this.createdAt,
     updatedAt: updatedAt ?? this.updatedAt,
+    version: version ?? this.version,
   );
   ProductRow copyWithCompanion(ProductsCompanion data) {
     return ProductRow(
@@ -630,6 +661,7 @@ class ProductRow extends DataClass implements Insertable<ProductRow> {
           : this.deactivatedAt,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      version: data.version.present ? data.version.value : this.version,
     );
   }
 
@@ -652,7 +684,8 @@ class ProductRow extends DataClass implements Insertable<ProductRow> {
           ..write('isActive: $isActive, ')
           ..write('deactivatedAt: $deactivatedAt, ')
           ..write('createdAt: $createdAt, ')
-          ..write('updatedAt: $updatedAt')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('version: $version')
           ..write(')'))
         .toString();
   }
@@ -674,6 +707,7 @@ class ProductRow extends DataClass implements Insertable<ProductRow> {
     deactivatedAt,
     createdAt,
     updatedAt,
+    version,
   );
   @override
   bool operator ==(Object other) =>
@@ -694,7 +728,8 @@ class ProductRow extends DataClass implements Insertable<ProductRow> {
           other.isActive == this.isActive &&
           other.deactivatedAt == this.deactivatedAt &&
           other.createdAt == this.createdAt &&
-          other.updatedAt == this.updatedAt);
+          other.updatedAt == this.updatedAt &&
+          other.version == this.version);
 }
 
 class ProductsCompanion extends UpdateCompanion<ProductRow> {
@@ -713,6 +748,7 @@ class ProductsCompanion extends UpdateCompanion<ProductRow> {
   final Value<DateTime?> deactivatedAt;
   final Value<DateTime> createdAt;
   final Value<DateTime> updatedAt;
+  final Value<int> version;
   final Value<int> rowid;
   const ProductsCompanion({
     this.id = const Value.absent(),
@@ -730,6 +766,7 @@ class ProductsCompanion extends UpdateCompanion<ProductRow> {
     this.deactivatedAt = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
+    this.version = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   ProductsCompanion.insert({
@@ -748,6 +785,7 @@ class ProductsCompanion extends UpdateCompanion<ProductRow> {
     this.deactivatedAt = const Value.absent(),
     required DateTime createdAt,
     required DateTime updatedAt,
+    this.version = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        name = Value(name),
@@ -772,6 +810,7 @@ class ProductsCompanion extends UpdateCompanion<ProductRow> {
     Expression<DateTime>? deactivatedAt,
     Expression<DateTime>? createdAt,
     Expression<DateTime>? updatedAt,
+    Expression<int>? version,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -793,6 +832,7 @@ class ProductsCompanion extends UpdateCompanion<ProductRow> {
       if (deactivatedAt != null) 'deactivated_at': deactivatedAt,
       if (createdAt != null) 'created_at': createdAt,
       if (updatedAt != null) 'updated_at': updatedAt,
+      if (version != null) 'version': version,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -813,6 +853,7 @@ class ProductsCompanion extends UpdateCompanion<ProductRow> {
     Value<DateTime?>? deactivatedAt,
     Value<DateTime>? createdAt,
     Value<DateTime>? updatedAt,
+    Value<int>? version,
     Value<int>? rowid,
   }) {
     return ProductsCompanion(
@@ -834,6 +875,7 @@ class ProductsCompanion extends UpdateCompanion<ProductRow> {
       deactivatedAt: deactivatedAt ?? this.deactivatedAt,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
+      version: version ?? this.version,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -892,6 +934,9 @@ class ProductsCompanion extends UpdateCompanion<ProductRow> {
     if (updatedAt.present) {
       map['updated_at'] = Variable<DateTime>(updatedAt.value);
     }
+    if (version.present) {
+      map['version'] = Variable<int>(version.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -918,6 +963,7 @@ class ProductsCompanion extends UpdateCompanion<ProductRow> {
           ..write('deactivatedAt: $deactivatedAt, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
+          ..write('version: $version, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -1040,6 +1086,40 @@ class $SellingOptionsTable extends SellingOptions
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _versionMeta = const VerificationMeta(
+    'version',
+  );
+  @override
+  late final GeneratedColumn<int> version = GeneratedColumn<int>(
+    'version',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(1),
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+    'updated_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -1052,6 +1132,9 @@ class $SellingOptionsTable extends SellingOptions
     kind,
     isActive,
     barcode,
+    version,
+    createdAt,
+    updatedAt,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -1142,6 +1225,24 @@ class $SellingOptionsTable extends SellingOptions
         barcode.isAcceptableOrUnknown(data['barcode']!, _barcodeMeta),
       );
     }
+    if (data.containsKey('version')) {
+      context.handle(
+        _versionMeta,
+        version.isAcceptableOrUnknown(data['version']!, _versionMeta),
+      );
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    }
     return context;
   }
 
@@ -1191,6 +1292,18 @@ class $SellingOptionsTable extends SellingOptions
         DriftSqlType.string,
         data['${effectivePrefix}barcode'],
       ),
+      version: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}version'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      ),
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}updated_at'],
+      ),
     );
   }
 
@@ -1212,6 +1325,9 @@ class SellingOptionRow extends DataClass
   final String kind;
   final bool isActive;
   final String? barcode;
+  final int version;
+  final DateTime? createdAt;
+  final DateTime? updatedAt;
   const SellingOptionRow({
     required this.id,
     required this.productId,
@@ -1223,6 +1339,9 @@ class SellingOptionRow extends DataClass
     required this.kind,
     required this.isActive,
     this.barcode,
+    required this.version,
+    this.createdAt,
+    this.updatedAt,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -1238,6 +1357,13 @@ class SellingOptionRow extends DataClass
     map['is_active'] = Variable<bool>(isActive);
     if (!nullToAbsent || barcode != null) {
       map['barcode'] = Variable<String>(barcode);
+    }
+    map['version'] = Variable<int>(version);
+    if (!nullToAbsent || createdAt != null) {
+      map['created_at'] = Variable<DateTime>(createdAt);
+    }
+    if (!nullToAbsent || updatedAt != null) {
+      map['updated_at'] = Variable<DateTime>(updatedAt);
     }
     return map;
   }
@@ -1256,6 +1382,13 @@ class SellingOptionRow extends DataClass
       barcode: barcode == null && nullToAbsent
           ? const Value.absent()
           : Value(barcode),
+      version: Value(version),
+      createdAt: createdAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(createdAt),
+      updatedAt: updatedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(updatedAt),
     );
   }
 
@@ -1277,6 +1410,9 @@ class SellingOptionRow extends DataClass
       kind: serializer.fromJson<String>(json['kind']),
       isActive: serializer.fromJson<bool>(json['isActive']),
       barcode: serializer.fromJson<String?>(json['barcode']),
+      version: serializer.fromJson<int>(json['version']),
+      createdAt: serializer.fromJson<DateTime?>(json['createdAt']),
+      updatedAt: serializer.fromJson<DateTime?>(json['updatedAt']),
     );
   }
   @override
@@ -1293,6 +1429,9 @@ class SellingOptionRow extends DataClass
       'kind': serializer.toJson<String>(kind),
       'isActive': serializer.toJson<bool>(isActive),
       'barcode': serializer.toJson<String?>(barcode),
+      'version': serializer.toJson<int>(version),
+      'createdAt': serializer.toJson<DateTime?>(createdAt),
+      'updatedAt': serializer.toJson<DateTime?>(updatedAt),
     };
   }
 
@@ -1307,6 +1446,9 @@ class SellingOptionRow extends DataClass
     String? kind,
     bool? isActive,
     Value<String?> barcode = const Value.absent(),
+    int? version,
+    Value<DateTime?> createdAt = const Value.absent(),
+    Value<DateTime?> updatedAt = const Value.absent(),
   }) => SellingOptionRow(
     id: id ?? this.id,
     productId: productId ?? this.productId,
@@ -1318,6 +1460,9 @@ class SellingOptionRow extends DataClass
     kind: kind ?? this.kind,
     isActive: isActive ?? this.isActive,
     barcode: barcode.present ? barcode.value : this.barcode,
+    version: version ?? this.version,
+    createdAt: createdAt.present ? createdAt.value : this.createdAt,
+    updatedAt: updatedAt.present ? updatedAt.value : this.updatedAt,
   );
   SellingOptionRow copyWithCompanion(SellingOptionsCompanion data) {
     return SellingOptionRow(
@@ -1337,6 +1482,9 @@ class SellingOptionRow extends DataClass
       kind: data.kind.present ? data.kind.value : this.kind,
       isActive: data.isActive.present ? data.isActive.value : this.isActive,
       barcode: data.barcode.present ? data.barcode.value : this.barcode,
+      version: data.version.present ? data.version.value : this.version,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
     );
   }
 
@@ -1352,7 +1500,10 @@ class SellingOptionRow extends DataClass
           ..write('sortOrder: $sortOrder, ')
           ..write('kind: $kind, ')
           ..write('isActive: $isActive, ')
-          ..write('barcode: $barcode')
+          ..write('barcode: $barcode, ')
+          ..write('version: $version, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt')
           ..write(')'))
         .toString();
   }
@@ -1369,6 +1520,9 @@ class SellingOptionRow extends DataClass
     kind,
     isActive,
     barcode,
+    version,
+    createdAt,
+    updatedAt,
   );
   @override
   bool operator ==(Object other) =>
@@ -1383,7 +1537,10 @@ class SellingOptionRow extends DataClass
           other.sortOrder == this.sortOrder &&
           other.kind == this.kind &&
           other.isActive == this.isActive &&
-          other.barcode == this.barcode);
+          other.barcode == this.barcode &&
+          other.version == this.version &&
+          other.createdAt == this.createdAt &&
+          other.updatedAt == this.updatedAt);
 }
 
 class SellingOptionsCompanion extends UpdateCompanion<SellingOptionRow> {
@@ -1397,6 +1554,9 @@ class SellingOptionsCompanion extends UpdateCompanion<SellingOptionRow> {
   final Value<String> kind;
   final Value<bool> isActive;
   final Value<String?> barcode;
+  final Value<int> version;
+  final Value<DateTime?> createdAt;
+  final Value<DateTime?> updatedAt;
   final Value<int> rowid;
   const SellingOptionsCompanion({
     this.id = const Value.absent(),
@@ -1409,6 +1569,9 @@ class SellingOptionsCompanion extends UpdateCompanion<SellingOptionRow> {
     this.kind = const Value.absent(),
     this.isActive = const Value.absent(),
     this.barcode = const Value.absent(),
+    this.version = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   SellingOptionsCompanion.insert({
@@ -1422,6 +1585,9 @@ class SellingOptionsCompanion extends UpdateCompanion<SellingOptionRow> {
     this.kind = const Value.absent(),
     this.isActive = const Value.absent(),
     this.barcode = const Value.absent(),
+    this.version = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        productId = Value(productId),
@@ -1441,6 +1607,9 @@ class SellingOptionsCompanion extends UpdateCompanion<SellingOptionRow> {
     Expression<String>? kind,
     Expression<bool>? isActive,
     Expression<String>? barcode,
+    Expression<int>? version,
+    Expression<DateTime>? createdAt,
+    Expression<DateTime>? updatedAt,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -1456,6 +1625,9 @@ class SellingOptionsCompanion extends UpdateCompanion<SellingOptionRow> {
       if (kind != null) 'kind': kind,
       if (isActive != null) 'is_active': isActive,
       if (barcode != null) 'barcode': barcode,
+      if (version != null) 'version': version,
+      if (createdAt != null) 'created_at': createdAt,
+      if (updatedAt != null) 'updated_at': updatedAt,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -1471,6 +1643,9 @@ class SellingOptionsCompanion extends UpdateCompanion<SellingOptionRow> {
     Value<String>? kind,
     Value<bool>? isActive,
     Value<String?>? barcode,
+    Value<int>? version,
+    Value<DateTime?>? createdAt,
+    Value<DateTime?>? updatedAt,
     Value<int>? rowid,
   }) {
     return SellingOptionsCompanion(
@@ -1485,6 +1660,9 @@ class SellingOptionsCompanion extends UpdateCompanion<SellingOptionRow> {
       kind: kind ?? this.kind,
       isActive: isActive ?? this.isActive,
       barcode: barcode ?? this.barcode,
+      version: version ?? this.version,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -1524,6 +1702,15 @@ class SellingOptionsCompanion extends UpdateCompanion<SellingOptionRow> {
     if (barcode.present) {
       map['barcode'] = Variable<String>(barcode.value);
     }
+    if (version.present) {
+      map['version'] = Variable<int>(version.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -1543,6 +1730,9 @@ class SellingOptionsCompanion extends UpdateCompanion<SellingOptionRow> {
           ..write('kind: $kind, ')
           ..write('isActive: $isActive, ')
           ..write('barcode: $barcode, ')
+          ..write('version: $version, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -5355,6 +5545,1042 @@ class StorePaymentProfilesCompanion
   }
 }
 
+class $SyncMetadataTable extends SyncMetadata
+    with TableInfo<$SyncMetadataTable, SyncMetadataRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $SyncMetadataTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _storeIdMeta = const VerificationMeta(
+    'storeId',
+  );
+  @override
+  late final GeneratedColumn<String> storeId = GeneratedColumn<String>(
+    'store_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _catalogRevisionMeta = const VerificationMeta(
+    'catalogRevision',
+  );
+  @override
+  late final GeneratedColumn<int> catalogRevision = GeneratedColumn<int>(
+    'catalog_revision',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _stockRevisionMeta = const VerificationMeta(
+    'stockRevision',
+  );
+  @override
+  late final GeneratedColumn<int> stockRevision = GeneratedColumn<int>(
+    'stock_revision',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _embeddingRevisionMeta = const VerificationMeta(
+    'embeddingRevision',
+  );
+  @override
+  late final GeneratedColumn<int> embeddingRevision = GeneratedColumn<int>(
+    'embedding_revision',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _embeddingModelIdMeta = const VerificationMeta(
+    'embeddingModelId',
+  );
+  @override
+  late final GeneratedColumn<String> embeddingModelId = GeneratedColumn<String>(
+    'embedding_model_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _embeddingDimensionMeta =
+      const VerificationMeta('embeddingDimension');
+  @override
+  late final GeneratedColumn<int> embeddingDimension = GeneratedColumn<int>(
+    'embedding_dimension',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _catalogSyncedAtMeta = const VerificationMeta(
+    'catalogSyncedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> catalogSyncedAt =
+      GeneratedColumn<DateTime>(
+        'catalog_synced_at',
+        aliasedName,
+        true,
+        type: DriftSqlType.dateTime,
+        requiredDuringInsert: false,
+      );
+  static const VerificationMeta _stockSyncedAtMeta = const VerificationMeta(
+    'stockSyncedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> stockSyncedAt =
+      GeneratedColumn<DateTime>(
+        'stock_synced_at',
+        aliasedName,
+        true,
+        type: DriftSqlType.dateTime,
+        requiredDuringInsert: false,
+      );
+  static const VerificationMeta _embeddingsSyncedAtMeta =
+      const VerificationMeta('embeddingsSyncedAt');
+  @override
+  late final GeneratedColumn<DateTime> embeddingsSyncedAt =
+      GeneratedColumn<DateTime>(
+        'embeddings_synced_at',
+        aliasedName,
+        true,
+        type: DriftSqlType.dateTime,
+        requiredDuringInsert: false,
+      );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    storeId,
+    catalogRevision,
+    stockRevision,
+    embeddingRevision,
+    embeddingModelId,
+    embeddingDimension,
+    catalogSyncedAt,
+    stockSyncedAt,
+    embeddingsSyncedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'sync_metadata';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<SyncMetadataRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('store_id')) {
+      context.handle(
+        _storeIdMeta,
+        storeId.isAcceptableOrUnknown(data['store_id']!, _storeIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_storeIdMeta);
+    }
+    if (data.containsKey('catalog_revision')) {
+      context.handle(
+        _catalogRevisionMeta,
+        catalogRevision.isAcceptableOrUnknown(
+          data['catalog_revision']!,
+          _catalogRevisionMeta,
+        ),
+      );
+    }
+    if (data.containsKey('stock_revision')) {
+      context.handle(
+        _stockRevisionMeta,
+        stockRevision.isAcceptableOrUnknown(
+          data['stock_revision']!,
+          _stockRevisionMeta,
+        ),
+      );
+    }
+    if (data.containsKey('embedding_revision')) {
+      context.handle(
+        _embeddingRevisionMeta,
+        embeddingRevision.isAcceptableOrUnknown(
+          data['embedding_revision']!,
+          _embeddingRevisionMeta,
+        ),
+      );
+    }
+    if (data.containsKey('embedding_model_id')) {
+      context.handle(
+        _embeddingModelIdMeta,
+        embeddingModelId.isAcceptableOrUnknown(
+          data['embedding_model_id']!,
+          _embeddingModelIdMeta,
+        ),
+      );
+    }
+    if (data.containsKey('embedding_dimension')) {
+      context.handle(
+        _embeddingDimensionMeta,
+        embeddingDimension.isAcceptableOrUnknown(
+          data['embedding_dimension']!,
+          _embeddingDimensionMeta,
+        ),
+      );
+    }
+    if (data.containsKey('catalog_synced_at')) {
+      context.handle(
+        _catalogSyncedAtMeta,
+        catalogSyncedAt.isAcceptableOrUnknown(
+          data['catalog_synced_at']!,
+          _catalogSyncedAtMeta,
+        ),
+      );
+    }
+    if (data.containsKey('stock_synced_at')) {
+      context.handle(
+        _stockSyncedAtMeta,
+        stockSyncedAt.isAcceptableOrUnknown(
+          data['stock_synced_at']!,
+          _stockSyncedAtMeta,
+        ),
+      );
+    }
+    if (data.containsKey('embeddings_synced_at')) {
+      context.handle(
+        _embeddingsSyncedAtMeta,
+        embeddingsSyncedAt.isAcceptableOrUnknown(
+          data['embeddings_synced_at']!,
+          _embeddingsSyncedAtMeta,
+        ),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  SyncMetadataRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return SyncMetadataRow(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      storeId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}store_id'],
+      )!,
+      catalogRevision: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}catalog_revision'],
+      ),
+      stockRevision: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}stock_revision'],
+      ),
+      embeddingRevision: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}embedding_revision'],
+      ),
+      embeddingModelId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}embedding_model_id'],
+      ),
+      embeddingDimension: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}embedding_dimension'],
+      ),
+      catalogSyncedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}catalog_synced_at'],
+      ),
+      stockSyncedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}stock_synced_at'],
+      ),
+      embeddingsSyncedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}embeddings_synced_at'],
+      ),
+    );
+  }
+
+  @override
+  $SyncMetadataTable createAlias(String alias) {
+    return $SyncMetadataTable(attachedDatabase, alias);
+  }
+}
+
+class SyncMetadataRow extends DataClass implements Insertable<SyncMetadataRow> {
+  final int id;
+  final String storeId;
+  final int? catalogRevision;
+  final int? stockRevision;
+  final int? embeddingRevision;
+  final String? embeddingModelId;
+  final int? embeddingDimension;
+  final DateTime? catalogSyncedAt;
+  final DateTime? stockSyncedAt;
+  final DateTime? embeddingsSyncedAt;
+  const SyncMetadataRow({
+    required this.id,
+    required this.storeId,
+    this.catalogRevision,
+    this.stockRevision,
+    this.embeddingRevision,
+    this.embeddingModelId,
+    this.embeddingDimension,
+    this.catalogSyncedAt,
+    this.stockSyncedAt,
+    this.embeddingsSyncedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['store_id'] = Variable<String>(storeId);
+    if (!nullToAbsent || catalogRevision != null) {
+      map['catalog_revision'] = Variable<int>(catalogRevision);
+    }
+    if (!nullToAbsent || stockRevision != null) {
+      map['stock_revision'] = Variable<int>(stockRevision);
+    }
+    if (!nullToAbsent || embeddingRevision != null) {
+      map['embedding_revision'] = Variable<int>(embeddingRevision);
+    }
+    if (!nullToAbsent || embeddingModelId != null) {
+      map['embedding_model_id'] = Variable<String>(embeddingModelId);
+    }
+    if (!nullToAbsent || embeddingDimension != null) {
+      map['embedding_dimension'] = Variable<int>(embeddingDimension);
+    }
+    if (!nullToAbsent || catalogSyncedAt != null) {
+      map['catalog_synced_at'] = Variable<DateTime>(catalogSyncedAt);
+    }
+    if (!nullToAbsent || stockSyncedAt != null) {
+      map['stock_synced_at'] = Variable<DateTime>(stockSyncedAt);
+    }
+    if (!nullToAbsent || embeddingsSyncedAt != null) {
+      map['embeddings_synced_at'] = Variable<DateTime>(embeddingsSyncedAt);
+    }
+    return map;
+  }
+
+  SyncMetadataCompanion toCompanion(bool nullToAbsent) {
+    return SyncMetadataCompanion(
+      id: Value(id),
+      storeId: Value(storeId),
+      catalogRevision: catalogRevision == null && nullToAbsent
+          ? const Value.absent()
+          : Value(catalogRevision),
+      stockRevision: stockRevision == null && nullToAbsent
+          ? const Value.absent()
+          : Value(stockRevision),
+      embeddingRevision: embeddingRevision == null && nullToAbsent
+          ? const Value.absent()
+          : Value(embeddingRevision),
+      embeddingModelId: embeddingModelId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(embeddingModelId),
+      embeddingDimension: embeddingDimension == null && nullToAbsent
+          ? const Value.absent()
+          : Value(embeddingDimension),
+      catalogSyncedAt: catalogSyncedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(catalogSyncedAt),
+      stockSyncedAt: stockSyncedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(stockSyncedAt),
+      embeddingsSyncedAt: embeddingsSyncedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(embeddingsSyncedAt),
+    );
+  }
+
+  factory SyncMetadataRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return SyncMetadataRow(
+      id: serializer.fromJson<int>(json['id']),
+      storeId: serializer.fromJson<String>(json['storeId']),
+      catalogRevision: serializer.fromJson<int?>(json['catalogRevision']),
+      stockRevision: serializer.fromJson<int?>(json['stockRevision']),
+      embeddingRevision: serializer.fromJson<int?>(json['embeddingRevision']),
+      embeddingModelId: serializer.fromJson<String?>(json['embeddingModelId']),
+      embeddingDimension: serializer.fromJson<int?>(json['embeddingDimension']),
+      catalogSyncedAt: serializer.fromJson<DateTime?>(json['catalogSyncedAt']),
+      stockSyncedAt: serializer.fromJson<DateTime?>(json['stockSyncedAt']),
+      embeddingsSyncedAt: serializer.fromJson<DateTime?>(
+        json['embeddingsSyncedAt'],
+      ),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'storeId': serializer.toJson<String>(storeId),
+      'catalogRevision': serializer.toJson<int?>(catalogRevision),
+      'stockRevision': serializer.toJson<int?>(stockRevision),
+      'embeddingRevision': serializer.toJson<int?>(embeddingRevision),
+      'embeddingModelId': serializer.toJson<String?>(embeddingModelId),
+      'embeddingDimension': serializer.toJson<int?>(embeddingDimension),
+      'catalogSyncedAt': serializer.toJson<DateTime?>(catalogSyncedAt),
+      'stockSyncedAt': serializer.toJson<DateTime?>(stockSyncedAt),
+      'embeddingsSyncedAt': serializer.toJson<DateTime?>(embeddingsSyncedAt),
+    };
+  }
+
+  SyncMetadataRow copyWith({
+    int? id,
+    String? storeId,
+    Value<int?> catalogRevision = const Value.absent(),
+    Value<int?> stockRevision = const Value.absent(),
+    Value<int?> embeddingRevision = const Value.absent(),
+    Value<String?> embeddingModelId = const Value.absent(),
+    Value<int?> embeddingDimension = const Value.absent(),
+    Value<DateTime?> catalogSyncedAt = const Value.absent(),
+    Value<DateTime?> stockSyncedAt = const Value.absent(),
+    Value<DateTime?> embeddingsSyncedAt = const Value.absent(),
+  }) => SyncMetadataRow(
+    id: id ?? this.id,
+    storeId: storeId ?? this.storeId,
+    catalogRevision: catalogRevision.present
+        ? catalogRevision.value
+        : this.catalogRevision,
+    stockRevision: stockRevision.present
+        ? stockRevision.value
+        : this.stockRevision,
+    embeddingRevision: embeddingRevision.present
+        ? embeddingRevision.value
+        : this.embeddingRevision,
+    embeddingModelId: embeddingModelId.present
+        ? embeddingModelId.value
+        : this.embeddingModelId,
+    embeddingDimension: embeddingDimension.present
+        ? embeddingDimension.value
+        : this.embeddingDimension,
+    catalogSyncedAt: catalogSyncedAt.present
+        ? catalogSyncedAt.value
+        : this.catalogSyncedAt,
+    stockSyncedAt: stockSyncedAt.present
+        ? stockSyncedAt.value
+        : this.stockSyncedAt,
+    embeddingsSyncedAt: embeddingsSyncedAt.present
+        ? embeddingsSyncedAt.value
+        : this.embeddingsSyncedAt,
+  );
+  SyncMetadataRow copyWithCompanion(SyncMetadataCompanion data) {
+    return SyncMetadataRow(
+      id: data.id.present ? data.id.value : this.id,
+      storeId: data.storeId.present ? data.storeId.value : this.storeId,
+      catalogRevision: data.catalogRevision.present
+          ? data.catalogRevision.value
+          : this.catalogRevision,
+      stockRevision: data.stockRevision.present
+          ? data.stockRevision.value
+          : this.stockRevision,
+      embeddingRevision: data.embeddingRevision.present
+          ? data.embeddingRevision.value
+          : this.embeddingRevision,
+      embeddingModelId: data.embeddingModelId.present
+          ? data.embeddingModelId.value
+          : this.embeddingModelId,
+      embeddingDimension: data.embeddingDimension.present
+          ? data.embeddingDimension.value
+          : this.embeddingDimension,
+      catalogSyncedAt: data.catalogSyncedAt.present
+          ? data.catalogSyncedAt.value
+          : this.catalogSyncedAt,
+      stockSyncedAt: data.stockSyncedAt.present
+          ? data.stockSyncedAt.value
+          : this.stockSyncedAt,
+      embeddingsSyncedAt: data.embeddingsSyncedAt.present
+          ? data.embeddingsSyncedAt.value
+          : this.embeddingsSyncedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SyncMetadataRow(')
+          ..write('id: $id, ')
+          ..write('storeId: $storeId, ')
+          ..write('catalogRevision: $catalogRevision, ')
+          ..write('stockRevision: $stockRevision, ')
+          ..write('embeddingRevision: $embeddingRevision, ')
+          ..write('embeddingModelId: $embeddingModelId, ')
+          ..write('embeddingDimension: $embeddingDimension, ')
+          ..write('catalogSyncedAt: $catalogSyncedAt, ')
+          ..write('stockSyncedAt: $stockSyncedAt, ')
+          ..write('embeddingsSyncedAt: $embeddingsSyncedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    storeId,
+    catalogRevision,
+    stockRevision,
+    embeddingRevision,
+    embeddingModelId,
+    embeddingDimension,
+    catalogSyncedAt,
+    stockSyncedAt,
+    embeddingsSyncedAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is SyncMetadataRow &&
+          other.id == this.id &&
+          other.storeId == this.storeId &&
+          other.catalogRevision == this.catalogRevision &&
+          other.stockRevision == this.stockRevision &&
+          other.embeddingRevision == this.embeddingRevision &&
+          other.embeddingModelId == this.embeddingModelId &&
+          other.embeddingDimension == this.embeddingDimension &&
+          other.catalogSyncedAt == this.catalogSyncedAt &&
+          other.stockSyncedAt == this.stockSyncedAt &&
+          other.embeddingsSyncedAt == this.embeddingsSyncedAt);
+}
+
+class SyncMetadataCompanion extends UpdateCompanion<SyncMetadataRow> {
+  final Value<int> id;
+  final Value<String> storeId;
+  final Value<int?> catalogRevision;
+  final Value<int?> stockRevision;
+  final Value<int?> embeddingRevision;
+  final Value<String?> embeddingModelId;
+  final Value<int?> embeddingDimension;
+  final Value<DateTime?> catalogSyncedAt;
+  final Value<DateTime?> stockSyncedAt;
+  final Value<DateTime?> embeddingsSyncedAt;
+  const SyncMetadataCompanion({
+    this.id = const Value.absent(),
+    this.storeId = const Value.absent(),
+    this.catalogRevision = const Value.absent(),
+    this.stockRevision = const Value.absent(),
+    this.embeddingRevision = const Value.absent(),
+    this.embeddingModelId = const Value.absent(),
+    this.embeddingDimension = const Value.absent(),
+    this.catalogSyncedAt = const Value.absent(),
+    this.stockSyncedAt = const Value.absent(),
+    this.embeddingsSyncedAt = const Value.absent(),
+  });
+  SyncMetadataCompanion.insert({
+    this.id = const Value.absent(),
+    required String storeId,
+    this.catalogRevision = const Value.absent(),
+    this.stockRevision = const Value.absent(),
+    this.embeddingRevision = const Value.absent(),
+    this.embeddingModelId = const Value.absent(),
+    this.embeddingDimension = const Value.absent(),
+    this.catalogSyncedAt = const Value.absent(),
+    this.stockSyncedAt = const Value.absent(),
+    this.embeddingsSyncedAt = const Value.absent(),
+  }) : storeId = Value(storeId);
+  static Insertable<SyncMetadataRow> custom({
+    Expression<int>? id,
+    Expression<String>? storeId,
+    Expression<int>? catalogRevision,
+    Expression<int>? stockRevision,
+    Expression<int>? embeddingRevision,
+    Expression<String>? embeddingModelId,
+    Expression<int>? embeddingDimension,
+    Expression<DateTime>? catalogSyncedAt,
+    Expression<DateTime>? stockSyncedAt,
+    Expression<DateTime>? embeddingsSyncedAt,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (storeId != null) 'store_id': storeId,
+      if (catalogRevision != null) 'catalog_revision': catalogRevision,
+      if (stockRevision != null) 'stock_revision': stockRevision,
+      if (embeddingRevision != null) 'embedding_revision': embeddingRevision,
+      if (embeddingModelId != null) 'embedding_model_id': embeddingModelId,
+      if (embeddingDimension != null) 'embedding_dimension': embeddingDimension,
+      if (catalogSyncedAt != null) 'catalog_synced_at': catalogSyncedAt,
+      if (stockSyncedAt != null) 'stock_synced_at': stockSyncedAt,
+      if (embeddingsSyncedAt != null)
+        'embeddings_synced_at': embeddingsSyncedAt,
+    });
+  }
+
+  SyncMetadataCompanion copyWith({
+    Value<int>? id,
+    Value<String>? storeId,
+    Value<int?>? catalogRevision,
+    Value<int?>? stockRevision,
+    Value<int?>? embeddingRevision,
+    Value<String?>? embeddingModelId,
+    Value<int?>? embeddingDimension,
+    Value<DateTime?>? catalogSyncedAt,
+    Value<DateTime?>? stockSyncedAt,
+    Value<DateTime?>? embeddingsSyncedAt,
+  }) {
+    return SyncMetadataCompanion(
+      id: id ?? this.id,
+      storeId: storeId ?? this.storeId,
+      catalogRevision: catalogRevision ?? this.catalogRevision,
+      stockRevision: stockRevision ?? this.stockRevision,
+      embeddingRevision: embeddingRevision ?? this.embeddingRevision,
+      embeddingModelId: embeddingModelId ?? this.embeddingModelId,
+      embeddingDimension: embeddingDimension ?? this.embeddingDimension,
+      catalogSyncedAt: catalogSyncedAt ?? this.catalogSyncedAt,
+      stockSyncedAt: stockSyncedAt ?? this.stockSyncedAt,
+      embeddingsSyncedAt: embeddingsSyncedAt ?? this.embeddingsSyncedAt,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (storeId.present) {
+      map['store_id'] = Variable<String>(storeId.value);
+    }
+    if (catalogRevision.present) {
+      map['catalog_revision'] = Variable<int>(catalogRevision.value);
+    }
+    if (stockRevision.present) {
+      map['stock_revision'] = Variable<int>(stockRevision.value);
+    }
+    if (embeddingRevision.present) {
+      map['embedding_revision'] = Variable<int>(embeddingRevision.value);
+    }
+    if (embeddingModelId.present) {
+      map['embedding_model_id'] = Variable<String>(embeddingModelId.value);
+    }
+    if (embeddingDimension.present) {
+      map['embedding_dimension'] = Variable<int>(embeddingDimension.value);
+    }
+    if (catalogSyncedAt.present) {
+      map['catalog_synced_at'] = Variable<DateTime>(catalogSyncedAt.value);
+    }
+    if (stockSyncedAt.present) {
+      map['stock_synced_at'] = Variable<DateTime>(stockSyncedAt.value);
+    }
+    if (embeddingsSyncedAt.present) {
+      map['embeddings_synced_at'] = Variable<DateTime>(
+        embeddingsSyncedAt.value,
+      );
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SyncMetadataCompanion(')
+          ..write('id: $id, ')
+          ..write('storeId: $storeId, ')
+          ..write('catalogRevision: $catalogRevision, ')
+          ..write('stockRevision: $stockRevision, ')
+          ..write('embeddingRevision: $embeddingRevision, ')
+          ..write('embeddingModelId: $embeddingModelId, ')
+          ..write('embeddingDimension: $embeddingDimension, ')
+          ..write('catalogSyncedAt: $catalogSyncedAt, ')
+          ..write('stockSyncedAt: $stockSyncedAt, ')
+          ..write('embeddingsSyncedAt: $embeddingsSyncedAt')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $ProductEmbeddingsTable extends ProductEmbeddings
+    with TableInfo<$ProductEmbeddingsTable, ProductEmbeddingRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $ProductEmbeddingsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _imageIdMeta = const VerificationMeta(
+    'imageId',
+  );
+  @override
+  late final GeneratedColumn<String> imageId = GeneratedColumn<String>(
+    'image_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _productIdMeta = const VerificationMeta(
+    'productId',
+  );
+  @override
+  late final GeneratedColumn<String> productId = GeneratedColumn<String>(
+    'product_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _modelIdMeta = const VerificationMeta(
+    'modelId',
+  );
+  @override
+  late final GeneratedColumn<String> modelId = GeneratedColumn<String>(
+    'model_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _dimensionMeta = const VerificationMeta(
+    'dimension',
+  );
+  @override
+  late final GeneratedColumn<int> dimension = GeneratedColumn<int>(
+    'dimension',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _vectorMeta = const VerificationMeta('vector');
+  @override
+  late final GeneratedColumn<Uint8List> vector = GeneratedColumn<Uint8List>(
+    'vector',
+    aliasedName,
+    false,
+    type: DriftSqlType.blob,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    imageId,
+    productId,
+    modelId,
+    dimension,
+    vector,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'product_embeddings';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<ProductEmbeddingRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('image_id')) {
+      context.handle(
+        _imageIdMeta,
+        imageId.isAcceptableOrUnknown(data['image_id']!, _imageIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_imageIdMeta);
+    }
+    if (data.containsKey('product_id')) {
+      context.handle(
+        _productIdMeta,
+        productId.isAcceptableOrUnknown(data['product_id']!, _productIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_productIdMeta);
+    }
+    if (data.containsKey('model_id')) {
+      context.handle(
+        _modelIdMeta,
+        modelId.isAcceptableOrUnknown(data['model_id']!, _modelIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_modelIdMeta);
+    }
+    if (data.containsKey('dimension')) {
+      context.handle(
+        _dimensionMeta,
+        dimension.isAcceptableOrUnknown(data['dimension']!, _dimensionMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_dimensionMeta);
+    }
+    if (data.containsKey('vector')) {
+      context.handle(
+        _vectorMeta,
+        vector.isAcceptableOrUnknown(data['vector']!, _vectorMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_vectorMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {imageId};
+  @override
+  ProductEmbeddingRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return ProductEmbeddingRow(
+      imageId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}image_id'],
+      )!,
+      productId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}product_id'],
+      )!,
+      modelId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}model_id'],
+      )!,
+      dimension: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}dimension'],
+      )!,
+      vector: attachedDatabase.typeMapping.read(
+        DriftSqlType.blob,
+        data['${effectivePrefix}vector'],
+      )!,
+    );
+  }
+
+  @override
+  $ProductEmbeddingsTable createAlias(String alias) {
+    return $ProductEmbeddingsTable(attachedDatabase, alias);
+  }
+}
+
+class ProductEmbeddingRow extends DataClass
+    implements Insertable<ProductEmbeddingRow> {
+  final String imageId;
+  final String productId;
+  final String modelId;
+  final int dimension;
+  final Uint8List vector;
+  const ProductEmbeddingRow({
+    required this.imageId,
+    required this.productId,
+    required this.modelId,
+    required this.dimension,
+    required this.vector,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['image_id'] = Variable<String>(imageId);
+    map['product_id'] = Variable<String>(productId);
+    map['model_id'] = Variable<String>(modelId);
+    map['dimension'] = Variable<int>(dimension);
+    map['vector'] = Variable<Uint8List>(vector);
+    return map;
+  }
+
+  ProductEmbeddingsCompanion toCompanion(bool nullToAbsent) {
+    return ProductEmbeddingsCompanion(
+      imageId: Value(imageId),
+      productId: Value(productId),
+      modelId: Value(modelId),
+      dimension: Value(dimension),
+      vector: Value(vector),
+    );
+  }
+
+  factory ProductEmbeddingRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return ProductEmbeddingRow(
+      imageId: serializer.fromJson<String>(json['imageId']),
+      productId: serializer.fromJson<String>(json['productId']),
+      modelId: serializer.fromJson<String>(json['modelId']),
+      dimension: serializer.fromJson<int>(json['dimension']),
+      vector: serializer.fromJson<Uint8List>(json['vector']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'imageId': serializer.toJson<String>(imageId),
+      'productId': serializer.toJson<String>(productId),
+      'modelId': serializer.toJson<String>(modelId),
+      'dimension': serializer.toJson<int>(dimension),
+      'vector': serializer.toJson<Uint8List>(vector),
+    };
+  }
+
+  ProductEmbeddingRow copyWith({
+    String? imageId,
+    String? productId,
+    String? modelId,
+    int? dimension,
+    Uint8List? vector,
+  }) => ProductEmbeddingRow(
+    imageId: imageId ?? this.imageId,
+    productId: productId ?? this.productId,
+    modelId: modelId ?? this.modelId,
+    dimension: dimension ?? this.dimension,
+    vector: vector ?? this.vector,
+  );
+  ProductEmbeddingRow copyWithCompanion(ProductEmbeddingsCompanion data) {
+    return ProductEmbeddingRow(
+      imageId: data.imageId.present ? data.imageId.value : this.imageId,
+      productId: data.productId.present ? data.productId.value : this.productId,
+      modelId: data.modelId.present ? data.modelId.value : this.modelId,
+      dimension: data.dimension.present ? data.dimension.value : this.dimension,
+      vector: data.vector.present ? data.vector.value : this.vector,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ProductEmbeddingRow(')
+          ..write('imageId: $imageId, ')
+          ..write('productId: $productId, ')
+          ..write('modelId: $modelId, ')
+          ..write('dimension: $dimension, ')
+          ..write('vector: $vector')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    imageId,
+    productId,
+    modelId,
+    dimension,
+    $driftBlobEquality.hash(vector),
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is ProductEmbeddingRow &&
+          other.imageId == this.imageId &&
+          other.productId == this.productId &&
+          other.modelId == this.modelId &&
+          other.dimension == this.dimension &&
+          $driftBlobEquality.equals(other.vector, this.vector));
+}
+
+class ProductEmbeddingsCompanion extends UpdateCompanion<ProductEmbeddingRow> {
+  final Value<String> imageId;
+  final Value<String> productId;
+  final Value<String> modelId;
+  final Value<int> dimension;
+  final Value<Uint8List> vector;
+  final Value<int> rowid;
+  const ProductEmbeddingsCompanion({
+    this.imageId = const Value.absent(),
+    this.productId = const Value.absent(),
+    this.modelId = const Value.absent(),
+    this.dimension = const Value.absent(),
+    this.vector = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  ProductEmbeddingsCompanion.insert({
+    required String imageId,
+    required String productId,
+    required String modelId,
+    required int dimension,
+    required Uint8List vector,
+    this.rowid = const Value.absent(),
+  }) : imageId = Value(imageId),
+       productId = Value(productId),
+       modelId = Value(modelId),
+       dimension = Value(dimension),
+       vector = Value(vector);
+  static Insertable<ProductEmbeddingRow> custom({
+    Expression<String>? imageId,
+    Expression<String>? productId,
+    Expression<String>? modelId,
+    Expression<int>? dimension,
+    Expression<Uint8List>? vector,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (imageId != null) 'image_id': imageId,
+      if (productId != null) 'product_id': productId,
+      if (modelId != null) 'model_id': modelId,
+      if (dimension != null) 'dimension': dimension,
+      if (vector != null) 'vector': vector,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  ProductEmbeddingsCompanion copyWith({
+    Value<String>? imageId,
+    Value<String>? productId,
+    Value<String>? modelId,
+    Value<int>? dimension,
+    Value<Uint8List>? vector,
+    Value<int>? rowid,
+  }) {
+    return ProductEmbeddingsCompanion(
+      imageId: imageId ?? this.imageId,
+      productId: productId ?? this.productId,
+      modelId: modelId ?? this.modelId,
+      dimension: dimension ?? this.dimension,
+      vector: vector ?? this.vector,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (imageId.present) {
+      map['image_id'] = Variable<String>(imageId.value);
+    }
+    if (productId.present) {
+      map['product_id'] = Variable<String>(productId.value);
+    }
+    if (modelId.present) {
+      map['model_id'] = Variable<String>(modelId.value);
+    }
+    if (dimension.present) {
+      map['dimension'] = Variable<int>(dimension.value);
+    }
+    if (vector.present) {
+      map['vector'] = Variable<Uint8List>(vector.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ProductEmbeddingsCompanion(')
+          ..write('imageId: $imageId, ')
+          ..write('productId: $productId, ')
+          ..write('modelId: $modelId, ')
+          ..write('dimension: $dimension, ')
+          ..write('vector: $vector, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -5370,6 +6596,29 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   );
   late final $StorePaymentProfilesTable storePaymentProfiles =
       $StorePaymentProfilesTable(this);
+  late final $SyncMetadataTable syncMetadata = $SyncMetadataTable(this);
+  late final $ProductEmbeddingsTable productEmbeddings =
+      $ProductEmbeddingsTable(this);
+  late final Index productsBarcodeIdx = Index(
+    'products_barcode_idx',
+    'CREATE INDEX products_barcode_idx ON products (barcode)',
+  );
+  late final Index productsActiveNameIdx = Index(
+    'products_active_name_idx',
+    'CREATE INDEX products_active_name_idx ON products (is_active, name)',
+  );
+  late final Index sellingOptionsProductActiveSortIdx = Index(
+    'selling_options_product_active_sort_idx',
+    'CREATE INDEX selling_options_product_active_sort_idx ON selling_options (product_id, is_active, sort_order)',
+  );
+  late final Index sellingOptionsBarcodeIdx = Index(
+    'selling_options_barcode_idx',
+    'CREATE INDEX selling_options_barcode_idx ON selling_options (barcode)',
+  );
+  late final Index productEmbeddingsProductModelIdx = Index(
+    'product_embeddings_product_model_idx',
+    'CREATE INDEX product_embeddings_product_model_idx ON product_embeddings (product_id, model_id)',
+  );
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -5383,6 +6632,13 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     customers,
     billSettlements,
     storePaymentProfiles,
+    syncMetadata,
+    productEmbeddings,
+    productsBarcodeIdx,
+    productsActiveNameIdx,
+    sellingOptionsProductActiveSortIdx,
+    sellingOptionsBarcodeIdx,
+    productEmbeddingsProductModelIdx,
   ];
   @override
   StreamQueryUpdateRules get streamUpdateRules => const StreamQueryUpdateRules([
@@ -5426,6 +6682,7 @@ typedef $$ProductsTableCreateCompanionBuilder = ProductsCompanion Function({
   Value<DateTime?> deactivatedAt,
   required DateTime createdAt,
   required DateTime updatedAt,
+  Value<int> version,
   Value<int> rowid,
 });
 typedef $$ProductsTableUpdateCompanionBuilder = ProductsCompanion Function({
@@ -5444,6 +6701,7 @@ typedef $$ProductsTableUpdateCompanionBuilder = ProductsCompanion Function({
   Value<DateTime?> deactivatedAt,
   Value<DateTime> createdAt,
   Value<DateTime> updatedAt,
+  Value<int> version,
   Value<int> rowid,
 });
 
@@ -5590,6 +6848,11 @@ class $$ProductsTableFilterComposer
 
   ColumnFilters<DateTime> get updatedAt => $composableBuilder(
     column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get version => $composableBuilder(
+    column: $table.version,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -5752,6 +7015,11 @@ class $$ProductsTableOrderingComposer
     column: $table.updatedAt,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<int> get version => $composableBuilder(
+    column: $table.version,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$ProductsTableAnnotationComposer
@@ -5819,6 +7087,9 @@ class $$ProductsTableAnnotationComposer
 
   GeneratedColumn<DateTime> get updatedAt =>
       $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  GeneratedColumn<int> get version =>
+      $composableBuilder(column: $table.version, builder: (column) => column);
 
   Expression<T> sellingOptionsRefs<T extends Object>(
     Expression<T> Function($$SellingOptionsTableAnnotationComposer a) f,
@@ -5945,6 +7216,7 @@ class $$ProductsTableTableManager
                 Value<DateTime?> deactivatedAt = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
+                Value<int> version = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => ProductsCompanion(
                 id: id,
@@ -5962,6 +7234,7 @@ class $$ProductsTableTableManager
                 deactivatedAt: deactivatedAt,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
+                version: version,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -5982,6 +7255,7 @@ class $$ProductsTableTableManager
                 Value<DateTime?> deactivatedAt = const Value.absent(),
                 required DateTime createdAt,
                 required DateTime updatedAt,
+                Value<int> version = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => ProductsCompanion.insert(
                 id: id,
@@ -5999,6 +7273,7 @@ class $$ProductsTableTableManager
                 deactivatedAt: deactivatedAt,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
+                version: version,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -6126,6 +7401,9 @@ typedef $$SellingOptionsTableCreateCompanionBuilder =
       Value<String> kind,
       Value<bool> isActive,
       Value<String?> barcode,
+      Value<int> version,
+      Value<DateTime?> createdAt,
+      Value<DateTime?> updatedAt,
       Value<int> rowid,
     });
 typedef $$SellingOptionsTableUpdateCompanionBuilder =
@@ -6140,6 +7418,9 @@ typedef $$SellingOptionsTableUpdateCompanionBuilder =
       Value<String> kind,
       Value<bool> isActive,
       Value<String?> barcode,
+      Value<int> version,
+      Value<DateTime?> createdAt,
+      Value<DateTime?> updatedAt,
       Value<int> rowid,
     });
 
@@ -6224,6 +7505,21 @@ class $$SellingOptionsTableFilterComposer
     builder: (column) => ColumnFilters(column),
   );
 
+  ColumnFilters<int> get version => $composableBuilder(
+    column: $table.version,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
   $$ProductsTableFilterComposer get productId {
     final $$ProductsTableFilterComposer composer = $composerBuilder(
       composer: this,
@@ -6302,6 +7598,21 @@ class $$SellingOptionsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<int> get version => $composableBuilder(
+    column: $table.version,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   $$ProductsTableOrderingComposer get productId {
     final $$ProductsTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -6368,6 +7679,15 @@ class $$SellingOptionsTableAnnotationComposer
   GeneratedColumn<String> get barcode =>
       $composableBuilder(column: $table.barcode, builder: (column) => column);
 
+  GeneratedColumn<int> get version =>
+      $composableBuilder(column: $table.version, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
   $$ProductsTableAnnotationComposer get productId {
     final $$ProductsTableAnnotationComposer composer = $composerBuilder(
       composer: this,
@@ -6432,6 +7752,9 @@ class $$SellingOptionsTableTableManager
                 Value<String> kind = const Value.absent(),
                 Value<bool> isActive = const Value.absent(),
                 Value<String?> barcode = const Value.absent(),
+                Value<int> version = const Value.absent(),
+                Value<DateTime?> createdAt = const Value.absent(),
+                Value<DateTime?> updatedAt = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => SellingOptionsCompanion(
                 id: id,
@@ -6444,6 +7767,9 @@ class $$SellingOptionsTableTableManager
                 kind: kind,
                 isActive: isActive,
                 barcode: barcode,
+                version: version,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -6458,6 +7784,9 @@ class $$SellingOptionsTableTableManager
                 Value<String> kind = const Value.absent(),
                 Value<bool> isActive = const Value.absent(),
                 Value<String?> barcode = const Value.absent(),
+                Value<int> version = const Value.absent(),
+                Value<DateTime?> createdAt = const Value.absent(),
+                Value<DateTime?> updatedAt = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => SellingOptionsCompanion.insert(
                 id: id,
@@ -6470,6 +7799,9 @@ class $$SellingOptionsTableTableManager
                 kind: kind,
                 isActive: isActive,
                 barcode: barcode,
+                version: version,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -9212,6 +10544,544 @@ typedef $$StorePaymentProfilesTableProcessedTableManager =
       StorePaymentProfileRow,
       PrefetchHooks Function()
     >;
+typedef $$SyncMetadataTableCreateCompanionBuilder =
+    SyncMetadataCompanion Function({
+      Value<int> id,
+      required String storeId,
+      Value<int?> catalogRevision,
+      Value<int?> stockRevision,
+      Value<int?> embeddingRevision,
+      Value<String?> embeddingModelId,
+      Value<int?> embeddingDimension,
+      Value<DateTime?> catalogSyncedAt,
+      Value<DateTime?> stockSyncedAt,
+      Value<DateTime?> embeddingsSyncedAt,
+    });
+typedef $$SyncMetadataTableUpdateCompanionBuilder =
+    SyncMetadataCompanion Function({
+      Value<int> id,
+      Value<String> storeId,
+      Value<int?> catalogRevision,
+      Value<int?> stockRevision,
+      Value<int?> embeddingRevision,
+      Value<String?> embeddingModelId,
+      Value<int?> embeddingDimension,
+      Value<DateTime?> catalogSyncedAt,
+      Value<DateTime?> stockSyncedAt,
+      Value<DateTime?> embeddingsSyncedAt,
+    });
+
+class $$SyncMetadataTableFilterComposer
+    extends Composer<_$AppDatabase, $SyncMetadataTable> {
+  $$SyncMetadataTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get storeId => $composableBuilder(
+    column: $table.storeId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get catalogRevision => $composableBuilder(
+    column: $table.catalogRevision,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get stockRevision => $composableBuilder(
+    column: $table.stockRevision,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get embeddingRevision => $composableBuilder(
+    column: $table.embeddingRevision,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get embeddingModelId => $composableBuilder(
+    column: $table.embeddingModelId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get embeddingDimension => $composableBuilder(
+    column: $table.embeddingDimension,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get catalogSyncedAt => $composableBuilder(
+    column: $table.catalogSyncedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get stockSyncedAt => $composableBuilder(
+    column: $table.stockSyncedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get embeddingsSyncedAt => $composableBuilder(
+    column: $table.embeddingsSyncedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$SyncMetadataTableOrderingComposer
+    extends Composer<_$AppDatabase, $SyncMetadataTable> {
+  $$SyncMetadataTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get storeId => $composableBuilder(
+    column: $table.storeId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get catalogRevision => $composableBuilder(
+    column: $table.catalogRevision,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get stockRevision => $composableBuilder(
+    column: $table.stockRevision,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get embeddingRevision => $composableBuilder(
+    column: $table.embeddingRevision,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get embeddingModelId => $composableBuilder(
+    column: $table.embeddingModelId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get embeddingDimension => $composableBuilder(
+    column: $table.embeddingDimension,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get catalogSyncedAt => $composableBuilder(
+    column: $table.catalogSyncedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get stockSyncedAt => $composableBuilder(
+    column: $table.stockSyncedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get embeddingsSyncedAt => $composableBuilder(
+    column: $table.embeddingsSyncedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$SyncMetadataTableAnnotationComposer
+    extends Composer<_$AppDatabase, $SyncMetadataTable> {
+  $$SyncMetadataTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get storeId =>
+      $composableBuilder(column: $table.storeId, builder: (column) => column);
+
+  GeneratedColumn<int> get catalogRevision => $composableBuilder(
+    column: $table.catalogRevision,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get stockRevision => $composableBuilder(
+    column: $table.stockRevision,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get embeddingRevision => $composableBuilder(
+    column: $table.embeddingRevision,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get embeddingModelId => $composableBuilder(
+    column: $table.embeddingModelId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get embeddingDimension => $composableBuilder(
+    column: $table.embeddingDimension,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get catalogSyncedAt => $composableBuilder(
+    column: $table.catalogSyncedAt,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get stockSyncedAt => $composableBuilder(
+    column: $table.stockSyncedAt,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get embeddingsSyncedAt => $composableBuilder(
+    column: $table.embeddingsSyncedAt,
+    builder: (column) => column,
+  );
+}
+
+class $$SyncMetadataTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $SyncMetadataTable,
+          SyncMetadataRow,
+          $$SyncMetadataTableFilterComposer,
+          $$SyncMetadataTableOrderingComposer,
+          $$SyncMetadataTableAnnotationComposer,
+          $$SyncMetadataTableCreateCompanionBuilder,
+          $$SyncMetadataTableUpdateCompanionBuilder,
+          (
+            SyncMetadataRow,
+            BaseReferences<_$AppDatabase, $SyncMetadataTable, SyncMetadataRow>,
+          ),
+          SyncMetadataRow,
+          PrefetchHooks Function()
+        > {
+  $$SyncMetadataTableTableManager(_$AppDatabase db, $SyncMetadataTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$SyncMetadataTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$SyncMetadataTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$SyncMetadataTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<String> storeId = const Value.absent(),
+                Value<int?> catalogRevision = const Value.absent(),
+                Value<int?> stockRevision = const Value.absent(),
+                Value<int?> embeddingRevision = const Value.absent(),
+                Value<String?> embeddingModelId = const Value.absent(),
+                Value<int?> embeddingDimension = const Value.absent(),
+                Value<DateTime?> catalogSyncedAt = const Value.absent(),
+                Value<DateTime?> stockSyncedAt = const Value.absent(),
+                Value<DateTime?> embeddingsSyncedAt = const Value.absent(),
+              }) => SyncMetadataCompanion(
+                id: id,
+                storeId: storeId,
+                catalogRevision: catalogRevision,
+                stockRevision: stockRevision,
+                embeddingRevision: embeddingRevision,
+                embeddingModelId: embeddingModelId,
+                embeddingDimension: embeddingDimension,
+                catalogSyncedAt: catalogSyncedAt,
+                stockSyncedAt: stockSyncedAt,
+                embeddingsSyncedAt: embeddingsSyncedAt,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                required String storeId,
+                Value<int?> catalogRevision = const Value.absent(),
+                Value<int?> stockRevision = const Value.absent(),
+                Value<int?> embeddingRevision = const Value.absent(),
+                Value<String?> embeddingModelId = const Value.absent(),
+                Value<int?> embeddingDimension = const Value.absent(),
+                Value<DateTime?> catalogSyncedAt = const Value.absent(),
+                Value<DateTime?> stockSyncedAt = const Value.absent(),
+                Value<DateTime?> embeddingsSyncedAt = const Value.absent(),
+              }) => SyncMetadataCompanion.insert(
+                id: id,
+                storeId: storeId,
+                catalogRevision: catalogRevision,
+                stockRevision: stockRevision,
+                embeddingRevision: embeddingRevision,
+                embeddingModelId: embeddingModelId,
+                embeddingDimension: embeddingDimension,
+                catalogSyncedAt: catalogSyncedAt,
+                stockSyncedAt: stockSyncedAt,
+                embeddingsSyncedAt: embeddingsSyncedAt,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$SyncMetadataTable, SyncMetadataRow>(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $SyncMetadataTable,
+                    SyncMetadataRow
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$SyncMetadataTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $SyncMetadataTable,
+      SyncMetadataRow,
+      $$SyncMetadataTableFilterComposer,
+      $$SyncMetadataTableOrderingComposer,
+      $$SyncMetadataTableAnnotationComposer,
+      $$SyncMetadataTableCreateCompanionBuilder,
+      $$SyncMetadataTableUpdateCompanionBuilder,
+      (
+        SyncMetadataRow,
+        BaseReferences<_$AppDatabase, $SyncMetadataTable, SyncMetadataRow>,
+      ),
+      SyncMetadataRow,
+      PrefetchHooks Function()
+    >;
+typedef $$ProductEmbeddingsTableCreateCompanionBuilder =
+    ProductEmbeddingsCompanion Function({
+      required String imageId,
+      required String productId,
+      required String modelId,
+      required int dimension,
+      required Uint8List vector,
+      Value<int> rowid,
+    });
+typedef $$ProductEmbeddingsTableUpdateCompanionBuilder =
+    ProductEmbeddingsCompanion Function({
+      Value<String> imageId,
+      Value<String> productId,
+      Value<String> modelId,
+      Value<int> dimension,
+      Value<Uint8List> vector,
+      Value<int> rowid,
+    });
+
+class $$ProductEmbeddingsTableFilterComposer
+    extends Composer<_$AppDatabase, $ProductEmbeddingsTable> {
+  $$ProductEmbeddingsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get imageId => $composableBuilder(
+    column: $table.imageId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get productId => $composableBuilder(
+    column: $table.productId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get modelId => $composableBuilder(
+    column: $table.modelId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get dimension => $composableBuilder(
+    column: $table.dimension,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<Uint8List> get vector => $composableBuilder(
+    column: $table.vector,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$ProductEmbeddingsTableOrderingComposer
+    extends Composer<_$AppDatabase, $ProductEmbeddingsTable> {
+  $$ProductEmbeddingsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get imageId => $composableBuilder(
+    column: $table.imageId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get productId => $composableBuilder(
+    column: $table.productId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get modelId => $composableBuilder(
+    column: $table.modelId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get dimension => $composableBuilder(
+    column: $table.dimension,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<Uint8List> get vector => $composableBuilder(
+    column: $table.vector,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$ProductEmbeddingsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $ProductEmbeddingsTable> {
+  $$ProductEmbeddingsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get imageId =>
+      $composableBuilder(column: $table.imageId, builder: (column) => column);
+
+  GeneratedColumn<String> get productId =>
+      $composableBuilder(column: $table.productId, builder: (column) => column);
+
+  GeneratedColumn<String> get modelId =>
+      $composableBuilder(column: $table.modelId, builder: (column) => column);
+
+  GeneratedColumn<int> get dimension =>
+      $composableBuilder(column: $table.dimension, builder: (column) => column);
+
+  GeneratedColumn<Uint8List> get vector =>
+      $composableBuilder(column: $table.vector, builder: (column) => column);
+}
+
+class $$ProductEmbeddingsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $ProductEmbeddingsTable,
+          ProductEmbeddingRow,
+          $$ProductEmbeddingsTableFilterComposer,
+          $$ProductEmbeddingsTableOrderingComposer,
+          $$ProductEmbeddingsTableAnnotationComposer,
+          $$ProductEmbeddingsTableCreateCompanionBuilder,
+          $$ProductEmbeddingsTableUpdateCompanionBuilder,
+          (
+            ProductEmbeddingRow,
+            BaseReferences<
+              _$AppDatabase,
+              $ProductEmbeddingsTable,
+              ProductEmbeddingRow
+            >,
+          ),
+          ProductEmbeddingRow,
+          PrefetchHooks Function()
+        > {
+  $$ProductEmbeddingsTableTableManager(
+    _$AppDatabase db,
+    $ProductEmbeddingsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$ProductEmbeddingsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$ProductEmbeddingsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$ProductEmbeddingsTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> imageId = const Value.absent(),
+                Value<String> productId = const Value.absent(),
+                Value<String> modelId = const Value.absent(),
+                Value<int> dimension = const Value.absent(),
+                Value<Uint8List> vector = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => ProductEmbeddingsCompanion(
+                imageId: imageId,
+                productId: productId,
+                modelId: modelId,
+                dimension: dimension,
+                vector: vector,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String imageId,
+                required String productId,
+                required String modelId,
+                required int dimension,
+                required Uint8List vector,
+                Value<int> rowid = const Value.absent(),
+              }) => ProductEmbeddingsCompanion.insert(
+                imageId: imageId,
+                productId: productId,
+                modelId: modelId,
+                dimension: dimension,
+                vector: vector,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$ProductEmbeddingsTable, ProductEmbeddingRow>(
+                    table,
+                  ),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $ProductEmbeddingsTable,
+                    ProductEmbeddingRow
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$ProductEmbeddingsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $ProductEmbeddingsTable,
+      ProductEmbeddingRow,
+      $$ProductEmbeddingsTableFilterComposer,
+      $$ProductEmbeddingsTableOrderingComposer,
+      $$ProductEmbeddingsTableAnnotationComposer,
+      $$ProductEmbeddingsTableCreateCompanionBuilder,
+      $$ProductEmbeddingsTableUpdateCompanionBuilder,
+      (
+        ProductEmbeddingRow,
+        BaseReferences<
+          _$AppDatabase,
+          $ProductEmbeddingsTable,
+          ProductEmbeddingRow
+        >,
+      ),
+      ProductEmbeddingRow,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -9232,4 +11102,8 @@ class $AppDatabaseManager {
       $$BillSettlementsTableTableManager(_db, _db.billSettlements);
   $$StorePaymentProfilesTableTableManager get storePaymentProfiles =>
       $$StorePaymentProfilesTableTableManager(_db, _db.storePaymentProfiles);
+  $$SyncMetadataTableTableManager get syncMetadata =>
+      $$SyncMetadataTableTableManager(_db, _db.syncMetadata);
+  $$ProductEmbeddingsTableTableManager get productEmbeddings =>
+      $$ProductEmbeddingsTableTableManager(_db, _db.productEmbeddings);
 }

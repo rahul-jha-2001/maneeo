@@ -1,7 +1,7 @@
 import base64
 import json
 import uuid
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from typing import Any
 from unittest.mock import AsyncMock
 from zoneinfo import ZoneInfo
@@ -164,7 +164,7 @@ async def _owner_user_id(client: AsyncClient, headers: dict[str, str]) -> uuid.U
     return uuid.UUID(res.json()["user"]["id"])
 
 
-def _kolkata_today():
+def _kolkata_today() -> date:
     return datetime.now(ZoneInfo("Asia/Kolkata")).date()
 
 

@@ -29,6 +29,8 @@ import 'package:unknown/features/billing/presentation/workspace/suggestion_chips
 import 'package:unknown/features/suggestions/application/suggestion_controller.dart';
 import 'package:unknown/features/suggestions/application/suggestion_providers.dart';
 import 'package:unknown/features/suggestions/domain/product_suggestion.dart';
+import 'package:unknown/features/sync/application/sync_controller.dart';
+import 'package:unknown/features/sync/application/sync_providers.dart';
 import 'package:unknown/features/billing/presentation/workspace/recent_bill_bar.dart';
 import 'package:unknown/features/billing/presentation/workspace/unknown_barcode_sheet.dart';
 import 'package:unknown/features/inventory/domain/barcode_resolution.dart';
@@ -155,6 +157,11 @@ class _BillingPageState extends ConsumerState<BillingPage>
     _scannerController = factory();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       ref.read(billingWorkspaceControllerProvider.notifier).loadInitial();
+      // A manifest check on Billing entry renders cached data immediately and
+      // coalesces with any startup/resume refresh already in flight.
+      ref
+          .read(syncControllerProvider.notifier)
+          .checkAndRefresh(reason: SyncReason.billingEntry);
     });
   }
 
@@ -249,6 +256,26 @@ class _BillingPageState extends ConsumerState<BillingPage>
     final canUpdate = currentStore?.can('billing.update') ?? false;
     final canComplete = currentStore?.can('billing.complete') ?? false;
     final active = state.activeBill ?? state.drafts.firstOrNull;
+
+    // Gate first-run Billing on local catalogue readiness. Until the initial
+    // catalogue and stock snapshots commit (or an existing cache is present),
+    // show loading/retry instead of treating the store as empty. An existing
+    // cache remains immediately usable.
+    final syncState = ref.watch(syncControllerProvider);
+    // Only gate on the very first load: show loading/retry while the initial
+    // catalogue + stock snapshots are being fetched and no cache exists yet.
+    // An existing cache (isBillingReady) or an idle coordinator (tests, offline
+    // with cache) keeps Billing immediately usable.
+    if (!syncState.isBillingReady && syncState.isRefreshing) {
+      return const _SyncLoadingView();
+    }
+    if (!syncState.isBillingReady && syncState.requiresRetry) {
+      return _SyncRetryView(
+        onRetry: () => ref
+            .read(syncControllerProvider.notifier)
+            .checkAndRefresh(reason: SyncReason.billingEntry),
+      );
+    }
 
     return PopScope(
       canPop: false,
@@ -749,7 +776,7 @@ class _BillingPageState extends ConsumerState<BillingPage>
     final Product? product;
     try {
       product = await ref
-          .read(productRepositoryProvider)
+          .read(billingCatalogReaderProvider)
           .getById(suggestion.productId);
     } on Object {
       // Network or server failure: say so and keep the chips so it can be retried.
@@ -1038,7 +1065,7 @@ class _BillingPageState extends ConsumerState<BillingPage>
     if (bill == null) return;
 
     final product = await ref
-        .read(productRepositoryProvider)
+        .read(billingCatalogReaderProvider)
         .getById(line.productId);
     if (!mounted) return;
     if (product == null) {
@@ -1299,5 +1326,38 @@ class _BillingPageState extends ConsumerState<BillingPage>
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(message)));
+  }
+}
+
+/// Shown while the first catalogue/stock snapshot is still loading.
+class _SyncLoadingView extends StatelessWidget {
+  const _SyncLoadingView();
+
+  @override
+  Widget build(BuildContext context) {
+    return const Scaffold(body: Center(child: CircularProgressIndicator()));
+  }
+}
+
+/// Shown when the initial sync failed and no cache is available.
+class _SyncRetryView extends StatelessWidget {
+  const _SyncRetryView({required this.onRetry});
+
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text('Could not load store data.'),
+            const SizedBox(height: 12),
+            FilledButton(onPressed: onRetry, child: const Text('Retry')),
+          ],
+        ),
+      ),
+    );
   }
 }

@@ -270,6 +270,57 @@ Implementation plan: [docs/billing/plans/2026-10-10-billing-backend-implementati
       }
       ```
 
+### 8. Device Sync (Read-Only)
+
+All sync reads live under `/api/v1/sync` and require Firebase auth plus the
+`catalog.read` permission. The store is resolved from the authenticated tenant
+context (`X-Store-ID`); a caller-provided store id is never accepted.
+
+- `GET /api/v1/sync/manifest`
+  - **Permission**: `catalog.read`
+  - Cheap per-dataset revision comparison. Returns `store_id`, `catalog_revision`,
+    `stock_revision`, `embedding_revision`, an `embedding_model` descriptor
+    (`id` `dinov2-small-onnx-v1`, `dimension` 384, `encoding` `float32_le_base64`),
+    and `generated_at`.
+- `GET /api/v1/sync/catalog`
+  - **Permission**: `catalog.read`
+  - Complete catalogue snapshot (`store_id`, `revision`, `products`). Includes active
+    and inactive products with all selling options, assignment-derived product and pack
+    barcodes, an image summary (`primary_image_id`, `image_count`), and per-entity
+    versions. Excludes stock and any image or vector bytes.
+- `GET /api/v1/sync/stock`
+  - **Permission**: `catalog.read`
+  - Complete stock snapshot (`store_id`, `revision`, `items`) with every product's
+    `stock_base_quantity`, `product_version`, and `updated_at`.
+- `GET /api/v1/sync/embeddings`
+  - **Permission**: `catalog.read`
+  - Complete embedding snapshot (`store_id`, `revision`, `model_id`, `dimension`,
+    `encoding`, `items`). Only active, barcode-less products with a current-model
+    vector are included. `vector` is the stored bytes re-encoded as Base64 of
+    little-endian Float32 (`1536` bytes per vector).
+  - Example — manifest first, then one snapshot:
+    ```bash
+    curl -s "http://localhost:8000/api/v1/sync/manifest" \
+      -H "Authorization: Bearer <token>" -H "X-Store-ID: <store-uuid>"
+    curl -s "http://localhost:8000/api/v1/sync/catalog" \
+      -H "Authorization: Bearer <token>" -H "X-Store-ID: <store-uuid>"
+    ```
+
+**Manifest-first usage.** Call `/manifest` and compare each dataset's revision (and the
+embedding model id) against local metadata; request `/catalog`, `/stock`, or
+`/embeddings` only when it differs. Snapshots are complete, not deltas: commit the
+`revision` returned by the snapshot, not the earlier manifest value.
+
+**Revisions & consistency.** Revisions are opaque, monotonically increasing positive
+`BIGINT` counters per `(store, dataset)`, starting at `1`; one committed transaction
+advances each affected dataset at most once. Entity `version` fields are separate and
+still drive `If-Match`. Each snapshot is read in one short PostgreSQL `REPEATABLE READ`
+transaction so its revision and rows describe the same database state.
+
+**Writes** (product, inventory, billing, checkout, payment) stay on the existing domain
+APIs; the sync endpoints are read-only. Large JSON responses are gzip-compressed
+(`GZipMiddleware`, `minimum_size=1024`).
+
 ---
 
 ## Domain Error Codes

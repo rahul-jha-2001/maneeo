@@ -19,6 +19,7 @@ from src.shared.errors import (
 from src.shared.idempotency import ScopedIdempotency
 from src.shared.request_hash import canonical_request_hash
 from src.stores.dependencies import TenantContext
+from src.sync.revisions import flush_sync_changes, mark_sync_changed
 
 
 def _format_decimal(val: Decimal | None) -> str | None:
@@ -185,6 +186,8 @@ class InventoryService:
         product.version += 1
         await db.flush()
 
+        mark_sync_changed(db, tenant.store_id, "stock")
+
         response = StockAdjustmentResponse(
             product_id=product.id,
             previous_stock_base_quantity=previous_stock,
@@ -213,6 +216,7 @@ class InventoryService:
             response_code=200,
             response_body=response.model_dump_json(),
         )
+        await flush_sync_changes(db)
         await db.commit()
         return response
 

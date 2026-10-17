@@ -11,6 +11,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy import text
 from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
+from starlette.middleware.gzip import GZipMiddleware
 
 import src.catalog.image_models  # noqa: F401
 from src.barcodes.router import barcodes_router
@@ -26,6 +27,7 @@ from src.shared.config import get_settings
 from src.shared.database import async_session_factory
 from src.shared.errors import AppException
 from src.stores.router import store_access_requests_router, stores_router
+from src.sync.router import sync_router
 from src.visual.router import visual_router
 
 settings = get_settings()
@@ -59,6 +61,12 @@ app = FastAPI(
 )
 
 app.add_middleware(RequestIDMiddleware)
+
+# Compress large JSON payloads. Catalogue and embedding snapshots routinely
+# exceed 1 KiB and compress ~10x, so a device still receives small responses.
+# Starlette skips compression when the client does not accept gzip or the body
+# is below ``minimum_size``.
+app.add_middleware(GZipMiddleware, minimum_size=1024)
 
 if settings.CORS_ORIGINS:
     app.add_middleware(
@@ -167,3 +175,4 @@ app.include_router(billing_router)
 app.include_router(customers_router)
 app.include_router(payments_router)
 app.include_router(imports_router)
+app.include_router(sync_router)
