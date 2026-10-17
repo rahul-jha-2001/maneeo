@@ -3,6 +3,7 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import undefer
 from starlette.concurrency import run_in_threadpool
 
 from src.catalog.image_models import MAX_IMAGES_PER_PRODUCT, ProductImage
@@ -15,6 +16,7 @@ from src.shared.errors import (
     ValidationException,
 )
 from src.stores.dependencies import TenantContext
+from src.sync.revisions import flush_sync_changes, mark_sync_changed
 
 if TYPE_CHECKING:
     from src.catalog.schemas import ProductResponse
@@ -105,6 +107,8 @@ class ProductImageService:
             created_by_user_id=tenant.user_id,
         )
         db.add(image)
+        mark_sync_changed(db, tenant.store_id, "catalog")
+        await flush_sync_changes(db)
         await db.commit()
         await db.refresh(image)
         return ProductImageResponse.model_validate(image), True
@@ -168,6 +172,8 @@ class ProductImageService:
             )
         for position, image_id in enumerate(image_ids):
             by_id[image_id].position = position
+        mark_sync_changed(db, tenant.store_id, "catalog")
+        await flush_sync_changes(db)
         await db.commit()
         return await ProductImageService.list_images(db, tenant, product_id)
 
@@ -180,12 +186,13 @@ class ProductImageService:
     ) -> None:
         await _owned_product(db, tenant, product_id, lock=True)
         image = await db.scalar(
-            select(ProductImage).where(
-                ProductImage.id == image_id, ProductImage.product_id == product_id
-            )
+            select(ProductImage)
+            .options(undefer(ProductImage.embedding))
+            .where(ProductImage.id == image_id, ProductImage.product_id == product_id)
         )
         if image is None:
             return
+        had_vector = image.embedding is not None
         await db.delete(image)
         await db.flush()
         remaining = (
@@ -197,4 +204,8 @@ class ProductImageService:
         ).all()
         for position, row in enumerate(remaining):
             row.position = position
+        mark_sync_changed(db, tenant.store_id, "catalog")
+        if had_vector:
+            mark_sync_changed(db, tenant.store_id, "embeddings")
+        await flush_sync_changes(db)
         await db.commit()

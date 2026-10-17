@@ -16,7 +16,9 @@ from sqlalchemy import select
 from src.main import app
 from src.shared.database import async_session_factory
 from src.sync.models import StoreSyncState
+from src.visual.matcher import index_image
 from tests.conftest import bootstrap_test_store
+from tests.visual_helpers import FakeEmbedder, jpeg, upload_photo
 
 
 def _key() -> dict[str, str]:
@@ -212,6 +214,14 @@ async def _add_line(
     )
     assert res.status_code == 200, res.text
     return cast(int, res.json()["version"])
+
+
+async def _upload_image(
+    client: AsyncClient, headers: dict[str, str], product_id: str, data: bytes
+) -> str:
+    res = await upload_photo(client, headers, product_id, data)
+    assert res.status_code == 201, res.text
+    return cast(str, res.json()["id"])
 
 
 @pytest.mark.asyncio
@@ -530,4 +540,119 @@ async def test_checkout_idempotent_replay_does_not_advance_again() -> None:
 
         assert replay.status_code == 200, replay.text
         assert replay.json() == first.json()
+        assert await _revisions(store_id) == before
+
+
+@pytest.mark.asyncio
+async def test_image_upload_advances_catalog_only() -> None:
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        store_id, headers = await _store(client, "hook-image-upload", "+919811220021")
+        await _seed_state(store_id)
+        product = await _create(client, headers)
+        before = await _revisions(store_id)
+
+        await _upload_image(client, headers, product["id"], jpeg((210, 20, 20)))
+
+        await _assert_advances(store_id, before, catalog=1)
+
+
+@pytest.mark.asyncio
+async def test_duplicate_image_upload_does_not_advance_revisions() -> None:
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        store_id, headers = await _store(client, "hook-image-duplicate", "+919811220022")
+        await _seed_state(store_id)
+        product = await _create(client, headers)
+        data = jpeg((20, 200, 20))
+        await _upload_image(client, headers, product["id"], data)
+        before = await _revisions(store_id)
+
+        res = await upload_photo(client, headers, product["id"], data)
+
+        assert res.status_code == 200, res.text
+        assert await _revisions(store_id) == before
+
+
+@pytest.mark.asyncio
+async def test_reorder_images_advances_catalog_only() -> None:
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        store_id, headers = await _store(client, "hook-image-reorder", "+919811220023")
+        await _seed_state(store_id)
+        product = await _create(client, headers)
+        first = await _upload_image(client, headers, product["id"], jpeg((10, 10, 210)))
+        second = await _upload_image(client, headers, product["id"], jpeg((10, 210, 10)))
+        before = await _revisions(store_id)
+
+        res = await client.put(
+            f"/api/v1/products/{product['id']}/images/order",
+            headers=headers,
+            json={"image_ids": [second, first]},
+        )
+
+        assert res.status_code == 200, res.text
+        await _assert_advances(store_id, before, catalog=1)
+
+
+@pytest.mark.asyncio
+async def test_delete_image_without_vector_advances_catalog_only() -> None:
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        store_id, headers = await _store(client, "hook-image-delete-plain", "+919811220024")
+        await _seed_state(store_id)
+        product = await _create(client, headers)
+        image_id = await _upload_image(client, headers, product["id"], jpeg((30, 30, 220)))
+        before = await _revisions(store_id)
+
+        res = await client.delete(
+            f"/api/v1/products/{product['id']}/images/{image_id}", headers=headers
+        )
+
+        assert res.status_code == 204, res.text
+        await _assert_advances(store_id, before, catalog=1)
+
+
+@pytest.mark.asyncio
+async def test_delete_image_with_vector_advances_catalog_and_embeddings() -> None:
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        store_id, headers = await _store(client, "hook-image-delete-vector", "+919811220025")
+        await _seed_state(store_id)
+        product = await _create(client, headers)
+        image_id = await _upload_image(client, headers, product["id"], jpeg((220, 30, 30)))
+        assert await index_image(async_session_factory, FakeEmbedder(), uuid.UUID(image_id)) is True
+        before = await _revisions(store_id)
+
+        res = await client.delete(
+            f"/api/v1/products/{product['id']}/images/{image_id}", headers=headers
+        )
+
+        assert res.status_code == 204, res.text
+        await _assert_advances(store_id, before, catalog=1, embeddings=1)
+
+
+@pytest.mark.asyncio
+async def test_index_image_advances_embeddings_only() -> None:
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        store_id, headers = await _store(client, "hook-image-index", "+919811220026")
+        await _seed_state(store_id)
+        product = await _create(client, headers)
+        image_id = await _upload_image(client, headers, product["id"], jpeg((40, 40, 150)))
+        before = await _revisions(store_id)
+
+        assert await index_image(async_session_factory, FakeEmbedder(), uuid.UUID(image_id)) is True
+
+        await _assert_advances(store_id, before, embeddings=1)
+
+
+@pytest.mark.asyncio
+async def test_failed_embedding_never_advances_revisions() -> None:
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        store_id, headers = await _store(client, "hook-image-index-fail", "+919811220027")
+        await _seed_state(store_id)
+        product = await _create(client, headers)
+        image_id = await _upload_image(client, headers, product["id"], jpeg((150, 40, 40)))
+        before = await _revisions(store_id)
+
+        result = await index_image(
+            async_session_factory, FakeEmbedder(fail=True), uuid.UUID(image_id)
+        )
+
+        assert result is False
         assert await _revisions(store_id) == before

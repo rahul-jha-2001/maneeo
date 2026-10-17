@@ -11,6 +11,7 @@ from starlette.concurrency import run_in_threadpool
 from src.barcodes.models import StoreBarcodeAssignment
 from src.catalog.image_models import ProductImage
 from src.catalog.models import Product
+from src.sync.revisions import flush_sync_changes, mark_sync_changed
 from src.visual.embedder import ImageEmbedder, pack_vector, unpack_vector
 
 logger = logging.getLogger(__name__)
@@ -60,6 +61,7 @@ async def index_image(
             ).first()
             if row is None or not await is_barcodeless(db, row.store_id, row.product_id):
                 return False
+            store_id = row.store_id
             content = await db.scalar(
                 select(ProductImage.content).where(ProductImage.id == image_id)
             )
@@ -72,6 +74,8 @@ async def index_image(
                 .where(ProductImage.id == image_id)
                 .values(embedding=pack_vector(vector), embedding_model=embedder.model_id)
             )
+            mark_sync_changed(db, store_id, "embeddings")
+            await flush_sync_changes(db)
             await db.commit()
         return True
     except Exception:
