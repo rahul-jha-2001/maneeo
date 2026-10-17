@@ -34,6 +34,7 @@ from src.shared.errors import (
 from src.shared.idempotency import ScopedIdempotency
 from src.shared.models import utc_now
 from src.shared.money import price_for_base_quantity
+from src.shared.observability.tracing import traced
 from src.shared.request_hash import canonical_request_hash
 from src.stores.dependencies import TenantContext
 from src.sync.revisions import flush_sync_changes, mark_sync_changed
@@ -41,6 +42,7 @@ from src.sync.revisions import flush_sync_changes, mark_sync_changed
 
 class CheckoutService:
     @staticmethod
+    @traced("CheckoutService.checkout")
     async def checkout(
         db: AsyncSession,
         tenant: TenantContext,

@@ -26,6 +26,7 @@ from src.shared.database import async_session_factory
 from src.shared.errors import AppException
 from src.shared.observability.logging import configure_logging, get_logger
 from src.shared.observability.middleware import RequestContextMiddleware
+from src.shared.observability.tracing import configure_tracing
 from src.stores.router import store_access_requests_router, stores_router
 from src.sync.router import sync_router
 from src.visual.router import visual_router
@@ -48,6 +49,7 @@ app = FastAPI(
 )
 
 app.add_middleware(RequestContextMiddleware)
+configure_tracing(settings)
 
 # Compress large JSON payloads. Catalogue and embedding snapshots routinely
 # exceed 1 KiB and compress ~10x, so a device still receives small responses.

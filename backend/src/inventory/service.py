@@ -17,6 +17,7 @@ from src.shared.errors import (
     ValidationException,
 )
 from src.shared.idempotency import ScopedIdempotency
+from src.shared.observability.tracing import traced
 from src.shared.request_hash import canonical_request_hash
 from src.stores.dependencies import TenantContext
 from src.sync.revisions import flush_sync_changes, mark_sync_changed
@@ -31,6 +32,7 @@ def _format_decimal(val: Decimal | None) -> str | None:
 
 class InventoryService:
     @staticmethod
+    @traced("InventoryService.adjust_stock")
     async def adjust_stock(
         db: AsyncSession,
         tenant: TenantContext,

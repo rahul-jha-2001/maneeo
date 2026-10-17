@@ -32,6 +32,7 @@ from src.shared.errors import (
 )
 from src.shared.idempotency import ScopedIdempotency
 from src.shared.models import utc_now
+from src.shared.observability.tracing import traced
 from src.shared.request_hash import canonical_request_hash
 from src.stores.dependencies import TenantContext
 from src.sync.revisions import flush_sync_changes, mark_sync_changed
@@ -113,6 +114,7 @@ async def _recognition_eligible(db: AsyncSession, store_id: uuid.UUID, product: 
 
 class CatalogService:
     @staticmethod
+    @traced("CatalogService.create_product")
     async def create_product(
         db: AsyncSession,
         tenant: TenantContext,
@@ -341,6 +343,7 @@ class CatalogService:
         )
 
     @staticmethod
+    @traced("CatalogService.update_product")
     async def update_product(
         db: AsyncSession,
         tenant: TenantContext,
@@ -525,6 +528,7 @@ class CatalogService:
             )
 
     @staticmethod
+    @traced("CatalogService.change_barcode")
     async def change_barcode(
         db: AsyncSession,
         tenant: TenantContext,
@@ -816,6 +820,7 @@ class CatalogService:
         return resp
 
     @staticmethod
+    @traced("CatalogService.deactivate_product")
     async def deactivate_product(
         db: AsyncSession,
         tenant: TenantContext,
@@ -828,6 +833,7 @@ class CatalogService:
         )
 
     @staticmethod
+    @traced("CatalogService.restore_product")
     async def restore_product(
         db: AsyncSession,
         tenant: TenantContext,

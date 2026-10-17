@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.shared.errors import IdempotencyConflictException, IdempotencyIncompleteException
 from src.shared.idempotency_models import IdempotencyRecord
+from src.shared.observability.tracing import traced
 
 
 @dataclass(frozen=True)
@@ -33,6 +34,7 @@ def canonical_hash(payload: Any) -> str:
 
 class ScopedIdempotency:
     @staticmethod
+    @traced("ScopedIdempotency.claim")
     async def claim(
         db: AsyncSession,
         scope_type: str,
@@ -96,6 +98,7 @@ class ScopedIdempotency:
         raise IdempotencyIncompleteException()
 
     @staticmethod
+    @traced("ScopedIdempotency.complete")
     async def complete(
         db: AsyncSession,
         claim: IdempotencyClaim,

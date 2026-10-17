@@ -22,6 +22,7 @@ from src.catalog.models import Product, SellingOption
 from src.catalog.schemas import ProductResponse
 from src.shared.errors import ConflictException, ValidationException
 from src.shared.models import utc_now
+from src.shared.observability.tracing import traced
 from src.stores.dependencies import TenantContext
 
 logger = logging.getLogger(__name__)
@@ -126,6 +127,7 @@ class BarcodeAssignmentService:
         )
 
     @staticmethod
+    @traced("BarcodeAssignmentService.set_product_code")
     async def set_product_code(
         db: AsyncSession,
         tenant: TenantContext,
@@ -215,6 +217,7 @@ class BarcodeAssignmentService:
             product.barcode_assignments.append(new_assignment)
 
     @staticmethod
+    @traced("BarcodeAssignmentService.set_option_code")
     async def set_option_code(
         db: AsyncSession,
         tenant: TenantContext,
@@ -380,6 +383,7 @@ class BarcodeResolutionService:
         )
 
     @classmethod
+    @traced("BarcodeResolutionService.resolve")
     async def resolve(
         cls,
         db: AsyncSession,
