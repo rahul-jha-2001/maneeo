@@ -16,6 +16,7 @@ class UnknownBarcodeSheet extends StatelessWidget {
     required this.onAssignBarcode,
     required this.onSearchItem,
     required this.onScanAgain,
+    this.catalogActionsEnabled = false,
     super.key,
   });
 
@@ -26,6 +27,11 @@ class UnknownBarcodeSheet extends StatelessWidget {
   final VoidCallback onAssignBarcode;
   final VoidCallback onSearchItem;
   final VoidCallback onScanAgain;
+
+  /// Create / assign / ask-owner actions are switched off for now: an unknown
+  /// barcode only offers Search Item and Scan Again. Flip the default to bring
+  /// the catalogue actions back.
+  final bool catalogActionsEnabled;
 
   @override
   Widget build(BuildContext context) {
@@ -167,7 +173,7 @@ class UnknownBarcodeSheet extends StatelessWidget {
               ),
             ],
             const SizedBox(height: 24),
-            if (hasCatalogWrite) ...[
+            if (catalogActionsEnabled && hasCatalogWrite) ...[
               FilledButton.icon(
                 key: unknownBarcodeCreateKey,
                 onPressed: () {
@@ -191,7 +197,7 @@ class UnknownBarcodeSheet extends StatelessWidget {
                 icon: const Icon(Icons.link),
                 label: const Text('Assign to Existing Product'),
               ),
-            ] else ...[
+            ] else if (catalogActionsEnabled) ...[
               OutlinedButton.icon(
                 key: unknownBarcodeAskOwnerKey,
                 onPressed: () {
@@ -207,7 +213,7 @@ class UnknownBarcodeSheet extends StatelessWidget {
                 label: const Text('Ask Store Owner to Add Product'),
               ),
             ],
-            const SizedBox(height: 10),
+            if (catalogActionsEnabled) const SizedBox(height: 10),
             Row(
               children: [
                 Expanded(

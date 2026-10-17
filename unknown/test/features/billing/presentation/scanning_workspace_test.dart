@@ -19,7 +19,6 @@ import 'package:unknown/features/billing/presentation/workspace/unknown_barcode_
 import 'package:unknown/features/inventory/data/product_repository.dart';
 import 'package:unknown/features/inventory/domain/barcode_resolution.dart';
 import 'package:unknown/features/inventory/domain/product.dart';
-import 'package:unknown/features/inventory/presentation/product_form_page.dart';
 
 import '../../../support/compact_device.dart';
 
@@ -142,7 +141,7 @@ void main() {
   });
 
   testWidgets(
-    'shows unknown barcode recovery sheet with catalog.write actions',
+    'unknown barcode sheet offers only Search Item and Scan Again, even with catalog.write',
     (tester) async {
       final bill = _makeBill(id: 'b-1', number: 1);
       currentScanCode = '999888';
@@ -167,23 +166,16 @@ void main() {
       // Verify recovery sheet is displayed
       expect(find.byType(UnknownBarcodeSheet), findsOneWidget);
       expect(find.text('Barcode: 999888'), findsOneWidget);
-      expect(find.byKey(unknownBarcodeCreateKey), findsOneWidget);
-      expect(find.byKey(unknownBarcodeAssignKey), findsOneWidget);
+      expect(find.byKey(unknownBarcodeCreateKey), findsNothing);
+      expect(find.byKey(unknownBarcodeAssignKey), findsNothing);
+      expect(find.byKey(unknownBarcodeAskOwnerKey), findsNothing);
       expect(find.byKey(unknownBarcodeSearchKey), findsOneWidget);
       expect(find.byKey(unknownBarcodeRetryKey), findsOneWidget);
-      expect(find.byKey(unknownBarcodeAskOwnerKey), findsNothing);
-
-      // Tap Create New Product opens ProductFormPage with initial barcode
-      await tester.tap(find.byKey(unknownBarcodeCreateKey));
-      await tester.pumpAndSettle();
-
-      expect(find.byType(ProductFormPage), findsOneWidget);
-      expect(find.byKey(productBarcodeKey), findsOneWidget);
     },
   );
 
   testWidgets(
-    'hides catalog mutation actions when lacking catalog.write and shows ask owner',
+    'unknown barcode sheet offers only Search Item and Scan Again without catalog.write',
     (tester) async {
       final bill = _makeBill(id: 'b-1', number: 1);
       currentScanCode = '777666';
@@ -208,7 +200,7 @@ void main() {
       expect(find.byType(UnknownBarcodeSheet), findsOneWidget);
       expect(find.byKey(unknownBarcodeCreateKey), findsNothing);
       expect(find.byKey(unknownBarcodeAssignKey), findsNothing);
-      expect(find.byKey(unknownBarcodeAskOwnerKey), findsOneWidget);
+      expect(find.byKey(unknownBarcodeAskOwnerKey), findsNothing);
       expect(find.byKey(unknownBarcodeSearchKey), findsOneWidget);
       expect(find.byKey(unknownBarcodeRetryKey), findsOneWidget);
     },
@@ -452,7 +444,7 @@ void main() {
   );
 
   testWidgets(
-    'suggestion with catalog.write shows Add button and opens ProductFormPage with prefilled barcode and suggestion',
+    'suggestion is shown but cannot be added from the scan sheet',
     (tester) async {
       final bill = _makeBill(id: 'b-1', number: 1);
       final suggestion = const CatalogSuggestion(
@@ -484,22 +476,11 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('emit-scan')));
       await tester.pumpAndSettle();
 
-      expect(find.byKey(unknownBarcodeCreateKey), findsOneWidget);
-      expect(find.text('Add "Parle-G Biscuit"'), findsOneWidget);
-
-      await tester.tap(find.byKey(unknownBarcodeCreateKey));
-      await tester.pumpAndSettle();
-
-      expect(find.byType(ProductFormPage), findsOneWidget);
-      final formPage = tester.widget<ProductFormPage>(
-        find.byType(ProductFormPage),
-      );
-      expect(formPage.initialBarcode, '777888');
-      expect(formPage.suggestion?.suggestedName, 'Parle-G Biscuit');
-
-      // Pop without saving
-      Navigator.of(tester.element(find.byType(ProductFormPage))).pop();
-      await tester.pumpAndSettle();
+      expect(find.text('Parle-G Biscuit'), findsOneWidget);
+      expect(find.byKey(unknownBarcodeCreateKey), findsNothing);
+      expect(find.text('Add "Parle-G Biscuit"'), findsNothing);
+      expect(find.byKey(unknownBarcodeSearchKey), findsOneWidget);
+      expect(find.byKey(unknownBarcodeRetryKey), findsOneWidget);
 
       // No mutation occurred
       expect(billingRepo.addedLines, isEmpty);
@@ -660,6 +641,7 @@ void main() {
             body: UnknownBarcodeSheet(
               barcode: '777888',
               hasCatalogWrite: true,
+              catalogActionsEnabled: true,
               suggestion: suggestion,
               onCreateProduct: () {},
               onAssignBarcode: () {},

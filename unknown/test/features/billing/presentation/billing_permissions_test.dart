@@ -598,6 +598,7 @@ void main() {
               body: UnknownBarcodeSheet(
                 barcode: '112233',
                 hasCatalogWrite: true,
+                catalogActionsEnabled: true,
                 onCreateProduct: () {},
                 onAssignBarcode: () {},
                 onSearchItem: () {},
@@ -619,6 +620,7 @@ void main() {
               body: UnknownBarcodeSheet(
                 barcode: '112233',
                 hasCatalogWrite: false,
+                catalogActionsEnabled: true,
                 onCreateProduct: () {},
                 onAssignBarcode: () {},
                 onSearchItem: () {},
@@ -652,6 +654,7 @@ void main() {
               body: UnknownBarcodeSheet(
                 barcode: '112233',
                 hasCatalogWrite: false,
+                catalogActionsEnabled: true,
                 suggestion: suggestion,
                 onCreateProduct: () {},
                 onAssignBarcode: () {},
@@ -670,6 +673,34 @@ void main() {
         expect(find.byKey(unknownBarcodeAskOwnerKey), findsOneWidget);
       },
     );
+  });
+
+  group('Unknown barcode sheet defaults', () {
+    testWidgets('only offers Search Item and Scan Again by default', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: UnknownBarcodeSheet(
+              barcode: '112233',
+              hasCatalogWrite: true,
+              onCreateProduct: () {},
+              onAssignBarcode: () {},
+              onSearchItem: () {},
+              onScanAgain: () {},
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(unknownBarcodeCreateKey), findsNothing);
+      expect(find.byKey(unknownBarcodeAssignKey), findsNothing);
+      expect(find.byKey(unknownBarcodeAskOwnerKey), findsNothing);
+      expect(find.byKey(unknownBarcodeSearchKey), findsOneWidget);
+      expect(find.byKey(unknownBarcodeRetryKey), findsOneWidget);
+    });
   });
 
   group('Role Matrix: billing.cancel Independent Control', () {
