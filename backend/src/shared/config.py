@@ -1,5 +1,5 @@
 from functools import lru_cache
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -22,6 +22,30 @@ class Settings(BaseSettings):
     DB_TIMEOUT_SECONDS: float = Field(default=10.0)
     EMBEDDING_MODEL_PATH: str | None = Field(default=None)
     MATCH_MIN_SCORE: float = Field(default=0.5, ge=-1.0, le=1.0)
+    LOG_LEVEL: str = Field(default="INFO")
+    LOG_FORMAT: Literal["console", "json"] = Field(default="console")
+    LOG_REQUEST_BODIES: bool = Field(default=False)
+    OTEL_ENABLED: bool = Field(default=True)
+    OTEL_EXPORTER_OTLP_ENDPOINT: str = Field(default="http://localhost:4317")
+    OTEL_TRACES_SAMPLER_RATIO: float = Field(default=1.0, ge=0.0, le=1.0)
+
+    @model_validator(mode="before")
+    @classmethod
+    def apply_environment_defaults(cls, data: Any) -> Any:
+        """Observability defaults depend on the environment unless set explicitly."""
+        if not isinstance(data, dict):
+            return data
+        keys = {str(key).lower(): key for key in data}
+        environment = data.get(keys.get("environment", ""), "development")
+        defaults: dict[str, Any] = {
+            "log_format": "console" if environment == "development" else "json",
+            "log_request_bodies": environment == "development",
+            "otel_enabled": environment != "test",
+        }
+        for name, value in defaults.items():
+            if name not in keys:
+                data[name.upper()] = value
+        return data
 
     @model_validator(mode="after")
     def validate_production_safety(self) -> "Settings":
@@ -32,6 +56,8 @@ class Settings(BaseSettings):
                 raise ValueError("Wildcard CORS origin '*' is forbidden in production")
             if "postgres:postgres@localhost" in self.DATABASE_URL:
                 raise ValueError("Default development database credentials forbidden in production")
+            if self.LOG_REQUEST_BODIES:
+                raise ValueError("LOG_REQUEST_BODIES must be false in production")
         return self
 
 
