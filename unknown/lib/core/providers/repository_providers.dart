@@ -134,7 +134,10 @@ final syncDatasetInvalidationProvider =
 /// Billing scan/search/suggestion/line-edit reads go through this boundary.
 /// Inventory and product management keep using [productRepositoryProvider].
 final billingCatalogReaderProvider = Provider<BillingCatalogReader>((ref) {
-  return DriftBillingCatalogReader(ref.watch(appDatabaseProvider));
+  return DriftBillingCatalogReader(
+    ref.watch(appDatabaseProvider),
+    selectedStoreId: ref.watch(selectedStoreIdProvider),
+  );
 });
 
 /// Local product search for the Billing search sheet.

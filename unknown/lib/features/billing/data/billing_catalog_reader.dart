@@ -26,12 +26,27 @@ abstract interface class BillingCatalogReader {
 /// barcode resolves to that exact option, and inactive results still carry
 /// their lifecycle information instead of being reported as unknown.
 final class DriftBillingCatalogReader implements BillingCatalogReader {
-  DriftBillingCatalogReader(this._database);
+  DriftBillingCatalogReader(this._database, {this.selectedStoreId});
 
   final AppDatabase _database;
 
+  /// The store the Billing UI is currently scoped to. When non-null, every
+  /// read is guarded against the cache's store stamp so a failed cache clear
+  /// can never leak the previous store's products.
+  final String? selectedStoreId;
+
+  Future<bool> _storeMismatch() async {
+    if (selectedStoreId == null) return false;
+    final rows = await (_database.select(
+      _database.syncMetadata,
+    )..where((table) => table.id.equals(1))).get();
+    if (rows.isEmpty) return false;
+    return rows.first.storeId != selectedStoreId;
+  }
+
   @override
   Future<List<Product>> search(String query) async {
+    if (await _storeMismatch()) return const [];
     final normalized = query.trim().toLowerCase();
     final statement = _database.select(_database.products)
       ..where((table) => table.isActive.equals(true))
@@ -46,6 +61,7 @@ final class DriftBillingCatalogReader implements BillingCatalogReader {
 
   @override
   Future<Product?> getById(String id) async {
+    if (await _storeMismatch()) return null;
     final row = await (_database.select(
       _database.products,
     )..where((table) => table.id.equals(id))).getSingleOrNull();
@@ -54,6 +70,7 @@ final class DriftBillingCatalogReader implements BillingCatalogReader {
 
   @override
   Future<BarcodeResolution> resolveBarcode(String code) async {
+    if (await _storeMismatch()) return const UnknownBarcodeResolution();
     final normalized = _normalizeOptional(code);
     if (normalized == null) return const UnknownBarcodeResolution();
 

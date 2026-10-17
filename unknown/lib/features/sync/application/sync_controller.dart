@@ -142,6 +142,15 @@ class SyncController extends Notifier<SyncState> {
   int _refreshSequence = 0;
   DateTime? _lastManifestCompletedAt;
 
+  // Per-dataset generation counters. Every [invalidate] call bumps the counter
+  // for the named datasets. A refresh captures the generation at its start and
+  // only clears a dataset from [SyncState.staleDatasets] when the generation is
+  // unchanged — so an invalidation that lands *during* an active refresh survives
+  // the completion instead of being silently dropped.
+  final Map<SyncDataset, int> _invalidationGeneration = {
+    for (final d in SyncDataset.values) d: 0,
+  };
+
   SyncRepository get _repository => ref.read(syncRepositoryProvider);
 
   SyncCache get _cache => ref.read(syncCacheProvider);
@@ -192,6 +201,13 @@ class SyncController extends Notifier<SyncState> {
   Future<void> invalidate(Set<SyncDataset> datasets) {
     if (datasets.isEmpty) return Future<void>.value();
 
+    // Bump the generation for every named dataset so an in-flight refresh can
+    // tell a newer invalidation apart from the one it started with.
+    for (final dataset in datasets) {
+      _invalidationGeneration[dataset] =
+          (_invalidationGeneration[dataset] ?? 0) + 1;
+    }
+
     state = state.copyWith(
       staleDatasets: <SyncDataset>{...state.staleDatasets, ...datasets},
     );
@@ -234,6 +250,13 @@ class SyncController extends Notifier<SyncState> {
     // Stale marks present when this check starts. A mark raised *during* the
     // check belongs to a newer mutation and must survive this completion.
     final staleAtStart = <SyncDataset>{...state.staleDatasets};
+    // Capture the invalidation generation for every dataset so we can tell a
+    // repeat invalidation that lands during this refresh apart from the one we
+    // started with (see [invalidate]).
+    final staleGensAtStart = <SyncDataset, int>{
+      for (final dataset in SyncDataset.values)
+        dataset: _invalidationGeneration[dataset] ?? 0,
+    };
 
     // Reflect the already-cached readiness immediately so Billing keeps its
     // cached availability while the network refresh is in flight.
@@ -295,10 +318,20 @@ class SyncController extends Notifier<SyncState> {
     if (!_sameSession(session, _capture())) return;
     await _refreshReadiness(session);
     final now = _now();
+
+    // Required datasets are catalogue + stock. Embeddings are optional and never
+    // gate Billing readiness or the success/freshness verdict.
+    final requiredFailed = !catalogConfirmed || !stockConfirmed;
+
+    final currentMetadata = await _safeMetadata();
+    final sameStore =
+        currentMetadata != null && currentMetadata.storeId == session.storeId;
+    final hasCache = sameStore && SyncCache.isCatalogReady(currentMetadata);
+
     // A dataset is freshly confirmed when the manifest already matched it or
-    // its snapshot committed; only those are cleared from the stale set. Any
-    // mutation invalidated while this refresh ran stays marked for the next
-    // confirmation.
+    // its snapshot committed. Only those whose invalidation generation has not
+    // advanced since this refresh started are cleared from the stale set, so a
+    // repeat invalidation that lands during the refresh survives the completion.
     final confirmed = <SyncDataset>{
       if (catalogConfirmed) SyncDataset.catalog,
       if (stockConfirmed) SyncDataset.stock,
@@ -308,17 +341,18 @@ class SyncController extends Notifier<SyncState> {
       session,
       (s) => s.copyWith(
         isRefreshing: false,
-        isStale: false,
-        requiresRetry: false,
+        isStale: requiredFailed && hasCache,
+        requiresRetry: requiredFailed && !hasCache,
         staleDatasets: <SyncDataset>{
           for (final dataset in s.staleDatasets)
-            if (!(confirmed.contains(dataset) &&
-                staleAtStart.contains(dataset)))
+            if (!confirmed.contains(dataset) ||
+                (_invalidationGeneration[dataset] ?? 0) !=
+                    (staleGensAtStart[dataset] ?? 0))
               dataset,
         },
         lastCheckedAt: now,
-        lastSuccessfulSyncAt: now,
-        clearLastError: true,
+        lastSuccessfulSyncAt: requiredFailed ? null : now,
+        clearLastError: !requiredFailed,
       ),
     );
   }

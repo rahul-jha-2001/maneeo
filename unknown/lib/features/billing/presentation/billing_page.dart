@@ -257,6 +257,26 @@ class _BillingPageState extends ConsumerState<BillingPage>
     final canComplete = currentStore?.can('billing.complete') ?? false;
     final active = state.activeBill ?? state.drafts.firstOrNull;
 
+    // Gate first-run Billing on local catalogue readiness. Until the initial
+    // catalogue and stock snapshots commit (or an existing cache is present),
+    // show loading/retry instead of treating the store as empty. An existing
+    // cache remains immediately usable.
+    final syncState = ref.watch(syncControllerProvider);
+    // Only gate on the very first load: show loading/retry while the initial
+    // catalogue + stock snapshots are being fetched and no cache exists yet.
+    // An existing cache (isBillingReady) or an idle coordinator (tests, offline
+    // with cache) keeps Billing immediately usable.
+    if (!syncState.isBillingReady && syncState.isRefreshing) {
+      return const _SyncLoadingView();
+    }
+    if (!syncState.isBillingReady && syncState.requiresRetry) {
+      return _SyncRetryView(
+        onRetry: () => ref
+            .read(syncControllerProvider.notifier)
+            .checkAndRefresh(reason: SyncReason.billingEntry),
+      );
+    }
+
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, result) {
@@ -1306,5 +1326,40 @@ class _BillingPageState extends ConsumerState<BillingPage>
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(message)));
+  }
+}
+
+/// Shown while the first catalogue/stock snapshot is still loading.
+class _SyncLoadingView extends StatelessWidget {
+  const _SyncLoadingView();
+
+  @override
+  Widget build(BuildContext context) {
+    return const Scaffold(
+      body: Center(child: CircularProgressIndicator()),
+    );
+  }
+}
+
+/// Shown when the initial sync failed and no cache is available.
+class _SyncRetryView extends StatelessWidget {
+  const _SyncRetryView({required this.onRetry});
+
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text('Could not load store data.'),
+            const SizedBox(height: 12),
+            FilledButton(onPressed: onRetry, child: const Text('Retry')),
+          ],
+        ),
+      ),
+    );
   }
 }

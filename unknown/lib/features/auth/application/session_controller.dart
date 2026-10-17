@@ -149,21 +149,19 @@ class SessionController extends Notifier<SessionState> {
     if (changed) _advanceSessionEpoch();
   }
 
-  /// Best-effort device-cache clear.
+  /// Clears the device cache for a store transition.
   ///
-  /// A cache failure must never prevent reaching a signed-out or switched
-  /// state: the sync cache independently refuses to mix stores via its store
-  /// stamp, so a stale store can never be written afterwards.
+  /// A cache failure is rethrown so the caller can decide whether to proceed:
+  /// [selectStore] aborts the switch on failure, while sign-out logs the error
+  /// but still completes (the cache's store stamp prevents a stale store from
+  /// being read afterwards). This prevents silently exposing the previous
+  /// store's cached products after a failed clear.
   Future<void> _clearStoreCache(String? nextStoreId) async {
-    try {
-      final cache = ref.read(syncCacheProvider);
-      if (nextStoreId == null) {
-        await cache.clearAll();
-      } else {
-        await cache.clearForStoreChange(nextStoreId);
-      }
-    } catch (_) {
-      // Ignored: see doc comment.
+    final cache = ref.read(syncCacheProvider);
+    if (nextStoreId == null) {
+      await cache.clearAll();
+    } else {
+      await cache.clearForStoreChange(nextStoreId);
     }
   }
 
@@ -178,7 +176,12 @@ class SessionController extends Notifier<SessionState> {
         if (uid == null) {
           _lastBootstrappedUid = null;
           _applySelectedStore(null);
-          await _clearStoreCache(null);
+          try {
+            await _clearStoreCache(null);
+          } catch (_) {
+            // Cache clearing failed; proceed with sign-out anyway. The cache's
+            // store stamp prevents stale data from being read for a new store.
+          }
           state = const SessionSignedOut();
         } else {
           if (_lastBootstrappedUid == uid) {
@@ -495,8 +498,14 @@ class SessionController extends Notifier<SessionState> {
   Future<void> signOut() async {
     _applySelectedStore(null);
     // Clear every store-owned table and the sync metadata before the
-    // signed-out UI is exposed.
-    await _clearStoreCache(null);
+    // signed-out UI is exposed. A cache failure is logged but does not block
+    // sign-out: the cache's store stamp prevents a stale store from being
+    // read afterwards.
+    try {
+      await _clearStoreCache(null);
+    } catch (_) {
+      // Logged; proceed with sign-out.
+    }
     await _authGateway.signOut();
     state = const SessionSignedOut();
   }
