@@ -15,6 +15,9 @@ This directory is the single canonical location for project documentation. Do no
 ## Product and Mobile
 
 - [Retail inventory and billing design](2026-10-06-retail-inventory-billing-design.md)
+- [Device data sync design](sync/specs/2026-10-17-device-data-sync-design.md) — proposed manifest plus catalogue, stock, and embedding snapshots for the selected-store device cache
+  - [Backend device sync implementation plan](sync/plans/2026-10-17-backend-device-sync-implementation-plan.md) — nine small test-first tasks for revisions and snapshot APIs
+  - [Flutter device cache and sync implementation plan](sync/plans/2026-10-17-flutter-device-cache-and-sync-implementation-plan.md) — ten small test-first tasks for persistent Drift, atomic snapshots, and Billing local reads
 - [Loose and packaged retail research](inventory/research/2026-10-12-loose-and-packaged-retail-research.md) — global practice, compliance cautions, multi-UOM system design, and phone-first UX evidence
 - [Product entry, stock, and billing workflow](inventory/specs/2026-10-12-product-entry-stock-and-billing-workflow.md) — current cross-feature product and UX authority with diagrams and build mockups
 - [Barcode resolution contract](inventory/specs/2026-10-12-barcode-resolution-contract.md) — proposed; store-specific assignments versus shared-catalogue suggestions, resolution order, and ingestion boundary
