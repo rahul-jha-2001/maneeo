@@ -472,3 +472,67 @@ Harden all child flows (quantity sheets, manual search, unknown barcodes, checko
 - The complete backend gate (`backend/scripts/run_tests.sh`) passes: Alembic check,
   Ruff format/check, strict Mypy, and pytest **375 passed**, 2 documented optional skips
   (real Firebase and real embedding-model tests).
+
+---
+
+## 15. Flutter Device Cache and Sync (Drift, Manifest-Driven Refresh)
+
+> **Updated**: October 17, 2026  
+> **Repository**: `unknown` (Branch: `feature/device-data-sync`)  
+> **Specification**: `docs/sync/specs/2026-10-17-device-data-sync-design.md`  
+> **Implementation Plan**: `docs/sync/plans/2026-10-17-flutter-device-cache-and-sync-implementation-plan.md`  
+> **Backend Plan**: `docs/sync/plans/2026-10-17-backend-device-sync-implementation-plan.md`  
+> **Verification**: `docs/sync/verification/2026-10-17-device-sync-checklist.md`  
+> **Status**: Tasks 1–9 Complete; automated verification complete, physical-device verification pending
+
+### Completed Tasks & Commit History
+
+1. **Task 1: Open one persistent production Drift database**:
+   - Added `lib/core/database/database_provider.dart` opening `retail_cache` through
+     `drift_flutter`, with a single Riverpod-owned provider closed on dispose.
+2. **Task 2: Add sync schema, versions, vectors, and indexes**:
+   - Advanced the schema to v6 in `lib/core/database/app_database.dart`: `Products.version`,
+     `SellingOptions.version`/`createdAt`/`updatedAt`, a `SyncMetadata` singleton, a
+     `ProductEmbeddings` table, and barcode/active-name/option/embedding lookup indexes,
+     with a v5→v6 file migration that preserves bills and historical lines.
+3. **Task 3: Model and fetch sync snapshots**:
+   - Added `lib/features/sync/domain/sync_models.dart` and
+     `lib/features/sync/data/sync_repository.dart` mapping `/api/v1/sync/*` (manifest,
+     catalogue, stock, embeddings), keeping vectors as little-endian Float32 bytes.
+4. **Task 4: Apply catalogue snapshots atomically**:
+   - Added `SyncCache.applyCatalog` validating before the transaction and committing
+     rows plus `catalogRevision` together; `clearForStoreChange` resets every store-owned
+     table for a selected-store change.
+5. **Task 5: Apply stock snapshots without losing entity versions**:
+   - `applyStock` updates quantities and `version = max(local, response)` together and
+     rolls back fully on injected failure.
+6. **Task 6: Apply and replace embedding snapshots**:
+   - `applyEmbeddings` delete-and-inserts the complete vector set in one transaction,
+     replacing all vectors on a model or dimension change without decoding values.
+7. **Task 7: Give Billing a local-only catalogue reader**:
+   - Added `BillingCatalogReader` / `DriftBillingCatalogReader` and
+     `billingCatalogReaderProvider`; Billing scan/search/get-by-ID resolve from the cache
+     while Inventory and mutations stay on `RemoteProductRepository`.
+8. **Task 8: Coordinate manifest-driven refresh and app lifecycle**:
+   - Added `SyncController.checkAndRefresh` (`startup | billingEntry | appResume |
+     mutation`) with catalogue-before-stock ordering, independent embeddings, in-flight
+     coalescing, and session-epoch guards; sign-out clears every store-owned table.
+9. **Task 9: Invalidate cache after successful remote mutations**:
+   - Injected dataset-invalidation callbacks at inventory, photos, and checkout
+     controller boundaries that mark metadata stale and schedule a confirmation refresh.
+
+### Automated Verification
+
+- `dart format --output=none --set-exit-if-changed lib test`: exit `0` (256 files, 0 changed).
+- `flutter analyze`: `No issues found!`.
+- `flutter test`: **972 passed**, All tests passed!.
+- Backend plan gate (`backend/scripts/run_tests.sh`): **375 passed**, 2 documented optional
+  skips, confirming the Flutter client against the verified backend sync API.
+
+### Pending Manual Verification
+
+- Task 10 Steps 2–4 (cold start, warm Billing entry, ~1,000-product refresh responsiveness,
+  app kill during each snapshot application, network loss with cache, wrong/expired auth,
+  background/resume coalescing, scanner responsiveness while embeddings download; size and
+  latency measurements; repository-boundary checks) require a **physical Android device**
+  and remain **pending**.
