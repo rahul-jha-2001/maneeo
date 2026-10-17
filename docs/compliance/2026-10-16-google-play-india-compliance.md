@@ -191,6 +191,8 @@ ML Kit object detection and barcode decoding run **on-device** (`google_mlkit_ob
 
 ## 6. Release checklist
 
+> This checklist was the original snapshot. Ongoing tracking now lives in [`TODO-COMPLIANCE.md`](./TODO-COMPLIANCE.md).
+
 ### Account
 - [ ] Enable 2-Step Verification on the Google account
 - [ ] Prepare photo ID + proof of address issued within 90 days; make name/address match everywhere

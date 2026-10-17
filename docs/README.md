@@ -52,6 +52,7 @@ This directory is the single canonical location for project documentation. Do no
 
 - [Google Play — India release compliance](compliance/2026-10-16-google-play-india-compliance.md) — Play account/store requirements for India, DPDP Act 2023 + Rules 2025 obligations, and a codebase audit of the Flutter app against them
 - [Android release signing](compliance/android-release-signing.md) — how to generate the upload keystore, wire `key.properties`, and enrol in Play App Signing
+- [TODO — Google Play release compliance](compliance/TODO-COMPLIANCE.md) — the live tracker of remaining decisions, build work, Console/Firebase configuration, and Indian-law items
 
 ## Audits
 
