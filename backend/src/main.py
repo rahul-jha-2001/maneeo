@@ -70,6 +70,7 @@ async def app_exception_handler(request: Request, exc: AppException) -> JSONResp
     req_id = getattr(request.state, "request_id", str(uuid.uuid4()))
     events.warning(
         "request.rejected",
+        request_id=req_id,
         status=exc.status_code,
         error_code=exc.code,
         error_message=exc.message,
@@ -115,6 +116,7 @@ async def generic_exception_handler(request: Request, exc: Exception) -> JSONRes
     req_id = getattr(request.state, "request_id", str(uuid.uuid4()))
     events.error(
         "request.failed",
+        request_id=req_id,
         path=request.url.path,
         exc_info=(type(exc), exc, exc.__traceback__),
     )
