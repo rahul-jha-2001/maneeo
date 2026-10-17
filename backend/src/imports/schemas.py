@@ -43,6 +43,12 @@ class SnapshotLedgerEntry(BaseModel):
     bill_id: uuid.UUID | None = None
     created_at: datetime | None = None
 
+    @model_validator(mode="after")
+    def _sale_removes_stock_for_a_bill(self) -> "SnapshotLedgerEntry":
+        if self.type == "sale" and (self.delta_base_quantity >= 0 or self.bill_id is None):
+            raise ValueError("A sale ledger entry needs a negative delta and a bill_id")
+        return self
+
 
 class SnapshotBillLine(BaseModel):
     id: uuid.UUID

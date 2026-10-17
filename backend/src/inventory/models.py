@@ -23,6 +23,10 @@ class InventoryLedgerEntry(Base, UUIDPrimaryKeyMixin):
             "receipt_kind IS NULL OR receipt_kind IN ('pack', 'custom')",
             name="chk_inventory_ledger_receipt_kind",
         ),
+        CheckConstraint(
+            "type <> 'sale' OR (delta_base_quantity < 0 AND bill_id IS NOT NULL)",
+            name="chk_inventory_ledger_sale_shape",
+        ),
     )
 
     store_id: Mapped[uuid.UUID] = mapped_column(
