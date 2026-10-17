@@ -186,6 +186,83 @@ class SyncCache {
     });
   }
 
+  /// Atomically replaces the authoritative [snapshot] embedding vectors.
+  ///
+  /// [selectedStoreId] must equal [EmbeddingSnapshot.storeId] and the cached
+  /// store stamp; either mismatch rejects the snapshot before any row is
+  /// touched. The raw little-endian Float32 bytes are stored verbatim — never
+  /// decoded — so every vector is re-checked to be exactly `dimension * 4`
+  /// bytes first; one bad vector rejects the *whole* snapshot.
+  ///
+  /// The snapshot is the complete authoritative set: existing vectors are
+  /// deleted and the snapshot's rows inserted in one transaction. That removes
+  /// absent vectors on a same-model revision change, and a model or dimension
+  /// change can never leave vectors from two models coexisting.
+  /// `embeddingRevision`, `embeddingModelId`, `embeddingDimension`, and
+  /// `embeddingsSyncedAt` are written last as the commit marker.
+  Future<void> applyEmbeddings(
+    EmbeddingSnapshot snapshot,
+    String selectedStoreId,
+  ) async {
+    _validateStoreId(selectedStoreId);
+    if (snapshot.storeId != selectedStoreId) {
+      throw SyncPayloadException(
+        'Snapshot store id "${snapshot.storeId}" does not match selected store '
+        '"$selectedStoreId".',
+        field: 'store_id',
+      );
+    }
+
+    // The coordinator clears the cache before switching stores. If a stamp for
+    // a different store is still present, refuse rather than mix stores.
+    final existingMetadata = await metadata();
+    if (existingMetadata != null &&
+        existingMetadata.storeId != selectedStoreId) {
+      throw SyncPayloadException(
+        'Cached store "${existingMetadata.storeId}" does not match selected '
+        'store "$selectedStoreId"; clear the cache before applying.',
+        field: 'store_id',
+      );
+    }
+
+    // Vectors are persisted as opaque bytes, so the byte length is re-verified
+    // against the advertised dimension before the transaction opens.
+    final expectedVectorLength = snapshot.dimension * 4;
+    for (final item in snapshot.items) {
+      if (item.vectorBytes.length != expectedVectorLength) {
+        throw SyncPayloadException(
+          'Embedding vector for image "${item.imageId}" is '
+          '${item.vectorBytes.length} bytes but dimension '
+          '${snapshot.dimension} requires $expectedVectorLength.',
+          field: 'vector',
+        );
+      }
+    }
+
+    await database.transaction(() async {
+      // The snapshot is the complete authoritative set, so the previous vectors
+      // are dropped first; absent vectors are removed and models never mix.
+      await database.delete(database.productEmbeddings).go();
+
+      for (final item in snapshot.items) {
+        await database
+            .into(database.productEmbeddings)
+            .insert(
+              ProductEmbeddingsCompanion.insert(
+                imageId: item.imageId,
+                productId: item.productId,
+                modelId: snapshot.modelId,
+                dimension: snapshot.dimension,
+                vector: item.vectorBytes,
+              ),
+            );
+      }
+
+      // The revision is the commit marker and is always written last.
+      await _writeEmbeddingMetadata(snapshot, selectedStoreId);
+    });
+  }
+
   /// Clears every store-owned table named in spec §11.2 plus the sync metadata,
   /// then re-seeds the singleton with [newStoreId] and no committed revisions.
   ///
@@ -417,6 +494,42 @@ class SyncCache {
         storeId: Value(selectedStoreId),
         stockRevision: Value(snapshot.revision),
         stockSyncedAt: Value(syncedAt),
+      ),
+    );
+  }
+
+  // --- Embedding application details ---------------------------------------
+
+  Future<void> _writeEmbeddingMetadata(
+    EmbeddingSnapshot snapshot,
+    String selectedStoreId,
+  ) async {
+    final syncedAt = _now();
+    final existing = await metadata();
+    if (existing == null) {
+      await database
+          .into(database.syncMetadata)
+          .insert(
+            SyncMetadataCompanion.insert(
+              id: const Value(_syncMetadataId),
+              storeId: selectedStoreId,
+              embeddingRevision: Value(snapshot.revision),
+              embeddingModelId: Value(snapshot.modelId),
+              embeddingDimension: Value(snapshot.dimension),
+              embeddingsSyncedAt: Value(syncedAt),
+            ),
+          );
+      return;
+    }
+    await (database.update(
+      database.syncMetadata,
+    )..where((table) => table.id.equals(_syncMetadataId))).write(
+      SyncMetadataCompanion(
+        storeId: Value(selectedStoreId),
+        embeddingRevision: Value(snapshot.revision),
+        embeddingModelId: Value(snapshot.modelId),
+        embeddingDimension: Value(snapshot.dimension),
+        embeddingsSyncedAt: Value(syncedAt),
       ),
     );
   }
