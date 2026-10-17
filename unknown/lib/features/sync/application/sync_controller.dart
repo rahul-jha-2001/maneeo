@@ -142,6 +142,10 @@ class SyncController extends Notifier<SyncState> {
   int _refreshSequence = 0;
   DateTime? _lastManifestCompletedAt;
 
+  // Set when a refresh completes while a newer invalidation survived; the
+  // follow-up manifest check is scheduled once the in-flight handle clears.
+  bool _needsFollowUp = false;
+
   // Per-dataset generation counters. Every [invalidate] call bumps the counter
   // for the named datasets. A refresh captures the generation at its start and
   // only clears a dataset from [SyncState.staleDatasets] when the generation is
@@ -227,6 +231,15 @@ class SyncController extends Notifier<SyncState> {
     } finally {
       if (sequence == _refreshSequence) {
         _inFlight = null;
+        if (_needsFollowUp) {
+          _needsFollowUp = false;
+          // Schedule one coalesced follow-up after the handle is released.
+          Future<void>.microtask(() {
+            if (ref.read(selectedStoreIdProvider) != null) {
+              checkAndRefresh(reason: SyncReason.mutation);
+            }
+          });
+        }
       }
     }
   }
@@ -241,6 +254,19 @@ class SyncController extends Notifier<SyncState> {
   Future<void> _refresh() async {
     final storeId = ref.read(selectedStoreIdProvider);
     if (storeId == null || storeId.isEmpty) return;
+
+    // Reconcile a mismatched cache stamp (e.g. after a failed sign-out clear)
+    // before downloading: clear the stale store's rows so the new store can be
+    // populated and the reader stops rejecting everything.
+    try {
+      final cache = _cache;
+      final meta = await cache.metadata();
+      if (meta != null && meta.storeId != storeId) {
+        await cache.clearForStoreChange(storeId);
+      }
+    } catch (_) {
+      // Best-effort; the store-stamp guard still prevents data leakage.
+    }
 
     final session = _capture();
     if (session.storeId != storeId) return;
@@ -335,24 +361,36 @@ class SyncController extends Notifier<SyncState> {
       if (stockConfirmed) SyncDataset.stock,
       if (embeddingsConfirmed) SyncDataset.embeddings,
     };
+    final survived = <SyncDataset>{};
     _updateGuarded(
       session,
-      (s) => s.copyWith(
-        isRefreshing: false,
-        isStale: requiredFailed && hasCache,
-        requiresRetry: requiredFailed && !hasCache,
-        staleDatasets: <SyncDataset>{
-          for (final dataset in s.staleDatasets)
-            if (!confirmed.contains(dataset) ||
-                (_invalidationGeneration[dataset] ?? 0) !=
-                    (staleGensAtStart[dataset] ?? 0))
-              dataset,
-        },
-        lastCheckedAt: now,
-        lastSuccessfulSyncAt: requiredFailed ? null : now,
-        clearLastError: !requiredFailed,
-      ),
+      (s) {
+        final nextStale = <SyncDataset>{};
+        for (final dataset in s.staleDatasets) {
+          if (!confirmed.contains(dataset) ||
+              (_invalidationGeneration[dataset] ?? 0) !=
+                  (staleGensAtStart[dataset] ?? 0)) {
+            survived.add(dataset);
+            nextStale.add(dataset);
+          }
+        }
+        return s.copyWith(
+          isRefreshing: false,
+          isStale: requiredFailed && hasCache,
+          requiresRetry: requiredFailed && !hasCache,
+          staleDatasets: nextStale,
+          lastCheckedAt: now,
+          lastSuccessfulSyncAt: requiredFailed ? null : now,
+          clearLastError: !requiredFailed,
+        );
+      },
     );
+
+    // If a newer invalidation survived this completion, schedule one coalesced
+    // follow-up manifest check so the mutation is not missed.
+    if (survived.isNotEmpty) {
+      _needsFollowUp = true;
+    }
   }
 
   Future<void> _recordManifestFailure(
@@ -364,7 +402,7 @@ class SyncController extends Notifier<SyncState> {
     if (!_sameSession(session, _capture())) return;
 
     final sameStore = metadata != null && metadata.storeId == session.storeId;
-    final hasCache = sameStore && SyncCache.isCatalogReady(metadata);
+    final hasCache = sameStore && SyncCache.isLocallyReady(metadata);
     _updateGuarded(
       session,
       (s) => s.copyWith(
