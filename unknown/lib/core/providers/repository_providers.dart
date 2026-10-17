@@ -25,6 +25,8 @@ import 'package:unknown/features/inventory/data/product_repository.dart';
 import 'package:unknown/features/inventory/data/remote_product_repository.dart';
 import 'package:unknown/features/inventory/domain/product.dart';
 import 'package:unknown/features/scanner/data/camera_disclosure_preferences.dart';
+import 'package:unknown/features/sync/application/sync_providers.dart';
+import 'package:unknown/features/sync/domain/sync_models.dart';
 
 // Exposes the persistent device database provider alongside the rest of the
 // app's providers so the sync feature can consume it (see Task 8).
@@ -101,13 +103,31 @@ final photoCaptureProvider = Provider<PhotoCapture?>((ref) => null);
 final productPhotosControllerFactoryProvider =
     Provider<ProductPhotosController Function(String? productId)>((ref) {
       final repository = ref.watch(productImageRepositoryProvider);
-      return (productId) =>
-          ProductPhotosController(repository: repository, productId: productId);
+      final invalidateDatasets = ref.watch(syncDatasetInvalidationProvider);
+      return (productId) => ProductPhotosController(
+        repository: repository,
+        productId: productId,
+        invalidateDatasets: invalidateDatasets,
+      );
     });
 
 final productRepositoryProvider = Provider<ProductRepository>((ref) {
   return RemoteProductRepository(apiClient: ref.watch(apiClientProvider));
 });
+
+/// Marks the named device-cache datasets stale after a confirmed remote
+/// mutation and schedules one coalesced [SyncReason.mutation] check (§12.4).
+///
+/// Invalidation never erases valid cached rows: it records that a manifest
+/// confirmation is due. Application controllers receive this callback at their
+/// construction boundary rather than reaching for the sync coordinator
+/// themselves.
+final syncDatasetInvalidationProvider =
+    Provider<void Function(Set<SyncDataset>)>((ref) {
+      return (datasets) {
+        ref.read(syncControllerProvider.notifier).invalidate(datasets);
+      };
+    });
 
 /// Billing's local-only catalogue reader, backed by the device cache.
 ///
@@ -199,5 +219,6 @@ final inventoryControllerProvider = Provider<InventoryController>((ref) {
       ref.invalidate(inactiveProductsProvider);
       ref.invalidate(productLedgerProvider);
     },
+    invalidateDatasets: ref.watch(syncDatasetInvalidationProvider),
   );
 });

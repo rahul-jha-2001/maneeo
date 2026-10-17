@@ -20,6 +20,13 @@ class SyncPayloadException implements Exception {
       'SyncPayloadException: $message${field != null ? ' (field: $field)' : ''}';
 }
 
+/// One dataset the device cache stores and can refresh independently.
+///
+/// A confirmed remote mutation marks the datasets it can affect as stale
+/// (spec §12.4). Marking a dataset stale never erases its valid cached rows; it
+/// only records that a manifest confirmation check is due.
+enum SyncDataset { catalog, stock, embeddings }
+
 /// Wire encoding used for embedding vectors. Only little-endian Float32
 /// Base64 is defined by the sync contract; anything else is rejected so a
 /// future encoding is never silently misread as Float32 bytes.

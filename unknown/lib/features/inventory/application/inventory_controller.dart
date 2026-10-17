@@ -5,6 +5,7 @@ import 'package:unknown/core/models/quantity.dart';
 import 'package:unknown/core/storage/product_image_store.dart';
 import 'package:unknown/features/inventory/data/product_repository.dart';
 import 'package:unknown/features/inventory/domain/product.dart';
+import 'package:unknown/features/sync/domain/sync_models.dart';
 
 final class SellingOptionInput {
   const SellingOptionInput({
@@ -67,11 +68,21 @@ final class InventoryController {
     required this.repository,
     required this.imageStore,
     required this.invalidateProducts,
+    this.invalidateDatasets,
   });
 
   final ProductRepository repository;
   final ProductImageStore imageStore;
   final void Function() invalidateProducts;
+
+  /// Marks the device cache datasets a confirmed remote mutation affects as
+  /// stale (spec §12.4). Optional so unit tests that only exercise the remote
+  /// request shaping can omit it; the app wires it to the sync coordinator.
+  final void Function(Set<SyncDataset> datasets)? invalidateDatasets;
+
+  void _invalidateDatasets(Set<SyncDataset> datasets) {
+    invalidateDatasets?.call(datasets);
+  }
 
   String productMutationIdentity({
     required ProductFormInput input,
@@ -181,6 +192,7 @@ final class InventoryController {
       idempotencyKey: idempotencyKey,
     );
     invalidateProducts();
+    _invalidateDatasets({SyncDataset.catalog, SyncDataset.stock});
     return created;
   }
 
@@ -293,6 +305,7 @@ final class InventoryController {
         idempotencyKey: idempotencyKey,
       );
       invalidateProducts();
+      _invalidateDatasets(_datasetsForProductUpdate(existing, input));
       return updated;
     } on VersionConflictException {
       invalidateProducts();
@@ -311,6 +324,7 @@ final class InventoryController {
       idempotencyKey: idempotencyKey,
     );
     invalidateProducts();
+    _invalidateDatasets({SyncDataset.stock});
     return updated;
   }
 
@@ -339,6 +353,7 @@ final class InventoryController {
       idempotencyKey: idempotencyKey,
     );
     invalidateProducts();
+    _invalidateDatasets({SyncDataset.stock});
     return updated;
   }
 
@@ -353,6 +368,9 @@ final class InventoryController {
         idempotencyKey: idempotencyKey,
       );
       invalidateProducts();
+      // Disabling a product removes it from recognition candidates, so the
+      // embedding index can change as well as the catalogue.
+      _invalidateDatasets({SyncDataset.catalog, SyncDataset.embeddings});
       return updated;
     } on VersionConflictException {
       invalidateProducts();
@@ -371,6 +389,8 @@ final class InventoryController {
         idempotencyKey: idempotencyKey,
       );
       invalidateProducts();
+      // The product and any vectors derived from its images are gone.
+      _invalidateDatasets({SyncDataset.catalog, SyncDataset.embeddings});
     } on VersionConflictException {
       invalidateProducts();
       rethrow;
@@ -393,6 +413,8 @@ final class InventoryController {
         idempotencyKey: idempotencyKey,
       );
       invalidateProducts();
+      // Barcode ownership decides which products are embedded candidates.
+      _invalidateDatasets({SyncDataset.catalog, SyncDataset.embeddings});
       return updated;
     } on VersionConflictException {
       invalidateProducts();
@@ -410,11 +432,47 @@ final class InventoryController {
         idempotencyKey: idempotencyKey,
       );
       invalidateProducts();
+      // Re-enabling a product makes it a recognition candidate again.
+      _invalidateDatasets({SyncDataset.catalog, SyncDataset.embeddings});
       return updated;
     } on VersionConflictException {
       invalidateProducts();
       rethrow;
     }
+  }
+
+  /// Datasets a confirmed product edit affects.
+  ///
+  /// Every edit touches the catalogue. A change to the product barcode or to
+  /// any active selling-option barcode can change which products are embedded
+  /// candidates ("barcode-less only"), so embeddings are added only then.
+  Set<SyncDataset> _datasetsForProductUpdate(
+    Product existing,
+    ProductFormInput input,
+  ) {
+    return <SyncDataset>{
+      SyncDataset.catalog,
+      if (_recognitionEligibilityMayChange(existing, input))
+        SyncDataset.embeddings,
+    };
+  }
+
+  bool _recognitionEligibilityMayChange(
+    Product existing,
+    ProductFormInput input,
+  ) {
+    final existingBarcodes = <String>{
+      if (existing.barcode != null) existing.barcode!,
+      for (final option in existing.activeSellingOptions)
+        if (option.barcode != null) option.barcode!,
+    };
+    final inputBarcodes = <String>{
+      ?_optional(input.barcode),
+      for (final option in input.sellingOptions)
+        ?_optional(option.barcode ?? ''),
+    };
+    return existingBarcodes.length != inputBarcodes.length ||
+        !existingBarcodes.containsAll(inputBarcodes);
   }
 }
 

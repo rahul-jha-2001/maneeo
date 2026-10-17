@@ -12,6 +12,7 @@ import 'package:unknown/features/billing/domain/checkout.dart';
 import 'package:unknown/features/billing/domain/payment_profile.dart';
 import 'package:unknown/features/billing/domain/phone_number.dart';
 import 'package:unknown/features/billing/domain/upi_payment.dart';
+import 'package:unknown/features/sync/domain/sync_models.dart';
 import 'package:uuid/uuid.dart';
 
 final checkoutControllerProvider =
@@ -22,16 +23,23 @@ class CheckoutController extends Notifier<CheckoutState> {
     BillingRepository? billingRepository,
     CustomerRepository? customerRepository,
     PaymentProfileRepository? paymentProfileRepository,
+    void Function(Set<SyncDataset> datasets)? invalidateDatasets,
     Uuid? uuid,
   }) : _injectedBillingRepo = billingRepository,
        _injectedCustomerRepo = customerRepository,
        _injectedProfileRepo = paymentProfileRepository,
+       _injectedInvalidateDatasets = invalidateDatasets,
        _uuid = uuid ?? const Uuid();
 
   final BillingRepository? _injectedBillingRepo;
   final CustomerRepository? _injectedCustomerRepo;
   final PaymentProfileRepository? _injectedProfileRepo;
+  final void Function(Set<SyncDataset> datasets)? _injectedInvalidateDatasets;
   final Uuid _uuid;
+
+  /// Marks the device cache datasets a confirmed checkout affects as stale
+  /// (spec §12.4). Resolved in [build] from the app graph unless injected.
+  void Function(Set<SyncDataset> datasets)? _invalidateDatasets;
 
   BillingRepository get _billingRepo =>
       _injectedBillingRepo ?? ref.read(billingRepositoryProvider);
@@ -53,6 +61,9 @@ class CheckoutController extends Notifier<CheckoutState> {
     _lookupDebounce?.cancel();
     _mutationKeys.clear();
     _lastPayloadKey = null;
+    _invalidateDatasets =
+        _injectedInvalidateDatasets ??
+        ref.read(syncDatasetInvalidationProvider);
     ref.onDispose(() {
       _lookupDebounce?.cancel();
     });
@@ -341,6 +352,8 @@ class CheckoutController extends Notifier<CheckoutState> {
         completedMethod: () => methodStr,
         errorMessage: () => null,
       );
+      // The backend confirmed the sale, so stock versions/quantities moved.
+      _invalidateDatasets?.call({SyncDataset.stock});
     } on VersionConflictException {
       if (!_isCurrentStoreOperation(operation)) return;
       _mutationKeys.remove(payloadKey);
@@ -442,6 +455,8 @@ class CheckoutController extends Notifier<CheckoutState> {
         completedMethod: () => methodStr,
         errorMessage: () => null,
       );
+      // The backend confirmed the sale, so stock versions/quantities moved.
+      _invalidateDatasets?.call({SyncDataset.stock});
     } on VersionConflictException {
       if (!_isCurrentStoreOperation(operation)) return;
       _mutationKeys.remove(payloadKey);

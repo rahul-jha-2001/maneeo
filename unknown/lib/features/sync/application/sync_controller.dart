@@ -52,6 +52,7 @@ final class SyncState {
     this.catalog = const DatasetSyncState(),
     this.stock = const DatasetSyncState(),
     this.embeddings = const DatasetSyncState(),
+    this.staleDatasets = const <SyncDataset>{},
     this.isRefreshing = false,
     this.isBillingReady = false,
     this.isStale = false,
@@ -64,6 +65,11 @@ final class SyncState {
   final DatasetSyncState catalog;
   final DatasetSyncState stock;
   final DatasetSyncState embeddings;
+
+  /// Datasets a confirmed remote mutation may have changed, awaiting a
+  /// manifest confirmation. Marking is informational: the valid cached rows
+  /// stay in place until a snapshot actually replaces them.
+  final Set<SyncDataset> staleDatasets;
 
   /// True while one coalesced refresh is running.
   final bool isRefreshing;
@@ -90,6 +96,7 @@ final class SyncState {
     DatasetSyncState? catalog,
     DatasetSyncState? stock,
     DatasetSyncState? embeddings,
+    Set<SyncDataset>? staleDatasets,
     bool? isRefreshing,
     bool? isBillingReady,
     bool? isStale,
@@ -103,6 +110,7 @@ final class SyncState {
       catalog: catalog ?? this.catalog,
       stock: stock ?? this.stock,
       embeddings: embeddings ?? this.embeddings,
+      staleDatasets: staleDatasets ?? this.staleDatasets,
       isRefreshing: isRefreshing ?? this.isRefreshing,
       isBillingReady: isBillingReady ?? this.isBillingReady,
       isStale: isStale ?? this.isStale,
@@ -172,6 +180,28 @@ class SyncController extends Notifier<SyncState> {
     return future;
   }
 
+  /// Marks [datasets] stale after a confirmed remote mutation and schedules one
+  /// coalesced [SyncReason.mutation] confirmation check (spec §12.4).
+  ///
+  /// The named datasets keep their valid cached rows — invalidation only records
+  /// that a manifest check is due. Concurrent invalidations (and invalidations
+  /// raised while a refresh is already running) share that single in-flight
+  /// check; there is never more than one confirmation per trigger. With no
+  /// selected store there is nothing to confirm yet, so only the stale mark is
+  /// recorded.
+  Future<void> invalidate(Set<SyncDataset> datasets) {
+    if (datasets.isEmpty) return Future<void>.value();
+
+    state = state.copyWith(
+      staleDatasets: <SyncDataset>{...state.staleDatasets, ...datasets},
+    );
+
+    if (ref.read(selectedStoreIdProvider) == null) {
+      return Future<void>.value();
+    }
+    return checkAndRefresh(reason: SyncReason.mutation);
+  }
+
   Future<void> _drive(int sequence) async {
     try {
       await _refresh();
@@ -200,6 +230,10 @@ class SyncController extends Notifier<SyncState> {
     if (session.storeId != storeId) return;
 
     state = state.copyWith(isRefreshing: true, clearLastError: true);
+
+    // Stale marks present when this check starts. A mark raised *during* the
+    // check belongs to a newer mutation and must survive this completion.
+    final staleAtStart = <SyncDataset>{...state.staleDatasets};
 
     // Reflect the already-cached readiness immediately so Billing keeps its
     // cached availability while the network refresh is in flight.
@@ -239,28 +273,49 @@ class SyncController extends Notifier<SyncState> {
 
     // Catalogue before stock: stock is only applied when its parent catalogue
     // is present locally. A failed catalogue refresh skips the dependent stock.
-    var catalogApplied = true;
+    var catalogConfirmed = !catalogChanged;
     if (catalogChanged) {
-      catalogApplied = await _refreshCatalog(session);
+      catalogConfirmed = await _refreshCatalog(session);
     }
-    if (stockChanged && catalogApplied) {
-      await _refreshStock(session);
+
+    var stockConfirmed = !stockChanged;
+    if (stockChanged && catalogConfirmed) {
+      stockConfirmed = await _refreshStock(session);
     }
 
     // Embeddings are independent of catalogue/stock and of Billing readiness.
+    var embeddingsConfirmed = !embeddingsChanged;
     if (embeddingsChanged) {
-      await _refreshEmbeddings(session, manifest.embeddingModel.dimension);
+      embeddingsConfirmed = await _refreshEmbeddings(
+        session,
+        manifest.embeddingModel.dimension,
+      );
     }
 
     if (!_sameSession(session, _capture())) return;
     await _refreshReadiness(session);
     final now = _now();
+    // A dataset is freshly confirmed when the manifest already matched it or
+    // its snapshot committed; only those are cleared from the stale set. Any
+    // mutation invalidated while this refresh ran stays marked for the next
+    // confirmation.
+    final confirmed = <SyncDataset>{
+      if (catalogConfirmed) SyncDataset.catalog,
+      if (stockConfirmed) SyncDataset.stock,
+      if (embeddingsConfirmed) SyncDataset.embeddings,
+    };
     _updateGuarded(
       session,
       (s) => s.copyWith(
         isRefreshing: false,
         isStale: false,
         requiresRetry: false,
+        staleDatasets: <SyncDataset>{
+          for (final dataset in s.staleDatasets)
+            if (!(confirmed.contains(dataset) &&
+                staleAtStart.contains(dataset)))
+              dataset,
+        },
         lastCheckedAt: now,
         lastSuccessfulSyncAt: now,
         clearLastError: true,
@@ -330,9 +385,9 @@ class SyncController extends Notifier<SyncState> {
     return true;
   }
 
-  Future<void> _refreshStock(_SessionCapture session) async {
+  Future<bool> _refreshStock(_SessionCapture session) async {
     final request = _capture();
-    if (!_sameSession(session, request)) return;
+    if (!_sameSession(session, request)) return false;
 
     _updateGuarded(
       request,
@@ -346,28 +401,29 @@ class SyncController extends Notifier<SyncState> {
       snapshot = await _repository.getStock(expectedStoreId: request.storeId!);
     } catch (error) {
       _failDataset(session, _Dataset.stock, error);
-      return;
+      return false;
     }
 
-    if (!_sameSession(request, _capture())) return;
+    if (!_sameSession(request, _capture())) return false;
 
     try {
       await _cache.applyStock(snapshot, request.storeId!);
     } catch (error) {
       _failDataset(session, _Dataset.stock, error);
-      return;
+      return false;
     }
 
     _succeedDataset(session, _Dataset.stock, snapshot.revision);
     await _refreshReadiness(session);
+    return true;
   }
 
-  Future<void> _refreshEmbeddings(
+  Future<bool> _refreshEmbeddings(
     _SessionCapture session,
     int expectedDimension,
   ) async {
     final request = _capture();
-    if (!_sameSession(session, request)) return;
+    if (!_sameSession(session, request)) return false;
 
     _updateGuarded(
       request,
@@ -385,19 +441,20 @@ class SyncController extends Notifier<SyncState> {
     } catch (error) {
       // Embedding failure never blocks Billing readiness or scan/search.
       _failDataset(session, _Dataset.embeddings, error);
-      return;
+      return false;
     }
 
-    if (!_sameSession(request, _capture())) return;
+    if (!_sameSession(request, _capture())) return false;
 
     try {
       await _cache.applyEmbeddings(snapshot, request.storeId!);
     } catch (error) {
       _failDataset(session, _Dataset.embeddings, error);
-      return;
+      return false;
     }
 
     _succeedDataset(session, _Dataset.embeddings, snapshot.revision);
+    return true;
   }
 
   Future<void> _refreshReadiness(_SessionCapture session) async {

@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:unknown/features/inventory/application/photo_quality.dart';
 import 'package:unknown/features/inventory/data/product_image_repository.dart';
 import 'package:unknown/features/inventory/domain/product_image.dart';
+import 'package:unknown/features/sync/domain/sync_models.dart';
 
 enum PhotoSlotStatus { pending, uploading, uploaded, failed }
 
@@ -55,6 +56,7 @@ class ProductPhotosController extends ChangeNotifier {
     this._productId,
     PhotoAssessor? assess,
     PhotoPreparer? prepare,
+    this.invalidateDatasets,
   }) : _assess = assess ?? _assessInBackground,
        _prepare = prepare ?? _prepareInBackground;
 
@@ -63,6 +65,10 @@ class ProductPhotosController extends ChangeNotifier {
   final ProductImageRepository _repository;
   final PhotoAssessor _assess;
   final PhotoPreparer _prepare;
+
+  /// Marks the datasets a confirmed image mutation affects as stale (spec
+  /// §12.4). Optional so photo-only unit tests can omit it.
+  final void Function(Set<SyncDataset> datasets)? invalidateDatasets;
   String? _productId;
   final List<_Entry> _entries = [];
   final Map<String, Future<Uint8List>> _thumbnails = {};
@@ -238,6 +244,11 @@ class ProductPhotosController extends ChangeNotifier {
           _entries.remove(entry);
           _thumbnails.remove(info.id);
           _lastError = null;
+          // The removed image's vector is gone from the embedding index too.
+          invalidateDatasets?.call({
+            SyncDataset.catalog,
+            SyncDataset.embeddings,
+          });
         } on Object {
           _lastError = 'Could not delete the photo. Try again.';
         }
@@ -278,6 +289,9 @@ class ProductPhotosController extends ChangeNotifier {
       final images = await _repository.reorder(productId, ordered);
       _mergeServerImages(images, dropMissing: uploaded.toSet());
       _notify();
+      // Reordering changes image order, not which images exist or their
+      // vectors: only the catalogue is affected.
+      invalidateDatasets?.call({SyncDataset.catalog});
       return true;
     } on Object {
       return false;
@@ -305,6 +319,8 @@ class ProductPhotosController extends ChangeNotifier {
           ..bytes = null;
         // Show what was just uploaded without fetching it back.
         _thumbnails[info.id] = Future.value(bytes);
+        // A new image can add a new vector to the embedding index.
+        invalidateDatasets?.call({SyncDataset.catalog, SyncDataset.embeddings});
       }
     } on Object {
       entry.status = PhotoSlotStatus.failed;
