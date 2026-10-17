@@ -182,6 +182,38 @@ async def _delete(client: AsyncClient, headers: dict[str, str], product: dict[st
     )
 
 
+async def _adjust(
+    client: AsyncClient,
+    headers: dict[str, str],
+    product_id: str,
+    body: dict[str, Any],
+    *,
+    key: str | None = None,
+) -> Any:
+    return await client.post(
+        f"/api/v1/products/{product_id}/stock-adjustments",
+        headers={**headers, "Idempotency-Key": key or str(uuid.uuid4())},
+        json=body,
+    )
+
+
+async def _add_line(
+    client: AsyncClient,
+    headers: dict[str, str],
+    bill_id: str,
+    version: int,
+    selling_option_id: str,
+    base_quantity: int,
+) -> int:
+    res = await client.post(
+        f"/api/v1/bills/{bill_id}/lines",
+        headers={**headers, "If-Match": f'"{version}"', **_key()},
+        json={"selling_option_id": selling_option_id, "base_quantity": base_quantity},
+    )
+    assert res.status_code == 200, res.text
+    return cast(int, res.json()["version"])
+
+
 @pytest.mark.asyncio
 async def test_create_product_advances_catalog_and_stock() -> None:
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
@@ -386,3 +418,116 @@ async def test_failed_mutation_leaves_revisions_and_rows_unchanged() -> None:
         ).json()
         assert resolved["resolution"] == "store_assignment"
         assert resolved["product"]["id"] == product["id"]
+
+
+@pytest.mark.asyncio
+async def test_stock_adjustment_advances_stock_only() -> None:
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        store_id, headers = await _store(client, "hook-stock-add", "+919811220012")
+        await _seed_state(store_id)
+        product = await _create(client, headers, opening_stock=0)
+        before = await _revisions(store_id)
+
+        res = await _adjust(
+            client,
+            headers,
+            product["id"],
+            {"delta_base_quantity": 5, "type": "addition", "reason": "Restock"},
+        )
+
+        assert res.status_code == 200, res.text
+        await _assert_advances(store_id, before, stock=1)
+
+
+@pytest.mark.asyncio
+async def test_failed_stock_adjustment_does_not_advance_revision() -> None:
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        store_id, headers = await _store(client, "hook-stock-fail", "+919811220013")
+        await _seed_state(store_id)
+        product = await _create(client, headers, opening_stock=0)
+        before = await _revisions(store_id)
+
+        res = await _adjust(
+            client,
+            headers,
+            product["id"],
+            {"delta_base_quantity": -5, "type": "correction", "reason": "Oversold"},
+        )
+
+        assert res.status_code == 422, res.text
+        assert await _revisions(store_id) == before
+
+
+@pytest.mark.asyncio
+async def test_multi_product_checkout_advances_stock_once() -> None:
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        store_id, headers = await _store(client, "hook-checkout-multi", "+919811220014")
+        await _seed_state(store_id)
+        first = await _create(client, headers, name="Alpha", opening_stock=100)
+        second = await _create(client, headers, name="Beta", opening_stock=100)
+
+        draft = await client.post("/api/v1/bills", headers={**headers, **_key()})
+        assert draft.status_code == 201, draft.text
+        bill_id = draft.json()["id"]
+
+        version = await _add_line(
+            client, headers, bill_id, draft.json()["version"], first["selling_options"][0]["id"], 10
+        )
+        version = await _add_line(
+            client,
+            headers,
+            bill_id,
+            version,
+            second["selling_options"][0]["id"],
+            20,
+        )
+
+        before = await _revisions(store_id)
+        res = await client.post(
+            f"/api/v1/bills/{bill_id}/checkout",
+            headers={**headers, "If-Match": f'"{version}"', **_key()},
+            json={"method": "cash", "amount_tendered_paise": 100000},
+        )
+
+        assert res.status_code == 200, res.text
+        await _assert_advances(store_id, before, stock=1)
+
+
+@pytest.mark.asyncio
+async def test_checkout_idempotent_replay_does_not_advance_again() -> None:
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        store_id, headers = await _store(client, "hook-checkout-replay", "+919811220015")
+        await _seed_state(store_id)
+        product = await _create(client, headers, opening_stock=100)
+
+        draft = await client.post("/api/v1/bills", headers={**headers, **_key()})
+        assert draft.status_code == 201, draft.text
+        bill_id = draft.json()["id"]
+        version = await _add_line(
+            client,
+            headers,
+            bill_id,
+            draft.json()["version"],
+            product["selling_options"][0]["id"],
+            10,
+        )
+
+        key = str(uuid.uuid4())
+        payload = {"method": "cash", "amount_tendered_paise": 100000}
+        first = await client.post(
+            f"/api/v1/bills/{bill_id}/checkout",
+            headers={**headers, "If-Match": f'"{version}"', "Idempotency-Key": key},
+            json=payload,
+        )
+        assert first.status_code == 200, first.text
+        before = await _revisions(store_id)
+
+        replay = await client.post(
+            f"/api/v1/bills/{bill_id}/checkout",
+            headers={**headers, "If-Match": f'"{version}"', "Idempotency-Key": key},
+            json=payload,
+        )
+
+        assert replay.status_code == 200, replay.text
+        assert replay.json() == first.json()
+        assert await _revisions(store_id) == before
