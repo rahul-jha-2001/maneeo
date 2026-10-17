@@ -98,3 +98,32 @@ class StockSnapshotResponse(BaseModel):
     store_id: uuid.UUID
     revision: int
     items: list[StockSnapshotItem]
+
+
+class EmbeddingSnapshotItem(BaseModel):
+    """One eligible image vector, encoded as little-endian Float32 Base64.
+
+    ``vector`` is the stored ``product_images.embedding`` bytes re-encoded to
+    Base64 without any rescaling or reordering, so decoding yields exactly
+    ``dimension * 4`` bytes.
+    """
+
+    image_id: uuid.UUID
+    product_id: uuid.UUID
+    vector: str
+
+
+class EmbeddingSnapshotResponse(BaseModel):
+    """Complete embedding dataset for one store at one dataset revision.
+
+    Only active, barcode-less products whose images carry a vector from
+    ``model_id`` are included; a device replaces its whole local embedding set
+    whenever this snapshot is fetched.
+    """
+
+    store_id: uuid.UUID
+    revision: int
+    model_id: str
+    dimension: int
+    encoding: EmbeddingEncoding
+    items: list[EmbeddingSnapshotItem]

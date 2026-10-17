@@ -1,12 +1,14 @@
+import base64
 import uuid
 from collections.abc import Awaitable, Callable
 from typing import Final, cast
 
-from sqlalchemy import select, text
+from sqlalchemy import and_, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 from sqlalchemy.orm.attributes import InstrumentedAttribute
 
+from src.catalog.image_models import ProductImage
 from src.catalog.image_service import ProductImageService
 from src.catalog.models import Product
 from src.catalog.schemas import ProductResponse, SellingOptionKind
@@ -19,12 +21,15 @@ from src.sync.schemas import (
     CatalogSnapshotResponse,
     EmbeddingEncoding,
     EmbeddingModelDescriptor,
+    EmbeddingSnapshotItem,
+    EmbeddingSnapshotResponse,
     SellingOptionSnapshot,
     StockSnapshotItem,
     StockSnapshotResponse,
     SyncManifestResponse,
 )
 from src.visual.embedder import EMBEDDING_DIM, MODEL_ID
+from src.visual.matcher import _has_active_barcode
 
 _EMBEDDING_ENCODING: Final[EmbeddingEncoding] = "float32_le_base64"
 
@@ -149,6 +154,47 @@ async def _load_stock_items(session: AsyncSession, store_id: uuid.UUID) -> list[
     ]
 
 
+async def _load_embedding_items(
+    session: AsyncSession, store_id: uuid.UUID
+) -> list[EmbeddingSnapshotItem]:
+    """Select matcher-eligible vectors, excluding image content and thumbnails.
+
+    Mirrors ``visual.matcher.match`` eligibility exactly (active barcode-less
+    products with a current-model vector) but performs no embedding or scoring
+    and never loads ``content`` or ``thumbnail``. Only the image id, product id,
+    and the deferred ``embedding`` bytes are selected; the stored bytes are
+    Base64-encoded unchanged.
+    """
+    rows = (
+        await session.execute(
+            select(ProductImage.id, ProductImage.product_id, ProductImage.embedding)
+            .join(
+                Product,
+                and_(
+                    Product.id == ProductImage.product_id,
+                    Product.store_id == ProductImage.store_id,
+                ),
+            )
+            .where(
+                ProductImage.store_id == store_id,
+                Product.is_active.is_(True),
+                ProductImage.embedding.is_not(None),
+                ProductImage.embedding_model == MODEL_ID,
+                ~_has_active_barcode(Product.id, Product.store_id),
+            )
+            .order_by(ProductImage.id)
+        )
+    ).all()
+    return [
+        EmbeddingSnapshotItem(
+            image_id=row.id,
+            product_id=row.product_id,
+            vector=base64.b64encode(bytes(row.embedding)).decode("ascii"),
+        )
+        for row in rows
+    ]
+
+
 class SyncService:
     """Store-scoped reads of sync manifest and snapshot data.
 
@@ -209,5 +255,27 @@ class SyncService:
         return StockSnapshotResponse(
             store_id=store_id,
             revision=revision,
+            items=items,
+        )
+
+    async def get_embedding_snapshot(self, store_id: uuid.UUID) -> EmbeddingSnapshotResponse:
+        """Return the store's eligible image vectors at the embedding revision.
+
+        Eligibility mirrors the online matcher: active, barcode-less products
+        whose images carry a vector from the advertised model. The revision and
+        rows are read in one repeatable-read snapshot. Vector bytes are sent
+        exactly as stored (little-endian Float32, Base64 encoded).
+        """
+        revision, items = await _read_snapshot(
+            store_id,
+            StoreSyncState.embedding_revision,
+            lambda session: _load_embedding_items(session, store_id),
+        )
+        return EmbeddingSnapshotResponse(
+            store_id=store_id,
+            revision=revision,
+            model_id=MODEL_ID,
+            dimension=EMBEDDING_DIM,
+            encoding=_EMBEDDING_ENCODING,
             items=items,
         )

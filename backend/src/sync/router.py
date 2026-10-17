@@ -5,6 +5,7 @@ from src.shared.database import get_db_session
 from src.stores.dependencies import TenantContext, require_permission
 from src.sync.schemas import (
     CatalogSnapshotResponse,
+    EmbeddingSnapshotResponse,
     StockSnapshotResponse,
     SyncManifestResponse,
 )
@@ -48,3 +49,16 @@ async def get_stock_snapshot(
     read in one repeatable-read transaction so its revision matches its rows.
     """
     return await SyncService().get_stock_snapshot(tenant.store_id)
+
+
+@sync_router.get("/embeddings", response_model=EmbeddingSnapshotResponse)
+async def get_embedding_snapshot(
+    tenant: TenantContext = Depends(require_permission("catalog.read")),
+) -> EmbeddingSnapshotResponse:
+    """Return the complete embedding snapshot for the authenticated store.
+
+    The store is resolved strictly from the tenant context; only the tenant
+    store's matcher-eligible vectors are returned, read in one repeatable-read
+    transaction so the revision matches the rows.
+    """
+    return await SyncService().get_embedding_snapshot(tenant.store_id)
