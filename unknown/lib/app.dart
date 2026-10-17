@@ -17,6 +17,7 @@ import 'package:unknown/features/home/presentation/home_page.dart';
 import 'package:unknown/features/inventory/presentation/inventory_page.dart';
 import 'package:unknown/features/legal/presentation/account_deletion_page.dart';
 import 'package:unknown/features/legal/presentation/legal_document_page.dart';
+import 'package:unknown/features/profile/presentation/profile_page.dart';
 
 class UnknownApp extends ConsumerWidget {
   const UnknownApp({super.key});
@@ -99,7 +100,6 @@ class _AppRoot extends ConsumerWidget {
         HomePage(
           user: user,
           selectedStore: selectedStore,
-          hasMultipleStores: allStores.length > 1,
           onOpenBilling: () => _openWorkspace(
             context,
             title: 'Billing',
@@ -136,34 +136,45 @@ class _AppRoot extends ConsumerWidget {
             permission: 'store.users.manage',
             storeId: selectedStore.storeId,
           ),
-          onSwitchStore: () {
+          onOpenProfile: () {
             Navigator.of(context).push(
               MaterialPageRoute<void>(
-                builder: (_) => StoreSelectionPage(stores: allStores),
-              ),
-            );
-          },
-          onSignOut: () =>
-              ref.read(sessionControllerProvider.notifier).signOut(),
-          onOpenPrivacyPolicy: () {
-            Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                builder: (_) => const LegalDocumentPage(
-                  title: 'Privacy policy',
-                  assetPath: LegalDocumentPage.privacyPolicyAsset,
-                ),
-              ),
-            );
-          },
-          onDeleteAccount: () {
-            Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                builder: (_) => AccountDeletionPage(
-                  phoneNumber: user.phoneNumber,
-                  displayName: user.displayName,
-                  onDeleteAccount: () => ref
-                      .read(sessionControllerProvider.notifier)
-                      .deleteAccount(),
+                builder: (_) => ProfilePage(
+                  user: user,
+                  selectedStore: selectedStore,
+                  hasMultipleStores: allStores.length > 1,
+                  onSwitchStore: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => StoreSelectionPage(stores: allStores),
+                      ),
+                    );
+                  },
+                  onOpenPrivacyPolicy: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const LegalDocumentPage(
+                          title: 'Privacy policy',
+                          assetPath: LegalDocumentPage.privacyPolicyAsset,
+                        ),
+                      ),
+                    );
+                  },
+                  onSignOut: () =>
+                      ref.read(sessionControllerProvider.notifier).signOut(),
+                  onDeleteAccount: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => AccountDeletionPage(
+                          phoneNumber: user.phoneNumber,
+                          displayName: user.displayName,
+                          onDeleteAccount: () => ref
+                              .read(sessionControllerProvider.notifier)
+                              .deleteAccount(),
+                        ),
+                      ),
+                    );
+                  },
                 ),
               ),
             );

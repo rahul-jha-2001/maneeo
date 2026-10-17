@@ -116,7 +116,6 @@ void main() {
           isOwner: true,
           permissions: {'billing.read', 'inventory.read', 'store.users.manage'},
         ),
-        hasMultipleStores: true,
       ),
     );
 
@@ -176,7 +175,7 @@ void main() {
     },
   );
 
-  testWidgets('the account menu opens the privacy policy in-app', (
+  testWidgets('the profile page opens the privacy policy in-app', (
     tester,
   ) async {
     await tester.pumpWidget(
@@ -194,7 +193,7 @@ void main() {
       ),
     );
 
-    await tester.tap(find.byKey(homeProfileMenuKey));
+    await tester.tap(find.byKey(homeProfileButtonKey));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Privacy policy'));
     await tester.pumpAndSettle();
@@ -203,7 +202,7 @@ void main() {
     expect(find.text('Data we collect'), findsOneWidget);
   });
 
-  testWidgets('the account menu offers account deletion', (tester) async {
+  testWidgets('the profile page offers account deletion', (tester) async {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
@@ -219,7 +218,7 @@ void main() {
       ),
     );
 
-    await tester.tap(find.byKey(homeProfileMenuKey));
+    await tester.tap(find.byKey(homeProfileButtonKey));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Delete account'));
     await tester.pumpAndSettle();
@@ -232,11 +231,8 @@ void main() {
 
 Widget homeApp({
   required StoreMembershipSummary store,
-  bool hasMultipleStores = false,
   VoidCallback? onOpenBills,
   VoidCallback? onOpenCustomers,
-  VoidCallback? onOpenPrivacyPolicy,
-  VoidCallback? onDeleteAccount,
 }) {
   return ProviderScope(
     overrides: [
@@ -248,16 +244,12 @@ Widget homeApp({
       home: HomePage(
         user: _user(),
         selectedStore: store,
-        hasMultipleStores: hasMultipleStores,
         onOpenBilling: () {},
         onOpenBills: onOpenBills ?? () {},
         onOpenCustomers: onOpenCustomers ?? () {},
         onOpenInventory: () {},
         onOpenStaff: () {},
-        onSwitchStore: () {},
-        onSignOut: () {},
-        onOpenPrivacyPolicy: onOpenPrivacyPolicy ?? () {},
-        onDeleteAccount: onDeleteAccount ?? () {},
+        onOpenProfile: () {},
       ),
     ),
   );
