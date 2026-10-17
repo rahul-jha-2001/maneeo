@@ -247,12 +247,10 @@ class SyncController extends Notifier<SyncState> {
 
     state = state.copyWith(isRefreshing: true, clearLastError: true);
 
-    // Stale marks present when this check starts. A mark raised *during* the
-    // check belongs to a newer mutation and must survive this completion.
-    final staleAtStart = <SyncDataset>{...state.staleDatasets};
     // Capture the invalidation generation for every dataset so we can tell a
     // repeat invalidation that lands during this refresh apart from the one we
-    // started with (see [invalidate]).
+    // started with (see [invalidate]). A mark raised *during* the check belongs
+    // to a newer mutation and must survive this completion.
     final staleGensAtStart = <SyncDataset, int>{
       for (final dataset in SyncDataset.values)
         dataset: _invalidationGeneration[dataset] ?? 0,
