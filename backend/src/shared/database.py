@@ -16,6 +16,7 @@ engine = create_async_engine(
     echo=False,
     future=True,
     pool_pre_ping=True,
+    hide_parameters=True,
     connect_args={"connect_timeout": int(settings.DB_TIMEOUT_SECONDS)},
 )
 

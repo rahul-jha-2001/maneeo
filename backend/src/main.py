@@ -26,7 +26,7 @@ from src.shared.database import async_session_factory
 from src.shared.errors import AppException
 from src.shared.observability.logging import configure_logging, get_logger
 from src.shared.observability.middleware import RequestContextMiddleware
-from src.shared.observability.tracing import configure_tracing
+from src.shared.observability.tracing import configure_tracing, mark_current_span_error
 from src.stores.router import store_access_requests_router, stores_router
 from src.sync.router import sync_router
 from src.visual.router import visual_router
@@ -69,6 +69,7 @@ if settings.CORS_ORIGINS:
 @app.exception_handler(AppException)
 async def app_exception_handler(request: Request, exc: AppException) -> JSONResponse:
     req_id = getattr(request.state, "request_id", str(uuid.uuid4()))
+    mark_current_span_error(exc)
     events.warning(
         "request.rejected",
         request_id=req_id,

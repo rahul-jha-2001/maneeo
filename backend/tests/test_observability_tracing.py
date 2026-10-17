@@ -152,3 +152,69 @@ def test_configuring_tracing_does_not_start_an_unstarted_app() -> None:
         fresh.add_middleware(GZipMiddleware)  # raises if tracing started the app
     finally:
         shutdown_tracing()
+
+
+def _all_span_text(exporter: InMemorySpanExporter) -> str:
+    parts: list[str] = []
+    for span in exporter.get_finished_spans():
+        parts.append(repr(dict(span.attributes or {})))
+        parts.append(span.status.description or "")
+        parts.extend(repr(dict(event.attributes or {})) for event in span.events)
+    return "\n".join(parts)
+
+
+async def test_server_span_url_masks_sensitive_query_parameters(
+    spans: InMemorySpanExporter,
+) -> None:
+    async with _client() as client:
+        _, _, headers = await bootstrap_test_store(client)
+        spans.clear()
+        await client.get("/api/v1/customers/lookup?phone_number=%2B919876543210", headers=headers)
+
+    assert [s for s in spans.get_finished_spans() if s.kind == SpanKind.SERVER]
+    assert "9876543210" not in _all_span_text(spans)
+
+
+async def test_unexpected_exception_text_is_not_recorded_on_spans(
+    spans: InMemorySpanExporter,
+) -> None:
+    @traced("boom.work")
+    def boom() -> None:
+        raise ValueError("duplicate key (phone_number)=(+919876543210)")
+
+    with pytest.raises(ValueError):
+        boom()
+
+    span = _by_name(spans, "boom.work")[0]
+    assert span.status.status_code == StatusCode.ERROR
+    assert "9876543210" not in _all_span_text(spans)
+    assert "ValueError" in _all_span_text(spans)
+
+
+async def test_failing_sql_does_not_record_the_database_error_message(
+    spans: InMemorySpanExporter,
+) -> None:
+    from sqlalchemy import text
+    from sqlalchemy.exc import DBAPIError
+
+    from src.shared.database import async_session_factory
+
+    async with async_session_factory() as session:
+        with pytest.raises(DBAPIError):
+            await session.execute(text("SELECT CAST(:v AS integer)"), {"v": "secret-value"})
+
+    assert "secret-value" not in _all_span_text(spans)
+
+
+async def test_app_exception_outside_traced_code_marks_the_server_span(
+    spans: InMemorySpanExporter,
+) -> None:
+    async with _client() as client:
+        res = await client.get("/api/v1/products")
+
+    code = res.json()["error"]["code"]
+    server = [s for s in spans.get_finished_spans() if s.kind == SpanKind.SERVER][0]
+    assert server.status.status_code == StatusCode.ERROR
+    assert server.attributes is not None
+    assert server.attributes["error.code"] == code
+    assert server.attributes["error.message"]

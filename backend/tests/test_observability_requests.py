@@ -201,3 +201,17 @@ async def test_multipart_upload_logs_only_type_and_size(
     assert event["request_size"] > 0
     assert "request_body" not in event
     assert json.dumps(event)
+
+
+async def test_error_responses_carry_a_single_request_id_header(log_events: Events) -> None:
+    async with _client() as client:
+        rejected = await client.get("/api/v1/products", headers={"X-Request-ID": "dup-1"})
+        _, _, headers = await bootstrap_test_store(client)
+        invalid = await client.get(
+            "/api/v1/products?limit=not-a-number", headers={**headers, "X-Request-ID": "dup-2"}
+        )
+
+    assert rejected.status_code == 401
+    assert rejected.headers.get_list("X-Request-ID") == ["dup-1"]
+    assert invalid.status_code == 422
+    assert invalid.headers.get_list("X-Request-ID") == ["dup-2"]

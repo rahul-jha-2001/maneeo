@@ -81,7 +81,12 @@ class RequestContextMiddleware:
             nonlocal status
             if message["type"] == "http.response.start":
                 status = message["status"]
-                response_headers = list(message.get("headers", []))
+                # Handlers may already have set it; keep exactly one.
+                response_headers = [
+                    header
+                    for header in message.get("headers", [])
+                    if header[0].lower() != b"x-request-id"
+                ]
                 response_headers.append((b"x-request-id", request_id.encode("latin-1")))
                 message = {**message, "headers": response_headers}
             await send(message)

@@ -1,5 +1,7 @@
 import functools
 import inspect
+import json
+import re
 from collections.abc import Awaitable, Callable
 from typing import Any, ParamSpec, TypeVar, cast
 
@@ -16,7 +18,9 @@ from sqlalchemy import event
 from sqlalchemy.engine import Engine
 
 from src.shared.config import Settings
+from src.shared.errors import AppException
 from src.shared.observability.logging import SERVICE_NAME, SERVICE_VERSION
+from src.shared.observability.redaction import MASK, SENSITIVE_KEYS, redact
 
 P = ParamSpec("P")
 R = TypeVar("R")
@@ -27,6 +31,7 @@ _provider: TracerProvider | None = None
 _instrumented_engine: Engine | None = None
 _instrumented_app: FastAPI | None = None
 _MAX_STATEMENT_CHARS = 2000
+_MAX_DETAILS_CHARS = 1000
 
 
 def _before_cursor_execute(
@@ -99,7 +104,9 @@ def configure_tracing(
         )
     _provider = provider
     global _instrumented_app
-    FastAPIInstrumentor.instrument_app(app, tracer_provider=provider)
+    FastAPIInstrumentor.instrument_app(
+        app, tracer_provider=provider, server_request_hook=_mask_url_attributes
+    )
     _instrumented_app = app
     # instrument_app only wraps the *next* stack build; rebuild a stack that already exists
     # (a running app), but never start an app that is still being assembled.
@@ -139,12 +146,59 @@ def add_span_event(name: str, attributes: dict[str, Any] | None = None) -> None:
     trace.get_current_span().add_event(name, attributes or {})
 
 
-def _mark_error(span: Span, exc: Exception) -> None:
-    span.record_exception(exc)
-    span.set_status(Status(StatusCode.ERROR, str(exc)))
-    code = getattr(exc, "code", None)
-    if isinstance(code, str):
-        span.set_attribute("error.code", code)
+def _mark_error(span: Span, exc: BaseException) -> None:
+    """Mark ``span`` failed without recording exception text, which can carry PII.
+
+    Expected failures (AppException) record their stable code, message and masked
+    details. Anything else records only the exception type and SQLSTATE: a database
+    error message can quote the offending row values.
+    """
+    attributes: dict[str, Any] = {"exception.type": type(exc).__qualname__}
+    if isinstance(exc, AppException):
+        description = exc.code
+        span.set_attribute("error.code", exc.code)
+        span.set_attribute("error.message", exc.message)
+        if exc.details:
+            span.set_attribute(
+                "error.details", json.dumps(redact(exc.details), default=str)[:_MAX_DETAILS_CHARS]
+            )
+        attributes["error.code"] = exc.code
+    else:
+        description = type(exc).__qualname__
+        sqlstate = getattr(exc, "sqlstate", None) or getattr(
+            getattr(exc, "orig", None), "sqlstate", None
+        )
+        if isinstance(sqlstate, str):
+            attributes["db.sqlstate"] = sqlstate
+    span.add_event("exception", attributes)
+    span.set_status(Status(StatusCode.ERROR, description))
+
+
+def mark_current_span_error(exc: BaseException) -> None:
+    """Mark the active span (the request span, in an exception handler) as failed."""
+    span = trace.get_current_span()
+    if span.is_recording():
+        _mark_error(span, exc)
+
+
+_SENSITIVE_QUERY_PARAM = re.compile(
+    r"(?i)(?<![A-Za-z0-9_])(" + "|".join(sorted(SENSITIVE_KEYS)) + r")=[^&#\s]*"
+)
+
+
+def _mask_url_attributes(span: Span | None, scope: dict[str, Any]) -> None:
+    """Server request hook: mask sensitive query parameters on the request span.
+
+    The instrumentation records the URL / target with its raw (sometimes decoded)
+    query string, so every string attribute is scanned instead of guessing key names.
+    """
+    if span is None or not span.is_recording():
+        return
+    for key, value in list((getattr(span, "attributes", None) or {}).items()):
+        if isinstance(value, str) and "=" in value:
+            masked = _SENSITIVE_QUERY_PARAM.sub(rf"\1={MASK}", value)
+            if masked != value:
+                span.set_attribute(key, masked)
 
 
 def traced(name: str) -> Callable[[Callable[P, R]], Callable[P, R]]:
