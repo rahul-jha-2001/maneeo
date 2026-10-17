@@ -20,6 +20,7 @@ from src.shared.errors import (
     VersionConflictException,
 )
 from src.shared.idempotency import ScopedIdempotency
+from src.shared.observability.tracing import traced
 from src.shared.request_hash import canonical_request_hash
 from src.stores.dependencies import ALL_PERMISSIONS, TenantContext
 from src.stores.join_code import generate_join_code, is_valid_join_code, normalize_join_code
@@ -49,6 +50,7 @@ PREDEFINED_STAFF_ROLES = frozenset({"inventory", "cashier"})
 
 class StoreService:
     @staticmethod
+    @traced("StoreService.create_store")
     async def create_store(
         db: AsyncSession,
         auth_user: AuthenticatedUser,
@@ -303,6 +305,7 @@ class StoreService:
         ]
 
     @staticmethod
+    @traced("StoreService.approve_access_request")
     async def approve_access_request(
         db: AsyncSession,
         tenant: TenantContext,

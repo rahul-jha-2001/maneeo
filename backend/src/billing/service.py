@@ -37,6 +37,7 @@ from src.shared.errors import (
 from src.shared.idempotency import ScopedIdempotency
 from src.shared.models import utc_now
 from src.shared.money import price_for_base_quantity
+from src.shared.observability.tracing import traced
 from src.shared.request_hash import canonical_request_hash
 from src.shared.sql_filters import escape_like
 from src.stores.dependencies import TenantContext
@@ -132,6 +133,7 @@ def _to_bill_response(bill: Bill) -> BillResponse:
 
 class BillingService:
     @staticmethod
+    @traced("BillingService.create_draft")
     async def create_draft(
         db: AsyncSession,
         tenant: TenantContext,
@@ -189,6 +191,7 @@ class BillingService:
         return response
 
     @staticmethod
+    @traced("BillingService.get_bill")
     async def get_bill(
         db: AsyncSession,
         tenant: TenantContext,
@@ -207,6 +210,7 @@ class BillingService:
         return _to_bill_response(bill)
 
     @staticmethod
+    @traced("BillingService.get_bill_cost")
     async def get_bill_cost(
         db: AsyncSession,
         tenant: TenantContext,
@@ -255,6 +259,7 @@ class BillingService:
         )
 
     @staticmethod
+    @traced("BillingService.list_bills")
     async def list_bills(
         db: AsyncSession,
         tenant: TenantContext,
@@ -366,6 +371,7 @@ class BillingService:
             raise ValidationException(f"Unsupported sort: {sort}", code="invalid_sort")
 
     @staticmethod
+    @traced("BillingService.update_draft")
     async def update_draft(
         db: AsyncSession,
         tenant: TenantContext,
@@ -430,6 +436,7 @@ class BillingService:
         return response
 
     @staticmethod
+    @traced("BillingService.add_line")
     async def add_line(
         db: AsyncSession,
         tenant: TenantContext,
@@ -577,6 +584,7 @@ class BillingService:
         return response
 
     @staticmethod
+    @traced("BillingService.update_line_quantity")
     async def update_line_quantity(
         db: AsyncSession,
         tenant: TenantContext,
@@ -735,6 +743,7 @@ class BillingService:
         return response
 
     @staticmethod
+    @traced("BillingService.delete_line")
     async def delete_line(
         db: AsyncSession,
         tenant: TenantContext,
@@ -808,6 +817,7 @@ class BillingService:
         return response
 
     @staticmethod
+    @traced("BillingService.cancel_bill")
     async def cancel_bill(
         db: AsyncSession,
         tenant: TenantContext,

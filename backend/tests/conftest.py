@@ -1,5 +1,6 @@
 import uuid
 from collections.abc import Iterator
+from typing import Any
 
 import pytest
 import pytest_asyncio
@@ -15,6 +16,7 @@ from src.identity.firebase import (
 from src.main import app
 from src.shared.config import get_settings
 from src.shared.database import async_session_factory
+from src.shared.observability.logging import clear_request_context, configure_logging
 from src.visual.deps import get_embedder
 from tests.db_guard import UnsafeTestDatabaseError, assert_test_database
 
@@ -102,3 +104,15 @@ async def bootstrap_test_store(
         "X-Store-ID": store_id,
     }
     return token, store_id, headers
+
+
+@pytest.fixture
+def log_events() -> Iterator[list[dict[str, Any]]]:
+    """Capture structured log events (after the full processor chain) in a list."""
+    events: list[dict[str, Any]] = []
+    clear_request_context()
+    configure_logging(log_format="json", level="DEBUG", sink=events.append)
+    yield events
+    clear_request_context()
+    settings = get_settings()
+    configure_logging(log_format=settings.LOG_FORMAT, level=settings.LOG_LEVEL)

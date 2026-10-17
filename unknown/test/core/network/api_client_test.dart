@@ -45,6 +45,33 @@ void main() {
       expect(capturedRequest.headers['Accept'], 'application/json');
     });
 
+    test('sends a fresh X-Request-ID on every request', () async {
+      final requestIds = <String?>[];
+
+      final mockClient = MockClient((request) async {
+        requestIds.add(request.headers['X-Request-ID']);
+        return http.Response(jsonEncode({'status': 'ok'}), 200);
+      });
+
+      final apiClient = ApiClient(
+        config: config,
+        httpClient: mockClient,
+        tokenProvider: ({forceRefresh = false}) async => 'test-firebase-token',
+        storeIdProvider: () => 'store-123',
+      );
+
+      await apiClient.get('/api/v1/test');
+      await apiClient.get('/api/v1/test');
+
+      final uuidPattern = RegExp(
+        r'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$',
+      );
+      expect(requestIds, hasLength(2));
+      expect(requestIds[0], matches(uuidPattern));
+      expect(requestIds[1], matches(uuidPattern));
+      expect(requestIds[0], isNot(requestIds[1]));
+    });
+
     test('retries on 401 with force-refreshed token once', () async {
       var callCount = 0;
       var tokenRefreshed = false;

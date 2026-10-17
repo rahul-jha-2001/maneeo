@@ -359,6 +359,38 @@ Run the full verification gate (migrations, formatting, linting, type checks, an
 ./scripts/run_tests.sh
 ```
 
+## Trace a request
+
+Every request gets a `request_id` (the app sends `X-Request-ID`; the backend
+generates one when it is missing or invalid, and echoes it on the response). The
+same id is on every log line and on the request's trace.
+
+```bash
+docker compose up -d postgres jaeger       # Jaeger UI: http://localhost:16686
+ENVIRONMENT=development .venv/bin/uvicorn src.main:app --reload
+```
+
+1. Make the call (for example a checkout from the app, or `curl -H 'X-Request-ID: demo-1' ...`).
+2. Open Jaeger, service `retail-backend`, tag `request_id=demo-1`. The trace shows the
+   HTTP request, each service method (`CheckoutService.checkout`, ...) and every SQL
+   statement, timed. Failed requests are red, with `error.code` on the failing span.
+3. In the terminal, the same `request_id` finds the log lines:
+   `request.completed` (status, duration, route, user, store), `request.rejected`
+   (expected failures, with `error_code`), `request.failed` (crashes, with traceback) and
+   `db.changes.committed` / `db.changes.rolled_back` (each row written: table, id, and
+   changed columns as `[old, new]`).
+
+Settings: `LOG_LEVEL`, `LOG_FORMAT` (`console` in development, `json` elsewhere),
+`OTEL_ENABLED`, `OTEL_EXPORTER_OTLP_ENDPOINT`, `OTEL_TRACES_SAMPLER_RATIO`,
+`LOG_REQUEST_BODIES` (development only; production refuses to start with it on and instead
+logs only the top-level field names of small JSON bodies, as `request_fields`). In production
+tracing is off unless `OTEL_EXPORTER_OTLP_ENDPOINT` is set explicitly.
+
+Phone numbers, UPI details, tokens and join codes are masked in logs, traces and change
+records. Image bytes and embeddings are never recorded. SQL spans carry statements with
+placeholders only, never parameter values. To send traces to a hosted backend in
+production, point `OTEL_EXPORTER_OTLP_ENDPOINT` at any OTLP-compatible collector.
+
 ## Product suggestions for items without a barcode
 
 An optional fallback for billing: when a scan finds no barcode, the app can send a

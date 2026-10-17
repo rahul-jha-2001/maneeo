@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import (
 )
 
 from src.shared.config import get_settings
+from src.shared.observability.db_changes import install_change_recorder
 
 settings = get_settings()
 
@@ -15,6 +16,7 @@ engine = create_async_engine(
     echo=False,
     future=True,
     pool_pre_ping=True,
+    hide_parameters=True,
     connect_args={"connect_timeout": int(settings.DB_TIMEOUT_SECONDS)},
 )
 
@@ -25,6 +27,8 @@ async_session_factory = async_sessionmaker(
     autocommit=False,
     autoflush=False,
 )
+
+install_change_recorder()
 
 
 async def get_db_session() -> AsyncGenerator[AsyncSession]:

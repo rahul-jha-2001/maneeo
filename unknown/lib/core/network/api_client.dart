@@ -8,6 +8,7 @@ import 'package:http/http.dart' as http;
 import 'package:http_parser/http_parser.dart';
 import 'package:unknown/core/config/app_config.dart';
 import 'package:unknown/core/errors/app_exception.dart';
+import 'package:uuid/uuid.dart';
 
 typedef TokenProvider = Future<String?> Function({bool forceRefresh});
 typedef StoreIdProvider = String? Function();
@@ -237,7 +238,9 @@ class ApiClient {
     bool includeStoreContext = true,
   }) async {
     final token = await tokenProvider(forceRefresh: forceRefresh);
-    final result = <String, String>{};
+    // One id per request lets a phone-side failure be found in the backend logs
+    // and traces (the backend echoes it back and stamps it on every log line).
+    final result = <String, String>{'X-Request-ID': const Uuid().v4()};
     if (token != null) {
       result['Authorization'] = 'Bearer $token';
     }

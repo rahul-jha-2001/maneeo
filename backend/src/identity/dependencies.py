@@ -19,6 +19,7 @@ from src.shared.errors import (
     PhoneNumberConflictException,
     UserDisabledException,
 )
+from src.shared.observability.logging import bind_request_context
 from src.shared.transaction_locks import acquire_text_advisory_locks
 
 
@@ -79,6 +80,7 @@ async def get_current_user(
             await db.rollback()
             raise PhoneNumberConflictException() from None
 
+    bind_request_context(user_id=str(user.id))
     return AuthenticatedUser(
         id=user.id,
         firebase_uid=user.firebase_uid,
