@@ -9,10 +9,10 @@ import 'package:unknown/features/billing/application/billing_workspace_controlle
 import 'package:unknown/features/billing/application/checkout_state.dart'
     show BillStockShortage;
 import 'package:unknown/features/billing/application/billing_workspace_state.dart';
+import 'package:unknown/features/billing/data/billing_catalog_reader.dart';
 import 'package:unknown/features/billing/data/billing_repository.dart';
 import 'package:unknown/features/billing/domain/bill.dart';
 import 'package:unknown/features/billing/domain/checkout.dart';
-import 'package:unknown/features/inventory/data/product_repository.dart';
 import 'package:unknown/features/inventory/domain/barcode_resolution.dart';
 import 'package:unknown/features/inventory/domain/product.dart';
 
@@ -31,7 +31,7 @@ void main() {
         billingWorkspaceControllerProvider.overrideWith(
           () => BillingWorkspaceController(
             billingRepository: fakeBillingRepo,
-            productRepository: fakeProductRepo,
+            catalogReader: fakeProductRepo,
           ),
         ),
       ],
@@ -1301,11 +1301,23 @@ BillLine _createLine({required String billId}) {
   );
 }
 
-class _FakeProductRepository implements ProductRepository {
+class _FakeProductRepository implements BillingCatalogReader {
   final Map<String, Product> products = {};
   final Map<String, BarcodeResolution> barcodeResolutions = {};
   Future<BarcodeResolution> Function(String code)? customResolve;
   Future<Product?> Function(String barcode)? customLookup;
+
+  @override
+  Future<List<Product>> search(String query) async {
+    final normalized = query.trim().toLowerCase();
+    return products.values
+        .where((p) => p.name.toLowerCase().contains(normalized))
+        .toList();
+  }
+
+  @override
+  Future<Product?> getById(String id) async =>
+      products.values.where((p) => p.id == id).firstOrNull;
 
   @override
   Future<BarcodeResolution> resolveBarcode(String code) async {
@@ -1329,12 +1341,6 @@ class _FakeProductRepository implements ProductRepository {
       return StoreAssignmentResolution(product, sellingOptionId: option?.id);
     }
     return const UnknownBarcodeResolution();
-  }
-
-  @override
-  Future<Product?> findByBarcode(String barcode) {
-    if (customLookup != null) return customLookup!(barcode);
-    return Future.value(products[barcode]);
   }
 
   @override

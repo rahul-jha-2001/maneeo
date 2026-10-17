@@ -12,6 +12,7 @@ import 'package:unknown/core/models/quantity.dart';
 import 'package:unknown/core/providers/repository_providers.dart';
 import 'package:unknown/features/auth/application/session_controller.dart';
 import 'package:unknown/features/auth/domain/auth_models.dart';
+import 'package:unknown/features/billing/data/billing_catalog_reader.dart';
 import 'package:unknown/features/billing/data/billing_repository.dart';
 import 'package:unknown/features/billing/data/customer_repository.dart';
 import 'package:unknown/features/billing/data/payment_profile_repository.dart';
@@ -43,6 +44,11 @@ import 'package:uuid/uuid.dart';
 
 import '../../../support/compact_device.dart';
 
+/// The in-memory database for the current test, exposed so [pumpBilling] can
+/// build a local [DriftBillingCatalogReader] over the exact same rows the
+/// Drift product repository writes to.
+AppDatabase? _billingTestDatabase;
+
 extension on DriftBillingRepository {
   Future<Bill> createDraftAuto([String? key]) =>
       createDraft(idempotencyKey: key ?? const Uuid().v4());
@@ -66,9 +72,13 @@ void main() {
     database = AppDatabase(NativeDatabase.memory());
     products = DriftProductRepository(database);
     bills = DriftBillingRepository(database);
+    _billingTestDatabase = database;
   });
 
-  tearDown(() => database.close());
+  tearDown(() async {
+    _billingTestDatabase = null;
+    await database.close();
+  });
 
   billingTestWidgets(
     'fails closed when store/session info is absent: complete and cancel buttons are not shown',
@@ -1556,8 +1566,9 @@ void main() {
         );
         final draft = await bills.createDraftAuto();
         await tester.pumpBilling(
-          _GetByIdFails(products),
+          products,
           bills,
+          catalogReader: _GetByIdFails(products),
           extraOverrides: _suggestionOverrides([
             ProductSuggestion(
               productId: onion.id,
@@ -1984,6 +1995,7 @@ extension on WidgetTester {
     String scanValue = 'unused',
     SessionState? sessionState,
     List<Override> extraOverrides = const [],
+    BillingCatalogReader? catalogReader,
   }) async {
     final effectiveSession =
         sessionState ??
@@ -2026,6 +2038,9 @@ extension on WidgetTester {
       ProviderScope(
         overrides: [
           productRepositoryProvider.overrideWithValue(products),
+          billingCatalogReaderProvider.overrideWithValue(
+            catalogReader ?? DriftBillingCatalogReader(_billingTestDatabase!),
+          ),
           billingRepositoryProvider.overrideWithValue(bills),
           customerRepositoryProvider.overrideWithValue(
             _FakeCustomerRepository(),
@@ -2239,7 +2254,7 @@ List<Override> _suggestionOverrides(
 ];
 
 /// Delegates to a real repository but fails `getById`, like a dropped network.
-class _GetByIdFails implements ProductRepository {
+class _GetByIdFails implements ProductRepository, BillingCatalogReader {
   _GetByIdFails(this._inner);
 
   final ProductRepository _inner;
@@ -2247,6 +2262,10 @@ class _GetByIdFails implements ProductRepository {
   @override
   Future<Product?> getById(String id) async =>
       throw const NetworkUnavailableException();
+
+  @override
+  Future<List<Product>> search(String query) =>
+      _inner.listProducts(query: query);
 
   @override
   Stream<List<Product>> watchProducts({String query = ''}) =>

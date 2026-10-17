@@ -12,6 +12,7 @@ import 'package:unknown/features/billing/application/billing_workspace_controlle
 import 'package:unknown/features/billing/application/billing_workspace_state.dart';
 import 'package:unknown/features/billing/application/checkout_controller.dart';
 import 'package:unknown/features/billing/application/checkout_state.dart';
+import 'package:unknown/features/billing/data/billing_catalog_reader.dart';
 import 'package:unknown/features/billing/data/billing_repository.dart';
 import 'package:unknown/features/billing/data/customer_repository.dart';
 import 'package:unknown/features/billing/data/payment_profile_repository.dart';
@@ -27,6 +28,7 @@ import 'package:unknown/features/billing/presentation/workspace/all_bills_sheet.
 import 'package:unknown/features/billing/presentation/workspace/camera_first_billing_workspace.dart'
     show billingHeaderTorchKey;
 import 'package:unknown/features/inventory/data/product_repository.dart';
+import 'package:unknown/features/inventory/domain/barcode_resolution.dart';
 import 'package:unknown/features/inventory/domain/product.dart';
 import 'package:unknown/features/scanner/presentation/barcode_scanner_view.dart';
 import 'package:unknown/core/models/quantity.dart';
@@ -170,7 +172,17 @@ class _LifecycleCustomerRepo implements CustomerRepository {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
-class _LifecycleProductRepo implements ProductRepository {
+class _LifecycleProductRepo implements ProductRepository, BillingCatalogReader {
+  @override
+  Future<List<Product>> search(String query) async => const [];
+
+  @override
+  Future<Product?> getById(String id) async => null;
+
+  @override
+  Future<BarcodeResolution> resolveBarcode(String code) async =>
+      const UnknownBarcodeResolution();
+
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
@@ -286,6 +298,7 @@ void main() {
         paymentProfileRepositoryProvider.overrideWithValue(profileRepo),
         customerRepositoryProvider.overrideWithValue(customerRepo),
         productRepositoryProvider.overrideWithValue(productRepo),
+        billingCatalogReaderProvider.overrideWithValue(productRepo),
         sessionControllerProvider.overrideWith(() => sessionController),
         billingScannerBuilderProvider.overrideWithValue(
           (controller, analysisEnabled, onDetected) => const SizedBox.shrink(),

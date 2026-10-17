@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:unknown/core/config/app_config.dart';
+import 'package:unknown/core/database/database_provider.dart';
 import 'package:unknown/core/network/api_client.dart';
 import 'package:unknown/core/storage/product_image_store.dart';
 import 'package:unknown/features/auth/application/session_controller.dart';
@@ -9,6 +10,7 @@ import 'package:unknown/features/auth/data/auth_gateway.dart';
 import 'package:unknown/features/auth/data/onboarding_preferences.dart';
 import 'package:unknown/features/auth/data/store_users_repository.dart';
 import 'package:unknown/features/billing/application/billing_controller.dart';
+import 'package:unknown/features/billing/data/billing_catalog_reader.dart';
 import 'package:unknown/features/billing/data/billing_repository.dart';
 import 'package:unknown/features/billing/data/customer_repository.dart';
 import 'package:unknown/features/billing/data/payment_profile_repository.dart';
@@ -107,6 +109,21 @@ final productRepositoryProvider = Provider<ProductRepository>((ref) {
   return RemoteProductRepository(apiClient: ref.watch(apiClientProvider));
 });
 
+/// Billing's local-only catalogue reader, backed by the device cache.
+///
+/// Billing scan/search/suggestion/line-edit reads go through this boundary.
+/// Inventory and product management keep using [productRepositoryProvider].
+final billingCatalogReaderProvider = Provider<BillingCatalogReader>((ref) {
+  return DriftBillingCatalogReader(ref.watch(appDatabaseProvider));
+});
+
+/// Local product search for the Billing search sheet.
+final billingProductSearchProvider =
+    FutureProvider.family<List<Product>, String>((ref, query) async {
+      ref.watch(selectedStoreIdProvider);
+      return ref.watch(billingCatalogReaderProvider).search(query);
+    });
+
 final billingRepositoryProvider = Provider<BillingRepository>((ref) {
   return RemoteBillingRepository(apiClient: ref.watch(apiClientProvider));
 });
@@ -132,7 +149,7 @@ final billingDraftsProvider = FutureProvider<List<Bill>>((ref) async {
 final billingControllerProvider = Provider<BillingController>((ref) {
   return BillingController(
     billingRepository: ref.watch(billingRepositoryProvider),
-    productRepository: ref.watch(productRepositoryProvider),
+    catalogReader: ref.watch(billingCatalogReaderProvider),
     invalidateDrafts: () => ref.invalidate(billingDraftsProvider),
   );
 });

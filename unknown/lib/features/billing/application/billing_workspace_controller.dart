@@ -8,13 +8,13 @@ import 'package:unknown/core/providers/repository_providers.dart';
 import 'package:unknown/features/billing/application/billing_workspace_state.dart';
 import 'package:unknown/features/billing/application/checkout_state.dart'
     show BillStockShortage;
+import 'package:unknown/features/billing/data/billing_catalog_reader.dart';
 import 'package:unknown/features/billing/data/billing_repository.dart';
 import 'package:unknown/features/billing/domain/bill.dart';
 import 'package:unknown/features/billing/domain/checkout.dart';
 import 'package:unknown/features/billing/domain/quantity_preview.dart';
 import 'package:unknown/features/billing/domain/sale_decision.dart';
 import 'package:unknown/features/inventory/application/quantity_entry.dart';
-import 'package:unknown/features/inventory/data/product_repository.dart';
 import 'package:unknown/features/inventory/domain/barcode_resolution.dart';
 import 'package:unknown/features/inventory/domain/product.dart';
 import 'package:uuid/uuid.dart';
@@ -49,14 +49,14 @@ class ScannerPauseLease {
 class BillingWorkspaceController extends Notifier<BillingWorkspaceState> {
   BillingWorkspaceController({
     BillingRepository? billingRepository,
-    ProductRepository? productRepository,
+    BillingCatalogReader? catalogReader,
     Uuid? uuid,
   }) : _injectedBillingRepository = billingRepository,
-       _injectedProductRepository = productRepository,
+       _injectedCatalogReader = catalogReader,
        _uuid = uuid ?? const Uuid();
 
   final BillingRepository? _injectedBillingRepository;
-  final ProductRepository? _injectedProductRepository;
+  final BillingCatalogReader? _injectedCatalogReader;
   final Uuid _uuid;
   final Map<String, String> _mutationKeys = {};
   final Map<ScannerPauseReason, Set<String>> _pauseLeaseIds = {};
@@ -65,8 +65,8 @@ class BillingWorkspaceController extends Notifier<BillingWorkspaceState> {
   BillingRepository get _billingRepo =>
       _injectedBillingRepository ?? ref.read(billingRepositoryProvider);
 
-  ProductRepository get _productRepo =>
-      _injectedProductRepository ?? ref.read(productRepositoryProvider);
+  BillingCatalogReader get _catalogReader =>
+      _injectedCatalogReader ?? ref.read(billingCatalogReaderProvider);
 
   @override
   BillingWorkspaceState build() {
@@ -281,7 +281,7 @@ class BillingWorkspaceController extends Notifier<BillingWorkspaceState> {
 
     final BarcodeResolution resolution;
     try {
-      resolution = await _productRepo.resolveBarcode(rawBarcode);
+      resolution = await _catalogReader.resolveBarcode(rawBarcode);
     } catch (e) {
       if (!_isCurrentStoreOperation(operation) ||
           session.generation != state.generation ||

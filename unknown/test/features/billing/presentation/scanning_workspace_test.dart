@@ -7,6 +7,7 @@ import 'package:unknown/features/auth/application/session_controller.dart';
 import 'package:unknown/features/auth/domain/auth_models.dart';
 import 'package:unknown/features/billing/application/billing_workspace_controller.dart';
 import 'package:unknown/features/billing/application/billing_workspace_state.dart';
+import 'package:unknown/features/billing/data/billing_catalog_reader.dart';
 import 'package:unknown/features/billing/data/billing_repository.dart';
 import 'package:unknown/features/billing/domain/bill.dart';
 import 'package:unknown/features/billing/presentation/billing_page.dart';
@@ -51,13 +52,11 @@ void main() {
       overrides: [
         billingRepositoryProvider.overrideWithValue(billingRepo),
         productRepositoryProvider.overrideWithValue(productRepo),
-        inventoryProductsProvider.overrideWith(
-          (ref, query) async => productRepo.searchProducts(query),
-        ),
+        billingCatalogReaderProvider.overrideWithValue(productRepo),
         billingWorkspaceControllerProvider.overrideWith(
           () => BillingWorkspaceController(
             billingRepository: billingRepo,
-            productRepository: productRepo,
+            catalogReader: productRepo,
           ),
         ),
         sessionControllerProvider.overrideWith(
@@ -971,10 +970,13 @@ class _MockBillingRepo implements BillingRepository {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
-class _MockProductRepo implements ProductRepository {
+class _MockProductRepo implements ProductRepository, BillingCatalogReader {
   List<Product> products = [];
   final Map<String, BarcodeResolution> barcodeResolutions = {};
   Future<BarcodeResolution> Function(String code)? customResolve;
+
+  @override
+  Future<List<Product>> search(String query) => searchProducts(query);
 
   @override
   Future<BarcodeResolution> resolveBarcode(String code) async {

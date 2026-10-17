@@ -8,6 +8,7 @@ import 'package:unknown/features/auth/application/session_controller.dart';
 import 'package:unknown/features/auth/domain/auth_models.dart';
 import 'package:unknown/features/billing/application/billing_workspace_controller.dart';
 import 'package:unknown/features/billing/application/checkout_controller.dart';
+import 'package:unknown/features/billing/data/billing_catalog_reader.dart';
 import 'package:unknown/features/billing/data/billing_repository.dart';
 import 'package:unknown/features/billing/data/customer_repository.dart';
 import 'package:unknown/features/billing/data/payment_profile_repository.dart';
@@ -121,7 +122,7 @@ class _MockCustomerRepo implements CustomerRepository {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
-class _MockProductRepo implements ProductRepository {
+class _MockProductRepo implements ProductRepository, BillingCatalogReader {
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
@@ -242,7 +243,7 @@ void main() {
         billingWorkspaceControllerProvider.overrideWith(
           () => BillingWorkspaceController(
             billingRepository: billingRepo,
-            productRepository: productRepo,
+            catalogReader: productRepo,
           ),
         ),
       ],

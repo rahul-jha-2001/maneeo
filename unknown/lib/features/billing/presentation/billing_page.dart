@@ -749,7 +749,7 @@ class _BillingPageState extends ConsumerState<BillingPage>
     final Product? product;
     try {
       product = await ref
-          .read(productRepositoryProvider)
+          .read(billingCatalogReaderProvider)
           .getById(suggestion.productId);
     } on Object {
       // Network or server failure: say so and keep the chips so it can be retried.
@@ -1038,7 +1038,7 @@ class _BillingPageState extends ConsumerState<BillingPage>
     if (bill == null) return;
 
     final product = await ref
-        .read(productRepositoryProvider)
+        .read(billingCatalogReaderProvider)
         .getById(line.productId);
     if (!mounted) return;
     if (product == null) {

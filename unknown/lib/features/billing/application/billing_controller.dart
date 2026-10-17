@@ -1,10 +1,10 @@
 import 'package:unknown/core/errors/app_exception.dart';
 import 'package:unknown/core/models/quantity.dart' as quantity;
+import 'package:unknown/features/billing/data/billing_catalog_reader.dart';
 import 'package:unknown/features/billing/data/billing_repository.dart';
 import 'package:unknown/features/billing/domain/bill.dart';
 import 'package:unknown/features/billing/domain/checkout.dart';
 import 'package:unknown/features/billing/domain/sale_decision.dart';
-import 'package:unknown/features/inventory/data/product_repository.dart';
 import 'package:unknown/features/inventory/domain/barcode_resolution.dart';
 import 'package:unknown/features/inventory/domain/product.dart';
 import 'package:uuid/uuid.dart';
@@ -12,13 +12,13 @@ import 'package:uuid/uuid.dart';
 final class BillingController {
   BillingController({
     required this.billingRepository,
-    required this.productRepository,
+    required this.catalogReader,
     this.invalidateDrafts,
     Uuid? uuid,
   }) : _uuid = uuid ?? const Uuid();
 
   final BillingRepository billingRepository;
-  final ProductRepository productRepository;
+  final BillingCatalogReader catalogReader;
   final void Function()? invalidateDrafts;
   final Uuid _uuid;
 
@@ -31,7 +31,7 @@ final class BillingController {
   }
 
   Future<BarcodeResolution> resolveBarcode(String barcode) {
-    return productRepository.resolveBarcode(barcode);
+    return catalogReader.resolveBarcode(barcode);
   }
 
   int parseBaseQuantity(SellingOption option, String input) {

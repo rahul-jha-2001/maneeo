@@ -33,7 +33,7 @@ class _ProductSearchSheetState extends ConsumerState<ProductSearchSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final products = ref.watch(inventoryProductsProvider(_query));
+    final products = ref.watch(billingProductSearchProvider(_query));
 
     return SafeArea(
       child: Padding(
