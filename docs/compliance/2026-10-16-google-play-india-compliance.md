@@ -11,7 +11,7 @@
 
 The product is a **retail POS / inventory / barcode-billing app for small Indian shops**. It is **not** in any Google Play *regulated category* (no lending, gaming, trading, crypto), so the Play-specific India rules for PROG, SEBI and RBI do **not** apply. The real work is:
 
-1. **Generic Play release hygiene** — the app is currently a pre-release scaffold in several release-critical ways (debug signing, placeholder identity, no privacy policy, no account deletion).
+1. **Generic Play release hygiene** — the app is currently a pre-release scaffold in several release-critical ways (debug signing, placeholder identity, no privacy policy).
 2. **India's DPDP Act 2023 + DPDP Rules 2025** — the app stores personal data of shop staff **and of the shops' customers** (names, phone numbers, credit/udhaar balances, UPI IDs). This is the largest legal exposure.
 3. **Google Play's own account/download gates** — identity verification, and (if a personal account) the closed-test gate of **12 testers × 14 continuous days**.
 
@@ -24,8 +24,8 @@ The product is a **retail POS / inventory / barcode-billing app for small Indian
 | No high-risk permissions (no SMS/call-log/location) | ✅ Pass | `unknown/android/app/src/main/AndroidManifest.xml:2-5` |
 | No third-party analytics/crash SDKs | ✅ Pass | `unknown/pubspec.yaml` (firebase_core, firebase_auth only) |
 | Release build signing | 🟡 Config ready | `build.gradle.kts` now reads `key.properties` and falls back to debug only when absent; the keystore itself must still be generated — see [`android-release-signing.md`](./android-release-signing.md) |
-| Privacy policy (URL + in-app) | 🟡 Content + screen done | Draft policy at `unknown/assets/legal/privacy_policy.md`, rendered by `features/legal/presentation/legal_document_page.dart`, linked from Welcome and the home account menu. Needs review by counsel and an HTTPS URL |
-| Account deletion flow | 🟡 In-app path done | `features/legal/presentation/account_deletion_page.dart` from the home account menu. Self-serve deletion still needs a backend endpoint — see §5.4 |
+| Privacy policy (URL + in-app) | 🟡 Content + screen done | Draft policy at `unknown/assets/legal/privacy_policy.md`, rendered by `features/legal/presentation/legal_document_page.dart`, linked from Welcome and the profile page. Needs review by counsel and an HTTPS URL |
+| Account deletion flow | ✅ Self-serve | `features/legal/presentation/account_deletion_page.dart` (from the profile page) calls `DELETE /api/v1/auth/me`, which de-identifies the user in place and deletes the Firebase account — see §5.4. The Play Console deletion link still has to be published |
 | Prominent disclosure before camera access | ✅ Done | `features/scanner/presentation/camera_disclosure_gate.dart`, wrapped around the scanner in `barcode_scanner_view.dart` |
 | Reviewer sign-in instructions | ❌ Fail | app is phone-OTP + membership-approval gated; no demo path defined |
 | App identity (`label`, `applicationId`) | ⚠️ Placeholder | `android:label="unknown"`, `com.rahul.unknown` |
@@ -136,9 +136,9 @@ All paths are relative to the repository root.
 | Item | What changed |
 |---|---|
 | Release signing | `unknown/android/app/build.gradle.kts` loads `android/key.properties` into a `release` signing config and falls back to the debug key only when the file is absent. `key.properties.example` is tracked; `key.properties`, `*.jks`, `*.keystore` were already ignored. |
-| Privacy policy | Canonical text at `unknown/assets/legal/privacy_policy.md`, parsed by `features/legal/application/legal_document.dart` and rendered by `features/legal/presentation/legal_document_page.dart`. Reachable from the Welcome screen **before sign-in** and from the home account menu. |
+| Privacy policy | Canonical text at `unknown/assets/legal/privacy_policy.md`, parsed by `features/legal/application/legal_document.dart` and rendered by `features/legal/presentation/legal_document_page.dart`. Reachable from the Welcome screen **before sign-in** and from the profile page. |
 | Camera prominent disclosure | `features/scanner/data/camera_disclosure_preferences.dart` records acknowledgment once per install. `features/scanner/presentation/camera_disclosure_gate.dart` renders the disclosure and withholds the camera widget until the user accepts, so the disclosure always precedes the system prompt. Wired inside `barcode_scanner_view.dart`, which is the single choke point for both billing and inventory scanning. |
-| Account deletion (in-app path) | `features/legal/presentation/account_deletion_page.dart`, entered from the home account menu. States what is deleted, what is retained, and the sole-owner blocker; requires explicit confirmation; produces a sendable request and signs the user out. |
+| Account deletion (self-serve) | `features/legal/presentation/account_deletion_page.dart`, entered from the profile page (`features/profile/presentation/profile_page.dart`), calls `DELETE /api/v1/auth/me` via `session_controller.dart:deleteAccount()`. States what is deleted, what is retained, and the sole-owner blocker; requires explicit confirmation; erases the personal data on the server and signs the user out. Backend in `backend/src/identity/`. |
 
 ### 5.3 Remaining before production
 
@@ -146,7 +146,8 @@ All paths are relative to the repository root.
    The Gradle config is ready, but no keystore exists yet. Follow [`android-release-signing.md`](./android-release-signing.md), then enrol in **Play App Signing**.
 2. **Have the privacy policy reviewed and published.**
    `unknown/assets/legal/privacy_policy.md` is a draft with unresolved placeholders (`[COMPANY LEGAL NAME]`, `[REGISTERED ADDRESS]`, `[GRIEVANCE EMAIL]`, `[DATE]`, `[PROVIDER DETAILS]`). It needs counsel review, then an HTTPS URL linked both in Console and in-app.
-3. **Self-serve account deletion.** See §5.4.
+3. **Publish the Console account-deletion link.**
+   Self-serve deletion is implemented (§5.4). Play still requires the deletion route to be declared in Play Console alongside the in-app path.
 4. **No reviewer sign-in path.**
    The flow is phone OTP → store selection → membership approval (`lib/features/auth/presentation/`). Google's reviewers cannot get past this without instructions; Play requires sign-in details for gated apps.
 5. **Placeholder app identity.**
@@ -154,16 +155,22 @@ All paths are relative to the repository root.
 6. **No DPDP consent capture.**
    The policy describes consent, but the app records none: there is no consent notice at onboarding and no consent artefact to produce if the Data Protection Board asks. The privacy contact is currently a placeholder (`privacy@example.com` in `account_deletion_page.dart`).
 
-### 5.4 Backend follow-up — account deletion
+### 5.4 Account deletion — self-serve (implemented)
 
-The in-app screen satisfies Play's "a way to request account deletion", but deletion is not yet self-serve: the app cannot delete the account, it hands the user a request to send. Closing that gap needs a backend endpoint, and the design questions are real:
+Self-serve deletion is implemented. `DELETE /api/v1/auth/me` (`backend/src/identity/router.py`) calls `IdentityService.delete_account` (`backend/src/identity/service.py`), and `account_deletion_page.dart` invokes it through `session_controller.dart:deleteAccount()`. The endpoint requires an `Idempotency-Key` header like the repo's other mutations and returns `{deleted, deleted_at, retained_store_ids}`.
 
-- **Store ownership.** `backend/src/identity/models.py` has `User.is_active`; memberships are managed in `backend/src/stores/router.py`. Deleting the sole owner of a store that still has other members would lock those staff out. Transfer or store deletion has to be resolved first.
-- **Billing history.** Bills are records other users and tax/accounting rules depend on, so they cannot cascade-delete with the user. They need to be de-identified (for example, keep the row, clear the personal link) rather than removed.
-- **Erasure vs. deactivation.** `is_active = false` is not erasure under the DPDP Act. A real erasure path must clear or anonymise the personal fields (`phone_number`, `display_name`) while preserving referential integrity.
-- **Firebase.** The Firebase Auth user must also be deleted, from a trusted server context.
+What it does:
 
-Recommended shape: add `DELETE /api/v1/auth/me` with the repo's existing idempotency-key and auth dependencies, implementing de-identification plus `is_active = false`, refusing when the caller is a store's sole owner and other members remain, and deleting the Firebase user afterwards. Then `account_deletion_page.dart` calls it instead of producing a request.
+- **De-identifies the user in place.** The `users` row is not deleted: `phone_number` becomes `+deleted:<uuid>`, `firebase_uid` becomes `deleted:<uuid>`, `display_name` becomes `Deleted user` (`DELETED_DISPLAY_NAME`), and `is_active` is set false. The row is retained because billing, inventory, barcode, membership-role and audit rows reference `users.id` with `ON DELETE RESTRICT`; clearing those fields is what removes the personal data while preserving referential integrity. This is the substantive legal point — `is_active = false` alone would not be erasure under the DPDP Act, so the identifying fields are the part that matters.
+- **Removes staff access.** The user's non-owner (staff) store memberships are deleted outright, whatever their status, and their store-access ("join") requests are deleted including decided ones. The decision itself is not lost: `store_access_audit_events.access_request_id` is `ON DELETE SET NULL` and the event keeps its own copy of the request id.
+- **Retains an owner membership.** A store must have exactly one owner (`uq_store_single_owner`) and `chk_store_memberships_owner_active` forbids suspending an owner. So a shop whose sole owner deletes their account stays on the books with a de-identified owner, and its billing history survives. Those shop ids come back in `retained_store_ids`.
+- **Refuses an unsafe owner deletion with HTTP 409.** When the caller is the only owner of a shop that still has other members of any status, the request is rejected with `sole_store_owner_cannot_delete_account`, listing the affected shop ids and names, rather than leaving those staff with a shop nobody can administer. `account_deletion_page.dart` shows the refusal with the shop names.
+- **Deletes the Firebase account afterwards.** `AdminSdkUserAdmin.delete_user` runs after the database commit.
+
+Residual gaps:
+
+- **Firebase deletion is best-effort.** A failure in `delete_user` is logged for operators (`"Account … was erased but Firebase account … was not deleted"`) and **not** surfaced to the caller, because by then the caller's token no longer resolves and a retry is impossible. If that call fails — for example because Firebase is unreachable — the phone number can remain in Firebase Authentication even though the platform records are erased. That log line needs monitoring, and any survivors need reconciling by hand.
+- **Shop-held customer records are out of scope.** This endpoint erases the app user's own account and personal data. The personal data a shop holds about *its* customers (names, phone numbers, credit/udhaar balances) is not touched by it; erasing or anonymising those records is a separate workflow the product still needs for its DPDP retention-and-erasure obligation (§3.1).
 
 ### 5.5 Data safety form inputs (draft)
 
@@ -198,8 +205,8 @@ ML Kit object detection and barcode decoding run **on-device** (`google_mlkit_ob
 
 ### Store listing and declarations
 - [ ] Privacy policy reviewed by counsel, live at an HTTPS URL, linked in Console **and** in-app
-- [x] In-app privacy policy reachable before sign-in and from the account menu
-- [x] In-app account deletion path — still needs the Console deletion link and the backend endpoint (§5.4)
+- [x] In-app privacy policy reachable before sign-in and from the profile page
+- [x] In-app account deletion path and backend endpoint — still needs the Console deletion link (§5.4)
 - [ ] Data safety form matching §5.5
 - [x] Prominent disclosure before the first camera request
 - [ ] Content rating questionnaire, target audience, ads declaration
