@@ -26,7 +26,7 @@ def _client() -> AsyncClient:
 
 
 async def _draft_bill_with_one_line(
-    client: AsyncClient, headers: dict[str, str]
+    client: AsyncClient, headers: dict[str, str], stock: int = 10
 ) -> tuple[str, int]:
     product = await client.post(
         "/api/v1/products",
@@ -36,7 +36,7 @@ async def _draft_bill_with_one_line(
             "cost_price_paise": 6000,
             "default_selling_price_paise": 10000,
             "base_unit": "piece",
-            "opening_stock_base_quantity": 10,
+            "opening_stock_base_quantity": stock,
             "selling_options": [
                 {
                     "label": "1 pc",
@@ -218,3 +218,9 @@ async def test_app_exception_outside_traced_code_marks_the_server_span(
     assert server.attributes is not None
     assert server.attributes["error.code"] == code
     assert server.attributes["error.message"]
+
+
+async def test_tracer_is_created_once_per_configuration(spans: InMemorySpanExporter) -> None:
+    from src.shared.observability import tracing
+
+    assert tracing._tracer() is tracing._tracer()

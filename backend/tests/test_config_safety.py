@@ -48,7 +48,7 @@ def test_production_config_rejects_request_body_logging() -> None:
     [
         ("development", "console", True, True),
         ("test", "json", False, False),
-        ("production", "json", True, False),
+        ("production", "json", False, False),
     ],
 )
 def test_observability_defaults_follow_environment(
@@ -65,3 +65,15 @@ def test_observability_defaults_follow_environment(
     assert settings.OTEL_ENABLED is otel
     assert settings.LOG_REQUEST_BODIES is bodies
     assert settings.OTEL_TRACES_SAMPLER_RATIO == 1.0
+
+
+def test_production_enables_tracing_only_with_an_explicit_endpoint() -> None:
+    settings = Settings(
+        ENVIRONMENT="production",
+        FIREBASE_PROJECT_ID="my-firebase-prod",
+        CORS_ORIGINS=["https://app.example.com"],
+        DATABASE_URL="postgresql+asyncpg://user:pass@remote:5432/db",
+        OTEL_EXPORTER_OTLP_ENDPOINT="http://collector:4317",
+    )
+
+    assert settings.OTEL_ENABLED is True

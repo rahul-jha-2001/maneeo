@@ -32,8 +32,16 @@ def _redact_entry(key: Any, item: Any) -> Any:
     if lowered in SENSITIVE_KEYS:
         return MASK
     if lowered in _TAIL_KEYS:
-        return f"…{str(item)[-6:]}"
+        if isinstance(item, list | tuple):
+            return [_tail(part) for part in item]
+        return _tail(item)
     return redact(item)
+
+
+def _tail(value: Any) -> Any:
+    if isinstance(value, str) and value != MASK:
+        return f"…{value[-6:]}"
+    return value
 
 
 def redaction_processor(

@@ -382,7 +382,9 @@ ENVIRONMENT=development .venv/bin/uvicorn src.main:app --reload
 
 Settings: `LOG_LEVEL`, `LOG_FORMAT` (`console` in development, `json` elsewhere),
 `OTEL_ENABLED`, `OTEL_EXPORTER_OTLP_ENDPOINT`, `OTEL_TRACES_SAMPLER_RATIO`,
-`LOG_REQUEST_BODIES` (development only; production refuses to start with it on).
+`LOG_REQUEST_BODIES` (development only; production refuses to start with it on and instead
+logs only the top-level field names of small JSON bodies, as `request_fields`). In production
+tracing is off unless `OTEL_EXPORTER_OTLP_ENDPOINT` is set explicitly.
 
 Phone numbers, UPI details, tokens and join codes are masked in logs, traces and change
 records. Image bytes and embeddings are never recorded. SQL spans carry statements with

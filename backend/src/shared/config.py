@@ -40,7 +40,9 @@ class Settings(BaseSettings):
         defaults: dict[str, Any] = {
             "log_format": "console" if environment == "development" else "json",
             "log_request_bodies": environment == "development",
-            "otel_enabled": environment != "test",
+            # Production exports traces only when a collector is configured explicitly.
+            "otel_enabled": environment == "development"
+            or (environment == "production" and "otel_exporter_otlp_endpoint" in keys),
         }
         for name, value in defaults.items():
             if name not in keys:

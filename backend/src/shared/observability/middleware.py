@@ -64,10 +64,9 @@ class RequestContextMiddleware:
         content_type = headers.get("content-type", "")
         content_length = headers.get("content-length")
         size = int(content_length) if content_length and content_length.isdigit() else None
-        recorded_body: Any | None = None
+        recorded_body: bytes | None = None
         if (
-            get_settings().LOG_REQUEST_BODIES
-            and scope["method"] in _MUTATING_METHODS
+            scope["method"] in _MUTATING_METHODS
             and content_type.split(";")[0].strip().lower() == "application/json"
             and size is not None
             and size <= MAX_RECORDED_BODY_BYTES
@@ -106,30 +105,40 @@ class RequestContextMiddleware:
                 "request_size": size,
             }
             if recorded_body is not None:
-                body = _parse_json_body(recorded_body)
-                if body is not None:
-                    fields["request_body"] = body
+                parsed = _parse_json_body(recorded_body)
+                if parsed is not None:
+                    if get_settings().LOG_REQUEST_BODIES:
+                        fields["request_body"] = parsed
+                    elif isinstance(parsed, dict):
+                        # Production: field names only, never values.
+                        fields["request_fields"] = sorted(parsed)
             getattr(logger, _level_for(status))("request.completed", **fields)
 
 
-async def _buffer_body(receive: Receive) -> tuple[Receive, bytes]:
-    """Read the whole (small) body once, then replay it unchanged to the app."""
+async def _buffer_body(receive: Receive) -> tuple[Receive, bytes | None]:
+    """Read a small body once and replay the exact same messages to the app.
+
+    Returns ``None`` for the body when the client disconnected before sending all of it,
+    so a truncated body is never logged (the disconnect is replayed too).
+    """
+    messages: list[Message] = []
     chunks: list[bytes] = []
-    more = True
-    while more:
+    complete = False
+    while True:
         message = await receive()
+        messages.append(message)
         if message["type"] != "http.request":
             break
         chunks.append(message.get("body", b""))
-        more = message.get("more_body", False)
-    body = b"".join(chunks)
-    replayed = False
+        if not message.get("more_body", False):
+            complete = True
+            break
+
+    pending = list(messages)
 
     async def replay() -> Message:
-        nonlocal replayed
-        if not replayed:
-            replayed = True
-            return {"type": "http.request", "body": body, "more_body": False}
+        if pending:
+            return pending.pop(0)
         return await receive()
 
-    return replay, body
+    return replay, (b"".join(chunks) if complete else None)

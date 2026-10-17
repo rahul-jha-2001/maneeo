@@ -215,3 +215,40 @@ async def test_error_responses_carry_a_single_request_id_header(log_events: Even
     assert rejected.headers.get_list("X-Request-ID") == ["dup-1"]
     assert invalid.status_code == 422
     assert invalid.headers.get_list("X-Request-ID") == ["dup-2"]
+
+
+async def test_production_summary_records_field_names_never_values(
+    log_events: Events, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(get_settings(), "LOG_REQUEST_BODIES", False)
+    async with _client() as client:
+        await client.post(
+            "/api/v1/auth/bootstrap",
+            json={"display_name": "Asha", "phone_number": "+919876543210"},
+        )
+
+    event = _completed(log_events, "/api/v1/auth/bootstrap")[0]
+    assert event["request_fields"] == ["display_name", "phone_number"]
+    assert "request_body" not in event
+    assert "Asha" not in repr(log_events)
+    assert "9876543210" not in repr(log_events)
+
+
+async def test_partial_body_is_not_replayed_as_complete_after_disconnect() -> None:
+    from starlette.types import Message
+
+    from src.shared.observability.middleware import _buffer_body
+
+    incoming: list[Message] = [
+        {"type": "http.request", "body": b'{"a":', "more_body": True},
+        {"type": "http.disconnect"},
+    ]
+
+    async def receive() -> Message:
+        return incoming.pop(0)
+
+    replay, body = await _buffer_body(receive)
+
+    assert body is None
+    assert await replay() == {"type": "http.request", "body": b'{"a":', "more_body": True}
+    assert await replay() == {"type": "http.disconnect"}

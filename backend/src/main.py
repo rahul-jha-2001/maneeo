@@ -175,4 +175,4 @@ app.include_router(imports_router)
 app.include_router(sync_router)
 
 # Last, so the app is fully assembled before tracing wraps it.
-configure_tracing(settings)
+configure_tracing(settings, app=app)

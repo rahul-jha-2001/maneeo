@@ -30,6 +30,7 @@ R = TypeVar("R")
 _provider: TracerProvider | None = None
 _instrumented_engine: Engine | None = None
 _instrumented_app: FastAPI | None = None
+_cached_tracer: trace.Tracer | None = None
 _MAX_STATEMENT_CHARS = 2000
 _MAX_DETAILS_CHARS = 1000
 
@@ -65,7 +66,7 @@ def _handle_error(exception_context: Any) -> None:
 
 
 def _tracer() -> trace.Tracer | None:
-    return _provider.get_tracer(__name__) if _provider is not None else None
+    return _cached_tracer
 
 
 def configure_tracing(
@@ -103,6 +104,8 @@ def configure_tracing(
             )
         )
     _provider = provider
+    global _cached_tracer
+    _cached_tracer = provider.get_tracer(__name__)
     global _instrumented_app
     FastAPIInstrumentor.instrument_app(
         app, tracer_provider=provider, server_request_hook=_mask_url_attributes
@@ -135,6 +138,8 @@ def shutdown_tracing() -> None:
         _instrumented_engine = None
     _provider.shutdown()
     _provider = None
+    global _cached_tracer
+    _cached_tracer = None
 
 
 def current_trace_id() -> str | None:

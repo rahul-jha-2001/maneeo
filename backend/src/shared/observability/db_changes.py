@@ -8,6 +8,7 @@ from sqlalchemy import event, inspect
 from sqlalchemy.orm import Session
 
 from src.shared.observability.logging import get_logger
+from src.shared.observability.redaction import redact
 from src.shared.observability.tracing import add_span_event
 
 MASKED_COLUMNS: frozenset[str] = frozenset(
@@ -45,11 +46,27 @@ def _pk(identity: Any) -> str:
     return ",".join(str(part) for part in identity) if identity else ""
 
 
-def collect_changes(session: Session) -> list[dict[str, Any]]:
-    """Describe the pending (flushed) inserts, updates and deletes of ``session``."""
+def _pk_from_state(state: Any) -> str:
+    """Primary key read from the instance dict (never triggers a load)."""
+    mapper = state.mapper
+    return _pk(
+        [state.dict.get(mapper.get_property_by_column(col).key) for col in mapper.primary_key]
+    )
+
+
+def collect_changes(session: Session, room: int = MAX_CHANGES) -> tuple[list[dict[str, Any]], int]:
+    """Describe the pending (flushed) changes of ``session``.
+
+    Returns ``(changes, total)``: at most ``room`` detailed changes, plus the true total,
+    so a bulk flush does not build thousands of dicts it will immediately discard.
+    """
     changes: list[dict[str, Any]] = []
+    total = 0
 
     for obj in session.new:
+        total += 1
+        if len(changes) >= room:
+            continue
         state = inspect(obj)
         columns = {}
         for attr in state.mapper.column_attrs:
@@ -62,12 +79,15 @@ def collect_changes(session: Session) -> list[dict[str, Any]]:
             {
                 "table": state.mapper.local_table.name,
                 "op": "insert",
-                "pk": _pk(state.mapper.primary_key_from_instance(obj)),
+                "pk": _pk_from_state(state),
                 "columns": columns,
             }
         )
 
     for obj in session.dirty:
+        if len(changes) >= room:
+            total += 1 if session.is_modified(obj) else 0
+            continue
         state = inspect(obj)
         columns = {}
         for attr in state.mapper.column_attrs:
@@ -83,6 +103,7 @@ def collect_changes(session: Session) -> list[dict[str, Any]]:
             new = history.added[0] if history.added else None
             columns[attr.key] = [_jsonable(old), _jsonable(new)]
         if columns:
+            total += 1
             changes.append(
                 {
                     "table": state.mapper.local_table.name,
@@ -93,6 +114,9 @@ def collect_changes(session: Session) -> list[dict[str, Any]]:
             )
 
     for obj in session.deleted:
+        total += 1
+        if len(changes) >= room:
+            continue
         state = inspect(obj)
         changes.append(
             {
@@ -102,7 +126,7 @@ def collect_changes(session: Session) -> list[dict[str, Any]]:
                 "columns": {},
             }
         )
-    return changes
+    return changes, total
 
 
 def _swallow(fn: Any) -> Any:
@@ -122,13 +146,12 @@ def _swallow(fn: Any) -> Any:
 
 @_swallow
 def _after_flush(session: Session, flush_context: Any) -> None:
-    changes = collect_changes(session)
-    if not changes:
-        return
     accumulated = session.info.setdefault(_INFO_KEY, {"changes": [], "total": 0})
-    accumulated["total"] += len(changes)
-    room = MAX_CHANGES - len(accumulated["changes"])
-    accumulated["changes"].extend(changes[: max(room, 0)])
+    changes, total = collect_changes(session, MAX_CHANGES - len(accumulated["changes"]))
+    if not total:
+        return
+    accumulated["total"] += total
+    accumulated["changes"].extend(changes)
 
 
 def _emit(session: Session, kind: str) -> None:
@@ -146,7 +169,7 @@ def _emit(session: Session, kind: str) -> None:
         {
             "count": payload["count"],
             "truncated": payload["truncated"],
-            "changes": json.dumps(payload["changes"])[:_MAX_SPAN_EVENT_CHARS],
+            "changes": json.dumps(redact(payload["changes"]))[:_MAX_SPAN_EVENT_CHARS],
         },
     )
 
