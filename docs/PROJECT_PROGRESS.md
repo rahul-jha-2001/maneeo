@@ -402,3 +402,73 @@ Harden all child flows (quantity sheets, manual search, unknown barcodes, checko
    - Updated design specification `docs/billing/specs/2026-10-16-camera-first-billing-workspace-design.md` to Implemented & Verified.
    - Updated implementation plans (`phase-1-lifecycle-plan.md`, `phase-2-surface-plan.md`, `phase-3-hardening-plan.md`, `camera-first-billing-implementation-plan.md`).
    - Updated `docs/README.md` and `docs/PROJECT_PROGRESS.md`.
+
+---
+
+## 14. Backend Device Sync API (Manifest, Catalogue, Stock & Embeddings)
+
+> **Updated**: October 17, 2026  
+> **Repository**: `backend` (Branch: `feature/device-data-sync`)  
+> **Specification**: `docs/sync/specs/2026-10-17-device-data-sync-design.md`  
+> **Implementation Plan**: `docs/sync/plans/2026-10-17-backend-device-sync-implementation-plan.md`  
+> **Migration Revision**: `d467a8483780_store_sync_states.py`  
+> **Status**: Complete & Verified (375 passed, 2 documented optional skips)
+
+### Completed Tasks & Commit History
+
+1. **Task 1: Persist per-store sync revisions** (Commits `9451b77`, `f2a7660`):
+   - Added `src/sync/models.py` (`StoreSyncState`) with one positive `BIGINT` revision
+     per dataset (`catalog`, `stock`, `embeddings`), a store FK that cascades on delete,
+     and positive check constraints; migration `d467a8483780` backfills revision `1`
+     for every existing store.
+2. **Task 2: Transaction-aware revision marking** (Commit `dbf13eb`):
+   - Added `src/sync/revisions.py` with `mark_sync_changed` (transaction-local, coalescing)
+     and `flush_sync_changes` (one atomic increment per distinct store/dataset pair before
+     the caller's commit; never commits). Rollback advances nothing; concurrent commits
+     lose no increments.
+3. **Task 3: Track catalogue and barcode revisions** (Commit `cf0b69d`):
+   - Hooked `CatalogService` create/edit/option/deactivate/restore/delete and barcode
+     eligibility changes, marking `catalog` and (where eligibility changes) `embeddings`.
+4. **Task 4: Track stock revisions** (Commit `35a9a35`):
+   - Hooked inventory stock adjustments and checkout so each committed transaction advances
+     `stock` exactly once, including multi-product checkout; replay/failure paths do not.
+5. **Task 5: Track image and embedding revisions** (Commit `9fcb461`):
+   - Hooked image upload/reorder/delete (`catalog`) and `index_image`/embedded-image delete
+     (`embeddings`), paired inside the same committing transaction; caught embedding
+     failures never bump.
+6. **Task 6: Expose the dataset manifest** (Commit `b7805a4`):
+   - Added `src/sync/schemas.py`, `src/sync/service.py`, and `src/sync/router.py` exposing
+     `GET /api/v1/sync/manifest` guarded by `catalog.read`; store comes from the tenant
+     context and the embedding descriptor reuses `src.visual.embedder` constants.
+7. **Task 7: Serve catalogue and stock snapshots** (Commit `e0825dc`):
+   - Added `GET /api/v1/sync/catalog` and `GET /api/v1/sync/stock`, each reading its
+     revision and rows in one short `REPEATABLE READ` transaction. Catalogue includes
+     active and inactive products; stock is authoritative for quantities.
+8. **Task 8: Serve product embedding snapshots** (Commit `003d890`):
+   - Added `GET /api/v1/sync/embeddings` mirroring the matcher's eligibility (active,
+     barcode-less, current-model) with `float32_le_base64` vectors, and registered
+     `GZipMiddleware` (`minimum_size=1024`) for large JSON responses.
+9. **Task 9: Full backend verification and documentation** (documentation):
+   - Documented the device sync API and its operational invariants in `backend/README.md`
+     and recorded this section in `docs/PROJECT_PROGRESS.md`.
+
+### Contract Summary
+
+- All sync reads live under `/api/v1/sync`, require Firebase auth plus `catalog.read`, and
+  are store-scoped strictly through the authenticated tenant context (`X-Store-ID`).
+- Manifest-first: compare per-dataset revisions (and the embedding model id) from
+  `/manifest`; snapshots are complete (not deltas) and the snapshot's own `revision` is
+  the one to commit.
+- Revisions are opaque, monotonic positive `BIGINT` counters per `(store, dataset)`,
+  starting at `1`; one committed transaction advances each affected dataset at most once.
+  Entity `version` fields remain separate and drive `If-Match`.
+- Embedding contract: model `dinov2-small-onnx-v1`, dimension `384`, encoding
+  `float32_le_base64` (little-endian Float32, Base64, 1536 bytes per vector).
+- Writes (product, inventory, billing, checkout, payment) remain on the existing domain
+  APIs; sync endpoints are read-only.
+
+### Verification
+
+- The complete backend gate (`backend/scripts/run_tests.sh`) passes: Alembic check,
+  Ruff format/check, strict Mypy, and pytest **375 passed**, 2 documented optional skips
+  (real Firebase and real embedding-model tests).
