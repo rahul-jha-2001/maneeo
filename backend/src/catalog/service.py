@@ -38,22 +38,29 @@ from src.sync.revisions import flush_sync_changes, mark_sync_changed
 from src.visual.matcher import is_barcodeless
 
 
-def _to_product_response(product: Product) -> ProductResponse:
+def _active_barcodes(product: Product) -> tuple[str | None, dict[uuid.UUID, str]]:
+    """Current product- and fixed-option-level codes from active assignments.
+
+    Shared by the product API and the sync catalogue snapshot so both interpret
+    "the current barcode" identically. Falls back to the legacy ``product.barcode``
+    column only when the assignment relationship has not been loaded.
+    """
     barcode_assignments = getattr(product, "barcode_assignments", None)
-    if barcode_assignments is not None:
-        active_generic = next(
-            (a for a in barcode_assignments if a.is_active and a.selling_option_id is None),
-            None,
-        )
-        effective_barcode = active_generic.code if active_generic else None
-        active_option_codes = {
-            a.selling_option_id: a.code
-            for a in barcode_assignments
-            if a.is_active and a.selling_option_id is not None
-        }
-    else:
-        effective_barcode = product.barcode
-        active_option_codes = {}
+    if barcode_assignments is None:
+        return product.barcode, {}
+    active_generic = next(
+        (a for a in barcode_assignments if a.is_active and a.selling_option_id is None),
+        None,
+    )
+    option_codes: dict[uuid.UUID, str] = {}
+    for assignment in barcode_assignments:
+        if assignment.is_active and assignment.selling_option_id is not None:
+            option_codes[assignment.selling_option_id] = assignment.code
+    return (active_generic.code if active_generic else None), option_codes
+
+
+def _to_product_response(product: Product) -> ProductResponse:
+    effective_barcode, active_option_codes = _active_barcodes(product)
     return ProductResponse(
         id=product.id,
         store_id=product.store_id,
