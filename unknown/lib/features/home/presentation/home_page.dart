@@ -10,6 +10,8 @@ const homeInventoryCardKey = ValueKey('home-inventory-card');
 const homeStaffCardKey = ValueKey('home-staff-card');
 const homeProfileButtonKey = ValueKey('home-profile-button');
 
+const _homeContentMaxWidth = 720.0;
+
 class HomePage extends StatelessWidget {
   const HomePage({
     super.key,
@@ -93,29 +95,17 @@ class HomePage extends StatelessWidget {
       child: Scaffold(
         backgroundColor: AppColors.canvas,
         body: SafeArea(
-          child: Stack(
-            children: [
-              Positioned(
-                left: 22,
-                right: 22,
-                bottom: 4,
-                child: IgnorePointer(
-                  child: Opacity(
-                    opacity: 0.34,
-                    child: Image.asset(
-                      'assets/illustrations/home/home_store_background.png',
-                      fit: BoxFit.contain,
-                      alignment: Alignment.bottomCenter,
-                      excludeFromSemantics: true,
-                    ),
-                  ),
-                ),
-              ),
-              CustomScrollView(
-                slivers: [
-                  SliverPadding(
-                    padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
-                    sliver: SliverToBoxAdapter(
+          child: CustomScrollView(
+            slivers: [
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
+                sliver: SliverToBoxAdapter(
+                  child: Align(
+                    alignment: Alignment.topCenter,
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(
+                        maxWidth: _homeContentMaxWidth,
+                      ),
                       child: _HomeHeader(
                         user: user,
                         selectedStore: selectedStore,
@@ -123,15 +113,23 @@ class HomePage extends StatelessWidget {
                       ),
                     ),
                   ),
-                  SliverPadding(
-                    padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
-                    sliver: SliverToBoxAdapter(
+                ),
+              ),
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
+                sliver: SliverToBoxAdapter(
+                  child: Align(
+                    alignment: Alignment.topCenter,
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(
+                        maxWidth: _homeContentMaxWidth,
+                      ),
                       child: workspaces.isEmpty
                           ? const _NoWorkspaceState()
                           : _WorkspaceLayout(workspaces: workspaces),
                     ),
                   ),
-                ],
+                ),
               ),
             ],
           ),
@@ -332,73 +330,89 @@ class _HomeWorkspaceCard extends StatelessWidget {
           clipBehavior: Clip.antiAlias,
           child: InkWell(
             onTap: definition.onTap,
-            child: Stack(
-              children: [
-                Positioned(
-                  right: definition.isHero ? -10 : -22,
-                  bottom: definition.isHero ? -28 : -20,
-                  width: definition.isHero ? 245 : 190,
-                  height: definition.isHero ? 185 : 180,
-                  child: Image.asset(
-                    definition.asset,
-                    fit: BoxFit.contain,
-                    alignment: Alignment.bottomRight,
-                    excludeFromSemantics: true,
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.all(22),
-                  child: ConstrainedBox(
-                    constraints: BoxConstraints(
-                      maxWidth: definition.isHero ? 180 : 150,
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final maxImageWidth = definition.isHero ? 245.0 : 190.0;
+                final availableShare = definition.isHero ? 0.76 : 0.92;
+                final imageWidth = (constraints.maxWidth * availableShare)
+                    .clamp(0, maxImageWidth)
+                    .toDouble();
+                final imageHeight =
+                    imageWidth * (definition.isHero ? 185 / 245 : 180 / 190);
+                final cacheWidth =
+                    (imageWidth * MediaQuery.devicePixelRatioOf(context))
+                        .ceil();
+
+                return Stack(
+                  children: [
+                    Positioned(
+                      right: definition.isHero ? -10 : -8,
+                      bottom: definition.isHero ? -28 : -12,
+                      width: imageWidth,
+                      height: imageHeight,
+                      child: Image.asset(
+                        definition.asset,
+                        cacheWidth: cacheWidth,
+                        fit: BoxFit.contain,
+                        alignment: Alignment.bottomRight,
+                        excludeFromSemantics: true,
+                      ),
                     ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          definition.title,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.headlineSmall?.copyWith(
-                            color: AppColors.ink,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: -0.3,
-                          ),
+                    Padding(
+                      padding: const EdgeInsets.all(22),
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(
+                          maxWidth: definition.isHero ? 180 : 150,
                         ),
-                        const SizedBox(height: 6),
-                        Flexible(
-                          child: Text(
-                            definition.description,
-                            maxLines: 3,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.bodyMedium?.copyWith(
-                              color: AppColors.mutedInk,
-                              fontWeight: FontWeight.w600,
-                              height: 1.25,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              definition.title,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.headlineSmall?.copyWith(
+                                color: AppColors.ink,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: -0.3,
+                              ),
                             ),
-                          ),
-                        ),
-                        const Spacer(),
-                        const DecoratedBox(
-                          decoration: BoxDecoration(
-                            color: Color(0xD9FFFFFF),
-                            shape: BoxShape.circle,
-                          ),
-                          child: SizedBox(
-                            width: 38,
-                            height: 38,
-                            child: Icon(
-                              Icons.arrow_forward_rounded,
-                              size: 20,
-                              color: AppColors.ink,
+                            const SizedBox(height: 6),
+                            Flexible(
+                              child: Text(
+                                definition.description,
+                                maxLines: 3,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.bodyMedium?.copyWith(
+                                  color: AppColors.mutedInk,
+                                  fontWeight: FontWeight.w600,
+                                  height: 1.25,
+                                ),
+                              ),
                             ),
-                          ),
+                            const Spacer(),
+                            const DecoratedBox(
+                              decoration: BoxDecoration(
+                                color: Color(0xD9FFFFFF),
+                                shape: BoxShape.circle,
+                              ),
+                              child: SizedBox(
+                                width: 38,
+                                height: 38,
+                                child: Icon(
+                                  Icons.arrow_forward_rounded,
+                                  size: 20,
+                                  color: AppColors.ink,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
-                      ],
+                      ),
                     ),
-                  ),
-                ),
-              ],
+                  ],
+                );
+              },
             ),
           ),
         ),

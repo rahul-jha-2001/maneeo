@@ -127,6 +127,78 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('does not paint a decorative store behind the workspaces', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      homeApp(
+        store: _store(
+          isOwner: true,
+          permissions: {'billing.read', 'inventory.read', 'store.users.manage'},
+        ),
+      ),
+    );
+
+    expect(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is Image &&
+            widget.image is AssetImage &&
+            (widget.image as AssetImage).assetName ==
+                'assets/illustrations/home/home_store_background.png',
+      ),
+      findsNothing,
+    );
+  });
+
+  testWidgets('decodes workspace illustrations near their rendered size', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(
+      homeApp(
+        store: _store(
+          isOwner: true,
+          permissions: {'billing.read', 'inventory.read', 'store.users.manage'},
+        ),
+      ),
+    );
+
+    final illustrations = tester.widgetList<Image>(find.byType(Image));
+    expect(illustrations, hasLength(5));
+    for (final illustration in illustrations) {
+      expect(illustration.image, isA<ResizeImage>());
+      expect((illustration.image as ResizeImage).width, lessThanOrEqualTo(490));
+    }
+  });
+
+  testWidgets('centers the workspace on a bounded widescreen rail', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1200, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(
+      homeApp(
+        store: _store(
+          isOwner: true,
+          permissions: {'billing.read', 'inventory.read', 'store.users.manage'},
+        ),
+      ),
+    );
+
+    final billingRect = tester.getRect(find.byKey(homeBillingCardKey));
+    final billsRect = tester.getRect(find.byKey(homeBillsCardKey));
+    final customersRect = tester.getRect(find.byKey(homeCustomersCardKey));
+
+    expect(billingRect.width, 720);
+    expect(billingRect.center.dx, 600);
+    expect(billsRect.width, 352);
+    expect(customersRect.width, 352);
+  });
+
   testWidgets('the Home route opens the Bills workspace under billing.read', (
     tester,
   ) async {
