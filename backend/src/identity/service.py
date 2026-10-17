@@ -1,14 +1,17 @@
+import datetime
+import logging
 import uuid
 
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from src.identity.dependencies import AuthenticatedUser
-from src.identity.firebase import DecodedFirebaseToken
+from src.identity.firebase import DecodedFirebaseToken, FirebaseUserAdmin
 from src.identity.models import User
 from src.identity.schemas import (
+    AccountDeletionResponse,
     BootstrapRequest,
     BootstrapResponse,
     MeResponse,
@@ -17,9 +20,11 @@ from src.identity.schemas import (
     UserProfileResponse,
 )
 from src.shared.errors import (
+    AppException,
     DisplayNameRequiredException,
     NotFoundException,
     PhoneNumberConflictException,
+    SoleStoreOwnerCannotDeleteAccountException,
     ValidationException,
 )
 from src.shared.idempotency import ScopedIdempotency
@@ -27,6 +32,11 @@ from src.shared.request_hash import canonical_request_hash
 from src.shared.transaction_locks import acquire_text_advisory_locks
 from src.stores.dependencies import ALL_PERMISSIONS
 from src.stores.models import Role, Store, StoreAccessRequest, StoreMembership
+
+logger = logging.getLogger(__name__)
+
+# display_name written over an erased account. Kept short and non-identifying.
+DELETED_DISPLAY_NAME = "Deleted user"
 
 
 class IdentityService:
@@ -170,6 +180,145 @@ class IdentityService:
         return MeResponse(
             user=UserProfileResponse.model_validate(user),
             stores=stores_summary,
+        )
+
+    @staticmethod
+    async def delete_account(
+        db: AsyncSession,
+        auth_user: AuthenticatedUser,
+        idempotency_key: uuid.UUID,
+        user_admin: FirebaseUserAdmin,
+    ) -> AccountDeletionResponse:
+        """Erase the signed-in user's personal data.
+
+        The `users` row is de-identified in place rather than deleted: billing,
+        inventory, barcode and audit rows reference it with ON DELETE RESTRICT,
+        and that shop history has to survive the account.
+
+        Refuses when the caller is the only owner of a store that still has
+        other members, because deleting them would leave those staff with a
+        store nobody can administer.
+        """
+        request_hash = canonical_request_hash(path_params={}, body={})
+
+        claim = await ScopedIdempotency.claim(
+            db=db,
+            scope_type="firebase_user",
+            scope_id=auth_user.firebase_uid,
+            http_method="DELETE",
+            route_template="/api/v1/auth/me",
+            idempotency_key=idempotency_key,
+            request_hash=request_hash,
+        )
+        if not claim.is_owner:
+            assert claim.response_body is not None
+            return AccountDeletionResponse.model_validate_json(claim.response_body)
+
+        await acquire_text_advisory_locks(db, [f"user:firebase_uid:{auth_user.firebase_uid}"])
+
+        user = await db.scalar(select(User).where(User.id == auth_user.id).with_for_update())
+        if not user:
+            raise NotFoundException("User not found")
+
+        firebase_uid = user.firebase_uid
+
+        memberships = (
+            await db.scalars(
+                select(StoreMembership)
+                .where(
+                    StoreMembership.user_id == user.id,
+                    StoreMembership.status == "active",
+                )
+                .with_for_update()
+            )
+        ).all()
+
+        owned_store_ids = [m.store_id for m in memberships if m.membership_type == "owner"]
+        blocking_stores = await IdentityService._stores_with_other_members(
+            db, owned_store_ids, user.id
+        )
+        if blocking_stores:
+            raise SoleStoreOwnerCannotDeleteAccountException(stores=blocking_stores)
+
+        # Owner memberships cannot be deleted (a store must keep exactly one
+        # owner) or suspended, so those stores stay on the books with a
+        # de-identified owner. Staff access is removed outright.
+        retained_store_ids = sorted(owned_store_ids, key=str)
+        for membership in memberships:
+            if membership.membership_type != "owner":
+                await db.delete(membership)
+
+        # Pending access requests are the user's own and mean nothing without them.
+        await db.execute(
+            delete(StoreAccessRequest).where(
+                StoreAccessRequest.user_id == user.id,
+                StoreAccessRequest.status == "pending",
+            )
+        )
+
+        deleted_at = datetime.datetime.now(datetime.UTC)
+        user.firebase_uid = f"deleted:{user.id}"
+        user.phone_number = f"+deleted:{user.id}"
+        user.display_name = DELETED_DISPLAY_NAME
+        user.is_active = False
+
+        resp = AccountDeletionResponse(
+            deleted=True,
+            deleted_at=deleted_at,
+            retained_store_ids=retained_store_ids,
+        )
+
+        await ScopedIdempotency.complete(
+            db=db,
+            claim=claim,
+            response_code=200,
+            response_body=resp.model_dump_json(),
+            user_id=user.id,
+        )
+        await db.commit()
+
+        # Only now, with the local records erased and no locks held: the Firebase
+        # account still carries the phone number, so erasing the user is not
+        # complete until it is gone. A failure here is logged for operators; the
+        # caller cannot retry because their records no longer resolve to a token.
+        try:
+            user_admin.delete_user(firebase_uid)
+        except AppException:
+            logger.error(
+                "Account %s was erased but Firebase account %s was not deleted",
+                user.id,
+                firebase_uid,
+            )
+
+        return resp
+
+    @staticmethod
+    async def _stores_with_other_members(
+        db: AsyncSession,
+        store_ids: list[uuid.UUID],
+        user_id: uuid.UUID,
+    ) -> list[dict[str, str]]:
+        """Stores from `store_ids` that hold memberships other than `user_id`'s."""
+        if not store_ids:
+            return []
+
+        stores_with_others = (
+            await db.scalars(
+                select(StoreMembership.store_id)
+                .where(
+                    StoreMembership.store_id.in_(store_ids),
+                    StoreMembership.user_id != user_id,
+                )
+                .distinct()
+            )
+        ).all()
+        if not stores_with_others:
+            return []
+
+        stores = (await db.scalars(select(Store).where(Store.id.in_(stores_with_others)))).all()
+        return sorted(
+            ({"store_id": str(store.id), "store_name": store.name} for store in stores),
+            key=lambda entry: entry["store_name"],
         )
 
     @staticmethod

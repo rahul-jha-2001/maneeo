@@ -416,6 +416,22 @@ class OwnerMembershipImmutableException(ConflictException):
         super().__init__(code="owner_membership_immutable", message=message, details=details)
 
 
+class SoleStoreOwnerCannotDeleteAccountException(ConflictException):
+    def __init__(
+        self,
+        stores: list[dict[str, str]],
+    ) -> None:
+        super().__init__(
+            code="sole_store_owner_cannot_delete_account",
+            message=(
+                "You are the only owner of a store that still has other members. "
+                "Transfer ownership or remove those members before deleting your "
+                "account."
+            ),
+            details={"stores": stores},
+        )
+
+
 class DisplayNameRequiredException(ValidationException):
     def __init__(
         self,

@@ -453,4 +453,18 @@ class SessionController extends Notifier<SessionState> {
     await _authGateway.signOut();
     state = const SessionSignedOut();
   }
+
+  /// Deletes the signed-in account and its personal data on the server.
+  ///
+  /// Rethrows the server's refusal so the caller can explain it: the request
+  /// fails when the user is the only owner of a shop that still has other
+  /// staff. Only a confirmed deletion signs the user out.
+  Future<void> deleteAccount() async {
+    await _apiClient.delete(
+      '/api/v1/auth/me',
+      idempotencyKey: _uuid.v4(),
+      includeStoreContext: false,
+    );
+    await signOut();
+  }
 }

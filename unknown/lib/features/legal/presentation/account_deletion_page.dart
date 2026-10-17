@@ -1,46 +1,57 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
+import 'package:unknown/core/errors/app_exception.dart';
 import 'package:unknown/core/theme/app_colors.dart';
 import 'package:unknown/features/legal/presentation/legal_document_page.dart';
 
 /// In-app path to delete an account, required by Google Play for any app that
 /// lets users create accounts.
 ///
-/// This screen explains exactly what is removed and what is retained, captures
-/// an explicit confirmation, and hands the user a ready-to-send request. The
-/// account is signed out afterwards.
+/// The screen explains exactly what is removed and what is retained, captures an
+/// explicit confirmation, and then calls the backend, which erases the personal
+/// data and deletes the sign-in account. The user is signed out on success.
 ///
-/// Self-serve deletion is not wired to the backend yet: deactivating a user has
-/// real consequences for store ownership and for immutable billing history, so
-/// it needs a deliberate backend contract. See
-/// `docs/compliance/2026-10-16-google-play-india-compliance.md`.
-class AccountDeletionPage extends StatelessWidget {
+/// Deletion can be refused: a user who is the only owner of a shop that still
+/// has other staff would leave those staff with a shop nobody can administer.
+/// The refusal is shown here with the offending shop names.
+class AccountDeletionPage extends StatefulWidget {
   const AccountDeletionPage({
     super.key,
     required this.phoneNumber,
     required this.displayName,
-    required this.onSignOut,
-    this.supportEmail = privacySupportEmail,
+    required this.onDeleteAccount,
   });
 
-  /// Contact that receives deletion requests. Replace with the published
-  /// grievance address before release.
+  /// Contact for privacy questions. Replace with the published grievance
+  /// address before release.
   static const privacySupportEmail = 'privacy@example.com';
 
   final String phoneNumber;
   final String displayName;
-  final Future<void> Function() onSignOut;
-  final String supportEmail;
 
-  Future<void> _confirmAndSignOut(BuildContext context) async {
+  /// Deletes the account and personal data on the server, then signs the user
+  /// out. Throws an [AppException] when the server refuses.
+  final Future<void> Function() onDeleteAccount;
+
+  @override
+  State<AccountDeletionPage> createState() => _AccountDeletionPageState();
+}
+
+class _AccountDeletionPageState extends State<AccountDeletionPage> {
+  bool _isDeleting = false;
+  AppException? _error;
+
+  Future<void> _confirmAndDelete() async {
+    final messenger = ScaffoldMessenger.of(context);
+
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: const Text('Delete this account?'),
         content: Text(
-          'Your account for $phoneNumber will be closed and you will be signed '
-          'out. Bills and stock records for the shop are kept, as explained '
-          'above.',
+          'Your account for ${widget.phoneNumber} will be closed, your personal '
+          'data will be deleted and you will be signed out. Bills and stock '
+          'records for the shop are kept, as explained above. This cannot be '
+          'undone.',
         ),
         actions: [
           TextButton(
@@ -57,26 +68,48 @@ class AccountDeletionPage extends StatelessWidget {
       ),
     );
 
-    if (confirmed != true || !context.mounted) return;
+    if (confirmed != true || !mounted) return;
 
-    final request =
-        'Account deletion request\n'
-        'Name: ${displayName.trim().isEmpty ? '(not set)' : displayName.trim()}\n'
-        'Phone: $phoneNumber\n'
-        'Please delete my account and personal data.';
+    setState(() {
+      _isDeleting = true;
+      _error = null;
+    });
 
-    await Clipboard.setData(ClipboardData(text: request));
-    await onSignOut();
+    try {
+      await widget.onDeleteAccount();
+    } on AppException catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _isDeleting = false;
+        _error = error;
+      });
+      return;
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _isDeleting = false;
+        _error = UnexpectedServerException(error.toString());
+      });
+      return;
+    }
 
-    if (!context.mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          'Request copied. Send it to $supportEmail to complete deletion.',
-        ),
-        duration: const Duration(seconds: 8),
+    if (!mounted) return;
+    // The session is signed out, so the root route below already shows the
+    // welcome screen. Popping this page returns the user to it.
+    Navigator.of(context).pop();
+    messenger.showSnackBar(
+      const SnackBar(
+        content: Text('Your account and personal data were deleted.'),
       ),
     );
+  }
+
+  String _errorMessage(AppException error) {
+    if (error is SoleStoreOwnerCannotDeleteAccountException &&
+        error.storeNames.isNotEmpty) {
+      return '${error.message} Shops: ${error.storeNames.join(', ')}.';
+    }
+    return error.message;
   }
 
   @override
@@ -97,7 +130,8 @@ class AccountDeletionPage extends StatelessWidget {
             title: 'What is deleted',
             body:
                 'Your account and the personal data attached to it: your name, '
-                'your phone number, and your membership in each store.',
+                'your phone number, your sign-in credentials, your membership in '
+                'each shop and any join requests you have pending.',
           ),
           _Section(
             title: 'What is kept',
@@ -107,28 +141,25 @@ class AccountDeletionPage extends StatelessWidget {
                 'them to be kept. These records are no longer linked to you as '
                 'a person.',
           ),
-          if (phoneNumber.isNotEmpty)
+          if (widget.phoneNumber.isNotEmpty)
             _Section(
               title: 'The account being deleted',
-              body: '$displayName\n$phoneNumber',
+              body: '${widget.displayName}\n${widget.phoneNumber}',
             ),
           const _Section(
             title: 'Before you continue',
             body:
                 'If you are the only owner of a shop that has other staff, '
-                'transfer ownership or delete the shop first. Otherwise those '
-                'staff will lose access.',
+                'transfer ownership or remove those staff first. Otherwise those '
+                'staff would be left with a shop nobody can administer, so '
+                'deletion is refused until you do.',
           ),
-          const _Section(
-            title: 'How to finish',
-            body:
-                'Confirming signs you out and copies a deletion request to your '
-                'clipboard. Send that request to the address below to complete '
-                'deletion.',
-          ),
-          const SizedBox(height: 8),
+          if (_error != null) ...[
+            _ErrorNotice(message: _errorMessage(_error!)),
+            const SizedBox(height: 20),
+          ],
           Text(
-            'Privacy contact: $privacySupportEmail',
+            'Privacy contact: ${AccountDeletionPage.privacySupportEmail}',
             style: theme.textTheme.bodyMedium?.copyWith(
               color: AppColors.mutedInk,
               fontWeight: FontWeight.w600,
@@ -150,8 +181,53 @@ class AccountDeletionPage extends StatelessWidget {
           FilledButton(
             key: const ValueKey('request-account-deletion'),
             style: FilledButton.styleFrom(backgroundColor: AppColors.error),
-            onPressed: () => _confirmAndSignOut(context),
-            child: const Text('Delete my account'),
+            onPressed: _isDeleting ? null : _confirmAndDelete,
+            child: _isDeleting
+                ? const SizedBox(
+                    height: 20,
+                    width: 20,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: Colors.white,
+                    ),
+                  )
+                : const Text('Delete my account'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ErrorNotice extends StatelessWidget {
+  const _ErrorNotice({required this.message});
+
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Container(
+      key: const ValueKey('account-deletion-error'),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AppColors.error.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.error.withValues(alpha: 0.4)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Icon(Icons.error_outline, size: 20, color: AppColors.error),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              message,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: AppColors.ink,
+                height: 1.4,
+              ),
+            ),
           ),
         ],
       ),

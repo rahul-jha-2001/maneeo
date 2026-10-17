@@ -23,6 +23,49 @@ class FirebaseTokenVerifier(Protocol):
     def verify_token(self, token: str) -> DecodedFirebaseToken: ...
 
 
+class FirebaseUserAdmin(Protocol):
+    """Administrative operations on Firebase accounts.
+
+    Deleting the Firebase account is part of erasing a user, because the
+    Firebase record holds the phone number used to sign in.
+    """
+
+    def delete_user(self, uid: str) -> bool:
+        """Delete the Firebase account for `uid`.
+
+        Returns False when the account was already gone, so account deletion
+        stays idempotent. Raises IdentityProviderUnavailableException when
+        Firebase cannot be reached.
+        """
+        ...
+
+
+_firebase_app_initialized = False
+
+
+def ensure_firebase_app() -> None:
+    """Initialise the Firebase Admin SDK once per process."""
+    global _firebase_app_initialized
+    if _firebase_app_initialized:
+        return
+
+    import firebase_admin
+    from firebase_admin import credentials
+
+    if not firebase_admin._apps:
+        settings = get_settings()
+        options: dict[str, Any] = {}
+        if settings.FIREBASE_PROJECT_ID:
+            options["projectId"] = settings.FIREBASE_PROJECT_ID
+
+        if settings.FIREBASE_CREDENTIALS_PATH:
+            cred = credentials.Certificate(settings.FIREBASE_CREDENTIALS_PATH)
+            firebase_admin.initialize_app(cred, options=options)
+        else:
+            firebase_admin.initialize_app(options=options)
+    _firebase_app_initialized = True
+
+
 class AdminSdkTokenVerifier:
     def __init__(self) -> None:
         self._initialized = False
@@ -30,20 +73,7 @@ class AdminSdkTokenVerifier:
     def _ensure_firebase_initialized(self) -> None:
         if self._initialized:
             return
-        import firebase_admin
-        from firebase_admin import credentials
-
-        if not firebase_admin._apps:
-            settings = get_settings()
-            options: dict[str, Any] = {}
-            if settings.FIREBASE_PROJECT_ID:
-                options["projectId"] = settings.FIREBASE_PROJECT_ID
-
-            if settings.FIREBASE_CREDENTIALS_PATH:
-                cred = credentials.Certificate(settings.FIREBASE_CREDENTIALS_PATH)
-                firebase_admin.initialize_app(cred, options=options)
-            else:
-                firebase_admin.initialize_app(options=options)
+        ensure_firebase_app()
         self._initialized = True
 
     def verify_token(self, token: str) -> DecodedFirebaseToken:
@@ -107,6 +137,34 @@ class AdminSdkTokenVerifier:
         )
 
 
+class AdminSdkUserAdmin:
+    """Firebase Admin SDK implementation of FirebaseUserAdmin."""
+
+    def delete_user(self, uid: str) -> bool:
+        try:
+            ensure_firebase_app()
+        except Exception as err:
+            logger.error("Could not initialize Firebase Admin SDK: %s", type(err))
+            raise IdentityProviderUnavailableException(
+                message="Identity provider is temporarily unavailable"
+            ) from None
+
+        from firebase_admin import auth
+        from firebase_admin.exceptions import FirebaseError
+
+        try:
+            auth.delete_user(uid)
+        except auth.UserNotFoundError:
+            # Already gone: deletion is idempotent.
+            return False
+        except FirebaseError as err:
+            logger.error("Could not delete Firebase account: %s", type(err))
+            raise IdentityProviderUnavailableException(
+                message="Identity provider is temporarily unavailable"
+            ) from None
+        return True
+
+
 class FakeFirebaseTokenVerifier:
     """Mock verifier for deterministic testing without external network calls."""
 
@@ -158,3 +216,37 @@ def get_token_verifier() -> FirebaseTokenVerifier:
 def set_token_verifier(verifier: FirebaseTokenVerifier | None) -> None:
     global _default_verifier
     _default_verifier = verifier
+
+
+class FakeFirebaseUserAdmin:
+    """In-memory FirebaseUserAdmin for tests."""
+
+    def __init__(self) -> None:
+        self.deleted_uids: list[str] = []
+        self.unavailable_attempts = 0
+
+    def delete_user(self, uid: str) -> bool:
+        if self.unavailable_attempts > 0:
+            self.unavailable_attempts -= 1
+            raise IdentityProviderUnavailableException(
+                "Identity provider is temporarily unavailable"
+            )
+        if uid in self.deleted_uids:
+            return False
+        self.deleted_uids.append(uid)
+        return True
+
+
+_default_user_admin: FirebaseUserAdmin | None = None
+
+
+def get_user_admin() -> FirebaseUserAdmin:
+    global _default_user_admin
+    if _default_user_admin is None:
+        _default_user_admin = AdminSdkUserAdmin()
+    return _default_user_admin
+
+
+def set_user_admin(user_admin: FirebaseUserAdmin | None) -> None:
+    global _default_user_admin
+    _default_user_admin = user_admin

@@ -161,8 +161,9 @@ class _AppRoot extends ConsumerWidget {
                 builder: (_) => AccountDeletionPage(
                   phoneNumber: user.phoneNumber,
                   displayName: user.displayName,
-                  onSignOut: () =>
-                      ref.read(sessionControllerProvider.notifier).signOut(),
+                  onDeleteAccount: () => ref
+                      .read(sessionControllerProvider.notifier)
+                      .deleteAccount(),
                 ),
               ),
             );

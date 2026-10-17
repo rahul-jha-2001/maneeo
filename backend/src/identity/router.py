@@ -8,8 +8,13 @@ from src.identity.dependencies import (
     get_current_user,
     get_verified_firebase_token,
 )
-from src.identity.firebase import DecodedFirebaseToken
-from src.identity.schemas import BootstrapRequest, BootstrapResponse, MeResponse
+from src.identity.firebase import DecodedFirebaseToken, FirebaseUserAdmin, get_user_admin
+from src.identity.schemas import (
+    AccountDeletionResponse,
+    BootstrapRequest,
+    BootstrapResponse,
+    MeResponse,
+)
 from src.identity.service import IdentityService
 from src.shared.database import get_db_session
 from src.shared.dependencies import require_idempotency_key
@@ -48,4 +53,23 @@ async def get_me(
     return await IdentityService.get_me(
         db=db,
         auth_user=user,
+    )
+
+
+@auth_router.delete(
+    "/me",
+    response_model=AccountDeletionResponse,
+    status_code=status.HTTP_200_OK,
+)
+async def delete_account(
+    user: AuthenticatedUser = Depends(get_current_user),
+    idempotency_key: uuid.UUID = Depends(require_idempotency_key),
+    user_admin: FirebaseUserAdmin = Depends(get_user_admin),
+    db: AsyncSession = Depends(get_db_session),
+) -> AccountDeletionResponse:
+    return await IdentityService.delete_account(
+        db=db,
+        auth_user=user,
+        idempotency_key=idempotency_key,
+        user_admin=user_admin,
     )

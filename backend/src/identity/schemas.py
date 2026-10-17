@@ -67,3 +67,17 @@ class MeResponse(BaseModel):
 
     user: UserProfileResponse
     stores: list[StoreMembershipSummary]
+
+
+class AccountDeletionResponse(BaseModel):
+    """Outcome of an account-deletion request.
+
+    Reports the state of this service's records. The Firebase account is deleted
+    immediately afterwards on a best-effort basis; a failure there is logged for
+    operators rather than surfaced, because once these records are erased the
+    caller can no longer authenticate to retry.
+    """
+
+    deleted: bool = True
+    deleted_at: datetime
+    retained_store_ids: list[uuid.UUID] = Field(default_factory=list)
