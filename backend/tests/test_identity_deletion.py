@@ -349,3 +349,105 @@ async def test_a_firebase_failure_does_not_fail_the_deletion(
         assert res.status_code == 200, res.text
         assert res.json()["deleted"] is True
         assert await _user_by_firebase_uid("flaky-uid") is None
+
+
+@pytest.mark.asyncio
+async def test_a_suspended_staff_membership_is_removed_too() -> None:
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        _, store_id, owner_headers = await bootstrap_test_store(
+            client=client,
+            uid="suspend-owner-uid",
+            phone="+919800000112",
+            store_name="Suspension Store",
+            display_name="Suspension Owner",
+        )
+        staff_token = await _bootstrap(
+            client, "suspended-staff-uid", "+919800000113", "Suspended Staff"
+        )
+        await _join_store(client, staff_token, owner_headers)
+
+        mems_res = await client.get("/api/v1/stores/current/memberships", headers=owner_headers)
+        assert mems_res.status_code == 200, mems_res.text
+        staff_membership = next(m for m in mems_res.json() if m["membership_type"] != "owner")
+        suspend_res = await client.patch(
+            f"/api/v1/stores/current/memberships/{staff_membership['id']}",
+            headers={
+                **owner_headers,
+                "If-Match": f'"{staff_membership["version"]}"',
+                "Idempotency-Key": str(uuid.uuid4()),
+            },
+            json={"status": "suspended"},
+        )
+        assert suspend_res.status_code == 200, suspend_res.text
+        assert suspend_res.json()["status"] == "suspended"
+
+        # A suspended account still exists, so it can still sign in and ask to
+        # be deleted.
+        res = await _delete(client, staff_token, str(uuid.uuid4()))
+        assert res.status_code == 200, res.text
+
+        # A suspended row left behind would resurface in the owner's member list
+        # as a de-identified ghost.
+        async with async_session_factory() as session:
+            memberships = (
+                await session.scalars(
+                    select(StoreMembership).where(StoreMembership.store_id == uuid.UUID(store_id))
+                )
+            ).all()
+        assert [m.membership_type for m in memberships] == ["owner"]
+
+
+@pytest.mark.asyncio
+async def test_a_decided_access_request_does_not_outlive_the_account() -> None:
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        _, _, owner_headers = await bootstrap_test_store(
+            client=client,
+            uid="reject-owner-uid",
+            phone="+919800000114",
+            store_name="Rejection Store",
+            display_name="Rejection Owner",
+        )
+        join_res = await client.get("/api/v1/stores/current/join-code", headers=owner_headers)
+        join_code = join_res.json()["join_code"]
+
+        applicant_token = await _bootstrap(client, "rejected-uid", "+919800000115", "Rejected")
+        request_res = await client.post(
+            "/api/v1/store-access-requests",
+            headers={
+                "Authorization": f"Bearer {applicant_token}",
+                "Idempotency-Key": str(uuid.uuid4()),
+            },
+            json={"join_code": join_code},
+        )
+        assert request_res.status_code in (200, 201), request_res.text
+        request_id = request_res.json()["id"]
+
+        reject_res = await client.post(
+            f"/api/v1/stores/current/access-requests/{request_id}/reject",
+            headers={
+                **owner_headers,
+                "If-Match": '"1"',
+                "Idempotency-Key": str(uuid.uuid4()),
+            },
+        )
+        assert reject_res.status_code == 200, reject_res.text
+
+        async with async_session_factory() as session:
+            applicant = await session.scalar(
+                select(User).where(User.firebase_uid == "rejected-uid")
+            )
+            assert applicant is not None
+            applicant_id = applicant.id
+
+        res = await _delete(client, applicant_token, str(uuid.uuid4()))
+        assert res.status_code == 200, res.text
+
+        # The decision survives in store_access_audit_events; the request row
+        # itself does not, so no rejected "Deleted user" request lingers.
+        async with async_session_factory() as session:
+            remaining = (
+                await session.scalars(
+                    select(StoreAccessRequest).where(StoreAccessRequest.user_id == applicant_id)
+                )
+            ).all()
+        assert remaining == []

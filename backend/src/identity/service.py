@@ -222,14 +222,12 @@ class IdentityService:
 
         firebase_uid = user.firebase_uid
 
+        # Every membership the user holds, active or suspended. A suspended one
+        # left behind would resurface in the store's member list as a
+        # de-identified ghost.
         memberships = (
             await db.scalars(
-                select(StoreMembership)
-                .where(
-                    StoreMembership.user_id == user.id,
-                    StoreMembership.status == "active",
-                )
-                .with_for_update()
+                select(StoreMembership).where(StoreMembership.user_id == user.id).with_for_update()
             )
         ).all()
 
@@ -248,13 +246,10 @@ class IdentityService:
             if membership.membership_type != "owner":
                 await db.delete(membership)
 
-        # Pending access requests are the user's own and mean nothing without them.
-        await db.execute(
-            delete(StoreAccessRequest).where(
-                StoreAccessRequest.user_id == user.id,
-                StoreAccessRequest.status == "pending",
-            )
-        )
+        # Access requests are the user's own and mean nothing without them.
+        # Decided ones go too; the decision itself survives in
+        # store_access_audit_events, which nulls its request reference.
+        await db.execute(delete(StoreAccessRequest).where(StoreAccessRequest.user_id == user.id))
 
         deleted_at = datetime.datetime.now(datetime.UTC)
         user.firebase_uid = f"deleted:{user.id}"
