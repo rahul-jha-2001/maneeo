@@ -24,6 +24,10 @@ import 'package:unknown/features/inventory/data/remote_product_repository.dart';
 import 'package:unknown/features/inventory/domain/product.dart';
 import 'package:unknown/features/scanner/data/camera_disclosure_preferences.dart';
 
+// Exposes the persistent device database provider alongside the rest of the
+// app's providers so the sync feature can consume it (see Task 8).
+export 'package:unknown/core/database/database_provider.dart';
+
 final appConfigProvider = Provider<AppConfig>((ref) {
   return AppConfig.fromEnvironment();
 });
