@@ -1,13 +1,21 @@
 import 'dart:async';
 
+import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:unknown/core/database/app_database.dart';
 import 'package:unknown/core/errors/app_exception.dart';
 import 'package:unknown/core/network/api_client.dart';
 import 'package:unknown/core/providers/repository_providers.dart';
 import 'package:unknown/features/auth/application/session_controller.dart';
 import 'package:unknown/features/auth/data/auth_gateway.dart';
 import 'package:unknown/features/auth/domain/store_type.dart';
+import 'package:unknown/features/sync/application/sync_controller.dart';
+import 'package:unknown/features/sync/application/sync_providers.dart';
+import 'package:unknown/features/sync/data/sync_cache.dart';
+import 'package:unknown/features/sync/data/sync_repository.dart';
+import 'package:unknown/features/sync/domain/sync_models.dart';
+import 'package:unknown/core/models/quantity.dart';
 
 class FakeAuthGateway implements AuthGateway {
   FakeAuthGateway({this.initialUid, this.initialPhone});
@@ -76,7 +84,107 @@ class FakeApiClient extends Fake implements ApiClient {
   }
 }
 
+/// Records the cache's metadata at the moment each snapshot is requested, so a
+/// test can prove the previous store was cleared *before* the new store was
+/// downloaded.
+class _RecordingSyncRepository implements SyncRepository {
+  _RecordingSyncRepository(this.cache);
+
+  final SyncCache cache;
+  SyncMetadataRow? metadataAtCatalogRequest;
+  int manifestCalls = 0;
+  int catalogCalls = 0;
+  int stockCalls = 0;
+  int embeddingsCalls = 0;
+
+  @override
+  Future<SyncManifest> getManifest({required String expectedStoreId}) async {
+    manifestCalls++;
+    return SyncManifest(
+      storeId: expectedStoreId,
+      catalogRevision: 1,
+      stockRevision: 1,
+      embeddingRevision: 1,
+      embeddingModel: const SyncEmbeddingModel(
+        id: 'm1',
+        dimension: 2,
+        encoding: EmbeddingEncoding.float32LeBase64,
+      ),
+      generatedAt: DateTime.utc(2026, 1, 1),
+    );
+  }
+
+  @override
+  Future<CatalogSnapshot> getCatalog({required String expectedStoreId}) async {
+    catalogCalls++;
+    metadataAtCatalogRequest = await cache.metadata();
+    return CatalogSnapshot(
+      storeId: expectedStoreId,
+      revision: 1,
+      products: [_catalogProduct('p-new')],
+    );
+  }
+
+  @override
+  Future<StockSnapshot> getStock({required String expectedStoreId}) async {
+    stockCalls++;
+    return StockSnapshot(
+      storeId: expectedStoreId,
+      revision: 1,
+      items: [
+        StockItem(
+          productId: 'p-new',
+          stockBaseQuantity: 7,
+          productVersion: 1,
+          updatedAt: DateTime.utc(2026, 1, 1),
+        ),
+      ],
+    );
+  }
+
+  @override
+  Future<EmbeddingSnapshot> getEmbeddings({
+    required String expectedStoreId,
+    int? expectedDimension,
+  }) async {
+    embeddingsCalls++;
+    return EmbeddingSnapshot(
+      storeId: expectedStoreId,
+      revision: 1,
+      modelId: 'm1',
+      dimension: 2,
+      encoding: EmbeddingEncoding.float32LeBase64,
+      items: const [],
+    );
+  }
+}
+
+CatalogProduct _catalogProduct(String id) => CatalogProduct(
+  id: id,
+  name: 'Item',
+  baseUnit: BaseUnit.piece,
+  costPricePaise: 100,
+  defaultSellingPricePaise: 200,
+  sellingOptions: const [],
+  createdAt: DateTime.utc(2026, 1, 1),
+  updatedAt: DateTime.utc(2026, 1, 1),
+  version: 1,
+  isActive: true,
+);
+
 void main() {
+  late AppDatabase cacheDb;
+
+  setUp(() async {
+    cacheDb = AppDatabase(NativeDatabase.memory());
+    // Forces `beforeOpen`, which enables SQLite foreign-key enforcement.
+    await cacheDb.customSelect('SELECT 1').get();
+  });
+
+  tearDown(() async {
+    await cacheDb.close();
+  });
+
   group('SessionController', () {
     test(
       'transitions to SessionNeedsProfile on 422 display_name_required',
@@ -528,6 +636,7 @@ void main() {
         overrides: [
           authGatewayProvider.overrideWithValue(authGateway),
           apiClientProvider.overrideWithValue(apiClient),
+          appDatabaseProvider.overrideWithValue(cacheDb),
         ],
       );
       addTearDown(container.dispose);
@@ -540,7 +649,9 @@ void main() {
       final needsSelection = state as SessionNeedsStoreSelection;
       expect(needsSelection.stores.length, 2);
 
-      container.read(sessionControllerProvider.notifier).selectStore('store-2');
+      await container
+          .read(sessionControllerProvider.notifier)
+          .selectStore('store-2');
 
       final readyState = container.read(sessionControllerProvider);
       expect(readyState, isA<SessionReady>());
@@ -550,5 +661,181 @@ void main() {
       expect(ready.selectedStore.roleBadgeLabel, 'CASHIER');
       expect(container.read(selectedStoreIdProvider), 'store-2');
     });
+  });
+
+  group('Device cache lifecycle', () {
+    FakeApiClient bootstrapWith({required List<Map<String, dynamic>> stores}) {
+      return FakeApiClient(
+        postHandler: (path, body, key) async {
+          if (path == '/api/v1/auth/bootstrap') {
+            return {
+              'user': {
+                'id': 'user-1',
+                'firebase_uid': 'uid-1',
+                'phone_number': '+919876543210',
+                'display_name': 'Owner Person',
+                'is_active': true,
+                'created_at': DateTime.now().toIso8601String(),
+                'updated_at': DateTime.now().toIso8601String(),
+              },
+              'stores': stores,
+              'pending_access_requests': [],
+              'is_new_user': false,
+            };
+          }
+          throw UnimplementedError();
+        },
+      );
+    }
+
+    Map<String, dynamic> store(String id, String name) => {
+      'store_id': id,
+      'store_name': name,
+      'is_owner': true,
+      'roles': const <String>[],
+      'permissions': ['store.read', 'billing.read'],
+      'membership_status': 'active',
+      'membership_version': 1,
+      'created_at': DateTime.now().toIso8601String(),
+    };
+
+    test('selecting a different store clears the cache before the new store downloads', () async {
+      final cache = SyncCache(cacheDb);
+      await cache.applyCatalog(
+        CatalogSnapshot(
+          storeId: 'store-1',
+          revision: 3,
+          products: [_catalogProduct('p-old')],
+        ),
+        'store-1',
+      );
+
+      final authGateway = FakeAuthGateway(initialUid: 'uid-1');
+      final apiClient = bootstrapWith(
+        stores: [store('store-1', 'One'), store('store-2', 'Two')],
+      );
+      final repo = _RecordingSyncRepository(cache);
+
+      final container = ProviderContainer(
+        overrides: [
+          authGatewayProvider.overrideWithValue(authGateway),
+          apiClientProvider.overrideWithValue(apiClient),
+          appDatabaseProvider.overrideWithValue(cacheDb),
+          syncRepositoryProvider.overrideWithValue(repo),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      final controller = container.read(sessionControllerProvider.notifier);
+      await Future<void>.delayed(Duration.zero);
+      expect(
+        container.read(sessionControllerProvider),
+        isA<SessionNeedsStoreSelection>(),
+      );
+
+      await controller.selectStore('store-2');
+
+      // The previous store's cache is gone before any snapshot is fetched.
+      final cleared = await cache.metadata();
+      expect(cleared!.storeId, 'store-2');
+      expect(cleared.catalogRevision, isNull);
+      expect(await cacheDb.select(cacheDb.products).get(), isEmpty);
+
+      await container
+          .read(syncControllerProvider.notifier)
+          .checkAndRefresh(reason: SyncReason.startup);
+
+      // At the moment the catalogue download started, the cache was already
+      // cleared for the new store and held no committed revision.
+      expect(repo.catalogCalls, 1);
+      expect(repo.metadataAtCatalogRequest!.storeId, 'store-2');
+      expect(repo.metadataAtCatalogRequest!.catalogRevision, isNull);
+
+      final products = await cacheDb.select(cacheDb.products).get();
+      expect(products.map((p) => p.id), contains('p-new'));
+    });
+
+    test(
+      'sign-out clears every store-owned table and the sync metadata',
+      () async {
+        final cache = SyncCache(cacheDb);
+        await cache.applyCatalog(
+          CatalogSnapshot(
+            storeId: 'store-1',
+            revision: 1,
+            products: [_catalogProduct('p1')],
+          ),
+          'store-1',
+        );
+        await cache.applyEmbeddings(
+          const EmbeddingSnapshot(
+            storeId: 'store-1',
+            revision: 1,
+            modelId: 'm1',
+            dimension: 2,
+            encoding: EmbeddingEncoding.float32LeBase64,
+            items: [],
+          ),
+          'store-1',
+        );
+        await cacheDb
+            .into(cacheDb.customers)
+            .insert(
+              CustomersCompanion.insert(
+                id: 'c1',
+                phoneNumber: '+919800000000',
+                displayName: 'Customer',
+                createdAt: DateTime.utc(2026, 1, 1),
+                updatedAt: DateTime.utc(2026, 1, 1),
+              ),
+            );
+        await cacheDb
+            .into(cacheDb.bills)
+            .insert(
+              BillsCompanion.insert(
+                id: 'b1',
+                number: 1,
+                status: 'draft',
+                createdAt: DateTime.utc(2026, 1, 1),
+                updatedAt: DateTime.utc(2026, 1, 1),
+              ),
+            );
+
+        final authGateway = FakeAuthGateway(initialUid: 'uid-1');
+        final apiClient = bootstrapWith(stores: [store('store-1', 'One')]);
+        final container = ProviderContainer(
+          overrides: [
+            authGatewayProvider.overrideWithValue(authGateway),
+            apiClientProvider.overrideWithValue(apiClient),
+            appDatabaseProvider.overrideWithValue(cacheDb),
+          ],
+        );
+        addTearDown(container.dispose);
+
+        final controller = container.read(sessionControllerProvider.notifier);
+        await Future<void>.delayed(Duration.zero);
+        expect(container.read(sessionControllerProvider), isA<SessionReady>());
+
+        await controller.signOut();
+
+        expect(
+          container.read(sessionControllerProvider),
+          isA<SessionSignedOut>(),
+        );
+        expect(await cacheDb.select(cacheDb.products).get(), isEmpty);
+        expect(await cacheDb.select(cacheDb.sellingOptions).get(), isEmpty);
+        expect(await cacheDb.select(cacheDb.stockTransactions).get(), isEmpty);
+        expect(await cacheDb.select(cacheDb.bills).get(), isEmpty);
+        expect(await cacheDb.select(cacheDb.billLines).get(), isEmpty);
+        expect(await cacheDb.select(cacheDb.customers).get(), isEmpty);
+        expect(await cacheDb.select(cacheDb.billSettlements).get(), isEmpty);
+        expect(
+          await cacheDb.select(cacheDb.storePaymentProfiles).get(),
+          isEmpty,
+        );
+        expect(await cacheDb.select(cacheDb.productEmbeddings).get(), isEmpty);
+        expect(await cacheDb.select(cacheDb.syncMetadata).get(), isEmpty);
+      },
+    );
   });
 }

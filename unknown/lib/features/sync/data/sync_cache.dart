@@ -274,18 +274,7 @@ class SyncCache {
   Future<void> clearForStoreChange(String newStoreId) async {
     _validateStoreId(newStoreId);
     await database.transaction(() async {
-      // Delete referencing rows before referenced rows because foreign keys are
-      // enforced (`PRAGMA foreign_keys = ON`).
-      await database.delete(database.billSettlements).go();
-      await database.delete(database.billLines).go();
-      await database.delete(database.bills).go();
-      await database.delete(database.stockTransactions).go();
-      await database.delete(database.sellingOptions).go();
-      await database.delete(database.products).go();
-      await database.delete(database.customers).go();
-      await database.delete(database.productEmbeddings).go();
-      await database.delete(database.storePaymentProfiles).go();
-      await database.delete(database.syncMetadata).go();
+      await _clearStoreTables();
 
       // A fresh singleton marks the store but claims no revisions, so nothing
       // is reported as sync-ready until the new snapshots commit.
@@ -298,6 +287,33 @@ class SyncCache {
             ),
           );
     });
+  }
+
+  /// Clears every store-owned table named in spec §11.2 *and* the sync
+  /// metadata, leaving no store stamped.
+  ///
+  /// Used when authentication is cleared (sign-out): the cached store and all
+  /// of its sync state are removed before the signed-out UI is exposed, so a
+  /// later session can never read the previous store's data.
+  Future<void> clearAll() async {
+    await database.transaction(_clearStoreTables);
+  }
+
+  /// Deletes the store-owned rows in the order foreign keys require. Must run
+  /// inside a transaction; callers decide whether to re-seed the singleton.
+  Future<void> _clearStoreTables() async {
+    // Delete referencing rows before referenced rows because foreign keys are
+    // enforced (`PRAGMA foreign_keys = ON`).
+    await database.delete(database.billSettlements).go();
+    await database.delete(database.billLines).go();
+    await database.delete(database.bills).go();
+    await database.delete(database.stockTransactions).go();
+    await database.delete(database.sellingOptions).go();
+    await database.delete(database.products).go();
+    await database.delete(database.customers).go();
+    await database.delete(database.productEmbeddings).go();
+    await database.delete(database.storePaymentProfiles).go();
+    await database.delete(database.syncMetadata).go();
   }
 
   // --- Catalogue application details ---------------------------------------

@@ -1,10 +1,14 @@
 import 'dart:async';
+import 'dart:typed_data';
 
+import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:unknown/app.dart';
+import 'package:unknown/core/database/app_database.dart';
+import 'package:unknown/core/models/quantity.dart';
 import 'package:unknown/core/providers/repository_providers.dart';
 import 'package:unknown/features/auth/application/session_controller.dart';
 import 'package:unknown/features/auth/domain/auth_models.dart';
@@ -31,7 +35,10 @@ import 'package:unknown/features/inventory/data/product_repository.dart';
 import 'package:unknown/features/inventory/domain/barcode_resolution.dart';
 import 'package:unknown/features/inventory/domain/product.dart';
 import 'package:unknown/features/scanner/presentation/barcode_scanner_view.dart';
-import 'package:unknown/core/models/quantity.dart';
+import 'package:unknown/features/sync/application/sync_controller.dart';
+import 'package:unknown/features/sync/application/sync_providers.dart';
+import 'package:unknown/features/sync/data/sync_repository.dart';
+import 'package:unknown/features/sync/domain/sync_models.dart';
 
 class _LifecycleTestBillingRepo implements BillingRepository {
   List<Bill> store1Drafts = [];
@@ -224,6 +231,104 @@ class _LifecycleSessionController extends SessionController {
     state = session;
   }
 }
+
+/// A minimal [SyncRepository] whose manifest request can be held in flight, so
+/// the Billing-entry trigger's coalescing behaviour is observable without any
+/// real network or polling.
+class _LifecycleSyncRepo implements SyncRepository {
+  SyncManifest? manifest;
+  Completer<void>? manifestGate;
+  Completer<void>? manifestRequested;
+
+  CatalogSnapshot Function(int call)? catalog;
+  StockSnapshot Function(int call)? stock;
+  EmbeddingSnapshot Function(int call)? embeddings;
+
+  int manifestCalls = 0;
+
+  @override
+  Future<SyncManifest> getManifest({required String expectedStoreId}) async {
+    manifestCalls++;
+    manifestRequested?.complete();
+    if (manifestGate != null) await manifestGate!.future;
+    return manifest!;
+  }
+
+  @override
+  Future<CatalogSnapshot> getCatalog({required String expectedStoreId}) async =>
+      catalog!(0);
+
+  @override
+  Future<StockSnapshot> getStock({required String expectedStoreId}) async =>
+      stock!(0);
+
+  @override
+  Future<EmbeddingSnapshot> getEmbeddings({
+    required String expectedStoreId,
+    int? expectedDimension,
+  }) async => embeddings!(0);
+}
+
+SyncManifest _lifecycleManifest({String storeId = 's-1'}) => SyncManifest(
+  storeId: storeId,
+  catalogRevision: 1,
+  stockRevision: 1,
+  embeddingRevision: 1,
+  embeddingModel: const SyncEmbeddingModel(
+    id: 'm1',
+    dimension: 2,
+    encoding: EmbeddingEncoding.float32LeBase64,
+  ),
+  generatedAt: DateTime.utc(2026, 1, 1),
+);
+
+CatalogSnapshot _lifecycleCatalog({String storeId = 's-1'}) => CatalogSnapshot(
+  storeId: storeId,
+  revision: 1,
+  products: [
+    CatalogProduct(
+      id: 'p1',
+      name: 'Rice',
+      baseUnit: BaseUnit.piece,
+      costPricePaise: 100,
+      defaultSellingPricePaise: 200,
+      sellingOptions: const [],
+      createdAt: DateTime.utc(2026, 1, 1),
+      updatedAt: DateTime.utc(2026, 1, 1),
+      version: 1,
+      isActive: true,
+    ),
+  ],
+);
+
+StockSnapshot _lifecycleStock({String storeId = 's-1'}) => StockSnapshot(
+  storeId: storeId,
+  revision: 1,
+  items: [
+    StockItem(
+      productId: 'p1',
+      stockBaseQuantity: 5,
+      productVersion: 1,
+      updatedAt: DateTime.utc(2026, 1, 1),
+    ),
+  ],
+);
+
+EmbeddingSnapshot _lifecycleEmbeddings({String storeId = 's-1'}) =>
+    EmbeddingSnapshot(
+      storeId: storeId,
+      revision: 1,
+      modelId: 'm1',
+      dimension: 2,
+      encoding: EmbeddingEncoding.float32LeBase64,
+      items: [
+        EmbeddingItem(
+          imageId: 'i1',
+          productId: 'p1',
+          vectorBytes: Uint8List(8),
+        ),
+      ],
+    );
 
 void main() {
   late _LifecycleTestBillingRepo billingRepo;
@@ -1419,6 +1524,85 @@ void main() {
           wsState.scannerPauseReasons.contains(ScannerPauseReason.checkoutOpen),
           isFalse,
         );
+      },
+    );
+  });
+
+  group('Billing Entry Sync Coordination', () {
+    testWidgets(
+      'entering Billing schedules one billingEntry refresh and coalesces with a concurrent check',
+      (tester) async {
+        final sessionController = _LifecycleSessionController(
+          session: SessionReady(
+            user: user,
+            selectedStore: store1,
+            allStores: [store1, store2],
+          ),
+        );
+
+        final db = AppDatabase(NativeDatabase.memory());
+        addTearDown(db.close);
+        await db.customSelect('SELECT 1').get();
+
+        final repo = _LifecycleSyncRepo()
+          ..manifest = _lifecycleManifest()
+          ..manifestGate = Completer<void>()
+          ..manifestRequested = Completer<void>()
+          ..catalog = ((_) => _lifecycleCatalog())
+          ..stock = ((_) => _lifecycleStock())
+          ..embeddings = ((_) => _lifecycleEmbeddings());
+
+        final container = ProviderContainer(
+          overrides: [
+            billingRepositoryProvider.overrideWithValue(billingRepo),
+            paymentProfileRepositoryProvider.overrideWithValue(profileRepo),
+            customerRepositoryProvider.overrideWithValue(customerRepo),
+            productRepositoryProvider.overrideWithValue(productRepo),
+            billingCatalogReaderProvider.overrideWithValue(productRepo),
+            sessionControllerProvider.overrideWith(() => sessionController),
+            billingScannerBuilderProvider.overrideWithValue(
+              (controller, analysisEnabled, onDetected) =>
+                  const SizedBox.shrink(),
+            ),
+            appDatabaseProvider.overrideWithValue(db),
+            syncRepositoryProvider.overrideWithValue(repo),
+          ],
+        );
+        addTearDown(container.dispose);
+        // The selected store must exist before the entry check runs, so the
+        // page's post-frame callback has a store to refresh.
+        container.read(selectedStoreIdProvider.notifier).setStoreId('s-1');
+
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: container,
+            child: const MaterialApp(home: Scaffold(body: BillingPage())),
+          ),
+        );
+        await tester.pump();
+
+        // Entering Billing asked the coordinator to check the manifest.
+        await repo.manifestRequested!.future;
+        expect(repo.manifestCalls, 1);
+
+        // A concurrent startup check while the refresh is in flight coalesces
+        // into the same request instead of starting a second one.
+        final concurrent = container
+            .read(syncControllerProvider.notifier)
+            .checkAndRefresh(reason: SyncReason.startup);
+        await tester.pump();
+        expect(
+          repo.manifestCalls,
+          1,
+          reason: 'the in-flight refresh was reused',
+        );
+
+        repo.manifestGate!.complete();
+        await concurrent;
+        await tester.pumpAndSettle();
+
+        expect(repo.manifestCalls, 1);
+        expect(container.read(syncControllerProvider).isRefreshing, isFalse);
       },
     );
   });

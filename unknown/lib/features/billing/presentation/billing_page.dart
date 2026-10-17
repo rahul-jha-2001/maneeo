@@ -29,6 +29,8 @@ import 'package:unknown/features/billing/presentation/workspace/suggestion_chips
 import 'package:unknown/features/suggestions/application/suggestion_controller.dart';
 import 'package:unknown/features/suggestions/application/suggestion_providers.dart';
 import 'package:unknown/features/suggestions/domain/product_suggestion.dart';
+import 'package:unknown/features/sync/application/sync_controller.dart';
+import 'package:unknown/features/sync/application/sync_providers.dart';
 import 'package:unknown/features/billing/presentation/workspace/recent_bill_bar.dart';
 import 'package:unknown/features/billing/presentation/workspace/unknown_barcode_sheet.dart';
 import 'package:unknown/features/inventory/domain/barcode_resolution.dart';
@@ -155,6 +157,11 @@ class _BillingPageState extends ConsumerState<BillingPage>
     _scannerController = factory();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       ref.read(billingWorkspaceControllerProvider.notifier).loadInitial();
+      // A manifest check on Billing entry renders cached data immediately and
+      // coalesces with any startup/resume refresh already in flight.
+      ref
+          .read(syncControllerProvider.notifier)
+          .checkAndRefresh(reason: SyncReason.billingEntry);
     });
   }
 

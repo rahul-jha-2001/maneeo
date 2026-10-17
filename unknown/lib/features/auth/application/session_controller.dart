@@ -8,6 +8,10 @@ import 'package:unknown/features/auth/data/auth_gateway.dart';
 import 'package:unknown/features/auth/domain/auth_models.dart';
 import 'package:unknown/features/auth/domain/join_code.dart';
 import 'package:unknown/features/auth/domain/store_type.dart';
+// The session owns when the device cache must be cleared: on a store change
+// before the new store is downloaded, and on sign-out before the signed-out UI
+// is exposed.
+import 'package:unknown/features/sync/application/sync_providers.dart';
 import 'package:uuid/uuid.dart';
 
 sealed class SessionState {
@@ -125,7 +129,43 @@ class SessionController extends Notifier<SessionState> {
   String? _retainedCreateStoreIdentity;
   String? _retainedCreateStoreKey;
 
+  /// Monotonic epoch of the current authentication/store context.
+  ///
+  /// Advanced on every store change, sign-out, and new sign-in so in-flight
+  /// sync work can detect that its completion belongs to an older context and
+  /// must not be written into the new cache.
+  int _sessionEpoch = 0;
+
   String? get currentStoreId => _selectedStoreId;
+
+  int get sessionEpoch => _sessionEpoch;
+
+  void _advanceSessionEpoch() => _sessionEpoch++;
+
+  void _applySelectedStore(String? storeId) {
+    final changed = storeId != _selectedStoreId;
+    _selectedStoreId = storeId;
+    ref.read(selectedStoreIdProvider.notifier).setStoreId(storeId);
+    if (changed) _advanceSessionEpoch();
+  }
+
+  /// Best-effort device-cache clear.
+  ///
+  /// A cache failure must never prevent reaching a signed-out or switched
+  /// state: the sync cache independently refuses to mix stores via its store
+  /// stamp, so a stale store can never be written afterwards.
+  Future<void> _clearStoreCache(String? nextStoreId) async {
+    try {
+      final cache = ref.read(syncCacheProvider);
+      if (nextStoreId == null) {
+        await cache.clearAll();
+      } else {
+        await cache.clearForStoreChange(nextStoreId);
+      }
+    } catch (_) {
+      // Ignored: see doc comment.
+    }
+  }
 
   @override
   SessionState build() {
@@ -134,10 +174,11 @@ class SessionController extends Notifier<SessionState> {
     });
 
     try {
-      _authSubscription = _authGateway.authStateChanges.listen((uid) {
+      _authSubscription = _authGateway.authStateChanges.listen((uid) async {
         if (uid == null) {
           _lastBootstrappedUid = null;
-          _selectedStoreId = null;
+          _applySelectedStore(null);
+          await _clearStoreCache(null);
           state = const SessionSignedOut();
         } else {
           if (_lastBootstrappedUid == uid) {
@@ -387,8 +428,7 @@ class SessionController extends Notifier<SessionState> {
     }
 
     if (bootstrap.stores.length == 1) {
-      _selectedStoreId = bootstrap.stores.first.storeId;
-      ref.read(selectedStoreIdProvider.notifier).setStoreId(_selectedStoreId);
+      _applySelectedStore(bootstrap.stores.first.storeId);
       state = SessionReady(
         user: bootstrap.user,
         selectedStore: bootstrap.stores.first,
@@ -402,7 +442,7 @@ class SessionController extends Notifier<SessionState> {
           .where((s) => s.storeId == _selectedStoreId)
           .firstOrNull;
       if (existing != null) {
-        ref.read(selectedStoreIdProvider.notifier).setStoreId(_selectedStoreId);
+        _applySelectedStore(_selectedStoreId);
         state = SessionReady(
           user: bootstrap.user,
           selectedStore: existing,
@@ -418,15 +458,18 @@ class SessionController extends Notifier<SessionState> {
     );
   }
 
-  void selectStore(String storeId) {
+  Future<void> selectStore(String storeId) async {
     final current = state;
     if (current is SessionNeedsStoreSelection) {
       final selected = current.stores.firstWhere(
         (s) => s.storeId == storeId,
         orElse: () => throw const StoreAccessDeniedException(),
       );
-      _selectedStoreId = selected.storeId;
-      ref.read(selectedStoreIdProvider.notifier).setStoreId(_selectedStoreId);
+      // Clear the previous store's cache before the new store is downloaded.
+      if (_selectedStoreId != selected.storeId) {
+        await _clearStoreCache(selected.storeId);
+      }
+      _applySelectedStore(selected.storeId);
       state = SessionReady(
         user: current.user,
         selectedStore: selected,
@@ -437,8 +480,10 @@ class SessionController extends Notifier<SessionState> {
         (s) => s.storeId == storeId,
         orElse: () => throw const StoreAccessDeniedException(),
       );
-      _selectedStoreId = selected.storeId;
-      ref.read(selectedStoreIdProvider.notifier).setStoreId(_selectedStoreId);
+      if (_selectedStoreId != selected.storeId) {
+        await _clearStoreCache(selected.storeId);
+      }
+      _applySelectedStore(selected.storeId);
       state = SessionReady(
         user: current.user,
         selectedStore: selected,
@@ -448,8 +493,10 @@ class SessionController extends Notifier<SessionState> {
   }
 
   Future<void> signOut() async {
-    _selectedStoreId = null;
-    ref.read(selectedStoreIdProvider.notifier).setStoreId(null);
+    _applySelectedStore(null);
+    // Clear every store-owned table and the sync metadata before the
+    // signed-out UI is exposed.
+    await _clearStoreCache(null);
     await _authGateway.signOut();
     state = const SessionSignedOut();
   }
