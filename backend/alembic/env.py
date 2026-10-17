@@ -16,6 +16,7 @@ import src.inventory.models  # noqa: F401
 import src.payments.models  # noqa: F401
 import src.shared.idempotency_models  # noqa: F401
 import src.stores.models  # noqa: F401
+import src.sync.models  # noqa: F401
 from alembic import context
 from src.shared.config import get_settings
 from src.shared.models import Base
