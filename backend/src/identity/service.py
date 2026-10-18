@@ -28,6 +28,7 @@ from src.shared.errors import (
     ValidationException,
 )
 from src.shared.idempotency import ScopedIdempotency
+from src.shared.models import utc_now
 from src.shared.request_hash import canonical_request_hash
 from src.shared.transaction_locks import acquire_text_advisory_locks
 from src.stores.dependencies import ALL_PERMISSIONS
@@ -96,6 +97,9 @@ class IdentityService:
                     raise PhoneNumberConflictException()
                 user.phone_number = token_data.phone_number
 
+            validated_at = utc_now()
+            offline_valid_until = validated_at + datetime.timedelta(hours=24)
+
             stores_summary = await IdentityService._get_stores_summary(db, user.id)
             pending_requests = await IdentityService._get_pending_requests(db, user.id)
 
@@ -104,6 +108,8 @@ class IdentityService:
                 stores=stores_summary,
                 pending_access_requests=pending_requests,
                 is_new_user=False,
+                validated_at=validated_at,
+                offline_valid_until=offline_valid_until,
             )
 
             await ScopedIdempotency.complete(
@@ -145,12 +151,17 @@ class IdentityService:
         db.add(new_user)
         await db.flush()
 
+        validated_at = utc_now()
+        offline_valid_until = validated_at + datetime.timedelta(hours=24)
+
         # No store created on bootstrap for new user
         resp = BootstrapResponse(
             user=UserProfileResponse.model_validate(new_user),
             stores=[],
             pending_access_requests=[],
             is_new_user=True,
+            validated_at=validated_at,
+            offline_valid_until=offline_valid_until,
         )
 
         await ScopedIdempotency.complete(

@@ -60,6 +60,8 @@ class BootstrapResponse(BaseModel):
     stores: list[StoreMembershipSummary]
     pending_access_requests: list[PendingAccessRequestSummary] = Field(default_factory=list)
     is_new_user: bool = False
+    validated_at: datetime | None = None
+    offline_valid_until: datetime | None = None
 
 
 class MeResponse(BaseModel):
