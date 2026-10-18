@@ -288,6 +288,92 @@ void main() {
       },
     );
   });
+
+  group('warmUp', () {
+    EmbeddingSession okSession() => _FakeSession(
+      _tokens(257, 384, (t, d) => d == 0 ? 3 : 4),
+      [1, 257, 384],
+    );
+
+    test(
+      'warmUp loads the session once and primes it with one dummy run',
+      () async {
+        final session = okSession() as _FakeSession;
+        var opens = 0;
+        final embedder = OnnxImageEmbedder(
+          openSession: (_) async {
+            opens++;
+            return session;
+          },
+        );
+        await embedder.warmUp();
+        await embedder.warmUp();
+        expect(opens, 1);
+        expect(session.runs, 1);
+        expect(session.lastInput!.length, 3 * 224 * 224);
+        expect(session.lastInput!.every((v) => v == 0), isTrue);
+      },
+    );
+
+    test('warmUp then embed opens the session once', () async {
+      final session = okSession() as _FakeSession;
+      var opens = 0;
+      final embedder = OnnxImageEmbedder(
+        openSession: (_) async {
+          opens++;
+          return session;
+        },
+      );
+      await embedder.warmUp();
+      final vector = await embedder.embed(_parityJpeg());
+      expect(vector.length, 384);
+      expect(opens, 1);
+      expect(session.runs, 2);
+    });
+
+    test('warmUp never throws when the model is unavailable', () async {
+      final embedder = OnnxImageEmbedder(
+        openSession: (_) async => throw const ModelUnavailableException('no'),
+      );
+      await embedder.warmUp();
+      await expectLater(
+        embedder.embed(_parityJpeg()),
+        throwsA(isA<ModelUnavailableException>()),
+      );
+    });
+
+    test('concurrent warmUp and embed share one load', () async {
+      final session = okSession() as _FakeSession;
+      var opens = 0;
+      final gate = Completer<EmbeddingSession>();
+      final embedder = OnnxImageEmbedder(
+        openSession: (_) {
+          opens++;
+          return gate.future;
+        },
+      );
+      final w1 = embedder.warmUp();
+      final w2 = embedder.warmUp();
+      final e = embedder.embed(_parityJpeg());
+      gate.complete(session);
+      await Future.wait([w1, w2, e]);
+      expect(opens, 1);
+      // One dummy run (single-flight) plus one real run.
+      expect(session.runs, 2);
+    });
+
+    test('warmUp with a failing dummy inference does not throw and a later '
+        'embed fails with its own error', () async {
+      final embedder = OnnxImageEmbedder(
+        openSession: (_) async => _ThrowingSession(),
+      );
+      await embedder.warmUp();
+      await expectLater(
+        embedder.embed(_parityJpeg()),
+        throwsA(isA<EmbeddingFailedException>()),
+      );
+    });
+  });
 }
 
 class _ThrowingSession implements EmbeddingSession {

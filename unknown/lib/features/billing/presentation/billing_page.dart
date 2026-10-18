@@ -166,6 +166,13 @@ class _BillingPageState extends ConsumerState<BillingPage>
       ref
           .read(syncControllerProvider.notifier)
           .checkAndRefresh(reason: SyncReason.billingEntry);
+      // Fire-and-forget: hides the model load from the first Suggest tap.
+      // Nothing waits on it and it never throws into the page.
+      if (mounted && ref.read(suggestionsEnabledProvider)) {
+        unawaited(
+          ref.read(imageEmbedderProvider).warmUp().catchError((Object _) {}),
+        );
+      }
     });
   }
 

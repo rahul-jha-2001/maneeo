@@ -18,6 +18,8 @@ class FakeEmbedder implements ImageEmbedder {
   @override
   String get modelId => 'model-a';
   @override
+  Future<void> warmUp() async {}
+  @override
   Future<Float32List> embed(Uint8List jpeg) async {
     if (error != null) throw error!;
     return vector;

@@ -37,6 +37,7 @@ import 'package:unknown/features/inventory/domain/barcode_resolution.dart';
 import 'package:unknown/features/inventory/domain/product.dart';
 import 'package:unknown/features/suggestions/application/object_cropper.dart';
 import 'package:unknown/features/suggestions/application/suggestion_providers.dart';
+import 'package:unknown/features/suggestions/data/image_embedder.dart';
 import 'package:unknown/features/suggestions/data/product_match_repository.dart';
 import 'package:unknown/features/suggestions/data/still_capture.dart';
 import 'package:unknown/features/suggestions/domain/product_suggestion.dart';
@@ -1395,6 +1396,83 @@ void main() {
       expect(decKey, isNot(equals(incKey)));
     },
   );
+  group('embedder warm-up', () {
+    billingTestWidgets('opening Billing warms the embedder exactly once', (
+      tester,
+    ) async {
+      final embedder = _FakeWarmEmbedder();
+      await tester.pumpBilling(
+        products,
+        bills,
+        extraOverrides: [
+          suggestionsEnabledProvider.overrideWithValue(true),
+          imageEmbedderProvider.overrideWithValue(embedder),
+        ],
+      );
+      await tester.pumpAndSettle();
+      expect(embedder.warmUps, 1);
+    });
+
+    billingTestWidgets('does not warm up when suggestions are disabled', (
+      tester,
+    ) async {
+      final embedder = _FakeWarmEmbedder();
+      await tester.pumpBilling(
+        products,
+        bills,
+        extraOverrides: [
+          suggestionsEnabledProvider.overrideWithValue(false),
+          imageEmbedderProvider.overrideWithValue(embedder),
+        ],
+      );
+      await tester.pumpAndSettle();
+      expect(embedder.warmUps, 0);
+    });
+
+    billingTestWidgets(
+      'Billing renders and the scanner is usable while warmUp is still pending',
+      (tester) async {
+        await products.createProduct(pieceDraft(stock: 10));
+        final draft = await bills.createDraftAuto();
+        final embedder = _FakeWarmEmbedder(pending: true);
+        await tester.pumpBilling(
+          products,
+          bills,
+          scanValue: 'soap-code',
+          extraOverrides: [
+            suggestionsEnabledProvider.overrideWithValue(true),
+            imageEmbedderProvider.overrideWithValue(embedder),
+          ],
+        );
+        await tester.pumpAndSettle();
+        expect(embedder.warmUps, 1);
+        expect(find.byKey(suggestBillingItemKey), findsOneWidget);
+        await tester.tap(find.byKey(emitBillingScanKey));
+        await tester.pumpAndSettle();
+        expect((await bills.getById(draft.id))!.lines.single.baseQuantity, 1);
+      },
+    );
+
+    billingTestWidgets('a warmUp that throws does not surface an error', (
+      tester,
+    ) async {
+      await bills.createDraftAuto();
+      final embedder = _FakeWarmEmbedder(throws: true);
+      await tester.pumpBilling(
+        products,
+        bills,
+        extraOverrides: [
+          suggestionsEnabledProvider.overrideWithValue(true),
+          imageEmbedderProvider.overrideWithValue(embedder),
+        ],
+      );
+      await tester.pumpAndSettle();
+      expect(embedder.warmUps, 1);
+      expect(tester.takeException(), isNull);
+      expect(find.byKey(suggestBillingItemKey), findsOneWidget);
+    });
+  });
+
   group('barcode-less suggestions', () {
     billingTestWidgets(
       'flag off: no Suggest button and no chips, scanning still adds a product',
@@ -2304,6 +2382,28 @@ class _FakeMatches implements ProductMatchRepository {
     if (error != null) throw error!;
     return suggestions;
   }
+}
+
+class _FakeWarmEmbedder implements ImageEmbedder {
+  _FakeWarmEmbedder({this.pending = false, this.throws = false});
+  final bool pending;
+  final bool throws;
+  int warmUps = 0;
+
+  @override
+  String get modelId => 'fake';
+
+  @override
+  Future<void> warmUp() {
+    warmUps++;
+    if (throws) return Future.error(StateError('warm-up boom'));
+    if (pending) return Completer<void>().future;
+    return Future.value();
+  }
+
+  @override
+  Future<Float32List> embed(Uint8List jpeg) async =>
+      throw const ModelUnavailableException('fake');
 }
 
 List<Override> _suggestionOverrides(

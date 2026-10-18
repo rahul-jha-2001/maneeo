@@ -64,9 +64,34 @@ final class OnnxImageEmbedder implements ImageEmbedder {
   final String _assetPath;
   final EmbeddingSessionOpener _openSession;
   Future<EmbeddingSession>? _session;
+  Future<void>? _warmUp;
 
   @override
   String get modelId => kEmbeddingModelId;
+
+  /// Single-flight: the whole warm-up runs once per instance. It shares the
+  /// lazy session load with [embed], so an [embed] arriving meanwhile awaits
+  /// only the load (never the dummy inference) and proceeds as soon as the
+  /// session is ready. A failed load stays remembered exactly as for [embed];
+  /// a failed dummy inference poisons nothing.
+  @override
+  Future<void> warmUp() => _warmUp ??= _runWarmUp();
+
+  Future<void> _runWarmUp() async {
+    try {
+      final clock = Stopwatch()..start();
+      final session = await (_session ??= _load());
+      final loadMs = clock.elapsedMilliseconds;
+      // Zeros in the real input layout (CHW); the output is ignored.
+      await session.run(Float32List(3 * 224 * 224));
+      debugPrint(
+        'SCAN warmup ok load=${loadMs}ms '
+        'prime=${clock.elapsedMilliseconds - loadMs}ms',
+      );
+    } on Object catch (e) {
+      debugPrint('SCAN warmup failed: $e');
+    }
+  }
 
   @override
   Future<Float32List> embed(Uint8List jpeg) async {

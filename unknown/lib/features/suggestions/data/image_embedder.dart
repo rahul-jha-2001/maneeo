@@ -5,6 +5,12 @@ import 'dart:typed_data';
 abstract interface class ImageEmbedder {
   String get modelId;
 
+  /// Loads the model and primes it with one dummy inference so the first real
+  /// [embed] is fast. MUST NOT throw: failures are swallowed (a later [embed]
+  /// reports its own error). Idempotent, and safe to call repeatedly and
+  /// concurrently.
+  Future<void> warmUp();
+
   /// Returns an L2-normalised vector of length 384.
   ///
   /// Never returns a placeholder vector: every failure is an exception (see
