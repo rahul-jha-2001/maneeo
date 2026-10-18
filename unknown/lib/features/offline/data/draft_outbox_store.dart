@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:drift/drift.dart';
 import 'package:unknown/core/database/app_database.dart';
 import 'package:unknown/core/models/quantity.dart';
+import 'package:unknown/features/billing/domain/bill.dart';
 import 'package:unknown/features/offline/data/device_identity_store.dart';
 import 'package:unknown/features/offline/domain/offline_models.dart';
 import 'package:uuid/uuid.dart';
@@ -10,6 +11,10 @@ import 'package:uuid/uuid.dart';
 const String _draftStatus = 'draft';
 const String _cancelledStatus = 'cancelled';
 const String _pendingState = 'pending';
+const String _sendingState = 'sending';
+const String _acknowledgedState = 'acknowledged';
+const String _blockedState = 'blocked';
+const String _syncedState = 'synced';
 const String _conflictedState = 'conflicted';
 const String _fixedKind = 'fixed';
 const int _maxDisplayNameLength = 80;
@@ -299,9 +304,223 @@ class DraftOutboxStore {
   Future<void> recoverSending() async {
     await (_database.update(
       _database.draftOutboxOperations,
-    )..where((table) => table.retryState.equals('sending'))).write(
+    )..where((table) => table.retryState.equals(_sendingState))).write(
       const DraftOutboxOperationsCompanion(retryState: Value(_pendingState)),
     );
+  }
+
+  /// Returns exactly [operationIds] to a retryable `pending` state after a
+  /// transport failure, keeping their stable ids and sequences for the retry.
+  Future<void> returnToPending(List<String> operationIds) async {
+    if (operationIds.isEmpty) return;
+    await (_database.update(
+      _database.draftOutboxOperations,
+    )..where((table) => table.operationId.isIn(operationIds))).write(
+      const DraftOutboxOperationsCompanion(retryState: Value(_pendingState)),
+    );
+  }
+
+  /// The distinct bills that still hold a pending, sending, or blocked
+  /// operation. Their local projection must not be overwritten by a pull.
+  Future<Set<String>> billIdsWithOutstandingOperations() async {
+    final rows =
+        await (_database.selectOnly(
+                _database.draftOutboxOperations,
+                distinct: true,
+              )
+              ..addColumns([_database.draftOutboxOperations.billId])
+              ..where(
+                _database.draftOutboxOperations.retryState.isIn([
+                  _pendingState,
+                  _sendingState,
+                  _blockedState,
+                ]),
+              ))
+            .get();
+    return rows
+        .map((row) => row.read(_database.draftOutboxOperations.billId)!)
+        .toSet();
+  }
+
+  /// Acknowledges [operation] and replaces the bill's server fields atomically.
+  ///
+  /// When the server returned a full [bill] body its line snapshots (authoritative
+  /// prices) replace the local projection. The bill is only marked `synced` when
+  /// no further pending/sending/blocked operations remain for it.
+  Future<void> applyAcknowledgement({
+    required DraftOutboxOperationRow operation,
+    required int serverVersion,
+    int? number,
+    Bill? bill,
+    required DateTime now,
+  }) {
+    return _database.transaction(() async {
+      await (_database.update(_database.draftOutboxOperations)
+            ..where((table) => table.operationId.equals(operation.operationId)))
+          .write(
+            const DraftOutboxOperationsCompanion(
+              retryState: Value(_acknowledgedState),
+              lastErrorCode: Value(null),
+              lastErrorMessage: Value(null),
+            ),
+          );
+
+      final billRow = await _billRow(operation.billId);
+      if (billRow == null) return;
+      if (bill != null) {
+        await _replaceLines(billRow.id, bill.lines, storeId: billRow.storeId);
+      }
+
+      final outstanding = await _outstandingOperationCount(billRow.id);
+      final resolvedNumber = number ?? bill?.number;
+      await (_database.update(
+        _database.bills,
+      )..where((table) => table.id.equals(billRow.id))).write(
+        BillsCompanion(
+          number: resolvedNumber != null
+              ? Value(resolvedNumber)
+              : const Value.absent(),
+          serverVersion: Value(serverVersion),
+          projectedServerVersion: Value(serverVersion),
+          syncState: Value(outstanding == 0 ? _syncedState : _pendingState),
+          syncErrorCode: const Value(null),
+          lastDeviceSequence: Value(operation.deviceSequence),
+          lastServerAt: Value(now),
+        ),
+      );
+    });
+  }
+
+  /// Blocks [operation] after a rejection or conflict and puts the draft into
+  /// `conflicted`/Needs attention without deleting the cashier's work.
+  Future<void> applySyncBlock({
+    required DraftOutboxOperationRow operation,
+    String? errorCode,
+    String? errorMessage,
+  }) {
+    return _database.transaction(() async {
+      await (_database.update(_database.draftOutboxOperations)
+            ..where((table) => table.operationId.equals(operation.operationId)))
+          .write(
+            DraftOutboxOperationsCompanion(
+              retryState: const Value(_blockedState),
+              lastErrorCode: Value(errorCode),
+              lastErrorMessage: Value(errorMessage),
+            ),
+          );
+      await (_database.update(
+        _database.bills,
+      )..where((table) => table.id.equals(operation.billId))).write(
+        BillsCompanion(
+          syncState: const Value(_conflictedState),
+          syncErrorCode: Value(errorCode),
+        ),
+      );
+    });
+  }
+
+  /// Merges one clean server draft into the local projection.
+  ///
+  /// The caller must have confirmed the bill has no pending/blocked operations.
+  /// A server draft created on another device is adopted with a fresh local
+  /// ordinal; an existing draft keeps its ordinal and gains the server fields.
+  Future<void> mergeServerDraft(Bill bill, {required String storeId}) {
+    return _database.transaction(() async {
+      final now = _now();
+      final existing = await _billRow(bill.id);
+      if (existing == null) {
+        final ordinal = await _nextLocalOrdinal(storeId);
+        await _database
+            .into(_database.bills)
+            .insert(
+              BillsCompanion.insert(
+                id: bill.id,
+                storeId: Value(storeId),
+                number: Value(bill.number),
+                localOrdinal: Value(ordinal),
+                status: bill.status.name,
+                displayName: Value(bill.displayName),
+                serverVersion: Value(bill.serverVersion),
+                projectedServerVersion: Value(bill.serverVersion),
+                ownerDeviceId: Value(bill.ownerDeviceId),
+                lastDeviceSequence: Value(bill.lastDeviceSequence),
+                syncState: const Value(_syncedState),
+                lastServerAt: Value(now),
+                createdAt: bill.createdAt,
+                updatedAt: bill.updatedAt,
+              ),
+            );
+      } else {
+        await (_database.update(
+          _database.bills,
+        )..where((table) => table.id.equals(bill.id))).write(
+          BillsCompanion(
+            number: Value(bill.number),
+            status: Value(bill.status.name),
+            displayName: Value(bill.displayName),
+            serverVersion: Value(bill.serverVersion),
+            projectedServerVersion: Value(bill.serverVersion),
+            ownerDeviceId: Value(bill.ownerDeviceId),
+            lastDeviceSequence: Value(bill.lastDeviceSequence),
+            syncState: const Value(_syncedState),
+            syncErrorCode: const Value(null),
+            lastServerAt: Value(now),
+            updatedAt: Value(bill.updatedAt),
+          ),
+        );
+      }
+      await _replaceLines(bill.id, bill.lines, storeId: storeId);
+    });
+  }
+
+  Future<int> _outstandingOperationCount(String billId) async {
+    final count = _database.draftOutboxOperations.operationId.count();
+    final row =
+        await (_database.selectOnly(_database.draftOutboxOperations)
+              ..addColumns([count])
+              ..where(
+                _database.draftOutboxOperations.billId.equals(billId) &
+                    _database.draftOutboxOperations.retryState.isIn([
+                      _pendingState,
+                      _sendingState,
+                      _blockedState,
+                    ]),
+              ))
+            .getSingle();
+    return row.read(count) ?? 0;
+  }
+
+  Future<void> _replaceLines(
+    String billId,
+    List<BillLine> lines, {
+    required String storeId,
+  }) async {
+    await (_database.delete(
+      _database.billLines,
+    )..where((table) => table.billId.equals(billId))).go();
+    for (final line in lines) {
+      await _database
+          .into(_database.billLines)
+          .insert(
+            BillLinesCompanion.insert(
+              id: line.id,
+              storeId: Value(storeId),
+              billId: billId,
+              productId: line.productId,
+              productName: line.productName,
+              sellingOptionId: line.sellingOptionId,
+              sellingOptionLabel: line.sellingOptionLabel,
+              baseUnitsPerInputUnit: line.baseUnitsPerInputUnit,
+              baseQuantity: line.baseQuantity,
+              unitPricePaise: line.unitPricePaise,
+              pricedBaseQuantity: line.pricedBaseQuantity,
+              lineTotalPaise: line.lineTotalPaise,
+              createdAt: line.createdAt,
+              sellingOptionKind: Value(line.sellingOptionKind.name),
+              productBaseUnit: Value(line.productBaseUnit.name),
+            ),
+          );
+    }
   }
 
   /// Removes acknowledged operations older than [maxAge].

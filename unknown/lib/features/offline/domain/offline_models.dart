@@ -270,6 +270,77 @@ final class CancelDraftCommand extends DraftCommand {
   Map<String, dynamic> toPayloadJson() => const {};
 }
 
+/// Why a draft synchronization run was requested.
+///
+/// The reason is informational and controls which upstream check follows a run;
+/// connectivity is only a scheduling hint and never an acknowledgement.
+enum DraftSyncReason {
+  /// Application launch or process start.
+  launch,
+
+  /// Foreground resume.
+  resume,
+
+  /// Entry into the Billing workspace.
+  billingEntry,
+
+  /// A connectivity-restored hint while a request was idle.
+  connectivityRestored,
+
+  /// A new local draft operation was committed.
+  localMutation,
+
+  /// The cashier explicitly pressed `Retry sync`.
+  manualRetry,
+
+  /// Checkout requires the active draft to be synchronized first.
+  checkout,
+}
+
+/// One immutable draft operation as it appears on the draft-sync wire.
+///
+/// Built from a persisted outbox row; the same stable operation id and device
+/// sequence are reused on every retry so the backend can deduplicate.
+class DraftOutboxOperation {
+  const DraftOutboxOperation({
+    required this.operationId,
+    required this.storeId,
+    required this.billId,
+    required this.deviceId,
+    required this.deviceSequence,
+    required this.type,
+    required this.baseVersion,
+    required this.payload,
+    required this.occurredAt,
+  });
+
+  final String operationId;
+  final String storeId;
+  final String billId;
+  final String deviceId;
+  final int deviceSequence;
+  final DraftOperationType type;
+
+  /// `null` for `create`; otherwise the projected version the operation targets.
+  final int? baseVersion;
+
+  final Map<String, dynamic> payload;
+
+  /// Device diagnostic timestamp; never an ordering authority.
+  final DateTime occurredAt;
+
+  Map<String, dynamic> toJson() => {
+    'operation_id': operationId,
+    'bill_id': billId,
+    'device_id': deviceId,
+    'device_sequence': deviceSequence,
+    'type': type.wireValue,
+    'base_version': baseVersion,
+    'occurred_at': occurredAt.toUtc().toIso8601String(),
+    'payload': payload,
+  };
+}
+
 /// The locally-committed outcome of one atomic draft mutation.
 class LocalMutationResult {
   const LocalMutationResult({
