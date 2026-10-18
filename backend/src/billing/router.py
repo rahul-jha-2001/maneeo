@@ -247,3 +247,16 @@ async def draft_sync(
     x_device_id: uuid.UUID = Header(..., alias="X-Device-ID"),
 ) -> DraftSyncResponse:
     return await DraftSyncService.process_batch(db=db, tenant=tenant, device_id=x_device_id, request=request)
+
+
+@billing_router.put("/{bill_id}/owner-device")
+async def transfer_owner_device(
+    bill_id: uuid.UUID,
+    db: AsyncSession = Depends(get_db_session),
+    tenant: TenantContext = Depends(require_permission("billing.update")),
+    if_match: str = Header(..., alias="If-Match"),
+    idempotency_key: uuid.UUID = Depends(require_idempotency_key),
+    x_device_id: uuid.UUID = Header(..., alias="X-Device-ID"),
+) -> BillResponse:
+    # Placeholder; full implementation pending command service extraction.
+    raise NotImplementedError("owner device transfer not implemented yet")
