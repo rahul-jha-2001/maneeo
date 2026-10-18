@@ -107,6 +107,14 @@ Implementation plan: [docs/billing/plans/2026-10-10-billing-backend-implementati
       }
       ```
   - **Response**: Completed `BillResponse` with scalar `settlement` and `customer` objects and updated `ETag`.
+  - **Synchronization guard** (offline clients): send `X-Device-ID: <installation-uuid>`
+    and `X-Draft-Sequence: <latest local sequence for this draft>`. The checks run after
+    locking the bill and before any customer, stock, ledger, settlement, or bill mutation:
+    - A device that does not own the draft, or a sequence that differs from
+      `bills.last_device_sequence`, returns `409 draft_not_synchronized`.
+    - Both headers may be absent only for an untouched legacy draft (`owner_device_id`
+      and `last_device_sequence` are null). Every rejection leaves stock, ledger,
+      settlement, and the bill unchanged.
 
 ### 3. Customers
 
@@ -321,6 +329,81 @@ transaction so its revision and rows describe the same database state.
 APIs; the sync endpoints are read-only. Large JSON responses are gzip-compressed
 (`GZipMiddleware`, `minimum_size=1024`).
 
+### 9. Offline Draft Synchronization
+
+Local-first clients capture draft edits while offline and replay them as ordered,
+idempotent operations. These endpoints mutate **drafts only**: they never settle a
+bill, never change stock, and never create a settlement. Checkout remains the only
+path that completes a bill.
+
+**Ownership & versioning.** A device owns a draft. `Bill.version` stays the single
+server revision; every applied operation increments it exactly once. Each bill
+records `owner_device_id` and `last_device_sequence` (the latest accepted sequence
+from the owning device).
+
+- `POST /api/v1/bills/draft-sync`
+  - **Permission**: `billing.update`
+  - Requires `X-Device-ID`; the header must match every operation's `device_id`.
+  - Body: `{"operations": [...]}` with 1–100 operations whose `device_sequence`
+    values are strictly increasing.
+  - Operation types: `create`, `rename`, `add_line`, `change_quantity`,
+    `remove_line`, `cancel`. Mutating operations carry an exact `base_version`;
+    `create` starts a new bill at version `1`.
+  - Response:
+    ```json
+    {
+      "server_time": "2026-10-18T08:00:00Z",
+      "results": [
+        {
+          "operation_id": "0f8e...",
+          "status": "applied",
+          "bill_id": "4ca1...",
+          "server_version": 3,
+          "bill": {"id": "4ca1...", "number": 104, "version": 3},
+          "error": null
+        }
+      ]
+    }
+    ```
+  - Per-operation result statuses:
+    | Status | Meaning | Client action |
+    |---|---|---|
+    | `applied` | Command committed now | Acknowledge and apply the returned bill |
+    | `duplicate` | Identical operation already committed | Treat exactly like `applied` using the stored version/bill |
+    | `rejected` | Invalid business input or permission | Stop this draft; show an actionable error |
+    | `conflict` | Base version or device ownership differs | Preserve the local projection and run recovery |
+  - Envelope violations return `422 validation_error` with codes `mixed_device_ids`,
+    `device_id_mismatch`, or `non_increasing_device_sequence`.
+  - Per-operation error codes surfaced in `error.code`: `operation_id_reused`
+    (same operation id, different content), `device_sequence_reused` (spent
+    `(device_id, device_sequence)`), `permission_denied`, `version_conflict`,
+    `draft_owned_by_another_device`, and `draft_sync_blocked` for later operations
+    on a draft that already failed earlier in the batch. Unrelated drafts in the
+    same batch keep applying.
+  - Example:
+    ```bash
+    curl -s -X POST "http://localhost:8000/api/v1/bills/draft-sync" \
+      -H "Authorization: Bearer <token>" -H "X-Store-ID: <store-uuid>" \
+      -H "X-Device-ID: <installation-uuid>" \
+      -d '{"operations":[{"type":"create","operation_id":"<uuid>","bill_id":"<uuid>",
+           "device_id":"<installation-uuid>","device_sequence":1,
+           "occurred_at":"2026-10-18T07:59:30Z","payload":{"display_name":"Offline order"}}]}'
+    ```
+- `PUT /api/v1/bills/{bill_id}/owner-device`
+  - **Permission**: `billing.update`
+  - Reassigns an existing **draft** to another installation.
+  - Requires `If-Match: "<version>"` and `Idempotency-Key: <uuid>`.
+  - Body: `{"device_id": "<installation-uuid>"}`.
+  - Increments `version`, resets the new owner's `last_device_sequence` to `null`
+    (a clean sequence), and returns the full `BillResponse` with a fresh `ETag`.
+  - Refuses completed/cancelled bills with `409 bill_not_draft`.
+
+**Rollout order.** Deploy the additive schema and these endpoints first; existing
+billing routes keep working and share the same draft command rules. Updated clients
+then send `X-Device-ID` on `POST /api/v1/bills` and the existing draft mutations. A
+null-owned legacy draft is claimed by the first successful device-aware mutation; a
+draft owned by another device returns `409 draft_owned_by_another_device`.
+
 ---
 
 ## Domain Error Codes
@@ -338,6 +421,8 @@ All errors return `{"error": {"code": "...", "message": "...", "details": {...}}
 | 409 | `bill_not_draft` | Attempted mutation or checkout on completed/cancelled bill |
 | 409 | `version_conflict` | Precondition `If-Match` failed (stale version) |
 | 409 | `idempotency_conflict` | Reused `Idempotency-Key` with different payload or headers |
+| 409 | `draft_not_synchronized` | Checkout without the owning device or the exact local draft sequence |
+| 409 | `draft_owned_by_another_device` | Draft mutation attempted by a device that does not own it |
 | 409 | `customer_phone_conflict` | Concurrency race on same-store customer phone |
 | 409 | `insufficient_stock` | One or more items do not have enough stock to fulfill bill |
 | 409 | `duplicate_barcode` | Barcode is already assigned to a product or fixed option in this store |
@@ -347,6 +432,9 @@ All errors return `{"error": {"code": "...", "message": "...", "details": {...}}
 | 422 | `invalid_fixed_quantity` | Fixed option base quantity is invalid |
 | 422 | `selling_option_inactive` | Attempted operation on an inactive/retired selling option |
 | 422 | `invalid_stock_receipt` | Stock receipt input is unrepresentable, violates unit family, or references invalid option |
+| 422 | `mixed_device_ids` | Draft-sync operations do not share one `device_id` |
+| 422 | `device_id_mismatch` | `X-Device-ID` differs from the batch's operation `device_id` |
+| 422 | `non_increasing_device_sequence` | Batch `device_sequence` values are not strictly increasing |
 | 428 | `precondition_required` | Required `If-Match` header is missing |
 
 ---
