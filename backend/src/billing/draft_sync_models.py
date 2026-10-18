@@ -1,5 +1,6 @@
 import uuid
 from datetime import datetime
+from typing import Any
 
 from sqlalchemy import (
     BigInteger,
@@ -31,7 +32,8 @@ class BillDraftOperation(Base, TimestampMixin):
             "device_sequence > 0", name="chk_bill_draft_operations_device_sequence_positive"
         ),
         CheckConstraint(
-            "operation_type IN ('create','rename','add_line','change_quantity','remove_line','cancel')",
+            "operation_type IN "
+            "('create','rename','add_line','change_quantity','remove_line','cancel')",
             name="chk_bill_draft_operations_operation_type",
         ),
         CheckConstraint(
@@ -52,9 +54,9 @@ class BillDraftOperation(Base, TimestampMixin):
     request_hash: Mapped[str] = mapped_column(String(128), nullable=False)
     status: Mapped[str] = mapped_column(String(16), nullable=False)
     result_version: Mapped[int | None] = mapped_column(Integer, nullable=True)
-    result_body: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
+    result_body: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
     error_code: Mapped[str | None] = mapped_column(String(64), nullable=True)
-    error_details: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
+    error_details: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
     occurred_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     processed_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=text("now()")
