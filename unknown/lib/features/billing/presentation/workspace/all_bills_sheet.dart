@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:unknown/core/models/money.dart';
 import 'package:unknown/features/billing/domain/bill.dart';
+import 'package:unknown/features/billing/presentation/workspace/draft_sync_status.dart';
+import 'package:unknown/features/offline/domain/offline_models.dart';
 
 const allBillsSheetKey = ValueKey('all-bills-sheet');
 
@@ -128,8 +130,14 @@ class AllBillsSheet extends StatelessWidget {
                         ],
                       ],
                     ),
-                    subtitle: Text(
-                      '$itemCount ${itemCount == 1 ? 'item' : 'items'}',
+                    subtitle: Row(
+                      children: [
+                        Text('$itemCount ${itemCount == 1 ? 'item' : 'items'}'),
+                        if (bill.syncState != DraftSyncState.synced) ...[
+                          const SizedBox(width: 8),
+                          DraftSyncStatusMarker(bill: bill, showLabel: true),
+                        ],
+                      ],
                     ),
                     trailing: Text(
                       total,

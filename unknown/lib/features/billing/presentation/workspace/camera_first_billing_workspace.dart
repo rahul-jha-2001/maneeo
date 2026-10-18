@@ -32,6 +32,7 @@ class CameraFirstBillingWorkspace extends StatelessWidget {
     this.isTorchOn = false,
     this.onSuggest,
     this.showSuggest = false,
+    this.statusStrip,
     super.key,
   });
 
@@ -41,6 +42,9 @@ class CameraFirstBillingWorkspace extends StatelessWidget {
   final BillingDrawerState drawerState;
   final Widget drawer;
   final Widget recentBills;
+
+  /// One compact draft-synchronization status shown under the workspace header.
+  final Widget? statusStrip;
   final VoidCallback onBack;
   final VoidCallback? onToggleTorch;
   final VoidCallback onOpenMenu;
@@ -97,6 +101,7 @@ class CameraFirstBillingWorkspace extends StatelessWidget {
                   onOpenMenu: onOpenMenu,
                   overflowMenu: overflowMenu,
                   isTorchOn: isTorchOn,
+                  statusStrip: statusStrip,
                 ),
               ),
             ),

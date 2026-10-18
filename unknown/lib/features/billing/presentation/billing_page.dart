@@ -24,11 +24,14 @@ import 'package:unknown/features/billing/presentation/workspace/billing_header.d
 import 'package:unknown/features/billing/presentation/workspace/billing_scanner_configuration.dart';
 import 'package:unknown/features/billing/presentation/workspace/billing_scanner_panel.dart';
 import 'package:unknown/features/billing/presentation/workspace/camera_first_billing_workspace.dart';
+import 'package:unknown/features/billing/presentation/workspace/draft_sync_status.dart';
 import 'package:unknown/features/billing/presentation/workspace/product_search_sheet.dart';
 import 'package:unknown/features/billing/presentation/workspace/suggestion_chips.dart';
 import 'package:unknown/features/suggestions/application/suggestion_controller.dart';
 import 'package:unknown/features/suggestions/application/suggestion_providers.dart';
 import 'package:unknown/features/suggestions/domain/product_suggestion.dart';
+import 'package:unknown/features/offline/application/offline_providers.dart';
+import 'package:unknown/features/offline/domain/offline_models.dart';
 import 'package:unknown/features/sync/application/sync_controller.dart';
 import 'package:unknown/features/sync/application/sync_providers.dart';
 import 'package:unknown/features/billing/presentation/workspace/recent_bill_bar.dart';
@@ -162,6 +165,9 @@ class _BillingPageState extends ConsumerState<BillingPage>
       ref
           .read(syncControllerProvider.notifier)
           .checkAndRefresh(reason: SyncReason.billingEntry);
+      // Synchronize local draft work in the background; cached drafts render
+      // immediately and repeated triggers coalesce into one run.
+      _triggerDraftSync(DraftSyncReason.billingEntry);
     });
   }
 
@@ -199,7 +205,19 @@ class _BillingPageState extends ConsumerState<BillingPage>
       _backgroundPauseLease?.release();
       _backgroundPauseLease = null;
       controller.refresh();
+      _triggerDraftSync(DraftSyncReason.resume);
     }
+  }
+
+  /// Schedules one coalesced draft synchronization without awaiting it, so the
+  /// workspace keeps rendering cached drafts.
+  void _triggerDraftSync(DraftSyncReason reason) {
+    unawaited(
+      ref
+          .read(draftSyncControllerProvider.notifier)
+          .synchronize(reason: reason)
+          .then<void>((_) {}, onError: (Object _) {}),
+    );
   }
 
   void _handleBackNavigation() {
@@ -233,6 +251,21 @@ class _BillingPageState extends ConsumerState<BillingPage>
       if (next.errorMessage != null &&
           next.errorMessage != prev?.errorMessage) {
         _showMessage(next.errorMessage!);
+      }
+    });
+
+    // A connectivity-restored hint only schedules a run; only a server
+    // acknowledgement marks work synchronized.
+    ref.listen(onlineHintProvider, (prev, next) {
+      final isOnline = next.maybeWhen(
+        data: (online) => online,
+        orElse: () => false,
+      );
+      final wasOnline =
+          prev?.maybeWhen(data: (online) => online, orElse: () => false) ??
+          false;
+      if (isOnline && !wasOnline) {
+        _triggerDraftSync(DraftSyncReason.connectivityRestored);
       }
     });
 
@@ -408,6 +441,7 @@ class _BillingPageState extends ConsumerState<BillingPage>
                 confirmation: state.scanConfirmation,
                 isTorchOn: isTorchOn,
                 onBack: _handleBackNavigation,
+                statusStrip: DraftSyncStatusStrip(activeBill: active),
                 onToggleTorch: state.isCameraAvailable
                     ? _handleToggleTorch
                     : null,

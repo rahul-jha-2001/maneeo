@@ -22,6 +22,7 @@ import 'package:unknown/features/billing/domain/payment_profile.dart';
 import 'package:unknown/features/billing/presentation/billing_page.dart';
 import 'package:unknown/features/billing/presentation/workspace/billing_bill_drawer.dart';
 import 'package:unknown/features/billing/presentation/workspace/camera_first_billing_workspace.dart';
+import 'package:unknown/features/billing/presentation/workspace/draft_sync_status.dart';
 import 'package:unknown/features/billing/presentation/checkout/cash_checkout_view.dart';
 import 'package:unknown/features/billing/presentation/checkout/checkout_sheet.dart'
     show checkoutSheetKey;
@@ -35,6 +36,8 @@ import 'package:unknown/features/billing/presentation/workspace/suggestion_chips
 import 'package:unknown/features/inventory/data/product_repository.dart';
 import 'package:unknown/features/inventory/domain/barcode_resolution.dart';
 import 'package:unknown/features/inventory/domain/product.dart';
+import 'package:unknown/features/offline/application/connectivity_monitor.dart';
+import 'package:unknown/features/offline/application/offline_providers.dart';
 import 'package:unknown/features/suggestions/application/object_cropper.dart';
 import 'package:unknown/features/suggestions/application/suggestion_providers.dart';
 import 'package:unknown/features/suggestions/data/product_match_repository.dart';
@@ -964,6 +967,30 @@ void main() {
 
       expect(tester.takeException(), isNull);
     });
+
+    billingTestWidgets(
+      'the offline sync strip fits a compact device at 200% text',
+      (tester) async {
+        await bills.createDraftAuto();
+        await compact(tester);
+        await tester.pumpBilling(
+          products,
+          bills,
+          extraOverrides: [
+            connectivityMonitorProvider.overrideWithValue(
+              const _FixedConnectivity(online: false),
+            ),
+          ],
+        );
+
+        expect(tester.takeException(), isNull);
+        expect(find.byKey(draftSyncStatusKey), findsOneWidget);
+        expect(find.text('Offline'), findsOneWidget);
+        final strip = tester.getRect(find.byKey(draftSyncStatusKey));
+        expect(strip.left, greaterThanOrEqualTo(0));
+        expect(strip.right, lessThanOrEqualTo(360));
+      },
+    );
   });
 
   group('checkout stock shortage recovery', () {
@@ -1625,7 +1652,7 @@ void main() {
           (controller, analysisEnabled, onDetected, onObjectSteady) => Align(
             alignment: Alignment.topCenter,
             child: Padding(
-              padding: const EdgeInsets.only(top: 80),
+              padding: const EdgeInsets.only(top: 160),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -2058,7 +2085,7 @@ extension on WidgetTester {
                 ? Align(
                     alignment: Alignment.topCenter,
                     child: Padding(
-                      padding: const EdgeInsets.only(top: 80),
+                      padding: const EdgeInsets.only(top: 160),
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
@@ -2146,6 +2173,18 @@ class _FakeCustomerRepository implements CustomerRepository {
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _FixedConnectivity implements ConnectivityMonitor {
+  const _FixedConnectivity({required this.online});
+
+  final bool online;
+
+  @override
+  Stream<bool> get onlineHints => Stream<bool>.value(online);
+
+  @override
+  Future<bool> get currentHint async => online;
 }
 
 final class _FailingCreateBillingRepository
