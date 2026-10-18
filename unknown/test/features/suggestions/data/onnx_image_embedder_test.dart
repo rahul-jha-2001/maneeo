@@ -209,6 +209,31 @@ void main() {
       expect(session.runs, 0);
     });
 
+    test('a decode failure while the first session load is still pending '
+        'reaches the caller without an uncaught zone error', () async {
+      final session = _FakeSession(Float32List(384)..[0] = 1, [1, 384]);
+      final embedder = OnnxImageEmbedder(
+        openSession: (_) async {
+          // Cold load: still pending long after the decode has failed.
+          await Future<void>.delayed(const Duration(milliseconds: 500));
+          return session;
+        },
+      );
+      final zoneErrors = <Object>[];
+      final outcome = Completer<Object?>();
+      runZonedGuarded(() {
+        embedder
+            .embed(Uint8List.fromList([1, 2, 3, 4]))
+            .then<void>(
+              (_) => outcome.complete(null),
+              onError: (Object e) => outcome.complete(e),
+            );
+      }, (error, _) => zoneErrors.add(error));
+      expect(await outcome.future, isA<FormatException>());
+      expect(zoneErrors, isEmpty);
+      expect(session.runs, 0);
+    });
+
     test(
       'opens the session once for concurrent first calls and reuses it',
       () async {

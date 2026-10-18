@@ -71,14 +71,12 @@ final class OnnxImageEmbedder implements ImageEmbedder {
   @override
   Future<Float32List> embed(Uint8List jpeg) async {
     // Decode while the (first-call) session load is in flight.
-    final pixels = _preprocessOffUiIsolate(jpeg);
-    final EmbeddingSession session;
-    try {
-      session = await (_session ??= _load());
-    } catch (_) {
-      pixels.ignore();
-      rethrow;
-    }
+    // `..ignore()` attaches a handler now: the decode can fail while the cold
+    // load is still pending, and an error on a future with no listener yet is
+    // reported to the zone as uncaught. The error still reaches the caller via
+    // the `await pixels` below.
+    final pixels = _preprocessOffUiIsolate(jpeg)..ignore();
+    final session = await (_session ??= _load());
     final input = await pixels;
 
     final EmbeddingOutput output;
