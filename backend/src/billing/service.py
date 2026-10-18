@@ -20,14 +20,17 @@ from src.billing.schemas import (
     BillListResponse,
     BillResponse,
     BillSettlementResponse,
+    TransferOwnerDeviceRequest,
     UpdateBillLineRequest,
     UpdateBillRequest,
 )
 from src.customers.models import Customer
 from src.customers.schemas import CustomerResponse
 from src.shared.errors import (
+    BillNotDraftException,
     NotFoundException,
     ValidationException,
+    VersionConflictException,
 )
 from src.shared.idempotency import ScopedIdempotency
 from src.shared.observability.tracing import traced
@@ -594,6 +597,73 @@ class BillingService:
             device_id=device_id,
         )
         bill = await DraftCommandService.cancel(db, ctx, bill_id, expected_version)
+
+        response = _to_bill_response(bill)
+        await ScopedIdempotency.complete(
+            db=db,
+            claim=claim,
+            response_code=200,
+            response_body=response.model_dump_json(),
+        )
+
+        await db.commit()
+        return response
+
+    @staticmethod
+    @traced("BillingService.transfer_owner_device")
+    async def transfer_owner_device(
+        db: AsyncSession,
+        tenant: TenantContext,
+        bill_id: uuid.UUID,
+        request: TransferOwnerDeviceRequest,
+        expected_version: int,
+        idempotency_key: uuid.UUID,
+    ) -> BillResponse:
+        request_hash = canonical_request_hash(
+            path_params={"bill_id": bill_id},
+            body=request.model_dump(mode="json"),
+            preconditions={"if_match": expected_version},
+        )
+
+        claim = await ScopedIdempotency.claim(
+            db=db,
+            scope_type="store_user",
+            scope_id=f"{tenant.store_id}:{tenant.user_id}",
+            http_method="PUT",
+            route_template="/api/v1/bills/{bill_id}/owner-device",
+            idempotency_key=idempotency_key,
+            request_hash=request_hash,
+            user_id=tenant.user_id,
+            store_id=tenant.store_id,
+        )
+        if not claim.is_owner:
+            assert claim.response_body is not None
+            return BillResponse.model_validate_json(claim.response_body)
+
+        bill = await db.scalar(
+            select(Bill)
+            .options(selectinload(Bill.lines))
+            .where(Bill.id == bill_id, Bill.store_id == tenant.store_id)
+            .with_for_update()
+        )
+        if not bill:
+            raise NotFoundException("Bill not found")
+        if bill.status != "draft":
+            raise BillNotDraftException(
+                message=f"Cannot transfer a bill in status '{bill.status}'",
+            )
+        if bill.version != expected_version:
+            raise VersionConflictException(
+                message="Resource version conflict",
+                details={"current_version": bill.version},
+            )
+
+        bill.owner_device_id = request.device_id
+        # The new owner begins with a clean synchronization sequence.
+        bill.last_device_sequence = None
+        bill.version += 1
+        bill.updated_at = datetime.now(UTC)
+        await db.flush()
 
         response = _to_bill_response(bill)
         await ScopedIdempotency.complete(

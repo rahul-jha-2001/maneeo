@@ -14,6 +14,7 @@ from src.billing.schemas import (
     BillListResponse,
     BillResponse,
     CheckoutRequest,
+    TransferOwnerDeviceRequest,
     UpdateBillLineRequest,
     UpdateBillRequest,
 )
@@ -245,6 +246,8 @@ async def checkout_bill(
     tenant: TenantContext = Depends(require_permission("billing.complete")),
     expected_version: int = Depends(require_if_match),
     idempotency_key: uuid.UUID = Depends(require_idempotency_key),
+    device_id: uuid.UUID | None = Depends(_device_id_header),
+    draft_sequence: int | None = Header(None, alias="X-Draft-Sequence"),
 ) -> BillResponse:
     res = await CheckoutService.checkout(
         db=db,
@@ -253,6 +256,8 @@ async def checkout_bill(
         expected_version=expected_version,
         idempotency_key=idempotency_key,
         request=payload,
+        device_id=device_id,
+        draft_sequence=draft_sequence,
     )
     response.headers["ETag"] = f'"{res.version}"'
     return res
@@ -270,14 +275,23 @@ async def draft_sync(
     )
 
 
-@billing_router.put("/{bill_id}/owner-device")
+@billing_router.put("/{bill_id}/owner-device", response_model=BillResponse)
 async def transfer_owner_device(
     bill_id: uuid.UUID,
+    payload: TransferOwnerDeviceRequest,
+    response: Response,
     db: AsyncSession = Depends(get_db_session),
     tenant: TenantContext = Depends(require_permission("billing.update")),
-    if_match: str = Header(..., alias="If-Match"),
+    expected_version: int = Depends(require_if_match),
     idempotency_key: uuid.UUID = Depends(require_idempotency_key),
-    x_device_id: uuid.UUID = Header(..., alias="X-Device-ID"),
 ) -> BillResponse:
-    # Placeholder; full implementation pending command service extraction.
-    raise NotImplementedError("owner device transfer not implemented yet")
+    res = await BillingService.transfer_owner_device(
+        db=db,
+        tenant=tenant,
+        bill_id=bill_id,
+        request=payload,
+        expected_version=expected_version,
+        idempotency_key=idempotency_key,
+    )
+    response.headers["ETag"] = f'"{res.version}"'
+    return res

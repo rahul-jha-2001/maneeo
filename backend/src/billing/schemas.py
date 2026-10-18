@@ -26,6 +26,12 @@ class BillLineResponse(BaseModel):
     created_at: datetime
 
 
+class TransferOwnerDeviceRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    device_id: uuid.UUID
+
+
 class UpdateBillRequest(BaseModel):
     display_name: str | None = Field(default=None, max_length=80)
 
