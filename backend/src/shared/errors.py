@@ -489,7 +489,18 @@ class MatchingUnavailableException(AppException):
 
 
 class DraftNotSynchronizedException(ConflictException):
-    def __init__(self, message: str = "draft_not_synchronized"):
-        super().__init__(message)
-        self.status_code = 409
-        self.error_code = "draft_not_synchronized"
+    def __init__(
+        self,
+        message: str = "draft_not_synchronized",
+        details: dict[str, Any] | None = None,
+    ) -> None:
+        super().__init__(code="draft_not_synchronized", message=message, details=details)
+
+
+class DraftOwnedByAnotherDeviceException(ConflictException):
+    def __init__(
+        self,
+        message: str = "draft_owned_by_another_device",
+        details: dict[str, Any] | None = None,
+    ) -> None:
+        super().__init__(code="draft_owned_by_another_device", message=message, details=details)

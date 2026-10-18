@@ -26,17 +26,26 @@ from src.stores.dependencies import TenantContext, require_permission
 billing_router = APIRouter(prefix="/api/v1/bills", tags=["billing"])
 
 
+def _device_id_header(
+    x_device_id: uuid.UUID | None = Header(None, alias="X-Device-ID"),
+) -> uuid.UUID | None:
+    """Optional co-ordinating device ID for draft ownership claim/enforcement."""
+    return x_device_id
+
+
 @billing_router.post("", response_model=BillResponse, status_code=status.HTTP_201_CREATED)
 async def create_draft(
     response: Response,
     db: AsyncSession = Depends(get_db_session),
     tenant: TenantContext = Depends(require_permission("billing.create")),
     idempotency_key: uuid.UUID = Depends(require_idempotency_key),
+    device_id: uuid.UUID | None = Depends(_device_id_header),
 ) -> BillResponse:
     res = await BillingService.create_draft(
         db=db,
         tenant=tenant,
         idempotency_key=idempotency_key,
+        device_id=device_id,
     )
     response.headers["ETag"] = f'"{res.version}"'
     return res
@@ -116,6 +125,7 @@ async def rename_draft(
     tenant: TenantContext = Depends(require_permission("billing.update")),
     expected_version: int = Depends(require_if_match),
     idempotency_key: uuid.UUID = Depends(require_idempotency_key),
+    device_id: uuid.UUID | None = Depends(_device_id_header),
 ) -> BillResponse:
     res = await BillingService.update_draft(
         db=db,
@@ -124,6 +134,7 @@ async def rename_draft(
         request=payload,
         expected_version=expected_version,
         idempotency_key=idempotency_key,
+        device_id=device_id,
     )
     response.headers["ETag"] = f'"{res.version}"'
     return res
@@ -138,6 +149,7 @@ async def add_line(
     tenant: TenantContext = Depends(require_permission("billing.update")),
     expected_version: int = Depends(require_if_match),
     idempotency_key: uuid.UUID = Depends(require_idempotency_key),
+    device_id: uuid.UUID | None = Depends(_device_id_header),
 ) -> BillResponse:
     res = await BillingService.add_line(
         db=db,
@@ -146,6 +158,7 @@ async def add_line(
         request=payload,
         expected_version=expected_version,
         idempotency_key=idempotency_key,
+        device_id=device_id,
     )
     response.headers["ETag"] = f'"{res.version}"'
     return res
@@ -161,6 +174,7 @@ async def update_line_quantity(
     tenant: TenantContext = Depends(require_permission("billing.update")),
     expected_version: int = Depends(require_if_match),
     idempotency_key: uuid.UUID = Depends(require_idempotency_key),
+    device_id: uuid.UUID | None = Depends(_device_id_header),
 ) -> BillResponse:
     res = await BillingService.update_line_quantity(
         db=db,
@@ -170,6 +184,7 @@ async def update_line_quantity(
         request=payload,
         expected_version=expected_version,
         idempotency_key=idempotency_key,
+        device_id=device_id,
     )
     response.headers["ETag"] = f'"{res.version}"'
     return res
@@ -184,6 +199,7 @@ async def delete_line(
     tenant: TenantContext = Depends(require_permission("billing.update")),
     expected_version: int = Depends(require_if_match),
     idempotency_key: uuid.UUID = Depends(require_idempotency_key),
+    device_id: uuid.UUID | None = Depends(_device_id_header),
 ) -> BillResponse:
     res = await BillingService.delete_line(
         db=db,
@@ -192,6 +208,7 @@ async def delete_line(
         line_id=line_id,
         expected_version=expected_version,
         idempotency_key=idempotency_key,
+        device_id=device_id,
     )
     response.headers["ETag"] = f'"{res.version}"'
     return res
@@ -205,6 +222,7 @@ async def cancel_bill(
     tenant: TenantContext = Depends(require_permission("billing.cancel")),
     expected_version: int = Depends(require_if_match),
     idempotency_key: uuid.UUID = Depends(require_idempotency_key),
+    device_id: uuid.UUID | None = Depends(_device_id_header),
 ) -> BillResponse:
     res = await BillingService.cancel_bill(
         db=db,
@@ -212,6 +230,7 @@ async def cancel_bill(
         bill_id=bill_id,
         expected_version=expected_version,
         idempotency_key=idempotency_key,
+        device_id=device_id,
     )
     response.headers["ETag"] = f'"{res.version}"'
     return res
@@ -246,7 +265,9 @@ async def draft_sync(
     tenant: TenantContext = Depends(require_permission("billing.update")),
     x_device_id: uuid.UUID = Header(..., alias="X-Device-ID"),
 ) -> DraftSyncResponse:
-    return await DraftSyncService.process_batch(db=db, tenant=tenant, device_id=x_device_id, request=request)
+    return await DraftSyncService.process_batch(
+        db=db, tenant=tenant, device_id=x_device_id, request=request
+    )
 
 
 @billing_router.put("/{bill_id}/owner-device")

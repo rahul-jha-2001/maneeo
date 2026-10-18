@@ -6,11 +6,12 @@ from datetime import UTC, date, datetime, timedelta
 from typing import Any, cast
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import func, or_, select, tuple_
+from sqlalchemy import or_, select, tuple_
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from src.billing.models import Bill, BillLine, BillSettlement
+from src.billing.draft_commands import DraftCommandContext, DraftCommandService
+from src.billing.models import Bill, BillSettlement
 from src.billing.schemas import (
     AddBillLineRequest,
     BillCostResponse,
@@ -22,26 +23,17 @@ from src.billing.schemas import (
     UpdateBillLineRequest,
     UpdateBillRequest,
 )
-from src.catalog.models import Product, SellingOption
 from src.customers.models import Customer
 from src.customers.schemas import CustomerResponse
 from src.shared.errors import (
-    ConflictException,
-    InvalidFixedQuantityException,
     NotFoundException,
-    ProductInactiveException,
-    SellingOptionInactiveException,
     ValidationException,
-    VersionConflictException,
 )
 from src.shared.idempotency import ScopedIdempotency
-from src.shared.models import utc_now
-from src.shared.money import price_for_base_quantity
 from src.shared.observability.tracing import traced
 from src.shared.request_hash import canonical_request_hash
 from src.shared.sql_filters import escape_like
 from src.stores.dependencies import TenantContext
-from src.stores.models import Store
 
 _KOLKATA = ZoneInfo("Asia/Kolkata")
 
@@ -70,14 +62,6 @@ def _decode_updated_cursor(cursor: str) -> tuple[datetime, uuid.UUID]:
         return cursor_time, cursor_id
     except Exception as err:
         raise ValidationException("Invalid billing cursor", code="invalid_cursor") from err
-
-
-def _require_whole_packs(kind: str, base_quantity: int, pack_base_quantity: int) -> None:
-    if kind == "fixed" and base_quantity % pack_base_quantity != 0:
-        raise InvalidFixedQuantityException(
-            message="This option is sold in whole packs",
-            details={"pack_base_quantity": pack_base_quantity},
-        )
 
 
 def _to_bill_response(bill: Bill) -> BillResponse:
@@ -138,6 +122,7 @@ class BillingService:
         db: AsyncSession,
         tenant: TenantContext,
         idempotency_key: uuid.UUID,
+        device_id: uuid.UUID | None = None,
     ) -> BillResponse:
         request_hash = canonical_request_hash(path_params={}, body={})
 
@@ -156,28 +141,12 @@ class BillingService:
             assert claim.response_body is not None
             return BillResponse.model_validate_json(claim.response_body)
 
-        # Lock store to serialize bill number allocation within store
-        store = await db.scalar(select(Store).where(Store.id == tenant.store_id).with_for_update())
-        if not store:
-            raise NotFoundException("Store not found")
-
-        max_num = await db.scalar(
-            select(func.coalesce(func.max(Bill.number), 0)).where(Bill.store_id == tenant.store_id)
-        )
-        next_number = (max_num or 0) + 1
-
-        bill = Bill(
-            id=uuid.uuid4(),
+        ctx = DraftCommandContext(
             store_id=tenant.store_id,
-            number=next_number,
-            status="draft",
-            total_paise=0,
-            version=1,
-            creator_user_id=tenant.user_id,
-            lines=[],
+            user_id=tenant.user_id,
+            device_id=device_id,
         )
-        db.add(bill)
-        await db.flush()
+        bill = await DraftCommandService.create(db, ctx)
 
         response = _to_bill_response(bill)
         await ScopedIdempotency.complete(
@@ -379,6 +348,7 @@ class BillingService:
         request: UpdateBillRequest,
         expected_version: int,
         idempotency_key: uuid.UUID,
+        device_id: uuid.UUID | None = None,
     ) -> BillResponse:
         request_hash = canonical_request_hash(
             path_params={"bill_id": bill_id},
@@ -401,29 +371,14 @@ class BillingService:
             assert claim.response_body is not None
             return BillResponse.model_validate_json(claim.response_body)
 
-        bill = await db.scalar(
-            select(Bill)
-            .options(selectinload(Bill.lines))
-            .where(Bill.id == bill_id, Bill.store_id == tenant.store_id)
-            .with_for_update()
+        ctx = DraftCommandContext(
+            store_id=tenant.store_id,
+            user_id=tenant.user_id,
+            device_id=device_id,
         )
-        if not bill:
-            raise NotFoundException("Bill not found")
-        if bill.status != "draft":
-            raise ConflictException(
-                code="bill_not_draft",
-                message=f"Cannot rename bill in status '{bill.status}'",
-            )
-        if bill.version != expected_version:
-            raise VersionConflictException(
-                message="Resource version conflict",
-                details={"current_version": bill.version},
-            )
-
-        bill.display_name = request.display_name
-        bill.version += 1
-        bill.updated_at = utc_now()
-        await db.flush()
+        bill = await DraftCommandService.rename(
+            db, ctx, bill_id, request.display_name, expected_version
+        )
 
         response = _to_bill_response(bill)
         await ScopedIdempotency.complete(
@@ -444,6 +399,7 @@ class BillingService:
         request: AddBillLineRequest,
         expected_version: int,
         idempotency_key: uuid.UUID,
+        device_id: uuid.UUID | None = None,
     ) -> BillResponse:
         request_hash = canonical_request_hash(
             path_params={"bill_id": bill_id},
@@ -466,111 +422,20 @@ class BillingService:
             assert claim.response_body is not None
             return BillResponse.model_validate_json(claim.response_body)
 
-        # Lock bill
-        bill = await db.scalar(
-            select(Bill)
-            .options(selectinload(Bill.lines))
-            .where(Bill.id == bill_id, Bill.store_id == tenant.store_id)
-            .with_for_update()
+        ctx = DraftCommandContext(
+            store_id=tenant.store_id,
+            user_id=tenant.user_id,
+            device_id=device_id,
         )
-        if not bill:
-            raise NotFoundException("Bill not found")
-        if bill.status != "draft":
-            raise ConflictException(
-                code="bill_not_draft",
-                message=f"Cannot add lines to bill in status '{bill.status}'",
-            )
-
-        if bill.version != expected_version:
-            raise VersionConflictException(
-                message="Resource version conflict",
-                details={"current_version": bill.version},
-            )
-
-        # Lookup selling option
-        selling_opt = await db.scalar(
-            select(SellingOption).where(
-                SellingOption.id == request.selling_option_id,
-                SellingOption.store_id == tenant.store_id,
-            )
+        bill = await DraftCommandService.add_line(
+            db,
+            ctx,
+            bill_id,
+            selling_option_id=request.selling_option_id,
+            base_quantity=request.base_quantity,
+            expected_version=expected_version,
+            product_id=request.product_id,
         )
-        if not selling_opt:
-            raise NotFoundException("Selling option not found")
-
-        if not selling_opt.is_active:
-            raise SellingOptionInactiveException("Selling option is inactive")
-
-        _require_whole_packs(
-            selling_opt.kind,
-            request.base_quantity,
-            selling_opt.base_units_per_input_unit,
-        )
-
-        if request.product_id and selling_opt.product_id != request.product_id:
-            raise ValidationException("Selling option does not belong to the specified product")
-
-        # Lookup product for name snapshot
-        product = await db.scalar(
-            select(Product).where(
-                Product.id == selling_opt.product_id,
-                Product.store_id == tenant.store_id,
-            )
-        )
-        if not product:
-            raise NotFoundException("Product not found")
-        if not product.is_active:
-            raise ProductInactiveException()
-
-        # Check if line with same selling option and pricing already exists on bill
-        existing_line = next(
-            (
-                item
-                for item in bill.lines
-                if item.product_id == product.id
-                and item.selling_option_id == selling_opt.id
-                and item.unit_price_paise == selling_opt.price_paise
-                and item.priced_base_quantity == selling_opt.priced_base_quantity
-            ),
-            None,
-        )
-
-        if existing_line:
-            combined_qty = existing_line.base_quantity + request.base_quantity
-            existing_line.base_quantity = combined_qty
-            existing_line.line_total_paise = price_for_base_quantity(
-                base_quantity=combined_qty,
-                price_paise=existing_line.unit_price_paise,
-                priced_base_quantity=existing_line.priced_base_quantity,
-            )
-        else:
-            line_total = price_for_base_quantity(
-                base_quantity=request.base_quantity,
-                price_paise=selling_opt.price_paise,
-                priced_base_quantity=selling_opt.priced_base_quantity,
-            )
-            new_line = BillLine(
-                id=uuid.uuid4(),
-                store_id=tenant.store_id,
-                bill_id=bill.id,
-                product_id=product.id,
-                product_name=product.name,
-                selling_option_id=selling_opt.id,
-                selling_option_label=selling_opt.label,
-                selling_option_kind=selling_opt.kind,
-                product_base_unit=product.base_unit,
-                base_units_per_input_unit=selling_opt.base_units_per_input_unit,
-                base_quantity=request.base_quantity,
-                unit_price_paise=selling_opt.price_paise,
-                priced_base_quantity=selling_opt.priced_base_quantity,
-                line_total_paise=line_total,
-            )
-            bill.lines.append(new_line)
-            db.add(new_line)
-
-        bill.total_paise = sum(item.line_total_paise for item in bill.lines)
-        bill.version += 1
-        bill.updated_at = utc_now()
-        await db.flush()
 
         response = _to_bill_response(bill)
         await ScopedIdempotency.complete(
@@ -593,6 +458,7 @@ class BillingService:
         request: UpdateBillLineRequest,
         expected_version: int,
         idempotency_key: uuid.UUID,
+        device_id: uuid.UUID | None = None,
     ) -> BillResponse:
         request_hash = canonical_request_hash(
             path_params={"bill_id": bill_id, "line_id": line_id},
@@ -615,121 +481,20 @@ class BillingService:
             assert claim.response_body is not None
             return BillResponse.model_validate_json(claim.response_body)
 
-        bill = await db.scalar(
-            select(Bill)
-            .options(selectinload(Bill.lines))
-            .where(Bill.id == bill_id, Bill.store_id == tenant.store_id)
-            .with_for_update()
+        ctx = DraftCommandContext(
+            store_id=tenant.store_id,
+            user_id=tenant.user_id,
+            device_id=device_id,
         )
-        if not bill:
-            raise NotFoundException("Bill not found")
-        if bill.status != "draft":
-            raise ConflictException(
-                code="bill_not_draft",
-                message=f"Cannot update lines on bill in status '{bill.status}'",
-            )
-
-        if bill.version != expected_version:
-            raise VersionConflictException(
-                message="Resource version conflict",
-                details={"current_version": bill.version},
-            )
-
-        line = next((item for item in bill.lines if item.id == line_id), None)
-        if not line:
-            raise NotFoundException("Bill line not found")
-
-        target_option_id = request.selling_option_id
-        if request.base_quantity == 0:
-            if target_option_id is not None:
-                raise ValidationException(
-                    "A line cannot be deleted and re-optioned in one update",
-                    code="invalid_bill_line_update",
-                )
-            bill.lines.remove(line)
-            await db.delete(line)
-        elif target_option_id is None or target_option_id == line.selling_option_id:
-            _require_whole_packs(
-                line.selling_option_kind,
-                request.base_quantity,
-                line.base_units_per_input_unit,
-            )
-            line.base_quantity = request.base_quantity
-            line.line_total_paise = price_for_base_quantity(
-                base_quantity=request.base_quantity,
-                price_paise=line.unit_price_paise,
-                priced_base_quantity=line.priced_base_quantity,
-            )
-        else:
-            target = await db.scalar(
-                select(SellingOption).where(
-                    SellingOption.id == target_option_id,
-                    SellingOption.store_id == tenant.store_id,
-                )
-            )
-            if not target:
-                raise NotFoundException("Selling option not found")
-            if target.product_id != line.product_id:
-                raise ValidationException(
-                    "Selling option does not belong to this line's product",
-                    code="invalid_selling_option",
-                )
-            if not target.is_active:
-                raise SellingOptionInactiveException("Selling option is inactive")
-            target_product = await db.scalar(
-                select(Product).where(
-                    Product.id == target.product_id,
-                    Product.store_id == tenant.store_id,
-                )
-            )
-            if target_product is None or not target_product.is_active:
-                raise ProductInactiveException()
-            _require_whole_packs(
-                target.kind,
-                request.base_quantity,
-                target.base_units_per_input_unit,
-            )
-
-            # Same semantic line already on the bill: merge into it, as add_line does.
-            merge_into = next(
-                (
-                    item
-                    for item in bill.lines
-                    if item.id != line.id
-                    and item.product_id == line.product_id
-                    and item.selling_option_id == target.id
-                    and item.unit_price_paise == target.price_paise
-                    and item.priced_base_quantity == target.priced_base_quantity
-                ),
-                None,
-            )
-            if merge_into is not None:
-                merge_into.base_quantity += request.base_quantity
-                merge_into.line_total_paise = price_for_base_quantity(
-                    base_quantity=merge_into.base_quantity,
-                    price_paise=merge_into.unit_price_paise,
-                    priced_base_quantity=merge_into.priced_base_quantity,
-                )
-                bill.lines.remove(line)
-                await db.delete(line)
-            else:
-                line.selling_option_id = target.id
-                line.selling_option_label = target.label
-                line.selling_option_kind = target.kind
-                line.base_units_per_input_unit = target.base_units_per_input_unit
-                line.unit_price_paise = target.price_paise
-                line.priced_base_quantity = target.priced_base_quantity
-                line.base_quantity = request.base_quantity
-                line.line_total_paise = price_for_base_quantity(
-                    base_quantity=request.base_quantity,
-                    price_paise=target.price_paise,
-                    priced_base_quantity=target.priced_base_quantity,
-                )
-
-        bill.total_paise = sum(item.line_total_paise for item in bill.lines)
-        bill.version += 1
-        bill.updated_at = utc_now()
-        await db.flush()
+        bill = await DraftCommandService.change_quantity(
+            db,
+            ctx,
+            bill_id,
+            line_id,
+            request.base_quantity,
+            expected_version,
+            selling_option_id=request.selling_option_id,
+        )
 
         response = _to_bill_response(bill)
         await ScopedIdempotency.complete(
@@ -751,6 +516,7 @@ class BillingService:
         line_id: uuid.UUID,
         expected_version: int,
         idempotency_key: uuid.UUID,
+        device_id: uuid.UUID | None = None,
     ) -> BillResponse:
         request_hash = canonical_request_hash(
             path_params={"bill_id": bill_id, "line_id": line_id},
@@ -773,37 +539,12 @@ class BillingService:
             assert claim.response_body is not None
             return BillResponse.model_validate_json(claim.response_body)
 
-        bill = await db.scalar(
-            select(Bill)
-            .options(selectinload(Bill.lines))
-            .where(Bill.id == bill_id, Bill.store_id == tenant.store_id)
-            .with_for_update()
+        ctx = DraftCommandContext(
+            store_id=tenant.store_id,
+            user_id=tenant.user_id,
+            device_id=device_id,
         )
-        if not bill:
-            raise NotFoundException("Bill not found")
-        if bill.status != "draft":
-            raise ConflictException(
-                code="bill_not_draft",
-                message=f"Cannot delete lines on bill in status '{bill.status}'",
-            )
-
-        if bill.version != expected_version:
-            raise VersionConflictException(
-                message="Resource version conflict",
-                details={"current_version": bill.version},
-            )
-
-        line = next((item for item in bill.lines if item.id == line_id), None)
-        if not line:
-            raise NotFoundException("Bill line not found")
-
-        bill.lines.remove(line)
-        await db.delete(line)
-
-        bill.total_paise = sum(item.line_total_paise for item in bill.lines)
-        bill.version += 1
-        bill.updated_at = utc_now()
-        await db.flush()
+        bill = await DraftCommandService.remove_line(db, ctx, bill_id, line_id, expected_version)
 
         response = _to_bill_response(bill)
         await ScopedIdempotency.complete(
@@ -824,6 +565,7 @@ class BillingService:
         bill_id: uuid.UUID,
         expected_version: int,
         idempotency_key: uuid.UUID,
+        device_id: uuid.UUID | None = None,
     ) -> BillResponse:
         request_hash = canonical_request_hash(
             path_params={"bill_id": bill_id},
@@ -846,42 +588,12 @@ class BillingService:
             assert claim.response_body is not None
             return BillResponse.model_validate_json(claim.response_body)
 
-        bill = await db.scalar(
-            select(Bill)
-            .options(selectinload(Bill.lines))
-            .where(Bill.id == bill_id, Bill.store_id == tenant.store_id)
-            .with_for_update()
+        ctx = DraftCommandContext(
+            store_id=tenant.store_id,
+            user_id=tenant.user_id,
+            device_id=device_id,
         )
-        if not bill:
-            raise NotFoundException("Bill not found")
-
-        if bill.status == "cancelled":
-            response = _to_bill_response(bill)
-            await ScopedIdempotency.complete(
-                db=db,
-                claim=claim,
-                response_code=200,
-                response_body=response.model_dump_json(),
-            )
-            await db.commit()
-            return response
-
-        if bill.status != "draft":
-            raise ConflictException(
-                code="bill_not_draft",
-                message=f"Cannot cancel bill in status '{bill.status}'",
-            )
-
-        if bill.version != expected_version:
-            raise VersionConflictException(
-                message="Resource version conflict",
-                details={"current_version": bill.version},
-            )
-
-        bill.status = "cancelled"
-        bill.version += 1
-        bill.updated_at = utc_now()
-        await db.flush()
+        bill = await DraftCommandService.cancel(db, ctx, bill_id, expected_version)
 
         response = _to_bill_response(bill)
         await ScopedIdempotency.complete(
