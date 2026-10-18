@@ -96,6 +96,7 @@ final billingSingleCameraScannerBuilderProvider =
           SingleCameraScanner(
             controller: controller,
             analysisEnabled: analysisEnabled,
+            detectObjects: ref.read(autoSuggestOnObjectSteadyProvider),
             onDetected: onDetected,
             onObjectSteady: onObjectSteady,
             onPermissionDenied: () {
@@ -346,6 +347,8 @@ class _BillingPageState extends ConsumerState<BillingPage>
     final autoOn =
         ref.watch(suggestionsEnabledProvider) &&
         ref.watch(autoSuggestEnabledProvider);
+    // Rebuild the scanner when automatic suggestions are switched on or off.
+    ref.watch(autoSuggestOnObjectSteadyProvider);
     final analysisEnabled =
         canUpdate &&
         !_searching &&

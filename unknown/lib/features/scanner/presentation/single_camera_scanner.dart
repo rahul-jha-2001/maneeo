@@ -24,6 +24,7 @@ class SingleCameraScanner extends StatefulWidget {
     required this.onDetected,
     required this.onObjectSteady,
     this.analysisEnabled = true,
+    this.detectObjects = false,
     this.enableFeedback = false,
     this.onPermissionDenied,
     super.key,
@@ -37,6 +38,11 @@ class SingleCameraScanner extends StatefulWidget {
   /// the camera keeps running but frames are not analysed.
   final bool analysisEnabled;
   final bool enableFeedback;
+
+  /// Runs object detection for the automatic suggestion trigger. Off by
+  /// default: the detector is not even created, so barcode scanning does no
+  /// object work.
+  final bool detectObjects;
   final VoidCallback? onPermissionDenied;
 
   @override
@@ -92,21 +98,26 @@ class _SingleCameraScannerState extends State<SingleCameraScanner> {
         return;
       }
       final barcodes = BarcodeScanner(formats: [BarcodeFormat.all]);
-      final objects = ObjectDetector(
-        options: ObjectDetectorOptions(
-          // Single-image mode: stream mode tracks objects across consecutive frames
-          // and returns nothing when it is only asked about every third one.
-          mode: DetectionMode.single,
-          classifyObjects: false,
-          multipleObjects: false,
-        ),
-      );
+      final objects = widget.detectObjects
+          ? ObjectDetector(
+              options: ObjectDetectorOptions(
+                // Single-image mode: stream mode tracks objects across
+                // consecutive frames and returns nothing when it is only asked
+                // about every third one.
+                mode: DetectionMode.single,
+                classifyObjects: false,
+                multipleObjects: false,
+              ),
+            )
+          : null;
       _description = back;
       _barcodes = barcodes;
       _objects = objects;
       _pipeline = ScanFramePipeline<InputImage>(
         readBarcode: (input) => _readBarcode(barcodes, input),
-        hasObject: (input) => _hasObject(objects, input),
+        hasObject: objects == null
+            ? null
+            : (input) => _hasObject(objects, input),
       );
       _camera = camera;
       widget.controller.attach(camera);
