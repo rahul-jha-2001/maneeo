@@ -1100,5 +1100,33 @@ void main() {
 
       expect(container.read(sessionControllerProvider), isA<SessionError>());
     });
+
+    test('a server denial never restores cached offline access', () async {
+      await cacheSession(
+        validatedAt: offlineBase,
+        validUntil: offlineBase.add(const Duration(hours: 24)),
+      );
+      final denier = FakeApiClient(
+        postHandler: (path, body, key) async {
+          throw const PermissionDeniedException();
+        },
+      );
+      final container = ProviderContainer(
+        overrides: [
+          authGatewayProvider.overrideWithValue(
+            FakeAuthGateway(initialUid: 'uid-1'),
+          ),
+          apiClientProvider.overrideWithValue(denier),
+          appDatabaseProvider.overrideWithValue(cacheDb),
+          syncNowProvider.overrideWithValue(() => offlineBase),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      container.read(sessionControllerProvider);
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+
+      expect(container.read(sessionControllerProvider), isA<SessionError>());
+    });
   });
 }

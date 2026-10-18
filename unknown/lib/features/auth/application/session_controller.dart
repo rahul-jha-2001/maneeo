@@ -302,13 +302,15 @@ class SessionController extends Notifier<SessionState> {
     } on DisplayNameRequiredException {
       state = SessionNeedsProfile(phoneNumber: _authGateway.currentPhoneNumber);
     } on AppException catch (e) {
-      if (!await _restoreCachedSession()) {
-        state = SessionError(error: e);
+      // Only a genuine network failure may fall back to the cached session; a
+      // server denial (forbidden, permission, validation) must never grant
+      // offline access.
+      if (e is NetworkUnavailableException && await _restoreCachedSession()) {
+        return;
       }
+      state = SessionError(error: e);
     } catch (e) {
-      if (!await _restoreCachedSession()) {
-        state = SessionError(error: UnexpectedServerException(e.toString()));
-      }
+      state = SessionError(error: UnexpectedServerException(e.toString()));
     } finally {
       _isBootstrapping = false;
     }
