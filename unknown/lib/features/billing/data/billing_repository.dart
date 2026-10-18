@@ -65,13 +65,21 @@ abstract interface class BillingRepository {
 }
 
 final class DriftBillingRepository implements BillingRepository {
-  DriftBillingRepository(this._database, {Uuid? uuid, DateTime Function()? now})
-    : _uuid = uuid ?? const Uuid(),
-      _now = now ?? (() => DateTime.now().toUtc());
+  DriftBillingRepository(
+    this._database, {
+    Uuid? uuid,
+    DateTime Function()? now,
+    this.storeId = '',
+  }) : _uuid = uuid ?? const Uuid(),
+       _now = now ?? (() => DateTime.now().toUtc());
 
   final AppDatabase _database;
   final Uuid _uuid;
   final DateTime Function() _now;
+
+  /// The store every row this repository writes is stamped with. Empty for the
+  /// legacy remote-mirror tests that predate store scoping.
+  final String storeId;
 
   @override
   Future<BillPage> listDrafts({int limit = 50, String? cursor}) async {
@@ -115,7 +123,10 @@ final class DriftBillingRepository implements BillingRepository {
 
     final matches = <Bill>[];
     for (final row in rows) {
-      if (cursorNumber != null && row.number >= cursorNumber) {
+      final rowNumber = row.number;
+      if (cursorNumber != null &&
+          rowNumber != null &&
+          rowNumber >= cursorNumber) {
         continue;
       }
       final bill = await _loadBill(row);
@@ -234,9 +245,11 @@ final class DriftBillingRepository implements BillingRepository {
           .insert(
             BillsCompanion.insert(
               id: id,
-              number: nextNumber,
+              storeId: Value(storeId),
+              number: Value(nextNumber),
               status: BillStatus.draft.name,
-              version: const Value(1),
+              serverVersion: const Value(1),
+              projectedServerVersion: const Value(1),
               displayName: const Value(null),
               createdAt: timestamp,
               updatedAt: timestamp,
@@ -262,7 +275,8 @@ final class DriftBillingRepository implements BillingRepository {
       )..where((table) => table.id.equals(billId))).write(
         BillsCompanion(
           displayName: Value(nameToSet),
-          version: Value(bill.version + 1),
+          serverVersion: Value(bill.serverVersion + 1),
+          projectedServerVersion: Value(bill.serverVersion + 1),
           updatedAt: Value(_now()),
         ),
       );
@@ -308,6 +322,7 @@ final class DriftBillingRepository implements BillingRepository {
             .insert(
               BillLinesCompanion.insert(
                 id: _uuid.v4(),
+                storeId: Value(storeId),
                 billId: input.billId,
                 productId: input.product.id,
                 productName: input.product.name,
@@ -343,7 +358,8 @@ final class DriftBillingRepository implements BillingRepository {
         _database.bills,
       )..where((table) => table.id.equals(input.billId))).write(
         BillsCompanion(
-          version: Value(bill.version + 1),
+          serverVersion: Value(bill.serverVersion + 1),
+          projectedServerVersion: Value(bill.serverVersion + 1),
           updatedAt: Value(timestamp),
         ),
       );
@@ -478,7 +494,8 @@ final class DriftBillingRepository implements BillingRepository {
         _database.bills,
       )..where((table) => table.id.equals(billId))).write(
         BillsCompanion(
-          version: Value(bill.version + 1),
+          serverVersion: Value(bill.serverVersion + 1),
+          projectedServerVersion: Value(bill.serverVersion + 1),
           updatedAt: Value(timestamp),
         ),
       );
@@ -513,7 +530,8 @@ final class DriftBillingRepository implements BillingRepository {
         _database.bills,
       )..where((table) => table.id.equals(billId))).write(
         BillsCompanion(
-          version: Value(bill.version + 1),
+          serverVersion: Value(bill.serverVersion + 1),
+          projectedServerVersion: Value(bill.serverVersion + 1),
           updatedAt: Value(_now()),
         ),
       );
@@ -535,7 +553,8 @@ final class DriftBillingRepository implements BillingRepository {
       )..where((table) => table.id.equals(billId))).write(
         BillsCompanion(
           status: Value(BillStatus.cancelled.name),
-          version: Value(bill.version + 1),
+          serverVersion: Value(bill.serverVersion + 1),
+          projectedServerVersion: Value(bill.serverVersion + 1),
           updatedAt: Value(timestamp),
         ),
       );
@@ -590,7 +609,7 @@ final class DriftBillingRepository implements BillingRepository {
           method = SettlementMethod.upi;
           final profileRow = await (_database.select(
             _database.storePaymentProfiles,
-          )..where((table) => table.id.equals('default'))).getSingleOrNull();
+          )..where((table) => table.storeId.equals(storeId))).getSingleOrNull();
 
           if (profileRow == null ||
               profileRow.upiVpa == null ||
@@ -641,6 +660,7 @@ final class DriftBillingRepository implements BillingRepository {
           phoneNumber: customerInput.normalizedPhoneNumber,
           displayName: customerInput.trimmedDisplayName,
           now: _now(),
+          storeId: storeId,
         );
       }
 
@@ -704,6 +724,7 @@ final class DriftBillingRepository implements BillingRepository {
           .insert(
             BillSettlementsCompanion.insert(
               id: _uuid.v4(),
+              storeId: Value(storeId),
               billId: bill.id,
               method: method.value,
               status: status.value,
@@ -725,7 +746,8 @@ final class DriftBillingRepository implements BillingRepository {
       )..where((table) => table.id.equals(billId))).write(
         BillsCompanion(
           status: Value(BillStatus.completed.name),
-          version: Value(bill.version + 1),
+          serverVersion: Value(bill.serverVersion + 1),
+          projectedServerVersion: Value(bill.serverVersion + 1),
           updatedAt: Value(timestamp),
           completedAt: Value(timestamp),
         ),
@@ -745,7 +767,7 @@ final class DriftBillingRepository implements BillingRepository {
     if (bill.status != BillStatus.draft.name) {
       throw const BillNotDraftException();
     }
-    if (expectedVersion != null && bill.version != expectedVersion) {
+    if (expectedVersion != null && bill.serverVersion != expectedVersion) {
       throw const VersionConflictException();
     }
     return bill;
@@ -800,14 +822,15 @@ final class DriftBillingRepository implements BillingRepository {
 
     return Bill(
       id: row.id,
-      number: row.number,
+      // Unsynced drafts carry no server number; the legacy domain keeps an int.
+      number: row.number ?? 0,
       status: BillStatus.values.byName(row.status),
       lines: lineRows.map(_mapLine).toList(growable: false),
       createdAt: row.createdAt.toUtc(),
       updatedAt: row.updatedAt.toUtc(),
       completedAt: row.completedAt?.toUtc(),
       displayName: row.displayName,
-      version: row.version,
+      version: row.serverVersion,
       customer: customer,
       settlement: settlement,
     );

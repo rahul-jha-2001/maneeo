@@ -172,11 +172,15 @@ final class DriftCustomerRepository implements CustomerRepository {
     required String phoneNumber,
     required String displayName,
     required DateTime now,
+    String storeId = '',
   }) async {
     final trimmedName = displayName.trim();
     final existing =
-        await (_database.select(_database.customers)
-              ..where((table) => table.phoneNumber.equals(phoneNumber)))
+        await (_database.select(_database.customers)..where(
+              (table) =>
+                  table.phoneNumber.equals(phoneNumber) &
+                  table.storeId.equals(storeId),
+            ))
             .getSingleOrNull();
     if (existing == null) {
       await _database
@@ -184,6 +188,7 @@ final class DriftCustomerRepository implements CustomerRepository {
           .insert(
             CustomersCompanion.insert(
               id: id,
+              storeId: Value(storeId),
               phoneNumber: phoneNumber,
               displayName: trimmedName,
               createdAt: now,

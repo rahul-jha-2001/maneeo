@@ -473,7 +473,7 @@ void main() {
           .insert(
             BillsCompanion.insert(
               id: 'bill-1',
-              number: 1,
+              number: const Value(1),
               status: 'completed',
               createdAt: now,
               updatedAt: now,
@@ -566,7 +566,7 @@ void main() {
           .insert(
             BillsCompanion.insert(
               id: 'b1',
-              number: 1,
+              number: const Value(1),
               status: 'completed',
               createdAt: now,
               updatedAt: now,
@@ -621,7 +621,10 @@ void main() {
       await db
           .into(db.storePaymentProfiles)
           .insert(
-            StorePaymentProfilesCompanion.insert(id: 'pp1', updatedAt: now),
+            StorePaymentProfilesCompanion.insert(
+              storeId: 'pp1',
+              updatedAt: now,
+            ),
           );
       await db
           .into(db.productEmbeddings)

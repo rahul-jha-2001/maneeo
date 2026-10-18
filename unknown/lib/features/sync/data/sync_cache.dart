@@ -301,9 +301,14 @@ class SyncCache {
 
   /// Deletes the store-owned rows in the order foreign keys require. Must run
   /// inside a transaction; callers decide whether to re-seed the singleton.
+  ///
+  /// The installation's singleton [DeviceIdentities] row is deliberately kept:
+  /// the device id must survive sign-out and store changes.
   Future<void> _clearStoreTables() async {
     // Delete referencing rows before referenced rows because foreign keys are
     // enforced (`PRAGMA foreign_keys = ON`).
+    await database.delete(database.draftOutboxOperations).go();
+    await database.delete(database.offlineSessions).go();
     await database.delete(database.billSettlements).go();
     await database.delete(database.billLines).go();
     await database.delete(database.bills).go();

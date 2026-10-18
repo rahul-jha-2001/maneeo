@@ -7,7 +7,7 @@ import 'package:unknown/features/billing/data/payment_profile_repository.dart';
 import 'package:unknown/features/billing/domain/payment_profile.dart';
 import 'package:unknown/features/stores/presentation/store_detail_page.dart';
 
-class _FakePaymentProfileRepo implements PaymentProfileRepository {
+class FakePaymentProfileRepo implements PaymentProfileRepository {
   StorePaymentProfile currentProfile = const StorePaymentProfile(
     version: 1,
     upiVpa: 'shop@upi',
@@ -37,29 +37,25 @@ class _FakePaymentProfileRepo implements PaymentProfileRepository {
 }
 
 StoreMembershipSummary _store() => StoreMembershipSummary(
-      storeId: 'store-1',
-      storeName: 'Test Store',
-      isOwner: true,
-      roles: {'owner'},
-      permissions: {},
-      membershipStatus: 'active',
-      membershipVersion: 1,
-      createdAt: DateTime(2026),
-    );
+  storeId: 'store-1',
+  storeName: 'Test Store',
+  isOwner: true,
+  roles: {'owner'},
+  permissions: {},
+  membershipStatus: 'active',
+  membershipVersion: 1,
+  createdAt: DateTime(2026),
+);
 
 Future<void> pumpPage(
   WidgetTester tester, {
-  _FakePaymentProfileRepo? repo,
+  FakePaymentProfileRepo? repo,
 }) async {
-  final r = repo ?? _FakePaymentProfileRepo();
+  final r = repo ?? FakePaymentProfileRepo();
   await tester.pumpWidget(
     ProviderScope(
-      overrides: [
-        paymentProfileRepositoryProvider.overrideWithValue(r),
-      ],
-      child: MaterialApp(
-        home: StoreDetailPage(selectedStore: _store()),
-      ),
+      overrides: [paymentProfileRepositoryProvider.overrideWithValue(r)],
+      child: MaterialApp(home: StoreDetailPage(selectedStore: _store())),
     ),
   );
   await tester.pumpAndSettle();

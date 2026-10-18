@@ -9,7 +9,7 @@ import 'package:unknown/features/billing/domain/bill.dart';
 
 void main() {
   test(
-    'migrating v2 database to v3 preserves data and sets defaults',
+    'migrating v2 database preserves history and clears unstamped drafts',
     () async {
       final tempDir = await Directory.systemTemp.createTemp('drift_mig_test');
       final dbFile = File('${tempDir.path}/test_v2.db');
@@ -84,29 +84,31 @@ void main() {
       VALUES ('b-done', 2, 'completed', $nowSec, $nowSec, $nowSec);
 
       INSERT INTO bill_lines (id, bill_id, product_id, product_name, selling_option_id, selling_option_label, base_units_per_input_unit, base_quantity, unit_price_paise, priced_base_quantity, line_total_paise, created_at)
-      VALUES ('line-1', 'b-draft', 'p-1', 'Old Biscuit', 'opt-1', 'piece', 1, 2, 1000, 1, 2000, $nowSec);
+      VALUES ('line-1', 'b-done', 'p-1', 'Old Biscuit', 'opt-1', 'piece', 1, 2, 1000, 1, 2000, $nowSec);
     ''');
 
       rawSqlite.close();
 
-      // Open through AppDatabase which should run migration to v3
+      // Open through AppDatabase which should run the full migration to v7.
       final appDb = AppDatabase(NativeDatabase(dbFile));
       final repo = DriftBillingRepository(appDb);
 
-      final draft = await repo.getById('b-draft');
-      expect(draft, isNotNull);
-      expect(draft!.displayName, isNull);
-      expect(draft.version, 1);
-      expect(draft.lines, hasLength(1));
-      expect(draft.lines.single.productName, 'Old Biscuit');
+      // A v2 database carries no store stamp, so its working drafts cannot be
+      // attributed to a store and are cleared rather than guessed.
+      expect(await repo.getById('b-draft'), isNull);
 
+      // Historical (completed) bills and their financial line snapshots survive
+      // untouched.
       final completed = await repo.getById('b-done');
       expect(completed, isNotNull);
       expect(completed!.status, BillStatus.completed);
-      expect(completed.settlement, isNull);
-      expect(completed.customer, isNull);
       expect(completed.displayName, isNull);
       expect(completed.version, 1);
+      expect(completed.lines, hasLength(1));
+      expect(completed.lines.single.productName, 'Old Biscuit');
+      expect(completed.lines.single.lineTotalPaise, 2000);
+      expect(completed.settlement, isNull);
+      expect(completed.customer, isNull);
 
       await appDb.close();
       await tempDir.delete(recursive: true);
@@ -219,7 +221,7 @@ void main() {
       VALUES ('tx-v3', 'p-v3', 10, 'opening', 'Initial', $nowSec);
 
       INSERT INTO bills (id, number, status, created_at, updated_at, display_name, version)
-      VALUES ('b-v3', 10, 'draft', $nowSec, $nowSec, 'Table 1', 1);
+      VALUES ('b-v3', 10, 'completed', $nowSec, $nowSec, 'Table 1', 1);
 
       INSERT INTO bill_lines (id, bill_id, product_id, product_name, selling_option_id, selling_option_label, base_units_per_input_unit, base_quantity, unit_price_paise, priced_base_quantity, line_total_paise, created_at)
       VALUES ('bl-v3', 'b-v3', 'p-v3', 'V3 Product', 'opt-v3', 'Standard', 1, 1, 1000, 1, 1000, $nowSec);
@@ -234,7 +236,7 @@ void main() {
     final sqliteAfter = sqlite3.open(dbFile.path);
     final pragmaVersion =
         sqliteAfter.select('PRAGMA user_version').first.values.first as int;
-    expect(pragmaVersion, 6);
+    expect(pragmaVersion, 7);
 
     final productRow = sqliteAfter
         .select("SELECT * FROM products WHERE id = 'p-v3'")
