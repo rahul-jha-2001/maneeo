@@ -5,6 +5,7 @@ import 'package:unknown/core/models/quantity.dart';
 import 'package:unknown/core/providers/repository_providers.dart';
 import 'package:unknown/features/inventory/application/receipt_preview.dart';
 import 'package:unknown/features/inventory/domain/product.dart';
+import 'package:unknown/features/inventory/presentation/inventory_offline_guard.dart';
 import 'package:unknown/features/inventory/presentation/stock_correction_sheet.dart';
 import 'package:uuid/uuid.dart';
 import 'package:unknown/features/inventory/presentation/section_label.dart';
@@ -331,6 +332,7 @@ class _ReceiveStockPageState extends ConsumerState<ReceiveStockPage> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final preview = _computePreview();
+    final writesBlocked = watchInventoryWritesBlocked(ref);
     final submitButtonText = preview != null
         ? 'Receive ${preview.quantityText}'
         : 'Receive stock';
@@ -357,6 +359,11 @@ class _ReceiveStockPageState extends ConsumerState<ReceiveStockPage> {
               ),
             ),
             const SizedBox(height: 20),
+
+            if (writesBlocked) ...[
+              const InventoryOfflineNotice(),
+              const SizedBox(height: 16),
+            ],
 
             // Error display
             if (_error case final error?) ...[
@@ -597,7 +604,7 @@ class _ReceiveStockPageState extends ConsumerState<ReceiveStockPage> {
               style: FilledButton.styleFrom(
                 minimumSize: const Size(double.infinity, 48),
               ),
-              onPressed: _isSubmitting ? null : _submit,
+              onPressed: (_isSubmitting || writesBlocked) ? null : _submit,
               child: _isSubmitting
                   ? const SizedBox(
                       width: 24,
@@ -609,7 +616,7 @@ class _ReceiveStockPageState extends ConsumerState<ReceiveStockPage> {
             const SizedBox(height: 12),
             TextButton.icon(
               key: receiveStockCorrectInsteadKey,
-              onPressed: _isSubmitting
+              onPressed: (_isSubmitting || writesBlocked)
                   ? null
                   : () async {
                       final navigator = Navigator.of(context);

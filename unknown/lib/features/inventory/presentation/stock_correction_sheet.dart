@@ -4,6 +4,7 @@ import 'package:unknown/core/errors/app_exception.dart';
 import 'package:unknown/core/providers/repository_providers.dart';
 import 'package:unknown/features/inventory/application/quantity_entry.dart';
 import 'package:unknown/features/inventory/domain/product.dart';
+import 'package:unknown/features/inventory/presentation/inventory_offline_guard.dart';
 import 'package:unknown/features/inventory/presentation/product_form/quantity_unit_field.dart';
 import 'package:uuid/uuid.dart';
 
@@ -145,6 +146,7 @@ class _StockCorrectionSheetState extends ConsumerState<StockCorrectionSheet> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final summary = _computeSummary();
+    final writesBlocked = watchInventoryWritesBlocked(ref);
 
     return SafeArea(
       child: Padding(
@@ -245,12 +247,16 @@ class _StockCorrectionSheetState extends ConsumerState<StockCorrectionSheet> {
                 const SizedBox(height: 12),
                 Text(error, style: TextStyle(color: theme.colorScheme.error)),
               ],
+              if (writesBlocked) ...[
+                const SizedBox(height: 12),
+                const InventoryOfflineNotice(),
+              ],
               const SizedBox(height: 20),
               SizedBox(
                 height: 48,
                 child: FilledButton(
                   key: correctionSubmitKey,
-                  onPressed: _submitting ? null : _submit,
+                  onPressed: (_submitting || writesBlocked) ? null : _submit,
                   child: _submitting
                       ? SizedBox(
                           width: 20,

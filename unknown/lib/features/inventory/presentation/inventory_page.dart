@@ -12,11 +12,13 @@ import 'package:unknown/features/inventory/domain/barcode_resolution.dart';
 import 'package:unknown/features/inventory/domain/product.dart';
 import 'package:unknown/features/inventory/presentation/barcode_capture_page.dart';
 import 'package:unknown/features/inventory/presentation/inactive_products_page.dart';
+import 'package:unknown/features/inventory/presentation/inventory_offline_guard.dart';
 import 'package:unknown/features/inventory/presentation/product_form_page.dart';
 import 'package:unknown/features/inventory/presentation/product_thumbnail.dart';
 import 'package:unknown/features/inventory/presentation/product_restore_flow.dart';
 import 'package:unknown/features/inventory/presentation/receive_stock_page.dart';
 import 'package:unknown/features/inventory/presentation/stock_ledger_sheet.dart';
+import 'package:unknown/features/sync/application/sync_providers.dart';
 
 export 'package:unknown/features/inventory/presentation/barcode_capture_page.dart'
     show
@@ -143,8 +145,22 @@ class _InventoryPageState extends ConsumerState<InventoryPage> {
     final currentStore = sessionState is SessionReady
         ? sessionState.selectedStore
         : null;
-    final canWriteCatalog = currentStore?.can('catalog.write') ?? false;
-    final canAdjustStock = currentStore?.can('inventory.adjust') ?? false;
+    // A confirmed offline hint or an expired cached window makes the whole
+    // surface read-only; backend errors stay authoritative when the hint is
+    // wrong.
+    final writesBlocked = watchInventoryWritesBlocked(ref);
+    final canWriteCatalog =
+        (currentStore?.can('catalog.write') ?? false) && !writesBlocked;
+    final canAdjustStock =
+        (currentStore?.can('inventory.adjust') ?? false) && !writesBlocked;
+    final stockSyncedAt = ref.watch(syncControllerProvider).stock.lastSyncedAt;
+    final cachedStockLabel =
+        shouldShowCachedStockLabel(
+          writesBlocked: writesBlocked,
+          syncedAt: stockSyncedAt,
+        )
+        ? formatCachedStockLabel(stockSyncedAt!)
+        : null;
 
     // Room under the last row so the Add product button never covers it.
     final listPadding = EdgeInsets.only(bottom: canWriteCatalog ? 88 : 16);
@@ -181,7 +197,7 @@ class _InventoryPageState extends ConsumerState<InventoryPage> {
                 IconButton.filledTonal(
                   key: inventoryScanButtonKey,
                   tooltip: 'Scan product',
-                  onPressed: () => _openScanner(context),
+                  onPressed: writesBlocked ? null : () => _openScanner(context),
                   icon: const Icon(Icons.qr_code_scanner),
                 ),
                 const SizedBox(width: 8),
@@ -198,6 +214,10 @@ class _InventoryPageState extends ConsumerState<InventoryPage> {
               ],
             ),
             const SizedBox(height: 12),
+            if (writesBlocked) ...[
+              const InventoryOfflineNotice(),
+              const SizedBox(height: 12),
+            ],
             Expanded(
               child: products.when(
                 data: (items) {
@@ -263,6 +283,7 @@ class _InventoryPageState extends ConsumerState<InventoryPage> {
                               }
                               return _ProductTile(
                                 product: displayItems[index],
+                                cachedStockLabel: cachedStockLabel,
                                 onTap: canWriteCatalog
                                     ? () => _openProductForm(
                                         context,
@@ -491,12 +512,16 @@ class _ProductTile extends StatelessWidget {
     this.onTap,
     this.onAddStock,
     required this.onHistory,
+    this.cachedStockLabel,
   });
 
   final Product product;
   final VoidCallback? onTap;
   final VoidCallback? onAddStock;
   final VoidCallback onHistory;
+
+  /// Set while offline: the stock figure is a cached estimate, not live.
+  final String? cachedStockLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -553,6 +578,17 @@ class _ProductTile extends StatelessWidget {
                       ),
                     ),
                   ],
+                ),
+              ),
+            if (cachedStockLabel case final label?)
+              Padding(
+                padding: const EdgeInsets.only(top: 2),
+                child: Text(
+                  label,
+                  key: ValueKey('cached-stock-${product.id}'),
+                  style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
                 ),
               ),
           ],

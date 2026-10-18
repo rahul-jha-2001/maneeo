@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:unknown/core/providers/repository_providers.dart';
 import 'package:unknown/features/auth/application/session_controller.dart';
 import 'package:unknown/features/inventory/domain/product.dart';
+import 'package:unknown/features/inventory/presentation/inventory_offline_guard.dart';
 import 'package:unknown/features/inventory/presentation/product_restore_flow.dart';
 
 /// Products the shopkeeper stopped carrying. They keep their stock, history
@@ -15,7 +16,9 @@ class InactiveProductsPage extends ConsumerWidget {
     final products = ref.watch(inactiveProductsProvider);
     final session = ref.watch(sessionControllerProvider);
     final canRestore =
-        session is SessionReady && session.selectedStore.can('catalog.write');
+        session is SessionReady &&
+        session.selectedStore.can('catalog.write') &&
+        !watchInventoryWritesBlocked(ref);
 
     return Scaffold(
       appBar: AppBar(title: const Text('Inactive products')),
