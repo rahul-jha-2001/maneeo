@@ -195,7 +195,7 @@ void main() {
     expect(r[1].primaryImageId, 'b1');
   });
 
-  test('excludes products with a barcode, with an active pack barcode, '
+  test('excludes products with a barcode, with a pack barcode (active or not), '
       'and inactive products', () async {
     await product('ok');
     await product('bc', barcode: '123');
@@ -216,11 +216,7 @@ void main() {
       await emb('i-$id', id, bytesOf(vecWithCosine(0.9)));
     }
     final r = await matcher().match(jpeg);
-    expect(r.map((s) => s.productId).toSet(), {
-      'ok',
-      'packinactive',
-      'emptybc',
-    });
+    expect(r.map((s) => s.productId).toSet(), {'ok', 'emptybc'});
   });
 
   test('ignores vectors of another model id', () async {

@@ -43,6 +43,10 @@ final class LocalProductMatcher {
   // One pass over every vector of this model. Eligibility (active, no
   // barcode, no active barcoded pack) is a SQL flag so that "no vectors for
   // this model" stays distinguishable from "none eligible".
+  // A pack barcode counts even when the option is inactive: the backend
+  // exports it from the still-active assignment (deactivating an option never
+  // releases its barcode) and visual/matcher.py excludes on any active
+  // assignment, so the option's own is_active is deliberately not checked.
   static const String _sql = '''
 SELECT e.image_id AS image_id, e.product_id AS product_id,
        e.dimension AS dimension, e.vector AS vector, p.name AS name,
@@ -51,7 +55,7 @@ SELECT e.image_id AS image_id, e.product_id AS product_id,
         AND (p.barcode IS NULL OR p.barcode = '')
         AND NOT EXISTS (
           SELECT 1 FROM selling_options s
-          WHERE s.product_id = p.id AND s.is_active = 1
+          WHERE s.product_id = p.id
             AND s.barcode IS NOT NULL AND s.barcode <> '')
        ) AS eligible
 FROM product_embeddings e
