@@ -43,8 +43,7 @@ def upgrade() -> None:
     sa.CheckConstraint("status IN ('applied','rejected','conflict')", name='chk_bill_draft_operations_status'),
     sa.CheckConstraint('device_sequence > 0', name='chk_bill_draft_operations_device_sequence_positive'),
     sa.PrimaryKeyConstraint('operation_id'),
-    sa.UniqueConstraint('device_id', 'device_sequence', name='uq_bill_draft_operations_device_sequence'),
-    sa.UniqueConstraint('operation_id', name='uq_bill_draft_operations_operation_id')
+    sa.UniqueConstraint('device_id', 'device_sequence', name='uq_bill_draft_operations_device_sequence')
     )
     op.create_index('ix_bill_draft_operations_store_bill_processed', 'bill_draft_operations', ['store_id', 'bill_id', 'processed_at'], unique=False)
     op.create_index(op.f('ix_bill_draft_operations_store_id'), 'bill_draft_operations', ['store_id'], unique=False)

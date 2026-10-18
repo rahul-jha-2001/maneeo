@@ -157,7 +157,7 @@ def test_operation_identity_and_device_sequence_are_unique(
     _insert_operation(migration_db, operation_id=operation_id, device_sequence=2)
     with pytest.raises(psycopg.errors.UniqueViolation) as reuse_identity:
         _insert_operation(migration_db, operation_id=operation_id, device_sequence=3)
-    assert reuse_identity.value.diag.constraint_name == "uq_bill_draft_operations_operation_id"
+    assert reuse_identity.value.diag.constraint_name == "bill_draft_operations_pkey"
 
     # A persisted receipt round-trips a timezone-aware occurrence timestamp.
     occurred_at = migration_db.scalar(

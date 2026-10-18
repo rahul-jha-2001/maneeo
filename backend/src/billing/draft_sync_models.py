@@ -24,7 +24,6 @@ class BillDraftOperation(Base, TimestampMixin):
         UniqueConstraint(
             "device_id", "device_sequence", name="uq_bill_draft_operations_device_sequence"
         ),
-        UniqueConstraint("operation_id", name="uq_bill_draft_operations_operation_id"),
         Index(
             "ix_bill_draft_operations_store_bill_processed", "store_id", "bill_id", "processed_at"
         ),
