@@ -300,6 +300,46 @@ void main() {
     expect(results[1].coalesced, isTrue);
   });
 
+  test('a mutation arriving during an in-flight run schedules exactly one follow-up sync', () async {
+    final container = createContainer();
+    addTearDown(container.dispose);
+    final created = await createDraft(container, 'bill-1');
+
+    final gate = Completer<void>();
+    var pushCount = 0;
+    pushHandler = (call, request) async {
+      pushCount++;
+      if (pushCount == 1) {
+        await gate.future;
+      }
+      return http.Response(
+        jsonEncode({
+          'results': [
+            {
+              'operation_id': created.operationId,
+              'status': 'applied',
+              'bill_id': 'bill-1',
+              'server_version': 1,
+            },
+          ],
+        }),
+        200,
+      );
+    };
+
+    final notifier = container.read(draftSyncControllerProvider.notifier);
+    final first = notifier.synchronize(reason: DraftSyncReason.launch);
+    // A mutation is committed while the first run is still in flight.
+    await createDraft(container, 'bill-2');
+    final second = notifier.synchronize(reason: DraftSyncReason.localMutation);
+    gate.complete();
+    await first;
+    await second;
+    // Allow the scheduled follow-up to complete.
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    expect(pushCount, 2);
+  });
+
   test('push is ordered by sequence and retries the identical unacknowledged batch', () async {
     final container = createContainer();
     addTearDown(container.dispose);

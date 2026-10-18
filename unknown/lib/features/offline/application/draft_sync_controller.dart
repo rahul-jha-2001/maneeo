@@ -120,11 +120,13 @@ class DraftSyncController extends Notifier<DraftSyncStatus> {
   }) {
     final existing = _inFlight;
     if (existing != null) {
-      // A trigger arriving during an in-flight run is coalesced, but record
-      // that work arrived so a follow-up run is scheduled afterwards.
-      _followUpRequested = true;
-      _followUpReason = reason;
-      _followUpBillId = billId;
+      // Only a committed local mutation needs a guaranteed follow-up; other
+      // triggers (launch, resume, manual retry, connectivity) are advisory.
+      if (reason == DraftSyncReason.localMutation) {
+        _followUpRequested = true;
+        _followUpReason = reason;
+        _followUpBillId = billId;
+      }
       return existing.then(
         (result) => DraftSyncRunResult(
           reason: reason,
