@@ -15,6 +15,7 @@ import 'package:unknown/features/billing/domain/bill.dart';
 import 'package:unknown/features/billing/domain/checkout.dart';
 import 'package:unknown/features/inventory/domain/barcode_resolution.dart';
 import 'package:unknown/features/inventory/domain/product.dart';
+import 'package:unknown/features/offline/domain/offline_models.dart';
 
 void main() {
   late _FakeBillingRepository fakeBillingRepo;
@@ -39,7 +40,10 @@ void main() {
     controller = container.read(billingWorkspaceControllerProvider.notifier);
   });
 
-  tearDown(() => container.dispose());
+  tearDown(() async {
+    container.dispose();
+    await fakeBillingRepo.close();
+  });
 
   test('loadInitial selects active draft or creates first draft', () async {
     final b1 = _createBill(id: 'bill-1', number: 1);
@@ -75,6 +79,24 @@ void main() {
       expect(controller.state.activeBillId, isNull);
     },
   );
+
+  test('a persisted draft acknowledgement replaces the stale pending workspace copy', () async {
+    final pending = _createBill(
+      id: 'bill-1',
+      number: 1,
+    ).copyWith(syncState: DraftSyncState.pending);
+    fakeBillingRepo.drafts = [pending];
+    await controller.loadInitial();
+
+    expect(controller.state.activeBill?.syncState, DraftSyncState.pending);
+
+    fakeBillingRepo.emitDrafts([
+      pending.copyWith(syncState: DraftSyncState.synced),
+    ]);
+    await Future<void>.delayed(Duration.zero);
+
+    expect(controller.state.activeBill?.syncState, DraftSyncState.synced);
+  });
 
   test(
     'store switch discards a delayed load from the previous store',
@@ -1351,6 +1373,8 @@ class _FakeBillingRepository
     with BillingRepositoryDraftWatch
     implements BillingRepository {
   List<Bill> drafts = [];
+  final StreamController<List<Bill>> _draftUpdates =
+      StreamController<List<Bill>>.broadcast();
   final List<AddBillLine> addCalls = [];
   int createCalls = 0;
   Future<Bill> Function(
@@ -1374,6 +1398,13 @@ class _FakeBillingRepository
     if (customList != null) return customList!(limit, cursor);
     return BillPage(items: drafts);
   }
+
+  @override
+  Stream<List<Bill>> watchDrafts() => _draftUpdates.stream;
+
+  void emitDrafts(List<Bill> value) => _draftUpdates.add(value);
+
+  Future<void> close() => _draftUpdates.close();
 
   @override
   Future<BillPage> listBills({

@@ -74,7 +74,26 @@ class BillingWorkspaceController extends Notifier<BillingWorkspaceState> {
     _storeEpoch++;
     _mutationKeys.clear();
     _pauseLeaseIds.clear();
+    final draftSubscription = _billingRepo.watchDrafts().listen(
+      _applyPersistedDrafts,
+    );
+    ref.onDispose(() => unawaited(draftSubscription.cancel()));
     return BillingWorkspaceState(isLoading: true, storeId: storeId);
+  }
+
+  void _applyPersistedDrafts(List<Bill> drafts) {
+    final storeId = ref.read(selectedStoreIdProvider);
+    if (state.storeId != storeId) return;
+
+    final currentActiveId = state.activeBillId;
+    final activeId = drafts.any((bill) => bill.id == currentActiveId)
+        ? currentActiveId
+        : drafts.firstOrNull?.id;
+    state = state.copyWith(
+      drafts: drafts,
+      activeBillId: () => activeId,
+      nextCursor: () => null,
+    );
   }
 
   ({int epoch, String? storeId}) _captureStoreOperation() =>
