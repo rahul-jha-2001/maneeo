@@ -38,6 +38,7 @@ class ScanFramePipeline<F> {
   }) : _clock = clock ?? DateTime.now;
 
   final Future<String?> Function(F frame) readBarcode;
+
   /// Null runs barcode-only: object detection is never attempted.
   final Future<bool> Function(F frame)? hasObject;
   final DateTime Function() _clock;

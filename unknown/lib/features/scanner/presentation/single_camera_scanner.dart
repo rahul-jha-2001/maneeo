@@ -7,6 +7,8 @@ import 'package:flutter/services.dart';
 import 'package:google_mlkit_barcode_scanning/google_mlkit_barcode_scanning.dart';
 import 'package:google_mlkit_object_detection/google_mlkit_object_detection.dart';
 import 'package:unknown/features/scanner/application/frame_geometry.dart';
+import 'package:unknown/features/scanner/application/frame_throttle.dart';
+import 'package:unknown/features/scanner/application/scanner_formats.dart';
 import 'package:unknown/features/scanner/application/scan_frame_pipeline.dart';
 import 'package:unknown/features/scanner/application/scan_gate.dart';
 import 'package:unknown/features/scanner/application/single_camera_controller.dart';
@@ -25,6 +27,7 @@ class SingleCameraScanner extends StatefulWidget {
     required this.onObjectSteady,
     this.analysisEnabled = true,
     this.detectObjects = false,
+    this.frameAnalysisInterval = FrameThrottle.defaultInterval,
     this.enableFeedback = false,
     this.onPermissionDenied,
     super.key,
@@ -43,6 +46,9 @@ class SingleCameraScanner extends StatefulWidget {
   /// default: the detector is not even created, so barcode scanning does no
   /// object work.
   final bool detectObjects;
+
+  /// Minimum gap between analysed frames (about 9 fps by default).
+  final Duration frameAnalysisInterval;
   final VoidCallback? onPermissionDenied;
 
   @override
@@ -51,6 +57,7 @@ class SingleCameraScanner extends StatefulWidget {
 
 class _SingleCameraScannerState extends State<SingleCameraScanner> {
   final _gate = ScanGate();
+  late final _throttle = FrameThrottle(interval: widget.frameAnalysisInterval);
   CameraController? _camera;
   CameraDescription? _description;
   BarcodeScanner? _barcodes;
@@ -97,7 +104,7 @@ class _SingleCameraScannerState extends State<SingleCameraScanner> {
         await camera.dispose();
         return;
       }
-      final barcodes = BarcodeScanner(formats: [BarcodeFormat.all]);
+      final barcodes = BarcodeScanner(formats: singleCameraBarcodeFormats);
       final objects = widget.detectObjects
           ? ObjectDetector(
               options: ObjectDetectorOptions(
@@ -164,6 +171,8 @@ class _SingleCameraScannerState extends State<SingleCameraScanner> {
   Future<void> _onFrame(CameraImage image) async {
     if (_busy || _disposed || !widget.analysisEnabled) return;
     if (widget.controller.capturing) return;
+    // Cheapest checks first: drop the frame before any allocation.
+    if (!_throttle.shouldProcess(DateTime.now())) return;
     final pipeline = _pipeline;
     final description = _description;
     if (pipeline == null || description == null) return;
