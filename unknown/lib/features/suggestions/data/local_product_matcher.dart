@@ -115,18 +115,22 @@ WHERE e.model_id = ?
       }
       if (!dot.isFinite) continue;
       final productId = row.read<String>('product_id');
+      final imageId = row.read<String>('image_id');
       final current = best[productId];
-      if (current == null || dot > current.score) {
-        best[productId] = _Best(
-          dot,
-          row.read<String>('image_id'),
-          row.read<String>('name'),
-        );
+      // Equal scores within a product keep the lowest imageId so the pick does
+      // not depend on row order.
+      if (current == null ||
+          dot > current.score ||
+          (dot == current.score && imageId.compareTo(current.imageId) < 0)) {
+        best[productId] = _Best(dot, imageId, row.read<String>('name'));
       }
     }
 
     final ranked = best.entries.where((e) => e.value.score >= minScore).toList()
-      ..sort((a, b) => b.value.score.compareTo(a.value.score));
+      ..sort((a, b) {
+        final byScore = b.value.score.compareTo(a.value.score);
+        return byScore != 0 ? byScore : a.key.compareTo(b.key);
+      });
     return [
       for (final e in ranked.take(k))
         ProductSuggestion(

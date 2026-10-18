@@ -156,6 +156,31 @@ void main() {
     });
   });
 
+  test('a score of exactly minScore is kept', () async {
+    await product('a');
+    // 0.5 is exactly representable, so the dot with e0 is exactly 0.5.
+    final v = Float32List(dim)..[0] = 0.5;
+    await emb('a1', 'a', bytesOf(v));
+    final r = await matcher().match(jpeg);
+    expect(r.single.score, 0.5);
+  });
+
+  test('an orphan embedding counts as a vector but is not returned', () async {
+    await emb('o1', 'missing-product', bytesOf(vecWithCosine(0.9)));
+    expect(await matcher().match(jpeg), isEmpty);
+  });
+
+  test('equal scores order by productId, then lowest imageId', () async {
+    await product('b');
+    await product('a');
+    await emb('b1', 'b', bytesOf(vecWithCosine(0.8)));
+    await emb('a2', 'a', bytesOf(vecWithCosine(0.8)));
+    await emb('a1', 'a', bytesOf(vecWithCosine(0.8)));
+    final r = await matcher().match(jpeg);
+    expect(r.map((s) => s.productId), ['a', 'b']);
+    expect(r[0].primaryImageId, 'a1');
+  });
+
   test('ranks by cosine and returns best score per product', () async {
     await product('a');
     await product('b');

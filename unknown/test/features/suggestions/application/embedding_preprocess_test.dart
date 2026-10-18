@@ -47,9 +47,9 @@ void main() {
   for (final c in _cases) {
     test('preprocess matches backend tensor: ${c.image}', () {
       final bytes = File('$_dir/${c.image}').readAsBytesSync();
-      final expected =
-          jsonDecode(File('$_dir/${c.expected}').readAsStringSync())
-              as Map<String, dynamic>;
+      final expected = jsonDecode(
+        File('$_dir/${c.expected}').readAsStringSync(),
+      ) as Map<String, dynamic>;
 
       final sw = Stopwatch()..start();
       final out = preprocessForEmbedding(bytes);
@@ -66,8 +66,12 @@ void main() {
       for (var i = 0; i < first.length; i++) {
         check(out[i], first[i]);
       }
-      for (final s in (expected['samples'] as List).cast<Map<String, dynamic>>()) {
-        final idx = (s['c'] as int) * 224 * 224 + (s['y'] as int) * 224 + (s['x'] as int);
+      for (final s
+          in (expected['samples'] as List).cast<Map<String, dynamic>>()) {
+        final idx =
+            (s['c'] as int) * 224 * 224 +
+            (s['y'] as int) * 224 +
+            (s['x'] as int);
         check(out[idx], s['v'] as num);
       }
       var sum = 0.0;
@@ -79,8 +83,10 @@ void main() {
           (sum - (expected['sum'] as num)).abs() / out.length;
 
       // ignore: avoid_print
-      print('${c.image}: ${sw.elapsedMilliseconds} ms, max point diff '
-          '$maxDiff, mean diff $meanDiff');
+      print(
+        '${c.image}: ${sw.elapsedMilliseconds} ms, max point diff '
+        '$maxDiff, mean diff $meanDiff',
+      );
 
       expect(maxDiff, lessThan(c.pointTol));
       expect(meanDiff, lessThan(c.meanTol));
@@ -89,7 +95,9 @@ void main() {
   }
 
   test('rejects undecodable input', () {
-    expect(() => preprocessForEmbedding(Uint8List.fromList([1, 2, 3])),
-        throwsA(isA<Exception>()));
+    expect(
+      () => preprocessForEmbedding(Uint8List.fromList([1, 2, 3])),
+      throwsA(isA<Exception>()),
+    );
   });
 }
