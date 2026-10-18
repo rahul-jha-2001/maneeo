@@ -188,6 +188,10 @@ final remoteBillingRepositoryProvider = Provider<RemoteBillingRepository>((
 /// Billing's draft boundary. Draft reads and mutations are local-first; only
 /// checkout and history reach the network.
 final billingRepositoryProvider = Provider<BillingRepository>((ref) {
+  final config = ref.watch(appConfigProvider);
+  if (!config.offlineDraftsEnabled) {
+    return ref.watch(remoteBillingRepositoryProvider);
+  }
   return LocalFirstBillingRepository(
     ref.watch(appDatabaseProvider),
     ref.watch(draftOutboxStoreProvider),

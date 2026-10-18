@@ -2,6 +2,7 @@ import uuid
 from datetime import date, datetime
 
 from sqlalchemy import (
+    BigInteger,
     CheckConstraint,
     Date,
     DateTime,
@@ -74,7 +75,7 @@ class Bill(Base, UUIDPrimaryKeyMixin, TimestampMixin, VersionMixin):
         nullable=True,
     )
     last_device_sequence: Mapped[int | None] = mapped_column(
-        Integer,
+        BigInteger,
         nullable=True,
     )
 

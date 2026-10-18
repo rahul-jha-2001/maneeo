@@ -100,6 +100,9 @@ final class DraftSyncRunResult {
 /// acknowledgement marks work synchronized.
 class DraftSyncController extends Notifier<DraftSyncStatus> {
   Future<DraftSyncRunResult>? _inFlight;
+  bool _followUpRequested = false;
+  DraftSyncReason? _followUpReason;
+  String? _followUpBillId;
 
   /// Bounds the server-draft pull so a malformed cursor can never loop forever.
   static const int _maxPullPages = 50;
@@ -117,6 +120,11 @@ class DraftSyncController extends Notifier<DraftSyncStatus> {
   }) {
     final existing = _inFlight;
     if (existing != null) {
+      // A trigger arriving during an in-flight run is coalesced, but record
+      // that work arrived so a follow-up run is scheduled afterwards.
+      _followUpRequested = true;
+      _followUpReason = reason;
+      _followUpBillId = billId;
       return existing.then(
         (result) => DraftSyncRunResult(
           reason: reason,
@@ -137,6 +145,15 @@ class DraftSyncController extends Notifier<DraftSyncStatus> {
     _inFlight = run;
     return run.whenComplete(() {
       if (identical(_inFlight, run)) _inFlight = null;
+      if (_followUpRequested) {
+        _followUpRequested = false;
+        final r = _followUpReason ?? reason;
+        final b = _followUpBillId;
+        _followUpReason = null;
+        _followUpBillId = null;
+        // ignore: discarded_futures
+        synchronize(reason: r, billId: b);
+      }
     });
   }
 
