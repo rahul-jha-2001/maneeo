@@ -2,10 +2,12 @@ import uuid
 from datetime import date
 from typing import Literal
 
-from fastapi import APIRouter, Depends, Response, status
+from fastapi import APIRouter, Depends, Header, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.billing.checkout_service import CheckoutService
+from src.billing.draft_sync_schemas import DraftSyncRequest, DraftSyncResponse
+from src.billing.draft_sync_service import DraftSyncService
 from src.billing.schemas import (
     AddBillLineRequest,
     BillCostResponse,
@@ -235,3 +237,13 @@ async def checkout_bill(
     )
     response.headers["ETag"] = f'"{res.version}"'
     return res
+
+
+@billing_router.post("/draft-sync", response_model=DraftSyncResponse)
+async def draft_sync(
+    request: DraftSyncRequest,
+    db: AsyncSession = Depends(get_db_session),
+    tenant: TenantContext = Depends(require_permission("billing.update")),
+    x_device_id: uuid.UUID = Header(..., alias="X-Device-ID"),
+) -> DraftSyncResponse:
+    return await DraftSyncService.process_batch(db=db, tenant=tenant, device_id=x_device_id, request=request)
