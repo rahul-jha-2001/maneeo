@@ -75,10 +75,20 @@ class SuggestionController extends Notifier<SuggestionState> {
   Future<List<ProductSuggestion>> _findSuggestions(
     Future<Uint8List?> Function() grab,
   ) async {
+    final clock = Stopwatch()..start();
     final still = await grab();
+    final captureMs = clock.elapsedMilliseconds;
     if (still == null) return const [];
     final cropped = await ref.read(objectCropperProvider).crop(still);
-    return ref.read(productMatchRepositoryProvider).match(cropped);
+    final cropMs = clock.elapsedMilliseconds - captureMs;
+    final found = await ref.read(productMatchRepositoryProvider).match(cropped);
+    debugPrint(
+      'SCAN timing capture=${captureMs}ms crop=${cropMs}ms '
+      'match=${clock.elapsedMilliseconds - captureMs - cropMs}ms '
+      'total=${clock.elapsedMilliseconds}ms '
+      'still=${still.length}B cropped=${cropped.length}B',
+    );
+    return found;
   }
 
   void clear() {

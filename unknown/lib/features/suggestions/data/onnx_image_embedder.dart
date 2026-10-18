@@ -75,17 +75,32 @@ final class OnnxImageEmbedder implements ImageEmbedder {
     // load is still pending, and an error on a future with no listener yet is
     // reported to the zone as uncaught. The error still reaches the caller via
     // the `await pixels` below.
-    final pixels = _preprocessOffUiIsolate(jpeg)..ignore();
+    final clock = Stopwatch()..start();
+    final cold = _session == null;
+    int? preprocessMs;
+    final pixels = _preprocessOffUiIsolate(jpeg).then((value) {
+      preprocessMs = clock.elapsedMilliseconds;
+      return value;
+    })..ignore();
     final session = await (_session ??= _load());
+    final sessionReadyMs = clock.elapsedMilliseconds;
     final input = await pixels;
 
+    final inferClock = Stopwatch()..start();
     final EmbeddingOutput output;
     try {
       output = await session.run(input);
     } on Object catch (e) {
       throw EmbeddingFailedException('inference failed: $e');
     }
-    return _normalisedEmbedding(output);
+    final inferMs = inferClock.elapsedMilliseconds;
+    final vector = _normalisedEmbedding(output);
+    debugPrint(
+      'SCAN embed cold=$cold sessionReady=${sessionReadyMs}ms '
+      'preprocess=${preprocessMs}ms infer=${inferMs}ms '
+      'total=${clock.elapsedMilliseconds}ms',
+    );
+    return vector;
   }
 
   Future<EmbeddingSession> _load() async {
