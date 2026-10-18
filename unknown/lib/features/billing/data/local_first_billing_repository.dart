@@ -2,15 +2,21 @@ import 'dart:async';
 
 import 'package:drift/drift.dart';
 import 'package:unknown/core/database/app_database.dart';
+import 'package:unknown/core/errors/app_exception.dart';
 import 'package:unknown/features/billing/data/billing_repository.dart';
 import 'package:unknown/features/billing/domain/bill.dart';
 import 'package:unknown/features/billing/domain/checkout.dart';
+import 'package:unknown/features/offline/data/device_identity_store.dart';
 import 'package:unknown/features/offline/data/draft_outbox_store.dart';
 import 'package:unknown/features/offline/data/offline_session_store.dart';
 import 'package:unknown/features/offline/domain/offline_models.dart';
 import 'package:uuid/uuid.dart';
 
 const String _draftStatus = 'draft';
+const String _syncedSyncState = 'synced';
+
+/// Synchronizes one bill and reports whether it is safe to check out.
+typedef CheckoutSynchronizer = Future<bool> Function(String billId);
 
 /// The Billing workspace's only draft boundary.
 ///
@@ -26,9 +32,14 @@ class LocalFirstBillingRepository implements BillingRepository {
     this._remote, {
     String? Function()? currentStoreId,
     String? Function()? currentFirebaseUid,
+    this._deviceIdentityStore,
+    this._synchronizeForCheckout,
+    this._onCheckoutCompleted,
+    DateTime Function()? now,
     Uuid? uuid,
   }) : _currentStoreId = currentStoreId ?? (() => null),
        _currentFirebaseUid = currentFirebaseUid ?? (() => null),
+       _now = now ?? (() => DateTime.now().toUtc()),
        _uuid = uuid ?? const Uuid();
 
   final AppDatabase _database;
@@ -37,6 +48,16 @@ class LocalFirstBillingRepository implements BillingRepository {
   final BillingRepository _remote;
   final String? Function() _currentStoreId;
   final String? Function() _currentFirebaseUid;
+  final DeviceIdentityStore? _deviceIdentityStore;
+
+  /// Runs the checkout preflight draft synchronization, when wired.
+  final CheckoutSynchronizer? _synchronizeForCheckout;
+
+  /// Called after the server confirms a completed sale so the app can refresh
+  /// the datasets a checkout affects (stock).
+  final void Function()? _onCheckoutCompleted;
+
+  final DateTime Function() _now;
   final Uuid _uuid;
 
   @override
@@ -204,24 +225,89 @@ class LocalFirstBillingRepository implements BillingRepository {
     return _apply(CancelDraftCommand(billId: billId), billId: billId);
   }
 
-  /// Delegates checkout to the online adapter.
+  /// Synchronizes the active draft, rechecks that it is safely checkable out,
+  /// then delegates to the online adapter.
   ///
-  /// The synchronization preflight lives in [CheckoutPreflight] and is invoked
-  /// by [checkout]; this method only forwards the completed, synchronized
-  /// command. It must never simulate a completed sale offline.
+  /// The checkout is refused locally (without any HTTP call) while the draft
+  /// has pending/blocked work, no server number, another owner, a failed
+  /// preflight sync, or a cached authorization that is no longer writable. On
+  /// success the authoritative completed bill replaces the local projection and
+  /// the caller is notified so stock can be re-confirmed.
   @override
   Future<Bill> checkout({
     required String billId,
     required int billVersion,
     required CheckoutRequest request,
     required String idempotencyKey,
-  }) {
-    return _remote.checkout(
-      billId: billId,
-      billVersion: billVersion,
-      request: request,
-      idempotencyKey: idempotencyKey,
+  }) async {
+    final synchronize = _synchronizeForCheckout;
+    if (synchronize != null && !await synchronize(billId)) {
+      throw const DraftNotSynchronizedException();
+    }
+
+    final bill = await _billRow(billId);
+    if (bill == null) {
+      throw const NotFoundException('Bill not found');
+    }
+    if (bill.status != _draftStatus) {
+      throw const BillNotDraftException();
+    }
+
+    final deviceId = bill.ownerDeviceId;
+    final identityStore = _deviceIdentityStore;
+    if (identityStore != null && deviceId != null) {
+      final identity = await identityStore.getOrCreate();
+      if (identity.deviceId != deviceId) {
+        throw const DraftOwnedByAnotherDeviceException();
+      }
+    }
+
+    if (bill.number == null || bill.syncState != _syncedSyncState) {
+      throw const DraftNotSynchronizedException();
+    }
+    final outstanding = await _outbox.billIdsWithOutstandingOperations();
+    if (outstanding.contains(billId)) {
+      throw const DraftNotSynchronizedException();
+    }
+
+    final access = await _sessionStore.evaluate(
+      firebaseUid: _currentFirebaseUid(),
+      storeId: _currentStoreId(),
+      now: _now(),
     );
+    if (access != OfflineAccess.writable) {
+      throw const DraftNotSynchronizedException();
+    }
+
+    final remote = _remote;
+    final completed = remote is DraftOwnedCheckoutRepository
+        ? await remote.checkoutOwnedDraft(
+            billId: billId,
+            billVersion: bill.serverVersion,
+            request: request,
+            idempotencyKey: idempotencyKey,
+            deviceId: deviceId,
+            draftSequence: bill.lastDeviceSequence,
+          )
+        : await remote.checkout(
+            billId: billId,
+            billVersion: bill.serverVersion,
+            request: request,
+            idempotencyKey: idempotencyKey,
+          );
+
+    await _outbox.mergeServerDraft(
+      completed,
+      storeId: bill.storeId.isEmpty ? (_currentStoreId() ?? '') : bill.storeId,
+    );
+    _onCheckoutCompleted?.call();
+    return completed;
+  }
+
+  Future<BillRow?> _billRow(String billId) {
+    return (_database.select(
+      _database.bills,
+    )..where((table) => table.id.equals(billId))).getSingleOrNull();
   }
 
   Future<Bill> _apply(DraftCommand command, {required String billId}) async {

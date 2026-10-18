@@ -28,6 +28,7 @@ import 'package:unknown/features/inventory/domain/product.dart';
 import 'package:unknown/features/offline/data/device_identity_store.dart';
 import 'package:unknown/features/offline/data/draft_outbox_store.dart';
 import 'package:unknown/features/offline/data/offline_session_store.dart';
+import 'package:unknown/features/offline/application/offline_providers.dart';
 import 'package:unknown/features/scanner/data/camera_disclosure_preferences.dart';
 import 'package:unknown/features/sync/application/sync_providers.dart';
 import 'package:unknown/features/sync/domain/sync_models.dart';
@@ -196,6 +197,11 @@ final billingRepositoryProvider = Provider<BillingRepository>((ref) {
     currentFirebaseUid: () {
       final session = ref.read(sessionControllerProvider);
       return session is SessionReady ? session.user.firebaseUid : null;
+    },
+    deviceIdentityStore: ref.watch(deviceIdentityStoreProvider),
+    synchronizeForCheckout: ref.watch(checkoutSynchronizerProvider),
+    onCheckoutCompleted: () {
+      ref.read(syncDatasetInvalidationProvider)({SyncDataset.stock});
     },
   );
 });

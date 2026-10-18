@@ -75,6 +75,24 @@ abstract interface class BillingRepository {
   });
 }
 
+/// Optional capability of a remote billing adapter: it can complete a checkout
+/// while carrying the draft-sync guard headers (`X-Device-ID`,
+/// `X-Draft-Sequence`).
+///
+/// The local-first repository uses this so the server can refuse a checkout
+/// against unsynchronized local work with `409 draft_not_synchronized`.
+abstract interface class DraftOwnedCheckoutRepository
+    implements BillingRepository {
+  Future<Bill> checkoutOwnedDraft({
+    required String billId,
+    required int billVersion,
+    required CheckoutRequest request,
+    required String idempotencyKey,
+    required String? deviceId,
+    required int? draftSequence,
+  });
+}
+
 /// Default draft-watch behaviour for repositories that are not backed by the
 /// device working store (remote-only adapters and test fakes).
 ///

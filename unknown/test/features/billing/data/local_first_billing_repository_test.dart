@@ -115,8 +115,10 @@ Future<LocalFirstBillingRepository> buildRepository(
     outbox,
     session,
     remote,
+    deviceIdentityStore: identity,
     currentStoreId: () => storeId,
     currentFirebaseUid: () => 'fb-1',
+    now: () => testNow,
   );
 }
 
@@ -291,24 +293,55 @@ void main() {
     expect(watchedOne?.id, created.id);
   });
 
-  test('checkout delegates to the remote adapter and fails offline', () async {
+  test('checkout refuses an unsynchronized draft, then delegates', () async {
     final created = await repository.createDraft(idempotencyKey: 'k1');
+    const request = CashCheckoutRequest(amountTenderedPaise: 0);
 
+    // A brand-new local draft has no server number and a pending create
+    // operation, so checkout is refused without any HTTP call.
     await expectLater(
       repository.checkout(
         billId: created.id,
         billVersion: created.version,
-        request: const CashCheckoutRequest(amountTenderedPaise: 0),
+        request: request,
+        idempotencyKey: 'checkout-1',
+      ),
+      throwsA(isA<DraftNotSynchronizedException>()),
+    );
+    expect(remote.checkoutCalls, 0);
+    expect((await repository.getById(created.id))?.status, BillStatus.draft);
+
+    // Simulate the coordinator acknowledging the create operation and the
+    // server allocating bill number 42.
+    final rows = await operations();
+    expect(rows, hasLength(1));
+    final identity = DeviceIdentityStore(database, now: () => testNow);
+    final outbox = DraftOutboxStore(database, identity, now: () => testNow);
+    await outbox.applyAcknowledgement(
+      operation: rows.single,
+      serverVersion: 1,
+      number: 42,
+      now: testNow,
+    );
+    final synced = (await repository.getById(created.id))!;
+    expect(synced.syncState, DraftSyncState.synced);
+    expect(synced.number, 42);
+
+    // Now the draft is safe to check out and the failure comes from the
+    // always-offline remote adapter.
+    await expectLater(
+      repository.checkout(
+        billId: created.id,
+        billVersion: synced.version,
+        request: request,
         idempotencyKey: 'checkout-1',
       ),
       throwsA(isA<NetworkUnavailableException>()),
     );
-
     expect(remote.checkoutCalls, 1);
     final bill = await repository.getById(created.id);
     expect(bill?.status, BillStatus.draft);
-    expect(bill?.syncState, DraftSyncState.pending);
-    expect(await operations(), hasLength(1));
+    expect(bill?.syncState, DraftSyncState.synced);
   });
 
   test(

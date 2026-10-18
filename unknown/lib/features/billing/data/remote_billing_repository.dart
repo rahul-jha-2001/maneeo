@@ -8,7 +8,8 @@ import 'package:unknown/features/billing/domain/bill.dart';
 import 'package:unknown/features/inventory/domain/product.dart';
 import 'package:unknown/features/billing/domain/checkout.dart';
 
-class RemoteBillingRepository implements BillingRepository {
+class RemoteBillingRepository
+    implements BillingRepository, DraftOwnedCheckoutRepository {
   RemoteBillingRepository({required this.apiClient});
 
   final ApiClient apiClient;
@@ -198,12 +199,36 @@ class RemoteBillingRepository implements BillingRepository {
     required int billVersion,
     required CheckoutRequest request,
     required String idempotencyKey,
+  }) {
+    return checkoutOwnedDraft(
+      billId: billId,
+      billVersion: billVersion,
+      request: request,
+      idempotencyKey: idempotencyKey,
+      deviceId: null,
+      draftSequence: null,
+    );
+  }
+
+  @override
+  Future<Bill> checkoutOwnedDraft({
+    required String billId,
+    required int billVersion,
+    required CheckoutRequest request,
+    required String idempotencyKey,
+    required String? deviceId,
+    required int? draftSequence,
   }) async {
+    final headers = <String, String>{
+      'X-Device-ID': ?deviceId,
+      'X-Draft-Sequence': ?draftSequence?.toString(),
+    };
     final response = await apiClient.post(
       '/api/v1/bills/$billId/checkout',
       body: request.toJson(),
       ifMatch: billVersion,
       idempotencyKey: idempotencyKey,
+      headers: headers.isEmpty ? null : headers,
     );
     return _mapBillFromJson(response as Map<String, dynamic>);
   }

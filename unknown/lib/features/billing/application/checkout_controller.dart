@@ -354,6 +354,20 @@ class CheckoutController extends Notifier<CheckoutState> {
       );
       // The backend confirmed the sale, so stock versions/quantities moved.
       _invalidateDatasets?.call({SyncDataset.stock});
+    } on DraftNotSynchronizedException catch (e) {
+      if (!_isCurrentStoreOperation(operation)) return;
+      // Keep the stable checkout key so a later retry after synchronization
+      // cannot create a second checkout request.
+      state = state.copyWith(
+        status: _lastEditableStatus,
+        errorMessage: () => e.message,
+      );
+    } on DraftOwnedByAnotherDeviceException catch (e) {
+      if (!_isCurrentStoreOperation(operation)) return;
+      state = state.copyWith(
+        status: _lastEditableStatus,
+        errorMessage: () => e.message,
+      );
     } on VersionConflictException {
       if (!_isCurrentStoreOperation(operation)) return;
       _mutationKeys.remove(payloadKey);
@@ -457,6 +471,18 @@ class CheckoutController extends Notifier<CheckoutState> {
       );
       // The backend confirmed the sale, so stock versions/quantities moved.
       _invalidateDatasets?.call({SyncDataset.stock});
+    } on DraftNotSynchronizedException catch (e) {
+      if (!_isCurrentStoreOperation(operation)) return;
+      state = state.copyWith(
+        status: _lastEditableStatus,
+        errorMessage: () => e.message,
+      );
+    } on DraftOwnedByAnotherDeviceException catch (e) {
+      if (!_isCurrentStoreOperation(operation)) return;
+      state = state.copyWith(
+        status: _lastEditableStatus,
+        errorMessage: () => e.message,
+      );
     } on VersionConflictException {
       if (!_isCurrentStoreOperation(operation)) return;
       _mutationKeys.remove(payloadKey);

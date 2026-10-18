@@ -314,6 +314,26 @@ final class ProductNotDeletableException extends AppException {
   final List<String> reasons;
 }
 
+/// Checkout was refused because the active draft still has unsynchronized local
+/// work (pending/blocked operations, no server number, or a failed preflight
+/// sync). The cashier must reconnect and retry.
+final class DraftNotSynchronizedException extends AppException {
+  const DraftNotSynchronizedException([
+    super.message = 'Connect to sync this bill before payment',
+    Map<String, dynamic>? details,
+  ]) : super(code: 'draft_not_synchronized', details: details);
+}
+
+/// Checkout was refused because another installation owns the draft. Ownership
+/// must be taken over online before payment.
+final class DraftOwnedByAnotherDeviceException extends AppException {
+  const DraftOwnedByAnotherDeviceException([
+    super.message =
+        'Another device owns this draft. Take ownership before payment.',
+    Map<String, dynamic>? details,
+  ]) : super(code: 'draft_owned_by_another_device', details: details);
+}
+
 /// Raised when the caller is the only owner of a shop that still has other
 /// staff. Deleting the account would leave those staff with a shop nobody can
 /// administer, so ownership has to be transferred or the staff removed first.

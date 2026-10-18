@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:unknown/core/providers/repository_providers.dart';
 import 'package:unknown/features/auth/application/session_controller.dart';
+import 'package:unknown/features/billing/data/local_first_billing_repository.dart';
 import 'package:unknown/features/offline/application/connectivity_monitor.dart';
 import 'package:unknown/features/offline/application/draft_sync_controller.dart';
 import 'package:unknown/features/offline/data/draft_sync_repository.dart';
@@ -60,3 +61,16 @@ final draftSyncControllerProvider =
     NotifierProvider<DraftSyncController, DraftSyncStatus>(
       DraftSyncController.new,
     );
+
+/// Runs the checkout preflight draft synchronization for one bill.
+///
+/// A checkout is only allowed after this reports success on a writable cached
+/// authorization with the bill's work acknowledged.
+final checkoutSynchronizerProvider = Provider<CheckoutSynchronizer>((ref) {
+  return (billId) async {
+    final result = await ref
+        .read(draftSyncControllerProvider.notifier)
+        .synchronize(reason: DraftSyncReason.checkout, billId: billId);
+    return result.succeeded;
+  };
+});

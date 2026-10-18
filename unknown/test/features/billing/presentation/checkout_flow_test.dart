@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -33,6 +35,7 @@ class _MockBillingRepo
   final List<CheckoutRequest> checkoutRequests = [];
   final List<String> checkoutIdempotencyKeys = [];
   Object? checkoutError;
+  Completer<void>? checkoutGate;
 
   @override
   Future<BillPage> listDrafts({int limit = 50, String? cursor}) async {
@@ -46,13 +49,17 @@ class _MockBillingRepo
     required CheckoutRequest request,
     required String idempotencyKey,
   }) async {
+    // Record the key for rejected attempts too, so tests can prove a
+    // guard-refused checkout reuses the same stable key on retry.
+    checkoutIdempotencyKeys.add(idempotencyKey);
     if (checkoutError != null) {
       final err = checkoutError!;
       checkoutError = null;
       throw err;
     }
     checkoutRequests.add(request);
-    checkoutIdempotencyKeys.add(idempotencyKey);
+    final gate = checkoutGate;
+    if (gate != null) await gate.future;
     final bill = drafts.firstWhere((b) => b.id == billId);
     return bill.copyWith(
       status: BillStatus.completed,
@@ -526,6 +533,77 @@ void main() {
       await tester.pumpAndSettle();
 
       // Successfully processed on second attempt
+      expect(billingRepo.checkoutRequests.length, 1);
+      expect(find.text('Exact Cash Received'), findsOneWidget);
+    });
+
+    testWidgets(
+      'a guard-refused checkout shows the sync reason and reuses the key',
+      (tester) async {
+        billingRepo.checkoutError = const DraftNotSynchronizedException();
+
+        final bill = _makeTestBill();
+        await tester.pumpWidget(buildTestApp(bill: bill));
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byKey(completeBillButtonKey));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(payByCashKey));
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byKey(confirmCashPaymentKey));
+        await tester.pumpAndSettle();
+
+        // The cashier stays on the cash view with the required copy and no
+        // separate recovery banner (the draft is the problem, not the network).
+        expect(
+          find.text('Connect to sync this bill before payment'),
+          findsOneWidget,
+        );
+        expect(find.byKey(checkoutRetryKey), findsNothing);
+        expect(find.byKey(confirmCashPaymentKey), findsOneWidget);
+
+        // Retrying after the guard is satisfied must reuse the same key.
+        await tester.tap(find.byKey(confirmCashPaymentKey));
+        await tester.pumpAndSettle();
+
+        expect(billingRepo.checkoutRequests.length, 1);
+        expect(billingRepo.checkoutIdempotencyKeys, hasLength(2));
+        expect(
+          billingRepo.checkoutIdempotencyKeys.first,
+          billingRepo.checkoutIdempotencyKeys.last,
+        );
+        expect(find.text('Exact Cash Received'), findsOneWidget);
+      },
+    );
+
+    testWidgets('rapid double taps create one checkout request', (
+      tester,
+    ) async {
+      billingRepo.checkoutGate = Completer<void>();
+
+      final bill = _makeTestBill();
+      await tester.pumpWidget(buildTestApp(bill: bill));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(completeBillButtonKey));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(payByCashKey));
+      await tester.pumpAndSettle();
+
+      // First tap starts the in-flight checkout; the second tap lands while
+      // the button is disabled and must not add a request.
+      await tester.tap(find.byKey(confirmCashPaymentKey));
+      await tester.pump();
+      await tester.tap(find.byKey(confirmCashPaymentKey));
+      await tester.pump();
+
+      expect(billingRepo.checkoutRequests.length, 1);
+      expect(billingRepo.checkoutIdempotencyKeys, hasLength(1));
+
+      billingRepo.checkoutGate!.complete();
+      await tester.pumpAndSettle();
+
       expect(billingRepo.checkoutRequests.length, 1);
       expect(find.text('Exact Cash Received'), findsOneWidget);
     });
