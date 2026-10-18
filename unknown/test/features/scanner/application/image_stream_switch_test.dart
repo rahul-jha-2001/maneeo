@@ -134,4 +134,35 @@ void main() {
     await Future.wait([first, second, third]);
     expect(rig.log, ['start']);
   });
+
+  test(
+    'startFailed reports a failed start when the stream is wanted',
+    () async {
+      final rig = _Rig()..failStarts = 1;
+      await rig.stream.request(on: true);
+      expect(rig.stream.startFailed, isTrue);
+    },
+  );
+
+  test('startFailed is false when the stream is intentionally off', () async {
+    final rig = _Rig()..failStarts = 1;
+    await rig.stream.request(on: false);
+    expect(rig.stream.startFailed, isFalse);
+    expect(rig.log, isEmpty);
+  });
+
+  test('startFailed clears after a successful retry', () async {
+    final rig = _Rig()..failStarts = 1;
+    await rig.stream.request(on: true);
+    await rig.stream.request(on: true);
+    expect(rig.stream.startFailed, isFalse);
+    expect(rig.stream.running, isTrue);
+  });
+
+  test('startFailed is false after disposal', () async {
+    final rig = _Rig()..failStarts = 1;
+    await rig.stream.request(on: true);
+    rig.stream.dispose();
+    expect(rig.stream.startFailed, isFalse);
+  });
 }

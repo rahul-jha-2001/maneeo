@@ -154,6 +154,13 @@ class _SingleCameraScannerState extends State<SingleCameraScanner> {
             debugPrint('SingleCameraScanner image stream: $error'),
       );
       await _stream!.request(on: widget.analysisEnabled);
+      if (_stream?.startFailed ?? false) {
+        // The preview alone would look fine while nothing scans: show the
+        // retry UI instead.
+        await _abandonCamera(camera);
+        if (mounted) setState(() => _failed = true);
+        return;
+      }
       if (mounted) setState(() {});
     } on CameraException catch (error) {
       debugPrint('SingleCameraScanner failed to start: ${error.code}');
@@ -167,6 +174,27 @@ class _SingleCameraScannerState extends State<SingleCameraScanner> {
       unawaited(camera?.dispose().then((_) {}, onError: (Object _) {}));
       if (mounted) setState(() => _failed = true);
     }
+  }
+
+  /// Releases everything a half-started camera holds, once, so neither the
+  /// retry nor dispose() releases it again.
+  Future<void> _abandonCamera(CameraController camera) async {
+    final barcodes = _barcodes;
+    final objects = _objects;
+    _stream?.dispose();
+    _stream = null;
+    _pipeline = null;
+    _barcodes = null;
+    _objects = null;
+    _camera = null;
+    widget.controller.detach(camera);
+    try {
+      await camera.dispose();
+    } on Object {
+      // best effort
+    }
+    await barcodes?.close();
+    await objects?.close();
   }
 
   /// A barcode counts only when it is inside the aim window, so a neighbouring

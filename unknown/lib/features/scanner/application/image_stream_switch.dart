@@ -24,6 +24,11 @@ class ImageStreamSwitch {
   /// Whether the stream is currently believed to be running.
   bool get running => _running;
 
+  /// True once settled when the stream is wanted but could not be started
+  /// (a failed start). False when it is intentionally off, running, or
+  /// disposed.
+  bool get startFailed => !_disposed && _wanted && !_running && !_pumping;
+
   /// Asks for the stream to be on or off. Completes when the switch has
   /// settled (including toggles requested while it was working).
   Future<void> request({required bool on}) {
