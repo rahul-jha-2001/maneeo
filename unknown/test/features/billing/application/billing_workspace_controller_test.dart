@@ -1347,7 +1347,9 @@ class _FakeProductRepository implements BillingCatalogReader {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
-class _FakeBillingRepository implements BillingRepository {
+class _FakeBillingRepository
+    with BillingRepositoryDraftWatch
+    implements BillingRepository {
   List<Bill> drafts = [];
   final List<AddBillLine> addCalls = [];
   int createCalls = 0;

@@ -364,7 +364,9 @@ class _ReadySessionController extends SessionController {
   }
 }
 
-class _EmptyBillingRepository implements BillingRepository {
+class _EmptyBillingRepository
+    with BillingRepositoryDraftWatch
+    implements BillingRepository {
   @override
   Future<BillPage> listBills({
     BillHistoryQuery query = const BillHistoryQuery(),
@@ -374,7 +376,9 @@ class _EmptyBillingRepository implements BillingRepository {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
-class _ThrowingRepo implements BillingRepository {
+class _ThrowingRepo
+    with BillingRepositoryDraftWatch
+    implements BillingRepository {
   @override
   dynamic noSuchMethod(Invocation invocation) {
     throw UnsupportedError('Home must not read billing data');

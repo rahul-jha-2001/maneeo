@@ -83,7 +83,7 @@ class CheckoutController extends Notifier<CheckoutState> {
     final operation = _captureStoreOperation();
     final total = bill.totalPaise;
     final totalRupeesStr = (total / 100).toStringAsFixed(2);
-    final upiRef = generateUpiReference(bill.number);
+    final upiRef = generateUpiReference(bill.number ?? 0);
 
     state = CheckoutState(
       status: CheckoutStatus.selectingMethod,
@@ -104,7 +104,7 @@ class CheckoutController extends Notifier<CheckoutState> {
           payeeName: profile.upiPayeeName!,
           amountPaise: total,
           reference: upiRef,
-          billNumber: bill.number,
+          billNumber: bill.number ?? 0,
         );
       }
       state = state.copyWith(
@@ -151,7 +151,7 @@ class CheckoutController extends Notifier<CheckoutState> {
         payeeName: profile.upiPayeeName!,
         amountPaise: bill.totalPaise,
         reference: state.upiReference,
-        billNumber: bill.number,
+        billNumber: bill.number ?? 0,
       );
     }
     state = state.copyWith(

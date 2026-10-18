@@ -359,7 +359,9 @@ class _MockSessionController extends SessionController {
   }
 }
 
-class _MockBillingRepo implements BillingRepository {
+class _MockBillingRepo
+    with BillingRepositoryDraftWatch
+    implements BillingRepository {
   List<Bill> drafts = [];
   int createCount = 0;
 

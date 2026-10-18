@@ -379,7 +379,9 @@ class _ThrowingProductRepository implements ProductRepository {
   );
 }
 
-class _SingleDraftBillingRepository implements BillingRepository {
+class _SingleDraftBillingRepository
+    with BillingRepositoryDraftWatch
+    implements BillingRepository {
   final Bill _draft = Bill(
     id: 'draft-1',
     number: 1,

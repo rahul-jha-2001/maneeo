@@ -86,9 +86,7 @@ class _BillDetailsPageState extends ConsumerState<BillDetailsPage> {
     final bill = _bill;
     return Scaffold(
       backgroundColor: WorkspacePage.backgroundColor,
-      appBar: AppBar(
-        title: Text(bill == null ? 'Bill' : 'Bill #${bill.number}'),
-      ),
+      appBar: AppBar(title: Text(bill == null ? 'Bill' : bill.numberLabel)),
       body: SafeArea(top: false, child: _buildBody(bill)),
     );
   }
@@ -157,7 +155,7 @@ class _AmountHeader extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Bill #${bill.number}',
+            bill.numberLabel,
             style: theme.textTheme.titleMedium?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
               fontWeight: FontWeight.w600,

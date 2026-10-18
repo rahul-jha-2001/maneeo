@@ -6,10 +6,21 @@ import 'package:unknown/features/billing/data/customer_repository.dart';
 import 'package:unknown/features/billing/domain/bill.dart';
 import 'package:unknown/features/billing/domain/checkout.dart';
 import 'package:unknown/features/inventory/domain/product.dart';
+import 'package:unknown/features/offline/domain/offline_models.dart';
 import 'package:uuid/uuid.dart';
 
 abstract interface class BillingRepository {
   Future<BillPage> listDrafts({int limit = 50, String? cursor});
+
+  /// Streams the locally persisted draft projections, newest first.
+  ///
+  /// Implemented by repositories backed by the device working store. The
+  /// fallback extension returns an empty stream for remote-only repositories so
+  /// callers can always request a watch without a capability check.
+  Stream<List<Bill>> watchDrafts();
+
+  /// Streams one locally persisted draft, or `null` once it is gone.
+  Stream<Bill?> watchDraft(String billId);
 
   /// Newest-first bill history, optionally narrowed by [query]. Drafts, completed
   /// and cancelled bills all appear unless [BillHistoryQuery.status] narrows them.
@@ -62,6 +73,16 @@ abstract interface class BillingRepository {
     required CheckoutRequest request,
     required String idempotencyKey,
   });
+}
+
+/// Default draft-watch behaviour for repositories that are not backed by the
+/// device working store (remote-only adapters and test fakes).
+///
+/// The device-backed repositories override these with real Drift streams.
+mixin BillingRepositoryDraftWatch {
+  Stream<List<Bill>> watchDrafts() => const Stream<List<Bill>>.empty();
+
+  Stream<Bill?> watchDraft(String billId) => Stream<Bill?>.value(null);
 }
 
 final class DriftBillingRepository implements BillingRepository {
@@ -210,6 +231,7 @@ final class DriftBillingRepository implements BillingRepository {
   DateTime _startOfLocalDay(DateTime date) =>
       DateTime(date.year, date.month, date.day).toUtc();
 
+  @override
   Stream<List<Bill>> watchDrafts() {
     final statement = _database.select(_database.bills)
       ..where((table) => table.status.equals(BillStatus.draft.name))
@@ -219,6 +241,15 @@ final class DriftBillingRepository implements BillingRepository {
       ]);
     return statement.watch().asyncMap(
       (rows) => Future.wait(rows.map(_loadBill)),
+    );
+  }
+
+  @override
+  Stream<Bill?> watchDraft(String billId) {
+    final statement = _database.select(_database.bills)
+      ..where((table) => table.id.equals(billId));
+    return statement.watchSingleOrNull().asyncMap(
+      (row) async => row == null ? null : await _loadBill(row),
     );
   }
 
@@ -773,85 +804,97 @@ final class DriftBillingRepository implements BillingRepository {
     return bill;
   }
 
-  Future<Bill> _loadBill(BillRow row) async {
-    final lineRows =
-        await (_database.select(_database.billLines)
-              ..where((table) => table.billId.equals(row.id))
-              ..orderBy([(table) => OrderingTerm.asc(table.createdAt)]))
-            .get();
+  Future<Bill> _loadBill(BillRow row) => loadBillFromDrift(_database, row);
+}
 
-    final settlementRow = await (_database.select(
-      _database.billSettlements,
-    )..where((table) => table.billId.equals(row.id))).getSingleOrNull();
+/// Maps one persisted [BillRow] (and its lines, settlement, and customer) to the
+/// domain [Bill], including all local draft synchronization metadata.
+///
+/// Shared by the Drift mirror repository and the local-first repository so both
+/// observe exactly the same aggregate.
+Future<Bill> loadBillFromDrift(AppDatabase database, BillRow row) async {
+  final lineRows =
+      await (database.select(database.billLines)
+            ..where((table) => table.billId.equals(row.id))
+            ..orderBy([(table) => OrderingTerm.asc(table.createdAt)]))
+          .get();
 
-    Customer? customer;
-    BillSettlement? settlement;
+  final settlementRow = await (database.select(
+    database.billSettlements,
+  )..where((table) => table.billId.equals(row.id))).getSingleOrNull();
 
-    if (settlementRow != null) {
-      if (settlementRow.customerId != null) {
-        final custRow =
-            await (_database.select(
-                  _database.customers,
-                )..where((table) => table.id.equals(settlementRow.customerId!)))
-                .getSingleOrNull();
-        if (custRow != null) {
-          customer = Customer(
-            id: custRow.id,
-            phoneNumber: custRow.phoneNumber,
-            displayName: custRow.displayName,
-          );
-        }
+  Customer? customer;
+  BillSettlement? settlement;
+
+  if (settlementRow != null) {
+    if (settlementRow.customerId != null) {
+      final custRow =
+          await (database.select(database.customers)
+                ..where((table) => table.id.equals(settlementRow.customerId!)))
+              .getSingleOrNull();
+      if (custRow != null) {
+        customer = Customer(
+          id: custRow.id,
+          phoneNumber: custRow.phoneNumber,
+          displayName: custRow.displayName,
+        );
       }
-
-      settlement = BillSettlement(
-        id: settlementRow.id,
-        method: SettlementMethod.fromString(settlementRow.method),
-        status: SettlementStatus.fromString(settlementRow.status),
-        amountDuePaise: settlementRow.amountDuePaise,
-        amountTenderedPaise: settlementRow.amountTenderedPaise,
-        changeDuePaise: settlementRow.changeDuePaise,
-        recordedByUserId: settlementRow.recordedByUserId,
-        createdAt: settlementRow.createdAt.toUtc(),
-        customerId: settlementRow.customerId,
-        upiConfirmation: settlementRow.upiConfirmation,
-        upiReference: settlementRow.upiReference,
-        creditDueDate: settlementRow.creditDueDate?.toUtc(),
-        note: settlementRow.note,
-      );
     }
 
-    return Bill(
-      id: row.id,
-      // Unsynced drafts carry no server number; the legacy domain keeps an int.
-      number: row.number ?? 0,
-      status: BillStatus.values.byName(row.status),
-      lines: lineRows.map(_mapLine).toList(growable: false),
-      createdAt: row.createdAt.toUtc(),
-      updatedAt: row.updatedAt.toUtc(),
-      completedAt: row.completedAt?.toUtc(),
-      displayName: row.displayName,
-      version: row.serverVersion,
-      customer: customer,
-      settlement: settlement,
+    settlement = BillSettlement(
+      id: settlementRow.id,
+      method: SettlementMethod.fromString(settlementRow.method),
+      status: SettlementStatus.fromString(settlementRow.status),
+      amountDuePaise: settlementRow.amountDuePaise,
+      amountTenderedPaise: settlementRow.amountTenderedPaise,
+      changeDuePaise: settlementRow.changeDuePaise,
+      recordedByUserId: settlementRow.recordedByUserId,
+      createdAt: settlementRow.createdAt.toUtc(),
+      customerId: settlementRow.customerId,
+      upiConfirmation: settlementRow.upiConfirmation,
+      upiReference: settlementRow.upiReference,
+      creditDueDate: settlementRow.creditDueDate?.toUtc(),
+      note: settlementRow.note,
     );
   }
 
-  BillLine _mapLine(BillLineRow row) {
-    return BillLine(
-      id: row.id,
-      billId: row.billId,
-      productId: row.productId,
-      productName: row.productName,
-      sellingOptionId: row.sellingOptionId,
-      sellingOptionLabel: row.sellingOptionLabel,
-      baseUnitsPerInputUnit: row.baseUnitsPerInputUnit,
-      baseQuantity: row.baseQuantity,
-      unitPricePaise: row.unitPricePaise,
-      pricedBaseQuantity: row.pricedBaseQuantity,
-      lineTotalPaise: row.lineTotalPaise,
-      createdAt: row.createdAt.toUtc(),
-      sellingOptionKind: SellingOptionKind.fromWire(row.sellingOptionKind),
-      productBaseUnit: BaseUnit.fromWire(row.productBaseUnit),
-    );
-  }
+  return Bill(
+    id: row.id,
+    // Unsynced drafts carry no server number; the local ordinal labels them.
+    number: row.number,
+    localOrdinal: row.localOrdinal,
+    status: BillStatus.values.byName(row.status),
+    lines: lineRows.map(billLineFromRow).toList(growable: false),
+    createdAt: row.createdAt.toUtc(),
+    updatedAt: row.updatedAt.toUtc(),
+    completedAt: row.completedAt?.toUtc(),
+    serverVersion: row.serverVersion,
+    projectedServerVersion: row.projectedServerVersion,
+    ownerDeviceId: row.ownerDeviceId,
+    lastDeviceSequence: row.lastDeviceSequence,
+    syncState: DraftSyncState.fromWire(row.syncState),
+    syncErrorCode: row.syncErrorCode,
+    displayName: row.displayName,
+    customer: customer,
+    settlement: settlement,
+  );
+}
+
+BillLine billLineFromRow(BillLineRow row) {
+  return BillLine(
+    id: row.id,
+    billId: row.billId,
+    productId: row.productId,
+    productName: row.productName,
+    sellingOptionId: row.sellingOptionId,
+    sellingOptionLabel: row.sellingOptionLabel,
+    baseUnitsPerInputUnit: row.baseUnitsPerInputUnit,
+    baseQuantity: row.baseQuantity,
+    unitPricePaise: row.unitPricePaise,
+    pricedBaseQuantity: row.pricedBaseQuantity,
+    lineTotalPaise: row.lineTotalPaise,
+    createdAt: row.createdAt.toUtc(),
+    sellingOptionKind: SellingOptionKind.fromWire(row.sellingOptionKind),
+    productBaseUnit: BaseUnit.fromWire(row.productBaseUnit),
+  );
 }

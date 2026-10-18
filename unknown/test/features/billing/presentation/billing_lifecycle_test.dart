@@ -40,7 +40,9 @@ import 'package:unknown/features/sync/application/sync_providers.dart';
 import 'package:unknown/features/sync/data/sync_repository.dart';
 import 'package:unknown/features/sync/domain/sync_models.dart';
 
-class _LifecycleTestBillingRepo implements BillingRepository {
+class _LifecycleTestBillingRepo
+    with BillingRepositoryDraftWatch
+    implements BillingRepository {
   List<Bill> store1Drafts = [];
   List<Bill> store2Drafts = [];
   String currentStoreId = 's-1';

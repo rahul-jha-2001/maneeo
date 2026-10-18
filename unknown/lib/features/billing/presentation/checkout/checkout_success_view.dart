@@ -102,7 +102,7 @@ class CheckoutSuccessView extends StatelessWidget {
               borderRadius: BorderRadius.circular(16),
             ),
             child: Text(
-              'Bill #${bill.number} • ${bill.lines.length} items',
+              '${bill.numberLabel} • ${bill.lines.length} items',
               style: theme.textTheme.bodyMedium,
             ),
           ),

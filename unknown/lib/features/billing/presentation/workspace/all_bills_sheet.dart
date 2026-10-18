@@ -112,7 +112,7 @@ class AllBillsSheet extends StatelessWidget {
                     title: Row(
                       children: [
                         Text(
-                          'Bill #${bill.number}',
+                          bill.numberLabel,
                           style: const TextStyle(fontWeight: FontWeight.bold),
                         ),
                         if (bill.displayName != null &&

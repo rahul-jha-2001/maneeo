@@ -83,8 +83,8 @@ class BillingCameraHeader extends StatelessWidget {
     final theme = Theme.of(context);
     final billTitle =
         activeBill.displayName != null && activeBill.displayName!.isNotEmpty
-        ? '${activeBill.displayName} (Bill #${activeBill.number})'
-        : 'Bill #${activeBill.number}';
+        ? '${activeBill.displayName} (${activeBill.numberLabel})'
+        : activeBill.numberLabel;
 
     final statusText = _formatStatusText();
 

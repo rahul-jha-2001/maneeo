@@ -36,8 +36,8 @@ class BillingHeader extends StatelessWidget {
     final billTitle = activeBill != null
         ? (activeBill!.displayName != null &&
                   activeBill!.displayName!.isNotEmpty
-              ? '${activeBill!.displayName} (Bill #${activeBill!.number})'
-              : 'Bill #${activeBill!.number}')
+              ? '${activeBill!.displayName} (${activeBill!.numberLabel})'
+              : activeBill!.numberLabel)
         : 'Billing';
 
     final itemCount = activeBill?.lines.length ?? 0;
@@ -273,7 +273,7 @@ class BillingHeader extends StatelessWidget {
     showDialog<void>(
       context: context,
       builder: (dialogCtx) => AlertDialog(
-        title: Text('Cancel Bill #${activeBill!.number}?'),
+        title: Text('Cancel ${activeBill!.numberLabel}?'),
         content: Text(
           'This bill has $count ${count == 1 ? 'item' : 'items'}. Cancelling will discard all items in this bill.',
         ),

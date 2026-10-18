@@ -345,7 +345,9 @@ class _FakeCustomerRepository implements CustomerRepository {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
-class _FakeBillingRepository implements BillingRepository {
+class _FakeBillingRepository
+    with BillingRepositoryDraftWatch
+    implements BillingRepository {
   @override
   Future<BillPage> listBills({
     BillHistoryQuery query = const BillHistoryQuery(),

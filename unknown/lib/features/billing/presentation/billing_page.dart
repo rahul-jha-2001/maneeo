@@ -796,7 +796,7 @@ class _BillingPageState extends ConsumerState<BillingPage>
           .read(billingWorkspaceControllerProvider.notifier)
           .createOrReuseEmptyDraft();
       if (mounted) {
-        _showMessage('Scanning into Bill #${bill.number}');
+        _showMessage('Scanning into ${bill.numberLabel}');
       }
     } catch (_) {
       // Handled and displayed via controller error state
@@ -1182,7 +1182,7 @@ class _BillingPageState extends ConsumerState<BillingPage>
           AlertDialog(
             title: const Text('Cancel Bill?'),
             content: Text(
-              'Are you sure you want to cancel Bill #${bill.number} ($countLabel)? This action cannot be undone.',
+              'Are you sure you want to cancel ${bill.numberLabel} ($countLabel)? This action cannot be undone.',
             ),
             actions: [
               TextButton(
@@ -1200,7 +1200,7 @@ class _BillingPageState extends ConsumerState<BillingPage>
                       .read(billingWorkspaceControllerProvider.notifier)
                       .cancelActiveBill();
                   if (mounted) {
-                    _showMessage('Bill #${bill.number} cancelled');
+                    _showMessage('${bill.numberLabel} cancelled');
                   }
                 },
                 child: const Text('Cancel Bill'),

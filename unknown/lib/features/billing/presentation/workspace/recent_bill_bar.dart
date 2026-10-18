@@ -46,12 +46,12 @@ class RecentBillBar extends StatelessWidget {
                         bill.id == activeBillId
                             ? (bill.displayName != null &&
                                       bill.displayName!.isNotEmpty
-                                  ? '${bill.displayName!} (Bill #${bill.number}) · ${Money.fromPaise(bill.totalPaise).format()}'
-                                  : 'Bill #${bill.number} · ${Money.fromPaise(bill.totalPaise).format()}')
+                                  ? '${bill.displayName!} (${bill.numberLabel}) · ${Money.fromPaise(bill.totalPaise).format()}'
+                                  : '${bill.numberLabel} · ${Money.fromPaise(bill.totalPaise).format()}')
                             : (bill.displayName != null &&
                                       bill.displayName!.isNotEmpty
                                   ? bill.displayName!
-                                  : 'Bill #${bill.number}'),
+                                  : bill.numberLabel),
                         style: const TextStyle(fontWeight: FontWeight.w600),
                       ),
                       onSelected: (selected) {

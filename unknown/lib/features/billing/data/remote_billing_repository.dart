@@ -13,6 +13,14 @@ class RemoteBillingRepository implements BillingRepository {
 
   final ApiClient apiClient;
 
+  /// Remote-only: this adapter never owns a durable local working store, so it
+  /// exposes no draft stream. The local-first repository is the watcher.
+  @override
+  Stream<List<Bill>> watchDrafts() => const Stream<List<Bill>>.empty();
+
+  @override
+  Stream<Bill?> watchDraft(String billId) => Stream<Bill?>.value(null);
+
   @override
   Future<BillPage> listDrafts({int limit = 50, String? cursor}) async {
     final queryParams = <String, String>{
@@ -220,7 +228,7 @@ class RemoteBillingRepository implements BillingRepository {
 
     return Bill(
       id: json['id'] as String,
-      number: json['number'] as int,
+      number: json['number'] as int?,
       status: BillStatus.values.byName(json['status'] as String),
       lines: lines,
       createdAt: DateTime.parse(json['created_at'] as String).toUtc(),
@@ -228,7 +236,9 @@ class RemoteBillingRepository implements BillingRepository {
       completedAt: json['completed_at'] != null
           ? DateTime.parse(json['completed_at'] as String).toUtc()
           : null,
-      version: json['version'] as int? ?? 1,
+      serverVersion: json['version'] as int? ?? 1,
+      ownerDeviceId: json['owner_device_id'] as String?,
+      lastDeviceSequence: json['last_device_sequence'] as int?,
       displayName: json['display_name'] as String?,
       customer: customer,
       settlement: settlement,

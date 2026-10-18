@@ -1848,7 +1848,9 @@ void main() {
   });
 }
 
-final class _TrackingBillingRepository implements BillingRepository {
+final class _TrackingBillingRepository
+    with BillingRepositoryDraftWatch
+    implements BillingRepository {
   _TrackingBillingRepository(this._inner);
 
   final BillingRepository _inner;
@@ -2146,7 +2148,9 @@ class _FakeCustomerRepository implements CustomerRepository {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
-final class _FailingCreateBillingRepository implements BillingRepository {
+final class _FailingCreateBillingRepository
+    with BillingRepositoryDraftWatch
+    implements BillingRepository {
   @override
   Future<BillPage> listDrafts({int limit = 50, String? cursor}) async =>
       const BillPage(items: []);

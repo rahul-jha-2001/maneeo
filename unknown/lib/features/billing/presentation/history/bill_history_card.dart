@@ -69,7 +69,7 @@ class BillHistoryCard extends StatelessWidget {
                     ],
                     const SizedBox(height: 10),
                     Text(
-                      'Bill #${bill.number}',
+                      bill.numberLabel,
                       style: theme.textTheme.titleMedium?.copyWith(
                         fontWeight: FontWeight.w700,
                       ),

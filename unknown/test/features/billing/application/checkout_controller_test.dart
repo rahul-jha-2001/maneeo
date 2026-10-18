@@ -338,7 +338,9 @@ void main() {
   });
 }
 
-class _MockBillingRepo implements BillingRepository {
+class _MockBillingRepo
+    with BillingRepositoryDraftWatch
+    implements BillingRepository {
   final List<
     ({String billId, int version, CheckoutRequest request, String key})
   >
