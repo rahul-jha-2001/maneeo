@@ -8,6 +8,7 @@ import 'package:google_mlkit_barcode_scanning/google_mlkit_barcode_scanning.dart
 import 'package:google_mlkit_object_detection/google_mlkit_object_detection.dart';
 import 'package:unknown/features/scanner/application/frame_geometry.dart';
 import 'package:unknown/features/scanner/application/frame_throttle.dart';
+import 'package:unknown/features/scanner/application/image_stream_switch.dart';
 import 'package:unknown/features/scanner/application/scanner_formats.dart';
 import 'package:unknown/features/scanner/application/scan_frame_pipeline.dart';
 import 'package:unknown/features/scanner/application/scan_gate.dart';
@@ -63,6 +64,7 @@ class _SingleCameraScannerState extends State<SingleCameraScanner> {
   BarcodeScanner? _barcodes;
   ObjectDetector? _objects;
   ScanFramePipeline<InputImage>? _pipeline;
+  ImageStreamSwitch? _stream;
   Size _viewport = Size.zero;
   Size _upright = Size.zero;
   bool _busy = false;
@@ -79,6 +81,14 @@ class _SingleCameraScannerState extends State<SingleCameraScanner> {
   void initState() {
     super.initState();
     unawaited(_start());
+  }
+
+  @override
+  void didUpdateWidget(SingleCameraScanner oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.analysisEnabled != widget.analysisEnabled) {
+      unawaited(_stream?.request(on: widget.analysisEnabled));
+    }
   }
 
   Future<void> _start() async {
@@ -128,7 +138,15 @@ class _SingleCameraScannerState extends State<SingleCameraScanner> {
       );
       _camera = camera;
       widget.controller.attach(camera);
-      await camera.startImageStream(_onFrame);
+      // Frames are copied into Dart only while analysis is on; the preview and
+      // takeStill() keep working with the stream stopped.
+      _stream = ImageStreamSwitch(
+        start: () => camera!.startImageStream(_onFrame),
+        stop: () => camera!.stopImageStream(),
+        onError: (error, _) =>
+            debugPrint('SingleCameraScanner image stream: $error'),
+      );
+      await _stream!.request(on: widget.analysisEnabled);
       if (mounted) setState(() {});
     } on CameraException catch (error) {
       debugPrint('SingleCameraScanner failed to start: ${error.code}');
@@ -250,6 +268,8 @@ class _SingleCameraScannerState extends State<SingleCameraScanner> {
     final camera = _camera;
     final barcodes = _barcodes;
     final objects = _objects;
+    _stream?.dispose();
+    _stream = null;
     _camera = null;
     if (camera != null) widget.controller.detach(camera);
     unawaited(() async {
