@@ -18,6 +18,7 @@ import 'package:unknown/features/inventory/presentation/inventory_page.dart';
 import 'package:unknown/features/legal/presentation/account_deletion_page.dart';
 import 'package:unknown/features/legal/presentation/legal_document_page.dart';
 import 'package:unknown/features/profile/presentation/profile_page.dart';
+import 'package:unknown/features/stores/presentation/store_detail_page.dart';
 import 'package:unknown/features/sync/application/sync_controller.dart';
 import 'package:unknown/features/sync/application/sync_providers.dart';
 
@@ -150,6 +151,13 @@ class _AppRoot extends ConsumerWidget {
                       Navigator.of(context).push(
                         MaterialPageRoute<void>(
                           builder: (_) => StoreSelectionPage(stores: allStores),
+                        ),
+                      );
+                    },
+                    onOpenStoreDetail: () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => StoreDetailPage(selectedStore: selectedStore),
                         ),
                       );
                     },
