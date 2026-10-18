@@ -486,3 +486,10 @@ class MatchingUnavailableException(AppException):
         super().__init__(
             code="matching_unavailable", message=message, status_code=503, details=details
         )
+
+
+class DraftNotSynchronizedException(ConflictException):
+    def __init__(self, message: str = "draft_not_synchronized"):
+        super().__init__(message)
+        self.status_code = 409
+        self.error_code = "draft_not_synchronized"
