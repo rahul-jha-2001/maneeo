@@ -307,21 +307,27 @@ void main() {
 
     final gate = Completer<void>();
     var pushCount = 0;
+    late DraftOutboxOperationRow created2;
     pushHandler = (call, request) async {
       pushCount++;
       if (pushCount == 1) {
+        created2 = await createDraft(container, 'bill-2');
         await gate.future;
       }
+      final ops = (jsonDecode(request.body) as Map<String, dynamic>)['operations']
+          as List;
       return http.Response(
         jsonEncode({
-          'results': [
-            {
-              'operation_id': created.operationId,
-              'status': 'applied',
-              'bill_id': 'bill-1',
-              'server_version': 1,
-            },
-          ],
+          'results': ops
+              .map(
+                (o) => {
+                  'operation_id': (o as Map)['operation_id'],
+                  'status': 'applied',
+                  'bill_id': (o)['bill_id'],
+                  'server_version': 1,
+                },
+              )
+              .toList(),
         }),
         200,
       );
@@ -329,8 +335,8 @@ void main() {
 
     final notifier = container.read(draftSyncControllerProvider.notifier);
     final first = notifier.synchronize(reason: DraftSyncReason.launch);
-    // A mutation is committed while the first run is still in flight.
-    await createDraft(container, 'bill-2');
+    // A mutation is committed while the first run is still in flight (after
+    // pendingBatch has been read).
     final second = notifier.synchronize(reason: DraftSyncReason.localMutation);
     gate.complete();
     await first;
@@ -338,6 +344,13 @@ void main() {
     // Allow the scheduled follow-up to complete.
     await Future<void>.delayed(const Duration(milliseconds: 50));
     expect(pushCount, 2);
+    expect(pushBodies, hasLength(2));
+    final followUpOps =
+        (pushBodies[1]['operations'] as List).cast<Map<String, dynamic>>();
+    expect(
+      followUpOps.map((o) => o['operation_id']),
+      contains(created2.operationId.toString()),
+    );
   });
 
   test('push is ordered by sequence and retries the identical unacknowledged batch', () async {

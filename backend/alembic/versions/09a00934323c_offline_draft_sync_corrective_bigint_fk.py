@@ -29,9 +29,19 @@ def upgrade() -> None:
         DO $$
         BEGIN
             IF NOT EXISTS (
-                SELECT 1 FROM information_schema.table_constraints
-                WHERE constraint_name = 'fk_bill_draft_operations_store_id'
-                  AND table_name = 'bill_draft_operations'
+                SELECT 1
+                FROM information_schema.table_constraints tc
+                JOIN information_schema.key_column_usage kcu
+                  ON tc.constraint_name = kcu.constraint_name
+                 AND tc.table_schema = kcu.table_schema
+                JOIN information_schema.constraint_column_usage ccu
+                  ON tc.constraint_name = ccu.constraint_name
+                 AND tc.table_schema = ccu.table_schema
+                WHERE tc.constraint_type = 'FOREIGN KEY'
+                  AND tc.table_name = 'bill_draft_operations'
+                  AND kcu.column_name = 'store_id'
+                  AND ccu.table_name = 'stores'
+                  AND ccu.column_name = 'id'
             ) THEN
                 ALTER TABLE bill_draft_operations
                     ADD CONSTRAINT fk_bill_draft_operations_store_id
