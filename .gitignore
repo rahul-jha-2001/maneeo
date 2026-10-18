@@ -4,6 +4,9 @@
 # Recoverable migration backups; never publish repository metadata
 /.migration-backup/
 
+# Local feature worktrees
+/.worktrees/
+
 # Generated knowledge-graph outputs
 /graphify-out/
 **/graphify-out/
