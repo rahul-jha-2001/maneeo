@@ -20,6 +20,7 @@ class ProfilePage extends StatelessWidget {
     required this.selectedStore,
     required this.hasMultipleStores,
     required this.onSwitchStore,
+    required this.onOpenStoreDetail,
     required this.onOpenPrivacyPolicy,
     required this.onSignOut,
     required this.onDeleteAccount,
@@ -29,6 +30,7 @@ class ProfilePage extends StatelessWidget {
   final StoreMembershipSummary selectedStore;
   final bool hasMultipleStores;
   final VoidCallback onSwitchStore;
+  final VoidCallback onOpenStoreDetail;
   final VoidCallback onOpenPrivacyPolicy;
   final VoidCallback onSignOut;
   final VoidCallback onDeleteAccount;
@@ -72,7 +74,7 @@ class ProfilePage extends StatelessWidget {
           const SizedBox(height: 28),
           const _SectionTitle('Current shop'),
           const SizedBox(height: 10),
-          _CurrentShop(store: selectedStore),
+          _CurrentShop(store: selectedStore, onTap: onOpenStoreDetail),
           const SizedBox(height: 28),
           if (hasMultipleStores) ...[
             _ActionRow(
@@ -126,19 +128,23 @@ class _SectionTitle extends StatelessWidget {
 }
 
 class _CurrentShop extends StatelessWidget {
-  const _CurrentShop({required this.store});
+  const _CurrentShop({required this.store, required this.onTap});
 
   final StoreMembershipSummary store;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(14),
-      ),
-      child: Padding(
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(14),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: AppColors.surface,
+          borderRadius: BorderRadius.circular(14),
+        ),
+        child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         child: Row(
           children: [
@@ -177,6 +183,7 @@ class _CurrentShop extends StatelessWidget {
           ],
         ),
       ),
+    ),
     );
   }
 }
