@@ -109,6 +109,8 @@ def _to_bill_response(bill: Bill) -> BillResponse:
         total_paise=bill.total_paise,
         version=bill.version,
         creator_user_id=bill.creator_user_id,
+        owner_device_id=bill.owner_device_id,
+        last_device_sequence=bill.last_device_sequence,
         created_at=bill.created_at,
         updated_at=bill.updated_at,
         completed_at=bill.completed_at,

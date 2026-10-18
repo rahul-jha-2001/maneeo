@@ -72,6 +72,8 @@ class BillResponse(BaseModel):
     total_paise: int
     version: int
     creator_user_id: uuid.UUID
+    owner_device_id: uuid.UUID | None = None
+    last_device_sequence: int | None = None
     created_at: datetime
     updated_at: datetime
     completed_at: datetime | None = None
