@@ -44,6 +44,11 @@ void main() {
   setUp(() async {
     db = AppDatabase(NativeDatabase.memory());
     await db.customSelect('SELECT 1').get();
+    await db
+        .into(db.syncMetadata)
+        .insert(
+          SyncMetadataCompanion.insert(id: const Value(1), storeId: 'store-1'),
+        );
   });
   tearDown(() => db.close());
 
@@ -103,10 +108,53 @@ void main() {
         ),
       );
 
-  LocalProductMatcher matcher([FakeEmbedder? e]) =>
-      LocalProductMatcher(database: db, embedder: e ?? FakeEmbedder(basis0()));
+  LocalProductMatcher matcher([
+    FakeEmbedder? e,
+    String? Function()? selectedStoreId,
+  ]) => LocalProductMatcher(
+    database: db,
+    embedder: e ?? FakeEmbedder(basis0()),
+    selectedStoreId: selectedStoreId ?? () => 'store-1',
+  );
 
   final jpeg = Uint8List(1);
+
+  group('store guard', () {
+    Future<void> seed() async {
+      await product('a');
+      await emb('a1', 'a', bytesOf(vecWithCosine(0.9)));
+    }
+
+    test('matching stamp ranks normally', () async {
+      await seed();
+      expect((await matcher().match(jpeg)).single.productId, 'a');
+    });
+
+    test('stamp for another store is unavailable', () async {
+      await seed();
+      await expectLater(
+        matcher(null, () => 'store-2').match(jpeg),
+        throwsA(isA<LocalMatchUnavailable>()),
+      );
+    });
+
+    test('missing SyncMetadata row is unavailable', () async {
+      await seed();
+      await db.delete(db.syncMetadata).go();
+      await expectLater(
+        matcher().match(jpeg),
+        throwsA(isA<LocalMatchUnavailable>()),
+      );
+    });
+
+    test('null selected store is unavailable', () async {
+      await seed();
+      await expectLater(
+        matcher(null, () => null).match(jpeg),
+        throwsA(isA<LocalMatchUnavailable>()),
+      );
+    });
+  });
 
   test('ranks by cosine and returns best score per product', () async {
     await product('a');

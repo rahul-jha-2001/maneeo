@@ -23,6 +23,7 @@ final class LocalProductMatcher {
   LocalProductMatcher({
     required this.database,
     required this.embedder,
+    required this.selectedStoreId,
     this.minScore = 0.5,
     this.k = 5,
   });
@@ -31,6 +32,11 @@ final class LocalProductMatcher {
 
   final AppDatabase database;
   final ImageEmbedder embedder;
+
+  /// The store the app is currently scoped to, read at match time. The cache
+  /// is only trusted when its store stamp equals this, so a failed cache clear
+  /// can never answer with another store's products.
+  final String? Function() selectedStoreId;
   final double minScore;
   final int k;
 
@@ -62,6 +68,14 @@ WHERE e.model_id = ?
     }
     if (query.length != _dimension) {
       throw StateError('Embedder returned ${query.length} dims');
+    }
+
+    final stamp = await (database.select(
+      database.syncMetadata,
+    )..where((t) => t.id.equals(1))).getSingleOrNull();
+    final selected = selectedStoreId();
+    if (stamp == null || selected == null || stamp.storeId != selected) {
+      throw const LocalMatchUnavailable('cache store mismatch');
     }
 
     final rows = await database

@@ -33,6 +33,7 @@ final localProductMatcherProvider = Provider<LocalProductMatcher>(
   (ref) => LocalProductMatcher(
     database: ref.watch(appDatabaseProvider),
     embedder: ref.watch(imageEmbedderProvider),
+    selectedStoreId: () => ref.read(selectedStoreIdProvider),
   ),
 );
 
