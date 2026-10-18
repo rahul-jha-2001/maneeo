@@ -10,7 +10,10 @@ import 'package:unknown/core/network/api_client.dart';
 import 'package:unknown/core/providers/repository_providers.dart';
 import 'package:unknown/features/auth/application/session_controller.dart';
 import 'package:unknown/features/auth/data/auth_gateway.dart';
+import 'package:unknown/features/auth/domain/auth_models.dart';
 import 'package:unknown/features/auth/domain/store_type.dart';
+import 'package:unknown/features/offline/data/offline_session_store.dart';
+import 'package:unknown/features/offline/domain/offline_models.dart';
 import 'package:unknown/features/sync/application/sync_controller.dart';
 import 'package:unknown/features/sync/application/sync_providers.dart';
 import 'package:unknown/features/sync/data/sync_cache.dart';
@@ -171,6 +174,38 @@ CatalogProduct _catalogProduct(String id) => CatalogProduct(
   updatedAt: DateTime.utc(2026, 1, 1),
   version: 1,
   isActive: true,
+);
+
+final DateTime offlineBase = DateTime.utc(2026, 6, 1, 12);
+
+OfflineAuthorization _cachedAuthorization({
+  String firebaseUid = 'uid-1',
+  String storeId = 'store-1',
+  String membershipStatus = 'active',
+  required DateTime validatedAt,
+  required DateTime validUntil,
+}) => OfflineAuthorization(
+  user: UserProfile(
+    id: 'user-1',
+    firebaseUid: firebaseUid,
+    phoneNumber: '+919876543210',
+    displayName: 'Owner Person',
+    isActive: true,
+    createdAt: offlineBase,
+    updatedAt: offlineBase,
+  ),
+  membership: StoreMembershipSummary(
+    storeId: storeId,
+    storeName: 'Cached Store',
+    isOwner: true,
+    roles: const {},
+    permissions: const {'billing.create'},
+    membershipStatus: membershipStatus,
+    membershipVersion: 1,
+    createdAt: offlineBase,
+  ),
+  validatedAt: validatedAt,
+  validUntil: validUntil,
 );
 
 void main() {
@@ -801,6 +836,12 @@ void main() {
                 updatedAt: DateTime.utc(2026, 1, 1),
               ),
             );
+        await OfflineSessionStore(cacheDb, SyncCache(cacheDb)).cache(
+          _cachedAuthorization(
+            validatedAt: offlineBase,
+            validUntil: offlineBase.add(const Duration(hours: 24)),
+          ),
+        );
 
         final authGateway = FakeAuthGateway(initialUid: 'uid-1');
         final apiClient = bootstrapWith(stores: [store('store-1', 'One')]);
@@ -836,7 +877,228 @@ void main() {
         );
         expect(await cacheDb.select(cacheDb.productEmbeddings).get(), isEmpty);
         expect(await cacheDb.select(cacheDb.syncMetadata).get(), isEmpty);
+        expect(await cacheDb.select(cacheDb.offlineSessions).get(), isEmpty);
+        expect(
+          await cacheDb.select(cacheDb.draftOutboxOperations).get(),
+          isEmpty,
+        );
       },
     );
+  });
+
+  group('Offline session fallback', () {
+    FakeApiClient failingBootstrap() => FakeApiClient(
+      postHandler: (path, body, key) async {
+        throw const NetworkUnavailableException();
+      },
+    );
+
+    FakeApiClient successfulBootstrap({
+      required String uid,
+      required DateTime validatedAt,
+      required DateTime validUntil,
+    }) => FakeApiClient(
+      postHandler: (path, body, key) async {
+        if (path != '/api/v1/auth/bootstrap') throw UnimplementedError();
+        return {
+          'user': {
+            'id': 'user-1',
+            'firebase_uid': uid,
+            'phone_number': '+919876543210',
+            'display_name': 'Owner Person',
+            'is_active': true,
+            'created_at': offlineBase.toIso8601String(),
+            'updated_at': offlineBase.toIso8601String(),
+          },
+          'stores': [
+            {
+              'store_id': 'store-1',
+              'store_name': 'Cached Store',
+              'is_owner': true,
+              'roles': <String>[],
+              'permissions': ['billing.create'],
+              'membership_status': 'active',
+              'membership_version': 1,
+              'created_at': offlineBase.toIso8601String(),
+            },
+          ],
+          'pending_access_requests': <Map<String, dynamic>>[],
+          'is_new_user': false,
+          'validated_at': validatedAt.toIso8601String(),
+          'offline_valid_until': validUntil.toIso8601String(),
+        };
+      },
+    );
+
+    Future<void> cacheSession({
+      String firebaseUid = 'uid-1',
+      String membershipStatus = 'active',
+      required DateTime validatedAt,
+      required DateTime validUntil,
+    }) => OfflineSessionStore(cacheDb, SyncCache(cacheDb)).cache(
+      _cachedAuthorization(
+        firebaseUid: firebaseUid,
+        membershipStatus: membershipStatus,
+        validatedAt: validatedAt,
+        validUntil: validUntil,
+      ),
+    );
+
+    test(
+      'a successful bootstrap caches the selected membership window',
+      () async {
+        final validatedAt = offlineBase;
+        final validUntil = offlineBase.add(const Duration(hours: 24));
+        final container = ProviderContainer(
+          overrides: [
+            authGatewayProvider.overrideWithValue(
+              FakeAuthGateway(initialUid: 'uid-1'),
+            ),
+            apiClientProvider.overrideWithValue(
+              successfulBootstrap(
+                uid: 'uid-1',
+                validatedAt: validatedAt,
+                validUntil: validUntil,
+              ),
+            ),
+            appDatabaseProvider.overrideWithValue(cacheDb),
+          ],
+        );
+        addTearDown(container.dispose);
+
+        container.read(sessionControllerProvider);
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+
+        expect(container.read(sessionControllerProvider), isA<SessionReady>());
+        final rows = await cacheDb.select(cacheDb.offlineSessions).get();
+        expect(rows, hasLength(1));
+        expect(rows.single.firebaseUid, 'uid-1');
+        expect(rows.single.userId, 'user-1');
+        expect(rows.single.storeId, 'store-1');
+        expect(rows.single.validatedAt.toUtc(), validatedAt);
+        expect(rows.single.offlineValidUntil.toUtc(), validUntil);
+      },
+    );
+
+    test('a network failure restores the cached editable session', () async {
+      final validUntil = offlineBase.add(const Duration(hours: 24));
+      await cacheSession(validatedAt: offlineBase, validUntil: validUntil);
+      final container = ProviderContainer(
+        overrides: [
+          authGatewayProvider.overrideWithValue(
+            FakeAuthGateway(initialUid: 'uid-1'),
+          ),
+          apiClientProvider.overrideWithValue(failingBootstrap()),
+          appDatabaseProvider.overrideWithValue(cacheDb),
+          syncNowProvider.overrideWithValue(
+            () => validUntil.subtract(const Duration(milliseconds: 1)),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      container.read(sessionControllerProvider);
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+
+      final state = container.read(sessionControllerProvider);
+      expect(state, isA<SessionReady>());
+      final ready = state as SessionReady;
+      expect(ready.offlineAccess, OfflineAccess.writable);
+      expect(ready.selectedStore.storeId, 'store-1');
+      expect(ready.user.displayName, 'Owner Person');
+      expect(container.read(selectedStoreIdProvider), 'store-1');
+    });
+
+    test('an expired cached session is visible but read-only', () async {
+      final validUntil = offlineBase.add(const Duration(hours: 24));
+      await cacheSession(validatedAt: offlineBase, validUntil: validUntil);
+      final container = ProviderContainer(
+        overrides: [
+          authGatewayProvider.overrideWithValue(
+            FakeAuthGateway(initialUid: 'uid-1'),
+          ),
+          apiClientProvider.overrideWithValue(failingBootstrap()),
+          appDatabaseProvider.overrideWithValue(cacheDb),
+          syncNowProvider.overrideWithValue(() => validUntil),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      container.read(sessionControllerProvider);
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+
+      final state = container.read(sessionControllerProvider);
+      expect(state, isA<SessionReady>());
+      expect(
+        (state as SessionReady).offlineAccess,
+        OfflineAccess.readOnlyExpired,
+      );
+    });
+
+    test('a different Firebase UID never restores the cache', () async {
+      await cacheSession(
+        firebaseUid: 'uid-other',
+        validatedAt: offlineBase,
+        validUntil: offlineBase.add(const Duration(hours: 24)),
+      );
+      final container = ProviderContainer(
+        overrides: [
+          authGatewayProvider.overrideWithValue(
+            FakeAuthGateway(initialUid: 'uid-1'),
+          ),
+          apiClientProvider.overrideWithValue(failingBootstrap()),
+          appDatabaseProvider.overrideWithValue(cacheDb),
+          syncNowProvider.overrideWithValue(() => offlineBase),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      container.read(sessionControllerProvider);
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+
+      expect(container.read(sessionControllerProvider), isA<SessionError>());
+    });
+
+    test('a suspended cached membership never restores access', () async {
+      await cacheSession(
+        membershipStatus: 'suspended',
+        validatedAt: offlineBase,
+        validUntil: offlineBase.add(const Duration(hours: 24)),
+      );
+      final container = ProviderContainer(
+        overrides: [
+          authGatewayProvider.overrideWithValue(
+            FakeAuthGateway(initialUid: 'uid-1'),
+          ),
+          apiClientProvider.overrideWithValue(failingBootstrap()),
+          appDatabaseProvider.overrideWithValue(cacheDb),
+          syncNowProvider.overrideWithValue(() => offlineBase),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      container.read(sessionControllerProvider);
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+
+      expect(container.read(sessionControllerProvider), isA<SessionError>());
+    });
+
+    test('a first sign-in never succeeds offline', () async {
+      final container = ProviderContainer(
+        overrides: [
+          authGatewayProvider.overrideWithValue(
+            FakeAuthGateway(initialUid: 'uid-1'),
+          ),
+          apiClientProvider.overrideWithValue(failingBootstrap()),
+          appDatabaseProvider.overrideWithValue(cacheDb),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      container.read(sessionControllerProvider);
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+
+      expect(container.read(sessionControllerProvider), isA<SessionError>());
+    });
   });
 }

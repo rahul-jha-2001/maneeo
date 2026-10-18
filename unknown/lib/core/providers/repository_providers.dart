@@ -24,6 +24,7 @@ import 'package:unknown/features/inventory/data/product_image_repository.dart';
 import 'package:unknown/features/inventory/data/product_repository.dart';
 import 'package:unknown/features/inventory/data/remote_product_repository.dart';
 import 'package:unknown/features/inventory/domain/product.dart';
+import 'package:unknown/features/offline/data/offline_session_store.dart';
 import 'package:unknown/features/scanner/data/camera_disclosure_preferences.dart';
 import 'package:unknown/features/sync/application/sync_providers.dart';
 import 'package:unknown/features/sync/domain/sync_models.dart';
@@ -63,6 +64,18 @@ final selectedStoreIdProvider =
 
 final sessionControllerProvider =
     NotifierProvider<SessionController, SessionState>(SessionController.new);
+
+/// The selected store's cached authorization window.
+///
+/// The single boundary for caching, evaluating, and erasing local authorization
+/// (store-owned erasure is delegated to the one [SyncCache] owner of the table
+/// list).
+final offlineSessionStoreProvider = Provider<OfflineSessionStore>((ref) {
+  return OfflineSessionStore(
+    ref.watch(appDatabaseProvider),
+    ref.watch(syncCacheProvider),
+  );
+});
 
 final apiClientProvider = Provider<ApiClient>((ref) {
   final config = ref.watch(appConfigProvider);
