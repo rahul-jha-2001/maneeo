@@ -762,10 +762,18 @@ class _BillingPageState extends ConsumerState<BillingPage>
     final workspace = ref.read(billingWorkspaceControllerProvider.notifier);
     _suggestionBillId = bill.id;
     if (_autoOn) {
-      // The camera stays with the scanner: take the photo from it directly.
+      // The camera stays running and takeStill keeps working; only frame
+      // analysis is paused so it does not compete with the model for CPU.
+      ScannerPauseLease? lease;
       await ref
           .read(suggestionControllerProvider.notifier)
-          .suggestFrom(_singleCamera.takeStill);
+          .suggestFrom(
+            _singleCamera.takeStill,
+            pauseScanner: () => lease = workspace.pauseScanner(
+              ScannerPauseReason.suggestionCapture,
+            ),
+            resumeScanner: () => lease?.release(),
+          );
       return;
     }
     await ref

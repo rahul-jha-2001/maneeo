@@ -41,10 +41,21 @@ class SuggestionController extends Notifier<SuggestionState> {
   }
 
   /// Suggests from a frame taken off the live camera stream by [grab]. The
-  /// scanner is never paused: the camera stays with the scanner.
-  Future<void> suggestFrom(Future<Uint8List?> Function() grab) async {
+  /// camera stays with the scanner. When given, [pauseScanner] runs only if a
+  /// run actually starts (to stop frame analysis competing for CPU) and
+  /// [resumeScanner] runs exactly once when it ends, even on failure.
+  Future<void> suggestFrom(
+    Future<Uint8List?> Function() grab, {
+    void Function()? pauseScanner,
+    void Function()? resumeScanner,
+  }) async {
     if (!_canStart()) return;
-    await _run(grab);
+    pauseScanner?.call();
+    try {
+      await _run(grab);
+    } finally {
+      resumeScanner?.call();
+    }
   }
 
   bool _canStart() =>

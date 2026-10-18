@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:typed_data';
 
+import 'package:camera/camera.dart';
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -1773,6 +1774,165 @@ void main() {
         },
       );
 
+      group('frame analysis is paused while a suggestion runs', () {
+        late List<bool> analysis;
+        late _FakeCamera camera;
+
+        List<Override> pauseOverrides(
+          ProductMatchRepository matches, {
+          Duration? timeout,
+        }) {
+          analysis = [];
+          camera = _FakeCamera();
+          var attached = false;
+          return [
+            ..._suggestionOverrides(const [], matches: matches),
+            autoSuggestEnabledProvider.overrideWithValue(true),
+            autoSuggestOnObjectSteadyProvider.overrideWithValue(false),
+            if (timeout != null)
+              suggestionTimeoutProvider.overrideWithValue(timeout),
+            billingSingleCameraScannerBuilderProvider.overrideWithValue((
+              controller,
+              analysisEnabled,
+              onDetected,
+              onObjectSteady,
+            ) {
+              if (!attached) {
+                attached = true;
+                controller.attach(camera);
+              }
+              analysis.add(analysisEnabled);
+              return const SizedBox();
+            }),
+          ];
+        }
+
+        billingTestWidgets(
+          'suggest in single-camera mode pauses analysis while running and resumes after',
+          (tester) async {
+            await products.createProduct(pieceDraft(stock: 10));
+            await bills.createDraftAuto();
+            final matches = _GatedMatches();
+            await tester.pumpBilling(
+              products,
+              bills,
+              extraOverrides: pauseOverrides(matches),
+            );
+            await tester.pumpAndSettle();
+            expect(analysis.last, isTrue);
+
+            await tester.tap(find.byKey(suggestBillingItemKey));
+            await tester.pump();
+            await tester.pump();
+            expect(matches.calls, 1);
+            expect(analysis.last, isFalse);
+
+            matches.gate.complete();
+            await tester.pumpAndSettle();
+            expect(analysis.last, isTrue);
+          },
+        );
+
+        billingTestWidgets(
+          'takeStill is still available while analysis is paused',
+          (tester) async {
+            await products.createProduct(pieceDraft(stock: 10));
+            await bills.createDraftAuto();
+            final matches = _GatedMatches();
+            await tester.pumpBilling(
+              products,
+              bills,
+              extraOverrides: pauseOverrides(matches),
+            );
+            await tester.pumpAndSettle();
+            await tester.tap(find.byKey(suggestBillingItemKey));
+            await tester.pump();
+            await tester.pump();
+            // The photo was taken from the running camera and reached the model
+            // while analysis was off.
+            expect(analysis.last, isFalse);
+            expect(camera.pictures, 1);
+            expect(camera.disposed, isFalse);
+            expect(matches.calls, 1);
+            matches.gate.complete();
+            await tester.pumpAndSettle();
+          },
+        );
+
+        billingTestWidgets('analysis is resumed when the suggestion fails', (
+          tester,
+        ) async {
+          await products.createProduct(pieceDraft(stock: 10));
+          await bills.createDraftAuto();
+          final matches = _GatedMatches(fails: true);
+          await tester.pumpBilling(
+            products,
+            bills,
+            extraOverrides: pauseOverrides(matches),
+          );
+          await tester.pumpAndSettle();
+          await tester.tap(find.byKey(suggestBillingItemKey));
+          await tester.pump();
+          await tester.pump();
+          expect(analysis.last, isFalse);
+          matches.gate.complete();
+          await tester.pumpAndSettle();
+          expect(analysis.last, isTrue);
+        });
+
+        billingTestWidgets(
+          'analysis is resumed when the suggestion times out',
+          (tester) async {
+            await products.createProduct(pieceDraft(stock: 10));
+            await bills.createDraftAuto();
+            final matches = _GatedMatches();
+            await tester.pumpBilling(
+              products,
+              bills,
+              extraOverrides: pauseOverrides(
+                matches,
+                timeout: const Duration(milliseconds: 50),
+              ),
+            );
+            await tester.pumpAndSettle();
+            await tester.tap(find.byKey(suggestBillingItemKey));
+            await tester.pump();
+            await tester.pump();
+            expect(analysis.last, isFalse);
+            await tester.pump(const Duration(milliseconds: 200));
+            await tester.pumpAndSettle();
+            expect(analysis.last, isTrue);
+          },
+        );
+
+        billingTestWidgets('a second tap while running does not leak a pause', (
+          tester,
+        ) async {
+          await products.createProduct(pieceDraft(stock: 10));
+          await bills.createDraftAuto();
+          final matches = _GatedMatches();
+          await tester.pumpBilling(
+            products,
+            bills,
+            extraOverrides: pauseOverrides(matches),
+          );
+          await tester.pumpAndSettle();
+          await tester.tap(find.byKey(suggestBillingItemKey));
+          await tester.pump();
+          await tester.pump();
+          await tester.tap(
+            find.byKey(suggestBillingItemKey),
+            warnIfMissed: false,
+          );
+          await tester.pump();
+          expect(matches.calls, 1);
+
+          matches.gate.complete();
+          await tester.pumpAndSettle();
+          expect(analysis.last, isTrue);
+        });
+      });
+
       billingTestWidgets('suggest button visible in single camera mode', (
         tester,
       ) async {
@@ -2410,7 +2570,7 @@ List<Override> _suggestionOverrides(
   List<ProductSuggestion> suggestions, {
   Object? error,
   StillCapture? capture,
-  _FakeMatches? matches,
+  ProductMatchRepository? matches,
 }) => [
   suggestionsEnabledProvider.overrideWithValue(true),
   stillCaptureProvider.overrideWithValue(capture ?? _FakeCapture()),
@@ -2521,4 +2681,46 @@ class _GetByIdFails implements ProductRepository, BillingCatalogReader {
     product,
     idempotencyKey: idempotencyKey,
   );
+}
+
+class _GatedMatches implements ProductMatchRepository {
+  _GatedMatches({this.fails = false});
+  final bool fails;
+  final Completer<void> gate = Completer<void>();
+  int calls = 0;
+
+  @override
+  Future<List<ProductSuggestion>> match(Uint8List jpegBytes) async {
+    calls++;
+    await gate.future;
+    if (fails) throw Exception('503');
+    return const [];
+  }
+}
+
+class _FakeCamera extends CameraController {
+  _FakeCamera()
+    : super(
+        const CameraDescription(
+          name: 'fake',
+          lensDirection: CameraLensDirection.back,
+          sensorOrientation: 90,
+        ),
+        ResolutionPreset.low,
+      );
+
+  int pictures = 0;
+  bool disposed = false;
+
+  @override
+  Future<XFile> takePicture() async {
+    pictures++;
+    return XFile.fromData(Uint8List.fromList([1, 2, 3]));
+  }
+
+  @override
+  // ignore: must_call_super
+  Future<void> dispose() async {
+    disposed = true;
+  }
 }
