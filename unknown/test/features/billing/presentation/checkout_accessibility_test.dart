@@ -23,7 +23,9 @@ import 'package:unknown/features/billing/presentation/checkout/upi_checkout_view
 import 'package:unknown/features/inventory/data/product_repository.dart';
 import 'package:unknown/features/inventory/domain/product.dart';
 
-class _MockBillingRepo implements BillingRepository {
+class _MockBillingRepo
+    with BillingRepositoryDraftWatch
+    implements BillingRepository {
   List<Bill> drafts = [];
 
   @override

@@ -64,7 +64,7 @@ class BillingScannerPanel extends StatelessWidget {
             const SizedBox(width: 8),
             Expanded(
               child: Text(
-                'Scanning paused for Bill #${activeBill.number}',
+                'Scanning paused for ${activeBill.numberLabel}',
                 style: theme.textTheme.bodyMedium,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
@@ -144,7 +144,7 @@ class BillingScannerPanel extends StatelessWidget {
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: Text(
-                      'Bill #${activeBill.number}',
+                      activeBill.numberLabel,
                       style: const TextStyle(
                         color: Colors.white,
                         fontSize: 12,

@@ -12,6 +12,7 @@ from src.billing.schemas import (
 from src.billing.service import _to_bill_response
 from src.main import app
 from tests.conftest import bootstrap_test_store
+from tests.draft_sync_helpers import create_product, operation, push
 
 
 def test_checkout_schema_validation_and_method_discrimination() -> None:
@@ -944,3 +945,245 @@ async def test_standard_bill_response_never_contains_cost_fields() -> None:
         assert not (forbidden_keys & set(std_bill.keys()))
         for line in std_bill.get("lines", []):
             assert not (forbidden_keys & set(line.keys()))
+
+
+async def _assert_rejected_checkout_is_inert(
+    client: AsyncClient,
+    headers: dict[str, str],
+    bill_id: str,
+    product_id: str,
+    opening_stock: int,
+) -> None:
+    """A guard rejection must not touch the bill, stock, ledger, or settlement."""
+    bill = await client.get(f"/api/v1/bills/{bill_id}", headers=headers)
+    assert bill.status_code == 200
+    assert bill.json()["status"] == "draft"
+    assert bill.json()["version"] == 2
+    assert bill.json()["settlement"] is None
+
+    product = await client.get(f"/api/v1/products/{product_id}", headers=headers)
+    assert product.json()["stock_base_quantity"] == opening_stock
+
+    ledger = await client.get(f"/api/v1/products/{product_id}/ledger", headers=headers)
+    assert not any(
+        entry["type"] == "sale" and entry["bill_id"] == bill_id for entry in ledger.json()
+    )
+
+
+@pytest.mark.asyncio
+async def test_checkout_guard_requires_matching_device_for_owned_draft() -> None:
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        _, _, headers = await bootstrap_test_store(
+            client=client,
+            uid="guard-device-owner",
+            phone="+919700200001",
+            store_name="Guard Device Store",
+        )
+        product_id, option_id = await create_product(client, headers, opening_stock=100000)
+        device_a = uuid.uuid4()
+        device_b = uuid.uuid4()
+
+        owned = await client.post(
+            "/api/v1/bills",
+            headers={
+                **headers,
+                "Idempotency-Key": str(uuid.uuid4()),
+                "X-Device-ID": str(device_a),
+            },
+        )
+        assert owned.status_code == 201
+        owned_id = owned.json()["id"]
+        line = await client.post(
+            f"/api/v1/bills/{owned_id}/lines",
+            headers={
+                **headers,
+                "If-Match": '"1"',
+                "Idempotency-Key": str(uuid.uuid4()),
+                "X-Device-ID": str(device_a),
+            },
+            json={"selling_option_id": str(option_id), "base_quantity": 1000},
+        )
+        assert line.status_code == 200
+        assert line.json()["version"] == 2
+
+        payload = {"method": "cash", "amount_tendered_paise": 15000}
+
+        # A device that does not own the draft cannot check it out.
+        wrong_device = await client.post(
+            f"/api/v1/bills/{owned_id}/checkout",
+            headers={
+                **headers,
+                "If-Match": '"2"',
+                "Idempotency-Key": str(uuid.uuid4()),
+                "X-Device-ID": str(device_b),
+            },
+            json=payload,
+        )
+        assert wrong_device.status_code == 409
+        assert wrong_device.json()["error"]["code"] == "draft_not_synchronized"
+
+        # An owned draft requires the coordinating device header.
+        absent_device = await client.post(
+            f"/api/v1/bills/{owned_id}/checkout",
+            headers={**headers, "If-Match": '"2"', "Idempotency-Key": str(uuid.uuid4())},
+            json=payload,
+        )
+        assert absent_device.status_code == 409
+        assert absent_device.json()["error"]["code"] == "draft_not_synchronized"
+
+        # A sequence that does not match the server's last sequence is stale.
+        wrong_sequence = await client.post(
+            f"/api/v1/bills/{owned_id}/checkout",
+            headers={
+                **headers,
+                "If-Match": '"2"',
+                "Idempotency-Key": str(uuid.uuid4()),
+                "X-Device-ID": str(device_a),
+                "X-Draft-Sequence": "1",
+            },
+            json=payload,
+        )
+        assert wrong_sequence.status_code == 409
+        assert wrong_sequence.json()["error"]["code"] == "draft_not_synchronized"
+
+        await _assert_rejected_checkout_is_inert(
+            client, headers, owned_id, str(product_id), opening_stock=100000
+        )
+
+        # A stale If-Match still fails on version before the sync guard passes.
+        stale = await client.post(
+            f"/api/v1/bills/{owned_id}/checkout",
+            headers={
+                **headers,
+                "If-Match": '"1"',
+                "Idempotency-Key": str(uuid.uuid4()),
+                "X-Device-ID": str(device_a),
+            },
+            json=payload,
+        )
+        assert stale.status_code == 409
+        assert stale.json()["error"]["code"] == "version_conflict"
+
+        # The owning device with no pending local sequence may check out.
+        valid = await client.post(
+            f"/api/v1/bills/{owned_id}/checkout",
+            headers={
+                **headers,
+                "If-Match": '"2"',
+                "Idempotency-Key": str(uuid.uuid4()),
+                "X-Device-ID": str(device_a),
+            },
+            json=payload,
+        )
+        assert valid.status_code == 200, valid.text
+        assert valid.json()["status"] == "completed"
+
+        # An untouched legacy draft with no device headers stays compatible.
+        legacy = await client.post(
+            "/api/v1/bills",
+            headers={**headers, "Idempotency-Key": str(uuid.uuid4())},
+        )
+        assert legacy.status_code == 201
+        legacy_id = legacy.json()["id"]
+        legacy_line = await client.post(
+            f"/api/v1/bills/{legacy_id}/lines",
+            headers={**headers, "If-Match": '"1"', "Idempotency-Key": str(uuid.uuid4())},
+            json={"selling_option_id": str(option_id), "base_quantity": 1000},
+        )
+        assert legacy_line.status_code == 200
+        legacy_checkout = await client.post(
+            f"/api/v1/bills/{legacy_id}/checkout",
+            headers={**headers, "If-Match": '"2"', "Idempotency-Key": str(uuid.uuid4())},
+            json={"method": "cash", "amount_tendered_paise": 15000},
+        )
+        assert legacy_checkout.status_code == 200, legacy_checkout.text
+
+        stock = await client.get(f"/api/v1/products/{product_id}", headers=headers)
+        assert stock.json()["stock_base_quantity"] == 98000
+
+
+@pytest.mark.asyncio
+async def test_checkout_guard_requires_exact_synchronized_sequence() -> None:
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        _, _, headers = await bootstrap_test_store(
+            client=client,
+            uid="guard-sequence-owner",
+            phone="+919700200002",
+            store_name="Guard Sequence Store",
+        )
+        product_id, option_id = await create_product(client, headers, opening_stock=100000)
+
+        device = uuid.uuid4()
+        bill_id = uuid.uuid4()
+        line_id = uuid.uuid4()
+
+        sync = await push(
+            client,
+            headers,
+            device,
+            [
+                operation(
+                    "create",
+                    operation_id=uuid.uuid4(),
+                    bill_id=bill_id,
+                    device_id=device,
+                    device_sequence=1,
+                    payload={"display_name": "Sequence order"},
+                ),
+                operation(
+                    "add_line",
+                    operation_id=uuid.uuid4(),
+                    bill_id=bill_id,
+                    device_id=device,
+                    device_sequence=2,
+                    base_version=1,
+                    payload={
+                        "line_id": str(line_id),
+                        "product_id": str(product_id),
+                        "selling_option_id": str(option_id),
+                        "base_quantity": 1000,
+                    },
+                ),
+            ],
+        )
+        assert sync.status_code == 200, sync.text
+        assert [r["status"] for r in sync.json()["results"]] == ["applied", "applied"]
+
+        payload = {"method": "cash", "amount_tendered_paise": 15000}
+
+        for sequence_header in ({"X-Draft-Sequence": "1"}, {"X-Draft-Sequence": "3"}, {}):
+            rejected = await client.post(
+                f"/api/v1/bills/{bill_id}/checkout",
+                headers={
+                    **headers,
+                    "If-Match": '"2"',
+                    "Idempotency-Key": str(uuid.uuid4()),
+                    "X-Device-ID": str(device),
+                    **sequence_header,
+                },
+                json=payload,
+            )
+            assert rejected.status_code == 409, rejected.text
+            assert rejected.json()["error"]["code"] == "draft_not_synchronized"
+
+        await _assert_rejected_checkout_is_inert(
+            client, headers, str(bill_id), str(product_id), opening_stock=100000
+        )
+
+        exact = await client.post(
+            f"/api/v1/bills/{bill_id}/checkout",
+            headers={
+                **headers,
+                "If-Match": '"2"',
+                "Idempotency-Key": str(uuid.uuid4()),
+                "X-Device-ID": str(device),
+                "X-Draft-Sequence": "2",
+            },
+            json=payload,
+        )
+        assert exact.status_code == 200, exact.text
+        assert exact.json()["status"] == "completed"
+        assert exact.json()["version"] == 3
+
+        stock = await client.get(f"/api/v1/products/{product_id}", headers=headers)
+        assert stock.json()["stock_base_quantity"] == 99000

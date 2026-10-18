@@ -26,7 +26,9 @@ import 'package:unknown/features/inventory/domain/product.dart';
 import 'package:unknown/core/models/quantity.dart';
 import 'package:unknown/features/inventory/presentation/inventory_page.dart';
 
-class _PermissionsBillingRepo implements BillingRepository {
+class _PermissionsBillingRepo
+    with BillingRepositoryDraftWatch
+    implements BillingRepository {
   List<Bill> drafts = [];
 
   @override

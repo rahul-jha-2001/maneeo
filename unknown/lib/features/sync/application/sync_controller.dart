@@ -362,29 +362,26 @@ class SyncController extends Notifier<SyncState> {
       if (embeddingsConfirmed) SyncDataset.embeddings,
     };
     final survived = <SyncDataset>{};
-    _updateGuarded(
-      session,
-      (s) {
-        final nextStale = <SyncDataset>{};
-        for (final dataset in s.staleDatasets) {
-          if (!confirmed.contains(dataset) ||
-              (_invalidationGeneration[dataset] ?? 0) !=
-                  (staleGensAtStart[dataset] ?? 0)) {
-            survived.add(dataset);
-            nextStale.add(dataset);
-          }
+    _updateGuarded(session, (s) {
+      final nextStale = <SyncDataset>{};
+      for (final dataset in s.staleDatasets) {
+        if (!confirmed.contains(dataset) ||
+            (_invalidationGeneration[dataset] ?? 0) !=
+                (staleGensAtStart[dataset] ?? 0)) {
+          survived.add(dataset);
+          nextStale.add(dataset);
         }
-        return s.copyWith(
-          isRefreshing: false,
-          isStale: requiredFailed && hasCache,
-          requiresRetry: requiredFailed && !hasCache,
-          staleDatasets: nextStale,
-          lastCheckedAt: now,
-          lastSuccessfulSyncAt: requiredFailed ? null : now,
-          clearLastError: !requiredFailed,
-        );
-      },
-    );
+      }
+      return s.copyWith(
+        isRefreshing: false,
+        isStale: requiredFailed && hasCache,
+        requiresRetry: requiredFailed && !hasCache,
+        staleDatasets: nextStale,
+        lastCheckedAt: now,
+        lastSuccessfulSyncAt: requiredFailed ? null : now,
+        clearLastError: !requiredFailed,
+      );
+    });
 
     // If a newer invalidation survived this completion, schedule one coalesced
     // follow-up manifest check so the mutation is not missed.

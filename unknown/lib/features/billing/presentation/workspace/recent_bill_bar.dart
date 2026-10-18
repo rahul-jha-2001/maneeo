@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:unknown/core/models/money.dart';
 import 'package:unknown/features/billing/domain/bill.dart';
+import 'package:unknown/features/billing/presentation/workspace/draft_sync_status.dart';
+import 'package:unknown/features/offline/domain/offline_models.dart';
 
 const allBillsButtonKey = ValueKey('all-bills-button');
 const createDraftButtonKey = ValueKey('create-draft');
@@ -42,17 +44,26 @@ class RecentBillBar extends StatelessWidget {
                       avatar: bill.id == activeBillId
                           ? const Icon(Icons.check, size: 16)
                           : null,
-                      label: Text(
-                        bill.id == activeBillId
-                            ? (bill.displayName != null &&
-                                      bill.displayName!.isNotEmpty
-                                  ? '${bill.displayName!} (Bill #${bill.number}) · ${Money.fromPaise(bill.totalPaise).format()}'
-                                  : 'Bill #${bill.number} · ${Money.fromPaise(bill.totalPaise).format()}')
-                            : (bill.displayName != null &&
-                                      bill.displayName!.isNotEmpty
-                                  ? bill.displayName!
-                                  : 'Bill #${bill.number}'),
-                        style: const TextStyle(fontWeight: FontWeight.w600),
+                      label: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            bill.id == activeBillId
+                                ? (bill.displayName != null &&
+                                          bill.displayName!.isNotEmpty
+                                      ? '${bill.displayName!} (${bill.numberLabel}) · ${Money.fromPaise(bill.totalPaise).format()}'
+                                      : '${bill.numberLabel} · ${Money.fromPaise(bill.totalPaise).format()}')
+                                : (bill.displayName != null &&
+                                          bill.displayName!.isNotEmpty
+                                      ? bill.displayName!
+                                      : bill.numberLabel),
+                            style: const TextStyle(fontWeight: FontWeight.w600),
+                          ),
+                          if (bill.syncState != DraftSyncState.synced) ...[
+                            const SizedBox(width: 6),
+                            DraftSyncStatusMarker(bill: bill),
+                          ],
+                        ],
                       ),
                       onSelected: (selected) {
                         if (selected) onSelectBill(bill.id);

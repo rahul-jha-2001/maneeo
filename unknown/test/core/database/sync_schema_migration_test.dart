@@ -185,7 +185,7 @@ void main() {
 
       final version =
           after.select('PRAGMA user_version').single.values.first as int;
-      expect(version, 6);
+      expect(version, 7);
 
       // The new sync tables exist.
       final tableNames = after
@@ -240,7 +240,7 @@ void main() {
       expect(bill['status'], 'completed');
       expect(bill['completed_at'], nowSec);
       expect(bill['display_name'], 'Counter 1');
-      expect(bill['version'], 3);
+      expect(bill['server_version'], 3);
 
       final line = after
           .select("SELECT * FROM bill_lines WHERE id = 'bl-v5'")

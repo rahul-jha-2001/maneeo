@@ -307,7 +307,9 @@ BillSettlement _outstandingCredit(int duePaise) => BillSettlement(
   creditDueDate: DateTime(2026, 10, 20),
 );
 
-class _FakeBillingRepository implements BillingRepository {
+class _FakeBillingRepository
+    with BillingRepositoryDraftWatch
+    implements BillingRepository {
   Future<BillPage> Function(BillHistoryQuery query)? listResult;
   Future<Bill?> Function(String billId)? getByIdResult;
   final List<BillHistoryQuery> queries = [];

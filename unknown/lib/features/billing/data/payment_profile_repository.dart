@@ -14,19 +14,23 @@ abstract interface class PaymentProfileRepository {
 }
 
 final class DriftPaymentProfileRepository implements PaymentProfileRepository {
-  DriftPaymentProfileRepository(this._database, {DateTime Function()? now})
-    : _now = now ?? (() => DateTime.now().toUtc());
+  DriftPaymentProfileRepository(
+    this._database, {
+    DateTime Function()? now,
+    this.storeId = '',
+  }) : _now = now ?? (() => DateTime.now().toUtc());
 
   final AppDatabase _database;
   final DateTime Function() _now;
 
-  static const _singletonId = 'default';
+  /// The store whose profile this repository reads and writes.
+  final String storeId;
 
   @override
   Future<StorePaymentProfile> getProfile() async {
     final row = await (_database.select(
       _database.storePaymentProfiles,
-    )..where((table) => table.id.equals(_singletonId))).getSingleOrNull();
+    )..where((table) => table.storeId.equals(storeId))).getSingleOrNull();
     if (row == null) {
       return const StorePaymentProfile(version: 0);
     }
@@ -47,7 +51,7 @@ final class DriftPaymentProfileRepository implements PaymentProfileRepository {
     return _database.transaction(() async {
       final existing = await (_database.select(
         _database.storePaymentProfiles,
-      )..where((table) => table.id.equals(_singletonId))).getSingleOrNull();
+      )..where((table) => table.storeId.equals(storeId))).getSingleOrNull();
       final currentVersion = existing?.version ?? 0;
       if (currentVersion != expectedVersion) {
         throw const VersionConflictException(
@@ -65,7 +69,7 @@ final class DriftPaymentProfileRepository implements PaymentProfileRepository {
             .into(_database.storePaymentProfiles)
             .insert(
               StorePaymentProfilesCompanion.insert(
-                id: _singletonId,
+                storeId: storeId,
                 version: Value(newVersion),
                 upiVpa: Value(
                   trimmedVpa != null && trimmedVpa.isNotEmpty
@@ -83,7 +87,7 @@ final class DriftPaymentProfileRepository implements PaymentProfileRepository {
       } else {
         await (_database.update(
           _database.storePaymentProfiles,
-        )..where((table) => table.id.equals(_singletonId))).write(
+        )..where((table) => table.storeId.equals(storeId))).write(
           StorePaymentProfilesCompanion(
             version: Value(newVersion),
             upiVpa: Value(

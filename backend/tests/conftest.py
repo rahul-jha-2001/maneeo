@@ -19,6 +19,7 @@ from src.shared.database import async_session_factory
 from src.shared.observability.logging import clear_request_context, configure_logging
 from src.visual.deps import get_embedder
 from tests.db_guard import UnsafeTestDatabaseError, assert_test_database
+from tests.migration_helpers import migration_db as migration_db  # noqa: F401
 
 # Must run before any fixture can touch the database.
 try:

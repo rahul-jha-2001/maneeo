@@ -221,9 +221,12 @@ class _BillingBillDrawerState extends State<BillingBillDrawer> {
     final bill = widget.bill;
     final itemCount = bill.lines.length;
     final totalFormatted = Money.fromPaise(bill.totalPaise).format();
+    final billNumber =
+        bill.number ??
+        (bill.localOrdinal != null ? 'New bill ${bill.localOrdinal}' : 'Draft');
     final semanticLabel = isExpanded
-        ? 'Collapse Bill ${bill.number} and resume scanner'
-        : 'Review Bill ${bill.number}, $itemCount ${itemCount == 1 ? 'item' : 'items'}, total $totalFormatted';
+        ? 'Collapse Bill $billNumber and resume scanner'
+        : 'Review Bill $billNumber, $itemCount ${itemCount == 1 ? 'item' : 'items'}, total $totalFormatted';
 
     return Semantics(
       key: billingDrawerHeaderKey,

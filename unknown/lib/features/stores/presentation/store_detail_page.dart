@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:unknown/core/errors/app_exception.dart';
@@ -17,10 +16,7 @@ const storeDetailScanQrKey = ValueKey('store-detail-scan-qr');
 /// Store detail surface. For now: basic store info + UPI payment profile
 /// management, including scanning a merchant QR to pre-fill UPI details.
 class StoreDetailPage extends ConsumerStatefulWidget {
-  const StoreDetailPage({
-    super.key,
-    required this.selectedStore,
-  });
+  const StoreDetailPage({super.key, required this.selectedStore});
 
   final StoreMembershipSummary selectedStore;
 
@@ -107,9 +103,8 @@ class _StoreDetailPageState extends ConsumerState<StoreDetailPage> {
         _profile = updated;
         _idempotencyKey = null;
       });
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('UPI settings saved')),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('UPI settings saved')));
     } on VersionConflictException {
       _idempotencyKey = null;
       try {
@@ -122,7 +117,8 @@ class _StoreDetailPageState extends ConsumerState<StoreDetailPage> {
           _error = 'Payment profile was modified elsewhere. Reloaded.';
         });
       } catch (_) {
-        if (mounted) setState(() => _error = 'Profile version conflict. Please retry.');
+        if (mounted)
+          setState(() => _error = 'Profile version conflict. Please retry.');
       }
     } on AppException catch (e) {
       if (mounted) setState(() => _error = e.message);
@@ -189,13 +185,18 @@ class _StoreDetailPageState extends ConsumerState<StoreDetailPage> {
               children: [
                 const _SectionTitle('Store info'),
                 const SizedBox(height: 10),
-                _InfoRow(label: 'Store ID', value: widget.selectedStore.storeId),
+                _InfoRow(
+                  label: 'Store ID',
+                  value: widget.selectedStore.storeId,
+                ),
                 const SizedBox(height: 28),
                 const _SectionTitle('Payment (UPI)'),
                 const SizedBox(height: 10),
                 Text(
                   'Set your business UPI ID and payee name so customers can pay via dynamic QR codes. You can also scan your existing payment QR box to auto-fill these details.',
-                  style: theme.textTheme.bodyMedium?.copyWith(color: AppColors.mutedInk),
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: AppColors.mutedInk,
+                  ),
                 ),
                 const SizedBox(height: 16),
                 TextField(
@@ -221,7 +222,10 @@ class _StoreDetailPageState extends ConsumerState<StoreDetailPage> {
                 ),
                 if (_error != null) ...[
                   const SizedBox(height: 12),
-                  Text(_error!, style: TextStyle(color: theme.colorScheme.error)),
+                  Text(
+                    _error!,
+                    style: TextStyle(color: theme.colorScheme.error),
+                  ),
                 ],
                 const SizedBox(height: 16),
                 Row(
@@ -243,7 +247,9 @@ class _StoreDetailPageState extends ConsumerState<StoreDetailPage> {
                             ? const SizedBox(
                                 width: 20,
                                 height: 20,
-                                child: CircularProgressIndicator(strokeWidth: 2),
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
                               )
                             : const Text('Save UPI'),
                       ),
@@ -263,10 +269,8 @@ class _SectionTitle extends StatelessWidget {
   Widget build(BuildContext context) {
     return Text(
       title,
-      style: Theme.of(context).textTheme.titleMedium?.copyWith(
-            color: AppColors.ink,
-            fontWeight: FontWeight.w700,
-          ),
+      style: Theme.of(context).textTheme.titleMedium
+          ?.copyWith(color: AppColors.ink, fontWeight: FontWeight.w700),
     );
   }
 }
@@ -324,4 +328,3 @@ class _QrScanDialogState extends State<_QrScanDialog> {
     );
   }
 }
-

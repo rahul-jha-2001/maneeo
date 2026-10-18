@@ -157,8 +157,8 @@ class _CheckoutSheetState extends ConsumerState<CheckoutSheet> {
                               children: [
                                 Text(
                                   bill.displayName != null
-                                      ? 'Bill #${bill.number} • ${bill.displayName}'
-                                      : 'Bill #${bill.number}',
+                                      ? '${bill.numberLabel} • ${bill.displayName}'
+                                      : bill.numberLabel,
                                   style: theme.textTheme.titleMedium?.copyWith(
                                     fontWeight: FontWeight.bold,
                                   ),

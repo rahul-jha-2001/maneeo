@@ -340,7 +340,9 @@ BillSettlement _settlement({
   note: note,
 );
 
-class _FakeBillingRepository implements BillingRepository {
+class _FakeBillingRepository
+    with BillingRepositoryDraftWatch
+    implements BillingRepository {
   Bill? bill;
   Object? error;
   Future<Bill?> Function(String billId)? onGetById;

@@ -432,7 +432,9 @@ final class _SingleProductRepository implements ProductRepository {
   }) => throw UnsupportedError('Not used');
 }
 
-final class _EmptyBillingRepository implements BillingRepository {
+final class _EmptyBillingRepository
+    with BillingRepositoryDraftWatch
+    implements BillingRepository {
   @override
   Future<BillPage> listDrafts({int limit = 50, String? cursor}) async =>
       const BillPage(items: []);
@@ -448,7 +450,9 @@ final class _EmptyBillingRepository implements BillingRepository {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
-final class _SingleBillRepository implements BillingRepository {
+final class _SingleBillRepository
+    with BillingRepositoryDraftWatch
+    implements BillingRepository {
   _SingleBillRepository({required this.bill});
   final Bill bill;
 

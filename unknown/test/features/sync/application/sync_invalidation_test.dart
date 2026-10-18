@@ -359,7 +359,9 @@ Bill _bill({
   updatedAt: DateTime.utc(2026, 10, 1),
 );
 
-class _CheckoutBillingRepo implements BillingRepository {
+class _CheckoutBillingRepo
+    with BillingRepositoryDraftWatch
+    implements BillingRepository {
   bool failNetwork = false;
   bool failConflict = false;
   bool failStock = false;
@@ -406,7 +408,9 @@ class _StubPaymentProfileRepo implements PaymentProfileRepository {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
-class _FakeBillingRepository implements BillingRepository {
+class _FakeBillingRepository
+    with BillingRepositoryDraftWatch
+    implements BillingRepository {
   int addLineCalls = 0;
   int updateLineCalls = 0;
 

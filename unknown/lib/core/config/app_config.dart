@@ -1,9 +1,21 @@
 import 'package:flutter/foundation.dart';
 
 class AppConfig {
-  const AppConfig({required this.apiBaseUrl});
+  const AppConfig({
+    required this.apiBaseUrl,
+    this.offlineDraftsEnabled = false,
+  });
 
   final String apiBaseUrl;
+
+  /// Compile-time feature flag. Defaults to false until the physical-device
+  /// checklist is approved.
+  final bool offlineDraftsEnabled;
+
+  static const bool offlineDraftsEnabledDefault = bool.fromEnvironment(
+    'OFFLINE_DRAFTS_ENABLED',
+    defaultValue: false,
+  );
 
   /// Default configuration loaded from compile-time environment variables
   /// (--dart-define=API_BASE_URL=...).
@@ -21,13 +33,17 @@ class AppConfig {
           'API_BASE_URL must use HTTPS in release builds: $configuredUrl',
         );
       }
-      return const AppConfig(apiBaseUrl: configuredUrl);
+      return AppConfig(
+        apiBaseUrl: configuredUrl,
+        offlineDraftsEnabled: offlineDraftsEnabledDefault,
+      );
     }
 
     // Debug and profile mode allow cleartext and default to LAN development host
     const defaultDebugUrl = 'http://192.168.29.254:8000';
     return AppConfig(
       apiBaseUrl: configuredUrl.isEmpty ? defaultDebugUrl : configuredUrl,
+      offlineDraftsEnabled: offlineDraftsEnabledDefault,
     );
   }
 }

@@ -23,6 +23,7 @@ from src.payments.models import StorePaymentProfile
 from src.shared.errors import (
     BillNotDraftException,
     CashReceivedTooLowException,
+    DraftNotSynchronizedException,
     EmptyBillException,
     InsufficientStockException,
     InvalidCheckoutException,
@@ -50,6 +51,8 @@ class CheckoutService:
         expected_version: int,
         idempotency_key: uuid.UUID,
         request: CheckoutRequest,
+        device_id: uuid.UUID | None = None,
+        draft_sequence: int | None = None,
     ) -> BillResponse:
         request_hash = canonical_request_hash(
             path_params={"bill_id": bill_id},
@@ -95,6 +98,13 @@ class CheckoutService:
                 message="Resource version conflict",
                 details={"current_version": bill.version},
             )
+
+        # Offline draft synchronization guard
+        if bill.owner_device_id is not None:
+            if device_id is None or bill.owner_device_id != device_id:
+                raise DraftNotSynchronizedException()
+            if draft_sequence != bill.last_device_sequence:
+                raise DraftNotSynchronizedException()
 
         if not bill.lines:
             raise EmptyBillException("Cannot checkout an empty bill")

@@ -1,5 +1,6 @@
 import 'package:unknown/core/models/quantity.dart';
 import 'package:unknown/features/inventory/domain/product.dart';
+import 'package:unknown/features/offline/domain/offline_models.dart';
 
 enum BillStatus { draft, completed, cancelled }
 
@@ -264,23 +265,76 @@ final class Bill {
     required this.createdAt,
     required this.updatedAt,
     this.completedAt,
-    this.version = 1,
+    int? serverVersion,
+    int? projectedServerVersion,
+    this.localOrdinal,
+    this.ownerDeviceId,
+    this.lastDeviceSequence,
+    this.syncState = DraftSyncState.synced,
+    this.syncErrorCode,
     this.displayName,
     this.customer,
     this.settlement,
-  });
+    // Legacy constructor alias for `serverVersion`. Kept so existing callers
+    // and tests that pass `version:` keep compiling while callers migrate.
+    int? version,
+  }) : serverVersion = serverVersion ?? version ?? 1,
+       projectedServerVersion =
+           projectedServerVersion ?? serverVersion ?? version ?? 1;
 
   final String id;
-  final int number;
+
+  /// The server-allocated human bill number, or `null` while the create
+  /// operation is still unsynchronized. A `null` number is never sent to the
+  /// backend; the local [localOrdinal] is only a device label.
+  final int? number;
+
   final BillStatus status;
   final List<BillLine> lines;
   final DateTime createdAt;
   final DateTime updatedAt;
   final DateTime? completedAt;
-  final int version;
+
+  /// Device-local label ordinal (`New bill 3`). Never a store human number.
+  final int? localOrdinal;
+
+  /// The backend revision carried by the bill, monotonically advanced only by
+  /// server acknowledgements.
+  final int serverVersion;
+
+  /// The revision expected after replaying every pending local operation.
+  final int projectedServerVersion;
+
+  /// The installation currently allowed to edit this draft, when known.
+  final String? ownerDeviceId;
+
+  /// The latest device sequence the server has accepted for this draft.
+  final int? lastDeviceSequence;
+
+  /// The local draft lifecycle state.
+  final DraftSyncState syncState;
+
+  /// A stable machine code for a rejected/conflicted draft, when present.
+  final String? syncErrorCode;
+
   final String? displayName;
   final Customer? customer;
   final BillSettlement? settlement;
+
+  /// Compatibility alias: draft commands concurrency base equals the version
+  /// expected after replaying their own pending operations.
+  int get version => projectedServerVersion;
+
+  /// True once a server number has been allocated for this bill.
+  bool get hasServerNumber => number != null;
+
+  /// The centralized user-facing label: display name, then server number, then
+  /// device-local ordinal.
+  String get numberLabel {
+    if (number != null) return 'Bill #$number';
+    if (localOrdinal != null) return 'New bill $localOrdinal';
+    return 'Draft';
+  }
 
   int get totalPaise =>
       lines.fold(0, (total, line) => total + line.lineTotalPaise);
@@ -294,10 +348,18 @@ final class Bill {
     DateTime? updatedAt,
     DateTime? completedAt,
     int? version,
+    int? serverVersion,
+    int? projectedServerVersion,
+    int? localOrdinal,
+    String? Function()? ownerDeviceId,
+    int? Function()? lastDeviceSequence,
+    DraftSyncState? syncState,
+    String? Function()? syncErrorCode,
     String? displayName,
     Customer? customer,
     BillSettlement? settlement,
   }) {
+    final resolvedServer = serverVersion ?? version ?? this.serverVersion;
     return Bill(
       id: id ?? this.id,
       number: number ?? this.number,
@@ -306,7 +368,20 @@ final class Bill {
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       completedAt: completedAt ?? this.completedAt,
-      version: version ?? this.version,
+      serverVersion: resolvedServer,
+      projectedServerVersion:
+          projectedServerVersion ?? version ?? this.projectedServerVersion,
+      localOrdinal: localOrdinal ?? this.localOrdinal,
+      ownerDeviceId: ownerDeviceId != null
+          ? ownerDeviceId()
+          : this.ownerDeviceId,
+      lastDeviceSequence: lastDeviceSequence != null
+          ? lastDeviceSequence()
+          : this.lastDeviceSequence,
+      syncState: syncState ?? this.syncState,
+      syncErrorCode: syncErrorCode != null
+          ? syncErrorCode()
+          : this.syncErrorCode,
       displayName: displayName ?? this.displayName,
       customer: customer ?? this.customer,
       settlement: settlement ?? this.settlement,

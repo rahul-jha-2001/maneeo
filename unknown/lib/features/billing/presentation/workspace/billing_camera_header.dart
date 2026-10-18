@@ -18,6 +18,7 @@ class BillingCameraHeader extends StatelessWidget {
     required this.onOpenMenu,
     this.overflowMenu,
     this.isTorchOn = false,
+    this.statusStrip,
     super.key,
   });
 
@@ -29,6 +30,9 @@ class BillingCameraHeader extends StatelessWidget {
   final VoidCallback onOpenMenu;
   final Widget? overflowMenu;
   final bool isTorchOn;
+
+  /// Optional compact status shown directly below the header surface.
+  final Widget? statusStrip;
 
   String _formatStatusText() {
     if (drawerState == BillingDrawerState.expanded) {
@@ -83,92 +87,102 @@ class BillingCameraHeader extends StatelessWidget {
     final theme = Theme.of(context);
     final billTitle =
         activeBill.displayName != null && activeBill.displayName!.isNotEmpty
-        ? '${activeBill.displayName} (Bill #${activeBill.number})'
-        : 'Bill #${activeBill.number}';
+        ? '${activeBill.displayName} (${activeBill.numberLabel})'
+        : activeBill.numberLabel;
 
     final statusText = _formatStatusText();
 
     final statusColor = _statusColor();
 
+    final strip = statusStrip;
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-      child: Material(
-        key: billingHeaderSurfaceKey,
-        color: Colors.black.withValues(alpha: 0.88),
-        elevation: 3,
-        shadowColor: Colors.black54,
-        borderRadius: BorderRadius.circular(20),
-        clipBehavior: Clip.antiAlias,
-        child: SizedBox(
-          height: 72,
-          child: Row(
-            children: [
-              IconButton(
-                key: billingHeaderBackKey,
-                icon: const Icon(Icons.arrow_back, color: Colors.white),
-                tooltip: 'Back',
-                onPressed: onBack,
-              ),
-              Flexible(
-                flex: 3,
-                child: Text(
-                  billTitle,
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w700,
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                flex: 4,
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Container(
-                      width: 8,
-                      height: 8,
-                      decoration: BoxDecoration(
-                        color: statusColor,
-                        shape: BoxShape.circle,
-                      ),
-                    ),
-                    const SizedBox(width: 7),
-                    Flexible(
-                      child: Text(
-                        statusText,
-                        style: theme.textTheme.labelMedium?.copyWith(
-                          color: statusColor,
-                          fontWeight: FontWeight.w600,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              IconButton(
-                key: billingHeaderTorchKey,
-                icon: Icon(
-                  isTorchOn ? Icons.flash_on : Icons.flash_off,
-                  color: isTorchOn ? const Color(0xFFFFCC66) : Colors.white,
-                ),
-                tooltip: isTorchOn ? 'Turn off flash' : 'Turn on flash',
-                onPressed: onToggleTorch,
-              ),
-              overflowMenu ??
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Material(
+            key: billingHeaderSurfaceKey,
+            color: Colors.black.withValues(alpha: 0.88),
+            elevation: 3,
+            shadowColor: Colors.black54,
+            borderRadius: BorderRadius.circular(20),
+            clipBehavior: Clip.antiAlias,
+            child: SizedBox(
+              height: 72,
+              child: Row(
+                children: [
                   IconButton(
-                    key: billingOverflowMenuKey,
-                    icon: const Icon(Icons.more_vert, color: Colors.white),
-                    tooltip: 'More options',
-                    onPressed: onOpenMenu,
+                    key: billingHeaderBackKey,
+                    icon: const Icon(Icons.arrow_back, color: Colors.white),
+                    tooltip: 'Back',
+                    onPressed: onBack,
                   ),
-            ],
+                  Flexible(
+                    flex: 3,
+                    child: Text(
+                      billTitle,
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w700,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    flex: 4,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          width: 8,
+                          height: 8,
+                          decoration: BoxDecoration(
+                            color: statusColor,
+                            shape: BoxShape.circle,
+                          ),
+                        ),
+                        const SizedBox(width: 7),
+                        Flexible(
+                          child: Text(
+                            statusText,
+                            style: theme.textTheme.labelMedium?.copyWith(
+                              color: statusColor,
+                              fontWeight: FontWeight.w600,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    key: billingHeaderTorchKey,
+                    icon: Icon(
+                      isTorchOn ? Icons.flash_on : Icons.flash_off,
+                      color: isTorchOn ? const Color(0xFFFFCC66) : Colors.white,
+                    ),
+                    tooltip: isTorchOn ? 'Turn off flash' : 'Turn on flash',
+                    onPressed: onToggleTorch,
+                  ),
+                  overflowMenu ??
+                      IconButton(
+                        key: billingOverflowMenuKey,
+                        icon: const Icon(Icons.more_vert, color: Colors.white),
+                        tooltip: 'More options',
+                        onPressed: onOpenMenu,
+                      ),
+                ],
+              ),
+            ),
           ),
-        ),
+          if (strip != null) ...[
+            const SizedBox(height: 8),
+            ClipRRect(borderRadius: BorderRadius.circular(16), child: strip),
+          ],
+        ],
       ),
     );
   }

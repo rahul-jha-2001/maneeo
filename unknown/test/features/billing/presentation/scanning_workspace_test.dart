@@ -442,49 +442,48 @@ void main() {
     },
   );
 
-  testWidgets(
-    'suggestion is shown but cannot be added from the scan sheet',
-    (tester) async {
-      final bill = _makeBill(id: 'b-1', number: 1);
-      final suggestion = const CatalogSuggestion(
-        catalogEntryId: 'cat-1',
-        code: '777888',
-        suggestedName: 'Parle-G Biscuit',
-        brand: 'Parle Products',
-        source: 'gs1',
-        confidence: CatalogConfidence.high,
-      );
-      productRepo.barcodeResolutions['777888'] = CatalogSuggestionResolution(
-        suggestion,
-      );
-      currentScanCode = '777888';
+  testWidgets('suggestion is shown but cannot be added from the scan sheet', (
+    tester,
+  ) async {
+    final bill = _makeBill(id: 'b-1', number: 1);
+    final suggestion = const CatalogSuggestion(
+      catalogEntryId: 'cat-1',
+      code: '777888',
+      suggestedName: 'Parle-G Biscuit',
+      brand: 'Parle Products',
+      source: 'gs1',
+      confidence: CatalogConfidence.high,
+    );
+    productRepo.barcodeResolutions['777888'] = CatalogSuggestionResolution(
+      suggestion,
+    );
+    currentScanCode = '777888';
 
-      await tester.pumpWidget(
-        buildTestApp(
-          drafts: [bill],
-          permissions: [
-            'billing.read',
-            'billing.create',
-            'billing.update',
-            'catalog.write',
-          ],
-        ),
-      );
-      await tester.pumpAndSettle();
+    await tester.pumpWidget(
+      buildTestApp(
+        drafts: [bill],
+        permissions: [
+          'billing.read',
+          'billing.create',
+          'billing.update',
+          'catalog.write',
+        ],
+      ),
+    );
+    await tester.pumpAndSettle();
 
-      await tester.tap(find.byKey(const ValueKey('emit-scan')));
-      await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('emit-scan')));
+    await tester.pumpAndSettle();
 
-      expect(find.text('Parle-G Biscuit'), findsOneWidget);
-      expect(find.byKey(unknownBarcodeCreateKey), findsNothing);
-      expect(find.text('Add "Parle-G Biscuit"'), findsNothing);
-      expect(find.byKey(unknownBarcodeSearchKey), findsOneWidget);
-      expect(find.byKey(unknownBarcodeRetryKey), findsOneWidget);
+    expect(find.text('Parle-G Biscuit'), findsOneWidget);
+    expect(find.byKey(unknownBarcodeCreateKey), findsNothing);
+    expect(find.text('Add "Parle-G Biscuit"'), findsNothing);
+    expect(find.byKey(unknownBarcodeSearchKey), findsOneWidget);
+    expect(find.byKey(unknownBarcodeRetryKey), findsOneWidget);
 
-      // No mutation occurred
-      expect(billingRepo.addedLines, isEmpty);
-    },
-  );
+    // No mutation occurred
+    expect(billingRepo.addedLines, isEmpty);
+  });
 
   testWidgets(
     'confirmed pack scan feedback shows option label, line total, and uses stock note with semantics',
@@ -891,7 +890,9 @@ Bill _makeBill({
   );
 }
 
-class _MockBillingRepo implements BillingRepository {
+class _MockBillingRepo
+    with BillingRepositoryDraftWatch
+    implements BillingRepository {
   List<Bill> drafts = [];
   final List<AddBillLine> addedLines = [];
 

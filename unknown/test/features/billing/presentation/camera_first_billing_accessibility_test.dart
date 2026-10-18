@@ -17,7 +17,9 @@ import 'package:unknown/features/inventory/domain/product.dart';
 
 import '../../../support/compact_device.dart';
 
-class _FakeBillingRepo implements BillingRepository {
+class _FakeBillingRepo
+    with BillingRepositoryDraftWatch
+    implements BillingRepository {
   final List<Bill> drafts;
   _FakeBillingRepo(this.drafts);
 

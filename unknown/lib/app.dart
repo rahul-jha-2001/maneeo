@@ -157,7 +157,8 @@ class _AppRoot extends ConsumerWidget {
                     onOpenStoreDetail: () {
                       Navigator.of(context).push(
                         MaterialPageRoute<void>(
-                          builder: (_) => StoreDetailPage(selectedStore: selectedStore),
+                          builder: (_) =>
+                              StoreDetailPage(selectedStore: selectedStore),
                         ),
                       );
                     },

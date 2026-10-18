@@ -73,24 +73,57 @@ class StockTransactions extends Table {
   Set<Column<Object>> get primaryKey => {id};
 }
 
+/// One local projection of a server bill or an unsynced local draft.
+///
+/// Every row is explicitly store-scoped. [number] is the server-allocated human
+/// bill number and is `null` until the create operation is acknowledged;
+/// [localOrdinal] is a device-local label ordinal (`New bill 3`) that is never
+/// sent as the store's human bill number. [serverVersion] carries the backend
+/// revision (exposed to the domain as `Bill.version`); [projectedServerVersion]
+/// is the revision expected after replaying every pending local operation.
+@TableIndex(
+  name: 'bills_store_status_updated_idx',
+  columns: {#storeId, #status, #updatedAt},
+)
 @DataClassName('BillRow')
 class Bills extends Table {
   TextColumn get id => text()();
-  IntColumn get number => integer().unique()();
+  TextColumn get storeId => text().withDefault(const Constant(''))();
+  IntColumn get number => integer().nullable().unique()();
+  IntColumn get localOrdinal => integer().nullable()();
   TextColumn get status => text()();
   DateTimeColumn get createdAt => dateTime()();
   DateTimeColumn get updatedAt => dateTime()();
   DateTimeColumn get completedAt => dateTime().nullable()();
   TextColumn get displayName => text().nullable()();
-  IntColumn get version => integer().withDefault(const Constant(1))();
+  IntColumn get serverVersion => integer().withDefault(const Constant(1))();
+  IntColumn get projectedServerVersion =>
+      integer().withDefault(const Constant(1))();
+  TextColumn get ownerDeviceId => text().nullable()();
+  IntColumn get lastDeviceSequence => integer().nullable()();
+  TextColumn get syncState => text().withDefault(const Constant('synced'))();
+  TextColumn get syncErrorCode => text().nullable()();
+  DateTimeColumn get lastLocalAt => dateTime().nullable()();
+  DateTimeColumn get lastServerAt => dateTime().nullable()();
 
   @override
   Set<Column<Object>> get primaryKey => {id};
+
+  @override
+  List<Set<Column>> get uniqueKeys => [
+    {storeId, localOrdinal},
+  ];
+
+  @override
+  List<String> get customConstraints => [
+    "CHECK (sync_state IN ('local', 'pending', 'synced', 'conflicted'))",
+  ];
 }
 
 @DataClassName('BillLineRow')
 class BillLines extends Table {
   TextColumn get id => text()();
+  TextColumn get storeId => text().withDefault(const Constant(''))();
   TextColumn get billId =>
       text().references(Bills, #id, onDelete: KeyAction.cascade)();
   TextColumn get productId => text().references(Products, #id)();
@@ -115,18 +148,25 @@ class BillLines extends Table {
 @DataClassName('CustomerRow')
 class Customers extends Table {
   TextColumn get id => text()();
-  TextColumn get phoneNumber => text().unique()();
+  TextColumn get storeId => text().withDefault(const Constant(''))();
+  TextColumn get phoneNumber => text()();
   TextColumn get displayName => text()();
   DateTimeColumn get createdAt => dateTime()();
   DateTimeColumn get updatedAt => dateTime()();
 
   @override
   Set<Column<Object>> get primaryKey => {id};
+
+  @override
+  List<Set<Column>> get uniqueKeys => [
+    {storeId, phoneNumber},
+  ];
 }
 
 @DataClassName('BillSettlementRow')
 class BillSettlements extends Table {
   TextColumn get id => text()();
+  TextColumn get storeId => text().withDefault(const Constant(''))();
   TextColumn get billId =>
       text().unique().references(Bills, #id, onDelete: KeyAction.cascade)();
   TextColumn get method => text()();
@@ -146,16 +186,18 @@ class BillSettlements extends Table {
   Set<Column<Object>> get primaryKey => {id};
 }
 
+/// The store's UPI payment profile, keyed by the selected store id rather than
+/// the `default` sentinel used before offline billing.
 @DataClassName('StorePaymentProfileRow')
 class StorePaymentProfiles extends Table {
-  TextColumn get id => text()();
+  TextColumn get storeId => text()();
   IntColumn get version => integer().withDefault(const Constant(0))();
   TextColumn get upiVpa => text().nullable()();
   TextColumn get upiPayeeName => text().nullable()();
   DateTimeColumn get updatedAt => dateTime()();
 
   @override
-  Set<Column<Object>> get primaryKey => {id};
+  Set<Column<Object>> get primaryKey => {storeId};
 }
 
 /// The single row describing the one currently cached store's sync state.
@@ -199,6 +241,94 @@ class ProductEmbeddings extends Table {
   Set<Column<Object>> get primaryKey => {imageId};
 }
 
+/// The installation's persistent random UUID and monotonic device sequence.
+///
+/// This is an ownership/co-ordination identifier, never an authentication
+/// credential. The singleton row survives sign-out so the same installation
+/// keeps its identity; it is only lost with the app data it is stored in.
+@DataClassName('DeviceIdentityRow')
+class DeviceIdentities extends Table {
+  IntColumn get id => integer()();
+  TextColumn get deviceId => text()();
+  IntColumn get nextSequence => integer().withDefault(const Constant(1))();
+  DateTimeColumn get createdAt => dateTime()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+
+  @override
+  List<String> get customConstraints => ['CHECK (next_sequence > 0)'];
+}
+
+/// The singleton cached authorization for the one selected store.
+///
+/// The validity window is the backend-provided `offline_valid_until`; the device
+/// never extends it.
+@DataClassName('OfflineSessionRow')
+class OfflineSessions extends Table {
+  IntColumn get id => integer()();
+  TextColumn get firebaseUid => text()();
+  TextColumn get userId => text()();
+  TextColumn get storeId => text()();
+  TextColumn get userJson => text()();
+  TextColumn get membershipJson => text()();
+  TextColumn get permissionCodesJson => text()();
+  DateTimeColumn get validatedAt => dateTime()();
+  DateTimeColumn get offlineValidUntil => dateTime()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+}
+
+/// An immutable, append-only local draft operation awaiting acknowledgement.
+///
+/// Mirrors the draft-sync wire operation plus retry bookkeeping. Acknowledged
+/// rows may be retained for seven days for diagnosis; pending and blocked rows
+/// are never age-deleted.
+@TableIndex(
+  name: 'draft_outbox_store_bill_seq_idx',
+  columns: {#storeId, #billId, #deviceSequence},
+)
+@TableIndex(
+  name: 'draft_outbox_retry_seq_idx',
+  columns: {#retryState, #deviceSequence},
+)
+@DataClassName('DraftOutboxOperationRow')
+class DraftOutboxOperations extends Table {
+  TextColumn get operationId => text()();
+  TextColumn get storeId => text()();
+  TextColumn get billId => text()();
+  TextColumn get deviceId => text()();
+  IntColumn get deviceSequence => integer()();
+  TextColumn get operationType => text()();
+  IntColumn get baseVersion => integer().nullable()();
+  TextColumn get payloadJson => text()();
+  TextColumn get requestHash => text()();
+  TextColumn get retryState => text().withDefault(const Constant('pending'))();
+  IntColumn get attemptCount => integer().withDefault(const Constant(0))();
+  DateTimeColumn get lastAttemptAt => dateTime().nullable()();
+  TextColumn get lastErrorCode => text().nullable()();
+  TextColumn get lastErrorMessage => text().nullable()();
+  DateTimeColumn get occurredAt => dateTime()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {operationId};
+
+  @override
+  List<Set<Column>> get uniqueKeys => [
+    {deviceId, deviceSequence},
+  ];
+
+  @override
+  List<String> get customConstraints => [
+    'CHECK (device_sequence > 0)',
+    "CHECK (operation_type IN ('create', 'rename', 'add_line', "
+        "'change_quantity', 'remove_line', 'cancel'))",
+    "CHECK (retry_state IN ('pending', 'sending', 'acknowledged', 'blocked', "
+        "'superseded'))",
+  ];
+}
+
 @DriftDatabase(
   tables: [
     Products,
@@ -211,13 +341,16 @@ class ProductEmbeddings extends Table {
     StorePaymentProfiles,
     SyncMetadata,
     ProductEmbeddings,
+    DeviceIdentities,
+    OfflineSessions,
+    DraftOutboxOperations,
   ],
 )
 class AppDatabase extends _$AppDatabase {
   AppDatabase(super.executor);
 
   @override
-  int get schemaVersion => 6;
+  int get schemaVersion => 7;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -228,7 +361,9 @@ class AppDatabase extends _$AppDatabase {
       }
       if (from < 3) {
         await migrator.addColumn(bills, bills.displayName);
-        await migrator.addColumn(bills, bills.version);
+        // The backend revision. Named `server_version` from v7 on; databases
+        // created before v3 never had the original `version` column.
+        await migrator.addColumn(bills, bills.serverVersion);
         await migrator.createTable(customers);
         await migrator.createTable(billSettlements);
         await migrator.createTable(storePaymentProfiles);
@@ -290,9 +425,132 @@ class AppDatabase extends _$AppDatabase {
         await migrator.createIndex(sellingOptionsProductActiveSortIdx);
         await migrator.createIndex(productEmbeddingsProductModelIdx);
       }
+      if (from < 7) {
+        await _migrateToStoreScopedBilling(migrator);
+      }
     },
     beforeOpen: (details) async {
       await customStatement('PRAGMA foreign_keys = ON');
     },
   );
+
+  /// Recreates the billing tables where nullability or uniqueness changed and
+  /// introduces the offline working tables.
+  ///
+  /// Existing rows are backfilled from the singleton sync metadata's store id.
+  /// When no store stamp exists at all, unsynced/working draft rows are cleared
+  /// rather than guessed; historical bills and their financial snapshots are
+  /// preserved unstamped.
+  Future<void> _migrateToStoreScopedBilling(Migrator migrator) async {
+    // A database reaching v7 from v3-v6 still stores the backend revision in
+    // the legacy `version` column; a database created before v3 already has the
+    // renamed `server_version` column (added by the v3 upgrade step).
+    final hasLegacyVersion = await _hasColumn('bills', 'version');
+    final billsNewColumns = <GeneratedColumn<Object>>[
+      bills.storeId,
+      bills.localOrdinal,
+      bills.projectedServerVersion,
+      bills.ownerDeviceId,
+      bills.lastDeviceSequence,
+      bills.syncState,
+      bills.syncErrorCode,
+      bills.lastLocalAt,
+      bills.lastServerAt,
+    ];
+    final billsTransformers = <GeneratedColumn<Object>, Expression<Object>>{};
+    if (hasLegacyVersion) {
+      billsNewColumns.add(bills.serverVersion);
+      billsTransformers[bills.serverVersion] = const CustomExpression<int>(
+        'version',
+      );
+    }
+
+    await migrator.alterTable(
+      TableMigration(
+        bills,
+        newColumns: billsNewColumns,
+        columnTransformer: billsTransformers,
+      ),
+    );
+    // Tables created before v3 do not exist yet and are created with the new
+    // shape by the v3 step; add the store stamp only where it is missing.
+    await _addStoreId(migrator, billLines, billLines.storeId);
+    await _addStoreId(migrator, customers, customers.storeId);
+    await _addStoreId(migrator, billSettlements, billSettlements.storeId);
+
+    // The store's profile was keyed by the `default` sentinel `id`; a database
+    // created before v3 already has the `store_id` key.
+    if (await _hasColumn('store_payment_profiles', 'id')) {
+      await migrator.alterTable(
+        TableMigration(
+          storePaymentProfiles,
+          newColumns: [storePaymentProfiles.storeId],
+          columnTransformer: {
+            storePaymentProfiles.storeId: const CustomExpression<String>('id'),
+          },
+        ),
+      );
+    }
+
+    final metadata = await (select(
+      syncMetadata,
+    )..where((table) => table.id.equals(1))).getSingleOrNull();
+    if (metadata != null) {
+      final storeId = metadata.storeId;
+      await customStatement(
+        'UPDATE bills SET store_id = ?, '
+        'projected_server_version = server_version WHERE store_id = ?',
+        [storeId, ''],
+      );
+      await customStatement(
+        'UPDATE bill_lines SET store_id = ? WHERE store_id = ?',
+        [storeId, ''],
+      );
+      await customStatement(
+        'UPDATE customers SET store_id = ? WHERE store_id = ?',
+        [storeId, ''],
+      );
+      await customStatement(
+        'UPDATE bill_settlements SET store_id = ? WHERE store_id = ?',
+        [storeId, ''],
+      );
+      await customStatement(
+        'UPDATE store_payment_profiles SET store_id = ? WHERE store_id != ?',
+        [storeId, storeId],
+      );
+    } else {
+      // No store stamp: clear working draft rows (and their dependent rows)
+      // rather than attribute them to an unknown store.
+      await customStatement(
+        'DELETE FROM bill_lines WHERE bill_id IN '
+        "(SELECT id FROM bills WHERE status = 'draft')",
+      );
+      await customStatement(
+        'DELETE FROM bill_settlements WHERE bill_id IN '
+        "(SELECT id FROM bills WHERE status = 'draft')",
+      );
+      await customStatement("DELETE FROM bills WHERE status = 'draft'");
+    }
+
+    await migrator.createTable(deviceIdentities);
+    await migrator.createTable(offlineSessions);
+    await migrator.createTable(draftOutboxOperations);
+    await migrator.createIndex(billsStoreStatusUpdatedIdx);
+    await migrator.createIndex(draftOutboxStoreBillSeqIdx);
+    await migrator.createIndex(draftOutboxRetrySeqIdx);
+  }
+
+  Future<void> _addStoreId(
+    Migrator migrator,
+    TableInfo table,
+    GeneratedColumn<Object> column,
+  ) async {
+    if (await _hasColumn(table.actualTableName, column.$name)) return;
+    await migrator.alterTable(TableMigration(table, newColumns: [column]));
+  }
+
+  Future<bool> _hasColumn(String table, String column) async {
+    final rows = await customSelect('PRAGMA table_info($table)').get();
+    return rows.any((row) => row.read<String>('name') == column);
+  }
 }

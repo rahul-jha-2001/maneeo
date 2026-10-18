@@ -13,6 +13,7 @@ import 'package:unknown/features/billing/application/billing_controller.dart';
 import 'package:unknown/features/billing/data/billing_catalog_reader.dart';
 import 'package:unknown/features/billing/data/billing_repository.dart';
 import 'package:unknown/features/billing/data/customer_repository.dart';
+import 'package:unknown/features/billing/data/local_first_billing_repository.dart';
 import 'package:unknown/features/billing/data/payment_profile_repository.dart';
 import 'package:unknown/features/billing/data/remote_billing_repository.dart';
 import 'package:unknown/features/billing/data/remote_customer_repository.dart';
@@ -24,6 +25,10 @@ import 'package:unknown/features/inventory/data/product_image_repository.dart';
 import 'package:unknown/features/inventory/data/product_repository.dart';
 import 'package:unknown/features/inventory/data/remote_product_repository.dart';
 import 'package:unknown/features/inventory/domain/product.dart';
+import 'package:unknown/features/offline/data/device_identity_store.dart';
+import 'package:unknown/features/offline/data/draft_outbox_store.dart';
+import 'package:unknown/features/offline/data/offline_session_store.dart';
+import 'package:unknown/features/offline/application/offline_providers.dart';
 import 'package:unknown/features/scanner/data/camera_disclosure_preferences.dart';
 import 'package:unknown/features/sync/application/sync_providers.dart';
 import 'package:unknown/features/sync/domain/sync_models.dart';
@@ -63,6 +68,18 @@ final selectedStoreIdProvider =
 
 final sessionControllerProvider =
     NotifierProvider<SessionController, SessionState>(SessionController.new);
+
+/// The selected store's cached authorization window.
+///
+/// The single boundary for caching, evaluating, and erasing local authorization
+/// (store-owned erasure is delegated to the one [SyncCache] owner of the table
+/// list).
+final offlineSessionStoreProvider = Provider<OfflineSessionStore>((ref) {
+  return OfflineSessionStore(
+    ref.watch(appDatabaseProvider),
+    ref.watch(syncCacheProvider),
+  );
+});
 
 final apiClientProvider = Provider<ApiClient>((ref) {
   final config = ref.watch(appConfigProvider);
@@ -147,8 +164,50 @@ final billingProductSearchProvider =
       return ref.watch(billingCatalogReaderProvider).search(query);
     });
 
-final billingRepositoryProvider = Provider<BillingRepository>((ref) {
+/// The installation's persistent device identity and sequence allocator.
+final deviceIdentityStoreProvider = Provider<DeviceIdentityStore>((ref) {
+  return DeviceIdentityStore(ref.watch(appDatabaseProvider));
+});
+
+/// The atomic local draft projection/outbox writer.
+final draftOutboxStoreProvider = Provider<DraftOutboxStore>((ref) {
+  return DraftOutboxStore(
+    ref.watch(appDatabaseProvider),
+    ref.watch(deviceIdentityStoreProvider),
+  );
+});
+
+/// The remote adapter used only for online-only work: checkout, history, and
+/// draft-sync network calls.
+final remoteBillingRepositoryProvider = Provider<RemoteBillingRepository>((
+  ref,
+) {
   return RemoteBillingRepository(apiClient: ref.watch(apiClientProvider));
+});
+
+/// Billing's draft boundary. Draft reads and mutations are local-first; only
+/// checkout and history reach the network.
+final billingRepositoryProvider = Provider<BillingRepository>((ref) {
+  final config = ref.watch(appConfigProvider);
+  if (!config.offlineDraftsEnabled) {
+    return ref.watch(remoteBillingRepositoryProvider);
+  }
+  return LocalFirstBillingRepository(
+    ref.watch(appDatabaseProvider),
+    ref.watch(draftOutboxStoreProvider),
+    ref.watch(offlineSessionStoreProvider),
+    ref.watch(remoteBillingRepositoryProvider),
+    currentStoreId: () => ref.read(selectedStoreIdProvider),
+    currentFirebaseUid: () {
+      final session = ref.read(sessionControllerProvider);
+      return session is SessionReady ? session.user.firebaseUid : null;
+    },
+    deviceIdentityStore: ref.watch(deviceIdentityStoreProvider),
+    synchronizeForCheckout: ref.watch(checkoutSynchronizerProvider),
+    onCheckoutCompleted: () {
+      ref.read(syncDatasetInvalidationProvider)({SyncDataset.stock});
+    },
+  );
 });
 
 final customerRepositoryProvider = Provider<CustomerRepository>((ref) {
@@ -167,6 +226,12 @@ final billingDraftsProvider = FutureProvider<List<Bill>>((ref) async {
   ref.watch(selectedStoreIdProvider);
   final page = await ref.watch(billingRepositoryProvider).listDrafts();
   return page.items;
+});
+
+/// Live local draft projections, re-emitted for every Drift commit.
+final billingDraftsStreamProvider = StreamProvider<List<Bill>>((ref) {
+  ref.watch(selectedStoreIdProvider);
+  return ref.watch(billingRepositoryProvider).watchDrafts();
 });
 
 final billingControllerProvider = Provider<BillingController>((ref) {

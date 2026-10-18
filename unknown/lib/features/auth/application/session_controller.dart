@@ -11,6 +11,7 @@ import 'package:unknown/features/auth/domain/store_type.dart';
 // The session owns when the device cache must be cleared: on a store change
 // before the new store is downloaded, and on sign-out before the signed-out UI
 // is exposed.
+import 'package:unknown/features/offline/domain/offline_models.dart';
 import 'package:unknown/features/sync/application/sync_providers.dart';
 import 'package:uuid/uuid.dart';
 
@@ -105,11 +106,19 @@ class SessionReady extends SessionState {
     required this.user,
     required this.selectedStore,
     required this.allStores,
+    this.offlineAccess = OfflineAccess.writable,
   });
 
   final UserProfile user;
   final StoreMembershipSummary selectedStore;
   final List<StoreMembershipSummary> allStores;
+
+  /// Whether the cached authorization still permits local writes.
+  ///
+  /// A live bootstrap is always [OfflineAccess.writable]; a session restored
+  /// from cache after a network failure may be [OfflineAccess.readOnlyExpired]
+  /// so the UI can keep the store readable while refusing edits.
+  final OfflineAccess offlineAccess;
 }
 
 class SessionError extends SessionState {
@@ -128,6 +137,11 @@ class SessionController extends Notifier<SessionState> {
   var _isBootstrapping = false;
   String? _retainedCreateStoreIdentity;
   String? _retainedCreateStoreKey;
+
+  /// The server-provided authorization window from the most recent successful
+  /// bootstrap. Cached verbatim; never extended locally.
+  DateTime? _lastValidatedAt;
+  DateTime? _lastOfflineValidUntil;
 
   /// Monotonic epoch of the current authentication/store context.
   ///
@@ -157,11 +171,74 @@ class SessionController extends Notifier<SessionState> {
   /// being read afterwards). This prevents silently exposing the previous
   /// store's cached products after a failed clear.
   Future<void> _clearStoreCache(String? nextStoreId) async {
-    final cache = ref.read(syncCacheProvider);
+    final sessionStore = ref.read(offlineSessionStoreProvider);
     if (nextStoreId == null) {
-      await cache.clearAll();
+      await sessionStore.clearForSignOut();
     } else {
-      await cache.clearForStoreChange(nextStoreId);
+      await sessionStore.clearForStoreChange(nextStoreId);
+    }
+  }
+
+  /// Persists the selected store's bootstrap authorization when the backend
+  /// supplied its validity window.
+  ///
+  /// A cache-write failure never fails an otherwise successful bootstrap: the
+  /// user stays signed in and offline access simply remains unavailable until
+  /// the next successful bootstrap.
+  Future<void> _cacheAuthorization(
+    UserProfile user,
+    StoreMembershipSummary membership,
+  ) async {
+    final validatedAt = _lastValidatedAt;
+    final validUntil = _lastOfflineValidUntil;
+    if (validatedAt == null || validUntil == null) return;
+    try {
+      await ref
+          .read(offlineSessionStoreProvider)
+          .cache(
+            OfflineAuthorization(
+              user: user,
+              membership: membership,
+              validatedAt: validatedAt,
+              validUntil: validUntil,
+            ),
+          );
+    } catch (_) {
+      // Offline access stays unavailable until the next bootstrap.
+    }
+  }
+
+  /// Restores a cached [SessionReady] when a bootstrap fails offline.
+  ///
+  /// Returns `false` unless the cache belongs to the same Firebase UID (and,
+  /// when a store is already selected, the same store) and is still active. A
+  /// first sign-in on a fresh device therefore never succeeds offline.
+  Future<bool> _restoreCachedSession() async {
+    final uid = _authGateway.currentUid;
+    if (uid == null) return false;
+    try {
+      final sessionStore = ref.read(offlineSessionStoreProvider);
+      final cached = await sessionStore.read();
+      if (cached == null || cached.firebaseUid != uid) return false;
+      if (_selectedStoreId != null && _selectedStoreId != cached.storeId) {
+        return false;
+      }
+      final access = await sessionStore.evaluate(
+        firebaseUid: uid,
+        storeId: cached.storeId,
+        now: ref.read(syncNowProvider)(),
+      );
+      if (access == OfflineAccess.unavailable) return false;
+      _applySelectedStore(cached.storeId);
+      state = SessionReady(
+        user: cached.user,
+        selectedStore: cached.membership,
+        allStores: [cached.membership],
+        offlineAccess: access,
+      );
+      return true;
+    } catch (_) {
+      return false;
     }
   }
 
@@ -221,10 +298,16 @@ class SessionController extends Notifier<SessionState> {
       final bootstrap = BootstrapResponse.fromJson(
         responseData as Map<String, dynamic>,
       );
-      _handleBootstrapSuccess(bootstrap);
+      await _handleBootstrapSuccess(bootstrap);
     } on DisplayNameRequiredException {
       state = SessionNeedsProfile(phoneNumber: _authGateway.currentPhoneNumber);
     } on AppException catch (e) {
+      // Only a genuine network failure may fall back to the cached session; a
+      // server denial (forbidden, permission, validation) must never grant
+      // offline access.
+      if (e is NetworkUnavailableException && await _restoreCachedSession()) {
+        return;
+      }
       state = SessionError(error: e);
     } catch (e) {
       state = SessionError(error: UnexpectedServerException(e.toString()));
@@ -261,7 +344,7 @@ class SessionController extends Notifier<SessionState> {
       final bootstrap = BootstrapResponse.fromJson(
         responseData as Map<String, dynamic>,
       );
-      _handleBootstrapSuccess(bootstrap);
+      await _handleBootstrapSuccess(bootstrap);
     } on AppException catch (e) {
       if (state is SessionNeedsProfile) {
         state = (state as SessionNeedsProfile).copyWith(
@@ -414,7 +497,10 @@ class SessionController extends Notifier<SessionState> {
     await bootstrap();
   }
 
-  void _handleBootstrapSuccess(BootstrapResponse bootstrap) {
+  Future<void> _handleBootstrapSuccess(BootstrapResponse bootstrap) async {
+    _lastValidatedAt = bootstrap.validatedAt;
+    _lastOfflineValidUntil = bootstrap.offlineValidUntil;
+
     if (bootstrap.stores.isEmpty) {
       final hasPending = bootstrap.pendingAccessRequests.any(
         (r) => r.status == 'pending',
@@ -437,6 +523,7 @@ class SessionController extends Notifier<SessionState> {
         selectedStore: bootstrap.stores.first,
         allStores: bootstrap.stores,
       );
+      await _cacheAuthorization(bootstrap.user, bootstrap.stores.first);
       return;
     }
 
@@ -451,6 +538,7 @@ class SessionController extends Notifier<SessionState> {
           selectedStore: existing,
           allStores: bootstrap.stores,
         );
+        await _cacheAuthorization(bootstrap.user, existing);
         return;
       }
     }
@@ -478,6 +566,7 @@ class SessionController extends Notifier<SessionState> {
         selectedStore: selected,
         allStores: current.stores,
       );
+      await _cacheAuthorization(current.user, selected);
     } else if (current is SessionReady) {
       final selected = current.allStores.firstWhere(
         (s) => s.storeId == storeId,
@@ -491,7 +580,9 @@ class SessionController extends Notifier<SessionState> {
         user: current.user,
         selectedStore: selected,
         allStores: current.allStores,
+        offlineAccess: current.offlineAccess,
       );
+      await _cacheAuthorization(current.user, selected);
     }
   }
 

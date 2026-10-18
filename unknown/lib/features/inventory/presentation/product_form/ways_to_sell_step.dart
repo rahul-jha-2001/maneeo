@@ -19,6 +19,7 @@ class WaysToSellStep extends StatefulWidget {
     required this.onSave,
     this.errorMessage,
     this.isSaving = false,
+    this.writesBlocked = false,
     this.existingProduct,
     this.isExistingProduct = false,
     this.hasExistingMeasuredOption,
@@ -35,6 +36,9 @@ class WaysToSellStep extends StatefulWidget {
   final VoidCallback onSave;
   final String? errorMessage;
   final bool isSaving;
+
+  /// True while offline: saving would need the server, so it stays read-only.
+  final bool writesBlocked;
   final Product? existingProduct;
   final bool isExistingProduct;
   final bool? hasExistingMeasuredOption;
@@ -855,7 +859,7 @@ class _WaysToSellStepState extends State<WaysToSellStep> {
               height: 52,
               child: FilledButton(
                 key: saveProductKey,
-                onPressed: widget.isSaving
+                onPressed: (widget.isSaving || widget.writesBlocked)
                     ? null
                     : () {
                         final containsErr = _validateDefaultPackContains();

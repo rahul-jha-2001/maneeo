@@ -248,7 +248,9 @@ Bill _bill(int number, {String status = 'completed'}) => Bill(
   updatedAt: DateTime.utc(2026, 10, 1),
 );
 
-class _FakeBillingRepository implements BillingRepository {
+class _FakeBillingRepository
+    with BillingRepositoryDraftWatch
+    implements BillingRepository {
   final List<BillHistoryQuery> queries = [];
   Future<BillPage> Function(BillHistoryQuery query)? listResult;
 

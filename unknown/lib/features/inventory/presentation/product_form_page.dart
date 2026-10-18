@@ -11,6 +11,7 @@ import 'package:unknown/features/inventory/application/product_form_mapper.dart'
 import 'package:unknown/features/inventory/domain/barcode_resolution.dart';
 import 'package:unknown/features/inventory/domain/product.dart';
 import 'package:unknown/features/inventory/presentation/barcode_capture_page.dart';
+import 'package:unknown/features/inventory/presentation/inventory_offline_guard.dart';
 import 'package:unknown/features/inventory/presentation/product_form/change_barcode_dialog.dart';
 import 'package:unknown/features/inventory/presentation/product_form/fixed_pack_sheet.dart';
 import 'package:unknown/features/inventory/presentation/product_form/product_delete_dialog.dart';
@@ -677,7 +678,9 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
     final currentStore = sessionState is SessionReady
         ? sessionState.selectedStore
         : null;
-    final canWriteCatalog = currentStore?.can('catalog.write') ?? false;
+    final writesBlocked = watchInventoryWritesBlocked(ref);
+    final canWriteCatalog =
+        (currentStore?.can('catalog.write') ?? false) && !writesBlocked;
     return PopScope(
       canPop: _currentStep == 0 && !_saving && !_hasUnsavedChanges,
       onPopInvokedWithResult: (didPop, result) {
@@ -713,7 +716,9 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
                 key: const ValueKey('deactivate-product-button'),
                 icon: const Icon(Icons.archive_outlined),
                 tooltip: 'Stop carrying product',
-                onPressed: _saving ? null : _confirmDeactivate,
+                onPressed: (_saving || writesBlocked)
+                    ? null
+                    : _confirmDeactivate,
               ),
             ],
           ],
@@ -721,6 +726,11 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
         body: Column(
           children: [
             _StepHeader(step: _currentStep),
+            if (writesBlocked)
+              const Padding(
+                padding: EdgeInsets.fromLTRB(16, 12, 16, 0),
+                child: InventoryOfflineNotice(),
+              ),
             Expanded(
               child: _currentStep == 0
                   ? SingleChildScrollView(
@@ -748,7 +758,9 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
                             state: _formState,
                             isExistingProduct: _currentProduct != null,
                             savedBarcode: _currentProduct?.barcode,
-                            onChangeBarcode: _changeProductBarcode,
+                            onChangeBarcode: writesBlocked
+                                ? null
+                                : _changeProductBarcode,
                             currentStockBaseQuantity:
                                 _currentProduct?.stockBaseQuantity,
                             suggestion: widget.suggestion,
@@ -784,6 +796,7 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
                                 setState(() => _formState = next),
                             onSave: _save,
                             isSaving: _saving,
+                            writesBlocked: writesBlocked,
                             existingProduct: _currentProduct,
                             onAddPack: _openSellingOptionSheet,
                             onEditPack: (index) =>
@@ -791,7 +804,9 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
                             onRemovePack: _handleRemovePack,
                             onRestorePack: _handleRestorePack,
                             onSwitchOffDefault: _handleSwitchOffDefault,
-                            onChangePackBarcode: _changePackBarcode,
+                            onChangePackBarcode: writesBlocked
+                                ? null
+                                : _changePackBarcode,
                           ),
                         ),
                       ],

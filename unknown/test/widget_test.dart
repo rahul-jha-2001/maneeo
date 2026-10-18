@@ -181,7 +181,9 @@ void main() {
   });
 }
 
-final class _EmptyBillingRepository implements BillingRepository {
+final class _EmptyBillingRepository
+    with BillingRepositoryDraftWatch
+    implements BillingRepository {
   @override
   Future<BillPage> listDrafts({int limit = 50, String? cursor}) async =>
       const BillPage(items: []);

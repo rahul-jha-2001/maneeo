@@ -536,3 +536,71 @@ Harden all child flows (quantity sheets, manual search, unknown barcodes, checko
   background/resume coalescing, scanner responsiveness while embeddings download; size and
   latency measurements; repository-boundary checks) require a **physical Android device**
   and remain **pending**.
+
+---
+
+## 16. Backend Offline Draft Sync Contract
+
+> **Updated**: October 18, 2026  
+> **Repository**: `backend`  
+> **Specification**: `docs/offline/specs/2026-10-18-offline-billing-architecture.md`  
+> **Implementation Plan**: `docs/offline/plans/2026-10-18-backend-draft-sync-contract-plan.md`  
+> **Migration Revision**: `205f678f7021_offline_draft_sync.py`  
+> **Status**: Complete & Verified
+
+### Completed Tasks & Commit History
+
+1. **Task 1: Device ownership, operation receipts, and authorization window**
+   (Commits `c9c9e3e`, plus scaffolding `8677e60`, `7f5db38`, `007cac3`, `bef2c4c`,
+   `64e89a1`):
+   - Added nullable `Bill.owner_device_id` and `Bill.last_device_sequence`, the
+     `bill_draft_operations` receipt table (unique operation id and unique
+     `(device_id, device_sequence)`, status/type/sequence checks), and an additive
+     migration that preserves existing bills as unowned.
+   - Bootstrap now returns `validated_at` and `offline_valid_until`, exactly 24 hours
+     apart, from one captured `utc_now()`.
+2. **Task 2: One shared draft command service** (Commit `78ffc04`):
+   - Added `src/billing/draft_commands.py` with `DraftCommandContext(store_id, user_id,
+     device_id)` and `create`/`rename`/`add_line`/`change_quantity`/`remove_line`/`cancel`,
+     each flushing but never committing. Existing routes delegate and keep their
+     claim/complete/commit boundary. Null-owned legacy drafts are claimed by the first
+     device-aware mutation; a mismatch returns `draft_owned_by_another_device`.
+3. **Task 3: Ordered idempotent batch synchronization** (Commit `35ad1fc`):
+   - Added typed `draft_sync_schemas.py` (discriminated operations, 1–100 batch bounds)
+     and `draft_sync_service.py` processing one transaction with a savepoint per
+     operation. Deduplicates by operation id/hash and `(device_id, device_sequence)`,
+     persists applied/rejected/conflict receipts, replays `duplicate` responses from
+     stored results, blocks later operations for a failed draft, and rolls the whole
+     batch back on unexpected infrastructure failure.
+   - Added migration, constraint, and bootstrap-window tests plus API and concurrency
+     suites.
+4. **Task 4: Ownership transfer and checkout readiness guard** (Commit `8d16154`):
+   - Added `PUT /api/v1/bills/{bill_id}/owner-device` (draft-only, `If-Match` +
+     `Idempotency-Key`, scoped idempotency, version bump, `last_device_sequence` reset).
+   - Wired `X-Device-ID`/`X-Draft-Sequence` into checkout; the guard runs after the bill
+     lock and before any stock, ledger, settlement, or bill mutation and returns
+     `409 draft_not_synchronized` on owner or sequence mismatch.
+5. **Task 5: Publish and verify the contract** (documentation):
+   - Added `tests/test_openapi_contract.py` pinning operation discriminators, batch
+     bounds, headers, the ownership route, bootstrap timestamps, and result enums.
+   - Documented the contract in `backend/README.md` and recorded this section.
+
+### Contract Summary
+
+- `POST /api/v1/bills/draft-sync` (`billing.update`, required `X-Device-ID`) applies
+  1–100 strictly sequenced draft operations and returns per-operation results with
+  statuses `applied | duplicate | rejected | conflict`.
+- Offline sync mutates **drafts only**; it never settles a bill or changes stock.
+  Checkout remains the only completion path.
+- `Bill.version` stays the single server revision; every applied operation increments
+  it once. Result bodies carry enough data (`bill`, `server_version`) to rebuild an
+  authoritative `duplicate` response.
+- Stable errors: `draft_owned_by_another_device`, `draft_not_synchronized`,
+  `operation_id_reused`, `device_sequence_reused`, `draft_sync_blocked`, and the batch
+  envelope codes `mixed_device_ids`/`device_id_mismatch`/`non_increasing_device_sequence`.
+
+### Verification
+
+- Focused suites green: draft-sync migration/API/concurrency, draft commands, ownership
+  transfer, checkout guard, billing, and checkout (67 passed locally).
+- Ruff format/check and strict Mypy clean; Alembic reports no model drift.

@@ -254,6 +254,8 @@ class BootstrapResponse {
     required this.stores,
     this.pendingAccessRequests = const [],
     this.isNewUser = false,
+    this.validatedAt,
+    this.offlineValidUntil,
   });
 
   final UserProfile user;
@@ -261,9 +263,16 @@ class BootstrapResponse {
   final List<PendingAccessRequestSummary> pendingAccessRequests;
   final bool isNewUser;
 
+  /// When the server validated this session, and the exact instant the cached
+  /// authorization expires (24 hours later). The device never extends either.
+  final DateTime? validatedAt;
+  final DateTime? offlineValidUntil;
+
   factory BootstrapResponse.fromJson(Map<String, dynamic> json) {
     final rawStores = json['stores'] as List<dynamic>? ?? [];
     final rawRequests = json['pending_access_requests'] as List<dynamic>? ?? [];
+    final rawValidatedAt = json['validated_at'] as String?;
+    final rawOfflineValidUntil = json['offline_valid_until'] as String?;
 
     return BootstrapResponse(
       user: UserProfile.fromJson(json['user'] as Map<String, dynamic>),
@@ -279,6 +288,12 @@ class BootstrapResponse {
           )
           .toList(),
       isNewUser: json['is_new_user'] as bool? ?? false,
+      validatedAt: rawValidatedAt == null
+          ? null
+          : DateTime.parse(rawValidatedAt),
+      offlineValidUntil: rawOfflineValidUntil == null
+          ? null
+          : DateTime.parse(rawOfflineValidUntil),
     );
   }
 }
