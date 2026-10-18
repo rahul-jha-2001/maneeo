@@ -112,6 +112,10 @@ final autoSuggestEnabledProvider = Provider<bool>(
   (ref) => kSingleCameraScannerEnabled,
 );
 
+/// Whether a steady object in the single-camera scanner starts a suggestion on
+/// its own. Off: suggestions run only when the cashier taps Suggest.
+final autoSuggestOnObjectSteadyProvider = Provider<bool>((ref) => false);
+
 typedef BillingScannerControllerFactory = MobileScannerController Function({
   bool autoZoom,
 });
@@ -726,6 +730,7 @@ class _BillingPageState extends ConsumerState<BillingPage>
   /// The scanner saw an object with no barcode stay in the aim window. Suggests
   /// without a tap, but only when the cashier is not busy with something else.
   void _onObjectSteady(Bill bill, StillGrabber grab) {
+    if (!ref.read(autoSuggestOnObjectSteadyProvider)) return;
     if (!mounted || !_canUpdate || _searching || _promptingQuantity) return;
     final workspace = ref.read(billingWorkspaceControllerProvider);
     if (workspace.scannerStatus != ScannerStatus.ready ||

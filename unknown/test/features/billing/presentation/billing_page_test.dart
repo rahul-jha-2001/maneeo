@@ -1618,9 +1618,18 @@ void main() {
         List<ProductSuggestion> suggestions, {
         Object? error,
         StillCapture? capture,
+        _FakeMatches? matches,
+        bool? autoOnSteady = true,
       }) => [
-        ..._suggestionOverrides(suggestions, error: error, capture: capture),
+        ..._suggestionOverrides(
+          suggestions,
+          error: error,
+          capture: capture,
+          matches: matches,
+        ),
         autoSuggestEnabledProvider.overrideWithValue(true),
+        if (autoOnSteady != null)
+          autoSuggestOnObjectSteadyProvider.overrideWithValue(autoOnSteady),
         billingSingleCameraScannerBuilderProvider.overrideWithValue(
           (controller, analysisEnabled, onDetected, onObjectSteady) => Align(
             alignment: Alignment.topCenter,
@@ -1647,6 +1656,61 @@ void main() {
           ),
         ),
       ];
+
+      billingTestWidgets(
+        'object steady does not start a suggestion by default',
+        (tester) async {
+          await products.createProduct(pieceDraft(stock: 10));
+          await bills.createDraftAuto();
+          final matches = _FakeMatches(const []);
+          await tester.pumpBilling(
+            products,
+            bills,
+            extraOverrides: autoOverrides(
+              const [],
+              matches: matches,
+              autoOnSteady: null,
+            ),
+          );
+          await tester.tap(find.byKey(emitObjectSteadyKey));
+          await tester.pumpAndSettle();
+          expect(matches.calls, 0);
+        },
+      );
+
+      billingTestWidgets(
+        'object steady starts a suggestion when autoSuggestOnObjectSteadyProvider is true',
+        (tester) async {
+          await products.createProduct(pieceDraft(stock: 10));
+          await bills.createDraftAuto();
+          final matches = _FakeMatches(const []);
+          await tester.pumpBilling(
+            products,
+            bills,
+            extraOverrides: autoOverrides(const [], matches: matches),
+          );
+          await tester.tap(find.byKey(emitObjectSteadyKey));
+          await tester.pumpAndSettle();
+          expect(matches.calls, 1);
+        },
+      );
+
+      billingTestWidgets('suggest button visible in single camera mode', (
+        tester,
+      ) async {
+        await products.createProduct(pieceDraft(stock: 10));
+        await bills.createDraftAuto();
+        await tester.pumpBilling(
+          products,
+          bills,
+          extraOverrides: autoOverrides(const [], autoOnSteady: null),
+        );
+        expect(find.byKey(emitObjectSteadyKey), findsOneWidget);
+        final button = tester.widget<IconButton>(
+          find.byKey(suggestBillingItemKey),
+        );
+        expect(button.onPressed, isNotNull);
+      });
 
       billingTestWidgets(
         'a steady object shows chips with no tap, and a chip adds the product',
@@ -2232,9 +2296,11 @@ class _FakeMatches implements ProductMatchRepository {
 
   final List<ProductSuggestion> suggestions;
   final Object? error;
+  int calls = 0;
 
   @override
   Future<List<ProductSuggestion>> match(Uint8List jpegBytes) async {
+    calls++;
     if (error != null) throw error!;
     return suggestions;
   }
@@ -2244,12 +2310,13 @@ List<Override> _suggestionOverrides(
   List<ProductSuggestion> suggestions, {
   Object? error,
   StillCapture? capture,
+  _FakeMatches? matches,
 }) => [
   suggestionsEnabledProvider.overrideWithValue(true),
   stillCaptureProvider.overrideWithValue(capture ?? _FakeCapture()),
   objectCropperProvider.overrideWithValue(_PassthroughCropper()),
   productMatchRepositoryProvider.overrideWithValue(
-    _FakeMatches(suggestions, error: error),
+    matches ?? _FakeMatches(suggestions, error: error),
   ),
 ];
 
