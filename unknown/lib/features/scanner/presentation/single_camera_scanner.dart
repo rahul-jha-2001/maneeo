@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_mlkit_barcode_scanning/google_mlkit_barcode_scanning.dart';
 import 'package:google_mlkit_object_detection/google_mlkit_object_detection.dart';
+import 'package:unknown/core/config/feature_flags.dart';
 import 'package:unknown/features/scanner/application/frame_geometry.dart';
 import 'package:unknown/features/scanner/application/frame_throttle.dart';
 import 'package:unknown/features/scanner/application/image_stream_switch.dart';
@@ -56,6 +57,12 @@ class SingleCameraScanner extends StatefulWidget {
   State<SingleCameraScanner> createState() => _SingleCameraScannerState();
 }
 
+ResolutionPreset _preset(ScannerResolution resolution) => switch (resolution) {
+  ScannerResolution.low => ResolutionPreset.low,
+  ScannerResolution.medium => ResolutionPreset.medium,
+  ScannerResolution.high => ResolutionPreset.high,
+};
+
 class _SingleCameraScannerState extends State<SingleCameraScanner> {
   final _gate = ScanGate();
   late final _throttle = FrameThrottle(interval: widget.frameAnalysisInterval);
@@ -103,7 +110,7 @@ class _SingleCameraScannerState extends State<SingleCameraScanner> {
       );
       camera = CameraController(
         back,
-        ResolutionPreset.high,
+        _preset(kScannerResolution),
         enableAudio: false,
         imageFormatGroup: Platform.isAndroid
             ? ImageFormatGroup.nv21
