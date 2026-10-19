@@ -4,6 +4,19 @@
 **Scope:** Flutter camera detection through barcode resolution, bill mutation, bill rendering, and checkout; supporting FastAPI/PostgreSQL paths.  
 **Method:** Static code-path audit. No production-like latency benchmark has been run yet, so this report separates confirmed structural costs from hypotheses that require measurement.
 
+## Status update (2026-10-19) — partially superseded
+
+This audit's **online-first draft path is superseded for Billing drafts** when `OFFLINE_DRAFTS_ENABLED` is enabled (default off pending physical-device sign-off). `LocalFirstBillingRepository` now reads and mutates drafts in a Drift projection plus an immutable outbox; each committed local mutation schedules coalesced draft sync without waiting for the network, and checkout preflight drains ordered outbox batches until the target bill is clear before the online checkout call. PostgreSQL remains authoritative for checkout, stock, and completed bills. With the flag off, the remote-first path described below still applies.
+
+Consequences for the findings:
+
+- **P0 busy-scan loss:** addressed in code by `ScanIntakeCoordinator` (one active plus one pending distinct barcode; busy admission before `ScanGate`) with automated tests. Physical-device behavior is **NOT RUN**.
+- **P1 startup over-fetch and P1/P2 full-bill mutation payloads:** superseded for local-first draft flows, which read/write Drift and batch outbox operations. The remote contract described below remains for the flag-off fallback and bill history.
+- **P2 broad rebuilds:** a widget-level scanner-identity baseline was recorded (`docs/billing/verification/2026-10-19-billing-scanner-performance.md`); no refactor was justified. Device frame/thermal profiling remains **NOT RUN**.
+- **Measurement gate:** still open for device metrics. Only automated widget/unit evidence exists.
+
+The guidance on backend atomicity, idempotency, camera-format tuning, and avoiding scanner-only caches remains valid. No physical-device performance claim is made here.
+
 ## Executive summary
 
 The checkout transaction itself is sensibly implemented: product rows are locked in a deterministic order, stock is validated in a batch, and settlement, stock ledger entries, and bill completion commit atomically. Do not trade this correctness for speed.
@@ -16,7 +29,9 @@ The scanner-to-cart path has one correctness/throughput defect and two material 
 
 There is no latency instrumentation or performance regression suite, so optimization should begin by measuring the real device path before changing API contracts.
 
-## Scope boundary: caching is a separate feature
+## Scope boundary: caching is a separate feature (historical)
+
+> **Superseded 2026-10-19:** the on-device data feature now supplies cached catalogue/stock/embedding reads, and Billing drafts add a durable Drift working store plus outbox behind `OFFLINE_DRAFTS_ENABLED`. Scanner-only or product-only caches remain forbidden. The paragraph below records the original boundary.
 
 This optimization phase must **not** introduce a scanner-only barcode cache, product cache, or independent freshness policy.
 
@@ -44,9 +59,9 @@ Until that feature is designed, the current two-request cold scan path remains a
 | 5 | Isolate Flutter rebuilds, only if frame profiling shows jank | Scanner status changes rebuild the full workspace even when the bill did not change. | Use Riverpod selectors/consumer boundaries so scanner, recent bills, cart, and action bar watch only their own state. Keep the camera widget identity stable. |
 | 6 | Compact barcode SQL/response and camera-format tuning, only after profiling | These may save smaller amounts of time, but premature changes could complicate readable backend logic or reduce barcode compatibility. | Measure query counts and detector performance first; then optimize only the measured bottleneck while retaining tenant, activity, and barcode correctness checks. |
 
-**Explicitly deferred:** product/barcode on-device caching, periodic staleness checks, invalidation, eviction, and background/foreground synchronization. Those belong to the next feature.
+**Explicitly deferred (historical):** product/barcode on-device caching, periodic staleness checks, invalidation, eviction, and background/foreground synchronization. This boundary has since been superseded by the on-device snapshot feature and, for Billing drafts, the local-first outbox described in the status update above.
 
-## Current critical path
+## Current critical path — remote-first fallback (flag off) and online checkout
 
 ```text
 Camera frame

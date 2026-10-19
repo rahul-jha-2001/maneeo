@@ -21,7 +21,7 @@ The product combines barcode-first inventory and billing with support for real s
 ## Operating Context
 
 - The app is used repeatedly throughout the working day on affordable Android phones.
-- The device is expected to be online; any local data is a performance cache rather than an offline operating mode.
+- The device is normally online. When offline billing drafts are enabled (`OFFLINE_DRAFTS_ENABLED`), Billing is local-first: cached catalogue reads and draft create/edit/cancel work against a durable Drift projection plus an outbox, and committed local work syncs when connectivity returns. Checkout, payments, customer creation, stock deduction, inventory/product mutation, and authentication remain online-only; other local data is a performance cache rather than an offline operating mode.
 - Billing may involve several active customer drafts that must remain intact while the user switches between them.
 - Inventory work includes scanning known products, entering products without barcodes, adjusting stock, and selling stock in whole or loose quantities.
 - Owners can manage store staff, pending access requests, roles, and suspension status.
@@ -36,7 +36,7 @@ The product combines barcode-first inventory and billing with support for real s
 - If the last workspace is no longer permitted, the app opens the first available workspace.
 - If the active store is no longer available, the app returns to store selection.
 - Firebase phone authentication identifies users; PostgreSQL remains authoritative for profiles, stores, roles, permissions, products, inventory, and bills.
-- The backend is authoritative. Flutter may cache data for responsiveness but does not provide offline mutation or synchronization behavior.
+- The backend is authoritative. Flutter may cache read data for responsiveness. Billing provides local-first draft mutation and outbox synchronization behind the `OFFLINE_DRAFTS_ENABLED` flag (default off until physical-device sign-off); it never simulates checkout or stock deduction offline. Other domains remain remote, with visible retryable failures.
 - The current redesign is limited to the logged-in daily-shop experience. Authentication and store onboarding remain functionally unchanged.
 - Billing, inventory, and staff-management business rules already implemented by the backend must be preserved.
 
@@ -45,6 +45,8 @@ The product combines barcode-first inventory and billing with support for real s
 - Existing Flutter implementation under `lib/features/`.
 - Existing backend contracts and tests in the sibling `backend` repository.
 - Current implementation includes barcode scanning, loose-quantity sales, multiple active draft bills, atomic checkout, inventory ledger inspection, role-based navigation, and staff management.
+- Automated Flutter evidence (2026-10-19): full suite **1,281 passed / 3 skipped**; focused scanner, billing, and offline suites **580 passed**. This is widget/unit evidence only.
+- Physical Android verification of scanner lifecycle, camera recovery, TalkBack, predictive back, camera contention, and 200% text is **NOT RUN** — no device was attached. See `docs/billing/verification/2026-10-16-camera-first-billing-device-checklist.md`.
 - Existing project documentation is stored in the workspace-level `docs` repository.
 - No final visual identity, production screenshots, user-research recordings, or validated brand assets are currently established.
 

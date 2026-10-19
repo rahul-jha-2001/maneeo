@@ -1,6 +1,7 @@
 # Retail Inventory & Billing — Consolidated Reference
 
 > **Generated:** 2026-10-16
+> **Truth pass:** 2026-10-19 (Billing local-first/outbox, scanner reliability Task 11; device claims reclassified)
 > **Scope:** Entire repository — `backend/` (FastAPI + PostgreSQL), `unknown/` (Flutter Android app), `docs/` (specs, plans, research, audits), Alembic migrations, and tests.
 > **Method:** Consolidated from a full read of every doc, plan, architecture note, spec, migration, and source module (via `docs/` + `backend/src` + `unknown/lib`), cross-checked against the code and test suite. Citations are `path:line` where useful.
 > **Companion artifacts:** `docs/README.md` (doc index), `graphify-out/GRAPH_REPORT.md` (knowledge graph), `docs/PROJECT_PROGRESS.md` (dated implementation record).
@@ -15,7 +16,7 @@ A **retail inventory & billing system for small shops** (India-first kirana coun
 
 | Layer | Location | Role / authority |
 |---|---|---|
-| Flutter Android app | `unknown/` | Client UI + local Drift/SQLite cache. **Not** authoritative. Online-required; no offline mutation/sync. |
+| Flutter Android app | `unknown/` | Client UI + Drift/SQLite working store. **Not** authoritative. Billing drafts are local-first with an outbox when `OFFLINE_DRAFTS_ENABLED` is on (default off); checkout, payments, stock, and auth remain online-only. |
 | FastAPI backend | `backend/src/` | **Source of truth** for stores, users, catalog, stock, bills, settlements. Validates every sale intent. |
 | PostgreSQL + SQLAlchemy (async) | `backend/src/shared/database.py` | Durable store; integrity encoded as DB constraints. |
 | Firebase Auth | `backend/src/identity/` | Identity provider only; `users.firebase_uid` is the external identity. |
@@ -552,9 +553,9 @@ Dart package `unknown`; Flutter, Material 3, Android-first (physical target: mot
 
 **Inventory** — `InventoryPage` (debounced search 300 ms, 50-item paging, pull-to-refresh, permission-gated FAB/add-stock, inactive entry, scan entry, per-row ledger/add-stock). `InventoryController` orchestrates create/update/receive/correct/deactivate/restore/permanent-delete/change-barcode with idempotency-key retention via a canonical payload signature. Two-step product form (identity → ways to sell) with dirty-guard, version-conflict card, barcode-change with retained keys, photos section. `DefaultSaleMode {item, looseQuantity, fixedPackOnly}` + `PackEntry`. Stock pages: receive (fixed-pack stepper vs custom quantity+cost), correction sheet, ledger sheet, inactive products, restore flow, barcode capture page.
 
-**Scanner** — `ScanGate` debounce (1500 ms cool-off + debounce window; a barcode must leave frame or cool off before rescanning). `BarcodeScannerView` wraps `mobile_scanner` (continuous feed, overlay, tap-to-focus).
+**Scanner** — `ScanGate` debounce (1500 ms cool-off + debounce window; a barcode must leave frame or cool off before rescanning). `ScanIntakeCoordinator` admits one active asynchronous scan plus at most one pending distinct barcode, with busy admission before `ScanGate`. `BarcodeScannerView` wraps `mobile_scanner` (continuous feed, overlay, tap-to-focus); `SingleCameraScanner` recreates its `CameraController` after lifecycle loss. Both camera paths are lifecycle-owned through a generation-safe coordinator, and failures are typed (`permissionDenied`, `restartFailed`, `unavailable`).
 
-**Billing workspace** — `BillingWorkspaceController` + `BillingWorkspaceState` authoritative for active draft, scan session, drawer, pause reasons: `ScannerStatus {ready, lookingUp, adding, added, needsQuantity, notFound, rejected, switchingBill, cameraUnavailable, paused}`, `BillingDrawerState {collapsed, expanded}`, `ScannerPauseReason {billExpanded, sheetOpen, suggestionCapture, checkoutOpen, backgrounded, billSwitching, error}`, immutable `ScanSession`. `billing_page.dart` owns one `MobileScannerController` and builds `CameraFirstBillingWorkspace`. Presentation set includes bill drawer, cart, action bar, camera header, scan guide, recent-bill bar, all-bills sheet, suggestion chips, product search sheet, unknown-barcode sheet, draft switcher, quantity sheet.
+**Billing workspace** — `BillingWorkspaceController` + `BillingWorkspaceState` authoritative for active draft, scan session, drawer, pause reasons, and `CameraFailure? cameraFailure`: `ScannerStatus {ready, lookingUp, adding, added, needsQuantity, notFound, rejected, switchingBill, cameraUnavailable, paused}`, `BillingDrawerState {collapsed, expanded}`, `ScannerPauseReason {billExpanded, sheetOpen, suggestionCapture, checkoutOpen, backgrounded, billSwitching, error}`, immutable `ScanSession`. `billing_page.dart` owns the external `MobileScannerController` lifecycle and builds `CameraFirstBillingWorkspace`. Presentation set includes bill drawer, cart, action bar, camera header, scan guide, recent-bill bar, all-bills sheet, suggestion chips, product search sheet, unknown-barcode sheet, draft switcher, quantity sheet.
 
 **Checkout** — `CheckoutController` state machine over `{closed, selectingMethod, cashEditing, upiWaiting, creditEditing, submitting, paidSuccess, creditSuccess, recoverableFailure, stockShortage}`; views for payment selection, cash, UPI, UPI setup, credit, success. Completion only via `POST /api/v1/bills/{id}/checkout`.
 
@@ -571,11 +572,11 @@ Dart package `unknown`; Flutter, Material 3, Android-first (physical target: mot
 
 ### 6.5 Backend communication
 
-Remote repositories behind domain interfaces; Drift implementations retained for tests only (e.g. `DriftProductRepository.receiveStock` throws `UnsupportedError`). **No offline mutation** — reads show offline/error with retry, writes fail visibly and stay retryable, success feedback only after the backend confirms. Versioned mutations send `If-Match`; `version_conflict` reloads the server record. One UUID key per unchanged logical mutation, retained across uncertain retries; changed payload → new key.
+Remote repositories behind domain interfaces; Drift implementations retained for tests only for domains that have not moved local-first (e.g. `DriftProductRepository.receiveStock` throws `UnsupportedError`). **Billing draft mutation is local-first** when `OFFLINE_DRAFTS_ENABLED` is on: `LocalFirstBillingRepository` applies each create/rename/add/quantity/remove/cancel to the Drift projection and an immutable outbox atomically, then schedules coalesced draft sync without waiting for the network. Checkout is online-only and its preflight drains ordered outbox batches (max 100 per batch, 50 batches) until the target bill is clear. With the flag off, Billing uses the remote adapter and writes fail visibly and stay retryable. Versioned remote mutations send `If-Match`; `version_conflict` reloads the server record. One UUID key per unchanged logical mutation, retained across uncertain retries; changed payload → new key.
 
 ### 6.6 Test coverage
 
-75 `_test.dart` files, ~657 cases. Representative counts: `billing_workspace_controller_test` (37), `remote_product_repository_test` (31), `inventory_page_test` (28), `product_photos_controller_test` (24), `product_form_page_test` (23), `billing_repository_test` (21), `quantity_preview_test` (21), `product_photos_section_test` (20), `product_repository_test` (20), `scanning_workspace_test` (19), `receive_stock_page_test` (17), `checkout_controller_test` (14), `product_lifecycle_flow_test` (15), `sale_decision_test` (13), `billing_lifecycle_test` (12), `billing_permissions_test` (11), plus core/network/theme, auth/RBAC, scanner (8), suggestions (22).
+Full suite on 2026-10-19: **1,281 passed / 3 skipped**; focused `test/features/scanner`, `test/features/billing`, and `test/features/offline` suites: **580 passed**. These are widget/unit results, not device evidence. Representative per-file counts (recorded earlier and possibly stale): `billing_workspace_controller_test` (37), `remote_product_repository_test` (31), `inventory_page_test` (28), `product_photos_controller_test` (24), `product_form_page_test` (23), `billing_repository_test` (21), `quantity_preview_test` (21), `product_photos_section_test` (20), `product_repository_test` (20), `scanning_workspace_test` (20), `receive_stock_page_test` (17), `checkout_controller_test` (14), `product_lifecycle_flow_test` (15), `sale_decision_test` (13), `billing_lifecycle_test` (12+), `billing_permissions_test` (11), plus core/network/theme, auth/RBAC, scanner, and suggestions suites.
 
 ### 6.7 Camera-first billing rework
 
@@ -583,11 +584,25 @@ Branch `feature/camera-first-billing`. Design: `docs/billing/specs/2026-10-16-ca
 
 | Phase | Deliverable | Status |
 |---|---|---|
-| 1 — Lifecycle foundation | `BillingDrawerState`, `ScannerPauseReason.billExpanded`, idempotent `beginBillReview()/finishBillReviewCollapse()`, pinned scanner config, one persistent controller | **Complete & verified** (151 focused tests) |
-| 2 — Two-detent surface | `CameraFirstBillingWorkspace`, `BillingBillDrawer` (deterministic snap), header/scan-guide, integrated `BillingPage`, a11y at 360×640 @200% | **Complete & verified** |
-| 3 — Flow integration & hardening | Child-flow pause-reason wrapper, race construction, ordered Back, camera-render isolation, full regression, physical-device checklist | **In progress** (Tasks 1–2 done; 3–5 open) |
+| 1 — Lifecycle foundation | `BillingDrawerState`, `ScannerPauseReason.billExpanded`, idempotent `beginBillReview()/finishBillReviewCollapse()`, pinned scanner config, one persistent controller | Code complete; prior device claim reclassified (see §8) |
+| 2 — Two-detent surface | `CameraFirstBillingWorkspace`, `BillingBillDrawer` (deterministic snap), header/scan-guide, integrated `BillingPage`, a11y at 360×640 @200% | Code complete; prior device claim reclassified (see §8) |
+| 3 — Flow integration & hardening | Child-flow pause-reason wrapper, race construction, ordered Back, camera-render isolation, full regression, physical-device checklist | **Code complete; physical-device verification NOT RUN** |
 
 Approved decisions: camera is the edge-to-edge background; the bill is a persistent collapsed/expanded drawer; backend/checkout contracts unchanged; physical-device verification required before "done."
+
+### 6.8 Scanner reliability work (2026-10-19)
+
+Plan/spec: `docs/superpowers/plans/2026-10-19-billing-scanner-reliability.md`, `docs/superpowers/specs/2026-10-19-billing-scanner-reliability-design.md`. Implemented in code:
+
+- route snapshots restore collapsed scanning vs expanded review after child routes, including background dismissal;
+- typed camera failures (`permissionDenied` → Open settings; `restartFailed`/`unavailable` → Try again) and one shared disclosure around both scanner implementations;
+- external `MobileScannerController` lifecycle ownership plus single-camera recreate-on-resume;
+- one active + one pending distinct barcode intake with deliberate drops, never an unbounded queue;
+- post-commit local-mutation sync (draft-only) and target-aware ordered checkout drain;
+- one live-region scanner announcement, 48×48 controls, and route focus restoration;
+- a measured widget-level scanner-identity baseline with no speculative rebuild refactor.
+
+Automated evidence: `flutter analyze` clean, formatting clean, full suite 1,281 passed / 3 skipped. **Physical-device scenarios (child-route return, image picker, background/resume, Settings permission change, camera contention, five rapid lifecycle cycles, portrait enforcement, predictive back, TalkBack, switch access, 200% text) are NOT RUN** — no Android device was attached. No physical-device readiness is claimed.
 
 ---
 
@@ -597,7 +612,7 @@ Approved decisions: camera is the edge-to-edge background; the bill is a persist
 
 - **Purpose:** Android Flutter app for small shopkeepers; first usable release covers inventory entry and billing; establishes clean boundaries for the backend.
 - **User:** the shopkeeper at a neighbourhood kirana counter, single-handed, often under queue pressure; later staff roles.
-- **Positioning:** local-first MVP that earned the right to freeze server contracts; the long-term product is **online-first** with the backend as the sole business-data authority. Full offline sync is explicitly not an early priority.
+- **Positioning:** local-first MVP that earned the right to freeze server contracts; the long-term product remains server-authoritative (online checkout) while Billing drafts are local-first behind `OFFLINE_DRAFTS_ENABLED`. General offline sync beyond Billing drafts is not an early priority.
 - **Proving ground:** Motorola moto g31, Android 12 / API 31.
 
 **Product principles:** keep billing fast enough for a counter (network features must not make scanning feel slow); require shopkeeper confirmation for uncertain matches/payments/corrections; preserve an auditable ledger; treat each store as an isolated tenant from the first schema; barcode printing optional (barcode-less products stay searchable); introduce complexity only when a milestone needs it; snapshot bill lines.
@@ -625,9 +640,10 @@ Approved decisions: camera is the edge-to-edge background; the bill is a persist
 | **M0 — Mobile MVP (Flutter/Drift, local)** | `unknown` | **Done, device-verified** (82 tests; smoke 2026-10-07 rev `177b1c8`, 69 tests, all 10 physical scenarios pass) |
 | **M1 — Backend foundation + Firebase remediation** | `backend` | **Implemented through `0bf8113`** (42 passed / 1 skipped) |
 | **Backend billing workspace + checkout** | `backend` `feat/billing-checkout` | **Complete & verified** 2026-10-10 (77 passed / 1 skipped) |
-| **Flutter billing workspace & checkout** | `unknown` | Tasks 1–9 implemented; **Task 10 physical-device verification remains** |
-| **Camera-first billing Phase 1** | `unknown` `feature/camera-first-billing` | **Complete & verified** 2026-10-16 |
-| **Camera-first billing Phase 2** | `unknown` `feature/camera-first-billing` | **Complete & verified** 2026-10-16 |
+| **Flutter billing workspace & checkout** | `unknown` | Tasks 1–9 implemented; local-first draft path behind `OFFLINE_DRAFTS_ENABLED` (default off); **physical-device verification NOT RUN** |
+| **Camera-first billing Phase 1** | `unknown` `feature/camera-first-billing` | Code complete; prior device claim reclassified (see §8) |
+| **Camera-first billing Phase 2** | `unknown` `feature/camera-first-billing` | Code complete; prior device claim reclassified (see §8) |
+| **Scanner reliability & local-first billing (2026-10-19)** | `unknown` | Tasks 1–10 implemented; automated suites pass; **physical-device verification NOT RUN** |
 
 ### 7.4 Long-term roadmap
 
@@ -646,15 +662,15 @@ Recommended order: complete + pilot local MVP → refine selling units/product e
 
 ### 7.5 Project status
 
-**DONE:** M0 local MVP; backend foundation + Firebase remediation; backend billing workspace/customer/payment-profile/atomic checkout; Flutter billing Tasks 1–9; camera-first billing Phases 1–2.
+**DONE:** M0 local MVP; backend foundation + Firebase remediation; backend billing workspace/customer/payment-profile/atomic checkout; Flutter billing Tasks 1–9; camera-first billing Phases 1–2 code; scanner reliability Tasks 1–10 code.
 
-**IN PROGRESS:** Camera-first billing **Phase 3** (error recovery, scanner performance hardening, telemetry); Flutter billing **Task 10** (connected physical-device verification).
+**IN PROGRESS:** Physical-device verification for camera-first Phase 3 and the 2026-10-19 scanner-reliability work (**NOT RUN** in this environment; see the device checklists).
 
 **PLANNED / awaiting review:** Flutter Firebase phone auth + bearer-token API integration + store selection (next separately planned phase); loose & packaged selling implementation plan (17 tasks, coding not authorized); barcode resolution contract (proposed).
 
 **BLOCKED / pending external setup:** Firebase Auth Emulator smoke test (local Firebase CLI tooling; the single skipped test); no production Firebase project (no real SMS verified); cloud hosting, production HTTPS/domain, Play signing/release, CI/CD deferred.
 
-**Deferred feature work (named):** PSP dynamic-QR verification; credit repayments/ledger; thermal-printer receipts; offline mutation sync; bill printing, daily summaries/cash reconciliation, WhatsApp receipts, cloud sync/multi-device.
+**Deferred feature work (named):** PSP dynamic-QR verification; credit repayments/ledger; thermal-printer receipts; general offline mutation/sync outside Billing drafts (Billing draft outbox sync is implemented behind `OFFLINE_DRAFTS_ENABLED`); bill printing, daily summaries/cash reconciliation, WhatsApp receipts, cloud sync/multi-device.
 
 ### 7.6 Known gaps, risks & open questions
 
@@ -662,13 +678,13 @@ Recommended order: complete + pilot local MVP → refine selling units/product e
 
 | Sev | Risk |
 |---|---|
-| **P0** | Barcode lost under fast scanning — camera stays active during lookup/add; a suppressed 2nd code can be discarded → may lose an item at the counter. Fix: busy-aware `acceptDetections` boundary |
-| **P1** | Billing startup over-fetches — `listDrafts(limit:50)` returns full bills incl. every line; should return compact summaries + lazy detail |
-| **P1/P2** | Per-mutation payload grows with the cart (whole bill serialized/stored/transferred per mutation) → O(n²)-style work |
-| **P2** | Broad Flutter rebuilds — `BillingPage` watches the whole workspace state |
-| **P2/P3** | SQL round trips & camera tuning — only after profiling |
-| Gate | **No instrumentation exists** — add debug-only timing, then re-measure before contract changes |
-| Boundary | Caching is a separate feature; do not add scanner-only/product caches |
+| **P0** | Barcode lost under fast scanning — **addressed in code** by `ScanIntakeCoordinator` (one active + one pending distinct barcode; busy admission before `ScanGate`) with automated tests. Device behavior **NOT RUN**. |
+| **P1** | Billing startup over-fetch — superseded for local-first drafts, which read Drift projections; the remote adapter and its full-bill list remain the fallback when `OFFLINE_DRAFTS_ENABLED` is off and for history. |
+| **P1/P2** | Per-mutation payload growth — superseded for local-first draft edits (atomic Drift + outbox, batched sync); the remote-first fallback still uses the existing full-bill mutations. |
+| **P2** | Broad Flutter rebuilds — a widget-level scanner identity baseline was recorded (`docs/billing/verification/2026-10-19-billing-scanner-performance.md`); no speculative refactor. Device frame profiling **NOT RUN**. |
+| **P2/P3** | SQL round trips & camera tuning — not attempted; measurement still required. |
+| Gate | Widget identity evidence exists; **device instrumentation, jank, thermal, and battery numbers are NOT RUN** — no Android device attached. |
+| Boundary | Caching as a separate feature is partially superseded: Billing drafts now use a local-first Drift working store + outbox behind a flag; catalogue reads were already cached. Do not add scanner-only caches. |
 
 **Product/model limitations:** pooled stock cannot distinguish sealed vs open; deliberate MVP exclusions (package-instance tracking, lots/expiry, serials, density conversion, scale integration, GS1 variable-measure parsing, FIFO/average-cost profit); compliance unresolved (per-state counsel required); rounding rule not yet chosen; GS1 needs a Flutter scanning-library capability audit; UX tap-count targets unproven and untested in local languages.
 
@@ -696,6 +712,8 @@ A consolidated reference is only trustworthy if it says which sources to ignore.
 | Base-unit DB constraint | `catalog/models.py:86-89` | `products.base_unit` has **no CHECK** restricting it to the three values (enforced only on `bill_lines`/catalogue). |
 | Plan vs code freshness | `docs/plans/2026-10-09-store-users-roles-access-plan.md`; `docs/mobile/plans/2026-10-14-phase-a/b/c-*.md` | Plan checkboxes unchecked / "In Progress" though the code exists — **planning docs lag the code**. |
 | Camera-first spec scope | `docs/billing/specs/2026-10-16-camera-first-billing-workspace-design.md` | Supersedes the split-vertical billing **layout** only; explicitly Flutter-only, changes no backend contract. |
+| Scanner/billing speed audit | `docs/audits/2026-10-14-scanner-and-billing-speed-audit.md` | **PARTIALLY SUPERSEDED (2026-10-19):** its online-first draft path is superseded by local-first Billing drafts (flag-gated); P0 addressed by intake coordination. Device measurements remain NOT RUN. |
+| Camera-first device checklist | `docs/billing/verification/2026-10-16-camera-first-billing-device-checklist.md` | **CORRECTED (2026-10-19):** unsupported device PASS claims removed; automated evidence labelled separately; every physical-device scenario is NOT RUN. |
 | Duplication | Product/Barcode/SellingOption model | Stated in the 2026-10-06 design, the ERD, and the boundaries doc; barcode-resolution contract appears in both the dedicated spec and the lifecycle doc. |
 
 ---
@@ -713,14 +731,14 @@ A consolidated reference is only trustworthy if it says which sources to ignore.
 | Shared barcode catalogue | ✅ | n/a | No in-repo writer; provenance only |
 | Stock receipts / corrections / ledger | ✅ | ✅ | Append-only, product FK RESTRICT |
 | Mobile snapshot import | ✅ | n/a | Requires empty target store |
-| Billing workspace + draft bills | ✅ | ✅ | Server-backed |
-| Atomic checkout (cash/UPI/credit) | ✅ | ✅ | No settlement bypass; total rollback |
+| Billing workspace + draft bills | ✅ | ✅ | Local-first Drift drafts + outbox behind `OFFLINE_DRAFTS_ENABLED` (default off); server-backed when off |
+| Atomic checkout (cash/UPI/credit) | ✅ | ✅ | No settlement bypass; total rollback; checkout drains ordered outbox first and stays online-only |
 | Customers + payment profile | ✅ | ✅ | Upsert inside checkout under advisory lock |
 | Product images (≤5, thumbnails) | ✅ | ⚠️ | Flutter upload picker currently null; local store only |
 | Embeddings + product-matches | ✅ | ✅ | Suggestion-only; 503 when unavailable |
 | Barcode-less suggestions in billing | ✅ | ✅ | Feature-flagged; improvement backlog open |
-| Camera-first billing workspace | n/a | 🚧 | Phases 1–2 done; Phase 3 in progress |
-| Offline mutation/sync | ✖ | ✖ | Deliberately out of scope |
+| Camera-first billing workspace | n/a | 🚧 | Phases 1–2 code; Phase 3 + scanner reliability code complete; physical-device verification NOT RUN |
+| Offline mutation/sync | ✅ | ✅ | Billing drafts only (create/edit/cancel/lines) via outbox; checkout and other domains remain online-only |
 | UPI provider verification, refunds, reports | ✖ | ✖ | Deferred (roadmap M4/M5) |
 
 Legend: ✅ implemented · 🚧 in progress · ⚠️ partial · ✖ not implemented/deferred
