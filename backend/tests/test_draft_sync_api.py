@@ -110,6 +110,8 @@ async def test_draft_sync_applies_full_ordered_batch() -> None:
         assert bill["version"] == 6
         assert bill["display_name"] == "Renamed"
         assert bill["total_paise"] == 15000
+        assert bill["owner_device_id"] == str(device_id)
+        assert bill["last_device_sequence"] == 6
         assert len(bill["lines"]) == 1
         assert bill["lines"][0]["id"] == str(line_b)
 
