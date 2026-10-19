@@ -99,6 +99,7 @@ final billingSingleCameraScannerBuilderProvider =
           SingleCameraScanner(
             controller: controller,
             analysisEnabled: analysisEnabled,
+            detectObjects: ref.read(autoSuggestOnObjectSteadyProvider),
             onDetected: onDetected,
             onObjectSteady: onObjectSteady,
             onPermissionDenied: () {
@@ -114,6 +115,10 @@ final billingSingleCameraScannerBuilderProvider =
 final autoSuggestEnabledProvider = Provider<bool>(
   (ref) => kSingleCameraScannerEnabled,
 );
+
+/// Whether a steady object in the single-camera scanner starts a suggestion on
+/// its own. Off: suggestions run only when the cashier taps Suggest.
+final autoSuggestOnObjectSteadyProvider = Provider<bool>((ref) => false);
 
 typedef BillingScannerControllerFactory = MobileScannerController Function({
   bool autoZoom,
@@ -168,6 +173,13 @@ class _BillingPageState extends ConsumerState<BillingPage>
       // Synchronize local draft work in the background; cached drafts render
       // immediately and repeated triggers coalesce into one run.
       _triggerDraftSync(DraftSyncReason.billingEntry);
+      // Fire-and-forget: hides the model load from the first Suggest tap.
+      // Nothing waits on it and it never throws into the page.
+      if (mounted && ref.read(suggestionsEnabledProvider)) {
+        unawaited(
+          ref.read(imageEmbedderProvider).warmUp().catchError((Object _) {}),
+        );
+      }
     });
   }
 
@@ -368,6 +380,8 @@ class _BillingPageState extends ConsumerState<BillingPage>
     final autoOn =
         ref.watch(suggestionsEnabledProvider) &&
         ref.watch(autoSuggestEnabledProvider);
+    // Rebuild the scanner when automatic suggestions are switched on or off.
+    ref.watch(autoSuggestOnObjectSteadyProvider);
     final analysisEnabled =
         canUpdate &&
         !_searching &&
@@ -760,6 +774,7 @@ class _BillingPageState extends ConsumerState<BillingPage>
   /// The scanner saw an object with no barcode stay in the aim window. Suggests
   /// without a tap, but only when the cashier is not busy with something else.
   void _onObjectSteady(Bill bill, StillGrabber grab) {
+    if (!ref.read(autoSuggestOnObjectSteadyProvider)) return;
     if (!mounted || !_canUpdate || _searching || _promptingQuantity) return;
     final workspace = ref.read(billingWorkspaceControllerProvider);
     if (workspace.scannerStatus != ScannerStatus.ready ||
@@ -784,10 +799,18 @@ class _BillingPageState extends ConsumerState<BillingPage>
     final workspace = ref.read(billingWorkspaceControllerProvider.notifier);
     _suggestionBillId = bill.id;
     if (_autoOn) {
-      // The camera stays with the scanner: take the photo from it directly.
+      // The camera stays running and takeStill keeps working; only frame
+      // analysis is paused so it does not compete with the model for CPU.
+      ScannerPauseLease? lease;
       await ref
           .read(suggestionControllerProvider.notifier)
-          .suggestFrom(_singleCamera.takeStill);
+          .suggestFrom(
+            _singleCamera.takeStill,
+            pauseScanner: () => lease = workspace.pauseScanner(
+              ScannerPauseReason.suggestionCapture,
+            ),
+            resumeScanner: () => lease?.release(),
+          );
       return;
     }
     await ref

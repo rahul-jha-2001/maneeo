@@ -6,7 +6,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_mlkit_barcode_scanning/google_mlkit_barcode_scanning.dart';
 import 'package:google_mlkit_object_detection/google_mlkit_object_detection.dart';
+import 'package:unknown/core/config/feature_flags.dart';
 import 'package:unknown/features/scanner/application/frame_geometry.dart';
+import 'package:unknown/features/scanner/application/frame_throttle.dart';
+import 'package:unknown/features/scanner/application/image_stream_switch.dart';
+import 'package:unknown/features/scanner/application/scanner_formats.dart';
 import 'package:unknown/features/scanner/application/scan_frame_pipeline.dart';
 import 'package:unknown/features/scanner/application/scan_gate.dart';
 import 'package:unknown/features/scanner/application/single_camera_controller.dart';
@@ -24,6 +28,8 @@ class SingleCameraScanner extends StatefulWidget {
     required this.onDetected,
     required this.onObjectSteady,
     this.analysisEnabled = true,
+    this.detectObjects = false,
+    this.frameAnalysisInterval = FrameThrottle.defaultInterval,
     this.enableFeedback = false,
     this.onPermissionDenied,
     super.key,
@@ -37,19 +43,35 @@ class SingleCameraScanner extends StatefulWidget {
   /// the camera keeps running but frames are not analysed.
   final bool analysisEnabled;
   final bool enableFeedback;
+
+  /// Runs object detection for the automatic suggestion trigger. Off by
+  /// default: the detector is not even created, so barcode scanning does no
+  /// object work.
+  final bool detectObjects;
+
+  /// Minimum gap between analysed frames (about 9 fps by default).
+  final Duration frameAnalysisInterval;
   final VoidCallback? onPermissionDenied;
 
   @override
   State<SingleCameraScanner> createState() => _SingleCameraScannerState();
 }
 
+ResolutionPreset _preset(ScannerResolution resolution) => switch (resolution) {
+  ScannerResolution.low => ResolutionPreset.low,
+  ScannerResolution.medium => ResolutionPreset.medium,
+  ScannerResolution.high => ResolutionPreset.high,
+};
+
 class _SingleCameraScannerState extends State<SingleCameraScanner> {
   final _gate = ScanGate();
+  late final _throttle = FrameThrottle(interval: widget.frameAnalysisInterval);
   CameraController? _camera;
   CameraDescription? _description;
   BarcodeScanner? _barcodes;
   ObjectDetector? _objects;
   ScanFramePipeline<InputImage>? _pipeline;
+  ImageStreamSwitch? _stream;
   Size _viewport = Size.zero;
   Size _upright = Size.zero;
   bool _busy = false;
@@ -68,6 +90,14 @@ class _SingleCameraScannerState extends State<SingleCameraScanner> {
     unawaited(_start());
   }
 
+  @override
+  void didUpdateWidget(SingleCameraScanner oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.analysisEnabled != widget.analysisEnabled) {
+      unawaited(_stream?.request(on: widget.analysisEnabled));
+    }
+  }
+
   Future<void> _start() async {
     final generation = ++_generation;
     CameraController? camera;
@@ -80,7 +110,7 @@ class _SingleCameraScannerState extends State<SingleCameraScanner> {
       );
       camera = CameraController(
         back,
-        ResolutionPreset.high,
+        _preset(kScannerResolution),
         enableAudio: false,
         imageFormatGroup: Platform.isAndroid
             ? ImageFormatGroup.nv21
@@ -91,26 +121,46 @@ class _SingleCameraScannerState extends State<SingleCameraScanner> {
         await camera.dispose();
         return;
       }
-      final barcodes = BarcodeScanner(formats: [BarcodeFormat.all]);
-      final objects = ObjectDetector(
-        options: ObjectDetectorOptions(
-          // Single-image mode: stream mode tracks objects across consecutive frames
-          // and returns nothing when it is only asked about every third one.
-          mode: DetectionMode.single,
-          classifyObjects: false,
-          multipleObjects: false,
-        ),
-      );
+      final barcodes = BarcodeScanner(formats: singleCameraBarcodeFormats);
+      final objects = widget.detectObjects
+          ? ObjectDetector(
+              options: ObjectDetectorOptions(
+                // Single-image mode: stream mode tracks objects across
+                // consecutive frames and returns nothing when it is only asked
+                // about every third one.
+                mode: DetectionMode.single,
+                classifyObjects: false,
+                multipleObjects: false,
+              ),
+            )
+          : null;
       _description = back;
       _barcodes = barcodes;
       _objects = objects;
       _pipeline = ScanFramePipeline<InputImage>(
         readBarcode: (input) => _readBarcode(barcodes, input),
-        hasObject: (input) => _hasObject(objects, input),
+        hasObject: objects == null
+            ? null
+            : (input) => _hasObject(objects, input),
       );
       _camera = camera;
       widget.controller.attach(camera);
-      await camera.startImageStream(_onFrame);
+      // Frames are copied into Dart only while analysis is on; the preview and
+      // takeStill() keep working with the stream stopped.
+      _stream = ImageStreamSwitch(
+        start: () => camera!.startImageStream(_onFrame),
+        stop: () => camera!.stopImageStream(),
+        onError: (error, _) =>
+            debugPrint('SingleCameraScanner image stream: $error'),
+      );
+      await _stream!.request(on: widget.analysisEnabled);
+      if (_stream?.startFailed ?? false) {
+        // The preview alone would look fine while nothing scans: show the
+        // retry UI instead.
+        await _abandonCamera(camera);
+        if (mounted) setState(() => _failed = true);
+        return;
+      }
       if (mounted) setState(() {});
     } on CameraException catch (error) {
       debugPrint('SingleCameraScanner failed to start: ${error.code}');
@@ -124,6 +174,27 @@ class _SingleCameraScannerState extends State<SingleCameraScanner> {
       unawaited(camera?.dispose().then((_) {}, onError: (Object _) {}));
       if (mounted) setState(() => _failed = true);
     }
+  }
+
+  /// Releases everything a half-started camera holds, once, so neither the
+  /// retry nor dispose() releases it again.
+  Future<void> _abandonCamera(CameraController camera) async {
+    final barcodes = _barcodes;
+    final objects = _objects;
+    _stream?.dispose();
+    _stream = null;
+    _pipeline = null;
+    _barcodes = null;
+    _objects = null;
+    _camera = null;
+    widget.controller.detach(camera);
+    try {
+      await camera.dispose();
+    } on Object {
+      // best effort
+    }
+    await barcodes?.close();
+    await objects?.close();
   }
 
   /// A barcode counts only when it is inside the aim window, so a neighbouring
@@ -153,6 +224,8 @@ class _SingleCameraScannerState extends State<SingleCameraScanner> {
   Future<void> _onFrame(CameraImage image) async {
     if (_busy || _disposed || !widget.analysisEnabled) return;
     if (widget.controller.capturing) return;
+    // Cheapest checks first: drop the frame before any allocation.
+    if (!_throttle.shouldProcess(DateTime.now())) return;
     final pipeline = _pipeline;
     final description = _description;
     if (pipeline == null || description == null) return;
@@ -230,6 +303,8 @@ class _SingleCameraScannerState extends State<SingleCameraScanner> {
     final camera = _camera;
     final barcodes = _barcodes;
     final objects = _objects;
+    _stream?.dispose();
+    _stream = null;
     _camera = null;
     if (camera != null) widget.controller.detach(camera);
     unawaited(() async {

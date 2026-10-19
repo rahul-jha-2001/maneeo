@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:typed_data';
 
+import 'package:camera/camera.dart';
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -40,6 +41,7 @@ import 'package:unknown/features/offline/application/connectivity_monitor.dart';
 import 'package:unknown/features/offline/application/offline_providers.dart';
 import 'package:unknown/features/suggestions/application/object_cropper.dart';
 import 'package:unknown/features/suggestions/application/suggestion_providers.dart';
+import 'package:unknown/features/suggestions/data/image_embedder.dart';
 import 'package:unknown/features/suggestions/data/product_match_repository.dart';
 import 'package:unknown/features/suggestions/data/still_capture.dart';
 import 'package:unknown/features/suggestions/domain/product_suggestion.dart';
@@ -1422,6 +1424,83 @@ void main() {
       expect(decKey, isNot(equals(incKey)));
     },
   );
+  group('embedder warm-up', () {
+    billingTestWidgets('opening Billing warms the embedder exactly once', (
+      tester,
+    ) async {
+      final embedder = _FakeWarmEmbedder();
+      await tester.pumpBilling(
+        products,
+        bills,
+        extraOverrides: [
+          suggestionsEnabledProvider.overrideWithValue(true),
+          imageEmbedderProvider.overrideWithValue(embedder),
+        ],
+      );
+      await tester.pumpAndSettle();
+      expect(embedder.warmUps, 1);
+    });
+
+    billingTestWidgets('does not warm up when suggestions are disabled', (
+      tester,
+    ) async {
+      final embedder = _FakeWarmEmbedder();
+      await tester.pumpBilling(
+        products,
+        bills,
+        extraOverrides: [
+          suggestionsEnabledProvider.overrideWithValue(false),
+          imageEmbedderProvider.overrideWithValue(embedder),
+        ],
+      );
+      await tester.pumpAndSettle();
+      expect(embedder.warmUps, 0);
+    });
+
+    billingTestWidgets(
+      'Billing renders and the scanner is usable while warmUp is still pending',
+      (tester) async {
+        await products.createProduct(pieceDraft(stock: 10));
+        final draft = await bills.createDraftAuto();
+        final embedder = _FakeWarmEmbedder(pending: true);
+        await tester.pumpBilling(
+          products,
+          bills,
+          scanValue: 'soap-code',
+          extraOverrides: [
+            suggestionsEnabledProvider.overrideWithValue(true),
+            imageEmbedderProvider.overrideWithValue(embedder),
+          ],
+        );
+        await tester.pumpAndSettle();
+        expect(embedder.warmUps, 1);
+        expect(find.byKey(suggestBillingItemKey), findsOneWidget);
+        await tester.tap(find.byKey(emitBillingScanKey));
+        await tester.pumpAndSettle();
+        expect((await bills.getById(draft.id))!.lines.single.baseQuantity, 1);
+      },
+    );
+
+    billingTestWidgets('a warmUp that throws does not surface an error', (
+      tester,
+    ) async {
+      await bills.createDraftAuto();
+      final embedder = _FakeWarmEmbedder(throws: true);
+      await tester.pumpBilling(
+        products,
+        bills,
+        extraOverrides: [
+          suggestionsEnabledProvider.overrideWithValue(true),
+          imageEmbedderProvider.overrideWithValue(embedder),
+        ],
+      );
+      await tester.pumpAndSettle();
+      expect(embedder.warmUps, 1);
+      expect(tester.takeException(), isNull);
+      expect(find.byKey(suggestBillingItemKey), findsOneWidget);
+    });
+  });
+
   group('barcode-less suggestions', () {
     billingTestWidgets(
       'flag off: no Suggest button and no chips, scanning still adds a product',
@@ -1645,9 +1724,18 @@ void main() {
         List<ProductSuggestion> suggestions, {
         Object? error,
         StillCapture? capture,
+        _FakeMatches? matches,
+        bool? autoOnSteady = true,
       }) => [
-        ..._suggestionOverrides(suggestions, error: error, capture: capture),
+        ..._suggestionOverrides(
+          suggestions,
+          error: error,
+          capture: capture,
+          matches: matches,
+        ),
         autoSuggestEnabledProvider.overrideWithValue(true),
+        if (autoOnSteady != null)
+          autoSuggestOnObjectSteadyProvider.overrideWithValue(autoOnSteady),
         billingSingleCameraScannerBuilderProvider.overrideWithValue(
           (controller, analysisEnabled, onDetected, onObjectSteady) => Align(
             alignment: Alignment.topCenter,
@@ -1674,6 +1762,220 @@ void main() {
           ),
         ),
       ];
+
+      billingTestWidgets(
+        'object steady does not start a suggestion by default',
+        (tester) async {
+          await products.createProduct(pieceDraft(stock: 10));
+          await bills.createDraftAuto();
+          final matches = _FakeMatches(const []);
+          await tester.pumpBilling(
+            products,
+            bills,
+            extraOverrides: autoOverrides(
+              const [],
+              matches: matches,
+              autoOnSteady: null,
+            ),
+          );
+          await tester.tap(find.byKey(emitObjectSteadyKey));
+          await tester.pumpAndSettle();
+          expect(matches.calls, 0);
+        },
+      );
+
+      billingTestWidgets(
+        'object steady starts a suggestion when autoSuggestOnObjectSteadyProvider is true',
+        (tester) async {
+          await products.createProduct(pieceDraft(stock: 10));
+          await bills.createDraftAuto();
+          final matches = _FakeMatches(const []);
+          await tester.pumpBilling(
+            products,
+            bills,
+            extraOverrides: autoOverrides(const [], matches: matches),
+          );
+          await tester.tap(find.byKey(emitObjectSteadyKey));
+          await tester.pumpAndSettle();
+          expect(matches.calls, 1);
+        },
+      );
+
+      group('frame analysis is paused while a suggestion runs', () {
+        late List<bool> analysis;
+        late _FakeCamera camera;
+
+        List<Override> pauseOverrides(
+          ProductMatchRepository matches, {
+          Duration? timeout,
+        }) {
+          analysis = [];
+          camera = _FakeCamera();
+          var attached = false;
+          return [
+            ..._suggestionOverrides(const [], matches: matches),
+            autoSuggestEnabledProvider.overrideWithValue(true),
+            autoSuggestOnObjectSteadyProvider.overrideWithValue(false),
+            if (timeout != null)
+              suggestionTimeoutProvider.overrideWithValue(timeout),
+            billingSingleCameraScannerBuilderProvider.overrideWithValue((
+              controller,
+              analysisEnabled,
+              onDetected,
+              onObjectSteady,
+            ) {
+              if (!attached) {
+                attached = true;
+                controller.attach(camera);
+              }
+              analysis.add(analysisEnabled);
+              return const SizedBox();
+            }),
+          ];
+        }
+
+        billingTestWidgets(
+          'suggest in single-camera mode pauses analysis while running and resumes after',
+          (tester) async {
+            await products.createProduct(pieceDraft(stock: 10));
+            await bills.createDraftAuto();
+            final matches = _GatedMatches();
+            await tester.pumpBilling(
+              products,
+              bills,
+              extraOverrides: pauseOverrides(matches),
+            );
+            await tester.pumpAndSettle();
+            expect(analysis.last, isTrue);
+
+            await tester.tap(find.byKey(suggestBillingItemKey));
+            await tester.pump();
+            await tester.pump();
+            expect(matches.calls, 1);
+            expect(analysis.last, isFalse);
+
+            matches.gate.complete();
+            await tester.pumpAndSettle();
+            expect(analysis.last, isTrue);
+          },
+        );
+
+        billingTestWidgets(
+          'takeStill is still available while analysis is paused',
+          (tester) async {
+            await products.createProduct(pieceDraft(stock: 10));
+            await bills.createDraftAuto();
+            final matches = _GatedMatches();
+            await tester.pumpBilling(
+              products,
+              bills,
+              extraOverrides: pauseOverrides(matches),
+            );
+            await tester.pumpAndSettle();
+            await tester.tap(find.byKey(suggestBillingItemKey));
+            await tester.pump();
+            await tester.pump();
+            // The photo was taken from the running camera and reached the model
+            // while analysis was off.
+            expect(analysis.last, isFalse);
+            expect(camera.pictures, 1);
+            expect(camera.disposed, isFalse);
+            expect(matches.calls, 1);
+            matches.gate.complete();
+            await tester.pumpAndSettle();
+          },
+        );
+
+        billingTestWidgets('analysis is resumed when the suggestion fails', (
+          tester,
+        ) async {
+          await products.createProduct(pieceDraft(stock: 10));
+          await bills.createDraftAuto();
+          final matches = _GatedMatches(fails: true);
+          await tester.pumpBilling(
+            products,
+            bills,
+            extraOverrides: pauseOverrides(matches),
+          );
+          await tester.pumpAndSettle();
+          await tester.tap(find.byKey(suggestBillingItemKey));
+          await tester.pump();
+          await tester.pump();
+          expect(analysis.last, isFalse);
+          matches.gate.complete();
+          await tester.pumpAndSettle();
+          expect(analysis.last, isTrue);
+        });
+
+        billingTestWidgets(
+          'analysis is resumed when the suggestion times out',
+          (tester) async {
+            await products.createProduct(pieceDraft(stock: 10));
+            await bills.createDraftAuto();
+            final matches = _GatedMatches();
+            await tester.pumpBilling(
+              products,
+              bills,
+              extraOverrides: pauseOverrides(
+                matches,
+                timeout: const Duration(milliseconds: 50),
+              ),
+            );
+            await tester.pumpAndSettle();
+            await tester.tap(find.byKey(suggestBillingItemKey));
+            await tester.pump();
+            await tester.pump();
+            expect(analysis.last, isFalse);
+            await tester.pump(const Duration(milliseconds: 200));
+            await tester.pumpAndSettle();
+            expect(analysis.last, isTrue);
+          },
+        );
+
+        billingTestWidgets('a second tap while running does not leak a pause', (
+          tester,
+        ) async {
+          await products.createProduct(pieceDraft(stock: 10));
+          await bills.createDraftAuto();
+          final matches = _GatedMatches();
+          await tester.pumpBilling(
+            products,
+            bills,
+            extraOverrides: pauseOverrides(matches),
+          );
+          await tester.pumpAndSettle();
+          await tester.tap(find.byKey(suggestBillingItemKey));
+          await tester.pump();
+          await tester.pump();
+          await tester.tap(
+            find.byKey(suggestBillingItemKey),
+            warnIfMissed: false,
+          );
+          await tester.pump();
+          expect(matches.calls, 1);
+
+          matches.gate.complete();
+          await tester.pumpAndSettle();
+          expect(analysis.last, isTrue);
+        });
+      });
+
+      billingTestWidgets('suggest button visible in single camera mode', (
+        tester,
+      ) async {
+        await products.createProduct(pieceDraft(stock: 10));
+        await bills.createDraftAuto();
+        await tester.pumpBilling(
+          products,
+          bills,
+          extraOverrides: autoOverrides(const [], autoOnSteady: null),
+        );
+        expect(find.byKey(emitObjectSteadyKey), findsOneWidget);
+        final button = tester.widget<IconButton>(
+          find.byKey(suggestBillingItemKey),
+        );
+        expect(button.onPressed, isNotNull);
+      });
 
       billingTestWidgets(
         'a steady object shows chips with no tap, and a chip adds the product',
@@ -2275,24 +2577,49 @@ class _FakeMatches implements ProductMatchRepository {
 
   final List<ProductSuggestion> suggestions;
   final Object? error;
+  int calls = 0;
 
   @override
   Future<List<ProductSuggestion>> match(Uint8List jpegBytes) async {
+    calls++;
     if (error != null) throw error!;
     return suggestions;
   }
+}
+
+class _FakeWarmEmbedder implements ImageEmbedder {
+  _FakeWarmEmbedder({this.pending = false, this.throws = false});
+  final bool pending;
+  final bool throws;
+  int warmUps = 0;
+
+  @override
+  String get modelId => 'fake';
+
+  @override
+  Future<void> warmUp() {
+    warmUps++;
+    if (throws) return Future.error(StateError('warm-up boom'));
+    if (pending) return Completer<void>().future;
+    return Future.value();
+  }
+
+  @override
+  Future<Float32List> embed(Uint8List jpeg) async =>
+      throw const ModelUnavailableException('fake');
 }
 
 List<Override> _suggestionOverrides(
   List<ProductSuggestion> suggestions, {
   Object? error,
   StillCapture? capture,
+  ProductMatchRepository? matches,
 }) => [
   suggestionsEnabledProvider.overrideWithValue(true),
   stillCaptureProvider.overrideWithValue(capture ?? _FakeCapture()),
   objectCropperProvider.overrideWithValue(_PassthroughCropper()),
   productMatchRepositoryProvider.overrideWithValue(
-    _FakeMatches(suggestions, error: error),
+    matches ?? _FakeMatches(suggestions, error: error),
   ),
 ];
 
@@ -2397,4 +2724,46 @@ class _GetByIdFails implements ProductRepository, BillingCatalogReader {
     product,
     idempotencyKey: idempotencyKey,
   );
+}
+
+class _GatedMatches implements ProductMatchRepository {
+  _GatedMatches({this.fails = false});
+  final bool fails;
+  final Completer<void> gate = Completer<void>();
+  int calls = 0;
+
+  @override
+  Future<List<ProductSuggestion>> match(Uint8List jpegBytes) async {
+    calls++;
+    await gate.future;
+    if (fails) throw Exception('503');
+    return const [];
+  }
+}
+
+class _FakeCamera extends CameraController {
+  _FakeCamera()
+    : super(
+        const CameraDescription(
+          name: 'fake',
+          lensDirection: CameraLensDirection.back,
+          sensorOrientation: 90,
+        ),
+        ResolutionPreset.low,
+      );
+
+  int pictures = 0;
+  bool disposed = false;
+
+  @override
+  Future<XFile> takePicture() async {
+    pictures++;
+    return XFile.fromData(Uint8List.fromList([1, 2, 3]));
+  }
+
+  @override
+  // ignore: must_call_super
+  Future<void> dispose() async {
+    disposed = true;
+  }
 }

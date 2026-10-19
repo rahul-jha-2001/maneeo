@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui';
 
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:image/image.dart' as img;
 
 /// Finds the main object in an image file and returns its box in image pixels,
@@ -32,18 +33,36 @@ class ObjectCropper {
 
   Future<Uint8List> crop(Uint8List jpeg) async {
     try {
+      final clock = Stopwatch()..start();
       final decoded = img.decodeImage(jpeg);
+      final decodeMs = clock.elapsedMilliseconds;
       if (decoded == null) return jpeg;
+      // Already upright (no EXIF rotation) and small enough: ML Kit can read
+      // the original bytes, so the 1280 px JPEG re-encode is skipped.
+      // The decoder applies the rotation itself and clears the tag, so the
+      // orientation has to be read from the original bytes.
+      // 0 means "unspecified" and is what this phone's camera writes.
+      final passThrough =
+          (img.decodeJpgExif(jpeg)?.imageIfd.orientation ?? 1) <= 1 &&
+          math.max(decoded.width, decoded.height) <= maxEdge;
       var image = img.bakeOrientation(decoded);
+      final orientMs = clock.elapsedMilliseconds - decodeMs;
       final longEdge = math.max(image.width, image.height);
       if (longEdge > maxEdge) {
         image = image.width >= image.height
             ? img.copyResize(image, width: maxEdge)
             : img.copyResize(image, height: maxEdge);
       }
-      final upright = Uint8List.fromList(img.encodeJpg(image, quality: 90));
+      final resizeMs = clock.elapsedMilliseconds - decodeMs - orientMs;
+      final upright = passThrough
+          ? jpeg
+          : Uint8List.fromList(img.encodeJpg(image, quality: 90));
+      final encode1Ms =
+          clock.elapsedMilliseconds - decodeMs - orientMs - resizeMs;
 
-      final box = await _find(upright);
+      final found = await _find(upright);
+      final box = found.box;
+      final findMs = clock.elapsedMilliseconds;
       final area = image.width * image.height;
       final Rect rect;
       if (box != null && (box.width * box.height) >= minBoxArea * area) {
@@ -59,23 +78,39 @@ class ObjectCropper {
         width: math.max(1, rect.width.round()),
         height: math.max(1, rect.height.round()),
       );
-      return Uint8List.fromList(img.encodeJpg(cropped, quality: 88));
+      final result = Uint8List.fromList(img.encodeJpg(cropped, quality: 88));
+      final totalMs = clock.elapsedMilliseconds;
+      debugPrint(
+        'SCAN crop pass=$passThrough decode=${decodeMs}ms orient=${orientMs}ms '
+        'resize=${resizeMs}ms encode1=${encode1Ms}ms '
+        'write=${found.writeMs}ms mlkit=${found.mlkitMs}ms '
+        'cropEncode=${totalMs - findMs}ms total=${totalMs}ms',
+      );
+      return result;
     } on Object {
       return jpeg;
     }
   }
 
-  Future<Rect?> _find(Uint8List upright) async {
+  Future<({Rect? box, int writeMs, int mlkitMs})> _find(
+    Uint8List upright,
+  ) async {
     File? file;
+    var writeMs = 0;
+    var mlkitMs = 0;
     try {
+      final clock = Stopwatch()..start();
       final dir = tempDir ?? Directory.systemTemp;
       file = File(
         '${dir.path}/suggest_${DateTime.now().microsecondsSinceEpoch}.jpg',
       );
       await file.writeAsBytes(upright, flush: true);
-      return await findBox(file.path);
+      writeMs = clock.elapsedMilliseconds;
+      final box = await findBox(file.path);
+      mlkitMs = clock.elapsedMilliseconds - writeMs;
+      return (box: box, writeMs: writeMs, mlkitMs: mlkitMs);
     } on Object {
-      return null;
+      return (box: null, writeMs: writeMs, mlkitMs: mlkitMs);
     } finally {
       try {
         if (file != null && file.existsSync()) file.deleteSync();

@@ -37,6 +37,20 @@ class _Rig {
 }
 
 void main() {
+  test('barcode-only mode never needs an object callback', () async {
+    var now = DateTime(2026);
+    final pipeline = ScanFramePipeline<_Frame>(
+      readBarcode: (f) async => f.barcode,
+      clock: () => now,
+      objectEveryNthFrame: 1,
+    );
+    for (var i = 0; i < 40; i++) {
+      now = now.add(const Duration(milliseconds: 125));
+      expect(await pipeline.process(_object), isA<NothingNew>());
+    }
+    expect(await pipeline.process(_barcode), isA<BarcodeFound>());
+  });
+
   test('a barcode is reported and object detection is not run', () async {
     final rig = _Rig();
     final outcome = await rig.feed(_barcode);

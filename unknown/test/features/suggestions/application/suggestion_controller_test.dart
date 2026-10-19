@@ -322,4 +322,102 @@ void main() {
     await run;
     expect(c.read(suggestionControllerProvider).status, SuggestionStatus.idle);
   });
+
+  group('suggestFrom pause hooks', () {
+    ProviderContainer build({Duration? timeout, Completer<Uint8List?>? gate}) =>
+        _container(
+          capture: _Capture(_photo),
+          cropper: _Cropper(),
+          repo: _Repo(result: const [_onion]),
+          timeout: timeout,
+        );
+
+    test('pauses once before the run and resumes once after', () async {
+      final c = build();
+      final log = <String>[];
+      await c
+          .read(suggestionControllerProvider.notifier)
+          .suggestFrom(
+            () async {
+              log.add('grab');
+              return _photo;
+            },
+            pauseScanner: () => log.add('pause'),
+            resumeScanner: () => log.add('resume'),
+          );
+      expect(log, ['pause', 'grab', 'resume']);
+    });
+
+    test('resumes when the grab throws', () async {
+      final c = build();
+      var resumed = 0;
+      await c
+          .read(suggestionControllerProvider.notifier)
+          .suggestFrom(
+            () async => throw StateError('boom'),
+            pauseScanner: () {},
+            resumeScanner: () => resumed++,
+          );
+      expect(resumed, 1);
+      expect(
+        c.read(suggestionControllerProvider).status,
+        SuggestionStatus.empty,
+      );
+    });
+
+    test('resumes when the run times out', () async {
+      final c = build(timeout: const Duration(milliseconds: 50));
+      var resumed = 0;
+      await c
+          .read(suggestionControllerProvider.notifier)
+          .suggestFrom(
+            () => Completer<Uint8List?>().future,
+            pauseScanner: () {},
+            resumeScanner: () => resumed++,
+          )
+          .timeout(const Duration(seconds: 3));
+      expect(resumed, 1);
+    });
+
+    test('a call while one is running neither pauses nor resumes', () async {
+      final c = build();
+      final controller = c.read(suggestionControllerProvider.notifier);
+      final gate = Completer<Uint8List?>();
+      var paused = 0;
+      var resumed = 0;
+      final first = controller.suggestFrom(
+        () => gate.future,
+        pauseScanner: () => paused++,
+        resumeScanner: () => resumed++,
+      );
+      await Future<void>.delayed(Duration.zero);
+      await controller.suggestFrom(
+        () async => _photo,
+        pauseScanner: () => paused++,
+        resumeScanner: () => resumed++,
+      );
+      expect((paused, resumed), (1, 0));
+      gate.complete(_photo);
+      await first;
+      expect((paused, resumed), (1, 1));
+    });
+
+    test('disabled suggestions never pause', () async {
+      final c = _container(
+        enabled: false,
+        capture: _Capture(_photo),
+        cropper: _Cropper(),
+        repo: _Repo(),
+      );
+      var paused = 0;
+      await c
+          .read(suggestionControllerProvider.notifier)
+          .suggestFrom(
+            () async => _photo,
+            pauseScanner: () => paused++,
+            resumeScanner: () => paused++,
+          );
+      expect(paused, 0);
+    });
+  });
 }

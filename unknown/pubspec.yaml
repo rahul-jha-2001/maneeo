@@ -53,6 +53,7 @@ dependencies:
   shared_preferences: ^2.5.6
   google_mlkit_barcode_scanning: ^0.16.1
   connectivity_plus: ^7.3.2
+  flutter_onnxruntime: ^1.9.0
 
 dev_dependencies:
   flutter_test:
@@ -86,6 +87,7 @@ flutter:
     - assets/illustrations/home/
     - assets/illustrations/onboarding/
     - assets/legal/
+    - assets/models/
 
   # To add assets to your application, add an assets section, like this:
   # assets:

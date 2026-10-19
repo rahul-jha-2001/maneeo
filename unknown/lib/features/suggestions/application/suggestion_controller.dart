@@ -41,10 +41,21 @@ class SuggestionController extends Notifier<SuggestionState> {
   }
 
   /// Suggests from a frame taken off the live camera stream by [grab]. The
-  /// scanner is never paused: the camera stays with the scanner.
-  Future<void> suggestFrom(Future<Uint8List?> Function() grab) async {
+  /// camera stays with the scanner. When given, [pauseScanner] runs only if a
+  /// run actually starts (to stop frame analysis competing for CPU) and
+  /// [resumeScanner] runs exactly once when it ends, even on failure.
+  Future<void> suggestFrom(
+    Future<Uint8List?> Function() grab, {
+    void Function()? pauseScanner,
+    void Function()? resumeScanner,
+  }) async {
     if (!_canStart()) return;
-    await _run(grab);
+    pauseScanner?.call();
+    try {
+      await _run(grab);
+    } finally {
+      resumeScanner?.call();
+    }
   }
 
   bool _canStart() =>
@@ -75,10 +86,20 @@ class SuggestionController extends Notifier<SuggestionState> {
   Future<List<ProductSuggestion>> _findSuggestions(
     Future<Uint8List?> Function() grab,
   ) async {
+    final clock = Stopwatch()..start();
     final still = await grab();
+    final captureMs = clock.elapsedMilliseconds;
     if (still == null) return const [];
     final cropped = await ref.read(objectCropperProvider).crop(still);
-    return ref.read(productMatchRepositoryProvider).match(cropped);
+    final cropMs = clock.elapsedMilliseconds - captureMs;
+    final found = await ref.read(productMatchRepositoryProvider).match(cropped);
+    debugPrint(
+      'SCAN timing capture=${captureMs}ms crop=${cropMs}ms '
+      'match=${clock.elapsedMilliseconds - captureMs - cropMs}ms '
+      'total=${clock.elapsedMilliseconds}ms '
+      'still=${still.length}B cropped=${cropped.length}B',
+    );
+    return found;
   }
 
   void clear() {

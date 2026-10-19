@@ -47,3 +47,8 @@ app.*.map.json
 # Local analysis and design caches
 /graphify-out/cache/
 /.impeccable/mocks/decision/billing-*.png
+
+# On-device embedding model (~88 MB), placed by scripts/fetch_local_model.sh.
+# assets/models/.gitkeep stays tracked so the declared asset directory exists.
+/assets/models/*.onnx
+/assets/models/*.onnx.tmp

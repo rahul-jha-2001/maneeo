@@ -29,7 +29,7 @@ final class NothingNew extends FrameOutcome {
 class ScanFramePipeline<F> {
   ScanFramePipeline({
     required this.readBarcode,
-    required this.hasObject,
+    this.hasObject,
     DateTime Function()? clock,
     this.steadyFor = const Duration(seconds: 1),
     this.quietBeforeObject = const Duration(seconds: 1),
@@ -38,7 +38,9 @@ class ScanFramePipeline<F> {
   }) : _clock = clock ?? DateTime.now;
 
   final Future<String?> Function(F frame) readBarcode;
-  final Future<bool> Function(F frame) hasObject;
+
+  /// Null runs barcode-only: object detection is never attempted.
+  final Future<bool> Function(F frame)? hasObject;
   final DateTime Function() _clock;
   final Duration steadyFor;
   final Duration quietBeforeObject;
@@ -54,11 +56,13 @@ class ScanFramePipeline<F> {
   Future<FrameOutcome> process(F frame) async {
     final value = await readBarcode(frame);
     final now = _clock();
+    final detectObject = hasObject;
     if (value != null) {
       _lastBarcodeAt = now;
       _resetObject();
       return BarcodeFound(value);
     }
+    if (detectObject == null) return const NothingNew();
 
     final lastBarcode = _lastBarcodeAt;
     if (lastBarcode != null &&
@@ -71,7 +75,7 @@ class ScanFramePipeline<F> {
     }
     _framesSinceObjectCheck = 0;
 
-    final has = await hasObject(frame);
+    final has = await detectObject(frame);
     final seenAt = _clock();
     if (has) {
       _lastObjectAt = seenAt;
