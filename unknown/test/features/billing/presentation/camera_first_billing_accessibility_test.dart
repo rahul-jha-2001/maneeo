@@ -354,6 +354,25 @@ void main() {
       expect(find.text('Scanner paused · Review mode'), findsOneWidget);
       expect(find.text('Review mode'), findsNothing);
     });
+
+    testWidgets(
+      'expanded review exposes exactly one live region announcing review mode',
+      (tester) async {
+        await tester.pumpWidget(buildApp(drafts: [testBill]));
+        await tester.pumpAndSettle();
+
+        // Expand the bill drawer into review mode.
+        await tester.tap(find.byKey(billingDrawerHeaderKey));
+        await tester.pumpAndSettle();
+
+        // The scan guide stays the single live region even while hidden, so
+        // the review-mode state is still announced exactly once.
+        final regions = liveRegions().toList();
+        expect(regions, hasLength(1));
+        expect(regions.single.label, contains('Scanner paused'));
+        expect(regions.single.label, contains('Review mode'));
+      },
+    );
   });
 
   group('Scanner target sizes and pane', () {

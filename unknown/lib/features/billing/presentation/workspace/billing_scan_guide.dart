@@ -25,8 +25,15 @@ class BillingScanGuide extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (drawerState == BillingDrawerState.expanded) {
-      // In expanded review state, the scan guide is hidden under the opaque drawer.
-      return const SizedBox.shrink();
+      // In expanded review state, the scan guide's visual content is hidden
+      // under the opaque drawer, but the guide remains the single live region
+      // for scanner status. Announce that scanning is paused for review without
+      // mounting a second live region (the camera header copy is excluded from
+      // semantics).
+      return _announced(
+        label: 'Scanner paused. Review mode',
+        child: const SizedBox.shrink(),
+      );
     }
 
     return LayoutBuilder(
