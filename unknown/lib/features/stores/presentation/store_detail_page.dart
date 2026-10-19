@@ -117,8 +117,9 @@ class _StoreDetailPageState extends ConsumerState<StoreDetailPage> {
           _error = 'Payment profile was modified elsewhere. Reloaded.';
         });
       } catch (_) {
-        if (mounted)
+        if (mounted) {
           setState(() => _error = 'Profile version conflict. Please retry.');
+        }
       }
     } on AppException catch (e) {
       if (mounted) setState(() => _error = e.message);
