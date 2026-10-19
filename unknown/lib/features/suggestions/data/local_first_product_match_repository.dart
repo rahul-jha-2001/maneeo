@@ -1,4 +1,5 @@
 import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:unknown/features/suggestions/data/product_match_repository.dart';
 import 'package:unknown/features/suggestions/domain/product_suggestion.dart';
