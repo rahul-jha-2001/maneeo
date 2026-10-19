@@ -743,16 +743,18 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(ProductSearchSheet), findsOneWidget);
 
-      // Close search sheet: returns to expanded review drawer
+      // Close search sheet: the route was opened from scanning, so it returns
+      // to collapsed scanning rather than forcing expanded review.
       await tester.tap(find.byIcon(Icons.close));
       await tester.pumpAndSettle();
-      expect(find.text('Back to scanning'), findsOneWidget);
+      expect(find.text('Review bill'), findsOneWidget);
+      expect(find.text('Back to scanning'), findsNothing);
 
-      // Drawer header is reachable and collapses to collapsed state
+      // Drawer header is reachable and expands to review
       expect(find.byKey(billingDrawerHeaderKey), findsOneWidget);
       await tester.tap(find.byKey(billingDrawerHeaderKey));
       await tester.pumpAndSettle();
-      expect(find.text('Review bill'), findsOneWidget);
+      expect(find.text('Back to scanning'), findsOneWidget);
 
       // Pay button is reachable and enabled
       expect(find.byKey(completeBillButtonKey), findsOneWidget);
