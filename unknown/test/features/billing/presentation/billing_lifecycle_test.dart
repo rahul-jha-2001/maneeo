@@ -43,6 +43,7 @@ import 'package:unknown/features/sync/domain/sync_models.dart';
 class _LifecycleTestBillingRepo
     with BillingRepositoryDraftWatch
     implements BillingRepository {
+  final draftUpdates = StreamController<List<Bill>>.broadcast(sync: true);
   List<Bill> store1Drafts = [];
   List<Bill> store2Drafts = [];
   String currentStoreId = 's-1';
@@ -52,6 +53,11 @@ class _LifecycleTestBillingRepo
       currentStoreId == 's-1' ? store1Drafts : store2Drafts;
 
   int refreshCallCount = 0;
+
+  @override
+  Stream<List<Bill>> watchDrafts() => draftUpdates.stream;
+
+  void emitDrafts() => draftUpdates.add(List<Bill>.of(activeDrafts));
 
   @override
   Future<BillPage> listDrafts({int limit = 50, String? cursor}) async {
@@ -72,6 +78,7 @@ class _LifecycleTestBillingRepo
       updatedAt: DateTime.now().toUtc(),
     );
     drafts.insert(0, bill);
+    emitDrafts();
     return bill;
   }
 
@@ -98,10 +105,13 @@ class _LifecycleTestBillingRepo
     required String idempotencyKey,
   }) async {
     final bill = activeDrafts.firstWhere((b) => b.id == billId);
-    return bill.copyWith(
+    final completed = bill.copyWith(
       status: BillStatus.completed,
       version: billVersion + 1,
     );
+    activeDrafts.removeWhere((draft) => draft.id == billId);
+    emitDrafts();
+    return completed;
   }
 
   @override
@@ -393,6 +403,10 @@ void main() {
     profileRepo = _LifecyclePaymentProfileRepo();
     customerRepo = _LifecycleCustomerRepo();
     productRepo = _LifecycleProductRepo();
+  });
+
+  tearDown(() async {
+    await billingRepo.draftUpdates.close();
   });
 
   Widget buildApp({
@@ -1514,6 +1528,8 @@ void main() {
         // Tap Done Next Bill
         await tester.tap(find.byKey(doneNextBillKey));
         await tester.pumpAndSettle();
+
+        expect(tester.takeException(), isNull);
 
         // Checkout sheet is closed
         expect(find.byKey(checkoutSheetKey), findsNothing);

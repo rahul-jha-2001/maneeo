@@ -245,7 +245,14 @@ class BillingWorkspaceController extends Notifier<BillingWorkspaceState> {
         idempotencyKey: _uuid.v4(),
       );
       if (!_isCurrentStoreOperation(operation)) return newDraft;
-      final updatedDrafts = [newDraft, ...state.drafts];
+      // A local-first repository writes the draft to Drift before returning.
+      // Its live query can therefore publish the same draft while this await is
+      // suspended. Merge by identity so the command result and watch event can
+      // never produce two widgets with the same bill key.
+      final updatedDrafts = [
+        newDraft,
+        ...state.drafts.where((draft) => draft.id != newDraft.id),
+      ];
       state = state.copyWith(
         drafts: updatedDrafts,
         activeBillId: () => newDraft.id,
