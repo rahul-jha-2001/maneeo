@@ -5,9 +5,9 @@ import 'dart:async';
 /// Callers say what they want with [request]; calls are serialised, repeated
 /// requests for the current state do nothing, and a burst of flip-flops ends in
 /// the last requested state (each await re-checks the latest request). A
-/// failing start or stop is reported through [onError] and leaves the switch in
-/// its previous state, so a later request tries again. After [dispose] it never
-/// starts the stream again.
+/// failing start or stop is reported through [onError] and leaves the switch
+/// stopped, so a later request in either direction tries again. After [dispose]
+/// it never starts the stream again.
 class ImageStreamSwitch {
   ImageStreamSwitch({required this.start, required this.stop, this.onError});
 
@@ -19,6 +19,11 @@ class ImageStreamSwitch {
   bool _wanted = false;
   bool _disposed = false;
   bool _pumping = false;
+
+  /// The direction of the last failed transition, or null when the last
+  /// transition (if any) succeeded. Retained so repeating that request retries
+  /// instead of being coalesced away.
+  bool? _failedTarget;
   Future<void> _pump = Future.value();
 
   /// Whether the stream is currently believed to be running.
@@ -34,7 +39,7 @@ class ImageStreamSwitch {
   Future<void> request({required bool on}) {
     if (_disposed) return Future.value();
     _wanted = on;
-    if (!_pumping) {
+    if (!_pumping && (_wanted != _running || _failedTarget != null)) {
       _pumping = true;
       _pump = _run();
     }
@@ -43,12 +48,19 @@ class ImageStreamSwitch {
 
   Future<void> _run() async {
     try {
-      while (!_disposed && _wanted != _running) {
+      while (!_disposed && (_wanted != _running || _failedTarget != null)) {
         final target = _wanted;
         try {
           await (target ? start() : stop());
           _running = target;
+          _failedTarget = null;
         } on Object catch (error, stack) {
+          // A failed transition leaves the stream untrusted. Record the
+          // direction so the same request retries, and so an enable after a
+          // failed stop starts the stream again rather than assuming it still
+          // runs.
+          _running = false;
+          _failedTarget = target;
           onError?.call(error, stack);
           return;
         }
@@ -62,5 +74,6 @@ class ImageStreamSwitch {
   void dispose() {
     _disposed = true;
     _wanted = false;
+    _failedTarget = null;
   }
 }

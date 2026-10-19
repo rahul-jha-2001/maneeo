@@ -7,6 +7,8 @@ import 'package:flutter/services.dart';
 import 'package:google_mlkit_barcode_scanning/google_mlkit_barcode_scanning.dart';
 import 'package:google_mlkit_object_detection/google_mlkit_object_detection.dart';
 import 'package:unknown/core/config/feature_flags.dart';
+import 'package:unknown/features/scanner/application/camera_failure.dart';
+import 'package:unknown/features/scanner/application/camera_lifecycle_coordinator.dart';
 import 'package:unknown/features/scanner/application/frame_geometry.dart';
 import 'package:unknown/features/scanner/application/frame_throttle.dart';
 import 'package:unknown/features/scanner/application/image_stream_switch.dart';
@@ -32,6 +34,8 @@ class SingleCameraScanner extends StatefulWidget {
     this.frameAnalysisInterval = FrameThrottle.defaultInterval,
     this.enableFeedback = false,
     this.onPermissionDenied,
+    this.lifecycle,
+    this.onCameraFailure,
     super.key,
   });
 
@@ -53,6 +57,15 @@ class SingleCameraScanner extends StatefulWidget {
   final Duration frameAnalysisInterval;
   final VoidCallback? onPermissionDenied;
 
+  /// Test seam: an injected lifecycle owns the native camera actions. When
+  /// null, the widget constructs a [CameraLifecycleCoordinator] around its own
+  /// initialize/start-stream and stop/dispose actions.
+  final CameraLifecycle? lifecycle;
+
+  /// Reports a camera failure that needs the cashier to act (for example a
+  /// restart after backgrounding). Diagnostics never reach this callback.
+  final ValueChanged<CameraFailure>? onCameraFailure;
+
   @override
   State<SingleCameraScanner> createState() => _SingleCameraScannerState();
 }
@@ -63,7 +76,8 @@ ResolutionPreset _preset(ScannerResolution resolution) => switch (resolution) {
   ScannerResolution.high => ResolutionPreset.high,
 };
 
-class _SingleCameraScannerState extends State<SingleCameraScanner> {
+class _SingleCameraScannerState extends State<SingleCameraScanner>
+    with WidgetsBindingObserver {
   final _gate = ScanGate();
   late final _throttle = FrameThrottle(interval: widget.frameAnalysisInterval);
   CameraController? _camera;
@@ -72,12 +86,15 @@ class _SingleCameraScannerState extends State<SingleCameraScanner> {
   ObjectDetector? _objects;
   ScanFramePipeline<InputImage>? _pipeline;
   ImageStreamSwitch? _stream;
+  CameraFailure? _failure;
   Size _viewport = Size.zero;
   Size _upright = Size.zero;
   bool _busy = false;
   bool _disposed = false;
-  bool _failed = false;
   int _generation = 0;
+  int _nativeGeneration = 0;
+  late final CameraLifecycle _lifecycle;
+  late final bool _ownsLifecycle;
 
   Rect get _aim => calculateBarcodeScanWindow(
     _viewport,
@@ -87,22 +104,133 @@ class _SingleCameraScannerState extends State<SingleCameraScanner> {
   @override
   void initState() {
     super.initState();
-    unawaited(_start());
+    WidgetsBinding.instance.addObserver(this);
+    final injected = widget.lifecycle;
+    if (injected != null) {
+      _lifecycle = injected;
+      _ownsLifecycle = false;
+    } else {
+      _ownsLifecycle = true;
+      _lifecycle = CameraLifecycleCoordinator(
+        start: _startNative,
+        stop: _stopNative,
+        onFailure: _recordFailure,
+      );
+    }
+    unawaited(_setActive(true));
   }
 
   @override
   void didUpdateWidget(SingleCameraScanner oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.analysisEnabled != widget.analysisEnabled) {
-      unawaited(_stream?.request(on: widget.analysisEnabled));
+      unawaited(_applyAnalysis(widget.analysisEnabled));
     }
   }
 
-  Future<void> _start() async {
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    switch (state) {
+      case AppLifecycleState.resumed:
+        unawaited(_setActive(true));
+      case AppLifecycleState.inactive:
+      case AppLifecycleState.paused:
+      case AppLifecycleState.hidden:
+      case AppLifecycleState.detached:
+        unawaited(_setActive(false));
+    }
+  }
+
+  Future<void> _setActive(bool active) async {
+    if (_disposed) return;
     final generation = ++_generation;
+    bool isActive;
+    try {
+      isActive = await _lifecycle.setActive(active);
+    } on Object catch (error) {
+      if (_disposed || generation != _generation) return;
+      debugPrint('SingleCameraScanner lifecycle failed: $error');
+      _recordFailure(
+        CameraFailure(CameraFailureKind.restartFailed, debugCause: error),
+      );
+      return;
+    }
+    if (_disposed || generation != _generation || !active) return;
+    if (isActive) {
+      _clearFailure();
+    } else {
+      _recordFailure(const CameraFailure(CameraFailureKind.restartFailed));
+    }
+  }
+
+  Future<void> _applyAnalysis(bool enabled) async {
+    final stream = _stream;
+    if (stream == null) return;
+    await stream.request(on: enabled);
+    if (!enabled || !stream.startFailed || _disposed) return;
+    _recordFailure(const CameraFailure(CameraFailureKind.restartFailed));
+  }
+
+  Future<void> _retry() async {
+    if (_disposed) return;
+    final failure = _failure;
+    if (failure == null) return;
+    if (failure.opensSettings) {
+      // The settings route is wired by the Billing recovery UI.
+      widget.onPermissionDenied?.call();
+      return;
+    }
+    final generation = ++_generation;
+    bool retried;
+    try {
+      retried = await _lifecycle.retry();
+    } on Object catch (error) {
+      if (_disposed || generation != _generation) return;
+      _recordFailure(
+        CameraFailure(CameraFailureKind.restartFailed, debugCause: error),
+      );
+      return;
+    }
+    if (_disposed || generation != _generation) return;
+    if (retried) {
+      _clearFailure();
+    } else {
+      _recordFailure(const CameraFailure(CameraFailureKind.restartFailed));
+    }
+  }
+
+  void _recordFailure(CameraFailure? failure) {
+    if (_disposed) return;
+    // A refused permission is the cause worth showing; a restart failure that
+    // follows it would hide the action the cashier must take.
+    if (failure != null &&
+        failure.kind == CameraFailureKind.restartFailed &&
+        _failure?.kind == CameraFailureKind.permissionDenied) {
+      return;
+    }
+    if (identical(_failure, failure)) return;
+    if (mounted) {
+      setState(() => _failure = failure);
+    } else {
+      _failure = failure;
+    }
+    if (failure != null) widget.onCameraFailure?.call(failure);
+  }
+
+  void _clearFailure() => _recordFailure(null);
+
+  /// Creates and starts the native camera. Runs inside
+  /// [CameraLifecycleCoordinator], which serializes it against [_stopNative].
+  Future<void> _startNative() async {
+    if (_disposed) return;
+    final generation = ++_nativeGeneration;
     CameraController? camera;
+    BarcodeScanner? barcodes;
+    ObjectDetector? objects;
+    ImageStreamSwitch? stream;
     try {
       final cameras = await availableCameras();
+      if (_disposed || generation != _nativeGeneration) return;
       if (cameras.isEmpty) throw CameraException('none', 'No camera');
       final back = cameras.firstWhere(
         (c) => c.lensDirection == CameraLensDirection.back,
@@ -117,12 +245,12 @@ class _SingleCameraScannerState extends State<SingleCameraScanner> {
             : ImageFormatGroup.bgra8888,
       );
       await camera.initialize();
-      if (_disposed || generation != _generation) {
-        await camera.dispose();
+      if (_disposed || generation != _nativeGeneration) {
+        await _releaseParts(camera: camera);
         return;
       }
-      final barcodes = BarcodeScanner(formats: singleCameraBarcodeFormats);
-      final objects = widget.detectObjects
+      barcodes = BarcodeScanner(formats: singleCameraBarcodeFormats);
+      objects = widget.detectObjects
           ? ObjectDetector(
               options: ObjectDetectorOptions(
                 // Single-image mode: stream mode tracks objects across
@@ -134,64 +262,122 @@ class _SingleCameraScannerState extends State<SingleCameraScanner> {
               ),
             )
           : null;
-      _description = back;
-      _barcodes = barcodes;
-      _objects = objects;
-      _pipeline = ScanFramePipeline<InputImage>(
-        readBarcode: (input) => _readBarcode(barcodes, input),
+      final pipeline = ScanFramePipeline<InputImage>(
+        readBarcode: (input) => _readBarcode(barcodes!, input),
         hasObject: objects == null
             ? null
-            : (input) => _hasObject(objects, input),
+            : (input) => _hasObject(objects!, input),
       );
-      _camera = camera;
-      widget.controller.attach(camera);
+      final started = camera;
       // Frames are copied into Dart only while analysis is on; the preview and
       // takeStill() keep working with the stream stopped.
-      _stream = ImageStreamSwitch(
-        start: () => camera!.startImageStream(_onFrame),
-        stop: () => camera!.stopImageStream(),
+      stream = ImageStreamSwitch(
+        start: () => started.startImageStream(_onFrame),
+        stop: () => started.stopImageStream(),
         onError: (error, _) =>
             debugPrint('SingleCameraScanner image stream: $error'),
       );
-      await _stream!.request(on: widget.analysisEnabled);
-      if (_stream?.startFailed ?? false) {
-        // The preview alone would look fine while nothing scans: show the
-        // retry UI instead.
-        await _abandonCamera(camera);
-        if (mounted) setState(() => _failed = true);
+      await stream.request(on: widget.analysisEnabled);
+      if (_disposed || generation != _nativeGeneration) {
+        stream.dispose();
+        await _releaseParts(
+          camera: camera,
+          barcodes: barcodes,
+          objects: objects,
+        );
         return;
       }
+      if (stream.startFailed) {
+        // The preview alone would look fine while nothing scans: report a
+        // restart failure instead of leaving a silently dead preview.
+        throw CameraException('stream', 'Image stream did not start');
+      }
+      _description = back;
+      _barcodes = barcodes;
+      _objects = objects;
+      _pipeline = pipeline;
+      _stream = stream;
+      _camera = camera;
+      widget.controller.attach(camera);
       if (mounted) setState(() {});
     } on CameraException catch (error) {
       debugPrint('SingleCameraScanner failed to start: ${error.code}');
-      unawaited(camera?.dispose().then((_) {}, onError: (Object _) {}));
+      stream?.dispose();
+      await _releaseParts(camera: camera, barcodes: barcodes, objects: objects);
+      if (_disposed || generation != _nativeGeneration) return;
       if (error.code.startsWith('CameraAccessDenied')) {
         widget.onPermissionDenied?.call();
+        _recordFailure(
+          CameraFailure(CameraFailureKind.permissionDenied, debugCause: error),
+        );
+      } else {
+        _recordFailure(
+          CameraFailure(CameraFailureKind.unavailable, debugCause: error),
+        );
       }
-      if (mounted) setState(() => _failed = true);
+      rethrow;
     } on Object catch (error) {
       debugPrint('SingleCameraScanner failed to start: $error');
-      unawaited(camera?.dispose().then((_) {}, onError: (Object _) {}));
-      if (mounted) setState(() => _failed = true);
+      stream?.dispose();
+      await _releaseParts(camera: camera, barcodes: barcodes, objects: objects);
+      if (_disposed || generation != _nativeGeneration) return;
+      _recordFailure(
+        CameraFailure(CameraFailureKind.unavailable, debugCause: error),
+      );
+      rethrow;
     }
   }
 
-  /// Releases everything a half-started camera holds, once, so neither the
-  /// retry nor dispose() releases it again.
-  Future<void> _abandonCamera(CameraController camera) async {
+  /// Stops the stream and releases the native controller. The next activation
+  /// creates a fresh [CameraController] instead of assuming the old one can be
+  /// restarted.
+  Future<void> _stopNative() async {
+    _nativeGeneration++;
+    final camera = _camera;
     final barcodes = _barcodes;
     final objects = _objects;
-    _stream?.dispose();
-    _stream = null;
-    _pipeline = null;
+    final stream = _stream;
+    _camera = null;
     _barcodes = null;
     _objects = null;
-    _camera = null;
-    widget.controller.detach(camera);
-    try {
-      await camera.dispose();
-    } on Object {
-      // best effort
+    _pipeline = null;
+    _stream = null;
+    if (camera != null) {
+      final torchWasOn = widget.controller.torchOn.value;
+      widget.controller.detach(camera);
+      stream?.dispose();
+      try {
+        if (torchWasOn) await camera.setFlashMode(FlashMode.off);
+      } on Object {
+        // best effort
+      }
+      try {
+        await camera.stopImageStream();
+      } on Object {
+        // already stopped
+      }
+      await _releaseParts(camera: camera);
+    }
+    await barcodes?.close();
+    await objects?.close();
+  }
+
+  Future<void> _releaseParts({
+    CameraController? camera,
+    BarcodeScanner? barcodes,
+    ObjectDetector? objects,
+  }) async {
+    if (camera != null) {
+      try {
+        await camera.stopImageStream();
+      } on Object {
+        // not streaming
+      }
+      try {
+        await camera.dispose();
+      } on Object {
+        // best effort
+      }
     }
     await barcodes?.close();
     await objects?.close();
@@ -300,47 +486,25 @@ class _SingleCameraScannerState extends State<SingleCameraScanner> {
   void dispose() {
     _disposed = true;
     _generation++;
-    final camera = _camera;
-    final barcodes = _barcodes;
-    final objects = _objects;
-    _stream?.dispose();
-    _stream = null;
-    _camera = null;
-    if (camera != null) widget.controller.detach(camera);
-    unawaited(() async {
-      try {
-        if (camera != null) {
-          try {
-            if (widget.controller.torchOn.value) {
-              await camera.setFlashMode(FlashMode.off);
-            }
-          } on Object {
-            // best effort
-          }
-          try {
-            await camera.stopImageStream();
-          } on Object {
-            // already stopped
-          }
-          await camera.dispose();
-        }
-        await barcodes?.close();
-        await objects?.close();
-      } on Object {
-        // best effort release
-      }
-    }());
+    _nativeGeneration++;
+    WidgetsBinding.instance.removeObserver(this);
+    // An injected lifecycle belongs to the caller (tests); the widget still
+    // releases anything it created itself.
+    if (_ownsLifecycle) {
+      unawaited(_lifecycle.dispose());
+    } else {
+      unawaited(_stopNative());
+    }
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    if (_failed) {
+    final failure = _failure;
+    if (failure != null) {
       return _CameraFailed(
-        onRetry: () {
-          setState(() => _failed = false);
-          unawaited(_start());
-        },
+        failure: failure,
+        onRetry: () => unawaited(_retry()),
       );
     }
     final camera = _camera;
@@ -396,8 +560,9 @@ class _SingleCameraScannerState extends State<SingleCameraScanner> {
 }
 
 class _CameraFailed extends StatelessWidget {
-  const _CameraFailed({required this.onRetry});
+  const _CameraFailed({required this.failure, required this.onRetry});
 
+  final CameraFailure failure;
   final VoidCallback onRetry;
 
   @override
@@ -405,26 +570,41 @@ class _CameraFailed extends StatelessWidget {
     return ColoredBox(
       color: Colors.black,
       child: Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(
-              Icons.no_photography_outlined,
-              color: Colors.white70,
-              size: 40,
-            ),
-            const SizedBox(height: 8),
-            const Text(
-              'Camera unavailable',
-              style: TextStyle(color: Colors.white),
-            ),
-            const SizedBox(height: 8),
-            OutlinedButton.icon(
-              onPressed: onRetry,
-              icon: const Icon(Icons.refresh, size: 16),
-              label: const Text('Try again'),
-            ),
-          ],
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(
+                Icons.no_photography_outlined,
+                color: Colors.white70,
+                size: 40,
+              ),
+              const SizedBox(height: 8),
+              Text(
+                failure.title,
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: Colors.white),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                failure.message,
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: Colors.white70),
+              ),
+              const SizedBox(height: 12),
+              OutlinedButton.icon(
+                onPressed: onRetry,
+                icon: Icon(
+                  failure.opensSettings
+                      ? Icons.settings_outlined
+                      : Icons.refresh,
+                  size: 16,
+                ),
+                label: Text(failure.actionLabel),
+              ),
+            ],
+          ),
         ),
       ),
     );

@@ -95,24 +95,40 @@ void main() {
   });
 
   test(
-    'a failing start is reported and does not wedge later toggles',
+    'a failing start is reported and a second enable retries the start',
     () async {
       final rig = _Rig()..failStarts = 1;
       await rig.stream.request(on: true);
       expect(rig.errors, hasLength(1));
       expect(rig.stream.running, isFalse);
+      expect(rig.log, ['start']);
+
       await rig.stream.request(on: true);
       expect(rig.stream.running, isTrue);
       expect(rig.log, ['start', 'start']);
     },
   );
 
-  test('a failing stop is reported and does not wedge later toggles', () async {
+  test('a failed stop leaves running false so a later enable starts', () async {
+    final rig = _Rig()..failStops = 1;
+    await rig.stream.request(on: true);
+    await rig.stream.request(on: false);
+
+    expect(rig.errors, hasLength(1));
+    expect(rig.stream.running, isFalse);
+
+    await rig.stream.request(on: true);
+    expect(rig.stream.running, isTrue);
+    expect(rig.log, ['start', 'stop', 'start']);
+  });
+
+  test('a failing stop is retried by another disable', () async {
     final rig = _Rig()..failStops = 1;
     await rig.stream.request(on: true);
     await rig.stream.request(on: false);
     expect(rig.errors, hasLength(1));
-    expect(rig.stream.running, isTrue);
+    expect(rig.stream.running, isFalse);
+
     await rig.stream.request(on: false);
     expect(rig.stream.running, isFalse);
     expect(rig.log, ['start', 'stop', 'stop']);
