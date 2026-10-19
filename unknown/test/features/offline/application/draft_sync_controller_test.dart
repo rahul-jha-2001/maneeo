@@ -12,6 +12,7 @@ import 'package:unknown/core/database/app_database.dart';
 import 'package:unknown/core/network/api_client.dart';
 import 'package:unknown/core/providers/repository_providers.dart';
 import 'package:unknown/features/auth/domain/auth_models.dart';
+import 'package:unknown/features/offline/application/draft_sync_controller.dart';
 import 'package:unknown/features/offline/application/offline_providers.dart';
 import 'package:unknown/features/offline/data/device_identity_store.dart';
 import 'package:unknown/features/offline/data/draft_outbox_store.dart';
@@ -150,7 +151,9 @@ void main() {
 
   tearDown(() => db.close());
 
-  ProviderContainer createContainer() {
+  ProviderContainer createContainer({
+    Future<OfflineAuthorization?> Function()? authorize,
+  }) {
     final client = ApiClient(
       config: const AppConfig(apiBaseUrl: 'http://test-server:8000'),
       httpClient: MockClient((request) async {
@@ -192,10 +195,13 @@ void main() {
         ),
         apiClientProvider.overrideWithValue(client),
         syncNowProvider.overrideWithValue(() => testNow),
-        draftSyncAuthorizationProvider.overrideWithValue(() async {
-          log.add('authorize');
-          return authorization();
-        }),
+        draftSyncAuthorizationProvider.overrideWithValue(
+          authorize ??
+              () async {
+                log.add('authorize');
+                return authorization();
+              },
+        ),
         syncControllerProvider.overrideWith(
           () => _RecordingSyncController(log),
         ),
@@ -223,6 +229,52 @@ void main() {
   Future<List<DraftOutboxOperationRow>> ops() => (db.select(
     db.draftOutboxOperations,
   )..orderBy([(t) => OrderingTerm.asc(t.deviceSequence)])).get();
+
+  /// Inserts [count] synthetic pending create operations directly so a drain
+  /// can be exercised without hundreds of projection transactions.
+  Future<void> seedPendingOps(
+    String billId,
+    int count, {
+    int startSequence = 1,
+  }) async {
+    await db.batch((batch) {
+      batch.insertAll(db.draftOutboxOperations, [
+        for (var i = 0; i < count; i++)
+          DraftOutboxOperationsCompanion.insert(
+            operationId: '$billId-op-${startSequence + i}',
+            storeId: storeId,
+            billId: billId,
+            deviceId: 'dev-checkout',
+            deviceSequence: startSequence + i,
+            operationType: 'create',
+            payloadJson: '{}',
+            requestHash: 'hash-${startSequence + i}',
+            occurredAt: testNow,
+            baseVersion: const Value(1),
+          ),
+      ]);
+    });
+  }
+
+  /// Acknowledges every operation the client just sent.
+  http.Response acknowledgeAll(http.Request request) {
+    final body = jsonDecode(request.body) as Map<String, dynamic>;
+    final sent = (body['operations'] as List).cast<Map<String, dynamic>>();
+    return http.Response(
+      jsonEncode({
+        'results': [
+          for (final op in sent)
+            {
+              'operation_id': op['operation_id'],
+              'status': 'applied',
+              'bill_id': op['bill_id'],
+              'server_version': 1,
+            },
+        ],
+      }),
+      200,
+    );
+  }
 
   test(
     'validates, pushes, acknowledges, pulls, then refreshes snapshots',
@@ -675,4 +727,187 @@ void main() {
       expect(log, contains('snapshot:billingEntry'));
     },
   );
+
+  group('synchronizeForCheckout drains ordered work to the target', () {
+    test('pushes ordered batches until the target bill is clear', () async {
+      final container = createContainer();
+      addTearDown(container.dispose);
+      await seedPendingOps('bill-pre', 101);
+      await seedPendingOps('bill-target', 1, startSequence: 102);
+      pushHandler = (call, request) async => acknowledgeAll(request);
+
+      final ok = await container
+          .read(draftSyncControllerProvider.notifier)
+          .synchronizeForCheckout('bill-target');
+
+      expect(ok, isTrue);
+      expect(pushBodies, hasLength(2));
+      final first = (pushBodies[0]['operations'] as List)
+          .cast<Map<String, dynamic>>();
+      final second = (pushBodies[1]['operations'] as List)
+          .cast<Map<String, dynamic>>();
+      expect(first, hasLength(100));
+      expect(second, hasLength(2));
+      expect(
+        [...first, ...second].map((op) => op['device_sequence']),
+        orderedEquals(List<int>.generate(102, (i) => i + 1)),
+      );
+      expect(second.map((op) => op['bill_id']), contains('bill-target'));
+      expect(
+        await container
+            .read(draftOutboxStoreProvider)
+            .billIdsWithOutstandingOperations(),
+        isNot(contains('bill-target')),
+      );
+      expect(log, containsAllInOrder(['push', 'push', 'pull']));
+      expect(log, contains('snapshot:mutation'));
+    });
+
+    test(
+      'returns false without pushing when authorization is unavailable',
+      () async {
+        final container = createContainer(authorize: () async => null);
+        addTearDown(container.dispose);
+        await seedPendingOps('bill-target', 1);
+
+        final ok = await container
+            .read(draftSyncControllerProvider.notifier)
+            .synchronizeForCheckout('bill-target');
+
+        expect(ok, isFalse);
+        expect(pushBodies, isEmpty);
+        expect(log, isNot(contains('push')));
+      },
+    );
+
+    test('returns false when a batch cannot reach the server', () async {
+      final container = createContainer();
+      addTearDown(container.dispose);
+      await seedPendingOps('bill-target', 1);
+      pushHandler = (call, request) async =>
+          http.Response('{"detail":"boom"}', 500);
+
+      final ok = await container
+          .read(draftSyncControllerProvider.notifier)
+          .synchronizeForCheckout('bill-target');
+
+      expect(ok, isFalse);
+      expect(log.where((event) => event == 'push'), hasLength(1));
+      expect((await ops()).single.retryState, 'pending');
+    });
+
+    for (final status in ['rejected', 'conflict']) {
+      test('returns false when the target operation is $status', () async {
+        final container = createContainer();
+        addTearDown(container.dispose);
+        await seedPendingOps('bill-target', 1);
+        pushHandler = (call, request) async => http.Response(
+          jsonEncode({
+            'results': [
+              {
+                'operation_id': 'bill-target-op-1',
+                'status': status,
+                'bill_id': 'bill-target',
+                'error_code': 'blocked',
+                'error_message': 'Not synchronizable.',
+              },
+            ],
+          }),
+          200,
+        );
+
+        final ok = await container
+            .read(draftSyncControllerProvider.notifier)
+            .synchronizeForCheckout('bill-target');
+
+        expect(ok, isFalse);
+        expect(
+          await container
+              .read(draftOutboxStoreProvider)
+              .billIdsWithOutstandingOperations(),
+          contains('bill-target'),
+        );
+      });
+    }
+
+    test(
+      'returns false without looping when the server acknowledges nothing',
+      () async {
+        final container = createContainer();
+        addTearDown(container.dispose);
+        await seedPendingOps('bill-target', 1);
+        pushHandler = (call, request) async =>
+            http.Response(jsonEncode({'results': <Object>[]}), 200);
+
+        final ok = await container
+            .read(draftSyncControllerProvider.notifier)
+            .synchronizeForCheckout('bill-target');
+
+        expect(ok, isFalse);
+        expect(pushCalls, 1);
+      },
+    );
+
+    test('enforces the checkout batch cap', () async {
+      final container = createContainer();
+      addTearDown(container.dispose);
+      await seedPendingOps(
+        'bill-pre',
+        DraftSyncController.maxCheckoutBatches * 100,
+      );
+      await seedPendingOps(
+        'bill-target',
+        1,
+        startSequence: DraftSyncController.maxCheckoutBatches * 100 + 1,
+      );
+      pushHandler = (call, request) async => acknowledgeAll(request);
+
+      final ok = await container
+          .read(draftSyncControllerProvider.notifier)
+          .synchronizeForCheckout('bill-target');
+
+      expect(ok, isFalse);
+      expect(pushCalls, DraftSyncController.maxCheckoutBatches);
+    });
+
+    test(
+      'waits for an in-flight local-mutation run, then drains the target',
+      () async {
+        final container = createContainer();
+        addTearDown(container.dispose);
+        await createDraft(container, 'bill-a');
+
+        final gate = Completer<void>();
+        var call = 0;
+        pushHandler = (callNo, request) async {
+          call++;
+          if (call == 1) {
+            // A distinct bill's work commits while the first run is in flight.
+            await createDraft(container, 'bill-target');
+            await gate.future;
+          }
+          return acknowledgeAll(request);
+        };
+
+        final notifier = container.read(draftSyncControllerProvider.notifier);
+        final localRun = notifier.synchronize(
+          reason: DraftSyncReason.localMutation,
+          billId: 'bill-a',
+        );
+        final checkout = notifier.synchronizeForCheckout('bill-target');
+        gate.complete();
+
+        await localRun;
+        expect(await checkout, isTrue);
+
+        expect(pushBodies, hasLength(2));
+        final first = (pushBodies[0]['operations'] as List)
+            .cast<Map<String, dynamic>>();
+        final second = (pushBodies[1]['operations'] as List)
+            .cast<Map<String, dynamic>>();
+        expect(first.map((op) => op['bill_id']), everyElement('bill-a'));
+        expect(second.map((op) => op['bill_id']), contains('bill-target'));
+      },
+    );
+  });
 }

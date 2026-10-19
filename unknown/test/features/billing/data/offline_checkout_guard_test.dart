@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:drift/drift.dart' hide isNull;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:unknown/core/config/app_config.dart';
@@ -10,6 +11,7 @@ import 'package:unknown/core/database/app_database.dart';
 import 'package:unknown/core/errors/app_exception.dart';
 import 'package:unknown/core/models/quantity.dart';
 import 'package:unknown/core/network/api_client.dart';
+import 'package:unknown/core/providers/repository_providers.dart';
 import 'package:unknown/features/auth/domain/auth_models.dart';
 import 'package:unknown/features/billing/data/billing_repository.dart';
 import 'package:unknown/features/billing/data/local_first_billing_repository.dart';
@@ -17,10 +19,14 @@ import 'package:unknown/features/billing/data/remote_billing_repository.dart';
 import 'package:unknown/features/billing/domain/bill.dart';
 import 'package:unknown/features/billing/domain/checkout.dart';
 import 'package:unknown/features/inventory/domain/product.dart';
+import 'package:unknown/features/offline/application/offline_providers.dart';
 import 'package:unknown/features/offline/data/device_identity_store.dart';
 import 'package:unknown/features/offline/data/draft_outbox_store.dart';
+import 'package:unknown/features/offline/data/draft_sync_repository.dart';
 import 'package:unknown/features/offline/data/offline_session_store.dart';
 import 'package:unknown/features/offline/domain/offline_models.dart';
+import 'package:unknown/features/sync/application/sync_controller.dart';
+import 'package:unknown/features/sync/application/sync_providers.dart';
 import 'package:unknown/features/sync/data/sync_cache.dart';
 
 final DateTime testNow = DateTime.utc(2026, 6, 1, 12);
@@ -306,6 +312,16 @@ final class _RecordingRemote
   }) async => throw const NetworkUnavailableException();
 }
 
+/// A sync controller that records nothing, so a checkout drain's reference-data
+/// refresh is a no-op in this suite.
+final class _NoopSyncController extends SyncController {
+  @override
+  SyncState build() => const SyncState();
+
+  @override
+  Future<void> checkAndRefresh({required SyncReason reason}) async {}
+}
+
 void main() {
   late AppDatabase database;
   late _RecordingRemote remote;
@@ -322,6 +338,73 @@ void main() {
   Future<String> createDraft() async {
     final created = await fixture.repository.createDraft(idempotencyKey: 'k1');
     return created.id;
+  }
+
+  /// Builds a repository whose checkout preflight runs the real
+  /// [DraftSyncController.synchronizeForCheckout] drain through a Riverpod
+  /// container and a mocked draft-sync endpoint.
+  Future<GuardFixture> buildDrainGuard({
+    required Future<http.Response> Function(http.Request request) onPush,
+  }) async {
+    final identity = DeviceIdentityStore(database, now: () => testNow);
+    final outbox = DraftOutboxStore(database, identity, now: () => testNow);
+    final session = OfflineSessionStore(
+      database,
+      SyncCache(database, now: () => testNow),
+    );
+    await session.cache(buildAuthorization());
+    final client = ApiClient(
+      config: const AppConfig(apiBaseUrl: 'http://test-server:8000'),
+      httpClient: MockClient((request) async {
+        if (request.method == 'POST' &&
+            request.url.path == '/api/v1/bills/draft-sync') {
+          return onPush(request);
+        }
+        if (request.method == 'GET' && request.url.path == '/api/v1/bills') {
+          return http.Response(
+            jsonEncode({'items': <Object>[], 'next_cursor': null}),
+            200,
+          );
+        }
+        return http.Response(jsonEncode({'detail': 'not found'}), 404);
+      }),
+      tokenProvider: ({forceRefresh = false}) async => 'token',
+      storeIdProvider: () => storeId,
+    );
+    final container = ProviderContainer(
+      overrides: [
+        appDatabaseProvider.overrideWithValue(database),
+        draftOutboxStoreProvider.overrideWithValue(outbox),
+        apiClientProvider.overrideWithValue(client),
+        syncNowProvider.overrideWithValue(() => testNow),
+        draftSyncAuthorizationProvider.overrideWithValue(
+          () async => buildAuthorization(),
+        ),
+        syncControllerProvider.overrideWith(_NoopSyncController.new),
+      ],
+    );
+    addTearDown(container.dispose);
+    container.read(selectedStoreIdProvider.notifier).setStoreId(storeId);
+    final repository = LocalFirstBillingRepository(
+      database,
+      outbox,
+      session,
+      remote,
+      deviceIdentityStore: identity,
+      synchronizeForCheckout: (billId) => container
+          .read(draftSyncControllerProvider.notifier)
+          .synchronizeForCheckout(billId),
+      currentStoreId: () => storeId,
+      currentFirebaseUid: () => 'fb-1',
+      now: () => testNow,
+    );
+    return GuardFixture(
+      repository: repository,
+      outbox: outbox,
+      identity: identity,
+      session: session,
+      database: database,
+    );
   }
 
   group('checkout is refused locally without any HTTP call', () {
@@ -675,6 +758,118 @@ void main() {
     expect(
       request.headers['X-Draft-Sequence'],
       synced.lastDeviceSequence.toString(),
+    );
+  });
+
+  group('checkout drains the target bill before remote checkout', () {
+    test(
+      'never calls remote checkout while the target bill has outstanding work',
+      () async {
+        var targetId = '';
+        var nextNumber = 100;
+        final numbers = <String, int>{};
+        final drain = await buildDrainGuard(
+          onPush: (request) async {
+            final sent =
+                (jsonDecode(request.body) as Map<String, dynamic>)['operations']
+                    as List;
+            return http.Response(
+              jsonEncode({
+                'results': [
+                  // Every preceding bill is acknowledged; the target is not.
+                  for (final raw in sent.cast<Map<String, dynamic>>())
+                    if (raw['bill_id'] != targetId)
+                      {
+                        'operation_id': raw['operation_id'],
+                        'status': 'applied',
+                        'bill_id': raw['bill_id'],
+                        'server_version': 1,
+                        'number': numbers.putIfAbsent(
+                          raw['bill_id'] as String,
+                          () => nextNumber++,
+                        ),
+                      },
+                ],
+              }),
+              200,
+            );
+          },
+        );
+        for (var i = 0; i < 101; i++) {
+          await drain.repository.createDraft(idempotencyKey: 'pre-$i');
+        }
+        targetId = (await drain.repository.createDraft(
+          idempotencyKey: 'target',
+        )).id;
+
+        await expectLater(
+          drain.repository.checkout(
+            billId: targetId,
+            billVersion: 1,
+            request: const CashCheckoutRequest(amountTenderedPaise: 0),
+            idempotencyKey: 'checkout-drain',
+          ),
+          throwsA(isA<DraftNotSynchronizedException>()),
+        );
+        expect(remote.checkoutCalls, 0);
+      },
+    );
+
+    test(
+      'drains multiple ordered batches then calls remote checkout once',
+      () async {
+        var nextNumber = 100;
+        final numbers = <String, int>{};
+        final drain = await buildDrainGuard(
+          onPush: (request) async {
+            final sent =
+                (jsonDecode(request.body) as Map<String, dynamic>)['operations']
+                    as List;
+            return http.Response(
+              jsonEncode({
+                'results': [
+                  for (final raw in sent.cast<Map<String, dynamic>>())
+                    {
+                      'operation_id': raw['operation_id'],
+                      'status': 'applied',
+                      'bill_id': raw['bill_id'],
+                      'server_version': 1,
+                      'number': numbers.putIfAbsent(
+                        raw['bill_id'] as String,
+                        () => nextNumber++,
+                      ),
+                    },
+                ],
+              }),
+              200,
+            );
+          },
+        );
+        for (var i = 0; i < 101; i++) {
+          await drain.repository.createDraft(idempotencyKey: 'pre-$i');
+        }
+        final targetId = (await drain.repository.createDraft(
+          idempotencyKey: 'target',
+        )).id;
+        // More than one 100-operation batch precedes the target.
+        expect(
+          (await drain.operations())
+              .where((row) => row.billId != targetId)
+              .length,
+          greaterThan(DraftSyncRepository.maxBatchSize),
+        );
+
+        final completed = await drain.repository.checkout(
+          billId: targetId,
+          billVersion: 1,
+          request: const CashCheckoutRequest(amountTenderedPaise: 0),
+          idempotencyKey: 'checkout-drain',
+        );
+
+        expect(completed.status, BillStatus.completed);
+        expect(remote.checkoutCalls, 1);
+        expect((await drain.reload(targetId)).status, BillStatus.completed);
+      },
     );
   });
 }

@@ -67,10 +67,7 @@ final draftSyncControllerProvider =
 /// A checkout is only allowed after this reports success on a writable cached
 /// authorization with the bill's work acknowledged.
 final checkoutSynchronizerProvider = Provider<CheckoutSynchronizer>((ref) {
-  return (billId) async {
-    final result = await ref
-        .read(draftSyncControllerProvider.notifier)
-        .synchronize(reason: DraftSyncReason.checkout, billId: billId);
-    return result.succeeded;
-  };
+  return (billId) => ref
+      .read(draftSyncControllerProvider.notifier)
+      .synchronizeForCheckout(billId);
 });

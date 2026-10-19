@@ -92,6 +92,42 @@ final class DraftSyncRunResult {
   bool get succeeded => !transportFailed && !authorizationUnavailable;
 }
 
+/// How one push batch ended, from the coordinator's perspective.
+enum _PushBatchOutcome {
+  /// The server resolved at least one operation in the batch.
+  progress,
+
+  /// Nothing was pending, or the server acknowledged nothing, so the next
+  /// iteration could not advance the target.
+  noProgress,
+
+  /// A transport failure returned the batch to `pending` for a later retry.
+  transportFailure,
+
+  /// An operation was rejected or conflicted and is now blocked.
+  blocked,
+}
+
+/// The resolved counts and outcome of one pushed batch.
+@immutable
+final class _PushBatchResult {
+  const _PushBatchResult({
+    required this.outcome,
+    this.pushed = 0,
+    this.applied = 0,
+    this.duplicate = 0,
+    this.rejected = 0,
+    this.conflict = 0,
+  });
+
+  final _PushBatchOutcome outcome;
+  final int pushed;
+  final int applied;
+  final int duplicate;
+  final int rejected;
+  final int conflict;
+}
+
 /// Validates the session, pushes durable operations, acknowledges them, pulls
 /// server drafts, then invokes the existing reference-data sync.
 ///
@@ -106,6 +142,9 @@ class DraftSyncController extends Notifier<DraftSyncStatus> {
 
   /// Bounds the server-draft pull so a malformed cursor can never loop forever.
   static const int _maxPullPages = 50;
+
+  /// Bounds a checkout drain so an unproductive server cannot loop forever.
+  static const int maxCheckoutBatches = 50;
 
   @override
   DraftSyncStatus build() => const DraftSyncStatus();
@@ -184,69 +223,10 @@ class DraftSyncController extends Notifier<DraftSyncStatus> {
       // 2. Return any interrupted in-flight rows to a retryable state.
       await ref.read(draftOutboxStoreProvider).recoverSending();
 
-      // 3. Push the pending batch in ascending device-sequence order.
-      final pending = await ref
-          .read(draftOutboxStoreProvider)
-          .pendingBatch(limit: DraftSyncRepository.maxBatchSize);
-
-      var applied = 0;
-      var duplicate = 0;
-      var rejected = 0;
-      var conflict = 0;
-      var transportFailed = false;
-
-      if (pending.isNotEmpty) {
-        final operationIds = [for (final row in pending) row.operationId];
-        await ref.read(draftOutboxStoreProvider).markSending(operationIds);
-        try {
-          final response = await ref.read(draftSyncRepositoryProvider).push([
-            for (final row in pending) draftOutboxOperationFromRow(row),
-          ]);
-          final byId = {for (final row in pending) row.operationId: row};
-          for (final result in response.results) {
-            final row = byId[result.operationId];
-            if (row == null) continue;
-            if (result.status.isAcknowledged) {
-              await ref
-                  .read(draftOutboxStoreProvider)
-                  .applyAcknowledgement(
-                    operation: row,
-                    serverVersion:
-                        result.serverVersion ??
-                        result.bill?.serverVersion ??
-                        row.baseVersion ??
-                        1,
-                    number: result.number,
-                    bill: result.bill,
-                    now: ref.read(syncNowProvider)(),
-                  );
-              if (result.status == DraftSyncOperationStatus.duplicate) {
-                duplicate++;
-              } else {
-                applied++;
-              }
-            } else {
-              await ref
-                  .read(draftOutboxStoreProvider)
-                  .applySyncBlock(
-                    operation: row,
-                    errorCode: result.errorCode,
-                    errorMessage: result.errorMessage,
-                  );
-              if (result.status == DraftSyncOperationStatus.conflict) {
-                conflict++;
-              } else {
-                rejected++;
-              }
-            }
-          }
-        } on DraftSyncTransportException {
-          await ref
-              .read(draftOutboxStoreProvider)
-              .returnToPending(operationIds);
-          transportFailed = true;
-        }
-      }
+      // 3. Push the next pending batch in ascending device-sequence order.
+      final batch = await _pushNextBatch();
+      final transportFailed =
+          batch.outcome == _PushBatchOutcome.transportFailure;
 
       // 4. Pull the server drafts and merge only drafts without outstanding
       //    local work, so a pull never overwrites pending edits.
@@ -266,7 +246,7 @@ class DraftSyncController extends Notifier<DraftSyncStatus> {
       }
 
       final now = ref.read(syncNowProvider)();
-      final needsAttention = conflict > 0 || rejected > 0;
+      final needsAttention = batch.conflict > 0 || batch.rejected > 0;
       state = state.copyWith(
         lastSyncedAt: transportFailed ? null : now,
         lastErrorCode: needsAttention ? 'draft_needs_attention' : null,
@@ -278,16 +258,170 @@ class DraftSyncController extends Notifier<DraftSyncStatus> {
 
       return DraftSyncRunResult(
         reason: reason,
-        pushed: pending.length,
-        applied: applied,
-        duplicate: duplicate,
-        rejected: rejected,
-        conflict: conflict,
+        pushed: batch.pushed,
+        applied: batch.applied,
+        duplicate: batch.duplicate,
+        rejected: batch.rejected,
+        conflict: batch.conflict,
         pulled: pulled,
         transportFailed: transportFailed,
       );
     } finally {
       state = state.copyWith(isSynchronizing: false);
+    }
+  }
+
+  /// Drains ordered outbox work until [billId] has no outstanding operation.
+  ///
+  /// Checkout preflight pushes ascending device-sequence batches, preserving the
+  /// global order the backend contract requires, until the target bill's work is
+  /// acknowledged. It waits for any in-flight run first so batches cannot
+  /// interleave, stops after [maxCheckoutBatches] iterations, and fails when
+  /// authorization or transport breaks or a batch makes no progress. The result
+  /// is true only once [billId] itself has no outstanding operation.
+  Future<bool> synchronizeForCheckout(String billId) async {
+    await _awaitInFlight();
+    state = state.copyWith(isSynchronizing: true, clearError: true);
+    try {
+      final storeId = ref.read(selectedStoreIdProvider);
+      if (storeId == null || storeId.isEmpty) return false;
+
+      final authorization = await ref.read(draftSyncAuthorizationProvider)();
+      if (authorization == null || authorization.storeId != storeId) {
+        return false;
+      }
+
+      // Return any interrupted in-flight rows to a retryable state so they can
+      // be drained in device-sequence order.
+      await ref.read(draftOutboxStoreProvider).recoverSending();
+
+      for (var batch = 0; batch < maxCheckoutBatches; batch++) {
+        if (!await _billHasOutstanding(billId)) break;
+        final result = await _pushNextBatch();
+        if (result.outcome != _PushBatchOutcome.progress) break;
+      }
+
+      if (await _billHasOutstanding(billId)) return false;
+
+      // The checkout trigger retains the reference-data refresh the coordinator
+      // applied before this drain existed.
+      final pulled = await _pullServerDrafts(storeId: storeId);
+      if (pulled >= 0) {
+        await ref
+            .read(syncControllerProvider.notifier)
+            .checkAndRefresh(reason: SyncReason.mutation);
+      }
+      return true;
+    } finally {
+      state = state.copyWith(isSynchronizing: false);
+    }
+  }
+
+  /// Waits for an in-flight run, and any follow-up it scheduled, to settle.
+  Future<void> _awaitInFlight() async {
+    for (var attempt = 0; attempt < 10; attempt++) {
+      final run = _inFlight;
+      if (run == null) return;
+      try {
+        await run;
+      } catch (_) {
+        // The run records its own outcome; a checkout drain only needs it to
+        // settle before pushing the next ordered batch.
+      }
+    }
+  }
+
+  Future<bool> _billHasOutstanding(String billId) async {
+    final outstanding = await ref
+        .read(draftOutboxStoreProvider)
+        .billIdsWithOutstandingOperations();
+    return outstanding.contains(billId);
+  }
+
+  /// Pushes at most one pending batch in ascending device-sequence order.
+  ///
+  /// The resolved counts and the [outcome] let a caller decide whether to pull,
+  /// continue a checkout drain, or stop.
+  Future<_PushBatchResult> _pushNextBatch() async {
+    final pending = await ref
+        .read(draftOutboxStoreProvider)
+        .pendingBatch(limit: DraftSyncRepository.maxBatchSize);
+    if (pending.isEmpty) {
+      return const _PushBatchResult(outcome: _PushBatchOutcome.noProgress);
+    }
+
+    final operationIds = [for (final row in pending) row.operationId];
+    await ref.read(draftOutboxStoreProvider).markSending(operationIds);
+
+    var applied = 0;
+    var duplicate = 0;
+    var rejected = 0;
+    var conflict = 0;
+
+    try {
+      final response = await ref.read(draftSyncRepositoryProvider).push([
+        for (final row in pending) draftOutboxOperationFromRow(row),
+      ]);
+      final byId = {for (final row in pending) row.operationId: row};
+      var resolved = 0;
+      for (final result in response.results) {
+        final row = byId[result.operationId];
+        if (row == null) continue;
+        resolved++;
+        if (result.status.isAcknowledged) {
+          await ref
+              .read(draftOutboxStoreProvider)
+              .applyAcknowledgement(
+                operation: row,
+                serverVersion:
+                    result.serverVersion ??
+                    result.bill?.serverVersion ??
+                    row.baseVersion ??
+                    1,
+                number: result.number,
+                bill: result.bill,
+                now: ref.read(syncNowProvider)(),
+              );
+          if (result.status == DraftSyncOperationStatus.duplicate) {
+            duplicate++;
+          } else {
+            applied++;
+          }
+        } else {
+          await ref
+              .read(draftOutboxStoreProvider)
+              .applySyncBlock(
+                operation: row,
+                errorCode: result.errorCode,
+                errorMessage: result.errorMessage,
+              );
+          if (result.status == DraftSyncOperationStatus.conflict) {
+            conflict++;
+          } else {
+            rejected++;
+          }
+        }
+      }
+
+      final outcome = (rejected > 0 || conflict > 0)
+          ? _PushBatchOutcome.blocked
+          : (resolved == 0
+                ? _PushBatchOutcome.noProgress
+                : _PushBatchOutcome.progress);
+      return _PushBatchResult(
+        outcome: outcome,
+        pushed: pending.length,
+        applied: applied,
+        duplicate: duplicate,
+        rejected: rejected,
+        conflict: conflict,
+      );
+    } on DraftSyncTransportException {
+      await ref.read(draftOutboxStoreProvider).returnToPending(operationIds);
+      return _PushBatchResult(
+        outcome: _PushBatchOutcome.transportFailure,
+        pushed: pending.length,
+      );
     }
   }
 
