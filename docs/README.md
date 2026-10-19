@@ -4,7 +4,9 @@ This directory is the single canonical location for project documentation. Do no
 
 ## Start Here
 
+- [System architecture and workflows](architecture/2026-10-19-system-architecture-and-workflows.md) — visual map of the mobile app, backend, authentication, access control, products, online/offline billing, synchronization, checkout, recovery, and ER relationships.
 - [Consolidated reference](CONSOLIDATED.md) — single oriented view of the product, architecture, data model, APIs, status, and documentation drift across the whole repo.
+- [Detailed entity relationship diagrams](architecture/entity-relationship-diagram.md) — column-oriented PostgreSQL and Drift schema reference.
 
 ## Current Status
 
