@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:unknown/features/scanner/application/scan_gate.dart';
+import 'package:unknown/features/scanner/application/scan_intake_coordinator.dart';
 import 'package:unknown/features/scanner/presentation/barcode_scan_window.dart';
 import 'package:unknown/features/scanner/presentation/camera_disclosure_gate.dart';
 
@@ -17,7 +20,7 @@ class BarcodeScannerView extends StatefulWidget {
     super.key,
   });
 
-  final ValueChanged<String> onDetected;
+  final AsyncBarcodeHandler onDetected;
   final MobileScannerController? controller;
   final bool analysisEnabled;
   final bool compact;
@@ -31,20 +34,52 @@ class BarcodeScannerView extends StatefulWidget {
 
 class _BarcodeScannerViewState extends State<BarcodeScannerView> {
   final _gate = ScanGate();
+  late final ScanIntakeCoordinator _intake;
   var _scannerGeneration = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _intake = ScanIntakeCoordinator(
+      gate: _gate,
+      isEnabled: () => widget.analysisEnabled,
+      onAccepted: (barcode) async {
+        // Feedback belongs to an accepted dispatch only: dropped or duplicate
+        // frames must stay silent.
+        if (widget.enableFeedback) {
+          HapticFeedback.mediumImpact();
+          SystemSound.play(SystemSoundType.click);
+        }
+        await widget.onDetected(barcode);
+      },
+    );
+  }
+
+  @override
+  void didUpdateWidget(BarcodeScannerView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.analysisEnabled && !widget.analysisEnabled) {
+      _intake.clear();
+    }
+  }
+
+  @override
+  void dispose() {
+    _intake.clear();
+    super.dispose();
+  }
 
   void _handleCapture(BarcodeCapture capture) {
     if (!widget.analysisEnabled) return;
     for (final barcode in capture.barcodes) {
       final value = barcode.rawValue;
-      if (value != null && _gate.accept(value, DateTime.now().toUtc())) {
-        if (widget.enableFeedback) {
-          HapticFeedback.mediumImpact();
-          SystemSound.play(SystemSoundType.click);
-        }
-        widget.onDetected(value.trim());
-        return;
-      }
+      if (value == null || value.trim().isEmpty) continue;
+      unawaited(
+        _intake.submit(value).catchError((Object error) {
+          debugPrint('BarcodeScannerView scan failed: $error');
+        }),
+      );
+      return;
     }
   }
 
@@ -90,6 +125,7 @@ class _BarcodeScannerViewState extends State<BarcodeScannerView> {
               return _ScannerError(
                 permissionDenied: isDenied,
                 onRetry: () {
+                  _intake.clear();
                   _gate.reset();
                   setState(() => _scannerGeneration++);
                 },

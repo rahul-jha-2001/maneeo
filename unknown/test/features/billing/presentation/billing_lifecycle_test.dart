@@ -959,7 +959,7 @@ void main() {
         ),
       ];
 
-      ValueChanged<String>? capturedOnDetected;
+      Future<void> Function(String)? capturedOnDetected;
 
       await tester.pumpWidget(
         ProviderScope(
@@ -1278,7 +1278,7 @@ void main() {
       addTearDown(container.dispose);
 
       final builder = container.read(billingScannerBuilderProvider);
-      final widget = builder(MobileScannerController(), true, (_) {});
+      final widget = builder(MobileScannerController(), true, (_) async {});
 
       expect(widget, isA<BarcodeScannerView>());
       final scannerView = widget as BarcodeScannerView;

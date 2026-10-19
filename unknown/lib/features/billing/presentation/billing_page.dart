@@ -41,6 +41,7 @@ import 'package:unknown/features/inventory/domain/product.dart';
 import 'package:unknown/features/inventory/presentation/product_form_page.dart';
 import 'package:unknown/features/scanner/application/camera_failure.dart';
 import 'package:unknown/features/scanner/application/camera_lifecycle_coordinator.dart';
+import 'package:unknown/features/scanner/application/scan_intake_coordinator.dart';
 import 'package:unknown/features/scanner/application/single_camera_controller.dart';
 import 'package:unknown/features/scanner/presentation/barcode_scanner_view.dart';
 import 'package:unknown/features/scanner/presentation/single_camera_scanner.dart';
@@ -69,7 +70,7 @@ const billingProductSearchInputKey = ValueKey('billing-product-search-input');
 typedef BillingScannerBuilder = Widget Function(
   MobileScannerController controller,
   bool analysisEnabled,
-  ValueChanged<String> onDetected,
+  AsyncBarcodeHandler onDetected,
 );
 
 final billingScannerBuilderProvider = Provider<BillingScannerBuilder>((ref) {
@@ -90,7 +91,7 @@ final billingScannerBuilderProvider = Provider<BillingScannerBuilder>((ref) {
 typedef BillingSingleCameraScannerBuilder = Widget Function(
   SingleCameraController controller,
   bool analysisEnabled,
-  ValueChanged<String> onDetected,
+  AsyncBarcodeHandler onDetected,
   ValueChanged<StillGrabber> onObjectSteady,
 );
 
@@ -481,8 +482,7 @@ class _BillingPageState extends ConsumerState<BillingPage>
         canUpdate &&
         !_searching &&
         !_promptingQuantity &&
-        !state.isScannerPaused &&
-        state.scannerStatus == ScannerStatus.ready;
+        !state.isScannerPaused;
 
     final scannerWidget = state.scannerStatus == ScannerStatus.cameraUnavailable
         ? ColoredBox(
@@ -520,16 +520,14 @@ class _BillingPageState extends ConsumerState<BillingPage>
                 ? ref.watch(billingSingleCameraScannerBuilderProvider)(
                     _singleCamera,
                     analysisEnabled,
-                    (barcode) =>
-                        canUpdate ? _handleScan(active, barcode) : null,
+                    (barcode) async {
+                      if (canUpdate) await _handleScan(active, barcode);
+                    },
                     (grab) => _onObjectSteady(active, grab),
                   )
-                : builder(
-                    _scannerController,
-                    analysisEnabled,
-                    (barcode) =>
-                        canUpdate ? _handleScan(active, barcode) : null,
-                  ),
+                : builder(_scannerController, analysisEnabled, (barcode) async {
+                    if (canUpdate) await _handleScan(active, barcode);
+                  }),
           );
 
     return ValueListenableBuilder<bool>(

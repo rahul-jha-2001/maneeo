@@ -46,7 +46,7 @@ Widget _harness(
     home: Scaffold(
       body: SingleCameraScanner(
         controller: SingleCameraController(),
-        onDetected: (_) {},
+        onDetected: (_) async {},
         onObjectSteady: (_) {},
         lifecycle: lifecycle,
         onCameraFailure: onCameraFailure,

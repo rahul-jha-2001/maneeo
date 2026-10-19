@@ -9,7 +9,8 @@ typedef InventoryScannerBuilder = Widget Function(
 final inventoryScannerBuilderProvider = Provider<InventoryScannerBuilder>((
   ref,
 ) {
-  return (onDetected) => BarcodeScannerView(onDetected: onDetected);
+  return (onDetected) =>
+      BarcodeScannerView(onDetected: (code) async => onDetected(code));
 });
 
 class BarcodeCapturePage extends ConsumerStatefulWidget {

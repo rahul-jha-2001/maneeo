@@ -317,7 +317,7 @@ class _QrScanDialogState extends State<_QrScanDialog> {
             ),
             Expanded(
               child: BarcodeScannerView(
-                onDetected: (v) {
+                onDetected: (v) async {
                   Navigator.of(context).pop(v);
                 },
               ),

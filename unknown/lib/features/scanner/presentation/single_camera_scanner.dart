@@ -15,6 +15,7 @@ import 'package:unknown/features/scanner/application/image_stream_switch.dart';
 import 'package:unknown/features/scanner/application/scanner_formats.dart';
 import 'package:unknown/features/scanner/application/scan_frame_pipeline.dart';
 import 'package:unknown/features/scanner/application/scan_gate.dart';
+import 'package:unknown/features/scanner/application/scan_intake_coordinator.dart';
 import 'package:unknown/features/scanner/application/single_camera_controller.dart';
 import 'package:unknown/features/scanner/presentation/barcode_scan_window.dart';
 import 'package:unknown/features/scanner/presentation/barcode_scanner_view.dart'
@@ -40,7 +41,7 @@ class SingleCameraScanner extends StatefulWidget {
   });
 
   final SingleCameraController controller;
-  final ValueChanged<String> onDetected;
+  final AsyncBarcodeHandler onDetected;
   final ValueChanged<StillGrabber> onObjectSteady;
 
   /// False while the bill is open, a sheet is up or a scan is being handled:
@@ -79,6 +80,7 @@ ResolutionPreset _preset(ScannerResolution resolution) => switch (resolution) {
 class _SingleCameraScannerState extends State<SingleCameraScanner>
     with WidgetsBindingObserver {
   final _gate = ScanGate();
+  late final ScanIntakeCoordinator _intake;
   late final _throttle = FrameThrottle(interval: widget.frameAnalysisInterval);
   CameraController? _camera;
   CameraDescription? _description;
@@ -105,6 +107,18 @@ class _SingleCameraScannerState extends State<SingleCameraScanner>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _intake = ScanIntakeCoordinator(
+      gate: _gate,
+      isEnabled: () => widget.analysisEnabled && !_disposed,
+      onAccepted: (barcode) async {
+        // Feedback belongs to an accepted dispatch only.
+        if (widget.enableFeedback) {
+          HapticFeedback.mediumImpact();
+          SystemSound.play(SystemSoundType.click);
+        }
+        await widget.onDetected(barcode);
+      },
+    );
     final injected = widget.lifecycle;
     if (injected != null) {
       _lifecycle = injected;
@@ -124,6 +138,7 @@ class _SingleCameraScannerState extends State<SingleCameraScanner>
   void didUpdateWidget(SingleCameraScanner oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.analysisEnabled != widget.analysisEnabled) {
+      if (!widget.analysisEnabled) _intake.clear();
       unawaited(_applyAnalysis(widget.analysisEnabled));
     }
   }
@@ -427,13 +442,11 @@ class _SingleCameraScannerState extends State<SingleCameraScanner>
       if (_disposed || !widget.analysisEnabled) return;
       switch (outcome) {
         case BarcodeFound(:final value):
-          if (_gate.accept(value, DateTime.now().toUtc())) {
-            if (widget.enableFeedback) {
-              HapticFeedback.mediumImpact();
-              SystemSound.play(SystemSoundType.click);
-            }
-            widget.onDetected(value.trim());
-          }
+          unawaited(
+            _intake.submit(value).catchError((Object error) {
+              debugPrint('SingleCameraScanner scan failed: $error');
+            }),
+          );
         case ObjectSteady():
           debugPrint('SCAN object steady: asking the page to suggest');
           widget.onObjectSteady(widget.controller.takeStill);
@@ -485,6 +498,7 @@ class _SingleCameraScannerState extends State<SingleCameraScanner>
   @override
   void dispose() {
     _disposed = true;
+    _intake.clear();
     _generation++;
     _nativeGeneration++;
     WidgetsBinding.instance.removeObserver(this);

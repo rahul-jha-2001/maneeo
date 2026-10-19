@@ -39,6 +39,7 @@ import 'package:unknown/features/inventory/domain/barcode_resolution.dart';
 import 'package:unknown/features/inventory/domain/product.dart';
 import 'package:unknown/features/offline/application/connectivity_monitor.dart';
 import 'package:unknown/features/offline/application/offline_providers.dart';
+import 'package:unknown/features/scanner/application/scan_intake_coordinator.dart';
 import 'package:unknown/features/suggestions/application/object_cropper.dart';
 import 'package:unknown/features/suggestions/application/suggestion_providers.dart';
 import 'package:unknown/features/suggestions/data/image_embedder.dart';
@@ -147,6 +148,60 @@ void main() {
 
     expect((await bills.getById(draft.id))!.lines.single.baseQuantity, 2);
     expect(soap.stockBaseQuantity, 10);
+  });
+
+  billingTestWidgets('rapid distinct barcodes add two lines in order', (
+    tester,
+  ) async {
+    await products.createProduct(
+      pieceDraft(name: 'Soap', barcode: 'soap-code', stock: 10),
+    );
+    await products.createProduct(
+      pieceDraft(name: 'Brush', barcode: 'brush-code', stock: 10),
+    );
+    final draft = await bills.createDraftAuto();
+    await tester.pumpBilling(
+      products,
+      bills,
+      scannerBuilder: (controller, analysisEnabled, onDetected) =>
+          _rapidScanBuilder(
+            analysisEnabled: analysisEnabled,
+            onDetected: onDetected,
+            barcodes: const ['soap-code', 'brush-code'],
+          ),
+    );
+
+    await tester.tap(find.byKey(emitRapidScansKey));
+    await tester.pumpAndSettle();
+
+    final saved = await bills.getById(draft.id);
+    expect(saved!.lines.map((line) => line.productName), ['Soap', 'Brush']);
+    expect(saved.lines.map((line) => line.baseQuantity), [1, 1]);
+  });
+
+  billingTestWidgets('rapid repeated barcode adds one line', (tester) async {
+    await products.createProduct(
+      pieceDraft(name: 'Soap', barcode: 'soap-code', stock: 10),
+    );
+    final draft = await bills.createDraftAuto();
+    await tester.pumpBilling(
+      products,
+      bills,
+      scannerBuilder: (controller, analysisEnabled, onDetected) =>
+          _rapidScanBuilder(
+            analysisEnabled: analysisEnabled,
+            onDetected: onDetected,
+            barcodes: const ['soap-code', 'soap-code', 'soap-code'],
+          ),
+    );
+
+    await tester.tap(find.byKey(emitRapidScansKey));
+    await tester.pumpAndSettle();
+
+    final saved = await bills.getById(draft.id);
+    expect(saved!.lines, hasLength(1));
+    expect(saved.lines.single.productName, 'Soap');
+    expect(saved.lines.single.baseQuantity, 1);
   });
 
   billingTestWidgets('pauses scanner callbacks while product search is open', (
@@ -2307,6 +2362,36 @@ final class _TrackingBillingRepository
   }
 }
 
+/// Stands in for `BarcodeScannerView` at the builder seam. The real widget owns
+/// a [ScanIntakeCoordinator], so emitting several frames in one callback goes
+/// through the same one-active/one-pending admission before reaching Billing.
+Widget _rapidScanBuilder({
+  required bool analysisEnabled,
+  required AsyncBarcodeHandler onDetected,
+  required List<String> barcodes,
+}) {
+  final intake = ScanIntakeCoordinator(
+    onAccepted: onDetected,
+    isEnabled: () => analysisEnabled,
+  );
+  if (!analysisEnabled) return const SizedBox.shrink();
+  return Align(
+    alignment: Alignment.topCenter,
+    child: Padding(
+      padding: const EdgeInsets.only(top: 160),
+      child: FilledButton(
+        key: emitRapidScansKey,
+        onPressed: () {
+          for (final barcode in barcodes) {
+            intake.submit(barcode);
+          }
+        },
+        child: const Text('Emit rapid scans'),
+      ),
+    ),
+  );
+}
+
 void billingTestWidgets(String description, WidgetTesterCallback callback) {
   testWidgets(description, (tester) async {
     try {
@@ -2327,6 +2412,7 @@ extension on WidgetTester {
     SessionState? sessionState,
     List<Override> extraOverrides = const [],
     BillingCatalogReader? catalogReader,
+    BillingScannerBuilder? scannerBuilder,
   }) async {
     final effectiveSession =
         sessionState ??
@@ -2383,32 +2469,33 @@ extension on WidgetTester {
             () => _TestBillingSessionController(effectiveSession),
           ),
           billingScannerBuilderProvider.overrideWithValue(
-            (controller, analysisEnabled, onDetected) => analysisEnabled
-                ? Align(
-                    alignment: Alignment.topCenter,
-                    child: Padding(
-                      padding: const EdgeInsets.only(top: 160),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          FilledButton(
-                            key: emitBillingScanKey,
-                            onPressed: () => onDetected(scanValue),
-                            child: const Text('Emit scan'),
+            scannerBuilder ??
+                (controller, analysisEnabled, onDetected) => analysisEnabled
+                    ? Align(
+                        alignment: Alignment.topCenter,
+                        child: Padding(
+                          padding: const EdgeInsets.only(top: 160),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              FilledButton(
+                                key: emitBillingScanKey,
+                                onPressed: () => onDetected(scanValue),
+                                child: const Text('Emit scan'),
+                              ),
+                              FilledButton(
+                                key: emitBillingScanTwiceKey,
+                                onPressed: () {
+                                  onDetected(scanValue);
+                                  onDetected(scanValue);
+                                },
+                                child: const Text('Emit twice'),
+                              ),
+                            ],
                           ),
-                          FilledButton(
-                            key: emitBillingScanTwiceKey,
-                            onPressed: () {
-                              onDetected(scanValue);
-                              onDetected(scanValue);
-                            },
-                            child: const Text('Emit twice'),
-                          ),
-                        ],
-                      ),
-                    ),
-                  )
-                : const SizedBox.shrink(),
+                        ),
+                      )
+                    : const SizedBox.shrink(),
           ),
           ...extraOverrides,
         ],
@@ -2447,6 +2534,7 @@ class _TestBillingSessionController extends SessionController {
 const emitBillingScanKey = ValueKey('emit-billing-scan');
 const emitObjectSteadyKey = ValueKey('emit-object-steady');
 const emitBillingScanTwiceKey = ValueKey('emit-billing-scan-twice');
+const emitRapidScansKey = ValueKey('emit-rapid-scans');
 
 class _FakePaymentProfileRepository implements PaymentProfileRepository {
   @override
