@@ -23,7 +23,7 @@ class _Rig {
         onFailure: failures.add,
       );
 
-  Future<void> _start() async {
+  Future<void> _start(CameraFailureSink report) async {
     log.add('start:begin');
     startBegun?.complete();
     startBegun = null;
@@ -125,6 +125,40 @@ void main() {
 
     expect(rig.failures.last, isNull);
     expect(_begins(rig.log), ['start:begin', 'start:begin']);
+  });
+
+  test('a successful stop does not clear a failed-start recovery', () async {
+    final rig = _Rig()..failNextStart = true;
+
+    expect(await rig.coordinator.setActive(true), isFalse);
+    expect(rig.failures.single?.kind, CameraFailureKind.restartFailed);
+
+    expect(await rig.coordinator.setActive(false), isTrue);
+
+    expect(
+      rig.failures,
+      hasLength(1),
+      reason: 'stopping is not evidence that the camera recovered',
+    );
+    expect(rig.failures.single?.kind, CameraFailureKind.restartFailed);
+  });
+
+  test('preserves a specific failure reported by the camera adapter', () async {
+    final failures = <CameraFailure?>[];
+    void report(CameraFailure? failure) => failures.add(failure);
+    final coordinator = CameraLifecycleCoordinator(
+      start: (report) async {
+        report(const CameraFailure(CameraFailureKind.unavailable));
+        throw StateError('no native cameras');
+      },
+      stop: () async {},
+      onFailure: report,
+    );
+
+    expect(await coordinator.setActive(true), isFalse);
+
+    expect(failures, hasLength(1));
+    expect(failures.single?.kind, CameraFailureKind.unavailable);
   });
 
   test('reports a failed stop as unavailable', () async {

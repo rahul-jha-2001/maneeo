@@ -127,7 +127,7 @@ class _SingleCameraScannerState extends State<SingleCameraScanner>
     } else {
       _ownsLifecycle = true;
       _lifecycle = CameraLifecycleCoordinator(
-        start: _startNative,
+        start: (report) => _startNative(report),
         stop: _stopNative,
         onFailure: _recordFailure,
       );
@@ -239,7 +239,7 @@ class _SingleCameraScannerState extends State<SingleCameraScanner>
 
   /// Creates and starts the native camera. Runs inside
   /// [CameraLifecycleCoordinator], which serializes it against [_stopNative].
-  Future<void> _startNative() async {
+  Future<void> _startNative(CameraFailureSink report) async {
     if (_disposed) return;
     final generation = ++_nativeGeneration;
     CameraController? camera;
@@ -325,11 +325,11 @@ class _SingleCameraScannerState extends State<SingleCameraScanner>
       if (_disposed || generation != _nativeGeneration) return;
       if (error.code.startsWith('CameraAccessDenied')) {
         widget.onPermissionDenied?.call();
-        _recordFailure(
+        report(
           CameraFailure(CameraFailureKind.permissionDenied, debugCause: error),
         );
       } else {
-        _recordFailure(
+        report(
           CameraFailure(CameraFailureKind.unavailable, debugCause: error),
         );
       }
@@ -339,7 +339,7 @@ class _SingleCameraScannerState extends State<SingleCameraScanner>
       stream?.dispose();
       await _releaseParts(camera: camera, barcodes: barcodes, objects: objects);
       if (_disposed || generation != _nativeGeneration) return;
-      _recordFailure(
+      report(
         CameraFailure(CameraFailureKind.unavailable, debugCause: error),
       );
       rethrow;

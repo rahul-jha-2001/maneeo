@@ -1255,6 +1255,7 @@ void main() {
           analysisEnabled,
           onDetected,
           onObjectSteady,
+          onCameraFailure,
         ) => const Text('single camera surface'),
       );
 

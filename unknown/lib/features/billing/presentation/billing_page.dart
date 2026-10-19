@@ -106,36 +106,29 @@ typedef BillingSingleCameraScannerBuilder = Widget Function(
   bool analysisEnabled,
   AsyncBarcodeHandler onDetected,
   ValueChanged<StillGrabber> onObjectSteady,
+  CameraFailureSink onCameraFailure,
 );
 
 /// The single-camera scanner, used when [autoSuggestEnabledProvider] is on.
 final billingSingleCameraScannerBuilderProvider =
     Provider<BillingSingleCameraScannerBuilder>((ref) {
-      return (controller, analysisEnabled, onDetected, onObjectSteady) =>
-          SingleCameraScanner(
-            controller: controller,
-            analysisEnabled: analysisEnabled,
-            detectObjects: ref.read(autoSuggestOnObjectSteadyProvider),
-            onDetected: onDetected,
-            onObjectSteady: onObjectSteady,
-            onPermissionDenied: () {
-              ref
-                  .read(billingWorkspaceControllerProvider.notifier)
-                  .reportCameraFailure(
-                    const CameraFailure(CameraFailureKind.permissionDenied),
-                  );
-            },
-            onCameraFailure: (failure) {
-              final controller = ref.read(
-                billingWorkspaceControllerProvider.notifier,
-              );
-              if (failure == null) {
-                controller.clearCameraFailure();
-              } else {
-                controller.reportCameraFailure(failure);
-              }
-            },
-          );
+      return (
+        controller,
+        analysisEnabled,
+        onDetected,
+        onObjectSteady,
+        onCameraFailure,
+      ) => SingleCameraScanner(
+        controller: controller,
+        analysisEnabled: analysisEnabled,
+        detectObjects: ref.read(autoSuggestOnObjectSteadyProvider),
+        onDetected: onDetected,
+        onObjectSteady: onObjectSteady,
+        onPermissionDenied: () => onCameraFailure(
+          const CameraFailure(CameraFailureKind.permissionDenied),
+        ),
+        onCameraFailure: onCameraFailure,
+      );
     });
 
 /// Whether one camera stream (barcode plus object detection, automatic
@@ -160,7 +153,7 @@ final billingScannerControllerFactoryProvider =
 /// Builds the lifecycle owner for the externally supplied mobile scanner
 /// controller. Tests override this to observe start/stop requests.
 typedef BillingCameraLifecycleFactory = CameraLifecycle Function({
-  required CameraLifecycleAction start,
+  required CameraLifecycleStartAction start,
   required CameraLifecycleAction stop,
   required CameraFailureSink onFailure,
 });
@@ -206,6 +199,7 @@ class _BillingPageState extends ConsumerState<BillingPage>
   final Set<Route<dynamic>> _transientRoutes = {};
   var _lifecycleGeneration = 0;
   var _cameraLifecycleGeneration = 0;
+  var _resumeRefreshCompleted = false;
 
   /// The external controller starts itself when the scanner widget attaches.
   /// Track the requested state so repeated background events issue one stop.
@@ -220,7 +214,7 @@ class _BillingPageState extends ConsumerState<BillingPage>
         ref.read(billingScannerControllerFactoryProvider);
     _scannerController = factory();
     _cameraLifecycle = ref.read(billingCameraLifecycleFactoryProvider)(
-      start: () => _scannerController.start(),
+      start: (_) => _scannerController.start(),
       stop: () => _scannerController.stop(),
       onFailure: _handleCameraFailure,
     );
@@ -276,6 +270,7 @@ class _BillingPageState extends ConsumerState<BillingPage>
       _backgroundPauseLease ??= controller.pauseScanner(
         ScannerPauseReason.backgrounded,
       );
+      _resumeRefreshCompleted = false;
       _requestCameraInactive();
       // Dismiss any open temporary sheets to prevent stale UI on resume.
       // Invalidate route snapshots first so a removed route cannot restore
@@ -319,14 +314,20 @@ class _BillingPageState extends ConsumerState<BillingPage>
       // paused over them.
     }
     if (!mounted || generation != _cameraLifecycleGeneration) return;
+    _resumeRefreshCompleted = true;
 
     // The single-camera scanner owns its native camera, so the page must not
-    // drive the unused external controller. Clearing the failure remounts the
-    // scanner; it republishes through its sink (`null` when the camera starts,
-    // the typed failure when it cannot), so a still-denied camera brings the
-    // recovery action straight back.
+    // drive the unused external controller. It remains mounted behind a denial
+    // panel and republishes through its sink (`null` when the camera starts,
+    // the typed failure when it cannot).
     if (_usesSingleCameraScanner) {
-      controller.clearCameraFailure();
+      // A permission-denied single-camera scanner stays mounted behind the
+      // recovery panel and owns its restart. Keep both the typed denial and the
+      // background lease until that scanner explicitly reports success.
+      final failure = ref
+          .read(billingWorkspaceControllerProvider)
+          .cameraFailure;
+      if (failure?.kind == CameraFailureKind.permissionDenied) return;
     } else if (lease != null || !_cameraActiveRequested) {
       _cameraActiveRequested = true;
       final bool activated;
@@ -346,9 +347,9 @@ class _BillingPageState extends ConsumerState<BillingPage>
       controller.clearCameraFailure();
     }
 
-    // Release the background pause only once the camera has verifiably
-    // recovered (or, for the single-camera scanner, once the widget that owns
-    // it has been asked to remount).
+    // Normal single-camera resume has no active permission failure. A denied
+    // scanner keeps this lease until it reports success to
+    // _handleCameraFailure(null).
     lease?.release();
     if (identical(_backgroundPauseLease, lease)) {
       _backgroundPauseLease = null;
@@ -363,6 +364,16 @@ class _BillingPageState extends ConsumerState<BillingPage>
       final hadFailure =
           ref.read(billingWorkspaceControllerProvider).cameraFailure != null;
       controller.clearCameraFailure();
+      if (_usesSingleCameraScanner) {
+        if (_resumeRefreshCompleted) {
+          final lease = _backgroundPauseLease;
+          lease?.release();
+          if (identical(_backgroundPauseLease, lease)) {
+            _backgroundPauseLease = null;
+          }
+        }
+        if (hadFailure) _triggerDraftSync(DraftSyncReason.resume);
+      }
       if (hadFailure) {
         // The failure surface (and its action) is removed on the next frame;
         // hand focus to the scanner pane instead of leaving it nowhere.
@@ -469,6 +480,12 @@ class _BillingPageState extends ConsumerState<BillingPage>
 
     _cameraActiveRequested = true;
     ref.read(billingWorkspaceControllerProvider.notifier).clearCameraFailure();
+    final lease = _backgroundPauseLease;
+    lease?.release();
+    if (identical(_backgroundPauseLease, lease)) {
+      _backgroundPauseLease = null;
+    }
+    if (lease != null) _triggerDraftSync(DraftSyncReason.resume);
   }
 
   /// Schedules one coalesced draft synchronization without awaiting it, so the
@@ -639,26 +656,42 @@ class _BillingPageState extends ConsumerState<BillingPage>
         !state.isScannerPaused;
 
     final failure = state.cameraFailure;
-    final Widget scannerSlot = failure != null
-        ? _CameraFailurePanel(
+    final activeScanner = KeyedSubtree(
+      key: const ValueKey('billing-scanner-active'),
+      child: autoOn
+          ? ref.watch(billingSingleCameraScannerBuilderProvider)(
+              _singleCamera,
+              analysisEnabled,
+              (barcode) async {
+                if (canUpdate) await _handleScan(active, barcode);
+              },
+              (grab) => _onObjectSteady(active, grab),
+              _handleCameraFailure,
+            )
+          : builder(_scannerController, analysisEnabled, (barcode) async {
+              if (canUpdate) await _handleScan(active, barcode);
+            }),
+    );
+    final failurePanel = failure == null
+        ? null
+        : _CameraFailurePanel(
             failure: failure,
             onAction: () => _handleCameraRecovery(failure),
-          )
-        : KeyedSubtree(
-            key: const ValueKey('billing-scanner-active'),
-            child: autoOn
-                ? ref.watch(billingSingleCameraScannerBuilderProvider)(
-                    _singleCamera,
-                    analysisEnabled,
-                    (barcode) async {
-                      if (canUpdate) await _handleScan(active, barcode);
-                    },
-                    (grab) => _onObjectSteady(active, grab),
-                  )
-                : builder(_scannerController, analysisEnabled, (barcode) async {
-                    if (canUpdate) await _handleScan(active, barcode);
-                  }),
           );
+    // Keep the rendered scanner mounted across a permission denial so its
+    // element identity (and native camera) is preserved while the recovery
+    // panel overlays it. The Stack is used in both states so the scanner's
+    // ancestry does not change when the panel appears or disappears.
+    final Widget scannerSlot = Stack(
+      fit: StackFit.expand,
+      children: [
+        ExcludeSemantics(
+          excluding: failure != null,
+          child: IgnorePointer(ignoring: failure != null, child: activeScanner),
+        ),
+        ?failurePanel,
+      ],
+    );
 
     return ValueListenableBuilder<bool>(
       valueListenable: _singleCamera.torchOn,

@@ -455,6 +455,53 @@ void main() {
         ]);
       },
     );
+
+    test(
+      'option replacement signals a committed removal when the add fails',
+      () async {
+        final signals = await buildRecordingRepository();
+        final bill = await seedDraft(signals);
+        final added = await signals.repository.addLine(
+          AddBillLine(
+            billId: bill.id,
+            product: product(),
+            sellingOption: option(),
+            baseQuantity: 2,
+          ),
+          billVersion: bill.version,
+          idempotencyKey: 'k2',
+        );
+        signals.clear();
+
+        await expectLater(
+          signals.repository.updateLineQuantity(
+            billId: bill.id,
+            billVersion: added.version,
+            lineId: added.lines.single.id,
+            baseQuantity: 1000,
+            sellingOptionId: 'missing-option',
+            idempotencyKey: 'k3',
+          ),
+          throwsA(isA<OfflineOperationException>()),
+        );
+
+        final projection = await signals.repository.getById(bill.id);
+        expect(
+          projection?.lines,
+          isEmpty,
+          reason: 'the first command committed before the replacement failed',
+        );
+        expect((await operations()).map((row) => row.operationType), [
+          'create',
+          'add_line',
+          'remove_line',
+        ]);
+        expect(signals.billIds, [
+          bill.id,
+        ], reason: 'consumers must be told about the durable removal');
+        expect((await signals.projections.single)?.lines, isEmpty);
+      },
+    );
   });
 
   test('create, rename, add, change, remove and cancel stay local', () async {

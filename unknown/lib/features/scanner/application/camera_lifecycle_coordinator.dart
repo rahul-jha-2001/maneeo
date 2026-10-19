@@ -7,6 +7,9 @@ import 'camera_failure.dart';
 // ignore_for_file: prefer_initializing_formals
 
 typedef CameraLifecycleAction = Future<void> Function();
+typedef CameraLifecycleStartAction = Future<void> Function(
+  CameraFailureSink report,
+);
 typedef CameraFailureSink = void Function(CameraFailure? failure);
 
 abstract interface class CameraLifecycle {
@@ -23,16 +26,21 @@ abstract interface class CameraLifecycle {
 /// the older native call finishes later.
 final class CameraLifecycleCoordinator implements CameraLifecycle {
   CameraLifecycleCoordinator({
-    required CameraLifecycleAction start,
+    required CameraLifecycleStartAction start,
     required CameraLifecycleAction stop,
     required CameraFailureSink onFailure,
   }) : _start = start,
        _stop = stop,
-       _onFailure = onFailure;
+       _userOnFailure = onFailure;
 
-  final CameraLifecycleAction _start;
+  CameraFailureSink get _onFailure => (CameraFailure? failure) {
+        _startReportedFailure = true;
+        _userOnFailure(failure);
+      };
+
+  final CameraLifecycleStartAction _start;
   final CameraLifecycleAction _stop;
-  final CameraFailureSink _onFailure;
+  final CameraFailureSink _userOnFailure;
 
   Future<void> _queue = Future<void>.value();
   Future<void>? _disposeFuture;
@@ -45,6 +53,7 @@ final class CameraLifecycleCoordinator implements CameraLifecycle {
   bool _disposed = false;
   int _generation = 0;
   int _pending = 0;
+  bool _startReportedFailure = false;
 
   @override
   Future<bool> setActive(bool active) {
@@ -116,15 +125,18 @@ final class CameraLifecycleCoordinator implements CameraLifecycle {
           transition.completer.complete(false);
           return;
         }
+        _startReportedFailure = false;
         try {
-          await _start();
+          await _start(_onFailure);
         } on Object catch (error) {
           _nativeActive = false;
           _nativeKnown = true;
-          _publishFailure(
-            transition,
-            CameraFailure(CameraFailureKind.restartFailed, debugCause: error),
-          );
+          if (!_startReportedFailure) {
+            _publishFailure(
+              transition,
+              CameraFailure(CameraFailureKind.restartFailed, debugCause: error),
+            );
+          }
           transition.completer.complete(false);
           return;
         }
@@ -150,7 +162,7 @@ final class CameraLifecycleCoordinator implements CameraLifecycle {
       }
 
       if (transition.generation == _generation && !_disposed) {
-        _clearFailure();
+        if (transition.active) _clearFailure();
         transition.completer.complete(true);
       } else {
         transition.completer.complete(false);

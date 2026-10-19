@@ -2018,6 +2018,51 @@ void main() {
       },
     );
 
+    testWidgets('successful manual retry releases the background pause lease', (
+      tester,
+    ) async {
+      final sessionController = _LifecycleSessionController(
+        session: SessionReady(
+          user: user,
+          selectedStore: store1,
+          allStores: [store1, store2],
+        ),
+      );
+      billingRepo.store1Drafts = [cameraTestBill()];
+      final lifecycle = _FakeCameraLifecycle()..failNextStart = true;
+
+      await tester.pumpWidget(
+        buildApp(
+          sessionController: sessionController,
+          home: const MaterialApp(home: Scaffold(body: BillingPage())),
+          cameraLifecycle: lifecycle,
+          acknowledgeDisclosure: true,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      await tester.pump();
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(billingCameraFailureActionKey));
+      await tester.pumpAndSettle();
+
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(BillingPage)),
+      );
+      final state = container.read(billingWorkspaceControllerProvider);
+      expect(lifecycle.active, isTrue);
+      expect(state.cameraFailure, isNull);
+      expect(
+        state.scannerPauseReasons,
+        isNot(contains(ScannerPauseReason.backgrounded)),
+        reason: 'a verified retry must release the lease from failed resume',
+      );
+      expect(state.scannerStatus, ScannerStatus.ready);
+    });
+
     testWidgets(
       'resume in single-camera mode does not activate the unused mobile scanner',
       (tester) async {
@@ -2042,8 +2087,13 @@ void main() {
               suggestionsEnabledProvider.overrideWithValue(true),
               autoSuggestEnabledProvider.overrideWithValue(true),
               billingSingleCameraScannerBuilderProvider.overrideWithValue(
-                (controller, analysisEnabled, onDetected, onObjectSteady) =>
-                    const SizedBox(key: singleCameraKey),
+                (
+                  controller,
+                  analysisEnabled,
+                  onDetected,
+                  onObjectSteady,
+                  onCameraFailure,
+                ) => const SizedBox(key: singleCameraKey),
               ),
             ],
           ),
@@ -2064,6 +2114,179 @@ void main() {
           reason: 'the single-camera scanner owns the only camera lifecycle',
         );
         expect(find.byKey(singleCameraKey), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'single-camera denial stays visible until that scanner reports ready',
+      (tester) async {
+        final sessionController = _LifecycleSessionController(
+          session: SessionReady(
+            user: user,
+            selectedStore: store1,
+            allStores: [store1, store2],
+          ),
+        );
+        billingRepo.store1Drafts = [cameraTestBill()];
+        final lifecycle = _FakeCameraLifecycle();
+        const singleCameraKey = ValueKey('recovering-single-camera');
+        CameraFailureSink? singleCameraFailureSink;
+
+        await tester.pumpWidget(
+          buildApp(
+            sessionController: sessionController,
+            home: const MaterialApp(home: Scaffold(body: BillingPage())),
+            cameraLifecycle: lifecycle,
+            acknowledgeDisclosure: true,
+            extraOverrides: [
+              suggestionsEnabledProvider.overrideWithValue(true),
+              autoSuggestEnabledProvider.overrideWithValue(true),
+              billingSingleCameraScannerBuilderProvider.overrideWithValue((
+                controller,
+                analysisEnabled,
+                onDetected,
+                onObjectSteady,
+                onCameraFailure,
+              ) {
+                singleCameraFailureSink = onCameraFailure;
+                return const SizedBox(key: singleCameraKey);
+              }),
+            ],
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final scannerElement = tester.element(find.byKey(singleCameraKey));
+
+        singleCameraFailureSink!(
+          const CameraFailure(CameraFailureKind.permissionDenied),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.byKey(billingCameraFailureKey), findsOneWidget);
+        expect(find.text('Open settings'), findsOneWidget);
+        expect(
+          find.byKey(singleCameraKey),
+          findsOneWidget,
+          reason: 'the scanner must stay mounted so it can verify recovery',
+        );
+        expect(
+          tester.element(find.byKey(singleCameraKey)),
+          same(scannerElement),
+          reason: 'showing the denial overlay must not recreate the scanner',
+        );
+
+        tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+        await tester.pump();
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.resumed,
+        );
+        await tester.pumpAndSettle();
+
+        final container = ProviderScope.containerOf(
+          tester.element(find.byType(BillingPage)),
+        );
+        var state = container.read(billingWorkspaceControllerProvider);
+        expect(state.cameraFailure?.kind, CameraFailureKind.permissionDenied);
+        expect(
+          state.scannerPauseReasons,
+          contains(ScannerPauseReason.backgrounded),
+          reason: 'the lease stays held until this camera confirms readiness',
+        );
+        expect(find.text('Open settings'), findsOneWidget);
+
+        singleCameraFailureSink!(null);
+        await tester.pumpAndSettle();
+
+        state = container.read(billingWorkspaceControllerProvider);
+        expect(state.cameraFailure, isNull);
+        expect(
+          state.scannerPauseReasons,
+          isNot(contains(ScannerPauseReason.backgrounded)),
+        );
+        expect(find.byKey(billingCameraFailureKey), findsNothing);
+        expect(find.byKey(singleCameraKey), findsOneWidget);
+        expect(
+          tester.element(find.byKey(singleCameraKey)),
+          same(scannerElement),
+          reason: 'removing the denial overlay must not recreate the scanner',
+        );
+      },
+    );
+
+    testWidgets(
+      'single-camera readiness waits for the resume refresh before releasing the lease',
+      (tester) async {
+        final sessionController = _LifecycleSessionController(
+          session: SessionReady(
+            user: user,
+            selectedStore: store1,
+            allStores: [store1, store2],
+          ),
+        );
+        billingRepo.store1Drafts = [cameraTestBill()];
+        CameraFailureSink? singleCameraFailureSink;
+
+        await tester.pumpWidget(
+          buildApp(
+            sessionController: sessionController,
+            home: const MaterialApp(home: Scaffold(body: BillingPage())),
+            acknowledgeDisclosure: true,
+            extraOverrides: [
+              suggestionsEnabledProvider.overrideWithValue(true),
+              autoSuggestEnabledProvider.overrideWithValue(true),
+              billingSingleCameraScannerBuilderProvider.overrideWithValue((
+                controller,
+                analysisEnabled,
+                onDetected,
+                onObjectSteady,
+                onCameraFailure,
+              ) {
+                singleCameraFailureSink = onCameraFailure;
+                return const SizedBox(key: ValueKey('readiness-camera'));
+              }),
+            ],
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        singleCameraFailureSink!(
+          const CameraFailure(CameraFailureKind.permissionDenied),
+        );
+        await tester.pump();
+
+        final refreshGate = billingRepo.refreshGate = Completer<void>();
+        tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+        await tester.pump();
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.resumed,
+        );
+        await tester.pump();
+
+        singleCameraFailureSink!(null);
+        await tester.pump();
+
+        final container = ProviderScope.containerOf(
+          tester.element(find.byType(BillingPage)),
+        );
+        expect(
+          container
+              .read(billingWorkspaceControllerProvider)
+              .scannerPauseReasons,
+          contains(ScannerPauseReason.backgrounded),
+          reason: 'camera readiness alone cannot bypass the pending refresh',
+        );
+
+        refreshGate.complete();
+        billingRepo.refreshGate = null;
+        await tester.pumpAndSettle();
+
+        expect(
+          container
+              .read(billingWorkspaceControllerProvider)
+              .scannerPauseReasons,
+          isNot(contains(ScannerPauseReason.backgrounded)),
+        );
       },
     );
 

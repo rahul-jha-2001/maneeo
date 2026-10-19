@@ -1802,7 +1802,13 @@ void main() {
         if (autoOnSteady != null)
           autoSuggestOnObjectSteadyProvider.overrideWithValue(autoOnSteady),
         billingSingleCameraScannerBuilderProvider.overrideWithValue(
-          (controller, analysisEnabled, onDetected, onObjectSteady) => Align(
+          (
+            controller,
+            analysisEnabled,
+            onDetected,
+            onObjectSteady,
+            onCameraFailure,
+          ) => Align(
             alignment: Alignment.topCenter,
             child: Padding(
               padding: const EdgeInsets.only(top: 160),
@@ -1888,6 +1894,7 @@ void main() {
               analysisEnabled,
               onDetected,
               onObjectSteady,
+              onCameraFailure,
             ) {
               if (!attached) {
                 attached = true;
