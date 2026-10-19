@@ -5,6 +5,9 @@ This directory is the single canonical location for project documentation. Do no
 ## Start Here
 
 - [System architecture and workflows](architecture/2026-10-19-system-architecture-and-workflows.md) — visual map of the mobile app, backend, authentication, access control, products, online/offline billing, synchronization, checkout, recovery, and ER relationships.
+- [Backend consolidated architecture](architecture/2026-10-19-backend-consolidated-architecture.md) — single backend map from FastAPI request entry through security, routers, domain services, transactions, and PostgreSQL.
+- [Flutter consolidated architecture](architecture/2026-10-19-flutter-consolidated-architecture.md) — single mobile map covering session routing, features, controllers, repositories, Drift, scanner, and both sync engines.
+- [Idempotency and retry flow](architecture/2026-10-19-idempotency-and-retry-flow.md) — diagrams for HTTP idempotency records, canonical request hashes, concurrent claims, Flutter retry keys, offline outbox operations, server receipts, and conflict handling.
 - [Consolidated reference](CONSOLIDATED.md) — single oriented view of the product, architecture, data model, APIs, status, and documentation drift across the whole repo.
 - [Detailed entity relationship diagrams](architecture/entity-relationship-diagram.md) — column-oriented PostgreSQL and Drift schema reference.
 
