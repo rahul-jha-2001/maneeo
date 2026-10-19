@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:unknown/app.dart';
@@ -38,6 +39,7 @@ import 'package:unknown/features/scanner/application/camera_failure.dart';
 import 'package:unknown/features/scanner/application/camera_lifecycle_coordinator.dart';
 import 'package:unknown/features/scanner/data/camera_disclosure_preferences.dart';
 import 'package:unknown/features/scanner/presentation/barcode_scanner_view.dart';
+import 'package:unknown/features/suggestions/application/suggestion_providers.dart';
 import 'package:unknown/features/sync/application/sync_controller.dart';
 import 'package:unknown/features/sync/application/sync_providers.dart';
 import 'package:unknown/features/sync/data/sync_repository.dart';
@@ -476,6 +478,7 @@ void main() {
     _FakeCameraLifecycle? cameraLifecycle,
     CameraSettingsOpener? settingsOpener,
     bool acknowledgeDisclosure = false,
+    List<Override> extraOverrides = const [],
   }) {
     final lifecycle = cameraLifecycle ?? _FakeCameraLifecycle();
     return ProviderScope(
@@ -503,6 +506,7 @@ void main() {
           cameraDisclosurePreferencesProvider.overrideWithValue(
             _AcknowledgedCameraDisclosurePreferences(),
           ),
+        ...extraOverrides,
       ],
       child: home,
     );
@@ -1901,6 +1905,55 @@ void main() {
       );
       expect(find.textContaining('secret refresh failure'), findsNothing);
     });
+
+    testWidgets(
+      'resume in single-camera mode does not activate the unused mobile scanner',
+      (tester) async {
+        final sessionController = _LifecycleSessionController(
+          session: SessionReady(
+            user: user,
+            selectedStore: store1,
+            allStores: [store1, store2],
+          ),
+        );
+        billingRepo.store1Drafts = [cameraTestBill()];
+        final lifecycle = _FakeCameraLifecycle();
+        const singleCameraKey = ValueKey('single-camera-scanner');
+
+        await tester.pumpWidget(
+          buildApp(
+            sessionController: sessionController,
+            home: const MaterialApp(home: Scaffold(body: BillingPage())),
+            cameraLifecycle: lifecycle,
+            acknowledgeDisclosure: true,
+            extraOverrides: [
+              suggestionsEnabledProvider.overrideWithValue(true),
+              autoSuggestEnabledProvider.overrideWithValue(true),
+              billingSingleCameraScannerBuilderProvider.overrideWithValue(
+                (controller, analysisEnabled, onDetected, onObjectSteady) =>
+                    const SizedBox(key: singleCameraKey),
+              ),
+            ],
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.byKey(singleCameraKey), findsOneWidget);
+
+        tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+        await tester.pump();
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.resumed,
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          lifecycle.actions,
+          isEmpty,
+          reason: 'the single-camera scanner owns the only camera lifecycle',
+        );
+        expect(find.byKey(singleCameraKey), findsOneWidget);
+      },
+    );
 
     testWidgets('restart failure keeps scanner paused', (tester) async {
       final sessionController = _LifecycleSessionController(

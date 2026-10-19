@@ -291,6 +291,9 @@ class _BillingPageState extends ConsumerState<BillingPage>
 
   void _requestCameraInactive() {
     if (!_cameraActiveRequested) return;
+    // The single-camera scanner owns its own camera lifecycle and stops itself
+    // on background events. Never toggle the unused external controller.
+    if (_usesSingleCameraScanner) return;
     _cameraActiveRequested = false;
     unawaited(_cameraLifecycle.setActive(false));
   }
@@ -310,7 +313,12 @@ class _BillingPageState extends ConsumerState<BillingPage>
     if (!mounted || generation != _cameraLifecycleGeneration) return;
     if (!refreshed) return;
 
-    if (lease != null || !_cameraActiveRequested) {
+    // Only the external mobile scanner needs the page to restart it. The
+    // single-camera scanner is already observing the app lifecycle and owns
+    // its own native camera, so activating the unused external controller
+    // would compete for the camera.
+    if (!_usesSingleCameraScanner &&
+        (lease != null || !_cameraActiveRequested)) {
       _cameraActiveRequested = true;
       final bool activated;
       try {
@@ -405,6 +413,16 @@ class _BillingPageState extends ConsumerState<BillingPage>
       }
       // Keep the typed denial until the normal resume recovery confirms that
       // the camera can start again.
+      return;
+    }
+
+    if (_usesSingleCameraScanner) {
+      // The single-camera scanner owns its own restart path. Clearing the
+      // reported failure remounts it, which starts its camera again; the
+      // unused external controller must stay untouched.
+      ref
+          .read(billingWorkspaceControllerProvider.notifier)
+          .clearCameraFailure();
       return;
     }
 
@@ -965,9 +983,14 @@ class _BillingPageState extends ConsumerState<BillingPage>
     }
   }
 
-  bool get _autoOn =>
+  /// Whether the single-camera scanner, rather than [BarcodeScannerView], is
+  /// the camera implementation currently rendered. Mirrors the build decision
+  /// so lifecycle code never drives the inactive controller.
+  bool get _usesSingleCameraScanner =>
       ref.read(suggestionsEnabledProvider) &&
       ref.read(autoSuggestEnabledProvider);
+
+  bool get _autoOn => _usesSingleCameraScanner;
 
   /// The scanner saw an object with no barcode stay in the aim window. Suggests
   /// without a tap, but only when the cashier is not busy with something else.
