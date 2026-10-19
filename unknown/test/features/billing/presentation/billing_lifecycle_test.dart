@@ -59,9 +59,12 @@ class _LifecycleTestBillingRepo
 
   void emitDrafts() => draftUpdates.add(List<Bill>.of(activeDrafts));
 
+  Completer<void>? refreshGate;
+
   @override
   Future<BillPage> listDrafts({int limit = 50, String? cursor}) async {
     refreshCallCount++;
+    if (refreshGate != null) await refreshGate!.future;
     return BillPage(items: activeDrafts, nextCursor: null);
   }
 
@@ -1227,8 +1230,120 @@ void main() {
   });
 
   group('Child-Flow Pause and Return Lifecycle', () {
+    testWidgets('product search opened while scanning returns to scanning', (
+      tester,
+    ) async {
+      final sessionController = _LifecycleSessionController(
+        session: SessionReady(
+          user: user,
+          selectedStore: store1,
+          allStores: [store1, store2],
+        ),
+      );
+      billingRepo.store1Drafts = [
+        Bill(
+          id: 'b-search',
+          number: 1,
+          status: BillStatus.draft,
+          version: 1,
+          lines: const [],
+          createdAt: DateTime.utc(2026, 10, 1),
+          updatedAt: DateTime.utc(2026, 10, 1),
+        ),
+      ];
+
+      await tester.pumpWidget(
+        buildApp(
+          sessionController: sessionController,
+          home: const MaterialApp(home: Scaffold(body: BillingPage())),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final element = tester.element(find.byType(BillingPage));
+      final container = ProviderScope.containerOf(element);
+
+      var wsState = container.read(billingWorkspaceControllerProvider);
+      expect(wsState.drawerState, BillingDrawerState.collapsed);
+
+      await tester.tap(find.byKey(searchBillingProductKey));
+      await tester.pumpAndSettle();
+      expect(find.byKey(billingProductSearchInputKey), findsOneWidget);
+
+      Navigator.of(tester.element(find.byKey(billingProductSearchInputKey)))
+          .pop();
+      await tester.pumpAndSettle();
+
+      wsState = container.read(billingWorkspaceControllerProvider);
+      expect(wsState.drawerState, BillingDrawerState.collapsed);
+      expect(wsState.scannerStatus, ScannerStatus.ready);
+      expect(
+        wsState.scannerPauseReasons,
+        isNot(contains(ScannerPauseReason.sheetOpen)),
+      );
+      expect(
+        wsState.scannerPauseReasons,
+        isNot(contains(ScannerPauseReason.billExpanded)),
+      );
+    });
+
+    testWidgets('product search opened from review returns to review', (
+      tester,
+    ) async {
+      final sessionController = _LifecycleSessionController(
+        session: SessionReady(
+          user: user,
+          selectedStore: store1,
+          allStores: [store1, store2],
+        ),
+      );
+      billingRepo.store1Drafts = [
+        Bill(
+          id: 'b-search',
+          number: 1,
+          status: BillStatus.draft,
+          version: 1,
+          lines: const [],
+          createdAt: DateTime.utc(2026, 10, 1),
+          updatedAt: DateTime.utc(2026, 10, 1),
+        ),
+      ];
+
+      await tester.pumpWidget(
+        buildApp(
+          sessionController: sessionController,
+          home: const MaterialApp(home: Scaffold(body: BillingPage())),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final element = tester.element(find.byType(BillingPage));
+      final container = ProviderScope.containerOf(element);
+
+      container
+          .read(billingWorkspaceControllerProvider.notifier)
+          .beginBillReview();
+      await tester.pumpAndSettle();
+      expect(
+        container.read(billingWorkspaceControllerProvider).drawerState,
+        BillingDrawerState.expanded,
+      );
+
+      await tester.tap(find.byKey(searchBillingProductKey));
+      await tester.pumpAndSettle();
+      expect(find.byKey(billingProductSearchInputKey), findsOneWidget);
+
+      Navigator.of(tester.element(find.byKey(billingProductSearchInputKey)))
+          .pop();
+      await tester.pumpAndSettle();
+
+      final wsState = container.read(billingWorkspaceControllerProvider);
+      expect(wsState.drawerState, BillingDrawerState.expanded);
+      expect(wsState.scannerPauseReasons, {ScannerPauseReason.billExpanded});
+    });
+
     testWidgets(
-      'product search acquires sheetOpen, and closing search returns to expanded review with scanner paused',
+      'backgrounding with product search open does not add billExpanded',
       (tester) async {
         final sessionController = _LifecycleSessionController(
           session: SessionReady(
@@ -1260,33 +1375,49 @@ void main() {
         final element = tester.element(find.byType(BillingPage));
         final container = ProviderScope.containerOf(element);
 
-        var wsState = container.read(billingWorkspaceControllerProvider);
-        expect(wsState.drawerState, BillingDrawerState.collapsed);
-
-        // Tap search button
         await tester.tap(find.byKey(searchBillingProductKey));
         await tester.pumpAndSettle();
+        expect(find.byKey(billingProductSearchInputKey), findsOneWidget);
 
-        wsState = container.read(billingWorkspaceControllerProvider);
+        final refreshGate = billingRepo.refreshGate = Completer<void>();
+        tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+        await tester.pump();
+
+        var wsState = container.read(billingWorkspaceControllerProvider);
+        expect(wsState.drawerState, BillingDrawerState.collapsed);
         expect(
           wsState.scannerPauseReasons,
-          contains(ScannerPauseReason.sheetOpen),
+          isNot(contains(ScannerPauseReason.sheetOpen)),
+        );
+        expect(
+          wsState.scannerPauseReasons,
+          isNot(contains(ScannerPauseReason.billExpanded)),
         );
 
-        // Dismiss search sheet via Navigator pop
-        Navigator.of(tester.element(find.byKey(billingProductSearchInputKey)))
-            .pop();
+        tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.inactive,
+        );
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.resumed,
+        );
+        await tester.pumpAndSettle();
+        expect(find.byKey(billingProductSearchInputKey), findsNothing);
+
+        refreshGate.complete();
+        billingRepo.refreshGate = null;
         await tester.pumpAndSettle();
 
         wsState = container.read(billingWorkspaceControllerProvider);
-        // sheetOpen is removed
+        expect(wsState.scannerStatus, ScannerStatus.ready);
         expect(
-          wsState.scannerPauseReasons.contains(ScannerPauseReason.sheetOpen),
-          isFalse,
+          wsState.scannerPauseReasons,
+          isNot(contains(ScannerPauseReason.sheetOpen)),
         );
-        // Returns to expanded review
-        expect(wsState.drawerState, BillingDrawerState.expanded);
-        expect(wsState.isScannerPaused, isTrue);
+        expect(
+          wsState.scannerPauseReasons,
+          isNot(contains(ScannerPauseReason.billExpanded)),
+        );
       },
     );
 

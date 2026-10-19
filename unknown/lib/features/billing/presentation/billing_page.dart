@@ -154,6 +154,7 @@ class _BillingPageState extends ConsumerState<BillingPage>
   String? _suggestionBillId;
   ScannerPauseLease? _backgroundPauseLease;
   final Set<Route<dynamic>> _transientRoutes = {};
+  var _lifecycleGeneration = 0;
 
   @override
   void initState() {
@@ -211,8 +212,10 @@ class _BillingPageState extends ConsumerState<BillingPage>
       _backgroundPauseLease ??= controller.pauseScanner(
         ScannerPauseReason.backgrounded,
       );
-      // Dismiss any open temporary sheets to prevent stale UI on resume
-      _dismissTransientRoutes();
+      // Dismiss any open temporary sheets to prevent stale UI on resume.
+      // Invalidate route snapshots first so a removed route cannot restore
+      // review mode after the app backgrounds.
+      _dismissTransientRoutes(invalidateRouteSnapshots: true);
     } else if (state == AppLifecycleState.resumed) {
       _backgroundPauseLease?.release();
       _backgroundPauseLease = null;
@@ -721,7 +724,8 @@ class _BillingPageState extends ConsumerState<BillingPage>
 
   /// Dismisses every temporary route above this workspace without relying on
   /// a counter that can drift when routes are nested or dismissed externally.
-  void _dismissTransientRoutes() {
+  void _dismissTransientRoutes({bool invalidateRouteSnapshots = false}) {
+    if (invalidateRouteSnapshots) _lifecycleGeneration++;
     if (!mounted) return;
     for (final route in _transientRoutes.toList().reversed) {
       final navigator = route.navigator;
@@ -744,13 +748,22 @@ class _BillingPageState extends ConsumerState<BillingPage>
     bool keepBillExpanded = true,
   }) async {
     final controller = ref.read(billingWorkspaceControllerProvider.notifier);
+    final snapshot = _PausedRouteSnapshot(
+      drawerState: ref.read(billingWorkspaceControllerProvider).drawerState,
+      lifecycleGeneration: _lifecycleGeneration,
+    );
     final lease = controller.pauseScanner(reason);
     try {
       return await open();
     } finally {
       lease.release();
-      if (keepBillExpanded && mounted) {
-        controller.beginBillReview();
+      if (mounted && snapshot.lifecycleGeneration == _lifecycleGeneration) {
+        if (snapshot.drawerState == BillingDrawerState.expanded ||
+            keepBillExpanded) {
+          controller.beginBillReview();
+        } else {
+          controller.finishBillReviewCollapse();
+        }
       }
     }
   }
@@ -914,7 +927,6 @@ class _BillingPageState extends ConsumerState<BillingPage>
       setState(() => _promptingQuantity = true);
       await _runPausedRoute<void>(
         reason: ScannerPauseReason.sheetOpen,
-        keepBillExpanded: true,
         open: () async {
           final selection = await showQuantitySheet(
             context: context,
@@ -956,7 +968,6 @@ class _BillingPageState extends ConsumerState<BillingPage>
 
     _runPausedRoute<void>(
       reason: ScannerPauseReason.sheetOpen,
-      keepBillExpanded: true,
       open: () => showModalBottomSheet<void>(
         context: context,
         isScrollControlled: true,
@@ -1029,7 +1040,7 @@ class _BillingPageState extends ConsumerState<BillingPage>
     setState(() => _searching = true);
     await _runPausedRoute<void>(
       reason: ScannerPauseReason.sheetOpen,
-      keepBillExpanded: true,
+      keepBillExpanded: false,
       open: () async {
         final product = await showModalBottomSheet<Product>(
           context: context,
@@ -1074,7 +1085,6 @@ class _BillingPageState extends ConsumerState<BillingPage>
         setState(() => _promptingQuantity = true);
         await _runPausedRoute<void>(
           reason: ScannerPauseReason.sheetOpen,
-          keepBillExpanded: true,
           open: () async {
             final selection = await showQuantitySheet(
               context: context,
@@ -1153,7 +1163,6 @@ class _BillingPageState extends ConsumerState<BillingPage>
     setState(() => _promptingQuantity = true);
     await _runPausedRoute<void>(
       reason: ScannerPauseReason.sheetOpen,
-      keepBillExpanded: true,
       open: () async {
         final selection = await showQuantitySheet(
           context: context,
@@ -1189,7 +1198,6 @@ class _BillingPageState extends ConsumerState<BillingPage>
     final textController = TextEditingController(text: bill.displayName ?? '');
     _runPausedRoute<void>(
       reason: ScannerPauseReason.sheetOpen,
-      keepBillExpanded: true,
       open: () => showDialog<void>(
         context: context,
         builder: (dialogCtx) => _trackTransientRoute(
@@ -1351,7 +1359,6 @@ class _BillingPageState extends ConsumerState<BillingPage>
     );
     await _runPausedRoute<void>(
       reason: ScannerPauseReason.checkoutOpen,
-      keepBillExpanded: true,
       open: () async {
         await ref.read(checkoutControllerProvider.notifier).open(bill);
         if (!mounted) return;
@@ -1384,6 +1391,20 @@ class _BillingPageState extends ConsumerState<BillingPage>
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(message)));
   }
+}
+
+/// The workspace route state to restore when a paused child route closes.
+///
+/// A lifecycle dismissal invalidates the generation, so the route's completion
+/// cannot expand the bill after the app backgrounds.
+final class _PausedRouteSnapshot {
+  const _PausedRouteSnapshot({
+    required this.drawerState,
+    required this.lifecycleGeneration,
+  });
+
+  final BillingDrawerState drawerState;
+  final int lifecycleGeneration;
 }
 
 /// Shown while the first catalogue/stock snapshot is still loading.
