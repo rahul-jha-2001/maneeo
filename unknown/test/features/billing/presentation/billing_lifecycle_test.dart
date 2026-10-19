@@ -172,6 +172,15 @@ class _FakeLifecycleScannerController extends MobileScannerController {
   }
 }
 
+/// A workspace controller whose resume refresh throws instead of returning
+/// `false`, so the page's defensive error path is exercised as well.
+class _ThrowingRefreshBillingController extends BillingWorkspaceController {
+  @override
+  Future<bool> refresh() async {
+    throw StateError('refresh exploded');
+  }
+}
+
 class _FakeCameraLifecycle implements CameraLifecycle {
   final actions = <String>[];
   CameraFailureSink? onFailure;
@@ -1872,45 +1881,142 @@ void main() {
       );
     });
 
-    testWidgets('refresh failure keeps background pause and does not start', (
-      tester,
-    ) async {
-      final sessionController = _LifecycleSessionController(
-        session: SessionReady(
-          user: user,
-          selectedStore: store1,
-          allStores: [store1, store2],
-        ),
-      );
-      billingRepo.store1Drafts = [cameraTestBill()];
-      final lifecycle = _FakeCameraLifecycle();
+    for (final scenario in ['returns false', 'throws']) {
+      testWidgets('resume starts camera when refresh $scenario', (
+        tester,
+      ) async {
+        final sessionController = _LifecycleSessionController(
+          session: SessionReady(
+            user: user,
+            selectedStore: store1,
+            allStores: [store1, store2],
+          ),
+        );
+        billingRepo.store1Drafts = [cameraTestBill()];
+        final lifecycle = _FakeCameraLifecycle();
+        final startBegun = Completer<void>();
+        final startGate = Completer<void>();
+        lifecycle.startBegun = startBegun;
+        lifecycle.startGate = startGate;
 
-      await tester.pumpWidget(
-        buildApp(
-          sessionController: sessionController,
-          home: const MaterialApp(home: Scaffold(body: BillingPage())),
-          cameraLifecycle: lifecycle,
-        ),
-      );
-      await tester.pumpAndSettle();
-      billingRepo.refreshError = StateError('secret refresh failure');
+        await tester.pumpWidget(
+          buildApp(
+            sessionController: sessionController,
+            home: const MaterialApp(home: Scaffold(body: BillingPage())),
+            cameraLifecycle: lifecycle,
+            acknowledgeDisclosure: true,
+            extraOverrides: [
+              if (scenario == 'throws')
+                billingWorkspaceControllerProvider.overrideWith(
+                  _ThrowingRefreshBillingController.new,
+                ),
+            ],
+          ),
+        );
+        await tester.pumpAndSettle();
+        if (scenario == 'returns false') {
+          billingRepo.refreshError = StateError('refresh unavailable');
+        }
 
-      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
-      await tester.pump();
-      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
-      await tester.pumpAndSettle();
+        tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+        await tester.pump();
 
-      expect(lifecycle.actions, ['stop']);
-      expect(lifecycle.active, isFalse);
-      final container = ProviderScope.containerOf(
-        tester.element(find.byType(BillingPage)),
-      );
-      expect(
-        container.read(billingWorkspaceControllerProvider).scannerPauseReasons,
-        contains(ScannerPauseReason.backgrounded),
-      );
-      expect(find.textContaining('secret refresh failure'), findsNothing);
-    });
+        final container = ProviderScope.containerOf(
+          tester.element(find.byType(BillingPage)),
+        );
+        expect(
+          container
+              .read(billingWorkspaceControllerProvider)
+              .scannerPauseReasons,
+          contains(ScannerPauseReason.backgrounded),
+        );
+        expect(lifecycle.actions, ['stop']);
+
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.resumed,
+        );
+        // The camera start is held open so the lease release can be observed
+        // separately from the activation attempt.
+        for (var frame = 0; frame < 3; frame++) {
+          await tester.pump();
+        }
+
+        expect(
+          startBegun.isCompleted,
+          isTrue,
+          reason: 'camera activation is attempted even when refresh fails',
+        );
+        expect(lifecycle.actions, ['stop', 'start']);
+        expect(
+          container
+              .read(billingWorkspaceControllerProvider)
+              .scannerPauseReasons,
+          contains(ScannerPauseReason.backgrounded),
+          reason: 'the background lease releases only after activation',
+        );
+
+        startGate.complete();
+        await tester.pumpAndSettle();
+
+        final state = container.read(billingWorkspaceControllerProvider);
+        expect(lifecycle.actions, ['stop', 'start']);
+        expect(lifecycle.active, isTrue);
+        expect(
+          state.scannerPauseReasons,
+          isNot(contains(ScannerPauseReason.backgrounded)),
+        );
+        expect(state.scannerStatus, ScannerStatus.ready);
+        expect(find.byKey(billingCameraFailureKey), findsNothing);
+      });
+    }
+
+    testWidgets(
+      'camera activation failure keeps background pause and recovery action',
+      (tester) async {
+        final sessionController = _LifecycleSessionController(
+          session: SessionReady(
+            user: user,
+            selectedStore: store1,
+            allStores: [store1, store2],
+          ),
+        );
+        billingRepo.store1Drafts = [cameraTestBill()];
+        final lifecycle = _FakeCameraLifecycle()..failNextStart = true;
+
+        await tester.pumpWidget(
+          buildApp(
+            sessionController: sessionController,
+            home: const MaterialApp(home: Scaffold(body: BillingPage())),
+            cameraLifecycle: lifecycle,
+            acknowledgeDisclosure: true,
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+        await tester.pump();
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.resumed,
+        );
+        await tester.pumpAndSettle();
+
+        expect(lifecycle.actions, ['stop', 'start']);
+        expect(lifecycle.active, isFalse);
+        final container = ProviderScope.containerOf(
+          tester.element(find.byType(BillingPage)),
+        );
+        final state = container.read(billingWorkspaceControllerProvider);
+        expect(
+          state.scannerPauseReasons,
+          contains(ScannerPauseReason.backgrounded),
+          reason: 'a failed activation must not strand the camera unpaused',
+        );
+        expect(state.cameraFailure?.kind, CameraFailureKind.restartFailed);
+        expect(find.byKey(billingCameraFailureKey), findsOneWidget);
+        expect(find.byKey(billingCameraFailureActionKey), findsOneWidget);
+        expect(find.text('Try again'), findsOneWidget);
+      },
+    );
 
     testWidgets(
       'resume in single-camera mode does not activate the unused mobile scanner',

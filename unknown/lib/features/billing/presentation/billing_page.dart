@@ -303,20 +303,22 @@ class _BillingPageState extends ConsumerState<BillingPage>
     unawaited(_cameraLifecycle.setActive(false));
   }
 
-  /// Resumes only after the active draft refresh and the native camera both
-  /// succeed. A newer lifecycle transition invalidates this attempt.
+  /// Reloads drafts, then restores the camera for the current lifecycle
+  /// generation. Data refresh and camera recovery have independent outcomes:
+  /// a failed refresh never strands the background pause lease, while a failed
+  /// camera activation keeps both the lease and the recovery surface.
   Future<void> _resumeAfterRefresh() async {
     final generation = _cameraLifecycleGeneration;
     final lease = _backgroundPauseLease;
     final controller = ref.read(billingWorkspaceControllerProvider.notifier);
-    final bool refreshed;
     try {
-      refreshed = await controller.refresh();
+      await controller.refresh();
     } on Object {
-      return;
+      // The refresh outcome never gates camera recovery. Failures still surface
+      // through the existing workspace/sync state; the scanner must not stay
+      // paused over them.
     }
     if (!mounted || generation != _cameraLifecycleGeneration) return;
-    if (!refreshed) return;
 
     // The single-camera scanner owns its native camera, so the page must not
     // drive the unused external controller. Clearing the failure remounts the
@@ -344,6 +346,9 @@ class _BillingPageState extends ConsumerState<BillingPage>
       controller.clearCameraFailure();
     }
 
+    // Release the background pause only once the camera has verifiably
+    // recovered (or, for the single-camera scanner, once the widget that owns
+    // it has been asked to remount).
     lease?.release();
     if (identical(_backgroundPauseLease, lease)) {
       _backgroundPauseLease = null;
