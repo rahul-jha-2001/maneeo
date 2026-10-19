@@ -39,6 +39,8 @@ import 'package:unknown/features/billing/presentation/workspace/unknown_barcode_
 import 'package:unknown/features/inventory/domain/barcode_resolution.dart';
 import 'package:unknown/features/inventory/domain/product.dart';
 import 'package:unknown/features/inventory/presentation/product_form_page.dart';
+import 'package:unknown/features/scanner/application/camera_failure.dart';
+import 'package:unknown/features/scanner/application/camera_lifecycle_coordinator.dart';
 import 'package:unknown/features/scanner/application/single_camera_controller.dart';
 import 'package:unknown/features/scanner/presentation/barcode_scanner_view.dart';
 import 'package:unknown/features/scanner/presentation/single_camera_scanner.dart';
@@ -129,6 +131,24 @@ final billingScannerControllerFactoryProvider =
       return createBillingScannerController;
     });
 
+/// Builds the lifecycle owner for the externally supplied mobile scanner
+/// controller. Tests override this to observe start/stop requests.
+typedef BillingCameraLifecycleFactory = CameraLifecycle Function({
+  required CameraLifecycleAction start,
+  required CameraLifecycleAction stop,
+  required CameraFailureSink onFailure,
+});
+
+final billingCameraLifecycleFactoryProvider =
+    Provider<BillingCameraLifecycleFactory>((ref) {
+      return ({required start, required stop, required onFailure}) =>
+          CameraLifecycleCoordinator(
+            start: start,
+            stop: stop,
+            onFailure: onFailure,
+          );
+    });
+
 class BillingPage extends ConsumerStatefulWidget {
   const BillingPage({
     super.key,
@@ -148,6 +168,7 @@ class BillingPage extends ConsumerStatefulWidget {
 class _BillingPageState extends ConsumerState<BillingPage>
     with WidgetsBindingObserver {
   late final MobileScannerController _scannerController;
+  late final CameraLifecycle _cameraLifecycle;
   final _singleCamera = SingleCameraController();
   var _searching = false;
   var _promptingQuantity = false;
@@ -155,6 +176,15 @@ class _BillingPageState extends ConsumerState<BillingPage>
   ScannerPauseLease? _backgroundPauseLease;
   final Set<Route<dynamic>> _transientRoutes = {};
   var _lifecycleGeneration = 0;
+  var _cameraLifecycleGeneration = 0;
+
+  /// The external controller starts itself when the scanner widget attaches.
+  /// Track the requested state so repeated background events issue one stop.
+  var _cameraActiveRequested = true;
+
+  /// Retained for Task 6's typed recovery UI; never rendered here.
+  // ignore: unused_field
+  CameraFailure? _cameraFailure;
 
   @override
   void initState() {
@@ -164,6 +194,11 @@ class _BillingPageState extends ConsumerState<BillingPage>
         widget.controllerFactory ??
         ref.read(billingScannerControllerFactoryProvider);
     _scannerController = factory();
+    _cameraLifecycle = ref.read(billingCameraLifecycleFactoryProvider)(
+      start: () => _scannerController.start(),
+      stop: () => _scannerController.stop(),
+      onFailure: _handleCameraFailure,
+    );
     WidgetsBinding.instance.addPostFrameCallback((_) {
       ref.read(billingWorkspaceControllerProvider.notifier).loadInitial();
       // A manifest check on Billing entry renders cached data immediately and
@@ -187,6 +222,8 @@ class _BillingPageState extends ConsumerState<BillingPage>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _cameraLifecycleGeneration++;
+    unawaited(_cameraLifecycle.dispose());
     _backgroundPauseLease?.release();
     _backgroundPauseLease = null;
     _singleCamera.dispose();
@@ -205,23 +242,78 @@ class _BillingPageState extends ConsumerState<BillingPage>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    _cameraLifecycleGeneration++;
     final controller = ref.read(billingWorkspaceControllerProvider.notifier);
     if (state == AppLifecycleState.inactive ||
         state == AppLifecycleState.paused ||
-        state == AppLifecycleState.detached) {
+        state == AppLifecycleState.hidden) {
       _backgroundPauseLease ??= controller.pauseScanner(
         ScannerPauseReason.backgrounded,
       );
+      _requestCameraInactive();
       // Dismiss any open temporary sheets to prevent stale UI on resume.
       // Invalidate route snapshots first so a removed route cannot restore
       // review mode after the app backgrounds.
       _dismissTransientRoutes(invalidateRouteSnapshots: true);
+    } else if (state == AppLifecycleState.detached) {
+      _backgroundPauseLease ??= controller.pauseScanner(
+        ScannerPauseReason.backgrounded,
+      );
+      _cameraActiveRequested = false;
+      // Detached is terminal for this page: stop and release the native camera.
+      unawaited(_cameraLifecycle.dispose());
+      _dismissTransientRoutes(invalidateRouteSnapshots: true);
     } else if (state == AppLifecycleState.resumed) {
-      _backgroundPauseLease?.release();
-      _backgroundPauseLease = null;
-      controller.refresh();
-      _triggerDraftSync(DraftSyncReason.resume);
+      unawaited(_resumeAfterRefresh());
     }
+  }
+
+  void _requestCameraInactive() {
+    if (!_cameraActiveRequested) return;
+    _cameraActiveRequested = false;
+    unawaited(_cameraLifecycle.setActive(false));
+  }
+
+  /// Resumes only after the active draft refresh and the native camera both
+  /// succeed. A newer lifecycle transition invalidates this attempt.
+  Future<void> _resumeAfterRefresh() async {
+    final generation = _cameraLifecycleGeneration;
+    final lease = _backgroundPauseLease;
+    final controller = ref.read(billingWorkspaceControllerProvider.notifier);
+    final bool refreshed;
+    try {
+      refreshed = await controller.refresh();
+    } on Object {
+      return;
+    }
+    if (!mounted || generation != _cameraLifecycleGeneration) return;
+    if (!refreshed) return;
+
+    if (lease != null || !_cameraActiveRequested) {
+      _cameraActiveRequested = true;
+      final bool activated;
+      try {
+        activated = await _cameraLifecycle.setActive(true);
+      } on Object {
+        _cameraActiveRequested = false;
+        return;
+      }
+      if (!mounted || generation != _cameraLifecycleGeneration) return;
+      if (!activated) {
+        _cameraActiveRequested = false;
+        return;
+      }
+    }
+
+    lease?.release();
+    if (identical(_backgroundPauseLease, lease)) {
+      _backgroundPauseLease = null;
+    }
+    _triggerDraftSync(DraftSyncReason.resume);
+  }
+
+  void _handleCameraFailure(CameraFailure? failure) {
+    _cameraFailure = failure;
   }
 
   /// Schedules one coalesced draft synchronization without awaiting it, so the

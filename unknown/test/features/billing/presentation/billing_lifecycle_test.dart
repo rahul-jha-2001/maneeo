@@ -34,6 +34,8 @@ import 'package:unknown/features/billing/presentation/workspace/camera_first_bil
 import 'package:unknown/features/inventory/data/product_repository.dart';
 import 'package:unknown/features/inventory/domain/barcode_resolution.dart';
 import 'package:unknown/features/inventory/domain/product.dart';
+import 'package:unknown/features/scanner/application/camera_failure.dart';
+import 'package:unknown/features/scanner/application/camera_lifecycle_coordinator.dart';
 import 'package:unknown/features/scanner/presentation/barcode_scanner_view.dart';
 import 'package:unknown/features/sync/application/sync_controller.dart';
 import 'package:unknown/features/sync/application/sync_providers.dart';
@@ -60,11 +62,13 @@ class _LifecycleTestBillingRepo
   void emitDrafts() => draftUpdates.add(List<Bill>.of(activeDrafts));
 
   Completer<void>? refreshGate;
+  Object? refreshError;
 
   @override
   Future<BillPage> listDrafts({int limit = 50, String? cursor}) async {
     refreshCallCount++;
     if (refreshGate != null) await refreshGate!.future;
+    if (refreshError != null) throw refreshError!;
     return BillPage(items: activeDrafts, nextCursor: null);
   }
 
@@ -162,6 +166,50 @@ class _FakeLifecycleScannerController extends MobileScannerController {
     }
     disposeCallCount++;
     return super.dispose();
+  }
+}
+
+class _FakeCameraLifecycle implements CameraLifecycle {
+  final actions = <String>[];
+  CameraFailureSink? onFailure;
+  bool active = false;
+  bool disposed = false;
+  bool failNextStart = false;
+  Completer<void>? startGate;
+  Completer<void>? startBegun;
+
+  @override
+  Future<bool> setActive(bool nextActive) async {
+    if (disposed) return false;
+    actions.add(nextActive ? 'start' : 'stop');
+    if (!nextActive) {
+      active = false;
+      return true;
+    }
+    startBegun?.complete();
+    startBegun = null;
+    final gate = startGate;
+    startGate = null;
+    if (gate != null) await gate.future;
+    if (failNextStart) {
+      failNextStart = false;
+      active = false;
+      onFailure?.call(const CameraFailure(CameraFailureKind.restartFailed));
+      return false;
+    }
+    active = true;
+    onFailure?.call(null);
+    return true;
+  }
+
+  @override
+  Future<bool> retry() => setActive(true);
+
+  @override
+  Future<void> dispose() async {
+    if (disposed) return;
+    disposed = true;
+    active = false;
   }
 }
 
@@ -415,7 +463,9 @@ void main() {
   Widget buildApp({
     required _LifecycleSessionController sessionController,
     Widget home = const UnknownApp(),
+    _FakeCameraLifecycle? cameraLifecycle,
   }) {
+    final lifecycle = cameraLifecycle ?? _FakeCameraLifecycle();
     return ProviderScope(
       overrides: [
         billingRepositoryProvider.overrideWithValue(billingRepo),
@@ -427,6 +477,14 @@ void main() {
         billingScannerBuilderProvider.overrideWithValue(
           (controller, analysisEnabled, onDetected) => const SizedBox.shrink(),
         ),
+        billingCameraLifecycleFactoryProvider.overrideWithValue(({
+          required start,
+          required stop,
+          required onFailure,
+        }) {
+          lifecycle.onFailure = onFailure;
+          return lifecycle;
+        }),
       ],
       child: home,
     );
@@ -1672,6 +1730,244 @@ void main() {
         expect(
           wsState.scannerPauseReasons.contains(ScannerPauseReason.checkoutOpen),
           isFalse,
+        );
+      },
+    );
+  });
+
+  group('Billing Native Camera Lifecycle', () {
+    Bill cameraTestBill() => Bill(
+      id: 'b-camera-lifecycle',
+      number: 1,
+      status: BillStatus.draft,
+      version: 1,
+      lines: const [],
+      createdAt: DateTime.utc(2026, 10, 1),
+      updatedAt: DateTime.utc(2026, 10, 1),
+    );
+
+    testWidgets('pause stops external mobile scanner once', (tester) async {
+      final sessionController = _LifecycleSessionController(
+        session: SessionReady(
+          user: user,
+          selectedStore: store1,
+          allStores: [store1, store2],
+        ),
+      );
+      billingRepo.store1Drafts = [cameraTestBill()];
+      final lifecycle = _FakeCameraLifecycle();
+
+      await tester.pumpWidget(
+        buildApp(
+          sessionController: sessionController,
+          home: const MaterialApp(home: Scaffold(body: BillingPage())),
+          cameraLifecycle: lifecycle,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+      await tester.pump();
+
+      expect(lifecycle.actions, ['stop']);
+      expect(lifecycle.active, isFalse);
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(BillingPage)),
+      );
+      expect(
+        container.read(billingWorkspaceControllerProvider).scannerPauseReasons,
+        contains(ScannerPauseReason.backgrounded),
+      );
+    });
+
+    testWidgets('resume waits for refresh before starting camera', (
+      tester,
+    ) async {
+      final sessionController = _LifecycleSessionController(
+        session: SessionReady(
+          user: user,
+          selectedStore: store1,
+          allStores: [store1, store2],
+        ),
+      );
+      billingRepo.store1Drafts = [cameraTestBill()];
+      final lifecycle = _FakeCameraLifecycle();
+
+      await tester.pumpWidget(
+        buildApp(
+          sessionController: sessionController,
+          home: const MaterialApp(home: Scaffold(body: BillingPage())),
+          cameraLifecycle: lifecycle,
+        ),
+      );
+      await tester.pumpAndSettle();
+      final initialRefreshCount = billingRepo.refreshCallCount;
+
+      final refreshGate = billingRepo.refreshGate = Completer<void>();
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      await tester.pump();
+      expect(lifecycle.actions, ['stop']);
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pump();
+
+      expect(billingRepo.refreshCallCount, greaterThan(initialRefreshCount));
+      expect(lifecycle.actions, [
+        'stop',
+      ], reason: 'the camera must not start before the refresh completes');
+
+      refreshGate.complete();
+      billingRepo.refreshGate = null;
+      await tester.pumpAndSettle();
+
+      expect(lifecycle.actions, ['stop', 'start']);
+      expect(lifecycle.active, isTrue);
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(BillingPage)),
+      );
+      expect(
+        container.read(billingWorkspaceControllerProvider).scannerPauseReasons,
+        isNot(contains(ScannerPauseReason.backgrounded)),
+      );
+    });
+
+    testWidgets('refresh failure keeps background pause and does not start', (
+      tester,
+    ) async {
+      final sessionController = _LifecycleSessionController(
+        session: SessionReady(
+          user: user,
+          selectedStore: store1,
+          allStores: [store1, store2],
+        ),
+      );
+      billingRepo.store1Drafts = [cameraTestBill()];
+      final lifecycle = _FakeCameraLifecycle();
+
+      await tester.pumpWidget(
+        buildApp(
+          sessionController: sessionController,
+          home: const MaterialApp(home: Scaffold(body: BillingPage())),
+          cameraLifecycle: lifecycle,
+        ),
+      );
+      await tester.pumpAndSettle();
+      billingRepo.refreshError = StateError('secret refresh failure');
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      await tester.pump();
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+
+      expect(lifecycle.actions, ['stop']);
+      expect(lifecycle.active, isFalse);
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(BillingPage)),
+      );
+      expect(
+        container.read(billingWorkspaceControllerProvider).scannerPauseReasons,
+        contains(ScannerPauseReason.backgrounded),
+      );
+      expect(find.textContaining('secret refresh failure'), findsNothing);
+    });
+
+    testWidgets('restart failure keeps scanner paused', (tester) async {
+      final sessionController = _LifecycleSessionController(
+        session: SessionReady(
+          user: user,
+          selectedStore: store1,
+          allStores: [store1, store2],
+        ),
+      );
+      billingRepo.store1Drafts = [cameraTestBill()];
+      final lifecycle = _FakeCameraLifecycle()..failNextStart = true;
+
+      await tester.pumpWidget(
+        buildApp(
+          sessionController: sessionController,
+          home: const MaterialApp(home: Scaffold(body: BillingPage())),
+          cameraLifecycle: lifecycle,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      await tester.pump();
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+
+      expect(lifecycle.actions, ['stop', 'start']);
+      expect(lifecycle.active, isFalse);
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(BillingPage)),
+      );
+      expect(
+        container.read(billingWorkspaceControllerProvider).scannerPauseReasons,
+        contains(ScannerPauseReason.backgrounded),
+      );
+    });
+
+    testWidgets(
+      'five rapid pause resume cycles finish active without duplicate transitions',
+      (tester) async {
+        final sessionController = _LifecycleSessionController(
+          session: SessionReady(
+            user: user,
+            selectedStore: store1,
+            allStores: [store1, store2],
+          ),
+        );
+        billingRepo.store1Drafts = [cameraTestBill()];
+        final lifecycle = _FakeCameraLifecycle();
+
+        await tester.pumpWidget(
+          buildApp(
+            sessionController: sessionController,
+            home: const MaterialApp(home: Scaffold(body: BillingPage())),
+            cameraLifecycle: lifecycle,
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final refreshGate = billingRepo.refreshGate = Completer<void>();
+        for (var cycle = 0; cycle < 5; cycle++) {
+          tester.binding.handleAppLifecycleStateChanged(
+            AppLifecycleState.paused,
+          );
+          await tester.pump();
+          tester.binding.handleAppLifecycleStateChanged(
+            AppLifecycleState.resumed,
+          );
+          await tester.pump();
+        }
+
+        expect(lifecycle.actions, [
+          'stop',
+        ], reason: 'repeated background events coalesce into one stop');
+
+        refreshGate.complete();
+        billingRepo.refreshGate = null;
+        await tester.pumpAndSettle();
+
+        expect(lifecycle.actions, ['stop', 'start']);
+        expect(lifecycle.active, isTrue);
+        for (var index = 1; index < lifecycle.actions.length; index++) {
+          expect(
+            lifecycle.actions[index],
+            isNot(lifecycle.actions[index - 1]),
+            reason: 'duplicate adjacent camera transition',
+          );
+        }
+        final container = ProviderScope.containerOf(
+          tester.element(find.byType(BillingPage)),
+        );
+        expect(
+          container
+              .read(billingWorkspaceControllerProvider)
+              .scannerPauseReasons,
+          isNot(contains(ScannerPauseReason.backgrounded)),
         );
       },
     );
