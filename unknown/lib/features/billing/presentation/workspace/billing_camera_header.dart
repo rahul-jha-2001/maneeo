@@ -36,7 +36,7 @@ class BillingCameraHeader extends StatelessWidget {
 
   String _formatStatusText() {
     if (drawerState == BillingDrawerState.expanded) {
-      return 'Review mode';
+      return 'Scanner paused · Review mode';
     }
     switch (scannerStatus) {
       case ScannerStatus.lookingUp:
@@ -82,6 +82,10 @@ class BillingCameraHeader extends StatelessWidget {
     }
   }
 
+  /// Every camera/header control keeps a 48 by 48 logical-pixel target.
+  ButtonStyle _targetStyle() =>
+      IconButton.styleFrom(minimumSize: const Size(48, 48));
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -115,6 +119,7 @@ class BillingCameraHeader extends StatelessWidget {
                     key: billingHeaderBackKey,
                     icon: const Icon(Icons.arrow_back, color: Colors.white),
                     tooltip: 'Back',
+                    style: _targetStyle(),
                     onPressed: onBack,
                   ),
                   Flexible(
@@ -132,30 +137,35 @@ class BillingCameraHeader extends StatelessWidget {
                   const SizedBox(width: 10),
                   Expanded(
                     flex: 4,
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Container(
-                          width: 8,
-                          height: 8,
-                          decoration: BoxDecoration(
-                            color: statusColor,
-                            shape: BoxShape.circle,
-                          ),
-                        ),
-                        const SizedBox(width: 7),
-                        Flexible(
-                          child: Text(
-                            statusText,
-                            style: theme.textTheme.labelMedium?.copyWith(
+                    child: ExcludeSemantics(
+                      // The scan guide is the single live-region source for
+                      // scanner status; this duplicate copy stays visible but
+                      // is not announced twice.
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Container(
+                            width: 8,
+                            height: 8,
+                            decoration: BoxDecoration(
                               color: statusColor,
-                              fontWeight: FontWeight.w600,
+                              shape: BoxShape.circle,
                             ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
                           ),
-                        ),
-                      ],
+                          const SizedBox(width: 7),
+                          Flexible(
+                            child: Text(
+                              statusText,
+                              style: theme.textTheme.labelMedium?.copyWith(
+                                color: statusColor,
+                                fontWeight: FontWeight.w600,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                   IconButton(
@@ -165,6 +175,7 @@ class BillingCameraHeader extends StatelessWidget {
                       color: isTorchOn ? const Color(0xFFFFCC66) : Colors.white,
                     ),
                     tooltip: isTorchOn ? 'Turn off flash' : 'Turn on flash',
+                    style: _targetStyle(),
                     onPressed: onToggleTorch,
                   ),
                   overflowMenu ??
@@ -172,6 +183,7 @@ class BillingCameraHeader extends StatelessWidget {
                         key: billingOverflowMenuKey,
                         icon: const Icon(Icons.more_vert, color: Colors.white),
                         tooltip: 'More options',
+                        style: _targetStyle(),
                         onPressed: onOpenMenu,
                       ),
                 ],

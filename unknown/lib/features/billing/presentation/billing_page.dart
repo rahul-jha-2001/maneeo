@@ -191,6 +191,9 @@ class _BillingPageState extends ConsumerState<BillingPage>
   late final MobileScannerController _scannerController;
   late final CameraLifecycle _cameraLifecycle;
   final _singleCamera = SingleCameraController();
+  final FocusNode _scannerPaneFocusNode = FocusNode(
+    debugLabel: 'Billing scanner pane',
+  );
   var _searching = false;
   var _promptingQuantity = false;
   String? _suggestionBillId;
@@ -243,6 +246,7 @@ class _BillingPageState extends ConsumerState<BillingPage>
     unawaited(_cameraLifecycle.dispose());
     _backgroundPauseLease?.release();
     _backgroundPauseLease = null;
+    _scannerPaneFocusNode.dispose();
     _singleCamera.dispose();
     final controller = _scannerController;
     if (controller.value.torchState == TorchState.on) {
@@ -333,10 +337,59 @@ class _BillingPageState extends ConsumerState<BillingPage>
     if (!mounted) return;
     final controller = ref.read(billingWorkspaceControllerProvider.notifier);
     if (failure == null) {
+      final hadFailure =
+          ref.read(billingWorkspaceControllerProvider).cameraFailure != null;
       controller.clearCameraFailure();
+      if (hadFailure) {
+        // The failure surface (and its action) is removed on the next frame;
+        // hand focus to the scanner pane instead of leaving it nowhere.
+        WidgetsBinding.instance.addPostFrameCallback(
+          (_) => _restoreRouteFocus(null),
+        );
+      }
     } else {
       controller.reportCameraFailure(failure);
     }
+  }
+
+  /// Restores focus after a paused route or camera failure surface closes.
+  ///
+  /// Focus returns to the control that opened the route when it still exists,
+  /// otherwise it falls back to the Billing scanner pane. A route can only hand
+  /// focus back while it is the active route, so a different route on top keeps
+  /// the cashier's focus.
+  void _restoreRouteFocus(FocusNode? returnFocus) {
+    _attemptRouteFocusRestore(returnFocus, remainingFrames: 30);
+  }
+
+  void _attemptRouteFocusRestore(
+    FocusNode? returnFocus, {
+    required int remainingFrames,
+  }) {
+    if (!mounted) return;
+    // This route hands focus back only once it is the active route again. The
+    // close animation of the surface that just left runs for a few frames, so
+    // the check is retried for a bounded number of frames.
+    final route = ModalRoute.of(context);
+    if (route != null && !route.isCurrent) {
+      if (remainingFrames <= 0) return;
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => _attemptRouteFocusRestore(
+          returnFocus,
+          remainingFrames: remainingFrames - 1,
+        ),
+      );
+      WidgetsBinding.instance.scheduleFrame();
+      return;
+    }
+
+    final target = returnFocus;
+    if (target != null && target.context != null) {
+      target.requestFocus();
+      return;
+    }
+    final pane = _scannerPaneFocusNode;
+    if (pane.context != null) pane.requestFocus();
   }
 
   Future<void> _handleCameraRecovery(CameraFailure failure) async {
@@ -575,6 +628,7 @@ class _BillingPageState extends ConsumerState<BillingPage>
                   : scannerState.torchState == TorchState.on;
               return CameraFirstBillingWorkspace(
                 key: cameraFirstWorkspaceKey,
+                scannerPaneFocusNode: _scannerPaneFocusNode,
                 // The disclosure gates the shared scanner slot, so it covers
                 // both scanner implementations and is shown exactly once.
                 scanner: CameraDisclosureGate(child: scannerSlot),
@@ -595,6 +649,9 @@ class _BillingPageState extends ConsumerState<BillingPage>
                         key: billingOverflowMenuKey,
                         icon: const Icon(Icons.more_vert, color: Colors.white),
                         tooltip: 'More options',
+                        style: IconButton.styleFrom(
+                          minimumSize: const Size(48, 48),
+                        ),
                         onSelected: (value) {
                           switch (value) {
                             case 'rename':
@@ -877,6 +934,7 @@ class _BillingPageState extends ConsumerState<BillingPage>
     final snapshot = _PausedRouteSnapshot(
       drawerState: ref.read(billingWorkspaceControllerProvider).drawerState,
       lifecycleGeneration: _lifecycleGeneration,
+      returnFocus: FocusManager.instance.primaryFocus,
     );
     final lease = controller.pauseScanner(reason);
     try {
@@ -890,6 +948,7 @@ class _BillingPageState extends ConsumerState<BillingPage>
         } else {
           controller.finishBillReviewCollapse();
         }
+        _restoreRouteFocus(snapshot.returnFocus);
       }
     }
   }
@@ -1594,10 +1653,15 @@ final class _PausedRouteSnapshot {
   const _PausedRouteSnapshot({
     required this.drawerState,
     required this.lifecycleGeneration,
+    this.returnFocus,
   });
 
   final BillingDrawerState drawerState;
   final int lifecycleGeneration;
+
+  /// The control that had focus when the route opened, restored on return when
+  /// it is still attached.
+  final FocusNode? returnFocus;
 }
 
 /// Shown while the first catalogue/stock snapshot is still loading.

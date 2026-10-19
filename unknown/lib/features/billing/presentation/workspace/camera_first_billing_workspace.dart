@@ -11,6 +11,7 @@ export 'package:unknown/features/billing/presentation/workspace/billing_scan_gui
 
 const cameraFirstWorkspaceKey = ValueKey('camera-first-billing-workspace');
 const billingCameraLayerKey = ValueKey('billing-camera-layer');
+const billingScannerPaneKey = ValueKey('billing-scanner-pane');
 const billingOverlayHeaderKey = ValueKey('billing-overlay-header');
 const billingScanGuideKey = ValueKey('billing-scan-guide');
 const billingRecentBillsRailKey = ValueKey('billing-recent-bills-rail');
@@ -33,6 +34,7 @@ class CameraFirstBillingWorkspace extends StatelessWidget {
     this.onSuggest,
     this.showSuggest = false,
     this.statusStrip,
+    this.scannerPaneFocusNode,
     super.key,
   });
 
@@ -54,6 +56,10 @@ class CameraFirstBillingWorkspace extends StatelessWidget {
   final VoidCallback? onSuggest;
   final bool showSuggest;
 
+  /// Focus target used when a route or sheet closes without a control to
+  /// return to. Owned by the page so it can request focus after recovery.
+  final FocusNode? scannerPaneFocusNode;
+
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(
@@ -69,7 +75,15 @@ class CameraFirstBillingWorkspace extends StatelessWidget {
             // 1. Edge-to-edge camera background layer
             KeyedSubtree(
               key: billingCameraLayerKey,
-              child: RepaintBoundary(child: scanner),
+              child: Semantics(
+                key: billingScannerPaneKey,
+                container: true,
+                label: 'Billing scanner',
+                child: Focus(
+                  focusNode: scannerPaneFocusNode,
+                  child: RepaintBoundary(child: scanner),
+                ),
+              ),
             ),
 
             // 2. Scan guide reticle & status overlay

@@ -108,7 +108,7 @@ void main() {
 
       // Verify expanded panel with back to scanning
       expect(find.text('Back to scanning'), findsOneWidget);
-      expect(find.text('Review mode'), findsOneWidget);
+      expect(find.text('Scanner paused · Review mode'), findsOneWidget);
 
       // Tap header to restore camera
       await tester.tap(find.byKey(billingDrawerHeaderKey));

@@ -281,7 +281,7 @@ void main() {
         ),
       );
 
-      expect(find.text('Review mode'), findsOneWidget);
+      expect(find.text('Scanner paused · Review mode'), findsOneWidget);
       // Scan guide reticle is not rendered in expanded review state
       expect(find.byKey(scannerStatusBadgeKey), findsNothing);
     },

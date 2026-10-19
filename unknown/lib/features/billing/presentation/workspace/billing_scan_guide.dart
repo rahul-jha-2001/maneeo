@@ -59,7 +59,7 @@ class BillingScanGuide extends StatelessWidget {
                   style: IconButton.styleFrom(
                     backgroundColor: Colors.black.withValues(alpha: 0.65),
                     foregroundColor: Colors.white,
-                    visualDensity: VisualDensity.compact,
+                    minimumSize: const Size(48, 48),
                   ),
                   onPressed: onSuggest,
                   icon: const Icon(Icons.auto_awesome, size: 20),
@@ -77,8 +77,7 @@ class BillingScanGuide extends StatelessWidget {
       final subline = confirmation!.subline;
       return Align(
         alignment: Alignment.center,
-        child: Semantics(
-          liveRegion: true,
+        child: _announced(
           label:
               '${confirmation!.headline}${subline != null ? '. $subline' : ''}',
           child: Container(
@@ -220,40 +219,59 @@ class BillingScanGuide extends StatelessWidget {
     }
 
     return Center(
-      child: Container(
-        key: scannerStatusBadgeKey,
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
-        decoration: BoxDecoration(
-          color: bg,
-          borderRadius: BorderRadius.circular(20),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.25),
-              blurRadius: 6,
-              offset: const Offset(0, 2),
-            ),
-          ],
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            icon,
-            const SizedBox(width: 8),
-            Flexible(
-              child: Text(
-                label,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
+      child: _announced(
+        label: label,
+        child: Container(
+          key: scannerStatusBadgeKey,
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+          decoration: BoxDecoration(
+            color: bg,
+            borderRadius: BorderRadius.circular(20),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.25),
+                blurRadius: 6,
+                offset: const Offset(0, 2),
+              ),
+            ],
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              icon,
+              const SizedBox(width: 8),
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
+    );
+  }
+
+  /// Wraps a visible scanner status in the single live region that announces
+  /// scanner state changes.
+  ///
+  /// The guide owns the only live region for scanner status, so the visible
+  /// copy is announced exactly once: the child's own text semantics are
+  /// excluded and only [label] is exposed.
+  Widget _announced({required String label, required Widget child}) {
+    return Semantics(
+      container: true,
+      liveRegion: true,
+      excludeSemantics: true,
+      label: label,
+      child: child,
     );
   }
 }

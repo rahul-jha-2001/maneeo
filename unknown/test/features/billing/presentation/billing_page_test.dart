@@ -2209,7 +2209,7 @@ void main() {
           // Drawer is expanded
           expect(find.text('Back to scanning'), findsOneWidget);
           expect(find.text('Parle-G'), findsOneWidget);
-          expect(find.text('Review mode'), findsOneWidget);
+          expect(find.text('Scanner paused · Review mode'), findsOneWidget);
 
           // Tapping Back to scanning collapses and resumes scanner
           await tester.tap(find.byKey(billingDrawerHeaderKey));

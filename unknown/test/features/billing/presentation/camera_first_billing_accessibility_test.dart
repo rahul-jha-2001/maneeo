@@ -1,16 +1,20 @@
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:unknown/core/models/quantity.dart';
 import 'package:unknown/core/providers/repository_providers.dart';
 import 'package:unknown/features/auth/application/session_controller.dart';
 import 'package:unknown/features/auth/domain/auth_models.dart';
+import 'package:unknown/features/billing/application/billing_workspace_state.dart';
 import 'package:unknown/features/billing/data/billing_repository.dart';
 import 'package:unknown/features/billing/domain/bill.dart';
-import 'package:unknown/features/billing/presentation/billing_page.dart';
+import 'package:unknown/features/billing/presentation/billing_page.dart'
+    hide scannerStatusBadgeKey;
 import 'package:unknown/features/billing/presentation/workspace/billing_bill_drawer.dart';
+import 'package:unknown/features/billing/presentation/workspace/billing_scan_guide.dart';
 import 'package:unknown/features/billing/presentation/workspace/camera_first_billing_workspace.dart';
 import 'package:unknown/features/inventory/data/product_repository.dart';
 import 'package:unknown/features/inventory/domain/product.dart';
@@ -219,4 +223,197 @@ void main() {
       expect(find.text('Review bill'), findsOneWidget);
     },
   );
+
+  /// The visible scanner status copy for every collapsed scanner state.
+  const statusLabels = <ScannerStatus, String>{
+    ScannerStatus.lookingUp: 'Looking up product…',
+    ScannerStatus.adding: 'Adding to bill…',
+    ScannerStatus.added: 'Item added',
+    ScannerStatus.rejected: 'Could not add item',
+    ScannerStatus.cameraUnavailable: 'Camera unavailable',
+    ScannerStatus.paused: 'Scanner paused',
+  };
+
+  Widget buildWorkspace({
+    ScannerStatus status = ScannerStatus.ready,
+    ScanConfirmation? confirmation,
+    BillingDrawerState drawerState = BillingDrawerState.collapsed,
+    bool showSuggest = false,
+    VoidCallback? onSuggest,
+  }) {
+    return MaterialApp(
+      home: Scaffold(
+        body: CameraFirstBillingWorkspace(
+          scanner: const SizedBox(key: ValueKey('test-scanner')),
+          activeBill: testBill,
+          scannerStatus: status,
+          drawerState: drawerState,
+          confirmation: confirmation,
+          drawer: const SizedBox(key: ValueKey('test-drawer')),
+          recentBills: const SizedBox(key: ValueKey('test-recent-bills')),
+          onBack: () {},
+          onOpenMenu: () {},
+          onToggleTorch: () {},
+          onSuggest: onSuggest,
+          showSuggest: showSuggest,
+        ),
+      ),
+    );
+  }
+
+  Iterable<SemanticsNode> liveRegions() {
+    return find.semantics
+        .byPredicate(
+          (node) => node.getSemanticsData().flagsCollection.isLiveRegion,
+        )
+        .evaluate();
+  }
+
+  Rect targetRect(WidgetTester tester, Finder finder) {
+    expect(finder, findsOneWidget);
+    return tester.getRect(finder);
+  }
+
+  group('Scanner status announcements', () {
+    for (final entry in statusLabels.entries) {
+      testWidgets(
+        '${entry.key.name} announces the visible status from one live region',
+        (tester) async {
+          await tester.pumpWidget(buildWorkspace(status: entry.key));
+          // Progress states spin forever, so a single frame is enough here.
+          await tester.pump();
+
+          // The cashier still reads the status on the guide badge; the header
+          // shows the same copy but excludes it from semantics.
+          expect(
+            find.descendant(
+              of: find.byKey(scannerStatusBadgeKey),
+              matching: find.text(entry.value),
+            ),
+            findsOneWidget,
+          );
+
+          // Exactly one live region carries the visible status.
+          final regions = liveRegions().toList();
+          expect(regions, hasLength(1));
+          expect(regions.single.label, entry.value);
+
+          // The header duplicates the same copy but is excluded from
+          // semantics, so only the live region exposes that label.
+          expect(
+            find.semantics.byLabel(entry.value).evaluate(),
+            hasLength(1),
+            reason: 'the header status must not be announced twice',
+          );
+        },
+      );
+    }
+
+    testWidgets('ready announces the guide copy and hides the header copy', (
+      tester,
+    ) async {
+      await tester.pumpWidget(buildWorkspace(status: ScannerStatus.ready));
+      await tester.pumpAndSettle();
+
+      final regions = liveRegions().toList();
+      expect(regions, hasLength(1));
+      expect(regions.single.label, 'Point camera at barcode');
+      expect(find.semantics.byLabel('Scanner ready').evaluate(), isEmpty);
+    });
+
+    testWidgets('confirmation is announced once with headline and subline', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        buildWorkspace(
+          status: ScannerStatus.added,
+          confirmation: const ScanConfirmation(
+            headline: 'Added 1 × Parle-G',
+            subline: 'Bill #1 · ₹10',
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final regions = liveRegions().toList();
+      expect(regions, hasLength(1));
+      expect(regions.single.label, 'Added 1 × Parle-G. Bill #1 · ₹10');
+    });
+
+    testWidgets('expanded review announces and shows the full paused copy', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        buildWorkspace(
+          status: ScannerStatus.paused,
+          drawerState: BillingDrawerState.expanded,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Scanner paused · Review mode'), findsOneWidget);
+      expect(find.text('Review mode'), findsNothing);
+    });
+  });
+
+  group('Scanner target sizes and pane', () {
+    testWidgets('Suggest meets the 48 by 48 logical pixel minimum', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        buildWorkspace(showSuggest: true, onSuggest: () {}),
+      );
+      await tester.pumpAndSettle();
+
+      final rect = targetRect(tester, find.byKey(suggestBillingItemKey));
+      expect(rect.width, greaterThanOrEqualTo(48.0));
+      expect(rect.height, greaterThanOrEqualTo(48.0));
+    });
+
+    testWidgets(
+      'camera header controls meet 48 by 48 at 200% text scale without overflow',
+      (tester) async {
+        tester.platformDispatcher.textScaleFactorTestValue = 2.0;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+        await pumpCompactDevice(
+          tester,
+          buildWorkspace(showSuggest: true, onSuggest: () {}),
+          textScale: 2.0,
+        );
+
+        for (final key in [
+          billingHeaderBackKey,
+          billingHeaderTorchKey,
+          billingOverflowMenuKey,
+          suggestBillingItemKey,
+        ]) {
+          final rect = targetRect(tester, find.byKey(key));
+          expect(
+            rect.width,
+            greaterThanOrEqualTo(48.0),
+            reason: '$key width at 200% text scale',
+          );
+          expect(
+            rect.height,
+            greaterThanOrEqualTo(48.0),
+            reason: '$key height at 200% text scale',
+          );
+        }
+      },
+    );
+
+    testWidgets('the scanner pane is a named semantic container', (
+      tester,
+    ) async {
+      await tester.pumpWidget(buildWorkspace());
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(billingScannerPaneKey), findsOneWidget);
+      expect(
+        tester.getSemantics(find.byKey(billingScannerPaneKey)).label,
+        'Billing scanner',
+      );
+    });
+  });
 }

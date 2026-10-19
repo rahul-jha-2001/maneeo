@@ -30,12 +30,13 @@ import 'package:unknown/features/billing/presentation/checkout/checkout_success_
 import 'package:unknown/features/billing/presentation/checkout/payment_selection_view.dart';
 import 'package:unknown/features/billing/presentation/workspace/all_bills_sheet.dart';
 import 'package:unknown/features/billing/presentation/workspace/camera_first_billing_workspace.dart'
-    show billingHeaderTorchKey;
+    show billingHeaderTorchKey, billingScannerPaneKey;
 import 'package:unknown/features/inventory/data/product_repository.dart';
 import 'package:unknown/features/inventory/domain/barcode_resolution.dart';
 import 'package:unknown/features/inventory/domain/product.dart';
 import 'package:unknown/features/scanner/application/camera_failure.dart';
 import 'package:unknown/features/scanner/application/camera_lifecycle_coordinator.dart';
+import 'package:unknown/features/scanner/data/camera_disclosure_preferences.dart';
 import 'package:unknown/features/scanner/presentation/barcode_scanner_view.dart';
 import 'package:unknown/features/sync/application/sync_controller.dart';
 import 'package:unknown/features/sync/application/sync_providers.dart';
@@ -211,6 +212,15 @@ class _FakeCameraLifecycle implements CameraLifecycle {
     disposed = true;
     active = false;
   }
+}
+
+class _AcknowledgedCameraDisclosurePreferences
+    implements CameraDisclosurePreferences {
+  @override
+  Future<bool> hasAcknowledgedCameraDisclosure() async => true;
+
+  @override
+  Future<void> markCameraDisclosureAcknowledged() async {}
 }
 
 class _LifecyclePaymentProfileRepo implements PaymentProfileRepository {
@@ -464,6 +474,8 @@ void main() {
     required _LifecycleSessionController sessionController,
     Widget home = const UnknownApp(),
     _FakeCameraLifecycle? cameraLifecycle,
+    CameraSettingsOpener? settingsOpener,
+    bool acknowledgeDisclosure = false,
   }) {
     final lifecycle = cameraLifecycle ?? _FakeCameraLifecycle();
     return ProviderScope(
@@ -485,9 +497,26 @@ void main() {
           lifecycle.onFailure = onFailure;
           return lifecycle;
         }),
+        if (settingsOpener != null)
+          cameraSettingsOpenerProvider.overrideWithValue(settingsOpener),
+        if (acknowledgeDisclosure)
+          cameraDisclosurePreferencesProvider.overrideWithValue(
+            _AcknowledgedCameraDisclosurePreferences(),
+          ),
       ],
       child: home,
     );
+  }
+
+  /// The focus node that the given control uses for keyboard or switch access.
+  FocusNode focusNodeInside(WidgetTester tester, Finder finder) {
+    final focusWidget = find
+        .descendant(of: finder, matching: find.byType(Focus))
+        .first;
+    final inner = find
+        .descendant(of: focusWidget, matching: find.byType(MouseRegion))
+        .first;
+    return Focus.of(tester.element(inner));
   }
 
   group('Billing App Lifecycle (Background / Resume)', () {
@@ -2048,6 +2077,202 @@ void main() {
 
         expect(repo.manifestCalls, 1);
         expect(container.read(syncControllerProvider).isRefreshing, isFalse);
+      },
+    );
+  });
+
+  group('Scanner focus recovery', () {
+    Bill focusTestBill() => Bill(
+      id: 'b-focus',
+      number: 1,
+      status: BillStatus.draft,
+      version: 1,
+      lines: const [],
+      createdAt: DateTime.utc(2026, 10, 1),
+      updatedAt: DateTime.utc(2026, 10, 1),
+    );
+
+    testWidgets('product search returns focus to the Search control', (
+      tester,
+    ) async {
+      final sessionController = _LifecycleSessionController(
+        session: SessionReady(
+          user: user,
+          selectedStore: store1,
+          allStores: [store1, store2],
+        ),
+      );
+      billingRepo.store1Drafts = [focusTestBill()];
+
+      await tester.pumpWidget(
+        buildApp(
+          sessionController: sessionController,
+          home: const MaterialApp(home: Scaffold(body: BillingPage())),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final searchFinder = find.byKey(searchBillingProductKey);
+      final searchFocus = focusNodeInside(tester, searchFinder);
+      searchFocus.requestFocus();
+      await tester.pump();
+      expect(FocusManager.instance.primaryFocus, same(searchFocus));
+
+      await tester.tap(searchFinder);
+      await tester.pumpAndSettle();
+      expect(find.byKey(billingProductSearchInputKey), findsOneWidget);
+
+      Navigator.of(tester.element(find.byKey(billingProductSearchInputKey)))
+          .pop();
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byKey(billingProductSearchInputKey),
+        findsNothing,
+        reason: 'the search route closed',
+      );
+      expect(
+        FocusManager.instance.primaryFocus,
+        same(searchFocus),
+        reason: 'focus returns to the control that opened the route',
+      );
+    });
+
+    testWidgets(
+      'closing a paused route does not steal focus from a newer route',
+      (tester) async {
+        final sessionController = _LifecycleSessionController(
+          session: SessionReady(
+            user: user,
+            selectedStore: store1,
+            allStores: [store1, store2],
+          ),
+        );
+        billingRepo.store1Drafts = [focusTestBill()];
+
+        await tester.pumpWidget(
+          buildApp(
+            sessionController: sessionController,
+            home: const MaterialApp(home: Scaffold(body: BillingPage())),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // Compute the workspace's route before opening anything else.
+        final workspaceRoute = ModalRoute.of(
+          tester.element(find.byType(BillingPage)),
+        );
+        expect(workspaceRoute, isNotNull);
+
+        await tester.tap(find.byKey(searchBillingProductKey));
+        await tester.pumpAndSettle();
+        final searchRoute = ModalRoute.of(
+          tester.element(find.byKey(billingProductSearchInputKey)),
+        );
+        expect(searchRoute, isNotNull);
+        expect(searchRoute, isNot(workspaceRoute));
+
+        // A newer route opens above the search sheet.
+        final navigator = Navigator.of(
+          tester.element(find.byType(BillingPage)),
+        );
+        final newerRoute = MaterialPageRoute<void>(
+          builder: (_) => const Scaffold(body: Text('newer route')),
+        );
+        final pushed = navigator.push<void>(newerRoute);
+        await tester.pumpAndSettle();
+        expect(find.text('newer route'), findsOneWidget);
+        final newerFocus = FocusManager.instance.primaryFocus;
+        expect(newerFocus, isNotNull);
+
+        // The search sheet closes while the newer route still owns the screen.
+        navigator.removeRoute(searchRoute!);
+        await tester.pumpAndSettle();
+
+        expect(find.text('newer route'), findsOneWidget);
+        expect(
+          FocusManager.instance.primaryFocus,
+          same(newerFocus),
+          reason: 'a newer route keeps focus when the paused route closes',
+        );
+
+        navigator.pop();
+        await pushed;
+        await tester.pumpAndSettle();
+      },
+    );
+
+    testWidgets(
+      'returning from camera Settings falls back to the Billing scanner pane',
+      (tester) async {
+        final sessionController = _LifecycleSessionController(
+          session: SessionReady(
+            user: user,
+            selectedStore: store1,
+            allStores: [store1, store2],
+          ),
+        );
+        billingRepo.store1Drafts = [focusTestBill()];
+        final lifecycle = _FakeCameraLifecycle();
+        var settingsOpens = 0;
+
+        await tester.pumpWidget(
+          buildApp(
+            sessionController: sessionController,
+            home: const MaterialApp(home: Scaffold(body: BillingPage())),
+            cameraLifecycle: lifecycle,
+            settingsOpener: () async => settingsOpens++,
+            acknowledgeDisclosure: true,
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final container = ProviderScope.containerOf(
+          tester.element(find.byType(BillingPage)),
+        );
+        container
+            .read(billingWorkspaceControllerProvider.notifier)
+            .reportCameraFailure(
+              const CameraFailure(CameraFailureKind.permissionDenied),
+            );
+        await tester.pumpAndSettle();
+        expect(find.text('Open settings'), findsOneWidget);
+
+        await tester.tap(find.text('Open settings'));
+        await tester.pumpAndSettle();
+        expect(settingsOpens, 1);
+
+        // The cashier returns from Android Settings: refresh and camera start
+        // succeed, the denial clears, and the failure panel disappears.
+        tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+        await tester.pump();
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.resumed,
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          container.read(billingWorkspaceControllerProvider).cameraFailure,
+          isNull,
+        );
+        expect(find.text('Open settings'), findsNothing);
+
+        final paneFocus = tester
+            .widget<Focus>(
+              find
+                  .descendant(
+                    of: find.byKey(billingScannerPaneKey),
+                    matching: find.byType(Focus),
+                  )
+                  .first,
+            )
+            .focusNode;
+        expect(paneFocus, isNotNull);
+        expect(
+          FocusManager.instance.primaryFocus,
+          same(paneFocus),
+          reason: 'focus falls back to the Billing scanner pane',
+        );
       },
     );
   });
