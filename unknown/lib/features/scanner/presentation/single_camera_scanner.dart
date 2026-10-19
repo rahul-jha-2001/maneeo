@@ -63,9 +63,10 @@ class SingleCameraScanner extends StatefulWidget {
   /// initialize/start-stream and stop/dispose actions.
   final CameraLifecycle? lifecycle;
 
-  /// Reports a camera failure that needs the cashier to act (for example a
-  /// restart after backgrounding). Diagnostics never reach this callback.
-  final ValueChanged<CameraFailure>? onCameraFailure;
+  /// Reports the current camera failure, or `null` once the camera works again
+  /// (for example after a restart following backgrounding). Diagnostics never
+  /// reach this callback.
+  final CameraFailureSink? onCameraFailure;
 
   @override
   State<SingleCameraScanner> createState() => _SingleCameraScannerState();
@@ -229,7 +230,9 @@ class _SingleCameraScannerState extends State<SingleCameraScanner>
     } else {
       _failure = failure;
     }
-    if (failure != null) widget.onCameraFailure?.call(failure);
+    // Publish success (`null`) as well as failure so the workspace can clear a
+    // denial only after this scanner's camera has started again.
+    widget.onCameraFailure?.call(failure);
   }
 
   void _clearFailure() => _recordFailure(null);

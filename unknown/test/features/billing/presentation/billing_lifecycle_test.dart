@@ -178,6 +178,12 @@ class _FakeCameraLifecycle implements CameraLifecycle {
   bool active = false;
   bool disposed = false;
   bool failNextStart = false;
+
+  /// Whether a successful activation publishes `null` through the failure
+  /// sink. The production coordinator only clears a failure it published
+  /// itself; a denial reported out-of-band by the scanner view is never
+  /// echoed back as `null`. Set false to model that coordinator.
+  bool publishClearOnSuccess = true;
   Completer<void>? startGate;
   Completer<void>? startBegun;
 
@@ -201,7 +207,7 @@ class _FakeCameraLifecycle implements CameraLifecycle {
       return false;
     }
     active = true;
-    onFailure?.call(null);
+    if (publishClearOnSuccess) onFailure?.call(null);
     return true;
   }
 
@@ -2328,5 +2334,123 @@ void main() {
         );
       },
     );
+
+    testWidgets('successful Settings resume clears permission denial', (
+      tester,
+    ) async {
+      final sessionController = _LifecycleSessionController(
+        session: SessionReady(
+          user: user,
+          selectedStore: store1,
+          allStores: [store1, store2],
+        ),
+      );
+      billingRepo.store1Drafts = [focusTestBill()];
+      // The production coordinator does not echo a failure it never published,
+      // so a denial reported by the scanner view stays until resume recovery.
+      final lifecycle = _FakeCameraLifecycle()..publishClearOnSuccess = false;
+      var settingsOpens = 0;
+
+      await tester.pumpWidget(
+        buildApp(
+          sessionController: sessionController,
+          home: const MaterialApp(home: Scaffold(body: BillingPage())),
+          cameraLifecycle: lifecycle,
+          settingsOpener: () async => settingsOpens++,
+          acknowledgeDisclosure: true,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(BillingPage)),
+      );
+      container
+          .read(billingWorkspaceControllerProvider.notifier)
+          .reportCameraFailure(
+            const CameraFailure(CameraFailureKind.permissionDenied),
+          );
+      await tester.pumpAndSettle();
+      expect(find.text('Open settings'), findsOneWidget);
+
+      await tester.tap(find.text('Open settings'));
+      await tester.pumpAndSettle();
+      expect(settingsOpens, 1);
+      expect(
+        container.read(billingWorkspaceControllerProvider).cameraFailure?.kind,
+        CameraFailureKind.permissionDenied,
+        reason: 'the denial stays until resume verifies the camera',
+      );
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      await tester.pump();
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+
+      expect(lifecycle.actions, ['stop', 'start']);
+      expect(lifecycle.active, isTrue);
+      expect(
+        container.read(billingWorkspaceControllerProvider).cameraFailure,
+        isNull,
+      );
+      expect(find.text('Open settings'), findsNothing);
+    });
+
+    testWidgets('failed Settings resume keeps permission denial', (
+      tester,
+    ) async {
+      final sessionController = _LifecycleSessionController(
+        session: SessionReady(
+          user: user,
+          selectedStore: store1,
+          allStores: [store1, store2],
+        ),
+      );
+      billingRepo.store1Drafts = [focusTestBill()];
+      final lifecycle = _FakeCameraLifecycle()
+        ..publishClearOnSuccess = false
+        ..failNextStart = true;
+      var settingsOpens = 0;
+
+      await tester.pumpWidget(
+        buildApp(
+          sessionController: sessionController,
+          home: const MaterialApp(home: Scaffold(body: BillingPage())),
+          cameraLifecycle: lifecycle,
+          settingsOpener: () async => settingsOpens++,
+          acknowledgeDisclosure: true,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(BillingPage)),
+      );
+      container
+          .read(billingWorkspaceControllerProvider.notifier)
+          .reportCameraFailure(
+            const CameraFailure(CameraFailureKind.permissionDenied),
+          );
+      await tester.pumpAndSettle();
+      expect(find.text('Open settings'), findsOneWidget);
+
+      await tester.tap(find.text('Open settings'));
+      await tester.pumpAndSettle();
+      expect(settingsOpens, 1);
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      await tester.pump();
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+
+      expect(lifecycle.actions, ['stop', 'start']);
+      expect(lifecycle.active, isFalse);
+      expect(
+        container.read(billingWorkspaceControllerProvider).cameraFailure?.kind,
+        CameraFailureKind.permissionDenied,
+      );
+      expect(find.text('Open settings'), findsOneWidget);
+      expect(find.text('Try again'), findsNothing);
+    });
   });
 }

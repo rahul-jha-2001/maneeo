@@ -126,9 +126,14 @@ final billingSingleCameraScannerBuilderProvider =
                   );
             },
             onCameraFailure: (failure) {
-              ref
-                  .read(billingWorkspaceControllerProvider.notifier)
-                  .reportCameraFailure(failure);
+              final controller = ref.read(
+                billingWorkspaceControllerProvider.notifier,
+              );
+              if (failure == null) {
+                controller.clearCameraFailure();
+              } else {
+                controller.reportCameraFailure(failure);
+              }
             },
           );
     });
@@ -313,12 +318,14 @@ class _BillingPageState extends ConsumerState<BillingPage>
     if (!mounted || generation != _cameraLifecycleGeneration) return;
     if (!refreshed) return;
 
-    // Only the external mobile scanner needs the page to restart it. The
-    // single-camera scanner is already observing the app lifecycle and owns
-    // its own native camera, so activating the unused external controller
-    // would compete for the camera.
-    if (!_usesSingleCameraScanner &&
-        (lease != null || !_cameraActiveRequested)) {
+    // The single-camera scanner owns its native camera, so the page must not
+    // drive the unused external controller. Clearing the failure remounts the
+    // scanner; it republishes through its sink (`null` when the camera starts,
+    // the typed failure when it cannot), so a still-denied camera brings the
+    // recovery action straight back.
+    if (_usesSingleCameraScanner) {
+      controller.clearCameraFailure();
+    } else if (lease != null || !_cameraActiveRequested) {
       _cameraActiveRequested = true;
       final bool activated;
       try {
@@ -332,6 +339,9 @@ class _BillingPageState extends ConsumerState<BillingPage>
         _cameraActiveRequested = false;
         return;
       }
+      // A verified restart is the only thing that clears the denial. A false
+      // result or an exception above keeps the Open settings action visible.
+      controller.clearCameraFailure();
     }
 
     lease?.release();
@@ -356,6 +366,16 @@ class _BillingPageState extends ConsumerState<BillingPage>
         );
       }
     } else {
+      // A refused permission is the actionable cause. A restart failure that
+      // follows it must not replace the Open settings action the cashier
+      // still needs.
+      final current = ref
+          .read(billingWorkspaceControllerProvider)
+          .cameraFailure;
+      if (failure.kind == CameraFailureKind.restartFailed &&
+          current?.kind == CameraFailureKind.permissionDenied) {
+        return;
+      }
       controller.reportCameraFailure(failure);
     }
   }

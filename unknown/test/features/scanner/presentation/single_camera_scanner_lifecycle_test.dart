@@ -40,7 +40,7 @@ class _FakeLifecycle implements CameraLifecycle {
 
 Widget _harness(
   _FakeLifecycle lifecycle, {
-  ValueChanged<CameraFailure>? onCameraFailure,
+  CameraFailureSink? onCameraFailure,
 }) {
   return MaterialApp(
     home: Scaffold(
@@ -87,7 +87,7 @@ void main() {
 
   testWidgets('a failed restart renders the typed retry state', (tester) async {
     final lifecycle = _FakeLifecycle();
-    final failures = <CameraFailure>[];
+    final failures = <CameraFailure?>[];
     await tester.pumpWidget(_harness(lifecycle, onCameraFailure: failures.add));
     await tester.pump();
 
@@ -99,7 +99,30 @@ void main() {
 
     expect(find.text('Camera did not restart'), findsOneWidget);
     expect(find.text('Try again'), findsOneWidget);
-    expect(failures.single.kind, CameraFailureKind.restartFailed);
+    expect(failures.single?.kind, CameraFailureKind.restartFailed);
+  });
+
+  testWidgets('a successful restart reports null after an earlier failure', (
+    tester,
+  ) async {
+    final lifecycle = _FakeLifecycle();
+    final failures = <CameraFailure?>[];
+    await tester.pumpWidget(_harness(lifecycle, onCameraFailure: failures.add));
+    await tester.pump();
+
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    await tester.pump();
+    lifecycle.result = false;
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+    expect(failures.last?.kind, CameraFailureKind.restartFailed);
+
+    lifecycle.result = true;
+    await tester.tap(find.text('Try again'));
+    await tester.pumpAndSettle();
+
+    expect(failures.last, isNull);
+    expect(find.text('Camera did not restart'), findsNothing);
   });
 
   testWidgets('tapping Try again asks the lifecycle to retry', (tester) async {
@@ -128,7 +151,7 @@ void main() {
     final lifecycle = _FakeLifecycle();
     final gate = Completer<bool>();
     lifecycle.pending = gate;
-    final failures = <CameraFailure>[];
+    final failures = <CameraFailure?>[];
 
     await tester.pumpWidget(_harness(lifecycle, onCameraFailure: failures.add));
     await tester.pump();
