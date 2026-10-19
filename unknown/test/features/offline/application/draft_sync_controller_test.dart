@@ -909,5 +909,120 @@ void main() {
         expect(second.map((op) => op['bill_id']), contains('bill-target'));
       },
     );
+
+    test(
+      'normal synchronization requested during checkout waits for checkout',
+      () async {
+        final container = createContainer();
+        addTearDown(container.dispose);
+        await createDraft(container, 'bill-target');
+
+        final gate = Completer<void>();
+        final checkoutPushEntered = Completer<void>();
+        late DraftOutboxOperationRow normalOp;
+        pushHandler = (call, request) async {
+          if (call == 0) {
+            // A distinct bill's work commits while the checkout drain holds the
+            // only active push, so a normal run would have work to interleave.
+            normalOp = await createDraft(container, 'bill-normal');
+            checkoutPushEntered.complete();
+            await gate.future;
+          }
+          return acknowledgeAll(request);
+        };
+
+        final notifier = container.read(draftSyncControllerProvider.notifier);
+        final checkout = notifier.synchronizeForCheckout('bill-target');
+        await checkoutPushEntered.future;
+        final normal = notifier.synchronize(
+          reason: DraftSyncReason.manualRetry,
+        );
+
+        // The normal run must wait behind checkout instead of starting its own
+        // push (and its recoverSending must not yank the checkout batch).
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+        expect(pushCalls, 1);
+        expect(notifier.state.isSynchronizing, isTrue);
+
+        gate.complete();
+        expect(await checkout, isTrue);
+        await normal;
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+
+        expect(notifier.state.isSynchronizing, isFalse);
+        expect(pushBodies, hasLength(2));
+        expect(log, [
+          'authorize',
+          'push',
+          'pull',
+          'snapshot:mutation',
+          'authorize',
+          'push',
+          'pull',
+          'snapshot:mutation',
+        ]);
+        final checkoutOps = (pushBodies[0]['operations'] as List)
+            .cast<Map<String, dynamic>>();
+        final normalOps = (pushBodies[1]['operations'] as List)
+            .cast<Map<String, dynamic>>();
+        expect(
+          checkoutOps.map((op) => op['bill_id']),
+          everyElement('bill-target'),
+        );
+        expect(
+          normalOps.map((op) => op['operation_id']),
+          contains(normalOp.operationId.toString()),
+        );
+      },
+    );
+
+    test(
+      'checkout requested during a normal run waits, then drains the target',
+      () async {
+        final container = createContainer();
+        addTearDown(container.dispose);
+        await createDraft(container, 'bill-a');
+
+        final gate = Completer<void>();
+        final normalPushEntered = Completer<void>();
+        pushHandler = (call, request) async {
+          if (call == 0) {
+            // The checkout target's work commits while the normal run holds the
+            // only active push.
+            await createDraft(container, 'bill-target');
+            normalPushEntered.complete();
+            await gate.future;
+          }
+          return acknowledgeAll(request);
+        };
+
+        final notifier = container.read(draftSyncControllerProvider.notifier);
+        final normal = notifier.synchronize(
+          reason: DraftSyncReason.localMutation,
+          billId: 'bill-a',
+        );
+        await normalPushEntered.future;
+        final checkout = notifier.synchronizeForCheckout('bill-target');
+
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+        expect(pushCalls, 1);
+        expect(notifier.state.isSynchronizing, isTrue);
+
+        gate.complete();
+        await normal;
+        expect(await checkout, isTrue);
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+
+        expect(notifier.state.isSynchronizing, isFalse);
+        expect(pushBodies, hasLength(2));
+        final first = (pushBodies[0]['operations'] as List)
+            .cast<Map<String, dynamic>>();
+        final second = (pushBodies[1]['operations'] as List)
+            .cast<Map<String, dynamic>>();
+        expect(first.map((op) => op['bill_id']), everyElement('bill-a'));
+        expect(second.map((op) => op['bill_id']), contains('bill-target'));
+        expect(log, containsAllInOrder(['push', 'pull', 'push']));
+      },
+    );
   });
 }
