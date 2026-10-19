@@ -196,16 +196,23 @@ class LocalFirstBillingRepository implements BillingRepository {
         billId: billId,
         notify: false,
       );
-      return _apply(
-        AddLineCommand(
+      try {
+        return await _apply(
+          AddLineCommand(
+            billId: billId,
+            lineId: _uuid.v4(),
+            productId: line.productId,
+            sellingOptionId: sellingOptionId,
+            baseQuantity: baseQuantity,
+          ),
           billId: billId,
-          lineId: _uuid.v4(),
-          productId: line.productId,
-          sellingOptionId: sellingOptionId,
-          baseQuantity: baseQuantity,
-        ),
-        billId: billId,
-      );
+        );
+      } catch (_) {
+        // The removal committed before the replacement failed, so the committed
+        // removal still needs to notify consumers (once). Re-throw the add error.
+        _notifyLocalMutation(billId);
+        rethrow;
+      }
     }
     return _apply(
       ChangeQuantityCommand(
