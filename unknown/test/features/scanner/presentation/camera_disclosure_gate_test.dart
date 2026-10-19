@@ -45,6 +45,27 @@ Widget _host({
 }
 
 void main() {
+  const exactDisclosure =
+      'This app uses your camera to scan barcodes and product labels. '
+      'Barcode scanning happens on your device. '
+      'When you tap Suggest and on-device matching is unavailable, a '
+      'cropped product image may be sent securely to your store service '
+      'to find matches. '
+      'The image is not added to your product catalog.';
+
+  testWidgets('shows the exact four-sentence copy before building the camera', (
+    tester,
+  ) async {
+    final preferences = _MemoryCameraDisclosurePreferences();
+    await tester.pumpWidget(
+      _host(preferences: preferences, child: const Text('camera surface')),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text(exactDisclosure), findsOneWidget);
+    expect(find.text('camera surface'), findsNothing);
+  });
+
   testWidgets('shows the disclosure and withholds the camera surface', (
     tester,
   ) async {

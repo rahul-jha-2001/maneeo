@@ -16,6 +16,7 @@ import 'package:unknown/features/billing/domain/checkout.dart';
 import 'package:unknown/features/inventory/domain/barcode_resolution.dart';
 import 'package:unknown/features/inventory/domain/product.dart';
 import 'package:unknown/features/offline/domain/offline_models.dart';
+import 'package:unknown/features/scanner/application/camera_failure.dart';
 
 void main() {
   late _FakeBillingRepository fakeBillingRepo;
@@ -1253,6 +1254,120 @@ void main() {
         expect(controller.state.scannerStatus, ScannerStatus.ready);
       },
     );
+  });
+
+  group('Typed camera failures', () {
+    for (final kind in CameraFailureKind.values) {
+      test('reporting $kind pauses scanning as cameraUnavailable', () async {
+        final b1 = _createBill(id: 'bill-1', number: 1);
+        fakeBillingRepo.drafts = [b1];
+        await controller.loadInitial();
+        expect(controller.state.scannerStatus, ScannerStatus.ready);
+
+        controller.reportCameraFailure(
+          CameraFailure(kind, debugCause: StateError('secret-$kind')),
+        );
+
+        expect(controller.state.cameraFailure?.kind, kind);
+        expect(controller.state.isCameraAvailable, isFalse);
+        expect(
+          controller.state.scannerPauseReasons,
+          contains(ScannerPauseReason.cameraUnavailable),
+        );
+        expect(controller.state.scannerStatus, ScannerStatus.cameraUnavailable);
+        expect(controller.state.isScannerPaused, isTrue);
+      });
+    }
+
+    test(
+      'clearing camera failure restores the status implied by remaining pauses',
+      () async {
+        final b1 = _createBill(id: 'bill-1', number: 1);
+        fakeBillingRepo.drafts = [b1];
+        await controller.loadInitial();
+        final background = controller.pauseScanner(
+          ScannerPauseReason.backgrounded,
+        );
+
+        controller.reportCameraFailure(
+          const CameraFailure(CameraFailureKind.restartFailed),
+        );
+        controller.clearCameraFailure();
+
+        expect(controller.state.cameraFailure, isNull);
+        expect(controller.state.isCameraAvailable, isTrue);
+        expect(controller.state.scannerPauseReasons, {
+          ScannerPauseReason.backgrounded,
+        });
+        expect(controller.state.scannerStatus, ScannerStatus.paused);
+
+        background.release();
+        expect(controller.state.scannerPauseReasons, isEmpty);
+        expect(controller.state.scannerStatus, ScannerStatus.ready);
+      },
+    );
+
+    test('clearing camera failure leaves backgrounded and billExpanded leases intact', () async {
+      final b1 = _createBill(id: 'bill-1', number: 1);
+      fakeBillingRepo.drafts = [b1];
+      await controller.loadInitial();
+      final background = controller.pauseScanner(
+        ScannerPauseReason.backgrounded,
+      );
+      controller.beginBillReview();
+
+      controller.reportCameraFailure(
+        const CameraFailure(CameraFailureKind.unavailable),
+      );
+      controller.clearCameraFailure();
+
+      expect(controller.state.cameraFailure, isNull);
+      expect(controller.state.scannerPauseReasons, {
+        ScannerPauseReason.backgrounded,
+        ScannerPauseReason.billExpanded,
+      });
+      expect(controller.state.scannerStatus, ScannerStatus.paused);
+
+      // Clearing twice must not release unrelated leases.
+      controller.clearCameraFailure();
+      expect(controller.state.scannerPauseReasons, {
+        ScannerPauseReason.backgrounded,
+        ScannerPauseReason.billExpanded,
+      });
+
+      background.release();
+      expect(controller.state.scannerPauseReasons, {
+        ScannerPauseReason.billExpanded,
+      });
+      controller.finishBillReviewCollapse();
+      expect(controller.state.scannerPauseReasons, isEmpty);
+      expect(controller.state.scannerStatus, ScannerStatus.ready);
+    });
+
+    test('repeated reports share one camera pause lease', () async {
+      final b1 = _createBill(id: 'bill-1', number: 1);
+      fakeBillingRepo.drafts = [b1];
+      await controller.loadInitial();
+
+      controller.reportCameraFailure(
+        const CameraFailure(CameraFailureKind.permissionDenied),
+      );
+      controller.reportCameraFailure(
+        const CameraFailure(CameraFailureKind.restartFailed),
+      );
+      expect(
+        controller.state.cameraFailure?.kind,
+        CameraFailureKind.restartFailed,
+      );
+
+      controller.clearCameraFailure();
+
+      expect(
+        controller.state.scannerPauseReasons,
+        isNot(contains(ScannerPauseReason.cameraUnavailable)),
+      );
+      expect(controller.state.scannerStatus, ScannerStatus.ready);
+    });
   });
 }
 

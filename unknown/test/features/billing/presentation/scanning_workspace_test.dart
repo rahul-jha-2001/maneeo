@@ -17,11 +17,21 @@ import 'package:unknown/features/billing/presentation/workspace/billing_scanner_
 import 'package:unknown/features/billing/presentation/workspace/camera_first_billing_workspace.dart';
 import 'package:unknown/features/billing/presentation/workspace/product_search_sheet.dart';
 import 'package:unknown/features/billing/presentation/workspace/unknown_barcode_sheet.dart';
+import 'package:unknown/features/scanner/data/camera_disclosure_preferences.dart';
 import 'package:unknown/features/inventory/data/product_repository.dart';
 import 'package:unknown/features/inventory/domain/barcode_resolution.dart';
 import 'package:unknown/features/inventory/domain/product.dart';
 
 import '../../../support/compact_device.dart';
+
+class _AcknowledgedCameraDisclosurePreferences
+    implements CameraDisclosurePreferences {
+  @override
+  Future<bool> hasAcknowledgedCameraDisclosure() async => true;
+
+  @override
+  Future<void> markCameraDisclosureAcknowledged() async {}
+}
 
 void main() {
   late _MockBillingRepo billingRepo;
@@ -60,6 +70,9 @@ void main() {
         ),
         sessionControllerProvider.overrideWith(
           () => _MockSessionController(permissions: permissions),
+        ),
+        cameraDisclosurePreferencesProvider.overrideWithValue(
+          _AcknowledgedCameraDisclosurePreferences(),
         ),
         billingScannerBuilderProvider.overrideWithValue(
           scannerBuilder ??

@@ -40,6 +40,7 @@ import 'package:unknown/features/inventory/domain/product.dart';
 import 'package:unknown/features/offline/application/connectivity_monitor.dart';
 import 'package:unknown/features/offline/application/offline_providers.dart';
 import 'package:unknown/features/scanner/application/scan_intake_coordinator.dart';
+import 'package:unknown/features/scanner/data/camera_disclosure_preferences.dart';
 import 'package:unknown/features/suggestions/application/object_cropper.dart';
 import 'package:unknown/features/suggestions/application/suggestion_providers.dart';
 import 'package:unknown/features/suggestions/data/image_embedder.dart';
@@ -54,6 +55,15 @@ import '../../../support/compact_device.dart';
 /// build a local [DriftBillingCatalogReader] over the exact same rows the
 /// Drift product repository writes to.
 AppDatabase? _billingTestDatabase;
+
+class _AcknowledgedCameraDisclosurePreferences
+    implements CameraDisclosurePreferences {
+  @override
+  Future<bool> hasAcknowledgedCameraDisclosure() async => true;
+
+  @override
+  Future<void> markCameraDisclosureAcknowledged() async {}
+}
 
 extension on DriftBillingRepository {
   Future<Bill> createDraftAuto([String? key]) =>
@@ -2467,6 +2477,9 @@ extension on WidgetTester {
           ),
           sessionControllerProvider.overrideWith(
             () => _TestBillingSessionController(effectiveSession),
+          ),
+          cameraDisclosurePreferencesProvider.overrideWithValue(
+            _AcknowledgedCameraDisclosurePreferences(),
           ),
           billingScannerBuilderProvider.overrideWithValue(
             scannerBuilder ??

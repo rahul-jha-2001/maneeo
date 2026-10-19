@@ -3,6 +3,7 @@ import 'package:unknown/features/billing/application/checkout_state.dart'
 import 'package:unknown/features/billing/domain/bill.dart';
 import 'package:unknown/features/inventory/domain/barcode_resolution.dart';
 import 'package:unknown/features/inventory/domain/product.dart';
+import 'package:unknown/features/scanner/application/camera_failure.dart';
 
 enum ScannerStatus {
   ready,
@@ -27,6 +28,7 @@ enum ScannerPauseReason {
   backgrounded,
   billSwitching,
   error,
+  cameraUnavailable,
 }
 
 final class ScanSession {
@@ -121,7 +123,7 @@ final class BillingWorkspaceState {
     this.lastAddedLineId,
     this.lastAddedProductName,
     this.scanConfirmation,
-    this.isCameraAvailable = true,
+    this.cameraFailure,
     this.drawerState = BillingDrawerState.collapsed,
     this.errorMessage,
     this.scannerPauseReasons = const {},
@@ -142,7 +144,11 @@ final class BillingWorkspaceState {
   final String? lastAddedLineId;
   final String? lastAddedProductName;
   final ScanConfirmation? scanConfirmation;
-  final bool isCameraAvailable;
+  final CameraFailure? cameraFailure;
+
+  /// Compatibility accessor during the migration to typed camera failures.
+  bool get isCameraAvailable => cameraFailure == null;
+
   final BillingDrawerState drawerState;
   final String? errorMessage;
   final Set<ScannerPauseReason> scannerPauseReasons;
@@ -180,7 +186,7 @@ final class BillingWorkspaceState {
     String? Function()? lastAddedLineId,
     String? Function()? lastAddedProductName,
     ScanConfirmation? Function()? scanConfirmation,
-    bool? isCameraAvailable,
+    CameraFailure? Function()? cameraFailure,
     BillingDrawerState? drawerState,
     String? Function()? errorMessage,
     Set<ScannerPauseReason>? scannerPauseReasons,
@@ -209,7 +215,9 @@ final class BillingWorkspaceState {
       scanConfirmation: scanConfirmation != null
           ? scanConfirmation()
           : this.scanConfirmation,
-      isCameraAvailable: isCameraAvailable ?? this.isCameraAvailable,
+      cameraFailure: cameraFailure != null
+          ? cameraFailure()
+          : this.cameraFailure,
       drawerState: drawerState ?? this.drawerState,
       errorMessage: errorMessage != null ? errorMessage() : this.errorMessage,
       scannerPauseReasons: scannerPauseReasons ?? this.scannerPauseReasons,

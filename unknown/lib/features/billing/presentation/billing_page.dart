@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:app_settings/app_settings.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -44,6 +45,7 @@ import 'package:unknown/features/scanner/application/camera_lifecycle_coordinato
 import 'package:unknown/features/scanner/application/scan_intake_coordinator.dart';
 import 'package:unknown/features/scanner/application/single_camera_controller.dart';
 import 'package:unknown/features/scanner/presentation/barcode_scanner_view.dart';
+import 'package:unknown/features/scanner/presentation/camera_disclosure_gate.dart';
 import 'package:unknown/features/scanner/presentation/single_camera_scanner.dart';
 import 'package:uuid/uuid.dart';
 
@@ -66,6 +68,15 @@ export 'package:unknown/features/billing/presentation/workspace/recent_bill_bar.
     show allBillsButtonKey, createDraftButtonKey;
 
 const billingProductSearchInputKey = ValueKey('billing-product-search-input');
+const billingCameraFailureKey = ValueKey('billing-camera-failure');
+const billingCameraFailureActionKey = ValueKey('billing-camera-failure-action');
+
+typedef CameraSettingsOpener = Future<void> Function();
+
+/// Opens the platform settings screen. Tests override this seam.
+final cameraSettingsOpenerProvider = Provider<CameraSettingsOpener>(
+  (ref) => AppSettings.openAppSettings,
+);
 
 typedef BillingScannerBuilder = Widget Function(
   MobileScannerController controller,
@@ -83,7 +94,9 @@ final billingScannerBuilderProvider = Provider<BillingScannerBuilder>((ref) {
     onPermissionDenied: () {
       ref
           .read(billingWorkspaceControllerProvider.notifier)
-          .setCameraAvailable(false);
+          .reportCameraFailure(
+            const CameraFailure(CameraFailureKind.permissionDenied),
+          );
     },
   );
 });
@@ -108,7 +121,14 @@ final billingSingleCameraScannerBuilderProvider =
             onPermissionDenied: () {
               ref
                   .read(billingWorkspaceControllerProvider.notifier)
-                  .setCameraAvailable(false);
+                  .reportCameraFailure(
+                    const CameraFailure(CameraFailureKind.permissionDenied),
+                  );
+            },
+            onCameraFailure: (failure) {
+              ref
+                  .read(billingWorkspaceControllerProvider.notifier)
+                  .reportCameraFailure(failure);
             },
           );
     });
@@ -182,10 +202,6 @@ class _BillingPageState extends ConsumerState<BillingPage>
   /// The external controller starts itself when the scanner widget attaches.
   /// Track the requested state so repeated background events issue one stop.
   var _cameraActiveRequested = true;
-
-  /// Retained for Task 6's typed recovery UI; never rendered here.
-  // ignore: unused_field
-  CameraFailure? _cameraFailure;
 
   @override
   void initState() {
@@ -314,7 +330,49 @@ class _BillingPageState extends ConsumerState<BillingPage>
   }
 
   void _handleCameraFailure(CameraFailure? failure) {
-    _cameraFailure = failure;
+    if (!mounted) return;
+    final controller = ref.read(billingWorkspaceControllerProvider.notifier);
+    if (failure == null) {
+      controller.clearCameraFailure();
+    } else {
+      controller.reportCameraFailure(failure);
+    }
+  }
+
+  Future<void> _handleCameraRecovery(CameraFailure failure) async {
+    if (failure.opensSettings) {
+      try {
+        await ref.read(cameraSettingsOpenerProvider)();
+      } on Object {
+        if (mounted) {
+          _showMessage(
+            'Could not open Settings. Open Settings and allow camera access.',
+          );
+        }
+      }
+      // Keep the typed denial until the normal resume recovery confirms that
+      // the camera can start again.
+      return;
+    }
+
+    final generation = _cameraLifecycleGeneration;
+    bool recovered;
+    try {
+      recovered = await _cameraLifecycle.retry();
+      if (!recovered && failure.kind == CameraFailureKind.unavailable) {
+        recovered = await _cameraLifecycle.setActive(true);
+      }
+    } on Object {
+      if (mounted && generation == _cameraLifecycleGeneration) {
+        _showMessage('The camera could not start. Try again.');
+      }
+      return;
+    }
+    if (!mounted || generation != _cameraLifecycleGeneration) return;
+    if (!recovered) return;
+
+    _cameraActiveRequested = true;
+    ref.read(billingWorkspaceControllerProvider.notifier).clearCameraFailure();
   }
 
   /// Schedules one coalesced draft synchronization without awaiting it, so the
@@ -484,35 +542,11 @@ class _BillingPageState extends ConsumerState<BillingPage>
         !_promptingQuantity &&
         !state.isScannerPaused;
 
-    final scannerWidget = state.scannerStatus == ScannerStatus.cameraUnavailable
-        ? ColoredBox(
-            key: const ValueKey('billing-camera-unavailable'),
-            color: Colors.black,
-            child: Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Icon(
-                    Icons.no_photography_outlined,
-                    color: Colors.white70,
-                    size: 48,
-                  ),
-                  const SizedBox(height: 12),
-                  const Text(
-                    'Camera unavailable',
-                    style: TextStyle(color: Colors.white, fontSize: 16),
-                  ),
-                  const SizedBox(height: 12),
-                  OutlinedButton.icon(
-                    onPressed: () => ref
-                        .read(billingWorkspaceControllerProvider.notifier)
-                        .resetScanner(),
-                    icon: const Icon(Icons.refresh, size: 16),
-                    label: const Text('Retry'),
-                  ),
-                ],
-              ),
-            ),
+    final failure = state.cameraFailure;
+    final Widget scannerSlot = failure != null
+        ? _CameraFailurePanel(
+            failure: failure,
+            onAction: () => _handleCameraRecovery(failure),
           )
         : KeyedSubtree(
             key: const ValueKey('billing-scanner-active'),
@@ -541,7 +575,9 @@ class _BillingPageState extends ConsumerState<BillingPage>
                   : scannerState.torchState == TorchState.on;
               return CameraFirstBillingWorkspace(
                 key: cameraFirstWorkspaceKey,
-                scanner: scannerWidget,
+                // The disclosure gates the shared scanner slot, so it covers
+                // both scanner implementations and is shown exactly once.
+                scanner: CameraDisclosureGate(child: scannerSlot),
                 activeBill: active,
                 scannerStatus: state.scannerStatus,
                 drawerState: state.drawerState,
@@ -1480,6 +1516,73 @@ class _BillingPageState extends ConsumerState<BillingPage>
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(message)));
+  }
+}
+
+class _CameraFailurePanel extends StatelessWidget {
+  const _CameraFailurePanel({required this.failure, required this.onAction});
+
+  final CameraFailure failure;
+  final Future<void> Function() onAction;
+
+  @override
+  Widget build(BuildContext context) {
+    return ColoredBox(
+      key: billingCameraFailureKey,
+      color: Colors.black,
+      child: SafeArea(
+        child: LayoutBuilder(
+          builder: (context, constraints) => SingleChildScrollView(
+            // Keep the recovery action below the overlay header and clear of
+            // the recent-bill rail and collapsed drawer.
+            padding: EdgeInsets.fromLTRB(
+              24,
+              72,
+              24,
+              (constraints.maxHeight * 0.36).clamp(120.0, 260.0),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(
+                  Icons.no_photography_outlined,
+                  color: Colors.white70,
+                  size: 40,
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  failure.title,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  failure.message,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: Colors.white70),
+                ),
+                const SizedBox(height: 14),
+                OutlinedButton.icon(
+                  key: billingCameraFailureActionKey,
+                  onPressed: onAction,
+                  icon: Icon(
+                    failure.opensSettings
+                        ? Icons.settings_outlined
+                        : Icons.refresh,
+                    size: 16,
+                  ),
+                  label: Text(failure.actionLabel),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }
 

@@ -11,6 +11,8 @@ import 'package:unknown/core/network/api_client.dart';
 import 'package:unknown/core/providers/repository_providers.dart';
 import 'package:unknown/features/auth/application/session_controller.dart';
 import 'package:unknown/features/auth/domain/auth_models.dart';
+import 'package:unknown/features/billing/application/billing_workspace_controller.dart';
+import 'package:unknown/features/billing/application/billing_workspace_state.dart';
 import 'package:unknown/features/billing/data/billing_repository.dart';
 import 'package:unknown/features/billing/data/customer_repository.dart';
 import 'package:unknown/features/billing/data/payment_profile_repository.dart';
@@ -25,6 +27,57 @@ import 'package:unknown/features/inventory/domain/barcode_resolution.dart';
 import 'package:unknown/features/inventory/domain/product.dart';
 import 'package:unknown/core/models/quantity.dart';
 import 'package:unknown/features/inventory/presentation/inventory_page.dart';
+import 'package:unknown/features/scanner/application/camera_failure.dart';
+import 'package:unknown/features/scanner/application/camera_lifecycle_coordinator.dart';
+import 'package:unknown/features/scanner/data/camera_disclosure_preferences.dart';
+import 'package:unknown/features/scanner/presentation/camera_disclosure_gate.dart';
+
+class _MemoryCameraDisclosurePreferences
+    implements CameraDisclosurePreferences {
+  _MemoryCameraDisclosurePreferences({this.acknowledged = false});
+
+  bool acknowledged;
+
+  @override
+  Future<bool> hasAcknowledgedCameraDisclosure() async => acknowledged;
+
+  @override
+  Future<void> markCameraDisclosureAcknowledged() async {
+    acknowledged = true;
+  }
+}
+
+class _RetryCameraLifecycle implements CameraLifecycle {
+  CameraFailureSink? onFailure;
+  int retryCalls = 0;
+  int setActiveCalls = 0;
+  bool active = false;
+
+  @override
+  Future<bool> setActive(bool nextActive) async {
+    setActiveCalls++;
+    if (nextActive) {
+      active = true;
+      onFailure?.call(null);
+      return true;
+    }
+    active = false;
+    return false;
+  }
+
+  @override
+  Future<bool> retry() async {
+    retryCalls++;
+    active = true;
+    onFailure?.call(null);
+    return true;
+  }
+
+  @override
+  Future<void> dispose() async {
+    active = false;
+  }
+}
 
 class _PermissionsBillingRepo
     with BillingRepositoryDraftWatch
@@ -171,9 +224,38 @@ void main() {
     );
   }
 
+  StoreMembershipSummary makeCameraStore() {
+    return StoreMembershipSummary(
+      storeId: 's-camera',
+      storeName: 'Camera Store',
+      isOwner: true,
+      roles: const {'owner'},
+      permissions: const {
+        'store.read',
+        'catalog.read',
+        'catalog.write',
+        'inventory.read',
+        'billing.read',
+        'billing.create',
+        'billing.update',
+        'billing.complete',
+        'billing.cancel',
+      },
+      membershipStatus: 'active',
+      membershipVersion: 1,
+      createdAt: DateTime.utc(2026, 1, 1),
+    );
+  }
+
   Widget buildApp({
     required _PermissionsSessionController sessionController,
     Widget? home,
+    BillingScannerBuilder? scannerBuilder,
+    BillingSingleCameraScannerBuilder? singleCameraScannerBuilder,
+    bool autoSingleCamera = false,
+    CameraDisclosurePreferences? disclosurePreferences,
+    CameraSettingsOpener? settingsOpener,
+    BillingCameraLifecycleFactory? cameraLifecycleFactory,
   }) {
     return ProviderScope(
       overrides: [
@@ -183,11 +265,64 @@ void main() {
         productRepositoryProvider.overrideWithValue(productRepo),
         sessionControllerProvider.overrideWith(() => sessionController),
         billingScannerBuilderProvider.overrideWithValue(
-          (controller, analysisEnabled, onDetected) => const SizedBox.shrink(),
+          scannerBuilder ??
+              (controller, analysisEnabled, onDetected) =>
+                  const SizedBox.shrink(),
         ),
+        cameraDisclosurePreferencesProvider.overrideWithValue(
+          disclosurePreferences ??
+              _MemoryCameraDisclosurePreferences(acknowledged: true),
+        ),
+        if (autoSingleCamera)
+          autoSuggestEnabledProvider.overrideWithValue(true),
+        if (singleCameraScannerBuilder != null)
+          billingSingleCameraScannerBuilderProvider.overrideWithValue(
+            singleCameraScannerBuilder,
+          ),
+        if (settingsOpener != null)
+          cameraSettingsOpenerProvider.overrideWithValue(settingsOpener),
+        if (cameraLifecycleFactory != null)
+          billingCameraLifecycleFactoryProvider.overrideWithValue(
+            cameraLifecycleFactory,
+          ),
       ],
       child: home ?? const UnknownApp(),
     );
+  }
+
+  Future<void> pumpCameraWorkspace(
+    WidgetTester tester, {
+    BillingScannerBuilder? scannerBuilder,
+    BillingSingleCameraScannerBuilder? singleCameraScannerBuilder,
+    bool autoSingleCamera = false,
+    CameraDisclosurePreferences? disclosurePreferences,
+    CameraSettingsOpener? settingsOpener,
+    BillingCameraLifecycleFactory? cameraLifecycleFactory,
+    Bill? bill,
+  }) async {
+    billingRepo.drafts = [bill ?? makeBill()];
+    final store = makeCameraStore();
+    final sessionController = _PermissionsSessionController(
+      session: SessionReady(
+        user: user,
+        selectedStore: store,
+        allStores: [store],
+      ),
+    );
+
+    await tester.pumpWidget(
+      buildApp(
+        sessionController: sessionController,
+        home: const MaterialApp(home: Scaffold(body: BillingPage())),
+        scannerBuilder: scannerBuilder,
+        singleCameraScannerBuilder: singleCameraScannerBuilder,
+        autoSingleCamera: autoSingleCamera,
+        disclosurePreferences: disclosurePreferences,
+        settingsOpener: settingsOpener,
+        cameraLifecycleFactory: cameraLifecycleFactory,
+      ),
+    );
+    await tester.pumpAndSettle();
   }
 
   group('Owner Permissions Matrix', () {
@@ -907,5 +1042,235 @@ void main() {
         expect(find.text('Billing'), findsNothing);
       },
     );
+  });
+
+  group('Camera failure recovery', () {
+    testWidgets(
+      'permission denial shows Open settings without leaking diagnostics',
+      (tester) async {
+        await pumpCameraWorkspace(tester);
+        final container = ProviderScope.containerOf(
+          tester.element(find.byType(BillingPage)),
+        );
+
+        container
+            .read(billingWorkspaceControllerProvider.notifier)
+            .reportCameraFailure(
+              CameraFailure(
+                CameraFailureKind.permissionDenied,
+                debugCause: StateError('secret-permission-detail'),
+              ),
+            );
+        await tester.pumpAndSettle();
+
+        expect(find.text('Camera permission is off'), findsOneWidget);
+        expect(find.text('Open settings'), findsOneWidget);
+        expect(find.textContaining('StateError'), findsNothing);
+        expect(find.textContaining('secret-permission-detail'), findsNothing);
+      },
+    );
+
+    testWidgets('restart and general failures show Try again', (tester) async {
+      await pumpCameraWorkspace(tester);
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(BillingPage)),
+      );
+      final notifier = container.read(
+        billingWorkspaceControllerProvider.notifier,
+      );
+
+      for (final failure in [
+        CameraFailure(
+          CameraFailureKind.restartFailed,
+          debugCause: StateError('secret-restart-detail'),
+        ),
+        CameraFailure(
+          CameraFailureKind.unavailable,
+          debugCause: StateError('secret-unavailable-detail'),
+        ),
+      ]) {
+        notifier.reportCameraFailure(failure);
+        await tester.pumpAndSettle();
+
+        expect(find.text(failure.title), findsOneWidget);
+        expect(find.text('Try again'), findsOneWidget);
+        expect(find.textContaining('StateError'), findsNothing);
+        expect(find.textContaining('secret-'), findsNothing);
+      }
+    });
+
+    testWidgets('a successful retry clears the presented failure', (
+      tester,
+    ) async {
+      final lifecycle = _RetryCameraLifecycle();
+      await pumpCameraWorkspace(
+        tester,
+        cameraLifecycleFactory:
+            ({required start, required stop, required onFailure}) {
+              lifecycle.onFailure = onFailure;
+              return lifecycle;
+            },
+      );
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(BillingPage)),
+      );
+      final notifier = container.read(
+        billingWorkspaceControllerProvider.notifier,
+      );
+      notifier.reportCameraFailure(
+        const CameraFailure(CameraFailureKind.restartFailed),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Camera did not restart'), findsOneWidget);
+      await tester.tap(find.text('Try again'));
+      await tester.pumpAndSettle();
+
+      expect(lifecycle.retryCalls, 1);
+      expect(
+        container.read(billingWorkspaceControllerProvider).cameraFailure,
+        isNull,
+      );
+      expect(
+        container.read(billingWorkspaceControllerProvider).scannerStatus,
+        ScannerStatus.ready,
+      );
+      expect(find.text('Camera did not restart'), findsNothing);
+      expect(find.text('Try again'), findsNothing);
+    });
+
+    testWidgets(
+      'a Settings-open failure keeps the denial and shows safe copy only',
+      (tester) async {
+        await pumpCameraWorkspace(
+          tester,
+          settingsOpener: () async {
+            throw StateError('secret-settings-plugin-detail');
+          },
+        );
+        final container = ProviderScope.containerOf(
+          tester.element(find.byType(BillingPage)),
+        );
+        container
+            .read(billingWorkspaceControllerProvider.notifier)
+            .reportCameraFailure(
+              const CameraFailure(CameraFailureKind.permissionDenied),
+            );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('Open settings'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Camera permission is off'), findsOneWidget);
+        expect(find.text('Open settings'), findsOneWidget);
+        expect(
+          container
+              .read(billingWorkspaceControllerProvider)
+              .cameraFailure
+              ?.kind,
+          CameraFailureKind.permissionDenied,
+        );
+        expect(
+          find.text(
+            'Could not open Settings. Open Settings and allow camera access.',
+          ),
+          findsOneWidget,
+        );
+        expect(find.textContaining('StateError'), findsNothing);
+        expect(
+          find.textContaining('secret-settings-plugin-detail'),
+          findsNothing,
+        );
+      },
+    );
+
+    testWidgets('a failure is presented once while it stays reported', (
+      tester,
+    ) async {
+      await pumpCameraWorkspace(tester);
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(BillingPage)),
+      );
+      final notifier = container.read(
+        billingWorkspaceControllerProvider.notifier,
+      );
+
+      notifier.reportCameraFailure(
+        const CameraFailure(CameraFailureKind.unavailable),
+      );
+      await tester.pumpAndSettle();
+      await tester.pump();
+
+      expect(find.text('Camera is unavailable'), findsOneWidget);
+      expect(find.text('Try again'), findsOneWidget);
+    });
+  });
+
+  group('Privacy disclosure gating', () {
+    const exactDisclosure =
+        'This app uses your camera to scan barcodes and product labels. '
+        'Barcode scanning happens on your device. '
+        'When you tap Suggest and on-device matching is unavailable, a '
+        'cropped product image may be sent securely to your store service '
+        'to find matches. '
+        'The image is not added to your product catalog.';
+
+    testWidgets(
+      'the mobile scanner mode is gated behind the exact disclosure',
+      (tester) async {
+        final preferences = _MemoryCameraDisclosurePreferences();
+        await pumpCameraWorkspace(
+          tester,
+          disclosurePreferences: preferences,
+          scannerBuilder: (controller, analysisEnabled, onDetected) =>
+              const Text('mobile camera surface'),
+        );
+
+        expect(find.byType(CameraDisclosureGate), findsOneWidget);
+        expect(find.text(exactDisclosure), findsOneWidget);
+        expect(find.text('mobile camera surface'), findsNothing);
+
+        tester
+            .widget<FilledButton>(
+              find.widgetWithText(FilledButton, 'Allow camera'),
+            )
+            .onPressed!();
+        await tester.pumpAndSettle();
+
+        expect(find.text('mobile camera surface'), findsOneWidget);
+        expect(preferences.acknowledged, isTrue);
+      },
+    );
+
+    testWidgets('the single camera mode is gated behind the exact disclosure', (
+      tester,
+    ) async {
+      final preferences = _MemoryCameraDisclosurePreferences();
+      await pumpCameraWorkspace(
+        tester,
+        disclosurePreferences: preferences,
+        autoSingleCamera: true,
+        singleCameraScannerBuilder: (
+          controller,
+          analysisEnabled,
+          onDetected,
+          onObjectSteady,
+        ) => const Text('single camera surface'),
+      );
+
+      expect(find.byType(CameraDisclosureGate), findsOneWidget);
+      expect(find.text(exactDisclosure), findsOneWidget);
+      expect(find.text('single camera surface'), findsNothing);
+
+      tester
+          .widget<FilledButton>(
+            find.widgetWithText(FilledButton, 'Allow camera'),
+          )
+          .onPressed!();
+      await tester.pumpAndSettle();
+
+      expect(find.text('single camera surface'), findsOneWidget);
+      expect(preferences.acknowledged, isTrue);
+    });
   });
 }

@@ -6,7 +6,6 @@ import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:unknown/features/scanner/application/scan_gate.dart';
 import 'package:unknown/features/scanner/application/scan_intake_coordinator.dart';
 import 'package:unknown/features/scanner/presentation/barcode_scan_window.dart';
-import 'package:unknown/features/scanner/presentation/camera_disclosure_gate.dart';
 
 class BarcodeScannerView extends StatefulWidget {
   const BarcodeScannerView({
@@ -161,14 +160,13 @@ class _BarcodeScannerViewState extends State<BarcodeScannerView> {
       },
     );
 
-    // Play requires a prominent disclosure before the camera permission prompt.
-    final gated = CameraDisclosureGate(child: scanner);
-
+    // The disclosure is owned by the host workspace so it covers both scanner
+    // implementations exactly once.
     if (widget.compact && !widget.cameraFirst) {
-      return SizedBox(height: 180, width: double.infinity, child: gated);
+      return SizedBox(height: 180, width: double.infinity, child: scanner);
     }
-    if (widget.cameraFirst) return gated;
-    return AspectRatio(aspectRatio: 3 / 4, child: gated);
+    if (widget.cameraFirst) return scanner;
+    return AspectRatio(aspectRatio: 3 / 4, child: scanner);
   }
 }
 

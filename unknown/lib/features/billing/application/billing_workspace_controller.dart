@@ -17,6 +17,7 @@ import 'package:unknown/features/billing/domain/sale_decision.dart';
 import 'package:unknown/features/inventory/application/quantity_entry.dart';
 import 'package:unknown/features/inventory/domain/barcode_resolution.dart';
 import 'package:unknown/features/inventory/domain/product.dart';
+import 'package:unknown/features/scanner/application/camera_failure.dart';
 import 'package:uuid/uuid.dart';
 
 /// Billing never restores or re-enables anything: it only refuses and points
@@ -978,19 +979,56 @@ class BillingWorkspaceController extends Notifier<BillingWorkspaceState> {
   }
 
   void setCameraAvailable(bool available) {
+    if (available) {
+      clearCameraFailure();
+      return;
+    }
+    reportCameraFailure(const CameraFailure(CameraFailureKind.unavailable));
+  }
+
+  /// Presents a typed camera failure and keeps scanning paused until recovery.
+  void reportCameraFailure(CameraFailure failure) {
+    _pauseLeaseIds[ScannerPauseReason.cameraUnavailable] = {
+      'camera-unavailable',
+    };
+    final updatedReasons = _activePauseReasons;
     state = state.copyWith(
-      isCameraAvailable: available,
-      scannerStatus: _resolveScannerStatus(isCameraAvailable: available),
+      cameraFailure: () => failure,
+      scannerPauseReasons: updatedReasons,
+      generation: state.generation + 1,
+      currentSession: () => null,
+      scannerStatus: ScannerStatus.cameraUnavailable,
+    );
+  }
+
+  /// Clears only the camera failure and its pause lease. Unrelated pauses stay
+  /// in force and determine the resulting scanner status.
+  void clearCameraFailure() {
+    final hadCameraPause = _pauseLeaseIds.containsKey(
+      ScannerPauseReason.cameraUnavailable,
+    );
+    if (state.cameraFailure == null && !hadCameraPause) return;
+
+    _pauseLeaseIds.remove(ScannerPauseReason.cameraUnavailable);
+    final updatedReasons = _activePauseReasons;
+    state = state.copyWith(
+      cameraFailure: () => null,
+      scannerPauseReasons: updatedReasons,
+      scannerStatus: _resolveScannerStatus(
+        isCameraAvailable: true,
+        pauseReasons: updatedReasons,
+      ),
     );
   }
 
   void resetScanner() {
     _pauseLeaseIds.remove(ScannerPauseReason.error);
+    _pauseLeaseIds.remove(ScannerPauseReason.cameraUnavailable);
     final updatedReasons = _activePauseReasons;
     state = state.copyWith(
       generation: state.generation + 1,
       currentSession: () => null,
-      isCameraAvailable: true,
+      cameraFailure: () => null,
       scannerPauseReasons: updatedReasons,
       scannerStatus: _resolveScannerStatus(
         isCameraAvailable: true,

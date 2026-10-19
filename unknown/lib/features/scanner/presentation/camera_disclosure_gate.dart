@@ -3,6 +3,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:unknown/core/providers/repository_providers.dart';
 import 'package:unknown/core/theme/app_colors.dart';
 
+/// The exact in-app disclosure copy required before the camera prompt.
+const cameraDisclosureCopy =
+    'This app uses your camera to scan barcodes and product labels. '
+    'Barcode scanning happens on your device. '
+    'When you tap Suggest and on-device matching is unavailable, a cropped '
+    'product image may be sent securely to your store service to find matches. '
+    'The image is not added to your product catalog.';
+
 /// Gates camera-backed UI behind a prominent in-app disclosure.
 ///
 /// Google Play requires apps to disclose how they use a sensitive permission,
@@ -160,9 +168,7 @@ class _CameraDisclosure extends StatelessWidget {
                   Text(
                     declined
                         ? 'You can turn the camera on whenever you want to $purpose.'
-                        : 'This app uses your camera to $purpose. '
-                              'Images are processed on your device and are not '
-                              'uploaded or stored for this purpose.',
+                        : cameraDisclosureCopy,
                     style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                       color: const Color(0xFFD8DBE0),
                       height: 1.35,
