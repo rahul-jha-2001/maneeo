@@ -887,6 +887,134 @@ void main() {
       expect(identical(cameraElementBefore, cameraElementAfter), isTrue);
     },
   );
+
+  testWidgets('scanner identity survives workspace state churn', (
+    tester,
+  ) async {
+    // A direct-add product: each scan walks ready -> lookingUp -> adding ->
+    // added (ready plus a confirmation) -> ready without opening a sheet.
+    final soapProduct = Product(
+      id: 'p-soap',
+      name: 'Lifebuoy Soap',
+      barcode: '890123',
+      costPricePaise: 800,
+      defaultSellingPricePaise: 1000,
+      stockBaseQuantity: 50,
+      baseUnit: BaseUnit.piece,
+      sellingOptions: const [
+        SellingOption(
+          id: 'opt-soap',
+          productId: 'p-soap',
+          label: 'piece',
+          baseUnitsPerInputUnit: 1,
+          pricePaise: 1000,
+          pricedBaseQuantity: 1,
+          sortOrder: 0,
+          kind: SellingOptionKind.fixed,
+          isActive: true,
+        ),
+      ],
+      createdAt: DateTime.utc(2026, 10, 1),
+      updatedAt: DateTime.utc(2026, 10, 1),
+    );
+    productRepo.products = [soapProduct];
+    final bill = _makeBill(id: 'b-1', number: 1);
+
+    // The scanner builder is the seam the real camera is injected through. If
+    // the workspace ever disposes and recreates the controller, a different
+    // instance arrives here.
+    Object? firstController;
+    var controllerIdentityStable = true;
+    var scannerBuilds = 0;
+
+    await tester.pumpWidget(
+      buildTestApp(
+        drafts: [bill],
+        scannerBuilder: (controller, analysisEnabled, onDetected) {
+          scannerBuilds++;
+          firstController ??= controller;
+          if (!identical(firstController, controller)) {
+            controllerIdentityStable = false;
+          }
+          return ElevatedButton(
+            key: const ValueKey('emit-scan'),
+            onPressed: () => onDetected(currentScanCode),
+            child: const Text('Scan'),
+          );
+        },
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(BillingPage)),
+    );
+    final statuses = <ScannerStatus>[];
+    final confirmationFlags = <bool>[];
+    container.listen<BillingWorkspaceState>(
+      billingWorkspaceControllerProvider,
+      (previous, next) {
+        statuses.add(next.scannerStatus);
+        confirmationFlags.add(next.scanConfirmation != null);
+      },
+    );
+
+    final cameraLayerElement = tester.element(
+      find.byKey(billingCameraLayerKey),
+    );
+    final scannerSlotElement = tester.element(
+      find.byKey(const ValueKey('billing-scanner-active')),
+    );
+
+    for (var cycle = 0; cycle < 30; cycle++) {
+      final statusStart = statuses.length;
+      final confirmationStart = confirmationFlags.length;
+
+      await tester.tap(find.byKey(const ValueKey('emit-scan')));
+      await tester.pumpAndSettle();
+
+      final cycleStatuses = statuses.sublist(statusStart);
+      expect(
+        cycleStatuses,
+        containsAllInOrder([ScannerStatus.lookingUp, ScannerStatus.adding]),
+        reason: 'cycle $cycle should walk lookingUp then adding',
+      );
+      expect(
+        cycleStatuses.last,
+        ScannerStatus.ready,
+        reason: 'cycle $cycle should settle back to ready',
+      );
+      // The visible "added" state is ready carrying a scan confirmation.
+      expect(
+        confirmationFlags.sublist(confirmationStart),
+        contains(true),
+        reason: 'cycle $cycle should reach the added confirmation state',
+      );
+
+      expect(
+        identical(
+          cameraLayerElement,
+          tester.element(find.byKey(billingCameraLayerKey)),
+        ),
+        isTrue,
+        reason: 'cycle $cycle replaced the keyed camera layer element',
+      );
+      expect(
+        identical(
+          scannerSlotElement,
+          tester.element(find.byKey(const ValueKey('billing-scanner-active'))),
+        ),
+        isTrue,
+        reason: 'cycle $cycle replaced the keyed scanner element',
+      );
+    }
+
+    // Every rebuild during the 30-scan churn received the one controller
+    // created in initState: no disposal, no camera reinitialization.
+    expect(controllerIdentityStable, isTrue);
+    expect(scannerBuilds, greaterThan(0));
+    expect(billingRepo.addedLines, hasLength(30));
+  });
 }
 
 Bill _makeBill({
