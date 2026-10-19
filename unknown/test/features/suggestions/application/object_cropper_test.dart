@@ -89,4 +89,45 @@ void main() {
     }).crop(_jpeg(400, 300));
     expect(File(seenPath!).existsSync(), isFalse);
   });
+
+  group('what ML Kit is given', () {
+    Future<Uint8List> seenBytes(Uint8List input) async {
+      Uint8List? seen;
+      await cropper((path) async {
+        seen = File(path).readAsBytesSync();
+        return null;
+      }).crop(input);
+      return seen!;
+    }
+
+    test('an upright photo within 1280 is passed through untouched', () async {
+      final input = _jpeg(800, 600);
+      expect(await seenBytes(input), input);
+    });
+
+    test('an orientation of 0 (unspecified) counts as upright', () async {
+      final image = img.Image(width: 600, height: 800)
+        ..clear(img.ColorRgb8(90, 140, 60))
+        ..exif.imageIfd.orientation = 0;
+      final input = Uint8List.fromList(img.encodeJpg(image, quality: 95));
+      expect(await seenBytes(input), input);
+    });
+
+    test('a rotated photo is straightened before ML Kit sees it', () async {
+      final image = img.Image(width: 800, height: 600)
+        ..clear(img.ColorRgb8(90, 140, 60))
+        ..exif.imageIfd.orientation = 6;
+      final input = Uint8List.fromList(img.encodeJpg(image, quality: 95));
+      final seen = await seenBytes(input);
+      expect(seen, isNot(input));
+      final s = _size(seen);
+      expect(s.w, 600);
+      expect(s.h, 800);
+    });
+
+    test('a photo over 1280 is downscaled before ML Kit sees it', () async {
+      final seen = await seenBytes(_jpeg(3000, 2000));
+      expect(_size(seen).w, 1280);
+    });
+  });
 }

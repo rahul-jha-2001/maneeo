@@ -37,6 +37,14 @@ class ObjectCropper {
       final decoded = img.decodeImage(jpeg);
       final decodeMs = clock.elapsedMilliseconds;
       if (decoded == null) return jpeg;
+      // Already upright (no EXIF rotation) and small enough: ML Kit can read
+      // the original bytes, so the 1280 px JPEG re-encode is skipped.
+      // The decoder applies the rotation itself and clears the tag, so the
+      // orientation has to be read from the original bytes.
+      // 0 means "unspecified" and is what this phone's camera writes.
+      final passThrough =
+          (img.decodeJpgExif(jpeg)?.imageIfd.orientation ?? 1) <= 1 &&
+          math.max(decoded.width, decoded.height) <= maxEdge;
       var image = img.bakeOrientation(decoded);
       final orientMs = clock.elapsedMilliseconds - decodeMs;
       final longEdge = math.max(image.width, image.height);
@@ -46,7 +54,9 @@ class ObjectCropper {
             : img.copyResize(image, height: maxEdge);
       }
       final resizeMs = clock.elapsedMilliseconds - decodeMs - orientMs;
-      final upright = Uint8List.fromList(img.encodeJpg(image, quality: 90));
+      final upright = passThrough
+          ? jpeg
+          : Uint8List.fromList(img.encodeJpg(image, quality: 90));
       final encode1Ms =
           clock.elapsedMilliseconds - decodeMs - orientMs - resizeMs;
 
@@ -71,7 +81,7 @@ class ObjectCropper {
       final result = Uint8List.fromList(img.encodeJpg(cropped, quality: 88));
       final totalMs = clock.elapsedMilliseconds;
       debugPrint(
-        'SCAN crop decode=${decodeMs}ms orient=${orientMs}ms '
+        'SCAN crop pass=$passThrough decode=${decodeMs}ms orient=${orientMs}ms '
         'resize=${resizeMs}ms encode1=${encode1Ms}ms '
         'write=${found.writeMs}ms mlkit=${found.mlkitMs}ms '
         'cropEncode=${totalMs - findMs}ms total=${totalMs}ms',
