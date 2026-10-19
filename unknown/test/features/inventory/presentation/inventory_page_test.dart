@@ -19,6 +19,18 @@ import 'package:unknown/features/inventory/domain/product.dart';
 import 'package:unknown/features/inventory/presentation/inventory_page.dart';
 import 'package:unknown/features/inventory/presentation/product_form_page.dart';
 import 'package:unknown/features/inventory/presentation/receive_stock_page.dart';
+import 'package:unknown/features/scanner/data/camera_disclosure_preferences.dart';
+
+/// Most inventory tests exercise scan routing, not the one-time camera
+/// disclosure, so they run as an install that has already acknowledged it.
+class _AcknowledgedCameraDisclosurePreferences
+    implements CameraDisclosurePreferences {
+  @override
+  Future<bool> hasAcknowledgedCameraDisclosure() async => true;
+
+  @override
+  Future<void> markCameraDisclosureAcknowledged() async {}
+}
 
 void main() {
   group('product thumbnail', () {
@@ -871,6 +883,9 @@ extension on WidgetTester {
             productImageRepositoryProvider.overrideWithValue(imageRepository),
           if (scannerBuilder != null)
             inventoryScannerBuilderProvider.overrideWithValue(scannerBuilder),
+          cameraDisclosurePreferencesProvider.overrideWithValue(
+            _AcknowledgedCameraDisclosurePreferences(),
+          ),
           sessionControllerProvider.overrideWith(
             () => _TestInventorySessionController(effectiveSession),
           ),

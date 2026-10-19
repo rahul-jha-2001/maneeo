@@ -6,6 +6,7 @@ import 'package:unknown/core/theme/app_colors.dart';
 import 'package:unknown/features/auth/domain/auth_models.dart';
 import 'package:unknown/features/billing/domain/payment_profile.dart';
 import 'package:unknown/features/scanner/presentation/barcode_scanner_view.dart';
+import 'package:unknown/features/scanner/presentation/camera_disclosure_gate.dart';
 import 'package:uuid/uuid.dart';
 
 const storeDetailUpiVpaKey = ValueKey('store-detail-upi-vpa');
@@ -317,10 +318,13 @@ class _QrScanDialogState extends State<_QrScanDialog> {
               ],
             ),
             Expanded(
-              child: BarcodeScannerView(
-                onDetected: (v) async {
-                  Navigator.of(context).pop(v);
-                },
+              child: CameraDisclosureGate(
+                purpose: 'scan a payment QR code',
+                child: BarcodeScannerView(
+                  onDetected: (v) async {
+                    Navigator.of(context).pop(v);
+                  },
+                ),
               ),
             ),
           ],

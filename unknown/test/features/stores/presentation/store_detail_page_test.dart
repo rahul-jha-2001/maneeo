@@ -5,7 +5,25 @@ import 'package:unknown/core/providers/repository_providers.dart';
 import 'package:unknown/features/auth/domain/auth_models.dart';
 import 'package:unknown/features/billing/data/payment_profile_repository.dart';
 import 'package:unknown/features/billing/domain/payment_profile.dart';
+import 'package:unknown/features/scanner/data/camera_disclosure_preferences.dart';
+import 'package:unknown/features/scanner/presentation/barcode_scanner_view.dart';
+import 'package:unknown/features/scanner/presentation/camera_disclosure_gate.dart';
 import 'package:unknown/features/stores/presentation/store_detail_page.dart';
+
+class _MemoryCameraDisclosurePreferences
+    implements CameraDisclosurePreferences {
+  _MemoryCameraDisclosurePreferences({this.acknowledged = false});
+
+  bool acknowledged;
+
+  @override
+  Future<bool> hasAcknowledgedCameraDisclosure() async => acknowledged;
+
+  @override
+  Future<void> markCameraDisclosureAcknowledged() async {
+    acknowledged = true;
+  }
+}
 
 class FakePaymentProfileRepo implements PaymentProfileRepository {
   StorePaymentProfile currentProfile = const StorePaymentProfile(
@@ -50,11 +68,16 @@ StoreMembershipSummary _store() => StoreMembershipSummary(
 Future<void> pumpPage(
   WidgetTester tester, {
   FakePaymentProfileRepo? repo,
+  CameraDisclosurePreferences? preferences,
 }) async {
   final r = repo ?? FakePaymentProfileRepo();
   await tester.pumpWidget(
     ProviderScope(
-      overrides: [paymentProfileRepositoryProvider.overrideWithValue(r)],
+      overrides: [
+        paymentProfileRepositoryProvider.overrideWithValue(r),
+        if (preferences != null)
+          cameraDisclosurePreferencesProvider.overrideWithValue(preferences),
+      ],
       child: MaterialApp(home: StoreDetailPage(selectedStore: _store())),
     ),
   );
@@ -102,5 +125,34 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('UPI settings saved'), findsOneWidget);
+  });
+
+  testWidgets(
+    'unacknowledged payment QR scan shows the disclosure and does not build the scanner',
+    (tester) async {
+      final preferences = _MemoryCameraDisclosurePreferences();
+      await pumpPage(tester, preferences: preferences);
+
+      await tester.tap(find.byKey(storeDetailScanQrKey));
+      await tester.pumpAndSettle();
+
+      expect(find.text(cameraDisclosureCopy), findsOneWidget);
+      // The widget that starts the camera must not exist yet, so the system
+      // permission prompt cannot have been triggered.
+      expect(find.byType(BarcodeScannerView), findsNothing);
+    },
+  );
+
+  testWidgets('acknowledged payment QR scan builds the scanner immediately', (
+    tester,
+  ) async {
+    final preferences = _MemoryCameraDisclosurePreferences(acknowledged: true);
+    await pumpPage(tester, preferences: preferences);
+
+    await tester.tap(find.byKey(storeDetailScanQrKey));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(BarcodeScannerView), findsOneWidget);
+    expect(find.text(cameraDisclosureCopy), findsNothing);
   });
 }

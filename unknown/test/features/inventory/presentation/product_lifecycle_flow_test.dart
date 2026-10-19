@@ -14,8 +14,20 @@ import 'package:unknown/features/inventory/presentation/inactive_products_page.d
 import 'package:unknown/features/inventory/presentation/inventory_page.dart';
 import 'package:unknown/features/inventory/presentation/product_form_page.dart';
 import 'package:unknown/features/inventory/presentation/receive_stock_page.dart';
+import 'package:unknown/features/scanner/data/camera_disclosure_preferences.dart';
 
 import '../../../support/compact_device.dart';
+
+/// These flows exercise scan routing on an install that has already seen the
+/// one-time camera disclosure.
+class _AcknowledgedCameraDisclosurePreferences
+    implements CameraDisclosurePreferences {
+  @override
+  Future<bool> hasAcknowledgedCameraDisclosure() async => true;
+
+  @override
+  Future<void> markCameraDisclosureAcknowledged() async {}
+}
 
 const _emitScanKey = ValueKey('emit-scan');
 
@@ -67,6 +79,9 @@ Widget _app(
   return ProviderScope(
     overrides: [
       productRepositoryProvider.overrideWithValue(repository),
+      cameraDisclosurePreferencesProvider.overrideWithValue(
+        _AcknowledgedCameraDisclosurePreferences(),
+      ),
       sessionControllerProvider.overrideWith(
         () => _SessionController(session ?? _session()),
       ),

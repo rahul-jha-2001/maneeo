@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:unknown/features/scanner/presentation/barcode_scanner_view.dart';
+import 'package:unknown/features/scanner/presentation/camera_disclosure_gate.dart';
 
 typedef InventoryScannerBuilder = Widget Function(
   ValueChanged<String> onDetected,
@@ -40,7 +41,12 @@ class _BarcodeCapturePageState extends ConsumerState<BarcodeCapturePage> {
       appBar: AppBar(title: Text(widget.title)),
       body: Padding(
         padding: const EdgeInsets.all(16),
-        child: scannerBuilder(_handleScan),
+        // The disclosure must appear before the system camera prompt, so it
+        // gates the widget that actually starts the camera.
+        child: CameraDisclosureGate(
+          purpose: 'scan a product barcode',
+          child: scannerBuilder(_handleScan),
+        ),
       ),
     );
   }

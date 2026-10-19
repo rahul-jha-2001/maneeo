@@ -2,14 +2,33 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:unknown/core/models/quantity.dart';
+import 'package:unknown/core/providers/repository_providers.dart';
 import 'package:unknown/features/inventory/domain/barcode_resolution.dart';
 import 'package:unknown/features/inventory/domain/product.dart';
 import 'package:unknown/features/inventory/presentation/barcode_capture_page.dart';
 import 'package:unknown/features/inventory/presentation/product_form/product_form_state.dart';
 import 'package:unknown/features/inventory/presentation/product_form/product_identity_step.dart';
 import 'package:unknown/features/inventory/presentation/product_form_page.dart';
+import 'package:unknown/features/scanner/data/camera_disclosure_preferences.dart';
+import 'package:unknown/features/scanner/presentation/barcode_scanner_view.dart';
+import 'package:unknown/features/scanner/presentation/camera_disclosure_gate.dart';
 
 import '../../../../support/compact_device.dart';
+
+class _MemoryCameraDisclosurePreferences
+    implements CameraDisclosurePreferences {
+  _MemoryCameraDisclosurePreferences({this.acknowledged = false});
+
+  bool acknowledged;
+
+  @override
+  Future<bool> hasAcknowledgedCameraDisclosure() async => acknowledged;
+
+  @override
+  Future<void> markCameraDisclosureAcknowledged() async {
+    acknowledged = true;
+  }
+}
 
 void main() {
   group('ProductIdentityStep', () {
@@ -232,6 +251,9 @@ void main() {
         await tester.pumpWidget(
           ProviderScope(
             overrides: [
+              cameraDisclosurePreferencesProvider.overrideWithValue(
+                _MemoryCameraDisclosurePreferences(acknowledged: true),
+              ),
               inventoryScannerBuilderProvider.overrideWithValue(
                 (onScan) => ElevatedButton(
                   key: const ValueKey('fake-scan-trigger'),
@@ -308,5 +330,52 @@ void main() {
         );
       },
     );
+  });
+
+  group('BarcodeCapturePage camera disclosure', () {
+    testWidgets(
+      'unacknowledged scan shows the disclosure and does not build the scanner',
+      (tester) async {
+        final preferences = _MemoryCameraDisclosurePreferences();
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              cameraDisclosurePreferencesProvider.overrideWithValue(
+                preferences,
+              ),
+            ],
+            child: const MaterialApp(home: BarcodeCapturePage()),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text(cameraDisclosureCopy), findsOneWidget);
+        // The widget that starts the camera must not exist yet, so the system
+        // permission prompt cannot have been triggered.
+        expect(find.byType(BarcodeScannerView), findsNothing);
+      },
+    );
+
+    testWidgets('acknowledged install builds the scanner immediately', (
+      tester,
+    ) async {
+      final preferences = _MemoryCameraDisclosurePreferences(
+        acknowledged: true,
+      );
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            cameraDisclosurePreferencesProvider.overrideWithValue(preferences),
+          ],
+          child: const MaterialApp(home: BarcodeCapturePage()),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byType(BarcodeScannerView), findsOneWidget);
+      expect(find.text(cameraDisclosureCopy), findsNothing);
+    });
   });
 }
