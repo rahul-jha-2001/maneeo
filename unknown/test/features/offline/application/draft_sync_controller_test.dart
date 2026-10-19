@@ -303,7 +303,7 @@ void main() {
   test('a mutation arriving during an in-flight run schedules exactly one follow-up sync', () async {
     final container = createContainer();
     addTearDown(container.dispose);
-    final created = await createDraft(container, 'bill-1');
+    await createDraft(container, 'bill-1');
 
     final gate = Completer<void>();
     var pushCount = 0;
@@ -314,8 +314,9 @@ void main() {
         created2 = await createDraft(container, 'bill-2');
         await gate.future;
       }
-      final ops = (jsonDecode(request.body) as Map<String, dynamic>)['operations']
-          as List;
+      final ops =
+          (jsonDecode(request.body) as Map<String, dynamic>)['operations']
+              as List;
       return http.Response(
         jsonEncode({
           'results': ops
@@ -345,12 +346,73 @@ void main() {
     await Future<void>.delayed(const Duration(milliseconds: 50));
     expect(pushCount, 2);
     expect(pushBodies, hasLength(2));
-    final followUpOps =
-        (pushBodies[1]['operations'] as List).cast<Map<String, dynamic>>();
+    final followUpOps = (pushBodies[1]['operations'] as List)
+        .cast<Map<String, dynamic>>();
     expect(
       followUpOps.map((o) => o['operation_id']),
       contains(created2.operationId.toString()),
     );
+  });
+
+  test('a local mutation during an in-flight local run produces one follow-up for its bill', () async {
+    final container = createContainer();
+    addTearDown(container.dispose);
+    final created = await createDraft(container, 'bill-1');
+
+    final gate = Completer<void>();
+    var pushCount = 0;
+    late DraftOutboxOperationRow created2;
+    pushHandler = (call, request) async {
+      pushCount++;
+      if (pushCount == 1) {
+        created2 = await createDraft(container, 'bill-2');
+        await gate.future;
+      }
+      final ops =
+          (jsonDecode(request.body) as Map<String, dynamic>)['operations']
+              as List;
+      return http.Response(
+        jsonEncode({
+          'results': ops
+              .map(
+                (o) => {
+                  'operation_id': (o as Map)['operation_id'],
+                  'status': 'applied',
+                  'bill_id': (o)['bill_id'],
+                  'server_version': 1,
+                },
+              )
+              .toList(),
+        }),
+        200,
+      );
+    };
+
+    final notifier = container.read(draftSyncControllerProvider.notifier);
+    final first = notifier.synchronize(
+      reason: DraftSyncReason.localMutation,
+      billId: 'bill-1',
+    );
+    final second = notifier.synchronize(
+      reason: DraftSyncReason.localMutation,
+      billId: 'bill-2',
+    );
+    gate.complete();
+    await Future.wait([first, second]);
+    // Allow the single scheduled follow-up to complete.
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+
+    expect(pushCount, 2);
+    expect(pushBodies, hasLength(2));
+    final followUpOps = (pushBodies[1]['operations'] as List)
+        .cast<Map<String, dynamic>>();
+    expect(followUpOps.map((o) => o['bill_id']), everyElement('bill-2'));
+    expect(
+      followUpOps.map((o) => o['operation_id']),
+      contains(created2.operationId.toString()),
+    );
+    expect(log.where((event) => event.startsWith('snapshot:')), isEmpty);
+    expect(created.retryState, 'pending');
   });
 
   test('push is ordered by sequence and retries the identical unacknowledged batch', () async {
@@ -446,14 +508,65 @@ void main() {
 
     expect(result.applied, 1);
     expect(result.rejected, 1);
-    expect(log, ['authorize', 'push', 'pull', 'snapshot:mutation']);
+    expect(log, ['authorize', 'push', 'pull']);
+    expect(log, isNot(contains('snapshot:mutation')));
 
     final goodRow = await billRow('bill-good');
     expect(goodRow!.syncState, 'synced');
     final badRow = await billRow('bill-bad');
     expect(badRow!.syncState, 'conflicted');
     expect(badRow.syncErrorCode, 'product_inactive');
-    expect(log, containsAllInOrder(['push', 'pull', 'snapshot:mutation']));
+    expect(log, containsAllInOrder(['push', 'pull']));
+  });
+
+  test(
+    'local mutation pushes and pulls drafts without refreshing reference data',
+    () async {
+      final container = createContainer();
+      addTearDown(container.dispose);
+      final created = await createDraft(container, 'bill-1');
+      pushHandler = (call, request) async => http.Response(
+        jsonEncode({
+          'results': [
+            {
+              'operation_id': created.operationId,
+              'status': 'applied',
+              'bill_id': 'bill-1',
+              'server_version': 1,
+            },
+          ],
+        }),
+        200,
+      );
+
+      final result = await container
+          .read(draftSyncControllerProvider.notifier)
+          .synchronize(reason: DraftSyncReason.localMutation, billId: 'bill-1');
+
+      expect(result.applied, 1);
+      expect(log, ['authorize', 'push', 'pull']);
+      expect(log.where((event) => event.startsWith('snapshot:')), isEmpty);
+    },
+  );
+
+  test('non-mutation triggers still refresh reference data', () async {
+    for (final (reason, snapshot) in [
+      (DraftSyncReason.launch, 'snapshot:startup'),
+      (DraftSyncReason.resume, 'snapshot:appResume'),
+      (DraftSyncReason.manualRetry, 'snapshot:mutation'),
+      (DraftSyncReason.checkout, 'snapshot:mutation'),
+    ]) {
+      log.clear();
+      final container = createContainer();
+      addTearDown(container.dispose);
+
+      final result = await container
+          .read(draftSyncControllerProvider.notifier)
+          .synchronize(reason: reason);
+
+      expect(result.succeeded, isTrue, reason: reason.name);
+      expect(log, ['authorize', 'pull', snapshot], reason: reason.name);
+    }
   });
 
   test(

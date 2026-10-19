@@ -255,9 +255,11 @@ class DraftSyncController extends Notifier<DraftSyncStatus> {
         pulled = await _pullServerDrafts(storeId: storeId);
       }
 
-      // 5. Refresh the cached catalogue/stock snapshots through the existing
-      //    coordinator.
-      if (!transportFailed && pulled >= 0) {
+      // 5. A committed local mutation refresh draft data only. Reference data
+      //    (catalogue, stock, images, embeddings) is refreshed by launch,
+      //    resume, connectivity, checkout, and manual-retry triggers.
+      final refreshesReferenceData = reason != DraftSyncReason.localMutation;
+      if (refreshesReferenceData && !transportFailed && pulled >= 0) {
         await ref
             .read(syncControllerProvider.notifier)
             .checkAndRefresh(reason: _snapshotReason(reason));

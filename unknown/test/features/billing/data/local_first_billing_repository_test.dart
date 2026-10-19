@@ -101,8 +101,9 @@ Future<void> seedCatalog(AppDatabase database) async {
 
 Future<LocalFirstBillingRepository> buildRepository(
   AppDatabase database,
-  BillingRepository remote,
-) async {
+  BillingRepository remote, {
+  LocalMutationCommitted? onLocalMutationCommitted,
+}) async {
   final identity = DeviceIdentityStore(database, now: () => testNow);
   final outbox = DraftOutboxStore(database, identity, now: () => testNow);
   final session = OfflineSessionStore(
@@ -119,7 +120,26 @@ Future<LocalFirstBillingRepository> buildRepository(
     currentStoreId: () => storeId,
     currentFirebaseUid: () => 'fb-1',
     now: () => testNow,
+    onLocalMutationCommitted: onLocalMutationCommitted,
   );
+}
+
+/// Records every post-commit signal together with the projection visible at
+/// the moment the repository invoked the callback.
+final class _RecordingSignals {
+  final List<String> billIds = [];
+  final List<Future<Bill?>> projections = [];
+  late LocalFirstBillingRepository repository;
+
+  void call(String billId) {
+    billIds.add(billId);
+    projections.add(repository.getById(billId));
+  }
+
+  void clear() {
+    billIds.clear();
+    projections.clear();
+  }
 }
 
 /// An always-failing remote adapter, proving local work never touches HTTP.
@@ -212,6 +232,230 @@ void main() {
 
   Future<List<DraftOutboxOperationRow>> operations() =>
       database.select(database.draftOutboxOperations).get();
+
+  Future<_RecordingSignals> buildRecordingRepository() async {
+    final signals = _RecordingSignals();
+    signals.repository = await buildRepository(
+      database,
+      remote,
+      onLocalMutationCommitted: signals.call,
+    );
+    return signals;
+  }
+
+  Future<Bill> seedDraft(_RecordingSignals signals) async {
+    final bill = await signals.repository.createDraft(idempotencyKey: 'seed');
+    signals.clear();
+    return bill;
+  }
+
+  group('local mutation signal', () {
+    test(
+      'create signals once after the draft projection is committed',
+      () async {
+        final signals = await buildRecordingRepository();
+
+        final pending = signals.repository.createDraft(idempotencyKey: 'k1');
+        expect(signals.billIds, isEmpty);
+
+        final created = await pending;
+        expect(signals.billIds, [created.id]);
+        final projection = await signals.projections.single;
+        expect(projection?.id, created.id);
+        expect(projection?.localOrdinal, 1);
+      },
+    );
+
+    test('rename signals the renamed bill after commit', () async {
+      final signals = await buildRecordingRepository();
+      final bill = await seedDraft(signals);
+
+      final renamed = await signals.repository.renameDraft(
+        billId: bill.id,
+        billVersion: bill.version,
+        displayName: 'Counter',
+        idempotencyKey: 'k2',
+      );
+
+      expect(signals.billIds, [bill.id]);
+      expect((await signals.projections.single)?.displayName, 'Counter');
+      expect(renamed.displayName, 'Counter');
+    });
+
+    test(
+      'add signals the bill after the line projection is committed',
+      () async {
+        final signals = await buildRecordingRepository();
+        final bill = await seedDraft(signals);
+
+        final added = await signals.repository.addLine(
+          AddBillLine(
+            billId: bill.id,
+            product: product(),
+            sellingOption: option(),
+            baseQuantity: 2,
+          ),
+          billVersion: bill.version,
+          idempotencyKey: 'k2',
+        );
+
+        expect(signals.billIds, [bill.id]);
+        final projection = await signals.projections.single;
+        expect(projection?.lines.single.id, added.lines.single.id);
+        expect(projection?.lines.single.baseQuantity, 2);
+      },
+    );
+
+    test(
+      'quantity change signals after the updated projection is committed',
+      () async {
+        final signals = await buildRecordingRepository();
+        final bill = await seedDraft(signals);
+        final added = await signals.repository.addLine(
+          AddBillLine(
+            billId: bill.id,
+            product: product(),
+            sellingOption: option(),
+            baseQuantity: 2,
+          ),
+          billVersion: bill.version,
+          idempotencyKey: 'k2',
+        );
+        signals.clear();
+
+        await signals.repository.updateLineQuantity(
+          billId: bill.id,
+          billVersion: added.version,
+          lineId: added.lines.single.id,
+          baseQuantity: 5,
+          idempotencyKey: 'k3',
+        );
+
+        expect(signals.billIds, [bill.id]);
+        expect(
+          (await signals.projections.single)?.lines.single.baseQuantity,
+          5,
+        );
+      },
+    );
+
+    test('remove signals after the line is gone from the projection', () async {
+      final signals = await buildRecordingRepository();
+      final bill = await seedDraft(signals);
+      final added = await signals.repository.addLine(
+        AddBillLine(
+          billId: bill.id,
+          product: product(),
+          sellingOption: option(),
+          baseQuantity: 2,
+        ),
+        billVersion: bill.version,
+        idempotencyKey: 'k2',
+      );
+      signals.clear();
+
+      await signals.repository.removeLine(
+        billId: bill.id,
+        billVersion: added.version,
+        lineId: added.lines.single.id,
+        idempotencyKey: 'k3',
+      );
+
+      expect(signals.billIds, [bill.id]);
+      expect((await signals.projections.single)?.lines, isEmpty);
+    });
+
+    test(
+      'cancel signals after the cancelled projection is committed',
+      () async {
+        final signals = await buildRecordingRepository();
+        final bill = await seedDraft(signals);
+
+        await signals.repository.cancelDraft(
+          billId: bill.id,
+          billVersion: bill.version,
+          idempotencyKey: 'k2',
+        );
+
+        expect(signals.billIds, [bill.id]);
+        expect(
+          (await signals.projections.single)?.status,
+          BillStatus.cancelled,
+        );
+      },
+    );
+
+    test('a failed local command emits no signal', () async {
+      final signals = await buildRecordingRepository();
+
+      await expectLater(
+        signals.repository.renameDraft(
+          billId: 'missing-bill',
+          billVersion: 1,
+          displayName: 'Nope',
+          idempotencyKey: 'k1',
+        ),
+        throwsA(isA<OfflineOperationException>()),
+      );
+
+      expect(signals.billIds, isEmpty);
+      expect(signals.projections, isEmpty);
+      expect(await operations(), isEmpty);
+    });
+
+    test(
+      'option replacement suppresses the intermediate remove signal',
+      () async {
+        await database
+            .into(database.sellingOptions)
+            .insert(
+              SellingOptionsCompanion.insert(
+                id: 'opt-bulk',
+                productId: 'p-rice',
+                label: 'Bulk',
+                baseUnitsPerInputUnit: 1000,
+                pricePaise: 5000,
+                pricedBaseQuantity: 1000,
+                sortOrder: 1,
+              ),
+            );
+        final signals = await buildRecordingRepository();
+        final bill = await seedDraft(signals);
+        final added = await signals.repository.addLine(
+          AddBillLine(
+            billId: bill.id,
+            product: product(),
+            sellingOption: option(),
+            baseQuantity: 2,
+          ),
+          billVersion: bill.version,
+          idempotencyKey: 'k2',
+        );
+        signals.clear();
+
+        await signals.repository.updateLineQuantity(
+          billId: bill.id,
+          billVersion: added.version,
+          lineId: added.lines.single.id,
+          baseQuantity: 1000,
+          sellingOptionId: 'opt-bulk',
+          idempotencyKey: 'k3',
+        );
+
+        // Remove-then-add is one user-visible mutation: one signal after the
+        // final projection, never one for the empty intermediate state.
+        expect(signals.billIds, [bill.id]);
+        final projection = await signals.projections.single;
+        expect(projection?.lines, hasLength(1));
+        expect(projection?.lines.single.sellingOptionId, 'opt-bulk');
+        expect(projection?.lines.single.baseQuantity, 1000);
+        expect((await operations()).map((row) => row.operationType).skip(2), [
+          'remove_line',
+          'add_line',
+        ]);
+      },
+    );
+  });
 
   test('create, rename, add, change, remove and cancel stay local', () async {
     final created = await repository.createDraft(idempotencyKey: 'k1');

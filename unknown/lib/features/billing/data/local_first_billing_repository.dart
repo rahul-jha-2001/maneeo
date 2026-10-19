@@ -18,6 +18,12 @@ const String _syncedSyncState = 'synced';
 /// Synchronizes one bill and reports whether it is safe to check out.
 typedef CheckoutSynchronizer = Future<bool> Function(String billId);
 
+/// Reports that a local draft mutation committed and its projection is ready.
+///
+/// The callback is advisory: it must not delay the mutation or change its
+/// outcome. Provider wiring schedules non-blocking draft synchronization.
+typedef LocalMutationCommitted = void Function(String billId);
+
 /// The Billing workspace's only draft boundary.
 ///
 /// Creates, renames, edits, and cancels drafts in the atomic Drift
@@ -35,6 +41,7 @@ class LocalFirstBillingRepository implements BillingRepository {
     this._deviceIdentityStore,
     this._synchronizeForCheckout,
     this._onCheckoutCompleted,
+    this._onLocalMutationCommitted,
     DateTime Function()? now,
     Uuid? uuid,
   }) : _currentStoreId = currentStoreId ?? (() => null),
@@ -56,6 +63,10 @@ class LocalFirstBillingRepository implements BillingRepository {
   /// Called after the server confirms a completed sale so the app can refresh
   /// the datasets a checkout affects (stock).
   final void Function()? _onCheckoutCompleted;
+
+  /// Notifies the application that a local mutation committed locally, without
+  /// waiting for any network work.
+  final LocalMutationCommitted? _onLocalMutationCommitted;
 
   final DateTime Function() _now;
   final Uuid _uuid;
@@ -177,10 +188,13 @@ class LocalFirstBillingRepository implements BillingRepository {
         sellingOptionId != null &&
         sellingOptionId != line.sellingOptionId) {
       // A pack/option change is expressed as remove-then-add, both of which are
-      // supported outbox operations. Each command is atomic on its own.
+      // supported outbox operations. Each command is atomic on its own. Only the
+      // final add signals a committed mutation so consumers see one replacement
+      // rather than a transient empty line.
       await _apply(
         RemoveLineCommand(billId: billId, lineId: lineId),
         billId: billId,
+        notify: false,
       );
       return _apply(
         AddLineCommand(
@@ -310,14 +324,29 @@ class LocalFirstBillingRepository implements BillingRepository {
     )..where((table) => table.id.equals(billId))).getSingleOrNull();
   }
 
-  Future<Bill> _apply(DraftCommand command, {required String billId}) async {
+  Future<Bill> _apply(
+    DraftCommand command, {
+    required String billId,
+    bool notify = true,
+  }) async {
     final authorization = await _requireAuthorization();
     await _outbox.apply(command, authorization);
     final bill = await getById(billId);
     if (bill == null) {
       throw StateError('Draft "$billId" was not found after a local mutation.');
     }
+    if (notify) _notifyLocalMutation(bill.id);
     return bill;
+  }
+
+  /// Signals a committed local mutation without letting a listener failure
+  /// affect the already-committed local command.
+  void _notifyLocalMutation(String billId) {
+    try {
+      _onLocalMutationCommitted?.call(billId);
+    } catch (_) {
+      // Synchronization is advisory; the local projection is already durable.
+    }
   }
 
   Future<OfflineAuthorization> _requireAuthorization() async {

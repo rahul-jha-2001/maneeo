@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -28,6 +29,7 @@ import 'package:unknown/features/inventory/domain/product.dart';
 import 'package:unknown/features/offline/data/device_identity_store.dart';
 import 'package:unknown/features/offline/data/draft_outbox_store.dart';
 import 'package:unknown/features/offline/data/offline_session_store.dart';
+import 'package:unknown/features/offline/domain/offline_models.dart';
 import 'package:unknown/features/offline/application/offline_providers.dart';
 import 'package:unknown/features/scanner/data/camera_disclosure_preferences.dart';
 import 'package:unknown/features/sync/application/sync_providers.dart';
@@ -206,6 +208,16 @@ final billingRepositoryProvider = Provider<BillingRepository>((ref) {
     synchronizeForCheckout: ref.watch(checkoutSynchronizerProvider),
     onCheckoutCompleted: () {
       ref.read(syncDatasetInvalidationProvider)({SyncDataset.stock});
+    },
+    onLocalMutationCommitted: (billId) {
+      // The local commit already succeeded; draft sync and any transport
+      // failure are advisory and must never surface as a mutation failure.
+      unawaited(
+        ref
+            .read(draftSyncControllerProvider.notifier)
+            .synchronize(reason: DraftSyncReason.localMutation, billId: billId)
+            .then<void>((_) {}, onError: (Object _, StackTrace _) {}),
+      );
     },
   );
 });
