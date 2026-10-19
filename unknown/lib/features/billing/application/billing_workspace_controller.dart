@@ -171,14 +171,17 @@ class BillingWorkspaceController extends Notifier<BillingWorkspaceState> {
     }
   }
 
-  Future<void> refresh() async {
+  /// Reloads authoritative drafts. Returns whether the refresh completed for
+  /// the current store, so lifecycle recovery can keep scanning paused on
+  /// failure instead of starting the camera over stale state.
+  Future<bool> refresh() async {
     final operation = _captureStoreOperation();
     state = state.copyWith(isRefreshing: true);
     try {
       final page = await _billingRepo.listDrafts(limit: 50);
 
       // Guard: discard if the store changed while we were refreshing
-      if (!_isCurrentStoreOperation(operation)) return;
+      if (!_isCurrentStoreOperation(operation)) return false;
 
       final currentActiveId = state.activeBillId;
       var activeId = currentActiveId;
@@ -195,11 +198,13 @@ class BillingWorkspaceController extends Notifier<BillingWorkspaceState> {
         nextCursor: () => page.nextCursor,
         isRefreshing: false,
       );
+      return true;
     } catch (_) {
       // Guard: discard if the store changed while we were refreshing
-      if (!_isCurrentStoreOperation(operation)) return;
+      if (!_isCurrentStoreOperation(operation)) return false;
 
       state = state.copyWith(isRefreshing: false);
+      return false;
     }
   }
 
