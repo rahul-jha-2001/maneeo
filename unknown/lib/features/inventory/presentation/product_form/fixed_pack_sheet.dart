@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:unknown/core/errors/app_exception.dart';
+import 'package:unknown/core/errors/error_messages.dart';
+import 'package:unknown/core/l10n/l10n_context.dart';
 import 'package:unknown/core/models/quantity.dart';
 import 'package:unknown/features/inventory/application/quantity_entry.dart';
 import 'package:unknown/features/inventory/presentation/product_form/product_form_state.dart';
@@ -122,7 +124,7 @@ class _FixedPackSheetState extends State<FixedPackSheet> {
   String? _amountValidator(String? value) {
     if (value == null ||
         !RegExp(r'^\d+(?:\.\d{1,2})?$').hasMatch(value.trim())) {
-      return 'Enter an amount like 40 or 40.50';
+      return context.l10n.inventoryAmountInvalid;
     }
     return null;
   }
@@ -130,7 +132,7 @@ class _FixedPackSheetState extends State<FixedPackSheet> {
   bool _validateContains() {
     final amountText = _contains.amount.trim();
     if (amountText.isEmpty) {
-      setState(() => _containsError = 'Quantity is required');
+      setState(() => _containsError = context.l10n.inventoryQuantityRequired);
       return false;
     }
 
@@ -142,19 +144,19 @@ class _FixedPackSheetState extends State<FixedPackSheet> {
         emptyIsNull: false,
       );
     } on ValidationException catch (e) {
-      setState(() => _containsError = e.message);
+      setState(() => _containsError = userMessageFor(context.l10n, e));
       return false;
     }
 
     if (parsedQty == null || parsedQty <= 0) {
-      setState(() => _containsError = 'Enter a valid positive quantity');
+      setState(() => _containsError = context.l10n.inventoryQuantityInvalid);
       return false;
     }
 
     if (widget.baseUnit == BaseUnit.piece) {
       final whole = int.tryParse(amountText);
       if (whole == null || whole < 2) {
-        setState(() => _containsError = 'A pack must contain at least 2 items');
+        setState(() => _containsError = context.l10n.inventoryPackMinItems);
         return false;
       }
     }
@@ -207,15 +209,15 @@ class _FixedPackSheetState extends State<FixedPackSheet> {
     final parsed = num.tryParse(amount);
     if (parsed == null || parsed <= 0) return null;
 
-    final unitStr = switch (_contains.unit) {
-      QuantityUnit.item => parsed == 1 ? 'item' : 'items',
-      QuantityUnit.kilogram => 'kg',
-      QuantityUnit.gram => 'g',
-      QuantityUnit.litre => 'litre',
-      QuantityUnit.millilitre => 'ml',
-    };
-
-    return '1 $name removes $amount $unitStr from stock';
+    final l10n = context.l10n;
+    if (_contains.unit == QuantityUnit.item) {
+      return l10n.inventoryConsequenceItems(parsed, name, amount);
+    }
+    return l10n.inventoryConsequenceUnit(
+      name,
+      amount,
+      _contains.unit.localizedName(l10n),
+    );
   }
 
   @override
@@ -236,8 +238,8 @@ class _FixedPackSheetState extends State<FixedPackSheet> {
             children: [
               Text(
                 widget.existing == null
-                    ? 'Add pack size or selling option'
-                    : 'Edit pack size',
+                    ? context.l10n.inventoryPackSheetAddTitle
+                    : context.l10n.inventoryPackSheetEditTitle,
                 style: theme.textTheme.titleMedium?.copyWith(
                   fontWeight: FontWeight.bold,
                 ),
@@ -248,15 +250,15 @@ class _FixedPackSheetState extends State<FixedPackSheet> {
               TextFormField(
                 key: packSheetNameKey,
                 controller: _nameController,
-                decoration: const InputDecoration(
-                  labelText: 'Option name',
-                  hintText: 'e.g. 5 kg bag, Packet of 10',
-                  border: OutlineInputBorder(),
+                decoration: InputDecoration(
+                  labelText: context.l10n.inventoryOptionNameLabel,
+                  hintText: context.l10n.inventoryOptionNameHint,
+                  border: const OutlineInputBorder(),
                 ),
                 validator: (val) {
                   final trimmed = val?.trim() ?? '';
                   if (trimmed.isEmpty) {
-                    return 'Pack name is required';
+                    return context.l10n.inventoryPackNameRequired;
                   }
                   final isDuplicate = widget.activePacks
                       .where((p) => p.id != widget.existing?.id)
@@ -266,7 +268,7 @@ class _FixedPackSheetState extends State<FixedPackSheet> {
                             trimmed.toLowerCase(),
                       );
                   if (isDuplicate) {
-                    return 'A pack with this name already exists';
+                    return context.l10n.inventoryPackExists;
                   }
                   return null;
                 },
@@ -280,7 +282,7 @@ class _FixedPackSheetState extends State<FixedPackSheet> {
                 dropdownKey: packSheetUnitKey,
                 baseUnit: widget.baseUnit,
                 entry: _contains,
-                labelText: 'Contains amount',
+                labelText: context.l10n.inventoryContainsAmountLabel,
                 errorText: _containsError,
                 onChanged: (entry) {
                   setState(() {
@@ -298,15 +300,15 @@ class _FixedPackSheetState extends State<FixedPackSheet> {
                 keyboardType: const TextInputType.numberWithOptions(
                   decimal: true,
                 ),
-                decoration: const InputDecoration(
-                  labelText: 'Selling price',
+                decoration: InputDecoration(
+                  labelText: context.l10n.inventorySellingPriceLabel,
                   prefixText: '₹ ',
-                  border: OutlineInputBorder(),
+                  border: const OutlineInputBorder(),
                 ),
                 validator: (val) {
                   final trimmed = val?.trim() ?? '';
                   if (trimmed.isEmpty) {
-                    return 'Selling price is required';
+                    return context.l10n.inventoryPriceRequired;
                   }
                   return _amountValidator(trimmed);
                 },
@@ -319,7 +321,7 @@ class _FixedPackSheetState extends State<FixedPackSheet> {
                 controller: _barcodeController,
                 readOnly: _barcodeLocked,
                 decoration: InputDecoration(
-                  labelText: 'Barcode (optional)',
+                  labelText: context.l10n.inventoryBarcodeOptionalLabel,
                   border: const OutlineInputBorder(),
                   suffixIcon: _barcodeLocked
                       ? TextButton(
@@ -328,13 +330,13 @@ class _FixedPackSheetState extends State<FixedPackSheet> {
                             minimumSize: const Size(48, 48),
                           ),
                           onPressed: _handleChangeBarcode,
-                          child: const Text('Change'),
+                          child: Text(context.l10n.inventoryChange),
                         )
                       : widget.scanBarcode != null
                       ? IconButton(
                           key: packSheetScanBarcodeKey,
                           icon: const Icon(Icons.qr_code_scanner),
-                          tooltip: 'Scan barcode',
+                          tooltip: context.l10n.inventoryScanBarcodeTooltip,
                           onPressed: _handleScanBarcode,
                         )
                       : null,
@@ -354,7 +356,7 @@ class _FixedPackSheetState extends State<FixedPackSheet> {
                         (barcode) => barcode.trim() == trimmed,
                       );
                   if (isDuplicate) {
-                    return 'Barcode is already in use';
+                    return context.l10n.inventoryBarcodeInUse;
                   }
                   return null;
                 },
@@ -392,13 +394,15 @@ class _FixedPackSheetState extends State<FixedPackSheet> {
                   TextButton(
                     key: packSheetCancelKey,
                     onPressed: () => Navigator.of(context).pop(),
-                    child: const Text('Cancel'),
+                    child: Text(context.l10n.inventoryCancel),
                   ),
                   FilledButton(
                     key: packSheetSaveKey,
                     onPressed: _onSave,
                     child: Text(
-                      widget.existing == null ? 'Add option' : 'Save option',
+                      widget.existing == null
+                          ? context.l10n.inventoryAddOption
+                          : context.l10n.inventorySaveOption,
                     ),
                   ),
                 ],

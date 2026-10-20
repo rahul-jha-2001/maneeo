@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:unknown/core/errors/app_exception.dart';
+import 'package:unknown/core/errors/error_messages.dart';
+import 'package:unknown/core/l10n/l10n_context.dart';
 import 'package:unknown/core/providers/repository_providers.dart';
 import 'package:unknown/features/inventory/domain/product.dart';
 import 'package:unknown/features/inventory/presentation/product_form/product_lifecycle_dialogs.dart';
@@ -30,6 +32,7 @@ Future<Product?> confirmAndRestoreProduct({
   final identity = '${product.id}:${product.version}';
   final key = keys.putIfAbsent(identity, () => const Uuid().v4());
   final messenger = ScaffoldMessenger.of(context);
+  final l10n = context.l10n;
   void say(String message) => messenger
     ..hideCurrentSnackBar()
     ..showSnackBar(SnackBar(content: Text(message)));
@@ -39,23 +42,20 @@ Future<Product?> confirmAndRestoreProduct({
         .read(inventoryControllerProvider)
         .restoreProduct(product, idempotencyKey: key);
     keys.remove(identity);
-    say('"${restored.name}" is active again');
+    say(l10n.inventoryRestoredActive(restored.name));
     return restored;
   } on NetworkUnavailableException catch (error) {
     // Uncertain: keep the key so a retry cannot restore twice.
-    say(error.message);
+    say(userMessageFor(l10n, error));
   } on VersionConflictException {
     keys.remove(identity);
-    say(
-      '"${product.name}" changed since you scanned it. '
-      'Review the latest version and try again.',
-    );
+    say(l10n.inventoryRestoreVersionConflict(product.name));
   } on AppException catch (error) {
     keys.remove(identity);
-    say(error.message);
+    say(userMessageFor(l10n, error));
   } catch (error) {
     keys.remove(identity);
-    say('Could not restore the product: $error');
+    say(l10n.inventoryRestoreFailed(error.toString()));
   }
   return null;
 }

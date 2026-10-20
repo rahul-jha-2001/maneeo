@@ -3,23 +3,25 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:unknown/core/errors/app_exception.dart';
+import 'package:unknown/core/errors/error_messages.dart';
+import 'package:unknown/core/l10n/l10n_context.dart';
 import 'package:unknown/core/providers/repository_providers.dart';
 import 'package:unknown/features/auth/application/session_controller.dart';
 import 'package:unknown/features/inventory/application/inventory_controller.dart';
-import 'package:unknown/features/inventory/application/product_photos_controller.dart';
 import 'package:unknown/features/inventory/application/product_form_mapper.dart';
+import 'package:unknown/features/inventory/application/product_photos_controller.dart';
 import 'package:unknown/features/inventory/domain/barcode_resolution.dart';
 import 'package:unknown/features/inventory/domain/product.dart';
 import 'package:unknown/features/inventory/presentation/barcode_capture_page.dart';
 import 'package:unknown/features/inventory/presentation/inventory_offline_guard.dart';
 import 'package:unknown/features/inventory/presentation/product_form/change_barcode_dialog.dart';
 import 'package:unknown/features/inventory/presentation/product_form/fixed_pack_sheet.dart';
+import 'package:unknown/features/inventory/presentation/product_form/post_save_stock_sheet.dart';
 import 'package:unknown/features/inventory/presentation/product_form/product_delete_dialog.dart';
-import 'package:unknown/features/inventory/presentation/product_form/product_lifecycle_dialogs.dart';
 import 'package:unknown/features/inventory/presentation/product_form/product_form_state.dart';
 import 'package:unknown/features/inventory/presentation/product_form/product_identity_step.dart';
+import 'package:unknown/features/inventory/presentation/product_form/product_lifecycle_dialogs.dart';
 import 'package:unknown/features/inventory/presentation/product_form/product_photos_section.dart';
-import 'package:unknown/features/inventory/presentation/product_form/post_save_stock_sheet.dart';
 import 'package:unknown/features/inventory/presentation/product_form/ways_to_sell_step.dart';
 import 'package:unknown/features/inventory/presentation/stock_ledger_sheet.dart';
 import 'package:uuid/uuid.dart';
@@ -171,7 +173,11 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
         ScaffoldMessenger.of(context)
           ..hideCurrentSnackBar()
           ..showSnackBar(
-            SnackBar(content: Text('Could not select photo: $error')),
+            SnackBar(
+              content: Text(
+                context.l10n.inventoryPhotoSelectFailed(error.toString()),
+              ),
+            ),
           );
       }
     }
@@ -242,11 +248,8 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
         ScaffoldMessenger.of(context)
           ..hideCurrentSnackBar()
           ..showSnackBar(
-            const SnackBar(
-              content: Text(
-                'Product saved. Some photos did not upload — tap retry or '
-                'leave to discard them.',
-              ),
+            SnackBar(
+              content: Text(context.l10n.inventoryProductSavedPhotosFailed),
             ),
           );
         return;
@@ -255,7 +258,9 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
       if (_currentProduct != null) {
         ScaffoldMessenger.of(context)
           ..hideCurrentSnackBar()
-          ..showSnackBar(const SnackBar(content: Text('Product saved')));
+          ..showSnackBar(
+            SnackBar(content: Text(context.l10n.inventoryProductSavedSnack)),
+          );
         Navigator.of(context).pop(savedProduct);
       } else {
         final res = await showPostSaveStockSheet(
@@ -278,8 +283,10 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
                   error.details?['field'] == 'pack_barcode';
         setState(() {
           _currentStep = isPack ? 1 : 0;
-          _error = isPack ? error.message : null;
-          _productBarcodeError = isPack ? null : error.message;
+          _error = isPack ? userMessageFor(context.l10n, error) : null;
+          _productBarcodeError = isPack
+              ? null
+              : userMessageFor(context.l10n, error);
         });
       }
     } on BaseUnitLockedException catch (error) {
@@ -291,7 +298,7 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
       if (mounted) {
         setState(() {
           _currentStep = 0;
-          _error = error.message;
+          _error = userMessageFor(context.l10n, error);
         });
       }
     } on VersionConflictException {
@@ -300,21 +307,29 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
       if (mounted) {
         setState(() {
           _latestConflictProduct = latest;
-          _error =
-              'Someone else changed this product. Review the latest saved '
-              'version below, then save again.';
+          _error = context.l10n.inventoryFormVersionConflict;
         });
       }
     } on ValidationException catch (error) {
       _clearIdempotency();
-      if (mounted) setState(() => _error = error.message);
+      if (mounted) {
+        setState(() => _error = userMessageFor(context.l10n, error));
+      }
     } on PermissionDeniedException catch (error) {
       _clearIdempotency();
-      if (mounted) setState(() => _error = error.message);
+      if (mounted) {
+        setState(() => _error = userMessageFor(context.l10n, error));
+      }
     } on AppException catch (error) {
-      if (mounted) setState(() => _error = error.message);
+      if (mounted) {
+        setState(() => _error = userMessageFor(context.l10n, error));
+      }
     } on Object catch (error) {
-      if (mounted) setState(() => _error = 'Could not save product: $error');
+      if (mounted) {
+        setState(
+          () => _error = context.l10n.inventorySaveFailed(error.toString()),
+        );
+      }
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -339,11 +354,14 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
       controller: ref.read(inventoryControllerProvider),
       product: product,
       idempotencyKey: key,
+      l10n: context.l10n,
     );
     if (!mounted) return;
     if (error == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('"${product.name}" is now inactive')),
+        SnackBar(
+          content: Text(context.l10n.inventoryNowInactive(product.name)),
+        ),
       );
       Navigator.of(context).pop();
     } else {
@@ -386,13 +404,17 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
             .permanentlyDeleteUnusedProduct(product, idempotencyKey: key);
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('"${product.name}" deleted permanently')),
+          SnackBar(
+            content: Text(
+              context.l10n.inventoryDeletedPermanently(product.name),
+            ),
+          ),
         );
         Navigator.of(context).pop();
       } on ProductNotDeletableException catch (e) {
         if (!mounted) return;
         setState(() {
-          _error = e.message;
+          _error = userMessageFor(context.l10n, e);
           _saving = false;
         });
         final wantDeactivate = await showCannotDeleteProductDialog(
@@ -406,7 +428,7 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
       } catch (error) {
         if (!mounted) return;
         setState(() {
-          _error = 'Could not delete product: $error';
+          _error = context.l10n.inventoryDeleteFailed(error.toString());
           _saving = false;
         });
       }
@@ -415,7 +437,8 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
 
   Future<String?> _scanPackBarcode() => Navigator.of(context).push<String>(
     MaterialPageRoute(
-      builder: (_) => const BarcodeCapturePage(title: 'Scan pack barcode'),
+      builder: (_) =>
+          BarcodeCapturePage(title: context.l10n.inventoryScanPackBarcodeTitle),
     ),
   );
 
@@ -529,6 +552,7 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
       () => const Uuid().v4(),
     );
     final messenger = ScaffoldMessenger.of(context);
+    final l10n = context.l10n;
     void say(String message) => messenger
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(message)));
@@ -544,23 +568,24 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
           );
       _barcodeChangeKeys.remove(identity);
       if (mounted) setState(() => _currentProduct = updated);
-      say(choice.code == null ? 'Barcode removed' : 'Barcode changed');
+      say(
+        choice.code == null
+            ? l10n.inventoryBarcodeRemoved
+            : l10n.inventoryBarcodeChanged,
+      );
       return updated;
     } on NetworkUnavailableException catch (error) {
       // Uncertain: keep the key so retrying cannot apply the change twice.
-      say(error.message);
+      say(userMessageFor(l10n, error));
     } on VersionConflictException {
       _barcodeChangeKeys.remove(identity);
-      say(
-        'This product changed since you opened it. Close it, review the '
-        'latest version and try again.',
-      );
+      say(l10n.inventoryChangedSinceOpened);
     } on AppException catch (error) {
       _barcodeChangeKeys.remove(identity);
-      say(error.message);
+      say(userMessageFor(l10n, error));
     } catch (error) {
       _barcodeChangeKeys.remove(identity);
-      say('Could not change the barcode: $error');
+      say(l10n.inventoryBarcodeChangeFailed(error.toString()));
     }
     return null;
   }
@@ -572,13 +597,15 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
     final before = _formState;
     final next = before.switchDefaultOff();
     if (next == null) return;
-    final name = before.defaultOptionSummary?.label ?? 'this option';
+    final name =
+        before.defaultOptionSummary(context.l10n)?.label ??
+        context.l10n.inventoryThisOption;
     setState(() => _formState = next);
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
-          content: Text('Stopped selling $name'),
+          content: Text(context.l10n.inventoryStoppedSelling(name)),
           duration: const Duration(seconds: 1),
         ),
       );
@@ -617,7 +644,7 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
         ..hideCurrentSnackBar()
         ..showSnackBar(
           SnackBar(
-            content: Text('Stopped selling ${pack.name}'),
+            content: Text(context.l10n.inventoryStoppedSelling(pack.name)),
             duration: const Duration(seconds: 1),
           ),
         );
@@ -638,11 +665,13 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Latest saved version',
+              context.l10n.inventoryLatestSaved,
               style: Theme.of(context).textTheme.titleSmall,
             ),
             const SizedBox(height: 4),
-            Text('${latest.name} · ₹$formattedPrice'),
+            Text(
+              context.l10n.inventoryLatestLine(latest.name, '₹$formattedPrice'),
+            ),
             const SizedBox(height: 8),
             Wrap(
               spacing: 8,
@@ -652,7 +681,7 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
                     _latestConflictProduct = null;
                     _error = null;
                   }),
-                  child: const Text('Keep my edits'),
+                  child: Text(context.l10n.inventoryKeepMyEdits),
                 ),
                 TextButton(
                   onPressed: () => setState(() {
@@ -662,7 +691,7 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
                     _error = null;
                     _currentStep = 0;
                   }),
-                  child: const Text('Load latest'),
+                  child: Text(context.l10n.inventoryLoadLatest),
                 ),
               ],
             ),
@@ -696,17 +725,21 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
           leading: _currentStep == 1
               ? IconButton(
                   icon: const Icon(Icons.arrow_back),
-                  tooltip: 'Back to product details',
+                  tooltip: context.l10n.inventoryBackToDetailsTooltip,
                   onPressed: () => setState(() => _currentStep = 0),
                 )
               : null,
-          title: Text(widget.product == null ? 'Add product' : 'Edit product'),
+          title: Text(
+            widget.product == null
+                ? context.l10n.inventoryAddProduct
+                : context.l10n.inventoryEditProduct,
+          ),
           actions: [
             if (_currentProduct != null) ...[
               IconButton(
                 key: const ValueKey('product-stock-history'),
                 icon: const Icon(Icons.history),
-                tooltip: 'Stock history',
+                tooltip: context.l10n.inventoryStockHistoryTooltip,
                 onPressed: () => showStockLedgerSheet(
                   context: context,
                   product: _currentProduct!,
@@ -715,7 +748,7 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
               IconButton(
                 key: const ValueKey('deactivate-product-button'),
                 icon: const Icon(Icons.archive_outlined),
-                tooltip: 'Stop carrying product',
+                tooltip: context.l10n.inventoryStopCarryingTooltip,
                 onPressed: (_saving || writesBlocked)
                     ? null
                     : _confirmDeactivate,
@@ -830,8 +863,8 @@ class _StepHeader extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final caption = step == 0
-        ? 'Step 1 of 2 · Product details'
-        : 'Step 2 of 2 · Selling options';
+        ? context.l10n.inventoryStepDetails
+        : context.l10n.inventoryStepSelling;
 
     Widget segment(bool reached) => Expanded(
       child: Container(

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:unknown/core/l10n/l10n_context.dart';
 import 'package:unknown/core/models/quantity.dart';
 import 'package:unknown/features/inventory/application/quantity_entry.dart';
 
@@ -90,7 +91,7 @@ class _QuantityUnitFieldState extends State<QuantityUnitField> {
                   ),
                   child: Center(
                     child: Text(
-                      unit.symbol,
+                      unit.localizedSymbol(context.l10n),
                       style: const TextStyle(fontWeight: FontWeight.w600),
                     ),
                   ),

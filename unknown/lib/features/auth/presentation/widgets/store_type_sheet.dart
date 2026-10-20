@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:unknown/core/l10n/l10n_context.dart';
 import 'package:unknown/features/auth/domain/store_type.dart';
 
 Future<StoreType?> showStoreTypeSheet(
@@ -15,13 +16,13 @@ Future<StoreType?> showStoreTypeSheet(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            'What kind of store is this?',
+            context.l10n.authStoreTypeSheetTitle,
             style: Theme.of(context).textTheme.headlineSmall
                 ?.copyWith(fontWeight: FontWeight.w800),
           ),
           const SizedBox(height: 6),
           Text(
-            'This helps us improve future defaults. It will not limit what you can sell.',
+            context.l10n.authStoreTypeSheetBody,
             style: Theme.of(context).textTheme.bodyMedium?.copyWith(
               color: Theme.of(context).colorScheme.onSurfaceVariant,
             ),
@@ -40,7 +41,7 @@ Future<StoreType?> showStoreTypeSheet(
                 selectedTileColor: Theme.of(context)
                     .colorScheme
                     .primaryContainer,
-                title: Text(type.label),
+                title: Text(type.localizedLabel(context.l10n)),
                 trailing: selected == type
                     ? const Icon(Icons.check_rounded)
                     : null,

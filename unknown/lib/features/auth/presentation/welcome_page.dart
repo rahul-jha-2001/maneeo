@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:unknown/core/l10n/l10n_context.dart';
 import 'package:unknown/core/l10n/language_picker.dart';
 import 'package:unknown/core/providers/repository_providers.dart';
 import 'package:unknown/features/auth/presentation/phone_sign_in_page.dart';
@@ -20,8 +21,8 @@ class WelcomePage extends StatelessWidget {
   Widget build(BuildContext context) {
     return OnboardingScaffold(
       actions: const [LanguageButton(), SizedBox(width: 8)],
-      title: 'Your shop, organised.',
-      body: 'Inventory, billing and your daily shop work in one place.',
+      title: context.l10n.authWelcomeTitle,
+      body: context.l10n.authWelcomeBody,
       illustration: ExcludeSemantics(
         child: Image.asset(
           'assets/illustrations/onboarding/welcome_shop.png',
@@ -32,25 +33,25 @@ class WelcomePage extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            'Bill faster · Know your stock · Manage your team',
+            context.l10n.authWelcomeTagline,
             style: Theme.of(context).textTheme.labelLarge
                 ?.copyWith(height: 1.5),
           ),
           const SizedBox(height: 24),
           FilledButton(
             onPressed: onContinue,
-            child: const Text('Set up my store'),
+            child: Text(context.l10n.authWelcomeSetUp),
           ),
           const SizedBox(height: 8),
           TextButton(
             onPressed: onContinue,
-            child: const Text('I already have an account'),
+            child: Text(context.l10n.authWelcomeHaveAccount),
           ),
           const SizedBox(height: 4),
           TextButton(
             key: const ValueKey('welcome-privacy-policy'),
             onPressed: onOpenPrivacyPolicy,
-            child: const Text('Privacy policy'),
+            child: Text(context.l10n.authPrivacyPolicy),
           ),
         ],
       ),
@@ -98,8 +99,8 @@ class _SignedOutWelcomeGateState extends ConsumerState<SignedOutWelcomeGate> {
   void _openPrivacyPolicy() {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => const LegalDocumentPage(
-          title: 'Privacy policy',
+        builder: (_) => LegalDocumentPage(
+          title: context.l10n.authPrivacyPolicy,
           assetPath: LegalDocumentPage.privacyPolicyAsset,
         ),
       ),

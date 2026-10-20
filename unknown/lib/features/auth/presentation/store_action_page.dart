@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:unknown/core/errors/error_messages.dart';
+import 'package:unknown/core/l10n/l10n_context.dart';
 import 'package:unknown/core/providers/repository_providers.dart';
 import 'package:unknown/features/auth/application/session_controller.dart';
 import 'package:unknown/features/auth/domain/join_code.dart';
@@ -49,7 +51,7 @@ class _StoreActionPageState extends ConsumerState<StoreActionPage> {
         leading: _view == _StoreActionView.choose
             ? null
             : IconButton(
-                tooltip: 'Back',
+                tooltip: context.l10n.authBackTooltip,
                 onPressed: submitting
                     ? null
                     : () => setState(() => _view = _StoreActionView.choose),
@@ -57,7 +59,7 @@ class _StoreActionPageState extends ConsumerState<StoreActionPage> {
               ),
         actions: [
           IconButton(
-            tooltip: 'Sign out',
+            tooltip: context.l10n.authSignOutAction,
             onPressed: submitting
                 ? null
                 : () => ref.read(sessionControllerProvider.notifier).signOut(),
@@ -121,7 +123,7 @@ class _StoreActionPageState extends ConsumerState<StoreActionPage> {
                     Semantics(
                       liveRegion: true,
                       child: Text(
-                        error.message,
+                        userMessageFor(context.l10n, error),
                         style: TextStyle(
                           color: Theme.of(context).colorScheme.error,
                         ),

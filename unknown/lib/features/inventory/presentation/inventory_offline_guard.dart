@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:unknown/core/l10n/l10n_context.dart';
 import 'package:unknown/core/providers/repository_providers.dart';
 import 'package:unknown/features/auth/application/session_controller.dart';
 import 'package:unknown/features/offline/application/offline_providers.dart';
 import 'package:unknown/features/offline/domain/offline_models.dart';
+import 'package:unknown/l10n/app_localizations.dart';
 
 /// The exact read-only copy required by the offline spec for blocked writes.
 const inventoryOfflineMutationMessage =
@@ -50,10 +52,11 @@ bool shouldShowCachedStockLabel({
 }) => writesBlocked && syncedAt != null;
 
 /// Formats the cached stock caption, e.g. `Last checked 14:05`.
-String formatCachedStockLabel(DateTime syncedAt) {
+String formatCachedStockLabel(DateTime syncedAt, {AppLocalizations? l10n}) {
   final local = syncedAt.toLocal();
   final hh = local.hour.toString().padLeft(2, '0');
   final mm = local.minute.toString().padLeft(2, '0');
+  if (l10n != null) return l10n.inventoryLastChecked('$hh:$mm');
   return '$cachedStockLabelPrefix $hh:$mm';
 }
 
@@ -85,7 +88,7 @@ class InventoryOfflineNotice extends StatelessWidget {
           const SizedBox(width: 8),
           Expanded(
             child: Text(
-              message ?? inventoryOfflineMutationMessage,
+              message ?? context.l10n.inventoryOfflineMutation,
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),

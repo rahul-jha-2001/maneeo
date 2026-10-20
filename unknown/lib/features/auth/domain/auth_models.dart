@@ -1,4 +1,5 @@
 import 'package:unknown/features/auth/domain/store_type.dart';
+import 'package:unknown/l10n/app_localizations.dart';
 
 class StoreMembershipSummary {
   const StoreMembershipSummary({
@@ -33,6 +34,18 @@ class StoreMembershipSummary {
     if (roles.contains('inventory')) return 'INVENTORY';
     if (roles.contains('cashier')) return 'CASHIER';
     return 'STAFF';
+  }
+
+  /// [roleBadgeLabel] in the language of [l10n]. Use this wherever the badge
+  /// is shown to the user; [roleBadgeLabel] stays English for logs and tests.
+  String roleBadgeLabelFor(AppLocalizations l10n) {
+    if (isOwner) return l10n.authBadgeOwner;
+    if (roles.contains('inventory') && roles.contains('cashier')) {
+      return l10n.authBadgeInventoryCashier;
+    }
+    if (roles.contains('inventory')) return l10n.authBadgeInventory;
+    if (roles.contains('cashier')) return l10n.authBadgeCashier;
+    return l10n.authBadgeStaff;
   }
 
   String get role =>
@@ -111,6 +124,25 @@ class UserProfile {
     'updated_at': updatedAt.toIso8601String(),
   };
 }
+
+/// The display name of a role code such as `inventory` or `cashier`.
+String roleDisplayName(AppLocalizations l10n, String role) => switch (role) {
+  'owner' => l10n.authRoleOwner,
+  'inventory' => l10n.authRoleInventory,
+  'cashier' => l10n.authRoleCashier,
+  _ => l10n.authRoleStaff,
+};
+
+/// The uppercase status badge text for an access request [status].
+/// Unknown statuses fall back to the uppercased raw value.
+String accessRequestStatusLabel(AppLocalizations l10n, String status) =>
+    switch (status) {
+      'pending' => l10n.authStatusPending,
+      'approved' => l10n.authStatusApproved,
+      'rejected' => l10n.authStatusRejected,
+      'cancelled' => l10n.authStatusCancelled,
+      _ => status.toUpperCase(),
+    };
 
 class PendingAccessRequestSummary {
   const PendingAccessRequestSummary({

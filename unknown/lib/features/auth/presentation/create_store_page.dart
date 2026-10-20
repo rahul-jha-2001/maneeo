@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:unknown/core/l10n/l10n_context.dart';
 import 'package:unknown/features/auth/domain/store_type.dart';
 import 'package:unknown/features/auth/presentation/widgets/store_type_sheet.dart';
 
@@ -51,13 +52,13 @@ class _CreateStorePageState extends State<CreateStorePage> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
-          'Tell us about your store',
+          context.l10n.authCreateTitle,
           style: Theme.of(context).textTheme.headlineLarge
               ?.copyWith(fontWeight: FontWeight.w800),
         ),
         const SizedBox(height: 10),
         Text(
-          'You can change operational details later.',
+          context.l10n.authCreateSubtitle,
           style: TextStyle(
             color: Theme.of(context).colorScheme.onSurfaceVariant,
           ),
@@ -67,9 +68,9 @@ class _CreateStorePageState extends State<CreateStorePage> {
           key: storeNameInputKey,
           controller: widget.nameController,
           textCapitalization: TextCapitalization.words,
-          decoration: const InputDecoration(
-            labelText: 'Store name',
-            helperText: 'This name appears in the app and on bills.',
+          decoration: InputDecoration(
+            labelText: context.l10n.authStoreNameLabel,
+            helperText: context.l10n.authStoreNameHelper,
           ),
         ),
         const SizedBox(height: 18),
@@ -89,7 +90,10 @@ class _CreateStorePageState extends State<CreateStorePage> {
               const Icon(Icons.category_outlined),
               const SizedBox(width: 12),
               Expanded(
-                child: Text(widget.selectedType?.label ?? 'Choose store type'),
+                child: Text(
+                  widget.selectedType?.localizedLabel(context.l10n) ??
+                      context.l10n.authChooseStoreType,
+                ),
               ),
               const Icon(Icons.keyboard_arrow_down_rounded),
             ],
@@ -99,7 +103,11 @@ class _CreateStorePageState extends State<CreateStorePage> {
         FilledButton(
           key: submitCreateStoreButtonKey,
           onPressed: canSubmit ? widget.onSubmit : null,
-          child: Text(widget.isSubmitting ? 'Creating…' : 'Create store'),
+          child: Text(
+            widget.isSubmitting
+                ? context.l10n.authCreating
+                : context.l10n.authCreateStoreButton,
+          ),
         ),
       ],
     );

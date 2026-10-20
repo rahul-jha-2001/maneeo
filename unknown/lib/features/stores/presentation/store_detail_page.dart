@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:unknown/core/errors/app_exception.dart';
+import 'package:unknown/core/errors/error_messages.dart';
+import 'package:unknown/core/l10n/l10n_context.dart';
 import 'package:unknown/core/providers/repository_providers.dart';
 import 'package:unknown/core/theme/app_colors.dart';
 import 'package:unknown/features/auth/domain/auth_models.dart';
@@ -75,11 +77,11 @@ class _StoreDetailPageState extends ConsumerState<StoreDetailPage> {
     final name = _nameController.text.trim();
 
     if (vpa.isEmpty && name.isNotEmpty) {
-      setState(() => _error = 'UPI ID is required');
+      setState(() => _error = context.l10n.storesUpiIdRequired);
       return;
     }
     if (name.isEmpty && vpa.isNotEmpty) {
-      setState(() => _error = 'Payee Name is required');
+      setState(() => _error = context.l10n.storesPayeeNameRequired);
       return;
     }
 
@@ -105,7 +107,7 @@ class _StoreDetailPageState extends ConsumerState<StoreDetailPage> {
         _idempotencyKey = null;
       });
       ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('UPI settings saved')));
+          .showSnackBar(SnackBar(content: Text(context.l10n.storesUpiSaved)));
     } on VersionConflictException {
       _idempotencyKey = null;
       try {
@@ -115,15 +117,17 @@ class _StoreDetailPageState extends ConsumerState<StoreDetailPage> {
           _profile = latest;
           _vpaController.text = latest.upiVpa ?? '';
           _nameController.text = latest.upiPayeeName ?? '';
-          _error = 'Payment profile was modified elsewhere. Reloaded.';
+          _error = context.l10n.storesProfileReloaded;
         });
       } catch (_) {
         if (mounted) {
-          setState(() => _error = 'Profile version conflict. Please retry.');
+          setState(() => _error = context.l10n.storesProfileConflict);
         }
       }
     } on AppException catch (e) {
-      if (mounted) setState(() => _error = e.message);
+      if (mounted) {
+        setState(() => _error = userMessageFor(context.l10n, e));
+      }
     } catch (e) {
       if (mounted) setState(() => _error = e.toString());
     } finally {
@@ -158,7 +162,7 @@ class _StoreDetailPageState extends ConsumerState<StoreDetailPage> {
     if (pa == null || pa.isEmpty) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Could not read UPI details from QR')),
+          SnackBar(content: Text(context.l10n.storesQrReadFailed)),
         );
       }
       return;
@@ -185,17 +189,17 @@ class _StoreDetailPageState extends ConsumerState<StoreDetailPage> {
           : ListView(
               padding: const EdgeInsets.fromLTRB(20, 8, 20, 40),
               children: [
-                const _SectionTitle('Store info'),
+                _SectionTitle(context.l10n.storesInfoTitle),
                 const SizedBox(height: 10),
                 _InfoRow(
-                  label: 'Store ID',
+                  label: context.l10n.storesStoreIdLabel,
                   value: widget.selectedStore.storeId,
                 ),
                 const SizedBox(height: 28),
-                const _SectionTitle('Payment (UPI)'),
+                _SectionTitle(context.l10n.storesPaymentTitle),
                 const SizedBox(height: 10),
                 Text(
-                  'Set your business UPI ID and payee name so customers can pay via dynamic QR codes. You can also scan your existing payment QR box to auto-fill these details.',
+                  context.l10n.storesPaymentIntro,
                   style: theme.textTheme.bodyMedium?.copyWith(
                     color: AppColors.mutedInk,
                   ),
@@ -204,22 +208,22 @@ class _StoreDetailPageState extends ConsumerState<StoreDetailPage> {
                 TextField(
                   key: storeDetailUpiVpaKey,
                   controller: _vpaController,
-                  decoration: const InputDecoration(
-                    labelText: 'UPI ID (VPA)',
-                    hintText: 'e.g. store@icici or mobile@upi',
-                    prefixIcon: Icon(Icons.alternate_email),
-                    border: OutlineInputBorder(),
+                  decoration: InputDecoration(
+                    labelText: context.l10n.storesUpiIdLabel,
+                    hintText: context.l10n.storesUpiIdHint,
+                    prefixIcon: const Icon(Icons.alternate_email),
+                    border: const OutlineInputBorder(),
                   ),
                 ),
                 const SizedBox(height: 14),
                 TextField(
                   key: storeDetailUpiNameKey,
                   controller: _nameController,
-                  decoration: const InputDecoration(
-                    labelText: 'Store / Payee Name',
-                    hintText: 'e.g. Sharma Supermarket',
-                    prefixIcon: Icon(Icons.store),
-                    border: OutlineInputBorder(),
+                  decoration: InputDecoration(
+                    labelText: context.l10n.storesPayeeNameLabel,
+                    hintText: context.l10n.storesPayeeNameHint,
+                    prefixIcon: const Icon(Icons.store),
+                    border: const OutlineInputBorder(),
                   ),
                 ),
                 if (_error != null) ...[
@@ -237,7 +241,7 @@ class _StoreDetailPageState extends ConsumerState<StoreDetailPage> {
                         key: storeDetailScanQrKey,
                         onPressed: _scanQr,
                         icon: const Icon(Icons.qr_code_scanner),
-                        label: const Text('Scan QR'),
+                        label: Text(context.l10n.storesScanQr),
                       ),
                     ),
                     const SizedBox(width: 12),
@@ -253,7 +257,7 @@ class _StoreDetailPageState extends ConsumerState<StoreDetailPage> {
                                   strokeWidth: 2,
                                 ),
                               )
-                            : const Text('Save UPI'),
+                            : Text(context.l10n.storesSaveUpi),
                       ),
                     ),
                   ],
@@ -308,18 +312,19 @@ class _QrScanDialogState extends State<_QrScanDialog> {
         child: Column(
           children: [
             AppBar(
-              title: const Text('Scan payment QR'),
+              title: Text(context.l10n.storesScanQrTitle),
               automaticallyImplyLeading: false,
               actions: [
                 IconButton(
                   icon: const Icon(Icons.close),
+                  tooltip: context.l10n.storesCloseTooltip,
                   onPressed: () => Navigator.of(context).pop(),
                 ),
               ],
             ),
             Expanded(
               child: CameraDisclosureGate(
-                purpose: 'scan a payment QR code',
+                purpose: context.l10n.storesScanQrPurpose,
                 child: BarcodeScannerView(
                   onDetected: (v) async {
                     Navigator.of(context).pop(v);

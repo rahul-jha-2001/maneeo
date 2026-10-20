@@ -616,7 +616,10 @@ void main() {
       expect(repository.createKeys, hasLength(1));
       final firstKey = repository.createKeys.single;
       expect(firstKey, isNotNull);
-      expect(find.textContaining('Connection dropped'), findsOneWidget);
+      expect(
+        find.text(AppLocalizationsEn().errNetworkUnavailable),
+        findsOneWidget,
+      );
 
       // Retry without editing any field: same idempotency key must be reused
       await tester.tapSaveProduct();
@@ -786,7 +789,10 @@ void main() {
       await tester.tap(find.byTooltip('Refresh ledger'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Ledger sync failed'), findsOneWidget);
+      expect(
+        find.text(AppLocalizationsEn().errUnexpectedServer),
+        findsOneWidget,
+      );
       expect(find.text('Retry'), findsOneWidget);
 
       // Clear error and tap retry

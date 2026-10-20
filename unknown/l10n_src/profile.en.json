@@ -1,0 +1,30 @@
+{
+  "profileYourAccount": "Your account",
+  "@profileYourAccount": {
+    "description": "Fallback title on the Profile screen when the user has neither a name nor a phone number."
+  },
+  "profileTitle": "Profile",
+  "@profileTitle": {
+    "description": "App bar title of the Profile screen."
+  },
+  "profileCurrentShop": "Current shop",
+  "@profileCurrentShop": {
+    "description": "Section heading above the currently selected store on the Profile screen."
+  },
+  "profileSwitchStore": "Switch store",
+  "@profileSwitchStore": {
+    "description": "Row on the Profile screen to switch to another store the user belongs to."
+  },
+  "profilePrivacyPolicy": "Privacy policy",
+  "@profilePrivacyPolicy": {
+    "description": "Row on the Profile screen that opens the privacy policy."
+  },
+  "profileSignOut": "Sign out",
+  "@profileSignOut": {
+    "description": "Row on the Profile screen that signs the user out."
+  },
+  "profileDeleteAccount": "Delete account",
+  "@profileDeleteAccount": {
+    "description": "Destructive row on the Profile screen that opens the account deletion flow."
+  }
+}

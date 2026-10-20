@@ -1,0 +1,38 @@
+{
+  "appConnecting": "Connecting to store...",
+  "@appConnecting": {
+    "description": "Text under the progress spinner on the first screen while the app signs in and loads the store."
+  },
+  "appRetry": "Retry",
+  "@appRetry": {
+    "description": "Button on the full-screen startup error that tries loading the store again."
+  },
+  "appSignOut": "Sign Out",
+  "@appSignOut": {
+    "description": "Button on the full-screen startup error that signs the user out."
+  },
+  "appBillingTitle": "Billing",
+  "@appBillingTitle": {
+    "description": "App bar title of the billing workspace opened from the home screen."
+  },
+  "appBillsTitle": "Bills",
+  "@appBillsTitle": {
+    "description": "App bar title of the screen listing past bills."
+  },
+  "appCustomersTitle": "Customers",
+  "@appCustomersTitle": {
+    "description": "App bar title of the customers workspace."
+  },
+  "appInventoryTitle": "Inventory",
+  "@appInventoryTitle": {
+    "description": "App bar title of the inventory workspace."
+  },
+  "appStaffTitle": "Staff",
+  "@appStaffTitle": {
+    "description": "App bar title of the staff management workspace."
+  },
+  "appPrivacyPolicyTitle": "Privacy policy",
+  "@appPrivacyPolicyTitle": {
+    "description": "App bar title of the privacy policy page opened from the Profile screen."
+  }
+}

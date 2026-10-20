@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:unknown/core/l10n/l10n_context.dart';
 import 'package:unknown/core/providers/repository_providers.dart';
 import 'package:unknown/features/auth/domain/auth_models.dart';
 
@@ -14,11 +15,11 @@ class StoreSelectionPage extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Select Store'),
+        title: Text(context.l10n.authSelectStoreTitle),
         actions: [
           IconButton(
             icon: const Icon(Icons.logout),
-            tooltip: 'Sign Out',
+            tooltip: context.l10n.authSignOutCaps,
             onPressed: () =>
                 ref.read(sessionControllerProvider.notifier).signOut(),
           ),
@@ -52,7 +53,11 @@ class StoreSelectionPage extends ConsumerWidget {
                       store.storeName,
                       style: const TextStyle(fontWeight: FontWeight.bold),
                     ),
-                    subtitle: Text('Role: ${store.role}'),
+                    subtitle: Text(
+                      context.l10n.authRoleLine(
+                        roleDisplayName(context.l10n, store.role),
+                      ),
+                    ),
                     trailing: const Icon(Icons.chevron_right),
                     onTap: () {
                       ref

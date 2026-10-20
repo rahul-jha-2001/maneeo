@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:unknown/core/errors/error_messages.dart';
 import 'package:unknown/core/l10n/app_languages.dart';
+import 'package:unknown/core/l10n/l10n_context.dart';
 import 'package:unknown/core/l10n/locale_controller.dart';
 import 'package:unknown/core/presentation/workspace_page.dart';
 import 'package:unknown/core/providers/repository_providers.dart';
@@ -56,14 +58,14 @@ class _AppRoot extends ConsumerWidget {
     final sessionState = ref.watch(sessionControllerProvider);
 
     return switch (sessionState) {
-      SessionInitializing() => const Scaffold(
+      SessionInitializing() => Scaffold(
         body: Center(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              CircularProgressIndicator(),
-              SizedBox(height: 16),
-              Text('Connecting to store...'),
+              const CircularProgressIndicator(),
+              const SizedBox(height: 16),
+              Text(context.l10n.appConnecting),
             ],
           ),
         ),
@@ -90,7 +92,7 @@ class _AppRoot extends ConsumerWidget {
                 ),
                 const SizedBox(height: 16),
                 Text(
-                  error.message,
+                  userMessageFor(context.l10n, error),
                   textAlign: TextAlign.center,
                   style: const TextStyle(fontSize: 16),
                 ),
@@ -98,13 +100,13 @@ class _AppRoot extends ConsumerWidget {
                 FilledButton(
                   onPressed: () =>
                       ref.read(sessionControllerProvider.notifier).bootstrap(),
-                  child: const Text('Retry'),
+                  child: Text(context.l10n.appRetry),
                 ),
                 const SizedBox(height: 12),
                 TextButton(
                   onPressed: () =>
                       ref.read(sessionControllerProvider.notifier).signOut(),
-                  child: const Text('Sign Out'),
+                  child: Text(context.l10n.appSignOut),
                 ),
               ],
             ),
@@ -118,7 +120,7 @@ class _AppRoot extends ConsumerWidget {
             selectedStore: selectedStore,
             onOpenBilling: () => _openWorkspace(
               context,
-              title: 'Billing',
+              title: context.l10n.appBillingTitle,
               workspace: const BillingPage(),
               permission: 'billing.read',
               storeId: selectedStore.storeId,
@@ -126,28 +128,28 @@ class _AppRoot extends ConsumerWidget {
             ),
             onOpenBills: () => _openWorkspace(
               context,
-              title: 'Bills',
+              title: context.l10n.appBillsTitle,
               workspace: const BillsPage(),
               permission: 'billing.read',
               storeId: selectedStore.storeId,
             ),
             onOpenCustomers: () => _openWorkspace(
               context,
-              title: 'Customers',
+              title: context.l10n.appCustomersTitle,
               workspace: const CustomersPage(),
               permission: 'billing.read',
               storeId: selectedStore.storeId,
             ),
             onOpenInventory: () => _openWorkspace(
               context,
-              title: 'Inventory',
+              title: context.l10n.appInventoryTitle,
               workspace: const InventoryPage(),
               permission: 'inventory.read',
               storeId: selectedStore.storeId,
             ),
             onOpenStaff: () => _openWorkspace(
               context,
-              title: 'Staff',
+              title: context.l10n.appStaffTitle,
               workspace: const UsersPage(),
               permission: 'store.users.manage',
               storeId: selectedStore.storeId,
@@ -177,8 +179,8 @@ class _AppRoot extends ConsumerWidget {
                     onOpenPrivacyPolicy: () {
                       Navigator.of(context).push(
                         MaterialPageRoute<void>(
-                          builder: (_) => const LegalDocumentPage(
-                            title: 'Privacy policy',
+                          builder: (_) => LegalDocumentPage(
+                            title: context.l10n.appPrivacyPolicyTitle,
                             assetPath: LegalDocumentPage.privacyPolicyAsset,
                           ),
                         ),

@@ -107,8 +107,8 @@ class _InventoryPageState extends ConsumerState<InventoryPage> {
             SnackBar(
               content: Text(
                 error is AppException
-                    ? error.message
-                    : 'Could not load more products. Try again.',
+                    ? userMessageFor(context.l10n, error)
+                    : context.l10n.inventoryLoadMoreFailed,
               ),
             ),
           );
@@ -161,7 +161,7 @@ class _InventoryPageState extends ConsumerState<InventoryPage> {
           writesBlocked: writesBlocked,
           syncedAt: stockSyncedAt,
         )
-        ? formatCachedStockLabel(stockSyncedAt!)
+        ? formatCachedStockLabel(stockSyncedAt!, l10n: context.l10n)
         : null;
 
     // Room under the last row so the Add product button never covers it.
@@ -174,7 +174,7 @@ class _InventoryPageState extends ConsumerState<InventoryPage> {
               key: addProductButtonKey,
               onPressed: () => _openProductForm(context),
               icon: const Icon(Icons.add),
-              label: const Text('Add product'),
+              label: Text(context.l10n.inventoryAddProduct),
             )
           : null,
       body: Padding(
@@ -187,10 +187,10 @@ class _InventoryPageState extends ConsumerState<InventoryPage> {
                   child: TextField(
                     key: inventorySearchKey,
                     onChanged: _onSearchChanged,
-                    decoration: const InputDecoration(
-                      hintText: 'Search inventory',
-                      prefixIcon: Icon(Icons.search),
-                      border: OutlineInputBorder(),
+                    decoration: InputDecoration(
+                      hintText: context.l10n.inventorySearchHint,
+                      prefixIcon: const Icon(Icons.search),
+                      border: const OutlineInputBorder(),
                       isDense: true,
                     ),
                   ),
@@ -198,14 +198,14 @@ class _InventoryPageState extends ConsumerState<InventoryPage> {
                 const SizedBox(width: 12),
                 IconButton.filledTonal(
                   key: inventoryScanButtonKey,
-                  tooltip: 'Scan product',
+                  tooltip: context.l10n.inventoryScanProduct,
                   onPressed: writesBlocked ? null : () => _openScanner(context),
                   icon: const Icon(Icons.qr_code_scanner),
                 ),
                 const SizedBox(width: 8),
                 IconButton.outlined(
                   key: inactiveProductsButtonKey,
-                  tooltip: 'Inactive products',
+                  tooltip: context.l10n.inventoryInactiveProductsTooltip,
                   onPressed: () => Navigator.of(context).push<void>(
                     MaterialPageRoute(
                       builder: (_) => const InactiveProductsPage(),
@@ -276,8 +276,8 @@ class _InventoryPageState extends ConsumerState<InventoryPage> {
                                             icon: const Icon(
                                               Icons.arrow_downward,
                                             ),
-                                            label: const Text(
-                                              'Load more products',
+                                            label: Text(
+                                              context.l10n.inventoryLoadMore,
                                             ),
                                           ),
                                   ),
@@ -321,16 +321,15 @@ class _InventoryPageState extends ConsumerState<InventoryPage> {
                         const SizedBox(height: 12),
                         Text(
                           error is AppException
-                              ? error.message
-                              : 'Could not load inventory. Check your '
-                                    'connection and try again.',
+                              ? userMessageFor(context.l10n, error)
+                              : context.l10n.inventoryLoadFailed,
                           textAlign: TextAlign.center,
                         ),
                         const SizedBox(height: 16),
                         FilledButton.tonal(
                           onPressed: () =>
                               ref.refresh(inventoryProductsProvider(_query)),
-                          child: const Text('Retry'),
+                          child: Text(context.l10n.inventoryRetry),
                         ),
                       ],
                     ),
@@ -357,7 +356,8 @@ class _InventoryPageState extends ConsumerState<InventoryPage> {
   Future<void> _openScanner(BuildContext context) async {
     final barcode = await Navigator.of(context).push<String>(
       MaterialPageRoute(
-        builder: (_) => const BarcodeCapturePage(title: 'Scan product'),
+        builder: (_) =>
+            BarcodeCapturePage(title: context.l10n.inventoryScanProduct),
       ),
     );
     if (!mounted || barcode == null) return;
@@ -396,8 +396,8 @@ class _InventoryPageState extends ConsumerState<InventoryPage> {
               ScaffoldMessenger.of(context)
                 ..hideCurrentSnackBar()
                 ..showSnackBar(
-                  const SnackBar(
-                    content: Text('This pack is no longer available'),
+                  SnackBar(
+                    content: Text(context.l10n.inventoryPackUnavailable),
                   ),
                 );
             }
@@ -416,7 +416,7 @@ class _InventoryPageState extends ConsumerState<InventoryPage> {
           ScaffoldMessenger.of(context)
             ..hideCurrentSnackBar()
             ..showSnackBar(
-              const SnackBar(content: Text('This pack is not currently sold')),
+              SnackBar(content: Text(context.l10n.inventoryPackNotSold)),
             );
           await _openProductForm(context, product: product);
         case CatalogSuggestionResolution(:final suggestion):
@@ -441,7 +441,7 @@ class _InventoryPageState extends ConsumerState<InventoryPage> {
         SnackBar(
           content: Text(userMessageFor(context.l10n, error)),
           action: SnackBarAction(
-            label: 'Retry',
+            label: context.l10n.inventoryRetry,
             onPressed: () => _resolveBarcode(barcode),
           ),
         ),
@@ -487,7 +487,9 @@ class _EmptyInventory extends StatelessWidget {
             ),
             const SizedBox(height: 12),
             Text(
-              searching ? 'No products match "$query"' : 'No products yet',
+              searching
+                  ? context.l10n.inventoryNoMatch(query)
+                  : context.l10n.inventoryNoProducts,
               textAlign: TextAlign.center,
               maxLines: 3,
               overflow: TextOverflow.ellipsis,
@@ -495,10 +497,10 @@ class _EmptyInventory extends StatelessWidget {
             const SizedBox(height: 4),
             Text(
               searching
-                  ? 'Check the spelling or try a different name.'
+                  ? context.l10n.inventoryCheckSpelling
                   : canAddProducts
-                  ? 'Add your first product'
-                  : 'Products added to this store will appear here.',
+                  ? context.l10n.inventoryAddFirst
+                  : context.l10n.inventoryEmptyReadOnly,
               textAlign: TextAlign.center,
             ),
           ],
@@ -558,7 +560,7 @@ class _ProductTile extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              '${formatBaseQuantity(product.baseUnit, product.stockBaseQuantity)}'
+              '${formatBaseQuantity(product.baseUnit, product.stockBaseQuantity, l10n: context.l10n)}'
               ' • ${Money.fromPaise(product.defaultSellingPricePaise).format()}',
             ),
             if (product.isLowStock)
@@ -574,7 +576,7 @@ class _ProductTile extends StatelessWidget {
                     ),
                     const SizedBox(width: 4),
                     Text(
-                      'Low stock',
+                      context.l10n.inventoryLowStock,
                       style: Theme.of(context).textTheme.labelMedium?.copyWith(
                         color: Theme.of(context).colorScheme.error,
                       ),
@@ -600,14 +602,14 @@ class _ProductTile extends StatelessWidget {
           children: [
             IconButton(
               key: ValueKey('ledger-${product.id}'),
-              tooltip: 'Stock history',
+              tooltip: context.l10n.inventoryStockHistoryTooltip,
               onPressed: onHistory,
               icon: const Icon(Icons.history),
             ),
             if (onAddStock != null)
               IconButton(
                 key: ValueKey('add-stock-${product.id}'),
-                tooltip: 'Add or correct stock',
+                tooltip: context.l10n.inventoryAddCorrectStockTooltip,
                 onPressed: onAddStock,
                 icon: const Icon(Icons.add_box_outlined),
               ),

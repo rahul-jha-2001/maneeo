@@ -1,0 +1,104 @@
+{
+  "legalLoadFailedTitle": "This document could not be opened.",
+  "@legalLoadFailedTitle": {
+    "description": "Heading of the error state in the in-app legal document viewer (privacy policy) when the bundled document fails to load."
+  },
+  "legalLoadFailedBody": "Please update the app, or contact support if this continues.",
+  "@legalLoadFailedBody": {
+    "description": "Explanation under the legal document error heading; tells the user what to do next."
+  },
+  "legalPrivacyPolicyTitle": "Privacy policy",
+  "@legalPrivacyPolicyTitle": {
+    "description": "App bar title of the privacy policy page opened from the Delete account screen."
+  },
+  "legalDeleteConfirmTitle": "Delete this account?",
+  "@legalDeleteConfirmTitle": {
+    "description": "Title of the confirmation dialog before the user deletes their own account."
+  },
+  "legalDeleteConfirmBody": "Your account for {phoneNumber} will be closed, your personal data will be deleted and you will be signed out. Bills and stock records for the shop are kept, as explained above. This cannot be undone.",
+  "@legalDeleteConfirmBody": {
+    "description": "Body of the account deletion confirmation dialog. It is irreversible. Bills and stock records stay with the shop.",
+    "placeholders": {
+      "phoneNumber": {
+        "type": "String",
+        "example": "x"
+      }
+    }
+  },
+  "legalKeepAccount": "Keep my account",
+  "@legalKeepAccount": {
+    "description": "Safe button in the account deletion confirmation dialog; closes the dialog without deleting."
+  },
+  "legalDeleteAccountButton": "Delete account",
+  "@legalDeleteAccountButton": {
+    "description": "Destructive button in the account deletion confirmation dialog, and the app bar title of the Delete account screen."
+  },
+  "legalDeleteSucceeded": "Your account and personal data were deleted.",
+  "@legalDeleteSucceeded": {
+    "description": "Snackbar shown after the account was deleted successfully."
+  },
+  "legalDeleteBlockedShops": "{message} Shops: {shops}.",
+  "@legalDeleteBlockedShops": {
+    "description": "Error shown when account deletion is refused because the user is the only owner of shops that still have staff. {message} is the server explanation; {shops} is a comma separated list of shop names.",
+    "placeholders": {
+      "message": {
+        "type": "String",
+        "example": "x"
+      },
+      "shops": {
+        "type": "String",
+        "example": "x"
+      }
+    }
+  },
+  "legalWhatIsDeletedTitle": "What is deleted",
+  "@legalWhatIsDeletedTitle": {
+    "description": "Section heading on the Delete account screen."
+  },
+  "legalWhatIsDeletedBody": "Your account and the personal data attached to it: your name, your phone number, your sign-in credentials, your membership in each shop and any join requests you have pending.",
+  "@legalWhatIsDeletedBody": {
+    "description": "Section text on the Delete account screen listing what gets erased."
+  },
+  "legalWhatIsKeptTitle": "What is kept",
+  "@legalWhatIsKeptTitle": {
+    "description": "Section heading on the Delete account screen."
+  },
+  "legalWhatIsKeptBody": "Bills, payments and stock records stay with the shop, because other staff rely on them and tax and accounting rules require them to be kept. These records are no longer linked to you as a person.",
+  "@legalWhatIsKeptBody": {
+    "description": "Section text on the Delete account screen explaining retained business records."
+  },
+  "legalAccountBeingDeletedTitle": "The account being deleted",
+  "@legalAccountBeingDeletedTitle": {
+    "description": "Section heading showing which account (name and phone) will be deleted."
+  },
+  "legalBeforeContinueTitle": "Before you continue",
+  "@legalBeforeContinueTitle": {
+    "description": "Section heading on the Delete account screen with a precondition."
+  },
+  "legalBeforeContinueBody": "If you are the only owner of a shop that has other staff, transfer ownership or remove those staff first. Otherwise those staff would be left with a shop nobody can administer, so deletion is refused until you do.",
+  "@legalBeforeContinueBody": {
+    "description": "Section text explaining that a sole owner of a shop with staff cannot delete the account."
+  },
+  "legalPrivacyContact": "Privacy contact: {email}",
+  "@legalPrivacyContact": {
+    "description": "Line on the Delete account screen showing the privacy support email address.",
+    "placeholders": {
+      "email": {
+        "type": "String",
+        "example": "x"
+      }
+    }
+  },
+  "legalReadPrivacyPolicy": "Read the privacy policy",
+  "@legalReadPrivacyPolicy": {
+    "description": "Text button on the Delete account screen that opens the privacy policy."
+  },
+  "legalDeleteMyAccount": "Delete my account",
+  "@legalDeleteMyAccount": {
+    "description": "Main destructive button on the Delete account screen that starts the deletion flow."
+  },
+  "legalSoleOwnerBlocked": "You are the only owner of a shop that still has other staff.",
+  "@legalSoleOwnerBlocked": {
+    "description": "Error shown when account deletion is refused because the user is the only owner of a shop that still has staff."
+  }
+}

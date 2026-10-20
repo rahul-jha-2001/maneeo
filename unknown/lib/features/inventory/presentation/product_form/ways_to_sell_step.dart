@@ -3,9 +3,11 @@ import 'package:unknown/core/errors/app_exception.dart';
 import 'package:unknown/core/models/quantity.dart';
 import 'package:unknown/features/inventory/application/quantity_entry.dart';
 import 'package:unknown/features/inventory/domain/product.dart';
-import 'package:unknown/features/inventory/presentation/product_form/other_ways_section.dart';
 import 'package:unknown/features/inventory/presentation/product_form/fixed_pack_sheet.dart'
     show packSheetChangeBarcodeKey;
+import 'package:unknown/features/inventory/presentation/product_form/other_ways_section.dart';
+import 'package:unknown/core/errors/error_messages.dart';
+import 'package:unknown/core/l10n/l10n_context.dart';
 import 'package:unknown/features/inventory/presentation/product_form/product_form_state.dart';
 import 'package:unknown/features/inventory/presentation/product_form/quantity_unit_field.dart';
 import 'package:unknown/features/inventory/presentation/product_form_page.dart';
@@ -102,7 +104,7 @@ class _WaysToSellStepState extends State<WaysToSellStep> {
   String? _amountValidator(String? value) {
     if (value == null ||
         !RegExp(r'^\d+(?:\.\d{1,2})?$').hasMatch(value.trim())) {
-      return 'Enter an amount like 40 or 40.50';
+      return context.l10n.inventoryAmountInvalid;
     }
     return null;
   }
@@ -222,8 +224,7 @@ class _WaysToSellStepState extends State<WaysToSellStep> {
       updated = updated.copyWith(costPrice: '', costBasisBaseQuantity: null);
       _costPriceController.text = '';
       setState(() {
-        _costNotice =
-            'Cost estimate cleared because its quantity basis changed.';
+        _costNotice = context.l10n.inventoryCostCleared;
       });
     }
     widget.onChanged(updated);
@@ -234,31 +235,34 @@ class _WaysToSellStepState extends State<WaysToSellStep> {
       return '1 kg';
     }
     if (basis.amount == '1' && basis.unit == QuantityUnit.litre) {
-      return '1 litre';
+      return '1 ${context.l10n.inventoryUnitLitre}';
     }
-    return '${basis.amount} ${basis.unit.symbol}';
+    return '${basis.amount} ${basis.unit.localizedSymbol(context.l10n)}';
   }
 
   @override
   Widget build(BuildContext context) {
     final state = widget.state;
     final theme = Theme.of(context);
+    final l10n = context.l10n;
 
     final stockByText = switch (state.baseUnit) {
-      BaseUnit.piece => 'item',
-      BaseUnit.gram => 'weight',
-      BaseUnit.millilitre => 'volume',
+      BaseUnit.piece => l10n.inventoryMethodItem,
+      BaseUnit.gram => l10n.inventoryMethodWeight,
+      BaseUnit.millilitre => l10n.inventoryMethodVolume,
     };
 
     final basisDisplay = _formatBasisDisplay(state.priceBasis);
 
-    final costBasisLabel = switch (state.saleMode) {
-      DefaultSaleMode.item => '1 item',
-      DefaultSaleMode.looseQuantity => basisDisplay,
+    final costHelper = switch (state.saleMode) {
+      DefaultSaleMode.item => l10n.inventoryCostHelperItem,
+      DefaultSaleMode.looseQuantity => l10n.inventoryCostHelperBasis(
+        basisDisplay,
+      ),
       DefaultSaleMode.fixedPackOnly =>
         state.defaultPack?.name.isNotEmpty == true
-            ? 'this ${state.defaultPack!.name}'
-            : 'this pack',
+            ? l10n.inventoryCostHelperPackNamed(state.defaultPack!.name)
+            : l10n.inventoryCostHelperPack,
     };
 
     final isVolume = state.baseUnit == BaseUnit.millilitre;
@@ -276,7 +280,7 @@ class _WaysToSellStepState extends State<WaysToSellStep> {
           children: [
             // Header
             Text(
-              '${state.name} · stock by $stockByText',
+              l10n.inventoryStockByHeader(state.name, stockByText),
               style: theme.textTheme.titleMedium?.copyWith(
                 fontWeight: FontWeight.bold,
               ),
@@ -285,19 +289,19 @@ class _WaysToSellStepState extends State<WaysToSellStep> {
 
             // Mode Selection for weight/volume
             if (state.baseUnit != BaseUnit.piece) ...[
-              const SectionLabel('How do you sell it?'),
+              SectionLabel(l10n.inventoryHowSell),
               const SizedBox(height: 8),
               Row(
                 children: [
                   Expanded(
                     child: _ModeChoiceCard(
-                      title: 'Loose quantity',
-                      subtitle: 'Any custom amount',
+                      title: l10n.inventoryModeLoose,
+                      subtitle: l10n.inventoryModeLooseDesc,
                       isSelected:
                           state.saleMode == DefaultSaleMode.looseQuantity,
                       isDisabled: isLooseVolumeDisabled,
                       disabledReason: isLooseVolumeDisabled
-                          ? 'Loose volume sales are not enabled yet'
+                          ? l10n.inventoryModeLooseVolumeOff
                           : null,
                       onTap: isLooseVolumeDisabled
                           ? null
@@ -316,8 +320,8 @@ class _WaysToSellStepState extends State<WaysToSellStep> {
                   const SizedBox(width: 12),
                   Expanded(
                     child: _ModeChoiceCard(
-                      title: 'Fixed pack only',
-                      subtitle: 'Sealed pack only',
+                      title: l10n.inventoryModeFixed,
+                      subtitle: l10n.inventoryModeFixedDesc,
                       isSelected:
                           state.saleMode == DefaultSaleMode.fixedPackOnly,
                       isDisabled: false,
@@ -357,14 +361,14 @@ class _WaysToSellStepState extends State<WaysToSellStep> {
                 keyboardType: const TextInputType.numberWithOptions(
                   decimal: true,
                 ),
-                decoration: const InputDecoration(
-                  labelText: 'Selling price per item',
+                decoration: InputDecoration(
+                  labelText: l10n.inventoryPriceLabelItem,
                   prefixText: '₹ ',
-                  border: OutlineInputBorder(),
+                  border: const OutlineInputBorder(),
                 ),
                 validator: (val) {
                   if (val == null || val.trim().isEmpty) {
-                    return 'Selling price is required';
+                    return l10n.inventoryPriceRequired;
                   }
                   return _amountValidator(val);
                 },
@@ -373,7 +377,7 @@ class _WaysToSellStepState extends State<WaysToSellStep> {
                 },
               ),
             ] else if (state.saleMode == DefaultSaleMode.looseQuantity) ...[
-              const SectionLabel('Price basis'),
+              SectionLabel(l10n.inventoryPriceBasisHeading),
               const SizedBox(height: 8),
               Wrap(
                 spacing: 8,
@@ -508,7 +512,7 @@ class _WaysToSellStepState extends State<WaysToSellStep> {
                       },
                     ),
                     _PresetChip(
-                      label: '1 litre',
+                      label: '1 ${l10n.inventoryUnitLitre}',
                       isSelected:
                           !_isCustomBasis &&
                           state.priceBasis.amount == '1' &&
@@ -527,7 +531,7 @@ class _WaysToSellStepState extends State<WaysToSellStep> {
                     ),
                   ],
                   _PresetChip(
-                    label: 'Custom',
+                    label: l10n.inventoryCustom,
                     isSelected: _isCustomBasis,
                     onTap: () {
                       setState(() => _isCustomBasis = true);
@@ -540,7 +544,7 @@ class _WaysToSellStepState extends State<WaysToSellStep> {
                 QuantityUnitField(
                   baseUnit: state.baseUnit,
                   entry: state.priceBasis,
-                  labelText: 'Custom price basis quantity',
+                  labelText: l10n.inventoryCustomBasisLabel,
                   onChanged: (entry) {
                     _onBasisOrModeChanged(state.copyWith(priceBasis: entry));
                   },
@@ -554,13 +558,13 @@ class _WaysToSellStepState extends State<WaysToSellStep> {
                   decimal: true,
                 ),
                 decoration: InputDecoration(
-                  labelText: 'Selling price for $basisDisplay',
+                  labelText: l10n.inventoryPriceLabelBasis(basisDisplay),
                   prefixText: '₹ ',
                   border: const OutlineInputBorder(),
                 ),
                 validator: (val) {
                   if (val == null || val.trim().isEmpty) {
-                    return 'Selling price is required';
+                    return l10n.inventoryPriceRequired;
                   }
                   return _amountValidator(val);
                 },
@@ -572,15 +576,15 @@ class _WaysToSellStepState extends State<WaysToSellStep> {
               TextFormField(
                 key: const ValueKey('default-pack-name'),
                 controller: _defaultPackNameController,
-                decoration: const InputDecoration(
-                  labelText: 'Pack name',
-                  hintText: 'e.g. 500 g pouch, 1 kg bag',
-                  border: OutlineInputBorder(),
+                decoration: InputDecoration(
+                  labelText: l10n.inventoryPackNameLabel,
+                  hintText: l10n.inventoryPackNameHint,
+                  border: const OutlineInputBorder(),
                 ),
                 validator: (val) {
                   if (state.saleMode == DefaultSaleMode.fixedPackOnly) {
                     if (val == null || val.trim().isEmpty) {
-                      return 'Pack name is required';
+                      return l10n.inventoryPackNameRequired;
                     }
                   }
                   return null;
@@ -608,7 +612,7 @@ class _WaysToSellStepState extends State<WaysToSellStep> {
                 key: const ValueKey('default-pack-contains'),
                 baseUnit: state.baseUnit,
                 entry: state.defaultPack?.contains ?? state.priceBasis,
-                labelText: 'Pack contains',
+                labelText: l10n.inventoryPackContains,
                 errorText: _defaultPackContainsError,
                 onChanged: (contains) {
                   setState(() => _defaultPackContainsError = null);
@@ -637,14 +641,14 @@ class _WaysToSellStepState extends State<WaysToSellStep> {
                 keyboardType: const TextInputType.numberWithOptions(
                   decimal: true,
                 ),
-                decoration: const InputDecoration(
-                  labelText: 'Selling price per pack',
+                decoration: InputDecoration(
+                  labelText: l10n.inventoryPriceLabelPack,
                   prefixText: '₹ ',
-                  border: OutlineInputBorder(),
+                  border: const OutlineInputBorder(),
                 ),
                 validator: (val) {
                   if (val == null || val.trim().isEmpty) {
-                    return 'Selling price is required';
+                    return l10n.inventoryPriceRequired;
                   }
                   return _amountValidator(val);
                 },
@@ -673,7 +677,7 @@ class _WaysToSellStepState extends State<WaysToSellStep> {
                 controller: _defaultPackBarcodeController,
                 readOnly: _defaultPackBarcodeLocked,
                 decoration: InputDecoration(
-                  labelText: 'Pack barcode (optional)',
+                  labelText: l10n.inventoryPackBarcodeLabel,
                   border: const OutlineInputBorder(),
                   suffixIcon: _defaultPackBarcodeLocked
                       ? TextButton(
@@ -682,7 +686,7 @@ class _WaysToSellStepState extends State<WaysToSellStep> {
                             minimumSize: const Size(48, 48),
                           ),
                           onPressed: _changeDefaultPackBarcode,
-                          child: const Text('Change'),
+                          child: Text(l10n.inventoryChange),
                         )
                       : null,
                 ),
@@ -696,7 +700,7 @@ class _WaysToSellStepState extends State<WaysToSellStep> {
                     (pack) => pack.barcode?.trim() == barcode,
                   );
                   if (conflictsWithProduct || conflictsWithAnotherPack) {
-                    return 'Barcode is already in use';
+                    return l10n.inventoryBarcodeInUse;
                   }
                   return null;
                 },
@@ -732,8 +736,8 @@ class _WaysToSellStepState extends State<WaysToSellStep> {
                 decimal: true,
               ),
               decoration: InputDecoration(
-                labelText: 'Estimated purchase cost (optional)',
-                helperText: 'Cost for $costBasisLabel',
+                labelText: l10n.inventoryCostLabel,
+                helperText: costHelper,
                 prefixText: '₹ ',
                 border: const OutlineInputBorder(),
               ),
@@ -787,7 +791,7 @@ class _WaysToSellStepState extends State<WaysToSellStep> {
                     amount: '',
                     unit: compatibleUnitsForBase(state.baseUnit).last,
                   ),
-              labelText: 'Low-stock alert threshold (optional)',
+              labelText: l10n.inventoryLowStockLabel,
               onChanged: (entry) {
                 final trimmed = entry.amount.trim();
                 widget.onChanged(
@@ -808,7 +812,7 @@ class _WaysToSellStepState extends State<WaysToSellStep> {
               onRemovePack: (index) => widget.onRemovePack?.call(index),
               onRestorePack: (index) => widget.onRestorePack?.call(index),
               defaultOption: state.defaultOptionId != null
-                  ? state.defaultOptionSummary
+                  ? state.defaultOptionSummary(l10n)
                   : null,
               onSwitchOffDefault: state.canSwitchOffDefault
                   ? widget.onSwitchOffDefault
@@ -876,7 +880,7 @@ class _WaysToSellStepState extends State<WaysToSellStep> {
                       },
                 child: widget.isSaving
                     ? Semantics(
-                        label: 'Saving product',
+                        label: l10n.inventorySavingProduct,
                         child: SizedBox(
                           width: 24,
                           height: 24,
@@ -886,7 +890,7 @@ class _WaysToSellStepState extends State<WaysToSellStep> {
                           ),
                         ),
                       )
-                    : const Text('Save product'),
+                    : Text(l10n.inventorySaveProduct),
               ),
             ),
             const SizedBox(height: 24),
@@ -902,7 +906,7 @@ class _WaysToSellStepState extends State<WaysToSellStep> {
         widget.state.defaultPack?.contains ?? widget.state.priceBasis;
     final amountText = contains.amount.trim();
     if (amountText.isEmpty) {
-      return 'Quantity is required';
+      return context.l10n.inventoryQuantityRequired;
     }
     final int? parsedQty;
     try {
@@ -912,10 +916,10 @@ class _WaysToSellStepState extends State<WaysToSellStep> {
         emptyIsNull: false,
       );
     } on ValidationException catch (e) {
-      return e.message;
+      return userMessageFor(context.l10n, e);
     }
     if (parsedQty == null || parsedQty <= 0) {
-      return 'Enter a valid positive quantity';
+      return context.l10n.inventoryQuantityInvalid;
     }
     return null;
   }
@@ -925,25 +929,29 @@ class _WaysToSellStepState extends State<WaysToSellStep> {
     final price = state.sellingPrice.trim();
     if (price.isEmpty) return null;
 
+    final l10n = context.l10n;
     final unitPlural = switch (state.baseUnit) {
-      BaseUnit.piece => 'items',
-      BaseUnit.gram => 'grams',
-      BaseUnit.millilitre => 'millilitres',
+      BaseUnit.piece => l10n.inventoryUnitItems,
+      BaseUnit.gram => l10n.inventoryStoredGrams,
+      BaseUnit.millilitre => l10n.inventoryStoredMillilitres,
     };
 
     switch (state.saleMode) {
       case DefaultSaleMode.item:
-        return 'Customers buy 1 item · ₹$price per item · stock stored in items';
+        return l10n.inventorySummaryItem('₹$price');
       case DefaultSaleMode.looseQuantity:
         final basisDisplay = _formatBasisDisplay(state.priceBasis);
-        final unitLabel = state.priceBasis.unit == QuantityUnit.litre
-            ? 'litre'
-            : state.priceBasis.unit.symbol;
-        return 'Customers enter quantity in $unitLabel · ₹$price per $basisDisplay · stock stored in $unitPlural';
+        final unitLabel = state.priceBasis.unit.localizedName(l10n);
+        return l10n.inventorySummaryLoose(
+          unitLabel,
+          '₹$price',
+          basisDisplay,
+          unitPlural,
+        );
       case DefaultSaleMode.fixedPackOnly:
         final packName = state.defaultPack?.name.trim() ?? '';
         if (packName.isEmpty) return null;
-        return 'Customers buy $packName · ₹$price per $packName · stock stored in $unitPlural';
+        return l10n.inventorySummaryPack(packName, '₹$price', unitPlural);
     }
   }
 }
@@ -991,7 +999,10 @@ class _ModeChoiceCard extends StatelessWidget {
       inMutuallyExclusiveGroup: true,
       selected: isSelected,
       enabled: !isDisabled,
-      label: '$title. ${disabledReason ?? subtitle}',
+      label: context.l10n.inventoryModeSemantics(
+        title,
+        disabledReason ?? subtitle,
+      ),
       onTap: isDisabled ? null : onTap,
       excludeSemantics: true,
       child: Material(

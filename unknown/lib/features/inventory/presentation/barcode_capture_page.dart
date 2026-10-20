@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:unknown/core/l10n/l10n_context.dart';
 import 'package:unknown/features/scanner/presentation/barcode_scanner_view.dart';
 import 'package:unknown/features/scanner/presentation/camera_disclosure_gate.dart';
 
@@ -15,9 +16,10 @@ final inventoryScannerBuilderProvider = Provider<InventoryScannerBuilder>((
 });
 
 class BarcodeCapturePage extends ConsumerStatefulWidget {
-  const BarcodeCapturePage({this.title = 'Scan barcode', super.key});
+  const BarcodeCapturePage({this.title, super.key});
 
-  final String title;
+  /// Overrides the default "Scan barcode" app bar title.
+  final String? title;
 
   @override
   ConsumerState<BarcodeCapturePage> createState() => _BarcodeCapturePageState();
@@ -38,13 +40,15 @@ class _BarcodeCapturePageState extends ConsumerState<BarcodeCapturePage> {
   Widget build(BuildContext context) {
     final scannerBuilder = ref.watch(inventoryScannerBuilderProvider);
     return Scaffold(
-      appBar: AppBar(title: Text(widget.title)),
+      appBar: AppBar(
+        title: Text(widget.title ?? context.l10n.inventoryScanBarcodeTitle),
+      ),
       body: Padding(
         padding: const EdgeInsets.all(16),
         // The disclosure must appear before the system camera prompt, so it
         // gates the widget that actually starts the camera.
         child: CameraDisclosureGate(
-          purpose: 'scan a product barcode',
+          purpose: context.l10n.inventoryScanPurpose,
           child: scannerBuilder(_handleScan),
         ),
       ),
