@@ -21,10 +21,11 @@ class AppLanguage {
 
 /// English plus the 22 scheduled languages of India (Constitution, Eighth
 /// Schedule). Wave 1 is Hindi, Marathi, Gujarati, Tamil, Telugu, Kannada,
-/// Malayalam, Bengali, Odia and Assamese; none ships until its ARB is reviewed.
+/// Malayalam, Bengali, Odia and Assamese; a language is marked available only once its ARB ships. Hindi and Odia are
+/// machine-assisted drafts pending native-speaker review.
 const appLanguages = <AppLanguage>[
   AppLanguage(Locale('en'), 'English', available: true),
-  AppLanguage(Locale('hi'), 'हिन्दी'),
+  AppLanguage(Locale('hi'), 'हिन्दी', available: true),
   AppLanguage(Locale('mr'), 'मराठी'),
   AppLanguage(Locale('gu'), 'ગુજરાતી'),
   AppLanguage(Locale('ta'), 'தமிழ்'),
@@ -32,7 +33,7 @@ const appLanguages = <AppLanguage>[
   AppLanguage(Locale('kn'), 'ಕನ್ನಡ'),
   AppLanguage(Locale('ml'), 'മലയാളം'),
   AppLanguage(Locale('bn'), 'বাংলা'),
-  AppLanguage(Locale('or'), 'ଓଡ଼ିଆ'),
+  AppLanguage(Locale('or'), 'ଓଡ଼ିଆ', available: true),
   AppLanguage(Locale('as'), 'অসমীয়া'),
   AppLanguage(Locale('pa'), 'ਪੰਜਾਬੀ'),
   AppLanguage(Locale('ur'), 'اردو', rtl: true),

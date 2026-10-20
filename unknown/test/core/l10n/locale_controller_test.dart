@@ -38,6 +38,13 @@ void main() {
     expect(container.read(localeControllerProvider), isNull);
   });
 
+  test('restores a saved Hindi choice', () async {
+    final container = _container(_FakeLocalePreferences(stored: 'hi'));
+    container.listen(localeControllerProvider, (_, _) {});
+    await Future<void>.delayed(Duration.zero);
+    expect(container.read(localeControllerProvider), const Locale('hi'));
+  });
+
   test('restores a saved language that ships', () async {
     final container = _container(_FakeLocalePreferences(stored: 'en'));
     container.listen(localeControllerProvider, (_, _) {});
@@ -46,7 +53,7 @@ void main() {
   });
 
   test('ignores a saved language that has no shipped translation', () async {
-    final container = _container(_FakeLocalePreferences(stored: 'hi'));
+    final container = _container(_FakeLocalePreferences(stored: 'ta'));
     container.listen(localeControllerProvider, (_, _) {});
     await Future<void>.delayed(Duration.zero);
     expect(container.read(localeControllerProvider), isNull);
@@ -75,6 +82,10 @@ void main() {
       appLanguages.map((l) => l.locale.languageCode).toSet(),
       hasLength(23),
     );
-    expect(availableLocales, [const Locale('en')]);
+    expect(availableLocales, [
+      const Locale('en'),
+      const Locale('hi'),
+      const Locale('or'),
+    ]);
   });
 }
