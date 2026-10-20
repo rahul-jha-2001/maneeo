@@ -1,8 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:unknown/core/l10n/l10n_context.dart';
+import 'package:unknown/core/l10n/language_picker.dart';
+import 'package:unknown/core/l10n/locale_controller.dart';
 import 'package:unknown/core/theme/app_colors.dart';
 import 'package:unknown/features/auth/domain/auth_models.dart';
 
 const profileSwitchStoreKey = ValueKey('profile-switch-store');
+const profileLanguageKey = ValueKey('profile-language');
 const profilePrivacyPolicyKey = ValueKey('profile-privacy-policy');
 const profileSignOutKey = ValueKey('profile-sign-out');
 const profileDeleteAccountKey = ValueKey('profile-delete-account');
@@ -85,6 +90,19 @@ class ProfilePage extends StatelessWidget {
             ),
             const SizedBox(height: 10),
           ],
+          Consumer(
+            builder: (context, ref, _) => _ActionRow(
+              key: profileLanguageKey,
+              icon: Icons.translate_rounded,
+              label: context.l10n.languageTitle,
+              detail: currentAppLanguage(
+                context,
+                ref.watch(localeControllerProvider),
+              ).nativeName,
+              onTap: () => showLanguagePicker(context),
+            ),
+          ),
+          const SizedBox(height: 10),
           _ActionRow(
             key: profilePrivacyPolicyKey,
             icon: Icons.privacy_tip_outlined,
@@ -195,10 +213,12 @@ class _ActionRow extends StatelessWidget {
     required this.label,
     required this.onTap,
     this.destructive = false,
+    this.detail,
   });
 
   final IconData icon;
   final String label;
+  final String? detail;
   final VoidCallback onTap;
   final bool destructive;
 
@@ -220,6 +240,7 @@ class _ActionRow extends StatelessWidget {
             fontWeight: FontWeight.w600,
           ),
         ),
+        subtitle: detail == null ? null : Text(detail!),
         trailing: destructive
             ? null
             : const Icon(Icons.chevron_right_rounded, color: AppColors.outline),

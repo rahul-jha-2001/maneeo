@@ -345,6 +345,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Something went wrong. Try again.'**
   String get errUnknown;
+
+  /// Title of the language picker and the label of the Language row on the Profile page.
+  ///
+  /// In en, this message translates to:
+  /// **'Language'**
+  String get languageTitle;
+
+  /// Picker option that follows the phone's language setting instead of a fixed app language.
+  ///
+  /// In en, this message translates to:
+  /// **'Phone language'**
+  String get languageDeviceDefault;
+
+  /// Shown under a language that is listed but not yet available. The language name itself is never translated.
+  ///
+  /// In en, this message translates to:
+  /// **'Coming soon'**
+  String get languageComingSoon;
+
+  /// Tooltip and screen-reader label of the language button on sign-in screens.
+  ///
+  /// In en, this message translates to:
+  /// **'Change language'**
+  String get languageChangeTooltip;
 }
 
 class _AppLocalizationsDelegate

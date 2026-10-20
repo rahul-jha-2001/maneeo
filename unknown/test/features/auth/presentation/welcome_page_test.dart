@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:unknown/features/auth/presentation/welcome_page.dart';
 
@@ -9,10 +10,12 @@ void main() {
     var continues = 0;
     var privacyOpens = 0;
     await tester.pumpWidget(
-      MaterialApp(
-        home: WelcomePage(
-          onContinue: () => continues += 1,
-          onOpenPrivacyPolicy: () => privacyOpens += 1,
+      ProviderScope(
+        child: MaterialApp(
+          home: WelcomePage(
+            onContinue: () => continues += 1,
+            onOpenPrivacyPolicy: () => privacyOpens += 1,
+          ),
         ),
       ),
     );
@@ -52,8 +55,10 @@ void main() {
     await tester.pumpWidget(
       MediaQuery(
         data: const MediaQueryData(textScaler: TextScaler.linear(2)),
-        child: MaterialApp(
-          home: WelcomePage(onContinue: () {}, onOpenPrivacyPolicy: () {}),
+        child: ProviderScope(
+          child: MaterialApp(
+            home: WelcomePage(onContinue: () {}, onOpenPrivacyPolicy: () {}),
+          ),
         ),
       ),
     );

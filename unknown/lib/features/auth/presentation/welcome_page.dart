@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:unknown/core/l10n/language_picker.dart';
 import 'package:unknown/core/providers/repository_providers.dart';
 import 'package:unknown/features/auth/presentation/phone_sign_in_page.dart';
 import 'package:unknown/features/auth/presentation/widgets/onboarding_scaffold.dart';
@@ -18,6 +19,7 @@ class WelcomePage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return OnboardingScaffold(
+      actions: const [LanguageButton(), SizedBox(width: 8)],
       title: 'Your shop, organised.',
       body: 'Inventory, billing and your daily shop work in one place.',
       illustration: ExcludeSemantics(

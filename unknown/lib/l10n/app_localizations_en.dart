@@ -172,4 +172,16 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get errUnknown => 'Something went wrong. Try again.';
+
+  @override
+  String get languageTitle => 'Language';
+
+  @override
+  String get languageDeviceDefault => 'Phone language';
+
+  @override
+  String get languageComingSoon => 'Coming soon';
+
+  @override
+  String get languageChangeTooltip => 'Change language';
 }

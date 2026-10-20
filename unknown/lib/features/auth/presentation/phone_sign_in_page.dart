@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:unknown/core/errors/app_exception.dart';
+import 'package:unknown/core/l10n/language_picker.dart';
 import 'package:unknown/core/providers/repository_providers.dart';
 import 'package:unknown/features/auth/presentation/widgets/onboarding_scaffold.dart';
 
@@ -130,6 +131,7 @@ class _PhoneSignInPageState extends ConsumerState<PhoneSignInPage> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return OnboardingScaffold(
+      actions: const [LanguageButton(), SizedBox(width: 8)],
       title: _isCodeSent
           ? 'Enter the 6-digit code'
           : 'Enter your mobile number',

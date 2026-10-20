@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:unknown/features/auth/domain/auth_models.dart';
 import 'package:unknown/features/profile/presentation/profile_page.dart';
@@ -74,16 +75,18 @@ Future<void> pumpPage(
   VoidCallback? onDeleteAccount,
 }) async {
   await tester.pumpWidget(
-    MaterialApp(
-      home: ProfilePage(
-        user: user ?? _user(),
-        selectedStore: _store(),
-        hasMultipleStores: hasMultipleStores,
-        onSwitchStore: onSwitchStore ?? () {},
-        onOpenStoreDetail: onOpenStoreDetail ?? () {},
-        onOpenPrivacyPolicy: onOpenPrivacyPolicy ?? () {},
-        onSignOut: onSignOut ?? () {},
-        onDeleteAccount: onDeleteAccount ?? () {},
+    ProviderScope(
+      child: MaterialApp(
+        home: ProfilePage(
+          user: user ?? _user(),
+          selectedStore: _store(),
+          hasMultipleStores: hasMultipleStores,
+          onSwitchStore: onSwitchStore ?? () {},
+          onOpenStoreDetail: onOpenStoreDetail ?? () {},
+          onOpenPrivacyPolicy: onOpenPrivacyPolicy ?? () {},
+          onSignOut: onSignOut ?? () {},
+          onDeleteAccount: onDeleteAccount ?? () {},
+        ),
       ),
     ),
   );

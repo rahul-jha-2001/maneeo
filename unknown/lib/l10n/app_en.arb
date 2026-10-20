@@ -197,5 +197,21 @@
   "errUnknown": "Something went wrong. Try again.",
   "@errUnknown": {
     "description": "Fallback for errors with no specific message."
+  },
+  "languageTitle": "Language",
+  "@languageTitle": {
+    "description": "Title of the language picker and the label of the Language row on the Profile page."
+  },
+  "languageDeviceDefault": "Phone language",
+  "@languageDeviceDefault": {
+    "description": "Picker option that follows the phone's language setting instead of a fixed app language."
+  },
+  "languageComingSoon": "Coming soon",
+  "@languageComingSoon": {
+    "description": "Shown under a language that is listed but not yet available. The language name itself is never translated."
+  },
+  "languageChangeTooltip": "Change language",
+  "@languageChangeTooltip": {
+    "description": "Tooltip and screen-reader label of the language button on sign-in screens."
   }
 }
