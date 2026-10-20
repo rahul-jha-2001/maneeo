@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:unknown/core/errors/error_messages.dart';
+import 'package:unknown/core/l10n/l10n_context.dart';
 import 'package:unknown/core/providers/repository_providers.dart';
 import 'package:unknown/features/auth/application/session_controller.dart';
 import 'package:unknown/features/auth/presentation/widgets/onboarding_scaffold.dart';
@@ -28,11 +30,11 @@ class _ProfileSetupPageState extends ConsumerState<ProfileSetupPage> {
   void _submit() {
     final name = _nameController.text.trim();
     if (name.isEmpty) {
-      setState(() => _localError = 'Enter your name to continue.');
+      setState(() => _localError = context.l10n.authNameRequired);
       return;
     }
     if (name.length > 100) {
-      setState(() => _localError = 'Use 100 characters or fewer.');
+      setState(() => _localError = context.l10n.authNameTooLong);
       return;
     }
     setState(() => _localError = null);
@@ -43,25 +45,29 @@ class _ProfileSetupPageState extends ConsumerState<ProfileSetupPage> {
   Widget build(BuildContext context) {
     final session = ref.watch(sessionControllerProvider);
     final submitting = session is SessionNeedsProfile && session.isSubmitting;
-    final providerError = session is SessionNeedsProfile
-        ? session.error?.message
-        : null;
+    final sessionError = session is SessionNeedsProfile ? session.error : null;
+    final providerError = sessionError == null
+        ? null
+        : userMessageFor(context.l10n, sessionError);
     final error = _localError ?? providerError;
 
     return OnboardingScaffold(
-      title: 'What should we call you?',
-      body: 'This name will be visible to your store owner and team.',
+      title: context.l10n.authProfileTitle,
+      body: context.l10n.authProfileBody,
       actions: [
         PopupMenuButton<String>(
-          tooltip: 'More options',
+          tooltip: context.l10n.authMoreOptionsTooltip,
           icon: const Icon(Icons.more_vert_rounded),
           onSelected: (value) {
             if (value == 'sign_out') {
               ref.read(sessionControllerProvider.notifier).signOut();
             }
           },
-          itemBuilder: (context) => const [
-            PopupMenuItem(value: 'sign_out', child: Text('Sign out')),
+          itemBuilder: (context) => [
+            PopupMenuItem(
+              value: 'sign_out',
+              child: Text(context.l10n.authSignOutAction),
+            ),
           ],
         ),
       ],
@@ -98,9 +104,9 @@ class _ProfileSetupPageState extends ConsumerState<ProfileSetupPage> {
               autofillHints: const [AutofillHints.name],
               maxLength: 100,
               maxLengthEnforcement: MaxLengthEnforcement.none,
-              decoration: const InputDecoration(
-                labelText: 'Your name',
-                hintText: 'Ramesh Kumar',
+              decoration: InputDecoration(
+                labelText: context.l10n.authNameLabel,
+                hintText: context.l10n.authNameHint,
               ),
               buildCounter:
                   (
@@ -127,7 +133,7 @@ class _ProfileSetupPageState extends ConsumerState<ProfileSetupPage> {
                       dimension: 20,
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
-                  : const Text('Continue'),
+                  : Text(context.l10n.authContinue),
             ),
           ],
         ),

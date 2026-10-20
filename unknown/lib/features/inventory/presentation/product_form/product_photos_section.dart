@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:unknown/core/l10n/l10n_context.dart';
 import 'package:unknown/core/providers/repository_providers.dart';
 import 'package:unknown/features/inventory/application/photo_quality.dart';
 import 'package:unknown/features/inventory/application/product_photos_controller.dart';
@@ -57,12 +58,12 @@ class _ProductPhotosSectionState extends ConsumerState<ProductPhotosSection> {
           children: [
             ListTile(
               leading: const Icon(Icons.photo_camera_outlined),
-              title: const Text('Take photo'),
+              title: Text(context.l10n.inventoryTakePhoto),
               onTap: () => Navigator.of(sheetContext).pop(true),
             ),
             ListTile(
               leading: const Icon(Icons.photo_library_outlined),
-              title: const Text('Choose from gallery'),
+              title: Text(context.l10n.inventoryChooseGallery),
               onTap: () => Navigator.of(sheetContext).pop(false),
             ),
           ],
@@ -85,8 +86,8 @@ class _ProductPhotosSectionState extends ConsumerState<ProductPhotosSection> {
         if (mounted) {
           _say(
             camera
-                ? 'Camera not available. Choose from gallery instead.'
-                : 'Could not open your photos. Try again.',
+                ? context.l10n.inventoryCameraUnavailable
+                : context.l10n.inventoryPhotosUnavailable,
           );
         }
         return;
@@ -122,28 +123,36 @@ class _ProductPhotosSectionState extends ConsumerState<ProductPhotosSection> {
     Set<PhotoIssue> issues, {
     required bool camera,
   }) {
+    final l10n = context.l10n;
     final problems = [
-      if (issues.contains(PhotoIssue.blurry)) 'blurry',
-      if (issues.contains(PhotoIssue.tooDark)) 'dark',
-      if (issues.contains(PhotoIssue.tooBright)) 'too bright',
+      if (issues.contains(PhotoIssue.blurry)) l10n.inventoryIssueBlurry,
+      if (issues.contains(PhotoIssue.tooDark)) l10n.inventoryIssueDark,
+      if (issues.contains(PhotoIssue.tooBright)) l10n.inventoryIssueBright,
     ];
+    final problemText = problems.isEmpty
+        ? ''
+        : problems
+              .skip(1)
+              .fold(
+                problems.first,
+                (joined, next) => l10n.inventoryIssueJoin(joined, next),
+              );
     return showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: Text('Photo looks ${problems.join(' and ')}'),
-        content: const Text(
-          'A sharp, well-lit photo of the pack front makes this product '
-          'easier to recognise.',
-        ),
+        title: Text(l10n.inventoryPhotoLooks(problemText)),
+        content: Text(l10n.inventoryPhotoAdvice),
         actions: [
           TextButton(
             key: useAnywayPhotoKey,
             onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('Use anyway'),
+            child: Text(l10n.inventoryUseAnyway),
           ),
           FilledButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: Text(camera ? 'Retake' : 'Choose another'),
+            child: Text(
+              camera ? l10n.inventoryRetake : l10n.inventoryChooseAnother,
+            ),
           ),
         ],
       ),
@@ -152,7 +161,7 @@ class _ProductPhotosSectionState extends ConsumerState<ProductPhotosSection> {
 
   Future<void> _makePrimary(PhotoSlot slot) async {
     final ok = await _photos.makePrimary(slot);
-    if (!ok && mounted) _say('Could not change the main photo. Try again.');
+    if (!ok && mounted) _say(context.l10n.inventoryMainPhotoFailed);
   }
 
   /// [slot] is resolved again by identity after the dialog, so a row that
@@ -162,16 +171,16 @@ class _ProductPhotosSectionState extends ConsumerState<ProductPhotosSection> {
       final confirmed = await showDialog<bool>(
         context: context,
         builder: (dialogContext) => AlertDialog(
-          title: const Text('Delete this photo?'),
-          content: const Text('It is removed from this product right away.'),
+          title: Text(context.l10n.inventoryDeletePhotoTitle),
+          content: Text(context.l10n.inventoryDeletePhotoBody),
           actions: [
             TextButton(
               onPressed: () => Navigator.of(dialogContext).pop(false),
-              child: const Text('Cancel'),
+              child: Text(context.l10n.inventoryCancel),
             ),
             FilledButton(
               onPressed: () => Navigator.of(dialogContext).pop(true),
-              child: const Text('Delete'),
+              child: Text(context.l10n.inventoryDelete),
             ),
           ],
         ),
@@ -197,17 +206,20 @@ class _ProductPhotosSectionState extends ConsumerState<ProductPhotosSection> {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const SectionLabel('Photos'),
+            SectionLabel(context.l10n.inventoryPhotos),
             const SizedBox(height: 4),
             Text(
-              'Pack front, filling the frame, plain background if you can.',
+              context.l10n.inventoryPhotosHint,
               style: theme.textTheme.bodySmall?.copyWith(
                 color: scheme.onSurfaceVariant,
               ),
             ),
             const SizedBox(height: 8),
             if (slots.isEmpty && !showAdd)
-              Text('No photos yet.', style: theme.textTheme.bodyMedium)
+              Text(
+                context.l10n.inventoryNoPhotos,
+                style: theme.textTheme.bodyMedium,
+              )
             else
               SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
@@ -263,7 +275,7 @@ class _AddPhotoTile extends StatelessWidget {
     final radius = BorderRadius.circular(8);
     return Semantics(
       button: true,
-      label: 'Add photo',
+      label: context.l10n.inventoryAddPhotoSemantics,
       excludeSemantics: true,
       child: Material(
         color: Colors.transparent,
@@ -291,7 +303,7 @@ class _AddPhotoTile extends StatelessWidget {
                       Icon(Icons.add_a_photo_outlined, color: scheme.primary),
                       const SizedBox(height: 4),
                       Text(
-                        'Add',
+                        context.l10n.inventoryAddShort,
                         style: Theme.of(context).textTheme.labelSmall,
                       ),
                     ],
@@ -357,7 +369,7 @@ class _PhotoTile extends StatelessWidget {
                       color: scheme.surfaceContainerHighest,
                       child: Semantics(
                         image: true,
-                        label: 'Product photo',
+                        label: context.l10n.inventoryProductPhotoSemantics,
                         child: image,
                       ),
                     ),
@@ -382,7 +394,7 @@ class _PhotoTile extends StatelessWidget {
                   Center(
                     child: IconButton.filledTonal(
                       key: retryProductPhotoKey,
-                      tooltip: 'Retry upload',
+                      tooltip: context.l10n.inventoryRetryUploadTooltip,
                       icon: const Icon(Icons.refresh),
                       onPressed: onRetry,
                     ),
@@ -393,7 +405,7 @@ class _PhotoTile extends StatelessWidget {
                     left: 2,
                     child: IconButton(
                       key: makePrimaryProductPhotoKey,
-                      tooltip: 'Make main photo',
+                      tooltip: context.l10n.inventoryMakeMainTooltip,
                       onPressed: makePrimary,
                       icon: const Icon(Icons.star_outline, size: 16),
                       style: IconButton.styleFrom(
@@ -410,7 +422,7 @@ class _PhotoTile extends StatelessWidget {
                     right: 2,
                     child: IconButton(
                       key: deleteProductPhotoKey,
-                      tooltip: 'Delete photo',
+                      tooltip: context.l10n.inventoryDeletePhotoTooltip,
                       onPressed: onDelete,
                       icon: const Icon(Icons.close, size: 16),
                       style: IconButton.styleFrom(
@@ -427,7 +439,7 @@ class _PhotoTile extends StatelessWidget {
           if (failed) ...[
             const SizedBox(height: 4),
             Text(
-              'Not uploaded, retry',
+              context.l10n.inventoryNotUploaded,
               textAlign: TextAlign.center,
               style: theme.textTheme.labelSmall?.copyWith(color: scheme.error),
             ),

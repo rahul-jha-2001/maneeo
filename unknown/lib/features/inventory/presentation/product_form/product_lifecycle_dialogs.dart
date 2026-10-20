@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:unknown/core/errors/app_exception.dart';
+import 'package:unknown/core/errors/error_messages.dart';
+import 'package:unknown/core/l10n/l10n_context.dart';
 import 'package:unknown/features/inventory/application/inventory_controller.dart';
 import 'package:unknown/features/inventory/domain/product.dart';
+import 'package:unknown/l10n/app_localizations.dart';
 
 /// Asks before leaving the product form with edits that were not saved.
 Future<bool?> showDiscardProductChangesDialog({required BuildContext context}) {
@@ -9,16 +12,16 @@ Future<bool?> showDiscardProductChangesDialog({required BuildContext context}) {
     context: context,
     builder: (ctx) => AlertDialog(
       scrollable: true,
-      title: const Text('Discard changes?'),
-      content: const Text('Your edits to this product have not been saved.'),
+      title: Text(ctx.l10n.inventoryDiscardTitle),
+      content: Text(ctx.l10n.inventoryDiscardBody),
       actions: [
         TextButton(
           onPressed: () => Navigator.of(ctx).pop(false),
-          child: const Text('Keep editing'),
+          child: Text(ctx.l10n.inventoryKeepEditing),
         ),
         FilledButton(
           onPressed: () => Navigator.of(ctx).pop(true),
-          child: const Text('Discard'),
+          child: Text(ctx.l10n.inventoryDiscard),
         ),
       ],
     ),
@@ -35,19 +38,16 @@ Future<bool?> showDeactivateProductDialog({
     context: context,
     builder: (ctx) => AlertDialog(
       scrollable: true,
-      title: const Text('Stop carrying product?'),
-      content: Text(
-        '"$productName" will be hidden from Inventory and Billing. Its stock, '
-        'history and barcode are kept, and you can restore it later.',
-      ),
+      title: Text(ctx.l10n.inventoryStopCarryingTitle),
+      content: Text(ctx.l10n.inventoryStopCarryingBody(productName)),
       actions: [
         TextButton(
           onPressed: () => Navigator.of(ctx).pop(false),
-          child: const Text('Cancel'),
+          child: Text(ctx.l10n.inventoryCancel),
         ),
         FilledButton(
           onPressed: () => Navigator.of(ctx).pop(true),
-          child: const Text('Make inactive'),
+          child: Text(ctx.l10n.inventoryMakeInactive),
         ),
       ],
     ),
@@ -64,7 +64,7 @@ Future<bool?> showRestoreProductDialog({
     context: context,
     builder: (ctx) => AlertDialog(
       scrollable: true,
-      title: const Text('Restore product'),
+      title: Text(ctx.l10n.inventoryRestoreTitle),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -75,17 +75,17 @@ Future<bool?> showRestoreProductDialog({
                 ?.copyWith(fontWeight: FontWeight.w600),
           ),
           const SizedBox(height: 8),
-          const Text('This product is inactive. Restore it?'),
+          Text(ctx.l10n.inventoryRestoreBody),
         ],
       ),
       actions: [
         TextButton(
           onPressed: () => Navigator.of(ctx).pop(false),
-          child: const Text('Cancel'),
+          child: Text(ctx.l10n.inventoryCancel),
         ),
         FilledButton(
           onPressed: () => Navigator.of(ctx).pop(true),
-          child: const Text('Restore product'),
+          child: Text(ctx.l10n.inventoryRestoreTitle),
         ),
       ],
     ),
@@ -97,16 +97,16 @@ Future<String?> executeProductDeactivation({
   required InventoryController controller,
   required Product product,
   required String idempotencyKey,
+  required AppLocalizations l10n,
 }) async {
   try {
     await controller.deactivateProduct(product, idempotencyKey: idempotencyKey);
     return null;
   } on VersionConflictException {
-    return 'This product changed since you opened it. Close it, review the '
-        'latest version and try again.';
+    return l10n.inventoryChangedSinceOpened;
   } on AppException catch (error) {
-    return error.message;
+    return userMessageFor(l10n, error);
   } catch (error) {
-    return 'Could not make the product inactive: $error';
+    return l10n.inventoryDeactivateFailed(error.toString());
   }
 }

@@ -1,0 +1,78 @@
+{
+  "storesUpiIdRequired": "UPI ID is required",
+  "@storesUpiIdRequired": {
+    "description": "Validation error under the store UPI form when a payee name is entered without a UPI ID."
+  },
+  "storesPayeeNameRequired": "Payee Name is required",
+  "@storesPayeeNameRequired": {
+    "description": "Validation error under the store UPI form when a UPI ID is entered without a payee name."
+  },
+  "storesUpiSaved": "UPI settings saved",
+  "@storesUpiSaved": {
+    "description": "Snackbar after the store UPI payment details were saved."
+  },
+  "storesProfileReloaded": "Payment profile was modified elsewhere. Reloaded.",
+  "@storesProfileReloaded": {
+    "description": "Message when saving UPI details found that another device changed them; the latest values were loaded into the form."
+  },
+  "storesProfileConflict": "Profile version conflict. Please retry.",
+  "@storesProfileConflict": {
+    "description": "Message when saving UPI details hit a version conflict and the latest values could not be reloaded."
+  },
+  "storesQrReadFailed": "Could not read UPI details from QR",
+  "@storesQrReadFailed": {
+    "description": "Snackbar when the scanned QR code does not contain a UPI ID."
+  },
+  "storesInfoTitle": "Store info",
+  "@storesInfoTitle": {
+    "description": "Section heading on the store detail screen."
+  },
+  "storesStoreIdLabel": "Store ID",
+  "@storesStoreIdLabel": {
+    "description": "Label for the store identifier row on the store detail screen."
+  },
+  "storesPaymentTitle": "Payment (UPI)",
+  "@storesPaymentTitle": {
+    "description": "Section heading for the UPI payment settings on the store detail screen."
+  },
+  "storesPaymentIntro": "Set your business UPI ID and payee name so customers can pay via dynamic QR codes. You can also scan your existing payment QR box to auto-fill these details.",
+  "@storesPaymentIntro": {
+    "description": "Explanation above the UPI fields on the store detail screen."
+  },
+  "storesUpiIdLabel": "UPI ID (VPA)",
+  "@storesUpiIdLabel": {
+    "description": "Label of the UPI ID text field (VPA is the virtual payment address)."
+  },
+  "storesUpiIdHint": "e.g. store@icici or mobile@upi",
+  "@storesUpiIdHint": {
+    "description": "Example shown inside the UPI ID text field."
+  },
+  "storesPayeeNameLabel": "Store / Payee Name",
+  "@storesPayeeNameLabel": {
+    "description": "Label of the payee name text field for UPI payments."
+  },
+  "storesPayeeNameHint": "e.g. Sharma Supermarket",
+  "@storesPayeeNameHint": {
+    "description": "Example shown inside the payee name field."
+  },
+  "storesScanQr": "Scan QR",
+  "@storesScanQr": {
+    "description": "Button that opens the camera to scan a merchant payment QR code."
+  },
+  "storesSaveUpi": "Save UPI",
+  "@storesSaveUpi": {
+    "description": "Button that saves the UPI ID and payee name."
+  },
+  "storesScanQrTitle": "Scan payment QR",
+  "@storesScanQrTitle": {
+    "description": "Title of the dialog with the camera view for scanning a payment QR code."
+  },
+  "storesCloseTooltip": "Close",
+  "@storesCloseTooltip": {
+    "description": "Tooltip of the close button in the scan payment QR dialog."
+  },
+  "storesScanQrPurpose": "scan a payment QR code",
+  "@storesScanQrPurpose": {
+    "description": "Fragment completing the sentence in the camera permission explanation, for example \"Allow the camera to ...\" Describes why the camera is used here."
+  }
+}

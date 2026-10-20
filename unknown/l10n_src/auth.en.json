@@ -1,0 +1,594 @@
+{
+  "authWelcomeTitle": "Your shop, organised.",
+  "@authWelcomeTitle": {
+    "description": "Headline on the first welcome screen shown to signed-out users."
+  },
+  "authWelcomeBody": "Inventory, billing and your daily shop work in one place.",
+  "@authWelcomeBody": {
+    "description": "Supporting text under the welcome headline."
+  },
+  "authWelcomeTagline": "Bill faster · Know your stock · Manage your team",
+  "@authWelcomeTagline": {
+    "description": "Three short benefits separated by middle dots on the welcome screen."
+  },
+  "authWelcomeSetUp": "Set up my store",
+  "@authWelcomeSetUp": {
+    "description": "Primary button on the welcome screen for a new user."
+  },
+  "authWelcomeHaveAccount": "I already have an account",
+  "@authWelcomeHaveAccount": {
+    "description": "Text button on the welcome screen for returning users; goes to sign in."
+  },
+  "authPrivacyPolicy": "Privacy policy",
+  "@authPrivacyPolicy": {
+    "description": "Text button on the welcome screen and title of the privacy policy page it opens."
+  },
+  "authPhoneInvalid": "Enter a valid 10-digit mobile number.",
+  "@authPhoneInvalid": {
+    "description": "Error under the sign-in screen when the mobile number is not exactly 10 digits. The +91 country code is added automatically."
+  },
+  "authOtpTooShort": "Please enter the 6-digit SMS code.",
+  "@authOtpTooShort": {
+    "description": "Error on the sign-in screen when the SMS verification code (OTP) is shorter than 6 digits."
+  },
+  "authOtpSessionExpired": "Session expired. Please request a new code.",
+  "@authOtpSessionExpired": {
+    "description": "Error on the sign-in screen when the SMS verification session is gone; the user must ask for a new SMS code."
+  },
+  "authEnterCodeTitle": "Enter the 6-digit code",
+  "@authEnterCodeTitle": {
+    "description": "Headline of the sign-in screen after the SMS code was sent."
+  },
+  "authEnterPhoneTitle": "Enter your mobile number",
+  "@authEnterPhoneTitle": {
+    "description": "Headline of the first sign-in screen."
+  },
+  "authCodeSentBody": "We sent an SMS code to {phone}.",
+  "@authCodeSentBody": {
+    "description": "Text on the sign-in screen after the SMS verification code was sent. {phone} is the masked number, for example +91 ••••••1234.",
+    "placeholders": {
+      "phone": {
+        "type": "String",
+        "example": "+91 ••••••1234"
+      }
+    }
+  },
+  "authSmsNotice": "We'll send a verification code by SMS.",
+  "@authSmsNotice": {
+    "description": "Text on the first sign-in screen explaining that a verification code will be sent by SMS."
+  },
+  "authMobileNumberLabel": "Mobile number",
+  "@authMobileNumberLabel": {
+    "description": "Label of the mobile number field on the sign-in screen."
+  },
+  "authSendCode": "Send code",
+  "@authSendCode": {
+    "description": "Button that sends the SMS verification code."
+  },
+  "authVerifyContinue": "Verify and continue",
+  "@authVerifyContinue": {
+    "description": "Button that checks the SMS code and signs the user in."
+  },
+  "authChangeNumber": "Change number",
+  "@authChangeNumber": {
+    "description": "Button that returns to the mobile number step from the SMS code step."
+  },
+  "authResendNotice": "You can request another code after the current SMS attempt finishes.",
+  "@authResendNotice": {
+    "description": "Small note under the SMS code step explaining when another code can be requested."
+  },
+  "authOtpSemanticsLabel": "6-digit OTP",
+  "@authOtpSemanticsLabel": {
+    "description": "Screen reader label for the 6-digit SMS code input."
+  },
+  "authOtpSemanticsHint": "Enter the SMS verification code",
+  "@authOtpSemanticsHint": {
+    "description": "Screen reader hint for the SMS code input."
+  },
+  "authCancel": "Cancel",
+  "@authCancel": {
+    "description": "Button that dismisses a dialog in the sign-in and staff screens without doing anything."
+  },
+  "authSignOutAction": "Sign out",
+  "@authSignOutAction": {
+    "description": "Sign out tooltip or menu item on the store action and profile setup screens."
+  },
+  "authSignOutCaps": "Sign Out",
+  "@authSignOutCaps": {
+    "description": "Sign out tooltip and button on the store selection and pending approval screens."
+  },
+  "authRetry": "Retry",
+  "@authRetry": {
+    "description": "Button on the Staff screen error state that reloads the list."
+  },
+  "authRoleOwner": "Owner",
+  "@authRoleOwner": {
+    "description": "Role name: the store owner."
+  },
+  "authRoleInventory": "Inventory",
+  "@authRoleInventory": {
+    "description": "Short role name for staff who manage products and stock."
+  },
+  "authRoleCashier": "Cashier",
+  "@authRoleCashier": {
+    "description": "Role name for staff who make bills and take payments."
+  },
+  "authRoleStaff": "Staff",
+  "@authRoleStaff": {
+    "description": "Generic role name for a staff member without a specific role."
+  },
+  "authRoleInventoryManager": "Inventory Manager",
+  "@authRoleInventoryManager": {
+    "description": "Full role name shown next to a checkbox when assigning roles to staff."
+  },
+  "authRoleInventoryManagerDesc": "Catalog products and stock adjustments",
+  "@authRoleInventoryManagerDesc": {
+    "description": "Description under the Inventory Manager role checkbox."
+  },
+  "authRoleCashierDesc": "Billing, sales, and checkout",
+  "@authRoleCashierDesc": {
+    "description": "Description under the Cashier role checkbox."
+  },
+  "authBadgeOwner": "OWNER",
+  "@authBadgeOwner": {
+    "description": "Uppercase badge showing the user is the store owner."
+  },
+  "authBadgeInventoryCashier": "INVENTORY + CASHIER",
+  "@authBadgeInventoryCashier": {
+    "description": "Uppercase badge for a user with both the Inventory and Cashier roles."
+  },
+  "authBadgeInventory": "INVENTORY",
+  "@authBadgeInventory": {
+    "description": "Uppercase badge for a user with the Inventory role."
+  },
+  "authBadgeCashier": "CASHIER",
+  "@authBadgeCashier": {
+    "description": "Uppercase badge for a user with the Cashier role."
+  },
+  "authBadgeStaff": "STAFF",
+  "@authBadgeStaff": {
+    "description": "Uppercase badge for a user who is staff without a specific role."
+  },
+  "authStoreTypeKirana": "Kirana / Grocery",
+  "@authStoreTypeKirana": {
+    "description": "Store type option."
+  },
+  "authStoreTypePharmacy": "Pharmacy",
+  "@authStoreTypePharmacy": {
+    "description": "Store type option."
+  },
+  "authStoreTypeStationery": "Stationery",
+  "@authStoreTypeStationery": {
+    "description": "Store type option."
+  },
+  "authStoreTypeHardware": "Hardware",
+  "@authStoreTypeHardware": {
+    "description": "Store type option."
+  },
+  "authStoreTypeClothing": "Clothing",
+  "@authStoreTypeClothing": {
+    "description": "Store type option."
+  },
+  "authStoreTypeElectronics": "Electronics / Mobile",
+  "@authStoreTypeElectronics": {
+    "description": "Store type option."
+  },
+  "authStoreTypeFood": "Food & Beverage",
+  "@authStoreTypeFood": {
+    "description": "Store type option."
+  },
+  "authStoreTypeOther": "Other retail",
+  "@authStoreTypeOther": {
+    "description": "Store type option for any shop that is not one of the others."
+  },
+  "authStoreTypeSheetTitle": "What kind of store is this?",
+  "@authStoreTypeSheetTitle": {
+    "description": "Title of the bottom sheet for choosing the store type."
+  },
+  "authStoreTypeSheetBody": "This helps us improve future defaults. It will not limit what you can sell.",
+  "@authStoreTypeSheetBody": {
+    "description": "Explanation in the store type bottom sheet."
+  },
+  "authSelectStoreTitle": "Select Store",
+  "@authSelectStoreTitle": {
+    "description": "App bar title of the screen where a user with several stores picks one."
+  },
+  "authRoleLine": "Role: {role}",
+  "@authRoleLine": {
+    "description": "Subtitle under a store name on the store selection screen. {role} is a role name such as Owner or Cashier.",
+    "placeholders": {
+      "role": {
+        "type": "String",
+        "example": "Owner"
+      }
+    }
+  },
+  "authJoinTitle": "Enter your store code",
+  "@authJoinTitle": {
+    "description": "Headline of the screen for joining an existing store."
+  },
+  "authJoinBody": "Ask the store owner for their six-character code.",
+  "@authJoinBody": {
+    "description": "Instruction under the join store headline."
+  },
+  "authJoinCodeLabel": "Store code",
+  "@authJoinCodeLabel": {
+    "description": "Label of the store join code field."
+  },
+  "authJoinCodeHelper": "The owner must approve your request.",
+  "@authJoinCodeHelper": {
+    "description": "Helper text under the store join code field."
+  },
+  "authJoinRequesting": "Requesting…",
+  "@authJoinRequesting": {
+    "description": "Button label while an access request is being sent."
+  },
+  "authJoinRequestAccess": "Request access",
+  "@authJoinRequestAccess": {
+    "description": "Button that sends a request to join the store."
+  },
+  "authCreateTitle": "Tell us about your store",
+  "@authCreateTitle": {
+    "description": "Headline of the create store screen."
+  },
+  "authCreateSubtitle": "You can change operational details later.",
+  "@authCreateSubtitle": {
+    "description": "Reassurance under the create store headline."
+  },
+  "authStoreNameLabel": "Store name",
+  "@authStoreNameLabel": {
+    "description": "Label of the store name field when creating a store."
+  },
+  "authStoreNameHelper": "This name appears in the app and on bills.",
+  "@authStoreNameHelper": {
+    "description": "Helper text under the store name field."
+  },
+  "authChooseStoreType": "Choose store type",
+  "@authChooseStoreType": {
+    "description": "Placeholder text of the button that opens the store type sheet."
+  },
+  "authCreating": "Creating…",
+  "@authCreating": {
+    "description": "Button label while the store is being created."
+  },
+  "authCreateStoreButton": "Create store",
+  "@authCreateStoreButton": {
+    "description": "Button that creates the store."
+  },
+  "authPathTitle": "How will you use the app?",
+  "@authPathTitle": {
+    "description": "Headline of the screen where the user chooses to create or join a store."
+  },
+  "authPathBody": "Choose the path that matches your work today.",
+  "@authPathBody": {
+    "description": "Instruction under the path headline."
+  },
+  "authPathCreateTitle": "Create my store",
+  "@authPathCreateTitle": {
+    "description": "Option title for owners who want to create a store."
+  },
+  "authPathCreateBody": "I own or manage this shop.",
+  "@authPathCreateBody": {
+    "description": "Option description for creating a store."
+  },
+  "authPathJoinTitle": "Join a store",
+  "@authPathJoinTitle": {
+    "description": "Option title for staff who want to join an existing store."
+  },
+  "authPathJoinBody": "I work at an existing shop.",
+  "@authPathJoinBody": {
+    "description": "Option description for joining a store."
+  },
+  "authBackTooltip": "Back",
+  "@authBackTooltip": {
+    "description": "Tooltip of the back button on the store action screen."
+  },
+  "authCreateStoreDialogTitle": "Create Store",
+  "@authCreateStoreDialogTitle": {
+    "description": "Title of the dialog for creating a store from the pending approval screen."
+  },
+  "authStoreNameDialogLabel": "Store Name",
+  "@authStoreNameDialogLabel": {
+    "description": "Label of the store name field in the create store dialog."
+  },
+  "authStoreNameDialogHint": "e.g. My General Store",
+  "@authStoreNameDialogHint": {
+    "description": "Example inside the store name field of the create store dialog."
+  },
+  "authCreate": "Create",
+  "@authCreate": {
+    "description": "Confirm button of the create store dialog."
+  },
+  "authPendingTitle": "Pending Approval",
+  "@authPendingTitle": {
+    "description": "App bar title of the screen shown while a store access request waits for the owner."
+  },
+  "authPendingHeading": "Access Pending Approval",
+  "@authPendingHeading": {
+    "description": "Headline of the pending approval screen."
+  },
+  "authPendingBody": "Your request to join has been sent to the store owner. Once approved, you will be able to access the store.",
+  "@authPendingBody": {
+    "description": "Explanation on the pending approval screen."
+  },
+  "authPendingStatusLine": "Status: {status} • Requested: {date}",
+  "@authPendingStatusLine": {
+    "description": "Subtitle of an access request on the pending approval screen. {status} is an uppercase status word and {date} a date and time.",
+    "placeholders": {
+      "status": {
+        "type": "String",
+        "example": "PENDING"
+      },
+      "date": {
+        "type": "String",
+        "example": "2026-01-05 10:30:00"
+      }
+    }
+  },
+  "authStatusPending": "PENDING",
+  "@authStatusPending": {
+    "description": "Status badge of an access request that is waiting for the owner."
+  },
+  "authStatusApproved": "APPROVED",
+  "@authStatusApproved": {
+    "description": "Status badge of an access request the owner approved."
+  },
+  "authStatusRejected": "REJECTED",
+  "@authStatusRejected": {
+    "description": "Status badge of an access request the owner rejected."
+  },
+  "authStatusCancelled": "CANCELLED",
+  "@authStatusCancelled": {
+    "description": "Status badge of an access request that was cancelled."
+  },
+  "authRefreshStatus": "Refresh Status",
+  "@authRefreshStatus": {
+    "description": "Button that reloads the status of access requests."
+  },
+  "authCreateOwnStore": "Or Create Your Own Store",
+  "@authCreateOwnStore": {
+    "description": "Button on the pending approval screen to create a new store instead of waiting."
+  },
+  "authProfileTitle": "What should we call you?",
+  "@authProfileTitle": {
+    "description": "Headline of the profile setup screen asking for the user name."
+  },
+  "authProfileBody": "This name will be visible to your store owner and team.",
+  "@authProfileBody": {
+    "description": "Explanation under the profile setup headline."
+  },
+  "authNameRequired": "Enter your name to continue.",
+  "@authNameRequired": {
+    "description": "Validation error on the profile setup screen when the name is empty."
+  },
+  "authNameTooLong": "Use 100 characters or fewer.",
+  "@authNameTooLong": {
+    "description": "Validation error on the profile setup screen when the name is longer than 100 characters."
+  },
+  "authMoreOptionsTooltip": "More options",
+  "@authMoreOptionsTooltip": {
+    "description": "Tooltip of the overflow menu button on the profile setup screen."
+  },
+  "authNameLabel": "Your name",
+  "@authNameLabel": {
+    "description": "Label of the name field on the profile setup screen."
+  },
+  "authNameHint": "Ramesh Kumar",
+  "@authNameHint": {
+    "description": "Example name shown inside the name field."
+  },
+  "authContinue": "Continue",
+  "@authContinue": {
+    "description": "Button that submits the profile name."
+  },
+  "authApproveTitle": "Approve {name}",
+  "@authApproveTitle": {
+    "description": "Title of the dialog for approving a staff access request.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Asha"
+      }
+    }
+  },
+  "authSelectRolesToAssign": "Select staff roles to assign:",
+  "@authSelectRolesToAssign": {
+    "description": "Instruction in the approve dialog above the role checkboxes."
+  },
+  "authRoleRequired": "At least one role must be selected",
+  "@authRoleRequired": {
+    "description": "Error in the approve dialog when no role is ticked."
+  },
+  "authApprove": "Approve",
+  "@authApprove": {
+    "description": "Button that approves a staff access request."
+  },
+  "authApproved": "Approved {name}",
+  "@authApproved": {
+    "description": "Snackbar after an access request was approved.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Asha"
+      }
+    }
+  },
+  "authRejectTitle": "Reject Access Request?",
+  "@authRejectTitle": {
+    "description": "Title of the confirmation dialog before rejecting an access request."
+  },
+  "authRejectBody": "Are you sure you want to reject {name} ({phone})?",
+  "@authRejectBody": {
+    "description": "Body of the confirmation dialog before rejecting an access request.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Asha"
+      },
+      "phone": {
+        "type": "String",
+        "example": "+91 9876543210"
+      }
+    }
+  },
+  "authReject": "Reject",
+  "@authReject": {
+    "description": "Button that rejects a staff access request."
+  },
+  "authRejected": "Rejected request from {name}",
+  "@authRejected": {
+    "description": "Snackbar after an access request was rejected.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Asha"
+      }
+    }
+  },
+  "authEditRolesTitle": "Edit Roles for {name}",
+  "@authEditRolesTitle": {
+    "description": "Title of the dialog for changing the roles of a staff member.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Asha"
+      }
+    }
+  },
+  "authSelectAssignedRoles": "Select assigned roles:",
+  "@authSelectAssignedRoles": {
+    "description": "Instruction in the edit roles dialog above the role checkboxes."
+  },
+  "authActiveStaffRoleRequired": "Active staff must have at least one role",
+  "@authActiveStaffRoleRequired": {
+    "description": "Error in the edit roles dialog when no role is ticked."
+  },
+  "authSaveRoles": "Save Roles",
+  "@authSaveRoles": {
+    "description": "Button that saves the changed roles of a staff member."
+  },
+  "authRolesUpdated": "Updated roles for {name}",
+  "@authRolesUpdated": {
+    "description": "Snackbar after the roles of a staff member were changed.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Asha"
+      }
+    }
+  },
+  "authSuspendTitle": "Suspend Staff Member?",
+  "@authSuspendTitle": {
+    "description": "Title of the confirmation dialog before suspending a staff member."
+  },
+  "authSuspendBody": "Are you sure you want to suspend {name}? They will immediately lose access to the store until reactivated.",
+  "@authSuspendBody": {
+    "description": "Body of the confirmation dialog before suspending a staff member.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Asha"
+      }
+    }
+  },
+  "authSuspend": "Suspend",
+  "@authSuspend": {
+    "description": "Button that suspends a staff member."
+  },
+  "authSuspended": "Suspended {name}",
+  "@authSuspended": {
+    "description": "Snackbar after a staff member was suspended.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Asha"
+      }
+    }
+  },
+  "authReactivated": "Reactivated {name}",
+  "@authReactivated": {
+    "description": "Snackbar after a suspended staff member was reactivated.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Asha"
+      }
+    }
+  },
+  "authJoinCodeCardTitle": "Store Join Code",
+  "@authJoinCodeCardTitle": {
+    "description": "Heading of the card on the Staff screen that shows the store join code."
+  },
+  "authJoinCodeCardBody": "Share this 6-character code with your staff to let them request access to this store.",
+  "@authJoinCodeCardBody": {
+    "description": "Explanation on the join code card of the Staff screen."
+  },
+  "authJoinCodeCopied": "Join code copied to clipboard!",
+  "@authJoinCodeCopied": {
+    "description": "Snackbar after the join code was copied."
+  },
+  "authCopy": "Copy",
+  "@authCopy": {
+    "description": "Button that copies the join code."
+  },
+  "authPendingRequests": "Pending Requests",
+  "@authPendingRequests": {
+    "description": "Section heading on the Staff screen for access requests waiting for approval."
+  },
+  "authNoPendingRequests": "No pending access requests.",
+  "@authNoPendingRequests": {
+    "description": "Empty state of the pending requests section on the Staff screen."
+  },
+  "authRequestedLine": "{phone} • Requested: {date}",
+  "@authRequestedLine": {
+    "description": "Subtitle of a pending access request on the Staff screen with phone number and request time.",
+    "placeholders": {
+      "phone": {
+        "type": "String",
+        "example": "+91 9876543210"
+      },
+      "date": {
+        "type": "String",
+        "example": "2026-01-05 10:30:00"
+      }
+    }
+  },
+  "authActiveStaff": "Active Staff",
+  "@authActiveStaff": {
+    "description": "Section heading on the Staff screen for staff who currently have access."
+  },
+  "authNoActiveStaff": "No active staff members yet.",
+  "@authNoActiveStaff": {
+    "description": "Empty state of the active staff section."
+  },
+  "authEditRolesTooltip": "Edit Roles",
+  "@authEditRolesTooltip": {
+    "description": "Tooltip of the button that changes the roles of a staff member."
+  },
+  "authSuspendTooltip": "Suspend Staff",
+  "@authSuspendTooltip": {
+    "description": "Tooltip of the button that suspends a staff member."
+  },
+  "authSuspendedStaff": "Suspended Staff",
+  "@authSuspendedStaff": {
+    "description": "Section heading on the Staff screen for suspended staff."
+  },
+  "authPriorRolesLine": "{phone} • Prior roles: {roles}",
+  "@authPriorRolesLine": {
+    "description": "Subtitle of a suspended staff member with phone number and the roles they had before. {roles} is a comma separated list of role names.",
+    "placeholders": {
+      "phone": {
+        "type": "String",
+        "example": "+91 9876543210"
+      },
+      "roles": {
+        "type": "String",
+        "example": "Inventory, Cashier"
+      }
+    }
+  },
+  "authReactivate": "Reactivate",
+  "@authReactivate": {
+    "description": "Button that restores a suspended staff member."
+  }
+}

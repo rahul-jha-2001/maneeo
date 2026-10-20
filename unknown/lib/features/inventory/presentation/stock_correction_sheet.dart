@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:unknown/core/errors/app_exception.dart';
+import 'package:unknown/core/errors/error_messages.dart';
+import 'package:unknown/core/l10n/l10n_context.dart';
 import 'package:unknown/core/providers/repository_providers.dart';
 import 'package:unknown/features/inventory/application/quantity_entry.dart';
 import 'package:unknown/features/inventory/domain/product.dart';
@@ -73,16 +75,17 @@ class _StockCorrectionSheetState extends ConsumerState<StockCorrectionSheet> {
   String? _computeSummary() {
     final trimmedAmount = _quantityEntry.amount.trim();
     if (trimmedAmount.isEmpty) return null;
-    final verb = _direction == CorrectionDirection.increase
-        ? 'Increase'
-        : 'Decrease';
-    return '$verb stock by $trimmedAmount ${_quantityEntry.unit.symbol}';
+    final l10n = context.l10n;
+    final unit = _quantityEntry.unit.localizedSymbol(l10n);
+    return _direction == CorrectionDirection.increase
+        ? l10n.inventoryCorrectionSummaryIncrease(trimmedAmount, unit)
+        : l10n.inventoryCorrectionSummaryDecrease(trimmedAmount, unit);
   }
 
   Future<void> _submit() async {
     final reason = _reasonController.text.trim();
     if (reason.isEmpty) {
-      setState(() => _error = 'Reason is required');
+      setState(() => _error = context.l10n.inventoryReasonRequired);
       return;
     }
 
@@ -94,11 +97,11 @@ class _StockCorrectionSheetState extends ConsumerState<StockCorrectionSheet> {
         emptyIsNull: true,
       );
     } on ValidationException catch (e) {
-      setState(() => _error = e.message);
+      setState(() => _error = userMessageFor(context.l10n, e));
       return;
     }
     if (baseQty == null || baseQty <= 0) {
-      setState(() => _error = 'Enter a valid quantity');
+      setState(() => _error = context.l10n.inventoryEnterValidQuantity);
       return;
     }
 
@@ -127,16 +130,18 @@ class _StockCorrectionSheetState extends ConsumerState<StockCorrectionSheet> {
       }
     } on ValidationException catch (e) {
       _idempotencyKey = null;
-      if (mounted) setState(() => _error = e.message);
+      if (mounted) setState(() => _error = userMessageFor(context.l10n, e));
     } on NetworkUnavailableException catch (e) {
-      if (mounted) setState(() => _error = e.message);
+      if (mounted) setState(() => _error = userMessageFor(context.l10n, e));
     } on ServerUnavailableException catch (e) {
-      if (mounted) setState(() => _error = e.message);
+      if (mounted) setState(() => _error = userMessageFor(context.l10n, e));
     } on AppException catch (e) {
       _idempotencyKey = null;
-      if (mounted) setState(() => _error = e.message);
+      if (mounted) setState(() => _error = userMessageFor(context.l10n, e));
     } catch (e) {
-      if (mounted) setState(() => _error = 'Could not correct stock: $e');
+      if (mounted) {
+        setState(() => _error = context.l10n.inventoryCorrectFailed('$e'));
+      }
     } finally {
       if (mounted) setState(() => _submitting = false);
     }
@@ -166,7 +171,7 @@ class _StockCorrectionSheetState extends ConsumerState<StockCorrectionSheet> {
                 children: [
                   Expanded(
                     child: Text(
-                      'Correct stock',
+                      context.l10n.inventoryCorrectStock,
                       style: theme.textTheme.titleLarge?.copyWith(
                         fontWeight: FontWeight.bold,
                       ),
@@ -174,6 +179,7 @@ class _StockCorrectionSheetState extends ConsumerState<StockCorrectionSheet> {
                   ),
                   IconButton(
                     icon: const Icon(Icons.close),
+                    tooltip: context.l10n.inventoryCloseTooltip,
                     onPressed: () => Navigator.of(context).pop(),
                   ),
                 ],
@@ -182,14 +188,14 @@ class _StockCorrectionSheetState extends ConsumerState<StockCorrectionSheet> {
               SegmentedButton<CorrectionDirection>(
                 key: correctionDirectionKey,
                 showSelectedIcon: false,
-                segments: const [
+                segments: [
                   ButtonSegment(
                     value: CorrectionDirection.increase,
-                    label: Text('Increase'),
+                    label: Text(context.l10n.inventoryIncrease),
                   ),
                   ButtonSegment(
                     value: CorrectionDirection.decrease,
-                    label: Text('Decrease'),
+                    label: Text(context.l10n.inventoryDecrease),
                   ),
                 ],
                 selected: {_direction},
@@ -205,7 +211,7 @@ class _StockCorrectionSheetState extends ConsumerState<StockCorrectionSheet> {
                 key: correctionQuantityKey,
                 baseUnit: widget.product.baseUnit,
                 entry: _quantityEntry,
-                labelText: 'Correction amount',
+                labelText: context.l10n.inventoryCorrectionAmountLabel,
                 onChanged: (entry) {
                   setState(() {
                     _quantityEntry = entry;
@@ -217,10 +223,10 @@ class _StockCorrectionSheetState extends ConsumerState<StockCorrectionSheet> {
               TextFormField(
                 key: correctionReasonKey,
                 controller: _reasonController,
-                decoration: const InputDecoration(
-                  labelText: 'Reason for correction *',
-                  hintText: 'e.g. Audit variance, Spillage, Damaged pack',
-                  border: OutlineInputBorder(),
+                decoration: InputDecoration(
+                  labelText: context.l10n.inventoryCorrectionReasonLabel,
+                  hintText: context.l10n.inventoryCorrectionReasonHint,
+                  border: const OutlineInputBorder(),
                 ),
               ),
               if (summary != null) ...[
@@ -266,7 +272,7 @@ class _StockCorrectionSheetState extends ConsumerState<StockCorrectionSheet> {
                             color: theme.colorScheme.onPrimary,
                           ),
                         )
-                      : const Text('Save correction'),
+                      : Text(context.l10n.inventorySaveCorrection),
                 ),
               ),
             ],

@@ -10,6 +10,442 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
+  String get appConnecting => 'Connecting to store...';
+
+  @override
+  String get appRetry => 'Retry';
+
+  @override
+  String get appSignOut => 'Sign Out';
+
+  @override
+  String get appBillingTitle => 'Billing';
+
+  @override
+  String get appBillsTitle => 'Bills';
+
+  @override
+  String get appCustomersTitle => 'Customers';
+
+  @override
+  String get appInventoryTitle => 'Inventory';
+
+  @override
+  String get appStaffTitle => 'Staff';
+
+  @override
+  String get appPrivacyPolicyTitle => 'Privacy policy';
+
+  @override
+  String get authWelcomeTitle => 'Your shop, organised.';
+
+  @override
+  String get authWelcomeBody =>
+      'Inventory, billing and your daily shop work in one place.';
+
+  @override
+  String get authWelcomeTagline =>
+      'Bill faster · Know your stock · Manage your team';
+
+  @override
+  String get authWelcomeSetUp => 'Set up my store';
+
+  @override
+  String get authWelcomeHaveAccount => 'I already have an account';
+
+  @override
+  String get authPrivacyPolicy => 'Privacy policy';
+
+  @override
+  String get authPhoneInvalid => 'Enter a valid 10-digit mobile number.';
+
+  @override
+  String get authOtpTooShort => 'Please enter the 6-digit SMS code.';
+
+  @override
+  String get authOtpSessionExpired =>
+      'Session expired. Please request a new code.';
+
+  @override
+  String get authEnterCodeTitle => 'Enter the 6-digit code';
+
+  @override
+  String get authEnterPhoneTitle => 'Enter your mobile number';
+
+  @override
+  String authCodeSentBody(String phone) {
+    return 'We sent an SMS code to $phone.';
+  }
+
+  @override
+  String get authSmsNotice => 'We\'ll send a verification code by SMS.';
+
+  @override
+  String get authMobileNumberLabel => 'Mobile number';
+
+  @override
+  String get authSendCode => 'Send code';
+
+  @override
+  String get authVerifyContinue => 'Verify and continue';
+
+  @override
+  String get authChangeNumber => 'Change number';
+
+  @override
+  String get authResendNotice =>
+      'You can request another code after the current SMS attempt finishes.';
+
+  @override
+  String get authOtpSemanticsLabel => '6-digit OTP';
+
+  @override
+  String get authOtpSemanticsHint => 'Enter the SMS verification code';
+
+  @override
+  String get authCancel => 'Cancel';
+
+  @override
+  String get authSignOutAction => 'Sign out';
+
+  @override
+  String get authSignOutCaps => 'Sign Out';
+
+  @override
+  String get authRetry => 'Retry';
+
+  @override
+  String get authRoleOwner => 'Owner';
+
+  @override
+  String get authRoleInventory => 'Inventory';
+
+  @override
+  String get authRoleCashier => 'Cashier';
+
+  @override
+  String get authRoleStaff => 'Staff';
+
+  @override
+  String get authRoleInventoryManager => 'Inventory Manager';
+
+  @override
+  String get authRoleInventoryManagerDesc =>
+      'Catalog products and stock adjustments';
+
+  @override
+  String get authRoleCashierDesc => 'Billing, sales, and checkout';
+
+  @override
+  String get authBadgeOwner => 'OWNER';
+
+  @override
+  String get authBadgeInventoryCashier => 'INVENTORY + CASHIER';
+
+  @override
+  String get authBadgeInventory => 'INVENTORY';
+
+  @override
+  String get authBadgeCashier => 'CASHIER';
+
+  @override
+  String get authBadgeStaff => 'STAFF';
+
+  @override
+  String get authStoreTypeKirana => 'Kirana / Grocery';
+
+  @override
+  String get authStoreTypePharmacy => 'Pharmacy';
+
+  @override
+  String get authStoreTypeStationery => 'Stationery';
+
+  @override
+  String get authStoreTypeHardware => 'Hardware';
+
+  @override
+  String get authStoreTypeClothing => 'Clothing';
+
+  @override
+  String get authStoreTypeElectronics => 'Electronics / Mobile';
+
+  @override
+  String get authStoreTypeFood => 'Food & Beverage';
+
+  @override
+  String get authStoreTypeOther => 'Other retail';
+
+  @override
+  String get authStoreTypeSheetTitle => 'What kind of store is this?';
+
+  @override
+  String get authStoreTypeSheetBody =>
+      'This helps us improve future defaults. It will not limit what you can sell.';
+
+  @override
+  String get authSelectStoreTitle => 'Select Store';
+
+  @override
+  String authRoleLine(String role) {
+    return 'Role: $role';
+  }
+
+  @override
+  String get authJoinTitle => 'Enter your store code';
+
+  @override
+  String get authJoinBody =>
+      'Ask the store owner for their six-character code.';
+
+  @override
+  String get authJoinCodeLabel => 'Store code';
+
+  @override
+  String get authJoinCodeHelper => 'The owner must approve your request.';
+
+  @override
+  String get authJoinRequesting => 'Requesting…';
+
+  @override
+  String get authJoinRequestAccess => 'Request access';
+
+  @override
+  String get authCreateTitle => 'Tell us about your store';
+
+  @override
+  String get authCreateSubtitle => 'You can change operational details later.';
+
+  @override
+  String get authStoreNameLabel => 'Store name';
+
+  @override
+  String get authStoreNameHelper =>
+      'This name appears in the app and on bills.';
+
+  @override
+  String get authChooseStoreType => 'Choose store type';
+
+  @override
+  String get authCreating => 'Creating…';
+
+  @override
+  String get authCreateStoreButton => 'Create store';
+
+  @override
+  String get authPathTitle => 'How will you use the app?';
+
+  @override
+  String get authPathBody => 'Choose the path that matches your work today.';
+
+  @override
+  String get authPathCreateTitle => 'Create my store';
+
+  @override
+  String get authPathCreateBody => 'I own or manage this shop.';
+
+  @override
+  String get authPathJoinTitle => 'Join a store';
+
+  @override
+  String get authPathJoinBody => 'I work at an existing shop.';
+
+  @override
+  String get authBackTooltip => 'Back';
+
+  @override
+  String get authCreateStoreDialogTitle => 'Create Store';
+
+  @override
+  String get authStoreNameDialogLabel => 'Store Name';
+
+  @override
+  String get authStoreNameDialogHint => 'e.g. My General Store';
+
+  @override
+  String get authCreate => 'Create';
+
+  @override
+  String get authPendingTitle => 'Pending Approval';
+
+  @override
+  String get authPendingHeading => 'Access Pending Approval';
+
+  @override
+  String get authPendingBody =>
+      'Your request to join has been sent to the store owner. Once approved, you will be able to access the store.';
+
+  @override
+  String authPendingStatusLine(String status, String date) {
+    return 'Status: $status • Requested: $date';
+  }
+
+  @override
+  String get authStatusPending => 'PENDING';
+
+  @override
+  String get authStatusApproved => 'APPROVED';
+
+  @override
+  String get authStatusRejected => 'REJECTED';
+
+  @override
+  String get authStatusCancelled => 'CANCELLED';
+
+  @override
+  String get authRefreshStatus => 'Refresh Status';
+
+  @override
+  String get authCreateOwnStore => 'Or Create Your Own Store';
+
+  @override
+  String get authProfileTitle => 'What should we call you?';
+
+  @override
+  String get authProfileBody =>
+      'This name will be visible to your store owner and team.';
+
+  @override
+  String get authNameRequired => 'Enter your name to continue.';
+
+  @override
+  String get authNameTooLong => 'Use 100 characters or fewer.';
+
+  @override
+  String get authMoreOptionsTooltip => 'More options';
+
+  @override
+  String get authNameLabel => 'Your name';
+
+  @override
+  String get authNameHint => 'Ramesh Kumar';
+
+  @override
+  String get authContinue => 'Continue';
+
+  @override
+  String authApproveTitle(String name) {
+    return 'Approve $name';
+  }
+
+  @override
+  String get authSelectRolesToAssign => 'Select staff roles to assign:';
+
+  @override
+  String get authRoleRequired => 'At least one role must be selected';
+
+  @override
+  String get authApprove => 'Approve';
+
+  @override
+  String authApproved(String name) {
+    return 'Approved $name';
+  }
+
+  @override
+  String get authRejectTitle => 'Reject Access Request?';
+
+  @override
+  String authRejectBody(String name, String phone) {
+    return 'Are you sure you want to reject $name ($phone)?';
+  }
+
+  @override
+  String get authReject => 'Reject';
+
+  @override
+  String authRejected(String name) {
+    return 'Rejected request from $name';
+  }
+
+  @override
+  String authEditRolesTitle(String name) {
+    return 'Edit Roles for $name';
+  }
+
+  @override
+  String get authSelectAssignedRoles => 'Select assigned roles:';
+
+  @override
+  String get authActiveStaffRoleRequired =>
+      'Active staff must have at least one role';
+
+  @override
+  String get authSaveRoles => 'Save Roles';
+
+  @override
+  String authRolesUpdated(String name) {
+    return 'Updated roles for $name';
+  }
+
+  @override
+  String get authSuspendTitle => 'Suspend Staff Member?';
+
+  @override
+  String authSuspendBody(String name) {
+    return 'Are you sure you want to suspend $name? They will immediately lose access to the store until reactivated.';
+  }
+
+  @override
+  String get authSuspend => 'Suspend';
+
+  @override
+  String authSuspended(String name) {
+    return 'Suspended $name';
+  }
+
+  @override
+  String authReactivated(String name) {
+    return 'Reactivated $name';
+  }
+
+  @override
+  String get authJoinCodeCardTitle => 'Store Join Code';
+
+  @override
+  String get authJoinCodeCardBody =>
+      'Share this 6-character code with your staff to let them request access to this store.';
+
+  @override
+  String get authJoinCodeCopied => 'Join code copied to clipboard!';
+
+  @override
+  String get authCopy => 'Copy';
+
+  @override
+  String get authPendingRequests => 'Pending Requests';
+
+  @override
+  String get authNoPendingRequests => 'No pending access requests.';
+
+  @override
+  String authRequestedLine(String phone, String date) {
+    return '$phone • Requested: $date';
+  }
+
+  @override
+  String get authActiveStaff => 'Active Staff';
+
+  @override
+  String get authNoActiveStaff => 'No active staff members yet.';
+
+  @override
+  String get authEditRolesTooltip => 'Edit Roles';
+
+  @override
+  String get authSuspendTooltip => 'Suspend Staff';
+
+  @override
+  String get authSuspendedStaff => 'Suspended Staff';
+
+  @override
+  String authPriorRolesLine(String phone, String roles) {
+    return '$phone • Prior roles: $roles';
+  }
+
+  @override
+  String get authReactivate => 'Reactivate';
+
+  @override
   String billingBillNumber(int number) {
     return 'Bill #$number';
   }
@@ -1310,6 +1746,1059 @@ class AppLocalizationsEn extends AppLocalizations {
       'Ask the store owner to update your access.';
 
   @override
+  String get inventoryScanBarcodeTitle => 'Scan barcode';
+
+  @override
+  String get inventoryScanPackBarcodeTitle => 'Scan pack barcode';
+
+  @override
+  String get inventoryScanProduct => 'Scan product';
+
+  @override
+  String get inventoryScanPurpose => 'scan a product barcode';
+
+  @override
+  String get inventoryPostSaveTitle => 'Product saved';
+
+  @override
+  String inventoryPostSaveBody(String name) {
+    return '$name has zero stock until you record what arrived.';
+  }
+
+  @override
+  String get inventoryAddStockNow => 'Add stock now';
+
+  @override
+  String get inventoryDone => 'Done';
+
+  @override
+  String inventoryRestoredActive(String name) {
+    return '\"$name\" is active again';
+  }
+
+  @override
+  String inventoryRestoreVersionConflict(String name) {
+    return '\"$name\" changed since you scanned it. Review the latest version and try again.';
+  }
+
+  @override
+  String inventoryRestoreFailed(String error) {
+    return 'Could not restore the product: $error';
+  }
+
+  @override
+  String get inventoryOfflineMutation =>
+      'Internet is required to change inventory';
+
+  @override
+  String inventoryLastChecked(String time) {
+    return 'Last checked $time';
+  }
+
+  @override
+  String get inventoryDiscardTitle => 'Discard changes?';
+
+  @override
+  String get inventoryDiscardBody =>
+      'Your edits to this product have not been saved.';
+
+  @override
+  String get inventoryKeepEditing => 'Keep editing';
+
+  @override
+  String get inventoryDiscard => 'Discard';
+
+  @override
+  String get inventoryStopCarryingTitle => 'Stop carrying product?';
+
+  @override
+  String inventoryStopCarryingBody(String name) {
+    return '\"$name\" will be hidden from Inventory and Billing. Its stock, history and barcode are kept, and you can restore it later.';
+  }
+
+  @override
+  String get inventoryCancel => 'Cancel';
+
+  @override
+  String get inventoryMakeInactive => 'Make inactive';
+
+  @override
+  String get inventoryRestoreTitle => 'Restore product';
+
+  @override
+  String get inventoryRestoreBody => 'This product is inactive. Restore it?';
+
+  @override
+  String get inventoryChangedSinceOpened =>
+      'This product changed since you opened it. Close it, review the latest version and try again.';
+
+  @override
+  String get inventoryChangeBarcodeTitle => 'Change barcode';
+
+  @override
+  String inventoryBarcodeCurrent(String code) {
+    return 'Current: $code';
+  }
+
+  @override
+  String get inventoryNewBarcodeLabel => 'New barcode';
+
+  @override
+  String get inventoryScanBarcodeTooltip => 'Scan barcode';
+
+  @override
+  String inventoryChangeBarcodeWarning(String name) {
+    return 'The current code will stop identifying \"$name\" and can be given to another product. Past bills are not changed. This is saved immediately.';
+  }
+
+  @override
+  String get inventoryRemoveBarcode => 'Remove barcode';
+
+  @override
+  String get inventoryDeletePermanently => 'Delete permanently';
+
+  @override
+  String get inventoryDeleteConfirmTitle => 'Delete permanently?';
+
+  @override
+  String inventoryDeleteConfirmBody(String name) {
+    return 'Only products that have never been stocked or billed can be permanently deleted.\n\nAre you sure you want to permanently delete \"$name\"? This action cannot be undone.';
+  }
+
+  @override
+  String get inventoryCannotDeleteTitle => 'Cannot delete product';
+
+  @override
+  String inventoryCannotDeleteBody(String name) {
+    return '\"$name\" cannot be permanently deleted.';
+  }
+
+  @override
+  String get inventoryCannotDeleteDefaultReason =>
+      'It has stock or recorded history.';
+
+  @override
+  String get inventoryCannotDeleteAdvice =>
+      'Make it inactive instead to hide it from Inventory and Billing while keeping its history.';
+
+  @override
+  String get inventoryBlockerStock => 'This product still has stock.';
+
+  @override
+  String get inventoryBlockerLedger =>
+      'Stock movements have already been recorded.';
+
+  @override
+  String get inventoryBlockerBill => 'This product appears on a bill.';
+
+  @override
+  String get inventoryBlockerOther => 'This product has recorded history.';
+
+  @override
+  String get inventoryLoadMoreFailed =>
+      'Could not load more products. Try again.';
+
+  @override
+  String get inventoryAddProduct => 'Add product';
+
+  @override
+  String get inventorySearchHint => 'Search inventory';
+
+  @override
+  String get inventoryInactiveProductsTooltip => 'Inactive products';
+
+  @override
+  String get inventoryLoadMore => 'Load more products';
+
+  @override
+  String get inventoryLoadFailed =>
+      'Could not load inventory. Check your connection and try again.';
+
+  @override
+  String get inventoryRetry => 'Retry';
+
+  @override
+  String get inventoryPackUnavailable => 'This pack is no longer available';
+
+  @override
+  String get inventoryPackNotSold => 'This pack is not currently sold';
+
+  @override
+  String inventoryNoMatch(String query) {
+    return 'No products match \"$query\"';
+  }
+
+  @override
+  String get inventoryCheckSpelling =>
+      'Check the spelling or try a different name.';
+
+  @override
+  String get inventoryNoProducts => 'No products yet';
+
+  @override
+  String get inventoryAddFirst => 'Add your first product';
+
+  @override
+  String get inventoryEmptyReadOnly =>
+      'Products added to this store will appear here.';
+
+  @override
+  String get inventoryLowStock => 'Low stock';
+
+  @override
+  String get inventoryStockHistoryTooltip => 'Stock history';
+
+  @override
+  String get inventoryAddCorrectStockTooltip => 'Add or correct stock';
+
+  @override
+  String inventoryDeactivateFailed(String error) {
+    return 'Could not make the product inactive: $error';
+  }
+
+  @override
+  String inventoryPhotoSelectFailed(String error) {
+    return 'Could not select photo: $error';
+  }
+
+  @override
+  String get inventoryProductSavedPhotosFailed =>
+      'Product saved. Some photos did not upload — tap retry or leave to discard them.';
+
+  @override
+  String get inventoryProductSavedSnack => 'Product saved';
+
+  @override
+  String get inventoryFormVersionConflict =>
+      'Someone else changed this product. Review the latest saved version below, then save again.';
+
+  @override
+  String inventorySaveFailed(String error) {
+    return 'Could not save product: $error';
+  }
+
+  @override
+  String inventoryNowInactive(String name) {
+    return '\"$name\" is now inactive';
+  }
+
+  @override
+  String inventoryDeletedPermanently(String name) {
+    return '\"$name\" deleted permanently';
+  }
+
+  @override
+  String inventoryDeleteFailed(String error) {
+    return 'Could not delete product: $error';
+  }
+
+  @override
+  String get inventoryBarcodeRemoved => 'Barcode removed';
+
+  @override
+  String get inventoryBarcodeChanged => 'Barcode changed';
+
+  @override
+  String inventoryBarcodeChangeFailed(String error) {
+    return 'Could not change the barcode: $error';
+  }
+
+  @override
+  String inventoryStoppedSelling(String name) {
+    return 'Stopped selling $name';
+  }
+
+  @override
+  String get inventoryThisOption => 'this option';
+
+  @override
+  String get inventoryLatestSaved => 'Latest saved version';
+
+  @override
+  String inventoryLatestLine(String name, String price) {
+    return '$name · $price';
+  }
+
+  @override
+  String get inventoryKeepMyEdits => 'Keep my edits';
+
+  @override
+  String get inventoryLoadLatest => 'Load latest';
+
+  @override
+  String get inventoryBackToDetailsTooltip => 'Back to product details';
+
+  @override
+  String get inventoryEditProduct => 'Edit product';
+
+  @override
+  String get inventoryStopCarryingTooltip => 'Stop carrying product';
+
+  @override
+  String get inventoryStepDetails => 'Step 1 of 2 · Product details';
+
+  @override
+  String get inventoryStepSelling => 'Step 2 of 2 · Selling options';
+
+  @override
+  String get inventoryChange => 'Change';
+
+  @override
+  String get inventoryOk => 'OK';
+
+  @override
+  String get inventoryAmountInvalid => 'Enter an amount like 40 or 40.50';
+
+  @override
+  String get inventoryPriceRequired => 'Selling price is required';
+
+  @override
+  String get inventoryQuantityRequired => 'Quantity is required';
+
+  @override
+  String get inventoryQuantityInvalid => 'Enter a valid positive quantity';
+
+  @override
+  String get inventoryPackNameRequired => 'Pack name is required';
+
+  @override
+  String get inventoryBarcodeInUse => 'Barcode is already in use';
+
+  @override
+  String get inventoryUnitItem => 'item';
+
+  @override
+  String get inventoryUnitItems => 'items';
+
+  @override
+  String get inventoryUnitLitre => 'litre';
+
+  @override
+  String inventoryItemCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count items',
+      one: '1 item',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String inventoryCurrentStock(String stock) {
+    return 'Current stock: $stock';
+  }
+
+  @override
+  String inventoryCostPerItem(String price) {
+    return '$price/item';
+  }
+
+  @override
+  String inventoryCostPerLitre(String price) {
+    return '$price/litre';
+  }
+
+  @override
+  String get inventoryRecountTitle => 'Change how stock is counted?';
+
+  @override
+  String get inventoryRecountBody =>
+      'The pack sizes and other ways to sell you added for this product will be removed.';
+
+  @override
+  String get inventoryNameRequired => 'Name is required';
+
+  @override
+  String get inventoryWhyLockedTitle => 'Why is this locked?';
+
+  @override
+  String get inventoryWhyLockedBody =>
+      'Previous stock and sales are recorded in this unit. Changing it would make those quantities incorrect. Create a new product if the original unit was wrong.';
+
+  @override
+  String get inventoryProductNameLabel => 'Product name';
+
+  @override
+  String get inventoryBarcodeOptionalLabel => 'Barcode (optional)';
+
+  @override
+  String get inventoryCategoryLabel => 'Category (optional)';
+
+  @override
+  String get inventoryAddPhoto => 'Add product photo';
+
+  @override
+  String get inventoryChangePhoto => 'Change product photo';
+
+  @override
+  String get inventoryHowCounted => 'How is stock counted?';
+
+  @override
+  String get inventoryWhy => 'Why?';
+
+  @override
+  String get inventoryLockedBecauseSaved =>
+      'Locked because this product is already saved.';
+
+  @override
+  String get inventoryByItem => 'By item';
+
+  @override
+  String get inventoryByWeight => 'By weight';
+
+  @override
+  String get inventoryByVolume => 'By volume';
+
+  @override
+  String get inventoryHintPiece => 'Items count individually';
+
+  @override
+  String get inventoryHintGram => 'Weight stores grams';
+
+  @override
+  String get inventoryHintMillilitre => 'Volume stores millilitres';
+
+  @override
+  String get inventoryNextSelling => 'Next: Selling options';
+
+  @override
+  String get inventoryHowSell => 'How do you sell it?';
+
+  @override
+  String get inventoryModeLoose => 'Loose quantity';
+
+  @override
+  String get inventoryModeLooseDesc => 'Any custom amount';
+
+  @override
+  String get inventoryModeLooseVolumeOff =>
+      'Loose volume sales are not enabled yet';
+
+  @override
+  String get inventoryModeFixed => 'Fixed pack only';
+
+  @override
+  String get inventoryModeFixedDesc => 'Sealed pack only';
+
+  @override
+  String inventoryModeSemantics(String title, String description) {
+    return '$title. $description';
+  }
+
+  @override
+  String get inventoryPriceLabelItem => 'Selling price per item';
+
+  @override
+  String get inventoryPriceBasisHeading => 'Price basis';
+
+  @override
+  String get inventoryCustom => 'Custom';
+
+  @override
+  String get inventoryCustomBasisLabel => 'Custom price basis quantity';
+
+  @override
+  String inventoryPriceLabelBasis(String basis) {
+    return 'Selling price for $basis';
+  }
+
+  @override
+  String get inventoryPackNameLabel => 'Pack name';
+
+  @override
+  String get inventoryPackNameHint => 'e.g. 500 g pouch, 1 kg bag';
+
+  @override
+  String get inventoryPackContains => 'Pack contains';
+
+  @override
+  String get inventoryPriceLabelPack => 'Selling price per pack';
+
+  @override
+  String get inventoryPackBarcodeLabel => 'Pack barcode (optional)';
+
+  @override
+  String get inventoryCostLabel => 'Estimated purchase cost (optional)';
+
+  @override
+  String get inventoryCostHelperItem => 'Cost for 1 item';
+
+  @override
+  String inventoryCostHelperBasis(String basis) {
+    return 'Cost for $basis';
+  }
+
+  @override
+  String inventoryCostHelperPackNamed(String name) {
+    return 'Cost for this $name';
+  }
+
+  @override
+  String get inventoryCostHelperPack => 'Cost for this pack';
+
+  @override
+  String get inventoryCostCleared =>
+      'Cost estimate cleared because its quantity basis changed.';
+
+  @override
+  String get inventoryLowStockLabel => 'Low-stock alert threshold (optional)';
+
+  @override
+  String get inventorySavingProduct => 'Saving product';
+
+  @override
+  String get inventorySaveProduct => 'Save product';
+
+  @override
+  String inventorySummaryItem(String price) {
+    return 'Customers buy 1 item · $price per item · stock stored in items';
+  }
+
+  @override
+  String inventoryPerQuantity(String quantity) {
+    return 'per $quantity';
+  }
+
+  @override
+  String inventoryContainsItems(num count, String amount) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Contains $amount items',
+      one: 'Contains $amount item',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String inventoryContainsUnit(String amount, String unit) {
+    return 'Contains $amount $unit';
+  }
+
+  @override
+  String get inventoryWaysToSell => 'Ways to sell';
+
+  @override
+  String inventoryWaysOn(int on) {
+    return '$on on';
+  }
+
+  @override
+  String inventoryWaysOnOff(int on, int off) {
+    return '$on on · $off off';
+  }
+
+  @override
+  String get inventoryMustStayOn => 'At least one way to sell must stay on';
+
+  @override
+  String get inventoryAddPackOption => 'Add pack size or another option';
+
+  @override
+  String get inventoryAddAnotherOption =>
+      'Add another pack size or selling option';
+
+  @override
+  String inventoryEditNamedTooltip(String name) {
+    return 'Edit $name';
+  }
+
+  @override
+  String inventoryRemoveNamedTooltip(String name) {
+    return 'Remove $name';
+  }
+
+  @override
+  String inventorySellNamed(String name) {
+    return 'Sell $name';
+  }
+
+  @override
+  String inventoryPackDetail(String price, String contains) {
+    return '$price · $contains';
+  }
+
+  @override
+  String inventoryPackDetailNotSold(String price, String contains) {
+    return '$price · $contains · Not sold';
+  }
+
+  @override
+  String inventoryDefaultDetailLoose(String price, String basis) {
+    return '$price per $basis';
+  }
+
+  @override
+  String inventoryDefaultDetailEach(String price) {
+    return '$price each';
+  }
+
+  @override
+  String get inventoryPackSheetAddTitle => 'Add pack size or selling option';
+
+  @override
+  String get inventoryPackSheetEditTitle => 'Edit pack size';
+
+  @override
+  String get inventoryOptionNameLabel => 'Option name';
+
+  @override
+  String get inventoryOptionNameHint => 'e.g. 5 kg bag, Packet of 10';
+
+  @override
+  String get inventoryPackExists => 'A pack with this name already exists';
+
+  @override
+  String get inventoryContainsAmountLabel => 'Contains amount';
+
+  @override
+  String get inventorySellingPriceLabel => 'Selling price';
+
+  @override
+  String get inventoryPackMinItems => 'A pack must contain at least 2 items';
+
+  @override
+  String inventoryConsequenceItems(num count, String name, String amount) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '1 $name removes $amount items from stock',
+      one: '1 $name removes $amount item from stock',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String inventoryConsequenceUnit(String name, String amount, String unit) {
+    return '1 $name removes $amount $unit from stock';
+  }
+
+  @override
+  String get inventoryAddOption => 'Add option';
+
+  @override
+  String get inventorySaveOption => 'Save option';
+
+  @override
+  String get inventoryTakePhoto => 'Take photo';
+
+  @override
+  String get inventoryChooseGallery => 'Choose from gallery';
+
+  @override
+  String get inventoryCameraUnavailable =>
+      'Camera not available. Choose from gallery instead.';
+
+  @override
+  String get inventoryPhotosUnavailable =>
+      'Could not open your photos. Try again.';
+
+  @override
+  String get inventoryPhotoAdvice =>
+      'A sharp, well-lit photo of the pack front makes this product easier to recognise.';
+
+  @override
+  String get inventoryUseAnyway => 'Use anyway';
+
+  @override
+  String get inventoryRetake => 'Retake';
+
+  @override
+  String get inventoryChooseAnother => 'Choose another';
+
+  @override
+  String get inventoryMainPhotoFailed =>
+      'Could not change the main photo. Try again.';
+
+  @override
+  String get inventoryDeletePhotoTitle => 'Delete this photo?';
+
+  @override
+  String get inventoryDeletePhotoBody =>
+      'It is removed from this product right away.';
+
+  @override
+  String get inventoryDelete => 'Delete';
+
+  @override
+  String get inventoryPhotos => 'Photos';
+
+  @override
+  String get inventoryPhotosHint =>
+      'Pack front, filling the frame, plain background if you can.';
+
+  @override
+  String get inventoryNoPhotos => 'No photos yet.';
+
+  @override
+  String get inventoryAddPhotoSemantics => 'Add photo';
+
+  @override
+  String get inventoryAddShort => 'Add';
+
+  @override
+  String get inventoryProductPhotoSemantics => 'Product photo';
+
+  @override
+  String get inventoryRetryUploadTooltip => 'Retry upload';
+
+  @override
+  String get inventoryMakeMainTooltip => 'Make main photo';
+
+  @override
+  String get inventoryDeletePhotoTooltip => 'Delete photo';
+
+  @override
+  String get inventoryNotUploaded => 'Not uploaded, retry';
+
+  @override
+  String get inventoryCostDecimals =>
+      'Cost cannot have more than 2 decimal places';
+
+  @override
+  String get inventoryCostInvalid => 'Enter a valid non-negative amount';
+
+  @override
+  String get inventoryAmountTooLarge => 'Amount is too large';
+
+  @override
+  String get inventoryEnterQuantity => 'Please enter a quantity';
+
+  @override
+  String inventoryStockReceived(String quantity, String total) {
+    return 'Stock received: $quantity (Total: $total)';
+  }
+
+  @override
+  String inventoryStockReceivedUpdated(String total) {
+    return 'Stock received: updated (Total: $total)';
+  }
+
+  @override
+  String inventoryReceiveFailed(String error) {
+    return 'Could not receive stock: $error';
+  }
+
+  @override
+  String inventoryReceiveQuantity(String quantity) {
+    return 'Receive $quantity';
+  }
+
+  @override
+  String get inventoryReceiveStock => 'Receive stock';
+
+  @override
+  String get inventoryReceivedAs => 'Received as';
+
+  @override
+  String get inventoryCustomAmount => 'Custom amount';
+
+  @override
+  String get inventoryNumberOfPacks => 'Number of packs';
+
+  @override
+  String get inventoryQuantityLabel => 'Quantity';
+
+  @override
+  String get inventoryUnitLabel => 'Unit';
+
+  @override
+  String get inventoryTotalCostLabel => 'Total purchase cost (optional) (₹)';
+
+  @override
+  String get inventoryReceiptSummary => 'Receipt summary';
+
+  @override
+  String inventoryAddsToStock(String quantity) {
+    return 'Adds $quantity to stock';
+  }
+
+  @override
+  String inventoryTotalCost(String cost) {
+    return 'Total cost: $cost';
+  }
+
+  @override
+  String inventoryUnitCost(String cost) {
+    return 'Unit cost: $cost';
+  }
+
+  @override
+  String get inventoryCorrectInstead => 'Correct stock instead';
+
+  @override
+  String get inventoryCorrectStock => 'Correct stock';
+
+  @override
+  String get inventoryCloseTooltip => 'Close';
+
+  @override
+  String get inventoryIncrease => 'Increase';
+
+  @override
+  String get inventoryDecrease => 'Decrease';
+
+  @override
+  String get inventoryCorrectionAmountLabel => 'Correction amount';
+
+  @override
+  String get inventoryCorrectionReasonLabel => 'Reason for correction *';
+
+  @override
+  String get inventoryCorrectionReasonHint =>
+      'e.g. Audit variance, Spillage, Damaged pack';
+
+  @override
+  String inventoryCorrectionSummaryIncrease(String amount, String unit) {
+    return 'Increase stock by $amount $unit';
+  }
+
+  @override
+  String inventoryCorrectionSummaryDecrease(String amount, String unit) {
+    return 'Decrease stock by $amount $unit';
+  }
+
+  @override
+  String get inventoryReasonRequired => 'Reason is required';
+
+  @override
+  String get inventoryEnterValidQuantity => 'Enter a valid quantity';
+
+  @override
+  String inventoryCorrectFailed(String error) {
+    return 'Could not correct stock: $error';
+  }
+
+  @override
+  String get inventorySaveCorrection => 'Save correction';
+
+  @override
+  String get inventoryRefreshLedgerTooltip => 'Refresh ledger';
+
+  @override
+  String get inventoryNoMovements => 'No stock movements recorded yet';
+
+  @override
+  String get inventoryTxOpening => 'opening';
+
+  @override
+  String get inventoryTxAddition => 'addition';
+
+  @override
+  String get inventoryTxCorrection => 'correction';
+
+  @override
+  String get inventoryTxSale => 'sale';
+
+  @override
+  String get inventoryInactiveTitle => 'Inactive products';
+
+  @override
+  String get inventoryRestore => 'Restore';
+
+  @override
+  String get inventoryLedgerLoadFailed =>
+      'Could not load stock history. Try again.';
+
+  @override
+  String inventorySuggestionVerified(
+    String source,
+    String confidence,
+    String date,
+  ) {
+    return 'Suggested from $source · $confidence confidence. Verified $date. Check every field before saving.';
+  }
+
+  @override
+  String inventorySuggestionUnverified(String source, String confidence) {
+    return 'Suggested from $source · $confidence confidence. Verification date unavailable. Check every field before saving.';
+  }
+
+  @override
+  String get inventoryConfidenceHigh => 'high';
+
+  @override
+  String get inventoryConfidenceMedium => 'medium';
+
+  @override
+  String get inventoryConfidenceLow => 'low';
+
+  @override
+  String inventoryCountedBy(String method, String unit) {
+    return 'Counted by $method · stored in $unit';
+  }
+
+  @override
+  String get inventoryMethodItem => 'item';
+
+  @override
+  String get inventoryMethodWeight => 'weight';
+
+  @override
+  String get inventoryMethodVolume => 'volume';
+
+  @override
+  String get inventoryStoredPieces => 'pieces';
+
+  @override
+  String get inventoryStoredGrams => 'grams';
+
+  @override
+  String get inventoryStoredMillilitres => 'millilitres';
+
+  @override
+  String inventoryStockByHeader(String name, String method) {
+    return '$name · stock by $method';
+  }
+
+  @override
+  String inventorySummaryLoose(
+    String unit,
+    String price,
+    String basis,
+    String stockUnit,
+  ) {
+    return 'Customers enter quantity in $unit · $price per $basis · stock stored in $stockUnit';
+  }
+
+  @override
+  String inventorySummaryPack(String pack, String price, String stockUnit) {
+    return 'Customers buy $pack · $price per $pack · stock stored in $stockUnit';
+  }
+
+  @override
+  String inventoryPhotoLooks(String problems) {
+    return 'Photo looks $problems';
+  }
+
+  @override
+  String get inventoryIssueBlurry => 'blurry';
+
+  @override
+  String get inventoryIssueDark => 'dark';
+
+  @override
+  String get inventoryIssueBright => 'too bright';
+
+  @override
+  String inventoryIssueJoin(String first, String second) {
+    return '$first and $second';
+  }
+
+  @override
+  String inventoryLedgerCurrentStock(String quantity, String unit) {
+    return 'Current stock: $quantity $unit';
+  }
+
+  @override
+  String inventoryInactiveStockKept(String quantity, String unit) {
+    return 'Inactive · $quantity $unit kept in stock';
+  }
+
+  @override
+  String get inventoryBaseUnitPiece => 'piece';
+
+  @override
+  String get inventoryBaseUnitGram => 'gram';
+
+  @override
+  String get inventoryBaseUnitMillilitre => 'millilitre';
+
+  @override
+  String get legalLoadFailedTitle => 'This document could not be opened.';
+
+  @override
+  String get legalLoadFailedBody =>
+      'Please update the app, or contact support if this continues.';
+
+  @override
+  String get legalPrivacyPolicyTitle => 'Privacy policy';
+
+  @override
+  String get legalDeleteConfirmTitle => 'Delete this account?';
+
+  @override
+  String legalDeleteConfirmBody(String phoneNumber) {
+    return 'Your account for $phoneNumber will be closed, your personal data will be deleted and you will be signed out. Bills and stock records for the shop are kept, as explained above. This cannot be undone.';
+  }
+
+  @override
+  String get legalKeepAccount => 'Keep my account';
+
+  @override
+  String get legalDeleteAccountButton => 'Delete account';
+
+  @override
+  String get legalDeleteSucceeded =>
+      'Your account and personal data were deleted.';
+
+  @override
+  String legalDeleteBlockedShops(String message, String shops) {
+    return '$message Shops: $shops.';
+  }
+
+  @override
+  String get legalWhatIsDeletedTitle => 'What is deleted';
+
+  @override
+  String get legalWhatIsDeletedBody =>
+      'Your account and the personal data attached to it: your name, your phone number, your sign-in credentials, your membership in each shop and any join requests you have pending.';
+
+  @override
+  String get legalWhatIsKeptTitle => 'What is kept';
+
+  @override
+  String get legalWhatIsKeptBody =>
+      'Bills, payments and stock records stay with the shop, because other staff rely on them and tax and accounting rules require them to be kept. These records are no longer linked to you as a person.';
+
+  @override
+  String get legalAccountBeingDeletedTitle => 'The account being deleted';
+
+  @override
+  String get legalBeforeContinueTitle => 'Before you continue';
+
+  @override
+  String get legalBeforeContinueBody =>
+      'If you are the only owner of a shop that has other staff, transfer ownership or remove those staff first. Otherwise those staff would be left with a shop nobody can administer, so deletion is refused until you do.';
+
+  @override
+  String legalPrivacyContact(String email) {
+    return 'Privacy contact: $email';
+  }
+
+  @override
+  String get legalReadPrivacyPolicy => 'Read the privacy policy';
+
+  @override
+  String get legalDeleteMyAccount => 'Delete my account';
+
+  @override
+  String get legalSoleOwnerBlocked =>
+      'You are the only owner of a shop that still has other staff.';
+
+  @override
+  String get profileYourAccount => 'Your account';
+
+  @override
+  String get profileTitle => 'Profile';
+
+  @override
+  String get profileCurrentShop => 'Current shop';
+
+  @override
+  String get profileSwitchStore => 'Switch store';
+
+  @override
+  String get profilePrivacyPolicy => 'Privacy policy';
+
+  @override
+  String get profileSignOut => 'Sign out';
+
+  @override
+  String get profileDeleteAccount => 'Delete account';
+
+  @override
   String get scannerFailurePermissionTitle => 'Camera permission is off';
 
   @override
@@ -1378,4 +2867,63 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get scannerDisclosureTurnOn => 'Turn on camera';
+
+  @override
+  String get storesUpiIdRequired => 'UPI ID is required';
+
+  @override
+  String get storesPayeeNameRequired => 'Payee Name is required';
+
+  @override
+  String get storesUpiSaved => 'UPI settings saved';
+
+  @override
+  String get storesProfileReloaded =>
+      'Payment profile was modified elsewhere. Reloaded.';
+
+  @override
+  String get storesProfileConflict => 'Profile version conflict. Please retry.';
+
+  @override
+  String get storesQrReadFailed => 'Could not read UPI details from QR';
+
+  @override
+  String get storesInfoTitle => 'Store info';
+
+  @override
+  String get storesStoreIdLabel => 'Store ID';
+
+  @override
+  String get storesPaymentTitle => 'Payment (UPI)';
+
+  @override
+  String get storesPaymentIntro =>
+      'Set your business UPI ID and payee name so customers can pay via dynamic QR codes. You can also scan your existing payment QR box to auto-fill these details.';
+
+  @override
+  String get storesUpiIdLabel => 'UPI ID (VPA)';
+
+  @override
+  String get storesUpiIdHint => 'e.g. store@icici or mobile@upi';
+
+  @override
+  String get storesPayeeNameLabel => 'Store / Payee Name';
+
+  @override
+  String get storesPayeeNameHint => 'e.g. Sharma Supermarket';
+
+  @override
+  String get storesScanQr => 'Scan QR';
+
+  @override
+  String get storesSaveUpi => 'Save UPI';
+
+  @override
+  String get storesScanQrTitle => 'Scan payment QR';
+
+  @override
+  String get storesCloseTooltip => 'Close';
+
+  @override
+  String get storesScanQrPurpose => 'scan a payment QR code';
 }

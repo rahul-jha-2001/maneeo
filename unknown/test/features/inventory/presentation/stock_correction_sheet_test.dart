@@ -9,6 +9,8 @@ import 'package:unknown/features/inventory/presentation/stock_correction_sheet.d
 
 import 'inventory_page_test.dart';
 
+import 'package:unknown/l10n/app_localizations_en.dart';
+
 extension on WidgetTester {
   Future<void> pumpCorrectionSheet({
     required Product product,
@@ -161,7 +163,10 @@ void main() {
         await tester.tap(find.byKey(correctionSubmitKey));
         await tester.pumpAndSettle();
 
-        expect(find.text('No network connection'), findsOneWidget);
+        expect(
+          find.text(AppLocalizationsEn().errNetworkUnavailable),
+          findsOneWidget,
+        );
         expect(repository.adjustIdempotencyKeys, hasLength(1));
         final firstKey = repository.adjustIdempotencyKeys.single;
 

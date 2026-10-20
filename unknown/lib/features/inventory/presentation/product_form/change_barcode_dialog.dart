@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:unknown/core/l10n/l10n_context.dart';
 
 const changeProductBarcodeKey = ValueKey('change-product-barcode');
 const changeBarcodeInputKey = ValueKey('change-barcode-input');
@@ -71,12 +72,12 @@ class _ChangeBarcodeDialogState extends State<_ChangeBarcodeDialog> {
     final theme = Theme.of(context);
     return AlertDialog(
       scrollable: true,
-      title: const Text('Change barcode'),
+      title: Text(context.l10n.inventoryChangeBarcodeTitle),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('Current: ${widget.currentCode}'),
+          Text(context.l10n.inventoryBarcodeCurrent(widget.currentCode)),
           const SizedBox(height: 12),
           TextField(
             key: changeBarcodeInputKey,
@@ -84,7 +85,7 @@ class _ChangeBarcodeDialogState extends State<_ChangeBarcodeDialog> {
             autofocus: true,
             onChanged: (_) => setState(() {}),
             decoration: InputDecoration(
-              labelText: 'New barcode',
+              labelText: context.l10n.inventoryNewBarcodeLabel,
               border: const OutlineInputBorder(),
               suffixIcon: widget.scanBarcode == null
                   ? null
@@ -95,16 +96,14 @@ class _ChangeBarcodeDialogState extends State<_ChangeBarcodeDialog> {
                         minWidth: 48,
                         minHeight: 48,
                       ),
-                      tooltip: 'Scan barcode',
+                      tooltip: context.l10n.inventoryScanBarcodeTooltip,
                       onPressed: _scan,
                     ),
             ),
           ),
           const SizedBox(height: 12),
           Text(
-            'The current code will stop identifying "${widget.subjectName}" '
-            'and can be given to another product. Past bills are not '
-            'changed. This is saved immediately.',
+            context.l10n.inventoryChangeBarcodeWarning(widget.subjectName),
             style: theme.textTheme.bodySmall,
           ),
         ],
@@ -112,20 +111,20 @@ class _ChangeBarcodeDialogState extends State<_ChangeBarcodeDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Cancel'),
+          child: Text(context.l10n.inventoryCancel),
         ),
         TextButton(
           key: clearBarcodeKey,
           style: TextButton.styleFrom(foregroundColor: theme.colorScheme.error),
           onPressed: () => Navigator.of(context).pop(const BarcodeChange(null)),
-          child: const Text('Remove barcode'),
+          child: Text(context.l10n.inventoryRemoveBarcode),
         ),
         FilledButton(
           key: confirmChangeBarcodeKey,
           onPressed: _canConfirm
               ? () => Navigator.of(context).pop(BarcodeChange(_entered))
               : null,
-          child: const Text('Change barcode'),
+          child: Text(context.l10n.inventoryChangeBarcodeTitle),
         ),
       ],
     );

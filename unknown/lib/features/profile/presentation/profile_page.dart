@@ -5,6 +5,7 @@ import 'package:unknown/core/l10n/language_picker.dart';
 import 'package:unknown/core/l10n/locale_controller.dart';
 import 'package:unknown/core/theme/app_colors.dart';
 import 'package:unknown/features/auth/domain/auth_models.dart';
+import 'package:unknown/l10n/app_localizations.dart';
 
 const profileSwitchStoreKey = ValueKey('profile-switch-store');
 const profileLanguageKey = ValueKey('profile-language');
@@ -40,11 +41,11 @@ class ProfilePage extends StatelessWidget {
   final VoidCallback onSignOut;
   final VoidCallback onDeleteAccount;
 
-  String get _displayName {
+  String _displayName(AppLocalizations l10n) {
     final name = user.displayName.trim();
     if (name.isNotEmpty) return name;
     final phone = user.phoneNumber.trim();
-    return phone.isNotEmpty ? phone : 'Your account';
+    return phone.isNotEmpty ? phone : l10n.profileYourAccount;
   }
 
   @override
@@ -54,7 +55,7 @@ class ProfilePage extends StatelessWidget {
     return Scaffold(
       backgroundColor: AppColors.canvas,
       appBar: AppBar(
-        title: const Text('Profile'),
+        title: Text(context.l10n.profileTitle),
         backgroundColor: AppColors.canvas,
         surfaceTintColor: Colors.transparent,
       ),
@@ -62,7 +63,7 @@ class ProfilePage extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 40),
         children: [
           Text(
-            _displayName,
+            _displayName(context.l10n),
             style: theme.textTheme.headlineSmall?.copyWith(
               color: AppColors.ink,
               fontWeight: FontWeight.w800,
@@ -77,7 +78,7 @@ class ProfilePage extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 28),
-          const _SectionTitle('Current shop'),
+          _SectionTitle(context.l10n.profileCurrentShop),
           const SizedBox(height: 10),
           _CurrentShop(store: selectedStore, onTap: onOpenStoreDetail),
           const SizedBox(height: 28),
@@ -85,7 +86,7 @@ class ProfilePage extends StatelessWidget {
             _ActionRow(
               key: profileSwitchStoreKey,
               icon: Icons.storefront_outlined,
-              label: 'Switch store',
+              label: context.l10n.profileSwitchStore,
               onTap: onSwitchStore,
             ),
             const SizedBox(height: 10),
@@ -106,21 +107,21 @@ class ProfilePage extends StatelessWidget {
           _ActionRow(
             key: profilePrivacyPolicyKey,
             icon: Icons.privacy_tip_outlined,
-            label: 'Privacy policy',
+            label: context.l10n.profilePrivacyPolicy,
             onTap: onOpenPrivacyPolicy,
           ),
           const SizedBox(height: 10),
           _ActionRow(
             key: profileSignOutKey,
             icon: Icons.logout_rounded,
-            label: 'Sign out',
+            label: context.l10n.profileSignOut,
             onTap: onSignOut,
           ),
           const SizedBox(height: 10),
           _ActionRow(
             key: profileDeleteAccountKey,
             icon: Icons.delete_outline_rounded,
-            label: 'Delete account',
+            label: context.l10n.profileDeleteAccount,
             onTap: onDeleteAccount,
             destructive: true,
           ),
@@ -189,7 +190,7 @@ class _CurrentShop extends StatelessWidget {
                     vertical: 4,
                   ),
                   child: Text(
-                    store.roleBadgeLabel,
+                    store.roleBadgeLabelFor(context.l10n),
                     style: theme.textTheme.labelSmall?.copyWith(
                       color: AppColors.action,
                       fontWeight: FontWeight.w800,

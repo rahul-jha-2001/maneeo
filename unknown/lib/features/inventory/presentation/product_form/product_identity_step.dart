@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:unknown/core/l10n/l10n_context.dart';
 import 'package:unknown/core/models/quantity.dart';
 import 'package:unknown/core/providers/repository_providers.dart';
 import 'package:unknown/features/inventory/application/quantity_entry.dart';
@@ -9,6 +10,7 @@ import 'package:unknown/features/inventory/presentation/product_form/change_barc
 import 'package:unknown/features/inventory/presentation/product_form/product_form_state.dart';
 import 'package:unknown/features/inventory/presentation/product_form_page.dart';
 import 'package:unknown/features/inventory/presentation/section_label.dart';
+import 'package:unknown/l10n/app_localizations.dart';
 
 class ProductIdentityStep extends ConsumerStatefulWidget {
   const ProductIdentityStep({
@@ -119,19 +121,16 @@ class _ProductIdentityStepState extends ConsumerState<ProductIdentityStep> {
       final confirmed = await showDialog<bool>(
         context: context,
         builder: (ctx) => AlertDialog(
-          title: const Text('Change how stock is counted?'),
-          content: const Text(
-            'The pack sizes and other ways to sell you added for this '
-            'product will be removed.',
-          ),
+          title: Text(ctx.l10n.inventoryRecountTitle),
+          content: Text(ctx.l10n.inventoryRecountBody),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Cancel'),
+              child: Text(ctx.l10n.inventoryCancel),
             ),
             TextButton(
               onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Change'),
+              child: Text(ctx.l10n.inventoryChange),
             ),
           ],
         ),
@@ -186,7 +185,8 @@ class _ProductIdentityStepState extends ConsumerState<ProductIdentityStep> {
   Future<void> _scanBarcode() async {
     final scanned = await Navigator.of(context).push<String>(
       MaterialPageRoute(
-        builder: (_) => const BarcodeCapturePage(title: 'Scan barcode'),
+        builder: (_) =>
+            BarcodeCapturePage(title: context.l10n.inventoryScanBarcodeTitle),
       ),
     );
     if (!mounted || scanned == null) return;
@@ -197,7 +197,7 @@ class _ProductIdentityStepState extends ConsumerState<ProductIdentityStep> {
   void _validateAndContinue() {
     final name = _nameController.text.trim();
     if (name.isEmpty) {
-      setState(() => _nameError = 'Name is required');
+      setState(() => _nameError = context.l10n.inventoryNameRequired);
       return;
     }
     widget.onStateChanged(
@@ -214,16 +214,12 @@ class _ProductIdentityStepState extends ConsumerState<ProductIdentityStep> {
     showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Why is this locked?'),
-        content: const Text(
-          'Previous stock and sales are recorded in this unit. '
-          'Changing it would make those quantities incorrect. '
-          'Create a new product if the original unit was wrong.',
-        ),
+        title: Text(ctx.l10n.inventoryWhyLockedTitle),
+        content: Text(ctx.l10n.inventoryWhyLockedBody),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('OK'),
+            child: Text(ctx.l10n.inventoryOk),
           ),
         ],
       ),
@@ -235,9 +231,10 @@ class _ProductIdentityStepState extends ConsumerState<ProductIdentityStep> {
     final theme = Theme.of(context);
     final photoPicker = ref.watch(productPhotoPickerProvider);
     final verifiedAt = widget.suggestion?.lastVerifiedAt;
-    final verifiedLabel = verifiedAt == null
-        ? 'Verification date unavailable'
-        : 'Verified ${verifiedAt.toUtc().year.toString().padLeft(4, '0')}-'
+    final l10n = context.l10n;
+    final verifiedDate = verifiedAt == null
+        ? null
+        : '${verifiedAt.toUtc().year.toString().padLeft(4, '0')}-'
               '${verifiedAt.toUtc().month.toString().padLeft(2, '0')}-'
               '${verifiedAt.toUtc().day.toString().padLeft(2, '0')}';
 
@@ -259,10 +256,22 @@ class _ProductIdentityStepState extends ConsumerState<ProductIdentityStep> {
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      'Suggested from ${widget.suggestion!.source} · '
-                      '${widget.suggestion!.confidence.name} confidence. '
-                      '$verifiedLabel. '
-                      'Check every field before saving.',
+                      verifiedDate == null
+                          ? l10n.inventorySuggestionUnverified(
+                              widget.suggestion!.source,
+                              _confidenceWord(
+                                l10n,
+                                widget.suggestion!.confidence,
+                              ),
+                            )
+                          : l10n.inventorySuggestionVerified(
+                              widget.suggestion!.source,
+                              _confidenceWord(
+                                l10n,
+                                widget.suggestion!.confidence,
+                              ),
+                              verifiedDate,
+                            ),
                       style: theme.textTheme.bodySmall,
                     ),
                   ),
@@ -278,7 +287,7 @@ class _ProductIdentityStepState extends ConsumerState<ProductIdentityStep> {
           key: productNameKey,
           controller: _nameController,
           decoration: InputDecoration(
-            labelText: 'Product name',
+            labelText: l10n.inventoryProductNameLabel,
             border: const OutlineInputBorder(),
             errorText: _nameError,
           ),
@@ -292,7 +301,7 @@ class _ProductIdentityStepState extends ConsumerState<ProductIdentityStep> {
           controller: _barcodeController,
           readOnly: _barcodeLocked,
           decoration: InputDecoration(
-            labelText: 'Barcode (optional)',
+            labelText: l10n.inventoryBarcodeOptionalLabel,
             border: const OutlineInputBorder(),
             errorText: widget.barcodeErrorText,
             suffixIcon: _barcodeLocked
@@ -302,7 +311,7 @@ class _ProductIdentityStepState extends ConsumerState<ProductIdentityStep> {
                       minimumSize: const Size(48, 48),
                     ),
                     onPressed: widget.onChangeBarcode,
-                    child: const Text('Change'),
+                    child: Text(l10n.inventoryChange),
                   )
                 : IconButton(
                     key: const ValueKey('scan-product-barcode-button'),
@@ -312,7 +321,7 @@ class _ProductIdentityStepState extends ConsumerState<ProductIdentityStep> {
                       minHeight: 48,
                     ),
                     padding: const EdgeInsets.all(12),
-                    tooltip: 'Scan barcode',
+                    tooltip: l10n.inventoryScanBarcodeTooltip,
                     onPressed: _scanBarcode,
                   ),
           ),
@@ -324,9 +333,9 @@ class _ProductIdentityStepState extends ConsumerState<ProductIdentityStep> {
         TextFormField(
           key: productCategoryKey,
           controller: _categoryController,
-          decoration: const InputDecoration(
-            labelText: 'Category (optional)',
-            border: OutlineInputBorder(),
+          decoration: InputDecoration(
+            labelText: l10n.inventoryCategoryLabel,
+            border: const OutlineInputBorder(),
           ),
           onChanged: _onCategoryChanged,
         ),
@@ -343,8 +352,8 @@ class _ProductIdentityStepState extends ConsumerState<ProductIdentityStep> {
             icon: const Icon(Icons.add_a_photo_outlined),
             label: Text(
               _currentState.selectedImagePath == null
-                  ? 'Add product photo'
-                  : 'Change product photo',
+                  ? l10n.inventoryAddPhoto
+                  : l10n.inventoryChangePhoto,
             ),
           ),
           const SizedBox(height: 24),
@@ -356,7 +365,7 @@ class _ProductIdentityStepState extends ConsumerState<ProductIdentityStep> {
         ],
 
         // 5. Stock Counting Basis
-        const SectionLabel('How is stock counted?'),
+        SectionLabel(l10n.inventoryHowCounted),
         const SizedBox(height: 8),
 
         if (widget.isExistingProduct)
@@ -373,25 +382,34 @@ class _ProductIdentityStepState extends ConsumerState<ProductIdentityStep> {
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
-                          'Counted by ${_methodName(_currentState.baseUnit)} · stored in ${_unitPlural(_currentState.baseUnit)}',
+                          l10n.inventoryCountedBy(
+                            _methodName(l10n, _currentState.baseUnit),
+                            _unitPlural(l10n, _currentState.baseUnit),
+                          ),
                           style: const TextStyle(fontWeight: FontWeight.bold),
                         ),
                       ),
                       TextButton(
                         onPressed: _showWhyLockedDialog,
-                        child: const Text('Why?'),
+                        child: Text(l10n.inventoryWhy),
                       ),
                     ],
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    'Locked because this product is already saved.',
+                    l10n.inventoryLockedBecauseSaved,
                     style: theme.textTheme.bodySmall,
                   ),
                   if (widget.currentStockBaseQuantity case final stock?) ...[
                     const SizedBox(height: 4),
                     Text(
-                      'Current stock: ${formatBaseQuantity(_currentState.baseUnit, stock)}',
+                      l10n.inventoryCurrentStock(
+                        formatBaseQuantity(
+                          _currentState.baseUnit,
+                          stock,
+                          l10n: l10n,
+                        ),
+                      ),
                       style: theme.textTheme.bodySmall,
                     ),
                   ],
@@ -407,7 +425,7 @@ class _ProductIdentityStepState extends ConsumerState<ProductIdentityStep> {
             children: [
               ChoiceChip(
                 key: const ValueKey('unit-choice-piece'),
-                label: const Text('By item'),
+                label: Text(l10n.inventoryByItem),
                 selected: _currentState.baseUnit == BaseUnit.piece,
                 onSelected: (selected) {
                   if (selected) _onSelectBaseUnit(BaseUnit.piece);
@@ -415,7 +433,7 @@ class _ProductIdentityStepState extends ConsumerState<ProductIdentityStep> {
               ),
               ChoiceChip(
                 key: const ValueKey('unit-choice-weight'),
-                label: const Text('By weight'),
+                label: Text(l10n.inventoryByWeight),
                 selected: _currentState.baseUnit == BaseUnit.gram,
                 onSelected: (selected) {
                   if (selected) _onSelectBaseUnit(BaseUnit.gram);
@@ -423,7 +441,7 @@ class _ProductIdentityStepState extends ConsumerState<ProductIdentityStep> {
               ),
               ChoiceChip(
                 key: const ValueKey('unit-choice-volume'),
-                label: const Text('By volume'),
+                label: Text(l10n.inventoryByVolume),
                 selected: _currentState.baseUnit == BaseUnit.millilitre,
                 onSelected: (selected) {
                   if (selected) _onSelectBaseUnit(BaseUnit.millilitre);
@@ -433,9 +451,9 @@ class _ProductIdentityStepState extends ConsumerState<ProductIdentityStep> {
           ),
           const SizedBox(height: 8),
           Text(switch (_currentState.baseUnit) {
-            BaseUnit.piece => 'Items count individually',
-            BaseUnit.gram => 'Weight stores grams',
-            BaseUnit.millilitre => 'Volume stores millilitres',
+            BaseUnit.piece => l10n.inventoryHintPiece,
+            BaseUnit.gram => l10n.inventoryHintGram,
+            BaseUnit.millilitre => l10n.inventoryHintMillilitre,
           }, style: theme.textTheme.bodySmall),
         ],
 
@@ -447,17 +465,17 @@ class _ProductIdentityStepState extends ConsumerState<ProductIdentityStep> {
           style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
           // Names where it goes, so it reads as the next step of this form and
           // not as a generic confirm.
-          child: const Row(
+          child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
               Flexible(
                 child: Text(
-                  'Next: Selling options',
+                  l10n.inventoryNextSelling,
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
-              SizedBox(width: 8),
-              Icon(Icons.arrow_forward, size: 18),
+              const SizedBox(width: 8),
+              const Icon(Icons.arrow_forward, size: 18),
             ],
           ),
         ),
@@ -465,15 +483,22 @@ class _ProductIdentityStepState extends ConsumerState<ProductIdentityStep> {
     );
   }
 
-  String _methodName(BaseUnit unit) => switch (unit) {
-    BaseUnit.piece => 'item',
-    BaseUnit.gram => 'weight',
-    BaseUnit.millilitre => 'volume',
+  String _methodName(AppLocalizations l10n, BaseUnit unit) => switch (unit) {
+    BaseUnit.piece => l10n.inventoryMethodItem,
+    BaseUnit.gram => l10n.inventoryMethodWeight,
+    BaseUnit.millilitre => l10n.inventoryMethodVolume,
   };
 
-  String _unitPlural(BaseUnit unit) => switch (unit) {
-    BaseUnit.piece => 'pieces',
-    BaseUnit.gram => 'grams',
-    BaseUnit.millilitre => 'millilitres',
+  String _unitPlural(AppLocalizations l10n, BaseUnit unit) => switch (unit) {
+    BaseUnit.piece => l10n.inventoryStoredPieces,
+    BaseUnit.gram => l10n.inventoryStoredGrams,
+    BaseUnit.millilitre => l10n.inventoryStoredMillilitres,
   };
+
+  String _confidenceWord(AppLocalizations l10n, CatalogConfidence confidence) =>
+      switch (confidence) {
+        CatalogConfidence.high => l10n.inventoryConfidenceHigh,
+        CatalogConfidence.medium => l10n.inventoryConfidenceMedium,
+        CatalogConfidence.low => l10n.inventoryConfidenceLow,
+      };
 }

@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:unknown/core/l10n/l10n_context.dart';
 import 'package:unknown/core/models/quantity.dart';
 import 'package:unknown/features/inventory/application/quantity_entry.dart';
 import 'package:unknown/features/inventory/domain/product.dart';
 import 'package:unknown/features/inventory/presentation/product_form/product_form_state.dart';
 import 'package:unknown/features/inventory/presentation/section_label.dart';
+import 'package:unknown/l10n/app_localizations.dart';
 
 class OtherWaysSection extends StatelessWidget {
   const OtherWaysSection({
@@ -44,29 +46,31 @@ class OtherWaysSection extends StatelessWidget {
   bool get _canSwitchOff => (hasDefaultOption ? 1 : 0) + activePacks.length > 1;
 
   /// A measured option is priced per an amount, not "contains" one; say so.
-  String _detailText(PackEntry pack, BaseUnit baseUnit) {
+  String _detailText(AppLocalizations l10n, PackEntry pack, BaseUnit baseUnit) {
     final source = pack.source;
     if (source != null && source.kind == SellingOptionKind.measured) {
-      return 'per ${formatBaseQuantity(baseUnit, source.pricedBaseQuantity)}';
+      return l10n.inventoryPerQuantity(
+        formatBaseQuantity(baseUnit, source.pricedBaseQuantity, l10n: l10n),
+      );
     }
-    return _formatContains(pack.contains);
+    return _formatContains(l10n, pack.contains);
   }
 
-  String _formatContains(QuantityEntry entry) {
-    final unitStr = switch (entry.unit) {
-      QuantityUnit.item =>
-        int.tryParse(entry.amount.trim()) == 1 ? 'item' : 'items',
-      QuantityUnit.kilogram => 'kg',
-      QuantityUnit.gram => 'g',
-      QuantityUnit.litre => 'litre',
-      QuantityUnit.millilitre => 'ml',
-    };
-    return 'Contains ${entry.amount} $unitStr';
+  String _formatContains(AppLocalizations l10n, QuantityEntry entry) {
+    if (entry.unit == QuantityUnit.item) {
+      final count = num.tryParse(entry.amount.trim()) ?? 0;
+      return l10n.inventoryContainsItems(count, entry.amount);
+    }
+    return l10n.inventoryContainsUnit(
+      entry.amount,
+      entry.unit.localizedName(l10n),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final l10n = context.l10n;
 
     final rows = <Widget>[
       if (defaultOption != null)
@@ -79,7 +83,7 @@ class OtherWaysSection extends StatelessWidget {
         _ActivePackRow(
           index: i,
           pack: activePacks[i],
-          containsText: _detailText(activePacks[i], baseUnit),
+          containsText: _detailText(l10n, activePacks[i], baseUnit),
           onEdit: () => onEditPack(i),
           onRemove: () => onRemovePack(i),
           onSwitchOff: _canSwitchOff ? () => onRemovePack(i) : null,
@@ -88,7 +92,7 @@ class OtherWaysSection extends StatelessWidget {
         _RetiredPackRow(
           index: i,
           pack: retiredPacks[i],
-          containsText: _detailText(retiredPacks[i], baseUnit),
+          containsText: _detailText(l10n, retiredPacks[i], baseUnit),
           onRestore: onRestorePack == null ? null : () => onRestorePack!(i),
         ),
     ];
@@ -117,11 +121,11 @@ class OtherWaysSection extends StatelessWidget {
                   key: const ValueKey('ways-to-sell-dropdown'),
                   initiallyExpanded: true,
                   tilePadding: const EdgeInsets.symmetric(horizontal: 16),
-                  title: const SectionLabel('Ways to sell'),
+                  title: SectionLabel(l10n.inventoryWaysToSell),
                   subtitle: Text(
                     offCount == 0
-                        ? '$onCount on'
-                        : '$onCount on · $offCount off',
+                        ? l10n.inventoryWaysOn(onCount)
+                        : l10n.inventoryWaysOnOff(onCount, offCount),
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,
                     ),
@@ -142,7 +146,7 @@ class OtherWaysSection extends StatelessWidget {
                       Padding(
                         padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
                         child: Text(
-                          'At least one way to sell must stay on',
+                          l10n.inventoryMustStayOn,
                           style: theme.textTheme.bodySmall?.copyWith(
                             color: theme.colorScheme.onSurfaceVariant,
                           ),
@@ -165,8 +169,8 @@ class OtherWaysSection extends StatelessWidget {
           icon: const Icon(Icons.add),
           label: Text(
             activePacks.isEmpty
-                ? 'Add pack size or another option'
-                : 'Add another pack size or selling option',
+                ? l10n.inventoryAddPackOption
+                : l10n.inventoryAddAnotherOption,
           ),
         ),
       ],
@@ -205,7 +209,10 @@ class _ActivePackRow extends StatelessWidget {
           Expanded(
             child: _WayDetails(
               name: pack.name,
-              detail: '₹${pack.price} · $containsText',
+              detail: context.l10n.inventoryPackDetail(
+                '₹${pack.price}',
+                containsText,
+              ),
               barcode: pack.barcode,
             ),
           ),
@@ -216,7 +223,7 @@ class _ActivePackRow extends StatelessWidget {
               key: ValueKey('edit-option-$index'),
               constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
               icon: const Icon(Icons.edit_outlined),
-              tooltip: 'Edit ${pack.name}',
+              tooltip: context.l10n.inventoryEditNamedTooltip(pack.name),
               onPressed: onEdit,
             ),
           if (pack.id == null)
@@ -225,12 +232,12 @@ class _ActivePackRow extends StatelessWidget {
               key: ValueKey('remove-option-$index'),
               constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
               icon: Icon(Icons.delete_outline, color: theme.colorScheme.error),
-              tooltip: 'Remove ${pack.name}',
+              tooltip: context.l10n.inventoryRemoveNamedTooltip(pack.name),
               onPressed: onRemove,
             )
           else
             Semantics(
-              label: 'Sell ${pack.name}',
+              label: context.l10n.inventorySellNamed(pack.name),
               child: ConstrainedBox(
                 constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
                 child: Switch(
@@ -268,13 +275,16 @@ class _RetiredPackRow extends StatelessWidget {
           Expanded(
             child: _WayDetails(
               name: pack.name,
-              detail: '₹${pack.price} · $containsText · Not sold',
+              detail: context.l10n.inventoryPackDetailNotSold(
+                '₹${pack.price}',
+                containsText,
+              ),
               barcode: pack.barcode,
               dimmed: true,
             ),
           ),
           Semantics(
-            label: 'Sell ${pack.name}',
+            label: context.l10n.inventorySellNamed(pack.name),
             child: ConstrainedBox(
               constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
               child: Switch(
@@ -313,7 +323,7 @@ class _DefaultOptionRow extends StatelessWidget {
           ),
           if (onSwitchOff != null)
             Semantics(
-              label: 'Sell $label',
+              label: context.l10n.inventorySellNamed(label),
               child: ConstrainedBox(
                 constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
                 child: Switch(

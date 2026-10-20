@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show rootBundle;
+import 'package:unknown/core/l10n/l10n_context.dart';
 import 'package:unknown/core/theme/app_colors.dart';
 import 'package:unknown/features/legal/application/legal_document.dart';
 
@@ -153,15 +154,12 @@ class _LegalLoadError extends StatelessWidget {
             const Icon(Icons.description_outlined, size: 40),
             const SizedBox(height: 12),
             Text(
-              'This document could not be opened.',
+              context.l10n.legalLoadFailedTitle,
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.titleMedium,
             ),
             const SizedBox(height: 8),
-            const Text(
-              'Please update the app, or contact support if this continues.',
-              textAlign: TextAlign.center,
-            ),
+            Text(context.l10n.legalLoadFailedBody, textAlign: TextAlign.center),
           ],
         ),
       ),

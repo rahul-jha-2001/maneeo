@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:unknown/core/l10n/l10n_context.dart';
 
 class StorePathPage extends StatelessWidget {
   const StorePathPage({
@@ -16,13 +17,13 @@ class StorePathPage extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
-          'How will you use the app?',
+          context.l10n.authPathTitle,
           style: Theme.of(context).textTheme.headlineLarge
               ?.copyWith(fontWeight: FontWeight.w800),
         ),
         const SizedBox(height: 10),
         Text(
-          'Choose the path that matches your work today.',
+          context.l10n.authPathBody,
           style: Theme.of(context).textTheme.bodyLarge
               ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
         ),
@@ -30,16 +31,16 @@ class StorePathPage extends StatelessWidget {
         _PathTile(
           key: createStoreOptionKey,
           icon: Icons.storefront_rounded,
-          title: 'Create my store',
-          body: 'I own or manage this shop.',
+          title: context.l10n.authPathCreateTitle,
+          body: context.l10n.authPathCreateBody,
           onTap: onCreate,
         ),
         const SizedBox(height: 14),
         _PathTile(
           key: joinStoreOptionKey,
           icon: Icons.badge_outlined,
-          title: 'Join a store',
-          body: 'I work at an existing shop.',
+          title: context.l10n.authPathJoinTitle,
+          body: context.l10n.authPathJoinBody,
           onTap: onJoin,
         ),
       ],

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:unknown/core/l10n/l10n_context.dart';
 import 'package:unknown/core/providers/repository_providers.dart';
 import 'package:unknown/features/auth/application/session_controller.dart';
+import 'package:unknown/features/inventory/application/quantity_entry.dart';
 import 'package:unknown/features/inventory/domain/product.dart';
 import 'package:unknown/features/inventory/presentation/inventory_offline_guard.dart';
 import 'package:unknown/features/inventory/presentation/product_restore_flow.dart';
@@ -22,7 +23,7 @@ class InactiveProductsPage extends ConsumerWidget {
         !watchInventoryWritesBlocked(ref);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Inactive products')),
+      appBar: AppBar(title: Text(context.l10n.inventoryInactiveTitle)),
       body: products.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (_, _) => Center(
@@ -93,8 +94,10 @@ class _InactiveTile extends StatelessWidget {
             Text(product.name, style: Theme.of(context).textTheme.titleMedium),
             const SizedBox(height: 4),
             Text(
-              'Inactive · ${product.stockBaseQuantity} '
-              '${product.baseUnit.name} kept in stock',
+              context.l10n.inventoryInactiveStockKept(
+                '${product.stockBaseQuantity}',
+                product.baseUnit.singularName(context.l10n),
+              ),
               style: Theme.of(context).textTheme.bodySmall,
             ),
             if (onRestore != null) ...[
@@ -107,7 +110,7 @@ class _InactiveTile extends StatelessWidget {
                     minimumSize: const Size(48, 48),
                   ),
                   onPressed: onRestore,
-                  child: const Text('Restore'),
+                  child: Text(context.l10n.inventoryRestore),
                 ),
               ),
             ],

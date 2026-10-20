@@ -14,6 +14,8 @@ import 'package:unknown/features/inventory/presentation/receive_stock_page.dart'
 
 import 'inventory_page_test.dart';
 
+import 'package:unknown/l10n/app_localizations_en.dart';
+
 extension on WidgetTester {
   Future<void> pumpProductForm({
     FakeProductRepository? repository,
@@ -471,7 +473,7 @@ void main() {
         // Navigated back to Step 0
         expect(find.byKey(productNameKey), findsOneWidget);
         expect(
-          find.text('Barcode is already in use in this store'),
+          find.text(AppLocalizationsEn().errDuplicateBarcode),
           findsOneWidget,
         );
         expect(find.text('Test Soap'), findsOneWidget);
@@ -484,7 +486,7 @@ void main() {
         );
         expect(
           barcodeDecorator.decoration.errorText,
-          'Barcode is already in use in this store',
+          AppLocalizationsEn().errDuplicateBarcode,
         );
       },
     );
@@ -535,7 +537,7 @@ void main() {
         // Remains on Step 1
         expect(find.byKey(productSellingPriceKey), findsOneWidget);
         expect(
-          find.text('Barcode is already in use in this store'),
+          find.text(AppLocalizationsEn().errDuplicateBarcode),
           findsOneWidget,
         );
       },
@@ -559,7 +561,7 @@ void main() {
         // Returns to Step 0
         expect(find.byKey(productNameKey), findsOneWidget);
         expect(
-          find.text('Base unit cannot be changed once transactions exist.'),
+          find.text(AppLocalizationsEn().errBaseUnitLocked),
           findsOneWidget,
         );
       },

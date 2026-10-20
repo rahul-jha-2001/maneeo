@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
-import 'package:unknown/core/errors/error_messages.dart';
-import 'package:unknown/core/l10n/l10n_context.dart';
-import 'package:unknown/core/theme/app_colors.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:unknown/core/errors/app_exception.dart';
+import 'package:unknown/core/errors/error_messages.dart';
+import 'package:unknown/core/l10n/l10n_context.dart';
 import 'package:unknown/core/providers/repository_providers.dart';
+import 'package:unknown/core/theme/app_colors.dart';
 import 'package:unknown/features/auth/domain/auth_models.dart';
 import 'package:uuid/uuid.dart';
 
@@ -106,19 +106,17 @@ class _UsersPageState extends ConsumerState<UsersPage> {
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDialogState) {
           return AlertDialog(
-            title: Text('Approve ${req.displayName}'),
+            title: Text(ctx.l10n.authApproveTitle(req.displayName)),
             content: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('Select staff roles to assign:'),
+                Text(ctx.l10n.authSelectRolesToAssign),
                 const SizedBox(height: 12),
                 CheckboxListTile(
                   key: roleCheckboxKey('inventory'),
-                  title: const Text('Inventory Manager'),
-                  subtitle: const Text(
-                    'Catalog products and stock adjustments',
-                  ),
+                  title: Text(ctx.l10n.authRoleInventoryManager),
+                  subtitle: Text(ctx.l10n.authRoleInventoryManagerDesc),
                   value: selectedRoles.contains('inventory'),
                   onChanged: (val) {
                     setDialogState(() {
@@ -132,8 +130,8 @@ class _UsersPageState extends ConsumerState<UsersPage> {
                 ),
                 CheckboxListTile(
                   key: roleCheckboxKey('cashier'),
-                  title: const Text('Cashier'),
-                  subtitle: const Text('Billing, sales, and checkout'),
+                  title: Text(ctx.l10n.authRoleCashier),
+                  subtitle: Text(ctx.l10n.authRoleCashierDesc),
                   value: selectedRoles.contains('cashier'),
                   onChanged: (val) {
                     setDialogState(() {
@@ -146,11 +144,14 @@ class _UsersPageState extends ConsumerState<UsersPage> {
                   },
                 ),
                 if (selectedRoles.isEmpty)
-                  const Padding(
-                    padding: EdgeInsets.only(top: 8, left: 16),
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8, left: 16),
                     child: Text(
-                      'At least one role must be selected',
-                      style: TextStyle(color: AppColors.error, fontSize: 12),
+                      ctx.l10n.authRoleRequired,
+                      style: const TextStyle(
+                        color: AppColors.error,
+                        fontSize: 12,
+                      ),
                     ),
                   ),
               ],
@@ -158,14 +159,14 @@ class _UsersPageState extends ConsumerState<UsersPage> {
             actions: [
               TextButton(
                 onPressed: () => Navigator.of(ctx).pop(false),
-                child: const Text('Cancel'),
+                child: Text(ctx.l10n.authCancel),
               ),
               FilledButton(
                 key: confirmApprovalButtonKey,
                 onPressed: selectedRoles.isEmpty
                     ? null
                     : () => Navigator.of(ctx).pop(true),
-                child: const Text('Approve'),
+                child: Text(ctx.l10n.authApprove),
               ),
             ],
           );
@@ -190,9 +191,9 @@ class _UsersPageState extends ConsumerState<UsersPage> {
       );
       await _loadData();
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('Approved ${req.displayName}')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(context.l10n.authApproved(req.displayName))),
+        );
       }
     } on NetworkUnavailableException {
       if (mounted) {
@@ -225,19 +226,19 @@ class _UsersPageState extends ConsumerState<UsersPage> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Reject Access Request?'),
+        title: Text(ctx.l10n.authRejectTitle),
         content: Text(
-          'Are you sure you want to reject ${req.displayName} (${req.phoneNumber})?',
+          ctx.l10n.authRejectBody(req.displayName, req.phoneNumber),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Cancel'),
+            child: Text(ctx.l10n.authCancel),
           ),
           FilledButton(
             onPressed: () => Navigator.of(ctx).pop(true),
             style: FilledButton.styleFrom(backgroundColor: AppColors.error),
-            child: const Text('Reject'),
+            child: Text(ctx.l10n.authReject),
           ),
         ],
       ),
@@ -260,7 +261,7 @@ class _UsersPageState extends ConsumerState<UsersPage> {
       await _loadData();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Rejected request from ${req.displayName}')),
+          SnackBar(content: Text(context.l10n.authRejected(req.displayName))),
         );
       }
     } on NetworkUnavailableException {
@@ -298,16 +299,16 @@ class _UsersPageState extends ConsumerState<UsersPage> {
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDialogState) {
           return AlertDialog(
-            title: Text('Edit Roles for ${mem.displayName}'),
+            title: Text(ctx.l10n.authEditRolesTitle(mem.displayName)),
             content: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('Select assigned roles:'),
+                Text(ctx.l10n.authSelectAssignedRoles),
                 const SizedBox(height: 12),
                 CheckboxListTile(
                   key: roleCheckboxKey('inventory'),
-                  title: const Text('Inventory Manager'),
+                  title: Text(ctx.l10n.authRoleInventoryManager),
                   value: selectedRoles.contains('inventory'),
                   onChanged: (val) {
                     setDialogState(() {
@@ -321,7 +322,7 @@ class _UsersPageState extends ConsumerState<UsersPage> {
                 ),
                 CheckboxListTile(
                   key: roleCheckboxKey('cashier'),
-                  title: const Text('Cashier'),
+                  title: Text(ctx.l10n.authRoleCashier),
                   value: selectedRoles.contains('cashier'),
                   onChanged: (val) {
                     setDialogState(() {
@@ -334,11 +335,14 @@ class _UsersPageState extends ConsumerState<UsersPage> {
                   },
                 ),
                 if (selectedRoles.isEmpty)
-                  const Padding(
-                    padding: EdgeInsets.only(top: 8, left: 16),
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8, left: 16),
                     child: Text(
-                      'Active staff must have at least one role',
-                      style: TextStyle(color: AppColors.error, fontSize: 12),
+                      ctx.l10n.authActiveStaffRoleRequired,
+                      style: const TextStyle(
+                        color: AppColors.error,
+                        fontSize: 12,
+                      ),
                     ),
                   ),
               ],
@@ -346,14 +350,14 @@ class _UsersPageState extends ConsumerState<UsersPage> {
             actions: [
               TextButton(
                 onPressed: () => Navigator.of(ctx).pop(false),
-                child: const Text('Cancel'),
+                child: Text(ctx.l10n.authCancel),
               ),
               FilledButton(
                 key: confirmRoleUpdateButtonKey,
                 onPressed: selectedRoles.isEmpty
                     ? null
                     : () => Navigator.of(ctx).pop(true),
-                child: const Text('Save Roles'),
+                child: Text(ctx.l10n.authSaveRoles),
               ),
             ],
           );
@@ -379,7 +383,9 @@ class _UsersPageState extends ConsumerState<UsersPage> {
       await _loadData();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Updated roles for ${mem.displayName}')),
+          SnackBar(
+            content: Text(context.l10n.authRolesUpdated(mem.displayName)),
+          ),
         );
       }
     } on NetworkUnavailableException {
@@ -413,19 +419,17 @@ class _UsersPageState extends ConsumerState<UsersPage> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Suspend Staff Member?'),
-        content: Text(
-          'Are you sure you want to suspend ${mem.displayName}? They will immediately lose access to the store until reactivated.',
-        ),
+        title: Text(ctx.l10n.authSuspendTitle),
+        content: Text(ctx.l10n.authSuspendBody(mem.displayName)),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Cancel'),
+            child: Text(ctx.l10n.authCancel),
           ),
           FilledButton(
             onPressed: () => Navigator.of(ctx).pop(true),
             style: FilledButton.styleFrom(backgroundColor: AppColors.error),
-            child: const Text('Suspend'),
+            child: Text(ctx.l10n.authSuspend),
           ),
         ],
       ),
@@ -448,9 +452,9 @@ class _UsersPageState extends ConsumerState<UsersPage> {
       );
       await _loadData();
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('Suspended ${mem.displayName}')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(context.l10n.authSuspended(mem.displayName))),
+        );
       }
     } on NetworkUnavailableException {
       if (mounted) {
@@ -496,7 +500,9 @@ class _UsersPageState extends ConsumerState<UsersPage> {
       await _loadData();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Reactivated ${mem.displayName}')),
+          SnackBar(
+            content: Text(context.l10n.authReactivated(mem.displayName)),
+          ),
         );
       }
     } on NetworkUnavailableException {
@@ -545,7 +551,10 @@ class _UsersPageState extends ConsumerState<UsersPage> {
               const SizedBox(height: 12),
               Text(_errorMessage!, textAlign: TextAlign.center),
               const SizedBox(height: 16),
-              FilledButton(onPressed: _loadData, child: const Text('Retry')),
+              FilledButton(
+                onPressed: _loadData,
+                child: Text(context.l10n.authRetry),
+              ),
             ],
           ),
         ),
@@ -584,7 +593,7 @@ class _UsersPageState extends ConsumerState<UsersPage> {
                       Icon(Icons.key_rounded, color: theme.colorScheme.primary),
                       const SizedBox(width: 8),
                       Text(
-                        'Store Join Code',
+                        context.l10n.authJoinCodeCardTitle,
                         style: theme.textTheme.titleMedium?.copyWith(
                           fontWeight: FontWeight.bold,
                         ),
@@ -593,7 +602,7 @@ class _UsersPageState extends ConsumerState<UsersPage> {
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    'Share this 6-character code with your staff to let them request access to this store.',
+                    context.l10n.authJoinCodeCardBody,
                     style: theme.textTheme.bodyMedium?.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,
                     ),
@@ -630,15 +639,15 @@ class _UsersPageState extends ConsumerState<UsersPage> {
                                   ClipboardData(text: _joinCode!),
                                 );
                                 ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(
+                                  SnackBar(
                                     content: Text(
-                                      'Join code copied to clipboard!',
+                                      context.l10n.authJoinCodeCopied,
                                     ),
                                   ),
                                 );
                               },
                         icon: const Icon(Icons.copy),
-                        label: const Text('Copy'),
+                        label: Text(context.l10n.authCopy),
                       ),
                     ],
                   ),
@@ -653,7 +662,7 @@ class _UsersPageState extends ConsumerState<UsersPage> {
             key: pendingRequestsSectionKey,
             children: [
               Text(
-                'Pending Requests',
+                context.l10n.authPendingRequests,
                 style: theme.textTheme.titleMedium?.copyWith(
                   fontWeight: FontWeight.bold,
                 ),
@@ -677,10 +686,10 @@ class _UsersPageState extends ConsumerState<UsersPage> {
           ),
           const SizedBox(height: 8),
           if (pendingRequests.isEmpty)
-            const Card(
+            Card(
               child: Padding(
-                padding: EdgeInsets.all(16),
-                child: Text('No pending access requests.'),
+                padding: const EdgeInsets.all(16),
+                child: Text(context.l10n.authNoPendingRequests),
               ),
             )
           else
@@ -695,7 +704,10 @@ class _UsersPageState extends ConsumerState<UsersPage> {
                     style: const TextStyle(fontWeight: FontWeight.bold),
                   ),
                   subtitle: Text(
-                    '${req.phoneNumber} • Requested: ${req.requestedAt.toLocal().toString().split('.').first}',
+                    context.l10n.authRequestedLine(
+                      req.phoneNumber,
+                      req.requestedAt.toLocal().toString().split('.').first,
+                    ),
                   ),
                   trailing: Row(
                     mainAxisSize: MainAxisSize.min,
@@ -706,7 +718,7 @@ class _UsersPageState extends ConsumerState<UsersPage> {
                         style: OutlinedButton.styleFrom(
                           foregroundColor: AppColors.error,
                         ),
-                        child: const Text('Reject'),
+                        child: Text(context.l10n.authReject),
                       ),
                       const SizedBox(width: 8),
                       FilledButton(
@@ -720,7 +732,7 @@ class _UsersPageState extends ConsumerState<UsersPage> {
                                   strokeWidth: 2,
                                 ),
                               )
-                            : const Text('Approve'),
+                            : Text(context.l10n.authApprove),
                       ),
                     ],
                   ),
@@ -734,7 +746,7 @@ class _UsersPageState extends ConsumerState<UsersPage> {
             key: activeStaffSectionKey,
             children: [
               Text(
-                'Active Staff',
+                context.l10n.authActiveStaff,
                 style: theme.textTheme.titleMedium?.copyWith(
                   fontWeight: FontWeight.bold,
                 ),
@@ -758,10 +770,10 @@ class _UsersPageState extends ConsumerState<UsersPage> {
           ),
           const SizedBox(height: 8),
           if (activeStaff.isEmpty)
-            const Card(
+            Card(
               child: Padding(
-                padding: EdgeInsets.all(16),
-                child: Text('No active staff members yet.'),
+                padding: const EdgeInsets.all(16),
+                child: Text(context.l10n.authNoActiveStaff),
               ),
             )
           else
@@ -785,7 +797,9 @@ class _UsersPageState extends ConsumerState<UsersPage> {
                         children: mem.roles.map((r) {
                           return Chip(
                             label: Text(
-                              r == 'inventory' ? 'Inventory' : 'Cashier',
+                              r == 'inventory'
+                                  ? context.l10n.authRoleInventory
+                                  : context.l10n.authRoleCashier,
                               style: const TextStyle(fontSize: 11),
                             ),
                             padding: EdgeInsets.zero,
@@ -800,13 +814,13 @@ class _UsersPageState extends ConsumerState<UsersPage> {
                     children: [
                       IconButton(
                         key: editRolesButtonKey(mem.id),
-                        tooltip: 'Edit Roles',
+                        tooltip: context.l10n.authEditRolesTooltip,
                         icon: const Icon(Icons.manage_accounts_outlined),
                         onPressed: inFlight ? null : () => _editRoles(mem),
                       ),
                       IconButton(
                         key: suspendStaffButtonKey(mem.id),
-                        tooltip: 'Suspend Staff',
+                        tooltip: context.l10n.authSuspendTooltip,
                         icon: const Icon(Icons.block, color: AppColors.warning),
                         onPressed: inFlight ? null : () => _suspend(mem),
                       ),
@@ -823,7 +837,7 @@ class _UsersPageState extends ConsumerState<UsersPage> {
               key: suspendedStaffSectionKey,
               children: [
                 Text(
-                  'Suspended Staff',
+                  context.l10n.authSuspendedStaff,
                   style: theme.textTheme.titleMedium?.copyWith(
                     fontWeight: FontWeight.bold,
                     color: AppColors.error,
@@ -865,7 +879,12 @@ class _UsersPageState extends ConsumerState<UsersPage> {
                     ),
                   ),
                   subtitle: Text(
-                    '${mem.phoneNumber} • Prior roles: ${mem.roles.join(', ')}',
+                    context.l10n.authPriorRolesLine(
+                      mem.phoneNumber,
+                      mem.roles
+                          .map((r) => roleDisplayName(context.l10n, r))
+                          .join(', '),
+                    ),
                   ),
                   trailing: FilledButton.tonal(
                     key: reactivateStaffButtonKey(mem.id),
@@ -876,7 +895,7 @@ class _UsersPageState extends ConsumerState<UsersPage> {
                             height: 16,
                             child: CircularProgressIndicator(strokeWidth: 2),
                           )
-                        : const Text('Reactivate'),
+                        : Text(context.l10n.authReactivate),
                   ),
                 ),
               );

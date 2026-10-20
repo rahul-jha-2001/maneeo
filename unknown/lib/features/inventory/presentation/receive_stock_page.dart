@@ -1,14 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:unknown/core/errors/app_exception.dart';
+import 'package:unknown/core/errors/error_messages.dart';
+import 'package:unknown/core/l10n/l10n_context.dart';
 import 'package:unknown/core/models/quantity.dart';
 import 'package:unknown/core/providers/repository_providers.dart';
 import 'package:unknown/features/inventory/application/receipt_preview.dart';
 import 'package:unknown/features/inventory/domain/product.dart';
 import 'package:unknown/features/inventory/presentation/inventory_offline_guard.dart';
+import 'package:unknown/features/inventory/presentation/section_label.dart';
 import 'package:unknown/features/inventory/presentation/stock_correction_sheet.dart';
 import 'package:uuid/uuid.dart';
-import 'package:unknown/features/inventory/presentation/section_label.dart';
 
 const receiveStockSubmitKey = ValueKey('receive-stock-submit');
 const receiveStockCorrectInsteadKey = ValueKey('receive-stock-correct-instead');
@@ -95,15 +97,15 @@ class _ReceiveStockPageState extends ConsumerState<ReceiveStockPage> {
     if (trimmed.contains('.')) {
       final parts = trimmed.split('.');
       if (parts.length > 2 || parts[1].length > 2) {
-        return 'Cost cannot have more than 2 decimal places';
+        return context.l10n.inventoryCostDecimals;
       }
     }
     if (!RegExp(r'^\d+(\.\d{1,2})?$').hasMatch(trimmed)) {
-      return 'Enter a valid non-negative amount';
+      return context.l10n.inventoryCostInvalid;
     }
     final wholePart = trimmed.split('.').first;
     if (wholePart.length > 9) {
-      return 'Amount is too large';
+      return context.l10n.inventoryAmountTooLarge;
     }
     return null;
   }
@@ -120,26 +122,8 @@ class _ReceiveStockPageState extends ConsumerState<ReceiveStockPage> {
     return whole * 100 + (fractional.isEmpty ? 0 : int.parse(fractional));
   }
 
-  String _formatStock(int baseQty, BaseUnit baseUnit) {
-    switch (baseUnit) {
-      case BaseUnit.piece:
-        return baseQty == 1 ? '1 item' : '$baseQty items';
-      case BaseUnit.gram:
-        if (baseQty >= 1000 && baseQty % 1000 == 0) {
-          return '${baseQty ~/ 1000} kg';
-        } else if (baseQty >= 1000) {
-          return '${formatQuantity(baseQuantity: baseQty, baseUnitsPerInputUnit: 1000)} kg';
-        }
-        return '$baseQty g';
-      case BaseUnit.millilitre:
-        if (baseQty >= 1000 && baseQty % 1000 == 0) {
-          return '${baseQty ~/ 1000} litre';
-        } else if (baseQty >= 1000) {
-          return '${formatQuantity(baseQuantity: baseQty, baseUnitsPerInputUnit: 1000)} litre';
-        }
-        return '$baseQty ml';
-    }
-  }
+  String _formatStock(int baseQty, BaseUnit baseUnit) =>
+      formatReceiptQuantity(baseQty, baseUnit, l10n: context.l10n);
 
   ReceiptPreview? _computePreview() {
     final costValidation = _validateCostInput(_totalCostController.text);
@@ -152,6 +136,7 @@ class _ReceiveStockPageState extends ConsumerState<ReceiveStockPage> {
           option: _selectedPack!,
           packCount: _packCount,
           totalCostPaise: costPaise,
+          l10n: context.l10n,
         );
       } catch (_) {
         return null;
@@ -165,6 +150,7 @@ class _ReceiveStockPageState extends ConsumerState<ReceiveStockPage> {
           inputQuantity: qty,
           inputUnit: _customUnit,
           totalCostPaise: costPaise,
+          l10n: context.l10n,
         );
       } catch (_) {
         return null;
@@ -206,7 +192,7 @@ class _ReceiveStockPageState extends ConsumerState<ReceiveStockPage> {
       if (qty.isEmpty) {
         setState(() {
           _isSubmitting = false;
-          _error = 'Please enter a quantity';
+          _error = context.l10n.inventoryEnterQuantity;
         });
         return;
       }
@@ -237,10 +223,16 @@ class _ReceiveStockPageState extends ConsumerState<ReceiveStockPage> {
       _lastSubmissionSignature = null;
       if (mounted) {
         final preview = _computePreview();
+        final total = _formatStock(updated.stockBaseQuantity, updated.baseUnit);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              'Stock received: ${preview?.quantityText ?? "updated"} (Total: ${_formatStock(updated.stockBaseQuantity, updated.baseUnit)})',
+              preview == null
+                  ? context.l10n.inventoryStockReceivedUpdated(total)
+                  : context.l10n.inventoryStockReceived(
+                      preview.quantityText,
+                      total,
+                    ),
             ),
           ),
         );
@@ -249,33 +241,36 @@ class _ReceiveStockPageState extends ConsumerState<ReceiveStockPage> {
     } on ValidationException catch (e) {
       _idempotencyKey = null;
       _lastSubmissionSignature = null;
-      if (mounted) setState(() => _error = e.message);
+      if (mounted) setState(() => _error = userMessageFor(context.l10n, e));
     } on InvalidStockReceiptException catch (e) {
       _idempotencyKey = null;
       _lastSubmissionSignature = null;
-      await _refreshProductOnPackError(e.message);
+      await _refreshProductOnPackError(e);
     } on SellingOptionInactiveException catch (e) {
       _idempotencyKey = null;
       _lastSubmissionSignature = null;
-      await _refreshProductOnPackError(e.message);
+      await _refreshProductOnPackError(e);
     } on NetworkUnavailableException catch (e) {
       // Retain idempotency key for uncertain network retry
-      if (mounted) setState(() => _error = e.message);
+      if (mounted) setState(() => _error = userMessageFor(context.l10n, e));
     } on ServerUnavailableException catch (e) {
       // Retain idempotency key for uncertain server retry
-      if (mounted) setState(() => _error = e.message);
+      if (mounted) setState(() => _error = userMessageFor(context.l10n, e));
     } on AppException catch (e) {
       _idempotencyKey = null;
       _lastSubmissionSignature = null;
-      if (mounted) setState(() => _error = e.message);
+      if (mounted) setState(() => _error = userMessageFor(context.l10n, e));
     } catch (e) {
-      if (mounted) setState(() => _error = 'Could not receive stock: $e');
+      if (mounted) {
+        setState(() => _error = context.l10n.inventoryReceiveFailed('$e'));
+      }
     } finally {
       if (mounted) setState(() => _isSubmitting = false);
     }
   }
 
-  Future<void> _refreshProductOnPackError(String message) async {
+  Future<void> _refreshProductOnPackError(AppException error) async {
+    final message = userMessageFor(context.l10n, error);
     try {
       final latest = await ref
           .read(productRepositoryProvider)
@@ -320,10 +315,10 @@ class _ReceiveStockPageState extends ConsumerState<ReceiveStockPage> {
 
   String _unitLabel(ReceiptInputUnit unit) {
     return switch (unit) {
-      ReceiptInputUnit.piece => 'items',
+      ReceiptInputUnit.piece => context.l10n.inventoryUnitItems,
       ReceiptInputUnit.kilogram => 'kg',
       ReceiptInputUnit.gram => 'g',
-      ReceiptInputUnit.litre => 'litre',
+      ReceiptInputUnit.litre => context.l10n.inventoryUnitLitre,
       ReceiptInputUnit.millilitre => 'ml',
     };
   }
@@ -334,11 +329,11 @@ class _ReceiveStockPageState extends ConsumerState<ReceiveStockPage> {
     final preview = _computePreview();
     final writesBlocked = watchInventoryWritesBlocked(ref);
     final submitButtonText = preview != null
-        ? 'Receive ${preview.quantityText}'
-        : 'Receive stock';
+        ? context.l10n.inventoryReceiveQuantity(preview.quantityText)
+        : context.l10n.inventoryReceiveStock;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Receive stock')),
+      appBar: AppBar(title: Text(context.l10n.inventoryReceiveStock)),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -353,7 +348,12 @@ class _ReceiveStockPageState extends ConsumerState<ReceiveStockPage> {
             ),
             const SizedBox(height: 4),
             Text(
-              'Current stock: ${_formatStock(widget.product.stockBaseQuantity, widget.product.baseUnit)}',
+              context.l10n.inventoryCurrentStock(
+                _formatStock(
+                  widget.product.stockBaseQuantity,
+                  widget.product.baseUnit,
+                ),
+              ),
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),
@@ -382,7 +382,7 @@ class _ReceiveStockPageState extends ConsumerState<ReceiveStockPage> {
             ],
 
             // "Received as" section
-            const SectionLabel('Received as'),
+            SectionLabel(context.l10n.inventoryReceivedAs),
             const SizedBox(height: 8),
 
             // Fixed packs cards
@@ -407,7 +407,7 @@ class _ReceiveStockPageState extends ConsumerState<ReceiveStockPage> {
                     ),
                   ChoiceChip(
                     key: receiveStockCustomCardKey,
-                    label: const Text('Custom amount'),
+                    label: Text(context.l10n.inventoryCustomAmount),
                     selected: _isCustom,
                     onSelected: (selected) {
                       if (selected) {
@@ -436,7 +436,10 @@ class _ReceiveStockPageState extends ConsumerState<ReceiveStockPage> {
                   spacing: 12,
                   runSpacing: 8,
                   children: [
-                    Text('Number of packs', style: theme.textTheme.titleMedium),
+                    Text(
+                      context.l10n.inventoryNumberOfPacks,
+                      style: theme.textTheme.titleMedium,
+                    ),
                     Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
@@ -488,9 +491,9 @@ class _ReceiveStockPageState extends ConsumerState<ReceiveStockPage> {
                       keyboardType: const TextInputType.numberWithOptions(
                         decimal: true,
                       ),
-                      decoration: const InputDecoration(
-                        labelText: 'Quantity',
-                        border: OutlineInputBorder(),
+                      decoration: InputDecoration(
+                        labelText: context.l10n.inventoryQuantityLabel,
+                        border: const OutlineInputBorder(),
                       ),
                       onChanged: (_) => setState(() {}),
                     ),
@@ -500,9 +503,9 @@ class _ReceiveStockPageState extends ConsumerState<ReceiveStockPage> {
                     child: DropdownButtonFormField<ReceiptInputUnit>(
                       key: receiveStockUnitKey,
                       initialValue: _customUnit,
-                      decoration: const InputDecoration(
-                        labelText: 'Unit',
-                        border: OutlineInputBorder(),
+                      decoration: InputDecoration(
+                        labelText: context.l10n.inventoryUnitLabel,
+                        border: const OutlineInputBorder(),
                       ),
                       items: [
                         for (final u in _compatibleUnits(
@@ -532,7 +535,7 @@ class _ReceiveStockPageState extends ConsumerState<ReceiveStockPage> {
                 decimal: true,
               ),
               decoration: InputDecoration(
-                labelText: 'Total purchase cost (optional) (₹)',
+                labelText: context.l10n.inventoryTotalCostLabel,
                 prefixText: '₹ ',
                 border: const OutlineInputBorder(),
                 errorText: _costError,
@@ -566,10 +569,10 @@ class _ReceiveStockPageState extends ConsumerState<ReceiveStockPage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const SectionLabel('Receipt summary'),
+                    SectionLabel(context.l10n.inventoryReceiptSummary),
                     const SizedBox(height: 8),
                     Text(
-                      'Adds ${preview.quantityText} to stock',
+                      context.l10n.inventoryAddsToStock(preview.quantityText),
                       style: theme.textTheme.titleMedium?.copyWith(
                         fontWeight: FontWeight.bold,
                       ),
@@ -577,7 +580,7 @@ class _ReceiveStockPageState extends ConsumerState<ReceiveStockPage> {
                     if (preview.totalCostText case final cost?) ...[
                       const SizedBox(height: 4),
                       Text(
-                        'Total cost: $cost',
+                        context.l10n.inventoryTotalCost(cost),
                         style: theme.textTheme.bodyMedium?.copyWith(
                           color: theme.colorScheme.onSurfaceVariant,
                         ),
@@ -586,7 +589,7 @@ class _ReceiveStockPageState extends ConsumerState<ReceiveStockPage> {
                     if (preview.costEstimateText case final estimate?) ...[
                       const SizedBox(height: 2),
                       Text(
-                        'Unit cost: $estimate',
+                        context.l10n.inventoryUnitCost(estimate),
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: theme.colorScheme.outline,
                         ),
@@ -629,7 +632,7 @@ class _ReceiveStockPageState extends ConsumerState<ReceiveStockPage> {
                       }
                     },
               icon: const Icon(Icons.tune),
-              label: const Text('Correct stock instead'),
+              label: Text(context.l10n.inventoryCorrectInstead),
             ),
           ],
         ),

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:unknown/core/l10n/l10n_context.dart';
 import 'package:unknown/core/providers/repository_providers.dart';
 import 'package:unknown/features/auth/application/session_controller.dart';
 import 'package:unknown/features/auth/domain/auth_models.dart';
@@ -23,21 +24,21 @@ class PendingApprovalPage extends ConsumerWidget {
     showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Create Store'),
+        title: Text(ctx.l10n.authCreateStoreDialogTitle),
         content: TextField(
           controller: controller,
           autofocus: true,
           textCapitalization: TextCapitalization.words,
-          decoration: const InputDecoration(
-            labelText: 'Store Name',
-            hintText: 'e.g. My General Store',
-            border: OutlineInputBorder(),
+          decoration: InputDecoration(
+            labelText: ctx.l10n.authStoreNameDialogLabel,
+            hintText: ctx.l10n.authStoreNameDialogHint,
+            border: const OutlineInputBorder(),
           ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('Cancel'),
+            child: Text(ctx.l10n.authCancel),
           ),
           FilledButton(
             onPressed: () {
@@ -49,7 +50,7 @@ class PendingApprovalPage extends ConsumerWidget {
                     .createStore(name, StoreType.generalRetail);
               }
             },
-            child: const Text('Create'),
+            child: Text(ctx.l10n.authCreate),
           ),
         ],
       ),
@@ -65,11 +66,11 @@ class PendingApprovalPage extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Pending Approval'),
+        title: Text(context.l10n.authPendingTitle),
         actions: [
           IconButton(
             icon: const Icon(Icons.logout),
-            tooltip: 'Sign Out',
+            tooltip: context.l10n.authSignOutCaps,
             onPressed: () =>
                 ref.read(sessionControllerProvider.notifier).signOut(),
           ),
@@ -92,7 +93,7 @@ class PendingApprovalPage extends ConsumerWidget {
                   ),
                   const SizedBox(height: 16),
                   Text(
-                    'Access Pending Approval',
+                    context.l10n.authPendingHeading,
                     textAlign: TextAlign.center,
                     style: theme.textTheme.headlineMedium?.copyWith(
                       fontWeight: FontWeight.bold,
@@ -100,7 +101,7 @@ class PendingApprovalPage extends ConsumerWidget {
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    'Your request to join has been sent to the store owner. Once approved, you will be able to access the store.',
+                    context.l10n.authPendingBody,
                     textAlign: TextAlign.center,
                     style: theme.textTheme.bodyMedium?.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,
@@ -120,8 +121,17 @@ class PendingApprovalPage extends ConsumerWidget {
                             style: const TextStyle(fontWeight: FontWeight.bold),
                           ),
                           subtitle: Text(
-                            'Status: ${req.status.toUpperCase()} • Requested: '
-                            '${req.requestedAt.toLocal().toString().split('.').first}',
+                            context.l10n.authPendingStatusLine(
+                              accessRequestStatusLabel(
+                                context.l10n,
+                                req.status,
+                              ),
+                              req.requestedAt
+                                  .toLocal()
+                                  .toString()
+                                  .split('.')
+                                  .first,
+                            ),
                           ),
                           trailing: Container(
                             padding: const EdgeInsets.symmetric(
@@ -133,7 +143,10 @@ class PendingApprovalPage extends ConsumerWidget {
                               borderRadius: BorderRadius.circular(12),
                             ),
                             child: Text(
-                              req.status.toUpperCase(),
+                              accessRequestStatusLabel(
+                                context.l10n,
+                                req.status,
+                              ),
                               style: theme.textTheme.labelSmall?.copyWith(
                                 color: theme.colorScheme.onTertiaryContainer,
                                 fontWeight: FontWeight.bold,
@@ -159,7 +172,7 @@ class PendingApprovalPage extends ConsumerWidget {
                             child: CircularProgressIndicator(strokeWidth: 2),
                           )
                         : const Icon(Icons.refresh),
-                    label: const Text('Refresh Status'),
+                    label: Text(context.l10n.authRefreshStatus),
                     style: FilledButton.styleFrom(
                       padding: const EdgeInsets.symmetric(vertical: 14),
                     ),
@@ -169,7 +182,7 @@ class PendingApprovalPage extends ConsumerWidget {
                     key: createStoreFromPendingButtonKey,
                     onPressed: () => _showCreateStoreDialog(context, ref),
                     icon: const Icon(Icons.add_business_outlined),
-                    label: const Text('Or Create Your Own Store'),
+                    label: Text(context.l10n.authCreateOwnStore),
                     style: OutlinedButton.styleFrom(
                       padding: const EdgeInsets.symmetric(vertical: 14),
                     ),
@@ -179,7 +192,7 @@ class PendingApprovalPage extends ConsumerWidget {
                     onPressed: () =>
                         ref.read(sessionControllerProvider.notifier).signOut(),
                     icon: const Icon(Icons.logout),
-                    label: const Text('Sign Out'),
+                    label: Text(context.l10n.authSignOutCaps),
                   ),
                 ],
               ),

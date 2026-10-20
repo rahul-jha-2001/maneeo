@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:unknown/core/errors/app_exception.dart';
+import 'package:unknown/core/errors/error_messages.dart';
+import 'package:unknown/core/l10n/l10n_context.dart';
 import 'package:unknown/core/l10n/language_picker.dart';
 import 'package:unknown/core/providers/repository_providers.dart';
 import 'package:unknown/features/auth/presentation/widgets/onboarding_scaffold.dart';
@@ -46,7 +48,7 @@ class _PhoneSignInPageState extends ConsumerState<PhoneSignInPage> {
   Future<void> _sendOtp() async {
     final rawNumber = _phoneController.text.trim();
     if (!RegExp(r'^\d{10}$').hasMatch(rawNumber)) {
-      setState(() => _errorMessage = 'Enter a valid 10-digit mobile number.');
+      setState(() => _errorMessage = context.l10n.authPhoneInvalid);
       return;
     }
 
@@ -86,14 +88,12 @@ class _PhoneSignInPageState extends ConsumerState<PhoneSignInPage> {
     if (_otpSubmissionStarted || _isLoading) return;
     final code = _otpController.text.trim();
     if (code.isEmpty || code.length < 6) {
-      setState(() => _errorMessage = 'Please enter the 6-digit SMS code.');
+      setState(() => _errorMessage = context.l10n.authOtpTooShort);
       return;
     }
 
     if (_verificationId == null) {
-      setState(
-        () => _errorMessage = 'Session expired. Please request a new code.',
-      );
+      setState(() => _errorMessage = context.l10n.authOtpSessionExpired);
       return;
     }
 
@@ -115,7 +115,7 @@ class _PhoneSignInPageState extends ConsumerState<PhoneSignInPage> {
       setState(() {
         _otpSubmissionStarted = false;
         _isLoading = false;
-        _errorMessage = e.message;
+        _errorMessage = userMessageFor(context.l10n, e);
       });
     } catch (e) {
       if (!mounted) return;
@@ -133,11 +133,11 @@ class _PhoneSignInPageState extends ConsumerState<PhoneSignInPage> {
     return OnboardingScaffold(
       actions: const [LanguageButton(), SizedBox(width: 8)],
       title: _isCodeSent
-          ? 'Enter the 6-digit code'
-          : 'Enter your mobile number',
+          ? context.l10n.authEnterCodeTitle
+          : context.l10n.authEnterPhoneTitle,
       body: _isCodeSent
-          ? 'We sent an SMS code to ${_maskedPhoneNumber()}.'
-          : "We'll send a verification code by SMS.",
+          ? context.l10n.authCodeSentBody(_maskedPhoneNumber())
+          : context.l10n.authSmsNotice,
       content: AutofillGroup(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -171,8 +171,8 @@ class _PhoneSignInPageState extends ConsumerState<PhoneSignInPage> {
                   FilteringTextInputFormatter.digitsOnly,
                   LengthLimitingTextInputFormatter(10),
                 ],
-                decoration: const InputDecoration(
-                  labelText: 'Mobile number',
+                decoration: InputDecoration(
+                  labelText: context.l10n.authMobileNumberLabel,
                   prefixText: '+91  ',
                   hintText: '9977636633',
                 ),
@@ -191,7 +191,7 @@ class _PhoneSignInPageState extends ConsumerState<PhoneSignInPage> {
                         dimension: 20,
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
-                    : const Text('Send code'),
+                    : Text(context.l10n.authSendCode),
               ),
             ] else ...[
               _OtpCodeInput(
@@ -217,7 +217,7 @@ class _PhoneSignInPageState extends ConsumerState<PhoneSignInPage> {
                         dimension: 20,
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
-                    : const Text('Verify and continue'),
+                    : Text(context.l10n.authVerifyContinue),
               ),
               const SizedBox(height: 6),
               TextButton(
@@ -231,10 +231,10 @@ class _PhoneSignInPageState extends ConsumerState<PhoneSignInPage> {
                           _errorMessage = null;
                         });
                       },
-                child: const Text('Change number'),
+                child: Text(context.l10n.authChangeNumber),
               ),
               Text(
-                'You can request another code after the current SMS attempt finishes.',
+                context.l10n.authResendNotice,
                 textAlign: TextAlign.center,
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
@@ -270,8 +270,8 @@ class _OtpCodeInput extends StatelessWidget {
     final theme = Theme.of(context);
 
     return Semantics(
-      label: '6-digit OTP',
-      hint: 'Enter the SMS verification code',
+      label: context.l10n.authOtpSemanticsLabel,
+      hint: context.l10n.authOtpSemanticsHint,
       child: AnimatedBuilder(
         animation: Listenable.merge([controller, focusNode]),
         builder: (context, _) {

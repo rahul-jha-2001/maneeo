@@ -1,3 +1,5 @@
+import 'package:unknown/l10n/app_localizations.dart';
+
 enum StoreType {
   kiranaGrocery,
   pharmacy,
@@ -28,6 +30,17 @@ enum StoreType {
     StoreType.electronicsMobile => 'Electronics / Mobile',
     StoreType.foodBeverage => 'Food & Beverage',
     StoreType.generalRetail => 'Other retail',
+  };
+
+  String localizedLabel(AppLocalizations l10n) => switch (this) {
+    StoreType.kiranaGrocery => l10n.authStoreTypeKirana,
+    StoreType.pharmacy => l10n.authStoreTypePharmacy,
+    StoreType.stationery => l10n.authStoreTypeStationery,
+    StoreType.hardware => l10n.authStoreTypeHardware,
+    StoreType.clothing => l10n.authStoreTypeClothing,
+    StoreType.electronicsMobile => l10n.authStoreTypeElectronics,
+    StoreType.foodBeverage => l10n.authStoreTypeFood,
+    StoreType.generalRetail => l10n.authStoreTypeOther,
   };
 
   static StoreType fromApi(String value) {

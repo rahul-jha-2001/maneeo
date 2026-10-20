@@ -2,6 +2,7 @@ import 'package:unknown/core/models/quantity.dart';
 import 'package:unknown/features/inventory/application/quantity_entry.dart';
 import 'package:unknown/features/inventory/domain/barcode_resolution.dart';
 import 'package:unknown/features/inventory/domain/product.dart';
+import 'package:unknown/l10n/app_localizations.dart';
 
 enum DefaultSaleMode { item, looseQuantity, fixedPackOnly }
 
@@ -152,17 +153,19 @@ final class ProductFormState {
       defaultOptionId != null && activePacks.isNotEmpty;
 
   /// Label and price line for the default option's row in the lifecycle list.
-  ({String label, String detail})? get defaultOptionSummary {
+  ({String label, String detail})? defaultOptionSummary(AppLocalizations l10n) {
     final source = defaultSource;
     final pack = defaultPack;
     final label = pack?.name ?? source?.label;
     if (label == null) return null;
     final price = pack?.price ?? sellingPrice;
     final detail = switch (saleMode) {
-      DefaultSaleMode.looseQuantity =>
-        '₹$price per ${priceBasis.amount} ${priceBasis.unit.symbol}',
+      DefaultSaleMode.looseQuantity => l10n.inventoryDefaultDetailLoose(
+        '₹$price',
+        '${priceBasis.amount} ${priceBasis.unit.localizedSymbol(l10n)}',
+      ),
       DefaultSaleMode.fixedPackOnly => '₹$price',
-      DefaultSaleMode.item => '₹$price each',
+      DefaultSaleMode.item => l10n.inventoryDefaultDetailEach('₹$price'),
     };
     return (label: label, detail: detail);
   }

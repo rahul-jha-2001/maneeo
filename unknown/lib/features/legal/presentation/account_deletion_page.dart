@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:unknown/core/errors/app_exception.dart';
+import 'package:unknown/core/errors/error_messages.dart';
+import 'package:unknown/core/l10n/l10n_context.dart';
 import 'package:unknown/core/theme/app_colors.dart';
 import 'package:unknown/features/legal/presentation/legal_document_page.dart';
+import 'package:unknown/l10n/app_localizations.dart';
 
 /// In-app path to delete an account, required by Google Play for any app that
 /// lets users create accounts.
@@ -42,27 +45,23 @@ class _AccountDeletionPageState extends State<AccountDeletionPage> {
 
   Future<void> _confirmAndDelete() async {
     final messenger = ScaffoldMessenger.of(context);
+    final l10n = context.l10n;
 
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Delete this account?'),
-        content: Text(
-          'Your account for ${widget.phoneNumber} will be closed, your personal '
-          'data will be deleted and you will be signed out. Bills and stock '
-          'records for the shop are kept, as explained above. This cannot be '
-          'undone.',
-        ),
+        title: Text(l10n.legalDeleteConfirmTitle),
+        content: Text(l10n.legalDeleteConfirmBody(widget.phoneNumber)),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('Keep my account'),
+            child: Text(l10n.legalKeepAccount),
           ),
           FilledButton(
             key: const ValueKey('confirm-delete-account'),
             style: FilledButton.styleFrom(backgroundColor: AppColors.error),
             onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('Delete account'),
+            child: Text(l10n.legalDeleteAccountButton),
           ),
         ],
       ),
@@ -97,29 +96,29 @@ class _AccountDeletionPageState extends State<AccountDeletionPage> {
     // The session is signed out, so the root route below already shows the
     // welcome screen. Popping this page returns the user to it.
     Navigator.of(context).pop();
-    messenger.showSnackBar(
-      const SnackBar(
-        content: Text('Your account and personal data were deleted.'),
-      ),
-    );
+    messenger.showSnackBar(SnackBar(content: Text(l10n.legalDeleteSucceeded)));
   }
 
-  String _errorMessage(AppException error) {
-    if (error is SoleStoreOwnerCannotDeleteAccountException &&
-        error.storeNames.isNotEmpty) {
-      return '${error.message} Shops: ${error.storeNames.join(', ')}.';
+  String _errorMessage(AppLocalizations l10n, AppException error) {
+    if (error is SoleStoreOwnerCannotDeleteAccountException) {
+      if (error.storeNames.isEmpty) return l10n.legalSoleOwnerBlocked;
+      return l10n.legalDeleteBlockedShops(
+        l10n.legalSoleOwnerBlocked,
+        error.storeNames.join(', '),
+      );
     }
-    return error.message;
+    return userMessageFor(l10n, error);
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final l10n = context.l10n;
 
     return Scaffold(
       backgroundColor: AppColors.canvas,
       appBar: AppBar(
-        title: const Text('Delete account'),
+        title: Text(l10n.legalDeleteAccountButton),
         backgroundColor: AppColors.canvas,
         surfaceTintColor: Colors.transparent,
       ),
@@ -127,39 +126,28 @@ class _AccountDeletionPageState extends State<AccountDeletionPage> {
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 40),
         children: [
           _Section(
-            title: 'What is deleted',
-            body:
-                'Your account and the personal data attached to it: your name, '
-                'your phone number, your sign-in credentials, your membership in '
-                'each shop and any join requests you have pending.',
+            title: l10n.legalWhatIsDeletedTitle,
+            body: l10n.legalWhatIsDeletedBody,
           ),
           _Section(
-            title: 'What is kept',
-            body:
-                'Bills, payments and stock records stay with the shop, because '
-                'other staff rely on them and tax and accounting rules require '
-                'them to be kept. These records are no longer linked to you as '
-                'a person.',
+            title: l10n.legalWhatIsKeptTitle,
+            body: l10n.legalWhatIsKeptBody,
           ),
           if (widget.phoneNumber.isNotEmpty)
             _Section(
-              title: 'The account being deleted',
+              title: l10n.legalAccountBeingDeletedTitle,
               body: '${widget.displayName}\n${widget.phoneNumber}',
             ),
-          const _Section(
-            title: 'Before you continue',
-            body:
-                'If you are the only owner of a shop that has other staff, '
-                'transfer ownership or remove those staff first. Otherwise those '
-                'staff would be left with a shop nobody can administer, so '
-                'deletion is refused until you do.',
+          _Section(
+            title: l10n.legalBeforeContinueTitle,
+            body: l10n.legalBeforeContinueBody,
           ),
           if (_error != null) ...[
-            _ErrorNotice(message: _errorMessage(_error!)),
+            _ErrorNotice(message: _errorMessage(l10n, _error!)),
             const SizedBox(height: 20),
           ],
           Text(
-            'Privacy contact: ${AccountDeletionPage.privacySupportEmail}',
+            l10n.legalPrivacyContact(AccountDeletionPage.privacySupportEmail),
             style: theme.textTheme.bodyMedium?.copyWith(
               color: AppColors.mutedInk,
               fontWeight: FontWeight.w600,
@@ -169,13 +157,13 @@ class _AccountDeletionPageState extends State<AccountDeletionPage> {
           TextButton(
             onPressed: () => Navigator.of(context).push(
               MaterialPageRoute<void>(
-                builder: (_) => const LegalDocumentPage(
-                  title: 'Privacy policy',
+                builder: (_) => LegalDocumentPage(
+                  title: l10n.legalPrivacyPolicyTitle,
                   assetPath: LegalDocumentPage.privacyPolicyAsset,
                 ),
               ),
             ),
-            child: const Text('Read the privacy policy'),
+            child: Text(l10n.legalReadPrivacyPolicy),
           ),
           const SizedBox(height: 16),
           FilledButton(
@@ -191,7 +179,7 @@ class _AccountDeletionPageState extends State<AccountDeletionPage> {
                       color: Colors.white,
                     ),
                   )
-                : const Text('Delete my account'),
+                : Text(l10n.legalDeleteMyAccount),
           ),
         ],
       ),

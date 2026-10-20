@@ -10,6 +10,8 @@ import 'package:unknown/features/inventory/presentation/stock_correction_sheet.d
 
 import 'inventory_page_test.dart';
 
+import 'package:unknown/l10n/app_localizations_en.dart';
+
 void main() {
   final now = DateTime.utc(2026, 10, 1);
 
@@ -359,7 +361,7 @@ void main() {
         expect(keys, hasLength(1));
         final firstKey = keys.first;
         expect(
-          find.textContaining('Cannot connect to backend server'),
+          find.text(AppLocalizationsEn().errNetworkUnavailable),
           findsOneWidget,
         );
 
@@ -412,7 +414,10 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(keys, hasLength(1));
-        expect(find.text('Selling option is inactive.'), findsOneWidget);
+        expect(
+          find.text(AppLocalizationsEn().errSellingOptionInactive),
+          findsOneWidget,
+        );
 
         // Submitting again after definite error generates a fresh key
         await tester.ensureVisible(find.byKey(receiveStockSubmitKey));
@@ -560,7 +565,10 @@ void main() {
         await tester.pumpAndSettle();
 
         // Displays error message
-        expect(find.text('This pack is no longer active.'), findsOneWidget);
+        expect(
+          find.text(AppLocalizationsEn().errSellingOptionInactive),
+          findsOneWidget,
+        );
         // Switched to remaining active pack (10 kg bag)
         expect(find.text('10 kg bag'), findsOneWidget);
       },

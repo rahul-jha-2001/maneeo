@@ -1,6 +1,16 @@
 import 'package:unknown/core/errors/app_exception.dart';
 import 'package:unknown/core/models/quantity.dart';
 import 'package:unknown/features/inventory/domain/product.dart';
+import 'package:unknown/l10n/app_localizations.dart';
+
+extension BaseUnitNames on BaseUnit {
+  /// The singular unit word shown after a stock quantity, for example `piece`.
+  String singularName(AppLocalizations l10n) => switch (this) {
+    BaseUnit.piece => l10n.inventoryBaseUnitPiece,
+    BaseUnit.gram => l10n.inventoryBaseUnitGram,
+    BaseUnit.millilitre => l10n.inventoryBaseUnitMillilitre,
+  };
+}
 
 enum QuantityUnit { item, gram, kilogram, millilitre, litre }
 
@@ -30,6 +40,17 @@ extension QuantityUnitRules on QuantityUnit {
     QuantityUnit.kilogram => 'kg',
     QuantityUnit.millilitre => 'ml',
     QuantityUnit.litre => 'L',
+  };
+
+  /// [symbol] for screens: only the word for an item needs translating, the
+  /// metric symbols are the same in every language.
+  String localizedSymbol(AppLocalizations l10n) =>
+      this == QuantityUnit.item ? l10n.inventoryUnitItem : symbol;
+
+  /// The unit as a word where one exists (litre), otherwise [localizedSymbol].
+  String localizedName(AppLocalizations l10n) => switch (this) {
+    QuantityUnit.litre => l10n.inventoryUnitLitre,
+    _ => localizedSymbol(l10n),
   };
 }
 
@@ -94,9 +115,16 @@ int? quantityEntryToBaseQuantity(
   }
 }
 
-String formatBaseQuantity(BaseUnit baseUnit, int baseQuantity) {
+/// Formats a stock quantity. Pass [l10n] on screens so the word for an item
+/// follows the app language; without it the English text is returned.
+String formatBaseQuantity(
+  BaseUnit baseUnit,
+  int baseQuantity, {
+  AppLocalizations? l10n,
+}) {
   switch (baseUnit) {
     case BaseUnit.piece:
+      if (l10n != null) return l10n.inventoryItemCount(baseQuantity);
       return baseQuantity == 1 ? '1 item' : '$baseQuantity items';
     case BaseUnit.gram:
       return _formatQuotientRemainder(

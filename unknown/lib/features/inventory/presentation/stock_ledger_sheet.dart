@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
-import 'package:unknown/core/theme/app_colors.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:unknown/core/errors/app_exception.dart';
+import 'package:unknown/core/errors/error_messages.dart';
+import 'package:unknown/core/l10n/l10n_context.dart';
 import 'package:unknown/core/models/money.dart';
 import 'package:unknown/core/providers/repository_providers.dart';
+import 'package:unknown/core/theme/app_colors.dart';
 import 'package:unknown/features/inventory/application/quantity_entry.dart';
 import 'package:unknown/features/inventory/domain/product.dart';
+import 'package:unknown/l10n/app_localizations.dart';
 
 Future<void> showStockLedgerSheet({
   required BuildContext context,
@@ -23,14 +26,23 @@ class StockLedgerSheet extends ConsumerWidget {
 
   final Product product;
 
-  String _formatReceiptUnit(ReceiptInputUnit? unit) => switch (unit) {
-    ReceiptInputUnit.piece => 'items',
-    ReceiptInputUnit.gram => 'g',
-    ReceiptInputUnit.kilogram => 'kg',
-    ReceiptInputUnit.millilitre => 'ml',
-    ReceiptInputUnit.litre => 'litre',
-    null => '',
-  };
+  String _formatReceiptUnit(AppLocalizations l10n, ReceiptInputUnit? unit) =>
+      switch (unit) {
+        ReceiptInputUnit.piece => l10n.inventoryUnitItems,
+        ReceiptInputUnit.gram => 'g',
+        ReceiptInputUnit.kilogram => 'kg',
+        ReceiptInputUnit.millilitre => 'ml',
+        ReceiptInputUnit.litre => l10n.inventoryUnitLitre,
+        null => '',
+      };
+
+  String _transactionTypeName(AppLocalizations l10n, StockTransactionType t) =>
+      switch (t) {
+        StockTransactionType.opening => l10n.inventoryTxOpening,
+        StockTransactionType.addition => l10n.inventoryTxAddition,
+        StockTransactionType.correction => l10n.inventoryTxCorrection,
+        StockTransactionType.sale => l10n.inventoryTxSale,
+      };
 
   String _formatDateTime(DateTime dateTime) {
     final local = dateTime.toLocal();
@@ -82,7 +94,10 @@ class StockLedgerSheet extends ConsumerWidget {
                             overflow: TextOverflow.ellipsis,
                           ),
                           Text(
-                            'Current stock: ${product.stockBaseQuantity} ${product.baseUnit.name}',
+                            context.l10n.inventoryLedgerCurrentStock(
+                              '${product.stockBaseQuantity}',
+                              product.baseUnit.singularName(context.l10n),
+                            ),
                             style: Theme.of(context).textTheme.bodyMedium
                                 ?.copyWith(
                                   color: Theme.of(context)
@@ -95,7 +110,7 @@ class StockLedgerSheet extends ConsumerWidget {
                     ),
                     IconButton(
                       icon: const Icon(Icons.refresh),
-                      tooltip: 'Refresh ledger',
+                      tooltip: context.l10n.inventoryRefreshLedgerTooltip,
                       onPressed: () =>
                           ref.refresh(productLedgerProvider(product.id)),
                     ),
@@ -116,7 +131,7 @@ class StockLedgerSheet extends ConsumerWidget {
                                 color: Theme.of(context).colorScheme.outline,
                               ),
                               const SizedBox(height: 8),
-                              const Text('No stock movements recorded yet'),
+                              Text(context.l10n.inventoryNoMovements),
                             ],
                           ),
                         );
@@ -147,6 +162,7 @@ class StockLedgerSheet extends ConsumerWidget {
                                       .trim();
                             } else {
                               final unitStr = _formatReceiptUnit(
+                                context.l10n,
                                 tx.receiptInputUnit,
                               );
                               deltaText =
@@ -155,8 +171,9 @@ class StockLedgerSheet extends ConsumerWidget {
                             }
                             if (tx.receiptTotalCostPaise
                                 case final costPaise?) {
-                              secondaryText =
-                                  'Total cost: ${Money.fromPaise(costPaise).format()}';
+                              secondaryText = context.l10n.inventoryTotalCost(
+                                Money.fromPaise(costPaise).format(),
+                              );
                             } else if (tx.reason != null &&
                                 tx.reason!.trim().isNotEmpty) {
                               secondaryText = tx.reason;
@@ -171,6 +188,7 @@ class StockLedgerSheet extends ConsumerWidget {
                             final formatted = formatBaseQuantity(
                               product.baseUnit,
                               correctionDelta,
+                              l10n: context.l10n,
                             );
                             deltaText = isPositive ? '+$formatted' : formatted;
                             if (tx.reason != null &&
@@ -218,7 +236,7 @@ class StockLedgerSheet extends ConsumerWidget {
                                     borderRadius: BorderRadius.circular(4),
                                   ),
                                   child: Text(
-                                    tx.type.name,
+                                    _transactionTypeName(context.l10n, tx.type),
                                     style: theme.textTheme.labelSmall,
                                   ),
                                 ),
@@ -258,15 +276,15 @@ class StockLedgerSheet extends ConsumerWidget {
                           const SizedBox(height: 8),
                           Text(
                             error is AppException
-                                ? error.message
-                                : error.toString(),
+                                ? userMessageFor(context.l10n, error)
+                                : context.l10n.inventoryLedgerLoadFailed,
                             textAlign: TextAlign.center,
                           ),
                           const SizedBox(height: 12),
                           FilledButton.tonal(
                             onPressed: () =>
                                 ref.refresh(productLedgerProvider(product.id)),
-                            child: const Text('Retry'),
+                            child: Text(context.l10n.inventoryRetry),
                           ),
                         ],
                       ),

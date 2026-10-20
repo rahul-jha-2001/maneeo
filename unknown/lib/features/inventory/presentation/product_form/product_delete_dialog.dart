@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:unknown/core/l10n/l10n_context.dart';
+import 'package:unknown/l10n/app_localizations.dart';
 
 enum ProductRemovalChoice { cancel, deactivate, deletePermanently }
 
@@ -15,15 +17,12 @@ Future<ProductRemovalChoice?> showProductRemovalDialog({
     context: context,
     builder: (ctx) => AlertDialog(
       scrollable: true,
-      title: const Text('Stop carrying product?'),
-      content: Text(
-        '"$productName" will be hidden from Inventory and Billing. Its stock, '
-        'history and barcode are kept, and you can restore it later.',
-      ),
+      title: Text(ctx.l10n.inventoryStopCarryingTitle),
+      content: Text(ctx.l10n.inventoryStopCarryingBody(productName)),
       actions: [
         TextButton(
           onPressed: () => Navigator.of(ctx).pop(ProductRemovalChoice.cancel),
-          child: const Text('Cancel'),
+          child: Text(ctx.l10n.inventoryCancel),
         ),
         TextButton(
           key: const ValueKey('delete-permanently-action'),
@@ -32,13 +31,13 @@ Future<ProductRemovalChoice?> showProductRemovalDialog({
           ),
           onPressed: () =>
               Navigator.of(ctx).pop(ProductRemovalChoice.deletePermanently),
-          child: const Text('Delete permanently'),
+          child: Text(ctx.l10n.inventoryDeletePermanently),
         ),
         FilledButton(
           key: const ValueKey('make-inactive-action'),
           onPressed: () =>
               Navigator.of(ctx).pop(ProductRemovalChoice.deactivate),
-          child: const Text('Make inactive'),
+          child: Text(ctx.l10n.inventoryMakeInactive),
         ),
       ],
     ),
@@ -55,15 +54,12 @@ Future<bool?> showPermanentDeleteConfirmDialog({
     context: context,
     builder: (ctx) => AlertDialog(
       scrollable: true,
-      title: const Text('Delete permanently?'),
-      content: Text(
-        'Only products that have never been stocked or billed can be permanently deleted.\n\n'
-        'Are you sure you want to permanently delete "$productName"? This action cannot be undone.',
-      ),
+      title: Text(ctx.l10n.inventoryDeleteConfirmTitle),
+      content: Text(ctx.l10n.inventoryDeleteConfirmBody(productName)),
       actions: [
         TextButton(
           onPressed: () => Navigator.of(ctx).pop(false),
-          child: const Text('Cancel'),
+          child: Text(ctx.l10n.inventoryCancel),
         ),
         FilledButton(
           key: const ValueKey('confirm-permanent-delete-button'),
@@ -72,7 +68,7 @@ Future<bool?> showPermanentDeleteConfirmDialog({
             foregroundColor: Theme.of(ctx).colorScheme.onError,
           ),
           onPressed: () => Navigator.of(ctx).pop(true),
-          child: const Text('Delete permanently'),
+          child: Text(ctx.l10n.inventoryDeletePermanently),
         ),
       ],
     ),
@@ -86,49 +82,51 @@ Future<bool?> showCannotDeleteProductDialog({
   required String productName,
   List<String> reasons = const [],
 }) {
-  final explanations = reasons.map(_deletionBlockerExplanation).toList();
+  final l10n = context.l10n;
+  final explanations = reasons
+      .map((reason) => _deletionBlockerExplanation(l10n, reason))
+      .toList();
   return showDialog<bool>(
     context: context,
     builder: (ctx) => AlertDialog(
       scrollable: true,
-      title: const Text('Cannot delete product'),
+      title: Text(ctx.l10n.inventoryCannotDeleteTitle),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('"$productName" cannot be permanently deleted.'),
+          Text(ctx.l10n.inventoryCannotDeleteBody(productName)),
           const SizedBox(height: 12),
           if (explanations.isEmpty)
-            const Text('It has stock or recorded history.')
+            Text(ctx.l10n.inventoryCannotDeleteDefaultReason)
           else
             for (final explanation in explanations) ...[
               Text(explanation),
               const SizedBox(height: 6),
             ],
           const SizedBox(height: 6),
-          const Text(
-            'Make it inactive instead to hide it from Inventory and Billing while keeping its history.',
-          ),
+          Text(ctx.l10n.inventoryCannotDeleteAdvice),
         ],
       ),
       actions: [
         TextButton(
           onPressed: () => Navigator.of(ctx).pop(false),
-          child: const Text('Cancel'),
+          child: Text(ctx.l10n.inventoryCancel),
         ),
         FilledButton(
           key: const ValueKey('offer-make-inactive-button'),
           onPressed: () => Navigator.of(ctx).pop(true),
-          child: const Text('Make inactive'),
+          child: Text(ctx.l10n.inventoryMakeInactive),
         ),
       ],
     ),
   );
 }
 
-String _deletionBlockerExplanation(String reason) => switch (reason) {
-  'nonzero_stock' => 'This product still has stock.',
-  'ledger_history' => 'Stock movements have already been recorded.',
-  'bill_history' => 'This product appears on a bill.',
-  _ => 'This product has recorded history.',
-};
+String _deletionBlockerExplanation(AppLocalizations l10n, String reason) =>
+    switch (reason) {
+      'nonzero_stock' => l10n.inventoryBlockerStock,
+      'ledger_history' => l10n.inventoryBlockerLedger,
+      'bill_history' => l10n.inventoryBlockerBill,
+      _ => l10n.inventoryBlockerOther,
+    };

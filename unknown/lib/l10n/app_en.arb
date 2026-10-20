@@ -1,5 +1,633 @@
 {
   "@@locale": "en",
+  "appConnecting": "Connecting to store...",
+  "@appConnecting": {
+    "description": "Text under the progress spinner on the first screen while the app signs in and loads the store."
+  },
+  "appRetry": "Retry",
+  "@appRetry": {
+    "description": "Button on the full-screen startup error that tries loading the store again."
+  },
+  "appSignOut": "Sign Out",
+  "@appSignOut": {
+    "description": "Button on the full-screen startup error that signs the user out."
+  },
+  "appBillingTitle": "Billing",
+  "@appBillingTitle": {
+    "description": "App bar title of the billing workspace opened from the home screen."
+  },
+  "appBillsTitle": "Bills",
+  "@appBillsTitle": {
+    "description": "App bar title of the screen listing past bills."
+  },
+  "appCustomersTitle": "Customers",
+  "@appCustomersTitle": {
+    "description": "App bar title of the customers workspace."
+  },
+  "appInventoryTitle": "Inventory",
+  "@appInventoryTitle": {
+    "description": "App bar title of the inventory workspace."
+  },
+  "appStaffTitle": "Staff",
+  "@appStaffTitle": {
+    "description": "App bar title of the staff management workspace."
+  },
+  "appPrivacyPolicyTitle": "Privacy policy",
+  "@appPrivacyPolicyTitle": {
+    "description": "App bar title of the privacy policy page opened from the Profile screen."
+  },
+  "authWelcomeTitle": "Your shop, organised.",
+  "@authWelcomeTitle": {
+    "description": "Headline on the first welcome screen shown to signed-out users."
+  },
+  "authWelcomeBody": "Inventory, billing and your daily shop work in one place.",
+  "@authWelcomeBody": {
+    "description": "Supporting text under the welcome headline."
+  },
+  "authWelcomeTagline": "Bill faster · Know your stock · Manage your team",
+  "@authWelcomeTagline": {
+    "description": "Three short benefits separated by middle dots on the welcome screen."
+  },
+  "authWelcomeSetUp": "Set up my store",
+  "@authWelcomeSetUp": {
+    "description": "Primary button on the welcome screen for a new user."
+  },
+  "authWelcomeHaveAccount": "I already have an account",
+  "@authWelcomeHaveAccount": {
+    "description": "Text button on the welcome screen for returning users; goes to sign in."
+  },
+  "authPrivacyPolicy": "Privacy policy",
+  "@authPrivacyPolicy": {
+    "description": "Text button on the welcome screen and title of the privacy policy page it opens."
+  },
+  "authPhoneInvalid": "Enter a valid 10-digit mobile number.",
+  "@authPhoneInvalid": {
+    "description": "Error under the sign-in screen when the mobile number is not exactly 10 digits. The +91 country code is added automatically."
+  },
+  "authOtpTooShort": "Please enter the 6-digit SMS code.",
+  "@authOtpTooShort": {
+    "description": "Error on the sign-in screen when the SMS verification code (OTP) is shorter than 6 digits."
+  },
+  "authOtpSessionExpired": "Session expired. Please request a new code.",
+  "@authOtpSessionExpired": {
+    "description": "Error on the sign-in screen when the SMS verification session is gone; the user must ask for a new SMS code."
+  },
+  "authEnterCodeTitle": "Enter the 6-digit code",
+  "@authEnterCodeTitle": {
+    "description": "Headline of the sign-in screen after the SMS code was sent."
+  },
+  "authEnterPhoneTitle": "Enter your mobile number",
+  "@authEnterPhoneTitle": {
+    "description": "Headline of the first sign-in screen."
+  },
+  "authCodeSentBody": "We sent an SMS code to {phone}.",
+  "@authCodeSentBody": {
+    "description": "Text on the sign-in screen after the SMS verification code was sent. {phone} is the masked number, for example +91 ••••••1234.",
+    "placeholders": {
+      "phone": {
+        "type": "String",
+        "example": "+91 ••••••1234"
+      }
+    }
+  },
+  "authSmsNotice": "We'll send a verification code by SMS.",
+  "@authSmsNotice": {
+    "description": "Text on the first sign-in screen explaining that a verification code will be sent by SMS."
+  },
+  "authMobileNumberLabel": "Mobile number",
+  "@authMobileNumberLabel": {
+    "description": "Label of the mobile number field on the sign-in screen."
+  },
+  "authSendCode": "Send code",
+  "@authSendCode": {
+    "description": "Button that sends the SMS verification code."
+  },
+  "authVerifyContinue": "Verify and continue",
+  "@authVerifyContinue": {
+    "description": "Button that checks the SMS code and signs the user in."
+  },
+  "authChangeNumber": "Change number",
+  "@authChangeNumber": {
+    "description": "Button that returns to the mobile number step from the SMS code step."
+  },
+  "authResendNotice": "You can request another code after the current SMS attempt finishes.",
+  "@authResendNotice": {
+    "description": "Small note under the SMS code step explaining when another code can be requested."
+  },
+  "authOtpSemanticsLabel": "6-digit OTP",
+  "@authOtpSemanticsLabel": {
+    "description": "Screen reader label for the 6-digit SMS code input."
+  },
+  "authOtpSemanticsHint": "Enter the SMS verification code",
+  "@authOtpSemanticsHint": {
+    "description": "Screen reader hint for the SMS code input."
+  },
+  "authCancel": "Cancel",
+  "@authCancel": {
+    "description": "Button that dismisses a dialog in the sign-in and staff screens without doing anything."
+  },
+  "authSignOutAction": "Sign out",
+  "@authSignOutAction": {
+    "description": "Sign out tooltip or menu item on the store action and profile setup screens."
+  },
+  "authSignOutCaps": "Sign Out",
+  "@authSignOutCaps": {
+    "description": "Sign out tooltip and button on the store selection and pending approval screens."
+  },
+  "authRetry": "Retry",
+  "@authRetry": {
+    "description": "Button on the Staff screen error state that reloads the list."
+  },
+  "authRoleOwner": "Owner",
+  "@authRoleOwner": {
+    "description": "Role name: the store owner."
+  },
+  "authRoleInventory": "Inventory",
+  "@authRoleInventory": {
+    "description": "Short role name for staff who manage products and stock."
+  },
+  "authRoleCashier": "Cashier",
+  "@authRoleCashier": {
+    "description": "Role name for staff who make bills and take payments."
+  },
+  "authRoleStaff": "Staff",
+  "@authRoleStaff": {
+    "description": "Generic role name for a staff member without a specific role."
+  },
+  "authRoleInventoryManager": "Inventory Manager",
+  "@authRoleInventoryManager": {
+    "description": "Full role name shown next to a checkbox when assigning roles to staff."
+  },
+  "authRoleInventoryManagerDesc": "Catalog products and stock adjustments",
+  "@authRoleInventoryManagerDesc": {
+    "description": "Description under the Inventory Manager role checkbox."
+  },
+  "authRoleCashierDesc": "Billing, sales, and checkout",
+  "@authRoleCashierDesc": {
+    "description": "Description under the Cashier role checkbox."
+  },
+  "authBadgeOwner": "OWNER",
+  "@authBadgeOwner": {
+    "description": "Uppercase badge showing the user is the store owner."
+  },
+  "authBadgeInventoryCashier": "INVENTORY + CASHIER",
+  "@authBadgeInventoryCashier": {
+    "description": "Uppercase badge for a user with both the Inventory and Cashier roles."
+  },
+  "authBadgeInventory": "INVENTORY",
+  "@authBadgeInventory": {
+    "description": "Uppercase badge for a user with the Inventory role."
+  },
+  "authBadgeCashier": "CASHIER",
+  "@authBadgeCashier": {
+    "description": "Uppercase badge for a user with the Cashier role."
+  },
+  "authBadgeStaff": "STAFF",
+  "@authBadgeStaff": {
+    "description": "Uppercase badge for a user who is staff without a specific role."
+  },
+  "authStoreTypeKirana": "Kirana / Grocery",
+  "@authStoreTypeKirana": {
+    "description": "Store type option."
+  },
+  "authStoreTypePharmacy": "Pharmacy",
+  "@authStoreTypePharmacy": {
+    "description": "Store type option."
+  },
+  "authStoreTypeStationery": "Stationery",
+  "@authStoreTypeStationery": {
+    "description": "Store type option."
+  },
+  "authStoreTypeHardware": "Hardware",
+  "@authStoreTypeHardware": {
+    "description": "Store type option."
+  },
+  "authStoreTypeClothing": "Clothing",
+  "@authStoreTypeClothing": {
+    "description": "Store type option."
+  },
+  "authStoreTypeElectronics": "Electronics / Mobile",
+  "@authStoreTypeElectronics": {
+    "description": "Store type option."
+  },
+  "authStoreTypeFood": "Food & Beverage",
+  "@authStoreTypeFood": {
+    "description": "Store type option."
+  },
+  "authStoreTypeOther": "Other retail",
+  "@authStoreTypeOther": {
+    "description": "Store type option for any shop that is not one of the others."
+  },
+  "authStoreTypeSheetTitle": "What kind of store is this?",
+  "@authStoreTypeSheetTitle": {
+    "description": "Title of the bottom sheet for choosing the store type."
+  },
+  "authStoreTypeSheetBody": "This helps us improve future defaults. It will not limit what you can sell.",
+  "@authStoreTypeSheetBody": {
+    "description": "Explanation in the store type bottom sheet."
+  },
+  "authSelectStoreTitle": "Select Store",
+  "@authSelectStoreTitle": {
+    "description": "App bar title of the screen where a user with several stores picks one."
+  },
+  "authRoleLine": "Role: {role}",
+  "@authRoleLine": {
+    "description": "Subtitle under a store name on the store selection screen. {role} is a role name such as Owner or Cashier.",
+    "placeholders": {
+      "role": {
+        "type": "String",
+        "example": "Owner"
+      }
+    }
+  },
+  "authJoinTitle": "Enter your store code",
+  "@authJoinTitle": {
+    "description": "Headline of the screen for joining an existing store."
+  },
+  "authJoinBody": "Ask the store owner for their six-character code.",
+  "@authJoinBody": {
+    "description": "Instruction under the join store headline."
+  },
+  "authJoinCodeLabel": "Store code",
+  "@authJoinCodeLabel": {
+    "description": "Label of the store join code field."
+  },
+  "authJoinCodeHelper": "The owner must approve your request.",
+  "@authJoinCodeHelper": {
+    "description": "Helper text under the store join code field."
+  },
+  "authJoinRequesting": "Requesting…",
+  "@authJoinRequesting": {
+    "description": "Button label while an access request is being sent."
+  },
+  "authJoinRequestAccess": "Request access",
+  "@authJoinRequestAccess": {
+    "description": "Button that sends a request to join the store."
+  },
+  "authCreateTitle": "Tell us about your store",
+  "@authCreateTitle": {
+    "description": "Headline of the create store screen."
+  },
+  "authCreateSubtitle": "You can change operational details later.",
+  "@authCreateSubtitle": {
+    "description": "Reassurance under the create store headline."
+  },
+  "authStoreNameLabel": "Store name",
+  "@authStoreNameLabel": {
+    "description": "Label of the store name field when creating a store."
+  },
+  "authStoreNameHelper": "This name appears in the app and on bills.",
+  "@authStoreNameHelper": {
+    "description": "Helper text under the store name field."
+  },
+  "authChooseStoreType": "Choose store type",
+  "@authChooseStoreType": {
+    "description": "Placeholder text of the button that opens the store type sheet."
+  },
+  "authCreating": "Creating…",
+  "@authCreating": {
+    "description": "Button label while the store is being created."
+  },
+  "authCreateStoreButton": "Create store",
+  "@authCreateStoreButton": {
+    "description": "Button that creates the store."
+  },
+  "authPathTitle": "How will you use the app?",
+  "@authPathTitle": {
+    "description": "Headline of the screen where the user chooses to create or join a store."
+  },
+  "authPathBody": "Choose the path that matches your work today.",
+  "@authPathBody": {
+    "description": "Instruction under the path headline."
+  },
+  "authPathCreateTitle": "Create my store",
+  "@authPathCreateTitle": {
+    "description": "Option title for owners who want to create a store."
+  },
+  "authPathCreateBody": "I own or manage this shop.",
+  "@authPathCreateBody": {
+    "description": "Option description for creating a store."
+  },
+  "authPathJoinTitle": "Join a store",
+  "@authPathJoinTitle": {
+    "description": "Option title for staff who want to join an existing store."
+  },
+  "authPathJoinBody": "I work at an existing shop.",
+  "@authPathJoinBody": {
+    "description": "Option description for joining a store."
+  },
+  "authBackTooltip": "Back",
+  "@authBackTooltip": {
+    "description": "Tooltip of the back button on the store action screen."
+  },
+  "authCreateStoreDialogTitle": "Create Store",
+  "@authCreateStoreDialogTitle": {
+    "description": "Title of the dialog for creating a store from the pending approval screen."
+  },
+  "authStoreNameDialogLabel": "Store Name",
+  "@authStoreNameDialogLabel": {
+    "description": "Label of the store name field in the create store dialog."
+  },
+  "authStoreNameDialogHint": "e.g. My General Store",
+  "@authStoreNameDialogHint": {
+    "description": "Example inside the store name field of the create store dialog."
+  },
+  "authCreate": "Create",
+  "@authCreate": {
+    "description": "Confirm button of the create store dialog."
+  },
+  "authPendingTitle": "Pending Approval",
+  "@authPendingTitle": {
+    "description": "App bar title of the screen shown while a store access request waits for the owner."
+  },
+  "authPendingHeading": "Access Pending Approval",
+  "@authPendingHeading": {
+    "description": "Headline of the pending approval screen."
+  },
+  "authPendingBody": "Your request to join has been sent to the store owner. Once approved, you will be able to access the store.",
+  "@authPendingBody": {
+    "description": "Explanation on the pending approval screen."
+  },
+  "authPendingStatusLine": "Status: {status} • Requested: {date}",
+  "@authPendingStatusLine": {
+    "description": "Subtitle of an access request on the pending approval screen. {status} is an uppercase status word and {date} a date and time.",
+    "placeholders": {
+      "status": {
+        "type": "String",
+        "example": "PENDING"
+      },
+      "date": {
+        "type": "String",
+        "example": "2026-01-05 10:30:00"
+      }
+    }
+  },
+  "authStatusPending": "PENDING",
+  "@authStatusPending": {
+    "description": "Status badge of an access request that is waiting for the owner."
+  },
+  "authStatusApproved": "APPROVED",
+  "@authStatusApproved": {
+    "description": "Status badge of an access request the owner approved."
+  },
+  "authStatusRejected": "REJECTED",
+  "@authStatusRejected": {
+    "description": "Status badge of an access request the owner rejected."
+  },
+  "authStatusCancelled": "CANCELLED",
+  "@authStatusCancelled": {
+    "description": "Status badge of an access request that was cancelled."
+  },
+  "authRefreshStatus": "Refresh Status",
+  "@authRefreshStatus": {
+    "description": "Button that reloads the status of access requests."
+  },
+  "authCreateOwnStore": "Or Create Your Own Store",
+  "@authCreateOwnStore": {
+    "description": "Button on the pending approval screen to create a new store instead of waiting."
+  },
+  "authProfileTitle": "What should we call you?",
+  "@authProfileTitle": {
+    "description": "Headline of the profile setup screen asking for the user name."
+  },
+  "authProfileBody": "This name will be visible to your store owner and team.",
+  "@authProfileBody": {
+    "description": "Explanation under the profile setup headline."
+  },
+  "authNameRequired": "Enter your name to continue.",
+  "@authNameRequired": {
+    "description": "Validation error on the profile setup screen when the name is empty."
+  },
+  "authNameTooLong": "Use 100 characters or fewer.",
+  "@authNameTooLong": {
+    "description": "Validation error on the profile setup screen when the name is longer than 100 characters."
+  },
+  "authMoreOptionsTooltip": "More options",
+  "@authMoreOptionsTooltip": {
+    "description": "Tooltip of the overflow menu button on the profile setup screen."
+  },
+  "authNameLabel": "Your name",
+  "@authNameLabel": {
+    "description": "Label of the name field on the profile setup screen."
+  },
+  "authNameHint": "Ramesh Kumar",
+  "@authNameHint": {
+    "description": "Example name shown inside the name field."
+  },
+  "authContinue": "Continue",
+  "@authContinue": {
+    "description": "Button that submits the profile name."
+  },
+  "authApproveTitle": "Approve {name}",
+  "@authApproveTitle": {
+    "description": "Title of the dialog for approving a staff access request.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Asha"
+      }
+    }
+  },
+  "authSelectRolesToAssign": "Select staff roles to assign:",
+  "@authSelectRolesToAssign": {
+    "description": "Instruction in the approve dialog above the role checkboxes."
+  },
+  "authRoleRequired": "At least one role must be selected",
+  "@authRoleRequired": {
+    "description": "Error in the approve dialog when no role is ticked."
+  },
+  "authApprove": "Approve",
+  "@authApprove": {
+    "description": "Button that approves a staff access request."
+  },
+  "authApproved": "Approved {name}",
+  "@authApproved": {
+    "description": "Snackbar after an access request was approved.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Asha"
+      }
+    }
+  },
+  "authRejectTitle": "Reject Access Request?",
+  "@authRejectTitle": {
+    "description": "Title of the confirmation dialog before rejecting an access request."
+  },
+  "authRejectBody": "Are you sure you want to reject {name} ({phone})?",
+  "@authRejectBody": {
+    "description": "Body of the confirmation dialog before rejecting an access request.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Asha"
+      },
+      "phone": {
+        "type": "String",
+        "example": "+91 9876543210"
+      }
+    }
+  },
+  "authReject": "Reject",
+  "@authReject": {
+    "description": "Button that rejects a staff access request."
+  },
+  "authRejected": "Rejected request from {name}",
+  "@authRejected": {
+    "description": "Snackbar after an access request was rejected.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Asha"
+      }
+    }
+  },
+  "authEditRolesTitle": "Edit Roles for {name}",
+  "@authEditRolesTitle": {
+    "description": "Title of the dialog for changing the roles of a staff member.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Asha"
+      }
+    }
+  },
+  "authSelectAssignedRoles": "Select assigned roles:",
+  "@authSelectAssignedRoles": {
+    "description": "Instruction in the edit roles dialog above the role checkboxes."
+  },
+  "authActiveStaffRoleRequired": "Active staff must have at least one role",
+  "@authActiveStaffRoleRequired": {
+    "description": "Error in the edit roles dialog when no role is ticked."
+  },
+  "authSaveRoles": "Save Roles",
+  "@authSaveRoles": {
+    "description": "Button that saves the changed roles of a staff member."
+  },
+  "authRolesUpdated": "Updated roles for {name}",
+  "@authRolesUpdated": {
+    "description": "Snackbar after the roles of a staff member were changed.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Asha"
+      }
+    }
+  },
+  "authSuspendTitle": "Suspend Staff Member?",
+  "@authSuspendTitle": {
+    "description": "Title of the confirmation dialog before suspending a staff member."
+  },
+  "authSuspendBody": "Are you sure you want to suspend {name}? They will immediately lose access to the store until reactivated.",
+  "@authSuspendBody": {
+    "description": "Body of the confirmation dialog before suspending a staff member.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Asha"
+      }
+    }
+  },
+  "authSuspend": "Suspend",
+  "@authSuspend": {
+    "description": "Button that suspends a staff member."
+  },
+  "authSuspended": "Suspended {name}",
+  "@authSuspended": {
+    "description": "Snackbar after a staff member was suspended.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Asha"
+      }
+    }
+  },
+  "authReactivated": "Reactivated {name}",
+  "@authReactivated": {
+    "description": "Snackbar after a suspended staff member was reactivated.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Asha"
+      }
+    }
+  },
+  "authJoinCodeCardTitle": "Store Join Code",
+  "@authJoinCodeCardTitle": {
+    "description": "Heading of the card on the Staff screen that shows the store join code."
+  },
+  "authJoinCodeCardBody": "Share this 6-character code with your staff to let them request access to this store.",
+  "@authJoinCodeCardBody": {
+    "description": "Explanation on the join code card of the Staff screen."
+  },
+  "authJoinCodeCopied": "Join code copied to clipboard!",
+  "@authJoinCodeCopied": {
+    "description": "Snackbar after the join code was copied."
+  },
+  "authCopy": "Copy",
+  "@authCopy": {
+    "description": "Button that copies the join code."
+  },
+  "authPendingRequests": "Pending Requests",
+  "@authPendingRequests": {
+    "description": "Section heading on the Staff screen for access requests waiting for approval."
+  },
+  "authNoPendingRequests": "No pending access requests.",
+  "@authNoPendingRequests": {
+    "description": "Empty state of the pending requests section on the Staff screen."
+  },
+  "authRequestedLine": "{phone} • Requested: {date}",
+  "@authRequestedLine": {
+    "description": "Subtitle of a pending access request on the Staff screen with phone number and request time.",
+    "placeholders": {
+      "phone": {
+        "type": "String",
+        "example": "+91 9876543210"
+      },
+      "date": {
+        "type": "String",
+        "example": "2026-01-05 10:30:00"
+      }
+    }
+  },
+  "authActiveStaff": "Active Staff",
+  "@authActiveStaff": {
+    "description": "Section heading on the Staff screen for staff who currently have access."
+  },
+  "authNoActiveStaff": "No active staff members yet.",
+  "@authNoActiveStaff": {
+    "description": "Empty state of the active staff section."
+  },
+  "authEditRolesTooltip": "Edit Roles",
+  "@authEditRolesTooltip": {
+    "description": "Tooltip of the button that changes the roles of a staff member."
+  },
+  "authSuspendTooltip": "Suspend Staff",
+  "@authSuspendTooltip": {
+    "description": "Tooltip of the button that suspends a staff member."
+  },
+  "authSuspendedStaff": "Suspended Staff",
+  "@authSuspendedStaff": {
+    "description": "Section heading on the Staff screen for suspended staff."
+  },
+  "authPriorRolesLine": "{phone} • Prior roles: {roles}",
+  "@authPriorRolesLine": {
+    "description": "Subtitle of a suspended staff member with phone number and the roles they had before. {roles} is a comma separated list of role names.",
+    "placeholders": {
+      "phone": {
+        "type": "String",
+        "example": "+91 9876543210"
+      },
+      "roles": {
+        "type": "String",
+        "example": "Inventory, Cashier"
+      }
+    }
+  },
+  "authReactivate": "Reactivate",
+  "@authReactivate": {
+    "description": "Button that restores a suspended staff member."
+  },
   "billingBillNumber": "Bill #{number}",
   "@billingBillNumber": {
     "description": "Name of a bill that has a server-issued number, shown wherever a bill is identified (headers, lists, dialogs). Bill means one sale record.",
@@ -1930,6 +2558,1666 @@
   "@homeNoWorkspacesHint": {
     "description": "Explanation under the no-workspaces heading on the home screen."
   },
+  "inventoryScanBarcodeTitle": "Scan barcode",
+  "@inventoryScanBarcodeTitle": {
+    "description": "App bar title of the barcode scanning screen; default when no specific title is given."
+  },
+  "inventoryScanPackBarcodeTitle": "Scan pack barcode",
+  "@inventoryScanPackBarcodeTitle": {
+    "description": "App bar title of the barcode scanning screen when scanning the barcode of a pack in the product form."
+  },
+  "inventoryScanProduct": "Scan product",
+  "@inventoryScanProduct": {
+    "description": "Tooltip of the scan button on the Inventory list and title of the scanner screen it opens. Scan means reading a barcode with the camera."
+  },
+  "inventoryScanPurpose": "scan a product barcode",
+  "@inventoryScanPurpose": {
+    "description": "Fragment completing the camera permission explanation sentence, for example \"...whenever you want to scan a product barcode\". Describes why the camera is used."
+  },
+  "inventoryPostSaveTitle": "Product saved",
+  "@inventoryPostSaveTitle": {
+    "description": "Title of the bottom sheet shown after a new product was saved."
+  },
+  "inventoryPostSaveBody": "{name} has zero stock until you record what arrived.",
+  "@inventoryPostSaveBody": {
+    "description": "Text in the bottom sheet after saving a product, reminding the user that stock is zero until they record received stock.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Atta 5 kg"
+      }
+    }
+  },
+  "inventoryAddStockNow": "Add stock now",
+  "@inventoryAddStockNow": {
+    "description": "Button in the post-save sheet that opens the receive stock screen."
+  },
+  "inventoryDone": "Done",
+  "@inventoryDone": {
+    "description": "Button that closes the post-save sheet without adding stock."
+  },
+  "inventoryRestoredActive": "\"{name}\" is active again",
+  "@inventoryRestoredActive": {
+    "description": "Snackbar after an inactive product was restored.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Atta 5 kg"
+      }
+    }
+  },
+  "inventoryRestoreVersionConflict": "\"{name}\" changed since you scanned it. Review the latest version and try again.",
+  "@inventoryRestoreVersionConflict": {
+    "description": "Snackbar when a product was changed by someone else between scanning it and restoring it.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Atta 5 kg"
+      }
+    }
+  },
+  "inventoryRestoreFailed": "Could not restore the product: {error}",
+  "@inventoryRestoreFailed": {
+    "description": "Snackbar when restoring an inactive product failed for an unexpected reason. {error} is technical detail.",
+    "placeholders": {
+      "error": {
+        "type": "String",
+        "example": "x"
+      }
+    }
+  },
+  "inventoryOfflineMutation": "Internet is required to change inventory",
+  "@inventoryOfflineMutation": {
+    "description": "Banner shown on inventory screens while the app is offline and changes are blocked."
+  },
+  "inventoryLastChecked": "Last checked {time}",
+  "@inventoryLastChecked": {
+    "description": "Caption under a stock figure that was cached from the last sync while offline. {time} is a 24-hour time such as 14:05.",
+    "placeholders": {
+      "time": {
+        "type": "String",
+        "example": "14:05"
+      }
+    }
+  },
+  "inventoryDiscardTitle": "Discard changes?",
+  "@inventoryDiscardTitle": {
+    "description": "Title of the dialog shown when leaving the product form with unsaved edits."
+  },
+  "inventoryDiscardBody": "Your edits to this product have not been saved.",
+  "@inventoryDiscardBody": {
+    "description": "Body of the discard changes dialog."
+  },
+  "inventoryKeepEditing": "Keep editing",
+  "@inventoryKeepEditing": {
+    "description": "Button in the discard changes dialog that returns to the form."
+  },
+  "inventoryDiscard": "Discard",
+  "@inventoryDiscard": {
+    "description": "Button in the discard changes dialog that throws away the edits."
+  },
+  "inventoryStopCarryingTitle": "Stop carrying product?",
+  "@inventoryStopCarryingTitle": {
+    "description": "Title of the dialog shown before a product is made inactive (hidden from Inventory and Billing). Nothing is deleted."
+  },
+  "inventoryStopCarryingBody": "\"{name}\" will be hidden from Inventory and Billing. Its stock, history and barcode are kept, and you can restore it later.",
+  "@inventoryStopCarryingBody": {
+    "description": "Body of the stop carrying dialog. The product becomes inactive; stock, history and barcode are kept.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Atta 5 kg"
+      }
+    }
+  },
+  "inventoryCancel": "Cancel",
+  "@inventoryCancel": {
+    "description": "Button that dismisses an inventory dialog without doing anything."
+  },
+  "inventoryMakeInactive": "Make inactive",
+  "@inventoryMakeInactive": {
+    "description": "Button that makes a product inactive (hidden from Inventory and Billing, history kept)."
+  },
+  "inventoryRestoreTitle": "Restore product",
+  "@inventoryRestoreTitle": {
+    "description": "Title and confirm button of the dialog that makes an inactive product active again."
+  },
+  "inventoryRestoreBody": "This product is inactive. Restore it?",
+  "@inventoryRestoreBody": {
+    "description": "Question in the restore product dialog, under the product name."
+  },
+  "inventoryChangedSinceOpened": "This product changed since you opened it. Close it, review the latest version and try again.",
+  "@inventoryChangedSinceOpened": {
+    "description": "Error when making a product inactive failed because someone else changed it."
+  },
+  "inventoryChangeBarcodeTitle": "Change barcode",
+  "@inventoryChangeBarcodeTitle": {
+    "description": "Title of the dialog for replacing a product or pack barcode, and the confirm button."
+  },
+  "inventoryBarcodeCurrent": "Current: {code}",
+  "@inventoryBarcodeCurrent": {
+    "description": "Line in the change barcode dialog showing the existing barcode.",
+    "placeholders": {
+      "code": {
+        "type": "String",
+        "example": "8901234567890"
+      }
+    }
+  },
+  "inventoryNewBarcodeLabel": "New barcode",
+  "@inventoryNewBarcodeLabel": {
+    "description": "Label of the new barcode field in the change barcode dialog."
+  },
+  "inventoryScanBarcodeTooltip": "Scan barcode",
+  "@inventoryScanBarcodeTooltip": {
+    "description": "Tooltip of the camera button next to a barcode field."
+  },
+  "inventoryChangeBarcodeWarning": "The current code will stop identifying \"{name}\" and can be given to another product. Past bills are not changed. This is saved immediately.",
+  "@inventoryChangeBarcodeWarning": {
+    "description": "Warning in the change barcode dialog explaining the consequence of replacing a barcode. {name} is the product or pack name.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Atta 5 kg"
+      }
+    }
+  },
+  "inventoryRemoveBarcode": "Remove barcode",
+  "@inventoryRemoveBarcode": {
+    "description": "Button in the change barcode dialog that clears the barcode."
+  },
+  "inventoryDeletePermanently": "Delete permanently",
+  "@inventoryDeletePermanently": {
+    "description": "Destructive button and dialog title for irreversibly deleting a product that has no history."
+  },
+  "inventoryDeleteConfirmTitle": "Delete permanently?",
+  "@inventoryDeleteConfirmTitle": {
+    "description": "Title of the second confirmation dialog for permanently deleting a product."
+  },
+  "inventoryDeleteConfirmBody": "Only products that have never been stocked or billed can be permanently deleted.\n\nAre you sure you want to permanently delete \"{name}\"? This action cannot be undone.",
+  "@inventoryDeleteConfirmBody": {
+    "description": "Body of the permanent delete confirmation. Irreversible. Two paragraphs.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Atta 5 kg"
+      }
+    }
+  },
+  "inventoryCannotDeleteTitle": "Cannot delete product",
+  "@inventoryCannotDeleteTitle": {
+    "description": "Title of the dialog explaining why a product cannot be permanently deleted."
+  },
+  "inventoryCannotDeleteBody": "\"{name}\" cannot be permanently deleted.",
+  "@inventoryCannotDeleteBody": {
+    "description": "First line in the cannot delete dialog.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Atta 5 kg"
+      }
+    }
+  },
+  "inventoryCannotDeleteDefaultReason": "It has stock or recorded history.",
+  "@inventoryCannotDeleteDefaultReason": {
+    "description": "Reason shown when the server gave no specific reason why a product cannot be deleted."
+  },
+  "inventoryCannotDeleteAdvice": "Make it inactive instead to hide it from Inventory and Billing while keeping its history.",
+  "@inventoryCannotDeleteAdvice": {
+    "description": "Advice in the cannot delete dialog: make the product inactive instead."
+  },
+  "inventoryBlockerStock": "This product still has stock.",
+  "@inventoryBlockerStock": {
+    "description": "Reason a product cannot be deleted: it still has stock."
+  },
+  "inventoryBlockerLedger": "Stock movements have already been recorded.",
+  "@inventoryBlockerLedger": {
+    "description": "Reason a product cannot be deleted: stock history exists."
+  },
+  "inventoryBlockerBill": "This product appears on a bill.",
+  "@inventoryBlockerBill": {
+    "description": "Reason a product cannot be deleted: it was sold on a bill."
+  },
+  "inventoryBlockerOther": "This product has recorded history.",
+  "@inventoryBlockerOther": {
+    "description": "Reason a product cannot be deleted when no more specific reason applies."
+  },
+  "inventoryLoadMoreFailed": "Could not load more products. Try again.",
+  "@inventoryLoadMoreFailed": {
+    "description": "Snackbar when loading the next page of the product list failed."
+  },
+  "inventoryAddProduct": "Add product",
+  "@inventoryAddProduct": {
+    "description": "Floating button on the Inventory list that opens the new product form."
+  },
+  "inventorySearchHint": "Search inventory",
+  "@inventorySearchHint": {
+    "description": "Hint inside the search field on the Inventory list."
+  },
+  "inventoryInactiveProductsTooltip": "Inactive products",
+  "@inventoryInactiveProductsTooltip": {
+    "description": "Tooltip of the button on the Inventory list that opens the list of inactive products."
+  },
+  "inventoryLoadMore": "Load more products",
+  "@inventoryLoadMore": {
+    "description": "Button at the end of the Inventory list that loads the next page."
+  },
+  "inventoryLoadFailed": "Could not load inventory. Check your connection and try again.",
+  "@inventoryLoadFailed": {
+    "description": "Error state of the Inventory list when it cannot be loaded."
+  },
+  "inventoryRetry": "Retry",
+  "@inventoryRetry": {
+    "description": "Button that repeats a failed operation on inventory screens."
+  },
+  "inventoryPackUnavailable": "This pack is no longer available",
+  "@inventoryPackUnavailable": {
+    "description": "Snackbar after scanning a pack barcode whose selling option no longer exists."
+  },
+  "inventoryPackNotSold": "This pack is not currently sold",
+  "@inventoryPackNotSold": {
+    "description": "Snackbar after scanning a pack barcode whose selling option is inactive."
+  },
+  "inventoryNoMatch": "No products match \"{query}\"",
+  "@inventoryNoMatch": {
+    "description": "Empty state of the Inventory list when a search finds nothing. {query} is what the user typed.",
+    "placeholders": {
+      "query": {
+        "type": "String",
+        "example": "atta"
+      }
+    }
+  },
+  "inventoryCheckSpelling": "Check the spelling or try a different name.",
+  "@inventoryCheckSpelling": {
+    "description": "Hint under the no search results message."
+  },
+  "inventoryNoProducts": "No products yet",
+  "@inventoryNoProducts": {
+    "description": "Empty state heading of the Inventory list when the store has no products."
+  },
+  "inventoryAddFirst": "Add your first product",
+  "@inventoryAddFirst": {
+    "description": "Empty state hint for users who can add products."
+  },
+  "inventoryEmptyReadOnly": "Products added to this store will appear here.",
+  "@inventoryEmptyReadOnly": {
+    "description": "Empty state hint for users who cannot add products."
+  },
+  "inventoryLowStock": "Low stock",
+  "@inventoryLowStock": {
+    "description": "Warning label on a product row whose stock is at or below its low-stock level."
+  },
+  "inventoryStockHistoryTooltip": "Stock history",
+  "@inventoryStockHistoryTooltip": {
+    "description": "Tooltip of the button on a product row that opens its stock history."
+  },
+  "inventoryAddCorrectStockTooltip": "Add or correct stock",
+  "@inventoryAddCorrectStockTooltip": {
+    "description": "Tooltip of the button on a product row that opens the receive stock screen."
+  },
+  "inventoryDeactivateFailed": "Could not make the product inactive: {error}",
+  "@inventoryDeactivateFailed": {
+    "description": "Error when making a product inactive failed unexpectedly. {error} is technical detail.",
+    "placeholders": {
+      "error": {
+        "type": "String",
+        "example": "error detail"
+      }
+    }
+  },
+  "inventoryPhotoSelectFailed": "Could not select photo: {error}",
+  "@inventoryPhotoSelectFailed": {
+    "description": "Snackbar when picking a product photo failed. {error} is technical detail.",
+    "placeholders": {
+      "error": {
+        "type": "String",
+        "example": "error detail"
+      }
+    }
+  },
+  "inventoryProductSavedPhotosFailed": "Product saved. Some photos did not upload — tap retry or leave to discard them.",
+  "@inventoryProductSavedPhotosFailed": {
+    "description": "Snackbar when the product was saved but some of its photos could not be uploaded."
+  },
+  "inventoryProductSavedSnack": "Product saved",
+  "@inventoryProductSavedSnack": {
+    "description": "Snackbar after an existing product was saved."
+  },
+  "inventoryFormVersionConflict": "Someone else changed this product. Review the latest saved version below, then save again.",
+  "@inventoryFormVersionConflict": {
+    "description": "Error shown on the product form when another person saved changes to the same product first."
+  },
+  "inventorySaveFailed": "Could not save product: {error}",
+  "@inventorySaveFailed": {
+    "description": "Error on the product form when saving failed unexpectedly. {error} is technical detail.",
+    "placeholders": {
+      "error": {
+        "type": "String",
+        "example": "error detail"
+      }
+    }
+  },
+  "inventoryNowInactive": "\"{name}\" is now inactive",
+  "@inventoryNowInactive": {
+    "description": "Snackbar after a product was made inactive.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Atta 5 kg"
+      }
+    }
+  },
+  "inventoryDeletedPermanently": "\"{name}\" deleted permanently",
+  "@inventoryDeletedPermanently": {
+    "description": "Snackbar after a product was permanently deleted.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Atta 5 kg"
+      }
+    }
+  },
+  "inventoryDeleteFailed": "Could not delete product: {error}",
+  "@inventoryDeleteFailed": {
+    "description": "Error when permanently deleting a product failed unexpectedly. {error} is technical detail.",
+    "placeholders": {
+      "error": {
+        "type": "String",
+        "example": "error detail"
+      }
+    }
+  },
+  "inventoryBarcodeRemoved": "Barcode removed",
+  "@inventoryBarcodeRemoved": {
+    "description": "Snackbar after a barcode was removed from a product or pack."
+  },
+  "inventoryBarcodeChanged": "Barcode changed",
+  "@inventoryBarcodeChanged": {
+    "description": "Snackbar after a barcode was replaced."
+  },
+  "inventoryBarcodeChangeFailed": "Could not change the barcode: {error}",
+  "@inventoryBarcodeChangeFailed": {
+    "description": "Snackbar when changing a barcode failed unexpectedly. {error} is technical detail.",
+    "placeholders": {
+      "error": {
+        "type": "String",
+        "example": "error detail"
+      }
+    }
+  },
+  "inventoryStoppedSelling": "Stopped selling {name}",
+  "@inventoryStoppedSelling": {
+    "description": "Snackbar after a way of selling (pack or loose) was switched off. {name} is its name.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "5 kg bag"
+      }
+    }
+  },
+  "inventoryThisOption": "this option",
+  "@inventoryThisOption": {
+    "description": "Fallback name of a selling option used inside \"Stopped selling this option\" when it has no name."
+  },
+  "inventoryLatestSaved": "Latest saved version",
+  "@inventoryLatestSaved": {
+    "description": "Heading of the card shown after a save conflict, with the newest saved name and price."
+  },
+  "inventoryLatestLine": "{name} · {price}",
+  "@inventoryLatestLine": {
+    "description": "Line in the save conflict card: product name and price, for example \"Atta 5 kg · ₹250.00\".",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Atta 5 kg"
+      },
+      "price": {
+        "type": "String",
+        "example": "₹250.00"
+      }
+    }
+  },
+  "inventoryKeepMyEdits": "Keep my edits",
+  "@inventoryKeepMyEdits": {
+    "description": "Button in the save conflict card that keeps the user's unsaved edits."
+  },
+  "inventoryLoadLatest": "Load latest",
+  "@inventoryLoadLatest": {
+    "description": "Button in the save conflict card that replaces the form with the newest saved version."
+  },
+  "inventoryBackToDetailsTooltip": "Back to product details",
+  "@inventoryBackToDetailsTooltip": {
+    "description": "Tooltip of the back arrow on step 2 of the product form."
+  },
+  "inventoryEditProduct": "Edit product",
+  "@inventoryEditProduct": {
+    "description": "App bar title of the product form when editing an existing product."
+  },
+  "inventoryStopCarryingTooltip": "Stop carrying product",
+  "@inventoryStopCarryingTooltip": {
+    "description": "Tooltip of the app bar button on the product form that opens the stop carrying dialog (make inactive or delete)."
+  },
+  "inventoryStepDetails": "Step 1 of 2 · Product details",
+  "@inventoryStepDetails": {
+    "description": "Caption above the product form progress bar for the first step."
+  },
+  "inventoryStepSelling": "Step 2 of 2 · Selling options",
+  "@inventoryStepSelling": {
+    "description": "Caption above the product form progress bar for the second step."
+  },
+  "inventoryChange": "Change",
+  "@inventoryChange": {
+    "description": "Small button next to a locked barcode field that opens the change barcode dialog, and the confirm button of the change how stock is counted dialog."
+  },
+  "inventoryOk": "OK",
+  "@inventoryOk": {
+    "description": "Button that closes an information dialog."
+  },
+  "inventoryAmountInvalid": "Enter an amount like 40 or 40.50",
+  "@inventoryAmountInvalid": {
+    "description": "Validation error under a price field when the amount is not a number with up to two decimals."
+  },
+  "inventoryPriceRequired": "Selling price is required",
+  "@inventoryPriceRequired": {
+    "description": "Validation error under a selling price field when it is empty."
+  },
+  "inventoryQuantityRequired": "Quantity is required",
+  "@inventoryQuantityRequired": {
+    "description": "Validation error under a quantity field when it is empty."
+  },
+  "inventoryQuantityInvalid": "Enter a valid positive quantity",
+  "@inventoryQuantityInvalid": {
+    "description": "Validation error under a quantity field when it is zero or not a number."
+  },
+  "inventoryPackNameRequired": "Pack name is required",
+  "@inventoryPackNameRequired": {
+    "description": "Validation error under the pack name field when it is empty."
+  },
+  "inventoryBarcodeInUse": "Barcode is already in use",
+  "@inventoryBarcodeInUse": {
+    "description": "Validation error under a barcode field when the same barcode is used by the product or another pack."
+  },
+  "inventoryUnitItem": "item",
+  "@inventoryUnitItem": {
+    "description": "Name of the unit for products counted one by one, shown next to a quantity, for example \"2 item\"."
+  },
+  "inventoryUnitItems": "items",
+  "@inventoryUnitItems": {
+    "description": "Plural name of the unit for products counted one by one, used as a unit choice."
+  },
+  "inventoryUnitLitre": "litre",
+  "@inventoryUnitLitre": {
+    "description": "Name of the litre unit (the L symbol is used in short forms), shown next to a quantity, for example \"1 litre\"."
+  },
+  "inventoryItemCount": "{count, plural, =1{1 item} other{{count} items}}",
+  "@inventoryItemCount": {
+    "description": "A number of items for a product counted one by one, for example \"1 item\" or \"5 items\".",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "5"
+      }
+    }
+  },
+  "inventoryCurrentStock": "Current stock: {stock}",
+  "@inventoryCurrentStock": {
+    "description": "Line showing how much stock a product has now, for example \"Current stock: 5 kg\".",
+    "placeholders": {
+      "stock": {
+        "type": "String",
+        "example": "5 kg"
+      }
+    }
+  },
+  "inventoryCostPerItem": "{price}/item",
+  "@inventoryCostPerItem": {
+    "description": "Estimated cost of one item, for example \"₹12.50/item\".",
+    "placeholders": {
+      "price": {
+        "type": "String",
+        "example": "₹40"
+      }
+    }
+  },
+  "inventoryCostPerLitre": "{price}/litre",
+  "@inventoryCostPerLitre": {
+    "description": "Estimated cost of one litre, for example \"₹80/litre\".",
+    "placeholders": {
+      "price": {
+        "type": "String",
+        "example": "₹40"
+      }
+    }
+  },
+  "inventoryRecountTitle": "Change how stock is counted?",
+  "@inventoryRecountTitle": {
+    "description": "Title of the dialog shown when the user switches between counting by item, weight or volume while packs already exist."
+  },
+  "inventoryRecountBody": "The pack sizes and other ways to sell you added for this product will be removed.",
+  "@inventoryRecountBody": {
+    "description": "Body of the dialog for changing how stock is counted."
+  },
+  "inventoryNameRequired": "Name is required",
+  "@inventoryNameRequired": {
+    "description": "Validation error under the product name field when it is empty."
+  },
+  "inventoryWhyLockedTitle": "Why is this locked?",
+  "@inventoryWhyLockedTitle": {
+    "description": "Title of the dialog explaining why the counting unit of a saved product cannot be changed."
+  },
+  "inventoryWhyLockedBody": "Previous stock and sales are recorded in this unit. Changing it would make those quantities incorrect. Create a new product if the original unit was wrong.",
+  "@inventoryWhyLockedBody": {
+    "description": "Body of the dialog explaining why the counting unit is locked."
+  },
+  "inventoryProductNameLabel": "Product name",
+  "@inventoryProductNameLabel": {
+    "description": "Label of the product name field."
+  },
+  "inventoryBarcodeOptionalLabel": "Barcode (optional)",
+  "@inventoryBarcodeOptionalLabel": {
+    "description": "Label of the barcode field on the product form."
+  },
+  "inventoryCategoryLabel": "Category (optional)",
+  "@inventoryCategoryLabel": {
+    "description": "Label of the category field on the product form."
+  },
+  "inventoryAddPhoto": "Add product photo",
+  "@inventoryAddPhoto": {
+    "description": "Button on the product form that adds a photo, shown while the product has none."
+  },
+  "inventoryChangePhoto": "Change product photo",
+  "@inventoryChangePhoto": {
+    "description": "Button on the product form that replaces the photo."
+  },
+  "inventoryHowCounted": "How is stock counted?",
+  "@inventoryHowCounted": {
+    "description": "Section heading on the product form for choosing whether stock is counted by item, weight or volume."
+  },
+  "inventoryWhy": "Why?",
+  "@inventoryWhy": {
+    "description": "Small button that explains why the counting unit is locked."
+  },
+  "inventoryLockedBecauseSaved": "Locked because this product is already saved.",
+  "@inventoryLockedBecauseSaved": {
+    "description": "Note under the counting unit of a saved product."
+  },
+  "inventoryByItem": "By item",
+  "@inventoryByItem": {
+    "description": "Choice chip: stock is counted item by item."
+  },
+  "inventoryByWeight": "By weight",
+  "@inventoryByWeight": {
+    "description": "Choice chip: stock is counted by weight."
+  },
+  "inventoryByVolume": "By volume",
+  "@inventoryByVolume": {
+    "description": "Choice chip: stock is counted by volume (liquids)."
+  },
+  "inventoryHintPiece": "Items count individually",
+  "@inventoryHintPiece": {
+    "description": "Helper text under the counting choices when By item is selected."
+  },
+  "inventoryHintGram": "Weight stores grams",
+  "@inventoryHintGram": {
+    "description": "Helper text under the counting choices when By weight is selected."
+  },
+  "inventoryHintMillilitre": "Volume stores millilitres",
+  "@inventoryHintMillilitre": {
+    "description": "Helper text under the counting choices when By volume is selected."
+  },
+  "inventoryNextSelling": "Next: Selling options",
+  "@inventoryNextSelling": {
+    "description": "Button on step 1 of the product form that continues to step 2."
+  },
+  "inventoryHowSell": "How do you sell it?",
+  "@inventoryHowSell": {
+    "description": "Section heading for choosing between loose quantity and fixed pack."
+  },
+  "inventoryModeLoose": "Loose quantity",
+  "@inventoryModeLoose": {
+    "description": "Choice card title: the product is sold in any measured amount (loose)."
+  },
+  "inventoryModeLooseDesc": "Any custom amount",
+  "@inventoryModeLooseDesc": {
+    "description": "Choice card description under Loose quantity."
+  },
+  "inventoryModeLooseVolumeOff": "Loose volume sales are not enabled yet",
+  "@inventoryModeLooseVolumeOff": {
+    "description": "Shown on the Loose quantity card when it is unavailable for volume products."
+  },
+  "inventoryModeFixed": "Fixed pack only",
+  "@inventoryModeFixed": {
+    "description": "Choice card title: the product is sold only in sealed packs."
+  },
+  "inventoryModeFixedDesc": "Sealed pack only",
+  "@inventoryModeFixedDesc": {
+    "description": "Choice card description under Fixed pack only."
+  },
+  "inventoryModeSemantics": "{title}. {description}",
+  "@inventoryModeSemantics": {
+    "description": "Screen reader label of a choice card: title followed by its description or the reason it is disabled.",
+    "placeholders": {
+      "title": {
+        "type": "String",
+        "example": "Loose quantity"
+      },
+      "description": {
+        "type": "String",
+        "example": "Any custom amount"
+      }
+    }
+  },
+  "inventoryPriceLabelItem": "Selling price per item",
+  "@inventoryPriceLabelItem": {
+    "description": "Label of the selling price field for products sold by item."
+  },
+  "inventoryPriceBasisHeading": "Price basis",
+  "@inventoryPriceBasisHeading": {
+    "description": "Section heading above the quantity choices a loose price is quoted for, for example per 1 kg."
+  },
+  "inventoryCustom": "Custom",
+  "@inventoryCustom": {
+    "description": "Choice chip for entering your own price basis quantity."
+  },
+  "inventoryCustomBasisLabel": "Custom price basis quantity",
+  "@inventoryCustomBasisLabel": {
+    "description": "Label of the field for a custom quantity the price is quoted for."
+  },
+  "inventoryPriceLabelBasis": "Selling price for {basis}",
+  "@inventoryPriceLabelBasis": {
+    "description": "Label of the selling price field for loose products. {basis} is the quantity the price applies to, for example \"1 kg\".",
+    "placeholders": {
+      "basis": {
+        "type": "String",
+        "example": "1 kg"
+      }
+    }
+  },
+  "inventoryPackNameLabel": "Pack name",
+  "@inventoryPackNameLabel": {
+    "description": "Label of the pack name field."
+  },
+  "inventoryPackNameHint": "e.g. 500 g pouch, 1 kg bag",
+  "@inventoryPackNameHint": {
+    "description": "Example inside the pack name field."
+  },
+  "inventoryPackContains": "Pack contains",
+  "@inventoryPackContains": {
+    "description": "Label of the field for how much one pack contains."
+  },
+  "inventoryPriceLabelPack": "Selling price per pack",
+  "@inventoryPriceLabelPack": {
+    "description": "Label of the selling price field for one pack."
+  },
+  "inventoryPackBarcodeLabel": "Pack barcode (optional)",
+  "@inventoryPackBarcodeLabel": {
+    "description": "Label of the barcode field of a pack."
+  },
+  "inventoryCostLabel": "Estimated purchase cost (optional)",
+  "@inventoryCostLabel": {
+    "description": "Label of the purchase cost field on the product form."
+  },
+  "inventoryCostHelperItem": "Cost for 1 item",
+  "@inventoryCostHelperItem": {
+    "description": "Helper text under the purchase cost field for products sold by item."
+  },
+  "inventoryCostHelperBasis": "Cost for {basis}",
+  "@inventoryCostHelperBasis": {
+    "description": "Helper text under the purchase cost field for loose products. {basis} is the quantity the cost applies to, for example \"1 kg\".",
+    "placeholders": {
+      "basis": {
+        "type": "String",
+        "example": "1 kg"
+      }
+    }
+  },
+  "inventoryCostHelperPackNamed": "Cost for this {name}",
+  "@inventoryCostHelperPackNamed": {
+    "description": "Helper text under the purchase cost field for pack products. {name} is the pack name.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "5 kg bag"
+      }
+    }
+  },
+  "inventoryCostHelperPack": "Cost for this pack",
+  "@inventoryCostHelperPack": {
+    "description": "Helper text under the purchase cost field when the pack has no name yet."
+  },
+  "inventoryCostCleared": "Cost estimate cleared because its quantity basis changed.",
+  "@inventoryCostCleared": {
+    "description": "Notice under the purchase cost field after it was cleared because the quantity it applied to changed."
+  },
+  "inventoryLowStockLabel": "Low-stock alert threshold (optional)",
+  "@inventoryLowStockLabel": {
+    "description": "Label of the field for the stock level below which a low-stock alert appears."
+  },
+  "inventorySavingProduct": "Saving product",
+  "@inventorySavingProduct": {
+    "description": "Screen reader label of the progress indicator inside the Save product button."
+  },
+  "inventorySaveProduct": "Save product",
+  "@inventorySaveProduct": {
+    "description": "Button that saves the product on step 2 of the product form."
+  },
+  "inventorySummaryItem": "Customers buy 1 item · {price} per item · stock stored in items",
+  "@inventorySummaryItem": {
+    "description": "Summary banner for products sold by item. {price} includes the currency symbol.",
+    "placeholders": {
+      "price": {
+        "type": "String",
+        "example": "₹40"
+      }
+    }
+  },
+  "inventoryPerQuantity": "per {quantity}",
+  "@inventoryPerQuantity": {
+    "description": "Detail of a measured selling option, for example \"per 1 kg\".",
+    "placeholders": {
+      "quantity": {
+        "type": "String",
+        "example": "1 kg"
+      }
+    }
+  },
+  "inventoryContainsItems": "{count, plural, =1{Contains {amount} item} other{Contains {amount} items}}",
+  "@inventoryContainsItems": {
+    "description": "Detail of a pack that contains a number of items. {amount} is the number as typed.",
+    "placeholders": {
+      "count": {
+        "type": "num",
+        "example": "2"
+      },
+      "amount": {
+        "type": "String",
+        "example": "2"
+      }
+    }
+  },
+  "inventoryContainsUnit": "Contains {amount} {unit}",
+  "@inventoryContainsUnit": {
+    "description": "Detail of a pack that contains a measured amount, for example \"Contains 5 kg\".",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "2"
+      },
+      "unit": {
+        "type": "String",
+        "example": "kg"
+      }
+    }
+  },
+  "inventoryWaysToSell": "Ways to sell",
+  "@inventoryWaysToSell": {
+    "description": "Heading of the list of ways a product is sold (loose, packs)."
+  },
+  "inventoryWaysOn": "{on} on",
+  "@inventoryWaysOn": {
+    "description": "Subtitle of the ways to sell list: how many ways are switched on.",
+    "placeholders": {
+      "on": {
+        "type": "int",
+        "example": "2"
+      }
+    }
+  },
+  "inventoryWaysOnOff": "{on} on · {off} off",
+  "@inventoryWaysOnOff": {
+    "description": "Subtitle of the ways to sell list: how many ways are on and how many are off.",
+    "placeholders": {
+      "on": {
+        "type": "int",
+        "example": "2"
+      },
+      "off": {
+        "type": "int",
+        "example": "1"
+      }
+    }
+  },
+  "inventoryMustStayOn": "At least one way to sell must stay on",
+  "@inventoryMustStayOn": {
+    "description": "Note under the ways to sell list when the last active way cannot be switched off."
+  },
+  "inventoryAddPackOption": "Add pack size or another option",
+  "@inventoryAddPackOption": {
+    "description": "Button that adds the first extra way to sell."
+  },
+  "inventoryAddAnotherOption": "Add another pack size or selling option",
+  "@inventoryAddAnotherOption": {
+    "description": "Button that adds one more way to sell."
+  },
+  "inventoryEditNamedTooltip": "Edit {name}",
+  "@inventoryEditNamedTooltip": {
+    "description": "Tooltip of the edit button on a pack row.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "5 kg bag"
+      }
+    }
+  },
+  "inventoryRemoveNamedTooltip": "Remove {name}",
+  "@inventoryRemoveNamedTooltip": {
+    "description": "Tooltip of the remove button on a pack row that was never saved.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "5 kg bag"
+      }
+    }
+  },
+  "inventorySellNamed": "Sell {name}",
+  "@inventorySellNamed": {
+    "description": "Screen reader label of the switch that turns a way to sell on or off.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "5 kg bag"
+      }
+    }
+  },
+  "inventoryPackDetail": "{price} · {contains}",
+  "@inventoryPackDetail": {
+    "description": "Detail line of an active pack: price and what it contains, for example \"₹250 · Contains 5 kg\".",
+    "placeholders": {
+      "price": {
+        "type": "String",
+        "example": "₹40"
+      },
+      "contains": {
+        "type": "String",
+        "example": "Contains 5 kg"
+      }
+    }
+  },
+  "inventoryPackDetailNotSold": "{price} · {contains} · Not sold",
+  "@inventoryPackDetailNotSold": {
+    "description": "Detail line of a switched-off pack.",
+    "placeholders": {
+      "price": {
+        "type": "String",
+        "example": "₹40"
+      },
+      "contains": {
+        "type": "String",
+        "example": "Contains 5 kg"
+      }
+    }
+  },
+  "inventoryDefaultDetailLoose": "{price} per {basis}",
+  "@inventoryDefaultDetailLoose": {
+    "description": "Detail line of the default loose way to sell, for example \"₹40 per 1 kg\".",
+    "placeholders": {
+      "price": {
+        "type": "String",
+        "example": "₹40"
+      },
+      "basis": {
+        "type": "String",
+        "example": "1 kg"
+      }
+    }
+  },
+  "inventoryDefaultDetailEach": "{price} each",
+  "@inventoryDefaultDetailEach": {
+    "description": "Detail line of the default way to sell a product by item.",
+    "placeholders": {
+      "price": {
+        "type": "String",
+        "example": "₹40"
+      }
+    }
+  },
+  "inventoryPackSheetAddTitle": "Add pack size or selling option",
+  "@inventoryPackSheetAddTitle": {
+    "description": "Title of the bottom sheet for adding a pack."
+  },
+  "inventoryPackSheetEditTitle": "Edit pack size",
+  "@inventoryPackSheetEditTitle": {
+    "description": "Title of the bottom sheet for editing a pack."
+  },
+  "inventoryOptionNameLabel": "Option name",
+  "@inventoryOptionNameLabel": {
+    "description": "Label of the name field in the pack bottom sheet."
+  },
+  "inventoryOptionNameHint": "e.g. 5 kg bag, Packet of 10",
+  "@inventoryOptionNameHint": {
+    "description": "Example inside the name field of the pack bottom sheet."
+  },
+  "inventoryPackExists": "A pack with this name already exists",
+  "@inventoryPackExists": {
+    "description": "Validation error when another pack already has the same name."
+  },
+  "inventoryContainsAmountLabel": "Contains amount",
+  "@inventoryContainsAmountLabel": {
+    "description": "Label of the field for the amount one pack contains in the pack bottom sheet."
+  },
+  "inventorySellingPriceLabel": "Selling price",
+  "@inventorySellingPriceLabel": {
+    "description": "Label of the selling price field in the pack bottom sheet."
+  },
+  "inventoryPackMinItems": "A pack must contain at least 2 items",
+  "@inventoryPackMinItems": {
+    "description": "Validation error when a pack of items contains fewer than 2 items."
+  },
+  "inventoryConsequenceItems": "{count, plural, =1{1 {name} removes {amount} item from stock} other{1 {name} removes {amount} items from stock}}",
+  "@inventoryConsequenceItems": {
+    "description": "Note in the pack bottom sheet explaining how much stock one sold pack removes. {name} is the pack name, {amount} the number as typed.",
+    "placeholders": {
+      "count": {
+        "type": "num",
+        "example": "2"
+      },
+      "name": {
+        "type": "String",
+        "example": "Box of 10"
+      },
+      "amount": {
+        "type": "String",
+        "example": "2"
+      }
+    }
+  },
+  "inventoryConsequenceUnit": "1 {name} removes {amount} {unit} from stock",
+  "@inventoryConsequenceUnit": {
+    "description": "Note in the pack bottom sheet explaining how much stock one sold pack removes, for measured packs. {unit} is a unit such as kg.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "5 kg bag"
+      },
+      "amount": {
+        "type": "String",
+        "example": "2"
+      },
+      "unit": {
+        "type": "String",
+        "example": "kg"
+      }
+    }
+  },
+  "inventoryAddOption": "Add option",
+  "@inventoryAddOption": {
+    "description": "Confirm button of the pack bottom sheet when adding."
+  },
+  "inventorySaveOption": "Save option",
+  "@inventorySaveOption": {
+    "description": "Confirm button of the pack bottom sheet when editing."
+  },
+  "inventoryTakePhoto": "Take photo",
+  "@inventoryTakePhoto": {
+    "description": "Option to take a new product photo with the camera."
+  },
+  "inventoryChooseGallery": "Choose from gallery",
+  "@inventoryChooseGallery": {
+    "description": "Option to pick a product photo from the phone gallery."
+  },
+  "inventoryCameraUnavailable": "Camera not available. Choose from gallery instead.",
+  "@inventoryCameraUnavailable": {
+    "description": "Snackbar when the camera could not be opened for a product photo."
+  },
+  "inventoryPhotosUnavailable": "Could not open your photos. Try again.",
+  "@inventoryPhotosUnavailable": {
+    "description": "Snackbar when the gallery could not be opened for a product photo."
+  },
+  "inventoryPhotoAdvice": "A sharp, well-lit photo of the pack front makes this product easier to recognise.",
+  "@inventoryPhotoAdvice": {
+    "description": "Body of the photo quality warning dialog."
+  },
+  "inventoryUseAnyway": "Use anyway",
+  "@inventoryUseAnyway": {
+    "description": "Button in the photo quality warning dialog that keeps the photo."
+  },
+  "inventoryRetake": "Retake",
+  "@inventoryRetake": {
+    "description": "Button in the photo quality warning dialog that takes a new photo with the camera."
+  },
+  "inventoryChooseAnother": "Choose another",
+  "@inventoryChooseAnother": {
+    "description": "Button in the photo quality warning dialog that picks a different photo from the gallery."
+  },
+  "inventoryMainPhotoFailed": "Could not change the main photo. Try again.",
+  "@inventoryMainPhotoFailed": {
+    "description": "Snackbar when setting the main product photo failed."
+  },
+  "inventoryDeletePhotoTitle": "Delete this photo?",
+  "@inventoryDeletePhotoTitle": {
+    "description": "Title of the dialog before deleting an uploaded product photo."
+  },
+  "inventoryDeletePhotoBody": "It is removed from this product right away.",
+  "@inventoryDeletePhotoBody": {
+    "description": "Body of the delete photo dialog."
+  },
+  "inventoryDelete": "Delete",
+  "@inventoryDelete": {
+    "description": "Button that confirms deleting a photo."
+  },
+  "inventoryPhotos": "Photos",
+  "@inventoryPhotos": {
+    "description": "Section heading of the photos block on the product form."
+  },
+  "inventoryPhotosHint": "Pack front, filling the frame, plain background if you can.",
+  "@inventoryPhotosHint": {
+    "description": "Tip under the Photos heading."
+  },
+  "inventoryNoPhotos": "No photos yet.",
+  "@inventoryNoPhotos": {
+    "description": "Empty state of the photos block."
+  },
+  "inventoryAddPhotoSemantics": "Add photo",
+  "@inventoryAddPhotoSemantics": {
+    "description": "Screen reader label of the add photo tile."
+  },
+  "inventoryAddShort": "Add",
+  "@inventoryAddShort": {
+    "description": "Short caption under the camera icon on the add photo tile."
+  },
+  "inventoryProductPhotoSemantics": "Product photo",
+  "@inventoryProductPhotoSemantics": {
+    "description": "Screen reader label of a product photo thumbnail."
+  },
+  "inventoryRetryUploadTooltip": "Retry upload",
+  "@inventoryRetryUploadTooltip": {
+    "description": "Tooltip of the button that uploads a failed photo again."
+  },
+  "inventoryMakeMainTooltip": "Make main photo",
+  "@inventoryMakeMainTooltip": {
+    "description": "Tooltip of the button that makes a photo the main one."
+  },
+  "inventoryDeletePhotoTooltip": "Delete photo",
+  "@inventoryDeletePhotoTooltip": {
+    "description": "Tooltip of the button that deletes a photo."
+  },
+  "inventoryNotUploaded": "Not uploaded, retry",
+  "@inventoryNotUploaded": {
+    "description": "Caption under a photo that failed to upload."
+  },
+  "inventoryCostDecimals": "Cost cannot have more than 2 decimal places",
+  "@inventoryCostDecimals": {
+    "description": "Validation error under the purchase cost field when it has more than two decimals."
+  },
+  "inventoryCostInvalid": "Enter a valid non-negative amount",
+  "@inventoryCostInvalid": {
+    "description": "Validation error under the purchase cost field when it is negative or not a number."
+  },
+  "inventoryAmountTooLarge": "Amount is too large",
+  "@inventoryAmountTooLarge": {
+    "description": "Validation error under the purchase cost field when the amount is too big."
+  },
+  "inventoryEnterQuantity": "Please enter a quantity",
+  "@inventoryEnterQuantity": {
+    "description": "Error on the receive stock screen when no quantity was entered."
+  },
+  "inventoryStockReceived": "Stock received: {quantity} (Total: {total})",
+  "@inventoryStockReceived": {
+    "description": "Snackbar after stock was received. {quantity} is what was added, {total} the new stock.",
+    "placeholders": {
+      "quantity": {
+        "type": "String",
+        "example": "5 kg"
+      },
+      "total": {
+        "type": "String",
+        "example": "15 kg"
+      }
+    }
+  },
+  "inventoryStockReceivedUpdated": "Stock received: updated (Total: {total})",
+  "@inventoryStockReceivedUpdated": {
+    "description": "Snackbar after stock was received when the added quantity cannot be shown.",
+    "placeholders": {
+      "total": {
+        "type": "String",
+        "example": "15 kg"
+      }
+    }
+  },
+  "inventoryReceiveFailed": "Could not receive stock: {error}",
+  "@inventoryReceiveFailed": {
+    "description": "Error on the receive stock screen when receiving failed unexpectedly. {error} is technical detail.",
+    "placeholders": {
+      "error": {
+        "type": "String",
+        "example": "error detail"
+      }
+    }
+  },
+  "inventoryReceiveQuantity": "Receive {quantity}",
+  "@inventoryReceiveQuantity": {
+    "description": "Submit button of the receive stock screen once a quantity is entered.",
+    "placeholders": {
+      "quantity": {
+        "type": "String",
+        "example": "5 kg"
+      }
+    }
+  },
+  "inventoryReceiveStock": "Receive stock",
+  "@inventoryReceiveStock": {
+    "description": "App bar title and submit button of the screen for recording stock that arrived."
+  },
+  "inventoryReceivedAs": "Received as",
+  "@inventoryReceivedAs": {
+    "description": "Section heading for choosing how the arrived stock is entered (a pack or a custom amount)."
+  },
+  "inventoryCustomAmount": "Custom amount",
+  "@inventoryCustomAmount": {
+    "description": "Choice chip to enter the arrived stock as a custom quantity."
+  },
+  "inventoryNumberOfPacks": "Number of packs",
+  "@inventoryNumberOfPacks": {
+    "description": "Label next to the stepper that sets how many packs arrived."
+  },
+  "inventoryQuantityLabel": "Quantity",
+  "@inventoryQuantityLabel": {
+    "description": "Label of the custom quantity field on the receive stock screen."
+  },
+  "inventoryUnitLabel": "Unit",
+  "@inventoryUnitLabel": {
+    "description": "Label of the unit dropdown on the receive stock screen."
+  },
+  "inventoryTotalCostLabel": "Total purchase cost (optional) (₹)",
+  "@inventoryTotalCostLabel": {
+    "description": "Label of the total purchase cost field on the receive stock screen."
+  },
+  "inventoryReceiptSummary": "Receipt summary",
+  "@inventoryReceiptSummary": {
+    "description": "Heading of the box that previews what receiving the stock will do."
+  },
+  "inventoryAddsToStock": "Adds {quantity} to stock",
+  "@inventoryAddsToStock": {
+    "description": "Line in the receipt summary: how much will be added.",
+    "placeholders": {
+      "quantity": {
+        "type": "String",
+        "example": "5 kg"
+      }
+    }
+  },
+  "inventoryTotalCost": "Total cost: {cost}",
+  "@inventoryTotalCost": {
+    "description": "Line in the receipt summary and in the stock history: the total purchase cost.",
+    "placeholders": {
+      "cost": {
+        "type": "String",
+        "example": "₹40"
+      }
+    }
+  },
+  "inventoryUnitCost": "Unit cost: {cost}",
+  "@inventoryUnitCost": {
+    "description": "Line in the receipt summary: the estimated cost of one unit, for example \"₹12.50/item\".",
+    "placeholders": {
+      "cost": {
+        "type": "String",
+        "example": "₹12.50/item"
+      }
+    }
+  },
+  "inventoryCorrectInstead": "Correct stock instead",
+  "@inventoryCorrectInstead": {
+    "description": "Button on the receive stock screen that opens the stock correction sheet instead."
+  },
+  "inventoryCorrectStock": "Correct stock",
+  "@inventoryCorrectStock": {
+    "description": "Title of the sheet for correcting wrong stock."
+  },
+  "inventoryCloseTooltip": "Close",
+  "@inventoryCloseTooltip": {
+    "description": "Tooltip of the close button of the stock correction sheet."
+  },
+  "inventoryIncrease": "Increase",
+  "@inventoryIncrease": {
+    "description": "Choice in the stock correction sheet: add to stock."
+  },
+  "inventoryDecrease": "Decrease",
+  "@inventoryDecrease": {
+    "description": "Choice in the stock correction sheet: remove from stock."
+  },
+  "inventoryCorrectionAmountLabel": "Correction amount",
+  "@inventoryCorrectionAmountLabel": {
+    "description": "Label of the quantity field in the stock correction sheet."
+  },
+  "inventoryCorrectionReasonLabel": "Reason for correction *",
+  "@inventoryCorrectionReasonLabel": {
+    "description": "Label of the required reason field in the stock correction sheet."
+  },
+  "inventoryCorrectionReasonHint": "e.g. Audit variance, Spillage, Damaged pack",
+  "@inventoryCorrectionReasonHint": {
+    "description": "Example inside the reason field of the stock correction sheet."
+  },
+  "inventoryCorrectionSummaryIncrease": "Increase stock by {amount} {unit}",
+  "@inventoryCorrectionSummaryIncrease": {
+    "description": "Summary in the stock correction sheet when adding to stock.",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "2"
+      },
+      "unit": {
+        "type": "String",
+        "example": "kg"
+      }
+    }
+  },
+  "inventoryCorrectionSummaryDecrease": "Decrease stock by {amount} {unit}",
+  "@inventoryCorrectionSummaryDecrease": {
+    "description": "Summary in the stock correction sheet when removing from stock.",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "2"
+      },
+      "unit": {
+        "type": "String",
+        "example": "kg"
+      }
+    }
+  },
+  "inventoryReasonRequired": "Reason is required",
+  "@inventoryReasonRequired": {
+    "description": "Validation error in the stock correction sheet when no reason was given."
+  },
+  "inventoryEnterValidQuantity": "Enter a valid quantity",
+  "@inventoryEnterValidQuantity": {
+    "description": "Validation error in the stock correction sheet when the quantity is invalid."
+  },
+  "inventoryCorrectFailed": "Could not correct stock: {error}",
+  "@inventoryCorrectFailed": {
+    "description": "Error in the stock correction sheet when saving failed unexpectedly. {error} is technical detail.",
+    "placeholders": {
+      "error": {
+        "type": "String",
+        "example": "error detail"
+      }
+    }
+  },
+  "inventorySaveCorrection": "Save correction",
+  "@inventorySaveCorrection": {
+    "description": "Button that saves the stock correction."
+  },
+  "inventoryRefreshLedgerTooltip": "Refresh ledger",
+  "@inventoryRefreshLedgerTooltip": {
+    "description": "Tooltip of the refresh button in the stock history sheet."
+  },
+  "inventoryNoMovements": "No stock movements recorded yet",
+  "@inventoryNoMovements": {
+    "description": "Empty state of the stock history sheet."
+  },
+  "inventoryTxOpening": "opening",
+  "@inventoryTxOpening": {
+    "description": "Badge in the stock history for the opening stock entry."
+  },
+  "inventoryTxAddition": "addition",
+  "@inventoryTxAddition": {
+    "description": "Badge in the stock history for stock that was added."
+  },
+  "inventoryTxCorrection": "correction",
+  "@inventoryTxCorrection": {
+    "description": "Badge in the stock history for a stock correction."
+  },
+  "inventoryTxSale": "sale",
+  "@inventoryTxSale": {
+    "description": "Badge in the stock history for stock removed by a sale."
+  },
+  "inventoryInactiveTitle": "Inactive products",
+  "@inventoryInactiveTitle": {
+    "description": "App bar title of the screen listing inactive products."
+  },
+  "inventoryRestore": "Restore",
+  "@inventoryRestore": {
+    "description": "Button on an inactive product row that makes it active again."
+  },
+  "inventoryLedgerLoadFailed": "Could not load stock history. Try again.",
+  "@inventoryLedgerLoadFailed": {
+    "description": "Error in the stock history sheet when loading failed for an unexpected reason."
+  },
+  "inventorySuggestionVerified": "Suggested from {source} · {confidence} confidence. Verified {date}. Check every field before saving.",
+  "@inventorySuggestionVerified": {
+    "description": "Banner on the product form when the details were pre-filled from the shared catalogue. {source} is the catalogue name, {confidence} is the word high, medium or low, {date} is a date such as 2026-01-31.",
+    "placeholders": {
+      "source": {
+        "type": "String",
+        "example": "Shared catalogue"
+      },
+      "confidence": {
+        "type": "String",
+        "example": "high"
+      },
+      "date": {
+        "type": "String",
+        "example": "2026-01-31"
+      }
+    }
+  },
+  "inventorySuggestionUnverified": "Suggested from {source} · {confidence} confidence. Verification date unavailable. Check every field before saving.",
+  "@inventorySuggestionUnverified": {
+    "description": "Banner on the product form when the details were pre-filled from the shared catalogue and no verification date is known.",
+    "placeholders": {
+      "source": {
+        "type": "String",
+        "example": "Shared catalogue"
+      },
+      "confidence": {
+        "type": "String",
+        "example": "high"
+      }
+    }
+  },
+  "inventoryConfidenceHigh": "high",
+  "@inventoryConfidenceHigh": {
+    "description": "Word for a high confidence level of a catalogue suggestion; fills the {confidence} slot in the suggestion banner."
+  },
+  "inventoryConfidenceMedium": "medium",
+  "@inventoryConfidenceMedium": {
+    "description": "Word for a medium confidence level of a catalogue suggestion; fills the {confidence} slot in the suggestion banner."
+  },
+  "inventoryConfidenceLow": "low",
+  "@inventoryConfidenceLow": {
+    "description": "Word for a low confidence level of a catalogue suggestion; fills the {confidence} slot in the suggestion banner."
+  },
+  "inventoryCountedBy": "Counted by {method} · stored in {unit}",
+  "@inventoryCountedBy": {
+    "description": "Summary on a saved product of how its stock is counted. {method} is the word item, weight or volume; {unit} is the word pieces, grams or millilitres.",
+    "placeholders": {
+      "method": {
+        "type": "String",
+        "example": "weight"
+      },
+      "unit": {
+        "type": "String",
+        "example": "grams"
+      }
+    }
+  },
+  "inventoryMethodItem": "item",
+  "@inventoryMethodItem": {
+    "description": "Word for counting stock item by item; fills the {method} slot in sentences like \"Counted by item\"."
+  },
+  "inventoryMethodWeight": "weight",
+  "@inventoryMethodWeight": {
+    "description": "Word for counting stock by weight; fills the {method} slot in sentences like \"Counted by weight\"."
+  },
+  "inventoryMethodVolume": "volume",
+  "@inventoryMethodVolume": {
+    "description": "Word for counting stock by volume (liquids); fills the {method} slot in sentences like \"Counted by volume\"."
+  },
+  "inventoryStoredPieces": "pieces",
+  "@inventoryStoredPieces": {
+    "description": "Plural unit word: stock of item-counted products is stored in pieces; fills the {unit} slot in \"stored in {unit}\"."
+  },
+  "inventoryStoredGrams": "grams",
+  "@inventoryStoredGrams": {
+    "description": "Plural unit word: stock of weight-counted products is stored in grams; fills the {unit} slot."
+  },
+  "inventoryStoredMillilitres": "millilitres",
+  "@inventoryStoredMillilitres": {
+    "description": "Plural unit word: stock of volume-counted products is stored in millilitres; fills the {unit} slot."
+  },
+  "inventoryStockByHeader": "{name} · stock by {method}",
+  "@inventoryStockByHeader": {
+    "description": "Heading of step 2 of the product form: the product name and how its stock is counted. {method} is the word item, weight or volume.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Atta 5 kg"
+      },
+      "method": {
+        "type": "String",
+        "example": "weight"
+      }
+    }
+  },
+  "inventorySummaryLoose": "Customers enter quantity in {unit} · {price} per {basis} · stock stored in {stockUnit}",
+  "@inventorySummaryLoose": {
+    "description": "Summary banner for loose products. {unit} is the unit customers type, {basis} is the quantity the price applies to, {price} includes the currency symbol, {stockUnit} is the plural unit word (items, grams, millilitres).",
+    "placeholders": {
+      "unit": {
+        "type": "String",
+        "example": "kg"
+      },
+      "price": {
+        "type": "String",
+        "example": "₹40"
+      },
+      "basis": {
+        "type": "String",
+        "example": "1 kg"
+      },
+      "stockUnit": {
+        "type": "String",
+        "example": "grams"
+      }
+    }
+  },
+  "inventorySummaryPack": "Customers buy {pack} · {price} per {pack} · stock stored in {stockUnit}",
+  "@inventorySummaryPack": {
+    "description": "Summary banner for fixed pack products. {pack} is the pack name, {stockUnit} is the plural unit word (items, grams, millilitres).",
+    "placeholders": {
+      "pack": {
+        "type": "String",
+        "example": "5 kg bag"
+      },
+      "price": {
+        "type": "String",
+        "example": "₹40"
+      },
+      "stockUnit": {
+        "type": "String",
+        "example": "grams"
+      }
+    }
+  },
+  "inventoryPhotoLooks": "Photo looks {problems}",
+  "@inventoryPhotoLooks": {
+    "description": "Title of the dialog warning that a product photo has quality problems. {problems} is one or more of the words blurry, dark, too bright joined with \"and\".",
+    "placeholders": {
+      "problems": {
+        "type": "String",
+        "example": "blurry and dark"
+      }
+    }
+  },
+  "inventoryIssueBlurry": "blurry",
+  "@inventoryIssueBlurry": {
+    "description": "Quality problem word for a photo: out of focus; used in \"Photo looks blurry\"."
+  },
+  "inventoryIssueDark": "dark",
+  "@inventoryIssueDark": {
+    "description": "Quality problem word for a photo: too dark; used in \"Photo looks dark\"."
+  },
+  "inventoryIssueBright": "too bright",
+  "@inventoryIssueBright": {
+    "description": "Quality problem word for a photo: overexposed; used in \"Photo looks too bright\"."
+  },
+  "inventoryIssueJoin": "{first} and {second}",
+  "@inventoryIssueJoin": {
+    "description": "Joins two photo quality problem words, for example \"blurry and dark\".",
+    "placeholders": {
+      "first": {
+        "type": "String",
+        "example": "blurry"
+      },
+      "second": {
+        "type": "String",
+        "example": "dark"
+      }
+    }
+  },
+  "inventoryLedgerCurrentStock": "Current stock: {quantity} {unit}",
+  "@inventoryLedgerCurrentStock": {
+    "description": "Line under the product name in the stock history sheet. {quantity} is the stock in the smallest unit; {unit} is the singular word piece, gram or millilitre.",
+    "placeholders": {
+      "quantity": {
+        "type": "String",
+        "example": "10"
+      },
+      "unit": {
+        "type": "String",
+        "example": "piece"
+      }
+    }
+  },
+  "inventoryInactiveStockKept": "Inactive · {quantity} {unit} kept in stock",
+  "@inventoryInactiveStockKept": {
+    "description": "Line on an inactive product row: it is hidden but its stock is kept. {quantity} is in the smallest unit; {unit} is the singular word piece, gram or millilitre.",
+    "placeholders": {
+      "quantity": {
+        "type": "String",
+        "example": "10"
+      },
+      "unit": {
+        "type": "String",
+        "example": "piece"
+      }
+    }
+  },
+  "inventoryBaseUnitPiece": "piece",
+  "@inventoryBaseUnitPiece": {
+    "description": "Singular unit word for item-counted products, shown after a stock quantity."
+  },
+  "inventoryBaseUnitGram": "gram",
+  "@inventoryBaseUnitGram": {
+    "description": "Singular unit word for weight-counted products, shown after a stock quantity."
+  },
+  "inventoryBaseUnitMillilitre": "millilitre",
+  "@inventoryBaseUnitMillilitre": {
+    "description": "Singular unit word for volume-counted products, shown after a stock quantity."
+  },
+  "legalLoadFailedTitle": "This document could not be opened.",
+  "@legalLoadFailedTitle": {
+    "description": "Heading of the error state in the in-app legal document viewer (privacy policy) when the bundled document fails to load."
+  },
+  "legalLoadFailedBody": "Please update the app, or contact support if this continues.",
+  "@legalLoadFailedBody": {
+    "description": "Explanation under the legal document error heading; tells the user what to do next."
+  },
+  "legalPrivacyPolicyTitle": "Privacy policy",
+  "@legalPrivacyPolicyTitle": {
+    "description": "App bar title of the privacy policy page opened from the Delete account screen."
+  },
+  "legalDeleteConfirmTitle": "Delete this account?",
+  "@legalDeleteConfirmTitle": {
+    "description": "Title of the confirmation dialog before the user deletes their own account."
+  },
+  "legalDeleteConfirmBody": "Your account for {phoneNumber} will be closed, your personal data will be deleted and you will be signed out. Bills and stock records for the shop are kept, as explained above. This cannot be undone.",
+  "@legalDeleteConfirmBody": {
+    "description": "Body of the account deletion confirmation dialog. It is irreversible. Bills and stock records stay with the shop.",
+    "placeholders": {
+      "phoneNumber": {
+        "type": "String",
+        "example": "x"
+      }
+    }
+  },
+  "legalKeepAccount": "Keep my account",
+  "@legalKeepAccount": {
+    "description": "Safe button in the account deletion confirmation dialog; closes the dialog without deleting."
+  },
+  "legalDeleteAccountButton": "Delete account",
+  "@legalDeleteAccountButton": {
+    "description": "Destructive button in the account deletion confirmation dialog, and the app bar title of the Delete account screen."
+  },
+  "legalDeleteSucceeded": "Your account and personal data were deleted.",
+  "@legalDeleteSucceeded": {
+    "description": "Snackbar shown after the account was deleted successfully."
+  },
+  "legalDeleteBlockedShops": "{message} Shops: {shops}.",
+  "@legalDeleteBlockedShops": {
+    "description": "Error shown when account deletion is refused because the user is the only owner of shops that still have staff. {message} is the server explanation; {shops} is a comma separated list of shop names.",
+    "placeholders": {
+      "message": {
+        "type": "String",
+        "example": "x"
+      },
+      "shops": {
+        "type": "String",
+        "example": "x"
+      }
+    }
+  },
+  "legalWhatIsDeletedTitle": "What is deleted",
+  "@legalWhatIsDeletedTitle": {
+    "description": "Section heading on the Delete account screen."
+  },
+  "legalWhatIsDeletedBody": "Your account and the personal data attached to it: your name, your phone number, your sign-in credentials, your membership in each shop and any join requests you have pending.",
+  "@legalWhatIsDeletedBody": {
+    "description": "Section text on the Delete account screen listing what gets erased."
+  },
+  "legalWhatIsKeptTitle": "What is kept",
+  "@legalWhatIsKeptTitle": {
+    "description": "Section heading on the Delete account screen."
+  },
+  "legalWhatIsKeptBody": "Bills, payments and stock records stay with the shop, because other staff rely on them and tax and accounting rules require them to be kept. These records are no longer linked to you as a person.",
+  "@legalWhatIsKeptBody": {
+    "description": "Section text on the Delete account screen explaining retained business records."
+  },
+  "legalAccountBeingDeletedTitle": "The account being deleted",
+  "@legalAccountBeingDeletedTitle": {
+    "description": "Section heading showing which account (name and phone) will be deleted."
+  },
+  "legalBeforeContinueTitle": "Before you continue",
+  "@legalBeforeContinueTitle": {
+    "description": "Section heading on the Delete account screen with a precondition."
+  },
+  "legalBeforeContinueBody": "If you are the only owner of a shop that has other staff, transfer ownership or remove those staff first. Otherwise those staff would be left with a shop nobody can administer, so deletion is refused until you do.",
+  "@legalBeforeContinueBody": {
+    "description": "Section text explaining that a sole owner of a shop with staff cannot delete the account."
+  },
+  "legalPrivacyContact": "Privacy contact: {email}",
+  "@legalPrivacyContact": {
+    "description": "Line on the Delete account screen showing the privacy support email address.",
+    "placeholders": {
+      "email": {
+        "type": "String",
+        "example": "x"
+      }
+    }
+  },
+  "legalReadPrivacyPolicy": "Read the privacy policy",
+  "@legalReadPrivacyPolicy": {
+    "description": "Text button on the Delete account screen that opens the privacy policy."
+  },
+  "legalDeleteMyAccount": "Delete my account",
+  "@legalDeleteMyAccount": {
+    "description": "Main destructive button on the Delete account screen that starts the deletion flow."
+  },
+  "legalSoleOwnerBlocked": "You are the only owner of a shop that still has other staff.",
+  "@legalSoleOwnerBlocked": {
+    "description": "Error shown when account deletion is refused because the user is the only owner of a shop that still has staff."
+  },
+  "profileYourAccount": "Your account",
+  "@profileYourAccount": {
+    "description": "Fallback title on the Profile screen when the user has neither a name nor a phone number."
+  },
+  "profileTitle": "Profile",
+  "@profileTitle": {
+    "description": "App bar title of the Profile screen."
+  },
+  "profileCurrentShop": "Current shop",
+  "@profileCurrentShop": {
+    "description": "Section heading above the currently selected store on the Profile screen."
+  },
+  "profileSwitchStore": "Switch store",
+  "@profileSwitchStore": {
+    "description": "Row on the Profile screen to switch to another store the user belongs to."
+  },
+  "profilePrivacyPolicy": "Privacy policy",
+  "@profilePrivacyPolicy": {
+    "description": "Row on the Profile screen that opens the privacy policy."
+  },
+  "profileSignOut": "Sign out",
+  "@profileSignOut": {
+    "description": "Row on the Profile screen that signs the user out."
+  },
+  "profileDeleteAccount": "Delete account",
+  "@profileDeleteAccount": {
+    "description": "Destructive row on the Profile screen that opens the account deletion flow."
+  },
   "scannerFailurePermissionTitle": "Camera permission is off",
   "@scannerFailurePermissionTitle": {
     "description": "Heading shown over the scanner area when the camera permission was denied."
@@ -2013,5 +4301,81 @@
   "scannerDisclosureTurnOn": "Turn on camera",
   "@scannerDisclosureTurnOn": {
     "description": "Button shown after the user declined the camera disclosure, to show the disclosure again and enable the camera."
+  },
+  "storesUpiIdRequired": "UPI ID is required",
+  "@storesUpiIdRequired": {
+    "description": "Validation error under the store UPI form when a payee name is entered without a UPI ID."
+  },
+  "storesPayeeNameRequired": "Payee Name is required",
+  "@storesPayeeNameRequired": {
+    "description": "Validation error under the store UPI form when a UPI ID is entered without a payee name."
+  },
+  "storesUpiSaved": "UPI settings saved",
+  "@storesUpiSaved": {
+    "description": "Snackbar after the store UPI payment details were saved."
+  },
+  "storesProfileReloaded": "Payment profile was modified elsewhere. Reloaded.",
+  "@storesProfileReloaded": {
+    "description": "Message when saving UPI details found that another device changed them; the latest values were loaded into the form."
+  },
+  "storesProfileConflict": "Profile version conflict. Please retry.",
+  "@storesProfileConflict": {
+    "description": "Message when saving UPI details hit a version conflict and the latest values could not be reloaded."
+  },
+  "storesQrReadFailed": "Could not read UPI details from QR",
+  "@storesQrReadFailed": {
+    "description": "Snackbar when the scanned QR code does not contain a UPI ID."
+  },
+  "storesInfoTitle": "Store info",
+  "@storesInfoTitle": {
+    "description": "Section heading on the store detail screen."
+  },
+  "storesStoreIdLabel": "Store ID",
+  "@storesStoreIdLabel": {
+    "description": "Label for the store identifier row on the store detail screen."
+  },
+  "storesPaymentTitle": "Payment (UPI)",
+  "@storesPaymentTitle": {
+    "description": "Section heading for the UPI payment settings on the store detail screen."
+  },
+  "storesPaymentIntro": "Set your business UPI ID and payee name so customers can pay via dynamic QR codes. You can also scan your existing payment QR box to auto-fill these details.",
+  "@storesPaymentIntro": {
+    "description": "Explanation above the UPI fields on the store detail screen."
+  },
+  "storesUpiIdLabel": "UPI ID (VPA)",
+  "@storesUpiIdLabel": {
+    "description": "Label of the UPI ID text field (VPA is the virtual payment address)."
+  },
+  "storesUpiIdHint": "e.g. store@icici or mobile@upi",
+  "@storesUpiIdHint": {
+    "description": "Example shown inside the UPI ID text field."
+  },
+  "storesPayeeNameLabel": "Store / Payee Name",
+  "@storesPayeeNameLabel": {
+    "description": "Label of the payee name text field for UPI payments."
+  },
+  "storesPayeeNameHint": "e.g. Sharma Supermarket",
+  "@storesPayeeNameHint": {
+    "description": "Example shown inside the payee name field."
+  },
+  "storesScanQr": "Scan QR",
+  "@storesScanQr": {
+    "description": "Button that opens the camera to scan a merchant payment QR code."
+  },
+  "storesSaveUpi": "Save UPI",
+  "@storesSaveUpi": {
+    "description": "Button that saves the UPI ID and payee name."
+  },
+  "storesScanQrTitle": "Scan payment QR",
+  "@storesScanQrTitle": {
+    "description": "Title of the dialog with the camera view for scanning a payment QR code."
+  },
+  "storesCloseTooltip": "Close",
+  "@storesCloseTooltip": {
+    "description": "Tooltip of the close button in the scan payment QR dialog."
+  },
+  "storesScanQrPurpose": "scan a payment QR code",
+  "@storesScanQrPurpose": {
+    "description": "Fragment completing the sentence in the camera permission explanation, for example \"Allow the camera to ...\" Describes why the camera is used here."
   }
 }

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:unknown/core/l10n/l10n_context.dart';
 import 'package:unknown/features/auth/domain/join_code.dart';
 
 const joinCodeInputKey = ValueKey('join-code-input');
@@ -43,13 +44,13 @@ class _JoinStorePageState extends State<JoinStorePage> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
-          'Enter your store code',
+          context.l10n.authJoinTitle,
           style: Theme.of(context).textTheme.headlineLarge
               ?.copyWith(fontWeight: FontWeight.w800),
         ),
         const SizedBox(height: 10),
         Text(
-          'Ask the store owner for their six-character code.',
+          context.l10n.authJoinBody,
           style: TextStyle(
             color: Theme.of(context).colorScheme.onSurfaceVariant,
           ),
@@ -63,16 +64,20 @@ class _JoinStorePageState extends State<JoinStorePage> {
             FilteringTextInputFormatter.allow(RegExp('[A-Za-z0-9]')),
             LengthLimitingTextInputFormatter(6),
           ],
-          decoration: const InputDecoration(
-            labelText: 'Store code',
-            helperText: 'The owner must approve your request.',
+          decoration: InputDecoration(
+            labelText: context.l10n.authJoinCodeLabel,
+            helperText: context.l10n.authJoinCodeHelper,
           ),
         ),
         const SizedBox(height: 24),
         FilledButton(
           key: submitJoinCodeButtonKey,
           onPressed: valid && !widget.isSubmitting ? widget.onSubmit : null,
-          child: Text(widget.isSubmitting ? 'Requesting…' : 'Request access'),
+          child: Text(
+            widget.isSubmitting
+                ? context.l10n.authJoinRequesting
+                : context.l10n.authJoinRequestAccess,
+          ),
         ),
       ],
     );

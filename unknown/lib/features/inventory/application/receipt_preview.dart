@@ -2,6 +2,7 @@ import 'package:unknown/core/errors/app_exception.dart';
 import 'package:unknown/core/models/quantity.dart';
 import 'package:unknown/features/inventory/domain/product.dart';
 import 'package:unknown/features/inventory/presentation/product_form/product_form_state.dart';
+import 'package:unknown/l10n/app_localizations.dart';
 
 final class ReceiptPreview {
   const ReceiptPreview({
@@ -22,14 +23,16 @@ ReceiptPreview previewPackReceipt({
   required SellingOption option,
   required int packCount,
   required int? totalCostPaise,
+  AppLocalizations? l10n,
 }) {
   if (packCount <= 0) {
     throw const ValidationException('Pack count must be positive');
   }
   final baseQuantity = packCount * option.baseUnitsPerInputUnit;
-  final quantityText = _formatBaseQuantityForProduct(
+  final quantityText = formatReceiptQuantity(
     baseQuantity,
     product.baseUnit,
+    l10n: l10n,
   );
   final totalCostText = totalCostPaise != null
       ? '₹${formatPaiseToRupees(totalCostPaise)}'
@@ -38,6 +41,7 @@ ReceiptPreview previewPackReceipt({
     totalCostPaise: totalCostPaise,
     baseQuantity: baseQuantity,
     baseUnit: product.baseUnit,
+    l10n: l10n,
   );
 
   return ReceiptPreview(
@@ -53,6 +57,7 @@ ReceiptPreview previewCustomReceipt({
   required String inputQuantity,
   required ReceiptInputUnit inputUnit,
   required int? totalCostPaise,
+  AppLocalizations? l10n,
 }) {
   final unitFactor = _validateAndGetUnitFactor(inputUnit, product.baseUnit);
   final baseQuantity = parseBaseQuantity(
@@ -64,6 +69,7 @@ ReceiptPreview previewCustomReceipt({
     inputUnit: inputUnit,
     baseQuantity: baseQuantity,
     baseUnit: product.baseUnit,
+    l10n: l10n,
   );
   final totalCostText = totalCostPaise != null
       ? '₹${formatPaiseToRupees(totalCostPaise)}'
@@ -73,6 +79,7 @@ ReceiptPreview previewCustomReceipt({
     baseQuantity: baseQuantity,
     baseUnit: product.baseUnit,
     inputUnit: inputUnit,
+    l10n: l10n,
   );
 
   return ReceiptPreview(
@@ -99,9 +106,17 @@ int _validateAndGetUnitFactor(ReceiptInputUnit unit, BaseUnit baseUnit) {
   }
 }
 
-String _formatBaseQuantityForProduct(int baseQuantity, BaseUnit baseUnit) {
+/// A stock quantity with its unit, for example `1 item`, `2.5 kg` or
+/// `3 litre`. Pass [l10n] on screens so item and litre follow the app language.
+String formatReceiptQuantity(
+  int baseQuantity,
+  BaseUnit baseUnit, {
+  AppLocalizations? l10n,
+}) {
+  final litre = l10n?.inventoryUnitLitre ?? 'litre';
   switch (baseUnit) {
     case BaseUnit.piece:
+      if (l10n != null) return l10n.inventoryItemCount(baseQuantity);
       return baseQuantity == 1 ? '1 item' : '$baseQuantity items';
     case BaseUnit.gram:
       if (baseQuantity >= 1000 && baseQuantity % 1000 == 0) {
@@ -112,9 +127,9 @@ String _formatBaseQuantityForProduct(int baseQuantity, BaseUnit baseUnit) {
       return '$baseQuantity g';
     case BaseUnit.millilitre:
       if (baseQuantity >= 1000 && baseQuantity % 1000 == 0) {
-        return '${baseQuantity ~/ 1000} litre';
+        return '${baseQuantity ~/ 1000} $litre';
       } else if (baseQuantity >= 1000) {
-        return '${formatQuantity(baseQuantity: baseQuantity, baseUnitsPerInputUnit: 1000)} litre';
+        return '${formatQuantity(baseQuantity: baseQuantity, baseUnitsPerInputUnit: 1000)} $litre';
       }
       return '$baseQuantity ml';
   }
@@ -125,17 +140,19 @@ String _formatCustomQuantityText({
   required ReceiptInputUnit inputUnit,
   required int baseQuantity,
   required BaseUnit baseUnit,
+  AppLocalizations? l10n,
 }) {
   switch (inputUnit) {
     case ReceiptInputUnit.piece:
       final count = int.tryParse(inputQuantity) ?? baseQuantity;
+      if (l10n != null) return l10n.inventoryItemCount(count);
       return count == 1 ? '1 item' : '$count items';
     case ReceiptInputUnit.kilogram:
       return '$inputQuantity kg';
     case ReceiptInputUnit.gram:
       return '$inputQuantity g';
     case ReceiptInputUnit.litre:
-      return '$inputQuantity litre';
+      return '$inputQuantity ${l10n?.inventoryUnitLitre ?? 'litre'}';
     case ReceiptInputUnit.millilitre:
       return '$inputQuantity ml';
   }
@@ -146,6 +163,7 @@ String? _calculateCostEstimate({
   required int baseQuantity,
   required BaseUnit baseUnit,
   ReceiptInputUnit? inputUnit,
+  AppLocalizations? l10n,
 }) {
   if (totalCostPaise == null || baseQuantity <= 0) return null;
 
@@ -153,7 +171,8 @@ String? _calculateCostEstimate({
     case BaseUnit.piece:
       if (totalCostPaise % baseQuantity == 0) {
         final perUnitPaise = totalCostPaise ~/ baseQuantity;
-        return '₹${formatPaiseToRupees(perUnitPaise)}/item';
+        final price = '₹${formatPaiseToRupees(perUnitPaise)}';
+        return l10n?.inventoryCostPerItem(price) ?? '$price/item';
       }
       return null;
     case BaseUnit.gram:
@@ -179,7 +198,8 @@ String? _calculateCostEstimate({
       if (isLitre) {
         if ((totalCostPaise * 1000) % baseQuantity == 0) {
           final perLitrePaise = (totalCostPaise * 1000) ~/ baseQuantity;
-          return '₹${formatPaiseToRupees(perLitrePaise)}/litre';
+          final price = '₹${formatPaiseToRupees(perLitrePaise)}';
+          return l10n?.inventoryCostPerLitre(price) ?? '$price/litre';
         }
       } else {
         if (totalCostPaise % baseQuantity == 0) {
