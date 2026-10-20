@@ -50,4 +50,15 @@ void main() {
       expect(userMessageFor(l10n, error), isNot(error.message));
     }
   });
+
+  test('userMessageForError never exposes raw non-app exception text', () {
+    expect(
+      userMessageForError(l10n, StateError('boom: secret internals')),
+      l10n.errUnknown,
+    );
+    expect(
+      userMessageForError(l10n, const NetworkUnavailableException()),
+      l10n.errNetworkUnavailable,
+    );
+  });
 }

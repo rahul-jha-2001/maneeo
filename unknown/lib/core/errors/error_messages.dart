@@ -45,3 +45,10 @@ String userMessageFor(AppLocalizations l10n, AppException error) {
     _ => error.message.isNotEmpty ? error.message : l10n.errUnknown,
   };
 }
+
+/// Like [userMessageFor] for any caught object: an [AppException] is mapped,
+/// anything else shows the generic localized message so raw exception text
+/// (stack-like English) never reaches the user.
+String userMessageForError(AppLocalizations l10n, Object error) {
+  return error is AppException ? userMessageFor(l10n, error) : l10n.errUnknown;
+}

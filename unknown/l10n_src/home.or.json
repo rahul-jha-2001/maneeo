@@ -2,15 +2,15 @@
   "homeBillingTitle": "ବିଲିଂ",
   "homeBillingDescription": "ଆଇଟମ୍ ସ୍କାନ୍ କରନ୍ତୁ ଏବଂ ବିଲ୍ ତିଆରି କରନ୍ତୁ",
   "homeBillsTitle": "ବିଲ୍",
-  "homeBillsDescription": "ପୁରୁଣା ବିଲ୍ ଏବଂ ପେମେଣ୍ଟ",
+  "homeBillsDescription": "ପୁରୁଣା ବିଲ୍ ଏବଂ ଦେୟ",
   "homeCustomersTitle": "ଗ୍ରାହକ",
   "homeCustomersDescription": "ଉଧାର ବାକି ଏବଂ ଇତିହାସ",
   "homeInventoryTitle": "ଇନଭେଣ୍ଟୋରୀ",
   "homeInventoryDescription": "ପ୍ରଡକ୍ଟ ଏବଂ ଷ୍ଟକ୍",
   "homeStaffTitle": "କର୍ମଚାରୀ",
-  "homeStaffDescription": "ଦୋକାନର ଆକ୍ସେସ୍ ସମ୍ଭାଳନ୍ତୁ",
+  "homeStaffDescription": "ଦୋକାନର ପ୍ରବେଶ ସମ୍ଭାଳନ୍ତୁ",
   "homeOpenProfile": "ପ୍ରୋଫାଇଲ୍ ଖୋଲନ୍ତୁ",
   "homeCardSemanticLabel": "{title}। {description}",
   "homeNoWorkspaces": "କୌଣସି ବିଭାଗ ଉପଲବ୍ଧ ନାହିଁ",
-  "homeNoWorkspacesHint": "ଆପଣଙ୍କ ଆକ୍ସେସ୍ ବଦଳାଇବାକୁ ଦୋକାନ ମାଲିକଙ୍କୁ କୁହନ୍ତୁ।"
+  "homeNoWorkspacesHint": "ଆପଣଙ୍କ ପ୍ରବେଶ ଅନୁମତି ବଦଳାଇବାକୁ ଦୋକାନ ମାଲିକଙ୍କୁ କୁହନ୍ତୁ।"
 }

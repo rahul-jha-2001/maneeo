@@ -1,21 +1,21 @@
 {
   "storesUpiIdRequired": "UPI ଆଇଡି ଆବଶ୍ୟକ",
   "storesPayeeNameRequired": "ପ୍ରାପକଙ୍କ ନାମ ଆବଶ୍ୟକ",
-  "storesUpiSaved": "UPI ସେଟିଂ ସେଭ୍ ହୋଇଗଲା",
-  "storesProfileReloaded": "ପେମେଣ୍ଟ ପ୍ରୋଫାଇଲ୍ ଅନ୍ୟ ଜାଗାରୁ ବଦଳାଯାଇଥିଲା। ନୂଆ ବିବରଣୀ ଲୋଡ୍ କରାଯାଇଛି।",
-  "storesProfileConflict": "ପ୍ରୋଫାଇଲ୍ ଭର୍ସନ୍ ମେଳ ଖାଇଲା ନାହିଁ। ଦୟାକରି ପୁଣି ଚେଷ୍ଟା କରନ୍ତୁ।",
-  "storesQrReadFailed": "କ୍ୟୁଆର୍ ରୁ UPI ବିବରଣୀ ପଢ଼ାଯାଇପାରିଲା ନାହିଁ",
+  "storesUpiSaved": "UPI ସେଟିଂସ୍ ସେଭ୍ ହେଲା",
+  "storesProfileReloaded": "ଦେୟ ବିବରଣୀ ଅନ୍ୟ ଜାଗାରୁ ବଦଳାଯାଇଥିଲା। ନୂଆ ବିବରଣୀ ଲୋଡ୍ କରାଯାଇଛି।",
+  "storesProfileConflict": "ପ୍ରୋଫାଇଲ୍ ବଦଳିଯାଇଛି। ଦୟାକରି ପୁଣି ଚେଷ୍ଟା କରନ୍ତୁ।",
+  "storesQrReadFailed": "କ୍ୟୁଆର୍‌ରୁ UPI ବିବରଣୀ ପଢ଼ାଯାଇପାରିଲା ନାହିଁ",
   "storesInfoTitle": "ଦୋକାନର ସୂଚନା",
   "storesStoreIdLabel": "ଦୋକାନ ଆଇଡି",
   "storesPaymentTitle": "ଦେୟ (UPI)",
-  "storesPaymentIntro": "ଆପଣଙ୍କ ଦୋକାନର UPI ଆଇଡି ଏବଂ ପ୍ରାପକଙ୍କ ନାମ ଦିଅନ୍ତୁ, ଯାହାଫଳରେ ଗ୍ରାହକମାନେ ଡାଇନାମିକ୍ କ୍ୟୁଆର୍ କୋଡ୍ ମାଧ୍ୟମରେ ଦେୟ ଦେଇପାରିବେ। ଆପଣ ନିଜର ବିଦ୍ୟମାନ ପେମେଣ୍ଟ କ୍ୟୁଆର୍ ବକ୍ସ ସ୍କାନ୍ କରି ଏହି ବିବରଣୀ ନିଜେ ନିଜେ ଭରିପାରିବେ।",
+  "storesPaymentIntro": "ଆପଣଙ୍କ ଦୋକାନର UPI ଆଇଡି ଏବଂ ପ୍ରାପକଙ୍କ ନାମ ଦିଅନ୍ତୁ, ଯାହାଫଳରେ ଗ୍ରାହକମାନେ ଡାଇନାମିକ୍ କ୍ୟୁଆର୍ କୋଡ୍ ମାଧ୍ୟମରେ ଦେୟ ଦେଇପାରିବେ। ଆପଣ ନିଜର ବିଦ୍ୟମାନ ଦେୟ କ୍ୟୁଆର୍ ବକ୍ସ ସ୍କାନ୍ କରି ଏହି ବିବରଣୀ ନିଜେ ନିଜେ ଭରିପାରିବେ।",
   "storesUpiIdLabel": "UPI ଆଇଡି (VPA)",
   "storesUpiIdHint": "ଯେପରି store@icici କିମ୍ବା mobile@upi",
   "storesPayeeNameLabel": "ଦୋକାନ / ପ୍ରାପକଙ୍କ ନାମ",
   "storesPayeeNameHint": "ଯେପରି ଶର୍ମା ସୁପରମାର୍କେଟ୍",
   "storesScanQr": "କ୍ୟୁଆର୍ ସ୍କାନ୍ କରନ୍ତୁ",
   "storesSaveUpi": "UPI ସେଭ୍ କରନ୍ତୁ",
-  "storesScanQrTitle": "ପେମେଣ୍ଟ କ୍ୟୁଆର୍ ସ୍କାନ୍ କରନ୍ତୁ",
+  "storesScanQrTitle": "ଦେୟ କ୍ୟୁଆର୍ ସ୍କାନ୍ କରନ୍ତୁ",
   "storesCloseTooltip": "ବନ୍ଦ କରନ୍ତୁ",
-  "storesScanQrPurpose": "ପେମେଣ୍ଟ କ୍ୟୁଆର୍ କୋଡ୍ ସ୍କାନ୍ କରିବା"
+  "storesScanQrPurpose": "ଦେୟ କ୍ୟୁଆର୍ କୋଡ୍ ସ୍କାନ୍ କରିବା"
 }
