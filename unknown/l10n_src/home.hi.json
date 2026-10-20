@@ -4,13 +4,13 @@
   "homeBillsTitle": "बिल",
   "homeBillsDescription": "पुराने बिल और भुगतान",
   "homeCustomersTitle": "ग्राहक",
-  "homeCustomersDescription": "उधार बकाया और इतिहास",
+  "homeCustomersDescription": "उधार का बकाया और इतिहास",
   "homeInventoryTitle": "इन्वेंटरी",
   "homeInventoryDescription": "प्रोडक्ट और स्टॉक",
   "homeStaffTitle": "कर्मचारी",
-  "homeStaffDescription": "दुकान की पहुँच सँभालें",
+  "homeStaffDescription": "दुकान का एक्सेस संभालें",
   "homeOpenProfile": "प्रोफ़ाइल खोलें",
   "homeCardSemanticLabel": "{title}। {description}",
   "homeNoWorkspaces": "कोई सेक्शन उपलब्ध नहीं है",
-  "homeNoWorkspacesHint": "दुकान के मालिक से अपनी पहुँच बदलवाने को कहें।"
+  "homeNoWorkspacesHint": "दुकान के मालिक से अपना एक्सेस बदलवाने को कहें।"
 }

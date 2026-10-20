@@ -321,8 +321,8 @@ class _HomeWorkspaceCard extends StatelessWidget {
     return Semantics(
       button: true,
       label: context.l10n.homeCardSemanticLabel(
-        definition.title,
         definition.description,
+        definition.title,
       ),
       child: SizedBox(
         key: definition.key,

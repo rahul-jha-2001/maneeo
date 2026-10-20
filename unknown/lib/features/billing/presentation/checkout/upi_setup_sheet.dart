@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:unknown/core/l10n/l10n_context.dart';
 import 'package:unknown/core/errors/app_exception.dart';
+import 'package:unknown/core/errors/error_messages.dart';
 import 'package:unknown/core/providers/repository_providers.dart';
 import 'package:unknown/features/billing/domain/payment_profile.dart';
 import 'package:uuid/uuid.dart';
@@ -105,9 +106,11 @@ class _UpiSetupSheetState extends ConsumerState<UpiSetupSheet> {
         }
       }
     } on AppException catch (e) {
-      if (mounted) setState(() => _error = e.message);
-    } catch (e) {
-      if (mounted) setState(() => _error = e.toString());
+      if (mounted) {
+        setState(() => _error = userMessageFor(context.l10n, e));
+      }
+    } catch (_) {
+      if (mounted) setState(() => _error = context.l10n.billingUpiSaveFailed);
     } finally {
       if (mounted) setState(() => _isSaving = false);
     }

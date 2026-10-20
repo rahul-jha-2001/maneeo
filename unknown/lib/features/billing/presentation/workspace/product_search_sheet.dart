@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:unknown/core/errors/app_exception.dart';
+import 'package:unknown/core/errors/error_messages.dart';
 import 'package:unknown/core/l10n/l10n_context.dart';
 import 'package:unknown/core/models/money.dart';
 import 'package:unknown/core/providers/repository_providers.dart';
@@ -129,7 +131,14 @@ class _ProductSearchSheetState extends ConsumerState<ProductSearchSheet> {
                       },
                     );
                   },
-                  error: (error, _) => Center(child: Text('$error')),
+                  error: (error, _) => Center(
+                    child: Text(
+                      error is AppException
+                          ? userMessageFor(context.l10n, error)
+                          : context.l10n.billingSearchLoadFailed,
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
                   loading: () =>
                       const Center(child: CircularProgressIndicator()),
                 ),

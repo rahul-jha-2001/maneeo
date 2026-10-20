@@ -1,11 +1,11 @@
 {
   "appConnecting": "दुकान से जुड़ रहे हैं...",
-  "appRetry": "दोबारा कोशिश करें",
+  "appRetry": "फिर कोशिश करें",
   "appSignOut": "साइन आउट करें",
   "appBillingTitle": "बिलिंग",
   "appBillsTitle": "बिल",
   "appCustomersTitle": "ग्राहक",
   "appInventoryTitle": "इन्वेंटरी",
-  "appStaffTitle": "स्टाफ़",
+  "appStaffTitle": "कर्मचारी",
   "appPrivacyPolicyTitle": "गोपनीयता नीति"
 }

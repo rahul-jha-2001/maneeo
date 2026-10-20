@@ -1444,5 +1444,13 @@
   "billingSettlementOutstanding": "Outstanding",
   "@billingSettlementOutstanding": {
     "description": "Status badge: money is still owed on the bill (credit)."
+  },
+  "billingUpiSaveFailed": "Could not save UPI settings. Check your connection and try again.",
+  "@billingUpiSaveFailed": {
+    "description": "Shown under the UPI ID fields in the UPI setup sheet when saving fails for a reason that has no specific message. Never shows exception text."
+  },
+  "billingSearchLoadFailed": "Could not load products. Try again.",
+  "@billingSearchLoadFailed": {
+    "description": "Shown in the middle of the Search products sheet when the product list fails to load for a reason that has no specific message. Never shows exception text."
   }
 }

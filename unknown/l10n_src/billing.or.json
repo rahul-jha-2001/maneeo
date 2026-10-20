@@ -247,5 +247,7 @@
   "billingDetailsItemsCount": "ଆଇଟମ୍ ({count})",
   "billingDetailsNoItems": "ଏହି ବିଲ୍‌ରେ କୌଣସି ଆଇଟମ୍ ନାହିଁ।",
   "billingSettlementPaid": "ଦେୟ ଦିଆଯାଇଛି",
-  "billingSettlementOutstanding": "ବାକି"
+  "billingSettlementOutstanding": "ବାକି",
+  "billingUpiSaveFailed": "UPI ସେଟିଂସ୍ ସେଭ୍ ହୋଇପାରିଲା ନାହିଁ। ଆପଣଙ୍କ କନେକ୍ସନ୍ ଯାଞ୍ଚ କରନ୍ତୁ ଏବଂ ପୁଣି ଚେଷ୍ଟା କରନ୍ତୁ।",
+  "billingSearchLoadFailed": "ପ୍ରଡକ୍ଟ ଲୋଡ୍ ହୋଇପାରିଲା ନାହିଁ। ପୁଣି ଚେଷ୍ଟା କରନ୍ତୁ।"
 }

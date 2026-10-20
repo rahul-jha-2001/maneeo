@@ -31,6 +31,19 @@ void main() {
     expect(find.text('Past bills and payments'), findsOneWidget);
   });
 
+  testWidgets('announces a card as title then description', (tester) async {
+    final handle = tester.ensureSemantics();
+    await tester.pumpWidget(
+      homeApp(store: _store(permissions: {'billing.read', 'inventory.read'})),
+    );
+
+    expect(
+      tester.getSemantics(find.byKey(homeBillsCardKey)).label,
+      startsWith('Bills. Past bills and payments'),
+    );
+    handle.dispose();
+  });
+
   testWidgets('hides the Bills card without billing.read', (tester) async {
     await tester.pumpWidget(homeApp(store: _store(permissions: {})));
 
