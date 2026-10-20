@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:unknown/core/l10n/l10n_context.dart';
 import 'package:unknown/core/errors/app_exception.dart';
 import 'package:unknown/core/models/money.dart';
 import 'package:unknown/core/presentation/workspace_page.dart';
@@ -178,7 +179,11 @@ class _CustomerDetailsViewState extends ConsumerState<_CustomerDetailsView> {
     final historyState = ref.watch(billHistoryControllerProvider);
     return Scaffold(
       backgroundColor: WorkspacePage.backgroundColor,
-      appBar: AppBar(title: Text(_summary?.displayName ?? 'Customer')),
+      appBar: AppBar(
+        title: Text(
+          _summary?.displayName ?? context.l10n.customersDetailsTitle,
+        ),
+      ),
       body: SafeArea(top: false, child: _buildBody(historyState)),
     );
   }
@@ -193,7 +198,7 @@ class _CustomerDetailsViewState extends ConsumerState<_CustomerDetailsView> {
         );
       }
       return _DetailsError(
-        message: _summaryError ?? 'This customer could not be found.',
+        message: _summaryError ?? context.l10n.customersNotFound,
         onRetry: () => unawaited(_loadSummary()),
       );
     }
@@ -210,7 +215,7 @@ class _CustomerDetailsViewState extends ConsumerState<_CustomerDetailsView> {
           _CreditSummaryCard(summary: summary),
           const SizedBox(height: 20),
           Text(
-            'Bill history',
+            context.l10n.customersBillHistory,
             style: Theme.of(context).textTheme.titleMedium
                 ?.copyWith(fontWeight: FontWeight.w800),
           ),
@@ -273,7 +278,7 @@ class _CustomerDetailsViewState extends ConsumerState<_CustomerDetailsView> {
                 ref.read(billHistoryControllerProvider.notifier).loadMore(),
               ),
               icon: const Icon(Icons.expand_more),
-              label: const Text('Load older bills'),
+              label: Text(context.l10n.customersLoadOlderBills),
             ),
           ),
         ),
@@ -367,7 +372,7 @@ class _CreditSummaryCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Total outstanding credit',
+              context.l10n.customersTotalOutstanding,
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),
@@ -382,25 +387,25 @@ class _CreditSummaryCard extends StatelessWidget {
             ),
             const SizedBox(height: 14),
             _CreditLine(
-              label: 'Overdue',
+              label: context.l10n.customersCreditOverdue,
               amountPaise: summary.overdueCreditPaise,
               billCount: summary.overdueBillCount,
               overdue: summary.hasOverdue,
               icon: summary.hasOverdue
                   ? Icons.error_outline
                   : Icons.check_circle_outline,
-              emptyText: 'No overdue bills',
+              emptyText: context.l10n.customersNoOverdueBills,
             ),
             const Divider(height: 22),
             _CreditLine(
-              label: 'Upcoming',
+              label: context.l10n.customersUpcoming,
               amountPaise: summary.upcomingCreditPaise,
               billCount: summary.upcomingBillCount,
               overdue: false,
               icon: summary.upcomingCreditPaise > 0
                   ? Icons.schedule
                   : Icons.check_circle_outline,
-              emptyText: 'No upcoming bills',
+              emptyText: context.l10n.customersNoUpcomingBills,
             ),
           ],
         ),
@@ -434,8 +439,9 @@ class _CreditLine extends StatelessWidget {
         : theme.colorScheme.onSurfaceVariant;
     final count = billCount;
     final detail = count > 0
-        ? '$count ${overdue ? 'overdue' : 'upcoming'} '
-              '${count == 1 ? 'bill' : 'bills'}'
+        ? (overdue
+              ? context.l10n.customersOverdueBillCount(count)
+              : context.l10n.customersUpcomingBillCount(count))
         : emptyText;
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -518,7 +524,7 @@ class _HistoryEmpty extends StatelessWidget {
           const Icon(Icons.receipt_long_outlined, size: 44),
           const SizedBox(height: 12),
           Text(
-            'No bills yet',
+            context.l10n.customersNoBillsTitle,
             textAlign: TextAlign.center,
             style: theme.textTheme.titleMedium?.copyWith(
               fontWeight: FontWeight.w700,
@@ -526,8 +532,7 @@ class _HistoryEmpty extends StatelessWidget {
           ),
           const SizedBox(height: 6),
           Text(
-            'Bills you complete for this customer will appear here, newest '
-            'first.',
+            context.l10n.customersNoBillsBody,
             textAlign: TextAlign.center,
             style: theme.textTheme.bodyMedium?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
@@ -561,7 +566,7 @@ class _HistoryError extends StatelessWidget {
             key: customerDetailsHistoryRetryKey,
             onPressed: onRetry,
             icon: const Icon(Icons.refresh),
-            label: const Text('Try again'),
+            label: Text(context.l10n.customersTryAgain),
           ),
         ],
       ),
@@ -593,7 +598,7 @@ class _DetailsError extends StatelessWidget {
               key: customerDetailsRetryKey,
               onPressed: onRetry,
               icon: const Icon(Icons.refresh),
-              label: const Text('Try again'),
+              label: Text(context.l10n.customersTryAgain),
             ),
           ],
         ),

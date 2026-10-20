@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:unknown/core/l10n/l10n_context.dart';
 import 'package:unknown/core/errors/app_exception.dart';
 import 'package:unknown/core/providers/repository_providers.dart';
 import 'package:unknown/features/billing/domain/payment_profile.dart';
@@ -59,11 +60,11 @@ class _UpiSetupSheetState extends ConsumerState<UpiSetupSheet> {
     final name = _nameController.text.trim();
 
     if (vpa.isEmpty && name.isNotEmpty) {
-      setState(() => _error = 'UPI ID is required');
+      setState(() => _error = context.l10n.billingUpiIdRequired);
       return;
     }
     if (name.isEmpty && vpa.isNotEmpty) {
-      setState(() => _error = 'Payee Name is required');
+      setState(() => _error = context.l10n.billingUpiPayeeRequired);
       return;
     }
 
@@ -95,12 +96,12 @@ class _UpiSetupSheetState extends ConsumerState<UpiSetupSheet> {
           setState(() {
             _vpaController.text = latest.upiVpa ?? '';
             _nameController.text = latest.upiPayeeName ?? '';
-            _error = 'Payment profile was modified elsewhere. Reloaded.';
+            _error = context.l10n.billingUpiProfileReloaded;
           });
         }
       } catch (_) {
         if (mounted) {
-          setState(() => _error = 'Profile version conflict. Please retry.');
+          setState(() => _error = context.l10n.billingUpiProfileConflict);
         }
       }
     } on AppException catch (e) {
@@ -133,7 +134,7 @@ class _UpiSetupSheetState extends ConsumerState<UpiSetupSheet> {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Text(
-                    'Store UPI Setup',
+                    context.l10n.billingUpiSetupTitle,
                     style: theme.textTheme.titleLarge?.copyWith(
                       fontWeight: FontWeight.bold,
                     ),
@@ -146,7 +147,7 @@ class _UpiSetupSheetState extends ConsumerState<UpiSetupSheet> {
               ),
               const SizedBox(height: 8),
               Text(
-                'Enter your business UPI ID and name to generate dynamic payment QR codes for customers.',
+                context.l10n.billingUpiSetupIntro,
                 style: theme.textTheme.bodyMedium?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
@@ -156,22 +157,22 @@ class _UpiSetupSheetState extends ConsumerState<UpiSetupSheet> {
                 key: upiVpaInputKey,
                 controller: _vpaController,
                 autofocus: true,
-                decoration: const InputDecoration(
-                  labelText: 'UPI ID (VPA)',
-                  hintText: 'e.g. store@icici or mobile@upi',
-                  prefixIcon: Icon(Icons.alternate_email),
-                  border: OutlineInputBorder(),
+                decoration: InputDecoration(
+                  labelText: context.l10n.billingUpiIdLabel,
+                  hintText: context.l10n.billingUpiIdHint,
+                  prefixIcon: const Icon(Icons.alternate_email),
+                  border: const OutlineInputBorder(),
                 ),
               ),
               const SizedBox(height: 14),
               TextField(
                 key: upiPayeeNameInputKey,
                 controller: _nameController,
-                decoration: const InputDecoration(
-                  labelText: 'Store / Payee Name',
-                  hintText: 'e.g. Sharma Supermarket',
-                  prefixIcon: Icon(Icons.store),
-                  border: OutlineInputBorder(),
+                decoration: InputDecoration(
+                  labelText: context.l10n.billingUpiPayeeLabel,
+                  hintText: context.l10n.billingUpiPayeeHint,
+                  prefixIcon: const Icon(Icons.store),
+                  border: const OutlineInputBorder(),
                 ),
               ),
               if (_error != null) ...[
@@ -188,7 +189,7 @@ class _UpiSetupSheetState extends ConsumerState<UpiSetupSheet> {
                         height: 20,
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
-                    : const Text('Save UPI Settings'),
+                    : Text(context.l10n.billingUpiSave),
               ),
             ],
           ),

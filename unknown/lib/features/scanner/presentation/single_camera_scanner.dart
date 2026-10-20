@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_mlkit_barcode_scanning/google_mlkit_barcode_scanning.dart';
 import 'package:google_mlkit_object_detection/google_mlkit_object_detection.dart';
+import 'package:unknown/core/l10n/l10n_context.dart';
 import 'package:unknown/core/config/feature_flags.dart';
 import 'package:unknown/features/scanner/application/camera_failure.dart';
 import 'package:unknown/features/scanner/application/camera_lifecycle_coordinator.dart';
@@ -329,9 +330,7 @@ class _SingleCameraScannerState extends State<SingleCameraScanner>
           CameraFailure(CameraFailureKind.permissionDenied, debugCause: error),
         );
       } else {
-        report(
-          CameraFailure(CameraFailureKind.unavailable, debugCause: error),
-        );
+        report(CameraFailure(CameraFailureKind.unavailable, debugCause: error));
       }
       rethrow;
     } on Object catch (error) {
@@ -339,9 +338,7 @@ class _SingleCameraScannerState extends State<SingleCameraScanner>
       stream?.dispose();
       await _releaseParts(camera: camera, barcodes: barcodes, objects: objects);
       if (_disposed || generation != _nativeGeneration) return;
-      report(
-        CameraFailure(CameraFailureKind.unavailable, debugCause: error),
-      );
+      report(CameraFailure(CameraFailureKind.unavailable, debugCause: error));
       rethrow;
     }
   }
@@ -526,12 +523,12 @@ class _SingleCameraScannerState extends State<SingleCameraScanner>
     }
     final camera = _camera;
     if (camera == null || !camera.value.isInitialized) {
-      return const ColoredBox(
+      return ColoredBox(
         color: Colors.black,
         child: Center(
           child: Text(
-            'Starting camera…',
-            style: TextStyle(color: Colors.white),
+            context.l10n.scannerStartingCamera,
+            style: const TextStyle(color: Colors.white),
           ),
         ),
       );
@@ -599,13 +596,13 @@ class _CameraFailed extends StatelessWidget {
               ),
               const SizedBox(height: 8),
               Text(
-                failure.title,
+                failure.title(context.l10n),
                 textAlign: TextAlign.center,
                 style: const TextStyle(color: Colors.white),
               ),
               const SizedBox(height: 4),
               Text(
-                failure.message,
+                failure.message(context.l10n),
                 textAlign: TextAlign.center,
                 style: const TextStyle(color: Colors.white70),
               ),
@@ -618,7 +615,7 @@ class _CameraFailed extends StatelessWidget {
                       : Icons.refresh,
                   size: 16,
                 ),
-                label: Text(failure.actionLabel),
+                label: Text(failure.actionLabel(context.l10n)),
               ),
             ],
           ),

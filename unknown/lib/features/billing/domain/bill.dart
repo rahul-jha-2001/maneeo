@@ -332,14 +332,6 @@ final class Bill {
   /// True once a server number has been allocated for this bill.
   bool get hasServerNumber => number != null;
 
-  /// The centralized user-facing label: display name, then server number, then
-  /// device-local ordinal.
-  String get numberLabel {
-    if (number != null) return 'Bill #$number';
-    if (localOrdinal != null) return 'New bill $localOrdinal';
-    return 'Draft';
-  }
-
   int get totalPaise =>
       lines.fold(0, (total, line) => total + line.lineTotalPaise);
 

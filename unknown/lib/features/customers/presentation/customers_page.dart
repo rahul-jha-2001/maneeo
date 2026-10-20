@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:unknown/l10n/app_localizations.dart';
+import 'package:unknown/core/l10n/l10n_context.dart';
 import 'package:unknown/core/theme/app_colors.dart';
 import 'package:unknown/features/customers/application/customer_directory_controller.dart';
 import 'package:unknown/features/customers/application/customer_directory_state.dart';
@@ -25,18 +27,22 @@ ValueKey<String> customersCreditFilterKey(CustomerCreditState state) =>
 ValueKey<String> customersSortItemKey(CustomerSort sort) =>
     ValueKey('customers-sort-${sort.wireValue}');
 
-String customerCreditStateLabel(CustomerCreditState state) => switch (state) {
-  CustomerCreditState.all => 'All',
-  CustomerCreditState.hasCredit => 'Has credit',
-  CustomerCreditState.overdue => 'Overdue',
+String customerCreditStateLabel(
+  AppLocalizations l10n,
+  CustomerCreditState state,
+) => switch (state) {
+  CustomerCreditState.all => l10n.customersCreditAll,
+  CustomerCreditState.hasCredit => l10n.customersCreditHasCredit,
+  CustomerCreditState.overdue => l10n.customersCreditOverdue,
 };
 
-String customerSortLabel(CustomerSort sort) => switch (sort) {
-  CustomerSort.outstandingDesc => 'Highest credit',
-  CustomerSort.recentPurchaseDesc => 'Recent purchase',
-  CustomerSort.createdAtDesc => 'Newest customer',
-  CustomerSort.nameAsc => 'Name (A–Z)',
-};
+String customerSortLabel(AppLocalizations l10n, CustomerSort sort) =>
+    switch (sort) {
+      CustomerSort.outstandingDesc => l10n.customersSortHighestCredit,
+      CustomerSort.recentPurchaseDesc => l10n.customersSortRecentPurchase,
+      CustomerSort.createdAtDesc => l10n.customersSortNewest,
+      CustomerSort.nameAsc => l10n.customersSortNameAsc,
+    };
 
 /// Credit-first directory of the active store's customers.
 ///
@@ -117,10 +123,10 @@ class _CustomersPageState extends ConsumerState<CustomersPage> {
                     onChanged: (value) => ref
                         .read(customerDirectoryControllerProvider.notifier)
                         .setSearch(value),
-                    decoration: const InputDecoration(
-                      hintText: 'Name or phone number',
-                      prefixIcon: Icon(Icons.search),
-                      border: OutlineInputBorder(),
+                    decoration: InputDecoration(
+                      hintText: context.l10n.customersSearchHint,
+                      prefixIcon: const Icon(Icons.search),
+                      border: const OutlineInputBorder(),
                       isDense: true,
                     ),
                   ),
@@ -128,7 +134,7 @@ class _CustomersPageState extends ConsumerState<CustomersPage> {
                 const SizedBox(width: 12),
                 PopupMenuButton<CustomerSort>(
                   key: customersSortButtonKey,
-                  tooltip: 'Sort customers',
+                  tooltip: context.l10n.customersSortTooltip,
                   icon: const Icon(Icons.sort),
                   onSelected: (sort) => unawaited(
                     ref
@@ -141,7 +147,7 @@ class _CustomersPageState extends ConsumerState<CustomersPage> {
                         key: customersSortItemKey(sort),
                         value: sort,
                         child: _SortRow(
-                          label: customerSortLabel(sort),
+                          label: customerSortLabel(context.l10n, sort),
                           selected: state.sort == sort,
                         ),
                       ),
@@ -257,7 +263,10 @@ class _CreditStateChips extends ConsumerWidget {
             ChoiceChip(
               key: customersCreditFilterKey(CustomerCreditState.values[index]),
               label: Text(
-                customerCreditStateLabel(CustomerCreditState.values[index]),
+                customerCreditStateLabel(
+                  context.l10n,
+                  CustomerCreditState.values[index],
+                ),
               ),
               selected: selected == CustomerCreditState.values[index],
               onSelected: (_) => unawaited(
@@ -295,7 +304,9 @@ class _ActiveFiltersRow extends ConsumerWidget {
               children: [
                 if (state.creditState != CustomerCreditState.all)
                   InputChip(
-                    label: Text(customerCreditStateLabel(state.creditState)),
+                    label: Text(
+                      customerCreditStateLabel(context.l10n, state.creditState),
+                    ),
                     onDeleted: () => unawaited(
                       controller.setCreditState(CustomerCreditState.all),
                     ),
@@ -311,7 +322,7 @@ class _ActiveFiltersRow extends ConsumerWidget {
           TextButton(
             key: customersActiveFilterClearKey,
             onPressed: () => unawaited(controller.clearFilters()),
-            child: const Text('Clear'),
+            child: Text(context.l10n.customersClearFilter),
           ),
         ],
       ),
@@ -346,7 +357,7 @@ class _ListFooter extends StatelessWidget {
             FilledButton.tonalIcon(
               onPressed: onLoadMore,
               icon: const Icon(Icons.refresh),
-              label: const Text('Try again'),
+              label: Text(context.l10n.customersTryAgain),
             ),
           ],
         ),
@@ -365,7 +376,7 @@ class _ListFooter extends StatelessWidget {
           key: customersLoadMoreKey,
           onPressed: onLoadMore,
           icon: const Icon(Icons.expand_more),
-          label: const Text('Load more customers'),
+          label: Text(context.l10n.customersLoadMore),
         ),
       ),
     );
@@ -416,7 +427,9 @@ class _CustomersEmpty extends StatelessWidget {
             const Icon(Icons.people_outline, size: 52),
             const SizedBox(height: 14),
             Text(
-              hasFilters ? 'No matching customers' : 'No customers yet',
+              hasFilters
+                  ? context.l10n.customersEmptyFilteredTitle
+                  : context.l10n.customersEmptyTitle,
               textAlign: TextAlign.center,
               style: theme.textTheme.titleLarge?.copyWith(
                 fontWeight: FontWeight.w700,
@@ -425,10 +438,8 @@ class _CustomersEmpty extends StatelessWidget {
             const SizedBox(height: 8),
             Text(
               hasFilters
-                  ? 'Try a different name or phone number, or clear the '
-                        'filters to see every customer.'
-                  : 'Customers you record at checkout will appear here, '
-                        'highest credit first.',
+                  ? context.l10n.customersEmptyFilteredBody
+                  : context.l10n.customersEmptyBody,
               textAlign: TextAlign.center,
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
@@ -440,7 +451,7 @@ class _CustomersEmpty extends StatelessWidget {
                 key: customersEmptyClearKey,
                 onPressed: onClearFilters,
                 icon: const Icon(Icons.filter_alt_off_outlined),
-                label: const Text('Clear filters'),
+                label: Text(context.l10n.customersClearFilters),
               ),
             ],
           ],
@@ -478,7 +489,7 @@ class _CustomersError extends StatelessWidget {
               key: customersRetryKey,
               onPressed: onRetry,
               icon: const Icon(Icons.refresh),
-              label: const Text('Try again'),
+              label: Text(context.l10n.customersTryAgain),
             ),
           ],
         ),

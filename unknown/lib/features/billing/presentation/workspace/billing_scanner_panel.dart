@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:unknown/features/billing/presentation/bill_labels.dart';
+import 'package:unknown/core/l10n/l10n_context.dart';
 import 'package:unknown/core/theme/app_colors.dart';
 import 'package:unknown/features/billing/application/billing_workspace_state.dart';
 import 'package:unknown/features/billing/domain/bill.dart';
@@ -64,7 +66,9 @@ class BillingScannerPanel extends StatelessWidget {
             const SizedBox(width: 8),
             Expanded(
               child: Text(
-                'Scanning paused for ${activeBill.numberLabel}',
+                context.l10n.billingScanningPausedFor(
+                  activeBill.numberLabelFor(context.l10n),
+                ),
                 style: theme.textTheme.bodyMedium,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
@@ -74,7 +78,7 @@ class BillingScannerPanel extends StatelessWidget {
             IconButton.filledTonal(
               key: resumeScanningButtonKey,
               onPressed: onToggleCollapse,
-              tooltip: 'Resume scanning',
+              tooltip: context.l10n.billingResumeScanning,
               icon: const Icon(Icons.camera_alt_outlined, size: 20),
             ),
           ],
@@ -107,8 +111,8 @@ class BillingScannerPanel extends StatelessWidget {
                     const SizedBox(height: 8),
                     Text(
                       status == ScannerStatus.cameraUnavailable
-                          ? 'Camera unavailable'
-                          : 'Scanner paused',
+                          ? context.l10n.billingStatusCameraUnavailable
+                          : context.l10n.billingStatusPaused,
                       style: theme.textTheme.bodyMedium,
                     ),
                     if (onRetryCamera != null &&
@@ -117,7 +121,7 @@ class BillingScannerPanel extends StatelessWidget {
                       OutlinedButton.icon(
                         onPressed: onRetryCamera,
                         icon: const Icon(Icons.refresh, size: 16),
-                        label: const Text('Retry'),
+                        label: Text(context.l10n.billingRetry),
                       ),
                     ],
                   ],
@@ -144,7 +148,7 @@ class BillingScannerPanel extends StatelessWidget {
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: Text(
-                      activeBill.numberLabel,
+                      activeBill.numberLabelFor(context.l10n),
                       style: const TextStyle(
                         color: Colors.white,
                         fontSize: 12,
@@ -168,9 +172,9 @@ class BillingScannerPanel extends StatelessWidget {
                   ),
                   onPressed: onToggleCollapse,
                   icon: const Icon(Icons.keyboard_arrow_up, size: 18),
-                  label: const Text(
-                    'Review bill',
-                    style: TextStyle(fontSize: 12),
+                  label: Text(
+                    context.l10n.billingReviewBill,
+                    style: const TextStyle(fontSize: 12),
                   ),
                 ),
               ],
@@ -192,7 +196,7 @@ class BillingScannerPanel extends StatelessWidget {
               bottom: 8,
               child: IconButton.filledTonal(
                 key: suggestBillingItemKey,
-                tooltip: 'Suggest products',
+                tooltip: context.l10n.billingSuggestProducts,
                 style: IconButton.styleFrom(
                   backgroundColor: Colors.black.withValues(alpha: 0.6),
                   foregroundColor: Colors.white,
@@ -279,7 +283,7 @@ class BillingScannerPanel extends StatelessWidget {
           height: 14,
           child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
         );
-        label = 'Looking up product…';
+        label = context.l10n.billingStatusLookingUp;
         break;
       case ScannerStatus.adding:
         bg = Colors.black.withValues(alpha: 0.7);
@@ -288,27 +292,27 @@ class BillingScannerPanel extends StatelessWidget {
           height: 14,
           child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
         );
-        label = 'Adding to bill…';
+        label = context.l10n.billingStatusAdding;
         break;
       case ScannerStatus.added:
         bg = AppColors.success.withValues(alpha: 0.94);
         icon = const Icon(Icons.check_circle, color: Colors.white, size: 16);
-        label = 'Item added';
+        label = context.l10n.billingStatusAdded;
         break;
       case ScannerStatus.rejected:
         bg = AppColors.error.withValues(alpha: 0.94);
         icon = const Icon(Icons.error_outline, color: Colors.white, size: 16);
-        label = 'Could not add item';
+        label = context.l10n.billingStatusRejected;
         break;
       case ScannerStatus.needsQuantity:
         bg = AppColors.warning.withValues(alpha: 0.94);
         icon = const Icon(Icons.scale, color: Colors.white, size: 16);
-        label = 'Select quantity';
+        label = context.l10n.billingStatusNeedsQuantity;
         break;
       case ScannerStatus.notFound:
         bg = AppColors.copper.withValues(alpha: 0.94);
         icon = const Icon(Icons.help_outline, color: Colors.white, size: 16);
-        label = 'Barcode not found';
+        label = context.l10n.billingStatusNotFound;
         break;
       case ScannerStatus.ready:
       default:
@@ -318,7 +322,7 @@ class BillingScannerPanel extends StatelessWidget {
           color: Colors.white,
           size: 16,
         );
-        label = 'Point camera at barcode';
+        label = context.l10n.billingStatusPointCamera;
         break;
     }
 

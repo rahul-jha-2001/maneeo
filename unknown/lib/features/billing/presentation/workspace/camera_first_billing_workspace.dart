@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:unknown/core/l10n/l10n_context.dart';
 import 'package:unknown/features/billing/application/billing_workspace_state.dart';
 import 'package:unknown/features/billing/domain/bill.dart';
 import 'package:unknown/features/billing/presentation/workspace/billing_camera_header.dart';
@@ -78,7 +79,7 @@ class CameraFirstBillingWorkspace extends StatelessWidget {
               child: Semantics(
                 key: billingScannerPaneKey,
                 container: true,
-                label: 'Billing scanner',
+                label: context.l10n.billingScannerPaneSemantic,
                 child: Focus(
                   focusNode: scannerPaneFocusNode,
                   child: RepaintBoundary(child: scanner),

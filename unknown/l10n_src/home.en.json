@@ -1,0 +1,68 @@
+{
+  "homeBillingTitle": "Billing",
+  "@homeBillingTitle": {
+    "description": "Title of the Billing card on the home screen. Opens the screen where the user scans items and makes a bill."
+  },
+  "homeBillingDescription": "Scan items and create a bill",
+  "@homeBillingDescription": {
+    "description": "Subtitle of the Billing card on the home screen."
+  },
+  "homeBillsTitle": "Bills",
+  "@homeBillsTitle": {
+    "description": "Title of the card on the home screen that opens the list of past bills."
+  },
+  "homeBillsDescription": "Past bills and payments",
+  "@homeBillsDescription": {
+    "description": "Subtitle of the Bills card on the home screen."
+  },
+  "homeCustomersTitle": "Customers",
+  "@homeCustomersTitle": {
+    "description": "Title of the card on the home screen that opens the customer list."
+  },
+  "homeCustomersDescription": "Credit balances and history",
+  "@homeCustomersDescription": {
+    "description": "Subtitle of the Customers card on the home screen. Credit means sales paid later (udhaar)."
+  },
+  "homeInventoryTitle": "Inventory",
+  "@homeInventoryTitle": {
+    "description": "Title of the card on the home screen that opens the product inventory."
+  },
+  "homeInventoryDescription": "Products and stock",
+  "@homeInventoryDescription": {
+    "description": "Subtitle of the Inventory card on the home screen. Stock means quantity on hand."
+  },
+  "homeStaffTitle": "Staff",
+  "@homeStaffTitle": {
+    "description": "Title of the card on the home screen that opens store staff management."
+  },
+  "homeStaffDescription": "Manage store access",
+  "@homeStaffDescription": {
+    "description": "Subtitle of the Staff card on the home screen."
+  },
+  "homeOpenProfile": "Open profile",
+  "@homeOpenProfile": {
+    "description": "Screen reader label for the round profile button at the top right of the home screen."
+  },
+  "homeCardSemanticLabel": "{title}. {description}",
+  "@homeCardSemanticLabel": {
+    "description": "Screen reader label of a home screen card, reading the card title followed by its subtitle.",
+    "placeholders": {
+      "description": {
+        "type": "String",
+        "example": "x"
+      },
+      "title": {
+        "type": "String",
+        "example": "x"
+      }
+    }
+  },
+  "homeNoWorkspaces": "No workspaces available",
+  "@homeNoWorkspaces": {
+    "description": "Heading shown on the home screen when the user's role gives access to no sections."
+  },
+  "homeNoWorkspacesHint": "Ask the store owner to update your access.",
+  "@homeNoWorkspacesHint": {
+    "description": "Explanation under the no-workspaces heading on the home screen."
+  }
+}

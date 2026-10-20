@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:unknown/core/l10n/l10n_context.dart';
 import 'package:unknown/core/models/money.dart';
 import 'package:unknown/features/billing/domain/quantity_preview.dart';
 import 'package:unknown/features/billing/presentation/quantity/fixed_pack_stepper.dart';
@@ -43,9 +44,7 @@ Future<QuantitySelection?> showQuantitySheet({
       .toList();
   if (activeOptions.isEmpty) {
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('This product has no active selling option'),
-      ),
+      SnackBar(content: Text(context.l10n.billingQtyNoActiveOption)),
     );
     return Future.value(null);
   }
@@ -148,13 +147,15 @@ class _QuantitySheetState extends State<_QuantitySheet> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
 
+    final l10n = context.l10n;
+    final billNumber = widget.billNumber;
     final targetHeader = widget.intent == QuantitySheetIntent.edit
-        ? (widget.billNumber != null
-              ? 'EDITING LINE · BILL #${widget.billNumber}'
-              : 'EDITING LINE')
-        : (widget.billNumber != null
-              ? 'ADDING TO BILL #${widget.billNumber}'
-              : 'ADDING TO BILL');
+        ? (billNumber != null
+              ? l10n.billingQtyHeaderEditBill(billNumber)
+              : l10n.billingQtyHeaderEdit)
+        : (billNumber != null
+              ? l10n.billingQtyHeaderAddBill(billNumber)
+              : l10n.billingQtyHeaderAdd);
 
     QuantityPreview? preview;
     if (_baseQuantity != null && _baseQuantity! > 0) {
@@ -179,12 +180,16 @@ class _QuantitySheetState extends State<_QuantitySheet> {
         _baseQuantity! > 0;
 
     final submitLabel = widget.intent == QuantitySheetIntent.edit
-        ? (totalStr != null ? 'Update line · $totalStr' : 'Update line')
-        : (widget.billNumber != null
+        ? (totalStr != null
+              ? l10n.billingQtyUpdateLineTotal(totalStr)
+              : l10n.billingQtyUpdateLine)
+        : (billNumber != null
               ? (totalStr != null
-                    ? 'Add $totalStr to Bill #${widget.billNumber}'
-                    : 'Add to Bill #${widget.billNumber}')
-              : (totalStr != null ? 'Add $totalStr to Bill' : 'Add to Bill'));
+                    ? l10n.billingQtyAddTotalToBillNumber(totalStr, billNumber)
+                    : l10n.billingQtyAddToBillNumber(billNumber))
+              : (totalStr != null
+                    ? l10n.billingQtyAddTotalToBill(totalStr)
+                    : l10n.billingQtyAddToBill));
 
     return SafeArea(
       child: Padding(
@@ -222,7 +227,12 @@ class _QuantitySheetState extends State<_QuantitySheet> {
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          'Current stock: ${formatBaseQuantity(widget.product.baseUnit, widget.product.stockBaseQuantity)}',
+                          l10n.billingQtyCurrentStock(
+                            formatBaseQuantity(
+                              widget.product.baseUnit,
+                              widget.product.stockBaseQuantity,
+                            ),
+                          ),
                           style: theme.textTheme.bodyMedium?.copyWith(
                             color: theme.colorScheme.onSurfaceVariant,
                           ),
@@ -246,10 +256,15 @@ class _QuantitySheetState extends State<_QuantitySheet> {
                   isExpanded: true,
                   initialValue: _selected,
                   decoration: InputDecoration(
-                    labelText: 'Selling option',
+                    labelText: l10n.billingQtySellingOption,
                     border: const OutlineInputBorder(),
-                    helperText:
-                        'Unit price: ${formatOptionPrice(_selected, widget.product.baseUnit)}',
+                    helperText: l10n.billingQtyUnitPrice(
+                      formatOptionPrice(
+                        _selected,
+                        widget.product.baseUnit,
+                        l10n,
+                      ),
+                    ),
                     helperMaxLines: 2,
                   ),
                   items: [
@@ -287,7 +302,12 @@ class _QuantitySheetState extends State<_QuantitySheet> {
                   Padding(
                     padding: const EdgeInsets.only(bottom: 8),
                     child: Text(
-                      'Only ${formatBaseQuantity(widget.product.baseUnit, widget.product.stockBaseQuantity)} available',
+                      l10n.billingQtyOnlyAvailable(
+                        formatBaseQuantity(
+                          widget.product.baseUnit,
+                          widget.product.stockBaseQuantity,
+                        ),
+                      ),
                       style: theme.textTheme.bodyMedium?.copyWith(
                         color: theme.colorScheme.error,
                         fontWeight: FontWeight.w600,
@@ -298,7 +318,16 @@ class _QuantitySheetState extends State<_QuantitySheet> {
                   Padding(
                     padding: const EdgeInsets.only(bottom: 8),
                     child: Text(
-                      'Uses ${formatBaseQuantity(widget.product.baseUnit, preview.baseQuantity)} from current stock · projected after checkout: ${formatBaseQuantity(widget.product.baseUnit, preview.projectedBaseQuantity)}',
+                      l10n.billingQtyUses(
+                        formatBaseQuantity(
+                          widget.product.baseUnit,
+                          preview.baseQuantity,
+                        ),
+                        formatBaseQuantity(
+                          widget.product.baseUnit,
+                          preview.projectedBaseQuantity,
+                        ),
+                      ),
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: theme.colorScheme.onSurfaceVariant,
                       ),
@@ -319,7 +348,7 @@ class _QuantitySheetState extends State<_QuantitySheet> {
                       children: [
                         Expanded(
                           child: Text(
-                            'Calculated Line Total:',
+                            l10n.billingQtyCalculatedTotal,
                             style: theme.textTheme.bodyMedium,
                           ),
                         ),

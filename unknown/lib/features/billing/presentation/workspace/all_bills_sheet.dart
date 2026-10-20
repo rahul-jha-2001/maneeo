@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:unknown/features/billing/presentation/bill_labels.dart';
+import 'package:unknown/core/l10n/l10n_context.dart';
 import 'package:unknown/core/models/money.dart';
 import 'package:unknown/features/billing/domain/bill.dart';
 import 'package:unknown/features/billing/presentation/workspace/draft_sync_status.dart';
@@ -50,14 +52,14 @@ class AllBillsSheet extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Open Bills (${drafts.length})',
+                        context.l10n.billingOpenBillsTitle(drafts.length),
                         style: theme.textTheme.titleLarge?.copyWith(
                           fontWeight: FontWeight.bold,
                         ),
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        'Select a bill to switch or create a new one',
+                        context.l10n.billingOpenBillsSubtitle,
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: colorScheme.onSurfaceVariant,
                         ),
@@ -96,7 +98,7 @@ class AllBillsSheet extends StatelessWidget {
                             : TextButton.icon(
                                 onPressed: onLoadMore,
                                 icon: const Icon(Icons.arrow_downward),
-                                label: const Text('Load More Bills'),
+                                label: Text(context.l10n.billingLoadMoreBills),
                               ),
                       ),
                     );
@@ -104,7 +106,6 @@ class AllBillsSheet extends StatelessWidget {
 
                   final bill = drafts[index];
                   final isActive = bill.id == activeBillId;
-                  final itemCount = bill.lines.length;
                   final total = Money.fromPaise(bill.totalPaise).format();
 
                   return ListTile(
@@ -114,7 +115,7 @@ class AllBillsSheet extends StatelessWidget {
                     title: Row(
                       children: [
                         Text(
-                          bill.numberLabel,
+                          bill.numberLabelFor(context.l10n),
                           style: const TextStyle(fontWeight: FontWeight.bold),
                         ),
                         if (bill.displayName != null &&
@@ -132,7 +133,7 @@ class AllBillsSheet extends StatelessWidget {
                     ),
                     subtitle: Row(
                       children: [
-                        Text('$itemCount ${itemCount == 1 ? 'item' : 'items'}'),
+                        Text(context.l10n.billingItemCount(bill.lines.length)),
                         if (bill.syncState != DraftSyncState.synced) ...[
                           const SizedBox(width: 8),
                           DraftSyncStatusMarker(bill: bill, showLabel: true),
@@ -165,7 +166,7 @@ class AllBillsSheet extends StatelessWidget {
                   onNewBill!();
                 },
                 icon: const Icon(Icons.add),
-                label: const Text('Create New Bill'),
+                label: Text(context.l10n.billingCreateNewBill),
               ),
             ),
           ],

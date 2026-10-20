@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:unknown/core/l10n/l10n_context.dart';
 import 'package:unknown/core/models/money.dart';
 import 'package:unknown/features/billing/domain/bill.dart';
 import 'package:unknown/features/billing/domain/line_presentation.dart';
@@ -13,7 +14,7 @@ class BillLineHistoryTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final presentation = presentLine(line);
+    final presentation = presentLine(line, context.l10n);
 
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 10),

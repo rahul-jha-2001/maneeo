@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:qr_flutter/qr_flutter.dart';
+import 'package:unknown/core/l10n/l10n_context.dart';
 import 'package:unknown/core/models/money.dart';
 import 'package:unknown/features/billing/application/checkout_state.dart';
 
@@ -35,7 +36,7 @@ class UpiCheckoutView extends StatelessWidget {
             child: Column(
               children: [
                 Text(
-                  'Amount Due',
+                  context.l10n.billingUpiAmountDue,
                   style: theme.textTheme.bodyMedium?.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,
                   ),
@@ -70,7 +71,7 @@ class UpiCheckoutView extends StatelessWidget {
               ),
               child: state.upiPayload.isNotEmpty
                   ? Semantics(
-                      label: 'UPI QR Code for customer payment',
+                      label: context.l10n.billingUpiQrSemantic,
                       child: QrImageView(
                         key: upiQrImageKey,
                         data: state.upiPayload,
@@ -108,7 +109,7 @@ class UpiCheckoutView extends StatelessWidget {
                 ],
                 const SizedBox(height: 4),
                 Text(
-                  'Reference: ${state.upiReference}',
+                  context.l10n.billingUpiReference(state.upiReference),
                   style: theme.textTheme.bodySmall?.copyWith(
                     fontFamily: 'monospace',
                     color: theme.colorScheme.onSurfaceVariant,
@@ -137,7 +138,7 @@ class UpiCheckoutView extends StatelessWidget {
                 const SizedBox(width: 8),
                 Flexible(
                   child: Text(
-                    'Waiting for customer payment…',
+                    context.l10n.billingUpiWaiting,
                     style: theme.textTheme.bodyMedium?.copyWith(
                       fontWeight: FontWeight.w500,
                     ),
@@ -165,7 +166,7 @@ class UpiCheckoutView extends StatelessWidget {
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    'Verify the notification in your UPI app or soundbox before confirming.',
+                    context.l10n.billingUpiVerify,
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,
                     ),
@@ -201,7 +202,9 @@ class UpiCheckoutView extends StatelessWidget {
                   )
                 : const Icon(Icons.check_circle),
             label: Text(
-              state.isSubmitting ? 'Confirming…' : 'I Have Received $totalStr',
+              state.isSubmitting
+                  ? context.l10n.billingUpiConfirming
+                  : context.l10n.billingUpiReceived(totalStr),
             ),
           ),
         ],

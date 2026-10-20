@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:unknown/core/l10n/l10n_context.dart';
 import 'package:unknown/core/errors/app_exception.dart';
 import 'package:unknown/core/models/money.dart';
 import 'package:unknown/features/billing/domain/bill.dart';
@@ -105,7 +106,7 @@ class _BillCartState extends State<BillCart> {
               ),
               const SizedBox(height: 8),
               Text(
-                'Cart is empty',
+                context.l10n.billingCartEmpty,
                 style: theme.textTheme.titleMedium?.copyWith(
                   fontWeight: FontWeight.bold,
                   color: colorScheme.onSurfaceVariant,
@@ -113,7 +114,7 @@ class _BillCartState extends State<BillCart> {
               ),
               const SizedBox(height: 4),
               Text(
-                'Scan barcodes or use "Search item" below to add products',
+                context.l10n.billingCartEmptyHint,
                 textAlign: TextAlign.center,
                 style: theme.textTheme.bodyMedium?.copyWith(
                   color: colorScheme.outline,
@@ -146,7 +147,7 @@ class _BillCartState extends State<BillCart> {
         final line = lines[index];
         final isHighlighted = line.id == highlightedLineId;
 
-        final presentation = presentLine(line);
+        final presentation = presentLine(line, context.l10n);
         final editable = !isBusy && canEdit;
         final isShort =
             shortage != null && line.productId == shortage.productId;
@@ -196,7 +197,7 @@ class _BillCartState extends State<BillCart> {
                             const SizedBox(width: 4),
                             Flexible(
                               child: Text(
-                                'Short on stock',
+                                context.l10n.billingShortOnStock,
                                 style: theme.textTheme.labelMedium?.copyWith(
                                   color: colorScheme.error,
                                   fontWeight: FontWeight.w600,
@@ -283,11 +284,10 @@ class _BillCartState extends State<BillCart> {
 
         if (shortage == null || index != firstShort) return row;
         final unit = line.productBaseUnit;
-        final message =
-            'These items need '
-            '${formatBaseQuantity(unit, shortage.requiredBaseQuantity)}; '
-            'only ${formatBaseQuantity(unit, shortage.availableBaseQuantity)} '
-            'is available';
+        final message = context.l10n.billingStockShortage(
+          formatBaseQuantity(unit, shortage.requiredBaseQuantity),
+          formatBaseQuantity(unit, shortage.availableBaseQuantity),
+        );
         return Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,

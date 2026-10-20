@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:unknown/core/l10n/l10n_context.dart';
 import 'package:unknown/features/inventory/presentation/product_thumbnail.dart';
 import 'package:unknown/features/suggestions/domain/product_suggestion.dart';
 
@@ -64,7 +65,7 @@ class SuggestionChips extends StatelessWidget {
             ),
           ),
           IconButton(
-            tooltip: 'Dismiss suggestions',
+            tooltip: context.l10n.billingDismissSuggestions,
             icon: const Icon(Icons.close, size: 20),
             onPressed: onDismiss,
           ),

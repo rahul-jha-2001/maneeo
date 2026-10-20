@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:unknown/core/l10n/l10n_context.dart';
 import 'package:unknown/core/models/money.dart';
 import 'package:unknown/core/providers/repository_providers.dart';
 
@@ -57,7 +58,7 @@ class _ProductSearchSheetState extends ConsumerState<ProductSearchSheet> {
                       autofocus: true,
                       onChanged: (value) => setState(() => _query = value),
                       decoration: InputDecoration(
-                        labelText: 'Search products',
+                        labelText: context.l10n.billingSearchProductsLabel,
                         prefixIcon: const Icon(Icons.search),
                         suffixIcon: _query.isNotEmpty
                             ? IconButton(
@@ -92,8 +93,8 @@ class _ProductSearchSheetState extends ConsumerState<ProductSearchSheet> {
                             const SizedBox(height: 8),
                             Text(
                               _query.isEmpty
-                                  ? 'No products in inventory'
-                                  : 'No products matching "$_query"',
+                                  ? context.l10n.billingSearchNoProducts
+                                  : context.l10n.billingSearchNoMatch(_query),
                               style: Theme.of(context).textTheme.bodyMedium,
                             ),
                           ],
@@ -114,7 +115,10 @@ class _ProductSearchSheetState extends ConsumerState<ProductSearchSheet> {
                             style: const TextStyle(fontWeight: FontWeight.bold),
                           ),
                           subtitle: Text(
-                            'Stock: ${product.stockBaseQuantity} • $priceStr',
+                            context.l10n.billingSearchStockLine(
+                              product.stockBaseQuantity,
+                              priceStr,
+                            ),
                           ),
                           trailing: const Icon(
                             Icons.add_shopping_cart,

@@ -1,0 +1,23 @@
+{
+  "scannerFailurePermissionTitle": "କ୍ୟାମେରା ଅନୁମତି ବନ୍ଦ ଅଛି",
+  "scannerFailurePermissionMessage": "ବାରକୋଡ୍ ସ୍କାନ୍ କରିବାକୁ ସେଟିଂସରେ କ୍ୟାମେରା ଅନୁମତି ଦିଅନ୍ତୁ।",
+  "scannerFailurePermissionAction": "ସେଟିଂସ୍ ଖୋଲନ୍ତୁ",
+  "scannerFailureRestartTitle": "କ୍ୟାମେରା ପୁଣି ଚାଲୁ ହେଲା ନାହିଁ",
+  "scannerFailureRestartMessage": "କ୍ୟାମେରା ବ୍ୟବହାର କରୁଥିବା ଅନ୍ୟ ଆପ୍ ବନ୍ଦ କରନ୍ତୁ, ତା’ପରେ ପୁଣି ଚେଷ୍ଟା କରନ୍ତୁ।",
+  "scannerFailureUnavailableTitle": "କ୍ୟାମେରା ଉପଲବ୍ଧ ନାହିଁ",
+  "scannerFailureUnavailableMessage": "ଦେଖନ୍ତୁ କ୍ୟାମେରା ଅନ୍ୟ କାମରେ ବ୍ୟବହାର ହେଉନାହିଁ ତ, ତା’ପରେ ପୁଣି ଚେଷ୍ଟା କରନ୍ତୁ।",
+  "scannerTryAgain": "ପୁଣି ଚେଷ୍ଟା କରନ୍ତୁ",
+  "scannerRequestingPermission": "କ୍ୟାମେରା ଅନୁମତି ମାଗାଯାଉଛି…",
+  "scannerStartingCamera": "କ୍ୟାମେରା ଚାଲୁ ହେଉଛି…",
+  "scannerPermissionDeniedTitle": "କ୍ୟାମେରା ଅନୁମତି ଦିଆଯାଇନାହିଁ",
+  "scannerPermissionDeniedMessage": "ଫୋନ୍‌ର ସେଟିଂସରେ କ୍ୟାମେରା ଅନୁମତି ଦିଅନ୍ତୁ, ତା’ପରେ ଫେରି ଆସି ପୁଣି ଚେଷ୍ଟା କରନ୍ତୁ।",
+  "scannerUnavailableTitle": "କ୍ୟାମେରା ଉପଲବ୍ଧ ନାହିଁ",
+  "scannerUnavailableMessage": "ଦେଖନ୍ତୁ ଅନ୍ୟ କୌଣସି ଆପ୍ କ୍ୟାମେରା ବ୍ୟବହାର କରୁନାହିଁ ତ, ତା’ପରେ ପୁଣି ଚେଷ୍ଟା କରନ୍ତୁ।",
+  "scannerDisclosureTitle": "କ୍ୟାମେରା ଆକ୍ସେସ୍",
+  "scannerDisclosureCopy": "ଏହି ଆପ୍ ଆପଣଙ୍କ କ୍ୟାମେରା ଦ୍ୱାରା ବାରକୋଡ୍ ଏବଂ ପ୍ରଡକ୍ଟ ଲେବଲ୍ ସ୍କାନ୍ କରେ। ବାରକୋଡ୍ ସ୍କାନ୍ ଆପଣଙ୍କ ଫୋନ୍‌ରେ ହିଁ ହୁଏ। ଆପଣ “ସୁପାରିଶ” ଦବାଇଲେ ଏବଂ ଫୋନ୍‌ରେ ମେଳ ଖୋଜିବା ଉପଲବ୍ଧ ନଥିଲେ, ମେଳ ଖୋଜିବା ପାଇଁ ପ୍ରଡକ୍ଟର କଟା ଯାଇଥିବା ଫଟୋ ସୁରକ୍ଷିତ ଭାବେ ଆପଣଙ୍କ ଦୋକାନର ସର୍ଭରକୁ ପଠାଯାଇପାରେ। ସେହି ଫଟୋ ଆପଣଙ୍କ ପ୍ରଡକ୍ଟ କାଟାଲଗ୍‌ରେ ଯୋଡ଼ାଯାଏ ନାହିଁ।",
+  "scannerDisclosureDeclinedTitle": "କ୍ୟାମେରା ବନ୍ଦ ଅଛି",
+  "scannerDisclosureDeclinedMessage": "ଯେତେବେଳେ ସ୍କାନ୍ କରିବାକୁ ଚାହିଁବେ, ଆପଣ କ୍ୟାମେରା ଚାଲୁ କରିପାରିବେ।",
+  "scannerDisclosureNotNow": "ଏବେ ନୁହେଁ",
+  "scannerDisclosureAllow": "କ୍ୟାମେରା ଅନୁମତି ଦିଅନ୍ତୁ",
+  "scannerDisclosureTurnOn": "କ୍ୟାମେରା ଚାଲୁ କରନ୍ତୁ"
+}

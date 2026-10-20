@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:unknown/features/billing/presentation/bill_labels.dart';
+import 'package:unknown/core/l10n/l10n_context.dart';
 import 'package:unknown/core/models/money.dart';
 import 'package:unknown/features/billing/application/checkout_state.dart';
 import 'package:unknown/features/billing/domain/bill.dart';
@@ -31,27 +33,35 @@ class CheckoutSuccessView extends StatelessWidget {
         state.completedMethod == 'upi' ||
         bill.settlement?.method == SettlementMethod.upi;
 
+    final l10n = context.l10n;
     String primaryHeadline;
     String secondaryDetail;
 
     if (isCredit) {
-      primaryHeadline = 'Credit Recorded';
-      secondaryDetail = '$totalStr outstanding for ${state.creditName}';
+      primaryHeadline = l10n.billingSuccessCreditRecorded;
+      secondaryDetail = l10n.billingSuccessCreditDetail(
+        totalStr,
+        state.creditName,
+      );
     } else if (state.status == CheckoutStatus.paidSuccess) {
       if (isUpi) {
-        primaryHeadline = 'Payment Received';
-        secondaryDetail = '$totalStr received via UPI';
+        primaryHeadline = l10n.billingSuccessPaymentReceived;
+        secondaryDetail = l10n.billingSuccessUpiDetail(totalStr);
       } else if (changePaise > 0) {
-        primaryHeadline = 'Return ${Money.fromPaise(changePaise).format()}';
-        secondaryDetail =
-            '$totalStr paid with ${Money.fromPaise(state.cashTenderedPaise).format()} cash';
+        primaryHeadline = l10n.billingSuccessReturn(
+          Money.fromPaise(changePaise).format(),
+        );
+        secondaryDetail = l10n.billingSuccessCashDetail(
+          totalStr,
+          Money.fromPaise(state.cashTenderedPaise).format(),
+        );
       } else {
-        primaryHeadline = 'Exact Cash Received';
-        secondaryDetail = '$totalStr paid in full';
+        primaryHeadline = l10n.billingSuccessExactCash;
+        secondaryDetail = l10n.billingSuccessPaidInFull(totalStr);
       }
     } else {
-      primaryHeadline = 'Payment Successful';
-      secondaryDetail = '$totalStr settled';
+      primaryHeadline = l10n.billingSuccessPaymentSuccessful;
+      secondaryDetail = l10n.billingSuccessSettled(totalStr);
     }
 
     return Column(
@@ -102,7 +112,10 @@ class CheckoutSuccessView extends StatelessWidget {
               borderRadius: BorderRadius.circular(16),
             ),
             child: Text(
-              '${bill.numberLabel} • ${bill.lines.length} items',
+              l10n.billingSuccessBillSummary(
+                bill.numberLabelFor(l10n),
+                bill.lines.length,
+              ),
               style: theme.textTheme.bodyMedium,
             ),
           ),
@@ -114,7 +127,7 @@ class CheckoutSuccessView extends StatelessWidget {
           key: doneNextBillKey,
           onPressed: onDoneNextBill,
           icon: const Icon(Icons.arrow_forward),
-          label: const Text('Done — Next Bill'),
+          label: Text(l10n.billingSuccessDoneNext),
         ),
         const SizedBox(height: 10),
 
@@ -122,7 +135,7 @@ class CheckoutSuccessView extends StatelessWidget {
         OutlinedButton(
           key: viewSaleKey,
           onPressed: onClose,
-          child: const Text('Close'),
+          child: Text(l10n.billingClose),
         ),
       ],
     );

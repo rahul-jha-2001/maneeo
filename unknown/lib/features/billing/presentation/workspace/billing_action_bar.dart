@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:unknown/core/l10n/l10n_context.dart';
 import 'package:unknown/core/models/money.dart';
 import 'package:unknown/features/billing/domain/bill.dart';
 
@@ -59,7 +60,7 @@ class BillingActionBar extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  '${lines.length} ${lines.length == 1 ? 'item' : 'items'}',
+                  context.l10n.billingItemCount(lines.length),
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: colorScheme.onSurfaceVariant,
                   ),
@@ -77,7 +78,7 @@ class BillingActionBar extends StatelessWidget {
               key: searchBillingProductKey,
               onPressed: onSearchItem,
               icon: const Icon(Icons.search, size: 18),
-              label: const Text('Search item'),
+              label: Text(context.l10n.billingSearchItem),
             );
             final pay = FilledButton(
               key: completeBillButtonKey,
@@ -90,7 +91,9 @@ class BillingActionBar extends StatelessWidget {
                 ),
               ),
               child: Text(
-                'Review & Pay · ${Money.fromPaise(totalPaise).format()}',
+                context.l10n.billingReviewAndPay(
+                  Money.fromPaise(totalPaise).format(),
+                ),
                 textAlign: TextAlign.center,
                 style: const TextStyle(fontWeight: FontWeight.bold),
               ),

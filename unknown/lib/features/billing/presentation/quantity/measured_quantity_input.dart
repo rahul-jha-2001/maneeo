@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:unknown/core/l10n/l10n_context.dart';
 import 'package:unknown/core/models/quantity.dart';
 import 'package:unknown/features/billing/domain/quantity_preview.dart';
 import 'package:unknown/features/billing/presentation/quantity_sheet.dart';
@@ -103,7 +104,7 @@ class _MeasuredQuantityInputState extends State<MeasuredQuantityInput> {
         baseUnitsPerInputUnit: widget.option.baseUnitsPerInputUnit,
       );
       if (baseQty <= 0) {
-        setState(() => _validationError = 'Enter a positive quantity');
+        setState(() => _validationError = context.l10n.billingQtyErrorPositive);
         widget.onChanged(null, _validationError);
       } else {
         setState(() => _validationError = null);
@@ -111,8 +112,8 @@ class _MeasuredQuantityInputState extends State<MeasuredQuantityInput> {
       }
     } on ArgumentError catch (e) {
       final error = e.message.toString().contains('cannot be represented')
-          ? 'Quantity is smaller than the base unit'
-          : 'Enter a positive quantity';
+          ? context.l10n.billingQtyErrorTooSmall
+          : context.l10n.billingQtyErrorPositive;
       setState(() => _validationError = error);
       widget.onChanged(null, error);
     }
@@ -153,7 +154,7 @@ class _MeasuredQuantityInputState extends State<MeasuredQuantityInput> {
                   onSelected: (_) => _selectQuick(qty),
                 ),
               ChoiceChip(
-                label: const Text('Custom'),
+                label: Text(context.l10n.billingQtyCustom),
                 selected: _isCustomSelected,
                 onSelected: (_) => _selectCustom(),
               ),
@@ -168,7 +169,7 @@ class _MeasuredQuantityInputState extends State<MeasuredQuantityInput> {
             autofocus: true,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             decoration: InputDecoration(
-              labelText: 'Quantity (${widget.option.label})',
+              labelText: context.l10n.billingQtyInputLabel(widget.option.label),
               border: const OutlineInputBorder(),
               errorText: _validationError,
               suffixText: widget.option.label,

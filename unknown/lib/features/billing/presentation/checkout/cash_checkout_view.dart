@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:unknown/core/l10n/l10n_context.dart';
 import 'package:unknown/core/models/money.dart';
 import 'package:unknown/features/billing/application/checkout_state.dart';
 import 'package:unknown/features/billing/domain/upi_payment.dart';
@@ -76,7 +77,10 @@ class _CashCheckoutViewState extends State<CashCheckoutView> {
               alignment: WrapAlignment.spaceBetween,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                Text('Bill Total Due:', style: theme.textTheme.titleMedium),
+                Text(
+                  context.l10n.billingCashTotalDue,
+                  style: theme.textTheme.titleMedium,
+                ),
                 Text(
                   totalStr,
                   style: theme.textTheme.titleLarge?.copyWith(
@@ -97,10 +101,10 @@ class _CashCheckoutViewState extends State<CashCheckoutView> {
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             onChanged: widget.onUpdateCash,
             decoration: InputDecoration(
-              labelText: 'Cash Received (₹)',
+              labelText: context.l10n.billingCashReceivedLabel,
               prefixText: '₹ ',
               border: const OutlineInputBorder(),
-              errorText: isLow ? 'Amount cannot be less than total bill' : null,
+              errorText: isLow ? context.l10n.billingCashTooLow : null,
             ),
           ),
           const SizedBox(height: 14),
@@ -115,7 +119,7 @@ class _CashCheckoutViewState extends State<CashCheckoutView> {
                   key: ValueKey('cash-suggestion-$sug'),
                   label: Text(
                     sug == totalPaise
-                        ? 'Exact $totalStr'
+                        ? context.l10n.billingCashExact(totalStr)
                         : Money.fromPaise(sug).format(),
                   ),
                   onPressed: () {
@@ -148,8 +152,10 @@ class _CashCheckoutViewState extends State<CashCheckoutView> {
               children: [
                 Text(
                   changePaise > 0
-                      ? 'Change to Return:'
-                      : (isLow ? 'Shortfall:' : 'Change:'),
+                      ? context.l10n.billingCashChangeToReturn
+                      : (isLow
+                            ? context.l10n.billingCashShortfall
+                            : context.l10n.billingCashChange),
                   style: theme.textTheme.titleMedium?.copyWith(
                     fontWeight: FontWeight.bold,
                   ),
@@ -161,7 +167,9 @@ class _CashCheckoutViewState extends State<CashCheckoutView> {
                             ? Money.fromPaise(
                                 totalPaise - widget.state.cashTenderedPaise,
                               ).format()
-                            : '₹0.00 (Exact)'),
+                            : context.l10n.billingCashExactChange(
+                                Money.fromPaise(0).format(),
+                              )),
                   style: theme.textTheme.headlineSmall?.copyWith(
                     fontWeight: FontWeight.bold,
                     color: isLow
@@ -202,8 +210,8 @@ class _CashCheckoutViewState extends State<CashCheckoutView> {
                 : const Icon(Icons.check_circle_outline),
             label: Text(
               widget.state.isSubmitting
-                  ? 'Processing…'
-                  : 'Complete Cash Payment',
+                  ? context.l10n.billingProcessing
+                  : context.l10n.billingCompleteCashPayment,
             ),
           ),
         ],

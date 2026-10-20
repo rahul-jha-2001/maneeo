@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:unknown/core/l10n/l10n_context.dart';
 import 'package:unknown/features/inventory/domain/barcode_resolution.dart';
 
 const unknownBarcodeCreateKey = ValueKey('unknown-barcode-create');
@@ -70,15 +71,15 @@ class UnknownBarcodeSheet extends StatelessWidget {
                     children: [
                       Text(
                         isSuggestion
-                            ? 'Not in this shop yet'
-                            : 'Unknown Barcode',
+                            ? context.l10n.billingUnknownNotInShop
+                            : context.l10n.billingUnknownTitle,
                         style: theme.textTheme.titleMedium?.copyWith(
                           fontWeight: FontWeight.bold,
                         ),
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        'Barcode: $barcode',
+                        context.l10n.billingUnknownBarcodeLine(barcode),
                         style: theme.textTheme.bodyMedium?.copyWith(
                           fontFamily: 'monospace',
                           color: theme.colorScheme.onSurfaceVariant,
@@ -111,7 +112,7 @@ class UnknownBarcodeSheet extends StatelessWidget {
                         const SizedBox(width: 6),
                         Expanded(
                           child: Text(
-                            'Catalogue Suggestion · Not store data',
+                            context.l10n.billingUnknownCatalogBadge,
                             style: theme.textTheme.labelMedium?.copyWith(
                               color: theme.colorScheme.primary,
                               fontWeight: FontWeight.bold,
@@ -131,7 +132,7 @@ class UnknownBarcodeSheet extends StatelessWidget {
                         when brand.isNotEmpty) ...[
                       const SizedBox(height: 4),
                       Text(
-                        'Brand: $brand',
+                        context.l10n.billingUnknownBrand(brand),
                         style: theme.textTheme.bodyMedium?.copyWith(
                           color: theme.colorScheme.onSurfaceVariant,
                         ),
@@ -143,20 +144,24 @@ class UnknownBarcodeSheet extends StatelessWidget {
                       runSpacing: 4,
                       children: [
                         Text(
-                          'Source: ${suggestion!.source}',
+                          context.l10n.billingUnknownSource(suggestion!.source),
                           style: theme.textTheme.bodySmall?.copyWith(
                             color: theme.colorScheme.onSurfaceVariant,
                           ),
                         ),
                         Text(
-                          'Confidence: ${_confidenceLabel(suggestion!.confidence)}',
+                          context.l10n.billingUnknownConfidence(
+                            _confidenceLabel(context, suggestion!.confidence),
+                          ),
                           style: theme.textTheme.bodySmall?.copyWith(
                             color: theme.colorScheme.onSurfaceVariant,
                           ),
                         ),
                         if (suggestion!.lastVerifiedAt case final verifiedAt?)
                           Text(
-                            'Verified: ${_formatDate(verifiedAt)}',
+                            context.l10n.billingUnknownVerified(
+                              _formatDate(verifiedAt),
+                            ),
                             style: theme.textTheme.bodySmall?.copyWith(
                               color: theme.colorScheme.onSurfaceVariant,
                             ),
@@ -168,7 +173,7 @@ class UnknownBarcodeSheet extends StatelessWidget {
               ),
             ] else ...[
               Text(
-                'This barcode is not linked to any product in your catalog.',
+                context.l10n.billingUnknownNotLinked,
                 style: theme.textTheme.bodyMedium,
               ),
             ],
@@ -183,8 +188,10 @@ class UnknownBarcodeSheet extends StatelessWidget {
                 icon: const Icon(Icons.add_box_outlined),
                 label: Text(
                   isSuggestion
-                      ? 'Add "${suggestion!.suggestedName}"'
-                      : 'Create New Product',
+                      ? context.l10n.billingUnknownAddSuggested(
+                          suggestion!.suggestedName,
+                        )
+                      : context.l10n.billingUnknownCreateProduct,
                 ),
               ),
               const SizedBox(height: 10),
@@ -195,22 +202,20 @@ class UnknownBarcodeSheet extends StatelessWidget {
                   onAssignBarcode();
                 },
                 icon: const Icon(Icons.link),
-                label: const Text('Assign to Existing Product'),
+                label: Text(context.l10n.billingUnknownAssignProduct),
               ),
             ] else if (catalogActionsEnabled) ...[
               OutlinedButton.icon(
                 key: unknownBarcodeAskOwnerKey,
                 onPressed: () {
                   ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text(
-                        'Please ask a store owner to add this product to inventory.',
-                      ),
+                    SnackBar(
+                      content: Text(context.l10n.billingUnknownAskOwnerMessage),
                     ),
                   );
                 },
                 icon: const Icon(Icons.lock_outline),
-                label: const Text('Ask Store Owner to Add Product'),
+                label: Text(context.l10n.billingUnknownAskOwner),
               ),
             ],
             if (catalogActionsEnabled) const SizedBox(height: 10),
@@ -224,7 +229,7 @@ class UnknownBarcodeSheet extends StatelessWidget {
                       onSearchItem();
                     },
                     icon: const Icon(Icons.search),
-                    label: const Text('Search Item'),
+                    label: Text(context.l10n.billingUnknownSearchItem),
                   ),
                 ),
                 const SizedBox(width: 8),
@@ -236,7 +241,7 @@ class UnknownBarcodeSheet extends StatelessWidget {
                       onScanAgain();
                     },
                     icon: const Icon(Icons.refresh),
-                    label: const Text('Scan Again'),
+                    label: Text(context.l10n.billingUnknownScanAgain),
                   ),
                 ),
               ],
@@ -247,12 +252,14 @@ class UnknownBarcodeSheet extends StatelessWidget {
     );
   }
 
-  static String _confidenceLabel(CatalogConfidence confidence) =>
-      switch (confidence) {
-        CatalogConfidence.high => 'High',
-        CatalogConfidence.medium => 'Medium',
-        CatalogConfidence.low => 'Low',
-      };
+  static String _confidenceLabel(
+    BuildContext context,
+    CatalogConfidence confidence,
+  ) => switch (confidence) {
+    CatalogConfidence.high => context.l10n.billingConfidenceHigh,
+    CatalogConfidence.medium => context.l10n.billingConfidenceMedium,
+    CatalogConfidence.low => context.l10n.billingConfidenceLow,
+  };
 
   static String _formatDate(DateTime dt) {
     final y = dt.year.toString().padLeft(4, '0');

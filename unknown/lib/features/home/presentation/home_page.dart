@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:unknown/core/l10n/l10n_context.dart';
 import 'package:unknown/core/theme/app_colors.dart';
 import 'package:unknown/features/auth/domain/auth_models.dart';
 
@@ -40,8 +41,8 @@ class HomePage extends StatelessWidget {
       if (selectedStore.can('billing.read'))
         _WorkspaceDefinition(
           key: homeBillingCardKey,
-          title: 'Billing',
-          description: 'Scan items and create a bill',
+          title: context.l10n.homeBillingTitle,
+          description: context.l10n.homeBillingDescription,
           asset: 'assets/illustrations/home/home_billing.png',
           color: AppColors.actionContainer,
           onTap: onOpenBilling,
@@ -50,8 +51,8 @@ class HomePage extends StatelessWidget {
       if (selectedStore.can('billing.read'))
         _WorkspaceDefinition(
           key: homeBillsCardKey,
-          title: 'Bills',
-          description: 'Past bills and payments',
+          title: context.l10n.homeBillsTitle,
+          description: context.l10n.homeBillsDescription,
           asset: 'assets/illustrations/home/home_bills.png',
           color: AppColors.successContainer,
           onTap: onOpenBills,
@@ -59,8 +60,8 @@ class HomePage extends StatelessWidget {
       if (selectedStore.can('billing.read'))
         _WorkspaceDefinition(
           key: homeCustomersCardKey,
-          title: 'Customers',
-          description: 'Credit balances and history',
+          title: context.l10n.homeCustomersTitle,
+          description: context.l10n.homeCustomersDescription,
           asset: 'assets/illustrations/home/home_customers.png',
           color: AppColors.warningContainer,
           onTap: onOpenCustomers,
@@ -68,8 +69,8 @@ class HomePage extends StatelessWidget {
       if (selectedStore.can('inventory.read'))
         _WorkspaceDefinition(
           key: homeInventoryCardKey,
-          title: 'Inventory',
-          description: 'Products and stock',
+          title: context.l10n.homeInventoryTitle,
+          description: context.l10n.homeInventoryDescription,
           asset: 'assets/illustrations/home/home_inventory.png',
           color: AppColors.copperContainer,
           onTap: onOpenInventory,
@@ -77,8 +78,8 @@ class HomePage extends StatelessWidget {
       if (selectedStore.can('store.users.manage'))
         _WorkspaceDefinition(
           key: homeStaffCardKey,
-          title: 'Staff',
-          description: 'Manage store access',
+          title: context.l10n.homeStaffTitle,
+          description: context.l10n.homeStaffDescription,
           asset: 'assets/illustrations/home/home_staff.png',
           color: AppColors.raised,
           onTap: onOpenStaff,
@@ -202,7 +203,7 @@ class _HomeHeader extends StatelessWidget {
         const SizedBox(width: 16),
         Semantics(
           button: true,
-          label: 'Open profile',
+          label: context.l10n.homeOpenProfile,
           child: DecoratedBox(
             decoration: const BoxDecoration(
               shape: BoxShape.circle,
@@ -319,7 +320,10 @@ class _HomeWorkspaceCard extends StatelessWidget {
     final theme = Theme.of(context);
     return Semantics(
       button: true,
-      label: '${definition.title}. ${definition.description}',
+      label: context.l10n.homeCardSemanticLabel(
+        definition.title,
+        definition.description,
+      ),
       child: SizedBox(
         key: definition.key,
         width: double.infinity,
@@ -437,14 +441,14 @@ class _NoWorkspaceState extends StatelessWidget {
           ),
           const SizedBox(height: 18),
           Text(
-            'No workspaces available',
+            context.l10n.homeNoWorkspaces,
             textAlign: TextAlign.center,
             style: Theme.of(context).textTheme.titleLarge
                 ?.copyWith(fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 8),
           Text(
-            'Ask the store owner to update your access.',
+            context.l10n.homeNoWorkspacesHint,
             textAlign: TextAlign.center,
             style: Theme.of(context).textTheme.bodyMedium,
           ),

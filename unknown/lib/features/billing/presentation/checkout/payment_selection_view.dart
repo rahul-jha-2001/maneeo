@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:unknown/core/l10n/l10n_context.dart';
 import 'package:unknown/features/billing/application/checkout_state.dart';
 
 const payByCashKey = ValueKey('pay-by-cash');
@@ -37,8 +38,8 @@ class PaymentSelectionView extends StatelessWidget {
         _PaymentOptionCard(
           key: payByCashKey,
           icon: Icons.payments_outlined,
-          title: 'Cash',
-          subtitle: 'Collect cash and compute exact change',
+          title: context.l10n.billingPayCash,
+          subtitle: context.l10n.billingPayCashHint,
           isEnabled: true,
           onTap: onSelectCash,
         ),
@@ -48,20 +49,20 @@ class PaymentSelectionView extends StatelessWidget {
         _PaymentOptionCard(
           key: payByUpiKey,
           icon: Icons.qr_code_2,
-          title: 'UPI QR',
+          title: context.l10n.billingPayUpi,
           subtitle: upiConfigured
-              ? 'Display QR code for customer scan'
-              : 'UPI setup required',
+              ? context.l10n.billingPayUpiHint
+              : context.l10n.billingPayUpiSetupRequired,
           isEnabled: upiConfigured,
           trailing: !upiConfigured
               ? (isOwner
                     ? FilledButton.tonal(
                         key: setupUpiKey,
                         onPressed: onSetupUpi,
-                        child: const Text('Set up'),
+                        child: Text(context.l10n.billingPayUpiSetUp),
                       )
                     : Text(
-                        'Ask owner to set up',
+                        context.l10n.billingPayUpiAskOwner,
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: theme.colorScheme.onSurfaceVariant,
                         ),
@@ -75,8 +76,8 @@ class PaymentSelectionView extends StatelessWidget {
         _PaymentOptionCard(
           key: payByCreditKey,
           icon: Icons.menu_book,
-          title: 'Credit (Udhar)',
-          subtitle: 'Record balance against customer account',
+          title: context.l10n.billingPayCredit,
+          subtitle: context.l10n.billingPayCreditHint,
           isEnabled: true,
           onTap: onSelectCredit,
         ),

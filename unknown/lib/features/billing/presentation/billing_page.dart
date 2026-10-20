@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
+import 'package:unknown/features/billing/presentation/bill_labels.dart';
+import 'package:unknown/core/l10n/l10n_context.dart';
 import 'package:unknown/core/config/feature_flags.dart';
 import 'package:unknown/core/providers/repository_providers.dart';
 import 'package:unknown/features/auth/application/session_controller.dart';
@@ -442,9 +444,7 @@ class _BillingPageState extends ConsumerState<BillingPage>
         await ref.read(cameraSettingsOpenerProvider)();
       } on Object {
         if (mounted) {
-          _showMessage(
-            'Could not open Settings. Open Settings and allow camera access.',
-          );
+          _showMessage(context.l10n.billingOpenSettingsFailed);
         }
       }
       // Keep the typed denial until the normal resume recovery confirms that
@@ -471,7 +471,7 @@ class _BillingPageState extends ConsumerState<BillingPage>
       }
     } on Object {
       if (mounted && generation == _cameraLifecycleGeneration) {
-        _showMessage('The camera could not start. Try again.');
+        _showMessage(context.l10n.billingCameraStartFailed);
       }
       return;
     }
@@ -724,7 +724,7 @@ class _BillingPageState extends ConsumerState<BillingPage>
                     : PopupMenuButton<String>(
                         key: billingOverflowMenuKey,
                         icon: const Icon(Icons.more_vert, color: Colors.white),
-                        tooltip: 'More options',
+                        tooltip: context.l10n.billingMenuMoreOptions,
                         style: IconButton.styleFrom(
                           minimumSize: const Size(48, 48),
                         ),
@@ -748,47 +748,50 @@ class _BillingPageState extends ConsumerState<BillingPage>
                         },
                         itemBuilder: (context) => [
                           if (canUpdate)
-                            const PopupMenuItem(
+                            PopupMenuItem(
                               value: 'rename',
                               child: Row(
                                 children: [
-                                  Icon(Icons.edit_outlined, size: 20),
-                                  SizedBox(width: 12),
-                                  Text('Rename Bill'),
+                                  const Icon(Icons.edit_outlined, size: 20),
+                                  const SizedBox(width: 12),
+                                  Text(context.l10n.billingMenuRenameBill),
                                 ],
                               ),
                             ),
                           if (currentStore.can('billing.cancel'))
-                            const PopupMenuItem(
+                            PopupMenuItem(
                               key: cancelBillButtonKey,
                               value: 'cancel',
                               child: Row(
                                 children: [
-                                  Icon(Icons.cancel_outlined, size: 20),
-                                  SizedBox(width: 12),
-                                  Text('Cancel Bill'),
+                                  const Icon(Icons.cancel_outlined, size: 20),
+                                  const SizedBox(width: 12),
+                                  Text(context.l10n.billingMenuCancelBill),
                                 ],
                               ),
                             ),
                           if (widget.onNavigateWorkspace != null) ...[
                             const PopupMenuDivider(),
-                            const PopupMenuItem(
+                            PopupMenuItem(
                               value: 'inventory',
                               child: Row(
                                 children: [
-                                  Icon(Icons.inventory_2_outlined, size: 20),
-                                  SizedBox(width: 12),
-                                  Text('Inventory'),
+                                  const Icon(
+                                    Icons.inventory_2_outlined,
+                                    size: 20,
+                                  ),
+                                  const SizedBox(width: 12),
+                                  Text(context.l10n.billingMenuInventory),
                                 ],
                               ),
                             ),
-                            const PopupMenuItem(
+                            PopupMenuItem(
                               value: 'users',
                               child: Row(
                                 children: [
-                                  Icon(Icons.people_outline, size: 20),
-                                  SizedBox(width: 12),
-                                  Text('Users'),
+                                  const Icon(Icons.people_outline, size: 20),
+                                  const SizedBox(width: 12),
+                                  Text(context.l10n.billingMenuUsers),
                                 ],
                               ),
                             ),
@@ -796,25 +799,25 @@ class _BillingPageState extends ConsumerState<BillingPage>
                           if (sessionState is SessionReady &&
                               sessionState.allStores.length > 1) ...[
                             const PopupMenuDivider(),
-                            const PopupMenuItem(
+                            PopupMenuItem(
                               value: 'switch_store',
                               child: Row(
                                 children: [
-                                  Icon(Icons.store_outlined, size: 20),
-                                  SizedBox(width: 12),
-                                  Text('Switch Store'),
+                                  const Icon(Icons.store_outlined, size: 20),
+                                  const SizedBox(width: 12),
+                                  Text(context.l10n.billingMenuSwitchStore),
                                 ],
                               ),
                             ),
                           ],
                           const PopupMenuDivider(),
-                          const PopupMenuItem(
+                          PopupMenuItem(
                             value: 'sign_out',
                             child: Row(
                               children: [
-                                Icon(Icons.logout, size: 20),
-                                SizedBox(width: 12),
-                                Text('Sign Out'),
+                                const Icon(Icons.logout, size: 20),
+                                const SizedBox(width: 12),
+                                Text(context.l10n.billingMenuSignOut),
                               ],
                             ),
                           ),
@@ -872,7 +875,7 @@ class _BillingPageState extends ConsumerState<BillingPage>
                               ),
                               const SizedBox(width: 8),
                               Text(
-                                'Last added: ',
+                                context.l10n.billingLastAdded,
                                 style: Theme.of(context).textTheme.bodySmall,
                               ),
                               Expanded(
@@ -963,7 +966,7 @@ class _BillingPageState extends ConsumerState<BillingPage>
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Flashlight could not be toggled: $e')),
+          SnackBar(content: Text(context.l10n.billingFlashlightFailed('$e'))),
         );
       }
     }
@@ -1108,7 +1111,7 @@ class _BillingPageState extends ConsumerState<BillingPage>
           .getById(suggestion.productId);
     } on Object {
       // Network or server failure: say so and keep the chips so it can be retried.
-      if (mounted) _showMessage('Could not add that item');
+      if (mounted) _showMessage(context.l10n.billingCouldNotAddItem);
       return;
     }
     if (!mounted) return;
@@ -1124,7 +1127,9 @@ class _BillingPageState extends ConsumerState<BillingPage>
           .read(billingWorkspaceControllerProvider.notifier)
           .createOrReuseEmptyDraft();
       if (mounted) {
-        _showMessage('Scanning into ${bill.numberLabel}');
+        _showMessage(
+          context.l10n.billingScanningInto(bill.numberLabelFor(context.l10n)),
+        );
       }
     } catch (_) {
       // Handled and displayed via controller error state
@@ -1138,13 +1143,13 @@ class _BillingPageState extends ConsumerState<BillingPage>
         children: [
           const Icon(Icons.receipt_long_outlined, size: 52),
           const SizedBox(height: 12),
-          const Text('No active bills'),
+          Text(context.l10n.billingNoActiveBills),
           const SizedBox(height: 12),
           FilledButton.icon(
             key: createDraftButtonKey,
             onPressed: canCreate ? _startBill : null,
             icon: const Icon(Icons.add),
-            label: const Text('Start a bill'),
+            label: Text(context.l10n.billingStartBill),
           ),
         ],
       ),
@@ -1172,10 +1177,10 @@ class _BillingPageState extends ConsumerState<BillingPage>
     if (!mounted) return;
 
     if (resolution is ScanResolutionNotFound) {
-      _showMessage('Product not found');
+      _showMessage(context.l10n.billingProductNotFound);
       _showUnknownBarcodeSheet(barcode, bill);
     } else if (resolution is ScanResolutionSuggestion) {
-      _showMessage('Catalog suggestion');
+      _showMessage(context.l10n.billingCatalogSuggestion);
       _showUnknownBarcodeSheet(
         barcode,
         bill,
@@ -1375,10 +1380,10 @@ class _BillingPageState extends ConsumerState<BillingPage>
         if (mounted) setState(() => _promptingQuantity = false);
 
       case NoActiveOption():
-        _showMessage('Product has no active selling options');
+        _showMessage(context.l10n.billingNoActiveSellingOptions);
 
       case InvalidScannedOption():
-        _showMessage('Invalid selling option');
+        _showMessage(context.l10n.billingInvalidSellingOption);
     }
   }
 
@@ -1392,7 +1397,7 @@ class _BillingPageState extends ConsumerState<BillingPage>
         .getById(line.productId);
     if (!mounted) return;
     if (product == null) {
-      _showMessage('This product is no longer available');
+      _showMessage(context.l10n.billingProductUnavailable);
       return;
     }
     if (ref.read(billingWorkspaceControllerProvider).activeBill?.id !=
@@ -1409,10 +1414,7 @@ class _BillingPageState extends ConsumerState<BillingPage>
     // option it already uses; it can neither move to another way to sell nor be
     // reinterpreted against an option that is switched off.
     if (!product.isActive && current == null) {
-      _showMessage(
-        'This product is not currently active. Restore it from Inventory '
-        'to change this line.',
-      );
+      _showMessage(context.l10n.billingProductInactiveLine);
       return;
     }
 
@@ -1459,19 +1461,19 @@ class _BillingPageState extends ConsumerState<BillingPage>
         builder: (dialogCtx) => _trackTransientRoute(
           dialogCtx,
           AlertDialog(
-            title: const Text('Rename Bill'),
+            title: Text(context.l10n.billingMenuRenameBill),
             content: TextField(
               controller: textController,
               autofocus: true,
-              decoration: const InputDecoration(
-                labelText: 'Bill display name',
-                hintText: 'e.g. Counter 2, Table 5',
+              decoration: InputDecoration(
+                labelText: context.l10n.billingBillNameLabel,
+                hintText: context.l10n.billingBillNameHint,
               ),
             ),
             actions: [
               TextButton(
                 onPressed: () => Navigator.of(dialogCtx).pop(),
-                child: const Text('Cancel'),
+                child: Text(context.l10n.billingCancel),
               ),
               FilledButton(
                 onPressed: () {
@@ -1481,7 +1483,7 @@ class _BillingPageState extends ConsumerState<BillingPage>
                       .read(billingWorkspaceControllerProvider.notifier)
                       .renameActiveBill(text.isEmpty ? null : text);
                 },
-                child: const Text('Save'),
+                child: Text(context.l10n.billingSave),
               ),
             ],
           ),
@@ -1492,7 +1494,6 @@ class _BillingPageState extends ConsumerState<BillingPage>
 
   Future<void> _showCancelDialog(Bill bill) async {
     final count = bill.lines.length;
-    final countLabel = '$count ${count == 1 ? 'item' : 'items'}';
     await _runPausedRoute<void>(
       reason: ScannerPauseReason.sheetOpen,
       open: () => showDialog<void>(
@@ -1500,14 +1501,17 @@ class _BillingPageState extends ConsumerState<BillingPage>
         builder: (dialogCtx) => _trackTransientRoute(
           dialogCtx,
           AlertDialog(
-            title: const Text('Cancel Bill?'),
+            title: Text(context.l10n.billingCancelBillTitle),
             content: Text(
-              'Are you sure you want to cancel ${bill.numberLabel} ($countLabel)? This action cannot be undone.',
+              context.l10n.billingCancelBillBody(
+                bill.numberLabelFor(context.l10n),
+                count,
+              ),
             ),
             actions: [
               TextButton(
                 onPressed: () => Navigator.of(dialogCtx).pop(),
-                child: const Text('Keep Bill'),
+                child: Text(context.l10n.billingKeepBill),
               ),
               FilledButton(
                 key: cancelBillButtonKey,
@@ -1520,10 +1524,14 @@ class _BillingPageState extends ConsumerState<BillingPage>
                       .read(billingWorkspaceControllerProvider.notifier)
                       .cancelActiveBill();
                   if (mounted) {
-                    _showMessage('${bill.numberLabel} cancelled');
+                    _showMessage(
+                      context.l10n.billingBillCancelled(
+                        bill.numberLabelFor(context.l10n),
+                      ),
+                    );
                   }
                 },
-                child: const Text('Cancel Bill'),
+                child: Text(context.l10n.billingMenuCancelBill),
               ),
             ],
           ),
@@ -1572,7 +1580,7 @@ class _BillingPageState extends ConsumerState<BillingPage>
       builder: (dialogCtx) => _trackTransientRoute(
         dialogCtx,
         AlertDialog(
-          title: const Text('Switch Store'),
+          title: Text(context.l10n.billingMenuSwitchStore),
           content: SizedBox(
             width: double.maxFinite,
             child: ListView.builder(
@@ -1679,7 +1687,7 @@ class _CameraFailurePanel extends StatelessWidget {
                 ),
                 const SizedBox(height: 10),
                 Text(
-                  failure.title,
+                  failure.title(context.l10n),
                   textAlign: TextAlign.center,
                   style: const TextStyle(
                     color: Colors.white,
@@ -1689,7 +1697,7 @@ class _CameraFailurePanel extends StatelessWidget {
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  failure.message,
+                  failure.message(context.l10n),
                   textAlign: TextAlign.center,
                   style: const TextStyle(color: Colors.white70),
                 ),
@@ -1703,7 +1711,7 @@ class _CameraFailurePanel extends StatelessWidget {
                         : Icons.refresh,
                     size: 16,
                   ),
-                  label: Text(failure.actionLabel),
+                  label: Text(failure.actionLabel(context.l10n)),
                 ),
               ],
             ),
@@ -1756,9 +1764,12 @@ class _SyncRetryView extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Text('Could not load store data.'),
+            Text(context.l10n.billingStoreDataLoadFailed),
             const SizedBox(height: 12),
-            FilledButton(onPressed: onRetry, child: const Text('Retry')),
+            FilledButton(
+              onPressed: onRetry,
+              child: Text(context.l10n.billingRetry),
+            ),
           ],
         ),
       ),

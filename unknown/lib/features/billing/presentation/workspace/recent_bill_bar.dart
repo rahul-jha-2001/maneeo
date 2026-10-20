@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:unknown/features/billing/presentation/bill_labels.dart';
+import 'package:unknown/core/l10n/l10n_context.dart';
 import 'package:unknown/core/models/money.dart';
 import 'package:unknown/features/billing/domain/bill.dart';
 import 'package:unknown/features/billing/presentation/workspace/draft_sync_status.dart';
@@ -51,12 +53,12 @@ class RecentBillBar extends StatelessWidget {
                             bill.id == activeBillId
                                 ? (bill.displayName != null &&
                                           bill.displayName!.isNotEmpty
-                                      ? '${bill.displayName!} (${bill.numberLabel}) · ${Money.fromPaise(bill.totalPaise).format()}'
-                                      : '${bill.numberLabel} · ${Money.fromPaise(bill.totalPaise).format()}')
+                                      ? '${context.l10n.billingBillTitleNamed(bill.displayName!, bill.numberLabelFor(context.l10n))} · ${Money.fromPaise(bill.totalPaise).format()}'
+                                      : '${bill.numberLabelFor(context.l10n)} · ${Money.fromPaise(bill.totalPaise).format()}')
                                 : (bill.displayName != null &&
                                           bill.displayName!.isNotEmpty
                                       ? bill.displayName!
-                                      : bill.numberLabel),
+                                      : bill.numberLabelFor(context.l10n)),
                             style: const TextStyle(fontWeight: FontWeight.w600),
                           ),
                           if (bill.syncState != DraftSyncState.synced) ...[
@@ -74,7 +76,9 @@ class RecentBillBar extends StatelessWidget {
                   ActionChip(
                     key: allBillsButtonKey,
                     avatar: const Icon(Icons.list, size: 18),
-                    label: Text('All (${drafts.length})'),
+                    label: Text(
+                      context.l10n.billingAllBillsCount(drafts.length),
+                    ),
                     onPressed: onOpenAllBills,
                   ),
                 ],
@@ -85,7 +89,7 @@ class RecentBillBar extends StatelessWidget {
           IconButton.filledTonal(
             key: createDraftButtonKey,
             icon: const Icon(Icons.add),
-            tooltip: 'New Bill',
+            tooltip: context.l10n.billingNewBill,
             onPressed: onNewBill,
           ),
         ],

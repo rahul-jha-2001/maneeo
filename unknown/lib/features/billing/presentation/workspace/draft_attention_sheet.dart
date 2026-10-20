@@ -1,3 +1,4 @@
+import 'package:unknown/core/l10n/l10n_context.dart';
 import 'package:flutter/material.dart';
 
 class DraftAttentionSheet extends StatelessWidget {
@@ -5,9 +6,9 @@ class DraftAttentionSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Padding(
-      padding: EdgeInsets.all(16),
-      child: Text('Draft needs attention'),
+    return Padding(
+      padding: const EdgeInsets.all(16),
+      child: Text(context.l10n.billingDraftNeedsAttention),
     );
   }
 }

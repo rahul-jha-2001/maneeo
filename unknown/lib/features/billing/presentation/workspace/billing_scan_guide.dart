@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:unknown/core/l10n/l10n_context.dart';
 import 'package:unknown/core/theme/app_colors.dart';
 import 'package:unknown/features/billing/application/billing_workspace_state.dart';
 import 'package:unknown/features/scanner/presentation/barcode_scan_window.dart';
@@ -31,7 +32,7 @@ class BillingScanGuide extends StatelessWidget {
       // mounting a second live region (the camera header copy is excluded from
       // semantics).
       return _announced(
-        label: 'Scanner paused. Review mode',
+        label: context.l10n.billingStatusReviewAnnounce,
         child: const SizedBox.shrink(),
       );
     }
@@ -62,7 +63,7 @@ class BillingScanGuide extends StatelessWidget {
                 right: 16,
                 child: IconButton.filledTonal(
                   key: suggestBillingItemKey,
-                  tooltip: 'Suggest products',
+                  tooltip: context.l10n.billingSuggestProducts,
                   style: IconButton.styleFrom(
                     backgroundColor: Colors.black.withValues(alpha: 0.65),
                     foregroundColor: Colors.white,
@@ -156,7 +157,7 @@ class BillingScanGuide extends StatelessWidget {
           height: 14,
           child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
         );
-        label = 'Looking up product…';
+        label = context.l10n.billingStatusLookingUp;
         break;
       case ScannerStatus.adding:
         bg = Colors.black.withValues(alpha: 0.75);
@@ -165,27 +166,27 @@ class BillingScanGuide extends StatelessWidget {
           height: 14,
           child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
         );
-        label = 'Adding to bill…';
+        label = context.l10n.billingStatusAdding;
         break;
       case ScannerStatus.added:
         bg = AppColors.success.withValues(alpha: 0.94);
         icon = const Icon(Icons.check_circle, color: Colors.white, size: 16);
-        label = 'Item added';
+        label = context.l10n.billingStatusAdded;
         break;
       case ScannerStatus.rejected:
         bg = AppColors.error.withValues(alpha: 0.94);
         icon = const Icon(Icons.error_outline, color: Colors.white, size: 16);
-        label = 'Could not add item';
+        label = context.l10n.billingStatusRejected;
         break;
       case ScannerStatus.needsQuantity:
         bg = AppColors.warning.withValues(alpha: 0.94);
         icon = const Icon(Icons.scale, color: Colors.white, size: 16);
-        label = 'Select quantity';
+        label = context.l10n.billingStatusNeedsQuantity;
         break;
       case ScannerStatus.notFound:
         bg = AppColors.copper.withValues(alpha: 0.94);
         icon = const Icon(Icons.help_outline, color: Colors.white, size: 16);
-        label = 'Barcode not found';
+        label = context.l10n.billingStatusNotFound;
         break;
       case ScannerStatus.switchingBill:
         bg = Colors.black.withValues(alpha: 0.75);
@@ -194,7 +195,7 @@ class BillingScanGuide extends StatelessWidget {
           height: 14,
           child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
         );
-        label = 'Switching bill…';
+        label = context.l10n.billingStatusSwitching;
         break;
       case ScannerStatus.cameraUnavailable:
         bg = Colors.black.withValues(alpha: 0.75);
@@ -203,7 +204,7 @@ class BillingScanGuide extends StatelessWidget {
           color: Colors.white,
           size: 16,
         );
-        label = 'Camera unavailable';
+        label = context.l10n.billingStatusCameraUnavailable;
         break;
       case ScannerStatus.paused:
         bg = Colors.black.withValues(alpha: 0.75);
@@ -212,7 +213,7 @@ class BillingScanGuide extends StatelessWidget {
           color: Colors.white,
           size: 16,
         );
-        label = 'Scanner paused';
+        label = context.l10n.billingStatusPaused;
         break;
       case ScannerStatus.ready:
         bg = Colors.black.withValues(alpha: 0.6);
@@ -221,7 +222,7 @@ class BillingScanGuide extends StatelessWidget {
           color: Colors.white,
           size: 16,
         );
-        label = 'Point camera at barcode';
+        label = context.l10n.billingStatusPointCamera;
         break;
     }
 

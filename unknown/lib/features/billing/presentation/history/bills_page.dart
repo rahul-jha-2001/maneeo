@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+import 'package:unknown/l10n/app_localizations.dart';
+import 'package:unknown/core/l10n/l10n_context.dart';
 import 'package:unknown/core/theme/app_colors.dart';
 import 'package:unknown/features/billing/application/bill_history_controller.dart';
 import 'package:unknown/features/billing/application/bill_history_state.dart';
@@ -105,10 +107,10 @@ class _BillsPageState extends ConsumerState<BillsPage> {
                     onChanged: (value) => ref
                         .read(billHistoryControllerProvider.notifier)
                         .setSearch(value),
-                    decoration: const InputDecoration(
-                      hintText: 'Bill number, name or phone',
-                      prefixIcon: Icon(Icons.search),
-                      border: OutlineInputBorder(),
+                    decoration: InputDecoration(
+                      hintText: context.l10n.billingHistorySearchHint,
+                      prefixIcon: const Icon(Icons.search),
+                      border: const OutlineInputBorder(),
                       isDense: true,
                     ),
                   ),
@@ -116,7 +118,7 @@ class _BillsPageState extends ConsumerState<BillsPage> {
                 const SizedBox(width: 12),
                 IconButton.filledTonal(
                   key: billsFilterButtonKey,
-                  tooltip: 'Filters',
+                  tooltip: context.l10n.billingHistoryFilters,
                   onPressed: () => _openFilters(context),
                   icon: Badge(
                     isLabelVisible: state.hasActiveFilters,
@@ -203,7 +205,7 @@ class _ActiveFiltersRow extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final controller = ref.read(billHistoryControllerProvider.notifier);
-    final range = _rangeLabel(state);
+    final range = _rangeLabel(context.l10n, state);
     final search = state.search.trim();
 
     return Padding(
@@ -218,19 +220,25 @@ class _ActiveFiltersRow extends ConsumerWidget {
               children: [
                 if (state.status != null)
                   InputChip(
-                    label: Text('Status: ${billStatusLabel(state.status!)}'),
+                    label: Text(
+                      context.l10n.billingHistoryStatusChip(
+                        billStatusLabel(context.l10n, state.status!),
+                      ),
+                    ),
                     onDeleted: () => unawaited(controller.setStatus(null)),
                   ),
                 if (state.method != null)
                   InputChip(
                     label: Text(
-                      'Method: ${settlementMethodLabel(state.method!)}',
+                      context.l10n.billingHistoryMethodChip(
+                        settlementMethodLabel(context.l10n, state.method!),
+                      ),
                     ),
                     onDeleted: () => unawaited(controller.setMethod(null)),
                   ),
                 if (state.dateFrom != null || state.dateTo != null)
                   InputChip(
-                    label: Text('Dates: $range'),
+                    label: Text(context.l10n.billingHistoryDatesChip(range)),
                     onDeleted: () =>
                         unawaited(controller.setDateRange(null, null)),
                   ),
@@ -245,7 +253,7 @@ class _ActiveFiltersRow extends ConsumerWidget {
           TextButton(
             key: billsActiveFilterClearKey,
             onPressed: () => unawaited(controller.clearFilters()),
-            child: const Text('Clear'),
+            child: Text(context.l10n.billingHistoryClear),
           ),
         ],
       ),
@@ -280,7 +288,7 @@ class _ListFooter extends StatelessWidget {
             FilledButton.tonalIcon(
               onPressed: onLoadMore,
               icon: const Icon(Icons.refresh),
-              label: const Text('Try again'),
+              label: Text(context.l10n.billingTryAgain),
             ),
           ],
         ),
@@ -299,7 +307,7 @@ class _ListFooter extends StatelessWidget {
           key: billsLoadMoreKey,
           onPressed: onLoadMore,
           icon: const Icon(Icons.expand_more),
-          label: const Text('Load older bills'),
+          label: Text(context.l10n.billingLoadOlderBills),
         ),
       ),
     );
@@ -347,7 +355,9 @@ class _BillsEmpty extends StatelessWidget {
             const Icon(Icons.receipt_long_outlined, size: 52),
             const SizedBox(height: 14),
             Text(
-              hasFilters ? 'No matching bills' : 'No bills yet',
+              hasFilters
+                  ? context.l10n.billingHistoryEmptyFilteredTitle
+                  : context.l10n.billingHistoryEmptyTitle,
               textAlign: TextAlign.center,
               style: theme.textTheme.titleLarge?.copyWith(
                 fontWeight: FontWeight.w700,
@@ -356,10 +366,8 @@ class _BillsEmpty extends StatelessWidget {
             const SizedBox(height: 8),
             Text(
               hasFilters
-                  ? 'Try a different bill number, name, phone number or date '
-                        'range, or clear the filters to see every bill.'
-                  : 'Bills you complete at the counter will appear here, '
-                        'newest first.',
+                  ? context.l10n.billingHistoryEmptyFilteredBody
+                  : context.l10n.billingHistoryEmptyBody,
               textAlign: TextAlign.center,
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
@@ -371,7 +379,7 @@ class _BillsEmpty extends StatelessWidget {
                 key: billsEmptyClearKey,
                 onPressed: onClearFilters,
                 icon: const Icon(Icons.filter_alt_off_outlined),
-                label: const Text('Clear filters'),
+                label: Text(context.l10n.billingHistoryClearFilters),
               ),
             ],
           ],
@@ -409,7 +417,7 @@ class _BillsError extends StatelessWidget {
               key: billsRetryKey,
               onPressed: onRetry,
               icon: const Icon(Icons.refresh),
-              label: const Text('Try again'),
+              label: Text(context.l10n.billingTryAgain),
             ),
           ],
         ),
@@ -436,13 +444,13 @@ class _BillFiltersSheet extends ConsumerWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(
-              'Filters',
+              context.l10n.billingHistoryFilters,
               style: theme.textTheme.titleLarge?.copyWith(
                 fontWeight: FontWeight.w800,
               ),
             ),
             const SizedBox(height: 18),
-            _SheetLabel('Bill status'),
+            _SheetLabel(context.l10n.billingHistoryBillStatus),
             const SizedBox(height: 8),
             Wrap(
               spacing: 8,
@@ -450,21 +458,21 @@ class _BillFiltersSheet extends ConsumerWidget {
               children: [
                 _FilterChip(
                   key: billsStatusChipKey(null),
-                  label: 'All',
+                  label: context.l10n.billingHistoryAll,
                   selected: state.status == null,
                   onSelected: () => unawaited(controller.setStatus(null)),
                 ),
                 for (final status in BillStatus.values)
                   _FilterChip(
                     key: billsStatusChipKey(status),
-                    label: billStatusLabel(status),
+                    label: billStatusLabel(context.l10n, status),
                     selected: state.status == status,
                     onSelected: () => unawaited(controller.setStatus(status)),
                   ),
               ],
             ),
             const SizedBox(height: 18),
-            _SheetLabel('Payment method'),
+            _SheetLabel(context.l10n.billingHistoryPaymentMethod),
             const SizedBox(height: 8),
             Wrap(
               spacing: 8,
@@ -472,39 +480,39 @@ class _BillFiltersSheet extends ConsumerWidget {
               children: [
                 _FilterChip(
                   key: billsMethodChipKey(null),
-                  label: 'All',
+                  label: context.l10n.billingHistoryAll,
                   selected: state.method == null,
                   onSelected: () => unawaited(controller.setMethod(null)),
                 ),
                 for (final method in SettlementMethod.values)
                   _FilterChip(
                     key: billsMethodChipKey(method),
-                    label: settlementMethodLabel(method),
+                    label: settlementMethodLabel(context.l10n, method),
                     selected: state.method == method,
                     onSelected: () => unawaited(controller.setMethod(method)),
                   ),
               ],
             ),
             const SizedBox(height: 18),
-            _SheetLabel('Date range'),
+            _SheetLabel(context.l10n.billingHistoryDateRange),
             const SizedBox(height: 8),
             OutlinedButton.icon(
               key: billsDateRangeKey,
               onPressed: () => _pickRange(context, ref),
               icon: const Icon(Icons.date_range_outlined),
-              label: Text(_rangeLabel(state)),
+              label: Text(_rangeLabel(context.l10n, state)),
             ),
             if (state.dateFrom != null || state.dateTo != null)
               TextButton(
                 onPressed: () => unawaited(controller.setDateRange(null, null)),
-                child: const Text('Clear dates'),
+                child: Text(context.l10n.billingHistoryClearDates),
               ),
             const SizedBox(height: 8),
             Align(
               alignment: Alignment.centerRight,
               child: FilledButton(
                 onPressed: () => Navigator.of(context).maybePop(),
-                child: const Text('Done'),
+                child: Text(context.l10n.billingHistoryDone),
               ),
             ),
           ],
@@ -565,15 +573,15 @@ class _SheetLabel extends StatelessWidget {
   }
 }
 
-String _rangeLabel(BillHistoryState state) {
+String _rangeLabel(AppLocalizations l10n, BillHistoryState state) {
   final from = state.dateFrom;
   final to = state.dateTo;
-  if (from == null && to == null) return 'Any date';
+  if (from == null && to == null) return l10n.billingHistoryAnyDate;
   if (from != null && to != null) {
-    return '${_formatDate(from)} – ${_formatDate(to)}';
+    return l10n.billingHistoryRange(_formatDate(from), _formatDate(to));
   }
-  if (from != null) return 'From ${_formatDate(from)}';
-  return 'Until ${_formatDate(to!)}';
+  if (from != null) return l10n.billingHistoryFrom(_formatDate(from));
+  return l10n.billingHistoryUntil(_formatDate(to!));
 }
 
 String _formatDate(DateTime value) => DateFormat('d MMM yyyy').format(value);

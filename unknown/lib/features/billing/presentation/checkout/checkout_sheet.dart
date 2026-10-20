@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:unknown/features/billing/presentation/bill_labels.dart';
+import 'package:unknown/core/l10n/l10n_context.dart';
 import 'package:unknown/core/models/money.dart';
 import 'package:unknown/core/providers/repository_providers.dart';
 import 'package:unknown/features/auth/application/session_controller.dart';
@@ -157,14 +159,20 @@ class _CheckoutSheetState extends ConsumerState<CheckoutSheet> {
                               children: [
                                 Text(
                                   bill.displayName != null
-                                      ? '${bill.numberLabel} • ${bill.displayName}'
-                                      : bill.numberLabel,
+                                      ? context.l10n.billingCheckoutBillTitle(
+                                          bill.numberLabelFor(context.l10n),
+                                          bill.displayName!,
+                                        )
+                                      : bill.numberLabelFor(context.l10n),
                                   style: theme.textTheme.titleMedium?.copyWith(
                                     fontWeight: FontWeight.bold,
                                   ),
                                 ),
                                 Text(
-                                  '${bill.lines.length} ${bill.lines.length == 1 ? 'item' : 'items'} • ${Money.fromPaise(bill.totalPaise).format()}',
+                                  context.l10n.billingCheckoutSummary(
+                                    bill.lines.length,
+                                    Money.fromPaise(bill.totalPaise).format(),
+                                  ),
                                   style: theme.textTheme.bodyMedium?.copyWith(
                                     color: theme.colorScheme.onSurfaceVariant,
                                   ),
@@ -217,7 +225,9 @@ class _CheckoutSheetState extends ConsumerState<CheckoutSheet> {
                               Expanded(
                                 child: Text(
                                   state.errorMessage ??
-                                      'Network unavailable. Please retry.',
+                                      context
+                                          .l10n
+                                          .billingCheckoutNetworkUnavailable,
                                   style: TextStyle(
                                     color: theme.colorScheme.onErrorContainer,
                                   ),
@@ -226,7 +236,7 @@ class _CheckoutSheetState extends ConsumerState<CheckoutSheet> {
                               TextButton(
                                 key: checkoutRetryKey,
                                 onPressed: controller.retry,
-                                child: const Text('Retry'),
+                                child: Text(context.l10n.billingRetry),
                               ),
                             ],
                           ),

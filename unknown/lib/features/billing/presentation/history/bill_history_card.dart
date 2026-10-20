@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:unknown/features/billing/presentation/bill_labels.dart';
+import 'package:unknown/l10n/app_localizations.dart';
+import 'package:unknown/core/l10n/l10n_context.dart';
 import 'package:unknown/core/models/money.dart';
 import 'package:unknown/core/theme/app_colors.dart';
 import 'package:unknown/features/billing/domain/bill.dart';
@@ -57,7 +60,10 @@ class BillHistoryCard extends StatelessWidget {
                           const SizedBox(width: 4),
                           Flexible(
                             child: Text(
-                              '${Money.fromPaise(settlement!.amountDuePaise).format()} outstanding',
+                              context.l10n.billingHistoryOutstanding(
+                                Money.fromPaise(settlement!.amountDuePaise)
+                                    .format(),
+                              ),
                               style: theme.textTheme.labelMedium?.copyWith(
                                 color: AppColors.warning,
                                 fontWeight: FontWeight.w700,
@@ -69,7 +75,7 @@ class BillHistoryCard extends StatelessWidget {
                     ],
                     const SizedBox(height: 10),
                     Text(
-                      bill.numberLabel,
+                      bill.numberLabelFor(context.l10n),
                       style: theme.textTheme.titleMedium?.copyWith(
                         fontWeight: FontWeight.w700,
                       ),
@@ -87,14 +93,17 @@ class BillHistoryCard extends StatelessWidget {
                       runSpacing: 6,
                       children: [
                         _BillBadge(
-                          label: billStatusLabel(bill.status),
+                          label: billStatusLabel(context.l10n, bill.status),
                           icon: billStatusIcon(bill.status),
                           background: _statusBackground(bill.status),
                           foreground: _statusForeground(bill.status),
                         ),
                         if (settlement != null)
                           _BillBadge(
-                            label: settlementMethodLabel(settlement.method),
+                            label: settlementMethodLabel(
+                              context.l10n,
+                              settlement.method,
+                            ),
                             icon: settlementMethodIcon(settlement.method),
                             background:
                                 theme.colorScheme.surfaceContainerHighest,
@@ -134,11 +143,12 @@ class BillHistoryCard extends StatelessWidget {
   }
 }
 
-String billStatusLabel(BillStatus status) => switch (status) {
-  BillStatus.draft => 'Draft',
-  BillStatus.completed => 'Completed',
-  BillStatus.cancelled => 'Cancelled',
-};
+String billStatusLabel(AppLocalizations l10n, BillStatus status) =>
+    switch (status) {
+      BillStatus.draft => l10n.billingStatusDraftBadge,
+      BillStatus.completed => l10n.billingStatusCompletedBadge,
+      BillStatus.cancelled => l10n.billingStatusCancelledBadge,
+    };
 
 IconData billStatusIcon(BillStatus status) => switch (status) {
   BillStatus.draft => Icons.edit_note,
@@ -158,11 +168,12 @@ Color _statusForeground(BillStatus status) => switch (status) {
   BillStatus.cancelled => AppColors.error,
 };
 
-String settlementMethodLabel(SettlementMethod method) => switch (method) {
-  SettlementMethod.cash => 'Cash',
-  SettlementMethod.upi => 'UPI',
-  SettlementMethod.credit => 'Credit',
-};
+String settlementMethodLabel(AppLocalizations l10n, SettlementMethod method) =>
+    switch (method) {
+      SettlementMethod.cash => l10n.billingMethodCash,
+      SettlementMethod.upi => l10n.billingMethodUpi,
+      SettlementMethod.credit => l10n.billingMethodCredit,
+    };
 
 IconData settlementMethodIcon(SettlementMethod method) => switch (method) {
   SettlementMethod.cash => Icons.payments_outlined,

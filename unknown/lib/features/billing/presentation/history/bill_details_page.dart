@@ -3,12 +3,15 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+import 'package:unknown/features/billing/presentation/bill_labels.dart';
+import 'package:unknown/core/l10n/l10n_context.dart';
 import 'package:unknown/core/errors/app_exception.dart';
 import 'package:unknown/core/models/money.dart';
 import 'package:unknown/core/presentation/workspace_page.dart';
 import 'package:unknown/core/providers/repository_providers.dart';
 import 'package:unknown/core/theme/app_colors.dart';
 import 'package:unknown/features/billing/domain/bill.dart';
+import 'package:unknown/features/billing/presentation/history/bill_history_card.dart';
 import 'package:unknown/features/billing/presentation/history/bill_line_history_tile.dart';
 
 const billDetailsLoadingKey = ValueKey('bill-details-loading');
@@ -57,7 +60,7 @@ class _BillDetailsPageState extends ConsumerState<BillDetailsPage> {
           _bill = bill;
           _errorMessage = null;
         } else if (_bill == null) {
-          _errorMessage = 'This bill could not be found.';
+          _errorMessage = context.l10n.billingDetailsNotFound;
         }
       });
     } catch (error) {
@@ -67,7 +70,7 @@ class _BillDetailsPageState extends ConsumerState<BillDetailsPage> {
         if (_bill == null) {
           _errorMessage = error is AppException
               ? error.message
-              : 'Could not load this bill.';
+              : context.l10n.billingDetailsLoadFailed;
         }
       });
     }
@@ -86,7 +89,13 @@ class _BillDetailsPageState extends ConsumerState<BillDetailsPage> {
     final bill = _bill;
     return Scaffold(
       backgroundColor: WorkspacePage.backgroundColor,
-      appBar: AppBar(title: Text(bill == null ? 'Bill' : bill.numberLabel)),
+      appBar: AppBar(
+        title: Text(
+          bill == null
+              ? context.l10n.billingDetailsTitle
+              : bill.numberLabelFor(context.l10n),
+        ),
+      ),
       body: SafeArea(top: false, child: _buildBody(bill)),
     );
   }
@@ -100,7 +109,7 @@ class _BillDetailsPageState extends ConsumerState<BillDetailsPage> {
       );
     }
     return _BillDetailsError(
-      message: _errorMessage ?? 'This bill could not be found.',
+      message: _errorMessage ?? context.l10n.billingDetailsNotFound,
       onRetry: _retry,
     );
   }
@@ -123,10 +132,16 @@ class _BillDetailsBody extends StatelessWidget {
         if (customer != null) ...[
           const SizedBox(height: 12),
           _DetailCard(
-            title: 'Customer',
+            title: context.l10n.billingDetailsCustomer,
             children: [
-              _DetailRow(label: 'Name', value: customer.displayName),
-              _DetailRow(label: 'Phone', value: customer.phoneNumber),
+              _DetailRow(
+                label: context.l10n.billingDetailsName,
+                value: customer.displayName,
+              ),
+              _DetailRow(
+                label: context.l10n.billingDetailsPhone,
+                value: customer.phoneNumber,
+              ),
             ],
           ),
         ],
@@ -155,7 +170,7 @@ class _AmountHeader extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            bill.numberLabel,
+            bill.numberLabelFor(context.l10n),
             style: theme.textTheme.titleMedium?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
               fontWeight: FontWeight.w600,
@@ -167,7 +182,7 @@ class _AmountHeader extends StatelessWidget {
           ],
           const SizedBox(height: 10),
           Text(
-            'Total due',
+            context.l10n.billingDetailsTotalDue,
             style: theme.textTheme.bodyMedium?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
             ),
@@ -186,10 +201,13 @@ class _AmountHeader extends StatelessWidget {
             child: _BillStatusBadge(status: bill.status),
           ),
           const SizedBox(height: 12),
-          _DetailRow(label: 'Created', value: _formatDateTime(bill.createdAt)),
+          _DetailRow(
+            label: context.l10n.billingDetailsCreated,
+            value: _formatDateTime(bill.createdAt),
+          ),
           if (bill.completedAt != null)
             _DetailRow(
-              label: 'Completed',
+              label: context.l10n.billingDetailsCompleted,
               value: _formatDateTime(bill.completedAt!),
             ),
         ],
@@ -212,7 +230,10 @@ class _SettlementCard extends StatelessWidget {
         child: _SettlementStatusBadge(status: settlement.status),
       ),
       const SizedBox(height: 8),
-      _DetailRow(label: 'Method', value: _methodLabel(settlement.method)),
+      _DetailRow(
+        label: context.l10n.billingDetailsMethod,
+        value: settlementMethodLabel(context.l10n, settlement.method),
+      ),
     ];
 
     switch (settlement.method) {
@@ -220,37 +241,47 @@ class _SettlementCard extends StatelessWidget {
         rows
           ..add(
             _DetailRow(
-              label: 'Tendered',
+              label: context.l10n.billingDetailsTendered,
               value: Money.fromPaise(settlement.amountTenderedPaise).format(),
             ),
           )
           ..add(
             _DetailRow(
-              label: 'Change',
+              label: context.l10n.billingDetailsChange,
               value: Money.fromPaise(settlement.changeDuePaise).format(),
             ),
           );
       case SettlementMethod.upi:
         final reference = settlement.upiReference?.trim();
         if (reference != null && reference.isNotEmpty) {
-          rows.add(_DetailRow(label: 'Reference', value: reference));
+          rows.add(
+            _DetailRow(
+              label: context.l10n.billingDetailsReference,
+              value: reference,
+            ),
+          );
         }
       case SettlementMethod.credit:
         if (settlement.creditDueDate != null) {
           rows.add(
             _DetailRow(
-              label: 'Due date',
+              label: context.l10n.billingDetailsDueDate,
               value: _formatDate(settlement.creditDueDate!),
             ),
           );
         }
         final note = settlement.note?.trim();
         if (note != null && note.isNotEmpty) {
-          rows.add(_DetailRow(label: 'Note', value: note));
+          rows.add(
+            _DetailRow(label: context.l10n.billingDetailsNote, value: note),
+          );
         }
     }
 
-    return _DetailCard(title: 'Payment', children: rows);
+    return _DetailCard(
+      title: context.l10n.billingDetailsPayment,
+      children: rows,
+    );
   }
 }
 
@@ -263,12 +294,12 @@ class _ItemsCard extends StatelessWidget {
   Widget build(BuildContext context) {
     if (bill.lines.isEmpty) {
       return _DetailCard(
-        title: 'Items',
+        title: context.l10n.billingDetailsItems,
         children: [
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 8),
             child: Text(
-              'No items on this bill.',
+              context.l10n.billingDetailsNoItems,
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                 color: Theme.of(context).colorScheme.onSurfaceVariant,
               ),
@@ -279,12 +310,12 @@ class _ItemsCard extends StatelessWidget {
     }
 
     return _DetailCard(
-      title: 'Items (${bill.lines.length})',
+      title: context.l10n.billingDetailsItemsCount(bill.lines.length),
       children: [
         for (final line in bill.lines) BillLineHistoryTile(line: line),
         const Divider(height: 24),
         _DetailRow(
-          label: 'Total due',
+          label: context.l10n.billingDetailsTotalDue,
           value: Money.fromPaise(bill.totalPaise).format(),
         ),
       ],
@@ -380,20 +411,20 @@ class _BillStatusBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return switch (status) {
-      BillStatus.draft => const _StatusBadge(
-        label: 'Draft',
+      BillStatus.draft => _StatusBadge(
+        label: context.l10n.billingStatusDraftBadge,
         icon: Icons.edit_note,
         background: AppColors.warningContainer,
         foreground: AppColors.warning,
       ),
-      BillStatus.completed => const _StatusBadge(
-        label: 'Completed',
+      BillStatus.completed => _StatusBadge(
+        label: context.l10n.billingStatusCompletedBadge,
         icon: Icons.check_circle,
         background: AppColors.successContainer,
         foreground: AppColors.success,
       ),
-      BillStatus.cancelled => const _StatusBadge(
-        label: 'Cancelled',
+      BillStatus.cancelled => _StatusBadge(
+        label: context.l10n.billingStatusCancelledBadge,
         icon: Icons.cancel,
         background: AppColors.errorContainer,
         foreground: AppColors.error,
@@ -410,14 +441,14 @@ class _SettlementStatusBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return switch (status) {
-      SettlementStatus.paid => const _StatusBadge(
-        label: 'Paid',
+      SettlementStatus.paid => _StatusBadge(
+        label: context.l10n.billingSettlementPaid,
         icon: Icons.check_circle_outline,
         background: AppColors.successContainer,
         foreground: AppColors.success,
       ),
-      SettlementStatus.outstanding => const _StatusBadge(
-        label: 'Outstanding',
+      SettlementStatus.outstanding => _StatusBadge(
+        label: context.l10n.billingSettlementOutstanding,
         icon: Icons.schedule,
         background: AppColors.warningContainer,
         foreground: AppColors.warning,
@@ -492,7 +523,7 @@ class _BillDetailsError extends StatelessWidget {
               key: billDetailsRetryKey,
               onPressed: onRetry,
               icon: const Icon(Icons.refresh),
-              label: const Text('Try again'),
+              label: Text(context.l10n.billingTryAgain),
             ),
           ],
         ),
@@ -500,12 +531,6 @@ class _BillDetailsError extends StatelessWidget {
     );
   }
 }
-
-String _methodLabel(SettlementMethod method) => switch (method) {
-  SettlementMethod.cash => 'Cash',
-  SettlementMethod.upi => 'UPI',
-  SettlementMethod.credit => 'Credit',
-};
 
 String _formatDate(DateTime value) => DateFormat('d MMM yyyy').format(value);
 

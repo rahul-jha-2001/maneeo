@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:unknown/features/billing/presentation/bill_labels.dart';
+import 'package:unknown/core/l10n/l10n_context.dart';
 import 'package:unknown/features/billing/application/billing_workspace_state.dart';
 import 'package:unknown/features/billing/domain/bill.dart';
 import 'package:unknown/features/billing/presentation/workspace/billing_header.dart'
@@ -34,31 +36,32 @@ class BillingCameraHeader extends StatelessWidget {
   /// Optional compact status shown directly below the header surface.
   final Widget? statusStrip;
 
-  String _formatStatusText() {
+  String _formatStatusText(BuildContext context) {
+    final l10n = context.l10n;
     if (drawerState == BillingDrawerState.expanded) {
-      return 'Scanner paused · Review mode';
+      return l10n.billingStatusReviewMode;
     }
     switch (scannerStatus) {
       case ScannerStatus.lookingUp:
-        return 'Looking up product…';
+        return l10n.billingStatusLookingUp;
       case ScannerStatus.adding:
-        return 'Adding to bill…';
+        return l10n.billingStatusAdding;
       case ScannerStatus.added:
-        return 'Item added';
+        return l10n.billingStatusAdded;
       case ScannerStatus.rejected:
-        return 'Could not add item';
+        return l10n.billingStatusRejected;
       case ScannerStatus.needsQuantity:
-        return 'Select quantity';
+        return l10n.billingStatusNeedsQuantity;
       case ScannerStatus.notFound:
-        return 'Barcode not found';
+        return l10n.billingStatusNotFound;
       case ScannerStatus.switchingBill:
-        return 'Switching bill…';
+        return l10n.billingStatusSwitching;
       case ScannerStatus.paused:
-        return 'Scanner paused';
+        return l10n.billingStatusPaused;
       case ScannerStatus.cameraUnavailable:
-        return 'Camera unavailable';
+        return l10n.billingStatusCameraUnavailable;
       case ScannerStatus.ready:
-        return 'Scanner ready';
+        return l10n.billingStatusReady;
     }
   }
 
@@ -89,12 +92,16 @@ class BillingCameraHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final numberLabel = activeBill.numberLabelFor(context.l10n);
     final billTitle =
         activeBill.displayName != null && activeBill.displayName!.isNotEmpty
-        ? '${activeBill.displayName} (${activeBill.numberLabel})'
-        : activeBill.numberLabel;
+        ? context.l10n.billingBillTitleNamed(
+            activeBill.displayName!,
+            numberLabel,
+          )
+        : numberLabel;
 
-    final statusText = _formatStatusText();
+    final statusText = _formatStatusText(context);
 
     final statusColor = _statusColor();
 
@@ -118,7 +125,7 @@ class BillingCameraHeader extends StatelessWidget {
                   IconButton(
                     key: billingHeaderBackKey,
                     icon: const Icon(Icons.arrow_back, color: Colors.white),
-                    tooltip: 'Back',
+                    tooltip: context.l10n.billingBack,
                     style: _targetStyle(),
                     onPressed: onBack,
                   ),
@@ -174,7 +181,9 @@ class BillingCameraHeader extends StatelessWidget {
                       isTorchOn ? Icons.flash_on : Icons.flash_off,
                       color: isTorchOn ? const Color(0xFFFFCC66) : Colors.white,
                     ),
-                    tooltip: isTorchOn ? 'Turn off flash' : 'Turn on flash',
+                    tooltip: isTorchOn
+                        ? context.l10n.billingFlashOff
+                        : context.l10n.billingFlashOn,
                     style: _targetStyle(),
                     onPressed: onToggleTorch,
                   ),
@@ -182,7 +191,7 @@ class BillingCameraHeader extends StatelessWidget {
                       IconButton(
                         key: billingOverflowMenuKey,
                         icon: const Icon(Icons.more_vert, color: Colors.white),
-                        tooltip: 'More options',
+                        tooltip: context.l10n.billingMenuMoreOptions,
                         style: _targetStyle(),
                         onPressed: onOpenMenu,
                       ),

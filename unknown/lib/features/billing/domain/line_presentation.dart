@@ -1,3 +1,5 @@
+import 'package:unknown/l10n/app_localizations_en.dart';
+import 'package:unknown/l10n/app_localizations.dart';
 import 'package:unknown/core/models/money.dart';
 import 'package:unknown/core/models/quantity.dart';
 import 'package:unknown/features/billing/domain/bill.dart';
@@ -25,7 +27,9 @@ final class LinePresentation {
   final bool usesStepper;
 }
 
-LinePresentation presentLine(BillLine line) {
+/// [l10n] defaults to English for callers without a [BuildContext].
+LinePresentation presentLine(BillLine line, [AppLocalizations? l10n]) {
+  final strings = l10n ?? AppLocalizationsEn();
   switch (line.sellingOptionKind) {
     case SellingOptionKind.measured:
       final quantity = formatBaseQuantity(
@@ -35,10 +39,11 @@ LinePresentation presentLine(BillLine line) {
       final price = formatOptionPrice(
         _snapshotOption(line),
         line.productBaseUnit,
+        strings,
       );
       return LinePresentation(
         title: line.productName,
-        detail: '$quantity at $price',
+        detail: strings.billingLineMeasuredDetail(quantity, price),
         quantityLabel: quantity,
         usesStepper: false,
       );
@@ -62,7 +67,7 @@ LinePresentation presentLine(BillLine line) {
       final stock = formatBaseQuantity(line.productBaseUnit, line.baseQuantity);
       return LinePresentation(
         title: line.productName,
-        detail: '$packs · uses $stock from stock',
+        detail: strings.billingLinePackDetail(packs, stock),
         quantityLabel: '$count',
         usesStepper: true,
       );

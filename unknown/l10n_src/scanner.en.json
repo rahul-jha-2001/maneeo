@@ -1,0 +1,86 @@
+{
+  "scannerFailurePermissionTitle": "Camera permission is off",
+  "@scannerFailurePermissionTitle": {
+    "description": "Heading shown over the scanner area when the camera permission was denied."
+  },
+  "scannerFailurePermissionMessage": "Allow camera access in Settings to scan barcodes.",
+  "@scannerFailurePermissionMessage": {
+    "description": "Instruction under the camera-permission-off heading on the scanner. Barcode is a product code."
+  },
+  "scannerFailurePermissionAction": "Open settings",
+  "@scannerFailurePermissionAction": {
+    "description": "Button on the scanner that opens the phone's app settings so the user can allow the camera."
+  },
+  "scannerFailureRestartTitle": "Camera did not restart",
+  "@scannerFailureRestartTitle": {
+    "description": "Heading shown over the scanner area when the camera failed to start again after the app was paused."
+  },
+  "scannerFailureRestartMessage": "Close other apps using the camera, then try again.",
+  "@scannerFailureRestartMessage": {
+    "description": "Instruction under the camera-did-not-restart heading on the scanner."
+  },
+  "scannerFailureUnavailableTitle": "Camera is unavailable",
+  "@scannerFailureUnavailableTitle": {
+    "description": "Heading shown over the scanner area when the camera cannot be used."
+  },
+  "scannerFailureUnavailableMessage": "Check that the camera is not in use, then try again.",
+  "@scannerFailureUnavailableMessage": {
+    "description": "Instruction under the camera-unavailable heading on the scanner."
+  },
+  "scannerTryAgain": "Try again",
+  "@scannerTryAgain": {
+    "description": "Button on the scanner to retry starting the camera."
+  },
+  "scannerRequestingPermission": "Requesting camera permission…",
+  "@scannerRequestingPermission": {
+    "description": "Text shown over a black background while the system asks for camera permission."
+  },
+  "scannerStartingCamera": "Starting camera…",
+  "@scannerStartingCamera": {
+    "description": "Text shown over a black background while the camera is starting."
+  },
+  "scannerPermissionDeniedTitle": "Camera permission denied",
+  "@scannerPermissionDeniedTitle": {
+    "description": "Heading of the scanner error panel when the user denied camera permission."
+  },
+  "scannerPermissionDeniedMessage": "Allow camera access in system settings, then return and try again.",
+  "@scannerPermissionDeniedMessage": {
+    "description": "Instruction in the scanner error panel when camera permission was denied."
+  },
+  "scannerUnavailableTitle": "Camera unavailable",
+  "@scannerUnavailableTitle": {
+    "description": "Heading of the scanner error panel when the camera cannot be used."
+  },
+  "scannerUnavailableMessage": "Check that another app is not using the camera, then try again.",
+  "@scannerUnavailableMessage": {
+    "description": "Instruction in the scanner error panel when the camera cannot be used."
+  },
+  "scannerDisclosureTitle": "Camera access",
+  "@scannerDisclosureTitle": {
+    "description": "Heading of the camera disclosure shown before the app asks for camera permission."
+  },
+  "scannerDisclosureCopy": "This app uses your camera to scan barcodes and product labels. Barcode scanning happens on your device. When you tap Suggest and on-device matching is unavailable, a cropped product image may be sent securely to your store service to find matches. The image is not added to your product catalog.",
+  "@scannerDisclosureCopy": {
+    "description": "Required privacy disclosure shown before the camera permission prompt. Must stay accurate: barcode scanning is on-device; a cropped product image may be sent securely when the user taps Suggest and on-device matching is unavailable; the image is not saved to the catalog. Suggest is the button name for product suggestions."
+  },
+  "scannerDisclosureDeclinedTitle": "Camera is off",
+  "@scannerDisclosureDeclinedTitle": {
+    "description": "Heading shown in place of the scanner after the user chose Not now on the camera disclosure."
+  },
+  "scannerDisclosureDeclinedMessage": "You can turn the camera on whenever you want to scan.",
+  "@scannerDisclosureDeclinedMessage": {
+    "description": "Text shown after the user declined the camera disclosure, explaining they can turn the camera on later."
+  },
+  "scannerDisclosureNotNow": "Not now",
+  "@scannerDisclosureNotNow": {
+    "description": "Button on the camera disclosure that declines for now."
+  },
+  "scannerDisclosureAllow": "Allow camera",
+  "@scannerDisclosureAllow": {
+    "description": "Button on the camera disclosure that accepts and lets the app ask for camera permission."
+  },
+  "scannerDisclosureTurnOn": "Turn on camera",
+  "@scannerDisclosureTurnOn": {
+    "description": "Button shown after the user declined the camera disclosure, to show the disclosure again and enable the camera."
+  }
+}

@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:unknown/features/billing/presentation/bill_labels.dart';
+import 'package:unknown/core/l10n/l10n_context.dart';
 import 'package:unknown/core/theme/app_colors.dart';
 import 'package:unknown/features/auth/domain/auth_models.dart';
 import 'package:unknown/features/billing/domain/bill.dart';
@@ -33,12 +35,16 @@ class BillingHeader extends StatelessWidget {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
 
+    final l10n = context.l10n;
     final billTitle = activeBill != null
         ? (activeBill!.displayName != null &&
                   activeBill!.displayName!.isNotEmpty
-              ? '${activeBill!.displayName} (${activeBill!.numberLabel})'
-              : activeBill!.numberLabel)
-        : 'Billing';
+              ? l10n.billingBillTitleNamed(
+                  activeBill!.displayName!,
+                  activeBill!.numberLabelFor(l10n),
+                )
+              : activeBill!.numberLabelFor(l10n))
+        : l10n.billingTitle;
 
     final itemCount = activeBill?.lines.length ?? 0;
 
@@ -81,7 +87,7 @@ class BillingHeader extends StatelessWidget {
                           borderRadius: BorderRadius.circular(8),
                         ),
                         child: Text(
-                          '$itemCount ${itemCount == 1 ? 'item' : 'items'}',
+                          l10n.billingItemCount(itemCount),
                           style: theme.textTheme.labelSmall?.copyWith(
                             color: colorScheme.onSecondaryContainer,
                             fontWeight: FontWeight.w600,
@@ -150,30 +156,30 @@ class BillingHeader extends StatelessWidget {
               itemBuilder: (context) => [
                 if (activeBill != null) ...[
                   if (selectedStore.can('billing.update'))
-                    const PopupMenuItem(
+                    PopupMenuItem(
                       value: 'rename',
                       child: Row(
                         children: [
-                          Icon(Icons.edit_outlined, size: 20),
-                          SizedBox(width: 12),
-                          Text('Rename Bill'),
+                          const Icon(Icons.edit_outlined, size: 20),
+                          const SizedBox(width: 12),
+                          Text(context.l10n.billingMenuRenameBill),
                         ],
                       ),
                     ),
                   if (selectedStore.can('billing.cancel'))
-                    const PopupMenuItem(
+                    PopupMenuItem(
                       value: 'cancel',
                       child: Row(
                         children: [
-                          Icon(
+                          const Icon(
                             Icons.cancel_outlined,
                             size: 20,
                             color: AppColors.error,
                           ),
-                          SizedBox(width: 12),
+                          const SizedBox(width: 12),
                           Text(
-                            'Cancel Bill',
-                            style: TextStyle(color: AppColors.error),
+                            context.l10n.billingMenuCancelBill,
+                            style: const TextStyle(color: AppColors.error),
                           ),
                         ],
                       ),
@@ -183,45 +189,45 @@ class BillingHeader extends StatelessWidget {
                     const PopupMenuDivider(),
                 ],
                 if (selectedStore.can('inventory.read'))
-                  const PopupMenuItem(
+                  PopupMenuItem(
                     value: 'inventory',
                     child: Row(
                       children: [
-                        Icon(Icons.inventory_2_outlined, size: 20),
-                        SizedBox(width: 12),
-                        Text('Inventory'),
+                        const Icon(Icons.inventory_2_outlined, size: 20),
+                        const SizedBox(width: 12),
+                        Text(context.l10n.billingMenuInventory),
                       ],
                     ),
                   ),
                 if (selectedStore.can('store.users.manage'))
-                  const PopupMenuItem(
+                  PopupMenuItem(
                     value: 'users',
                     child: Row(
                       children: [
-                        Icon(Icons.people_outline, size: 20),
-                        SizedBox(width: 12),
-                        Text('Users'),
+                        const Icon(Icons.people_outline, size: 20),
+                        const SizedBox(width: 12),
+                        Text(context.l10n.billingMenuUsers),
                       ],
                     ),
                   ),
                 if (hasMultipleStores)
-                  const PopupMenuItem(
+                  PopupMenuItem(
                     value: 'switch_store',
                     child: Row(
                       children: [
-                        Icon(Icons.swap_horiz, size: 20),
-                        SizedBox(width: 12),
-                        Text('Switch Store'),
+                        const Icon(Icons.swap_horiz, size: 20),
+                        const SizedBox(width: 12),
+                        Text(context.l10n.billingMenuSwitchStore),
                       ],
                     ),
                   ),
-                const PopupMenuItem(
+                PopupMenuItem(
                   value: 'sign_out',
                   child: Row(
                     children: [
-                      Icon(Icons.logout, size: 20),
-                      SizedBox(width: 12),
-                      Text('Sign Out'),
+                      const Icon(Icons.logout, size: 20),
+                      const SizedBox(width: 12),
+                      Text(context.l10n.billingMenuSignOut),
                     ],
                   ),
                 ),
@@ -240,19 +246,19 @@ class BillingHeader extends StatelessWidget {
     showDialog<void>(
       context: context,
       builder: (dialogCtx) => AlertDialog(
-        title: const Text('Rename Bill'),
+        title: Text(context.l10n.billingMenuRenameBill),
         content: TextField(
           controller: textController,
           autofocus: true,
-          decoration: const InputDecoration(
-            labelText: 'Bill display name',
-            hintText: 'e.g. Counter 2, Table 5',
+          decoration: InputDecoration(
+            labelText: context.l10n.billingBillNameLabel,
+            hintText: context.l10n.billingBillNameHint,
           ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogCtx).pop(),
-            child: const Text('Cancel'),
+            child: Text(context.l10n.billingCancel),
           ),
           FilledButton(
             onPressed: () {
@@ -260,7 +266,7 @@ class BillingHeader extends StatelessWidget {
               final text = textController.text.trim();
               onRenameBill(text.isEmpty ? null : text);
             },
-            child: const Text('Save'),
+            child: Text(context.l10n.billingSave),
           ),
         ],
       ),
@@ -273,14 +279,16 @@ class BillingHeader extends StatelessWidget {
     showDialog<void>(
       context: context,
       builder: (dialogCtx) => AlertDialog(
-        title: Text('Cancel ${activeBill!.numberLabel}?'),
-        content: Text(
-          'This bill has $count ${count == 1 ? 'item' : 'items'}. Cancelling will discard all items in this bill.',
+        title: Text(
+          context.l10n.billingCancelNamedTitle(
+            activeBill!.numberLabelFor(context.l10n),
+          ),
         ),
+        content: Text(context.l10n.billingCancelNamedBody(count)),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogCtx).pop(),
-            child: const Text('Keep Bill'),
+            child: Text(context.l10n.billingKeepBill),
           ),
           FilledButton(
             key: cancelBillButtonKey,
@@ -289,7 +297,7 @@ class BillingHeader extends StatelessWidget {
               Navigator.of(dialogCtx).pop();
               onCancelBill();
             },
-            child: const Text('Cancel Bill'),
+            child: Text(context.l10n.billingMenuCancelBill),
           ),
         ],
       ),

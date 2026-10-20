@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:unknown/core/l10n/l10n_context.dart';
 import 'package:unknown/core/models/money.dart';
 import 'package:unknown/features/billing/application/checkout_state.dart';
 
@@ -109,7 +110,10 @@ class _CreditCheckoutViewState extends State<CreditCheckoutView> {
               alignment: WrapAlignment.spaceBetween,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                Text('Credit Amount:', style: theme.textTheme.titleMedium),
+                Text(
+                  context.l10n.billingCreditAmount,
+                  style: theme.textTheme.titleMedium,
+                ),
                 Text(
                   totalStr,
                   style: theme.textTheme.titleLarge?.copyWith(
@@ -130,8 +134,8 @@ class _CreditCheckoutViewState extends State<CreditCheckoutView> {
             keyboardType: TextInputType.phone,
             onChanged: widget.onUpdatePhone,
             decoration: InputDecoration(
-              labelText: 'Customer Mobile Number',
-              hintText: '10-digit mobile number',
+              labelText: context.l10n.billingCreditPhoneLabel,
+              hintText: context.l10n.billingCreditPhoneHint,
               prefixText: '+91 ',
               prefixIcon: const Icon(Icons.phone),
               border: const OutlineInputBorder(),
@@ -160,7 +164,9 @@ class _CreditCheckoutViewState extends State<CreditCheckoutView> {
                 Icon(Icons.person, size: 16, color: theme.colorScheme.tertiary),
                 const SizedBox(width: 6),
                 Text(
-                  'Existing Customer: ${matched.displayName}',
+                  context.l10n.billingCreditExistingCustomer(
+                    matched.displayName,
+                  ),
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: theme.colorScheme.tertiary,
                     fontWeight: FontWeight.bold,
@@ -177,11 +183,11 @@ class _CreditCheckoutViewState extends State<CreditCheckoutView> {
             key: creditNameInputKey,
             controller: _nameController,
             onChanged: widget.onUpdateName,
-            decoration: const InputDecoration(
-              labelText: 'Customer Name',
-              hintText: 'Enter customer name',
-              prefixIcon: Icon(Icons.person_outline),
-              border: OutlineInputBorder(),
+            decoration: InputDecoration(
+              labelText: context.l10n.billingCreditNameLabel,
+              hintText: context.l10n.billingCreditNameHint,
+              prefixIcon: const Icon(Icons.person_outline),
+              border: const OutlineInputBorder(),
             ),
           ),
           const SizedBox(height: 14),
@@ -193,7 +199,7 @@ class _CreditCheckoutViewState extends State<CreditCheckoutView> {
             borderRadius: BorderRadius.circular(8),
             child: InputDecorator(
               decoration: InputDecoration(
-                labelText: 'Expected Payment Date (Optional)',
+                labelText: context.l10n.billingCreditDueLabel,
                 prefixIcon: const Icon(Icons.calendar_today),
                 border: const OutlineInputBorder(),
                 suffixIcon: widget.state.creditDueDate != null
@@ -207,7 +213,7 @@ class _CreditCheckoutViewState extends State<CreditCheckoutView> {
                 widget.state.creditDueDate != null
                     ? DateFormat('d MMM yyyy')
                           .format(widget.state.creditDueDate!)
-                    : 'Select due date',
+                    : context.l10n.billingCreditDueSelect,
                 style: TextStyle(
                   color: widget.state.creditDueDate != null
                       ? theme.colorScheme.onSurface
@@ -223,11 +229,11 @@ class _CreditCheckoutViewState extends State<CreditCheckoutView> {
             key: creditNoteInputKey,
             controller: _noteController,
             onChanged: widget.onUpdateNote,
-            decoration: const InputDecoration(
-              labelText: 'Note (Optional)',
-              hintText: 'e.g. promised on salary day',
-              prefixIcon: Icon(Icons.note_alt_outlined),
-              border: OutlineInputBorder(),
+            decoration: InputDecoration(
+              labelText: context.l10n.billingCreditNoteLabel,
+              hintText: context.l10n.billingCreditNoteHint,
+              prefixIcon: const Icon(Icons.note_alt_outlined),
+              border: const OutlineInputBorder(),
             ),
           ),
 
@@ -260,8 +266,8 @@ class _CreditCheckoutViewState extends State<CreditCheckoutView> {
                 : const Icon(Icons.bookmark_added),
             label: Text(
               widget.state.isSubmitting
-                  ? 'Saving…'
-                  : 'Save $totalStr as Credit',
+                  ? context.l10n.billingSaving
+                  : context.l10n.billingSaveAsCredit(totalStr),
             ),
           ),
         ],

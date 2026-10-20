@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:unknown/l10n/app_localizations_en.dart';
+import 'package:unknown/l10n/app_localizations.dart';
+import 'package:unknown/core/l10n/l10n_context.dart';
 import 'package:unknown/core/providers/repository_providers.dart';
 import 'package:unknown/core/theme/app_colors.dart';
 import 'package:unknown/features/auth/application/session_controller.dart';
@@ -13,10 +16,12 @@ const draftSyncLabelKey = ValueKey('draft-sync-label');
 const draftSyncHintKey = ValueKey('draft-sync-hint');
 const draftSyncRetryKey = ValueKey('draft-sync-retry');
 
-/// The exact checkout-blocked copy required by the offline spec.
+/// The exact checkout-blocked copy required by the offline spec (English
+/// reference; the UI renders the localized `billingSyncCheckoutHint`).
 const draftSyncCheckoutHint = 'Connect to sync this bill before payment';
 
-/// The exact read-only copy required by the offline spec.
+/// The exact read-only copy required by the offline spec (English reference;
+/// the UI renders the localized `billingSyncReconnectHint`).
 const draftSyncReconnectHint = 'Reconnect to continue editing';
 
 ValueKey<String> draftSyncMarkerKey(String billId) =>
@@ -47,7 +52,10 @@ final class DraftSyncStatusDisplay {
 /// wins over everything, an expired read-only session is next, then the
 /// transient local save, then the persistent offline state, then outstanding
 /// work, and finally the fully synchronized state.
+///
+/// Labels are English unless [l10n] is given.
 DraftSyncStatusDisplay resolveDraftSyncStatus({
+  AppLocalizations? l10n,
   required bool isOffline,
   required bool isSavingLocally,
   required bool isSynchronizing,
@@ -55,41 +63,42 @@ DraftSyncStatusDisplay resolveDraftSyncStatus({
   required bool needsAttention,
   required bool authorizationExpired,
 }) {
+  final strings = l10n ?? AppLocalizationsEn();
   if (needsAttention) {
-    return const DraftSyncStatusDisplay(
-      label: 'Needs attention',
+    return DraftSyncStatusDisplay(
+      label: strings.billingSyncNeedsAttention,
       tone: DraftSyncTone.attention,
       canRetry: true,
     );
   }
   if (authorizationExpired) {
-    return const DraftSyncStatusDisplay(
-      label: draftSyncReconnectHint,
+    return DraftSyncStatusDisplay(
+      label: strings.billingSyncReconnectHint,
       tone: DraftSyncTone.attention,
     );
   }
   if (isSavingLocally) {
-    return const DraftSyncStatusDisplay(
-      label: 'Saving locally',
+    return DraftSyncStatusDisplay(
+      label: strings.billingSyncSavingLocally,
       tone: DraftSyncTone.pending,
     );
   }
   if (isOffline) {
-    return const DraftSyncStatusDisplay(
-      label: 'Offline',
+    return DraftSyncStatusDisplay(
+      label: strings.billingSyncOffline,
       tone: DraftSyncTone.offline,
       canRetry: true,
     );
   }
   if (hasPendingLocalWork || isSynchronizing) {
-    return const DraftSyncStatusDisplay(
-      label: 'Waiting to sync',
+    return DraftSyncStatusDisplay(
+      label: strings.billingSyncWaiting,
       tone: DraftSyncTone.pending,
       canRetry: true,
     );
   }
-  return const DraftSyncStatusDisplay(
-    label: 'Synced',
+  return DraftSyncStatusDisplay(
+    label: strings.billingSyncSynced,
     tone: DraftSyncTone.synced,
   );
 }
@@ -181,8 +190,8 @@ class DraftSyncStatusView extends StatelessWidget {
                   minimumSize: Size.zero,
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 ),
-                child: const Text(
-                  'Retry sync',
+                child: Text(
+                  context.l10n.billingSyncRetry,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -226,7 +235,9 @@ class DraftSyncStatusStrip extends ConsumerWidget {
           bill.syncState == DraftSyncState.local,
     );
 
+    final l10n = context.l10n;
     final display = resolveDraftSyncStatus(
+      l10n: l10n,
       isOffline: isOffline,
       isSavingLocally: workspace.mutationInFlight,
       isSynchronizing: syncState.isSynchronizing,
@@ -239,11 +250,11 @@ class DraftSyncStatusStrip extends ConsumerWidget {
         activeBill ?? workspace.activeBill ?? workspace.drafts.firstOrNull;
     final String? hint;
     if (authorizationExpired) {
-      hint = draftSyncReconnectHint;
+      hint = l10n.billingSyncReconnectHint;
     } else if (display.tone != DraftSyncTone.synced &&
         bill != null &&
         (isOffline || draftCheckoutBlocked(bill))) {
-      hint = draftSyncCheckoutHint;
+      hint = l10n.billingSyncCheckoutHint;
     } else {
       hint = null;
     }
@@ -277,14 +288,15 @@ class DraftSyncStatusMarker extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
+    final l10n = context.l10n;
     final (label, icon, color) = switch (bill.syncState) {
       DraftSyncState.conflicted => (
-        'Needs attention',
+        l10n.billingSyncNeedsAttention,
         Icons.error_outline,
         colorScheme.error,
       ),
       DraftSyncState.pending || DraftSyncState.local => (
-        'Waiting to sync',
+        l10n.billingSyncWaiting,
         Icons.cloud_upload_outlined,
         colorScheme.tertiary,
       ),

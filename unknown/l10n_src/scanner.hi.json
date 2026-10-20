@@ -1,0 +1,23 @@
+{
+  "scannerFailurePermissionTitle": "कैमरे की अनुमति बंद है",
+  "scannerFailurePermissionMessage": "बारकोड स्कैन करने के लिए सेटिंग्स में कैमरे की अनुमति दें।",
+  "scannerFailurePermissionAction": "सेटिंग्स खोलें",
+  "scannerFailureRestartTitle": "कैमरा दोबारा चालू नहीं हुआ",
+  "scannerFailureRestartMessage": "कैमरा इस्तेमाल कर रहे दूसरे ऐप बंद करें, फिर कोशिश करें।",
+  "scannerFailureUnavailableTitle": "कैमरा उपलब्ध नहीं है",
+  "scannerFailureUnavailableMessage": "देखें कि कैमरा किसी और काम में तो नहीं लगा है, फिर कोशिश करें।",
+  "scannerTryAgain": "फिर कोशिश करें",
+  "scannerRequestingPermission": "कैमरे की अनुमति माँगी जा रही है…",
+  "scannerStartingCamera": "कैमरा चालू हो रहा है…",
+  "scannerPermissionDeniedTitle": "कैमरे की अनुमति नहीं दी गई",
+  "scannerPermissionDeniedMessage": "फ़ोन की सेटिंग्स में कैमरे की अनुमति दें, फिर वापस आकर कोशिश करें।",
+  "scannerUnavailableTitle": "कैमरा उपलब्ध नहीं",
+  "scannerUnavailableMessage": "देखें कि कोई दूसरा ऐप कैमरा इस्तेमाल तो नहीं कर रहा, फिर कोशिश करें।",
+  "scannerDisclosureTitle": "कैमरे की अनुमति",
+  "scannerDisclosureCopy": "यह ऐप आपके कैमरे से बारकोड और प्रोडक्ट के लेबल स्कैन करता है। बारकोड स्कैन आपके फ़ोन पर ही होता है। जब आप “सुझाएँ” दबाते हैं और फ़ोन पर मिलान उपलब्ध नहीं होता, तो मिलान ढूँढने के लिए प्रोडक्ट की कटी हुई फ़ोटो सुरक्षित तरीके से आपकी दुकान के सर्वर को भेजी जा सकती है। वह फ़ोटो आपके प्रोडक्ट कैटलॉग में नहीं जोड़ी जाती।",
+  "scannerDisclosureDeclinedTitle": "कैमरा बंद है",
+  "scannerDisclosureDeclinedMessage": "जब भी स्कैन करना चाहें, आप कैमरा चालू कर सकते हैं।",
+  "scannerDisclosureNotNow": "अभी नहीं",
+  "scannerDisclosureAllow": "कैमरा चालू करने दें",
+  "scannerDisclosureTurnOn": "कैमरा चालू करें"
+}

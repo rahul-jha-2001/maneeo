@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:unknown/l10n/app_localizations_en.dart';
 import 'package:unknown/app.dart';
 import 'package:unknown/core/config/app_config.dart';
 import 'package:unknown/core/network/api_client.dart';
@@ -1091,7 +1092,7 @@ void main() {
         notifier.reportCameraFailure(failure);
         await tester.pumpAndSettle();
 
-        expect(find.text(failure.title), findsOneWidget);
+        expect(find.text(failure.title(AppLocalizationsEn())), findsOneWidget);
         expect(find.text('Try again'), findsOneWidget);
         expect(find.textContaining('StateError'), findsNothing);
         expect(find.textContaining('secret-'), findsNothing);

@@ -1,3 +1,5 @@
+import 'package:unknown/l10n/app_localizations_en.dart';
+import 'package:unknown/l10n/app_localizations.dart';
 import 'package:unknown/core/models/money.dart';
 import 'package:unknown/core/models/quantity.dart';
 import 'package:unknown/features/inventory/application/quantity_entry.dart';
@@ -79,7 +81,12 @@ QuantityPreview previewLine({
 /// - Measured ₹8 per 100 g → `₹8 per 100 g`
 /// - Measured ₹50 per 1000 ml → `₹50/L`
 /// - Fixed pack → `₹1,350 per sack`
-String formatOptionPrice(SellingOption option, BaseUnit baseUnit) {
+String formatOptionPrice(
+  SellingOption option,
+  BaseUnit baseUnit, [
+  AppLocalizations? l10n,
+]) {
+  final strings = l10n ?? AppLocalizationsEn();
   final priceStr = Money.fromPaise(option.pricePaise).format();
   // Remove trailing .00 for cleaner display
   final cleanPrice = priceStr.endsWith('.00')
@@ -87,7 +94,7 @@ String formatOptionPrice(SellingOption option, BaseUnit baseUnit) {
       : priceStr;
 
   if (option.kind == SellingOptionKind.fixed) {
-    return '$cleanPrice per ${option.label}';
+    return strings.billingPricePerPack(cleanPrice, option.label);
   }
 
   // Measured option: check for natural large-unit shorthand
@@ -98,7 +105,7 @@ String formatOptionPrice(SellingOption option, BaseUnit baseUnit) {
 
   // Fallback: "₹8 per 100 g"
   final qtyLabel = formatBaseQuantity(baseUnit, option.pricedBaseQuantity);
-  return '$cleanPrice per $qtyLabel';
+  return strings.billingPricePerQuantity(cleanPrice, qtyLabel);
 }
 
 /// Quick-select base quantities for a given base unit.

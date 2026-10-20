@@ -1,3 +1,5 @@
+import 'package:unknown/l10n/app_localizations.dart';
+
 /// A camera problem that the billing workspace can present to a cashier.
 ///
 /// [debugCause] is retained for diagnostics only; it must never be rendered.
@@ -9,25 +11,22 @@ final class CameraFailure {
   final CameraFailureKind kind;
   final Object? debugCause;
 
-  String get title => switch (kind) {
-    CameraFailureKind.permissionDenied => 'Camera permission is off',
-    CameraFailureKind.restartFailed => 'Camera did not restart',
-    CameraFailureKind.unavailable => 'Camera is unavailable',
+  String title(AppLocalizations l10n) => switch (kind) {
+    CameraFailureKind.permissionDenied => l10n.scannerFailurePermissionTitle,
+    CameraFailureKind.restartFailed => l10n.scannerFailureRestartTitle,
+    CameraFailureKind.unavailable => l10n.scannerFailureUnavailableTitle,
   };
 
-  String get message => switch (kind) {
-    CameraFailureKind.permissionDenied =>
-      'Allow camera access in Settings to scan barcodes.',
-    CameraFailureKind.restartFailed =>
-      'Close other apps using the camera, then try again.',
-    CameraFailureKind.unavailable =>
-      'Check that the camera is not in use, then try again.',
+  String message(AppLocalizations l10n) => switch (kind) {
+    CameraFailureKind.permissionDenied => l10n.scannerFailurePermissionMessage,
+    CameraFailureKind.restartFailed => l10n.scannerFailureRestartMessage,
+    CameraFailureKind.unavailable => l10n.scannerFailureUnavailableMessage,
   };
 
-  String get actionLabel => switch (kind) {
-    CameraFailureKind.permissionDenied => 'Open settings',
-    CameraFailureKind.restartFailed => 'Try again',
-    CameraFailureKind.unavailable => 'Try again',
+  String actionLabel(AppLocalizations l10n) => switch (kind) {
+    CameraFailureKind.permissionDenied => l10n.scannerFailurePermissionAction,
+    CameraFailureKind.restartFailed => l10n.scannerTryAgain,
+    CameraFailureKind.unavailable => l10n.scannerTryAgain,
   };
 
   bool get opensSettings => kind == CameraFailureKind.permissionDenied;

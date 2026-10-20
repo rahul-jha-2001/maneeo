@@ -1,9 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:unknown/core/l10n/l10n_context.dart';
 import 'package:unknown/core/providers/repository_providers.dart';
 import 'package:unknown/core/theme/app_colors.dart';
 
-/// The exact in-app disclosure copy required before the camera prompt.
+/// The English in-app disclosure copy required before the camera prompt.
+///
+/// Kept as a reference for tests; the screen renders the localized
+/// `scannerDisclosureCopy`, whose English text must stay identical.
 const cameraDisclosureCopy =
     'This app uses your camera to scan barcodes and product labels. '
     'Barcode scanning happens on your device. '
@@ -32,7 +36,9 @@ class CameraDisclosureGate extends ConsumerStatefulWidget {
   /// Built only after the disclosure has been acknowledged.
   final Widget child;
 
-  /// Completes the sentence "The camera is used to …".
+  /// Describes why the camera is used. No longer rendered: the declined state
+  /// shows a fixed localized sentence instead of splicing this English phrase
+  /// into it. Callers may be migrated to drop it.
   final String purpose;
 
   /// Called when the user declines. When null, an inline "camera off" state with
@@ -102,7 +108,6 @@ class _CameraDisclosureGateState extends ConsumerState<CameraDisclosureGate> {
       ),
       true => widget.child,
       false => _CameraDisclosure(
-        purpose: widget.purpose,
         declined: _declined && widget.onDeclined == null,
         onAccept: _accept,
         onDecline: _decline,
@@ -113,13 +118,11 @@ class _CameraDisclosureGateState extends ConsumerState<CameraDisclosureGate> {
 
 class _CameraDisclosure extends StatelessWidget {
   const _CameraDisclosure({
-    required this.purpose,
     required this.declined,
     required this.onAccept,
     required this.onDecline,
   });
 
-  final String purpose;
   final bool declined;
   final VoidCallback onAccept;
   final VoidCallback onDecline;
@@ -154,7 +157,9 @@ class _CameraDisclosure extends StatelessWidget {
                       const SizedBox(width: 10),
                       Expanded(
                         child: Text(
-                          declined ? 'Camera is off' : 'Camera access',
+                          declined
+                              ? context.l10n.scannerDisclosureDeclinedTitle
+                              : context.l10n.scannerDisclosureTitle,
                           style: Theme.of(context).textTheme.titleMedium
                               ?.copyWith(
                                 color: Colors.white,
@@ -167,8 +172,8 @@ class _CameraDisclosure extends StatelessWidget {
                   SizedBox(height: condensed ? 8 : 12),
                   Text(
                     declined
-                        ? 'You can turn the camera on whenever you want to $purpose.'
-                        : cameraDisclosureCopy,
+                        ? context.l10n.scannerDisclosureDeclinedMessage
+                        : context.l10n.scannerDisclosureCopy,
                     style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                       color: const Color(0xFFD8DBE0),
                       height: 1.35,
@@ -183,14 +188,16 @@ class _CameraDisclosure extends StatelessWidget {
                           style: TextButton.styleFrom(
                             foregroundColor: const Color(0xFFB9C2CF),
                           ),
-                          child: const Text('Not now'),
+                          child: Text(context.l10n.scannerDisclosureNotNow),
                         ),
                       if (!declined) const SizedBox(width: 8),
                       Expanded(
                         child: FilledButton(
                           onPressed: onAccept,
                           child: Text(
-                            declined ? 'Turn on camera' : 'Allow camera',
+                            declined
+                                ? context.l10n.scannerDisclosureTurnOn
+                                : context.l10n.scannerDisclosureAllow,
                           ),
                         ),
                       ),

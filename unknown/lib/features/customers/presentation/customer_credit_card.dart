@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:unknown/l10n/app_localizations.dart';
+import 'package:unknown/core/l10n/l10n_context.dart';
 import 'package:unknown/core/models/money.dart';
 import 'package:unknown/core/theme/app_colors.dart';
 import 'package:unknown/features/customers/domain/customer_summary.dart';
@@ -30,7 +32,7 @@ class CustomerCreditCard extends StatelessWidget {
 
     return Semantics(
       button: true,
-      label: customerCreditCardSemanticsLabel(customer),
+      label: customerCreditCardSemanticsLabel(context.l10n, customer),
       child: Card(
         child: InkWell(
           onTap: onTap,
@@ -54,8 +56,8 @@ class CustomerCreditCard extends StatelessWidget {
                       const SizedBox(height: 2),
                       Text(
                         customer.hasCredit
-                            ? 'Outstanding credit'
-                            : 'No credit due',
+                            ? context.l10n.customersOutstandingCredit
+                            : context.l10n.customersNoCreditDue,
                         style: theme.textTheme.labelMedium?.copyWith(
                           color: theme.colorScheme.onSurfaceVariant,
                           fontWeight: FontWeight.w600,
@@ -105,19 +107,25 @@ class CustomerCreditCard extends StatelessWidget {
 }
 
 /// A single spoken sentence describing the card for assistive technology.
-String customerCreditCardSemanticsLabel(CustomerSummary customer) {
+String customerCreditCardSemanticsLabel(
+  AppLocalizations l10n,
+  CustomerSummary customer,
+) {
   final parts = <String>[
     customer.displayName,
-    '${Money.fromPaise(customer.outstandingCreditPaise).format()} outstanding',
+    l10n.customersCardOutstandingSemantic(
+      Money.fromPaise(customer.outstandingCreditPaise).format(),
+    ),
   ];
   if (customer.hasOverdue) {
     parts.add(
-      '${Money.fromPaise(customer.overdueCreditPaise).format()} overdue',
+      l10n.customersCardOverdueSemantic(
+        Money.fromPaise(customer.overdueCreditPaise).format(),
+      ),
     );
   }
   if (customer.outstandingBillCount > 0) {
-    final count = customer.outstandingBillCount;
-    parts.add('$count open ${count == 1 ? 'bill' : 'bills'}');
+    parts.add(l10n.customersOpenBills(customer.outstandingBillCount));
   }
   return parts.join(', ');
 }
@@ -131,9 +139,10 @@ class _OverdueBadge extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final count = customer.overdueBillCount;
+    final amount = Money.fromPaise(customer.overdueCreditPaise).format();
     final label = count > 1
-        ? 'Overdue ${Money.fromPaise(customer.overdueCreditPaise).format()} · $count bills'
-        : 'Overdue ${Money.fromPaise(customer.overdueCreditPaise).format()}';
+        ? context.l10n.customersOverdueBadgeBills(amount, count)
+        : context.l10n.customersOverdueBadge(amount);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
@@ -170,14 +179,15 @@ class _MetaLine extends StatelessWidget {
     final theme = Theme.of(context);
     final parts = <String>[];
     if (customer.outstandingBillCount > 0) {
-      final count = customer.outstandingBillCount;
-      parts.add('$count open ${count == 1 ? 'bill' : 'bills'}');
+      parts.add(context.l10n.customersOpenBills(customer.outstandingBillCount));
     }
     final lastPurchaseAt = customer.lastPurchaseAt;
     parts.add(
       lastPurchaseAt == null
-          ? 'No purchases yet'
-          : 'Last purchase ${DateFormat('d MMM yyyy').format(lastPurchaseAt.toLocal())}',
+          ? context.l10n.customersNoPurchasesYet
+          : context.l10n.customersLastPurchase(
+              DateFormat('d MMM yyyy').format(lastPurchaseAt.toLocal()),
+            ),
     );
     return Row(
       children: [

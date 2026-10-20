@@ -1,5 +1,1451 @@
 {
   "@@locale": "en",
+  "billingBillNumber": "Bill #{number}",
+  "@billingBillNumber": {
+    "description": "Name of a bill that has a server-issued number, shown wherever a bill is identified (headers, lists, dialogs). Bill means one sale record.",
+    "placeholders": {
+      "number": {
+        "type": "int",
+        "example": "42"
+      }
+    }
+  },
+  "billingBillNewOrdinal": "New bill {ordinal}",
+  "@billingBillNewOrdinal": {
+    "description": "Name of a new bill that has no server number yet, only a position on this device.",
+    "placeholders": {
+      "ordinal": {
+        "type": "int",
+        "example": "2"
+      }
+    }
+  },
+  "billingBillDraft": "Draft",
+  "@billingBillDraft": {
+    "description": "Name of a bill that has neither a server number nor a device position. A draft is an unfinished bill that can be resumed."
+  },
+  "billingFlashlightFailed": "Flashlight could not be toggled: {error}",
+  "@billingFlashlightFailed": {
+    "description": "Snackbar shown when turning the camera flashlight on or off fails.",
+    "placeholders": {
+      "error": {
+        "type": "String",
+        "example": "Hardware failure"
+      }
+    }
+  },
+  "billingMenuMoreOptions": "More options",
+  "@billingMenuMoreOptions": {
+    "description": "Tooltip of the three-dot menu button at the top right of the billing screen."
+  },
+  "billingMenuRenameBill": "Rename Bill",
+  "@billingMenuRenameBill": {
+    "description": "Menu item and dialog title for giving the current bill a display name."
+  },
+  "billingMenuCancelBill": "Cancel Bill",
+  "@billingMenuCancelBill": {
+    "description": "Menu item and dialog button that cancels (voids) the current unfinished bill."
+  },
+  "billingMenuInventory": "Inventory",
+  "@billingMenuInventory": {
+    "description": "Menu item on the billing screen that opens the Inventory (products and stock) screen."
+  },
+  "billingMenuUsers": "Users",
+  "@billingMenuUsers": {
+    "description": "Menu item on the billing screen that opens the screen for managing store staff."
+  },
+  "billingMenuSwitchStore": "Switch Store",
+  "@billingMenuSwitchStore": {
+    "description": "Menu item and dialog title on the billing screen for choosing another store the user belongs to."
+  },
+  "billingMenuSignOut": "Sign Out",
+  "@billingMenuSignOut": {
+    "description": "Menu item on the billing screen that signs the user out."
+  },
+  "billingLastAdded": "Last added: ",
+  "@billingLastAdded": {
+    "description": "Label (with a trailing space) in front of the name of the product most recently added to the bill."
+  },
+  "billingCouldNotAddItem": "Could not add that item",
+  "@billingCouldNotAddItem": {
+    "description": "Snackbar when adding a suggested product to the bill fails because of a network or server problem. The suggestions stay so the user can retry."
+  },
+  "billingScanningInto": "Scanning into {bill}",
+  "@billingScanningInto": {
+    "description": "Snackbar after a new bill is started, telling the user which bill scanned items will go into.",
+    "placeholders": {
+      "bill": {
+        "type": "String",
+        "example": "Bill #42"
+      }
+    }
+  },
+  "billingNoActiveBills": "No active bills",
+  "@billingNoActiveBills": {
+    "description": "Text on the billing screen when there is no unfinished bill."
+  },
+  "billingStartBill": "Start a bill",
+  "@billingStartBill": {
+    "description": "Button on the billing screen that starts a new bill."
+  },
+  "billingProductNotFound": "Product not found",
+  "@billingProductNotFound": {
+    "description": "Snackbar after scanning a barcode that matches no product."
+  },
+  "billingCatalogSuggestion": "Catalog suggestion",
+  "@billingCatalogSuggestion": {
+    "description": "Snackbar after scanning a barcode that is not in the store but matches a shared catalog entry."
+  },
+  "billingNoActiveSellingOptions": "Product has no active selling options",
+  "@billingNoActiveSellingOptions": {
+    "description": "Snackbar when the user adds a product that has no selling option (pack or loose) switched on."
+  },
+  "billingInvalidSellingOption": "Invalid selling option",
+  "@billingInvalidSellingOption": {
+    "description": "Snackbar when the scanned code points to a selling option that does not exist."
+  },
+  "billingProductUnavailable": "This product is no longer available",
+  "@billingProductUnavailable": {
+    "description": "Snackbar when the user edits a bill line whose product has been removed."
+  },
+  "billingProductInactiveLine": "This product is not currently active. Restore it from Inventory to change this line.",
+  "@billingProductInactiveLine": {
+    "description": "Snackbar when the user edits a bill line for a product that is inactive (hidden from Billing but history kept)."
+  },
+  "billingBillNameLabel": "Bill display name",
+  "@billingBillNameLabel": {
+    "description": "Label of the text field in the rename-bill dialog."
+  },
+  "billingBillNameHint": "e.g. Counter 2, Table 5",
+  "@billingBillNameHint": {
+    "description": "Example shown inside the bill-name field of the rename-bill dialog."
+  },
+  "billingCancel": "Cancel",
+  "@billingCancel": {
+    "description": "Button that closes a billing dialog without doing anything."
+  },
+  "billingSave": "Save",
+  "@billingSave": {
+    "description": "Button that saves in a billing dialog."
+  },
+  "billingCancelBillTitle": "Cancel Bill?",
+  "@billingCancelBillTitle": {
+    "description": "Title of the confirmation dialog for cancelling the current bill."
+  },
+  "billingCancelBillBody": "Are you sure you want to cancel {bill} ({count, plural, =1{1 item} other{{count} items}})? This action cannot be undone.",
+  "@billingCancelBillBody": {
+    "description": "Body of the confirmation dialog for cancelling the current bill, naming the bill and how many items are on it.",
+    "placeholders": {
+      "bill": {
+        "type": "String",
+        "example": "Bill #42"
+      },
+      "count": {
+        "type": "int",
+        "example": "3"
+      }
+    }
+  },
+  "billingKeepBill": "Keep Bill",
+  "@billingKeepBill": {
+    "description": "Button in the cancel-bill dialog that keeps the bill instead of cancelling it."
+  },
+  "billingBillCancelled": "{bill} cancelled",
+  "@billingBillCancelled": {
+    "description": "Snackbar after a bill has been cancelled.",
+    "placeholders": {
+      "bill": {
+        "type": "String",
+        "example": "Bill #42"
+      }
+    }
+  },
+  "billingStoreDataLoadFailed": "Could not load store data.",
+  "@billingStoreDataLoadFailed": {
+    "description": "Message on the billing screen when the first load of the store's products fails and nothing is saved on the phone."
+  },
+  "billingRetry": "Retry",
+  "@billingRetry": {
+    "description": "Button that retries loading."
+  },
+  "billingOpenSettingsFailed": "Could not open Settings. Open Settings and allow camera access.",
+  "@billingOpenSettingsFailed": {
+    "description": "Snackbar when the app cannot open the phone settings screen for the camera permission."
+  },
+  "billingCameraStartFailed": "The camera could not start. Try again.",
+  "@billingCameraStartFailed": {
+    "description": "Snackbar when retrying the camera fails."
+  },
+  "billingStatusLookingUp": "Looking up product…",
+  "@billingStatusLookingUp": {
+    "description": "Scanner status shown while the barcode is being matched to a product."
+  },
+  "billingStatusAdding": "Adding to bill…",
+  "@billingStatusAdding": {
+    "description": "Scanner status shown while the scanned item is being added to the bill."
+  },
+  "billingStatusAdded": "Item added",
+  "@billingStatusAdded": {
+    "description": "Scanner status shown after an item was added to the bill."
+  },
+  "billingStatusRejected": "Could not add item",
+  "@billingStatusRejected": {
+    "description": "Scanner status shown when the scanned item could not be added to the bill."
+  },
+  "billingStatusNeedsQuantity": "Select quantity",
+  "@billingStatusNeedsQuantity": {
+    "description": "Scanner status shown when the user must choose a quantity before the item is added."
+  },
+  "billingStatusNotFound": "Barcode not found",
+  "@billingStatusNotFound": {
+    "description": "Scanner status shown when the scanned barcode matches no product. Barcode is a product code."
+  },
+  "billingStatusSwitching": "Switching bill…",
+  "@billingStatusSwitching": {
+    "description": "Scanner status shown while the user changes to another bill."
+  },
+  "billingStatusPaused": "Scanner paused",
+  "@billingStatusPaused": {
+    "description": "Scanner status shown when scanning is paused, for example while a sheet is open."
+  },
+  "billingStatusCameraUnavailable": "Camera unavailable",
+  "@billingStatusCameraUnavailable": {
+    "description": "Scanner status and panel text shown when the camera cannot be used."
+  },
+  "billingStatusPointCamera": "Point camera at barcode",
+  "@billingStatusPointCamera": {
+    "description": "Scanner hint shown when the scanner is ready and waiting for a barcode."
+  },
+  "billingStatusReady": "Scanner ready",
+  "@billingStatusReady": {
+    "description": "Short scanner status in the billing header when the scanner is ready."
+  },
+  "billingStatusReviewMode": "Scanner paused · Review mode",
+  "@billingStatusReviewMode": {
+    "description": "Short scanner status in the billing header while the user is reviewing the bill and scanning is paused."
+  },
+  "billingStatusReviewAnnounce": "Scanner paused. Review mode",
+  "@billingStatusReviewAnnounce": {
+    "description": "Screen reader announcement when the user opens the bill review and scanning pauses."
+  },
+  "billingSuggestProducts": "Suggest products",
+  "@billingSuggestProducts": {
+    "description": "Tooltip of the button that photographs an item without a barcode and suggests matching products. Suggest is the action name."
+  },
+  "billingScanningPausedFor": "Scanning paused for {bill}",
+  "@billingScanningPausedFor": {
+    "description": "Text on the collapsed scanner panel while the user reviews a bill.",
+    "placeholders": {
+      "bill": {
+        "type": "String",
+        "example": "Bill #42"
+      }
+    }
+  },
+  "billingResumeScanning": "Resume scanning",
+  "@billingResumeScanning": {
+    "description": "Tooltip of the camera button that goes back from bill review to scanning."
+  },
+  "billingReviewBill": "Review bill",
+  "@billingReviewBill": {
+    "description": "Button on the scanner panel that opens the bill for review."
+  },
+  "billingBack": "Back",
+  "@billingBack": {
+    "description": "Tooltip of the back arrow in the billing header."
+  },
+  "billingFlashOff": "Turn off flash",
+  "@billingFlashOff": {
+    "description": "Tooltip of the camera flashlight button when the flashlight is on."
+  },
+  "billingFlashOn": "Turn on flash",
+  "@billingFlashOn": {
+    "description": "Tooltip of the camera flashlight button when the flashlight is off."
+  },
+  "billingItemCount": "{count, plural, =1{1 item} other{{count} items}}",
+  "@billingItemCount": {
+    "description": "Number of items (bill lines) on a bill, shown as a small badge.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "3"
+      }
+    }
+  },
+  "billingBillTitleNamed": "{name} ({bill})",
+  "@billingBillTitleNamed": {
+    "description": "Title of a bill that has a display name: the name the user gave it followed by its number label in brackets.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Counter 2"
+      },
+      "bill": {
+        "type": "String",
+        "example": "Bill #42"
+      }
+    }
+  },
+  "billingCancelNamedTitle": "Cancel {bill}?",
+  "@billingCancelNamedTitle": {
+    "description": "Title of the confirmation dialog for cancelling a bill.",
+    "placeholders": {
+      "bill": {
+        "type": "String",
+        "example": "Bill #42"
+      }
+    }
+  },
+  "billingCancelNamedBody": "This bill has {count, plural, =1{1 item} other{{count} items}}. Cancelling will discard all items in this bill.",
+  "@billingCancelNamedBody": {
+    "description": "Body of the confirmation dialog for cancelling a bill, saying how many items will be lost.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "3"
+      }
+    }
+  },
+  "billingTitle": "Billing",
+  "@billingTitle": {
+    "description": "Title of the billing header when no bill is open."
+  },
+  "billingScannerPaneSemantic": "Billing scanner",
+  "@billingScannerPaneSemantic": {
+    "description": "Screen reader label of the camera scanner area on the billing screen."
+  },
+  "billingAllBillsCount": "All ({count})",
+  "@billingAllBillsCount": {
+    "description": "Chip at the end of the recent-bills row that opens the full list; the number is how many open bills there are.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "5"
+      }
+    }
+  },
+  "billingNewBill": "New Bill",
+  "@billingNewBill": {
+    "description": "Tooltip of the plus button that starts a new bill."
+  },
+  "billingOpenBillsTitle": "Open Bills ({count})",
+  "@billingOpenBillsTitle": {
+    "description": "Title of the sheet listing all unfinished bills; the number is how many there are.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "5"
+      }
+    }
+  },
+  "billingOpenBillsSubtitle": "Select a bill to switch or create a new one",
+  "@billingOpenBillsSubtitle": {
+    "description": "Subtitle of the sheet listing all unfinished bills."
+  },
+  "billingLoadMoreBills": "Load More Bills",
+  "@billingLoadMoreBills": {
+    "description": "Button at the end of the open-bills list that loads more bills."
+  },
+  "billingCreateNewBill": "Create New Bill",
+  "@billingCreateNewBill": {
+    "description": "Button at the bottom of the open-bills sheet that starts a new bill."
+  },
+  "billingDismissSuggestions": "Dismiss suggestions",
+  "@billingDismissSuggestions": {
+    "description": "Tooltip of the close button on the row of suggested products."
+  },
+  "billingDrawerBackToScanning": "Back to scanning",
+  "@billingDrawerBackToScanning": {
+    "description": "Heading of the bill drawer while the bill is open for review."
+  },
+  "billingDrawerReviewSemantic": "Review Bill {bill}, {count, plural, =1{1 item} other{{count} items}}, total {total}",
+  "@billingDrawerReviewSemantic": {
+    "description": "Screen reader label of the collapsed bill drawer header: opens the bill for review. The bill is its number or name.",
+    "placeholders": {
+      "bill": {
+        "type": "String",
+        "example": "42"
+      },
+      "count": {
+        "type": "int",
+        "example": "3"
+      },
+      "total": {
+        "type": "String",
+        "example": "₹120.00"
+      }
+    }
+  },
+  "billingDrawerCollapseSemantic": "Collapse Bill {bill} and resume scanner",
+  "@billingDrawerCollapseSemantic": {
+    "description": "Screen reader label of the expanded bill drawer header: closes the review and goes back to scanning.",
+    "placeholders": {
+      "bill": {
+        "type": "String",
+        "example": "42"
+      }
+    }
+  },
+  "billingSearchItem": "Search item",
+  "@billingSearchItem": {
+    "description": "Button that opens the product search while billing."
+  },
+  "billingReviewAndPay": "Review & Pay · {amount}",
+  "@billingReviewAndPay": {
+    "description": "Button that opens the checkout for the bill, with the bill total.",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "₹120.00"
+      }
+    }
+  },
+  "billingDraftNeedsAttention": "Draft needs attention",
+  "@billingDraftNeedsAttention": {
+    "description": "Text of the sheet that tells the user an unfinished bill has a problem to resolve. A draft is an unfinished bill."
+  },
+  "billingCartEmpty": "Cart is empty",
+  "@billingCartEmpty": {
+    "description": "Heading shown in the bill when no item has been added yet."
+  },
+  "billingCartEmptyHint": "Scan barcodes or use \"Search item\" below to add products",
+  "@billingCartEmptyHint": {
+    "description": "Explanation shown in an empty bill. The quoted name matches the Search item button."
+  },
+  "billingShortOnStock": "Short on stock",
+  "@billingShortOnStock": {
+    "description": "Warning on a bill line when the product has less stock than the bill needs. Stock means quantity on hand."
+  },
+  "billingStockShortage": "These items need {required}; only {available} is available",
+  "@billingStockShortage": {
+    "description": "Banner shown when checkout is refused for lack of stock; the values are quantities with units.",
+    "placeholders": {
+      "required": {
+        "type": "String",
+        "example": "x"
+      },
+      "available": {
+        "type": "String",
+        "example": "x"
+      }
+    }
+  },
+  "billingLineMeasuredDetail": "{quantity} at {price}",
+  "@billingLineMeasuredDetail": {
+    "description": "Detail line under a loose (measured) product in the bill: the quantity and the price rate.",
+    "placeholders": {
+      "quantity": {
+        "type": "String",
+        "example": "500 g"
+      },
+      "price": {
+        "type": "String",
+        "example": "₹60/kg"
+      }
+    }
+  },
+  "billingLinePackDetail": "{packs} · uses {stock} from stock",
+  "@billingLinePackDetail": {
+    "description": "Detail line under a pack product in the bill: how many packs and how much stock they use.",
+    "placeholders": {
+      "packs": {
+        "type": "String",
+        "example": "2 × 5 kg bag"
+      },
+      "stock": {
+        "type": "String",
+        "example": "10 kg"
+      }
+    }
+  },
+  "billingPricePerPack": "{price} per {label}",
+  "@billingPricePerPack": {
+    "description": "Price of a pack, e.g. ₹1,350 per sack; the label is the pack name given by the store.",
+    "placeholders": {
+      "price": {
+        "type": "String",
+        "example": "₹1,350"
+      },
+      "label": {
+        "type": "String",
+        "example": "sack"
+      }
+    }
+  },
+  "billingPricePerQuantity": "{price} per {quantity}",
+  "@billingPricePerQuantity": {
+    "description": "Price of a loose product per quantity, e.g. ₹8 per 100 g.",
+    "placeholders": {
+      "price": {
+        "type": "String",
+        "example": "₹8"
+      },
+      "quantity": {
+        "type": "String",
+        "example": "100 g"
+      }
+    }
+  },
+  "billingSearchProductsLabel": "Search products",
+  "@billingSearchProductsLabel": {
+    "description": "Label of the search box in the product search sheet."
+  },
+  "billingSearchNoProducts": "No products in inventory",
+  "@billingSearchNoProducts": {
+    "description": "Text in the product search sheet when the store has no products."
+  },
+  "billingSearchNoMatch": "No products matching \"{query}\"",
+  "@billingSearchNoMatch": {
+    "description": "Text in the product search sheet when the search finds nothing; the query is what the user typed.",
+    "placeholders": {
+      "query": {
+        "type": "String",
+        "example": "rice"
+      }
+    }
+  },
+  "billingSearchStockLine": "Stock: {stock} • {price}",
+  "@billingSearchStockLine": {
+    "description": "Second line of a product in the search sheet: quantity on hand and selling price.",
+    "placeholders": {
+      "stock": {
+        "type": "int",
+        "example": "12"
+      },
+      "price": {
+        "type": "String",
+        "example": "₹50.00"
+      }
+    }
+  },
+  "billingUnknownNotInShop": "Not in this shop yet",
+  "@billingUnknownNotInShop": {
+    "description": "Heading of the sheet shown after scanning a barcode that is in the shared catalog but not in this store."
+  },
+  "billingUnknownTitle": "Unknown Barcode",
+  "@billingUnknownTitle": {
+    "description": "Heading of the sheet shown after scanning a barcode that matches no product."
+  },
+  "billingUnknownBarcodeLine": "Barcode: {barcode}",
+  "@billingUnknownBarcodeLine": {
+    "description": "Line in the unknown-barcode sheet showing the scanned code.",
+    "placeholders": {
+      "barcode": {
+        "type": "String",
+        "example": "8901234567890"
+      }
+    }
+  },
+  "billingUnknownCatalogBadge": "Catalogue Suggestion · Not store data",
+  "@billingUnknownCatalogBadge": {
+    "description": "Label on a product suggestion that comes from a shared catalogue and is not part of this store's own data."
+  },
+  "billingUnknownBrand": "Brand: {brand}",
+  "@billingUnknownBrand": {
+    "description": "Brand line of a catalogue suggestion.",
+    "placeholders": {
+      "brand": {
+        "type": "String",
+        "example": "Tata"
+      }
+    }
+  },
+  "billingUnknownSource": "Source: {source}",
+  "@billingUnknownSource": {
+    "description": "Line naming where a catalogue suggestion came from.",
+    "placeholders": {
+      "source": {
+        "type": "String",
+        "example": "Open catalogue"
+      }
+    }
+  },
+  "billingUnknownConfidence": "Confidence: {level}",
+  "@billingUnknownConfidence": {
+    "description": "Line showing how reliable a catalogue suggestion is; the level is High, Medium or Low.",
+    "placeholders": {
+      "level": {
+        "type": "String",
+        "example": "High"
+      }
+    }
+  },
+  "billingConfidenceHigh": "High",
+  "@billingConfidenceHigh": {
+    "description": "Reliability level of a catalogue suggestion: high."
+  },
+  "billingConfidenceMedium": "Medium",
+  "@billingConfidenceMedium": {
+    "description": "Reliability level of a catalogue suggestion: medium."
+  },
+  "billingConfidenceLow": "Low",
+  "@billingConfidenceLow": {
+    "description": "Reliability level of a catalogue suggestion: low."
+  },
+  "billingUnknownVerified": "Verified: {date}",
+  "@billingUnknownVerified": {
+    "description": "Line giving the date a catalogue suggestion was last verified.",
+    "placeholders": {
+      "date": {
+        "type": "String",
+        "example": "2026-01-20"
+      }
+    }
+  },
+  "billingUnknownNotLinked": "This barcode is not linked to any product in your catalog.",
+  "@billingUnknownNotLinked": {
+    "description": "Explanation in the unknown-barcode sheet."
+  },
+  "billingUnknownAddSuggested": "Add \"{name}\"",
+  "@billingUnknownAddSuggested": {
+    "description": "Button that adds the suggested catalogue product to the store; the name is the product name.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Basmati rice"
+      }
+    }
+  },
+  "billingUnknownCreateProduct": "Create New Product",
+  "@billingUnknownCreateProduct": {
+    "description": "Button in the unknown-barcode sheet that opens the form to create a product with the scanned barcode."
+  },
+  "billingUnknownAssignProduct": "Assign to Existing Product",
+  "@billingUnknownAssignProduct": {
+    "description": "Button in the unknown-barcode sheet that attaches the scanned barcode to a product already in the store."
+  },
+  "billingUnknownAskOwnerMessage": "Please ask a store owner to add this product to inventory.",
+  "@billingUnknownAskOwnerMessage": {
+    "description": "Snackbar telling a user without permission to ask the store owner to add the product."
+  },
+  "billingUnknownAskOwner": "Ask Store Owner to Add Product",
+  "@billingUnknownAskOwner": {
+    "description": "Button for users who cannot add products; tapping it explains they should ask the store owner."
+  },
+  "billingUnknownSearchItem": "Search Item",
+  "@billingUnknownSearchItem": {
+    "description": "Button in the unknown-barcode sheet that opens the product search."
+  },
+  "billingUnknownScanAgain": "Scan Again",
+  "@billingUnknownScanAgain": {
+    "description": "Button in the unknown-barcode sheet that closes it and scans again."
+  },
+  "billingSyncNeedsAttention": "Needs attention",
+  "@billingSyncNeedsAttention": {
+    "description": "Sync status label for a bill with a conflict that must be resolved."
+  },
+  "billingSyncSavingLocally": "Saving locally",
+  "@billingSyncSavingLocally": {
+    "description": "Sync status label while a change is being saved on the phone."
+  },
+  "billingSyncOffline": "Offline",
+  "@billingSyncOffline": {
+    "description": "Sync status label when the phone has no internet."
+  },
+  "billingSyncWaiting": "Waiting to sync",
+  "@billingSyncWaiting": {
+    "description": "Sync status label for bills that are saved on the phone but not yet sent to the server."
+  },
+  "billingSyncSynced": "Synced",
+  "@billingSyncSynced": {
+    "description": "Sync status label when everything is saved on the server."
+  },
+  "billingSyncCheckoutHint": "Connect to sync this bill before payment",
+  "@billingSyncCheckoutHint": {
+    "description": "Hint under the sync status when the bill must be synced to the server before payment can be taken."
+  },
+  "billingSyncReconnectHint": "Reconnect to continue editing",
+  "@billingSyncReconnectHint": {
+    "description": "Hint and status when the saved sign-in has expired offline and bills are read-only until the user reconnects."
+  },
+  "billingSyncRetry": "Retry sync",
+  "@billingSyncRetry": {
+    "description": "Button in the sync status strip that tries to sync again."
+  },
+  "billingQtyNoActiveOption": "This product has no active selling option",
+  "@billingQtyNoActiveOption": {
+    "description": "Snackbar when the user tries to add a product that has no selling option switched on."
+  },
+  "billingQtyHeaderEditBill": "EDITING LINE · BILL #{number}",
+  "@billingQtyHeaderEditBill": {
+    "description": "Small heading of the quantity sheet when changing a line of bill number N.",
+    "placeholders": {
+      "number": {
+        "type": "int",
+        "example": "42"
+      }
+    }
+  },
+  "billingQtyHeaderEdit": "EDITING LINE",
+  "@billingQtyHeaderEdit": {
+    "description": "Small heading of the quantity sheet when changing a line of a bill that has no number yet."
+  },
+  "billingQtyHeaderAddBill": "ADDING TO BILL #{number}",
+  "@billingQtyHeaderAddBill": {
+    "description": "Small heading of the quantity sheet when adding a product to bill number N.",
+    "placeholders": {
+      "number": {
+        "type": "int",
+        "example": "42"
+      }
+    }
+  },
+  "billingQtyHeaderAdd": "ADDING TO BILL",
+  "@billingQtyHeaderAdd": {
+    "description": "Small heading of the quantity sheet when adding a product to a bill that has no number yet."
+  },
+  "billingQtyCurrentStock": "Current stock: {quantity}",
+  "@billingQtyCurrentStock": {
+    "description": "Line in the quantity sheet showing how much of the product is in stock, with unit.",
+    "placeholders": {
+      "quantity": {
+        "type": "String",
+        "example": "500 g"
+      }
+    }
+  },
+  "billingQtySellingOption": "Selling option",
+  "@billingQtySellingOption": {
+    "description": "Label of the dropdown in the quantity sheet for choosing how the product is sold (a pack or loose)."
+  },
+  "billingQtyUnitPrice": "Unit price: {price}",
+  "@billingQtyUnitPrice": {
+    "description": "Helper text under the selling-option dropdown showing the price rate.",
+    "placeholders": {
+      "price": {
+        "type": "String",
+        "example": "₹60/kg"
+      }
+    }
+  },
+  "billingQtyOnlyAvailable": "Only {quantity} available",
+  "@billingQtyOnlyAvailable": {
+    "description": "Error in the quantity sheet when the entered quantity is more than the stock.",
+    "placeholders": {
+      "quantity": {
+        "type": "String",
+        "example": "500 g"
+      }
+    }
+  },
+  "billingQtyUses": "Uses {quantity} from current stock · projected after checkout: {projected}",
+  "@billingQtyUses": {
+    "description": "Line in the quantity sheet saying how much stock this sale uses and what will be left after checkout.",
+    "placeholders": {
+      "quantity": {
+        "type": "String",
+        "example": "500 g"
+      },
+      "projected": {
+        "type": "String",
+        "example": "500 g"
+      }
+    }
+  },
+  "billingQtyCalculatedTotal": "Calculated Line Total:",
+  "@billingQtyCalculatedTotal": {
+    "description": "Label before the computed price of the line in the quantity sheet."
+  },
+  "billingQtyUpdateLineTotal": "Update line · {total}",
+  "@billingQtyUpdateLineTotal": {
+    "description": "Button in the quantity sheet that saves the changed line; shows the line total.",
+    "placeholders": {
+      "total": {
+        "type": "String",
+        "example": "₹120"
+      }
+    }
+  },
+  "billingQtyUpdateLine": "Update line",
+  "@billingQtyUpdateLine": {
+    "description": "Button in the quantity sheet that saves the changed line."
+  },
+  "billingQtyAddTotalToBillNumber": "Add {total} to Bill #{number}",
+  "@billingQtyAddTotalToBillNumber": {
+    "description": "Button in the quantity sheet that adds the product to bill number N; shows the amount.",
+    "placeholders": {
+      "total": {
+        "type": "String",
+        "example": "₹120"
+      },
+      "number": {
+        "type": "int",
+        "example": "42"
+      }
+    }
+  },
+  "billingQtyAddToBillNumber": "Add to Bill #{number}",
+  "@billingQtyAddToBillNumber": {
+    "description": "Button in the quantity sheet that adds the product to bill number N.",
+    "placeholders": {
+      "number": {
+        "type": "int",
+        "example": "42"
+      }
+    }
+  },
+  "billingQtyAddTotalToBill": "Add {total} to Bill",
+  "@billingQtyAddTotalToBill": {
+    "description": "Button in the quantity sheet that adds the product to the open bill; shows the amount.",
+    "placeholders": {
+      "total": {
+        "type": "String",
+        "example": "₹120"
+      }
+    }
+  },
+  "billingQtyAddToBill": "Add to Bill",
+  "@billingQtyAddToBill": {
+    "description": "Button in the quantity sheet that adds the product to the open bill."
+  },
+  "billingQtyCustom": "Custom",
+  "@billingQtyCustom": {
+    "description": "Chip in the quantity sheet that lets the user type any quantity instead of a quick amount."
+  },
+  "billingQtyInputLabel": "Quantity ({unit})",
+  "@billingQtyInputLabel": {
+    "description": "Label of the quantity text box in the quantity sheet; the unit is the selling option name.",
+    "placeholders": {
+      "unit": {
+        "type": "String",
+        "example": "kg"
+      }
+    }
+  },
+  "billingQtyErrorPositive": "Enter a positive quantity",
+  "@billingQtyErrorPositive": {
+    "description": "Error under the quantity box when the quantity is empty, zero or not a number."
+  },
+  "billingQtyErrorTooSmall": "Quantity is smaller than the base unit",
+  "@billingQtyErrorTooSmall": {
+    "description": "Error under the quantity box when the quantity is too small to count in the product's smallest unit."
+  },
+  "billingCheckoutBillTitle": "{bill} • {name}",
+  "@billingCheckoutBillTitle": {
+    "description": "Title of the checkout sheet for a bill that has a display name: its number label, then the name.",
+    "placeholders": {
+      "bill": {
+        "type": "String",
+        "example": "Bill #42"
+      },
+      "name": {
+        "type": "String",
+        "example": "Counter 2"
+      }
+    }
+  },
+  "billingCheckoutSummary": "{count, plural, =1{1 item} other{{count} items}} • {total}",
+  "@billingCheckoutSummary": {
+    "description": "Second line of the checkout sheet header: number of items and the bill total.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "3"
+      },
+      "total": {
+        "type": "String",
+        "example": "₹120.00"
+      }
+    }
+  },
+  "billingCheckoutNetworkUnavailable": "Network unavailable. Please retry.",
+  "@billingCheckoutNetworkUnavailable": {
+    "description": "Banner in the checkout sheet when payment could not be sent because the network was down."
+  },
+  "billingPayCash": "Cash",
+  "@billingPayCash": {
+    "description": "Payment method card title in checkout: cash."
+  },
+  "billingPayCashHint": "Collect cash and compute exact change",
+  "@billingPayCashHint": {
+    "description": "Description of the cash payment method card."
+  },
+  "billingPayUpi": "UPI QR",
+  "@billingPayUpi": {
+    "description": "Payment method card title in checkout: UPI payment by showing a QR code. UPI stays as UPI."
+  },
+  "billingPayUpiHint": "Display QR code for customer scan",
+  "@billingPayUpiHint": {
+    "description": "Description of the UPI payment method card when UPI is set up."
+  },
+  "billingPayUpiSetupRequired": "UPI setup required",
+  "@billingPayUpiSetupRequired": {
+    "description": "Description of the UPI payment method card when the store has not set up UPI yet."
+  },
+  "billingPayUpiSetUp": "Set up",
+  "@billingPayUpiSetUp": {
+    "description": "Button on the UPI payment card (owners only) that opens the UPI setup sheet."
+  },
+  "billingPayUpiAskOwner": "Ask owner to set up",
+  "@billingPayUpiAskOwner": {
+    "description": "Text on the UPI payment card for users who are not the owner."
+  },
+  "billingPayCredit": "Credit (Udhar)",
+  "@billingPayCredit": {
+    "description": "Payment method card title in checkout: the customer pays later and the amount is recorded against them (udhaar)."
+  },
+  "billingPayCreditHint": "Record balance against customer account",
+  "@billingPayCreditHint": {
+    "description": "Description of the credit payment method card."
+  },
+  "billingCashTotalDue": "Bill Total Due:",
+  "@billingCashTotalDue": {
+    "description": "Label before the bill total on the cash payment screen."
+  },
+  "billingCashReceivedLabel": "Cash Received (₹)",
+  "@billingCashReceivedLabel": {
+    "description": "Label of the box where the cashier types how much cash the customer gave."
+  },
+  "billingCashTooLow": "Amount cannot be less than total bill",
+  "@billingCashTooLow": {
+    "description": "Error under the cash box when the amount is less than the bill total."
+  },
+  "billingCashExact": "Exact {amount}",
+  "@billingCashExact": {
+    "description": "Quick-pick chip that fills in exactly the bill total as cash received.",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "₹120.00"
+      }
+    }
+  },
+  "billingCashChangeToReturn": "Change to Return:",
+  "@billingCashChangeToReturn": {
+    "description": "Label before the amount of change the cashier must give back."
+  },
+  "billingCashShortfall": "Shortfall:",
+  "@billingCashShortfall": {
+    "description": "Label before the amount still missing when the cash given is less than the total."
+  },
+  "billingCashChange": "Change:",
+  "@billingCashChange": {
+    "description": "Label before the change amount when it is zero."
+  },
+  "billingCashExactChange": "{amount} (Exact)",
+  "@billingCashExactChange": {
+    "description": "Zero change, shown when the cash given equals the bill total.",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "₹120.00"
+      }
+    }
+  },
+  "billingProcessing": "Processing…",
+  "@billingProcessing": {
+    "description": "Button text while a payment is being sent."
+  },
+  "billingCompleteCashPayment": "Complete Cash Payment",
+  "@billingCompleteCashPayment": {
+    "description": "Button that confirms the cash payment."
+  },
+  "billingUpiAmountDue": "Amount Due",
+  "@billingUpiAmountDue": {
+    "description": "Label above the amount on the UPI QR screen."
+  },
+  "billingUpiQrSemantic": "UPI QR Code for customer payment",
+  "@billingUpiQrSemantic": {
+    "description": "Screen reader label of the QR code the customer scans to pay."
+  },
+  "billingUpiReference": "Reference: {reference}",
+  "@billingUpiReference": {
+    "description": "Line on the UPI QR screen with the payment reference code.",
+    "placeholders": {
+      "reference": {
+        "type": "String",
+        "example": "BILL42-1A2B"
+      }
+    }
+  },
+  "billingUpiWaiting": "Waiting for customer payment…",
+  "@billingUpiWaiting": {
+    "description": "Banner on the UPI QR screen while waiting for the customer to pay."
+  },
+  "billingUpiVerify": "Verify the notification in your UPI app or soundbox before confirming.",
+  "@billingUpiVerify": {
+    "description": "Warning on the UPI QR screen: check that the money has arrived before confirming."
+  },
+  "billingUpiConfirming": "Confirming…",
+  "@billingUpiConfirming": {
+    "description": "Button text while the UPI payment is being confirmed."
+  },
+  "billingUpiReceived": "I Have Received {amount}",
+  "@billingUpiReceived": {
+    "description": "Button on the UPI QR screen that confirms the money has arrived.",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "₹120.00"
+      }
+    }
+  },
+  "billingCreditAmount": "Credit Amount:",
+  "@billingCreditAmount": {
+    "description": "Label before the bill total on the credit payment screen."
+  },
+  "billingCreditPhoneLabel": "Customer Mobile Number",
+  "@billingCreditPhoneLabel": {
+    "description": "Label of the customer phone box on the credit payment screen."
+  },
+  "billingCreditPhoneHint": "10-digit mobile number",
+  "@billingCreditPhoneHint": {
+    "description": "Hint inside the customer phone box."
+  },
+  "billingCreditExistingCustomer": "Existing Customer: {name}",
+  "@billingCreditExistingCustomer": {
+    "description": "Line shown when the phone number matches a customer already saved.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Asha"
+      }
+    }
+  },
+  "billingCreditNameLabel": "Customer Name",
+  "@billingCreditNameLabel": {
+    "description": "Label of the customer name box on the credit payment screen."
+  },
+  "billingCreditNameHint": "Enter customer name",
+  "@billingCreditNameHint": {
+    "description": "Hint inside the customer name box."
+  },
+  "billingCreditDueLabel": "Expected Payment Date (Optional)",
+  "@billingCreditDueLabel": {
+    "description": "Label of the optional date when the customer promises to pay."
+  },
+  "billingCreditDueSelect": "Select due date",
+  "@billingCreditDueSelect": {
+    "description": "Placeholder in the date box before a date is chosen."
+  },
+  "billingCreditNoteLabel": "Note (Optional)",
+  "@billingCreditNoteLabel": {
+    "description": "Label of the optional note box on the credit payment screen."
+  },
+  "billingCreditNoteHint": "e.g. promised on salary day",
+  "@billingCreditNoteHint": {
+    "description": "Example inside the note box."
+  },
+  "billingSaving": "Saving…",
+  "@billingSaving": {
+    "description": "Button text while the credit is being saved."
+  },
+  "billingSaveAsCredit": "Save {amount} as Credit",
+  "@billingSaveAsCredit": {
+    "description": "Button that records the bill total as credit (udhaar) against the customer.",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "₹120.00"
+      }
+    }
+  },
+  "billingSuccessCreditRecorded": "Credit Recorded",
+  "@billingSuccessCreditRecorded": {
+    "description": "Headline after a bill was saved as credit."
+  },
+  "billingSuccessCreditDetail": "{amount} outstanding for {name}",
+  "@billingSuccessCreditDetail": {
+    "description": "Detail after a bill was saved as credit: the amount the named customer now owes.",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "₹120.00"
+      },
+      "name": {
+        "type": "String",
+        "example": "Asha"
+      }
+    }
+  },
+  "billingSuccessPaymentReceived": "Payment Received",
+  "@billingSuccessPaymentReceived": {
+    "description": "Headline after a UPI payment was confirmed."
+  },
+  "billingSuccessUpiDetail": "{amount} received via UPI",
+  "@billingSuccessUpiDetail": {
+    "description": "Detail after a UPI payment was confirmed.",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "₹120.00"
+      }
+    }
+  },
+  "billingSuccessReturn": "Return {amount}",
+  "@billingSuccessReturn": {
+    "description": "Headline after a cash payment where change must be given back.",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "₹120.00"
+      }
+    }
+  },
+  "billingSuccessCashDetail": "{total} paid with {cash} cash",
+  "@billingSuccessCashDetail": {
+    "description": "Detail after a cash payment with change: the bill total and the cash given.",
+    "placeholders": {
+      "total": {
+        "type": "String",
+        "example": "₹120.00"
+      },
+      "cash": {
+        "type": "String",
+        "example": "₹200.00"
+      }
+    }
+  },
+  "billingSuccessExactCash": "Exact Cash Received",
+  "@billingSuccessExactCash": {
+    "description": "Headline after a cash payment that matched the total exactly."
+  },
+  "billingSuccessPaidInFull": "{amount} paid in full",
+  "@billingSuccessPaidInFull": {
+    "description": "Detail after an exact cash payment.",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "₹120.00"
+      }
+    }
+  },
+  "billingSuccessPaymentSuccessful": "Payment Successful",
+  "@billingSuccessPaymentSuccessful": {
+    "description": "Generic headline after a payment succeeded."
+  },
+  "billingSuccessSettled": "{amount} settled",
+  "@billingSuccessSettled": {
+    "description": "Generic detail after a payment succeeded.",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "₹120.00"
+      }
+    }
+  },
+  "billingSuccessBillSummary": "{bill} • {count, plural, =1{1 item} other{{count} items}}",
+  "@billingSuccessBillSummary": {
+    "description": "Chip on the payment success screen: bill label and number of items.",
+    "placeholders": {
+      "bill": {
+        "type": "String",
+        "example": "Bill #42"
+      },
+      "count": {
+        "type": "int",
+        "example": "3"
+      }
+    }
+  },
+  "billingSuccessDoneNext": "Done — Next Bill",
+  "@billingSuccessDoneNext": {
+    "description": "Button on the payment success screen that closes it and goes to the next bill."
+  },
+  "billingClose": "Close",
+  "@billingClose": {
+    "description": "Button that closes a billing screen or sheet."
+  },
+  "billingUpiSetupTitle": "Store UPI Setup",
+  "@billingUpiSetupTitle": {
+    "description": "Title of the sheet where the owner enters the store's UPI details."
+  },
+  "billingUpiSetupIntro": "Enter your business UPI ID and name to generate dynamic payment QR codes for customers.",
+  "@billingUpiSetupIntro": {
+    "description": "Explanation at the top of the UPI setup sheet."
+  },
+  "billingUpiIdLabel": "UPI ID (VPA)",
+  "@billingUpiIdLabel": {
+    "description": "Label of the UPI ID box. VPA is the virtual payment address."
+  },
+  "billingUpiIdHint": "e.g. store@icici or mobile@upi",
+  "@billingUpiIdHint": {
+    "description": "Example inside the UPI ID box."
+  },
+  "billingUpiPayeeLabel": "Store / Payee Name",
+  "@billingUpiPayeeLabel": {
+    "description": "Label of the box for the name that customers see when paying by UPI."
+  },
+  "billingUpiPayeeHint": "e.g. Sharma Supermarket",
+  "@billingUpiPayeeHint": {
+    "description": "Example inside the payee name box."
+  },
+  "billingUpiSave": "Save UPI Settings",
+  "@billingUpiSave": {
+    "description": "Button that saves the UPI details."
+  },
+  "billingUpiIdRequired": "UPI ID is required",
+  "@billingUpiIdRequired": {
+    "description": "Error in the UPI setup sheet when a name is given but the UPI ID is empty."
+  },
+  "billingUpiPayeeRequired": "Payee Name is required",
+  "@billingUpiPayeeRequired": {
+    "description": "Error in the UPI setup sheet when a UPI ID is given but the name is empty."
+  },
+  "billingUpiProfileReloaded": "Payment profile was modified elsewhere. Reloaded.",
+  "@billingUpiProfileReloaded": {
+    "description": "Error in the UPI setup sheet when someone else changed the UPI details; the latest details were loaded."
+  },
+  "billingUpiProfileConflict": "Profile version conflict. Please retry.",
+  "@billingUpiProfileConflict": {
+    "description": "Error in the UPI setup sheet when the UPI details changed elsewhere and could not be reloaded."
+  },
+  "billingStatusDraftBadge": "Draft",
+  "@billingStatusDraftBadge": {
+    "description": "Status of a bill that is not finished yet, shown as a badge and in filters. A draft is an unfinished bill."
+  },
+  "billingStatusCompletedBadge": "Completed",
+  "@billingStatusCompletedBadge": {
+    "description": "Status of a bill that is finished and paid or recorded as credit."
+  },
+  "billingStatusCancelledBadge": "Cancelled",
+  "@billingStatusCancelledBadge": {
+    "description": "Status of a bill that was cancelled."
+  },
+  "billingMethodCash": "Cash",
+  "@billingMethodCash": {
+    "description": "Payment method name: cash."
+  },
+  "billingMethodUpi": "UPI",
+  "@billingMethodUpi": {
+    "description": "Payment method name: UPI."
+  },
+  "billingMethodCredit": "Credit",
+  "@billingMethodCredit": {
+    "description": "Payment method name: credit, the customer pays later (udhaar)."
+  },
+  "billingHistoryOutstanding": "{amount} outstanding",
+  "@billingHistoryOutstanding": {
+    "description": "Line on a bill card showing the credit amount the customer has not paid yet.",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "₹120.00"
+      }
+    }
+  },
+  "billingHistorySearchHint": "Bill number, name or phone",
+  "@billingHistorySearchHint": {
+    "description": "Hint inside the search box on the bills list."
+  },
+  "billingHistoryFilters": "Filters",
+  "@billingHistoryFilters": {
+    "description": "Tooltip of the filter button and title of the filter sheet on the bills list."
+  },
+  "billingHistoryStatusChip": "Status: {status}",
+  "@billingHistoryStatusChip": {
+    "description": "Chip showing the active bill status filter.",
+    "placeholders": {
+      "status": {
+        "type": "String",
+        "example": "Completed"
+      }
+    }
+  },
+  "billingHistoryMethodChip": "Method: {method}",
+  "@billingHistoryMethodChip": {
+    "description": "Chip showing the active payment method filter.",
+    "placeholders": {
+      "method": {
+        "type": "String",
+        "example": "Cash"
+      }
+    }
+  },
+  "billingHistoryDatesChip": "Dates: {range}",
+  "@billingHistoryDatesChip": {
+    "description": "Chip showing the active date range filter.",
+    "placeholders": {
+      "range": {
+        "type": "String",
+        "example": "20 Jan 2026 – 25 Jan 2026"
+      }
+    }
+  },
+  "billingHistoryClear": "Clear",
+  "@billingHistoryClear": {
+    "description": "Button on the bills list that removes all active filters."
+  },
+  "billingTryAgain": "Try again",
+  "@billingTryAgain": {
+    "description": "Button to retry loading bills or a bill."
+  },
+  "billingLoadOlderBills": "Load older bills",
+  "@billingLoadOlderBills": {
+    "description": "Button at the end of the bills list that loads older bills."
+  },
+  "billingHistoryEmptyFilteredTitle": "No matching bills",
+  "@billingHistoryEmptyFilteredTitle": {
+    "description": "Heading shown when a search or filter on the bills list finds nothing."
+  },
+  "billingHistoryEmptyTitle": "No bills yet",
+  "@billingHistoryEmptyTitle": {
+    "description": "Heading shown on the bills list when the store has no bills."
+  },
+  "billingHistoryEmptyFilteredBody": "Try a different bill number, name, phone number or date range, or clear the filters to see every bill.",
+  "@billingHistoryEmptyFilteredBody": {
+    "description": "Explanation shown when a search or filter on the bills list finds nothing."
+  },
+  "billingHistoryEmptyBody": "Bills you complete at the counter will appear here, newest first.",
+  "@billingHistoryEmptyBody": {
+    "description": "Explanation shown on the bills list when the store has no bills yet."
+  },
+  "billingHistoryClearFilters": "Clear filters",
+  "@billingHistoryClearFilters": {
+    "description": "Button on the empty bills list that removes all active filters."
+  },
+  "billingHistoryBillStatus": "Bill status",
+  "@billingHistoryBillStatus": {
+    "description": "Heading above the bill status choices in the filter sheet."
+  },
+  "billingHistoryAll": "All",
+  "@billingHistoryAll": {
+    "description": "Filter choice that matches every bill status or payment method."
+  },
+  "billingHistoryPaymentMethod": "Payment method",
+  "@billingHistoryPaymentMethod": {
+    "description": "Heading above the payment method choices in the filter sheet."
+  },
+  "billingHistoryDateRange": "Date range",
+  "@billingHistoryDateRange": {
+    "description": "Heading above the date range button in the filter sheet."
+  },
+  "billingHistoryClearDates": "Clear dates",
+  "@billingHistoryClearDates": {
+    "description": "Button in the filter sheet that removes the date range."
+  },
+  "billingHistoryDone": "Done",
+  "@billingHistoryDone": {
+    "description": "Button that closes the filter sheet."
+  },
+  "billingHistoryAnyDate": "Any date",
+  "@billingHistoryAnyDate": {
+    "description": "Date range button text when no date range is chosen."
+  },
+  "billingHistoryRange": "{from} – {to}",
+  "@billingHistoryRange": {
+    "description": "A date range, from one date to another.",
+    "placeholders": {
+      "from": {
+        "type": "String",
+        "example": "20 Jan 2026"
+      },
+      "to": {
+        "type": "String",
+        "example": "20 Jan 2026"
+      }
+    }
+  },
+  "billingHistoryFrom": "From {date}",
+  "@billingHistoryFrom": {
+    "description": "A date range with only a start date.",
+    "placeholders": {
+      "date": {
+        "type": "String",
+        "example": "20 Jan 2026"
+      }
+    }
+  },
+  "billingHistoryUntil": "Until {date}",
+  "@billingHistoryUntil": {
+    "description": "A date range with only an end date.",
+    "placeholders": {
+      "date": {
+        "type": "String",
+        "example": "20 Jan 2026"
+      }
+    }
+  },
+  "billingDetailsTitle": "Bill",
+  "@billingDetailsTitle": {
+    "description": "App bar title of the bill details screen while the bill is not loaded."
+  },
+  "billingDetailsNotFound": "This bill could not be found.",
+  "@billingDetailsNotFound": {
+    "description": "Error on the bill details screen when the bill does not exist."
+  },
+  "billingDetailsLoadFailed": "Could not load this bill.",
+  "@billingDetailsLoadFailed": {
+    "description": "Error on the bill details screen when loading fails."
+  },
+  "billingDetailsCustomer": "Customer",
+  "@billingDetailsCustomer": {
+    "description": "Heading of the customer card on the bill details screen."
+  },
+  "billingDetailsName": "Name",
+  "@billingDetailsName": {
+    "description": "Row label for the customer's name on the bill details screen."
+  },
+  "billingDetailsPhone": "Phone",
+  "@billingDetailsPhone": {
+    "description": "Row label for the customer's phone number on the bill details screen."
+  },
+  "billingDetailsTotalDue": "Total due",
+  "@billingDetailsTotalDue": {
+    "description": "Label for the bill total on the bill details screen."
+  },
+  "billingDetailsCreated": "Created",
+  "@billingDetailsCreated": {
+    "description": "Row label for when the bill was created."
+  },
+  "billingDetailsCompleted": "Completed",
+  "@billingDetailsCompleted": {
+    "description": "Row label for when the bill was completed."
+  },
+  "billingDetailsMethod": "Method",
+  "@billingDetailsMethod": {
+    "description": "Row label for the payment method."
+  },
+  "billingDetailsTendered": "Tendered",
+  "@billingDetailsTendered": {
+    "description": "Row label for the cash amount the customer handed over."
+  },
+  "billingDetailsChange": "Change",
+  "@billingDetailsChange": {
+    "description": "Row label for the change given back for a cash payment."
+  },
+  "billingDetailsReference": "Reference",
+  "@billingDetailsReference": {
+    "description": "Row label for the UPI payment reference."
+  },
+  "billingDetailsDueDate": "Due date",
+  "@billingDetailsDueDate": {
+    "description": "Row label for the date a credit amount is expected to be paid."
+  },
+  "billingDetailsNote": "Note",
+  "@billingDetailsNote": {
+    "description": "Row label for the note on a credit payment."
+  },
+  "billingDetailsPayment": "Payment",
+  "@billingDetailsPayment": {
+    "description": "Heading of the payment card on the bill details screen."
+  },
+  "billingDetailsItems": "Items",
+  "@billingDetailsItems": {
+    "description": "Heading of the items card when the bill has no items."
+  },
+  "billingDetailsItemsCount": "Items ({count})",
+  "@billingDetailsItemsCount": {
+    "description": "Heading of the items card with the number of items.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "3"
+      }
+    }
+  },
+  "billingDetailsNoItems": "No items on this bill.",
+  "@billingDetailsNoItems": {
+    "description": "Text on the bill details screen when the bill has no items."
+  },
+  "billingSettlementPaid": "Paid",
+  "@billingSettlementPaid": {
+    "description": "Status badge: the bill is fully paid."
+  },
+  "billingSettlementOutstanding": "Outstanding",
+  "@billingSettlementOutstanding": {
+    "description": "Status badge: money is still owed on the bill (credit)."
+  },
   "networkActionFailedApprove": "Couldn't approve {name}. Check your connection and refresh to see if it went through.",
   "@networkActionFailedApprove": {
     "description": "Snackbar after approving a store access request fails because the network or server was unavailable. The outcome is unknown, so the user is told to refresh before retrying.",
@@ -213,5 +1659,359 @@
   "languageChangeTooltip": "Change language",
   "@languageChangeTooltip": {
     "description": "Tooltip and screen-reader label of the language button on sign-in screens."
+  },
+  "customersCreditAll": "All",
+  "@customersCreditAll": {
+    "description": "Filter chip on the customer list that shows every customer, regardless of credit."
+  },
+  "customersCreditHasCredit": "Has credit",
+  "@customersCreditHasCredit": {
+    "description": "Filter chip on the customer list that shows only customers who owe money (credit means sales paid later, udhaar)."
+  },
+  "customersCreditOverdue": "Overdue",
+  "@customersCreditOverdue": {
+    "description": "Filter chip on the customer list, and a label on the customer details screen, for credit that has passed its due date."
+  },
+  "customersSortHighestCredit": "Highest credit",
+  "@customersSortHighestCredit": {
+    "description": "Sort menu option on the customer list: customers owing the most come first."
+  },
+  "customersSortRecentPurchase": "Recent purchase",
+  "@customersSortRecentPurchase": {
+    "description": "Sort menu option on the customer list: customers who bought most recently come first."
+  },
+  "customersSortNewest": "Newest customer",
+  "@customersSortNewest": {
+    "description": "Sort menu option on the customer list: most recently added customers come first."
+  },
+  "customersSortNameAsc": "Name (A–Z)",
+  "@customersSortNameAsc": {
+    "description": "Sort menu option on the customer list: alphabetical by name."
+  },
+  "customersSearchHint": "Name or phone number",
+  "@customersSearchHint": {
+    "description": "Hint text inside the search box at the top of the customer list."
+  },
+  "customersSortTooltip": "Sort customers",
+  "@customersSortTooltip": {
+    "description": "Tooltip of the sort button next to the search box on the customer list."
+  },
+  "customersClearFilter": "Clear",
+  "@customersClearFilter": {
+    "description": "Button on the customer list that removes the active search and credit filters."
+  },
+  "customersTryAgain": "Try again",
+  "@customersTryAgain": {
+    "description": "Button to retry loading customers or customer bills after a failure."
+  },
+  "customersLoadMore": "Load more customers",
+  "@customersLoadMore": {
+    "description": "Button at the end of the customer list that loads the next page of customers."
+  },
+  "customersEmptyFilteredTitle": "No matching customers",
+  "@customersEmptyFilteredTitle": {
+    "description": "Heading shown when a search or filter on the customer list finds nobody."
+  },
+  "customersEmptyTitle": "No customers yet",
+  "@customersEmptyTitle": {
+    "description": "Heading shown on the customer list when the store has no customers."
+  },
+  "customersEmptyFilteredBody": "Try a different name or phone number, or clear the filters to see every customer.",
+  "@customersEmptyFilteredBody": {
+    "description": "Explanation shown when a search or filter on the customer list finds nobody."
+  },
+  "customersEmptyBody": "Customers you record at checkout will appear here, highest credit first.",
+  "@customersEmptyBody": {
+    "description": "Explanation shown on the customer list when the store has no customers yet."
+  },
+  "customersClearFilters": "Clear filters",
+  "@customersClearFilters": {
+    "description": "Button on the empty customer list that removes the active search and credit filters."
+  },
+  "customersOutstandingCredit": "Outstanding credit",
+  "@customersOutstandingCredit": {
+    "description": "Caption under the amount on a customer card: the amount this customer still owes (credit means sales paid later)."
+  },
+  "customersNoCreditDue": "No credit due",
+  "@customersNoCreditDue": {
+    "description": "Caption on a customer card when the customer owes nothing."
+  },
+  "customersOpenBills": "{count, plural, =1{1 open bill} other{{count} open bills}}",
+  "@customersOpenBills": {
+    "description": "Number of this customer's bills that are not fully paid yet. Shown on a customer card.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "3"
+      }
+    }
+  },
+  "customersNoPurchasesYet": "No purchases yet",
+  "@customersNoPurchasesYet": {
+    "description": "Text on a customer card when the customer has never bought anything."
+  },
+  "customersLastPurchase": "Last purchase {date}",
+  "@customersLastPurchase": {
+    "description": "Text on a customer card with the date of the customer's most recent purchase.",
+    "placeholders": {
+      "date": {
+        "type": "String",
+        "example": "20 Jan 2026"
+      }
+    }
+  },
+  "customersCardOutstandingSemantic": "{amount} outstanding",
+  "@customersCardOutstandingSemantic": {
+    "description": "Screen reader text on a customer card: the amount the customer still owes.",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "₹1,200.00"
+      }
+    }
+  },
+  "customersCardOverdueSemantic": "{amount} overdue",
+  "@customersCardOverdueSemantic": {
+    "description": "Screen reader text on a customer card: the part of the credit that is past its due date.",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "₹500.00"
+      }
+    }
+  },
+  "customersOverdueBadge": "Overdue {amount}",
+  "@customersOverdueBadge": {
+    "description": "Warning badge on a customer card showing the overdue credit amount when one bill is overdue.",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "₹500.00"
+      }
+    }
+  },
+  "customersOverdueBadgeBills": "Overdue {amount} · {count} bills",
+  "@customersOverdueBadgeBills": {
+    "description": "Warning badge on a customer card showing the overdue credit amount and the number of overdue bills (always two or more).",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "₹500.00"
+      },
+      "count": {
+        "type": "int",
+        "example": "3"
+      }
+    }
+  },
+  "customersDetailsTitle": "Customer",
+  "@customersDetailsTitle": {
+    "description": "App bar title of the customer details screen while the customer's name is not known yet."
+  },
+  "customersNotFound": "This customer could not be found.",
+  "@customersNotFound": {
+    "description": "Error on the customer details screen when the customer does not exist."
+  },
+  "customersBillHistory": "Bill history",
+  "@customersBillHistory": {
+    "description": "Section heading on the customer details screen above the list of this customer's bills."
+  },
+  "customersLoadOlderBills": "Load older bills",
+  "@customersLoadOlderBills": {
+    "description": "Button at the end of a customer's bill list that loads older bills."
+  },
+  "customersTotalOutstanding": "Total outstanding credit",
+  "@customersTotalOutstanding": {
+    "description": "Label above the total amount a customer owes on the customer details screen."
+  },
+  "customersUpcoming": "Upcoming",
+  "@customersUpcoming": {
+    "description": "Label on the customer details screen for credit that is not due yet."
+  },
+  "customersNoOverdueBills": "No overdue bills",
+  "@customersNoOverdueBills": {
+    "description": "Text on the customer details screen when this customer has no overdue bills."
+  },
+  "customersNoUpcomingBills": "No upcoming bills",
+  "@customersNoUpcomingBills": {
+    "description": "Text on the customer details screen when this customer has no bills falling due later."
+  },
+  "customersOverdueBillCount": "{count, plural, =1{1 overdue bill} other{{count} overdue bills}}",
+  "@customersOverdueBillCount": {
+    "description": "Number of this customer's bills that are past their due date. Shown on the customer details screen.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "2"
+      }
+    }
+  },
+  "customersUpcomingBillCount": "{count, plural, =1{1 upcoming bill} other{{count} upcoming bills}}",
+  "@customersUpcomingBillCount": {
+    "description": "Number of this customer's bills that are not due yet. Shown on the customer details screen.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "2"
+      }
+    }
+  },
+  "customersNoBillsTitle": "No bills yet",
+  "@customersNoBillsTitle": {
+    "description": "Heading on the customer details screen when this customer has no bills."
+  },
+  "customersNoBillsBody": "Bills you complete for this customer will appear here, newest first.",
+  "@customersNoBillsBody": {
+    "description": "Explanation on the customer details screen when this customer has no bills."
+  },
+  "homeBillingTitle": "Billing",
+  "@homeBillingTitle": {
+    "description": "Title of the Billing card on the home screen. Opens the screen where the user scans items and makes a bill."
+  },
+  "homeBillingDescription": "Scan items and create a bill",
+  "@homeBillingDescription": {
+    "description": "Subtitle of the Billing card on the home screen."
+  },
+  "homeBillsTitle": "Bills",
+  "@homeBillsTitle": {
+    "description": "Title of the card on the home screen that opens the list of past bills."
+  },
+  "homeBillsDescription": "Past bills and payments",
+  "@homeBillsDescription": {
+    "description": "Subtitle of the Bills card on the home screen."
+  },
+  "homeCustomersTitle": "Customers",
+  "@homeCustomersTitle": {
+    "description": "Title of the card on the home screen that opens the customer list."
+  },
+  "homeCustomersDescription": "Credit balances and history",
+  "@homeCustomersDescription": {
+    "description": "Subtitle of the Customers card on the home screen. Credit means sales paid later (udhaar)."
+  },
+  "homeInventoryTitle": "Inventory",
+  "@homeInventoryTitle": {
+    "description": "Title of the card on the home screen that opens the product inventory."
+  },
+  "homeInventoryDescription": "Products and stock",
+  "@homeInventoryDescription": {
+    "description": "Subtitle of the Inventory card on the home screen. Stock means quantity on hand."
+  },
+  "homeStaffTitle": "Staff",
+  "@homeStaffTitle": {
+    "description": "Title of the card on the home screen that opens store staff management."
+  },
+  "homeStaffDescription": "Manage store access",
+  "@homeStaffDescription": {
+    "description": "Subtitle of the Staff card on the home screen."
+  },
+  "homeOpenProfile": "Open profile",
+  "@homeOpenProfile": {
+    "description": "Screen reader label for the round profile button at the top right of the home screen."
+  },
+  "homeCardSemanticLabel": "{title}. {description}",
+  "@homeCardSemanticLabel": {
+    "description": "Screen reader label of a home screen card, reading the card title followed by its subtitle.",
+    "placeholders": {
+      "description": {
+        "type": "String",
+        "example": "x"
+      },
+      "title": {
+        "type": "String",
+        "example": "x"
+      }
+    }
+  },
+  "homeNoWorkspaces": "No workspaces available",
+  "@homeNoWorkspaces": {
+    "description": "Heading shown on the home screen when the user's role gives access to no sections."
+  },
+  "homeNoWorkspacesHint": "Ask the store owner to update your access.",
+  "@homeNoWorkspacesHint": {
+    "description": "Explanation under the no-workspaces heading on the home screen."
+  },
+  "scannerFailurePermissionTitle": "Camera permission is off",
+  "@scannerFailurePermissionTitle": {
+    "description": "Heading shown over the scanner area when the camera permission was denied."
+  },
+  "scannerFailurePermissionMessage": "Allow camera access in Settings to scan barcodes.",
+  "@scannerFailurePermissionMessage": {
+    "description": "Instruction under the camera-permission-off heading on the scanner. Barcode is a product code."
+  },
+  "scannerFailurePermissionAction": "Open settings",
+  "@scannerFailurePermissionAction": {
+    "description": "Button on the scanner that opens the phone's app settings so the user can allow the camera."
+  },
+  "scannerFailureRestartTitle": "Camera did not restart",
+  "@scannerFailureRestartTitle": {
+    "description": "Heading shown over the scanner area when the camera failed to start again after the app was paused."
+  },
+  "scannerFailureRestartMessage": "Close other apps using the camera, then try again.",
+  "@scannerFailureRestartMessage": {
+    "description": "Instruction under the camera-did-not-restart heading on the scanner."
+  },
+  "scannerFailureUnavailableTitle": "Camera is unavailable",
+  "@scannerFailureUnavailableTitle": {
+    "description": "Heading shown over the scanner area when the camera cannot be used."
+  },
+  "scannerFailureUnavailableMessage": "Check that the camera is not in use, then try again.",
+  "@scannerFailureUnavailableMessage": {
+    "description": "Instruction under the camera-unavailable heading on the scanner."
+  },
+  "scannerTryAgain": "Try again",
+  "@scannerTryAgain": {
+    "description": "Button on the scanner to retry starting the camera."
+  },
+  "scannerRequestingPermission": "Requesting camera permission…",
+  "@scannerRequestingPermission": {
+    "description": "Text shown over a black background while the system asks for camera permission."
+  },
+  "scannerStartingCamera": "Starting camera…",
+  "@scannerStartingCamera": {
+    "description": "Text shown over a black background while the camera is starting."
+  },
+  "scannerPermissionDeniedTitle": "Camera permission denied",
+  "@scannerPermissionDeniedTitle": {
+    "description": "Heading of the scanner error panel when the user denied camera permission."
+  },
+  "scannerPermissionDeniedMessage": "Allow camera access in system settings, then return and try again.",
+  "@scannerPermissionDeniedMessage": {
+    "description": "Instruction in the scanner error panel when camera permission was denied."
+  },
+  "scannerUnavailableTitle": "Camera unavailable",
+  "@scannerUnavailableTitle": {
+    "description": "Heading of the scanner error panel when the camera cannot be used."
+  },
+  "scannerUnavailableMessage": "Check that another app is not using the camera, then try again.",
+  "@scannerUnavailableMessage": {
+    "description": "Instruction in the scanner error panel when the camera cannot be used."
+  },
+  "scannerDisclosureTitle": "Camera access",
+  "@scannerDisclosureTitle": {
+    "description": "Heading of the camera disclosure shown before the app asks for camera permission."
+  },
+  "scannerDisclosureCopy": "This app uses your camera to scan barcodes and product labels. Barcode scanning happens on your device. When you tap Suggest and on-device matching is unavailable, a cropped product image may be sent securely to your store service to find matches. The image is not added to your product catalog.",
+  "@scannerDisclosureCopy": {
+    "description": "Required privacy disclosure shown before the camera permission prompt. Must stay accurate: barcode scanning is on-device; a cropped product image may be sent securely when the user taps Suggest and on-device matching is unavailable; the image is not saved to the catalog. Suggest is the button name for product suggestions."
+  },
+  "scannerDisclosureDeclinedTitle": "Camera is off",
+  "@scannerDisclosureDeclinedTitle": {
+    "description": "Heading shown in place of the scanner after the user chose Not now on the camera disclosure."
+  },
+  "scannerDisclosureDeclinedMessage": "You can turn the camera on whenever you want to scan.",
+  "@scannerDisclosureDeclinedMessage": {
+    "description": "Text shown after the user declined the camera disclosure, explaining they can turn the camera on later."
+  },
+  "scannerDisclosureNotNow": "Not now",
+  "@scannerDisclosureNotNow": {
+    "description": "Button on the camera disclosure that declines for now."
+  },
+  "scannerDisclosureAllow": "Allow camera",
+  "@scannerDisclosureAllow": {
+    "description": "Button on the camera disclosure that accepts and lets the app ask for camera permission."
+  },
+  "scannerDisclosureTurnOn": "Turn on camera",
+  "@scannerDisclosureTurnOn": {
+    "description": "Button shown after the user declined the camera disclosure, to show the disclosure again and enable the camera."
   }
 }

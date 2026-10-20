@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
+import 'package:unknown/core/l10n/l10n_context.dart';
 import 'package:unknown/features/scanner/application/scan_gate.dart';
 import 'package:unknown/features/scanner/application/scan_intake_coordinator.dart';
 import 'package:unknown/features/scanner/presentation/barcode_scan_window.dart';
@@ -104,12 +105,12 @@ class _BarcodeScannerViewState extends State<BarcodeScannerView> {
             scanWindow: scanWindow,
             onDetect: _handleCapture,
             tapToFocus: true,
-            placeholderBuilder: (_) => const ColoredBox(
+            placeholderBuilder: (context) => ColoredBox(
               color: Colors.black,
               child: Center(
                 child: Text(
-                  'Requesting camera permission…',
-                  style: TextStyle(color: Colors.white),
+                  context.l10n.scannerRequestingPermission,
+                  style: const TextStyle(color: Colors.white),
                 ),
               ),
             ),
@@ -240,22 +241,22 @@ class _ScannerError extends StatelessWidget {
               const SizedBox(height: 12),
               Text(
                 permissionDenied
-                    ? 'Camera permission denied'
-                    : 'Camera unavailable',
+                    ? context.l10n.scannerPermissionDeniedTitle
+                    : context.l10n.scannerUnavailableTitle,
                 style: Theme.of(context).textTheme.titleMedium,
               ),
               const SizedBox(height: 8),
               Text(
                 permissionDenied
-                    ? 'Allow camera access in system settings, then return and try again.'
-                    : 'Check that another app is not using the camera, then try again.',
+                    ? context.l10n.scannerPermissionDeniedMessage
+                    : context.l10n.scannerUnavailableMessage,
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: 12),
               OutlinedButton.icon(
                 onPressed: onRetry,
                 icon: const Icon(Icons.refresh),
-                label: const Text('Try again'),
+                label: Text(context.l10n.scannerTryAgain),
               ),
             ],
           ),

@@ -1,0 +1,16 @@
+{
+  "homeBillingTitle": "बिलिंग",
+  "homeBillingDescription": "आइटम स्कैन करें और बिल बनाएँ",
+  "homeBillsTitle": "बिल",
+  "homeBillsDescription": "पुराने बिल और भुगतान",
+  "homeCustomersTitle": "ग्राहक",
+  "homeCustomersDescription": "उधार बकाया और इतिहास",
+  "homeInventoryTitle": "इन्वेंटरी",
+  "homeInventoryDescription": "प्रोडक्ट और स्टॉक",
+  "homeStaffTitle": "कर्मचारी",
+  "homeStaffDescription": "दुकान की पहुँच सँभालें",
+  "homeOpenProfile": "प्रोफ़ाइल खोलें",
+  "homeCardSemanticLabel": "{title}। {description}",
+  "homeNoWorkspaces": "कोई सेक्शन उपलब्ध नहीं है",
+  "homeNoWorkspacesHint": "दुकान के मालिक से अपनी पहुँच बदलवाने को कहें।"
+}

@@ -1,0 +1,206 @@
+{
+  "customersCreditAll": "All",
+  "@customersCreditAll": {
+    "description": "Filter chip on the customer list that shows every customer, regardless of credit."
+  },
+  "customersCreditHasCredit": "Has credit",
+  "@customersCreditHasCredit": {
+    "description": "Filter chip on the customer list that shows only customers who owe money (credit means sales paid later, udhaar)."
+  },
+  "customersCreditOverdue": "Overdue",
+  "@customersCreditOverdue": {
+    "description": "Filter chip on the customer list, and a label on the customer details screen, for credit that has passed its due date."
+  },
+  "customersSortHighestCredit": "Highest credit",
+  "@customersSortHighestCredit": {
+    "description": "Sort menu option on the customer list: customers owing the most come first."
+  },
+  "customersSortRecentPurchase": "Recent purchase",
+  "@customersSortRecentPurchase": {
+    "description": "Sort menu option on the customer list: customers who bought most recently come first."
+  },
+  "customersSortNewest": "Newest customer",
+  "@customersSortNewest": {
+    "description": "Sort menu option on the customer list: most recently added customers come first."
+  },
+  "customersSortNameAsc": "Name (A–Z)",
+  "@customersSortNameAsc": {
+    "description": "Sort menu option on the customer list: alphabetical by name."
+  },
+  "customersSearchHint": "Name or phone number",
+  "@customersSearchHint": {
+    "description": "Hint text inside the search box at the top of the customer list."
+  },
+  "customersSortTooltip": "Sort customers",
+  "@customersSortTooltip": {
+    "description": "Tooltip of the sort button next to the search box on the customer list."
+  },
+  "customersClearFilter": "Clear",
+  "@customersClearFilter": {
+    "description": "Button on the customer list that removes the active search and credit filters."
+  },
+  "customersTryAgain": "Try again",
+  "@customersTryAgain": {
+    "description": "Button to retry loading customers or customer bills after a failure."
+  },
+  "customersLoadMore": "Load more customers",
+  "@customersLoadMore": {
+    "description": "Button at the end of the customer list that loads the next page of customers."
+  },
+  "customersEmptyFilteredTitle": "No matching customers",
+  "@customersEmptyFilteredTitle": {
+    "description": "Heading shown when a search or filter on the customer list finds nobody."
+  },
+  "customersEmptyTitle": "No customers yet",
+  "@customersEmptyTitle": {
+    "description": "Heading shown on the customer list when the store has no customers."
+  },
+  "customersEmptyFilteredBody": "Try a different name or phone number, or clear the filters to see every customer.",
+  "@customersEmptyFilteredBody": {
+    "description": "Explanation shown when a search or filter on the customer list finds nobody."
+  },
+  "customersEmptyBody": "Customers you record at checkout will appear here, highest credit first.",
+  "@customersEmptyBody": {
+    "description": "Explanation shown on the customer list when the store has no customers yet."
+  },
+  "customersClearFilters": "Clear filters",
+  "@customersClearFilters": {
+    "description": "Button on the empty customer list that removes the active search and credit filters."
+  },
+  "customersOutstandingCredit": "Outstanding credit",
+  "@customersOutstandingCredit": {
+    "description": "Caption under the amount on a customer card: the amount this customer still owes (credit means sales paid later)."
+  },
+  "customersNoCreditDue": "No credit due",
+  "@customersNoCreditDue": {
+    "description": "Caption on a customer card when the customer owes nothing."
+  },
+  "customersOpenBills": "{count, plural, =1{1 open bill} other{{count} open bills}}",
+  "@customersOpenBills": {
+    "description": "Number of this customer's bills that are not fully paid yet. Shown on a customer card.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "3"
+      }
+    }
+  },
+  "customersNoPurchasesYet": "No purchases yet",
+  "@customersNoPurchasesYet": {
+    "description": "Text on a customer card when the customer has never bought anything."
+  },
+  "customersLastPurchase": "Last purchase {date}",
+  "@customersLastPurchase": {
+    "description": "Text on a customer card with the date of the customer's most recent purchase.",
+    "placeholders": {
+      "date": {
+        "type": "String",
+        "example": "20 Jan 2026"
+      }
+    }
+  },
+  "customersCardOutstandingSemantic": "{amount} outstanding",
+  "@customersCardOutstandingSemantic": {
+    "description": "Screen reader text on a customer card: the amount the customer still owes.",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "₹1,200.00"
+      }
+    }
+  },
+  "customersCardOverdueSemantic": "{amount} overdue",
+  "@customersCardOverdueSemantic": {
+    "description": "Screen reader text on a customer card: the part of the credit that is past its due date.",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "₹500.00"
+      }
+    }
+  },
+  "customersOverdueBadge": "Overdue {amount}",
+  "@customersOverdueBadge": {
+    "description": "Warning badge on a customer card showing the overdue credit amount when one bill is overdue.",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "₹500.00"
+      }
+    }
+  },
+  "customersOverdueBadgeBills": "Overdue {amount} · {count} bills",
+  "@customersOverdueBadgeBills": {
+    "description": "Warning badge on a customer card showing the overdue credit amount and the number of overdue bills (always two or more).",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "₹500.00"
+      },
+      "count": {
+        "type": "int",
+        "example": "3"
+      }
+    }
+  },
+  "customersDetailsTitle": "Customer",
+  "@customersDetailsTitle": {
+    "description": "App bar title of the customer details screen while the customer's name is not known yet."
+  },
+  "customersNotFound": "This customer could not be found.",
+  "@customersNotFound": {
+    "description": "Error on the customer details screen when the customer does not exist."
+  },
+  "customersBillHistory": "Bill history",
+  "@customersBillHistory": {
+    "description": "Section heading on the customer details screen above the list of this customer's bills."
+  },
+  "customersLoadOlderBills": "Load older bills",
+  "@customersLoadOlderBills": {
+    "description": "Button at the end of a customer's bill list that loads older bills."
+  },
+  "customersTotalOutstanding": "Total outstanding credit",
+  "@customersTotalOutstanding": {
+    "description": "Label above the total amount a customer owes on the customer details screen."
+  },
+  "customersUpcoming": "Upcoming",
+  "@customersUpcoming": {
+    "description": "Label on the customer details screen for credit that is not due yet."
+  },
+  "customersNoOverdueBills": "No overdue bills",
+  "@customersNoOverdueBills": {
+    "description": "Text on the customer details screen when this customer has no overdue bills."
+  },
+  "customersNoUpcomingBills": "No upcoming bills",
+  "@customersNoUpcomingBills": {
+    "description": "Text on the customer details screen when this customer has no bills falling due later."
+  },
+  "customersOverdueBillCount": "{count, plural, =1{1 overdue bill} other{{count} overdue bills}}",
+  "@customersOverdueBillCount": {
+    "description": "Number of this customer's bills that are past their due date. Shown on the customer details screen.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "2"
+      }
+    }
+  },
+  "customersUpcomingBillCount": "{count, plural, =1{1 upcoming bill} other{{count} upcoming bills}}",
+  "@customersUpcomingBillCount": {
+    "description": "Number of this customer's bills that are not due yet. Shown on the customer details screen.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "2"
+      }
+    }
+  },
+  "customersNoBillsTitle": "No bills yet",
+  "@customersNoBillsTitle": {
+    "description": "Heading on the customer details screen when this customer has no bills."
+  },
+  "customersNoBillsBody": "Bills you complete for this customer will appear here, newest first.",
+  "@customersNoBillsBody": {
+    "description": "Explanation on the customer details screen when this customer has no bills."
+  }
+}

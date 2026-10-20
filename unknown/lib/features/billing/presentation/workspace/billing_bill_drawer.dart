@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:unknown/core/l10n/l10n_context.dart';
 import 'package:unknown/core/models/money.dart';
 import 'package:unknown/features/billing/application/billing_workspace_state.dart';
 import 'package:unknown/features/billing/domain/bill.dart';
@@ -221,12 +222,21 @@ class _BillingBillDrawerState extends State<BillingBillDrawer> {
     final bill = widget.bill;
     final itemCount = bill.lines.length;
     final totalFormatted = Money.fromPaise(bill.totalPaise).format();
-    final billNumber =
-        bill.number ??
-        (bill.localOrdinal != null ? 'New bill ${bill.localOrdinal}' : 'Draft');
+    final l10n = context.l10n;
+    final serverNumber = bill.number;
+    final ordinal = bill.localOrdinal;
+    final billNumber = serverNumber != null
+        ? '$serverNumber'
+        : (ordinal != null
+              ? l10n.billingBillNewOrdinal(ordinal)
+              : l10n.billingBillDraft);
     final semanticLabel = isExpanded
-        ? 'Collapse Bill $billNumber and resume scanner'
-        : 'Review Bill $billNumber, $itemCount ${itemCount == 1 ? 'item' : 'items'}, total $totalFormatted';
+        ? l10n.billingDrawerCollapseSemantic(billNumber)
+        : l10n.billingDrawerReviewSemantic(
+            billNumber,
+            itemCount,
+            totalFormatted,
+          );
 
     return Semantics(
       key: billingDrawerHeaderKey,
@@ -309,7 +319,9 @@ class _BillingBillDrawerState extends State<BillingBillDrawer> {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Text(
-                            isExpanded ? 'Back to scanning' : 'Review bill',
+                            isExpanded
+                                ? l10n.billingDrawerBackToScanning
+                                : l10n.billingReviewBill,
                             style: theme.textTheme.titleMedium?.copyWith(
                               fontWeight: FontWeight.bold,
                             ),
@@ -319,7 +331,7 @@ class _BillingBillDrawerState extends State<BillingBillDrawer> {
                             crossAxisAlignment: WrapCrossAlignment.center,
                             children: [
                               Text(
-                                '$itemCount ${itemCount == 1 ? 'item' : 'items'} · ',
+                                '${l10n.billingItemCount(itemCount)} · ',
                                 style: theme.textTheme.bodySmall?.copyWith(
                                   color: colorScheme.onSurfaceVariant,
                                   fontWeight: FontWeight.w500,
