@@ -1374,6 +1374,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get billingSettlementOutstanding => 'Outstanding';
 
   @override
+  String get billingUpiSaveFailed =>
+      'Could not save UPI settings. Check your connection and try again.';
+
+  @override
+  String get billingSearchLoadFailed => 'Could not load products. Try again.';
+
+  @override
   String networkActionFailedApprove(String name) {
     return 'Couldn\'t approve $name. Check your connection and refresh to see if it went through.';
   }

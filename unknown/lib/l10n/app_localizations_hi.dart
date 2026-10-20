@@ -13,7 +13,7 @@ class AppLocalizationsHi extends AppLocalizations {
   String get appConnecting => 'दुकान से जुड़ रहे हैं...';
 
   @override
-  String get appRetry => 'दोबारा कोशिश करें';
+  String get appRetry => 'फिर कोशिश करें';
 
   @override
   String get appSignOut => 'साइन आउट करें';
@@ -31,7 +31,7 @@ class AppLocalizationsHi extends AppLocalizations {
   String get appInventoryTitle => 'इन्वेंटरी';
 
   @override
-  String get appStaffTitle => 'स्टाफ़';
+  String get appStaffTitle => 'कर्मचारी';
 
   @override
   String get appPrivacyPolicyTitle => 'गोपनीयता नीति';
@@ -112,7 +112,7 @@ class AppLocalizationsHi extends AppLocalizations {
   String get authSignOutCaps => 'साइन आउट करें';
 
   @override
-  String get authRetry => 'दोबारा कोशिश करें';
+  String get authRetry => 'फिर कोशिश करें';
 
   @override
   String get authRoleOwner => 'मालिक';
@@ -124,7 +124,7 @@ class AppLocalizationsHi extends AppLocalizations {
   String get authRoleCashier => 'कैशियर';
 
   @override
-  String get authRoleStaff => 'स्टाफ़';
+  String get authRoleStaff => 'कर्मचारी';
 
   @override
   String get authRoleInventoryManager => 'इन्वेंटरी मैनेजर';
@@ -149,13 +149,13 @@ class AppLocalizationsHi extends AppLocalizations {
   String get authBadgeCashier => 'कैशियर';
 
   @override
-  String get authBadgeStaff => 'स्टाफ़';
+  String get authBadgeStaff => 'कर्मचारी';
 
   @override
   String get authStoreTypeKirana => 'किराना / ग्रॉसरी';
 
   @override
-  String get authStoreTypePharmacy => 'मेडिकल / फ़ार्मेसी';
+  String get authStoreTypePharmacy => 'मेडिकल स्टोर';
 
   @override
   String get authStoreTypeStationery => 'स्टेशनरी';
@@ -260,7 +260,7 @@ class AppLocalizationsHi extends AppLocalizations {
   String get authStoreNameDialogLabel => 'दुकान का नाम';
 
   @override
-  String get authStoreNameDialogHint => 'जैसे मेरी जनरल स्टोर';
+  String get authStoreNameDialogHint => 'जैसे मेरा जनरल स्टोर';
 
   @override
   String get authCreate => 'बनाएँ';
@@ -269,7 +269,7 @@ class AppLocalizationsHi extends AppLocalizations {
   String get authPendingTitle => 'मंज़ूरी का इंतज़ार';
 
   @override
-  String get authPendingHeading => 'एक्सेस की मंज़ूरी बाकी है';
+  String get authPendingHeading => 'एक्सेस की मंज़ूरी का इंतज़ार';
 
   @override
   String get authPendingBody =>
@@ -281,7 +281,7 @@ class AppLocalizationsHi extends AppLocalizations {
   }
 
   @override
-  String get authStatusPending => 'लंबित';
+  String get authStatusPending => 'इंतज़ार में';
 
   @override
   String get authStatusApproved => 'मंज़ूर';
@@ -302,7 +302,7 @@ class AppLocalizationsHi extends AppLocalizations {
   String get authProfileTitle => 'हम आपको क्या कहकर बुलाएँ?';
 
   @override
-  String get authProfileBody => 'यह नाम आपके दुकान मालिक और टीम को दिखेगा।';
+  String get authProfileBody => 'यह नाम आपकी दुकान के मालिक और टीम को दिखेगा।';
 
   @override
   String get authNameRequired => 'आगे बढ़ने के लिए अपना नाम डालें।';
@@ -328,7 +328,8 @@ class AppLocalizationsHi extends AppLocalizations {
   }
 
   @override
-  String get authSelectRolesToAssign => 'दी जाने वाली स्टाफ़ भूमिकाएँ चुनें:';
+  String get authSelectRolesToAssign =>
+      'कर्मचारी को देने के लिए भूमिकाएँ चुनें:';
 
   @override
   String get authRoleRequired => 'कम से कम एक भूमिका चुनना ज़रूरी है';
@@ -367,7 +368,7 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get authActiveStaffRoleRequired =>
-      'चालू स्टाफ़ की कम से कम एक भूमिका होनी चाहिए';
+      'चालू कर्मचारी की कम से कम एक भूमिका होनी चाहिए';
 
   @override
   String get authSaveRoles => 'भूमिकाएँ सेव करें';
@@ -378,11 +379,11 @@ class AppLocalizationsHi extends AppLocalizations {
   }
 
   @override
-  String get authSuspendTitle => 'क्या स्टाफ़ सदस्य को निलंबित करना है?';
+  String get authSuspendTitle => 'क्या कर्मचारी को निलंबित करना है?';
 
   @override
   String authSuspendBody(String name) {
-    return 'क्या आप सच में $name को निलंबित करना चाहते हैं? दोबारा चालू किए जाने तक उनका दुकान का एक्सेस तुरंत बंद हो जाएगा।';
+    return 'क्या आप सच में $name को निलंबित करना चाहते हैं? जब तक उन्हें फिर से चालू नहीं किया जाता, उनका इस दुकान का एक्सेस तुरंत बंद रहेगा।';
   }
 
   @override
@@ -403,7 +404,7 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get authJoinCodeCardBody =>
-      'अपने स्टाफ़ को यह 6 अक्षर का कोड दें ताकि वे इस दुकान का एक्सेस माँग सकें।';
+      'अपने कर्मचारियों को यह 6 अक्षर का कोड दें ताकि वे इस दुकान का एक्सेस माँग सकें।';
 
   @override
   String get authJoinCodeCopied => 'जॉइन कोड कॉपी हो गया!';
@@ -412,10 +413,10 @@ class AppLocalizationsHi extends AppLocalizations {
   String get authCopy => 'कॉपी करें';
 
   @override
-  String get authPendingRequests => 'लंबित अनुरोध';
+  String get authPendingRequests => 'इंतज़ार वाले अनुरोध';
 
   @override
-  String get authNoPendingRequests => 'कोई लंबित एक्सेस अनुरोध नहीं है।';
+  String get authNoPendingRequests => 'इंतज़ार में कोई एक्सेस अनुरोध नहीं है।';
 
   @override
   String authRequestedLine(String phone, String date) {
@@ -423,19 +424,19 @@ class AppLocalizationsHi extends AppLocalizations {
   }
 
   @override
-  String get authActiveStaff => 'चालू स्टाफ़';
+  String get authActiveStaff => 'चालू कर्मचारी';
 
   @override
-  String get authNoActiveStaff => 'अभी कोई चालू स्टाफ़ सदस्य नहीं है।';
+  String get authNoActiveStaff => 'अभी कोई चालू कर्मचारी नहीं है।';
 
   @override
   String get authEditRolesTooltip => 'भूमिकाएँ बदलें';
 
   @override
-  String get authSuspendTooltip => 'स्टाफ़ को निलंबित करें';
+  String get authSuspendTooltip => 'कर्मचारी को निलंबित करें';
 
   @override
-  String get authSuspendedStaff => 'निलंबित स्टाफ़';
+  String get authSuspendedStaff => 'निलंबित कर्मचारी';
 
   @override
   String authPriorRolesLine(String phone, String roles) {
@@ -482,10 +483,10 @@ class AppLocalizationsHi extends AppLocalizations {
   String get billingMenuSwitchStore => 'दुकान बदलें';
 
   @override
-  String get billingMenuSignOut => 'साइन आउट';
+  String get billingMenuSignOut => 'साइन आउट करें';
 
   @override
-  String get billingLastAdded => 'आख़िरी जोड़ा: ';
+  String get billingLastAdded => 'आख़िरी जोड़ा गया: ';
 
   @override
   String get billingCouldNotAddItem => 'वह आइटम जोड़ा नहीं जा सका';
@@ -519,7 +520,7 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get billingProductInactiveLine =>
-      'यह प्रोडक्ट अभी निष्क्रिय है। इस लाइन को बदलने के लिए इसे इन्वेंटरी से दोबारा चालू करें।';
+      'यह प्रोडक्ट अभी निष्क्रिय है। इस आइटम को बदलने के लिए इसे इन्वेंटरी से दोबारा चालू करें।';
 
   @override
   String get billingBillNameLabel => 'बिल का नाम';
@@ -531,7 +532,7 @@ class AppLocalizationsHi extends AppLocalizations {
   String get billingCancel => 'रद्द करें';
 
   @override
-  String get billingSave => 'सहेजें';
+  String get billingSave => 'सेव करें';
 
   @override
   String get billingCancelBillTitle => 'बिल रद्द करें?';
@@ -558,7 +559,7 @@ class AppLocalizationsHi extends AppLocalizations {
   String get billingStoreDataLoadFailed => 'दुकान का डेटा लोड नहीं हो सका।';
 
   @override
-  String get billingRetry => 'दोबारा कोशिश करें';
+  String get billingRetry => 'फिर कोशिश करें';
 
   @override
   String get billingOpenSettingsFailed =>
@@ -602,10 +603,10 @@ class AppLocalizationsHi extends AppLocalizations {
   String get billingStatusReady => 'स्कैनर तैयार है';
 
   @override
-  String get billingStatusReviewMode => 'स्कैनर रुका है · बिल जाँच मोड';
+  String get billingStatusReviewMode => 'स्कैनर रुका है · बिल देखने का मोड';
 
   @override
-  String get billingStatusReviewAnnounce => 'स्कैनर रुका है। बिल जाँच मोड';
+  String get billingStatusReviewAnnounce => 'स्कैनर रुका है। बिल देखने का मोड';
 
   @override
   String get billingSuggestProducts => 'प्रोडक्ट सुझाएँ';
@@ -868,7 +869,7 @@ class AppLocalizationsHi extends AppLocalizations {
       'बदलाव जारी रखने के लिए दोबारा इंटरनेट से जुड़ें';
 
   @override
-  String get billingSyncRetry => 'सिंक फिर आज़माएँ';
+  String get billingSyncRetry => 'फिर से सिंक करें';
 
   @override
   String get billingQtyNoActiveOption =>
@@ -876,11 +877,11 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String billingQtyHeaderEditBill(int number) {
-    return 'लाइन बदली जा रही है · बिल #$number';
+    return 'आइटम बदला जा रहा है · बिल #$number';
   }
 
   @override
-  String get billingQtyHeaderEdit => 'लाइन बदली जा रही है';
+  String get billingQtyHeaderEdit => 'आइटम बदला जा रहा है';
 
   @override
   String billingQtyHeaderAddBill(int number) {
@@ -900,7 +901,7 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String billingQtyUnitPrice(String price) {
-    return 'इकाई कीमत: $price';
+    return 'प्रति इकाई दाम: $price';
   }
 
   @override
@@ -914,15 +915,15 @@ class AppLocalizationsHi extends AppLocalizations {
   }
 
   @override
-  String get billingQtyCalculatedTotal => 'इस लाइन का कुल:';
+  String get billingQtyCalculatedTotal => 'इस आइटम का कुल:';
 
   @override
   String billingQtyUpdateLineTotal(String total) {
-    return 'लाइन अपडेट करें · $total';
+    return 'आइटम अपडेट करें · $total';
   }
 
   @override
-  String get billingQtyUpdateLine => 'लाइन अपडेट करें';
+  String get billingQtyUpdateLine => 'आइटम अपडेट करें';
 
   @override
   String billingQtyAddTotalToBillNumber(String total, int number) {
@@ -1023,7 +1024,7 @@ class AppLocalizationsHi extends AppLocalizations {
   String get billingCashShortfall => 'कम पड़ रही रकम:';
 
   @override
-  String get billingCashChange => 'बाक़ी रकम:';
+  String get billingCashChange => 'वापसी की रकम:';
 
   @override
   String billingCashExactChange(String amount) {
@@ -1037,7 +1038,7 @@ class AppLocalizationsHi extends AppLocalizations {
   String get billingCompleteCashPayment => 'नकद भुगतान पूरा करें';
 
   @override
-  String get billingUpiAmountDue => 'देय रकम';
+  String get billingUpiAmountDue => 'चुकाने की रकम';
 
   @override
   String get billingUpiQrSemantic => 'ग्राहक के भुगतान के लिए UPI QR कोड';
@@ -1107,7 +1108,7 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String billingSuccessCreditDetail(String amount, String name) {
-    return '$name पर $amount बाकी';
+    return '$name पर $amount बकाया';
   }
 
   @override
@@ -1133,7 +1134,7 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String billingSuccessPaidInFull(String amount) {
-    return '$amount पूरे चुका दिए गए';
+    return '$amount पूरा चुकाया गया';
   }
 
   @override
@@ -1165,7 +1166,7 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get billingUpiSetupIntro =>
-      'ग्राहकों के भुगतान के लिए QR कोड बनाने हेतु अपनी दुकान की UPI ID और नाम डालें।';
+      'ग्राहक QR कोड से भुगतान कर सकें, इसके लिए अपनी दुकान की UPI ID और नाम डालें।';
 
   @override
   String get billingUpiIdLabel => 'UPI ID (VPA)';
@@ -1194,7 +1195,7 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get billingUpiProfileConflict =>
-      'जानकारी में टकराव हुआ। कृपया फिर कोशिश करें।';
+      'भुगतान की जानकारी का वर्शन मेल नहीं खाया। कृपया फिर कोशिश करें।';
 
   @override
   String get billingStatusDraftBadge => 'अधूरा';
@@ -1216,7 +1217,7 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String billingHistoryOutstanding(String amount) {
-    return '$amount बाकी';
+    return '$amount बकाया';
   }
 
   @override
@@ -1321,7 +1322,7 @@ class AppLocalizationsHi extends AppLocalizations {
   String get billingDetailsPhone => 'फ़ोन';
 
   @override
-  String get billingDetailsTotalDue => 'कुल देय';
+  String get billingDetailsTotalDue => 'कुल रकम';
 
   @override
   String get billingDetailsCreated => 'बनाया गया';
@@ -1333,7 +1334,7 @@ class AppLocalizationsHi extends AppLocalizations {
   String get billingDetailsMethod => 'तरीक़ा';
 
   @override
-  String get billingDetailsTendered => 'दी गई नकद रकम';
+  String get billingDetailsTendered => 'मिली नकद रकम';
 
   @override
   String get billingDetailsChange => 'लौटाई गई रकम';
@@ -1342,7 +1343,7 @@ class AppLocalizationsHi extends AppLocalizations {
   String get billingDetailsReference => 'रेफ़रेंस';
 
   @override
-  String get billingDetailsDueDate => 'देय तारीख़';
+  String get billingDetailsDueDate => 'भुगतान की तारीख़';
 
   @override
   String get billingDetailsNote => 'नोट';
@@ -1365,7 +1366,15 @@ class AppLocalizationsHi extends AppLocalizations {
   String get billingSettlementPaid => 'चुका दिया';
 
   @override
-  String get billingSettlementOutstanding => 'बाकी';
+  String get billingSettlementOutstanding => 'बकाया';
+
+  @override
+  String get billingUpiSaveFailed =>
+      'UPI सेटिंग्स सेव नहीं हो सकीं। अपना कनेक्शन जाँचें और फिर कोशिश करें।';
+
+  @override
+  String get billingSearchLoadFailed =>
+      'प्रोडक्ट लोड नहीं हो सके। फिर कोशिश करें।';
 
   @override
   String networkActionFailedApprove(String name) {
@@ -1417,7 +1426,7 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get errAuthRequired =>
-      'आपका सेशन समाप्त हो गया है। जारी रखने के लिए फिर से साइन इन करें।';
+      'आपका सेशन ख़त्म हो गया है। जारी रखने के लिए फिर से साइन इन करें।';
 
   @override
   String get errStoreAccessDenied => 'आपको इस दुकान का एक्सेस नहीं है।';
@@ -1435,11 +1444,11 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get errAccessRequestPending =>
-      'इस दुकान से जुड़ने का आपका अनुरोध पहले से मालिक के पास लंबित है।';
+      'इस दुकान से जुड़ने का आपका अनुरोध मालिक की मंज़ूरी का इंतज़ार कर रहा है।';
 
   @override
   String get errAccessRequestDecided =>
-      'इस अनुरोध को पहले ही मंज़ूर या अस्वीकार किया जा चुका है। नवीनतम स्थिति देखने के लिए रिफ़्रेश करें।';
+      'इस अनुरोध को पहले ही मंज़ूर या अस्वीकार किया जा चुका है। ताज़ा स्थिति देखने के लिए रिफ़्रेश करें।';
 
   @override
   String get errOwnerMembershipImmutable =>
@@ -1461,7 +1470,7 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get errVersionConflict =>
-      'इसे किसी और ने बदल दिया है। नवीनतम देखने के लिए रिफ़्रेश करें, फिर कोशिश करें।';
+      'इसे किसी और ने बदल दिया है। ताज़ा जानकारी देखने के लिए रिफ़्रेश करें, फिर कोशिश करें।';
 
   @override
   String get errIdempotencyConflict =>
@@ -1471,7 +1480,7 @@ class AppLocalizationsHi extends AppLocalizations {
   String get errEmptyBill => 'चेकआउट से पहले कम से कम एक आइटम जोड़ें।';
 
   @override
-  String get errCashTooLow => 'मिली नकद राशि कुल देय राशि से कम है।';
+  String get errCashTooLow => 'मिली नकद रकम कुल बिल से कम है।';
 
   @override
   String get errUpiNotConfigured =>
@@ -1545,16 +1554,16 @@ class AppLocalizationsHi extends AppLocalizations {
   String get customersCreditAll => 'सभी';
 
   @override
-  String get customersCreditHasCredit => 'उधार बाकी है';
+  String get customersCreditHasCredit => 'उधार बकाया है';
 
   @override
-  String get customersCreditOverdue => 'समय सीमा पार';
+  String get customersCreditOverdue => 'तारीख़ निकली';
 
   @override
   String get customersSortHighestCredit => 'सबसे ज़्यादा उधार';
 
   @override
-  String get customersSortRecentPurchase => 'हाल की खरीद';
+  String get customersSortRecentPurchase => 'हाल की ख़रीद';
 
   @override
   String get customersSortNewest => 'सबसे नया ग्राहक';
@@ -1566,7 +1575,7 @@ class AppLocalizationsHi extends AppLocalizations {
   String get customersSearchHint => 'नाम या फ़ोन नंबर';
 
   @override
-  String get customersSortTooltip => 'ग्राहक क्रम से लगाएँ';
+  String get customersSortTooltip => 'ग्राहक छाँटें';
 
   @override
   String get customersClearFilter => 'हटाएँ';
@@ -1595,10 +1604,10 @@ class AppLocalizationsHi extends AppLocalizations {
   String get customersClearFilters => 'फ़िल्टर हटाएँ';
 
   @override
-  String get customersOutstandingCredit => 'बाकी उधार';
+  String get customersOutstandingCredit => 'बकाया उधार';
 
   @override
-  String get customersNoCreditDue => 'कोई उधार बाकी नहीं';
+  String get customersNoCreditDue => 'कोई उधार बकाया नहीं';
 
   @override
   String customersOpenBills(int count) {
@@ -1611,31 +1620,31 @@ class AppLocalizationsHi extends AppLocalizations {
   }
 
   @override
-  String get customersNoPurchasesYet => 'अभी तक कोई खरीद नहीं';
+  String get customersNoPurchasesYet => 'अभी तक कोई ख़रीद नहीं';
 
   @override
   String customersLastPurchase(String date) {
-    return 'आख़िरी खरीद $date';
+    return 'आख़िरी ख़रीद $date';
   }
 
   @override
   String customersCardOutstandingSemantic(String amount) {
-    return '$amount बाकी';
+    return '$amount बकाया';
   }
 
   @override
   String customersCardOverdueSemantic(String amount) {
-    return '$amount की समय सीमा पार';
+    return '$amount की तारीख़ निकल चुकी';
   }
 
   @override
   String customersOverdueBadge(String amount) {
-    return 'समय सीमा पार $amount';
+    return '$amount की तारीख़ निकल चुकी';
   }
 
   @override
   String customersOverdueBadgeBills(String amount, int count) {
-    return 'समय सीमा पार $amount · $count बिल';
+    return '$amount की तारीख़ निकल चुकी · $count बिल';
   }
 
   @override
@@ -1651,13 +1660,13 @@ class AppLocalizationsHi extends AppLocalizations {
   String get customersLoadOlderBills => 'पुराने बिल दिखाएँ';
 
   @override
-  String get customersTotalOutstanding => 'कुल बाकी उधार';
+  String get customersTotalOutstanding => 'कुल बकाया उधार';
 
   @override
   String get customersUpcoming => 'आने वाले';
 
   @override
-  String get customersNoOverdueBills => 'कोई बिल समय सीमा पार नहीं';
+  String get customersNoOverdueBills => 'किसी बिल की तारीख़ नहीं निकली';
 
   @override
   String get customersNoUpcomingBills => 'कोई आने वाला बिल नहीं';
@@ -1667,7 +1676,7 @@ class AppLocalizationsHi extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count बिल की समय सीमा पार',
+      other: '$count बिल की तारीख़ निकल चुकी',
     );
     return '$_temp0';
   }
@@ -1705,7 +1714,7 @@ class AppLocalizationsHi extends AppLocalizations {
   String get homeCustomersTitle => 'ग्राहक';
 
   @override
-  String get homeCustomersDescription => 'उधार बकाया और इतिहास';
+  String get homeCustomersDescription => 'उधार का बकाया और इतिहास';
 
   @override
   String get homeInventoryTitle => 'इन्वेंटरी';
@@ -1717,7 +1726,7 @@ class AppLocalizationsHi extends AppLocalizations {
   String get homeStaffTitle => 'कर्मचारी';
 
   @override
-  String get homeStaffDescription => 'दुकान की पहुँच सँभालें';
+  String get homeStaffDescription => 'दुकान का एक्सेस संभालें';
 
   @override
   String get homeOpenProfile => 'प्रोफ़ाइल खोलें';
@@ -1732,7 +1741,7 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get homeNoWorkspacesHint =>
-      'दुकान के मालिक से अपनी पहुँच बदलवाने को कहें।';
+      'दुकान के मालिक से अपना एक्सेस बदलवाने को कहें।';
 
   @override
   String get inventoryScanBarcodeTitle => 'बारकोड स्कैन करें';
@@ -1899,14 +1908,14 @@ class AppLocalizationsHi extends AppLocalizations {
   String get inventoryInactiveProductsTooltip => 'निष्क्रिय प्रोडक्ट';
 
   @override
-  String get inventoryLoadMore => 'और प्रोडक्ट लोड करें';
+  String get inventoryLoadMore => 'और प्रोडक्ट दिखाएँ';
 
   @override
   String get inventoryLoadFailed =>
       'इन्वेंटरी लोड नहीं हो सकी। अपना कनेक्शन जाँचें और फिर कोशिश करें।';
 
   @override
-  String get inventoryRetry => 'दोबारा कोशिश करें';
+  String get inventoryRetry => 'फिर कोशिश करें';
 
   @override
   String get inventoryPackUnavailable => 'यह पैक अब उपलब्ध नहीं है';
@@ -2133,13 +2142,13 @@ class AppLocalizationsHi extends AppLocalizations {
       'यह लॉक है क्योंकि प्रोडक्ट पहले ही सेव हो चुका है।';
 
   @override
-  String get inventoryByItem => 'आइटम के हिसाब से';
+  String get inventoryByItem => 'आइटम';
 
   @override
-  String get inventoryByWeight => 'वज़न के हिसाब से';
+  String get inventoryByWeight => 'वज़न';
 
   @override
-  String get inventoryByVolume => 'वॉल्यूम के हिसाब से';
+  String get inventoryByVolume => 'वॉल्यूम';
 
   @override
   String get inventoryHintPiece => 'आइटम एक-एक करके गिने जाते हैं';
@@ -2210,7 +2219,7 @@ class AppLocalizationsHi extends AppLocalizations {
   String get inventoryPackBarcodeLabel => 'पैक का बारकोड (वैकल्पिक)';
 
   @override
-  String get inventoryCostLabel => 'अनुमानित खरीद लागत (वैकल्पिक)';
+  String get inventoryCostLabel => 'अनुमानित ख़रीद लागत (वैकल्पिक)';
 
   @override
   String get inventoryCostHelperItem => '1 आइटम की लागत';
@@ -2434,7 +2443,7 @@ class AppLocalizationsHi extends AppLocalizations {
   String get inventoryProductPhotoSemantics => 'प्रोडक्ट की फ़ोटो';
 
   @override
-  String get inventoryRetryUploadTooltip => 'अपलोड फिर से करें';
+  String get inventoryRetryUploadTooltip => 'फिर से अपलोड करें';
 
   @override
   String get inventoryMakeMainTooltip => 'मुख्य फ़ोटो बनाएँ';
@@ -2497,10 +2506,10 @@ class AppLocalizationsHi extends AppLocalizations {
   String get inventoryUnitLabel => 'इकाई';
 
   @override
-  String get inventoryTotalCostLabel => 'कुल खरीद लागत (वैकल्पिक) (₹)';
+  String get inventoryTotalCostLabel => 'कुल ख़रीद लागत (वैकल्पिक) (₹)';
 
   @override
-  String get inventoryReceiptSummary => 'प्राप्ति का सार';
+  String get inventoryReceiptSummary => 'माल आने का ब्योरा';
 
   @override
   String inventoryAddsToStock(String quantity) {
@@ -2589,7 +2598,7 @@ class AppLocalizationsHi extends AppLocalizations {
   String get inventoryInactiveTitle => 'निष्क्रिय प्रोडक्ट';
 
   @override
-  String get inventoryRestore => 'दोबारा चालू करें';
+  String get inventoryRestore => 'चालू करें';
 
   @override
   String get inventoryLedgerLoadFailed =>
@@ -2736,14 +2745,14 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get legalWhatIsDeletedBody =>
-      'आपका खाता और उससे जुड़ा निजी डेटा: आपका नाम, आपका फ़ोन नंबर, आपके साइन-इन की जानकारी, हर दुकान में आपकी सदस्यता और आपके लंबित जुड़ने के अनुरोध।';
+      'आपका खाता और उससे जुड़ा निजी डेटा: आपका नाम, आपका फ़ोन नंबर, आपके साइन-इन की जानकारी, हर दुकान में आपकी सदस्यता और इंतज़ार में चल रहे आपके जुड़ने के अनुरोध।';
 
   @override
   String get legalWhatIsKeptTitle => 'क्या रखा जाता है';
 
   @override
   String get legalWhatIsKeptBody =>
-      'बिल, भुगतान और स्टॉक रिकॉर्ड दुकान के पास रहते हैं, क्योंकि दूसरे स्टाफ़ इन पर निर्भर हैं और टैक्स व हिसाब-किताब के नियमों के अनुसार इन्हें रखना ज़रूरी है। ये रिकॉर्ड अब आपके व्यक्तिगत नाम से जुड़े नहीं रहते।';
+      'बिल, भुगतान और स्टॉक रिकॉर्ड दुकान के पास रहते हैं, क्योंकि दूसरे कर्मचारी इन पर निर्भर हैं और टैक्स व हिसाब-किताब के नियमों के अनुसार इन्हें रखना ज़रूरी है। ये रिकॉर्ड अब आपके व्यक्तिगत नाम से जुड़े नहीं रहते।';
 
   @override
   String get legalAccountBeingDeletedTitle => 'जो खाता हटाया जा रहा है';
@@ -2753,7 +2762,7 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get legalBeforeContinueBody =>
-      'अगर आप ऐसी दुकान के अकेले मालिक हैं जिसमें दूसरे स्टाफ़ हैं, तो पहले मालिकाना हक़ किसी और को दें या उन स्टाफ़ को हटा दें। नहीं तो उन स्टाफ़ के पास ऐसी दुकान रह जाएगी जिसे कोई संभाल नहीं सकता, इसलिए जब तक आप ऐसा नहीं करते, खाता हटाना मना रहेगा।';
+      'अगर आप ऐसी दुकान के अकेले मालिक हैं जिसमें दूसरे कर्मचारी हैं, तो पहले मालिकाना हक़ किसी और को दें या उन कर्मचारियों को हटा दें। नहीं तो उन कर्मचारियों के पास ऐसी दुकान रह जाएगी जिसे कोई संभाल नहीं सकता, इसलिए जब तक आप ऐसा नहीं करते, खाता नहीं हटाया जा सकेगा।';
 
   @override
   String legalPrivacyContact(String email) {
@@ -2768,7 +2777,7 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get legalSoleOwnerBlocked =>
-      'आप ऐसी दुकान के अकेले मालिक हैं जिसमें अभी दूसरे स्टाफ़ हैं।';
+      'आप ऐसी दुकान के अकेले मालिक हैं जिसमें अभी दूसरे कर्मचारी हैं।';
 
   @override
   String get profileYourAccount => 'आपका खाता';
@@ -2843,7 +2852,7 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get scannerDisclosureCopy =>
-      'यह ऐप आपके कैमरे से बारकोड और प्रोडक्ट के लेबल स्कैन करता है। बारकोड स्कैन आपके फ़ोन पर ही होता है। जब आप “सुझाएँ” दबाते हैं और फ़ोन पर मिलान उपलब्ध नहीं होता, तो मिलान ढूँढने के लिए प्रोडक्ट की कटी हुई फ़ोटो सुरक्षित तरीके से आपकी दुकान के सर्वर को भेजी जा सकती है। वह फ़ोटो आपके प्रोडक्ट कैटलॉग में नहीं जोड़ी जाती।';
+      'यह ऐप आपके कैमरे से बारकोड और प्रोडक्ट के लेबल स्कैन करता है। बारकोड स्कैन आपके फ़ोन पर ही होता है। जब आप “सुझाएँ” दबाते हैं और फ़ोन पर मिलान उपलब्ध नहीं होता, तो मिलान ढूँढने के लिए प्रोडक्ट की क्रॉप की हुई फ़ोटो सुरक्षित तरीक़े से आपकी दुकान के सर्वर को भेजी जा सकती है। वह फ़ोटो आपके प्रोडक्ट कैटलॉग में नहीं जोड़ी जाती।';
 
   @override
   String get scannerDisclosureDeclinedTitle => 'कैमरा बंद है';
@@ -2862,40 +2871,40 @@ class AppLocalizationsHi extends AppLocalizations {
   String get scannerDisclosureTurnOn => 'कैमरा चालू करें';
 
   @override
-  String get storesUpiIdRequired => 'UPI आईडी ज़रूरी है';
+  String get storesUpiIdRequired => 'UPI ID डालना ज़रूरी है';
 
   @override
-  String get storesPayeeNameRequired => 'पाने वाले का नाम ज़रूरी है';
+  String get storesPayeeNameRequired => 'पाने वाले का नाम डालना ज़रूरी है';
 
   @override
-  String get storesUpiSaved => 'UPI सेटिंग सेव हो गई';
+  String get storesUpiSaved => 'UPI सेटिंग्स सेव हो गईं';
 
   @override
   String get storesProfileReloaded =>
-      'पेमेंट प्रोफ़ाइल किसी और जगह से बदली गई थी। नई जानकारी लोड कर दी गई है।';
+      'भुगतान की जानकारी किसी और जगह बदली गई थी। नई जानकारी लोड कर दी गई है।';
 
   @override
   String get storesProfileConflict =>
-      'प्रोफ़ाइल का वर्शन मेल नहीं खाया। कृपया फिर कोशिश करें।';
+      'भुगतान की जानकारी का वर्शन मेल नहीं खाया। कृपया फिर कोशिश करें।';
 
   @override
-  String get storesQrReadFailed => 'क्यूआर से UPI की जानकारी पढ़ी नहीं जा सकी';
+  String get storesQrReadFailed => 'QR से UPI की जानकारी पढ़ी नहीं जा सकी';
 
   @override
   String get storesInfoTitle => 'दुकान की जानकारी';
 
   @override
-  String get storesStoreIdLabel => 'दुकान आईडी';
+  String get storesStoreIdLabel => 'दुकान ID';
 
   @override
   String get storesPaymentTitle => 'भुगतान (UPI)';
 
   @override
   String get storesPaymentIntro =>
-      'अपनी दुकान का UPI आईडी और पाने वाले का नाम डालें ताकि ग्राहक डायनामिक क्यूआर कोड से भुगतान कर सकें। आप अपने मौजूदा पेमेंट क्यूआर बॉक्स को स्कैन करके ये जानकारी अपने-आप भी भर सकते हैं।';
+      'अपनी दुकान की UPI ID और पाने वाले का नाम डालें ताकि ग्राहक डायनामिक QR कोड से भुगतान कर सकें। आप अपने मौजूदा भुगतान QR बॉक्स को स्कैन करके ये जानकारी अपने-आप भी भर सकते हैं।';
 
   @override
-  String get storesUpiIdLabel => 'UPI आईडी (VPA)';
+  String get storesUpiIdLabel => 'UPI ID (VPA)';
 
   @override
   String get storesUpiIdHint => 'जैसे store@icici या mobile@upi';
@@ -2907,17 +2916,17 @@ class AppLocalizationsHi extends AppLocalizations {
   String get storesPayeeNameHint => 'जैसे शर्मा सुपरमार्केट';
 
   @override
-  String get storesScanQr => 'क्यूआर स्कैन करें';
+  String get storesScanQr => 'QR स्कैन करें';
 
   @override
   String get storesSaveUpi => 'UPI सेव करें';
 
   @override
-  String get storesScanQrTitle => 'पेमेंट क्यूआर स्कैन करें';
+  String get storesScanQrTitle => 'भुगतान QR स्कैन करें';
 
   @override
   String get storesCloseTooltip => 'बंद करें';
 
   @override
-  String get storesScanQrPurpose => 'पेमेंट क्यूआर कोड स्कैन करना';
+  String get storesScanQrPurpose => 'भुगतान QR कोड स्कैन करना';
 }

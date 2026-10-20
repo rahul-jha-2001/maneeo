@@ -2386,6 +2386,18 @@ abstract class AppLocalizations {
   /// **'Outstanding'**
   String get billingSettlementOutstanding;
 
+  /// Shown under the UPI ID fields in the UPI setup sheet when saving fails for a reason that has no specific message. Never shows exception text.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save UPI settings. Check your connection and try again.'**
+  String get billingUpiSaveFailed;
+
+  /// Shown in the middle of the Search products sheet when the product list fails to load for a reason that has no specific message. Never shows exception text.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load products. Try again.'**
+  String get billingSearchLoadFailed;
+
   /// Snackbar after approving a store access request fails because the network or server was unavailable. The outcome is unknown, so the user is told to refresh before retrying.
   ///
   /// In en, this message translates to:

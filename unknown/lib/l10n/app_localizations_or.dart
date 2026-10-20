@@ -31,13 +31,13 @@ class AppLocalizationsOr extends AppLocalizations {
   String get appInventoryTitle => 'ଇନଭେଣ୍ଟୋରୀ';
 
   @override
-  String get appStaffTitle => 'ଷ୍ଟାଫ୍';
+  String get appStaffTitle => 'କର୍ମଚାରୀ';
 
   @override
   String get appPrivacyPolicyTitle => 'ଗୋପନୀୟତା ନୀତି';
 
   @override
-  String get authWelcomeTitle => 'ଆପଣଙ୍କ ଦୋକାନ, ସୁସଂଗଠିତ।';
+  String get authWelcomeTitle => 'ଆପଣଙ୍କ ଦୋକାନ, ଠିକ୍ ଭାବେ ସଜାଡ଼ା।';
 
   @override
   String get authWelcomeBody =>
@@ -61,10 +61,11 @@ class AppLocalizationsOr extends AppLocalizations {
 
   @override
   String get authOtpTooShort =>
-      'ଦୟାକରି ଏସଏମଏସ୍ ରେ ଆସିଥିବା 6 ଅଙ୍କର କୋଡ୍ ଲେଖନ୍ତୁ।';
+      'ଦୟାକରି ଏସଏମଏସ୍‌ରେ ଆସିଥିବା 6 ଅଙ୍କର କୋଡ୍ ଲେଖନ୍ତୁ।';
 
   @override
-  String get authOtpSessionExpired => 'ସେସନ୍ ସରିଗଲା। ଦୟାକରି ନୂଆ କୋଡ୍ ମଗାନ୍ତୁ।';
+  String get authOtpSessionExpired =>
+      'ସେସନ୍ ଶେଷ ହୋଇଗଲା। ଦୟାକରି ନୂଆ କୋଡ୍ ମଗାନ୍ତୁ।';
 
   @override
   String get authEnterCodeTitle => '6 ଅଙ୍କର କୋଡ୍ ଲେଖନ୍ତୁ';
@@ -74,11 +75,11 @@ class AppLocalizationsOr extends AppLocalizations {
 
   @override
   String authCodeSentBody(String phone) {
-    return 'ଆମେ $phone କୁ ଏସଏମଏସ୍ ରେ କୋଡ୍ ପଠାଇଛୁ।';
+    return 'ଆମେ $phone ନମ୍ବରକୁ ଏସଏମଏସ୍‌ରେ କୋଡ୍ ପଠାଇଛୁ।';
   }
 
   @override
-  String get authSmsNotice => 'ଆମେ ଏସଏମଏସ୍ ରେ ଏକ ଭେରିଫିକେସନ୍ କୋଡ୍ ପଠାଇବୁ।';
+  String get authSmsNotice => 'ଆମେ ଏସଏମଏସ୍‌ରେ ଏକ ଭେରିଫିକେସନ୍ କୋଡ୍ ପଠାଇବୁ।';
 
   @override
   String get authMobileNumberLabel => 'ମୋବାଇଲ୍ ନମ୍ବର';
@@ -101,7 +102,7 @@ class AppLocalizationsOr extends AppLocalizations {
 
   @override
   String get authOtpSemanticsHint =>
-      'ଏସଏମଏସ୍ ରେ ଆସିଥିବା ଭେରିଫିକେସନ୍ କୋଡ୍ ଲେଖନ୍ତୁ';
+      'ଏସଏମଏସ୍‌ରେ ଆସିଥିବା ଭେରିଫିକେସନ୍ କୋଡ୍ ଲେଖନ୍ତୁ';
 
   @override
   String get authCancel => 'ବାତିଲ୍ କରନ୍ତୁ';
@@ -125,14 +126,13 @@ class AppLocalizationsOr extends AppLocalizations {
   String get authRoleCashier => 'କ୍ୟାସିଅର୍';
 
   @override
-  String get authRoleStaff => 'ଷ୍ଟାଫ୍';
+  String get authRoleStaff => 'କର୍ମଚାରୀ';
 
   @override
   String get authRoleInventoryManager => 'ଇନଭେଣ୍ଟୋରୀ ମ୍ୟାନେଜର୍';
 
   @override
-  String get authRoleInventoryManagerDesc =>
-      'ପ୍ରଡକ୍ଟ ତାଲିକା ତିଆରି ଏବଂ ଷ୍ଟକ୍ ସୁଧାର';
+  String get authRoleInventoryManagerDesc => 'ପ୍ରଡକ୍ଟ ତାଲିକା ଏବଂ ଷ୍ଟକ୍ ସଂଶୋଧନ';
 
   @override
   String get authRoleCashierDesc => 'ବିଲିଂ, ବିକ୍ରି ଏବଂ ଚେକ୍‌ଆଉଟ୍';
@@ -150,7 +150,7 @@ class AppLocalizationsOr extends AppLocalizations {
   String get authBadgeCashier => 'କ୍ୟାସିଅର୍';
 
   @override
-  String get authBadgeStaff => 'ଷ୍ଟାଫ୍';
+  String get authBadgeStaff => 'କର୍ମଚାରୀ';
 
   @override
   String get authStoreTypeKirana => 'କିରାଣା / ଗ୍ରୋସରୀ';
@@ -181,7 +181,7 @@ class AppLocalizationsOr extends AppLocalizations {
 
   @override
   String get authStoreTypeSheetBody =>
-      'ଏହା ଆମକୁ ଭବିଷ୍ୟତର ଡିଫଲ୍ଟ ଉନ୍ନତ କରିବାରେ ସାହାଯ୍ୟ କରେ। ଆପଣ ଯାହା ବିକ୍ରି କରିପାରିବେ ତାହା ଏଥିରେ ସୀମିତ ହେବ ନାହିଁ।';
+      'ଏହା ଆମକୁ ଭବିଷ୍ୟତରେ ଆପ୍‌କୁ ଆହୁରି ଭଲ କରିବାରେ ସାହାଯ୍ୟ କରେ। ଆପଣ କ’ଣ ବିକ୍ରି କରିପାରିବେ ତାହା ଏଥିରେ ସୀମିତ ହେବ ନାହିଁ।';
 
   @override
   String get authSelectStoreTitle => 'ଦୋକାନ ବାଛନ୍ତୁ';
@@ -195,8 +195,7 @@ class AppLocalizationsOr extends AppLocalizations {
   String get authJoinTitle => 'ଆପଣଙ୍କ ଦୋକାନ କୋଡ୍ ଲେଖନ୍ତୁ';
 
   @override
-  String get authJoinBody =>
-      'ଦୋକାନ ମାଲିକଙ୍କଠାରୁ ସେମାନଙ୍କ ଛଅ ଅକ୍ଷରର କୋଡ୍ ମାଗନ୍ତୁ।';
+  String get authJoinBody => 'ଦୋକାନ ମାଲିକଙ୍କଠାରୁ ଛଅ ଅକ୍ଷରର କୋଡ୍ ମାଗନ୍ତୁ।';
 
   @override
   String get authJoinCodeLabel => 'ଦୋକାନ କୋଡ୍';
@@ -236,13 +235,14 @@ class AppLocalizationsOr extends AppLocalizations {
   String get authPathTitle => 'ଆପଣ ଆପ୍ କିପରି ବ୍ୟବହାର କରିବେ?';
 
   @override
-  String get authPathBody => 'ଆପଣଙ୍କ ଆଜିର କାମ ସହ ମେଳ ଖାଉଥିବା ବିକଳ୍ପ ବାଛନ୍ତୁ।';
+  String get authPathBody => 'ଆଜି ଆପଣଙ୍କ କାମ ସହ ମେଳ ଖାଉଥିବା ବିକଳ୍ପ ବାଛନ୍ତୁ।';
 
   @override
   String get authPathCreateTitle => 'ମୋ ଦୋକାନ ତିଆରି କରନ୍ତୁ';
 
   @override
-  String get authPathCreateBody => 'ମୁଁ ଏହି ଦୋକାନର ମାଲିକ କିମ୍ବା ଏହାକୁ ଚଳାଉଛି।';
+  String get authPathCreateBody =>
+      'ମୁଁ ଏହି ଦୋକାନର ମାଲିକ କିମ୍ବା ଏହାକୁ ସମ୍ଭାଳୁଛି।';
 
   @override
   String get authPathJoinTitle => 'ଗୋଟିଏ ଦୋକାନରେ ଯୋଗ ଦିଅନ୍ତୁ';
@@ -325,11 +325,11 @@ class AppLocalizationsOr extends AppLocalizations {
 
   @override
   String authApproveTitle(String name) {
-    return '$nameଙ୍କୁ ଅନୁମୋଦନ କରନ୍ତୁ';
+    return 'ଅନୁମୋଦନ କରନ୍ତୁ: $name';
   }
 
   @override
-  String get authSelectRolesToAssign => 'ଦିଆଯିବାକୁ ଥିବା ଷ୍ଟାଫ୍ ଭୂମିକା ବାଛନ୍ତୁ:';
+  String get authSelectRolesToAssign => 'କର୍ମଚାରୀଙ୍କ ପାଇଁ ଭୂମିକା ବାଛନ୍ତୁ:';
 
   @override
   String get authRoleRequired => 'ଅତି କମରେ ଗୋଟିଏ ଭୂମିକା ବାଛିବା ଆବଶ୍ୟକ';
@@ -339,7 +339,7 @@ class AppLocalizationsOr extends AppLocalizations {
 
   @override
   String authApproved(String name) {
-    return '$name ଅନୁମୋଦିତ ହେଲେ';
+    return 'ଅନୁମୋଦିତ: $name';
   }
 
   @override
@@ -347,7 +347,7 @@ class AppLocalizationsOr extends AppLocalizations {
 
   @override
   String authRejectBody(String name, String phone) {
-    return 'ଆପଣ ନିଶ୍ଚିତ କି $name ($phone) ଙ୍କୁ ଅସ୍ୱୀକାର କରିବେ?';
+    return 'ଆପଣ ନିଶ୍ଚିତ କି ଏହି ଅନୁରୋଧ ଅସ୍ୱୀକାର କରିବେ: $name ($phone)?';
   }
 
   @override
@@ -355,12 +355,12 @@ class AppLocalizationsOr extends AppLocalizations {
 
   @override
   String authRejected(String name) {
-    return '$nameଙ୍କ ଅନୁରୋଧ ଅସ୍ୱୀକାର କରାଗଲା';
+    return 'ଅନୁରୋଧ ଅସ୍ୱୀକାର କରାଗଲା: $name';
   }
 
   @override
   String authEditRolesTitle(String name) {
-    return '$nameଙ୍କ ଭୂମିକା ବଦଳାନ୍ତୁ';
+    return '$name ପାଇଁ ଭୂମିକା ବଦଳାନ୍ତୁ';
   }
 
   @override
@@ -368,22 +368,22 @@ class AppLocalizationsOr extends AppLocalizations {
 
   @override
   String get authActiveStaffRoleRequired =>
-      'ସକ୍ରିୟ ଷ୍ଟାଫ୍‌ଙ୍କର ଅତି କମରେ ଗୋଟିଏ ଭୂମିକା ଥିବା ଜରୁରୀ';
+      'ସକ୍ରିୟ କର୍ମଚାରୀଙ୍କର ଅତି କମରେ ଗୋଟିଏ ଭୂମିକା ଥିବା ଆବଶ୍ୟକ';
 
   @override
   String get authSaveRoles => 'ଭୂମିକା ସେଭ୍ କରନ୍ତୁ';
 
   @override
   String authRolesUpdated(String name) {
-    return '$nameଙ୍କ ଭୂମିକା ବଦଳାଗଲା';
+    return '$name ପାଇଁ ଭୂମିକା ବଦଳାଗଲା';
   }
 
   @override
-  String get authSuspendTitle => 'ଷ୍ଟାଫ୍ ସଦସ୍ୟଙ୍କୁ ନିଲମ୍ବିତ କରିବେ କି?';
+  String get authSuspendTitle => 'କର୍ମଚାରୀଙ୍କୁ ନିଲମ୍ବିତ କରିବେ କି?';
 
   @override
   String authSuspendBody(String name) {
-    return 'ଆପଣ ନିଶ୍ଚିତ କି $nameଙ୍କୁ ନିଲମ୍ବିତ କରିବେ? ପୁନଃସକ୍ରିୟ ନହେବା ପର୍ଯ୍ୟନ୍ତ ସେମାନଙ୍କ ଦୋକାନ ପ୍ରବେଶ ତୁରନ୍ତ ବନ୍ଦ ହୋଇଯିବ।';
+    return 'ଆପଣ ନିଶ୍ଚିତ କି ଏହି କର୍ମଚାରୀଙ୍କୁ ($name) ନିଲମ୍ବିତ କରିବେ? ପୁଣି ସକ୍ରିୟ ନକରିବା ପର୍ଯ୍ୟନ୍ତ ସେମାନେ ଦୋକାନରେ ପ୍ରବେଶ କରିପାରିବେ ନାହିଁ।';
   }
 
   @override
@@ -391,12 +391,12 @@ class AppLocalizationsOr extends AppLocalizations {
 
   @override
   String authSuspended(String name) {
-    return '$name ନିଲମ୍ବିତ ହେଲେ';
+    return 'ନିଲମ୍ବିତ: $name';
   }
 
   @override
   String authReactivated(String name) {
-    return '$name ପୁନଃସକ୍ରିୟ ହେଲେ';
+    return 'ପୁଣି ସକ୍ରିୟ ହେଲା: $name';
   }
 
   @override
@@ -404,7 +404,7 @@ class AppLocalizationsOr extends AppLocalizations {
 
   @override
   String get authJoinCodeCardBody =>
-      'ଆପଣଙ୍କ ଷ୍ଟାଫ୍‌ଙ୍କୁ ଏହି 6 ଅକ୍ଷରର କୋଡ୍ ଦିଅନ୍ତୁ, ଯାହାଫଳରେ ସେମାନେ ଏହି ଦୋକାନର ପ୍ରବେଶ ମାଗିପାରିବେ।';
+      'ଆପଣଙ୍କ କର୍ମଚାରୀଙ୍କୁ ଏହି 6 ଅକ୍ଷରର କୋଡ୍ ଦିଅନ୍ତୁ, ଯେପରି ସେମାନେ ଏହି ଦୋକାନରେ ପ୍ରବେଶ ପାଇଁ ଅନୁରୋଧ କରିପାରିବେ।';
 
   @override
   String get authJoinCodeCopied => 'ଜଏନ୍ କୋଡ୍ କପି ହୋଇଗଲା!';
@@ -424,20 +424,19 @@ class AppLocalizationsOr extends AppLocalizations {
   }
 
   @override
-  String get authActiveStaff => 'ସକ୍ରିୟ ଷ୍ଟାଫ୍';
+  String get authActiveStaff => 'ସକ୍ରିୟ କର୍ମଚାରୀ';
 
   @override
-  String get authNoActiveStaff =>
-      'ଏପର୍ଯ୍ୟନ୍ତ କୌଣସି ସକ୍ରିୟ ଷ୍ଟାଫ୍ ସଦସ୍ୟ ନାହାଁନ୍ତି।';
+  String get authNoActiveStaff => 'ଏପର୍ଯ୍ୟନ୍ତ କୌଣସି ସକ୍ରିୟ କର୍ମଚାରୀ ନାହାଁନ୍ତି।';
 
   @override
   String get authEditRolesTooltip => 'ଭୂମିକା ବଦଳାନ୍ତୁ';
 
   @override
-  String get authSuspendTooltip => 'ଷ୍ଟାଫ୍‌ଙ୍କୁ ନିଲମ୍ବିତ କରନ୍ତୁ';
+  String get authSuspendTooltip => 'କର୍ମଚାରୀଙ୍କୁ ନିଲମ୍ବିତ କରନ୍ତୁ';
 
   @override
-  String get authSuspendedStaff => 'ନିଲମ୍ବିତ ଷ୍ଟାଫ୍';
+  String get authSuspendedStaff => 'ନିଲମ୍ବିତ କର୍ମଚାରୀ';
 
   @override
   String authPriorRolesLine(String phone, String roles) {
@@ -445,7 +444,7 @@ class AppLocalizationsOr extends AppLocalizations {
   }
 
   @override
-  String get authReactivate => 'ପୁନଃସକ୍ରିୟ କରନ୍ତୁ';
+  String get authReactivate => 'ପୁଣି ସକ୍ରିୟ କରନ୍ତୁ';
 
   @override
   String billingBillNumber(int number) {
@@ -484,7 +483,7 @@ class AppLocalizationsOr extends AppLocalizations {
   String get billingMenuSwitchStore => 'ଦୋକାନ ବଦଳାନ୍ତୁ';
 
   @override
-  String get billingMenuSignOut => 'ସାଇନ୍ ଆଉଟ୍';
+  String get billingMenuSignOut => 'ସାଇନ୍ ଆଉଟ୍ କରନ୍ତୁ';
 
   @override
   String get billingLastAdded => 'ଶେଷରେ ଯୋଡ଼ାଗଲା: ';
@@ -678,7 +677,7 @@ class AppLocalizationsOr extends AppLocalizations {
 
   @override
   String billingOpenBillsTitle(int count) {
-    return 'ଖୋଲା ବିଲ୍ ($count)';
+    return 'ଚାଲୁ ବିଲ୍ ($count)';
   }
 
   @override
@@ -946,7 +945,7 @@ class AppLocalizationsOr extends AppLocalizations {
   String get billingQtyAddToBill => 'ବିଲ୍‌ରେ ଯୋଡ଼ନ୍ତୁ';
 
   @override
-  String get billingQtyCustom => 'ନିଜର ପରିମାଣ';
+  String get billingQtyCustom => 'ନିଜ ପରିମାଣ';
 
   @override
   String billingQtyInputLabel(String unit) {
@@ -985,19 +984,19 @@ class AppLocalizationsOr extends AppLocalizations {
   String get billingPayCashHint => 'ନଗଦ ନିଅନ୍ତୁ ଏବଂ ଠିକ୍ ଫେରତ ରାଶି ଗଣନା କରନ୍ତୁ';
 
   @override
-  String get billingPayUpi => 'UPI QR';
+  String get billingPayUpi => 'UPI କ୍ୟୁଆର୍';
 
   @override
-  String get billingPayUpiHint => 'ଗ୍ରାହକଙ୍କ ସ୍କାନ୍ ପାଇଁ QR କୋଡ୍ ଦେଖାନ୍ତୁ';
+  String get billingPayUpiHint => 'ଗ୍ରାହକଙ୍କ ସ୍କାନ୍ ପାଇଁ କ୍ୟୁଆର୍ କୋଡ୍ ଦେଖାନ୍ତୁ';
 
   @override
-  String get billingPayUpiSetupRequired => 'UPI ସେଟ୍ କରିବା ଦରକାର';
+  String get billingPayUpiSetupRequired => 'UPI ସେଟଅପ୍ କରିବା ଦରକାର';
 
   @override
-  String get billingPayUpiSetUp => 'ସେଟ୍ କରନ୍ତୁ';
+  String get billingPayUpiSetUp => 'ସେଟଅପ୍ କରନ୍ତୁ';
 
   @override
-  String get billingPayUpiAskOwner => 'ମାଲିକଙ୍କୁ ସେଟ୍ କରିବାକୁ କୁହନ୍ତୁ';
+  String get billingPayUpiAskOwner => 'ମାଲିକଙ୍କୁ ସେଟଅପ୍ କରିବାକୁ କୁହନ୍ତୁ';
 
   @override
   String get billingPayCredit => 'ଉଧାର';
@@ -1043,7 +1042,7 @@ class AppLocalizationsOr extends AppLocalizations {
   String get billingUpiAmountDue => 'ଦେୟ ରାଶି';
 
   @override
-  String get billingUpiQrSemantic => 'ଗ୍ରାହକଙ୍କ ଦେୟ ପାଇଁ UPI QR କୋଡ୍';
+  String get billingUpiQrSemantic => 'ଗ୍ରାହକଙ୍କ ଦେୟ ପାଇଁ UPI କ୍ୟୁଆର୍ କୋଡ୍';
 
   @override
   String billingUpiReference(String reference) {
@@ -1076,7 +1075,7 @@ class AppLocalizationsOr extends AppLocalizations {
 
   @override
   String billingCreditExistingCustomer(String name) {
-    return 'ପୁରୁଣା ଗ୍ରାହକ: $name';
+    return 'ଆଗରୁ ଥିବା ଗ୍ରାହକ: $name';
   }
 
   @override
@@ -1110,7 +1109,7 @@ class AppLocalizationsOr extends AppLocalizations {
 
   @override
   String billingSuccessCreditDetail(String amount, String name) {
-    return '$name ଙ୍କ ଉପରେ $amount ବାକି';
+    return '$name ପାଇଁ $amount ବାକି';
   }
 
   @override
@@ -1144,7 +1143,7 @@ class AppLocalizationsOr extends AppLocalizations {
 
   @override
   String billingSuccessSettled(String amount) {
-    return '$amount ର ହିସାବ ସମାପ୍ତ';
+    return '$amount ହିସାବ ସରିଲା';
   }
 
   @override
@@ -1168,16 +1167,16 @@ class AppLocalizationsOr extends AppLocalizations {
 
   @override
   String get billingUpiSetupIntro =>
-      'ଗ୍ରାହକଙ୍କ ଦେୟ ପାଇଁ QR କୋଡ୍ ତିଆରି କରିବାକୁ ଆପଣଙ୍କ ଦୋକାନର UPI ID ଏବଂ ନାମ ଲେଖନ୍ତୁ।';
+      'କ୍ୟୁଆର୍ କୋଡ୍ ତିଆରି କରିବାକୁ ଆପଣଙ୍କ ଦୋକାନର UPI ଆଇଡି ଏବଂ ନାମ ଲେଖନ୍ତୁ।';
 
   @override
-  String get billingUpiIdLabel => 'UPI ID (VPA)';
+  String get billingUpiIdLabel => 'UPI ଆଇଡି (VPA)';
 
   @override
   String get billingUpiIdHint => 'ଯେପରି store@icici ବା mobile@upi';
 
   @override
-  String get billingUpiPayeeLabel => 'ଦୋକାନ / ଗ୍ରହୀତାଙ୍କ ନାମ';
+  String get billingUpiPayeeLabel => 'ଦୋକାନ / ପ୍ରାପକଙ୍କ ନାମ';
 
   @override
   String get billingUpiPayeeHint => 'ଯେପରି ଶର୍ମା ସୁପରମାର୍କେଟ୍';
@@ -1186,18 +1185,18 @@ class AppLocalizationsOr extends AppLocalizations {
   String get billingUpiSave => 'UPI ସେଟିଂସ୍ ସେଭ୍ କରନ୍ତୁ';
 
   @override
-  String get billingUpiIdRequired => 'UPI ID ଲେଖିବା ଆବଶ୍ୟକ';
+  String get billingUpiIdRequired => 'UPI ଆଇଡି ଲେଖିବା ଆବଶ୍ୟକ';
 
   @override
-  String get billingUpiPayeeRequired => 'ଗ୍ରହୀତାଙ୍କ ନାମ ଲେଖିବା ଆବଶ୍ୟକ';
+  String get billingUpiPayeeRequired => 'ପ୍ରାପକଙ୍କ ନାମ ଲେଖିବା ଆବଶ୍ୟକ';
 
   @override
   String get billingUpiProfileReloaded =>
-      'ଦେୟ ବିବରଣୀ ଅନ୍ୟ ସ୍ଥାନରେ ବଦଳାଯାଇଥିଲା। ନୂଆ ବିବରଣୀ ଲୋଡ୍ ହୋଇଗଲା।';
+      'ଦେୟ ବିବରଣୀ ଅନ୍ୟ ଜାଗାରୁ ବଦଳାଯାଇଥିଲା। ନୂଆ ବିବରଣୀ ଲୋଡ୍ ହୋଇଗଲା।';
 
   @override
   String get billingUpiProfileConflict =>
-      'ବିବରଣୀରେ ଦ୍ୱନ୍ଦ୍ୱ ହୋଇଛି। ଦୟାକରି ପୁଣି ଚେଷ୍ଟା କରନ୍ତୁ।';
+      'ବିବରଣୀ ବଦଳିଯାଇଛି। ଦୟାକରି ପୁଣି ଚେଷ୍ଟା କରନ୍ତୁ।';
 
   @override
   String get billingStatusDraftBadge => 'ଅସମ୍ପୂର୍ଣ୍ଣ';
@@ -1371,6 +1370,14 @@ class AppLocalizationsOr extends AppLocalizations {
   String get billingSettlementOutstanding => 'ବାକି';
 
   @override
+  String get billingUpiSaveFailed =>
+      'UPI ସେଟିଂସ୍ ସେଭ୍ ହୋଇପାରିଲା ନାହିଁ। ଆପଣଙ୍କ କନେକ୍ସନ୍ ଯାଞ୍ଚ କରନ୍ତୁ ଏବଂ ପୁଣି ଚେଷ୍ଟା କରନ୍ତୁ।';
+
+  @override
+  String get billingSearchLoadFailed =>
+      'ପ୍ରଡକ୍ଟ ଲୋଡ୍ ହୋଇପାରିଲା ନାହିଁ। ପୁଣି ଚେଷ୍ଟା କରନ୍ତୁ।';
+
+  @override
   String networkActionFailedApprove(String name) {
     return '$name ପାଇଁ ଅନୁମୋଦନ କରାଯାଇପାରିଲା ନାହିଁ। ଆପଣଙ୍କ ସଂଯୋଗ ଯାଞ୍ଚ କରନ୍ତୁ ଏବଂ ରିଫ୍ରେସ୍ କରି ଦେଖନ୍ତୁ ଏହା ହୋଇଛି କି ନାହିଁ।';
   }
@@ -1392,7 +1399,7 @@ class AppLocalizationsOr extends AppLocalizations {
 
   @override
   String networkActionFailedReactivate(String name) {
-    return '$name ପାଇଁ ପୁନଃସକ୍ରିୟ କରାଯାଇପାରିଲା ନାହିଁ। ଆପଣଙ୍କ ସଂଯୋଗ ଯାଞ୍ଚ କରନ୍ତୁ ଏବଂ ରିଫ୍ରେସ୍ କରି ଦେଖନ୍ତୁ ଏହା ହୋଇଛି କି ନାହିଁ।';
+    return '$name ପାଇଁ ପୁଣି ସକ୍ରିୟ କରାଯାଇପାରିଲା ନାହିଁ। ଆପଣଙ୍କ ସଂଯୋଗ ଯାଞ୍ଚ କରନ୍ତୁ ଏବଂ ରିଫ୍ରେସ୍ କରି ଦେଖନ୍ତୁ ଏହା ହୋଇଛି କି ନାହିଁ।';
   }
 
   @override
@@ -1423,7 +1430,7 @@ class AppLocalizationsOr extends AppLocalizations {
       'ଆପଣଙ୍କ ସେସନ୍ ଶେଷ ହୋଇଯାଇଛି। ଜାରି ରଖିବାକୁ ପୁଣି ସାଇନ୍ ଇନ୍ କରନ୍ତୁ।';
 
   @override
-  String get errStoreAccessDenied => 'ଏହି ଦୋକାନକୁ ଆପଣଙ୍କର ପ୍ରବେଶ ଅଧିକାର ନାହିଁ।';
+  String get errStoreAccessDenied => 'ଏହି ଦୋକାନରେ ଆପଣଙ୍କର ପ୍ରବେଶ ଅନୁମତି ନାହିଁ।';
 
   @override
   String get errPermissionDenied =>
@@ -1431,7 +1438,7 @@ class AppLocalizationsOr extends AppLocalizations {
 
   @override
   String get errInvalidJoinCode =>
-      'ଏହି ଜଏନ୍ କୋଡ୍‌ ସହ କୌଣସି ଦୋକାନ ମେଳ ଖାଉନାହିଁ। ଦୋକାନ ମାଲିକଙ୍କ ସହ କୋଡ୍ ଯାଞ୍ଚ କରନ୍ତୁ।';
+      'ଏହି ଜଏନ୍ କୋଡ୍ ସହ କୌଣସି ଦୋକାନ ମେଳ ଖାଉନାହିଁ। ଦୋକାନ ମାଲିକଙ୍କଠାରୁ ପଚାରି କୋଡ୍ ଯାଞ୍ଚ କରନ୍ତୁ।';
 
   @override
   String get errAlreadyStoreMember => 'ଆପଣ ଆଗରୁ ଏହି ଦୋକାନର ସଦସ୍ୟ ଅଟନ୍ତି।';
@@ -1442,7 +1449,7 @@ class AppLocalizationsOr extends AppLocalizations {
 
   @override
   String get errAccessRequestDecided =>
-      'ଏହି ଅନୁରୋଧ ଆଗରୁ ଅନୁମୋଦିତ କିମ୍ବା ଅସ୍ୱୀକୃତ ହୋଇସାରିଛି। ଅତ୍ୟାଧୁନିକ ଦେଖିବାକୁ ରିଫ୍ରେସ୍ କରନ୍ତୁ।';
+      'ଏହି ଅନୁରୋଧ ଆଗରୁ ଅନୁମୋଦିତ କିମ୍ବା ଅସ୍ୱୀକୃତ ହୋଇସାରିଛି। ନୂଆ ସ୍ଥିତି ଦେଖିବାକୁ ରିଫ୍ରେସ୍ କରନ୍ତୁ।';
 
   @override
   String get errOwnerMembershipImmutable =>
@@ -1464,7 +1471,7 @@ class AppLocalizationsOr extends AppLocalizations {
 
   @override
   String get errVersionConflict =>
-      'ଏହାକୁ ଅନ୍ୟ କେହି ବଦଳାଇ ଦେଇଛନ୍ତି। ଅତ୍ୟାଧୁନିକ ଦେଖିବାକୁ ରିଫ୍ରେସ୍ କରନ୍ତୁ, ତା’ପରେ ଚେଷ୍ଟା କରନ୍ତୁ।';
+      'ଏହାକୁ ଅନ୍ୟ କେହି ବଦଳାଇ ଦେଇଛନ୍ତି। ନୂଆ ବିବରଣୀ ଦେଖିବାକୁ ରିଫ୍ରେସ୍ କରନ୍ତୁ, ତା’ପରେ ପୁଣି ଚେଷ୍ଟା କରନ୍ତୁ।';
 
   @override
   String get errIdempotencyConflict =>
@@ -1478,7 +1485,7 @@ class AppLocalizationsOr extends AppLocalizations {
 
   @override
   String get errUpiNotConfigured =>
-      'UPI ଦ୍ୱାରା ଦେୟ ନେବା ପୂର୍ବରୁ ଦୋକାନର UPI ବିବରଣୀ ସେଟ୍ କରନ୍ତୁ।';
+      'UPI ଦ୍ୱାରା ଦେୟ ନେବା ପୂର୍ବରୁ ଦୋକାନର UPI ବିବରଣୀ ସେଟଅପ୍ କରନ୍ତୁ।';
 
   @override
   String get errBillNotDraft => 'ଏହି ବିଲ୍ ସରିସାରିଛି ଏବଂ ବଦଳାଯାଇପାରିବ ନାହିଁ।';
@@ -1488,7 +1495,7 @@ class AppLocalizationsOr extends AppLocalizations {
       'ଏହି ଫୋନ୍ ନମ୍ବର ଅନ୍ୟ ଜଣେ ଗ୍ରାହକଙ୍କ ପାଖରେ ଆଗରୁ ଅଛି।';
 
   @override
-  String get errInvalidCreditDueDate => 'ଆଜି କିମ୍ବା ତା’ପରର ଦେୟ ତାରିଖ ବାଛନ୍ତୁ।';
+  String get errInvalidCreditDueDate => 'ଆଜି ବା ଆଗାମୀ ଦିନର ଦେୟ ତାରିଖ ବାଛନ୍ତୁ।';
 
   @override
   String get errCustomerNotFound => 'ଏହି ଗ୍ରାହକ ମିଳିଲେ ନାହିଁ।';
@@ -1556,7 +1563,7 @@ class AppLocalizationsOr extends AppLocalizations {
   String get customersSortHighestCredit => 'ସବୁଠୁ ଅଧିକ ଉଧାର';
 
   @override
-  String get customersSortRecentPurchase => 'ସାମ୍ପ୍ରତିକ କିଣାକିଣି';
+  String get customersSortRecentPurchase => 'ସାମ୍ପ୍ରତିକ କିଣା';
 
   @override
   String get customersSortNewest => 'ସବୁଠୁ ନୂଆ ଗ୍ରାହକ';
@@ -1613,11 +1620,11 @@ class AppLocalizationsOr extends AppLocalizations {
   }
 
   @override
-  String get customersNoPurchasesYet => 'ଏପର୍ଯ୍ୟନ୍ତ କୌଣସି କିଣାକିଣି ନାହିଁ';
+  String get customersNoPurchasesYet => 'ଏପର୍ଯ୍ୟନ୍ତ କିଛି କିଣି ନାହାଁନ୍ତି';
 
   @override
   String customersLastPurchase(String date) {
-    return 'ଶେଷ କିଣାକିଣି $date';
+    return 'ଶେଷ ଥର କିଣିଥିଲେ: $date';
   }
 
   @override
@@ -1627,7 +1634,7 @@ class AppLocalizationsOr extends AppLocalizations {
 
   @override
   String customersCardOverdueSemantic(String amount) {
-    return '$amount ର ସମୟସୀମା ପାର';
+    return '$amount ସମୟସୀମା ପାର';
   }
 
   @override
@@ -1702,7 +1709,7 @@ class AppLocalizationsOr extends AppLocalizations {
   String get homeBillsTitle => 'ବିଲ୍';
 
   @override
-  String get homeBillsDescription => 'ପୁରୁଣା ବିଲ୍ ଏବଂ ପେମେଣ୍ଟ';
+  String get homeBillsDescription => 'ପୁରୁଣା ବିଲ୍ ଏବଂ ଦେୟ';
 
   @override
   String get homeCustomersTitle => 'ଗ୍ରାହକ';
@@ -1720,7 +1727,7 @@ class AppLocalizationsOr extends AppLocalizations {
   String get homeStaffTitle => 'କର୍ମଚାରୀ';
 
   @override
-  String get homeStaffDescription => 'ଦୋକାନର ଆକ୍ସେସ୍ ସମ୍ଭାଳନ୍ତୁ';
+  String get homeStaffDescription => 'ଦୋକାନର ପ୍ରବେଶ ସମ୍ଭାଳନ୍ତୁ';
 
   @override
   String get homeOpenProfile => 'ପ୍ରୋଫାଇଲ୍ ଖୋଲନ୍ତୁ';
@@ -1735,7 +1742,7 @@ class AppLocalizationsOr extends AppLocalizations {
 
   @override
   String get homeNoWorkspacesHint =>
-      'ଆପଣଙ୍କ ଆକ୍ସେସ୍ ବଦଳାଇବାକୁ ଦୋକାନ ମାଲିକଙ୍କୁ କୁହନ୍ତୁ।';
+      'ଆପଣଙ୍କ ପ୍ରବେଶ ଅନୁମତି ବଦଳାଇବାକୁ ଦୋକାନ ମାଲିକଙ୍କୁ କୁହନ୍ତୁ।';
 
   @override
   String get inventoryScanBarcodeTitle => 'ବାରକୋଡ୍ ସ୍କାନ୍ କରନ୍ତୁ';
@@ -1754,7 +1761,7 @@ class AppLocalizationsOr extends AppLocalizations {
 
   @override
   String inventoryPostSaveBody(String name) {
-    return 'ଆପଣ ଆସିଥିବା ମାଲ୍ ରେକର୍ଡ ନକରିବା ପର୍ଯ୍ୟନ୍ତ $name ର ଷ୍ଟକ୍ ଶୂନ୍ୟ ରହିବ।';
+    return '$name ପାଇଁ ଷ୍ଟକ୍ ଶୂନ୍ୟ ରହିବ, ଯେପର୍ଯ୍ୟନ୍ତ ଆପଣ ଆସିଥିବା ମାଲ ରେକର୍ଡ ନକରିଛନ୍ତି।';
   }
 
   @override
@@ -1765,12 +1772,12 @@ class AppLocalizationsOr extends AppLocalizations {
 
   @override
   String inventoryRestoredActive(String name) {
-    return '\"$name\" ପୁଣି ସକ୍ରିୟ ହୋଇଗଲା';
+    return '“$name” ପୁଣି ସକ୍ରିୟ ହୋଇଗଲା';
   }
 
   @override
   String inventoryRestoreVersionConflict(String name) {
-    return '\"$name\" ସ୍କାନ୍ କରିବା ପରେ ବଦଳାଯାଇଛି। ନୂଆ ସଂସ୍କରଣ ଦେଖନ୍ତୁ ଏବଂ ପୁଣି ଚେଷ୍ଟା କରନ୍ତୁ।';
+    return '“$name” ସ୍କାନ୍ କରିବା ପରେ ବଦଳାଯାଇଛି। ନୂଆ ବିବରଣୀ ଦେଖନ୍ତୁ ଏବଂ ପୁଣି ଚେଷ୍ଟା କରନ୍ତୁ।';
   }
 
   @override
@@ -1792,7 +1799,7 @@ class AppLocalizationsOr extends AppLocalizations {
 
   @override
   String get inventoryDiscardBody =>
-      'ଏହି ପ୍ରଡକ୍ଟରେ ଆପଣଙ୍କ କରିଥିବା ପରିବର୍ତ୍ତନ ସେଭ୍ ହୋଇନାହିଁ।';
+      'ଏହି ପ୍ରଡକ୍ଟରେ ଆପଣ କରିଥିବା ପରିବର୍ତ୍ତନ ସେଭ୍ ହୋଇନାହିଁ।';
 
   @override
   String get inventoryKeepEditing => 'ସମ୍ପାଦନା ଜାରି ରଖନ୍ତୁ';
@@ -1805,7 +1812,7 @@ class AppLocalizationsOr extends AppLocalizations {
 
   @override
   String inventoryStopCarryingBody(String name) {
-    return '\"$name\" ଇନଭେଣ୍ଟୋରୀ ଓ ବିଲିଂରୁ ଲୁଚିଯିବ। ଏହାର ଷ୍ଟକ୍, ଇତିହାସ ଓ ବାରକୋଡ୍ ରହିବ, ଏବଂ ଆପଣ ଏହାକୁ ପରେ ପୁଣି ସକ୍ରିୟ କରିପାରିବେ।';
+    return '“$name” ଇନଭେଣ୍ଟୋରୀ ଓ ବିଲିଂରୁ ଲୁଚିଯିବ। ଏହାର ଷ୍ଟକ୍, ଇତିହାସ ଓ ବାରକୋଡ୍ ରହିବ, ଏବଂ ଆପଣ ଏହାକୁ ପରେ ପୁଣି ସକ୍ରିୟ କରିପାରିବେ।';
   }
 
   @override
@@ -1823,7 +1830,7 @@ class AppLocalizationsOr extends AppLocalizations {
 
   @override
   String get inventoryChangedSinceOpened =>
-      'ଆପଣ ଖୋଲିବା ପରେ ଏହି ପ୍ରଡକ୍ଟ ବଦଳାଯାଇଛି। ଏହାକୁ ବନ୍ଦ କରନ୍ତୁ, ନୂଆ ସଂସ୍କରଣ ଦେଖନ୍ତୁ ଏବଂ ପୁଣି ଚେଷ୍ଟା କରନ୍ତୁ।';
+      'ଆପଣ ଖୋଲିବା ପରେ ଏହି ପ୍ରଡକ୍ଟ ବଦଳାଯାଇଛି। ଏହାକୁ ବନ୍ଦ କରନ୍ତୁ, ନୂଆ ବିବରଣୀ ଦେଖନ୍ତୁ ଏବଂ ପୁଣି ଚେଷ୍ଟା କରନ୍ତୁ।';
 
   @override
   String get inventoryChangeBarcodeTitle => 'ବାରକୋଡ୍ ବଦଳାନ୍ତୁ';
@@ -1841,7 +1848,7 @@ class AppLocalizationsOr extends AppLocalizations {
 
   @override
   String inventoryChangeBarcodeWarning(String name) {
-    return 'ବର୍ତ୍ତମାନର କୋଡ୍ \"$name\" ର ପରିଚୟ ରହିବ ନାହିଁ ଏବଂ ଅନ୍ୟ ପ୍ରଡକ୍ଟକୁ ଦିଆଯାଇପାରିବ। ପୁରୁଣା ବିଲ୍ ବଦଳିବ ନାହିଁ। ଏହା ତୁରନ୍ତ ସେଭ୍ ହୁଏ।';
+    return 'ବର୍ତ୍ତମାନର କୋଡ୍ ଆଉ “$name” କୁ ଚିହ୍ନାଇବ ନାହିଁ ଏବଂ ଅନ୍ୟ ପ୍ରଡକ୍ଟକୁ ଦିଆଯାଇପାରିବ। ପୁରୁଣା ବିଲ୍ ବଦଳିବ ନାହିଁ। ଏହା ତୁରନ୍ତ ସେଭ୍ ହୁଏ।';
   }
 
   @override
@@ -1855,7 +1862,7 @@ class AppLocalizationsOr extends AppLocalizations {
 
   @override
   String inventoryDeleteConfirmBody(String name) {
-    return 'କେବଳ ସେହି ପ୍ରଡକ୍ଟ ସବୁଦିନ ପାଇଁ ହଟାଯାଇପାରିବ ଯାହାର କେବେ ଷ୍ଟକ୍ ହୋଇନାହିଁ ଏବଂ ଯାହା କେବେ ବିଲ୍‌ରେ ଆସିନାହିଁ।\n\nଆପଣ ନିଶ୍ଚିତ କି \"$name\" କୁ ସବୁଦିନ ପାଇଁ ହଟାଇବେ? ଏହାକୁ ଫେରାଇ ହେବ ନାହିଁ।';
+    return 'କେବଳ ସେହି ପ୍ରଡକ୍ଟ ସବୁଦିନ ପାଇଁ ହଟାଯାଇପାରିବ ଯାହାର କେବେ ଷ୍ଟକ୍ ହୋଇନାହିଁ ଏବଂ ଯାହା କେବେ ବିଲ୍‌ରେ ଆସିନାହିଁ।\n\nଆପଣ ନିଶ୍ଚିତ କି “$name” ସବୁଦିନ ପାଇଁ ହଟାଇବେ? ଏହାକୁ ଫେରାଇ ହେବ ନାହିଁ।';
   }
 
   @override
@@ -1863,7 +1870,7 @@ class AppLocalizationsOr extends AppLocalizations {
 
   @override
   String inventoryCannotDeleteBody(String name) {
-    return '\"$name\" କୁ ସବୁଦିନ ପାଇଁ ହଟାଯାଇପାରିବ ନାହିଁ।';
+    return '“$name” ସବୁଦିନ ପାଇଁ ହଟାଯାଇପାରିବ ନାହିଁ।';
   }
 
   @override
@@ -1901,7 +1908,7 @@ class AppLocalizationsOr extends AppLocalizations {
   String get inventoryInactiveProductsTooltip => 'ନିଷ୍କ୍ରିୟ ପ୍ରଡକ୍ଟ';
 
   @override
-  String get inventoryLoadMore => 'ଅଧିକ ପ୍ରଡକ୍ଟ ଲୋଡ୍ କରନ୍ତୁ';
+  String get inventoryLoadMore => 'ଅଧିକ ପ୍ରଡକ୍ଟ ଦେଖାନ୍ତୁ';
 
   @override
   String get inventoryLoadFailed =>
@@ -1957,14 +1964,14 @@ class AppLocalizationsOr extends AppLocalizations {
 
   @override
   String get inventoryProductSavedPhotosFailed =>
-      'ପ୍ରଡକ୍ଟ ସେଭ୍ ହୋଇଗଲା। କିଛି ଫଟୋ ଅପଲୋଡ୍ ହେଲା ନାହିଁ — ପୁଣି ଚେଷ୍ଟା ପାଇଁ ଟାପ୍ କରନ୍ତୁ କିମ୍ବା ସେଗୁଡ଼ିକ ଛାଡ଼ିବା ପାଇଁ ବାହାରି ଯାଆନ୍ତୁ।';
+      'ପ୍ରଡକ୍ଟ ସେଭ୍ ହୋଇଗଲା। କିଛି ଫଟୋ ଅପଲୋଡ୍ ହେଲା ନାହିଁ — ପୁଣି ଚେଷ୍ଟା ଦବାନ୍ତୁ କିମ୍ବା ସେଗୁଡ଼ିକ ବାଦ୍ ଦେବାକୁ ବାହାରି ଯାଆନ୍ତୁ।';
 
   @override
   String get inventoryProductSavedSnack => 'ପ୍ରଡକ୍ଟ ସେଭ୍ ହୋଇଗଲା';
 
   @override
   String get inventoryFormVersionConflict =>
-      'ଅନ୍ୟ କେହି ଏହି ପ୍ରଡକ୍ଟ ବଦଳାଇ ଦେଇଛନ୍ତି। ତଳେ ସେଭ୍ ହୋଇଥିବା ନୂଆ ସଂସ୍କରଣ ଦେଖନ୍ତୁ, ତା’ପରେ ପୁଣି ସେଭ୍ କରନ୍ତୁ।';
+      'ଅନ୍ୟ କେହି ଏହି ପ୍ରଡକ୍ଟ ବଦଳାଇ ଦେଇଛନ୍ତି। ତଳେ ସେଭ୍ ହୋଇଥିବା ନୂଆ ବିବରଣୀ ଦେଖନ୍ତୁ, ତା’ପରେ ପୁଣି ସେଭ୍ କରନ୍ତୁ।';
 
   @override
   String inventorySaveFailed(String error) {
@@ -1973,12 +1980,12 @@ class AppLocalizationsOr extends AppLocalizations {
 
   @override
   String inventoryNowInactive(String name) {
-    return '\"$name\" ବର୍ତ୍ତମାନ ନିଷ୍କ୍ରିୟ ଅଛି';
+    return '“$name” ଏବେ ନିଷ୍କ୍ରିୟ ହୋଇଗଲା';
   }
 
   @override
   String inventoryDeletedPermanently(String name) {
-    return '\"$name\" ସବୁଦିନ ପାଇଁ ହଟାଗଲା';
+    return '“$name” ସବୁଦିନ ପାଇଁ ହଟାଗଲା';
   }
 
   @override
@@ -2006,7 +2013,7 @@ class AppLocalizationsOr extends AppLocalizations {
   String get inventoryThisOption => 'ଏହି ଉପାୟ';
 
   @override
-  String get inventoryLatestSaved => 'ସେଭ୍ ହୋଇଥିବା ନୂଆ ସଂସ୍କରଣ';
+  String get inventoryLatestSaved => 'ସେଭ୍ ହୋଇଥିବା ନୂଆ ବିବରଣୀ';
 
   @override
   String inventoryLatestLine(String name, String price) {
@@ -2017,7 +2024,7 @@ class AppLocalizationsOr extends AppLocalizations {
   String get inventoryKeepMyEdits => 'ମୋ ପରିବର୍ତ୍ତନ ରଖନ୍ତୁ';
 
   @override
-  String get inventoryLoadLatest => 'ନୂଆ ସଂସ୍କରଣ ଲୋଡ୍ କରନ୍ତୁ';
+  String get inventoryLoadLatest => 'ନୂଆ ବିବରଣୀ ଲୋଡ୍ କରନ୍ତୁ';
 
   @override
   String get inventoryBackToDetailsTooltip => 'ପ୍ରଡକ୍ଟ ବିବରଣୀକୁ ଫେରନ୍ତୁ';
@@ -2114,10 +2121,10 @@ class AppLocalizationsOr extends AppLocalizations {
   String get inventoryProductNameLabel => 'ପ୍ରଡକ୍ଟର ନାମ';
 
   @override
-  String get inventoryBarcodeOptionalLabel => 'ବାରକୋଡ୍ (ବୈକଳ୍ପିକ)';
+  String get inventoryBarcodeOptionalLabel => 'ବାରକୋଡ୍ (ଇଚ୍ଛାଧୀନ)';
 
   @override
-  String get inventoryCategoryLabel => 'ବର୍ଗ (ବୈକଳ୍ପିକ)';
+  String get inventoryCategoryLabel => 'ବର୍ଗ (ଇଚ୍ଛାଧୀନ)';
 
   @override
   String get inventoryAddPhoto => 'ପ୍ରଡକ୍ଟର ଫଟୋ ଯୋଡ଼ନ୍ତୁ';
@@ -2194,7 +2201,7 @@ class AppLocalizationsOr extends AppLocalizations {
 
   @override
   String inventoryPriceLabelBasis(String basis) {
-    return '$basis ର ବିକ୍ରି ଦାମ';
+    return '$basis ପାଇଁ ବିକ୍ରି ଦାମ';
   }
 
   @override
@@ -2210,33 +2217,33 @@ class AppLocalizationsOr extends AppLocalizations {
   String get inventoryPriceLabelPack => 'ପ୍ରତି ପ୍ୟାକ୍ ବିକ୍ରି ଦାମ';
 
   @override
-  String get inventoryPackBarcodeLabel => 'ପ୍ୟାକ୍ ବାରକୋଡ୍ (ବୈକଳ୍ପିକ)';
+  String get inventoryPackBarcodeLabel => 'ପ୍ୟାକ୍ ବାରକୋଡ୍ (ଇଚ୍ଛାଧୀନ)';
 
   @override
-  String get inventoryCostLabel => 'ଅନୁମାନିତ କ୍ରୟ ଖର୍ଚ୍ଚ (ବୈକଳ୍ପିକ)';
+  String get inventoryCostLabel => 'ଅନୁମାନିତ କିଣା ଦାମ (ଇଚ୍ଛାଧୀନ)';
 
   @override
-  String get inventoryCostHelperItem => '1 ଆଇଟମ୍ ର ଖର୍ଚ୍ଚ';
+  String get inventoryCostHelperItem => '1 ଆଇଟମ୍ ପାଇଁ କିଣା ଦାମ';
 
   @override
   String inventoryCostHelperBasis(String basis) {
-    return '$basis ର ଖର୍ଚ୍ଚ';
+    return '$basis ପାଇଁ କିଣା ଦାମ';
   }
 
   @override
   String inventoryCostHelperPackNamed(String name) {
-    return 'ଏହି $name ର ଖର୍ଚ୍ଚ';
+    return 'ଏହି $name ପାଇଁ କିଣା ଦାମ';
   }
 
   @override
-  String get inventoryCostHelperPack => 'ଏହି ପ୍ୟାକ୍ ର ଖର୍ଚ୍ଚ';
+  String get inventoryCostHelperPack => 'ଏହି ପ୍ୟାକ୍ ପାଇଁ କିଣା ଦାମ';
 
   @override
   String get inventoryCostCleared =>
-      'ଖର୍ଚ୍ଚ ଅନୁମାନ ହଟାଗଲା କାରଣ ଏହାର ପରିମାଣ ଆଧାର ବଦଳିଗଲା।';
+      'କିଣା ଦାମର ଅନୁମାନ ହଟାଗଲା କାରଣ ଏହାର ପରିମାଣ ଆଧାର ବଦଳିଗଲା।';
 
   @override
-  String get inventoryLowStockLabel => 'କମ୍ ଷ୍ଟକ୍ ଆଲର୍ଟ ସୀମା (ବୈକଳ୍ପିକ)';
+  String get inventoryLowStockLabel => 'କମ୍ ଷ୍ଟକ୍ ଆଲର୍ଟ ସୀମା (ଇଚ୍ଛାଧୀନ)';
 
   @override
   String get inventorySavingProduct => 'ପ୍ରଡକ୍ଟ ସେଭ୍ ହେଉଛି';
@@ -2246,7 +2253,7 @@ class AppLocalizationsOr extends AppLocalizations {
 
   @override
   String inventorySummaryItem(String price) {
-    return 'ଗ୍ରାହକ 1 ଆଇଟମ୍ କିଣନ୍ତି · ପ୍ରତି ଆଇଟମ୍ $price · ଷ୍ଟକ୍ ଆଇଟମ୍‌ରେ ରଖାଯାଏ';
+    return 'ଗ୍ରାହକ 1 ଆଇଟମ୍ କିଣନ୍ତି · ପ୍ରତି ଆଇଟମ୍ $price · ଆଇଟମ୍ ହିସାବରେ ଷ୍ଟକ୍ ରଖାଯାଏ';
   }
 
   @override
@@ -2321,7 +2328,7 @@ class AppLocalizationsOr extends AppLocalizations {
 
   @override
   String inventoryDefaultDetailLoose(String price, String basis) {
-    return '$basis ର $price';
+    return '$basis ପାଇଁ $price';
   }
 
   @override
@@ -2392,7 +2399,7 @@ class AppLocalizationsOr extends AppLocalizations {
 
   @override
   String get inventoryPhotoAdvice =>
-      'ପ୍ୟାକ୍ ର ସାମ୍ନା ଭାଗର ସ୍ପଷ୍ଟ ଓ ଭଲ ଆଲୁଅର ଫଟୋ ଏହି ପ୍ରଡକ୍ଟକୁ ଚିହ୍ନିବା ସହଜ କରେ।';
+      'ପ୍ୟାକ୍‌ର ସାମ୍ନା ଭାଗର ସ୍ପଷ୍ଟ ଓ ଭଲ ଆଲୁଅର ଫଟୋ ଏହି ପ୍ରଡକ୍ଟକୁ ଚିହ୍ନିବା ସହଜ କରେ।';
 
   @override
   String get inventoryUseAnyway => 'ତଥାପି ବ୍ୟବହାର କରନ୍ତୁ';
@@ -2421,7 +2428,7 @@ class AppLocalizationsOr extends AppLocalizations {
 
   @override
   String get inventoryPhotosHint =>
-      'ପ୍ୟାକ୍ ର ସାମ୍ନା ଭାଗ, ସମ୍ପୂର୍ଣ୍ଣ ଫ୍ରେମ୍‌ରେ, ସମ୍ଭବ ହେଲେ ସରଳ ପୃଷ୍ଠଭୂମିରେ।';
+      'ପ୍ୟାକ୍‌ର ସାମ୍ନା ଭାଗ, ପୂରା ଫ୍ରେମ୍‌ରେ, ସମ୍ଭବ ହେଲେ ସରଳ ପଛପଟରେ।';
 
   @override
   String get inventoryNoPhotos => 'ଏପର୍ଯ୍ୟନ୍ତ କୌଣସି ଫଟୋ ନାହିଁ।';
@@ -2449,7 +2456,7 @@ class AppLocalizationsOr extends AppLocalizations {
 
   @override
   String get inventoryCostDecimals =>
-      'ଖର୍ଚ୍ଚରେ 2 ରୁ ଅଧିକ ଦଶମିକ ଅଙ୍କ ରହିପାରିବ ନାହିଁ';
+      'କିଣା ଦାମରେ 2 ରୁ ଅଧିକ ଦଶମିକ ଅଙ୍କ ରହିପାରିବ ନାହିଁ';
 
   @override
   String get inventoryCostInvalid =>
@@ -2463,12 +2470,12 @@ class AppLocalizationsOr extends AppLocalizations {
 
   @override
   String inventoryStockReceived(String quantity, String total) {
-    return 'ଷ୍ଟକ୍ ମିଳିଗଲା: $quantity (ମୋଟ: $total)';
+    return 'ଷ୍ଟକ୍ ଗ୍ରହଣ ହେଲା: $quantity (ମୋଟ: $total)';
   }
 
   @override
   String inventoryStockReceivedUpdated(String total) {
-    return 'ଷ୍ଟକ୍ ମିଳିଗଲା: ଅପଡେଟ୍ ହୋଇଗଲା (ମୋଟ: $total)';
+    return 'ଷ୍ଟକ୍ ଗ୍ରହଣ ହେଲା: ଅପଡେଟ୍ ହୋଇଗଲା (ମୋଟ: $total)';
   }
 
   @override
@@ -2485,7 +2492,7 @@ class AppLocalizationsOr extends AppLocalizations {
   String get inventoryReceiveStock => 'ଷ୍ଟକ୍ ଗ୍ରହଣ କରନ୍ତୁ';
 
   @override
-  String get inventoryReceivedAs => 'କେଉଁ ରୂପରେ ମିଳିଲା';
+  String get inventoryReceivedAs => 'କେଉଁ ରୂପରେ ଗ୍ରହଣ ହେଲା';
 
   @override
   String get inventoryCustomAmount => 'ନିଜ ପରିମାଣ';
@@ -2500,7 +2507,7 @@ class AppLocalizationsOr extends AppLocalizations {
   String get inventoryUnitLabel => 'ଏକକ';
 
   @override
-  String get inventoryTotalCostLabel => 'ମୋଟ କ୍ରୟ ଖର୍ଚ୍ଚ (ବୈକଳ୍ପିକ) (₹)';
+  String get inventoryTotalCostLabel => 'ମୋଟ କିଣା ଦାମ (ଇଚ୍ଛାଧୀନ) (₹)';
 
   @override
   String get inventoryReceiptSummary => 'ପ୍ରାପ୍ତିର ସାରାଂଶ';
@@ -2512,12 +2519,12 @@ class AppLocalizationsOr extends AppLocalizations {
 
   @override
   String inventoryTotalCost(String cost) {
-    return 'ମୋଟ ଖର୍ଚ୍ଚ: $cost';
+    return 'ମୋଟ କିଣା ଦାମ: $cost';
   }
 
   @override
   String inventoryUnitCost(String cost) {
-    return 'ପ୍ରତି ଏକକ ଖର୍ଚ୍ଚ: $cost';
+    return 'ପ୍ରତି ଏକକ କିଣା ଦାମ: $cost';
   }
 
   @override
@@ -2543,7 +2550,7 @@ class AppLocalizationsOr extends AppLocalizations {
 
   @override
   String get inventoryCorrectionReasonHint =>
-      'ଯେପରି ଗଣନାରେ ଫରକ, ଛଳକିଯିବା, ପ୍ୟାକ୍ ଖରାପ';
+      'ଯେପରି ଗଣନାରେ ଫରକ, ଢଳିପଡ଼ିବା, ପ୍ୟାକ୍ ଖରାପ';
 
   @override
   String inventoryCorrectionSummaryIncrease(String amount, String unit) {
@@ -2604,12 +2611,12 @@ class AppLocalizationsOr extends AppLocalizations {
     String confidence,
     String date,
   ) {
-    return '$source ରୁ ପରାମର୍ଶ · ଭରସା $confidence। ଯାଞ୍ଚ ତାରିଖ $date। ସେଭ୍ କରିବା ପୂର୍ବରୁ ପ୍ରତ୍ୟେକ ସୂଚନା ଯାଞ୍ଚ କରନ୍ତୁ।';
+    return 'ସୁପାରିଶ · ଉତ୍ସ: $source · ଭରସା: $confidence। ଯାଞ୍ଚ ତାରିଖ: $date। ସେଭ୍ କରିବା ପୂର୍ବରୁ ପ୍ରତ୍ୟେକ ସୂଚନା ଯାଞ୍ଚ କରନ୍ତୁ।';
   }
 
   @override
   String inventorySuggestionUnverified(String source, String confidence) {
-    return '$source ରୁ ପରାମର୍ଶ · ଭରସା $confidence। ଯାଞ୍ଚ ତାରିଖ ଉପଲବ୍ଧ ନାହିଁ। ସେଭ୍ କରିବା ପୂର୍ବରୁ ପ୍ରତ୍ୟେକ ସୂଚନା ଯାଞ୍ଚ କରନ୍ତୁ।';
+    return 'ସୁପାରିଶ · ଉତ୍ସ: $source · ଭରସା: $confidence। ଯାଞ୍ଚ ତାରିଖ ଉପଲବ୍ଧ ନାହିଁ। ସେଭ୍ କରିବା ପୂର୍ବରୁ ପ୍ରତ୍ୟେକ ସୂଚନା ଯାଞ୍ଚ କରନ୍ତୁ।';
   }
 
   @override
@@ -2623,7 +2630,7 @@ class AppLocalizationsOr extends AppLocalizations {
 
   @override
   String inventoryCountedBy(String method, String unit) {
-    return '$method ଅନୁସାରେ ଗଣାଯାଏ · $unit ରେ ରଖାଯାଏ';
+    return '$method ଅନୁସାରେ ଗଣାଯାଏ · $unit ହିସାବରେ ରଖାଯାଏ';
   }
 
   @override
@@ -2636,7 +2643,7 @@ class AppLocalizationsOr extends AppLocalizations {
   String get inventoryMethodVolume => 'ଆୟତନ';
 
   @override
-  String get inventoryStoredPieces => 'ଟି';
+  String get inventoryStoredPieces => 'ଗୋଟି';
 
   @override
   String get inventoryStoredGrams => 'ଗ୍ରାମ୍';
@@ -2656,12 +2663,12 @@ class AppLocalizationsOr extends AppLocalizations {
     String basis,
     String stockUnit,
   ) {
-    return 'ଗ୍ରାହକ ପରିମାଣ $unit ରେ ଲେଖନ୍ତି · $basis ର $price · ଷ୍ଟକ୍ $stockUnit ରେ ରଖାଯାଏ';
+    return 'ଗ୍ରାହକ $unit ହିସାବରେ ପରିମାଣ ଦିଅନ୍ତି · $basis ପାଇଁ $price · $stockUnit ହିସାବରେ ଷ୍ଟକ୍ ରଖାଯାଏ';
   }
 
   @override
   String inventorySummaryPack(String pack, String price, String stockUnit) {
-    return 'ଗ୍ରାହକ $pack କିଣନ୍ତି · $pack ର $price · ଷ୍ଟକ୍ $stockUnit ରେ ରଖାଯାଏ';
+    return 'ଗ୍ରାହକ $pack କିଣନ୍ତି · $pack ପାଇଁ $price · $stockUnit ହିସାବରେ ଷ୍ଟକ୍ ରଖାଯାଏ';
   }
 
   @override
@@ -2673,7 +2680,7 @@ class AppLocalizationsOr extends AppLocalizations {
   String get inventoryIssueBlurry => 'ଝାପ୍‌ସା';
 
   @override
-  String get inventoryIssueDark => 'ଅନ୍ଧାର';
+  String get inventoryIssueDark => 'ଅନ୍ଧାରିଆ';
 
   @override
   String get inventoryIssueBright => 'ବହୁତ ଉଜ୍ଜ୍ୱଳ';
@@ -2694,7 +2701,7 @@ class AppLocalizationsOr extends AppLocalizations {
   }
 
   @override
-  String get inventoryBaseUnitPiece => 'ଟି';
+  String get inventoryBaseUnitPiece => 'ଗୋଟି';
 
   @override
   String get inventoryBaseUnitGram => 'ଗ୍ରାମ୍';
@@ -2717,7 +2724,7 @@ class AppLocalizationsOr extends AppLocalizations {
 
   @override
   String legalDeleteConfirmBody(String phoneNumber) {
-    return '$phoneNumber ପାଇଁ ଆପଣଙ୍କ ଖାତା ବନ୍ଦ କରାଯିବ, ଆପଣଙ୍କ ବ୍ୟକ୍ତିଗତ ଡାଟା ହଟାଯିବ ଏବଂ ଆପଣ ସାଇନ୍ ଆଉଟ୍ ହୋଇଯିବେ। ଉପରେ କୁହାଯାଇଥିବା ପରି ଦୋକାନର ବିଲ୍ ଏବଂ ଷ୍ଟକ୍ ରେକର୍ଡ ରଖାଯାଏ। ଏହାକୁ ଫେରାଇ ହେବ ନାହିଁ।';
+    return '$phoneNumber ନମ୍ବରର ଖାତା ବନ୍ଦ କରାଯିବ, ଆପଣଙ୍କ ବ୍ୟକ୍ତିଗତ ଡାଟା ହଟାଯିବ ଏବଂ ଆପଣ ସାଇନ୍ ଆଉଟ୍ ହୋଇଯିବେ। ଉପରେ କୁହାଯାଇଥିବା ପରି ଦୋକାନର ବିଲ୍ ଏବଂ ଷ୍ଟକ୍ ରେକର୍ଡ ରହିବ। ଏହାକୁ ପୁଣି ଫେରାଇ ଆଣିହେବ ନାହିଁ।';
   }
 
   @override
@@ -2746,7 +2753,7 @@ class AppLocalizationsOr extends AppLocalizations {
 
   @override
   String get legalWhatIsKeptBody =>
-      'ବିଲ୍, ଦେୟ ଏବଂ ଷ୍ଟକ୍ ରେକର୍ଡ ଦୋକାନ ପାଖରେ ରହେ, କାରଣ ଅନ୍ୟ ଷ୍ଟାଫ୍ ସେଗୁଡ଼ିକ ଉପରେ ନିର୍ଭର କରନ୍ତି ଏବଂ ଟିକସ ଓ ହିସାବ ନିୟମ ଅନୁସାରେ ସେଗୁଡ଼ିକୁ ରଖିବା ଆବଶ୍ୟକ। ଏହି ରେକର୍ଡଗୁଡ଼ିକ ଆଉ ଆପଣଙ୍କ ବ୍ୟକ୍ତିଗତ ପରିଚୟ ସହ ଜଡ଼ିତ ନୁହେଁ।';
+      'ବିଲ୍, ଦେୟ ଏବଂ ଷ୍ଟକ୍ ରେକର୍ଡ ଦୋକାନ ପାଖରେ ରହେ, କାରଣ ଅନ୍ୟ କର୍ମଚାରୀ ସେଗୁଡ଼ିକ ଉପରେ ନିର୍ଭର କରନ୍ତି ଏବଂ ଟିକସ ଓ ହିସାବ ନିୟମ ଅନୁସାରେ ସେଗୁଡ଼ିକୁ ରଖିବା ଆବଶ୍ୟକ। ଏହି ରେକର୍ଡଗୁଡ଼ିକ ଆଉ ଆପଣଙ୍କ ବ୍ୟକ୍ତିଗତ ପରିଚୟ ସହ ଜଡ଼ିତ ନୁହେଁ।';
 
   @override
   String get legalAccountBeingDeletedTitle => 'ଯେଉଁ ଖାତା ହଟାଯାଉଛି';
@@ -2756,7 +2763,7 @@ class AppLocalizationsOr extends AppLocalizations {
 
   @override
   String get legalBeforeContinueBody =>
-      'ଯଦି ଆପଣ ଅନ୍ୟ ଷ୍ଟାଫ୍ ଥିବା ଏକ ଦୋକାନର ଏକମାତ୍ର ମାଲିକ, ତେବେ ପ୍ରଥମେ ମାଲିକାନା ଅନ୍ୟକୁ ଦିଅନ୍ତୁ କିମ୍ବା ସେହି ଷ୍ଟାଫ୍‌ଙ୍କୁ ହଟାନ୍ତୁ। ନଚେତ୍ ସେହି ଷ୍ଟାଫ୍‌ଙ୍କ ପାଖରେ ଏପରି ଏକ ଦୋକାନ ରହିଯିବ ଯାହାକୁ କେହି ସମ୍ଭାଳିପାରିବେ ନାହିଁ, ତେଣୁ ଆପଣ ଏହା ନକରିବା ପର୍ଯ୍ୟନ୍ତ ଖାତା ହଟାଇବା ମନା ହେବ।';
+      'ଯଦି ଆପଣ ଅନ୍ୟ କର୍ମଚାରୀ ଥିବା ଏକ ଦୋକାନର ଏକମାତ୍ର ମାଲିକ, ତେବେ ପ୍ରଥମେ ମାଲିକାନା ଅନ୍ୟକୁ ଦିଅନ୍ତୁ କିମ୍ବା ସେହି କର୍ମଚାରୀଙ୍କୁ ହଟାନ୍ତୁ। ନଚେତ୍ ସେହି କର୍ମଚାରୀଙ୍କ ପାଖରେ ଏପରି ଏକ ଦୋକାନ ରହିଯିବ ଯାହାକୁ କେହି ସମ୍ଭାଳିପାରିବେ ନାହିଁ, ତେଣୁ ଆପଣ ଏହା ନକରିବା ପର୍ଯ୍ୟନ୍ତ ଖାତା ହଟାଇବା ମନା ହେବ।';
 
   @override
   String legalPrivacyContact(String email) {
@@ -2771,7 +2778,7 @@ class AppLocalizationsOr extends AppLocalizations {
 
   @override
   String get legalSoleOwnerBlocked =>
-      'ଆପଣ ଏପରି ଏକ ଦୋକାନର ଏକମାତ୍ର ମାଲିକ ଯେଉଁଠି ଏବେ ବି ଅନ୍ୟ ଷ୍ଟାଫ୍ ଅଛନ୍ତି।';
+      'ଆପଣ ଏପରି ଏକ ଦୋକାନର ଏକମାତ୍ର ମାଲିକ ଯେଉଁଠି ଏବେ ବି ଅନ୍ୟ କର୍ମଚାରୀ ଅଛନ୍ତି।';
 
   @override
   String get profileYourAccount => 'ଆପଣଙ୍କ ଖାତା';
@@ -2842,7 +2849,7 @@ class AppLocalizationsOr extends AppLocalizations {
       'ଦେଖନ୍ତୁ ଅନ୍ୟ କୌଣସି ଆପ୍ କ୍ୟାମେରା ବ୍ୟବହାର କରୁନାହିଁ ତ, ତା’ପରେ ପୁଣି ଚେଷ୍ଟା କରନ୍ତୁ।';
 
   @override
-  String get scannerDisclosureTitle => 'କ୍ୟାମେରା ଆକ୍ସେସ୍';
+  String get scannerDisclosureTitle => 'କ୍ୟାମେରା ବ୍ୟବହାର';
 
   @override
   String get scannerDisclosureCopy =>
@@ -2871,18 +2878,18 @@ class AppLocalizationsOr extends AppLocalizations {
   String get storesPayeeNameRequired => 'ପ୍ରାପକଙ୍କ ନାମ ଆବଶ୍ୟକ';
 
   @override
-  String get storesUpiSaved => 'UPI ସେଟିଂ ସେଭ୍ ହୋଇଗଲା';
+  String get storesUpiSaved => 'UPI ସେଟିଂସ୍ ସେଭ୍ ହେଲା';
 
   @override
   String get storesProfileReloaded =>
-      'ପେମେଣ୍ଟ ପ୍ରୋଫାଇଲ୍ ଅନ୍ୟ ଜାଗାରୁ ବଦଳାଯାଇଥିଲା। ନୂଆ ବିବରଣୀ ଲୋଡ୍ କରାଯାଇଛି।';
+      'ଦେୟ ବିବରଣୀ ଅନ୍ୟ ଜାଗାରୁ ବଦଳାଯାଇଥିଲା। ନୂଆ ବିବରଣୀ ଲୋଡ୍ କରାଯାଇଛି।';
 
   @override
   String get storesProfileConflict =>
-      'ପ୍ରୋଫାଇଲ୍ ଭର୍ସନ୍ ମେଳ ଖାଇଲା ନାହିଁ। ଦୟାକରି ପୁଣି ଚେଷ୍ଟା କରନ୍ତୁ।';
+      'ପ୍ରୋଫାଇଲ୍ ବଦଳିଯାଇଛି। ଦୟାକରି ପୁଣି ଚେଷ୍ଟା କରନ୍ତୁ।';
 
   @override
-  String get storesQrReadFailed => 'କ୍ୟୁଆର୍ ରୁ UPI ବିବରଣୀ ପଢ଼ାଯାଇପାରିଲା ନାହିଁ';
+  String get storesQrReadFailed => 'କ୍ୟୁଆର୍‌ରୁ UPI ବିବରଣୀ ପଢ଼ାଯାଇପାରିଲା ନାହିଁ';
 
   @override
   String get storesInfoTitle => 'ଦୋକାନର ସୂଚନା';
@@ -2895,7 +2902,7 @@ class AppLocalizationsOr extends AppLocalizations {
 
   @override
   String get storesPaymentIntro =>
-      'ଆପଣଙ୍କ ଦୋକାନର UPI ଆଇଡି ଏବଂ ପ୍ରାପକଙ୍କ ନାମ ଦିଅନ୍ତୁ, ଯାହାଫଳରେ ଗ୍ରାହକମାନେ ଡାଇନାମିକ୍ କ୍ୟୁଆର୍ କୋଡ୍ ମାଧ୍ୟମରେ ଦେୟ ଦେଇପାରିବେ। ଆପଣ ନିଜର ବିଦ୍ୟମାନ ପେମେଣ୍ଟ କ୍ୟୁଆର୍ ବକ୍ସ ସ୍କାନ୍ କରି ଏହି ବିବରଣୀ ନିଜେ ନିଜେ ଭରିପାରିବେ।';
+      'ଆପଣଙ୍କ ଦୋକାନର UPI ଆଇଡି ଏବଂ ପ୍ରାପକଙ୍କ ନାମ ଦିଅନ୍ତୁ, ଯାହାଫଳରେ ଗ୍ରାହକମାନେ ଡାଇନାମିକ୍ କ୍ୟୁଆର୍ କୋଡ୍ ମାଧ୍ୟମରେ ଦେୟ ଦେଇପାରିବେ। ଆପଣ ନିଜର ବିଦ୍ୟମାନ ଦେୟ କ୍ୟୁଆର୍ ବକ୍ସ ସ୍କାନ୍ କରି ଏହି ବିବରଣୀ ନିଜେ ନିଜେ ଭରିପାରିବେ।';
 
   @override
   String get storesUpiIdLabel => 'UPI ଆଇଡି (VPA)';
@@ -2916,11 +2923,11 @@ class AppLocalizationsOr extends AppLocalizations {
   String get storesSaveUpi => 'UPI ସେଭ୍ କରନ୍ତୁ';
 
   @override
-  String get storesScanQrTitle => 'ପେମେଣ୍ଟ କ୍ୟୁଆର୍ ସ୍କାନ୍ କରନ୍ତୁ';
+  String get storesScanQrTitle => 'ଦେୟ କ୍ୟୁଆର୍ ସ୍କାନ୍ କରନ୍ତୁ';
 
   @override
   String get storesCloseTooltip => 'ବନ୍ଦ କରନ୍ତୁ';
 
   @override
-  String get storesScanQrPurpose => 'ପେମେଣ୍ଟ କ୍ୟୁଆର୍ କୋଡ୍ ସ୍କାନ୍ କରିବା';
+  String get storesScanQrPurpose => 'ଦେୟ କ୍ୟୁଆର୍ କୋଡ୍ ସ୍କାନ୍ କରିବା';
 }
