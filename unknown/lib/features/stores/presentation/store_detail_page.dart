@@ -66,7 +66,7 @@ class _StoreDetailPageState extends ConsumerState<StoreDetailPage> {
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _error = e.toString();
+        _error = userMessageForError(context.l10n, e);
         _loading = false;
       });
     }
@@ -129,7 +129,9 @@ class _StoreDetailPageState extends ConsumerState<StoreDetailPage> {
         setState(() => _error = userMessageFor(context.l10n, e));
       }
     } catch (e) {
-      if (mounted) setState(() => _error = e.toString());
+      if (mounted) {
+        setState(() => _error = userMessageForError(context.l10n, e));
+      }
     } finally {
       if (mounted) setState(() => _saving = false);
     }

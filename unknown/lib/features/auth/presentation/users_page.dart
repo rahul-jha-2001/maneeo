@@ -84,7 +84,7 @@ class _UsersPageState extends ConsumerState<UsersPage> {
     } catch (e) {
       if (mounted) {
         setState(() {
-          _errorMessage = e.toString();
+          _errorMessage = userMessageForError(context.l10n, e);
           _isLoading = false;
         });
       }

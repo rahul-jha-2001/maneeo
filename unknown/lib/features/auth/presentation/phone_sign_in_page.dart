@@ -74,7 +74,7 @@ class _PhoneSignInPageState extends ConsumerState<PhoneSignInPage> {
         if (!mounted) return;
         setState(() {
           _isLoading = false;
-          _errorMessage = error.message;
+          _errorMessage = userMessageFor(context.l10n, error);
         });
       },
       onCodeAutoRetrievalTimeout: (verificationId) {
@@ -122,7 +122,7 @@ class _PhoneSignInPageState extends ConsumerState<PhoneSignInPage> {
       setState(() {
         _otpSubmissionStarted = false;
         _isLoading = false;
-        _errorMessage = e.toString();
+        _errorMessage = userMessageForError(context.l10n, e);
       });
     }
   }
