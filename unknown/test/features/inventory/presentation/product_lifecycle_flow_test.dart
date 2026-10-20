@@ -426,7 +426,7 @@ void main() {
 
       expect((await repository.getById(dropped.id))!.isActive, isTrue);
       expect(find.text('Old Gum'), findsNothing);
-      expect(find.text('No inactive products'), findsOneWidget);
+      expect(find.textContaining('No inactive products'), findsOneWidget);
     });
 
     testWidgets('inventory page opens the inactive products view', (

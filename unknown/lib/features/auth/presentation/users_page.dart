@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:unknown/core/errors/error_messages.dart';
+import 'package:unknown/core/l10n/l10n_context.dart';
 import 'package:unknown/core/theme/app_colors.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -75,7 +77,7 @@ class _UsersPageState extends ConsumerState<UsersPage> {
     } on AppException catch (e) {
       if (mounted) {
         setState(() {
-          _errorMessage = e.message;
+          _errorMessage = userMessageFor(context.l10n, e);
           _isLoading = false;
         });
       }
@@ -87,6 +89,13 @@ class _UsersPageState extends ConsumerState<UsersPage> {
         });
       }
     }
+  }
+
+  void _showNetworkFailure(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message), backgroundColor: AppColors.error),
+    );
   }
 
   Future<void> _approve(StoreAccessRequestItem req) async {
@@ -187,27 +196,24 @@ class _UsersPageState extends ConsumerState<UsersPage> {
       }
     } on NetworkUnavailableException {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Network error. Please refresh before trying again.'),
-            backgroundColor: AppColors.error,
-          ),
+        _showNetworkFailure(
+          context.l10n.networkActionFailedApprove(req.displayName),
         );
       }
     } on ServerUnavailableException {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Network error. Please refresh before trying again.'),
-            backgroundColor: AppColors.error,
-          ),
+        _showNetworkFailure(
+          context.l10n.networkActionFailedApprove(req.displayName),
         );
       }
     } on AppException catch (e) {
       await _loadData();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(e.message), backgroundColor: AppColors.error),
+          SnackBar(
+            content: Text(userMessageFor(context.l10n, e)),
+            backgroundColor: AppColors.error,
+          ),
         );
       }
     } finally {
@@ -259,27 +265,24 @@ class _UsersPageState extends ConsumerState<UsersPage> {
       }
     } on NetworkUnavailableException {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Network error. Please refresh before trying again.'),
-            backgroundColor: AppColors.error,
-          ),
+        _showNetworkFailure(
+          context.l10n.networkActionFailedReject(req.displayName),
         );
       }
     } on ServerUnavailableException {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Network error. Please refresh before trying again.'),
-            backgroundColor: AppColors.error,
-          ),
+        _showNetworkFailure(
+          context.l10n.networkActionFailedReject(req.displayName),
         );
       }
     } on AppException catch (e) {
       await _loadData();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(e.message), backgroundColor: AppColors.error),
+          SnackBar(
+            content: Text(userMessageFor(context.l10n, e)),
+            backgroundColor: AppColors.error,
+          ),
         );
       }
     } finally {
@@ -381,27 +384,24 @@ class _UsersPageState extends ConsumerState<UsersPage> {
       }
     } on NetworkUnavailableException {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Network error. Please refresh before trying again.'),
-            backgroundColor: AppColors.error,
-          ),
+        _showNetworkFailure(
+          context.l10n.networkActionFailedUpdateRoles(mem.displayName),
         );
       }
     } on ServerUnavailableException {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Network error. Please refresh before trying again.'),
-            backgroundColor: AppColors.error,
-          ),
+        _showNetworkFailure(
+          context.l10n.networkActionFailedUpdateRoles(mem.displayName),
         );
       }
     } on AppException catch (e) {
       await _loadData();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(e.message), backgroundColor: AppColors.error),
+          SnackBar(
+            content: Text(userMessageFor(context.l10n, e)),
+            backgroundColor: AppColors.error,
+          ),
         );
       }
     } finally {
@@ -454,27 +454,24 @@ class _UsersPageState extends ConsumerState<UsersPage> {
       }
     } on NetworkUnavailableException {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Network error. Please refresh before trying again.'),
-            backgroundColor: AppColors.error,
-          ),
+        _showNetworkFailure(
+          context.l10n.networkActionFailedSuspend(mem.displayName),
         );
       }
     } on ServerUnavailableException {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Network error. Please refresh before trying again.'),
-            backgroundColor: AppColors.error,
-          ),
+        _showNetworkFailure(
+          context.l10n.networkActionFailedSuspend(mem.displayName),
         );
       }
     } on AppException catch (e) {
       await _loadData();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(e.message), backgroundColor: AppColors.error),
+          SnackBar(
+            content: Text(userMessageFor(context.l10n, e)),
+            backgroundColor: AppColors.error,
+          ),
         );
       }
     } finally {
@@ -504,27 +501,24 @@ class _UsersPageState extends ConsumerState<UsersPage> {
       }
     } on NetworkUnavailableException {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Network error. Please refresh before trying again.'),
-            backgroundColor: AppColors.error,
-          ),
+        _showNetworkFailure(
+          context.l10n.networkActionFailedReactivate(mem.displayName),
         );
       }
     } on ServerUnavailableException {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Network error. Please refresh before trying again.'),
-            backgroundColor: AppColors.error,
-          ),
+        _showNetworkFailure(
+          context.l10n.networkActionFailedReactivate(mem.displayName),
         );
       }
     } on AppException catch (e) {
       await _loadData();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(e.message), backgroundColor: AppColors.error),
+          SnackBar(
+            content: Text(userMessageFor(context.l10n, e)),
+            backgroundColor: AppColors.error,
+          ),
         );
       }
     } finally {

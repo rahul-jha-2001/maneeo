@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
+import 'package:unknown/l10n/app_localizations_en.dart';
 import 'package:unknown/core/errors/app_exception.dart';
 import 'package:unknown/core/models/quantity.dart';
 import 'package:unknown/core/providers/repository_providers.dart';
@@ -524,7 +525,10 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 750));
 
-      expect(find.text('No network connection'), findsOneWidget);
+      expect(
+        find.text(AppLocalizationsEn().errNetworkUnavailable),
+        findsOneWidget,
+      );
       expect(find.widgetWithText(SnackBarAction, 'Retry'), findsOneWidget);
       expect(find.byType(ReceiveStockPage), findsNothing);
 

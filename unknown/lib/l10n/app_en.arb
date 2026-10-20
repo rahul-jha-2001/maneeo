@@ -1,0 +1,201 @@
+{
+  "@@locale": "en",
+  "networkActionFailedApprove": "Couldn't approve {name}. Check your connection and refresh to see if it went through.",
+  "@networkActionFailedApprove": {
+    "description": "Snackbar after approving a store access request fails because the network or server was unavailable. The outcome is unknown, so the user is told to refresh before retrying.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Asha"
+      }
+    }
+  },
+  "networkActionFailedReject": "Couldn't reject {name}. Check your connection and refresh to see if it went through.",
+  "@networkActionFailedReject": {
+    "description": "Snackbar after rejecting a store access request fails because the network or server was unavailable.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Asha"
+      }
+    }
+  },
+  "networkActionFailedUpdateRoles": "Couldn't update roles for {name}. Check your connection and refresh to see if it went through.",
+  "@networkActionFailedUpdateRoles": {
+    "description": "Snackbar after changing a staff member's roles fails because the network or server was unavailable.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Asha"
+      }
+    }
+  },
+  "networkActionFailedSuspend": "Couldn't suspend {name}. Check your connection and refresh to see if it went through.",
+  "@networkActionFailedSuspend": {
+    "description": "Snackbar after suspending a staff member fails because the network or server was unavailable.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Asha"
+      }
+    }
+  },
+  "networkActionFailedReactivate": "Couldn't reactivate {name}. Check your connection and refresh to see if it went through.",
+  "@networkActionFailedReactivate": {
+    "description": "Snackbar after reactivating a suspended staff member fails because the network or server was unavailable.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Asha"
+      }
+    }
+  },
+  "inactiveProductsLoadFailed": "Couldn't load inactive products. Check your connection and try again.",
+  "@inactiveProductsLoadFailed": {
+    "description": "Error state on the Inactive products screen when the list cannot be loaded."
+  },
+  "tryAgain": "Try again",
+  "@tryAgain": {
+    "description": "Button that repeats the failed operation shown above it."
+  },
+  "inactiveProductsEmpty": "No inactive products. Products you make inactive appear here so you can restore them.",
+  "@inactiveProductsEmpty": {
+    "description": "Empty state on the Inactive products screen. 'Inactive' means hidden from Inventory and Billing while its history is kept."
+  },
+  "errNetworkUnavailable": "Can't reach the server. Check your internet connection and try again.",
+  "@errNetworkUnavailable": {
+    "description": "User-facing message for the backend error code 'network_unavailable'. Say what happened and what to do next; do not show codes."
+  },
+  "errServerUnavailable": "The server isn't available right now. Try again in a few minutes.",
+  "@errServerUnavailable": {
+    "description": "User-facing message for the backend error code 'server_unavailable'. Say what happened and what to do next; do not show codes."
+  },
+  "errUnexpectedServer": "Something went wrong on our side. Try again in a few minutes.",
+  "@errUnexpectedServer": {
+    "description": "User-facing message for the backend error code 'internal_server_error'. Say what happened and what to do next; do not show codes."
+  },
+  "errAuthRequired": "Your session has ended. Sign in again to continue.",
+  "@errAuthRequired": {
+    "description": "User-facing message for the backend error code 'authentication_required'. Say what happened and what to do next; do not show codes."
+  },
+  "errStoreAccessDenied": "You don't have access to this store.",
+  "@errStoreAccessDenied": {
+    "description": "User-facing message for the backend error code 'forbidden'. Say what happened and what to do next; do not show codes."
+  },
+  "errPermissionDenied": "You don't have permission to do this. Ask the store owner.",
+  "@errPermissionDenied": {
+    "description": "User-facing message for the backend error code 'permission_denied'. Say what happened and what to do next; do not show codes."
+  },
+  "errInvalidJoinCode": "No store matches this join code. Check the code with the store owner.",
+  "@errInvalidJoinCode": {
+    "description": "User-facing message for the backend error code 'invalid_join_code'. Say what happened and what to do next; do not show codes."
+  },
+  "errAlreadyStoreMember": "You are already a member of this store.",
+  "@errAlreadyStoreMember": {
+    "description": "User-facing message for the backend error code 'already_store_member'. Say what happened and what to do next; do not show codes."
+  },
+  "errAccessRequestPending": "Your request to join this store is already waiting for the owner.",
+  "@errAccessRequestPending": {
+    "description": "User-facing message for the backend error code 'access_request_pending'. Say what happened and what to do next; do not show codes."
+  },
+  "errAccessRequestDecided": "This request has already been approved or rejected. Refresh to see the latest.",
+  "@errAccessRequestDecided": {
+    "description": "User-facing message for the backend error code 'access_request_decided'. Say what happened and what to do next; do not show codes."
+  },
+  "errOwnerMembershipImmutable": "The store owner can't be changed or suspended.",
+  "@errOwnerMembershipImmutable": {
+    "description": "User-facing message for the backend error code 'owner_membership_immutable'. Say what happened and what to do next; do not show codes."
+  },
+  "errDisplayNameRequired": "Enter your name to finish setting up your profile.",
+  "@errDisplayNameRequired": {
+    "description": "User-facing message for the backend error code 'display_name_required'. Say what happened and what to do next; do not show codes."
+  },
+  "errRoleRequired": "Choose at least one role.",
+  "@errRoleRequired": {
+    "description": "User-facing message for the backend error code 'role_required'. Say what happened and what to do next; do not show codes."
+  },
+  "errInvalidRole": "That role isn't valid. Choose a role from the list.",
+  "@errInvalidRole": {
+    "description": "User-facing message for the backend error code 'invalid_role'. Say what happened and what to do next; do not show codes."
+  },
+  "errPhoneNumberConflict": "This phone number belongs to another account.",
+  "@errPhoneNumberConflict": {
+    "description": "User-facing message for the backend error code 'phone_number_conflict'. Say what happened and what to do next; do not show codes."
+  },
+  "errVersionConflict": "This was changed by someone else. Refresh to see the latest, then try again.",
+  "@errVersionConflict": {
+    "description": "User-facing message for the backend error code 'version_conflict'. Say what happened and what to do next; do not show codes."
+  },
+  "errIdempotencyConflict": "This action is already being processed or was completed. Refresh to check.",
+  "@errIdempotencyConflict": {
+    "description": "User-facing message for the backend error code 'idempotency_conflict'. Say what happened and what to do next; do not show codes."
+  },
+  "errEmptyBill": "Add at least one item before checkout.",
+  "@errEmptyBill": {
+    "description": "User-facing message for the backend error code 'empty_bill'. Say what happened and what to do next; do not show codes."
+  },
+  "errCashTooLow": "The cash received is less than the total due.",
+  "@errCashTooLow": {
+    "description": "User-facing message for the backend error code 'cash_received_too_low'. Say what happened and what to do next; do not show codes."
+  },
+  "errUpiNotConfigured": "Set up the store's UPI details before taking UPI payments.",
+  "@errUpiNotConfigured": {
+    "description": "User-facing message for the backend error code 'upi_not_configured'. Say what happened and what to do next; do not show codes."
+  },
+  "errBillNotDraft": "This bill is already finished and can't be changed.",
+  "@errBillNotDraft": {
+    "description": "User-facing message for the backend error code 'bill_not_draft'. Say what happened and what to do next; do not show codes."
+  },
+  "errCustomerPhoneConflict": "Another customer already has this phone number.",
+  "@errCustomerPhoneConflict": {
+    "description": "User-facing message for the backend error code 'customer_phone_conflict'. Say what happened and what to do next; do not show codes."
+  },
+  "errInvalidCreditDueDate": "Choose a payment date that is today or later.",
+  "@errInvalidCreditDueDate": {
+    "description": "User-facing message for the backend error code 'invalid_credit_due_date'. Say what happened and what to do next; do not show codes."
+  },
+  "errCustomerNotFound": "This customer couldn't be found.",
+  "@errCustomerNotFound": {
+    "description": "User-facing message for the backend error code 'customer_not_found'. Say what happened and what to do next; do not show codes."
+  },
+  "errInvalidFixedQuantity": "This item is sold in whole packs only. Enter a whole number.",
+  "@errInvalidFixedQuantity": {
+    "description": "User-facing message for the backend error code 'invalid_fixed_quantity'. Say what happened and what to do next; do not show codes."
+  },
+  "errProductInactive": "This product is inactive. Restore it to sell it.",
+  "@errProductInactive": {
+    "description": "User-facing message for the backend error code 'product_inactive'. Say what happened and what to do next; do not show codes."
+  },
+  "errSellingOptionInactive": "This way of selling is inactive. Choose another or restore it.",
+  "@errSellingOptionInactive": {
+    "description": "User-facing message for the backend error code 'selling_option_inactive'. Say what happened and what to do next; do not show codes."
+  },
+  "errDuplicateBarcode": "This barcode is already used by another product.",
+  "@errDuplicateBarcode": {
+    "description": "User-facing message for the backend error code 'duplicate_barcode'. Say what happened and what to do next; do not show codes."
+  },
+  "errBaseUnitLocked": "The counting unit can't be changed once the product has stock history.",
+  "@errBaseUnitLocked": {
+    "description": "User-facing message for the backend error code 'base_unit_locked'. Say what happened and what to do next; do not show codes."
+  },
+  "errProductNotDeletable": "This product has history and can't be deleted. Make it inactive instead.",
+  "@errProductNotDeletable": {
+    "description": "User-facing message for the backend error code 'product_not_deletable'. Say what happened and what to do next; do not show codes."
+  },
+  "errDraftNotSynchronized": "Connect to the internet to sync this bill before taking payment.",
+  "@errDraftNotSynchronized": {
+    "description": "User-facing message for the backend error code 'draft_not_synchronized'. Say what happened and what to do next; do not show codes."
+  },
+  "errDraftOtherDevice": "Another device is working on this bill. Take it over on this device before payment.",
+  "@errDraftOtherDevice": {
+    "description": "User-facing message for the backend error code 'draft_owned_by_another_device'. Say what happened and what to do next; do not show codes."
+  },
+  "errDraftOtherUser": "Another person is working on this bill.",
+  "@errDraftOtherUser": {
+    "description": "User-facing message for the backend error code 'draft_owned_by_another_user'. Say what happened and what to do next; do not show codes."
+  },
+  "errUnknown": "Something went wrong. Try again.",
+  "@errUnknown": {
+    "description": "Fallback for errors with no specific message."
+  }
+}

@@ -3,6 +3,8 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:unknown/core/errors/error_messages.dart';
+import 'package:unknown/core/l10n/l10n_context.dart';
 import 'package:unknown/core/errors/app_exception.dart';
 import 'package:unknown/core/models/money.dart';
 import 'package:unknown/core/providers/repository_providers.dart';
@@ -437,7 +439,7 @@ class _InventoryPageState extends ConsumerState<InventoryPage> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(error.message),
+          content: Text(userMessageFor(context.l10n, error)),
           action: SnackBarAction(
             label: 'Retry',
             onPressed: () => _resolveBarcode(barcode),

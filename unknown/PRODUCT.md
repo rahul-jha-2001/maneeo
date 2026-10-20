@@ -61,3 +61,11 @@ The product combines barcode-first inventory and billing with support for real s
 ## Accessibility & Inclusion
 
 The interface must use comfortably sized touch targets, readable type, clear status language, and color-independent state indicators suitable for quick use on affordable Android phones in busy shop environments.
+
+## Language & Localization
+
+- The app ships in English today. Localization into the 22 scheduled languages of India is a roadmap item, delivered in waves; English remains the fallback for any missing string.
+- Wave 1 (confirmed by the product owner): Hindi; Marathi and Gujarati; Tamil, Telugu, Kannada and Malayalam; Bengali, Odia and Assamese. Later waves, the exact order and the remaining languages are undecided.
+- Many users read little or mix English with a local script. Primary actions should pair icons with short labels, numerals and units must be unambiguous, and spoken prompts are a possible later addition (undecided).
+- Domain terms (stock, bill, pack, draft, credit, UPI, staff, owner) need an agreed glossary that states which terms are translated and which stay in English or transliterated. The glossary does not exist yet.
+- Urdu, Kashmiri and Sindhi are right-to-left; layouts built from now on should not assume left-to-right.

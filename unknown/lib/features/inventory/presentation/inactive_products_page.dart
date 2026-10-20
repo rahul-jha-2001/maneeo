@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:unknown/core/l10n/l10n_context.dart';
 import 'package:unknown/core/providers/repository_providers.dart';
 import 'package:unknown/features/auth/application/session_controller.dart';
 import 'package:unknown/features/inventory/domain/product.dart';
@@ -24,18 +25,34 @@ class InactiveProductsPage extends ConsumerWidget {
       appBar: AppBar(title: const Text('Inactive products')),
       body: products.when(
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (error, _) => Center(
+        error: (_, _) => Center(
           child: Padding(
             padding: const EdgeInsets.all(24),
-            child: Text('Could not load inactive products: $error'),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  context.l10n.inactiveProductsLoadFailed,
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 16),
+                OutlinedButton(
+                  onPressed: () => ref.invalidate(inactiveProductsProvider),
+                  child: Text(context.l10n.tryAgain),
+                ),
+              ],
+            ),
           ),
         ),
         data: (items) {
           if (items.isEmpty) {
-            return const Center(
+            return Center(
               child: Padding(
-                padding: EdgeInsets.all(24),
-                child: Text('No inactive products'),
+                padding: const EdgeInsets.all(24),
+                child: Text(
+                  context.l10n.inactiveProductsEmpty,
+                  textAlign: TextAlign.center,
+                ),
               ),
             );
           }

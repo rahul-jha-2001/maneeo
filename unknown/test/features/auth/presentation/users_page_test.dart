@@ -311,10 +311,7 @@ void main() {
       await tester.tap(find.byKey(confirmApprovalButtonKey));
       await tester.pumpAndSettle();
 
-      expect(
-        find.text('Network error. Please refresh before trying again.'),
-        findsOneWidget,
-      );
+      expect(find.textContaining("Couldn't approve"), findsOneWidget);
       expect(fakeRepo.idempotencyKeys.length, 1);
       final firstKey = fakeRepo.idempotencyKeys.first;
 

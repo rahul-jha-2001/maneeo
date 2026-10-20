@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:unknown/core/l10n/app_languages.dart';
+import 'package:unknown/core/l10n/locale_controller.dart';
 import 'package:unknown/core/presentation/workspace_page.dart';
 import 'package:unknown/core/providers/repository_providers.dart';
 import 'package:unknown/core/theme/app_theme.dart';
@@ -21,6 +24,7 @@ import 'package:unknown/features/profile/presentation/profile_page.dart';
 import 'package:unknown/features/stores/presentation/store_detail_page.dart';
 import 'package:unknown/features/sync/application/sync_controller.dart';
 import 'package:unknown/features/sync/application/sync_providers.dart';
+import 'package:unknown/l10n/app_localizations.dart';
 
 class UnknownApp extends ConsumerWidget {
   const UnknownApp({super.key});
@@ -31,6 +35,14 @@ class UnknownApp extends ConsumerWidget {
       title: 'Retail Billing',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light(),
+      locale: ref.watch(localeControllerProvider),
+      supportedLocales: availableLocales,
+      localizationsDelegates: const [
+        AppLocalizations.delegate,
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+      ],
       home: const _AppRoot(),
     );
   }
