@@ -888,6 +888,7 @@ Future<Bill> loadBillFromDrift(AppDatabase database, BillRow row) async {
     completedAt: row.completedAt?.toUtc(),
     serverVersion: row.serverVersion,
     projectedServerVersion: row.projectedServerVersion,
+    creatorUserId: row.creatorUserId,
     ownerDeviceId: row.ownerDeviceId,
     lastDeviceSequence: row.lastDeviceSequence,
     syncState: DraftSyncState.fromWire(row.syncState),

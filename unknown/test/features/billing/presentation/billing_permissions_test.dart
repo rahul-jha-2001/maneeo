@@ -259,6 +259,7 @@ void main() {
   }) {
     return ProviderScope(
       overrides: [
+        autoSuggestEnabledProvider.overrideWithValue(autoSingleCamera),
         billingRepositoryProvider.overrideWithValue(billingRepo),
         paymentProfileRepositoryProvider.overrideWithValue(profileRepo),
         customerRepositoryProvider.overrideWithValue(customerRepo),
@@ -273,8 +274,6 @@ void main() {
           disclosurePreferences ??
               _MemoryCameraDisclosurePreferences(acknowledged: true),
         ),
-        if (autoSingleCamera)
-          autoSuggestEnabledProvider.overrideWithValue(true),
         if (singleCameraScannerBuilder != null)
           billingSingleCameraScannerBuilderProvider.overrideWithValue(
             singleCameraScannerBuilder,

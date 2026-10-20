@@ -774,6 +774,7 @@ void main() {
       await tester.tap(find.byKey(confirmCashPaymentKey));
       await tester.pumpAndSettle();
 
+      await tester.openCart();
       expect(
         find.textContaining('These items need 1 item; only 0 items'),
         findsOneWidget,
@@ -1158,6 +1159,7 @@ void main() {
         await tester.pumpBilling(products, bills);
 
         await payCash(tester);
+        await tester.openCart();
 
         expect(find.byKey(checkoutSheetKey), findsNothing);
         expect(message, findsOneWidget);
@@ -1194,6 +1196,7 @@ void main() {
       final fx = await shortRiceBills();
       await tester.pumpBilling(products, bills);
       await payCash(tester);
+      await tester.openCart();
       expect(message, findsOneWidget);
 
       await tester.scrollUntilVisible(
@@ -1225,6 +1228,7 @@ void main() {
       await shortRiceBills();
       await tester.pumpBilling(products, bills);
       await payCash(tester);
+      await tester.openCart();
       expect(message, findsOneWidget);
 
       await tester.collapseCart();
@@ -1798,7 +1802,6 @@ void main() {
           capture: capture,
           matches: matches,
         ),
-        autoSuggestEnabledProvider.overrideWithValue(true),
         if (autoOnSteady != null)
           autoSuggestOnObjectSteadyProvider.overrideWithValue(autoOnSteady),
         billingSingleCameraScannerBuilderProvider.overrideWithValue(
@@ -1843,6 +1846,7 @@ void main() {
           await tester.pumpBilling(
             products,
             bills,
+            singleCameraScannerEnabled: true,
             extraOverrides: autoOverrides(
               const [],
               matches: matches,
@@ -1864,6 +1868,7 @@ void main() {
           await tester.pumpBilling(
             products,
             bills,
+            singleCameraScannerEnabled: true,
             extraOverrides: autoOverrides(const [], matches: matches),
           );
           await tester.tap(find.byKey(emitObjectSteadyKey));
@@ -1872,11 +1877,11 @@ void main() {
         },
       );
 
-      group('frame analysis is paused while a suggestion runs', () {
+      group('manual Suggest keeps the single camera live', () {
         late List<bool> analysis;
         late _FakeCamera camera;
 
-        List<Override> pauseOverrides(
+        List<Override> liveCameraOverrides(
           ProductMatchRepository matches, {
           Duration? timeout,
         }) {
@@ -1885,7 +1890,6 @@ void main() {
           var attached = false;
           return [
             ..._suggestionOverrides(const [], matches: matches),
-            autoSuggestEnabledProvider.overrideWithValue(true),
             autoSuggestOnObjectSteadyProvider.overrideWithValue(false),
             if (timeout != null)
               suggestionTimeoutProvider.overrideWithValue(timeout),
@@ -1907,7 +1911,7 @@ void main() {
         }
 
         billingTestWidgets(
-          'suggest in single-camera mode pauses analysis while running and resumes after',
+          'suggest captures a still without pausing analysis',
           (tester) async {
             await products.createProduct(pieceDraft(stock: 10));
             await bills.createDraftAuto();
@@ -1915,50 +1919,31 @@ void main() {
             await tester.pumpBilling(
               products,
               bills,
-              extraOverrides: pauseOverrides(matches),
+              singleCameraScannerEnabled: null,
+              extraOverrides: liveCameraOverrides(matches),
             );
             await tester.pumpAndSettle();
-            expect(analysis.last, isTrue);
-
+            expect(
+              analysis,
+              isNotEmpty,
+              reason: 'single-camera scanning must be the production default',
+            );
             await tester.tap(find.byKey(suggestBillingItemKey));
             await tester.pump();
             await tester.pump();
-            expect(matches.calls, 1);
-            expect(analysis.last, isFalse);
-
-            matches.gate.complete();
-            await tester.pumpAndSettle();
+            // The photo reaches the model without stopping the scanner image
+            // stream, so Android CameraX has no stop/capture/restart boundary.
             expect(analysis.last, isTrue);
-          },
-        );
-
-        billingTestWidgets(
-          'takeStill is still available while analysis is paused',
-          (tester) async {
-            await products.createProduct(pieceDraft(stock: 10));
-            await bills.createDraftAuto();
-            final matches = _GatedMatches();
-            await tester.pumpBilling(
-              products,
-              bills,
-              extraOverrides: pauseOverrides(matches),
-            );
-            await tester.pumpAndSettle();
-            await tester.tap(find.byKey(suggestBillingItemKey));
-            await tester.pump();
-            await tester.pump();
-            // The photo was taken from the running camera and reached the model
-            // while analysis was off.
-            expect(analysis.last, isFalse);
             expect(camera.pictures, 1);
             expect(camera.disposed, isFalse);
             expect(matches.calls, 1);
             matches.gate.complete();
             await tester.pumpAndSettle();
+            expect(analysis.last, isTrue);
           },
         );
 
-        billingTestWidgets('analysis is resumed when the suggestion fails', (
+        billingTestWidgets('a failed suggestion leaves the camera live', (
           tester,
         ) async {
           await products.createProduct(pieceDraft(stock: 10));
@@ -1967,42 +1952,45 @@ void main() {
           await tester.pumpBilling(
             products,
             bills,
-            extraOverrides: pauseOverrides(matches),
+            singleCameraScannerEnabled: true,
+            extraOverrides: liveCameraOverrides(matches),
           );
           await tester.pumpAndSettle();
           await tester.tap(find.byKey(suggestBillingItemKey));
           await tester.pump();
           await tester.pump();
-          expect(analysis.last, isFalse);
+          expect(analysis.last, isTrue);
           matches.gate.complete();
           await tester.pumpAndSettle();
           expect(analysis.last, isTrue);
+          expect(camera.disposed, isFalse);
         });
 
-        billingTestWidgets(
-          'analysis is resumed when the suggestion times out',
-          (tester) async {
-            await products.createProduct(pieceDraft(stock: 10));
-            await bills.createDraftAuto();
-            final matches = _GatedMatches();
-            await tester.pumpBilling(
-              products,
-              bills,
-              extraOverrides: pauseOverrides(
-                matches,
-                timeout: const Duration(milliseconds: 50),
-              ),
-            );
-            await tester.pumpAndSettle();
-            await tester.tap(find.byKey(suggestBillingItemKey));
-            await tester.pump();
-            await tester.pump();
-            expect(analysis.last, isFalse);
-            await tester.pump(const Duration(milliseconds: 200));
-            await tester.pumpAndSettle();
-            expect(analysis.last, isTrue);
-          },
-        );
+        billingTestWidgets('a timed-out suggestion leaves the camera live', (
+          tester,
+        ) async {
+          await products.createProduct(pieceDraft(stock: 10));
+          await bills.createDraftAuto();
+          final matches = _GatedMatches();
+          await tester.pumpBilling(
+            products,
+            bills,
+            singleCameraScannerEnabled: true,
+            extraOverrides: liveCameraOverrides(
+              matches,
+              timeout: const Duration(milliseconds: 50),
+            ),
+          );
+          await tester.pumpAndSettle();
+          await tester.tap(find.byKey(suggestBillingItemKey));
+          await tester.pump();
+          await tester.pump();
+          expect(analysis.last, isTrue);
+          await tester.pump(const Duration(milliseconds: 200));
+          await tester.pumpAndSettle();
+          expect(analysis.last, isTrue);
+          expect(camera.disposed, isFalse);
+        });
 
         billingTestWidgets('a second tap while running does not leak a pause', (
           tester,
@@ -2013,7 +2001,8 @@ void main() {
           await tester.pumpBilling(
             products,
             bills,
-            extraOverrides: pauseOverrides(matches),
+            singleCameraScannerEnabled: true,
+            extraOverrides: liveCameraOverrides(matches),
           );
           await tester.pumpAndSettle();
           await tester.tap(find.byKey(suggestBillingItemKey));
@@ -2025,6 +2014,7 @@ void main() {
           );
           await tester.pump();
           expect(matches.calls, 1);
+          expect(analysis.last, isTrue);
 
           matches.gate.complete();
           await tester.pumpAndSettle();
@@ -2040,6 +2030,7 @@ void main() {
         await tester.pumpBilling(
           products,
           bills,
+          singleCameraScannerEnabled: true,
           extraOverrides: autoOverrides(const [], autoOnSteady: null),
         );
         expect(find.byKey(emitObjectSteadyKey), findsOneWidget);
@@ -2059,6 +2050,7 @@ void main() {
           await tester.pumpBilling(
             products,
             bills,
+            singleCameraScannerEnabled: true,
             extraOverrides: autoOverrides([
               ProductSuggestion(
                 productId: onion.id,
@@ -2087,6 +2079,7 @@ void main() {
         await tester.pumpBilling(
           products,
           bills,
+          singleCameraScannerEnabled: true,
           extraOverrides: autoOverrides([
             ProductSuggestion(
               productId: onion.id,
@@ -2112,6 +2105,7 @@ void main() {
           await tester.pumpBilling(
             products,
             bills,
+            singleCameraScannerEnabled: true,
             extraOverrides: autoOverrides(const [], error: Exception('503')),
           );
           await tester.tap(find.byKey(emitObjectSteadyKey));
@@ -2133,6 +2127,7 @@ void main() {
           await tester.pumpBilling(
             products,
             bills,
+            singleCameraScannerEnabled: true,
             extraOverrides: autoOverrides(const [], capture: capture),
           );
           expect(find.byKey(suggestBillingItemKey), findsOneWidget);
@@ -2151,10 +2146,7 @@ void main() {
         await tester.pumpBilling(
           products,
           bills,
-          extraOverrides: [
-            ..._suggestionOverrides(const []),
-            autoSuggestEnabledProvider.overrideWithValue(false),
-          ],
+          extraOverrides: [..._suggestionOverrides(const [])],
         );
         expect(find.byKey(suggestBillingItemKey), findsOneWidget);
         expect(find.byKey(emitObjectSteadyKey), findsNothing);
@@ -2430,6 +2422,7 @@ extension on WidgetTester {
     List<Override> extraOverrides = const [],
     BillingCatalogReader? catalogReader,
     BillingScannerBuilder? scannerBuilder,
+    bool? singleCameraScannerEnabled = false,
   }) async {
     final effectiveSession =
         sessionState ??
@@ -2471,6 +2464,10 @@ extension on WidgetTester {
     await pumpWidget(
       ProviderScope(
         overrides: [
+          if (singleCameraScannerEnabled != null)
+            autoSuggestEnabledProvider.overrideWithValue(
+              singleCameraScannerEnabled,
+            ),
           productRepositoryProvider.overrideWithValue(products),
           billingCatalogReaderProvider.overrideWithValue(
             catalogReader ?? DriftBillingCatalogReader(_billingTestDatabase!),
@@ -2527,7 +2524,8 @@ extension on WidgetTester {
 
   Future<void> openCart() async {
     final drawerHeader = find.byKey(billingDrawerHeaderKey);
-    if (drawerHeader.evaluate().isNotEmpty) {
+    if (drawerHeader.evaluate().isNotEmpty &&
+        find.text('Review bill').evaluate().isNotEmpty) {
       await tap(drawerHeader);
       await pumpAndSettle();
     }
@@ -2535,7 +2533,8 @@ extension on WidgetTester {
 
   Future<void> collapseCart() async {
     final drawerHeader = find.byKey(billingDrawerHeaderKey);
-    if (drawerHeader.evaluate().isNotEmpty) {
+    if (drawerHeader.evaluate().isNotEmpty &&
+        find.text('Back to scanning').evaluate().isNotEmpty) {
       await tap(drawerHeader);
       await pumpAndSettle();
     }
@@ -2836,6 +2835,7 @@ class _GetByIdFails implements ProductRepository, BillingCatalogReader {
 
 class _GatedMatches implements ProductMatchRepository {
   _GatedMatches({this.fails = false});
+
   final bool fails;
   final Completer<void> gate = Completer<void>();
   int calls = 0;

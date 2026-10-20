@@ -46,7 +46,7 @@ OPERATION_PERMISSION: dict[str, str] = {
 }
 
 # Failures that describe a server/local divergence rather than invalid input.
-_CONFLICT_CODES = frozenset({"version_conflict", "draft_owned_by_another_device"})
+_CONFLICT_CODES = frozenset({"version_conflict", "draft_owned_by_another_user"})
 
 _BlockedMap = dict[uuid.UUID, tuple[str, dict[str, Any]]]
 

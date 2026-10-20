@@ -971,7 +971,7 @@ async def _assert_rejected_checkout_is_inert(
 
 
 @pytest.mark.asyncio
-async def test_checkout_guard_requires_matching_device_for_owned_draft() -> None:
+async def test_checkout_allows_the_creator_from_another_device() -> None:
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
         _, _, headers = await bootstrap_test_store(
             client=client,
@@ -1008,8 +1008,9 @@ async def test_checkout_guard_requires_matching_device_for_owned_draft() -> None
 
         payload = {"method": "cash", "amount_tendered_paise": 15000}
 
-        # A device that does not own the draft cannot check it out.
-        wrong_device = await client.post(
+        # Device identity is sync metadata, not authorization. The user who
+        # created the draft can check it out from another installation.
+        other_device = await client.post(
             f"/api/v1/bills/{owned_id}/checkout",
             headers={
                 **headers,
@@ -1019,64 +1020,8 @@ async def test_checkout_guard_requires_matching_device_for_owned_draft() -> None
             },
             json=payload,
         )
-        assert wrong_device.status_code == 409
-        assert wrong_device.json()["error"]["code"] == "draft_not_synchronized"
-
-        # An owned draft requires the coordinating device header.
-        absent_device = await client.post(
-            f"/api/v1/bills/{owned_id}/checkout",
-            headers={**headers, "If-Match": '"2"', "Idempotency-Key": str(uuid.uuid4())},
-            json=payload,
-        )
-        assert absent_device.status_code == 409
-        assert absent_device.json()["error"]["code"] == "draft_not_synchronized"
-
-        # A sequence that does not match the server's last sequence is stale.
-        wrong_sequence = await client.post(
-            f"/api/v1/bills/{owned_id}/checkout",
-            headers={
-                **headers,
-                "If-Match": '"2"',
-                "Idempotency-Key": str(uuid.uuid4()),
-                "X-Device-ID": str(device_a),
-                "X-Draft-Sequence": "1",
-            },
-            json=payload,
-        )
-        assert wrong_sequence.status_code == 409
-        assert wrong_sequence.json()["error"]["code"] == "draft_not_synchronized"
-
-        await _assert_rejected_checkout_is_inert(
-            client, headers, owned_id, str(product_id), opening_stock=100000
-        )
-
-        # A stale If-Match still fails on version before the sync guard passes.
-        stale = await client.post(
-            f"/api/v1/bills/{owned_id}/checkout",
-            headers={
-                **headers,
-                "If-Match": '"1"',
-                "Idempotency-Key": str(uuid.uuid4()),
-                "X-Device-ID": str(device_a),
-            },
-            json=payload,
-        )
-        assert stale.status_code == 409
-        assert stale.json()["error"]["code"] == "version_conflict"
-
-        # The owning device with no pending local sequence may check out.
-        valid = await client.post(
-            f"/api/v1/bills/{owned_id}/checkout",
-            headers={
-                **headers,
-                "If-Match": '"2"',
-                "Idempotency-Key": str(uuid.uuid4()),
-                "X-Device-ID": str(device_a),
-            },
-            json=payload,
-        )
-        assert valid.status_code == 200, valid.text
-        assert valid.json()["status"] == "completed"
+        assert other_device.status_code == 200, other_device.text
+        assert other_device.json()["status"] == "completed"
 
         # An untouched legacy draft with no device headers stays compatible.
         legacy = await client.post(

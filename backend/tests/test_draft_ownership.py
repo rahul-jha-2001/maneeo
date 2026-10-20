@@ -173,7 +173,8 @@ async def test_transfer_owner_device_lifecycle() -> None:
         assert missing_key.status_code == 400
         assert missing_key.json()["error"]["code"] == "idempotency_key_required"
 
-        # The former owner can no longer mutate the reassigned draft.
+        # Device transfer no longer changes authorization: the same user can
+        # continue from either installation.
         former_owner = await client.patch(
             f"/api/v1/bills/{bill_id}",
             headers={
@@ -184,8 +185,8 @@ async def test_transfer_owner_device_lifecycle() -> None:
             },
             json={"display_name": "Should not apply"},
         )
-        assert former_owner.status_code == 409
-        assert former_owner.json()["error"]["code"] == "draft_owned_by_another_device"
+        assert former_owner.status_code == 200, former_owner.text
+        assert former_owner.json()["display_name"] == "Should not apply"
 
 
 @pytest.mark.asyncio

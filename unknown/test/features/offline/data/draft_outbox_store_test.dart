@@ -14,6 +14,7 @@ const String storeId = 'store-A';
 
 OfflineAuthorization authorization({
   String store = storeId,
+  String userId = 'user-1',
   String firebaseUid = 'fb-1',
   bool isOwner = false,
   Set<String> permissions = const {
@@ -27,7 +28,7 @@ OfflineAuthorization authorization({
 }) {
   return OfflineAuthorization(
     user: UserProfile(
-      id: 'user-1',
+      id: userId,
       firebaseUid: firebaseUid,
       phoneNumber: '9999999999',
       displayName: 'Asha',
@@ -151,6 +152,37 @@ void main() {
       expect((await deviceRow()).nextSequence, 2);
     },
   );
+
+  test(
+    'the same user can edit a draft after the device identity changes',
+    () async {
+      await createDraft();
+      await (database.update(database.bills)
+            ..where((table) => table.id.equals('bill-1')))
+          .write(const BillsCompanion(ownerDeviceId: Value('old-device')));
+
+      await store.apply(
+        const RenameDraftCommand(billId: 'bill-1', displayName: 'Continued'),
+        authorization(),
+      );
+
+      expect((await billRow('bill-1')).displayName, 'Continued');
+    },
+  );
+
+  test('a different user cannot edit another user\'s draft', () async {
+    await createDraft();
+
+    await expectLater(
+      store.apply(
+        const RenameDraftCommand(billId: 'bill-1', displayName: 'Hijacked'),
+        authorization(userId: 'user-2', firebaseUid: 'fb-2'),
+      ),
+      offlineError('draft_owned_by_another_user'),
+    );
+
+    expect((await billRow('bill-1')).displayName, 'Counter');
+  });
 
   test(
     'rename changes the projection and appends exactly one operation',

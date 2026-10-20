@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:unknown/core/errors/app_exception.dart';
 import 'package:unknown/core/models/money.dart';
@@ -909,6 +910,7 @@ class BillingWorkspaceController extends Notifier<BillingWorkspaceState> {
       .toSet();
 
   ScannerPauseLease pauseScanner(ScannerPauseReason reason) {
+    debugPrint('PAUSE SCANNER: $reason');
     final leaseId = _uuid.v4();
     _pauseLeaseIds.putIfAbsent(reason, () => <String>{}).add(leaseId);
     final updatedReasons = _activePauseReasons;
@@ -928,6 +930,7 @@ class BillingWorkspaceController extends Notifier<BillingWorkspaceState> {
   /// Compatibility release for callers that do not retain their lease.
   /// New scoped work should release the [ScannerPauseLease] it acquired.
   void resumeScanner(ScannerPauseReason reason) {
+    debugPrint('RESUME SCANNER: $reason (leases=${_pauseLeaseIds[reason]?.length})');
     final leaseId = _pauseLeaseIds[reason]?.firstOrNull;
     if (leaseId == null) return;
     _releasePauseLease(reason, leaseId);

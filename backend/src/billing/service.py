@@ -28,6 +28,7 @@ from src.customers.models import Customer
 from src.customers.schemas import CustomerResponse
 from src.shared.errors import (
     BillNotDraftException,
+    DraftOwnedByAnotherUserException,
     NotFoundException,
     ValidationException,
     VersionConflictException,
@@ -654,6 +655,8 @@ class BillingService:
             raise BillNotDraftException(
                 message=f"Cannot transfer a bill in status '{bill.status}'",
             )
+        if bill.creator_user_id != tenant.user_id:
+            raise DraftOwnedByAnotherUserException()
         if bill.version != expected_version:
             raise VersionConflictException(
                 message="Resource version conflict",

@@ -86,6 +86,7 @@ void main() {
   }) {
     return ProviderScope(
       overrides: [
+        autoSuggestEnabledProvider.overrideWithValue(false),
         billingRepositoryProvider.overrideWithValue(_FakeBillingRepo(drafts)),
         productRepositoryProvider.overrideWithValue(_FakeProductRepo()),
         sessionControllerProvider.overrideWith(

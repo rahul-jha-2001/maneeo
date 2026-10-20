@@ -135,6 +135,7 @@ void main() {
       expect(page.items.single.id, 'bill-1');
       expect(page.items.single.displayName, 'Counter 1');
       expect(page.items.single.version, 3);
+      expect(page.items.single.creatorUserId, 'u-1');
       expect(page.nextCursor, 'cursor-xyz-123');
     },
   );

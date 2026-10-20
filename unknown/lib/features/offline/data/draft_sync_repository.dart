@@ -95,7 +95,7 @@ DraftOutboxOperation draftOutboxOperationFromRow(DraftOutboxOperationRow row) {
   );
 }
 
-/// The draft-sync API adapter plus ownership transfer.
+/// The draft-sync API adapter plus legacy device handoff.
 ///
 /// This is the only place that knows the draft-sync wire shape. It never decides
 /// retry, sequence, or conflict policy; the coordinator owns those.
@@ -163,7 +163,8 @@ class DraftSyncRepository {
     return remoteDrafts.listDrafts(cursor: cursor);
   }
 
-  /// Claims [billId] for [deviceId], transferring ownership from another device.
+  /// Moves sync coordination for [billId] to [deviceId]. Authorization remains
+  /// tied to the draft's creator user.
   Future<Bill> transferOwnership({
     required String billId,
     required int billVersion,

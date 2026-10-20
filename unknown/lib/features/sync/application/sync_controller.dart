@@ -291,8 +291,10 @@ class SyncController extends Notifier<SyncState> {
     String? manifestError;
     try {
       manifest = await _repository.getManifest(expectedStoreId: storeId);
+      debugPrint('SYNC MANIFEST RESULT: storeId=${manifest.storeId} catalogRev=${manifest.catalogRevision} stockRev=${manifest.stockRevision} embedRev=${manifest.embeddingRevision} embedModel=${manifest.embeddingModel.id} genAt=${manifest.generatedAt}');
     } catch (error) {
       manifestError = _describe(error);
+      debugPrint('SYNC MANIFEST ERROR: $error');
     } finally {
       _lastManifestCompletedAt = _now();
     }
@@ -321,13 +323,16 @@ class SyncController extends Notifier<SyncState> {
     // Catalogue before stock: stock is only applied when its parent catalogue
     // is present locally. A failed catalogue refresh skips the dependent stock.
     var catalogConfirmed = !catalogChanged;
+    debugPrint('SYNC: catalogChanged=$catalogChanged stockChanged=$stockChanged embeddingsChanged=$embeddingsChanged');
     if (catalogChanged) {
       catalogConfirmed = await _refreshCatalog(session);
+      debugPrint('SYNC: catalogConfirmed=$catalogConfirmed');
     }
 
     var stockConfirmed = !stockChanged;
     if (stockChanged && catalogConfirmed) {
       stockConfirmed = await _refreshStock(session);
+      debugPrint('SYNC: stockConfirmed=$stockConfirmed');
     }
 
     // Embeddings are independent of catalogue/stock and of Billing readiness.
@@ -432,6 +437,7 @@ class SyncController extends Notifier<SyncState> {
         expectedStoreId: request.storeId!,
       );
     } catch (error) {
+      debugPrint('SYNC CATALOG ERROR: $error');
       _failDataset(session, _Dataset.catalog, error);
       return false;
     }
@@ -443,6 +449,7 @@ class SyncController extends Notifier<SyncState> {
     try {
       await _cache.applyCatalog(snapshot, request.storeId!);
     } catch (error) {
+      debugPrint('SYNC CATALOG APPLY ERROR: $error');
       _failDataset(session, _Dataset.catalog, error);
       return false;
     }
@@ -467,6 +474,7 @@ class SyncController extends Notifier<SyncState> {
     try {
       snapshot = await _repository.getStock(expectedStoreId: request.storeId!);
     } catch (error) {
+      debugPrint('SYNC STOCK ERROR: $error');
       _failDataset(session, _Dataset.stock, error);
       return false;
     }

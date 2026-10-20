@@ -268,6 +268,7 @@ final class Bill {
     int? serverVersion,
     int? projectedServerVersion,
     this.localOrdinal,
+    this.creatorUserId,
     this.ownerDeviceId,
     this.lastDeviceSequence,
     this.syncState = DraftSyncState.synced,
@@ -305,7 +306,10 @@ final class Bill {
   /// The revision expected after replaying every pending local operation.
   final int projectedServerVersion;
 
-  /// The installation currently allowed to edit this draft, when known.
+  /// The authenticated user who created and may edit this draft.
+  final String? creatorUserId;
+
+  /// The latest installation that wrote the draft, used for sync coordination.
   final String? ownerDeviceId;
 
   /// The latest device sequence the server has accepted for this draft.
@@ -351,6 +355,7 @@ final class Bill {
     int? serverVersion,
     int? projectedServerVersion,
     int? localOrdinal,
+    String? Function()? creatorUserId,
     String? Function()? ownerDeviceId,
     int? Function()? lastDeviceSequence,
     DraftSyncState? syncState,
@@ -372,6 +377,9 @@ final class Bill {
       projectedServerVersion:
           projectedServerVersion ?? version ?? this.projectedServerVersion,
       localOrdinal: localOrdinal ?? this.localOrdinal,
+      creatorUserId: creatorUserId != null
+          ? creatorUserId()
+          : this.creatorUserId,
       ownerDeviceId: ownerDeviceId != null
           ? ownerDeviceId()
           : this.ownerDeviceId,

@@ -59,6 +59,7 @@ void main() {
     billingRepo.drafts = List.of(drafts);
     return ProviderScope(
       overrides: [
+        autoSuggestEnabledProvider.overrideWithValue(false),
         billingRepositoryProvider.overrideWithValue(billingRepo),
         productRepositoryProvider.overrideWithValue(productRepo),
         billingCatalogReaderProvider.overrideWithValue(productRepo),

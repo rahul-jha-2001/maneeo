@@ -8,9 +8,9 @@ const int _deviceIdentityId = 1;
 
 /// Owns the installation's persistent UUID and monotonic device sequence.
 ///
-/// The identity is a co-ordination/ownership id, not an authentication
-/// credential. It survives sign-out and store changes; only app-data deletion
-/// (or a new database) mints a new one.
+/// The identity coordinates operation ordering and idempotency; it never
+/// authorizes draft access. It survives sign-out and store changes; only
+/// app-data deletion (or a new database) mints a new one.
 class DeviceIdentityStore {
   DeviceIdentityStore(this._database, {Uuid? uuid, DateTime Function()? now})
     : _uuid = uuid ?? const Uuid(),

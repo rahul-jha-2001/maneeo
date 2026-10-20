@@ -24,6 +24,7 @@ from src.shared.errors import (
     BillNotDraftException,
     CashReceivedTooLowException,
     DraftNotSynchronizedException,
+    DraftOwnedByAnotherUserException,
     EmptyBillException,
     InsufficientStockException,
     InvalidCheckoutException,
@@ -99,10 +100,11 @@ class CheckoutService:
                 details={"current_version": bill.version},
             )
 
+        if bill.creator_user_id != tenant.user_id:
+            raise DraftOwnedByAnotherUserException()
+
         # Offline draft synchronization guard
         if bill.owner_device_id is not None:
-            if device_id is None or bill.owner_device_id != device_id:
-                raise DraftNotSynchronizedException()
             if draft_sequence != bill.last_device_sequence:
                 raise DraftNotSynchronizedException()
 

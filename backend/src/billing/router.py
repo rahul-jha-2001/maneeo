@@ -30,7 +30,7 @@ billing_router = APIRouter(prefix="/api/v1/bills", tags=["billing"])
 def _device_id_header(
     x_device_id: uuid.UUID | None = Header(None, alias="X-Device-ID"),
 ) -> uuid.UUID | None:
-    """Optional co-ordinating device ID for draft ownership claim/enforcement."""
+    """Optional device ID used for draft operation ordering and diagnostics."""
     return x_device_id
 
 

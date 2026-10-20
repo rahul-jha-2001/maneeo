@@ -2704,6 +2704,17 @@ class $BillsTable extends Bills with TableInfo<$BillsTable, BillRow> {
     requiredDuringInsert: false,
     defaultValue: const Constant(1),
   );
+  static const VerificationMeta _creatorUserIdMeta = const VerificationMeta(
+    'creatorUserId',
+  );
+  @override
+  late final GeneratedColumn<String> creatorUserId = GeneratedColumn<String>(
+    'creator_user_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _ownerDeviceIdMeta = const VerificationMeta(
     'ownerDeviceId',
   );
@@ -2783,6 +2794,7 @@ class $BillsTable extends Bills with TableInfo<$BillsTable, BillRow> {
     displayName,
     serverVersion,
     projectedServerVersion,
+    creatorUserId,
     ownerDeviceId,
     lastDeviceSequence,
     syncState,
@@ -2885,6 +2897,15 @@ class $BillsTable extends Bills with TableInfo<$BillsTable, BillRow> {
         projectedServerVersion.isAcceptableOrUnknown(
           data['projected_server_version']!,
           _projectedServerVersionMeta,
+        ),
+      );
+    }
+    if (data.containsKey('creator_user_id')) {
+      context.handle(
+        _creatorUserIdMeta,
+        creatorUserId.isAcceptableOrUnknown(
+          data['creator_user_id']!,
+          _creatorUserIdMeta,
         ),
       );
     }
@@ -2996,6 +3017,10 @@ class $BillsTable extends Bills with TableInfo<$BillsTable, BillRow> {
         DriftSqlType.int,
         data['${effectivePrefix}projected_server_version'],
       )!,
+      creatorUserId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}creator_user_id'],
+      ),
       ownerDeviceId: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}owner_device_id'],
@@ -3041,6 +3066,7 @@ class BillRow extends DataClass implements Insertable<BillRow> {
   final String? displayName;
   final int serverVersion;
   final int projectedServerVersion;
+  final String? creatorUserId;
   final String? ownerDeviceId;
   final int? lastDeviceSequence;
   final String syncState;
@@ -3059,6 +3085,7 @@ class BillRow extends DataClass implements Insertable<BillRow> {
     this.displayName,
     required this.serverVersion,
     required this.projectedServerVersion,
+    this.creatorUserId,
     this.ownerDeviceId,
     this.lastDeviceSequence,
     required this.syncState,
@@ -3088,6 +3115,9 @@ class BillRow extends DataClass implements Insertable<BillRow> {
     }
     map['server_version'] = Variable<int>(serverVersion);
     map['projected_server_version'] = Variable<int>(projectedServerVersion);
+    if (!nullToAbsent || creatorUserId != null) {
+      map['creator_user_id'] = Variable<String>(creatorUserId);
+    }
     if (!nullToAbsent || ownerDeviceId != null) {
       map['owner_device_id'] = Variable<String>(ownerDeviceId);
     }
@@ -3128,6 +3158,9 @@ class BillRow extends DataClass implements Insertable<BillRow> {
           : Value(displayName),
       serverVersion: Value(serverVersion),
       projectedServerVersion: Value(projectedServerVersion),
+      creatorUserId: creatorUserId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(creatorUserId),
       ownerDeviceId: ownerDeviceId == null && nullToAbsent
           ? const Value.absent()
           : Value(ownerDeviceId),
@@ -3166,6 +3199,7 @@ class BillRow extends DataClass implements Insertable<BillRow> {
       projectedServerVersion: serializer.fromJson<int>(
         json['projectedServerVersion'],
       ),
+      creatorUserId: serializer.fromJson<String?>(json['creatorUserId']),
       ownerDeviceId: serializer.fromJson<String?>(json['ownerDeviceId']),
       lastDeviceSequence: serializer.fromJson<int?>(json['lastDeviceSequence']),
       syncState: serializer.fromJson<String>(json['syncState']),
@@ -3189,6 +3223,7 @@ class BillRow extends DataClass implements Insertable<BillRow> {
       'displayName': serializer.toJson<String?>(displayName),
       'serverVersion': serializer.toJson<int>(serverVersion),
       'projectedServerVersion': serializer.toJson<int>(projectedServerVersion),
+      'creatorUserId': serializer.toJson<String?>(creatorUserId),
       'ownerDeviceId': serializer.toJson<String?>(ownerDeviceId),
       'lastDeviceSequence': serializer.toJson<int?>(lastDeviceSequence),
       'syncState': serializer.toJson<String>(syncState),
@@ -3210,6 +3245,7 @@ class BillRow extends DataClass implements Insertable<BillRow> {
     Value<String?> displayName = const Value.absent(),
     int? serverVersion,
     int? projectedServerVersion,
+    Value<String?> creatorUserId = const Value.absent(),
     Value<String?> ownerDeviceId = const Value.absent(),
     Value<int?> lastDeviceSequence = const Value.absent(),
     String? syncState,
@@ -3229,6 +3265,9 @@ class BillRow extends DataClass implements Insertable<BillRow> {
     serverVersion: serverVersion ?? this.serverVersion,
     projectedServerVersion:
         projectedServerVersion ?? this.projectedServerVersion,
+    creatorUserId: creatorUserId.present
+        ? creatorUserId.value
+        : this.creatorUserId,
     ownerDeviceId: ownerDeviceId.present
         ? ownerDeviceId.value
         : this.ownerDeviceId,
@@ -3265,6 +3304,9 @@ class BillRow extends DataClass implements Insertable<BillRow> {
       projectedServerVersion: data.projectedServerVersion.present
           ? data.projectedServerVersion.value
           : this.projectedServerVersion,
+      creatorUserId: data.creatorUserId.present
+          ? data.creatorUserId.value
+          : this.creatorUserId,
       ownerDeviceId: data.ownerDeviceId.present
           ? data.ownerDeviceId.value
           : this.ownerDeviceId,
@@ -3298,6 +3340,7 @@ class BillRow extends DataClass implements Insertable<BillRow> {
           ..write('displayName: $displayName, ')
           ..write('serverVersion: $serverVersion, ')
           ..write('projectedServerVersion: $projectedServerVersion, ')
+          ..write('creatorUserId: $creatorUserId, ')
           ..write('ownerDeviceId: $ownerDeviceId, ')
           ..write('lastDeviceSequence: $lastDeviceSequence, ')
           ..write('syncState: $syncState, ')
@@ -3321,6 +3364,7 @@ class BillRow extends DataClass implements Insertable<BillRow> {
     displayName,
     serverVersion,
     projectedServerVersion,
+    creatorUserId,
     ownerDeviceId,
     lastDeviceSequence,
     syncState,
@@ -3343,6 +3387,7 @@ class BillRow extends DataClass implements Insertable<BillRow> {
           other.displayName == this.displayName &&
           other.serverVersion == this.serverVersion &&
           other.projectedServerVersion == this.projectedServerVersion &&
+          other.creatorUserId == this.creatorUserId &&
           other.ownerDeviceId == this.ownerDeviceId &&
           other.lastDeviceSequence == this.lastDeviceSequence &&
           other.syncState == this.syncState &&
@@ -3363,6 +3408,7 @@ class BillsCompanion extends UpdateCompanion<BillRow> {
   final Value<String?> displayName;
   final Value<int> serverVersion;
   final Value<int> projectedServerVersion;
+  final Value<String?> creatorUserId;
   final Value<String?> ownerDeviceId;
   final Value<int?> lastDeviceSequence;
   final Value<String> syncState;
@@ -3382,6 +3428,7 @@ class BillsCompanion extends UpdateCompanion<BillRow> {
     this.displayName = const Value.absent(),
     this.serverVersion = const Value.absent(),
     this.projectedServerVersion = const Value.absent(),
+    this.creatorUserId = const Value.absent(),
     this.ownerDeviceId = const Value.absent(),
     this.lastDeviceSequence = const Value.absent(),
     this.syncState = const Value.absent(),
@@ -3402,6 +3449,7 @@ class BillsCompanion extends UpdateCompanion<BillRow> {
     this.displayName = const Value.absent(),
     this.serverVersion = const Value.absent(),
     this.projectedServerVersion = const Value.absent(),
+    this.creatorUserId = const Value.absent(),
     this.ownerDeviceId = const Value.absent(),
     this.lastDeviceSequence = const Value.absent(),
     this.syncState = const Value.absent(),
@@ -3425,6 +3473,7 @@ class BillsCompanion extends UpdateCompanion<BillRow> {
     Expression<String>? displayName,
     Expression<int>? serverVersion,
     Expression<int>? projectedServerVersion,
+    Expression<String>? creatorUserId,
     Expression<String>? ownerDeviceId,
     Expression<int>? lastDeviceSequence,
     Expression<String>? syncState,
@@ -3446,6 +3495,7 @@ class BillsCompanion extends UpdateCompanion<BillRow> {
       if (serverVersion != null) 'server_version': serverVersion,
       if (projectedServerVersion != null)
         'projected_server_version': projectedServerVersion,
+      if (creatorUserId != null) 'creator_user_id': creatorUserId,
       if (ownerDeviceId != null) 'owner_device_id': ownerDeviceId,
       if (lastDeviceSequence != null)
         'last_device_sequence': lastDeviceSequence,
@@ -3469,6 +3519,7 @@ class BillsCompanion extends UpdateCompanion<BillRow> {
     Value<String?>? displayName,
     Value<int>? serverVersion,
     Value<int>? projectedServerVersion,
+    Value<String?>? creatorUserId,
     Value<String?>? ownerDeviceId,
     Value<int?>? lastDeviceSequence,
     Value<String>? syncState,
@@ -3490,6 +3541,7 @@ class BillsCompanion extends UpdateCompanion<BillRow> {
       serverVersion: serverVersion ?? this.serverVersion,
       projectedServerVersion:
           projectedServerVersion ?? this.projectedServerVersion,
+      creatorUserId: creatorUserId ?? this.creatorUserId,
       ownerDeviceId: ownerDeviceId ?? this.ownerDeviceId,
       lastDeviceSequence: lastDeviceSequence ?? this.lastDeviceSequence,
       syncState: syncState ?? this.syncState,
@@ -3538,6 +3590,9 @@ class BillsCompanion extends UpdateCompanion<BillRow> {
         projectedServerVersion.value,
       );
     }
+    if (creatorUserId.present) {
+      map['creator_user_id'] = Variable<String>(creatorUserId.value);
+    }
     if (ownerDeviceId.present) {
       map['owner_device_id'] = Variable<String>(ownerDeviceId.value);
     }
@@ -3576,6 +3631,7 @@ class BillsCompanion extends UpdateCompanion<BillRow> {
           ..write('displayName: $displayName, ')
           ..write('serverVersion: $serverVersion, ')
           ..write('projectedServerVersion: $projectedServerVersion, ')
+          ..write('creatorUserId: $creatorUserId, ')
           ..write('ownerDeviceId: $ownerDeviceId, ')
           ..write('lastDeviceSequence: $lastDeviceSequence, ')
           ..write('syncState: $syncState, ')
@@ -10842,6 +10898,7 @@ typedef $$BillsTableCreateCompanionBuilder = BillsCompanion Function({
   Value<String?> displayName,
   Value<int> serverVersion,
   Value<int> projectedServerVersion,
+  Value<String?> creatorUserId,
   Value<String?> ownerDeviceId,
   Value<int?> lastDeviceSequence,
   Value<String> syncState,
@@ -10862,6 +10919,7 @@ typedef $$BillsTableUpdateCompanionBuilder = BillsCompanion Function({
   Value<String?> displayName,
   Value<int> serverVersion,
   Value<int> projectedServerVersion,
+  Value<String?> creatorUserId,
   Value<String?> ownerDeviceId,
   Value<int?> lastDeviceSequence,
   Value<String> syncState,
@@ -10974,6 +11032,11 @@ class $$BillsTableFilterComposer extends Composer<_$AppDatabase, $BillsTable> {
 
   ColumnFilters<int> get projectedServerVersion => $composableBuilder(
     column: $table.projectedServerVersion,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get creatorUserId => $composableBuilder(
+    column: $table.creatorUserId,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -11122,6 +11185,11 @@ class $$BillsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get creatorUserId => $composableBuilder(
+    column: $table.creatorUserId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get ownerDeviceId => $composableBuilder(
     column: $table.ownerDeviceId,
     builder: (column) => ColumnOrderings(column),
@@ -11202,6 +11270,11 @@ class $$BillsTableAnnotationComposer
 
   GeneratedColumn<int> get projectedServerVersion => $composableBuilder(
     column: $table.projectedServerVersion,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get creatorUserId => $composableBuilder(
+    column: $table.creatorUserId,
     builder: (column) => column,
   );
 
@@ -11323,6 +11396,7 @@ class $$BillsTableTableManager
                 Value<String?> displayName = const Value.absent(),
                 Value<int> serverVersion = const Value.absent(),
                 Value<int> projectedServerVersion = const Value.absent(),
+                Value<String?> creatorUserId = const Value.absent(),
                 Value<String?> ownerDeviceId = const Value.absent(),
                 Value<int?> lastDeviceSequence = const Value.absent(),
                 Value<String> syncState = const Value.absent(),
@@ -11342,6 +11416,7 @@ class $$BillsTableTableManager
                 displayName: displayName,
                 serverVersion: serverVersion,
                 projectedServerVersion: projectedServerVersion,
+                creatorUserId: creatorUserId,
                 ownerDeviceId: ownerDeviceId,
                 lastDeviceSequence: lastDeviceSequence,
                 syncState: syncState,
@@ -11363,6 +11438,7 @@ class $$BillsTableTableManager
                 Value<String?> displayName = const Value.absent(),
                 Value<int> serverVersion = const Value.absent(),
                 Value<int> projectedServerVersion = const Value.absent(),
+                Value<String?> creatorUserId = const Value.absent(),
                 Value<String?> ownerDeviceId = const Value.absent(),
                 Value<int?> lastDeviceSequence = const Value.absent(),
                 Value<String> syncState = const Value.absent(),
@@ -11382,6 +11458,7 @@ class $$BillsTableTableManager
                 displayName: displayName,
                 serverVersion: serverVersion,
                 projectedServerVersion: projectedServerVersion,
+                creatorUserId: creatorUserId,
                 ownerDeviceId: ownerDeviceId,
                 lastDeviceSequence: lastDeviceSequence,
                 syncState: syncState,

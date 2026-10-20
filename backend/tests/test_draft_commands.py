@@ -17,7 +17,7 @@ from src.catalog.models import Product
 from src.main import app
 from src.shared.database import async_session_factory
 from src.shared.errors import (
-    DraftOwnedByAnotherDeviceException,
+    DraftOwnedByAnotherUserException,
     InvalidFixedQuantityException,
     NotFoundException,
     ProductInactiveException,
@@ -273,7 +273,7 @@ async def test_command_is_tenant_scoped() -> None:
 
 
 @pytest.mark.asyncio
-async def test_existing_route_claims_null_owned_draft_and_enforces_owner() -> None:
+async def test_same_user_can_mutate_draft_from_multiple_devices() -> None:
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
         _, _, headers = await bootstrap_test_store(client=client, uid="cmd-owner")
         draft_res = await client.post(
@@ -303,7 +303,7 @@ async def test_existing_route_claims_null_owned_draft_and_enforces_owner() -> No
             owner = await session.scalar(select(Bill.owner_device_id).where(Bill.id == bill_id))
             assert owner == device_a
 
-        # A different device cannot mutate the draft.
+        # The same authenticated user can continue from a different device.
         rename_b = await client.patch(
             f"/api/v1/bills/{bill_id}",
             headers={
@@ -314,14 +314,14 @@ async def test_existing_route_claims_null_owned_draft_and_enforces_owner() -> No
             },
             json={"display_name": "Owned by B"},
         )
-        assert rename_b.status_code == 409
-        assert rename_b.json()["error"]["code"] == "draft_owned_by_another_device"
+        assert rename_b.status_code == 200, rename_b.text
+        assert rename_b.json()["version"] == 3
 
         async with async_session_factory() as session:
             bill = await session.get(Bill, bill_id)
             assert bill is not None
-            assert bill.display_name == "Owned by A"
-            assert bill.version == 2
+            assert bill.display_name == "Owned by B"
+            assert bill.version == 3
 
         # The owning device still succeeds.
         rename_a2 = await client.patch(
@@ -329,17 +329,17 @@ async def test_existing_route_claims_null_owned_draft_and_enforces_owner() -> No
             headers={
                 **headers,
                 "X-Device-ID": str(device_a),
-                "If-Match": '"2"',
+                "If-Match": '"3"',
                 "Idempotency-Key": str(uuid.uuid4()),
             },
             json={"display_name": "Still A"},
         )
         assert rename_a2.status_code == 200
-        assert rename_a2.json()["version"] == 3
+        assert rename_a2.json()["version"] == 4
 
 
 @pytest.mark.asyncio
-async def test_command_ownership_mismatch_raises_typed_error() -> None:
+async def test_command_rejects_a_different_user_in_the_same_store() -> None:
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
         token, store_id, headers = await bootstrap_test_store(client=client, uid="cmd-owner-cmd")
         device_a = uuid.uuid4()
@@ -354,7 +354,11 @@ async def test_command_ownership_mismatch_raises_typed_error() -> None:
         bill_id = uuid.UUID(draft_res.json()["id"])
 
         async with async_session_factory() as session:
-            ctx_b = await _store_context(client, token, store_id, uuid.uuid4())
-            with pytest.raises(DraftOwnedByAnotherDeviceException):
+            ctx_b = DraftCommandContext(
+                store_id=uuid.UUID(store_id),
+                user_id=uuid.uuid4(),
+                device_id=uuid.uuid4(),
+            )
+            with pytest.raises(DraftOwnedByAnotherUserException):
                 await DraftCommandService.rename(session, ctx_b, bill_id, "Nope", 1)
             await session.rollback()

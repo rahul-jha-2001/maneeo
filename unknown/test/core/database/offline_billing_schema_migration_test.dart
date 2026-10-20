@@ -207,7 +207,7 @@ void main() {
       final after = sqlite3.open(dbFile.path);
       addTearDown(after.close);
 
-      expect(after.select('PRAGMA user_version').single.values.first as int, 7);
+      expect(after.select('PRAGMA user_version').single.values.first as int, 9);
 
       // The store stamp backfills every store-owned billing row.
       for (final table in [
@@ -304,7 +304,6 @@ void main() {
       expect(
         indexes,
         containsAll(<String>[
-          'bills_store_status_updated_idx',
           'draft_outbox_store_bill_seq_idx',
           'draft_outbox_retry_seq_idx',
         ]),

@@ -504,3 +504,12 @@ class DraftOwnedByAnotherDeviceException(ConflictException):
         details: dict[str, Any] | None = None,
     ) -> None:
         super().__init__(code="draft_owned_by_another_device", message=message, details=details)
+
+
+class DraftOwnedByAnotherUserException(ConflictException):
+    def __init__(
+        self,
+        message: str = "draft_owned_by_another_user",
+        details: dict[str, Any] | None = None,
+    ) -> None:
+        super().__init__(code="draft_owned_by_another_user", message=message, details=details)

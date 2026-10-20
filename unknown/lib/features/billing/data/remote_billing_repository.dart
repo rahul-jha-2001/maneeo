@@ -268,6 +268,7 @@ Bill mapBillFromServerJson(Map<String, dynamic> json) {
         ? DateTime.parse(json['completed_at'] as String).toUtc()
         : null,
     serverVersion: json['version'] as int? ?? 1,
+    creatorUserId: json['creator_user_id'] as String?,
     ownerDeviceId: json['owner_device_id'] as String?,
     lastDeviceSequence: json['last_device_sequence'] as int?,
     displayName: json['display_name'] as String?,

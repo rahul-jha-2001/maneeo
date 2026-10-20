@@ -267,7 +267,7 @@ async def test_stale_base_version_returns_conflict_and_preserves_server_bill() -
 
 
 @pytest.mark.asyncio
-async def test_foreign_device_returns_conflict_and_preserves_server_bill() -> None:
+async def test_same_user_can_continue_draft_from_another_device() -> None:
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
         _, _, headers = await bootstrap_store(client, "sync-foreign", "+919876500205")
         product_id, option_id = await create_product(client, headers)
@@ -315,15 +315,14 @@ async def test_foreign_device_returns_conflict_and_preserves_server_bill() -> No
         )
         assert foreign.status_code == 200, foreign.text
         result = foreign.json()["results"][0]
-        assert result["status"] == "conflict"
-        assert result["error"]["code"] == "draft_owned_by_another_device"
+        assert result["status"] == "applied"
+        assert result["server_version"] == 2
 
         async with async_session_factory() as session:
             bill = await session.get(Bill, bill_id)
             assert bill is not None
-            assert bill.version == 1
-            assert bill.lines == []
-            assert bill.owner_device_id == owner_device
+            assert bill.version == 2
+            assert len(bill.lines) == 1
 
 
 @pytest.mark.asyncio

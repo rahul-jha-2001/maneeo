@@ -33,13 +33,14 @@ final DateTime testNow = DateTime.utc(2026, 6, 1, 12);
 const String storeId = 'store-A';
 
 OfflineAuthorization buildAuthorization({
+  String userId = 'user-1',
   DateTime? validatedAt,
   DateTime? validUntil,
 }) {
   final at = validatedAt ?? testNow;
   return OfflineAuthorization(
     user: UserProfile(
-      id: 'user-1',
+      id: userId,
       firebaseUid: 'fb-1',
       phoneNumber: '9999999999',
       displayName: 'Asha',
@@ -613,7 +614,7 @@ void main() {
       expect(remote.checkoutCalls, 0);
     });
 
-    test('when another installation owns the draft', () async {
+    test('the same user may check out from another installation', () async {
       fixture = await buildGuard(
         database,
         remote,
@@ -625,6 +626,28 @@ void main() {
             ..where((table) => table.id.equals(billId)))
           .write(const BillsCompanion(ownerDeviceId: Value('other-device')));
 
+      await fixture.repository.checkout(
+        billId: billId,
+        billVersion: 2,
+        request: const CashCheckoutRequest(amountTenderedPaise: 0),
+        idempotencyKey: 'checkout-1',
+      );
+      expect(remote.checkoutCalls, 1);
+    });
+
+    test('a different user may not check out the draft', () async {
+      fixture = await buildGuard(
+        database,
+        remote,
+        synchronizeForCheckout: (_) async => true,
+        authorization: buildAuthorization(userId: 'user-2'),
+      );
+      final billId = await createDraft();
+      await fixture.acknowledgeCreate(billId);
+      await (fixture.database.update(fixture.database.bills)
+            ..where((table) => table.id.equals(billId)))
+          .write(const BillsCompanion(creatorUserId: Value('user-1')));
+
       await expectLater(
         fixture.repository.checkout(
           billId: billId,
@@ -632,7 +655,7 @@ void main() {
           request: const CashCheckoutRequest(amountTenderedPaise: 0),
           idempotencyKey: 'checkout-1',
         ),
-        throwsA(isA<DraftOwnedByAnotherDeviceException>()),
+        throwsA(isA<DraftOwnedByAnotherUserException>()),
       );
       expect(remote.checkoutCalls, 0);
     });

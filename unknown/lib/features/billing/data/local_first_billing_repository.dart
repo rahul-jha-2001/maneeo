@@ -274,15 +274,6 @@ class LocalFirstBillingRepository implements BillingRepository {
       throw const BillNotDraftException();
     }
 
-    final deviceId = bill.ownerDeviceId;
-    final identityStore = _deviceIdentityStore;
-    if (identityStore != null && deviceId != null) {
-      final identity = await identityStore.getOrCreate();
-      if (identity.deviceId != deviceId) {
-        throw const DraftOwnedByAnotherDeviceException();
-      }
-    }
-
     if (bill.number == null || bill.syncState != _syncedSyncState) {
       throw const DraftNotSynchronizedException();
     }
@@ -299,6 +290,15 @@ class LocalFirstBillingRepository implements BillingRepository {
     if (access != OfflineAccess.writable) {
       throw const DraftNotSynchronizedException();
     }
+    final authorization = await _sessionStore.read();
+    if (bill.creatorUserId != null &&
+        authorization?.userId != bill.creatorUserId) {
+      throw const DraftOwnedByAnotherUserException();
+    }
+    final identityStore = _deviceIdentityStore;
+    final deviceId = identityStore == null
+        ? null
+        : (await identityStore.getOrCreate()).deviceId;
 
     final remote = _remote;
     final completed = remote is DraftOwnedCheckoutRepository

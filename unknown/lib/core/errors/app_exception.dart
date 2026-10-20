@@ -324,14 +324,22 @@ final class DraftNotSynchronizedException extends AppException {
   ]) : super(code: 'draft_not_synchronized', details: details);
 }
 
-/// Checkout was refused because another installation owns the draft. Ownership
-/// must be taken over online before payment.
+/// Compatibility mapping for responses from servers that still enforce the
+/// former installation-based draft authorization rule.
 final class DraftOwnedByAnotherDeviceException extends AppException {
   const DraftOwnedByAnotherDeviceException([
     super.message =
         'Another device owns this draft. Take ownership before payment.',
     Map<String, dynamic>? details,
   ]) : super(code: 'draft_owned_by_another_device', details: details);
+}
+
+/// The signed-in user did not create this draft and cannot change it.
+final class DraftOwnedByAnotherUserException extends AppException {
+  const DraftOwnedByAnotherUserException([
+    super.message = 'Another user owns this draft.',
+    Map<String, dynamic>? details,
+  ]) : super(code: 'draft_owned_by_another_user', details: details);
 }
 
 /// Raised when the caller is the only owner of a shop that still has other

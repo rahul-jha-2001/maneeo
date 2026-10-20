@@ -1004,7 +1004,6 @@ class _BillingPageState extends ConsumerState<BillingPage>
   Future<T?> _runPausedRoute<T>({
     required ScannerPauseReason reason,
     required Future<T?> Function() open,
-    bool keepBillExpanded = true,
   }) async {
     final controller = ref.read(billingWorkspaceControllerProvider.notifier);
     final snapshot = _PausedRouteSnapshot(
@@ -1018,8 +1017,7 @@ class _BillingPageState extends ConsumerState<BillingPage>
     } finally {
       lease.release();
       if (mounted && snapshot.lifecycleGeneration == _lifecycleGeneration) {
-        if (snapshot.drawerState == BillingDrawerState.expanded ||
-            keepBillExpanded) {
+        if (snapshot.drawerState == BillingDrawerState.expanded) {
           controller.beginBillReview();
         } else {
           controller.finishBillReviewCollapse();
@@ -1078,18 +1076,12 @@ class _BillingPageState extends ConsumerState<BillingPage>
     final workspace = ref.read(billingWorkspaceControllerProvider.notifier);
     _suggestionBillId = bill.id;
     if (_autoOn) {
-      // The camera stays running and takeStill keeps working; only frame
-      // analysis is paused so it does not compete with the model for CPU.
-      ScannerPauseLease? lease;
+      // Keep the single camera and its image stream running throughout manual
+      // suggestions. The controller's capture guard drops analysis frames
+      // while takePicture is active without a CameraX stop/restart boundary.
       await ref
           .read(suggestionControllerProvider.notifier)
-          .suggestFrom(
-            _singleCamera.takeStill,
-            pauseScanner: () => lease = workspace.pauseScanner(
-              ScannerPauseReason.suggestionCapture,
-            ),
-            resumeScanner: () => lease?.release(),
-          );
+          .suggestFrom(_singleCamera.takeStill);
       return;
     }
     await ref
@@ -1261,7 +1253,6 @@ class _BillingPageState extends ConsumerState<BillingPage>
             },
             onAssignBarcode: () => _runPausedRoute<void>(
               reason: ScannerPauseReason.sheetOpen,
-              keepBillExpanded: false,
               open: () async {
                 final selected = await showModalBottomSheet<Product>(
                   context: context,
@@ -1306,7 +1297,6 @@ class _BillingPageState extends ConsumerState<BillingPage>
     setState(() => _searching = true);
     await _runPausedRoute<void>(
       reason: ScannerPauseReason.sheetOpen,
-      keepBillExpanded: false,
       open: () async {
         final product = await showModalBottomSheet<Product>(
           context: context,
@@ -1505,7 +1495,6 @@ class _BillingPageState extends ConsumerState<BillingPage>
     final countLabel = '$count ${count == 1 ? 'item' : 'items'}';
     await _runPausedRoute<void>(
       reason: ScannerPauseReason.sheetOpen,
-      keepBillExpanded: false,
       open: () => showDialog<void>(
         context: context,
         builder: (dialogCtx) => _trackTransientRoute(
@@ -1551,7 +1540,6 @@ class _BillingPageState extends ConsumerState<BillingPage>
   }) {
     _runPausedRoute<void>(
       reason: ScannerPauseReason.sheetOpen,
-      keepBillExpanded: false,
       open: () => showModalBottomSheet<void>(
         context: context,
         isScrollControlled: true,

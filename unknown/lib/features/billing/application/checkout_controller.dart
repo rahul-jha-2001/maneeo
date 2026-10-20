@@ -368,6 +368,12 @@ class CheckoutController extends Notifier<CheckoutState> {
         status: _lastEditableStatus,
         errorMessage: () => e.message,
       );
+    } on DraftOwnedByAnotherUserException catch (e) {
+      if (!_isCurrentStoreOperation(operation)) return;
+      state = state.copyWith(
+        status: _lastEditableStatus,
+        errorMessage: () => e.message,
+      );
     } on VersionConflictException {
       if (!_isCurrentStoreOperation(operation)) return;
       _mutationKeys.remove(payloadKey);
@@ -478,6 +484,12 @@ class CheckoutController extends Notifier<CheckoutState> {
         errorMessage: () => e.message,
       );
     } on DraftOwnedByAnotherDeviceException catch (e) {
+      if (!_isCurrentStoreOperation(operation)) return;
+      state = state.copyWith(
+        status: _lastEditableStatus,
+        errorMessage: () => e.message,
+      );
+    } on DraftOwnedByAnotherUserException catch (e) {
       if (!_isCurrentStoreOperation(operation)) return;
       state = state.copyWith(
         status: _lastEditableStatus,

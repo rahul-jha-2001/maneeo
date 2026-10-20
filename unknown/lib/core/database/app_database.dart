@@ -99,6 +99,7 @@ class Bills extends Table {
   IntColumn get serverVersion => integer().withDefault(const Constant(1))();
   IntColumn get projectedServerVersion =>
       integer().withDefault(const Constant(1))();
+  TextColumn get creatorUserId => text().nullable()();
   TextColumn get ownerDeviceId => text().nullable()();
   IntColumn get lastDeviceSequence => integer().nullable()();
   TextColumn get syncState => text().withDefault(const Constant('synced'))();
@@ -243,9 +244,9 @@ class ProductEmbeddings extends Table {
 
 /// The installation's persistent random UUID and monotonic device sequence.
 ///
-/// This is an ownership/co-ordination identifier, never an authentication
-/// credential. The singleton row survives sign-out so the same installation
-/// keeps its identity; it is only lost with the app data it is stored in.
+/// This coordinates operation ordering and idempotency, never authorization.
+/// The singleton row survives sign-out so the same installation keeps its
+/// identity; it is only lost with the app data it is stored in.
 @DataClassName('DeviceIdentityRow')
 class DeviceIdentities extends Table {
   IntColumn get id => integer()();
@@ -350,7 +351,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase(super.executor);
 
   @override
-  int get schemaVersion => 7;
+  int get schemaVersion => 9;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -425,8 +426,29 @@ class AppDatabase extends _$AppDatabase {
         await migrator.createIndex(sellingOptionsProductActiveSortIdx);
         await migrator.createIndex(productEmbeddingsProductModelIdx);
       }
+      // Add this before the v7 table rebuild: Drift copies every column in the
+      // current Bills definition while migrating older databases.
+      if (from < 9 && !await _hasColumn('bills', 'creator_user_id')) {
+        await migrator.addColumn(bills, bills.creatorUserId);
+      }
       if (from < 7) {
         await _migrateToStoreScopedBilling(migrator);
+      }
+      if (from < 8) {
+        await customStatement(
+          'DROP INDEX IF EXISTS bills_store_status_updated_idx',
+        );
+      }
+      if (from < 9) {
+        await customStatement('''
+          UPDATE bills
+          SET creator_user_id = (
+            SELECT user_id FROM offline_sessions
+            WHERE offline_sessions.id = 1
+              AND offline_sessions.store_id = bills.store_id
+          )
+          WHERE creator_user_id IS NULL AND status = 'draft'
+        ''');
       }
     },
     beforeOpen: (details) async {

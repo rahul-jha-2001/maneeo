@@ -185,7 +185,7 @@ void main() {
 
       final version =
           after.select('PRAGMA user_version').single.values.first as int;
-      expect(version, 7);
+      expect(version, 9);
 
       // The new sync tables exist.
       final tableNames = after

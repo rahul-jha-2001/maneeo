@@ -235,6 +235,7 @@ void main() {
     billingRepo.drafts = [bill];
     return ProviderScope(
       overrides: [
+        autoSuggestEnabledProvider.overrideWithValue(false),
         billingRepositoryProvider.overrideWithValue(billingRepo),
         paymentProfileRepositoryProvider.overrideWithValue(profileRepo),
         customerRepositoryProvider.overrideWithValue(customerRepo),

@@ -18,7 +18,7 @@ from src.billing.models import Bill, BillLine
 from src.catalog.models import Product, SellingOption
 from src.shared.errors import (
     ConflictException,
-    DraftOwnedByAnotherDeviceException,
+    DraftOwnedByAnotherUserException,
     InvalidFixedQuantityException,
     NotFoundException,
     ProductInactiveException,
@@ -50,15 +50,15 @@ def _require_whole_packs(kind: str, base_quantity: int, pack_base_quantity: int)
 
 class DraftCommandService:
     @staticmethod
-    def _enforce_ownership_mismatch(bill: Bill, device_id: uuid.UUID | None) -> None:
-        """Reject a device that does not own an already-owned draft."""
-        if bill.owner_device_id is not None and bill.owner_device_id != device_id:
-            raise DraftOwnedByAnotherDeviceException()
+    def _enforce_owner_user(bill: Bill, user_id: uuid.UUID) -> None:
+        """Only the user who created a draft may mutate it."""
+        if bill.creator_user_id != user_id:
+            raise DraftOwnedByAnotherUserException()
 
     @staticmethod
-    def _claim_if_unowned(bill: Bill, device_id: uuid.UUID | None) -> None:
-        """A null-owned legacy draft is claimed by the first device-aware mutation."""
-        if bill.owner_device_id is None and device_id is not None:
+    def _record_coordinating_device(bill: Bill, device_id: uuid.UUID | None) -> None:
+        """Remember the latest writer for sync diagnostics, never authorization."""
+        if device_id is not None:
             bill.owner_device_id = device_id
 
     @staticmethod
@@ -95,9 +95,9 @@ class DraftCommandService:
                 code="bill_not_draft",
                 message=f"Cannot modify bill in status '{bill.status}'",
             )
-        DraftCommandService._enforce_ownership_mismatch(bill, ctx.device_id)
+        DraftCommandService._enforce_owner_user(bill, ctx.user_id)
         DraftCommandService._check_version(bill, expected_version)
-        DraftCommandService._claim_if_unowned(bill, ctx.device_id)
+        DraftCommandService._record_coordinating_device(bill, ctx.device_id)
         return bill
 
     @staticmethod
@@ -415,9 +415,9 @@ class DraftCommandService:
                 code="bill_not_draft",
                 message=f"Cannot cancel bill in status '{bill.status}'",
             )
-        DraftCommandService._enforce_ownership_mismatch(bill, ctx.device_id)
+        DraftCommandService._enforce_owner_user(bill, ctx.user_id)
         DraftCommandService._check_version(bill, expected_version)
-        DraftCommandService._claim_if_unowned(bill, ctx.device_id)
+        DraftCommandService._record_coordinating_device(bill, ctx.device_id)
 
         bill.status = "cancelled"
         await DraftCommandService._finish(db, bill, device_sequence)

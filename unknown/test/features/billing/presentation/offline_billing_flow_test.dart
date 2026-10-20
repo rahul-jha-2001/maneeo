@@ -185,6 +185,7 @@ Widget _wrap({
   final catalogReader = _FakeCatalogReader();
   return ProviderScope(
     overrides: [
+      autoSuggestEnabledProvider.overrideWithValue(false),
       connectivityMonitorProvider.overrideWithValue(
         _FakeConnectivity(online: online),
       ),

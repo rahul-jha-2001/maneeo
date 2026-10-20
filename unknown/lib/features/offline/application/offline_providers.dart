@@ -20,7 +20,7 @@ final onlineHintProvider = StreamProvider<bool>((ref) {
   return ref.watch(connectivityMonitorProvider).onlineHints;
 });
 
-/// The draft-sync HTTP adapter: batch push, draft pull, and ownership transfer.
+/// The draft-sync HTTP adapter: batch push, draft pull, and device handoff.
 final draftSyncRepositoryProvider = Provider<DraftSyncRepository>((ref) {
   return DraftSyncRepository(
     apiClient: ref.watch(apiClientProvider),

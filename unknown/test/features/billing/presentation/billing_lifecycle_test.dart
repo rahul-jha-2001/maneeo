@@ -493,11 +493,15 @@ void main() {
     _FakeCameraLifecycle? cameraLifecycle,
     CameraSettingsOpener? settingsOpener,
     bool acknowledgeDisclosure = false,
+    bool singleCameraScannerEnabled = false,
     List<Override> extraOverrides = const [],
   }) {
     final lifecycle = cameraLifecycle ?? _FakeCameraLifecycle();
     return ProviderScope(
       overrides: [
+        autoSuggestEnabledProvider.overrideWithValue(
+          singleCameraScannerEnabled,
+        ),
         billingRepositoryProvider.overrideWithValue(billingRepo),
         paymentProfileRepositoryProvider.overrideWithValue(profileRepo),
         customerRepositoryProvider.overrideWithValue(customerRepo),
@@ -950,6 +954,7 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
+            autoSuggestEnabledProvider.overrideWithValue(false),
             billingRepositoryProvider.overrideWithValue(billingRepo),
             paymentProfileRepositoryProvider.overrideWithValue(profileRepo),
             customerRepositoryProvider.overrideWithValue(customerRepo),
@@ -1012,6 +1017,7 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
+            autoSuggestEnabledProvider.overrideWithValue(false),
             billingRepositoryProvider.overrideWithValue(billingRepo),
             paymentProfileRepositoryProvider.overrideWithValue(profileRepo),
             customerRepositoryProvider.overrideWithValue(customerRepo),
@@ -1073,6 +1079,7 @@ void main() {
         await tester.pumpWidget(
           ProviderScope(
             overrides: [
+              autoSuggestEnabledProvider.overrideWithValue(false),
               billingRepositoryProvider.overrideWithValue(billingRepo),
               paymentProfileRepositoryProvider.overrideWithValue(profileRepo),
               customerRepositoryProvider.overrideWithValue(customerRepo),
@@ -1139,6 +1146,7 @@ void main() {
         await tester.pumpWidget(
           ProviderScope(
             overrides: [
+              autoSuggestEnabledProvider.overrideWithValue(false),
               billingRepositoryProvider.overrideWithValue(billingRepo),
               paymentProfileRepositoryProvider.overrideWithValue(profileRepo),
               customerRepositoryProvider.overrideWithValue(customerRepo),
@@ -1225,6 +1233,7 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
+            autoSuggestEnabledProvider.overrideWithValue(false),
             billingRepositoryProvider.overrideWithValue(billingRepo),
             paymentProfileRepositoryProvider.overrideWithValue(profileRepo),
             customerRepositoryProvider.overrideWithValue(customerRepo),
@@ -1282,6 +1291,7 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
+            autoSuggestEnabledProvider.overrideWithValue(false),
             billingRepositoryProvider.overrideWithValue(billingRepo),
             paymentProfileRepositoryProvider.overrideWithValue(profileRepo),
             customerRepositoryProvider.overrideWithValue(customerRepo),
@@ -1527,77 +1537,81 @@ void main() {
       },
     );
 
-    testWidgets(
-      'checkout acquires checkoutOpen, and closing checkout returns to expanded review',
-      (tester) async {
-        final sessionController = _LifecycleSessionController(
-          session: SessionReady(
-            user: user,
-            selectedStore: store1,
-            allStores: [store1, store2],
+    testWidgets('checkout opened while scanning returns to scanning', (
+      tester,
+    ) async {
+      final sessionController = _LifecycleSessionController(
+        session: SessionReady(
+          user: user,
+          selectedStore: store1,
+          allStores: [store1, store2],
+        ),
+      );
+      final bill = Bill(
+        id: 'b-checkout-final',
+        number: 12,
+        status: BillStatus.draft,
+        version: 1,
+        lines: [
+          BillLine(
+            id: 'l-1',
+            billId: 'b-checkout-final',
+            productId: 'p-1',
+            productName: 'Milk',
+            sellingOptionId: 'o-1',
+            sellingOptionLabel: 'pack',
+            sellingOptionKind: SellingOptionKind.fixed,
+            productBaseUnit: BaseUnit.piece,
+            baseUnitsPerInputUnit: 1,
+            baseQuantity: 1,
+            unitPricePaise: 3000,
+            pricedBaseQuantity: 1,
+            lineTotalPaise: 3000,
+            createdAt: DateTime.utc(2026, 10, 1),
           ),
-        );
-        final bill = Bill(
-          id: 'b-checkout-final',
-          number: 12,
-          status: BillStatus.draft,
-          version: 1,
-          lines: [
-            BillLine(
-              id: 'l-1',
-              billId: 'b-checkout-final',
-              productId: 'p-1',
-              productName: 'Milk',
-              sellingOptionId: 'o-1',
-              sellingOptionLabel: 'pack',
-              sellingOptionKind: SellingOptionKind.fixed,
-              productBaseUnit: BaseUnit.piece,
-              baseUnitsPerInputUnit: 1,
-              baseQuantity: 1,
-              unitPricePaise: 3000,
-              pricedBaseQuantity: 1,
-              lineTotalPaise: 3000,
-              createdAt: DateTime.utc(2026, 10, 1),
-            ),
-          ],
-          createdAt: DateTime.utc(2026, 10, 1),
-          updatedAt: DateTime.utc(2026, 10, 1),
-        );
-        billingRepo.store1Drafts = [bill];
+        ],
+        createdAt: DateTime.utc(2026, 10, 1),
+        updatedAt: DateTime.utc(2026, 10, 1),
+      );
+      billingRepo.store1Drafts = [bill];
 
-        await tester.pumpWidget(
-          buildApp(
-            sessionController: sessionController,
-            home: const MaterialApp(home: Scaffold(body: BillingPage())),
-          ),
-        );
-        await tester.pumpAndSettle();
+      await tester.pumpWidget(
+        buildApp(
+          sessionController: sessionController,
+          home: const MaterialApp(home: Scaffold(body: BillingPage())),
+        ),
+      );
+      await tester.pumpAndSettle();
 
-        final element = tester.element(find.byType(BillingPage));
-        final container = ProviderScope.containerOf(element);
+      final element = tester.element(find.byType(BillingPage));
+      final container = ProviderScope.containerOf(element);
 
-        // Tap Pay button
-        await tester.tap(find.byKey(completeBillButtonKey));
-        await tester.pumpAndSettle();
+      // Tap Pay button
+      await tester.tap(find.byKey(completeBillButtonKey));
+      await tester.pumpAndSettle();
 
-        var wsState = container.read(billingWorkspaceControllerProvider);
-        expect(
-          wsState.scannerPauseReasons,
-          contains(ScannerPauseReason.checkoutOpen),
-        );
+      var wsState = container.read(billingWorkspaceControllerProvider);
+      expect(
+        wsState.scannerPauseReasons,
+        contains(ScannerPauseReason.checkoutOpen),
+      );
 
-        // Dismiss checkout sheet
-        Navigator.of(tester.element(find.byKey(checkoutSheetKey))).pop();
-        await tester.pumpAndSettle();
+      // Dismiss checkout sheet
+      Navigator.of(tester.element(find.byKey(checkoutSheetKey))).pop();
+      await tester.pumpAndSettle();
 
-        wsState = container.read(billingWorkspaceControllerProvider);
-        expect(
-          wsState.scannerPauseReasons.contains(ScannerPauseReason.checkoutOpen),
-          isFalse,
-        );
-        expect(wsState.drawerState, BillingDrawerState.expanded);
-      },
-    );
+      wsState = container.read(billingWorkspaceControllerProvider);
+      expect(
+        wsState.scannerPauseReasons.contains(ScannerPauseReason.checkoutOpen),
+        isFalse,
+      );
+      expect(wsState.drawerState, BillingDrawerState.collapsed);
+      expect(wsState.scannerStatus, ScannerStatus.ready);
+      expect(
+        wsState.scannerPauseReasons,
+        isNot(contains(ScannerPauseReason.billExpanded)),
+      );
+    });
 
     testWidgets(
       'child route error releases only its own pause reason and leaves backgrounded or billExpanded intact',
@@ -2083,9 +2097,9 @@ void main() {
             home: const MaterialApp(home: Scaffold(body: BillingPage())),
             cameraLifecycle: lifecycle,
             acknowledgeDisclosure: true,
+            singleCameraScannerEnabled: true,
             extraOverrides: [
               suggestionsEnabledProvider.overrideWithValue(true),
-              autoSuggestEnabledProvider.overrideWithValue(true),
               billingSingleCameraScannerBuilderProvider.overrideWithValue(
                 (
                   controller,
@@ -2138,9 +2152,9 @@ void main() {
             home: const MaterialApp(home: Scaffold(body: BillingPage())),
             cameraLifecycle: lifecycle,
             acknowledgeDisclosure: true,
+            singleCameraScannerEnabled: true,
             extraOverrides: [
               suggestionsEnabledProvider.overrideWithValue(true),
-              autoSuggestEnabledProvider.overrideWithValue(true),
               billingSingleCameraScannerBuilderProvider.overrideWithValue((
                 controller,
                 analysisEnabled,
@@ -2232,9 +2246,9 @@ void main() {
             sessionController: sessionController,
             home: const MaterialApp(home: Scaffold(body: BillingPage())),
             acknowledgeDisclosure: true,
+            singleCameraScannerEnabled: true,
             extraOverrides: [
               suggestionsEnabledProvider.overrideWithValue(true),
-              autoSuggestEnabledProvider.overrideWithValue(true),
               billingSingleCameraScannerBuilderProvider.overrideWithValue((
                 controller,
                 analysisEnabled,
@@ -2416,6 +2430,7 @@ void main() {
 
         final container = ProviderContainer(
           overrides: [
+            autoSuggestEnabledProvider.overrideWithValue(false),
             billingRepositoryProvider.overrideWithValue(billingRepo),
             paymentProfileRepositoryProvider.overrideWithValue(profileRepo),
             customerRepositoryProvider.overrideWithValue(customerRepo),

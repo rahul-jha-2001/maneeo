@@ -374,6 +374,8 @@ class ApiClient {
           throw DraftNotSynchronizedException(message, details);
         } else if (code == 'draft_owned_by_another_device') {
           throw DraftOwnedByAnotherDeviceException(message, details);
+        } else if (code == 'draft_owned_by_another_user') {
+          throw DraftOwnedByAnotherUserException(message, details);
         } else if (code == 'customer_phone_conflict') {
           throw CustomerPhoneConflictException(message, details);
         } else if (code == 'bill_not_draft') {

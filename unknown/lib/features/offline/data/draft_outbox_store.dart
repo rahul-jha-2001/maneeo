@@ -157,6 +157,7 @@ class DraftOutboxStore {
                 displayName: Value(_normalizeName(command.displayName)),
                 serverVersion: const Value(0),
                 projectedServerVersion: const Value(1),
+                creatorUserId: Value(authorization.userId),
                 ownerDeviceId: Value(deviceId),
                 syncState: const Value(_pendingState),
                 lastLocalAt: Value(now),
@@ -170,7 +171,7 @@ class DraftOutboxStore {
         final bill = await _requireEditableBill(
           billId,
           authorization.storeId,
-          deviceId,
+          authorization.userId,
         );
         baseVersion = bill.projectedServerVersion;
         await _applyMutation(command, bill, now);
@@ -442,6 +443,7 @@ class DraftOutboxStore {
                 displayName: Value(bill.displayName),
                 serverVersion: Value(bill.serverVersion),
                 projectedServerVersion: Value(bill.serverVersion),
+                creatorUserId: Value(bill.creatorUserId),
                 ownerDeviceId: Value(bill.ownerDeviceId),
                 lastDeviceSequence: Value(bill.lastDeviceSequence),
                 syncState: const Value(_syncedState),
@@ -460,6 +462,7 @@ class DraftOutboxStore {
             displayName: Value(bill.displayName),
             serverVersion: Value(bill.serverVersion),
             projectedServerVersion: Value(bill.serverVersion),
+            creatorUserId: Value(bill.creatorUserId),
             ownerDeviceId: Value(bill.ownerDeviceId),
             lastDeviceSequence: Value(bill.lastDeviceSequence),
             syncState: const Value(_syncedState),
@@ -577,7 +580,7 @@ class DraftOutboxStore {
   Future<BillRow> _requireEditableBill(
     String billId,
     String storeId,
-    String deviceId,
+    String userId,
   ) async {
     final bill = await _billRow(billId);
     if (bill == null) {
@@ -604,10 +607,10 @@ class DraftOutboxStore {
         'A conflicted draft must be recovered before editing.',
       );
     }
-    if (bill.ownerDeviceId != null && bill.ownerDeviceId != deviceId) {
+    if (bill.creatorUserId != null && bill.creatorUserId != userId) {
       throw const OfflineOperationException(
-        'draft_owned_by_another_device',
-        'Another device owns this draft.',
+        'draft_owned_by_another_user',
+        'Another user owns this draft.',
       );
     }
     return bill;
