@@ -2,9 +2,50 @@ import uuid
 
 import pytest
 from httpx import ASGITransport, AsyncClient
+from pydantic import ValidationError
 
+from src.inventory.schemas import CustomStockReceiptInput, PackStockReceiptInput
 from src.main import app
 from tests.conftest import bootstrap_test_store
+
+
+def test_receipt_requires_non_negative_primary_selling_price() -> None:
+    with pytest.raises(ValidationError):
+        PackStockReceiptInput.model_validate(
+            {
+                "kind": "pack",
+                "selling_option_id": uuid.uuid4(),
+                "pack_count": 1,
+                "total_cost_paise": 1000,
+            }
+        )
+    with pytest.raises(ValidationError):
+        CustomStockReceiptInput.model_validate(
+            {
+                "kind": "custom",
+                "input_quantity": "10",
+                "input_unit": "piece",
+                "selling_price_paise": 150,
+            }
+        )
+    with pytest.raises(ValidationError):
+        CustomStockReceiptInput(
+            kind="custom",
+            input_quantity="10",
+            input_unit="piece",
+            total_cost_paise=1000,
+            selling_price_paise=-1,
+        )
+
+    receipt = CustomStockReceiptInput(
+        kind="custom",
+        input_quantity="10",
+        input_unit="piece",
+        total_cost_paise=1000,
+        selling_price_paise=150,
+    )
+    assert receipt.selling_price_paise == 150
+    assert receipt.total_cost_paise == 1000
 
 
 @pytest.mark.asyncio
@@ -84,6 +125,9 @@ async def test_stock_adjustments_and_idempotency() -> None:
         assert add_data["previous_stock_base_quantity"] == 10
         assert add_data["new_stock_base_quantity"] == 15
         assert add_data["ledger_entry"]["type"] == "addition"
+        assert add_data["ledger_entry"]["receipt_selling_price_paise"] is None
+        assert add_data["ledger_entry"]["receipt_selling_price_basis_base_quantity"] is None
+        assert add_data["ledger_entry"]["receipt_primary_selling_option_id"] is None
 
         # 2. Replay with exact same key1 and payload -> returns same result without double add
         replay_res = await client.post(
@@ -244,6 +288,7 @@ async def test_pack_receipt_computes_delta_and_records_input() -> None:
                     "selling_option_id": sack_opt["id"],
                     "pack_count": 2,
                     "total_cost_paise": 200000,
+                    "selling_price_paise": 6500,
                 },
             },
         )
@@ -307,6 +352,7 @@ async def test_custom_receipt_converts_exact_decimal() -> None:
                     "input_quantity": "7.5",
                     "input_unit": "kilogram",
                     "total_cost_paise": 30000,
+                    "selling_price_paise": 4500,
                 },
             },
         )
@@ -362,6 +408,8 @@ async def test_receipt_rejected_on_correction() -> None:
                     "kind": "custom",
                     "input_quantity": "5",
                     "input_unit": "piece",
+                    "total_cost_paise": 500,
+                    "selling_price_paise": 150,
                 },
             },
         )
@@ -409,6 +457,8 @@ async def test_receipt_rejects_client_supplied_delta() -> None:
                     "kind": "custom",
                     "input_quantity": "5",
                     "input_unit": "piece",
+                    "total_cost_paise": 500,
+                    "selling_price_paise": 150,
                 },
             },
         )
@@ -457,6 +507,8 @@ async def test_custom_receipt_rejects_unrepresentable_quantity() -> None:
                     "kind": "custom",
                     "input_quantity": "0.0005",
                     "input_unit": "kilogram",
+                    "total_cost_paise": 1,
+                    "selling_price_paise": 1,
                 },
             },
         )
@@ -506,6 +558,8 @@ async def test_piece_receipt_rejects_fraction() -> None:
                     "kind": "custom",
                     "input_quantity": "1.5",
                     "input_unit": "piece",
+                    "total_cost_paise": 150,
+                    "selling_price_paise": 200,
                 },
             },
         )
@@ -553,6 +607,8 @@ async def test_custom_receipt_rejects_wrong_unit_family() -> None:
                     "kind": "custom",
                     "input_quantity": "2",
                     "input_unit": "litre",
+                    "total_cost_paise": 200,
+                    "selling_price_paise": 300,
                 },
             },
         )
@@ -621,6 +677,8 @@ async def test_receipt_rejects_option_of_another_product() -> None:
                     "kind": "pack",
                     "selling_option_id": p2_opt["id"],
                     "pack_count": 1,
+                    "total_cost_paise": 100,
+                    "selling_price_paise": 200,
                 },
             },
         )
@@ -701,6 +759,8 @@ async def test_receipt_rejects_inactive_pack_option() -> None:
                     "kind": "pack",
                     "selling_option_id": opt_pack["id"],
                     "pack_count": 1,
+                    "total_cost_paise": 100,
+                    "selling_price_paise": 200,
                 },
             },
         )
@@ -751,6 +811,7 @@ async def test_receipt_does_not_change_product_cost_price() -> None:
                     "input_quantity": "10",
                     "input_unit": "kilogram",
                     "total_cost_paise": 50000,
+                    "selling_price_paise": 60000,
                 },
             },
         )

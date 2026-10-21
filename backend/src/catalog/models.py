@@ -69,6 +69,10 @@ class Product(Base, UUIDPrimaryKeyMixin, TimestampMixin, VersionMixin):
         String(100),
         nullable=True,
     )
+    hsn_code: Mapped[str | None] = mapped_column(
+        String(16),
+        nullable=True,
+    )
     cost_price_paise: Mapped[int] = mapped_column(
         Integer,
         default=0,

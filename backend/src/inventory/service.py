@@ -209,6 +209,11 @@ class InventoryService:
                 receipt_unit_label=ledger_entry.receipt_unit_label,
                 receipt_unit_base_quantity=ledger_entry.receipt_unit_base_quantity,
                 receipt_total_cost_paise=ledger_entry.receipt_total_cost_paise,
+                receipt_selling_price_paise=ledger_entry.receipt_selling_price_paise,
+                receipt_selling_price_basis_base_quantity=(
+                    ledger_entry.receipt_selling_price_basis_base_quantity
+                ),
+                receipt_primary_selling_option_id=(ledger_entry.receipt_primary_selling_option_id),
             ),
         )
 
@@ -259,6 +264,11 @@ class InventoryService:
                 receipt_unit_label=e.receipt_unit_label,
                 receipt_unit_base_quantity=e.receipt_unit_base_quantity,
                 receipt_total_cost_paise=e.receipt_total_cost_paise,
+                receipt_selling_price_paise=e.receipt_selling_price_paise,
+                receipt_selling_price_basis_base_quantity=(
+                    e.receipt_selling_price_basis_base_quantity
+                ),
+                receipt_primary_selling_option_id=e.receipt_primary_selling_option_id,
             )
             for e in entries
         ]

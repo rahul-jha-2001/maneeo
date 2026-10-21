@@ -69,6 +69,7 @@ def _to_product_response(product: Product) -> ProductResponse:
         barcode=effective_barcode,
         image_key=product.image_key,
         category=product.category,
+        hsn_code=product.hsn_code,
         cost_price_paise=product.cost_price_paise,
         cost_basis_base_quantity=product.cost_basis_base_quantity,
         default_selling_price_paise=product.default_selling_price_paise,
@@ -173,6 +174,7 @@ class CatalogService:
             barcode=None,
             image_key=request.image_key,
             category=request.category,
+            hsn_code=request.hsn_code,
             cost_price_paise=request.cost_price_paise,
             cost_basis_base_quantity=request.cost_basis_base_quantity,
             default_selling_price_paise=request.default_selling_price_paise,
@@ -441,6 +443,8 @@ class CatalogService:
                 if request.category is not None and request.category.strip()
                 else None
             )
+        if "hsn_code" in request.model_fields_set:
+            product.hsn_code = request.hsn_code
         if request.cost_price_paise is not None:
             product.cost_price_paise = request.cost_price_paise
         if "cost_basis_base_quantity" in request.model_fields_set:

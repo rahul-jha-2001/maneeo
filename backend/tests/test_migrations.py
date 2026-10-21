@@ -641,3 +641,50 @@ def test_bill_line_cost_snapshot_metadata_is_registered() -> None:
     assert "chk_bill_lines_cost_basis_positive" in check_names
     assert "chk_bill_lines_line_cost_total_non_negative" in check_names
     assert "chk_bill_lines_cost_fields_all_or_none" in check_names
+
+
+def test_receipt_pricing_and_hsn_migration_round_trip(
+    migration_db: MigrationDatabase,
+) -> None:
+    upgrade = migration_db.run_alembic("upgrade", "head")
+    assert upgrade.returncode == 0, upgrade.stderr
+
+    assert (
+        migration_db.scalar(
+            "SELECT count(*) FROM information_schema.columns "
+            "WHERE table_name = 'products' AND column_name = 'hsn_code'"
+        )
+        == 1
+    )
+    for column_name in (
+        "receipt_selling_price_paise",
+        "receipt_selling_price_basis_base_quantity",
+        "receipt_primary_selling_option_id",
+    ):
+        assert (
+            migration_db.scalar(
+                "SELECT count(*) FROM information_schema.columns "
+                "WHERE table_name = 'inventory_ledger_entries' AND column_name = %s",
+                (column_name,),
+            )
+            == 1
+        )
+
+    downgrade = migration_db.run_alembic("downgrade", "09a00934323c")
+    assert downgrade.returncode == 0, downgrade.stderr
+    assert (
+        migration_db.scalar(
+            "SELECT count(*) FROM information_schema.columns "
+            "WHERE table_name = 'products' AND column_name = 'hsn_code'"
+        )
+        == 0
+    )
+    assert (
+        migration_db.scalar(
+            "SELECT count(*) FROM information_schema.columns "
+            "WHERE table_name = 'inventory_ledger_entries' "
+            "AND column_name LIKE %s",
+            ("receipt_selling_price%",),
+        )
+        == 0
+    )

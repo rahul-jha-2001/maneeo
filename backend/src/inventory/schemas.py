@@ -9,7 +9,8 @@ class PackStockReceiptInput(BaseModel):
     kind: Literal["pack"]
     selling_option_id: uuid.UUID
     pack_count: int = Field(gt=0)
-    total_cost_paise: int | None = Field(default=None, ge=0)
+    total_cost_paise: int = Field(ge=0)
+    selling_price_paise: int = Field(ge=0)
 
 
 class CustomStockReceiptInput(BaseModel):
@@ -17,7 +18,8 @@ class CustomStockReceiptInput(BaseModel):
     # JSON string, parsed with Decimal; never binary floating point.
     input_quantity: str = Field(min_length=1, max_length=32)
     input_unit: Literal["piece", "gram", "kilogram", "millilitre", "litre"]
-    total_cost_paise: int | None = Field(default=None, ge=0)
+    total_cost_paise: int = Field(ge=0)
+    selling_price_paise: int = Field(ge=0)
 
 
 StockReceiptInput = Annotated[
@@ -72,6 +74,9 @@ class LedgerEntryResponse(BaseModel):
     receipt_unit_label: str | None = None
     receipt_unit_base_quantity: int | None = None
     receipt_total_cost_paise: int | None = None
+    receipt_selling_price_paise: int | None = None
+    receipt_selling_price_basis_base_quantity: int | None = None
+    receipt_primary_selling_option_id: uuid.UUID | None = None
 
 
 class StockAdjustmentResponse(BaseModel):

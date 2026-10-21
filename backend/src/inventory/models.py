@@ -27,6 +27,15 @@ class InventoryLedgerEntry(Base, UUIDPrimaryKeyMixin):
             "type <> 'sale' OR (delta_base_quantity < 0 AND bill_id IS NOT NULL)",
             name="chk_inventory_ledger_sale_shape",
         ),
+        CheckConstraint(
+            "receipt_selling_price_paise IS NULL OR receipt_selling_price_paise >= 0",
+            name="chk_inventory_ledger_receipt_selling_price_non_negative",
+        ),
+        CheckConstraint(
+            "receipt_selling_price_basis_base_quantity IS NULL "
+            "OR receipt_selling_price_basis_base_quantity > 0",
+            name="chk_inventory_ledger_receipt_selling_price_basis_positive",
+        ),
     )
 
     store_id: Mapped[uuid.UUID] = mapped_column(
@@ -104,4 +113,18 @@ class InventoryLedgerEntry(Base, UUIDPrimaryKeyMixin):
     receipt_total_cost_paise: Mapped[int | None] = mapped_column(
         Integer,
         nullable=True,
+    )
+    receipt_selling_price_paise: Mapped[int | None] = mapped_column(
+        Integer,
+        nullable=True,
+    )
+    receipt_selling_price_basis_base_quantity: Mapped[int | None] = mapped_column(
+        Integer,
+        nullable=True,
+    )
+    receipt_primary_selling_option_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("selling_options.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
     )

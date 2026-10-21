@@ -91,6 +91,7 @@ class ProductCreateRequest(BaseModel):
     catalog_entry_id: uuid.UUID | None = Field(default=None)
     image_key: str | None = Field(default=None, max_length=255)
     category: str | None = Field(default=None, max_length=100)
+    hsn_code: str | None = Field(default=None, max_length=16)
     cost_price_paise: int = Field(default=0, ge=0)
     cost_basis_base_quantity: int | None = Field(default=None, gt=0)
     default_selling_price_paise: int = Field(default=0, ge=0)
@@ -107,6 +108,13 @@ class ProductCreateRequest(BaseModel):
             raise ValueError("name cannot be blank")
         return trimmed
 
+    @field_validator("hsn_code")
+    @classmethod
+    def normalize_hsn_code(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        return value.strip() or None
+
     @model_validator(mode="after")
     def validate_selling_option_ids(self) -> "ProductCreateRequest":
         _validate_unique_option_ids(self.selling_options)
@@ -120,6 +128,7 @@ class ProductUpdateRequest(BaseModel):
     barcode: str | None = Field(default=None, max_length=64)
     image_key: str | None = Field(default=None, max_length=255)
     category: str | None = Field(default=None, max_length=100)
+    hsn_code: str | None = Field(default=None, max_length=16)
     cost_price_paise: int | None = Field(default=None, ge=0)
     cost_basis_base_quantity: int | None = Field(default=None, gt=0)
     default_selling_price_paise: int | None = Field(default=None, ge=0)
@@ -136,6 +145,13 @@ class ProductUpdateRequest(BaseModel):
         if not trimmed:
             raise ValueError("name cannot be blank")
         return trimmed
+
+    @field_validator("hsn_code")
+    @classmethod
+    def normalize_hsn_code(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        return value.strip() or None
 
     @model_validator(mode="after")
     def validate_selling_option_ids(self) -> "ProductUpdateRequest":
@@ -164,6 +180,7 @@ class ProductResponse(BaseModel):
     barcode: str | None
     image_key: str | None
     category: str | None
+    hsn_code: str | None = None
     cost_price_paise: int
     cost_basis_base_quantity: int | None = None
     default_selling_price_paise: int

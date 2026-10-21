@@ -80,6 +80,7 @@ def _to_catalog_product_snapshot(product: Product) -> CatalogProductSnapshot:
         name=product.name,
         barcode=product_barcode,
         category=product.category,
+        hsn_code=product.hsn_code,
         cost_price_paise=product.cost_price_paise,
         cost_basis_base_quantity=product.cost_basis_base_quantity,
         default_selling_price_paise=product.default_selling_price_paise,

@@ -8,6 +8,49 @@ from tests.conftest import bootstrap_test_store
 
 
 @pytest.mark.asyncio
+async def test_optional_hsn_is_trimmed_and_can_be_cleared() -> None:
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        _, _, headers = await bootstrap_test_store(
+            client=client,
+            uid="owner-hsn-round-trip",
+            phone="+919100000099",
+            store_name="HSN Store",
+        )
+        created = await client.post(
+            "/api/v1/products",
+            headers={**headers, "Idempotency-Key": str(uuid.uuid4())},
+            json={
+                "name": "Pain Relief Tablets",
+                "hsn_code": "  30049099  ",
+                "base_unit": "piece",
+                "selling_options": [
+                    {
+                        "label": "tablet",
+                        "base_units_per_input_unit": 1,
+                        "price_paise": 0,
+                        "priced_base_quantity": 1,
+                    }
+                ],
+            },
+        )
+        assert created.status_code == 201, created.text
+        product = created.json()
+        assert product["hsn_code"] == "30049099"
+
+        cleared = await client.patch(
+            f"/api/v1/products/{product['id']}",
+            headers={
+                **headers,
+                "Idempotency-Key": str(uuid.uuid4()),
+                "If-Match": f'"{product["version"]}"',
+            },
+            json={"hsn_code": "   "},
+        )
+        assert cleared.status_code == 200, cleared.text
+        assert cleared.json()["hsn_code"] is None
+
+
+@pytest.mark.asyncio
 async def test_catalog_lifecycle_and_optimistic_concurrency() -> None:
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
         # 1. Bootstrap Owner 1 (Store 1)

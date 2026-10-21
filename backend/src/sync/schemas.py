@@ -60,6 +60,7 @@ class CatalogProductSnapshot(BaseModel):
     name: str
     barcode: str | None
     category: str | None
+    hsn_code: str | None = None
     cost_price_paise: int
     cost_basis_base_quantity: int | None = None
     default_selling_price_paise: int
