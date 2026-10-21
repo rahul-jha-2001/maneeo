@@ -105,6 +105,9 @@ class RemoteProductRepository implements ProductRepository {
       'category': draft.category?.trim().isEmpty == true
           ? null
           : draft.category?.trim(),
+      'hsn_code': draft.hsnCode?.trim().isEmpty == true
+          ? null
+          : draft.hsnCode?.trim(),
       'cost_price_paise': draft.costPricePaise,
       'cost_basis_base_quantity': draft.costBasisBaseQuantity,
       'default_selling_price_paise': draft.defaultSellingPricePaise,
@@ -153,6 +156,9 @@ class RemoteProductRepository implements ProductRepository {
       'category': product.category?.trim().isEmpty == true
           ? null
           : product.category?.trim(),
+      'hsn_code': product.hsnCode?.trim().isEmpty == true
+          ? null
+          : product.hsnCode?.trim(),
       'cost_price_paise': product.costPricePaise,
       'cost_basis_base_quantity': product.costBasisBaseQuantity,
       'default_selling_price_paise': product.defaultSellingPricePaise,
@@ -245,15 +251,15 @@ class RemoteProductRepository implements ProductRepository {
         'kind': 'pack',
         'selling_option_id': pack.sellingOptionId,
         'pack_count': pack.packCount,
-        if (pack.totalCostPaise != null)
-          'total_cost_paise': pack.totalCostPaise,
+        'total_cost_paise': pack.totalCostPaise ?? 0,
+        'selling_price_paise': pack.sellingPricePaise,
       },
       CustomStockReceipt custom => {
         'kind': 'custom',
         'input_quantity': custom.inputQuantity,
         'input_unit': custom.inputUnit.name,
-        if (custom.totalCostPaise != null)
-          'total_cost_paise': custom.totalCostPaise,
+        'total_cost_paise': custom.totalCostPaise ?? 0,
+        'selling_price_paise': custom.sellingPricePaise,
       },
     };
 
@@ -451,6 +457,7 @@ class RemoteProductRepository implements ProductRepository {
       name: json['name'] as String,
       imagePath: null,
       category: json['category'] as String?,
+      hsnCode: json['hsn_code'] as String?,
       costPricePaise: json['cost_price_paise'] as int,
       costBasisBaseQuantity: json['cost_basis_base_quantity'] as int?,
       defaultSellingPricePaise: json['default_selling_price_paise'] as int,
@@ -524,6 +531,12 @@ class RemoteProductRepository implements ProductRepository {
           ?.toInt(),
       receiptTotalCostPaise: (json['receipt_total_cost_paise'] as num?)
           ?.toInt(),
+      receiptSellingPricePaise: (json['receipt_selling_price_paise'] as num?)
+          ?.toInt(),
+      receiptSellingPriceBasisBaseQuantity:
+          (json['receipt_selling_price_basis_base_quantity'] as num?)?.toInt(),
+      receiptPrimarySellingOptionId:
+          json['receipt_primary_selling_option_id'] as String?,
     );
   }
 }

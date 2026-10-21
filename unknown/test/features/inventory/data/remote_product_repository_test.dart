@@ -1008,6 +1008,7 @@ void main() {
           sellingOptionId: '11111111-1111-4111-8111-111111111111',
           packCount: 2,
           totalCostPaise: 210000,
+          sellingPricePaise: 230000,
         ),
         idempotencyKey: 'rcpt-key-1',
       );
@@ -1024,6 +1025,7 @@ void main() {
           'selling_option_id': '11111111-1111-4111-8111-111111111111',
           'pack_count': 2,
           'total_cost_paise': 210000,
+          'selling_price_paise': 230000,
         },
       });
     });
@@ -1058,6 +1060,7 @@ void main() {
           inputQuantity: '7.5',
           inputUnit: ReceiptInputUnit.kilogram,
           totalCostPaise: 210000,
+          sellingPricePaise: 24000,
         ),
         idempotencyKey: 'rcpt-key-2',
       );
@@ -1071,6 +1074,7 @@ void main() {
           'input_quantity': '7.5',
           'input_unit': 'kilogram',
           'total_cost_paise': 210000,
+          'selling_price_paise': 24000,
         },
       });
     });
@@ -1096,6 +1100,9 @@ void main() {
               'receipt_unit_label': 'Box of 10',
               'receipt_unit_base_quantity': 10,
               'receipt_total_cost_paise': 5000,
+              'receipt_selling_price_paise': 7000,
+              'receipt_selling_price_basis_base_quantity': 10,
+              'receipt_primary_selling_option_id': 'primary-opt-1',
             },
             {
               'id': 'tx-2',
@@ -1130,6 +1137,9 @@ void main() {
         expect(txs[0].receiptUnitLabel, 'Box of 10');
         expect(txs[0].receiptUnitBaseQuantity, 10);
         expect(txs[0].receiptTotalCostPaise, 5000);
+        expect(txs[0].receiptSellingPricePaise, 7000);
+        expect(txs[0].receiptSellingPriceBasisBaseQuantity, 10);
+        expect(txs[0].receiptPrimarySellingOptionId, 'primary-opt-1');
 
         expect(txs[1].id, 'tx-2');
         expect(txs[1].receiptKind, StockReceiptKind.custom);
@@ -1139,6 +1149,7 @@ void main() {
         ); // preserves exact decimal string!
         expect(txs[1].receiptInputUnit, ReceiptInputUnit.kilogram);
         expect(txs[1].receiptTotalCostPaise, 210000);
+        expect(txs[1].receiptSellingPricePaise, isNull);
       },
     );
 

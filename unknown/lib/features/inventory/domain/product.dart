@@ -44,8 +44,9 @@ enum StockReceiptKind {
 }
 
 sealed class StockReceipt {
-  const StockReceipt({this.totalCostPaise});
+  const StockReceipt({this.totalCostPaise, this.sellingPricePaise = 0});
   final int? totalCostPaise;
+  final int sellingPricePaise;
 }
 
 final class PackStockReceipt extends StockReceipt {
@@ -53,6 +54,7 @@ final class PackStockReceipt extends StockReceipt {
     required this.sellingOptionId,
     required this.packCount,
     super.totalCostPaise,
+    super.sellingPricePaise,
   });
   final String sellingOptionId;
   final int packCount;
@@ -63,6 +65,7 @@ final class CustomStockReceipt extends StockReceipt {
     required this.inputQuantity,
     required this.inputUnit,
     super.totalCostPaise,
+    super.sellingPricePaise,
   });
   final String inputQuantity;
   final ReceiptInputUnit inputUnit;
@@ -86,6 +89,7 @@ final class ProductDraft {
     required this.name,
     this.imagePath,
     this.category,
+    this.hsnCode,
     required this.costPricePaise,
     this.costBasisBaseQuantity,
     required this.defaultSellingPricePaise,
@@ -100,6 +104,7 @@ final class ProductDraft {
   final String name;
   final String? imagePath;
   final String? category;
+  final String? hsnCode;
   final int costPricePaise;
   final int? costBasisBaseQuantity;
   final int defaultSellingPricePaise;
@@ -200,6 +205,7 @@ final class Product {
     required this.name,
     this.imagePath,
     this.category,
+    this.hsnCode,
     required this.costPricePaise,
     this.costBasisBaseQuantity,
     required this.defaultSellingPricePaise,
@@ -222,6 +228,7 @@ final class Product {
   final String name;
   final String? imagePath;
   final String? category;
+  final String? hsnCode;
   final int costPricePaise;
   final int? costBasisBaseQuantity;
   final int defaultSellingPricePaise;
@@ -262,6 +269,7 @@ final class Product {
     String? name,
     String? imagePath,
     String? category,
+    Object? hsnCode = _notProvided,
     int? costPricePaise,
     Object? costBasisBaseQuantity = _notProvided,
     int? defaultSellingPricePaise,
@@ -283,6 +291,9 @@ final class Product {
       name: name ?? this.name,
       imagePath: imagePath ?? this.imagePath,
       category: category ?? this.category,
+      hsnCode: identical(hsnCode, _notProvided)
+          ? this.hsnCode
+          : hsnCode as String?,
       costPricePaise: costPricePaise ?? this.costPricePaise,
       costBasisBaseQuantity: identical(costBasisBaseQuantity, _notProvided)
           ? this.costBasisBaseQuantity
@@ -340,6 +351,9 @@ final class StockTransaction {
     this.receiptUnitLabel,
     this.receiptUnitBaseQuantity,
     this.receiptTotalCostPaise,
+    this.receiptSellingPricePaise,
+    this.receiptSellingPriceBasisBaseQuantity,
+    this.receiptPrimarySellingOptionId,
   });
 
   final String id;
@@ -355,4 +369,7 @@ final class StockTransaction {
   final String? receiptUnitLabel;
   final int? receiptUnitBaseQuantity;
   final int? receiptTotalCostPaise;
+  final int? receiptSellingPricePaise;
+  final int? receiptSellingPriceBasisBaseQuantity;
+  final String? receiptPrimarySellingOptionId;
 }

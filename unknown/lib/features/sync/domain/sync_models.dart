@@ -240,6 +240,7 @@ final class CatalogProduct {
     required this.isActive,
     this.barcode,
     this.category,
+    this.hsnCode,
     this.costBasisBaseQuantity,
     this.lowStockThresholdBaseQuantity,
     this.deactivatedAt,
@@ -269,6 +270,7 @@ final class CatalogProduct {
       isActive: _optionalBool(json, 'is_active') ?? true,
       barcode: _optionalString(json, 'barcode'),
       category: _optionalString(json, 'category'),
+      hsnCode: _optionalString(json, 'hsn_code'),
       costBasisBaseQuantity: _optionalInt(json, 'cost_basis_base_quantity'),
       lowStockThresholdBaseQuantity: _optionalInt(json, 'low_stock_threshold'),
       deactivatedAt: _optionalUtcDateTime(json, 'deactivated_at'),
@@ -289,6 +291,7 @@ final class CatalogProduct {
   final bool isActive;
   final String? barcode;
   final String? category;
+  final String? hsnCode;
   final int? costBasisBaseQuantity;
   final int? lowStockThresholdBaseQuantity;
   final DateTime? deactivatedAt;

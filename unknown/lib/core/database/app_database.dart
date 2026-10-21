@@ -11,6 +11,7 @@ class Products extends Table {
   TextColumn get name => text()();
   TextColumn get imagePath => text().nullable()();
   TextColumn get category => text().nullable()();
+  TextColumn get hsnCode => text().nullable()();
   IntColumn get costPricePaise => integer()();
   IntColumn get costBasisBaseQuantity => integer().nullable()();
   IntColumn get defaultSellingPricePaise => integer()();
@@ -68,6 +69,9 @@ class StockTransactions extends Table {
   TextColumn get receiptUnitLabel => text().nullable()();
   IntColumn get receiptUnitBaseQuantity => integer().nullable()();
   IntColumn get receiptTotalCostPaise => integer().nullable()();
+  IntColumn get receiptSellingPricePaise => integer().nullable()();
+  IntColumn get receiptSellingPriceBasisBaseQuantity => integer().nullable()();
+  TextColumn get receiptPrimarySellingOptionId => text().nullable()();
 
   @override
   Set<Column<Object>> get primaryKey => {id};
@@ -351,7 +355,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase(super.executor);
 
   @override
-  int get schemaVersion => 9;
+  int get schemaVersion => 10;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -425,6 +429,21 @@ class AppDatabase extends _$AppDatabase {
         await migrator.createIndex(sellingOptionsBarcodeIdx);
         await migrator.createIndex(sellingOptionsProductActiveSortIdx);
         await migrator.createIndex(productEmbeddingsProductModelIdx);
+      }
+      if (from < 10) {
+        await migrator.addColumn(products, products.hsnCode);
+        await migrator.addColumn(
+          stockTransactions,
+          stockTransactions.receiptSellingPricePaise,
+        );
+        await migrator.addColumn(
+          stockTransactions,
+          stockTransactions.receiptSellingPriceBasisBaseQuantity,
+        );
+        await migrator.addColumn(
+          stockTransactions,
+          stockTransactions.receiptPrimarySellingOptionId,
+        );
       }
       // Add this before the v7 table rebuild: Drift copies every column in the
       // current Bills definition while migrating older databases.

@@ -67,6 +67,7 @@ void main() {
               'name': 'Rice',
               'barcode': '8901234567890',
               'category': 'Staples',
+              'hsn_code': '10063020',
               'cost_price_paise': 120000,
               'cost_basis_base_quantity': 25000,
               'default_selling_price_paise': 140000,
@@ -105,6 +106,7 @@ void main() {
       expect(catalog.revision, 43);
       expect(catalog.products.single.id, 'prod-1');
       expect(catalog.products.single.version, 8);
+      expect(catalog.products.single.hsnCode, '10063020');
       expect(catalog.products.single.sellingOptions.single.version, 3);
     });
 

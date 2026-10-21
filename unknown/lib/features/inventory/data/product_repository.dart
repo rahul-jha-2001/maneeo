@@ -191,6 +191,7 @@ final class DriftProductRepository implements ProductRepository {
               name: draft.name.trim(),
               imagePath: Value(_normalizeOptional(draft.imagePath)),
               category: Value(_normalizeOptional(draft.category)),
+              hsnCode: Value(_normalizeOptional(draft.hsnCode)),
               costPricePaise: draft.costPricePaise,
               costBasisBaseQuantity: Value(draft.costBasisBaseQuantity),
               defaultSellingPricePaise: draft.defaultSellingPricePaise,
@@ -245,6 +246,7 @@ final class DriftProductRepository implements ProductRepository {
           name: Value(product.name.trim()),
           imagePath: Value(_normalizeOptional(product.imagePath)),
           category: Value(_normalizeOptional(product.category)),
+          hsnCode: Value(_normalizeOptional(product.hsnCode)),
           costPricePaise: Value(product.costPricePaise),
           costBasisBaseQuantity: Value(product.costBasisBaseQuantity),
           defaultSellingPricePaise: Value(product.defaultSellingPricePaise),
@@ -366,6 +368,10 @@ final class DriftProductRepository implements ProductRepository {
             receiptUnitLabel: row.receiptUnitLabel,
             receiptUnitBaseQuantity: row.receiptUnitBaseQuantity,
             receiptTotalCostPaise: row.receiptTotalCostPaise,
+            receiptSellingPricePaise: row.receiptSellingPricePaise,
+            receiptSellingPriceBasisBaseQuantity:
+                row.receiptSellingPriceBasisBaseQuantity,
+            receiptPrimarySellingOptionId: row.receiptPrimarySellingOptionId,
           ),
         )
         .toList(growable: false);
@@ -530,6 +536,7 @@ final class DriftProductRepository implements ProductRepository {
       name: row.name,
       imagePath: row.imagePath,
       category: row.category,
+      hsnCode: row.hsnCode,
       costPricePaise: row.costPricePaise,
       costBasisBaseQuantity: row.costBasisBaseQuantity,
       defaultSellingPricePaise: row.defaultSellingPricePaise,

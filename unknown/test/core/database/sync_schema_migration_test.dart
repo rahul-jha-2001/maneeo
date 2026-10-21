@@ -185,7 +185,7 @@ void main() {
 
       final version =
           after.select('PRAGMA user_version').single.values.first as int;
-      expect(version, 9);
+      expect(version, 10);
 
       // The new sync tables exist.
       final tableNames = after
@@ -216,6 +216,7 @@ void main() {
       expect(product['created_at'], nowSec);
       expect(product['updated_at'], nowSec);
       expect(product['version'], 1);
+      expect(product['hsn_code'], isNull);
 
       // Selling options survive; new columns are nullable-safe.
       final option = after
@@ -274,6 +275,9 @@ void main() {
           .single;
       expect(transaction['delta_base_quantity'], 42);
       expect(transaction['type'], 'opening');
+      expect(transaction['receipt_selling_price_paise'], isNull);
+      expect(transaction['receipt_selling_price_basis_base_quantity'], isNull);
+      expect(transaction['receipt_primary_selling_option_id'], isNull);
     });
   });
 

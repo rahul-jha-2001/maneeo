@@ -401,6 +401,7 @@ class SyncCache {
               barcode: Value(product.barcode),
               name: product.name,
               category: Value(product.category),
+              hsnCode: Value(product.hsnCode),
               costPricePaise: product.costPricePaise,
               costBasisBaseQuantity: Value(product.costBasisBaseQuantity),
               defaultSellingPricePaise: product.defaultSellingPricePaise,
