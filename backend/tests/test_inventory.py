@@ -3,9 +3,12 @@ import uuid
 import pytest
 from httpx import ASGITransport, AsyncClient
 from pydantic import ValidationError
+from sqlalchemy import update
 
+from src.catalog.models import SellingOption
 from src.inventory.schemas import CustomStockReceiptInput, PackStockReceiptInput
 from src.main import app
+from src.shared.database import async_session_factory
 from tests.conftest import bootstrap_test_store
 
 
@@ -278,19 +281,21 @@ async def test_pack_receipt_computes_delta_and_records_input() -> None:
         prod_id = prod["id"]
         sack_opt = next(o for o in prod["selling_options"] if o["label"] == "25 kg sack")
 
+        receipt_key = str(uuid.uuid4())
+        receipt_body = {
+            "type": "addition",
+            "receipt": {
+                "kind": "pack",
+                "selling_option_id": sack_opt["id"],
+                "pack_count": 2,
+                "total_cost_paise": 200000,
+                "selling_price_paise": 6500,
+            },
+        }
         res = await client.post(
             f"/api/v1/products/{prod_id}/stock-adjustments",
-            headers={**headers, "Idempotency-Key": str(uuid.uuid4())},
-            json={
-                "type": "addition",
-                "receipt": {
-                    "kind": "pack",
-                    "selling_option_id": sack_opt["id"],
-                    "pack_count": 2,
-                    "total_cost_paise": 200000,
-                    "selling_price_paise": 6500,
-                },
-            },
+            headers={**headers, "Idempotency-Key": receipt_key},
+            json=receipt_body,
         )
         assert res.status_code == 200
         data = res.json()
@@ -306,6 +311,27 @@ async def test_pack_receipt_computes_delta_and_records_input() -> None:
         assert entry["receipt_unit_label"] == "25 kg sack"
         assert entry["receipt_unit_base_quantity"] == 25000
         assert entry["receipt_total_cost_paise"] == 200000
+        primary_opt = next(o for o in prod["selling_options"] if o["label"] == "1 kg")
+        assert entry["receipt_selling_price_paise"] == 6500
+        assert entry["receipt_selling_price_basis_base_quantity"] == 1000
+        assert entry["receipt_primary_selling_option_id"] == primary_opt["id"]
+
+        replay = await client.post(
+            f"/api/v1/products/{prod_id}/stock-adjustments",
+            headers={**headers, "Idempotency-Key": receipt_key},
+            json=receipt_body,
+        )
+        assert replay.status_code == 200
+        assert replay.json() == data
+
+        current = (await client.get(f"/api/v1/products/{prod_id}", headers=headers)).json()
+        assert current["stock_base_quantity"] == 50000
+        assert current["cost_price_paise"] == 200000
+        assert current["cost_basis_base_quantity"] == 50000
+        assert current["default_selling_price_paise"] == 6500
+        options = {option["label"]: option for option in current["selling_options"]}
+        assert options["1 kg"]["price_paise"] == 6500
+        assert options["25 kg sack"]["price_paise"] == 135000
 
 
 @pytest.mark.asyncio
@@ -340,7 +366,8 @@ async def test_custom_receipt_converts_exact_decimal() -> None:
             },
         )
         assert prod_res.status_code == 201
-        prod_id = prod_res.json()["id"]
+        product = prod_res.json()
+        prod_id = product["id"]
 
         res = await client.post(
             f"/api/v1/products/{prod_id}/stock-adjustments",
@@ -365,6 +392,15 @@ async def test_custom_receipt_converts_exact_decimal() -> None:
         assert entry["receipt_input_quantity"] == "7.5"
         assert entry["receipt_input_unit"] == "kilogram"
         assert entry["receipt_total_cost_paise"] == 30000
+        assert entry["receipt_selling_price_paise"] == 4500
+        assert entry["receipt_selling_price_basis_base_quantity"] == 1000
+        assert entry["receipt_primary_selling_option_id"] == product["selling_options"][0]["id"]
+
+        current = (await client.get(f"/api/v1/products/{prod_id}", headers=headers)).json()
+        assert current["cost_price_paise"] == 30000
+        assert current["cost_basis_base_quantity"] == 7500
+        assert current["default_selling_price_paise"] == 4500
+        assert current["selling_options"][0]["price_paise"] == 4500
 
 
 @pytest.mark.asyncio
@@ -768,7 +804,65 @@ async def test_receipt_rejects_inactive_pack_option() -> None:
 
 
 @pytest.mark.asyncio
-async def test_receipt_does_not_change_product_cost_price() -> None:
+async def test_receipt_without_active_primary_option_changes_nothing() -> None:
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        _, _, headers = await bootstrap_test_store(
+            client=client,
+            uid="inv-owner-no-primary",
+            phone="+919777777711",
+            store_name="No Primary Store",
+        )
+        created = await client.post(
+            "/api/v1/products",
+            headers={**headers, "Idempotency-Key": str(uuid.uuid4())},
+            json={
+                "name": "Unpriced Item",
+                "base_unit": "piece",
+                "selling_options": [
+                    {
+                        "label": "piece",
+                        "base_units_per_input_unit": 1,
+                        "price_paise": 0,
+                        "priced_base_quantity": 1,
+                    }
+                ],
+            },
+        )
+        assert created.status_code == 201
+        product = created.json()
+        async with async_session_factory() as session:
+            await session.execute(
+                update(SellingOption)
+                .where(SellingOption.product_id == uuid.UUID(product["id"]))
+                .values(is_active=False)
+            )
+            await session.commit()
+
+        receipt = await client.post(
+            f"/api/v1/products/{product['id']}/stock-adjustments",
+            headers={**headers, "Idempotency-Key": str(uuid.uuid4())},
+            json={
+                "type": "addition",
+                "receipt": {
+                    "kind": "custom",
+                    "input_quantity": "10",
+                    "input_unit": "piece",
+                    "total_cost_paise": 50000,
+                    "selling_price_paise": 6000,
+                },
+            },
+        )
+        assert receipt.status_code == 422
+        assert receipt.json()["error"]["code"] == "invalid_stock_receipt"
+
+        current = (await client.get(f"/api/v1/products/{product['id']}", headers=headers)).json()
+        assert current["stock_base_quantity"] == 0
+        assert current["cost_price_paise"] == 0
+        assert current["default_selling_price_paise"] == 0
+
+
+@pytest.mark.asyncio
+async def test_receipt_updates_cost_basis_and_correction_keeps_latest_prices() -> None:
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
         _, _, headers = await bootstrap_test_store(
             client=client,
@@ -820,5 +914,23 @@ async def test_receipt_does_not_change_product_cost_price() -> None:
         get_res = await client.get(f"/api/v1/products/{prod_id}", headers=headers)
         assert get_res.status_code == 200
         pdata = get_res.json()
-        assert pdata["cost_price_paise"] == 1000
-        assert pdata["cost_basis_base_quantity"] == 1000
+        assert pdata["cost_price_paise"] == 50000
+        assert pdata["cost_basis_base_quantity"] == 10000
+        assert pdata["default_selling_price_paise"] == 60000
+        assert pdata["selling_options"][0]["price_paise"] == 60000
+
+        correction = await client.post(
+            f"/api/v1/products/{prod_id}/stock-adjustments",
+            headers={**headers, "Idempotency-Key": str(uuid.uuid4())},
+            json={
+                "type": "correction",
+                "delta_base_quantity": -1000,
+                "reason": "Damaged stock",
+            },
+        )
+        assert correction.status_code == 200
+        corrected = (await client.get(f"/api/v1/products/{prod_id}", headers=headers)).json()
+        assert corrected["cost_price_paise"] == 50000
+        assert corrected["cost_basis_base_quantity"] == 10000
+        assert corrected["default_selling_price_paise"] == 60000
+        assert corrected["selling_options"][0]["price_paise"] == 60000

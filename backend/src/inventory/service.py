@@ -78,6 +78,10 @@ class InventoryService:
         receipt_unit_label: str | None = None
         receipt_unit_base_quantity: int | None = None
         receipt_total_cost_paise: int | None = None
+        receipt_selling_price_paise: int | None = None
+        receipt_selling_price_basis_base_quantity: int | None = None
+        receipt_primary_selling_option_id: uuid.UUID | None = None
+        primary_option: SellingOption | None = None
 
         if request.receipt is not None:
             if request.receipt.kind == "pack":
@@ -154,6 +158,26 @@ class InventoryService:
                     message="Unsupported receipt kind",
                     code="invalid_stock_receipt",
                 )
+
+            primary_option = await db.scalar(
+                select(SellingOption)
+                .where(
+                    SellingOption.product_id == product.id,
+                    SellingOption.store_id == tenant.store_id,
+                    SellingOption.is_active.is_(True),
+                )
+                .order_by(SellingOption.sort_order, SellingOption.id)
+                .limit(1)
+                .with_for_update()
+            )
+            if primary_option is None:
+                raise ValidationException(
+                    message="Product has no active primary selling option",
+                    code="invalid_stock_receipt",
+                )
+            receipt_selling_price_paise = request.receipt.selling_price_paise
+            receipt_selling_price_basis_base_quantity = primary_option.priced_base_quantity
+            receipt_primary_selling_option_id = primary_option.id
         else:
             assert request.delta_base_quantity is not None
             delta_base_quantity = request.delta_base_quantity
@@ -181,14 +205,26 @@ class InventoryService:
             receipt_unit_label=receipt_unit_label,
             receipt_unit_base_quantity=receipt_unit_base_quantity,
             receipt_total_cost_paise=receipt_total_cost_paise,
+            receipt_selling_price_paise=receipt_selling_price_paise,
+            receipt_selling_price_basis_base_quantity=(receipt_selling_price_basis_base_quantity),
+            receipt_primary_selling_option_id=receipt_primary_selling_option_id,
         )
         db.add(ledger_entry)
 
         product.stock_base_quantity = new_stock
+        if request.receipt is not None:
+            assert primary_option is not None
+            product.cost_price_paise = request.receipt.total_cost_paise
+            product.cost_basis_base_quantity = delta_base_quantity
+            product.default_selling_price_paise = request.receipt.selling_price_paise
+            primary_option.price_paise = request.receipt.selling_price_paise
+            primary_option.version += 1
         product.version += 1
         await db.flush()
 
         mark_sync_changed(db, tenant.store_id, "stock")
+        if request.receipt is not None:
+            mark_sync_changed(db, tenant.store_id, "catalog")
 
         response = StockAdjustmentResponse(
             product_id=product.id,

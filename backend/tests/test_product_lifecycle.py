@@ -240,7 +240,13 @@ async def test_inactive_product_rejects_stock_receipt_but_allows_correction() ->
             headers={**headers, **_key()},
             json={
                 "type": "addition",
-                "receipt": {"kind": "custom", "input_quantity": "5", "input_unit": "kilogram"},
+                "receipt": {
+                    "kind": "custom",
+                    "input_quantity": "5",
+                    "input_unit": "kilogram",
+                    "total_cost_paise": 20000,
+                    "selling_price_paise": 5000,
+                },
             },
         )
         correction = await client.post(
