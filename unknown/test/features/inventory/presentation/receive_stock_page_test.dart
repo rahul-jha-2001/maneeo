@@ -115,6 +115,19 @@ void main() {
     );
   }
 
+  Future<void> enterRequiredPricing(
+    WidgetTester tester, {
+    String totalCost = '100',
+    String sellingPrice = '1500',
+  }) async {
+    await tester.enterText(find.byKey(receiveStockTotalCostKey), totalCost);
+    await tester.enterText(
+      find.byKey(receiveStockSellingPriceKey),
+      sellingPrice,
+    );
+    await tester.pumpAndSettle();
+  }
+
   group('ReceiveStockPage widget selection & preview', () {
     testWidgets('displays product name and formatted current stock', (
       tester,
@@ -257,6 +270,36 @@ void main() {
   });
 
   group('ReceiveStockPage mutations & idempotency', () {
+    testWidgets('requires receipt cost and selling price before submission', (
+      tester,
+    ) async {
+      var called = false;
+      final repo = FakeProductRepository([riceProduct]);
+      repo.onReceiveStock =
+          ({
+            required String productId,
+            required StockReceipt receipt,
+            required String idempotencyKey,
+          }) async {
+            called = true;
+            return riceProduct;
+          };
+
+      await tester.pumpWidget(
+        createTestWidget(product: riceProduct, repository: repo),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.enterText(find.byKey(receiveStockSellingPriceKey), '');
+      await tester.ensureVisible(find.byKey(receiveStockSubmitKey));
+      await tester.tap(find.byKey(receiveStockSubmitKey));
+      await tester.pumpAndSettle();
+
+      expect(called, isFalse);
+      expect(find.text('Total purchase cost is required'), findsOneWidget);
+      expect(find.text('Selling price is required'), findsOneWidget);
+    });
+
     testWidgets(
       'submitting two sacks sends PackStockReceipt without client delta',
       (tester) async {
@@ -287,6 +330,7 @@ void main() {
         await tester.enterText(find.byKey(receiveStockTotalCostKey), '2100');
         await tester.pumpAndSettle();
 
+        await tester.ensureVisible(find.byKey(receiveStockSubmitKey));
         await tester.tap(find.byKey(receiveStockSubmitKey));
         await tester.pumpAndSettle();
 
@@ -294,6 +338,7 @@ void main() {
         expect(sentReceipt!.sellingOptionId, 'opt-sack-25kg');
         expect(sentReceipt!.packCount, 2);
         expect(sentReceipt!.totalCostPaise, 210000);
+        expect(sentReceipt!.sellingPricePaise, 150000);
         expect(sentIdempKey, isNotNull);
       },
     );
@@ -322,14 +367,17 @@ void main() {
         await tester.pumpAndSettle();
 
         await tester.enterText(find.byKey(receiveStockQuantityKey), '7.5');
-        await tester.pumpAndSettle();
+        await enterRequiredPricing(tester);
 
+        await tester.ensureVisible(find.byKey(receiveStockSubmitKey));
         await tester.tap(find.byKey(receiveStockSubmitKey));
         await tester.pumpAndSettle();
 
         expect(sentReceipt, isNotNull);
         expect(sentReceipt!.inputQuantity, '7.5');
         expect(sentReceipt!.inputUnit, ReceiptInputUnit.kilogram);
+        expect(sentReceipt!.totalCostPaise, 10000);
+        expect(sentReceipt!.sellingPricePaise, 150000);
       },
     );
 
@@ -352,6 +400,7 @@ void main() {
           createTestWidget(product: riceProduct, repository: repo),
         );
         await tester.pumpAndSettle();
+        await enterRequiredPricing(tester);
 
         // First submit
         await tester.ensureVisible(find.byKey(receiveStockSubmitKey));
@@ -408,6 +457,7 @@ void main() {
           createTestWidget(product: riceProduct, repository: repo),
         );
         await tester.pumpAndSettle();
+        await enterRequiredPricing(tester);
 
         await tester.ensureVisible(find.byKey(receiveStockSubmitKey));
         await tester.tap(find.byKey(receiveStockSubmitKey));
@@ -561,6 +611,8 @@ void main() {
         // Initially 25 kg sack is selected
         expect(find.text('25 kg sack'), findsOneWidget);
 
+        await enterRequiredPricing(tester);
+        await tester.ensureVisible(find.byKey(receiveStockSubmitKey));
         await tester.tap(find.byKey(receiveStockSubmitKey));
         await tester.pumpAndSettle();
 

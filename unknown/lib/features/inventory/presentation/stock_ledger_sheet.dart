@@ -151,6 +151,7 @@ class StockLedgerSheet extends ConsumerWidget {
                           final String deltaText;
                           final Color deltaColor;
                           String? secondaryText;
+                          String? sellingPriceText;
 
                           if (tx.type == StockTransactionType.addition &&
                               tx.receiptKind != null) {
@@ -177,6 +178,22 @@ class StockLedgerSheet extends ConsumerWidget {
                             } else if (tx.reason != null &&
                                 tx.reason!.trim().isNotEmpty) {
                               secondaryText = tx.reason;
+                            }
+                            final sellingPricePaise =
+                                tx.receiptSellingPricePaise;
+                            final sellingPriceBasis =
+                                tx.receiptSellingPriceBasisBaseQuantity;
+                            if (sellingPricePaise != null &&
+                                sellingPriceBasis != null) {
+                              sellingPriceText = context.l10n
+                                  .inventoryReceiptSellingPriceHistory(
+                                    Money.fromPaise(sellingPricePaise).format(),
+                                    formatBaseQuantity(
+                                      product.baseUnit,
+                                      sellingPriceBasis,
+                                      l10n: context.l10n,
+                                    ),
+                                  );
                             }
                           } else {
                             // Non-receipt movements (stock corrections, adjustments, legacy additions)
@@ -248,6 +265,11 @@ class StockLedgerSheet extends ConsumerWidget {
                                 if (secondaryText != null)
                                   Text(
                                     secondaryText,
+                                    style: theme.textTheme.bodySmall,
+                                  ),
+                                if (sellingPriceText != null)
+                                  Text(
+                                    sellingPriceText,
                                     style: theme.textTheme.bodySmall,
                                   ),
                                 Text(

@@ -2507,7 +2507,20 @@ class AppLocalizationsOr extends AppLocalizations {
   String get inventoryUnitLabel => 'ଏକକ';
 
   @override
-  String get inventoryTotalCostLabel => 'ମୋଟ କିଣା ଦାମ (ଇଚ୍ଛାଧୀନ) (₹)';
+  String get inventoryTotalCostLabel => 'ମୋଟ କିଣା ଦାମ (₹)';
+
+  @override
+  String get inventoryTotalCostRequired => 'ମୋଟ କିଣା ଦାମ ଆବଶ୍ୟକ';
+
+  @override
+  String inventoryReceiptSellingPriceLabel(String option) {
+    return '$option ପାଇଁ ବିକ୍ରି ଦାମ';
+  }
+
+  @override
+  String inventoryReceiptSellingPriceHistory(String price, String basis) {
+    return 'ବିକ୍ରି ଦାମ: $basis ପାଇଁ $price';
+  }
 
   @override
   String get inventoryReceiptSummary => 'ପ୍ରାପ୍ତିର ସାରାଂଶ';

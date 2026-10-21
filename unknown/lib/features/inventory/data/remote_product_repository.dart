@@ -251,14 +251,14 @@ class RemoteProductRepository implements ProductRepository {
         'kind': 'pack',
         'selling_option_id': pack.sellingOptionId,
         'pack_count': pack.packCount,
-        'total_cost_paise': pack.totalCostPaise ?? 0,
+        'total_cost_paise': pack.totalCostPaise,
         'selling_price_paise': pack.sellingPricePaise,
       },
       CustomStockReceipt custom => {
         'kind': 'custom',
         'input_quantity': custom.inputQuantity,
         'input_unit': custom.inputUnit.name,
-        'total_cost_paise': custom.totalCostPaise ?? 0,
+        'total_cost_paise': custom.totalCostPaise,
         'selling_price_paise': custom.sellingPricePaise,
       },
     };

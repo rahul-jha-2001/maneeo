@@ -438,6 +438,7 @@ void main() {
           sellingOptionId: 'opt-sack-1',
           packCount: 3,
           totalCostPaise: 45000,
+          sellingPricePaise: 50000,
         );
 
         await controller.receiveStock(
@@ -465,6 +466,7 @@ void main() {
           inputQuantity: '7.5',
           inputUnit: ReceiptInputUnit.kilogram,
           totalCostPaise: 31500,
+          sellingPricePaise: 42000,
         );
 
         await controller.receiveStock(

@@ -4231,8 +4231,26 @@ abstract class AppLocalizations {
   /// Label of the total purchase cost field on the receive stock screen.
   ///
   /// In en, this message translates to:
-  /// **'Total purchase cost (optional) (₹)'**
+  /// **'Total purchase cost (₹)'**
   String get inventoryTotalCostLabel;
+
+  /// Validation error when a stock receipt has no total purchase cost.
+  ///
+  /// In en, this message translates to:
+  /// **'Total purchase cost is required'**
+  String get inventoryTotalCostRequired;
+
+  /// Selling price captured during stock receipt for the product's primary selling option.
+  ///
+  /// In en, this message translates to:
+  /// **'Selling price for {option}'**
+  String inventoryReceiptSellingPriceLabel(String option);
+
+  /// Selling price snapshot shown on a stock receipt history row.
+  ///
+  /// In en, this message translates to:
+  /// **'Selling price: {price} for {basis}'**
+  String inventoryReceiptSellingPriceHistory(String price, String basis);
 
   /// Heading of the box that previews what receiving the stock will do.
   ///

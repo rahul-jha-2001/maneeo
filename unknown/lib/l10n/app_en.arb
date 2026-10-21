@@ -3728,9 +3728,30 @@
   "@inventoryUnitLabel": {
     "description": "Label of the unit dropdown on the receive stock screen."
   },
-  "inventoryTotalCostLabel": "Total purchase cost (optional) (₹)",
+  "inventoryTotalCostLabel": "Total purchase cost (₹)",
   "@inventoryTotalCostLabel": {
     "description": "Label of the total purchase cost field on the receive stock screen."
+  },
+  "inventoryTotalCostRequired": "Total purchase cost is required",
+  "@inventoryTotalCostRequired": {
+    "description": "Validation error when a stock receipt has no total purchase cost."
+  },
+  "inventoryReceiptSellingPriceLabel": "Selling price for {option}",
+  "@inventoryReceiptSellingPriceLabel": {
+    "description": "Selling price captured during stock receipt for the product's primary selling option.",
+    "placeholders": {
+      "option": {
+        "type": "String"
+      }
+    }
+  },
+  "inventoryReceiptSellingPriceHistory": "Selling price: {price} for {basis}",
+  "@inventoryReceiptSellingPriceHistory": {
+    "description": "Selling price snapshot shown on a stock receipt history row.",
+    "placeholders": {
+      "price": {"type": "String"},
+      "basis": {"type": "String"}
+    }
   },
   "inventoryReceiptSummary": "Receipt summary",
   "@inventoryReceiptSummary": {

@@ -2511,7 +2511,20 @@ class AppLocalizationsEn extends AppLocalizations {
   String get inventoryUnitLabel => 'Unit';
 
   @override
-  String get inventoryTotalCostLabel => 'Total purchase cost (optional) (₹)';
+  String get inventoryTotalCostLabel => 'Total purchase cost (₹)';
+
+  @override
+  String get inventoryTotalCostRequired => 'Total purchase cost is required';
+
+  @override
+  String inventoryReceiptSellingPriceLabel(String option) {
+    return 'Selling price for $option';
+  }
+
+  @override
+  String inventoryReceiptSellingPriceHistory(String price, String basis) {
+    return 'Selling price: $price for $basis';
+  }
 
   @override
   String get inventoryReceiptSummary => 'Receipt summary';

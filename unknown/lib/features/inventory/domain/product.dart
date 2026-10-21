@@ -44,8 +44,11 @@ enum StockReceiptKind {
 }
 
 sealed class StockReceipt {
-  const StockReceipt({this.totalCostPaise, this.sellingPricePaise = 0});
-  final int? totalCostPaise;
+  const StockReceipt({
+    required this.totalCostPaise,
+    required this.sellingPricePaise,
+  });
+  final int totalCostPaise;
   final int sellingPricePaise;
 }
 
@@ -53,8 +56,8 @@ final class PackStockReceipt extends StockReceipt {
   const PackStockReceipt({
     required this.sellingOptionId,
     required this.packCount,
-    super.totalCostPaise,
-    super.sellingPricePaise,
+    required super.totalCostPaise,
+    required super.sellingPricePaise,
   });
   final String sellingOptionId;
   final int packCount;
@@ -64,8 +67,8 @@ final class CustomStockReceipt extends StockReceipt {
   const CustomStockReceipt({
     required this.inputQuantity,
     required this.inputUnit,
-    super.totalCostPaise,
-    super.sellingPricePaise,
+    required super.totalCostPaise,
+    required super.sellingPricePaise,
   });
   final String inputQuantity;
   final ReceiptInputUnit inputUnit;

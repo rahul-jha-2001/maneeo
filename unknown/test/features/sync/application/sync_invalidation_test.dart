@@ -674,7 +674,12 @@ void main() {
     test('stock receipt -> stock', () async {
       await controller().receiveStock(
         productId: 'prod-1',
-        receipt: const PackStockReceipt(sellingOptionId: 'o1', packCount: 1),
+        receipt: const PackStockReceipt(
+          sellingOptionId: 'o1',
+          packCount: 1,
+          totalCostPaise: 100,
+          sellingPricePaise: 150,
+        ),
         idempotencyKey: 'k',
       );
       expect(recorded.single, {SyncDataset.stock});
@@ -723,7 +728,12 @@ void main() {
       await expectLater(
         () => controller().receiveStock(
           productId: 'prod-1',
-          receipt: const PackStockReceipt(sellingOptionId: 'o1', packCount: 1),
+          receipt: const PackStockReceipt(
+            sellingOptionId: 'o1',
+            packCount: 1,
+            totalCostPaise: 100,
+            sellingPricePaise: 150,
+          ),
           idempotencyKey: 'k',
         ),
         throwsA(isA<NetworkUnavailableException>()),

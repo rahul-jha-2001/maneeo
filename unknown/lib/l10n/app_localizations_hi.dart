@@ -2506,7 +2506,20 @@ class AppLocalizationsHi extends AppLocalizations {
   String get inventoryUnitLabel => 'इकाई';
 
   @override
-  String get inventoryTotalCostLabel => 'कुल ख़रीद लागत (वैकल्पिक) (₹)';
+  String get inventoryTotalCostLabel => 'कुल ख़रीद लागत (₹)';
+
+  @override
+  String get inventoryTotalCostRequired => 'कुल ख़रीद लागत ज़रूरी है';
+
+  @override
+  String inventoryReceiptSellingPriceLabel(String option) {
+    return '$option का बेचने का दाम';
+  }
+
+  @override
+  String inventoryReceiptSellingPriceHistory(String price, String basis) {
+    return 'बेचने का दाम: $basis के लिए $price';
+  }
 
   @override
   String get inventoryReceiptSummary => 'माल आने का ब्योरा';

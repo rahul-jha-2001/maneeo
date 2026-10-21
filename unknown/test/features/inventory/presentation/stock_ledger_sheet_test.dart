@@ -47,6 +47,9 @@ void main() {
           receiptUnitLabel: '25 kg sack',
           receiptUnitBaseQuantity: 25000,
           receiptTotalCostPaise: 210000,
+          receiptSellingPricePaise: 230000,
+          receiptSellingPriceBasisBaseQuantity: 25000,
+          receiptPrimarySellingOptionId: 'primary-option-at-receipt',
         );
         final repository = FakeProductRepository(
           [prod],
@@ -59,6 +62,7 @@ void main() {
 
         expect(find.text('2 × 25 kg sack'), findsOneWidget);
         expect(find.textContaining('₹2,100.00'), findsOneWidget);
+        expect(find.text('Selling price: ₹2,300.00 for 25 kg'), findsOneWidget);
       },
     );
 

@@ -20,6 +20,7 @@ const receiveStockUnitKey = ValueKey('receive-stock-unit');
 const receiveStockPackIncKey = ValueKey('receive-pack-increment');
 const receiveStockPackDecKey = ValueKey('receive-pack-decrement');
 const receiveStockTotalCostKey = ValueKey('receive-stock-total-cost');
+const receiveStockSellingPriceKey = ValueKey('receive-stock-selling-price');
 
 class ReceiveStockPage extends ConsumerStatefulWidget {
   const ReceiveStockPage({
@@ -45,9 +46,11 @@ class _ReceiveStockPageState extends ConsumerState<ReceiveStockPage> {
   final _customQuantityController = TextEditingController();
   late ReceiptInputUnit _customUnit;
   final _totalCostController = TextEditingController();
+  final _sellingPriceController = TextEditingController();
 
   String? _error;
   String? _costError;
+  String? _sellingPriceError;
   bool _isSubmitting = false;
   String? _idempotencyKey;
   String? _lastSubmissionSignature;
@@ -82,12 +85,18 @@ class _ReceiveStockPageState extends ConsumerState<ReceiveStockPage> {
         _selectedPack = _availablePacks.first;
       }
     }
+
+    final primaryOption = _primarySellingOption;
+    if (primaryOption != null && primaryOption.pricePaise > 0) {
+      _sellingPriceController.text = _formatPaise(primaryOption.pricePaise);
+    }
   }
 
   @override
   void dispose() {
     _customQuantityController.dispose();
     _totalCostController.dispose();
+    _sellingPriceController.dispose();
     super.dispose();
   }
 
@@ -108,6 +117,24 @@ class _ReceiveStockPageState extends ConsumerState<ReceiveStockPage> {
       return context.l10n.inventoryAmountTooLarge;
     }
     return null;
+  }
+
+  SellingOption? get _primarySellingOption {
+    final options =
+        _product.sellingOptions.where((option) => option.isActive).toList()
+          ..sort((a, b) {
+            final bySortOrder = a.sortOrder.compareTo(b.sortOrder);
+            return bySortOrder != 0 ? bySortOrder : a.id.compareTo(b.id);
+          });
+    return options.isEmpty ? null : options.first;
+  }
+
+  String _formatPaise(int paise) {
+    final rupees = paise ~/ 100;
+    final remainder = paise % 100;
+    return remainder == 0
+        ? '$rupees'
+        : '$rupees.${remainder.toString().padLeft(2, '0')}';
   }
 
   int? _parseCostPaise(String input) {
@@ -161,10 +188,20 @@ class _ReceiveStockPageState extends ConsumerState<ReceiveStockPage> {
 
   Future<void> _submit() async {
     final costValidation = _validateCostInput(_totalCostController.text);
-    if (costValidation != null) {
+    final sellingPriceValidation = _validateCostInput(
+      _sellingPriceController.text,
+    );
+    final costError = _totalCostController.text.trim().isEmpty
+        ? context.l10n.inventoryTotalCostRequired
+        : costValidation;
+    final sellingPriceError = _sellingPriceController.text.trim().isEmpty
+        ? context.l10n.inventoryPriceRequired
+        : sellingPriceValidation;
+    if (costError != null || sellingPriceError != null) {
       setState(() {
         _isSubmitting = false;
-        _costError = costValidation;
+        _costError = costError;
+        _sellingPriceError = sellingPriceError;
       });
       return;
     }
@@ -173,9 +210,11 @@ class _ReceiveStockPageState extends ConsumerState<ReceiveStockPage> {
       _isSubmitting = true;
       _error = null;
       _costError = null;
+      _sellingPriceError = null;
     });
 
     final costPaise = _parseCostPaise(_totalCostController.text);
+    final sellingPricePaise = _parseCostPaise(_sellingPriceController.text)!;
     final StockReceipt receipt;
     String currentSig;
 
@@ -183,10 +222,11 @@ class _ReceiveStockPageState extends ConsumerState<ReceiveStockPage> {
       receipt = PackStockReceipt(
         sellingOptionId: _selectedPack!.id,
         packCount: _packCount,
-        totalCostPaise: costPaise,
+        totalCostPaise: costPaise!,
+        sellingPricePaise: sellingPricePaise,
       );
       currentSig =
-          'pack:${_selectedPack!.id}:$_packCount:${_totalCostController.text.trim()}';
+          'pack:${_selectedPack!.id}:$_packCount:${_totalCostController.text.trim()}:${_sellingPriceController.text.trim()}';
     } else {
       final qty = _customQuantityController.text.trim();
       if (qty.isEmpty) {
@@ -199,10 +239,11 @@ class _ReceiveStockPageState extends ConsumerState<ReceiveStockPage> {
       receipt = CustomStockReceipt(
         inputQuantity: qty,
         inputUnit: _customUnit,
-        totalCostPaise: costPaise,
+        totalCostPaise: costPaise!,
+        sellingPricePaise: sellingPricePaise,
       );
       currentSig =
-          'custom:$qty:${_customUnit.name}:${_totalCostController.text.trim()}';
+          'custom:$qty:${_customUnit.name}:${_totalCostController.text.trim()}:${_sellingPriceController.text.trim()}';
     }
 
     if (_lastSubmissionSignature != currentSig) {
@@ -545,6 +586,35 @@ class _ReceiveStockPageState extends ConsumerState<ReceiveStockPage> {
                   setState(
                     () => _costError = _validateCostInput(
                       _totalCostController.text,
+                    ),
+                  );
+                } else {
+                  setState(() {});
+                }
+              },
+            ),
+
+            const SizedBox(height: 16),
+
+            TextFormField(
+              key: receiveStockSellingPriceKey,
+              controller: _sellingPriceController,
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
+              decoration: InputDecoration(
+                labelText: context.l10n.inventoryReceiptSellingPriceLabel(
+                  _primarySellingOption?.label ?? _product.name,
+                ),
+                prefixText: '₹ ',
+                border: const OutlineInputBorder(),
+                errorText: _sellingPriceError,
+              ),
+              onChanged: (_) {
+                if (_sellingPriceError != null) {
+                  setState(
+                    () => _sellingPriceError = _validateCostInput(
+                      _sellingPriceController.text,
                     ),
                   );
                 } else {
