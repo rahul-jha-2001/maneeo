@@ -8,6 +8,22 @@ import 'package:unknown/features/inventory/presentation/product_form/product_for
 
 void main() {
   group('productFormStateToInput', () {
+    test('allows new product identity without CP or SP and carries HSN', () {
+      final state = ProductFormState.blank().copyWith(
+        name: 'Paracetamol',
+        barcode: '890100000001',
+        hsnCode: '30049099',
+      );
+
+      final input = productFormStateToInput(state);
+
+      expect(input.costPrice, isEmpty);
+      expect(input.costBasisBaseQuantity, isNull);
+      expect(input.defaultSellingPrice, '0');
+      expect(input.hsnCode, '30049099');
+      expect(input.sellingOptions.single.price, isEmpty);
+    });
+
     test('maps item product with primary option and no packs', () {
       final state = ProductFormState(
         name: 'Classic Soap',

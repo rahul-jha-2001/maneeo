@@ -55,6 +55,7 @@ class _ProductIdentityStepState extends ConsumerState<ProductIdentityStep> {
   late final TextEditingController _nameController;
   late final TextEditingController _barcodeController;
   late final TextEditingController _categoryController;
+  late final TextEditingController _hsnController;
   String? _nameError;
 
   bool get _barcodeLocked =>
@@ -69,6 +70,7 @@ class _ProductIdentityStepState extends ConsumerState<ProductIdentityStep> {
     _nameController = TextEditingController(text: _currentState.name);
     _barcodeController = TextEditingController(text: _currentState.barcode);
     _categoryController = TextEditingController(text: _currentState.category);
+    _hsnController = TextEditingController(text: _currentState.hsnCode);
   }
 
   @override
@@ -86,6 +88,9 @@ class _ProductIdentityStepState extends ConsumerState<ProductIdentityStep> {
     if (_currentState.category != _categoryController.text) {
       _categoryController.text = _currentState.category;
     }
+    if (_currentState.hsnCode != _hsnController.text) {
+      _hsnController.text = _currentState.hsnCode;
+    }
   }
 
   @override
@@ -93,6 +98,7 @@ class _ProductIdentityStepState extends ConsumerState<ProductIdentityStep> {
     _nameController.dispose();
     _barcodeController.dispose();
     _categoryController.dispose();
+    _hsnController.dispose();
     super.dispose();
   }
 
@@ -111,6 +117,11 @@ class _ProductIdentityStepState extends ConsumerState<ProductIdentityStep> {
 
   void _onCategoryChanged(String val) {
     _currentState = _currentState.copyWith(category: val);
+    widget.onStateChanged(_currentState);
+  }
+
+  void _onHsnChanged(String val) {
+    _currentState = _currentState.copyWith(hsnCode: val);
     widget.onStateChanged(_currentState);
   }
 
@@ -205,6 +216,7 @@ class _ProductIdentityStepState extends ConsumerState<ProductIdentityStep> {
         name: _nameController.text,
         barcode: _barcodeController.text,
         category: _categoryController.text,
+        hsnCode: _hsnController.text,
       ),
     );
     widget.onContinue();
@@ -330,14 +342,33 @@ class _ProductIdentityStepState extends ConsumerState<ProductIdentityStep> {
         const SizedBox(height: 16),
 
         // 3. Category
-        TextFormField(
-          key: productCategoryKey,
-          controller: _categoryController,
-          decoration: InputDecoration(
-            labelText: l10n.inventoryCategoryLabel,
-            border: const OutlineInputBorder(),
-          ),
-          onChanged: _onCategoryChanged,
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: TextFormField(
+                key: productCategoryKey,
+                controller: _categoryController,
+                decoration: InputDecoration(
+                  labelText: l10n.inventoryCategoryLabel,
+                  border: const OutlineInputBorder(),
+                ),
+                onChanged: _onCategoryChanged,
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: TextFormField(
+                key: productHsnCodeKey,
+                controller: _hsnController,
+                decoration: const InputDecoration(
+                  labelText: 'HSN / SAC (optional)',
+                  border: OutlineInputBorder(),
+                ),
+                onChanged: _onHsnChanged,
+              ),
+            ),
+          ],
         ),
         const SizedBox(height: 16),
 

@@ -83,6 +83,7 @@ final class ProductFormState {
     required this.name,
     required this.barcode,
     required this.category,
+    this.hsnCode = '',
     required this.selectedImagePath,
     required this.catalogEntryId,
     required this.baseUnit,
@@ -102,6 +103,7 @@ final class ProductFormState {
   final String name;
   final String barcode;
   final String category;
+  final String hsnCode;
   final String? selectedImagePath;
   final String? catalogEntryId;
   final BaseUnit baseUnit;
@@ -125,6 +127,7 @@ final class ProductFormState {
       name == other.name &&
       barcode == other.barcode &&
       category == other.category &&
+      hsnCode == other.hsnCode &&
       selectedImagePath == other.selectedImagePath &&
       catalogEntryId == other.catalogEntryId &&
       baseUnit == other.baseUnit &&
@@ -235,6 +238,7 @@ final class ProductFormState {
         name: suggestion.suggestedName,
         barcode: suggestion.code,
         category: suggestion.suggestedCategory ?? '',
+        hsnCode: '',
         selectedImagePath: null,
         catalogEntryId: suggestion.catalogEntryId,
         baseUnit: baseUnit,
@@ -255,6 +259,7 @@ final class ProductFormState {
       name: '',
       barcode: initialBarcode ?? '',
       category: '',
+      hsnCode: '',
       selectedImagePath: null,
       catalogEntryId: null,
       baseUnit: BaseUnit.piece,
@@ -348,6 +353,7 @@ final class ProductFormState {
       name: product.name,
       barcode: product.barcode ?? '',
       category: product.category ?? '',
+      hsnCode: product.hsnCode ?? '',
       selectedImagePath: product.imagePath,
       catalogEntryId: null,
       baseUnit: product.baseUnit,
@@ -369,6 +375,7 @@ final class ProductFormState {
     String? name,
     String? barcode,
     String? category,
+    String? hsnCode,
     Object? selectedImagePath = _notProvided,
     Object? catalogEntryId = _notProvided,
     BaseUnit? baseUnit,
@@ -388,6 +395,7 @@ final class ProductFormState {
       name: name ?? this.name,
       barcode: barcode ?? this.barcode,
       category: category ?? this.category,
+      hsnCode: hsnCode ?? this.hsnCode,
       selectedImagePath: identical(selectedImagePath, _notProvided)
           ? this.selectedImagePath
           : (selectedImagePath as String?),

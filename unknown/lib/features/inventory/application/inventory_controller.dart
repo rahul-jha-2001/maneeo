@@ -38,6 +38,7 @@ final class ProductFormInput {
     required this.name,
     required this.barcode,
     required this.category,
+    this.hsnCode = '',
     required this.costPrice,
     this.costBasisBaseQuantity,
     required this.defaultSellingPrice,
@@ -52,6 +53,7 @@ final class ProductFormInput {
   final String name;
   final String barcode;
   final String category;
+  final String hsnCode;
   final String costPrice;
   final int? costBasisBaseQuantity;
   final String defaultSellingPrice;
@@ -94,6 +96,7 @@ final class InventoryController {
       'name': input.name.trim(),
       'barcode': _optional(input.barcode),
       'category': _optional(input.category),
+      'hsn_code': _optional(input.hsnCode),
       'cost_price_paise': _parseCostPaise(input.costPrice),
       'cost_basis_base_quantity': input.costBasisBaseQuantity,
       'default_selling_price_paise': _parsePaise(
@@ -177,6 +180,7 @@ final class InventoryController {
         name: input.name.trim(),
         imagePath: imagePath,
         category: _optional(input.category),
+        hsnCode: _optional(input.hsnCode),
         costPricePaise: _parseCostPaise(input.costPrice),
         costBasisBaseQuantity: input.costBasisBaseQuantity,
         defaultSellingPricePaise: _parsePaise(
@@ -290,6 +294,7 @@ final class InventoryController {
           name: input.name.trim(),
           barcode: _optional(input.barcode),
           category: _optional(input.category),
+          hsnCode: _optional(input.hsnCode),
           costPricePaise: _parseCostPaise(input.costPrice),
           costBasisBaseQuantity: input.costBasisBaseQuantity,
           defaultSellingPricePaise: _parsePaise(

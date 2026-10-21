@@ -150,14 +150,18 @@ ProductFormInput productFormStateToInput(ProductFormState state) {
     DefaultSaleMode.fixedPackOnly =>
       state.defaultPack?.price ?? state.sellingPrice,
   };
+  final normalizedDefaultSellingPrice = defaultSellingPrice.trim().isEmpty
+      ? '0'
+      : defaultSellingPrice;
 
   return ProductFormInput(
     name: state.name,
     barcode: state.barcode,
     category: state.category,
+    hsnCode: state.hsnCode,
     costPrice: costText,
     costBasisBaseQuantity: costBasisBaseQuantity,
-    defaultSellingPrice: defaultSellingPrice,
+    defaultSellingPrice: normalizedDefaultSellingPrice,
     baseUnit: state.baseUnit,
     lowStockThresholdBaseQuantity: lowStockThresholdBaseQuantity,
     sellingOptions: options,

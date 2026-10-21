@@ -368,7 +368,9 @@ class _WaysToSellStepState extends State<WaysToSellStep> {
                 ),
                 validator: (val) {
                   if (val == null || val.trim().isEmpty) {
-                    return l10n.inventoryPriceRequired;
+                    return widget.existingProduct == null
+                        ? null
+                        : l10n.inventoryPriceRequired;
                   }
                   return _amountValidator(val);
                 },
@@ -564,7 +566,9 @@ class _WaysToSellStepState extends State<WaysToSellStep> {
                 ),
                 validator: (val) {
                   if (val == null || val.trim().isEmpty) {
-                    return l10n.inventoryPriceRequired;
+                    return widget.existingProduct == null
+                        ? null
+                        : l10n.inventoryPriceRequired;
                   }
                   return _amountValidator(val);
                 },
@@ -648,7 +652,9 @@ class _WaysToSellStepState extends State<WaysToSellStep> {
                 ),
                 validator: (val) {
                   if (val == null || val.trim().isEmpty) {
-                    return l10n.inventoryPriceRequired;
+                    return widget.existingProduct == null
+                        ? null
+                        : l10n.inventoryPriceRequired;
                   }
                   return _amountValidator(val);
                 },
@@ -728,7 +734,6 @@ class _WaysToSellStepState extends State<WaysToSellStep> {
 
             const SizedBox(height: 20),
 
-            // Estimated Purchase Cost
             TextFormField(
               key: productCostPriceKey,
               controller: _costPriceController,
