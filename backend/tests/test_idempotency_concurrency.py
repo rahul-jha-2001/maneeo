@@ -172,6 +172,48 @@ async def test_concurrent_same_key_product_creation_returns_same_product(
 
 
 @pytest.mark.asyncio
+async def test_concurrent_same_key_stock_receipt_executes_once(
+    api_harness: ApiHarness,
+) -> None:
+    product = await api_harness.create_product("Concurrent Receipt Item")
+    option_id = product["selling_options"][0]["id"]
+    key = uuid.uuid4()
+
+    async def receive() -> Response:
+        return await api_harness.client.post(
+            f"/api/v1/products/{product['id']}/stock-adjustments",
+            headers={**api_harness.headers, "Idempotency-Key": str(key)},
+            json={
+                "type": "addition",
+                "receipt": {
+                    "kind": "pack",
+                    "selling_option_id": option_id,
+                    "pack_count": 5,
+                    "total_cost_paise": 5000,
+                    "selling_price_paise": 2000,
+                },
+            },
+        )
+
+    first, second = await asyncio.gather(receive(), receive())
+
+    assert first.status_code == second.status_code == 200
+    assert first.json() == second.json()
+    assert first.json()["new_stock_base_quantity"] == 5
+
+    product_after = (
+        await api_harness.client.get(
+            f"/api/v1/products/{product['id']}", headers=api_harness.headers
+        )
+    ).json()
+    assert product_after["stock_base_quantity"] == 5
+    assert product_after["cost_price_paise"] == 5000
+    assert product_after["cost_basis_base_quantity"] == 5
+    assert product_after["default_selling_price_paise"] == 2000
+    assert product_after["selling_options"][0]["price_paise"] == 2000
+
+
+@pytest.mark.asyncio
 async def test_same_import_id_and_key_with_changed_snapshot_conflicts(
     api_harness: ApiHarness,
 ) -> None:

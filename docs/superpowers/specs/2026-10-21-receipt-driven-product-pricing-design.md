@@ -43,6 +43,11 @@ This supports later batch/lot and expiry modeling without pretending that the wh
 - A failed receipt leaves the previous stock and prices untouched.
 - Money remains integer paise. Exact cost ratios use `cost_price_paise / cost_basis_base_quantity`; no floating-point arithmetic is introduced.
 
+## API rollout
+
+- Receipt `total_cost_paise` and `selling_price_paise` are intentionally required API fields. Backend and mobile builds containing this contract must be deployed together; older clients receive HTTP 422 and are not silently assigned fabricated prices.
+- The catalog create API retains its legacy opening-price/stock fields for imports and administrative integrations. The interactive Flutter creation flow sends zero stock and zero prices; exceptional price corrections remain available through product editing.
+
 ## UX
 
 - Product creation no longer shows cost or selling-price inputs.

@@ -138,6 +138,7 @@ void main() {
       expect(find.text('Receive stock'), findsOneWidget);
       expect(find.text('Basmati Rice'), findsOneWidget);
       expect(find.textContaining('Current stock: 5 kg'), findsOneWidget);
+      expect(find.text('Selling price for 25 kg sack (25 kg)'), findsOneWidget);
     });
 
     testWidgets(
@@ -250,6 +251,8 @@ void main() {
 
         await tester.enterText(find.byKey(receiveStockTotalCostKey), '2100');
         await tester.pumpAndSettle();
+
+        expect(find.text('Selling price: ₹1,500.00 for 25 kg'), findsOneWidget);
 
         expect(find.textContaining('Total cost: ₹2100'), findsOneWidget);
         expect(find.textContaining('₹42/kg'), findsOneWidget);

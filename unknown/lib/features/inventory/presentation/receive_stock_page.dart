@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:unknown/core/errors/app_exception.dart';
 import 'package:unknown/core/errors/error_messages.dart';
 import 'package:unknown/core/l10n/l10n_context.dart';
+import 'package:unknown/core/models/money.dart';
 import 'package:unknown/core/models/quantity.dart';
 import 'package:unknown/core/providers/repository_providers.dart';
 import 'package:unknown/features/inventory/application/receipt_preview.dart';
@@ -127,6 +128,13 @@ class _ReceiveStockPageState extends ConsumerState<ReceiveStockPage> {
             return bySortOrder != 0 ? bySortOrder : a.id.compareTo(b.id);
           });
     return options.isEmpty ? null : options.first;
+  }
+
+  String get _primarySellingPriceDescriptor {
+    final option = _primarySellingOption;
+    if (option == null) return _product.name;
+    final basis = _formatStock(option.pricedBaseQuantity, _product.baseUnit);
+    return '${option.label} ($basis)';
   }
 
   String _formatPaise(int paise) {
@@ -368,6 +376,8 @@ class _ReceiveStockPageState extends ConsumerState<ReceiveStockPage> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final preview = _computePreview();
+    final primarySellingOption = _primarySellingOption;
+    final sellingPricePaise = _parseCostPaise(_sellingPriceController.text);
     final writesBlocked = watchInventoryWritesBlocked(ref);
     final submitButtonText = preview != null
         ? context.l10n.inventoryReceiveQuantity(preview.quantityText)
@@ -604,7 +614,7 @@ class _ReceiveStockPageState extends ConsumerState<ReceiveStockPage> {
               ),
               decoration: InputDecoration(
                 labelText: context.l10n.inventoryReceiptSellingPriceLabel(
-                  _primarySellingOption?.label ?? _product.name,
+                  _primarySellingPriceDescriptor,
                 ),
                 prefixText: '₹ ',
                 border: const OutlineInputBorder(),
@@ -660,6 +670,22 @@ class _ReceiveStockPageState extends ConsumerState<ReceiveStockPage> {
                       const SizedBox(height: 2),
                       Text(
                         context.l10n.inventoryUnitCost(estimate),
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.outline,
+                        ),
+                      ),
+                    ],
+                    if (primarySellingOption != null &&
+                        sellingPricePaise != null) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        context.l10n.inventoryReceiptSellingPriceHistory(
+                          Money.fromPaise(sellingPricePaise).format(),
+                          _formatStock(
+                            primarySellingOption.pricedBaseQuantity,
+                            _product.baseUnit,
+                          ),
+                        ),
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: theme.colorScheme.outline,
                         ),
