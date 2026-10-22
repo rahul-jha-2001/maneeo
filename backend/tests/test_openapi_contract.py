@@ -130,3 +130,26 @@ def test_bootstrap_exposes_aware_offline_window_fields() -> None:
     for field in ("validated_at", "offline_valid_until"):
         assert field in bootstrap
         assert "date-time" in json.dumps(bootstrap[field])
+
+
+def test_inventory_receipt_pricing_contract_is_pinned() -> None:
+    schemas = _schemas()
+
+    for schema_name in ("PackStockReceiptInput", "CustomStockReceiptInput"):
+        receipt = schemas[schema_name]
+        assert {"total_cost_paise", "selling_price_paise"} <= set(receipt["required"])
+        assert receipt["properties"]["total_cost_paise"]["minimum"] == 0
+        assert receipt["properties"]["selling_price_paise"]["minimum"] == 0
+
+    product = schemas["ProductResponse"]["properties"]
+    assert "hsn_code" in product
+    assert "null" in json.dumps(product["hsn_code"])
+
+    ledger = schemas["LedgerEntryResponse"]["properties"]
+    for field in (
+        "receipt_selling_price_paise",
+        "receipt_selling_price_basis_base_quantity",
+        "receipt_primary_selling_option_id",
+    ):
+        assert field in ledger
+        assert "null" in json.dumps(ledger[field])

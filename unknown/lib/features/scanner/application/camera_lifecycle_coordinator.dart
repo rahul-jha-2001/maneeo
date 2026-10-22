@@ -34,9 +34,9 @@ final class CameraLifecycleCoordinator implements CameraLifecycle {
        _userOnFailure = onFailure;
 
   CameraFailureSink get _onFailure => (CameraFailure? failure) {
-        _startReportedFailure = true;
-        _userOnFailure(failure);
-      };
+    _startReportedFailure = true;
+    _userOnFailure(failure);
+  };
 
   final CameraLifecycleStartAction _start;
   final CameraLifecycleAction _stop;

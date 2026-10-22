@@ -930,7 +930,9 @@ class BillingWorkspaceController extends Notifier<BillingWorkspaceState> {
   /// Compatibility release for callers that do not retain their lease.
   /// New scoped work should release the [ScannerPauseLease] it acquired.
   void resumeScanner(ScannerPauseReason reason) {
-    debugPrint('RESUME SCANNER: $reason (leases=${_pauseLeaseIds[reason]?.length})');
+    debugPrint(
+      'RESUME SCANNER: $reason (leases=${_pauseLeaseIds[reason]?.length})',
+    );
     final leaseId = _pauseLeaseIds[reason]?.firstOrNull;
     if (leaseId == null) return;
     _releasePauseLease(reason, leaseId);

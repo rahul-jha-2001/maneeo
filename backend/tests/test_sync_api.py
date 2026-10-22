@@ -29,6 +29,7 @@ CATALOG_PRODUCT_KEYS = {
     "name",
     "barcode",
     "category",
+    "hsn_code",
     "cost_price_paise",
     "cost_basis_base_quantity",
     "default_selling_price_paise",

@@ -201,13 +201,18 @@ void main() {
 
     expect(find.byType(ReceiveStockPage), findsOneWidget);
     await tester.tap(find.byKey(receiveStockPackIncKey));
+    await tester.enterText(find.byKey(receiveStockTotalCostKey), '10');
+    await tester.enterText(find.byKey(receiveStockSellingPriceKey), '20');
     await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(receiveStockSubmitKey));
     await tester.tap(find.byKey(receiveStockSubmitKey));
     await tester.pumpAndSettle();
 
     expect(repository.receivedReceipts, hasLength(1));
     final receipt = repository.receivedReceipts.single as PackStockReceipt;
     expect(receipt.packCount, 2);
+    expect(receipt.totalCostPaise, 1000);
+    expect(receipt.sellingPricePaise, 2000);
   });
 
   testWidgets('edits product details without changing stock or identity', (

@@ -236,7 +236,7 @@ void main() {
     final sqliteAfter = sqlite3.open(dbFile.path);
     final pragmaVersion =
         sqliteAfter.select('PRAGMA user_version').first.values.first as int;
-    expect(pragmaVersion, 9);
+    expect(pragmaVersion, 10);
 
     final productRow = sqliteAfter
         .select("SELECT * FROM products WHERE id = 'p-v3'")

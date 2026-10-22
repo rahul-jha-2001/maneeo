@@ -207,7 +207,10 @@ void main() {
       final after = sqlite3.open(dbFile.path);
       addTearDown(after.close);
 
-      expect(after.select('PRAGMA user_version').single.values.first as int, 9);
+      expect(
+        after.select('PRAGMA user_version').single.values.first as int,
+        10,
+      );
 
       // The store stamp backfills every store-owned billing row.
       for (final table in [

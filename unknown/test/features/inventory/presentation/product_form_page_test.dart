@@ -857,6 +857,10 @@ void main() {
           await tester.pumpAndSettle();
         }
 
+        await tester.enterText(find.byKey(receiveStockTotalCostKey), '100');
+        await tester.enterText(find.byKey(receiveStockSellingPriceKey), '30');
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(find.byKey(receiveStockSubmitKey));
         await tester.tap(find.byKey(receiveStockSubmitKey));
         await tester.pumpAndSettle();
 

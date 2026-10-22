@@ -291,7 +291,9 @@ class SyncController extends Notifier<SyncState> {
     String? manifestError;
     try {
       manifest = await _repository.getManifest(expectedStoreId: storeId);
-      debugPrint('SYNC MANIFEST RESULT: storeId=${manifest.storeId} catalogRev=${manifest.catalogRevision} stockRev=${manifest.stockRevision} embedRev=${manifest.embeddingRevision} embedModel=${manifest.embeddingModel.id} genAt=${manifest.generatedAt}');
+      debugPrint(
+        'SYNC MANIFEST RESULT: storeId=${manifest.storeId} catalogRev=${manifest.catalogRevision} stockRev=${manifest.stockRevision} embedRev=${manifest.embeddingRevision} embedModel=${manifest.embeddingModel.id} genAt=${manifest.generatedAt}',
+      );
     } catch (error) {
       manifestError = _describe(error);
       debugPrint('SYNC MANIFEST ERROR: $error');
@@ -323,7 +325,9 @@ class SyncController extends Notifier<SyncState> {
     // Catalogue before stock: stock is only applied when its parent catalogue
     // is present locally. A failed catalogue refresh skips the dependent stock.
     var catalogConfirmed = !catalogChanged;
-    debugPrint('SYNC: catalogChanged=$catalogChanged stockChanged=$stockChanged embeddingsChanged=$embeddingsChanged');
+    debugPrint(
+      'SYNC: catalogChanged=$catalogChanged stockChanged=$stockChanged embeddingsChanged=$embeddingsChanged',
+    );
     if (catalogChanged) {
       catalogConfirmed = await _refreshCatalog(session);
       debugPrint('SYNC: catalogConfirmed=$catalogConfirmed');

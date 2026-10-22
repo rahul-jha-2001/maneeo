@@ -145,18 +145,43 @@ def test_operation_identity_and_device_sequence_are_unique(
     migration_db: MigrationDatabase,
 ) -> None:
     assert migration_db.run_alembic("upgrade", DRAFT_SYNC_REVISION).returncode == 0
+    _, store_id, bill_id = _insert_legacy_bill(migration_db)
 
     device_id = uuid.uuid4()
-    _insert_operation(migration_db, device_id=device_id, device_sequence=1)
+    _insert_operation(
+        migration_db,
+        store_id=store_id,
+        bill_id=bill_id,
+        device_id=device_id,
+        device_sequence=1,
+    )
 
     with pytest.raises(psycopg.errors.UniqueViolation) as reuse_sequence:
-        _insert_operation(migration_db, device_id=device_id, device_sequence=1)
+        _insert_operation(
+            migration_db,
+            store_id=store_id,
+            bill_id=bill_id,
+            device_id=device_id,
+            device_sequence=1,
+        )
     assert reuse_sequence.value.diag.constraint_name == "uq_bill_draft_operations_device_sequence"
 
     operation_id = uuid.uuid4()
-    _insert_operation(migration_db, operation_id=operation_id, device_sequence=2)
+    _insert_operation(
+        migration_db,
+        operation_id=operation_id,
+        store_id=store_id,
+        bill_id=bill_id,
+        device_sequence=2,
+    )
     with pytest.raises(psycopg.errors.UniqueViolation) as reuse_identity:
-        _insert_operation(migration_db, operation_id=operation_id, device_sequence=3)
+        _insert_operation(
+            migration_db,
+            operation_id=operation_id,
+            store_id=store_id,
+            bill_id=bill_id,
+            device_sequence=3,
+        )
     assert reuse_identity.value.diag.constraint_name == "bill_draft_operations_pkey"
 
     # A persisted receipt round-trips a timezone-aware occurrence timestamp.
