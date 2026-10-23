@@ -88,6 +88,9 @@ flutter:
 
   assets:
     - assets/brand/placeholder_storefront.png
+    - assets/brand/maneeo/
+    - assets/brand/maneeo/android/
+    - assets/brand/maneeo/store/
     - assets/illustrations/home/
     - assets/illustrations/onboarding/
     - assets/legal/

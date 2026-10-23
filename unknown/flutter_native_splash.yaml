@@ -1,15 +1,15 @@
 flutter_native_splash:
   color: "#F7F5F1"
-  image: assets/brand/placeholder_storefront.png
+  image: assets/brand/maneeo/android/maneeo-splash.png
   color_dark: "#F7F5F1"
-  image_dark: assets/brand/placeholder_storefront.png
+  image_dark: assets/brand/maneeo/android/maneeo-splash.png
 
   android_12:
     color: "#F7F5F1"
-    image: assets/brand/placeholder_storefront.png
+    image: assets/brand/maneeo/android/maneeo-splash.png
     icon_background_color: "#F7F5F1"
     color_dark: "#F7F5F1"
-    image_dark: assets/brand/placeholder_storefront.png
+    image_dark: assets/brand/maneeo/android/maneeo-splash.png
     icon_background_color_dark: "#F7F5F1"
 
   android: true
