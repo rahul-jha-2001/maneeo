@@ -3,13 +3,28 @@ set -euo pipefail
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 app_root="$repo_root/unknown"
-mark_raster="$app_root/assets/brand/maneeo/maneeo-symbol-reference-v1.png"
-mono="$app_root/assets/brand/maneeo/maneeo-mark-monochrome.svg"
+mark="$app_root/assets/brand/maneeo/exact/maneeo-mark-exact.svg"
+mono="$app_root/assets/brand/maneeo/exact/maneeo-mark-monochrome-exact.svg"
 res="$app_root/android/app/src/main/res"
+ios_icons="$app_root/ios/Runner/Assets.xcassets/AppIcon.appiconset"
 tmp_dir="$(mktemp -d)"
 trap 'rm -rf "$tmp_dir"' EXIT
 
 ivory='#F7F3E9'
+
+chrome="${CHROME_BIN:-$(command -v google-chrome || command -v chromium || true)}"
+if [[ -z "$chrome" ]]; then
+  echo "A Chromium-based browser is required to render the canonical SVG accurately." >&2
+  exit 1
+fi
+
+# ImageMagick 6 flattens this SVG's objectBoundingBox gradient. Chromium is the
+# standards-compliant rasterization boundary; all later resizing stays lossless
+# with respect to the approved vector geometry and colours.
+"$chrome" --headless --no-sandbox --disable-gpu --hide-scrollbars \
+  --default-background-color=00000000 --window-size=1774,887 \
+  --screenshot="$tmp_dir/exact-mark.png" "file://$mark" >/dev/null 2>&1
+mark_raster="$tmp_dir/exact-mark.png"
 
 render_trimmed() {
   local source="$1"
@@ -31,7 +46,8 @@ place_on_canvas() {
 
 mkdir -p "$app_root/assets/brand/maneeo/android" "$app_root/assets/brand/maneeo/store"
 
-# Source masters used by splash generation, store listing and visual review.
+# Every platform derivative is rendered from the approved exact SVG. Never use
+# screenshots, concept PNGs, or hand-edited raster files as generation inputs.
 place_on_canvas "$mark_raster" 1152 650 none "$app_root/assets/brand/maneeo/android/maneeo-splash.png"
 place_on_canvas "$mark_raster" 512 350 "$ivory" "$app_root/assets/brand/maneeo/store/maneeo-play-store-512.png"
 
@@ -65,18 +81,11 @@ for index in "${!densities[@]}"; do
     "$res/drawable-$density/ic_stat_maneeo.png"
 done
 
-# Small-size review strip: 24, 48, 96 and 192 px, enlarged with nearest-neighbour
-# so silhouette failures remain visible rather than being hidden by interpolation.
-for size in 24 48 96 192; do
-  place_on_canvas "$mark_raster" "$size" "$((size * 7 / 10))" "$ivory" "$tmp_dir/check-$size.png"
-  convert "$tmp_dir/check-$size.png" -filter point -resize 384x384 \
-    -gravity south -background white -splice 0x44 \
-    -fill '#242722' -pointsize 28 -annotate +0+8 "${size}px" \
-    "$tmp_dir/check-${size}-large.png"
+# iOS AppIcon assets use the same mark and safe-area ratio as the store icon.
+place_on_canvas "$mark_raster" 1024 700 "$ivory" "$tmp_dir/ios-app-icon-1024.png"
+for icon in "$ios_icons"/*.png; do
+  size="$(identify -format '%w' "$icon")"
+  convert "$tmp_dir/ios-app-icon-1024.png" -resize "${size}x${size}" "$icon"
 done
 
-convert "$tmp_dir/check-24-large.png" "$tmp_dir/check-48-large.png" \
-  "$tmp_dir/check-96-large.png" "$tmp_dir/check-192-large.png" +append \
-  "$app_root/assets/brand/maneeo/maneeo-small-size-check.png"
-
-echo "Generated Maneeo Android, splash, notification and Play Store assets."
+echo "Generated exact-derived Maneeo Android, iOS, splash, notification and store assets."

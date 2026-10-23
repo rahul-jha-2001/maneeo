@@ -4,7 +4,6 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const traceDir = '/tmp/maneeo-trace';
-const outputDir = 'docs/brand/maneeo/assets/exact';
 const appOutputDir = 'unknown/assets/brand/maneeo/exact';
 const readPath = (name) => fs.readFileSync(path.join(traceDir, `${name}.path`), 'utf8').trim();
 const paths = {
@@ -40,11 +39,9 @@ const files = {
 </svg>`,
 };
 
-for (const directory of [outputDir, appOutputDir]) {
-  fs.mkdirSync(directory, { recursive: true });
-  for (const [filename, source] of Object.entries(files)) {
-    fs.writeFileSync(path.join(directory, filename), `${source}\n`);
-  }
+fs.mkdirSync(appOutputDir, { recursive: true });
+for (const [filename, source] of Object.entries(files)) {
+  fs.writeFileSync(path.join(appOutputDir, filename), `${source}\n`);
 }
 
-console.log(`wrote ${Object.keys(files).length} standalone SVGs to ${outputDir} and ${appOutputDir}`);
+console.log(`wrote ${Object.keys(files).length} canonical SVGs to ${appOutputDir}`);

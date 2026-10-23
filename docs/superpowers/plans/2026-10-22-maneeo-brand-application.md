@@ -31,9 +31,9 @@
 ### Task 1: Deterministic brand source and Flutter boundary
 
 **Files:**
-- Create: `unknown/assets/brand/maneeo/maneeo-mark.svg`
-- Create: `unknown/assets/brand/maneeo/maneeo-wordmark.svg`
-- Create: `unknown/assets/brand/maneeo/maneeo-mark-monochrome.svg`
+- Create: `unknown/assets/brand/maneeo/exact/maneeo-mark-exact.svg`
+- Create: `unknown/assets/brand/maneeo/exact/maneeo-wordmark-exact.svg`
+- Create: `unknown/assets/brand/maneeo/exact/maneeo-mark-monochrome-exact.svg`
 - Create: `unknown/lib/core/brand/app_brand.dart`
 - Create: `unknown/lib/core/brand/maneeo_mark.dart`
 - Create: `unknown/test/core/brand/app_brand_test.dart`
@@ -78,8 +78,8 @@
 - Create: `unknown/android/app/src/main/res/drawable/maneeo_notification.xml`
 - Modify: `unknown/android/app/src/main/AndroidManifest.xml`
 - Modify: `unknown/ios/Runner/Info.plist`
-- Create: `unknown/assets/brand/maneeo/maneeo-splash.png`
-- Create: `unknown/tool/generate_maneeo_brand_assets.sh`
+- Create: `unknown/assets/brand/maneeo/android/maneeo-splash.png`
+- Create: `tools/brand/generate_android_brand_assets.sh`
 - Modify: `unknown/flutter_native_splash.yaml`
 - Modify: `unknown/lib/app.dart`
 - Test: `unknown/test/core/brand/app_brand_test.dart`
@@ -98,11 +98,8 @@
 ### Task 4: Website-ready exports and durable design truth
 
 **Files:**
-- Create: `docs/brand/maneeo/assets/maneeo-mark.svg`
-- Create: `docs/brand/maneeo/assets/maneeo-wordmark.svg`
-- Create: `docs/brand/maneeo/assets/maneeo-mark-monochrome.svg`
-- Create: `docs/brand/maneeo/assets/favicon-32.png`
-- Create: `docs/brand/maneeo/assets/favicon-180.png`
+- Reuse: `unknown/assets/brand/maneeo/exact/` as the only vector source
+- Generate future website favicons from the exact mark without committing a second set of vector masters
 - Create: `unknown/DESIGN.md`
 - Create: `unknown/.impeccable/design.json`
 - Modify: `unknown/PRODUCT.md`
@@ -111,7 +108,7 @@
 - Consumes: shipped Task 1–3 implementation, not the aspirational concept board.
 - Produces: website-ready asset pack and token-bearing design-system documentation.
 
-- [ ] **Step 1: Export web assets from the same master geometry** and verify SVG view boxes, raster dimensions, and transparency.
+- [ ] **Step 1: Generate web assets from the canonical exact vectors** and verify SVG view boxes, raster dimensions, and transparency without copying the masters into a documentation directory.
 - [ ] **Step 2: Document the shipped system** including palette, mark ambiguity, usage constraints, light-only policy, typography, component/state rules, and provenance.
 - [ ] **Step 3: Verify `DESIGN.md` and `.impeccable/design.json` agree with source tokens** and no deprecated placeholder asset remains referenced.
 - [ ] **Step 4: Commit** `docs: record Maneeo design system`.

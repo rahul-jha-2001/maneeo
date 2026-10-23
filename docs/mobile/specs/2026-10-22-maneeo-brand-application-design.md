@@ -1,5 +1,14 @@
 # Maneeo Brand Application Design
 
+## Canonical logo assets
+
+The four vectors in `unknown/assets/brand/maneeo/exact/` are the only logo
+masters. `maneeo-lockup-exact.svg` is the approved full lockup. Platform icons,
+splash images, notification silhouettes, and store exports must be generated
+from the matching exact mark vectors by
+`tools/brand/generate_android_brand_assets.sh`; concept images, screenshots,
+preview PNGs, and manually edited logo variants must not be used as sources.
+
 **Status:** Approved on 2026-10-22
 **Direction:** Cooperative Countermark with a subtle elephant reading
 **Mode:** Operate (Android product UI); Persuade (future website)
@@ -55,4 +64,4 @@ Semantic error red remains separate. Green is not decorative: it communicates br
 
 ## Reference
 
-Approved concept board: `docs/brand/maneeo/cooperative-countermark-brandkit-v1.png`. The board is direction evidence, not a source file; production assets must be reconstructed geometrically.
+Approved production lockup: `unknown/assets/brand/maneeo/exact/maneeo-lockup-exact.svg`. It is the source of truth; concept boards and screenshots are not production inputs.
