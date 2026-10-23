@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:unknown/app.dart';
 import 'package:unknown/core/providers/repository_providers.dart';
+import 'package:unknown/core/theme/app_colors.dart';
 import 'package:unknown/core/theme/app_theme.dart';
 import 'package:unknown/features/auth/application/session_controller.dart';
 import 'package:unknown/features/auth/domain/auth_models.dart';
@@ -184,6 +185,33 @@ void main() {
       expect(illustration.image, isA<ResizeImage>());
       expect((illustration.image as ResizeImage).width, lessThanOrEqualTo(490));
     }
+  });
+
+  testWidgets('pairs workspace cards with the illustration color families', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      homeApp(
+        store: _store(
+          isOwner: true,
+          permissions: {'billing.read', 'inventory.read', 'store.users.manage'},
+        ),
+      ),
+    );
+
+    Color? cardColor(Key key) => tester
+        .widget<Material>(
+          find
+              .descendant(of: find.byKey(key), matching: find.byType(Material))
+              .first,
+        )
+        .color;
+
+    expect(cardColor(homeBillingCardKey), AppColors.actionContainer);
+    expect(cardColor(homeBillsCardKey), AppColors.actionContainer);
+    expect(cardColor(homeCustomersCardKey), AppColors.copperContainer);
+    expect(cardColor(homeInventoryCardKey), AppColors.copperContainer);
+    expect(cardColor(homeStaffCardKey), AppColors.actionContainer);
   });
 
   testWidgets('centers the workspace on a bounded widescreen rail', (
