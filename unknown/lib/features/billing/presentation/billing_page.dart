@@ -9,6 +9,7 @@ import 'package:unknown/features/billing/presentation/bill_labels.dart';
 import 'package:unknown/core/l10n/l10n_context.dart';
 import 'package:unknown/core/config/feature_flags.dart';
 import 'package:unknown/core/providers/repository_providers.dart';
+import 'package:unknown/core/theme/app_colors.dart';
 import 'package:unknown/features/auth/application/session_controller.dart';
 import 'package:unknown/features/auth/domain/auth_models.dart';
 import 'package:unknown/features/billing/application/billing_workspace_controller.dart';
@@ -870,7 +871,7 @@ class _BillingPageState extends ConsumerState<BillingPage>
                             children: [
                               const Icon(
                                 Icons.check_circle_outline,
-                                color: Colors.green,
+                                color: AppColors.success,
                                 size: 16,
                               ),
                               const SizedBox(width: 8),

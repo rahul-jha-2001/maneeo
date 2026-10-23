@@ -84,3 +84,90 @@ confirmation and recovery tests.
 - Existing backend base-unit and ledger safety rules remain enforced.
 - Widget tests cover both new-product selection and existing-product summary
   states.
+
+## Evolve the product model without importing full ERP complexity
+
+**Status:** Planned — execute incrementally from concrete retail requirements
+
+The current model is intentionally built around one store-owned `Product`
+acting as the stock-owning SKU, with `SellingOption` records describing fixed
+packs or measured sale rules. Preserve the core invariant that every selling
+option consumes one shared base-unit stock pool.
+
+Do not introduce a complete ERP product hierarchy as one migration. Apply the
+following changes independently, with compatibility migrations and explicit
+acceptance tests.
+
+### Near-term cleanup
+
+- Make `store_barcode_assignments` the sole server authority for product and
+  fixed-pack identifiers. Remove the compatibility mirrors on `products` and
+  device-side product/selling-option rows only after all readers use the
+  assignment-derived projection.
+- Evolve barcode assignments into typed identifiers that can represent GTIN,
+  internal SKU, supplier code and retailer code without changing product
+  identity.
+- Support multiple active aliases for a product or fixed pack while preserving
+  store-scoped uniqueness of each normalized code. Define collision and
+  precedence rules before relaxing the current one-code-per-target constraints.
+- Keep exact identifier resolution deterministic and ahead of text or visual
+  matching. Image embeddings may rank candidates but must never silently choose
+  a pack, create an identifier or mutate catalog truth.
+- Introduce product tax classification inputs needed for Indian retail,
+  including HSN/SAC, goods-versus-service classification, GST/cess references
+  and effective dates.
+- Snapshot resolved tax components and rule versions onto committed bill lines
+  so historical invoices never depend on current catalog configuration.
+
+### Add when pricing requirements expand
+
+- Separate package/sale-rule identity from price. Today `SellingOption` combines
+  fixed/measured behavior, base-unit conversion and current price; retain that
+  shape until scheduled prices, promotions, channel prices or price history are
+  required.
+- When the split is justified, introduce effective-dated price records scoped
+  to the store and selling option or pack. Continue resolving one compact,
+  sale-ready price into the device catalog projection.
+- Treat printed MRP as package-scoped, effective-dated data distinct from the
+  store's sale price, and snapshot both where legally or operationally needed.
+
+### Add only when the associated business capability exists
+
+- Introduce a shared product family and explicit variant/SKU layer only when
+  related variants require common identity, media, attributes or reporting.
+  Until then, treat the current `Product` as the operational SKU.
+- Introduce `StoreListing` only when a canonical SKU must be shared across
+  multiple stores or channels. The current `Product.store_id` remains adequate
+  while each store owns an independent catalog.
+- Move the current product stock balance into a separate location-scoped
+  inventory-state projection only when multiple stock locations are supported.
+  Keep `InventoryLedgerEntry` as the auditable movement history.
+- Add optional lot/batch/expiry and serial tracking only for categories that
+  require physical-instance traceability. Do not add these joins to the normal
+  grocery scan path.
+- Split server-side embeddings from `ProductImage` when multiple model or
+  preprocessing versions must coexist. Keep embeddings as derived cache data,
+  never catalog identity.
+
+### Device and migration requirements
+
+- Keep the server model authoritative and publish a compact, store-specific
+  device projection containing the SKU, active sale options or packs, effective
+  price, tax inputs, availability, thumbnail reference, revision and tombstone.
+- Maintain a separate indexed identifier projection so scanning remains a
+  single deterministic local lookup followed by a compact catalog read.
+- Preserve existing product IDs through compatibility mappings; do not rewrite
+  historical bill or inventory references during product-family/variant work.
+- Use additive migrations, shadow reads and parity metrics before switching
+  scanners or billing to new identifier, pricing or catalog projections.
+- Keep completed bill-line snapshots immutable throughout every migration.
+
+### Required design decisions before implementation
+
+- Whether retailer-created codes are unique per store or across a tenant.
+- Whether multiple stores will share one canonical catalog in the near term.
+- Barcode normalization, namespace and collision-precedence rules.
+- Price and tax resolution precedence, validity windows and offline behavior.
+- Which product categories require MRP, batch, expiry or serial enforcement.
+- Whether weighted-price or other GS1 variable-measure barcodes are required.
+- Whether offline billing may permit negative stock and how it reconciles.

@@ -63,7 +63,7 @@ class HomePage extends StatelessWidget {
           title: context.l10n.homeCustomersTitle,
           description: context.l10n.homeCustomersDescription,
           asset: 'assets/illustrations/home/home_customers.png',
-          color: AppColors.warningContainer,
+          color: AppColors.surfaceHigh,
           onTap: onOpenCustomers,
         ),
       if (selectedStore.can('inventory.read'))
@@ -72,7 +72,7 @@ class HomePage extends StatelessWidget {
           title: context.l10n.homeInventoryTitle,
           description: context.l10n.homeInventoryDescription,
           asset: 'assets/illustrations/home/home_inventory.png',
-          color: AppColors.copperContainer,
+          color: AppColors.surfaceLow,
           onTap: onOpenInventory,
         ),
       if (selectedStore.can('store.users.manage'))
@@ -209,7 +209,7 @@ class _HomeHeader extends StatelessWidget {
               shape: BoxShape.circle,
               boxShadow: [
                 BoxShadow(
-                  color: Color(0x1F20242A),
+                  color: Color(0x1F242722),
                   blurRadius: 16,
                   offset: Offset(0, 6),
                 ),
