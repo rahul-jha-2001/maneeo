@@ -34,13 +34,13 @@ across the scan state machine. It drives **30 cycles** of
 - all 30 scans commit a line (no lost work).
 
 Test: `scanner identity survives workspace state churn` in
-`unknown/test/features/billing/presentation/scanning_workspace_test.dart`.
+`app/test/features/billing/presentation/scanning_workspace_test.dart`.
 
 Command (from the repository root):
 
 ```bash
 export PATH="/home/rahul/some-shit/.tooling/flutter/bin:$PATH"
-cd unknown
+cd app
 flutter test test/features/billing/presentation/scanning_workspace_test.dart
 ```
 
@@ -115,7 +115,7 @@ left unpopulated; the procedure is the contract for the pending task.
      `adb shell getprop ro.build.version.sdk` (Android version / API level);
    - `flutter --version`.
 3. Launch in profile mode (never debug — shader and frame numbers are invalid in
-   debug): `cd unknown && flutter run --profile`.
+   debug): `cd app && flutter run --profile`.
 4. Open a draft bill and perform ~5 throwaway scans to let shaders, the camera
    pipeline, and the model warm up, then reset the DevTools counters/window.
 5. In Flutter DevTools, open **Performance**, enable the frame chart, and record

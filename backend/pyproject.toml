@@ -1,5 +1,5 @@
 [project]
-name = "retail-backend"
+name = "maneeo-backend"
 version = "0.1.0"
 description = "Retail inventory and billing backend"
 readme = "README.md"

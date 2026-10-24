@@ -31,10 +31,10 @@
 ### Task 1: Customer summary domain and repository
 
 **Files:**
-- Create: `unknown/lib/features/customers/domain/customer_summary.dart`
-- Modify: `unknown/lib/features/billing/data/customer_repository.dart`
-- Modify: `unknown/lib/features/billing/data/remote_customer_repository.dart`
-- Test: `unknown/test/features/customers/data/remote_customer_repository_test.dart`
+- Create: `app/lib/features/customers/domain/customer_summary.dart`
+- Modify: `app/lib/features/billing/data/customer_repository.dart`
+- Modify: `app/lib/features/billing/data/remote_customer_repository.dart`
+- Test: `app/test/features/customers/data/remote_customer_repository_test.dart`
 
 **Interfaces:**
 - Produces: `CustomerDirectoryQuery`, `CustomerSummary`, `CustomerPage`
@@ -54,9 +54,9 @@ Commit: `feat(customers): add directory read models`
 ### Task 2: Customer-directory controller
 
 **Files:**
-- Create: `unknown/lib/features/customers/application/customer_directory_state.dart`
-- Create: `unknown/lib/features/customers/application/customer_directory_controller.dart`
-- Test: `unknown/test/features/customers/application/customer_directory_controller_test.dart`
+- Create: `app/lib/features/customers/application/customer_directory_state.dart`
+- Create: `app/lib/features/customers/application/customer_directory_controller.dart`
+- Test: `app/test/features/customers/application/customer_directory_controller_test.dart`
 
 **Interfaces:**
 - Produces: `customerDirectoryControllerProvider`
@@ -74,9 +74,9 @@ Commit: `feat(customers): manage customer directory state`
 ### Task 3: Customers list and credit-first cards
 
 **Files:**
-- Create: `unknown/lib/features/customers/presentation/customers_page.dart`
-- Create: `unknown/lib/features/customers/presentation/customer_credit_card.dart`
-- Test: `unknown/test/features/customers/presentation/customers_page_test.dart`
+- Create: `app/lib/features/customers/presentation/customers_page.dart`
+- Create: `app/lib/features/customers/presentation/customer_credit_card.dart`
+- Test: `app/test/features/customers/presentation/customers_page_test.dart`
 
 **Interfaces:**
 - Consumes: `customerDirectoryControllerProvider`
@@ -95,10 +95,10 @@ Commit: `feat(customers): add credit-first customer directory`
 ### Task 4: Customer Details and shared bill navigation
 
 **Files:**
-- Create: `unknown/lib/features/customers/presentation/customer_details_page.dart`
-- Reuse: `unknown/lib/features/billing/presentation/history/bill_history_card.dart`
-- Reuse: `unknown/lib/features/billing/presentation/history/bill_details_page.dart`
-- Test: `unknown/test/features/customers/presentation/customer_details_page_test.dart`
+- Create: `app/lib/features/customers/presentation/customer_details_page.dart`
+- Reuse: `app/lib/features/billing/presentation/history/bill_history_card.dart`
+- Reuse: `app/lib/features/billing/presentation/history/bill_details_page.dart`
+- Test: `app/test/features/customers/presentation/customer_details_page_test.dart`
 
 **Interfaces:**
 - Produces: `CustomerDetailsPage(customerId: String, initialSummary: CustomerSummary?)`
@@ -116,9 +116,9 @@ Commit: `feat(customers): add customer credit history details`
 ### Task 5: Home entry and final Flutter gate
 
 **Files:**
-- Modify: `unknown/lib/features/home/presentation/home_page.dart`
-- Modify: `unknown/lib/app.dart`
-- Modify: `unknown/test/features/home/presentation/home_page_test.dart`
+- Modify: `app/lib/features/home/presentation/home_page.dart`
+- Modify: `app/lib/app.dart`
+- Modify: `app/test/features/home/presentation/home_page_test.dart`
 - Modify: `docs/PROJECT_PROGRESS.md`
 
 **Interfaces:**

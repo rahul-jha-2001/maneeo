@@ -2,7 +2,7 @@
 set -euo pipefail
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-app_root="$repo_root/unknown"
+app_root="$repo_root/app"
 mark="$app_root/assets/brand/maneeo/exact/maneeo-mark-exact.svg"
 mono="$app_root/assets/brand/maneeo/exact/maneeo-mark-monochrome-exact.svg"
 res="$app_root/android/app/src/main/res"

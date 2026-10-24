@@ -1,0 +1,19 @@
+# Copy this file to `android/key.properties` and fill in your upload keystore.
+#
+# `key.properties` is git-ignored and must never be committed. Keep the keystore
+# file itself out of version control too (`.jks` and `.keystore` are ignored).
+#
+# Generate an upload keystore (run from `app/android`):
+#
+#   keytool -genkey -v -keystore upload-keystore.jks -storetype JKS \
+#     -keyalg RSA -keysize 2048 -validity 10000 -alias upload
+#
+# Then enrol the app in Play App Signing in Play Console and register this key
+# as the upload key. See docs/compliance/android-release-signing.md.
+
+storePassword=REPLACE_ME
+keyPassword=REPLACE_ME
+keyAlias=upload
+
+# Resolved relative to `app/android/app/` unless an absolute path is given.
+storeFile=../upload-keystore.jks

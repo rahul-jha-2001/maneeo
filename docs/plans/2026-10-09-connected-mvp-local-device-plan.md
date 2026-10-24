@@ -48,7 +48,7 @@ The existing Firebase emulator smoke test may remain skipped in the normal backe
 - A new UUID is generated only when the normalized HTTP request changes.
 - Firebase Admin credentials, Firebase ID tokens, OTP values, and phone numbers must not be committed or copied into verification documents.
 - Do not commit `.env`, service-account JSON files, APKs, or database dumps.
-- Commit separately in the `unknown`, `backend`, and `docs` repositories.
+- Commit separately in the `app`, `backend`, and `docs` repositories.
 
 ## Review Focus
 
@@ -62,7 +62,7 @@ The existing Firebase emulator smoke test may remain skipped in the normal backe
 
 ## File Map
 
-### Flutter repository: `unknown`
+### Flutter repository: `app`
 
 - Modify `lib/features/inventory/application/inventory_controller.dart` — calculate product retry identities from normalized API values.
 - Modify `lib/features/inventory/presentation/product_form_page.dart` — select retained keys from normalized identities.
@@ -93,11 +93,11 @@ The existing Firebase emulator smoke test may remain skipped in the normal backe
 **Prerequisites:** Existing Flutter tests pass.
 
 **Files:**
-- Modify: `unknown/lib/features/inventory/application/inventory_controller.dart`
-- Modify: `unknown/lib/features/inventory/presentation/product_form_page.dart`
-- Modify: `unknown/lib/features/billing/presentation/billing_page.dart`
-- Test: `unknown/test/features/inventory/presentation/inventory_page_test.dart`
-- Test: `unknown/test/features/billing/presentation/billing_page_test.dart`
+- Modify: `app/lib/features/inventory/application/inventory_controller.dart`
+- Modify: `app/lib/features/inventory/presentation/product_form_page.dart`
+- Modify: `app/lib/features/billing/presentation/billing_page.dart`
+- Test: `app/test/features/inventory/presentation/inventory_page_test.dart`
+- Test: `app/test/features/billing/presentation/billing_page_test.dart`
 
 **Interfaces and invariants:**
 - Produces: `InventoryController.productMutationIdentity({required ProductFormInput input, Product? existing}) -> String`.
@@ -137,7 +137,7 @@ Complete the Future and assert the controls become enabled again.
 - [ ] **Step 3: Run focused tests and confirm they initially fail**
 
 ```bash
-cd /home/rahul/some-shit/unknown
+cd /home/rahul/some-shit/app
 /home/rahul/some-shit/.tooling/flutter/bin/flutter test test/features/inventory/presentation/inventory_page_test.dart test/features/billing/presentation/billing_page_test.dart
 ```
 
@@ -214,7 +214,7 @@ Continue passing `quantityInput` to the controller; the retry identity is based 
 - [ ] **Step 6: Run the complete Flutter gate**
 
 ```bash
-cd /home/rahul/some-shit/unknown
+cd /home/rahul/some-shit/app
 /home/rahul/some-shit/.tooling/flutter/bin/dart format --output=none --set-exit-if-changed .
 /home/rahul/some-shit/.tooling/flutter/bin/flutter analyze
 /home/rahul/some-shit/.tooling/flutter/bin/flutter test
@@ -225,7 +225,7 @@ Expected: formatting reports 0 changed, analysis reports no issues, and all test
 - [ ] **Step 7: Commit the Flutter correction**
 
 ```bash
-cd /home/rahul/some-shit/unknown
+cd /home/rahul/some-shit/app
 git add lib/features/inventory/application/inventory_controller.dart lib/features/inventory/presentation/product_form_page.dart lib/features/billing/presentation/billing_page.dart test/features/inventory/presentation/inventory_page_test.dart test/features/billing/presentation/billing_page_test.dart
 git commit -m "fix: canonicalize mobile retry identities"
 ```
@@ -335,11 +335,11 @@ Expected: HTTP 401.
 **Prerequisites:** Task 2 server remains running; phone and development computer are on the same Wi-Fi network.
 
 **Files:**
-- Verify: `unknown/android/app/google-services.json`
-- Verify: `unknown/lib/firebase_options.dart`
-- Verify: `unknown/android/app/src/debug/AndroidManifest.xml`
-- Verify: `unknown/android/app/src/main/AndroidManifest.xml`
-- Verify: `unknown/lib/core/config/app_config.dart`
+- Verify: `app/android/app/google-services.json`
+- Verify: `app/lib/firebase_options.dart`
+- Verify: `app/android/app/src/debug/AndroidManifest.xml`
+- Verify: `app/android/app/src/main/AndroidManifest.xml`
+- Verify: `app/lib/core/config/app_config.dart`
 
 **Interfaces and invariants:**
 - Consumes: the resolved `API_BASE_URL=http://$LAN_IP:8000` through `--dart-define`.
@@ -348,7 +348,7 @@ Expected: HTTP 401.
 
 - [ ] **Step 1: Verify Firebase Android configuration**
 
-Confirm Firebase project `some-shit-69380` contains Android package `com.rahul.unknown`, Phone sign-in is enabled, and the debug certificate SHA-1/SHA-256 fingerprints are registered. Configure a Firebase test phone number and code for repeatable testing without recording them in Git.
+Confirm Firebase project `some-shit-69380` contains Android package `com.maneeo.app`, Phone sign-in is enabled, and the debug certificate SHA-1/SHA-256 fingerprints are registered. Configure a Firebase test phone number and code for repeatable testing without recording them in Git.
 
 - [ ] **Step 2: Confirm the device connection**
 
@@ -361,7 +361,7 @@ Expected: the Motorola moto g31 appears as `device`, not `offline` or `unauthori
 - [ ] **Step 3: Run the app with the resolved LAN origin**
 
 ```bash
-cd /home/rahul/some-shit/unknown
+cd /home/rahul/some-shit/app
 export LAN_IP="$(ip route get 1.1.1.1 | awk '{print $7; exit}')"
 export LOCAL_API_BASE_URL="http://${LAN_IP}:8000"
 /home/rahul/some-shit/.tooling/flutter/bin/flutter run --debug --dart-define=API_BASE_URL="$LOCAL_API_BASE_URL"
@@ -483,7 +483,7 @@ git commit -m "docs: verify connected MVP on physical Android device"
 cd /home/rahul/some-shit/backend
 ./scripts/run_tests.sh
 
-cd /home/rahul/some-shit/unknown
+cd /home/rahul/some-shit/app
 /home/rahul/some-shit/.tooling/flutter/bin/dart format --output=none --set-exit-if-changed .
 /home/rahul/some-shit/.tooling/flutter/bin/flutter analyze
 /home/rahul/some-shit/.tooling/flutter/bin/flutter test

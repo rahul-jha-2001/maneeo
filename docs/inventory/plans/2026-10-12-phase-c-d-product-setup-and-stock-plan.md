@@ -10,7 +10,7 @@
 **Architecture:** Product definition and stock receipt remain separate mutations. The form owns identity, stock basis, sale options, provisional cost estimate and low-stock threshold; `ReceiveStockPage` sends the raw `PackStockReceipt` or `CustomStockReceipt`, and the backend alone computes the stock delta.  
 **Tech stack:** Flutter, Dart, Riverpod, Material 3, Drift cache through Phase B repositories, Flutter test.  
 **Layout reference:** `docs/inventory/assets/product-entry-and-stock-workflow-v1.png`. It defines hierarchy and interaction intent; the specification and Material behavior win where they differ.  
-**Working directory:** `unknown/`.
+**Working directory:** `app/`.
 
 ## Global Constraints
 

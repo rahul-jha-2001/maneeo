@@ -38,20 +38,20 @@
 
 **Create**
 
-- `unknown/lib/features/scanner/application/camera_failure.dart` — typed camera failures and cashier-safe presentation metadata.
-- `unknown/lib/features/scanner/application/camera_lifecycle_coordinator.dart` — serialized, generation-safe start/stop/retry policy with no plugin dependency.
-- `unknown/lib/features/scanner/application/scan_intake_coordinator.dart` — one-active/one-pending asynchronous barcode admission.
-- Matching unit tests under `unknown/test/features/scanner/application/`.
+- `app/lib/features/scanner/application/camera_failure.dart` — typed camera failures and cashier-safe presentation metadata.
+- `app/lib/features/scanner/application/camera_lifecycle_coordinator.dart` — serialized, generation-safe start/stop/retry policy with no plugin dependency.
+- `app/lib/features/scanner/application/scan_intake_coordinator.dart` — one-active/one-pending asynchronous barcode admission.
+- Matching unit tests under `app/test/features/scanner/application/`.
 
 **Modify**
 
-- `unknown/lib/features/billing/presentation/billing_page.dart` — route snapshot restoration, resume sequence, shared disclosure, failure actions, lifecycle coordinator wiring.
-- `unknown/lib/features/scanner/presentation/barcode_scanner_view.dart` — asynchronous intake and typed permission callback.
-- `unknown/lib/features/scanner/presentation/single_camera_scanner.dart` — lifecycle ownership, recreate-on-resume, restart failure reporting, asynchronous intake.
-- `unknown/lib/features/scanner/application/image_stream_switch.dart` — truthful stopped/running state after failed transitions.
-- `unknown/lib/features/billing/application/billing_workspace_state.dart` and `billing_workspace_controller.dart` — replace camera boolean with `CameraFailure?`.
-- `unknown/lib/features/billing/data/local_first_billing_repository.dart` and provider wiring — post-commit sync signal.
-- `unknown/lib/features/offline/application/draft_sync_controller.dart` — draft-only local-mutation runs and target-aware checkout drain.
+- `app/lib/features/billing/presentation/billing_page.dart` — route snapshot restoration, resume sequence, shared disclosure, failure actions, lifecycle coordinator wiring.
+- `app/lib/features/scanner/presentation/barcode_scanner_view.dart` — asynchronous intake and typed permission callback.
+- `app/lib/features/scanner/presentation/single_camera_scanner.dart` — lifecycle ownership, recreate-on-resume, restart failure reporting, asynchronous intake.
+- `app/lib/features/scanner/application/image_stream_switch.dart` — truthful stopped/running state after failed transitions.
+- `app/lib/features/billing/application/billing_workspace_state.dart` and `billing_workspace_controller.dart` — replace camera boolean with `CameraFailure?`.
+- `app/lib/features/billing/data/local_first_billing_repository.dart` and provider wiring — post-commit sync signal.
+- `app/lib/features/offline/application/draft_sync_controller.dart` — draft-only local-mutation runs and target-aware checkout drain.
 - Billing scanner UI/accessibility widgets and their existing tests.
 - Verification/product documents whose current claims conflict with the implementation.
 
@@ -60,8 +60,8 @@
 ### Task 1: Preserve scan/review state across child routes
 
 **Files:**
-- Modify: `unknown/lib/features/billing/presentation/billing_page.dart:205-220,724-755`
-- Modify: `unknown/test/features/billing/presentation/billing_lifecycle_test.dart:434-700,1231-1365`
+- Modify: `app/lib/features/billing/presentation/billing_page.dart:205-220,724-755`
+- Modify: `app/test/features/billing/presentation/billing_lifecycle_test.dart:434-700,1231-1365`
 
 **Interfaces:**
 - Consumes: existing `BillingDrawerState`, `ScannerPauseLease`, and `ScannerPauseReason`.
@@ -69,7 +69,7 @@
 
 - [ ] **Step 1: Replace the existing product-search expectation with two failing widget tests.** Add `product search opened while scanning returns to scanning` and `product search opened from review returns to review`. The first asserts `drawerState == collapsed`, `scannerStatus == ready`, and no `sheetOpen`/`billExpanded`; the second asserts `drawerState == expanded` and only `billExpanded` remains.
 - [ ] **Step 2: Add the Review Focus lifecycle test.** `backgrounding with product search open does not add billExpanded` opens search from collapsed state, sends `paused`, verifies the route is dismissed, sends `resumed`, completes the fake refresh, and asserts `ScannerStatus.ready` with neither `sheetOpen` nor `billExpanded`.
-- [ ] **Step 3: Run** `cd unknown && flutter test test/features/billing/presentation/billing_lifecycle_test.dart` — Expected: FAIL because `_runPausedRoute` always calls `beginBillReview()`.
+- [ ] **Step 3: Run** `cd app && flutter test test/features/billing/presentation/billing_lifecycle_test.dart` — Expected: FAIL because `_runPausedRoute` always calls `beginBillReview()`.
 - [ ] **Step 4: Implement `_PausedRouteSnapshot` and generation-aware restoration.** Capture drawer state before acquiring the route lease; increment `_lifecycleGeneration` before lifecycle-driven route removal; in `finally`, release only the route lease and restore collapsed/expanded state only when the snapshot generation is current.
 - [ ] **Step 5: Run the lifecycle test file** — Expected: PASS.
 - [ ] **Step 6: Commit** `fix(billing): restore scanner state after child routes`.
@@ -79,10 +79,10 @@
 ### Task 2: Add typed camera failures and a generation-safe lifecycle coordinator
 
 **Files:**
-- Create: `unknown/lib/features/scanner/application/camera_failure.dart`
-- Create: `unknown/lib/features/scanner/application/camera_lifecycle_coordinator.dart`
-- Create: `unknown/test/features/scanner/application/camera_failure_test.dart`
-- Create: `unknown/test/features/scanner/application/camera_lifecycle_coordinator_test.dart`
+- Create: `app/lib/features/scanner/application/camera_failure.dart`
+- Create: `app/lib/features/scanner/application/camera_lifecycle_coordinator.dart`
+- Create: `app/test/features/scanner/application/camera_failure_test.dart`
+- Create: `app/test/features/scanner/application/camera_lifecycle_coordinator_test.dart`
 
 **Interfaces:**
 - Produces:
@@ -129,8 +129,8 @@
 ### Task 3: Own `MobileScannerController` lifecycle in Billing
 
 **Files:**
-- Modify: `unknown/lib/features/billing/presentation/billing_page.dart:67-130,150-233,379-430`
-- Modify: `unknown/test/features/billing/presentation/billing_lifecycle_test.dart`
+- Modify: `app/lib/features/billing/presentation/billing_page.dart:67-130,150-233,379-430`
+- Modify: `app/test/features/billing/presentation/billing_lifecycle_test.dart`
 
 **Interfaces:**
 - Consumes: `CameraLifecycle`, `CameraLifecycleCoordinator`, and `CameraFailure` from Task 2.
@@ -148,10 +148,10 @@
 ### Task 4: Recreate and recover the single-camera implementation
 
 **Files:**
-- Modify: `unknown/lib/features/scanner/application/image_stream_switch.dart`
-- Modify: `unknown/lib/features/scanner/presentation/single_camera_scanner.dart`
-- Modify: `unknown/test/features/scanner/application/image_stream_switch_test.dart`
-- Create: `unknown/test/features/scanner/presentation/single_camera_scanner_lifecycle_test.dart`
+- Modify: `app/lib/features/scanner/application/image_stream_switch.dart`
+- Modify: `app/lib/features/scanner/presentation/single_camera_scanner.dart`
+- Modify: `app/test/features/scanner/application/image_stream_switch_test.dart`
+- Create: `app/test/features/scanner/presentation/single_camera_scanner_lifecycle_test.dart`
 
 **Interfaces:**
 - Consumes: `CameraLifecycleCoordinator` and `CameraFailure` from Task 2.
@@ -170,11 +170,11 @@
 ### Task 5: Retain one rapid distinct barcode without locking it out
 
 **Files:**
-- Create: `unknown/lib/features/scanner/application/scan_intake_coordinator.dart`
-- Create: `unknown/test/features/scanner/application/scan_intake_coordinator_test.dart`
-- Modify: `unknown/lib/features/scanner/presentation/barcode_scanner_view.dart:14-96`
-- Modify: `unknown/lib/features/scanner/presentation/single_camera_scanner.dart:224-260`
-- Modify: `unknown/lib/features/billing/presentation/billing_page.dart:67-110,385-390`
+- Create: `app/lib/features/scanner/application/scan_intake_coordinator.dart`
+- Create: `app/test/features/scanner/application/scan_intake_coordinator_test.dart`
+- Modify: `app/lib/features/scanner/presentation/barcode_scanner_view.dart:14-96`
+- Modify: `app/lib/features/scanner/presentation/single_camera_scanner.dart:224-260`
+- Modify: `app/lib/features/billing/presentation/billing_page.dart:67-110,385-390`
 - Modify: scanner builder overrides in Billing tests.
 
 **Interfaces:**
@@ -208,13 +208,13 @@
 ### Task 6: Make camera recovery typed, actionable, and accurately disclosed
 
 **Files:**
-- Modify: `unknown/pubspec.yaml`
-- Modify: `unknown/lib/features/billing/application/billing_workspace_state.dart`
-- Modify: `unknown/lib/features/billing/application/billing_workspace_controller.dart:975-992`
-- Modify: `unknown/lib/features/billing/presentation/billing_page.dart:73-110,392-430`
-- Modify: `unknown/lib/features/scanner/presentation/barcode_scanner_view.dart:82-135`
-- Modify: `unknown/lib/features/scanner/presentation/camera_disclosure_gate.dart:143-170`
-- Modify: camera and permission tests under `unknown/test/features/billing/presentation/` and `unknown/test/features/scanner/presentation/`.
+- Modify: `app/pubspec.yaml`
+- Modify: `app/lib/features/billing/application/billing_workspace_state.dart`
+- Modify: `app/lib/features/billing/application/billing_workspace_controller.dart:975-992`
+- Modify: `app/lib/features/billing/presentation/billing_page.dart:73-110,392-430`
+- Modify: `app/lib/features/scanner/presentation/barcode_scanner_view.dart:82-135`
+- Modify: `app/lib/features/scanner/presentation/camera_disclosure_gate.dart:143-170`
+- Modify: camera and permission tests under `app/test/features/billing/presentation/` and `app/test/features/scanner/presentation/`.
 
 **Interfaces:**
 - Consumes: `CameraFailure` from Task 2 and `AppSettings.openAppSettings()` from `app_settings: ^9.0.1`.
@@ -233,11 +233,11 @@
 ### Task 7: Schedule draft-only sync after every committed local mutation
 
 **Files:**
-- Modify: `unknown/lib/features/billing/data/local_first_billing_repository.dart:18-61,127-225,313-321`
-- Modify: `unknown/lib/core/providers/repository_providers.dart:188-210`
-- Modify: `unknown/lib/features/offline/application/draft_sync_controller.dart:162-290`
-- Modify: `unknown/test/features/billing/data/local_first_billing_repository_test.dart`
-- Modify: `unknown/test/features/offline/application/draft_sync_controller_test.dart`
+- Modify: `app/lib/features/billing/data/local_first_billing_repository.dart:18-61,127-225,313-321`
+- Modify: `app/lib/core/providers/repository_providers.dart:188-210`
+- Modify: `app/lib/features/offline/application/draft_sync_controller.dart:162-290`
+- Modify: `app/test/features/billing/data/local_first_billing_repository_test.dart`
+- Modify: `app/test/features/offline/application/draft_sync_controller_test.dart`
 
 **Interfaces:**
 - Produces: `typedef LocalMutationCommitted = void Function(String billId);`; optional `LocalMutationCommitted? onLocalMutationCommitted` constructor argument on `LocalFirstBillingRepository`.
@@ -256,10 +256,10 @@
 ### Task 8: Drain ordered outbox work through the checkout target
 
 **Files:**
-- Modify: `unknown/lib/features/offline/application/draft_sync_controller.dart`
-- Modify: checkout synchronizer wiring in `unknown/lib/features/offline/application/offline_providers.dart` or `unknown/lib/core/providers/repository_providers.dart` (use the file that currently constructs `CheckoutSynchronizer`).
-- Modify: `unknown/test/features/offline/application/draft_sync_controller_test.dart`
-- Modify: `unknown/test/features/billing/data/offline_checkout_guard_test.dart`
+- Modify: `app/lib/features/offline/application/draft_sync_controller.dart`
+- Modify: checkout synchronizer wiring in `app/lib/features/offline/application/offline_providers.dart` or `app/lib/core/providers/repository_providers.dart` (use the file that currently constructs `CheckoutSynchronizer`).
+- Modify: `app/test/features/offline/application/draft_sync_controller_test.dart`
+- Modify: `app/test/features/billing/data/offline_checkout_guard_test.dart`
 
 **Interfaces:**
 - Produces: `Future<bool> synchronizeForCheckout(String billId)` on `DraftSyncController`; it waits for an existing run, then drains at most `maxCheckoutBatches = 50` ordered batches until `billIdsWithOutstandingOperations()` excludes `billId`.
@@ -278,12 +278,12 @@
 ### Task 9: Announce scanner state once and restore route focus
 
 **Files:**
-- Modify: `unknown/lib/features/billing/presentation/workspace/billing_scan_guide.dart:41-190`
-- Modify: `unknown/lib/features/billing/presentation/workspace/billing_camera_header.dart:37-157`
-- Modify: `unknown/lib/features/billing/presentation/workspace/camera_first_billing_workspace.dart`
-- Modify: `unknown/lib/features/billing/presentation/billing_page.dart`
-- Modify: `unknown/test/features/billing/presentation/camera_first_billing_accessibility_test.dart`
-- Modify: `unknown/test/features/billing/presentation/billing_lifecycle_test.dart`
+- Modify: `app/lib/features/billing/presentation/workspace/billing_scan_guide.dart:41-190`
+- Modify: `app/lib/features/billing/presentation/workspace/billing_camera_header.dart:37-157`
+- Modify: `app/lib/features/billing/presentation/workspace/camera_first_billing_workspace.dart`
+- Modify: `app/lib/features/billing/presentation/billing_page.dart`
+- Modify: `app/test/features/billing/presentation/camera_first_billing_accessibility_test.dart`
+- Modify: `app/test/features/billing/presentation/billing_lifecycle_test.dart`
 
 **Interfaces:**
 - Produces: `const billingScannerPaneKey = ValueKey('billing-scanner-pane')`; private `_PausedRouteSnapshot` gains `FocusNode? returnFocus`; no new public domain API.
@@ -301,9 +301,9 @@
 ### Task 10: Measure and bound Billing rebuild cost
 
 **Files:**
-- Modify if threshold is exceeded: `unknown/lib/features/billing/presentation/billing_page.dart`
-- Modify if threshold is exceeded: focused widgets under `unknown/lib/features/billing/presentation/workspace/`
-- Modify: `unknown/test/features/billing/presentation/scanning_workspace_test.dart`
+- Modify if threshold is exceeded: `app/lib/features/billing/presentation/billing_page.dart`
+- Modify if threshold is exceeded: focused widgets under `app/lib/features/billing/presentation/workspace/`
+- Modify: `app/test/features/billing/presentation/scanning_workspace_test.dart`
 - Create: `docs/billing/verification/2026-10-19-billing-scanner-performance.md`
 
 **Interfaces:**
@@ -321,7 +321,7 @@
 ### Task 11: Full verification and documentation truth pass
 
 **Files:**
-- Modify: `unknown/PRODUCT.md`
+- Modify: `app/PRODUCT.md`
 - Modify: `docs/CONSOLIDATED.md`
 - Modify: `docs/billing/verification/2026-10-16-camera-first-billing-device-checklist.md`
 - Modify: `docs/audits/2026-10-14-scanner-and-billing-speed-audit.md`
@@ -331,7 +331,7 @@
 - Consumes: all prior tasks.
 - Produces: accurate architecture/release documentation and recorded device evidence; no runtime API.
 
-- [ ] **Step 1: Run formatting and static analysis.** `cd unknown && dart format --output=none --set-exit-if-changed lib test && flutter analyze` — Expected: exit 0.
+- [ ] **Step 1: Run formatting and static analysis.** `cd app && dart format --output=none --set-exit-if-changed lib test && flutter analyze` — Expected: exit 0.
 - [ ] **Step 2: Run focused suites.** `flutter test test/features/scanner test/features/billing test/features/offline` — Expected: all PASS.
 - [ ] **Step 3: Run the complete Flutter suite.** `flutter test` — Expected: all PASS.
 - [ ] **Step 4: Run Android device scenarios.** Verify child-route return, product-form image picker, home/background resume, Settings permission change, another app taking camera, five rapid pause/resume cycles, portrait enforcement, predictive-back commit/cancel, TalkBack traversal/announcements, switch access, and 200% text. Record observed results; do not mark unrun scenarios PASS.

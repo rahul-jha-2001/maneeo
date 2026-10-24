@@ -37,20 +37,20 @@
 
 | File | Responsibility |
 |---|---|
-| `unknown/lib/features/billing/data/local_first_billing_repository.dart` | Existing BillingRepository contract backed by Drift for drafts and remote checkout for completion |
-| `unknown/lib/features/offline/data/draft_sync_repository.dart` | Batch-sync HTTP mapping and ownership transfer |
-| `unknown/lib/features/offline/application/draft_sync_controller.dart` | Validation, push/ack, pull, coalescing, retry, and reference-sync ordering |
-| `unknown/lib/features/billing/domain/bill.dart` | Nullable server number and explicit draft synchronization metadata |
-| `unknown/lib/features/billing/presentation/workspace/draft_sync_status.dart` | Compact Offline/Saving/Waiting/Synced/Needs-attention UI |
+| `app/lib/features/billing/data/local_first_billing_repository.dart` | Existing BillingRepository contract backed by Drift for drafts and remote checkout for completion |
+| `app/lib/features/offline/data/draft_sync_repository.dart` | Batch-sync HTTP mapping and ownership transfer |
+| `app/lib/features/offline/application/draft_sync_controller.dart` | Validation, push/ack, pull, coalescing, retry, and reference-sync ordering |
+| `app/lib/features/billing/domain/bill.dart` | Nullable server number and explicit draft synchronization metadata |
+| `app/lib/features/billing/presentation/workspace/draft_sync_status.dart` | Compact Offline/Saving/Waiting/Synced/Needs-attention UI |
 
 ## Task 1: Replace Remote Draft Mutations with a Local-First Repository
 
 **Files:**
-- Modify: `unknown/lib/features/billing/domain/bill.dart`
-- Create: `unknown/lib/features/billing/data/local_first_billing_repository.dart`
-- Modify: `unknown/lib/features/billing/data/billing_repository.dart`
-- Modify: `unknown/lib/core/providers/repository_providers.dart`
-- Test: `unknown/test/features/billing/data/local_first_billing_repository_test.dart`
+- Modify: `app/lib/features/billing/domain/bill.dart`
+- Create: `app/lib/features/billing/data/local_first_billing_repository.dart`
+- Modify: `app/lib/features/billing/data/billing_repository.dart`
+- Modify: `app/lib/core/providers/repository_providers.dart`
+- Test: `app/test/features/billing/data/local_first_billing_repository_test.dart`
 
 **Interfaces:**
 - Produces: `Bill.number: int?`, `localOrdinal`, `serverVersion`, `projectedServerVersion`, `ownerDeviceId`, `lastDeviceSequence`, `syncState`, and optional `syncErrorCode`.
@@ -73,7 +73,7 @@ Map local rows to the existing Bill aggregate, centralize display labels (`displ
 - [ ] **Step 4: Run focused repository/controller compatibility tests**
 
 ```bash
-cd unknown
+cd app
 ../.tooling/flutter/bin/flutter test test/features/billing/data/local_first_billing_repository_test.dart test/features/billing/application
 ```
 
@@ -82,18 +82,18 @@ Expected: local-first tests and existing Billing controller tests PASS.
 - [ ] **Step 5: Commit**
 
 ```bash
-git add unknown/lib/features/billing unknown/lib/core/providers unknown/test/features/billing
+git add app/lib/features/billing app/lib/core/providers app/test/features/billing
 git commit -m "feat(offline): make billing drafts local first"
 ```
 
 ## Task 2: Implement Push, Acknowledge, and Draft Pull
 
 **Files:**
-- Create: `unknown/lib/features/offline/data/draft_sync_repository.dart`
-- Create: `unknown/lib/features/offline/application/draft_sync_controller.dart`
-- Modify: `unknown/lib/features/offline/application/offline_providers.dart`
-- Test: `unknown/test/features/offline/data/draft_sync_repository_test.dart`
-- Test: `unknown/test/features/offline/application/draft_sync_controller_test.dart`
+- Create: `app/lib/features/offline/data/draft_sync_repository.dart`
+- Create: `app/lib/features/offline/application/draft_sync_controller.dart`
+- Modify: `app/lib/features/offline/application/offline_providers.dart`
+- Test: `app/test/features/offline/data/draft_sync_repository_test.dart`
+- Test: `app/test/features/offline/application/draft_sync_controller_test.dart`
 
 **Interfaces:**
 - Produces: `Future<DraftSyncResponse> push(List<DraftOutboxOperation> operations)`.
@@ -120,19 +120,19 @@ Expected: deterministic fake-clock/fake-network tests PASS with no real Firebase
 - [ ] **Step 5: Commit**
 
 ```bash
-git add unknown/lib/features/offline unknown/test/features/offline
+git add app/lib/features/offline app/test/features/offline
 git commit -m "feat(offline): synchronize durable billing draft operations"
 ```
 
 ## Task 3: Gate Checkout on Successful Synchronization
 
 **Files:**
-- Modify: `unknown/lib/features/billing/data/remote_billing_repository.dart`
-- Modify: `unknown/lib/features/billing/data/local_first_billing_repository.dart`
-- Modify: `unknown/lib/features/billing/application/checkout_controller.dart`
-- Modify: `unknown/lib/core/network/api_client.dart`
-- Test: `unknown/test/features/billing/data/offline_checkout_guard_test.dart`
-- Modify: `unknown/test/features/billing/presentation/checkout_flow_test.dart`
+- Modify: `app/lib/features/billing/data/remote_billing_repository.dart`
+- Modify: `app/lib/features/billing/data/local_first_billing_repository.dart`
+- Modify: `app/lib/features/billing/application/checkout_controller.dart`
+- Modify: `app/lib/core/network/api_client.dart`
+- Test: `app/test/features/billing/data/offline_checkout_guard_test.dart`
+- Modify: `app/test/features/billing/presentation/checkout_flow_test.dart`
 
 **Interfaces:**
 - Consumes: `DraftSyncController.synchronize(reason: checkout, billId: ...)`.
@@ -158,19 +158,19 @@ Expected: new guard tests plus existing cash/UPI/credit/idempotency/stock-shorta
 - [ ] **Step 5: Commit**
 
 ```bash
-git add unknown/lib/core/network unknown/lib/features/billing unknown/test/features/billing
+git add app/lib/core/network app/lib/features/billing app/test/features/billing
 git commit -m "feat(offline): require synchronized drafts before checkout"
 ```
 
 ## Task 4: Present Offline and Draft Synchronization States
 
 **Files:**
-- Create: `unknown/lib/features/billing/presentation/workspace/draft_sync_status.dart`
-- Modify: `unknown/lib/features/billing/presentation/billing_page.dart`
-- Modify: `unknown/lib/features/billing/presentation/workspace/recent_bill_bar.dart`
-- Modify: `unknown/lib/features/billing/presentation/workspace/all_bills_sheet.dart`
-- Test: `unknown/test/features/billing/presentation/offline_billing_flow_test.dart`
-- Modify: `unknown/test/features/billing/presentation/billing_page_test.dart`
+- Create: `app/lib/features/billing/presentation/workspace/draft_sync_status.dart`
+- Modify: `app/lib/features/billing/presentation/billing_page.dart`
+- Modify: `app/lib/features/billing/presentation/workspace/recent_bill_bar.dart`
+- Modify: `app/lib/features/billing/presentation/workspace/all_bills_sheet.dart`
+- Test: `app/test/features/billing/presentation/offline_billing_flow_test.dart`
+- Modify: `app/test/features/billing/presentation/billing_page_test.dart`
 
 **Interfaces:**
 - Consumes: local draft streams, connectivity hint, authorization access, and sync-controller state.
@@ -195,18 +195,18 @@ Test 360x640 and 200% text scale, keyboard open, drawer collapsed/expanded, and 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add unknown/lib/features/billing/presentation unknown/test/features/billing/presentation
+git add app/lib/features/billing/presentation app/test/features/billing/presentation
 git commit -m "feat(offline): show durable draft sync state"
 ```
 
 ## Task 5: Make Inventory Explicitly Read-Only Offline
 
 **Files:**
-- Modify: `unknown/lib/features/inventory/presentation/inventory_page.dart`
-- Modify: `unknown/lib/features/inventory/presentation/product_form_page.dart`
-- Modify: `unknown/lib/features/inventory/presentation/receive_stock_page.dart`
-- Modify: `unknown/lib/features/inventory/presentation/stock_correction_sheet.dart`
-- Test: `unknown/test/features/inventory/presentation/offline_inventory_test.dart`
+- Modify: `app/lib/features/inventory/presentation/inventory_page.dart`
+- Modify: `app/lib/features/inventory/presentation/product_form_page.dart`
+- Modify: `app/lib/features/inventory/presentation/receive_stock_page.dart`
+- Modify: `app/lib/features/inventory/presentation/stock_correction_sheet.dart`
+- Test: `app/test/features/inventory/presentation/offline_inventory_test.dart`
 
 **Interfaces:**
 - Consumes: connectivity hint plus cached authorization state.
@@ -223,7 +223,7 @@ Add a reusable guard at the action boundary rather than repeating network checks
 - [ ] **Step 3: Run the Flutter workflow verification gate**
 
 ```bash
-cd unknown
+cd app
 ../.tooling/flutter/bin/dart format --output=none --set-exit-if-changed lib test
 ../.tooling/flutter/bin/flutter analyze
 ../.tooling/flutter/bin/flutter test test/features/offline test/features/billing test/features/inventory/presentation/offline_inventory_test.dart
@@ -235,6 +235,6 @@ Expected: format/analyzer clean and focused suites PASS.
 - [ ] **Step 4: Commit**
 
 ```bash
-git add unknown/lib/features/inventory unknown/test/features/inventory
+git add app/lib/features/inventory app/test/features/inventory
 git commit -m "feat(offline): keep inventory cached and read only"
 ```

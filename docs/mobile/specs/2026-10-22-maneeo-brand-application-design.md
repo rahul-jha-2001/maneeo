@@ -2,7 +2,7 @@
 
 ## Canonical logo assets
 
-The four vectors in `unknown/assets/brand/maneeo/exact/` are the only logo
+The four vectors in `app/assets/brand/maneeo/exact/` are the only logo
 masters. `maneeo-lockup-exact.svg` is the approved full lockup. Platform icons,
 splash images, notification silhouettes, and store exports must be generated
 from the matching exact mark vectors by
@@ -57,11 +57,11 @@ Semantic error red remains separate. Green is not decorative: it communicates br
 
 ## Boundaries
 
-- Keep Android `applicationId`, Firebase project identifiers, Dart package name, persistence identifiers, API contracts, and authentication behavior unchanged.
-- Do not rename `com.rahul.unknown`, Firebase `some-shit-69380`, or the Dart package as part of visual branding; those require a separate migration.
+- The visual-branding work originally left native IDs, Firebase configuration, and the Dart package unchanged. The separately approved 2026-10-24 identity migration now owns those changes.
+- Preserve persistence identifiers, API contracts, authentication behavior, and semantic domain uses of “unknown”.
 - Do not introduce a dark theme, mascot, currency symbol, coin, cart, storefront, barcode, leaf, gem, or religious imagery into the mark.
 - Existing transactional behavior, accessibility semantics, localization, scanner lifecycle, and offline behavior must remain unchanged.
 
 ## Reference
 
-Approved production lockup: `unknown/assets/brand/maneeo/exact/maneeo-lockup-exact.svg`. It is the source of truth; concept boards and screenshots are not production inputs.
+Approved production lockup: `app/assets/brand/maneeo/exact/maneeo-lockup-exact.svg`. It is the source of truth; concept boards and screenshots are not production inputs.

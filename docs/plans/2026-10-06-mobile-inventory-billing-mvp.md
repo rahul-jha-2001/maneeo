@@ -80,7 +80,7 @@ test/
 - Replace: `test/widget_test.dart`
 
 **Interfaces:**
-- Produces: `UnknownApp extends ConsumerWidget`; home navigation to named Inventory and Billing empty states that later tasks replace.
+- Produces: `ManeeoApp extends ConsumerWidget`; home navigation to named Inventory and Billing empty states that later tasks replace.
 
 - [ ] **Step 1: Verify the toolchain or install Flutter first**
 
@@ -98,7 +98,7 @@ Expected: stable Flutter is available and at least one physical Android or iOS d
 Run:
 
 ```bash
-flutter create --project-name unknown --platforms android,ios .
+flutter create --project-name maneeo --platforms android,ios .
 flutter pub add flutter_riverpod drift drift_flutter mobile_scanner image_picker path_provider uuid intl
 flutter pub add --dev drift_dev build_runner
 ```
@@ -107,17 +107,17 @@ Expected: Flutter preserves `docs/`, creates Android/iOS projects, and resolves 
 
 - [ ] **Step 3: Write a failing shell widget test**
 
-Replace the counter test with a test that pumps `UnknownApp` and expects the labels `Inventory` and `Billing` and two tappable destinations.
+Replace the counter test with a test that pumps `ManeeoApp` and expects the labels `Inventory` and `Billing` and two tappable destinations.
 
 - [ ] **Step 4: Run the test and observe the intended failure**
 
 Run: `flutter test test/widget_test.dart`
 
-Expected: FAIL because `UnknownApp` and the home destinations do not exist.
+Expected: FAIL because `ManeeoApp` and the home destinations do not exist.
 
 - [ ] **Step 5: Implement the minimal shell**
 
-Create a `ProviderScope` in `main.dart`. Implement `UnknownApp` with Material 3 and a home `Scaffold` that uses a `NavigationBar` to switch between temporary Inventory and Billing bodies. Do not add a routing dependency.
+Create a `ProviderScope` in `main.dart`. Implement `ManeeoApp` with Material 3 and a home `Scaffold` that uses a `NavigationBar` to switch between temporary Inventory and Billing bodies. Do not add a routing dependency.
 
 - [ ] **Step 6: Verify and commit**
 

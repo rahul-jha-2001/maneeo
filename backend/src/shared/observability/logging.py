@@ -9,7 +9,7 @@ from opentelemetry import trace
 from src.shared.config import get_settings
 from src.shared.observability.redaction import redaction_processor
 
-SERVICE_NAME = "retail-backend"
+SERVICE_NAME = "maneeo-backend"
 SERVICE_VERSION = "0.1.0"
 
 EventDict = MutableMapping[str, Any]

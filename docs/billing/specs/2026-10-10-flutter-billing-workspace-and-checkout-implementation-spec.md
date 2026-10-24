@@ -2,7 +2,7 @@
 
 > **Status:** Ready for review and implementation planning  
 > **Date:** 2026-10-10  
-> **Repository:** `unknown` (Flutter mobile app)  
+> **Repository:** `app` (Flutter mobile app)
 > **Platform:** Android-first Flutter application  
 > **Mode:** Operate — repeated, interruption-tolerant counter work
 

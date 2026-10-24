@@ -11,7 +11,7 @@ from pathlib import Path
 
 MODEL_URL = "https://huggingface.co/onnx-community/dinov2-small/resolve/main/onnx/model.onnx"
 UPSTREAM_API = "https://huggingface.co/api/models/facebook/dinov2-small"
-UA = {"User-Agent": "retail-backend-model-fetch/0.1"}
+UA = {"User-Agent": "maneeo-backend-model-fetch/0.1"}
 
 
 def _open(url: str) -> bytes:

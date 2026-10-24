@@ -71,8 +71,8 @@ The earlier [`2026-10-11-product-form-base-unit-and-selling-options-remediation.
 
 - Backend, full gate: `cd backend && ./scripts/run_tests.sh`
 - Backend, focused: `cd backend && ./scripts/run_tests.sh tests/test_catalog.py`
-- Flutter, focused: `cd unknown && flutter test --concurrency=1 --no-pub test/<path>`
-- Flutter, static: `cd unknown && flutter analyze`
+- Flutter, focused: `cd app && flutter test --concurrency=1 --no-pub test/<path>`
+- Flutter, static: `cd app && flutter analyze`
 - After any code change: `graphify update .` from the repository root.
 
 ## Review Focus
@@ -135,7 +135,7 @@ Input classes the specs imply that are most likely to hurt a shopkeeper. Each is
 | `docs/inventory/assets/product-entry-and-stock-workflow-v1.png` | T10–T13 layout | The mockup has no cost or opening-stock fields; D4 and D5 add a "Stock and cost" section |
 | `docs/inventory/assets/product-to-billing-workflow-v1.png` | T14–T16 layout | Loose lines show a −/+ stepper in the mockup; measured lines are edited through the sheet. "47.5 kg will remain" becomes "47.5 kg available afterward" because drafts do not reserve stock |
 | `docs/inventory/assets/product-form-selling-options-flow-v1.png` | Historical only | Single long form, "Per piece", cost per sale amount, and "removes 25,000 g" are all superseded |
-| `unknown/.impeccable/mocks/decision/inventory-home-v1.png`, `inventory-scan-found-v1.png` | Not implemented here | "Loose sale" filter, a tobacco example, and stock shown as "14 packs" contradict the research; inventory home is out of scope |
+| `app/.impeccable/mocks/decision/inventory-home-v1.png`, `inventory-scan-found-v1.png` | Not implemented here | "Loose sale" filter, a tobacco example, and stock shown as "14 packs" contradict the research; inventory home is out of scope |
 
 ### Earlier remediation plan
 
@@ -379,9 +379,9 @@ Returns and refunds; sealed or open package-instance tracking; lots, batches and
 **Prerequisites:** Phase A deployed to the development backend.
 
 **Files:**
-- Create: `unknown/lib/features/inventory/domain/barcode_resolution.dart`
-- Modify: `unknown/lib/features/inventory/domain/product.dart`, `unknown/lib/features/inventory/data/product_repository.dart`, `unknown/lib/features/inventory/data/remote_product_repository.dart`, `unknown/lib/features/billing/domain/bill.dart`, `unknown/lib/features/billing/data/remote_billing_repository.dart`, `unknown/lib/core/database/app_database.dart`, `unknown/lib/core/errors/app_exception.dart`, `unknown/lib/core/network/api_client.dart`
-- Test: `unknown/test/features/repositories/remote_repositories_test.dart`, `unknown/test/features/inventory/data/product_repository_test.dart`, `unknown/test/core/database/billing_schema_migration_test.dart`
+- Create: `app/lib/features/inventory/domain/barcode_resolution.dart`
+- Modify: `app/lib/features/inventory/domain/product.dart`, `app/lib/features/inventory/data/product_repository.dart`, `app/lib/features/inventory/data/remote_product_repository.dart`, `app/lib/features/billing/domain/bill.dart`, `app/lib/features/billing/data/remote_billing_repository.dart`, `app/lib/core/database/app_database.dart`, `app/lib/core/errors/app_exception.dart`, `app/lib/core/network/api_client.dart`
+- Test: `app/test/features/repositories/remote_repositories_test.dart`, `app/test/features/inventory/data/product_repository_test.dart`, `app/test/core/database/billing_schema_migration_test.dart`
 
 **Interfaces and invariants:**
 - Produces `enum SellingOptionKind { measured, fixed }`. `SellingOption` and `SellingOptionDraft` gain `kind`, `isActive` and `barcode`. `Product.activeSellingOptions` returns active options in sort order. `BillLine.sellingOptionKind`.
@@ -407,8 +407,8 @@ Returns and refunds; sealed or open package-instance tracking; lots, batches and
 **Prerequisites:** T8.
 
 **Files:**
-- Create: `unknown/lib/features/billing/domain/sale_decision.dart`, `unknown/test/features/billing/domain/sale_decision_test.dart`
-- Modify: `unknown/lib/features/billing/application/billing_controller.dart`, `unknown/lib/features/billing/application/billing_workspace_controller.dart`
+- Create: `app/lib/features/billing/domain/sale_decision.dart`, `app/test/features/billing/domain/sale_decision_test.dart`
+- Modify: `app/lib/features/billing/application/billing_controller.dart`, `app/lib/features/billing/application/billing_workspace_controller.dart`
 
 **Interfaces and invariants:**
 - Produces `SaleDecision decideSale(Product product, {String? scannedOptionId})` returning `DirectAdd(SellingOption option, int baseQuantity)`, `NeedsSheet(SellingOption preselected)` or `NoActiveOption()`.
@@ -433,9 +433,9 @@ Layout reference for this phase: `docs/inventory/assets/product-entry-and-stock-
 **Prerequisites:** T8.
 
 **Files:**
-- Create: `unknown/lib/features/inventory/presentation/product_form/product_form_state.dart`, `.../product_form/stock_basis_step.dart`
-- Modify: `unknown/lib/features/inventory/presentation/product_form_page.dart`
-- Test: `unknown/test/features/inventory/presentation/product_form_page_test.dart`
+- Create: `app/lib/features/inventory/presentation/product_form/product_form_state.dart`, `.../product_form/stock_basis_step.dart`
+- Modify: `app/lib/features/inventory/presentation/product_form_page.dart`
+- Test: `app/test/features/inventory/presentation/product_form_page_test.dart`
 
 **Interfaces and invariants:**
 - Produces `ProductFormState`, an immutable value holding every field of both steps, so values survive step changes and failed saves.
@@ -458,9 +458,9 @@ Layout reference for this phase: `docs/inventory/assets/product-entry-and-stock-
 **Prerequisites:** T10.
 
 **Files:**
-- Create: `unknown/lib/features/inventory/presentation/product_form/ways_to_sell_step.dart`, `.../product_form/quantity_unit_field.dart`
-- Modify: `unknown/lib/features/inventory/presentation/product_form_page.dart`, `unknown/lib/features/inventory/application/inventory_controller.dart`
-- Test: `unknown/test/features/inventory/presentation/product_form_page_test.dart`, `unknown/test/features/inventory/application/inventory_controller_test.dart`
+- Create: `app/lib/features/inventory/presentation/product_form/ways_to_sell_step.dart`, `.../product_form/quantity_unit_field.dart`
+- Modify: `app/lib/features/inventory/presentation/product_form_page.dart`, `app/lib/features/inventory/application/inventory_controller.dart`
+- Test: `app/test/features/inventory/presentation/product_form_page_test.dart`, `app/test/features/inventory/application/inventory_controller_test.dart`
 
 **Interfaces and invariants:**
 - Item products: default is one item, a fixed option containing 1, with "Selling price per item".
@@ -484,9 +484,9 @@ Layout reference for this phase: `docs/inventory/assets/product-entry-and-stock-
 **Prerequisites:** T11.
 
 **Files:**
-- Create: `unknown/lib/features/inventory/presentation/product_form/fixed_pack_sheet.dart`, `.../product_form/other_ways_section.dart`
-- Modify: `unknown/lib/features/inventory/presentation/product_form/ways_to_sell_step.dart`
-- Test: `unknown/test/features/inventory/presentation/product_form_page_test.dart`
+- Create: `app/lib/features/inventory/presentation/product_form/fixed_pack_sheet.dart`, `.../product_form/other_ways_section.dart`
+- Modify: `app/lib/features/inventory/presentation/product_form/ways_to_sell_step.dart`
+- Test: `app/test/features/inventory/presentation/product_form_page_test.dart`
 
 **Interfaces and invariants:**
 - The section is collapsed, with the action "Add another way to sell". No empty card.
@@ -514,8 +514,8 @@ Layout reference for this phase: `docs/inventory/assets/product-entry-and-stock-
 **Prerequisites:** T6, T8, T12.
 
 **Files:**
-- Create: `unknown/lib/features/inventory/presentation/receive_stock_page.dart`, `.../stock_correction_sheet.dart`, `unknown/test/features/inventory/presentation/receive_stock_page_test.dart`
-- Modify: `unknown/lib/features/inventory/application/inventory_controller.dart`, `unknown/lib/features/inventory/presentation/stock_entry_sheet.dart` (removed once callers move), `unknown/lib/features/inventory/presentation/inventory_page.dart`, `unknown/lib/features/inventory/presentation/product_form_page.dart`, `unknown/lib/features/inventory/presentation/stock_ledger_sheet.dart`
+- Create: `app/lib/features/inventory/presentation/receive_stock_page.dart`, `.../stock_correction_sheet.dart`, `app/test/features/inventory/presentation/receive_stock_page_test.dart`
+- Modify: `app/lib/features/inventory/application/inventory_controller.dart`, `app/lib/features/inventory/presentation/stock_entry_sheet.dart` (removed once callers move), `app/lib/features/inventory/presentation/inventory_page.dart`, `app/lib/features/inventory/presentation/product_form_page.dart`, `app/lib/features/inventory/presentation/stock_ledger_sheet.dart`
 
 **Interfaces and invariants:**
 - Produces `InventoryController.receivePackStock({productId, sellingOptionId, packCount, totalCostPaise, idempotencyKey})`, `receiveCustomStock({productId, inputQuantityString, inputUnit, totalCostPaise, idempotencyKey})`, and `correctStock({productId, signedBaseQuantity, reason, idempotencyKey})`. Only the correction method sends a base-unit delta.
@@ -547,8 +547,8 @@ Layout reference for this phase: `docs/inventory/assets/product-to-billing-workf
 **Prerequisites:** T9.
 
 **Files:**
-- Create: `unknown/lib/features/billing/presentation/quantity/measured_quantity_input.dart`, `.../quantity/fixed_pack_stepper.dart`, `unknown/lib/features/billing/domain/quantity_preview.dart`, `unknown/test/features/billing/domain/quantity_preview_test.dart`, `unknown/test/features/billing/presentation/quantity_sheet_test.dart`
-- Modify: `unknown/lib/features/billing/presentation/quantity_sheet.dart`, `unknown/lib/features/billing/presentation/billing_page.dart`
+- Create: `app/lib/features/billing/presentation/quantity/measured_quantity_input.dart`, `.../quantity/fixed_pack_stepper.dart`, `app/lib/features/billing/domain/quantity_preview.dart`, `app/test/features/billing/domain/quantity_preview_test.dart`, `app/test/features/billing/presentation/quantity_sheet_test.dart`
+- Modify: `app/lib/features/billing/presentation/quantity_sheet.dart`, `app/lib/features/billing/presentation/billing_page.dart`
 
 **Interfaces and invariants:**
 - Produces `QuantityPreview previewLine(SellingOption option, int baseQuantity)` returning `totalPaise` from `priceForBaseQuantity` and `stockUseBaseQuantity`. No `double` anywhere in the sheet.
@@ -574,8 +574,8 @@ Layout reference for this phase: `docs/inventory/assets/product-to-billing-workf
 **Prerequisites:** T5, T8, T9, T14.
 
 **Files:**
-- Modify: `unknown/lib/features/billing/application/billing_workspace_controller.dart`, `unknown/lib/features/billing/application/billing_workspace_state.dart`, `unknown/lib/features/billing/presentation/billing_page.dart`, `unknown/lib/features/billing/presentation/workspace/unknown_barcode_sheet.dart`, `unknown/lib/features/billing/presentation/workspace/billing_scanner_panel.dart`, `unknown/lib/features/inventory/presentation/inventory_page.dart`
-- Test: `unknown/test/features/billing/application/billing_workspace_controller_test.dart`, `unknown/test/features/billing/presentation/scanning_workspace_test.dart`
+- Modify: `app/lib/features/billing/application/billing_workspace_controller.dart`, `app/lib/features/billing/application/billing_workspace_state.dart`, `app/lib/features/billing/presentation/billing_page.dart`, `app/lib/features/billing/presentation/workspace/unknown_barcode_sheet.dart`, `app/lib/features/billing/presentation/workspace/billing_scanner_panel.dart`, `app/lib/features/inventory/presentation/inventory_page.dart`
+- Test: `app/test/features/billing/application/billing_workspace_controller_test.dart`, `app/test/features/billing/presentation/scanning_workspace_test.dart`
 
 **Interfaces and invariants:**
 - `acceptDetection` calls `ProductRepository.resolveBarcode` and then `decideSale(product, scannedOptionId: ...)`.
@@ -599,8 +599,8 @@ Layout reference for this phase: `docs/inventory/assets/product-to-billing-workf
 **Prerequisites:** T14, T15.
 
 **Files:**
-- Modify: `unknown/lib/features/billing/presentation/workspace/bill_cart.dart`, `unknown/lib/features/billing/presentation/billing_page.dart`, `unknown/lib/features/billing/application/checkout_controller.dart`, `unknown/lib/features/billing/presentation/checkout/checkout_sheet.dart`
-- Test: `unknown/test/features/billing/presentation/billing_page_test.dart`, `unknown/test/features/billing/presentation/checkout_flow_test.dart`
+- Modify: `app/lib/features/billing/presentation/workspace/bill_cart.dart`, `app/lib/features/billing/presentation/billing_page.dart`, `app/lib/features/billing/application/checkout_controller.dart`, `app/lib/features/billing/presentation/checkout/checkout_sheet.dart`
+- Test: `app/test/features/billing/presentation/billing_page_test.dart`, `app/test/features/billing/presentation/checkout_flow_test.dart`
 
 **Interfaces and invariants:**
 - Measured line: "Basmati Rice · Loose", "2.5 kg at ₹60/kg", and a quantity chip that reopens the T14 sheet. No −/+ stepper.
@@ -628,7 +628,7 @@ Layout reference for this phase: `docs/inventory/assets/product-to-billing-workf
 **Files:**
 - Modify: `docs/mobile-smoke-test.md`, `docs/PROJECT_PROGRESS.md`, `docs/README.md`, `docs/inventory/specs/2026-10-12-product-entry-stock-and-billing-workflow.md` (status line)
 
-- [ ] Step 1: Run `cd backend && ./scripts/run_tests.sh` and `cd unknown && flutter analyze && flutter test --concurrency=1 --no-pub`. Record the counts.
+- [ ] Step 1: Run `cd backend && ./scripts/run_tests.sh` and `cd app && flutter analyze && flutter test --concurrency=1 --no-pub`. Record the counts.
 - [ ] Step 2: On the physical Android phone against the development backend, perform and record each check:
   - Configure rice once; sell 2.5 kg and one 25 kg sack on one bill; total ₹1,500; stock falls by 27.5 kg after checkout.
   - Scan a sack barcode: one pack is added with no sheet.

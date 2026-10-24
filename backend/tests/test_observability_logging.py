@@ -45,7 +45,7 @@ def test_events_carry_static_fields(log_events: list[dict[str, Any]]) -> None:
     get_logger("test").info("x.happened")
 
     event = log_events[0]
-    assert event["service"] == "retail-backend"
+    assert event["service"] == "maneeo-backend"
     assert event["environment"] == "test"
     assert event["version"]
     assert event["timestamp"].endswith("Z")

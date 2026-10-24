@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const traceDir = '/tmp/maneeo-trace';
-const appOutputDir = 'unknown/assets/brand/maneeo/exact';
+const appOutputDir = 'app/assets/brand/maneeo/exact';
 const readPath = (name) => fs.readFileSync(path.join(traceDir, `${name}.path`), 'utf8').trim();
 const paths = {
   symbolGreen: readPath('symbol-green'),

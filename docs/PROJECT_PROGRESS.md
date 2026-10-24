@@ -1,7 +1,7 @@
 # Retail Inventory & Billing Mobile App — Implementation Record
 
 > **Generated**: October 7, 2026  
-> **Repository**: `unknown`  
+> **Repository**: `app`
 > **Active Target**: Android (Tested & Verified on Physical Device: **Motorola moto g31**)  
 > **Tech Stack**: Flutter (Material 3), Dart, Drift (SQLite), Riverpod, Mobile Scanner
 
@@ -249,7 +249,7 @@ All features are covered by automated unit and widget tests:
 ## 10. Customers & Bill History (Flutter)
 
 > **Updated**: October 16, 2026  
-> **Repository**: `unknown` (Branch: `feat/customers-bill-history`)  
+> **Repository**: `app` (Branch: `feat/customers-bill-history`)
 > **Status**: Complete & Verified  
 > **Permission**: `billing.read` (reuses the existing billing permission; no new permission added)
 
@@ -282,7 +282,7 @@ All features are covered by automated unit and widget tests:
 ## 11. Camera-First Billing Phase 1: Lifecycle Foundation
 
 > **Updated**: October 16, 2026  
-> **Repository**: `unknown` (Branch: `feature/camera-first-billing`)  
+> **Repository**: `app` (Branch: `feature/camera-first-billing`)
 > **Specification**: `docs/billing/specs/2026-10-16-camera-first-billing-workspace-design.md`  
 > **Implementation Plan**: `docs/billing/plans/2026-10-16-camera-first-billing-phase-1-lifecycle-plan.md`  
 > **Status**: Complete & Verified (151 passing tests in focused billing and scanner suites)
@@ -325,7 +325,7 @@ All features are covered by automated unit and widget tests:
 ## 12. Camera-First Billing Phase 2: Two-Detent Surface
 
 > **Updated**: October 16, 2026  
-> **Repository**: `unknown` (Branch: `feature/camera-first-billing`)  
+> **Repository**: `app` (Branch: `feature/camera-first-billing`)
 > **Specification**: `docs/billing/specs/2026-10-16-camera-first-billing-workspace-design.md`  
 > **Implementation Plan**: `docs/billing/plans/2026-10-16-camera-first-billing-phase-2-surface-plan.md`  
 > **Status**: Complete & Verified (All focused presentation, workspace, accessibility, controller, shortage, and permissions test suites passing)
@@ -478,7 +478,7 @@ Harden all child flows (quantity sheets, manual search, unknown barcodes, checko
 ## 15. Flutter Device Cache and Sync (Drift, Manifest-Driven Refresh)
 
 > **Updated**: October 17, 2026  
-> **Repository**: `unknown` (Branch: `feature/device-data-sync`)  
+> **Repository**: `app` (Branch: `feature/device-data-sync`)
 > **Specification**: `docs/sync/specs/2026-10-17-device-data-sync-design.md`  
 > **Implementation Plan**: `docs/sync/plans/2026-10-17-flutter-device-cache-and-sync-implementation-plan.md`  
 > **Backend Plan**: `docs/sync/plans/2026-10-17-backend-device-sync-implementation-plan.md`  

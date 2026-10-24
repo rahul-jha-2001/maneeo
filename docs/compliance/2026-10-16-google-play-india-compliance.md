@@ -1,8 +1,8 @@
 # Google Play — India Release Compliance
 
 > **Generated:** 2026-10-16
-> **Scope:** Publishing the Flutter Android app (`unknown/`) on Google Play for Indian users, plus the Indian-law obligations that apply to the product as built.
-> **Method:** Primary sources (Google Play Policy Centre / Play Console Help, Android Developers, MeITy, RBI, TRAI) cross-checked against the actual repository (`unknown/android/`, `unknown/lib/`, `unknown/pubspec.yaml`) and the product definition in `unknown/PRODUCT.md`.
+> **Scope:** Publishing the Flutter Android app (`app/`) on Google Play for Indian users, plus the Indian-law obligations that apply to the product as built.
+> **Method:** Primary sources (Google Play Policy Centre / Play Console Help, Android Developers, MeITy, RBI, TRAI) cross-checked against the actual repository (`app/android/`, `app/lib/`, `app/pubspec.yaml`) and the product definition in `app/PRODUCT.md`.
 > **Status:** Research + codebase audit, plus the first round of release-compliance fixes (§5.2). Not legal advice; confirm financial, tax and data-protection positions with Indian counsel.
 
 ---
@@ -19,16 +19,16 @@ The product is a **retail POS / inventory / barcode-billing app for small Indian
 
 | Area | Status | Evidence |
 |---|---|---|
-| `targetSdk` meets the 31 Aug 2026 requirement (API 36) | ✅ Pass | `unknown/android/app/build.gradle.kts:31` via Flutter default `FlutterExtension.kt:34` |
-| HTTPS-only API in release builds | ✅ Pass | `unknown/lib/core/config/app_config.dart:13-24` |
-| No high-risk permissions (no SMS/call-log/location) | ✅ Pass | `unknown/android/app/src/main/AndroidManifest.xml:2-5` |
-| No third-party analytics/crash SDKs | ✅ Pass | `unknown/pubspec.yaml` (firebase_core, firebase_auth only) |
+| `targetSdk` meets the 31 Aug 2026 requirement (API 36) | ✅ Pass | `app/android/app/build.gradle.kts:31` via Flutter default `FlutterExtension.kt:34` |
+| HTTPS-only API in release builds | ✅ Pass | `app/lib/core/config/app_config.dart:13-24` |
+| No high-risk permissions (no SMS/call-log/location) | ✅ Pass | `app/android/app/src/main/AndroidManifest.xml:2-5` |
+| No third-party analytics/crash SDKs | ✅ Pass | `app/pubspec.yaml` (firebase_core, firebase_auth only) |
 | Release build signing | 🟡 Config ready | `build.gradle.kts` now reads `key.properties` and falls back to debug only when absent; the keystore itself must still be generated — see [`android-release-signing.md`](./android-release-signing.md) |
-| Privacy policy (URL + in-app) | 🟡 Content + screen done | Draft policy at `unknown/assets/legal/privacy_policy.md`, rendered by `features/legal/presentation/legal_document_page.dart`, linked from Welcome and the profile page. Needs review by counsel and an HTTPS URL |
+| Privacy policy (URL + in-app) | 🟡 Content + screen done | Draft policy at `app/assets/legal/privacy_policy.md`, rendered by `features/legal/presentation/legal_document_page.dart`, linked from Welcome and the profile page. Needs review by counsel and an HTTPS URL |
 | Account deletion flow | ✅ Self-serve | `features/legal/presentation/account_deletion_page.dart` (from the profile page) calls `DELETE /api/v1/auth/me`, which de-identifies the user in place and deletes the Firebase account — see §5.4. The Play Console deletion link still has to be published |
 | Prominent disclosure before camera access | ✅ Done | `features/scanner/presentation/camera_disclosure_gate.dart`, wrapped around the scanner in `barcode_scanner_view.dart` |
 | Reviewer sign-in instructions | ❌ Fail | app is phone-OTP + membership-approval gated; no demo path defined |
-| App identity (`label`, `applicationId`) | ⚠️ Placeholder | `android:label="unknown"`, `com.rahul.unknown` |
+| App identity (`label`, `applicationId`) | ✅ Chosen | `android:label="Maneeo"`, `com.maneeo.app` |
 | DPDP consent notice / retention / grievance | 🟡 Policy covers it; no consent capture | no consent surface exists in-app |
 | TRAI DLT registration for OTP SMS | ⚠️ Unknown | depends on Firebase/Auth SMS path in production |
 
@@ -89,8 +89,8 @@ Departures from GDPR that matter for a mobile app:
 
 | Data principal | Personal data processed | Where |
 |---|---|---|
-| Shop owner / staff (app users) | Phone number, name, role/membership, store association | Firebase Auth (`unknown/lib/features/auth/data/auth_gateway.dart`), backend `users` |
-| The shop's **customers** | Name, phone number, credit/udhaar balances and due dates, purchase history | `unknown/lib/features/customers/domain/customer_summary.dart:42-60`, `lib/features/billing/presentation/checkout/credit_checkout_view.dart:6-10` |
+| Shop owner / staff (app users) | Phone number, name, role/membership, store association | Firebase Auth (`app/lib/features/auth/data/auth_gateway.dart`), backend `users` |
+| The shop's **customers** | Name, phone number, credit/udhaar balances and due dates, purchase history | `app/lib/features/customers/domain/customer_summary.dart:42-60`, `lib/features/billing/presentation/checkout/credit_checkout_view.dart:6-10` |
 | Store business data | UPI VPA + payee name | `lib/features/billing/presentation/checkout/upi_setup_sheet.dart:8-9,82-83` |
 | Product data | Product photos, images sent to the visual matcher | `lib/features/inventory/data/image_picker_photo_capture.dart`, backend `visual/` |
 
@@ -126,17 +126,17 @@ All paths are relative to the repository root.
 
 ### 5.1 Passing
 
-- **Target API level.** `unknown/android/app/build.gradle.kts:31` sets `targetSdk = flutter.targetSdkVersion`; the vendored Flutter SDK resolves this to **36** (`.tooling/flutter/packages/flutter_tools/gradle/src/main/kotlin/FlutterExtension.kt:34`). `compileSdk` = 36, `minSdk` = 24. This already satisfies the 31 Aug 2026 requirement.
-- **Transport security.** `unknown/lib/core/config/app_config.dart:13-24` requires `API_BASE_URL` via `--dart-define` in release mode and **throws** unless it starts with `https://`. The cleartext default (`http://192.168.29.254:8000`) is debug/profile only.
-- **Permission surface.** `unknown/android/app/src/main/AndroidManifest.xml:2-5` declares only `INTERNET`, `CAMERA`, `VIBRATE`, plus `<uses-feature android:name="android.hardware.camera" android:required="false">`. No SMS, call-log, contacts, location or background-location permissions → **no Permissions Declaration Form** and no high-risk-permission review.
-- **Third-party SDK footprint.** `unknown/pubspec.yaml` adds only `firebase_core` and `firebase_auth` from Google. No Analytics, Crashlytics, Firestore, or ad SDKs → a smaller Data safety disclosure and fewer processor agreements.
+- **Target API level.** `app/android/app/build.gradle.kts:31` sets `targetSdk = flutter.targetSdkVersion`; the vendored Flutter SDK resolves this to **36** (`.tooling/flutter/packages/flutter_tools/gradle/src/main/kotlin/FlutterExtension.kt:34`). `compileSdk` = 36, `minSdk` = 24. This already satisfies the 31 Aug 2026 requirement.
+- **Transport security.** `app/lib/core/config/app_config.dart:13-24` requires `API_BASE_URL` via `--dart-define` in release mode and **throws** unless it starts with `https://`. The cleartext default (`http://192.168.29.254:8000`) is debug/profile only.
+- **Permission surface.** `app/android/app/src/main/AndroidManifest.xml:2-5` declares only `INTERNET`, `CAMERA`, `VIBRATE`, plus `<uses-feature android:name="android.hardware.camera" android:required="false">`. No SMS, call-log, contacts, location or background-location permissions → **no Permissions Declaration Form** and no high-risk-permission review.
+- **Third-party SDK footprint.** `app/pubspec.yaml` adds only `firebase_core` and `firebase_auth` from Google. No Analytics, Crashlytics, Firestore, or ad SDKs → a smaller Data safety disclosure and fewer processor agreements.
 
 ### 5.2 Implemented on this branch
 
 | Item | What changed |
 |---|---|
-| Release signing | `unknown/android/app/build.gradle.kts` loads `android/key.properties` into a `release` signing config and falls back to the debug key only when the file is absent. `key.properties.example` is tracked; `key.properties`, `*.jks`, `*.keystore` were already ignored. |
-| Privacy policy | Canonical text at `unknown/assets/legal/privacy_policy.md`, parsed by `features/legal/application/legal_document.dart` and rendered by `features/legal/presentation/legal_document_page.dart`. Reachable from the Welcome screen **before sign-in** and from the profile page. |
+| Release signing | `app/android/app/build.gradle.kts` loads `android/key.properties` into a `release` signing config and falls back to the debug key only when the file is absent. `key.properties.example` is tracked; `key.properties`, `*.jks`, `*.keystore` were already ignored. |
+| Privacy policy | Canonical text at `app/assets/legal/privacy_policy.md`, parsed by `features/legal/application/legal_document.dart` and rendered by `features/legal/presentation/legal_document_page.dart`. Reachable from the Welcome screen **before sign-in** and from the profile page. |
 | Camera prominent disclosure | `features/scanner/data/camera_disclosure_preferences.dart` records acknowledgment once per install. `features/scanner/presentation/camera_disclosure_gate.dart` renders the disclosure and withholds the camera widget until the user accepts, so the disclosure always precedes the system prompt. Wired inside `barcode_scanner_view.dart`, which is the single choke point for both billing and inventory scanning. |
 | Account deletion (self-serve) | `features/legal/presentation/account_deletion_page.dart`, entered from the profile page (`features/profile/presentation/profile_page.dart`), calls `DELETE /api/v1/auth/me` via `session_controller.dart:deleteAccount()`. States what is deleted, what is retained, and the sole-owner blocker; requires explicit confirmation; erases the personal data on the server and signs the user out. Backend in `backend/src/identity/`. |
 
@@ -145,13 +145,13 @@ All paths are relative to the repository root.
 1. **Generate and register the upload keystore.**
    The Gradle config is ready, but no keystore exists yet. Follow [`android-release-signing.md`](./android-release-signing.md), then enrol in **Play App Signing**.
 2. **Have the privacy policy reviewed and published.**
-   `unknown/assets/legal/privacy_policy.md` is a draft with unresolved placeholders (`[COMPANY LEGAL NAME]`, `[REGISTERED ADDRESS]`, `[GRIEVANCE EMAIL]`, `[DATE]`, `[PROVIDER DETAILS]`). It needs counsel review, then an HTTPS URL linked both in Console and in-app.
+   `app/assets/legal/privacy_policy.md` is a draft with unresolved placeholders (`[COMPANY LEGAL NAME]`, `[REGISTERED ADDRESS]`, `[GRIEVANCE EMAIL]`, `[DATE]`, `[PROVIDER DETAILS]`). It needs counsel review, then an HTTPS URL linked both in Console and in-app.
 3. **Publish the Console account-deletion link.**
    Self-serve deletion is implemented (§5.4). Play still requires the deletion route to be declared in Play Console alongside the in-app path.
 4. **No reviewer sign-in path.**
    The flow is phone OTP → store selection → membership approval (`lib/features/auth/presentation/`). Google's reviewers cannot get past this without instructions; Play requires sign-in details for gated apps.
-5. **Placeholder app identity.**
-   `android:label="unknown"` and `applicationId = "com.rahul.unknown"`. The store-facing name and package need a deliberate, brand-consistent decision before the first public listing.
+5. **Firebase app registration remains.**
+   The chosen identity is `android:label="Maneeo"` and `applicationId = "com.maneeo.app"`. Register both native apps and regenerate Firebase configuration before device authentication is considered migrated.
 6. **No DPDP consent capture.**
    The policy describes consent, but the app records none: there is no consent notice at onboarding and no consent artefact to produce if the Data Protection Board asks. The privacy contact is currently a placeholder (`privacy@example.com` in `account_deletion_page.dart`).
 

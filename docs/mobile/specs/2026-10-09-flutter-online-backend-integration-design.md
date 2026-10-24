@@ -2,7 +2,7 @@
 
 **Date:** 2026-10-09  
 **Status:** Awaiting written-spec approval  
-**Repositories:** `unknown` (Flutter client), `backend` (FastAPI service)  
+**Repositories:** `app` (Flutter client), `backend` (FastAPI service)
 **Firebase project:** `some-shit-69380`
 
 ## 1. Purpose

@@ -459,7 +459,7 @@ ENVIRONMENT=development .venv/bin/uvicorn src.main:app --reload
 ```
 
 1. Make the call (for example a checkout from the app, or `curl -H 'X-Request-ID: demo-1' ...`).
-2. Open Jaeger, service `retail-backend`, tag `request_id=demo-1`. The trace shows the
+2. Open Jaeger, service `maneeo-backend`, tag `request_id=demo-1`. The trace shows the
    HTTP request, each service method (`CheckoutService.checkout`, ...) and every SQL
    statement, timed. Failed requests are red, with `error.code` on the failing span.
 3. In the terminal, the same `request_id` finds the log lines:

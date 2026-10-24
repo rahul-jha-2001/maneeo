@@ -3,7 +3,7 @@
 Run from backend/: python scripts/make_embedding_parity_fixture.py
 Set EMBEDDING_MODEL_PATH to also write the full embed() vector per case.
 
-Cases (unknown/test/fixtures/embedding/):
+Cases (app/test/fixtures/embedding/):
 - parity.jpg      committed sample, 400x300 JPEG (not regenerated)
 - portrait.png    300x520 lossless, high-frequency (isolates resize from JPEG)
 - portrait.jpg    same pixels as portrait.png, JPEG q90 (JPEG-decoder floor)
@@ -23,7 +23,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from src.visual.embedder import OnnxEmbedder, _preprocess  # noqa: E402
 
-FIXTURE_DIR = Path(__file__).resolve().parents[2] / "unknown" / "test" / "fixtures" / "embedding"
+FIXTURE_DIR = Path(__file__).resolve().parents[2] / "app" / "test" / "fixtures" / "embedding"
 
 # (channel, y, x) points in the 224x224 crop: all channels, corners, centre, edges.
 SAMPLE_POINTS = [

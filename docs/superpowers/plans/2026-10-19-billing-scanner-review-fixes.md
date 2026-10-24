@@ -17,7 +17,7 @@
 - Permission-denied UI clears only after camera activation succeeds.
 - Preserve ascending device-sequence order for every outbox push.
 - Keep one scanner-status live region; do not introduce duplicate announcements.
-- Use `../.tooling/flutter/bin/flutter` from `unknown/` for verification.
+- Use `../.tooling/flutter/bin/flutter` from `app/` for verification.
 
 ## Review Focus
 
@@ -32,8 +32,8 @@
 ### Task 1: Do not restart the unused mobile scanner
 
 **Files:**
-- Modify: `unknown/lib/features/billing/presentation/billing_page.dart:191-325`
-- Test: `unknown/test/features/billing/presentation/billing_lifecycle_test.dart`
+- Modify: `app/lib/features/billing/presentation/billing_page.dart:191-325`
+- Test: `app/test/features/billing/presentation/billing_lifecycle_test.dart`
 
 **Interfaces:**
 - Consumes: `autoSuggestEnabledProvider`, `suggestionsEnabledProvider`, `CameraLifecycle.setActive(bool)`.
@@ -48,10 +48,10 @@
 ### Task 2: Clear permission denial only after successful recovery
 
 **Files:**
-- Modify: `unknown/lib/features/billing/presentation/billing_page.dart:300-430`
-- Modify: `unknown/lib/features/scanner/presentation/single_camera_scanner.dart:43-210`
-- Test: `unknown/test/features/billing/presentation/billing_lifecycle_test.dart`
-- Test: `unknown/test/features/scanner/presentation/single_camera_scanner_lifecycle_test.dart`
+- Modify: `app/lib/features/billing/presentation/billing_page.dart:300-430`
+- Modify: `app/lib/features/scanner/presentation/single_camera_scanner.dart:43-210`
+- Test: `app/test/features/billing/presentation/billing_lifecycle_test.dart`
+- Test: `app/test/features/scanner/presentation/single_camera_scanner_lifecycle_test.dart`
 
 **Interfaces:**
 - Consumes: `CameraFailureSink`, `BillingWorkspaceController.clearCameraFailure()`.
@@ -68,8 +68,8 @@
 ### Task 3: Resume the camera even when billing refresh fails
 
 **Files:**
-- Modify: `unknown/lib/features/billing/presentation/billing_page.dart:300-334`
-- Test: `unknown/test/features/billing/presentation/billing_lifecycle_test.dart`
+- Modify: `app/lib/features/billing/presentation/billing_page.dart:300-334`
+- Test: `app/test/features/billing/presentation/billing_lifecycle_test.dart`
 
 **Interfaces:**
 - Consumes: `BillingWorkspaceController.refresh()`, `ScannerPauseLease.release()`.
@@ -85,8 +85,8 @@
 ### Task 4: Serialize checkout and background draft synchronization
 
 **Files:**
-- Modify: `unknown/lib/features/offline/application/draft_sync_controller.dart:120-340`
-- Test: `unknown/test/features/offline/application/draft_sync_controller_test.dart:731-930`
+- Modify: `app/lib/features/offline/application/draft_sync_controller.dart:120-340`
+- Test: `app/test/features/offline/application/draft_sync_controller_test.dart:731-930`
 
 **Interfaces:**
 - Produces: private `Future<T> _runExclusive<T>(Future<T> Function() operation)` used by both `_run(...)` and the checkout drain.
@@ -103,10 +103,10 @@
 ### Task 5: Restore camera disclosure at every scanner entry point
 
 **Files:**
-- Modify: `unknown/lib/features/inventory/presentation/barcode_capture_page.dart:1-45`
-- Modify: `unknown/lib/features/stores/presentation/store_detail_page.dart:305-335`
-- Test: `unknown/test/features/inventory/presentation/product_form/product_identity_step_test.dart`
-- Test: `unknown/test/features/stores/presentation/store_detail_page_test.dart`
+- Modify: `app/lib/features/inventory/presentation/barcode_capture_page.dart:1-45`
+- Modify: `app/lib/features/stores/presentation/store_detail_page.dart:305-335`
+- Test: `app/test/features/inventory/presentation/product_form/product_identity_step_test.dart`
+- Test: `app/test/features/stores/presentation/store_detail_page_test.dart`
 
 **Interfaces:**
 - Consumes: `CameraDisclosureGate` and the existing install-wide acknowledgement preference.
@@ -121,8 +121,8 @@
 ### Task 6: Announce review mode without adding a second live region
 
 **Files:**
-- Modify: `unknown/lib/features/billing/presentation/workspace/billing_scan_guide.dart:20-55`
-- Test: `unknown/test/features/billing/presentation/camera_first_billing_accessibility_test.dart`
+- Modify: `app/lib/features/billing/presentation/workspace/billing_scan_guide.dart:20-55`
+- Test: `app/test/features/billing/presentation/camera_first_billing_accessibility_test.dart`
 
 **Interfaces:**
 - Produces: the existing `BillingScanGuide` live region remains mounted in expanded mode with label `Scanner paused. Review mode` while visual scan-guide content stays hidden.
@@ -135,9 +135,9 @@
 
 ### Final Verification
 
-- [ ] Run `../.tooling/flutter/bin/dart format --set-exit-if-changed lib test` from `unknown/`.
-- [ ] Run `../.tooling/flutter/bin/flutter analyze` from `unknown/`.
-- [ ] Run `../.tooling/flutter/bin/flutter test test/features/scanner test/features/billing test/features/offline` from `unknown/`.
-- [ ] Run `../.tooling/flutter/bin/flutter test` from `unknown/`; expect 1,281 passing and 3 skipped or an explained count change from the new tests.
+- [ ] Run `../.tooling/flutter/bin/dart format --set-exit-if-changed lib test` from `app/`.
+- [ ] Run `../.tooling/flutter/bin/flutter analyze` from `app/`.
+- [ ] Run `../.tooling/flutter/bin/flutter test test/features/scanner test/features/billing test/features/offline` from `app/`.
+- [ ] Run `../.tooling/flutter/bin/flutter test` from `app/`; expect 1,281 passing and 3 skipped or an explained count change from the new tests.
 - [ ] On Android, verify denial, Settings grant, Settings no-grant, refresh failure, five background/resume cycles, and both scanner modes.
 - [ ] Run `graphify update .` from the repository root.

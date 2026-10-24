@@ -1,7 +1,7 @@
 services:
   postgres:
     image: postgres:17-alpine
-    container_name: retail-backend-db
+    container_name: maneeo-backend-db
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
@@ -18,7 +18,7 @@ services:
 
   jaeger:
     image: jaegertracing/all-in-one:1.62.0
-    container_name: retail-backend-jaeger
+    container_name: maneeo-backend-jaeger
     environment:
       COLLECTOR_OTLP_ENABLED: "true"
     ports:

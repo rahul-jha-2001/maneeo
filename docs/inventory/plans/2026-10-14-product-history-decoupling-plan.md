@@ -52,15 +52,15 @@
 | `backend/tests/test_checkout.py` | Cost capture, privacy and historical stability tests |
 | `backend/tests/test_checkout_concurrency.py` | Cost rollback test |
 | `backend/tests/test_migrations.py` | Cost snapshot migration metadata test |
-| `unknown/lib/features/inventory/data/product_repository.dart` | Flutter permanent-delete repository contract |
-| `unknown/lib/features/inventory/data/remote_product_repository.dart` | HTTP implementation and version/idempotency headers |
-| `unknown/lib/core/errors/app_exception.dart` | Typed non-deletable error mapping |
-| `unknown/lib/core/network/api_client.dart` | Map structured backend deletion failures |
-| `unknown/lib/features/inventory/application/inventory_controller.dart` | Remove a successfully deleted product from live inventory state |
-| `unknown/lib/features/inventory/presentation/product_form/product_delete_dialog.dart` | Clear deactivate-versus-permanent-delete choices |
-| `unknown/lib/features/inventory/presentation/product_form_page.dart` | Coordinate both removal paths and preserve the form on rejection |
-| `unknown/test/features/inventory/presentation/product_lifecycle_flow_test.dart` | Removal UX behavior |
-| `unknown/test/features/inventory/data/remote_product_repository_test.dart` | DELETE request and typed-error mapping contract |
+| `app/lib/features/inventory/data/product_repository.dart` | Flutter permanent-delete repository contract |
+| `app/lib/features/inventory/data/remote_product_repository.dart` | HTTP implementation and version/idempotency headers |
+| `app/lib/core/errors/app_exception.dart` | Typed non-deletable error mapping |
+| `app/lib/core/network/api_client.dart` | Map structured backend deletion failures |
+| `app/lib/features/inventory/application/inventory_controller.dart` | Remove a successfully deleted product from live inventory state |
+| `app/lib/features/inventory/presentation/product_form/product_delete_dialog.dart` | Clear deactivate-versus-permanent-delete choices |
+| `app/lib/features/inventory/presentation/product_form_page.dart` | Coordinate both removal paths and preserve the form on rejection |
+| `app/test/features/inventory/presentation/product_lifecycle_flow_test.dart` | Removal UX behavior |
+| `app/test/features/inventory/data/remote_product_repository_test.dart` | DELETE request and typed-error mapping contract |
 
 ## Task 1: Prove completed bills are snapshots and narrow the base-unit explanation
 
@@ -397,14 +397,14 @@ git commit -m "feat(catalog): allow permanent deletion of unused products"
 ## Task 4: Expose the safe removal choices in Flutter
 
 **Files:**
-- Modify: `unknown/lib/features/inventory/data/product_repository.dart`
-- Modify: `unknown/lib/features/inventory/data/remote_product_repository.dart`
-- Modify: `unknown/lib/core/errors/app_exception.dart`
-- Modify: `unknown/lib/core/network/api_client.dart`
-- Modify: `unknown/lib/features/inventory/presentation/product_form/product_delete_dialog.dart`
-- Modify: `unknown/lib/features/inventory/presentation/product_form_page.dart`
-- Modify: `unknown/test/features/inventory/presentation/product_lifecycle_flow_test.dart`
-- Modify: `unknown/test/features/inventory/data/remote_product_repository_test.dart`
+- Modify: `app/lib/features/inventory/data/product_repository.dart`
+- Modify: `app/lib/features/inventory/data/remote_product_repository.dart`
+- Modify: `app/lib/core/errors/app_exception.dart`
+- Modify: `app/lib/core/network/api_client.dart`
+- Modify: `app/lib/features/inventory/presentation/product_form/product_delete_dialog.dart`
+- Modify: `app/lib/features/inventory/presentation/product_form_page.dart`
+- Modify: `app/test/features/inventory/presentation/product_lifecycle_flow_test.dart`
+- Modify: `app/test/features/inventory/data/remote_product_repository_test.dart`
 
 **Interfaces:**
 - Consumes: Task 3 DELETE endpoint and `product_not_deletable` details.
@@ -439,7 +439,7 @@ Widget tests must prove:
 - [x] **Step 2: Run the focused tests and verify they fail**
 
 ```bash
-cd unknown
+cd app
 ../.tooling/flutter/bin/flutter test \
   test/features/inventory/data/remote_product_repository_test.dart \
   test/features/inventory/presentation/product_lifecycle_flow_test.dart
@@ -476,7 +476,7 @@ the form and offer deactivation without automatically performing it.
 - [x] **Step 5: Run Flutter verification**
 
 ```bash
-cd unknown
+cd app
 ../.tooling/flutter/bin/flutter test \
   test/features/inventory/data/remote_product_repository_test.dart \
   test/features/inventory/presentation/product_lifecycle_flow_test.dart
@@ -492,19 +492,19 @@ Expected: focused tests, analyzer and the full Flutter suite pass.
 cd ..
 graphify update .
 git add \
-  unknown/lib/features/inventory/data/product_repository.dart \
-  unknown/lib/features/inventory/data/remote_product_repository.dart \
-  unknown/lib/core/errors/app_exception.dart \
-  unknown/lib/core/network/api_client.dart \
-  unknown/lib/features/inventory/application/inventory_controller.dart \
-  unknown/lib/features/inventory/presentation/product_form/product_delete_dialog.dart \
-  unknown/lib/features/inventory/presentation/product_form_page.dart \
-  unknown/test/features/auth/presentation/rbac_navigation_test.dart \
-  unknown/test/features/inventory/application/inventory_controller_test.dart \
-  unknown/test/features/inventory/presentation/inventory_page_test.dart \
-  unknown/test/features/inventory/presentation/product_lifecycle_flow_test.dart \
-  unknown/test/features/inventory/data/remote_product_repository_test.dart \
-  unknown/test/widget_test.dart \
+  app/lib/features/inventory/data/product_repository.dart \
+  app/lib/features/inventory/data/remote_product_repository.dart \
+  app/lib/core/errors/app_exception.dart \
+  app/lib/core/network/api_client.dart \
+  app/lib/features/inventory/application/inventory_controller.dart \
+  app/lib/features/inventory/presentation/product_form/product_delete_dialog.dart \
+  app/lib/features/inventory/presentation/product_form_page.dart \
+  app/test/features/auth/presentation/rbac_navigation_test.dart \
+  app/test/features/inventory/application/inventory_controller_test.dart \
+  app/test/features/inventory/presentation/inventory_page_test.dart \
+  app/test/features/inventory/presentation/product_lifecycle_flow_test.dart \
+  app/test/features/inventory/data/remote_product_repository_test.dart \
+  app/test/widget_test.dart \
   docs/inventory/plans/2026-10-14-product-history-decoupling-plan.md
 git diff --cached --check
 git commit -m "feat(inventory): distinguish deactivation from unused-product deletion"

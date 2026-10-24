@@ -5,14 +5,14 @@ Applies to English plus Hindi (`hi`) and Odia (`or`) today; more languages follo
 
 ## Workflow
 
-1. Sources live in `unknown/l10n_src/<area>.<locale>.json`. One area per file set:
+1. Sources live in `app/l10n_src/<area>.<locale>.json`. One area per file set:
    `<area>.en.json` holds messages plus `@key` descriptions; `<area>.hi.json` and
    `<area>.or.json` hold plain `key: translation`.
 2. Every key in an area starts with that area's prefix (`billing`, `inventory`,
    `auth`, ...). Never reuse another area's key, even for "Cancel" or "Save".
-3. Run `python3 tool/build_arb.py` (from `unknown/`), then `flutter gen-l10n`.
+3. Run `python3 tool/build_arb.py` (from `app/`), then `flutter gen-l10n`.
    Never edit `lib/l10n/app_*.arb` or the generated Dart by hand.
-4. In widgets use `context.l10n.<key>` (`import 'package:unknown/core/l10n/l10n_context.dart'`).
+4. In widgets use `context.l10n.<key>` (`import 'package:app/core/l10n/l10n_context.dart'`).
    Code without a `BuildContext` receives an `AppLocalizations` or the finished string
    from its caller; do not store `BuildContext`.
 

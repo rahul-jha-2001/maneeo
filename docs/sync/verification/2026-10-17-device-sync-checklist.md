@@ -1,7 +1,7 @@
 # Flutter Device Cache and Sync: Verification Checklist
 
 - **Date**: 2026-10-17
-- **Repository**: `unknown` (Branch: `feature/device-data-sync`)
+- **Repository**: `app` (Branch: `feature/device-data-sync`)
 - **Specification**: `docs/sync/specs/2026-10-17-device-data-sync-design.md`
 - **Backend Implementation Plan**: `docs/sync/plans/2026-10-17-backend-device-sync-implementation-plan.md`
 - **Flutter Implementation Plan**: `docs/sync/plans/2026-10-17-flutter-device-cache-and-sync-implementation-plan.md`
@@ -16,7 +16,7 @@
 
 ## 1. Automated Results
 
-All commands below were run from `unknown/` and passed.
+All commands below were run from `app/` and passed.
 
 | Command | Result |
 |---|---|

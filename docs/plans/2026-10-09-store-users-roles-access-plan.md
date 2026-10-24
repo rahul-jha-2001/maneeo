@@ -1,6 +1,6 @@
 # Store Users, Multiple Roles, and Join-Code Access Implementation Plan
 
-**Spec Reference:** [docs/users/specs/2026-10-09-store-users-roles-access-design.md](file:///home/rahul/some-shit/docs/users/specs/2026-10-09-store-users-roles-access-design.md)  
+**Spec Reference:** [docs/users/specs/2026-10-09-store-users-roles-access-design.md](file:///home/rahul/some-shit/docs/users/specs/2026-10-09-store-users-roles-access-design.md)
 **Date:** 2026-10-09  
 **Status:** In Progress
 
@@ -17,7 +17,7 @@ Implement end-to-end staff onboarding, RBAC, and store join-code management acro
    - Store access request lifecycle (`POST /api/v1/store-access-requests`, `GET /mine`).
    - Owner staff management API (join-code, pending requests, approval, rejection, role replacement, suspension).
    - Audit event logging (`store_access_audit_events`).
-2. **`unknown` (Flutter mobile app)**:
+2. **`app` (Flutter mobile app)**:
    - Session states (`SessionNeedsProfile`, `SessionNeedsStoreAction`, `SessionPendingApproval`, `SessionNeedsStoreSelection`, `SessionReady`).
    - Profile name onboarding, create store, join store by 6-char code.
    - Role & permission-aware navigation (`can(permission)`), role badges (`OWNER`, `INVENTORY`, `CASHIER`, `INVENTORY + CASHIER`).
@@ -76,7 +76,7 @@ Implement end-to-end staff onboarding, RBAC, and store join-code management acro
 - [ ] Add tests for new schemas, migrations, permissions matrix, access requests, approvals/rejections, and concurrency.
 - [ ] Verify `./scripts/run_tests.sh` passes 100%.
 
-### Phase 5: Flutter Domain & Session Management (`unknown`)
+### Phase 5: Flutter Domain & Session Management (`app`)
 - [ ] Update models: `UserProfile`, `StoreMembershipSummary`, `PendingAccessRequestSummary`, `StaffMembership`.
 - [ ] Update `SessionController` & states:
   - `SessionNeedsProfile`
@@ -86,7 +86,7 @@ Implement end-to-end staff onboarding, RBAC, and store join-code management acro
   - `SessionReady`
 - [ ] Implement `can(permission)` capability helper.
 
-### Phase 6: Flutter Presentation & RBAC UI (`unknown`)
+### Phase 6: Flutter Presentation & RBAC UI (`app`)
 - [ ] Build Profile Name entry screen/dialog.
 - [ ] Build Create Store and Join Store dialogs/screens.
 - [ ] Build Pending Approval screen (refresh, sign out, create store).

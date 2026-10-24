@@ -31,10 +31,10 @@
 ### Task 1: Typed bill-history repository contract
 
 **Files:**
-- Modify: `unknown/lib/features/billing/domain/bill.dart`
-- Modify: `unknown/lib/features/billing/data/billing_repository.dart`
-- Modify: `unknown/lib/features/billing/data/remote_billing_repository.dart`
-- Test: `unknown/test/features/billing/data/remote_billing_repository_test.dart`
+- Modify: `app/lib/features/billing/domain/bill.dart`
+- Modify: `app/lib/features/billing/data/billing_repository.dart`
+- Modify: `app/lib/features/billing/data/remote_billing_repository.dart`
+- Test: `app/test/features/billing/data/remote_billing_repository_test.dart`
 
 **Interfaces:**
 - Produces: `BillHistoryQuery`
@@ -55,9 +55,9 @@ Commit: `feat(billing): add typed bill history reads`
 ### Task 2: Bill-history controller
 
 **Files:**
-- Create: `unknown/lib/features/billing/application/bill_history_state.dart`
-- Create: `unknown/lib/features/billing/application/bill_history_controller.dart`
-- Test: `unknown/test/features/billing/application/bill_history_controller_test.dart`
+- Create: `app/lib/features/billing/application/bill_history_state.dart`
+- Create: `app/lib/features/billing/application/bill_history_controller.dart`
+- Test: `app/test/features/billing/application/bill_history_controller_test.dart`
 
 **Interfaces:**
 - Produces: `billHistoryControllerProvider`
@@ -80,9 +80,9 @@ Commit: `feat(billing): manage bill history filters and pagination`
 ### Task 3: Shared Bill Details page
 
 **Files:**
-- Create: `unknown/lib/features/billing/presentation/history/bill_details_page.dart`
-- Create: `unknown/lib/features/billing/presentation/history/bill_line_history_tile.dart`
-- Test: `unknown/test/features/billing/presentation/bill_details_page_test.dart`
+- Create: `app/lib/features/billing/presentation/history/bill_details_page.dart`
+- Create: `app/lib/features/billing/presentation/history/bill_line_history_tile.dart`
+- Test: `app/test/features/billing/presentation/bill_details_page_test.dart`
 
 **Interfaces:**
 - Produces: `BillDetailsPage(billId: String, initialBill: Bill?)`
@@ -104,12 +104,12 @@ Commit: `feat(billing): add shared historical bill details`
 ### Task 4: Bills workspace and Home entry
 
 **Files:**
-- Create: `unknown/lib/features/billing/presentation/history/bills_page.dart`
-- Create: `unknown/lib/features/billing/presentation/history/bill_history_card.dart`
-- Modify: `unknown/lib/features/home/presentation/home_page.dart`
-- Modify: `unknown/lib/app.dart`
-- Test: `unknown/test/features/billing/presentation/bills_page_test.dart`
-- Modify: `unknown/test/features/home/presentation/home_page_test.dart`
+- Create: `app/lib/features/billing/presentation/history/bills_page.dart`
+- Create: `app/lib/features/billing/presentation/history/bill_history_card.dart`
+- Modify: `app/lib/features/home/presentation/home_page.dart`
+- Modify: `app/lib/app.dart`
+- Test: `app/test/features/billing/presentation/bills_page_test.dart`
+- Modify: `app/test/features/home/presentation/home_page_test.dart`
 
 **Interfaces:**
 - Consumes: `billHistoryControllerProvider`, `BillDetailsPage`

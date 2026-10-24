@@ -37,8 +37,8 @@ The audit did not run the complete integration suite against a healthy PostgreSQ
 
 The design and plan specify phone number plus password:
 
-- `unknown/docs/backend/specs/2026-10-07-backend-foundation-design.md:116`
-- `unknown/docs/backend/plans/2026-10-07-backend-foundation-plan.md:237`
+- `app/docs/backend/specs/2026-10-07-backend-foundation-design.md:116`
+- `app/docs/backend/plans/2026-10-07-backend-foundation-plan.md:237`
 
 The implementation hashes and verifies passwords:
 
@@ -53,7 +53,7 @@ The intended direction discussed afterward is phone-number OTP through a managed
 
 The specification requires an `Idempotency-Key` UUID for every mutation except login, refresh, and logout, scoped by store, user, HTTP method, and route:
 
-- `unknown/docs/backend/specs/2026-10-07-backend-foundation-design.md:235`
+- `app/docs/backend/specs/2026-10-07-backend-foundation-design.md:235`
 
 Current mismatches:
 
@@ -69,7 +69,7 @@ This can allow duplicate products or bill mutations during mobile retries and pr
 
 The specification requires `If-Match` for product edits and draft-bill mutations:
 
-- `unknown/docs/backend/specs/2026-10-07-backend-foundation-design.md:233`
+- `app/docs/backend/specs/2026-10-07-backend-foundation-design.md:233`
 
 The implementation permits the header to be absent:
 
@@ -92,7 +92,7 @@ Two concurrent refresh requests can both observe the original token as active. I
 
 ### 5. Passing tests were not reproducible
 
-`unknown/PROJECT_PROGRESS.md:187` records 18 passing tests. During the review:
+`app/PROJECT_PROGRESS.md:187` records 18 passing tests. During the review:
 
 - The default Pytest command crashed while auto-loading an unrelated system ROS plugin.
 - Disabling all plugin auto-loading also disabled the required async plugin.
@@ -128,11 +128,11 @@ Development defaults are acceptable locally, but production startup should fail 
 
 The plan says `Approved for Implementation`:
 
-- `unknown/docs/backend/plans/2026-10-07-backend-foundation-plan.md:4`
+- `app/docs/backend/plans/2026-10-07-backend-foundation-plan.md:4`
 
 The progress record presents the backend and tests as complete:
 
-- `unknown/PROJECT_PROGRESS.md:185-189`
+- `app/PROJECT_PROGRESS.md:185-189`
 
 These should be changed to something like `Prototype — revision required` until the authentication decision, contract fixes, and reproducible tests are complete. This is a P2 documentation issue, not a critical runtime defect.
 

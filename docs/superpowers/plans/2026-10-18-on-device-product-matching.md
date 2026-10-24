@@ -32,14 +32,14 @@
 ### Task 1: Suggestions only on button tap
 
 **Files:**
-- Modify: `unknown/lib/features/billing/presentation/billing_page.dart` (`_onObjectSteady` at ~728; add provider near `autoSuggestEnabledProvider` at ~111)
-- Test: `unknown/test/features/billing/presentation/billing_page_test.dart`
+- Modify: `app/lib/features/billing/presentation/billing_page.dart` (`_onObjectSteady` at ~728; add provider near `autoSuggestEnabledProvider` at ~111)
+- Test: `app/test/features/billing/presentation/billing_page_test.dart`
 
 **Interfaces:**
 - Produces: `final autoSuggestOnObjectSteadyProvider = Provider<bool>((ref) => false);` in `billing_page.dart`.
 
 - [ ] **Step 1: Write failing tests** in `billing_page_test.dart`, next to the existing auto-suggest tests (~1623, ~1755): `object steady does not start a suggestion by default` (auto single-camera on, fire the `onObjectSteady` callback, assert the fake match repository got 0 calls) and `object steady starts a suggestion when autoSuggestOnObjectSteadyProvider is true` (override to true, assert 1 call). Keep the existing tests that override the old behaviour passing by overriding the new provider to `true` there.
-- [ ] **Step 2: Run** `cd unknown && flutter test test/features/billing/presentation/billing_page_test.dart` — Expected: the new default test FAILS.
+- [ ] **Step 2: Run** `cd app && flutter test test/features/billing/presentation/billing_page_test.dart` — Expected: the new default test FAILS.
 - [ ] **Step 3: Add the provider; at the top of `_onObjectSteady`, `if (!ref.read(autoSuggestOnObjectSteadyProvider)) return;`.** The tap path `_suggest` is untouched.
 - [ ] **Step 4: Run the same file** — Expected: PASS. Also confirm by reading `billing_page.dart` ~336-345 and the build that the Suggest button still renders in single-camera mode; if it hides there, show it (add a test `suggest button visible in single camera mode`).
 - [ ] **Step 5: Commit** `feat(suggestions): only suggest on button tap`.
@@ -49,9 +49,9 @@
 ### Task 2: Dart preprocessing parity with the backend
 
 **Files:**
-- Create: `unknown/lib/features/suggestions/application/embedding_preprocess.dart`
-- Create: `unknown/test/features/suggestions/application/embedding_preprocess_test.dart`
-- Create: `unknown/test/fixtures/embedding/parity.jpg`, `unknown/test/fixtures/embedding/parity_expected.json`
+- Create: `app/lib/features/suggestions/application/embedding_preprocess.dart`
+- Create: `app/test/features/suggestions/application/embedding_preprocess_test.dart`
+- Create: `app/test/fixtures/embedding/parity.jpg`, `app/test/fixtures/embedding/parity_expected.json`
 - Create: `backend/scripts/make_embedding_parity_fixture.py`
 
 **Interfaces:**
@@ -68,12 +68,12 @@
 ### Task 3: On-device embedder (ONNX)
 
 **Files:**
-- Modify: `unknown/pubspec.yaml` (add the ONNX runtime package; add `assets/models/` to assets)
-- Create: `unknown/lib/features/suggestions/data/image_embedder.dart`
-- Create: `unknown/lib/features/suggestions/data/onnx_image_embedder.dart`
-- Create: `unknown/scripts/fetch_local_model.sh` (copies `EMBEDDING_MODEL_PATH` to `unknown/assets/models/dinov2-small.onnx`)
-- Modify: `unknown/.gitignore` (ignore the model file)
-- Test: `unknown/test/features/suggestions/data/onnx_image_embedder_test.dart`
+- Modify: `app/pubspec.yaml` (add the ONNX runtime package; add `assets/models/` to assets)
+- Create: `app/lib/features/suggestions/data/image_embedder.dart`
+- Create: `app/lib/features/suggestions/data/onnx_image_embedder.dart`
+- Create: `app/scripts/fetch_local_model.sh` (copies `EMBEDDING_MODEL_PATH` to `app/assets/models/dinov2-small.onnx`)
+- Modify: `app/.gitignore` (ignore the model file)
+- Test: `app/test/features/suggestions/data/onnx_image_embedder_test.dart`
 
 **Interfaces:**
 - Consumes: `preprocessForEmbedding`, `kEmbeddingModelId`, `kEmbeddingDim` (Task 2).
@@ -98,8 +98,8 @@
 ### Task 4: Local matcher over the embedding cache
 
 **Files:**
-- Create: `unknown/lib/features/suggestions/data/local_product_matcher.dart`
-- Test: `unknown/test/features/suggestions/data/local_product_matcher_test.dart`
+- Create: `app/lib/features/suggestions/data/local_product_matcher.dart`
+- Test: `app/test/features/suggestions/data/local_product_matcher_test.dart`
 
 **Interfaces:**
 - Consumes: `ImageEmbedder` (Task 3), `AppDatabase` tables `productEmbeddings`, `products`, `sellingOptions`, `syncMetadata`.
@@ -122,10 +122,10 @@
 ### Task 5: Local-first repository with backend fallback, wired in
 
 **Files:**
-- Create: `unknown/lib/features/suggestions/data/local_first_product_match_repository.dart`
-- Modify: `unknown/lib/features/suggestions/application/suggestion_providers.dart`
-- Test: `unknown/test/features/suggestions/data/local_first_product_match_repository_test.dart`
-- Test: `unknown/test/features/suggestions/application/suggestion_controller_test.dart` (adjust overrides if needed)
+- Create: `app/lib/features/suggestions/data/local_first_product_match_repository.dart`
+- Modify: `app/lib/features/suggestions/application/suggestion_providers.dart`
+- Test: `app/test/features/suggestions/data/local_first_product_match_repository_test.dart`
+- Test: `app/test/features/suggestions/application/suggestion_controller_test.dart` (adjust overrides if needed)
 
 **Interfaces:**
 - Consumes: `LocalProductMatcher`, `LocalMatchUnavailable` (Task 4), `ProductMatchRepository`, `RemoteProductMatchRepository`.

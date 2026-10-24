@@ -32,11 +32,11 @@
 ### Task 1: Add Flutter StoreType domain contract
 
 **Files:**
-- Create: `unknown/lib/features/auth/domain/store_type.dart`
-- Modify: `unknown/lib/features/auth/domain/auth_models.dart`
-- Modify: `unknown/lib/features/auth/application/session_controller.dart`
-- Test: `unknown/test/features/auth/domain/store_type_test.dart`
-- Test: `unknown/test/features/auth/application/session_controller_test.dart`
+- Create: `app/lib/features/auth/domain/store_type.dart`
+- Modify: `app/lib/features/auth/domain/auth_models.dart`
+- Modify: `app/lib/features/auth/application/session_controller.dart`
+- Test: `app/test/features/auth/domain/store_type_test.dart`
+- Test: `app/test/features/auth/application/session_controller_test.dart`
 
 **Interfaces:**
 - Produces: `enum StoreType`, `StoreType.apiValue`, `StoreType.label`, `StoreType.fromApi`, and `createStore(String storeName, StoreType storeType)`
@@ -53,7 +53,7 @@ Add an uncertain-network test showing the normalized identical payload retains i
 
 - [ ] **Step 2: Run tests and verify failure**
 
-Run: `cd unknown && flutter test test/features/auth/domain/store_type_test.dart test/features/auth/application/session_controller_test.dart`
+Run: `cd app && flutter test test/features/auth/domain/store_type_test.dart test/features/auth/application/session_controller_test.dart`
 Expected: FAIL because `StoreType` and the new signature do not exist.
 
 - [ ] **Step 3: Implement the typed contract**
@@ -68,22 +68,22 @@ Normalize with trimmed store name plus `storeType.apiValue` before managing the 
 
 - [ ] **Step 4: Run domain and controller tests**
 
-Run: `cd unknown && flutter test test/features/auth/domain/store_type_test.dart test/features/auth/application/session_controller_test.dart`
+Run: `cd app && flutter test test/features/auth/domain/store_type_test.dart test/features/auth/application/session_controller_test.dart`
 Expected: PASS.
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add unknown/lib/features/auth/domain unknown/lib/features/auth/application/session_controller.dart unknown/test/features/auth/domain unknown/test/features/auth/application
+git add app/lib/features/auth/domain app/lib/features/auth/application/session_controller.dart app/test/features/auth/domain app/test/features/auth/application
 git commit -m "feat(auth): add typed store classification contract"
 ```
 
 ### Task 2: Polish phone and OTP states
 
 **Files:**
-- Modify: `unknown/lib/features/auth/presentation/phone_sign_in_page.dart`
-- Create: `unknown/assets/illustrations/onboarding/phone_receipt.png`
-- Test: `unknown/test/features/auth/presentation/phone_sign_in_page_test.dart`
+- Modify: `app/lib/features/auth/presentation/phone_sign_in_page.dart`
+- Create: `app/assets/illustrations/onboarding/phone_receipt.png`
+- Test: `app/test/features/auth/presentation/phone_sign_in_page_test.dart`
 
 **Interfaces:**
 - Consumes: `OnboardingScaffold`
@@ -95,7 +95,7 @@ Test empty, non-digit, fewer/more than ten digits, valid `+91` formatting, `Text
 
 - [ ] **Step 2: Run tests and verify the missing behavior**
 
-Run: `cd unknown && flutter test test/features/auth/presentation/phone_sign_in_page_test.dart`
+Run: `cd app && flutter test test/features/auth/presentation/phone_sign_in_page_test.dart`
 Expected: FAIL on local length validation, OTP autofill and new copy/layout assertions.
 
 - [ ] **Step 3: Refactor presentation without changing Firebase gateway semantics**
@@ -106,22 +106,22 @@ Add resend countdown only if the existing gateway exposes and tests a resend tok
 
 - [ ] **Step 4: Run targeted tests**
 
-Run: `cd unknown && flutter test test/features/auth/presentation/phone_sign_in_page_test.dart`
+Run: `cd app && flutter test test/features/auth/presentation/phone_sign_in_page_test.dart`
 Expected: PASS with no overflow exceptions.
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add unknown/assets/illustrations/onboarding/phone_receipt.png unknown/lib/features/auth/presentation/phone_sign_in_page.dart unknown/test/features/auth/presentation/phone_sign_in_page_test.dart
+git add app/assets/illustrations/onboarding/phone_receipt.png app/lib/features/auth/presentation/phone_sign_in_page.dart app/test/features/auth/presentation/phone_sign_in_page_test.dart
 git commit -m "feat(onboarding): polish phone and OTP verification"
 ```
 
 ### Task 3: Polish display-name setup
 
 **Files:**
-- Modify: `unknown/lib/features/auth/presentation/profile_setup_page.dart`
-- Create: `unknown/assets/illustrations/onboarding/profile_ledger.png`
-- Test: `unknown/test/features/auth/presentation/profile_setup_page_test.dart`
+- Modify: `app/lib/features/auth/presentation/profile_setup_page.dart`
+- Create: `app/assets/illustrations/onboarding/profile_ledger.png`
+- Test: `app/test/features/auth/presentation/profile_setup_page_test.dart`
 
 **Interfaces:**
 - Consumes: `OnboardingScaffold` and existing `submitProfile(String)`
@@ -133,7 +133,7 @@ Test whitespace-only, 101-character and valid trimmed names; exact copy; disable
 
 - [ ] **Step 2: Run the test and verify failure**
 
-Run: `cd unknown && flutter test test/features/auth/presentation/profile_setup_page_test.dart`
+Run: `cd app && flutter test test/features/auth/presentation/profile_setup_page_test.dart`
 Expected: FAIL on max-length and new layout/copy assertions.
 
 - [ ] **Step 3: Apply the shared shell and validation**
@@ -142,25 +142,25 @@ Use heading **What should we call you?**, supporting text from the spec, `Autofi
 
 - [ ] **Step 4: Run the focused test and commit**
 
-Run: `cd unknown && flutter test test/features/auth/presentation/profile_setup_page_test.dart`
+Run: `cd app && flutter test test/features/auth/presentation/profile_setup_page_test.dart`
 Expected: PASS.
 
 ```bash
-git add unknown/assets/illustrations/onboarding/profile_ledger.png unknown/lib/features/auth/presentation/profile_setup_page.dart unknown/test/features/auth/presentation/profile_setup_page_test.dart
+git add app/assets/illustrations/onboarding/profile_ledger.png app/lib/features/auth/presentation/profile_setup_page.dart app/test/features/auth/presentation/profile_setup_page_test.dart
 git commit -m "feat(onboarding): clarify display-name setup"
 ```
 
 ### Task 4: Split store choice from create/join forms
 
 **Files:**
-- Create: `unknown/lib/features/auth/presentation/store_path_page.dart`
-- Create: `unknown/lib/features/auth/presentation/create_store_page.dart`
-- Create: `unknown/lib/features/auth/presentation/join_store_page.dart`
-- Create: `unknown/lib/features/auth/presentation/widgets/store_type_sheet.dart`
-- Create: `unknown/assets/illustrations/onboarding/store_path.png`
-- Modify: `unknown/lib/features/auth/presentation/store_action_page.dart`
-- Test: `unknown/test/features/auth/presentation/store_action_page_test.dart`
-- Test: `unknown/test/features/auth/presentation/store_type_sheet_test.dart`
+- Create: `app/lib/features/auth/presentation/store_path_page.dart`
+- Create: `app/lib/features/auth/presentation/create_store_page.dart`
+- Create: `app/lib/features/auth/presentation/join_store_page.dart`
+- Create: `app/lib/features/auth/presentation/widgets/store_type_sheet.dart`
+- Create: `app/assets/illustrations/onboarding/store_path.png`
+- Modify: `app/lib/features/auth/presentation/store_action_page.dart`
+- Test: `app/test/features/auth/presentation/store_action_page_test.dart`
+- Test: `app/test/features/auth/presentation/store_type_sheet_test.dart`
 
 **Interfaces:**
 - Consumes: `StoreType`, `createStore(String, StoreType)`, `submitAccessRequest(String)`
@@ -172,7 +172,7 @@ Test that both path cards show before either form; Create opens name/type form; 
 
 - [ ] **Step 2: Run tests and verify failure**
 
-Run: `cd unknown && flutter test test/features/auth/presentation/store_action_page_test.dart test/features/auth/presentation/store_type_sheet_test.dart`
+Run: `cd app && flutter test test/features/auth/presentation/store_action_page_test.dart test/features/auth/presentation/store_type_sheet_test.dart`
 Expected: FAIL because the current segmented form has no path pages or type selector.
 
 - [ ] **Step 3: Implement focused pages with Material primitives**
@@ -190,24 +190,24 @@ ref.read(sessionControllerProvider.notifier).createStore(
 
 - [ ] **Step 4: Run presentation tests**
 
-Run: `cd unknown && flutter test test/features/auth/presentation/store_action_page_test.dart test/features/auth/presentation/store_type_sheet_test.dart`
+Run: `cd app && flutter test test/features/auth/presentation/store_action_page_test.dart test/features/auth/presentation/store_type_sheet_test.dart`
 Expected: PASS at normal and 200% text scale.
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add unknown/assets/illustrations/onboarding/store_path.png unknown/lib/features/auth/presentation unknown/test/features/auth/presentation
+git add app/assets/illustrations/onboarding/store_path.png app/lib/features/auth/presentation app/test/features/auth/presentation
 git commit -m "feat(onboarding): add focused create and join store paths"
 ```
 
 ### Task 5: Harden pending approval and store selection
 
 **Files:**
-- Modify: `unknown/lib/features/auth/presentation/pending_approval_page.dart`
-- Modify: `unknown/lib/features/auth/presentation/store_selection_page.dart`
-- Create: `unknown/assets/illustrations/onboarding/pending_request.png`
-- Test: `unknown/test/features/auth/presentation/pending_approval_page_test.dart`
-- Test: `unknown/test/features/auth/presentation/store_selection_page_test.dart`
+- Modify: `app/lib/features/auth/presentation/pending_approval_page.dart`
+- Modify: `app/lib/features/auth/presentation/store_selection_page.dart`
+- Create: `app/assets/illustrations/onboarding/pending_request.png`
+- Test: `app/test/features/auth/presentation/pending_approval_page_test.dart`
+- Test: `app/test/features/auth/presentation/store_selection_page_test.dart`
 
 **Interfaces:**
 - Consumes: current pending-refresh and store-selection controller methods
@@ -219,7 +219,7 @@ Test explicit Check again, foreground resume causing one refresh, approved refre
 
 - [ ] **Step 2: Run tests and verify failure**
 
-Run: `cd unknown && flutter test test/features/auth/presentation/pending_approval_page_test.dart test/features/auth/presentation/store_selection_page_test.dart`
+Run: `cd app && flutter test test/features/auth/presentation/pending_approval_page_test.dart test/features/auth/presentation/store_selection_page_test.dart`
 Expected: FAIL on lifecycle refresh, new actions and responsive copy.
 
 - [ ] **Step 3: Implement the hardened states**
@@ -228,13 +228,13 @@ Make Pending Approval observe app lifecycle and refresh once on `resumed`, guard
 
 - [ ] **Step 4: Run auth presentation tests**
 
-Run: `cd unknown && flutter test test/features/auth/presentation`
+Run: `cd app && flutter test test/features/auth/presentation`
 Expected: PASS.
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add unknown/assets/illustrations/onboarding/pending_request.png unknown/lib/features/auth/presentation unknown/test/features/auth/presentation
+git add app/assets/illustrations/onboarding/pending_request.png app/lib/features/auth/presentation app/test/features/auth/presentation
 git commit -m "feat(onboarding): harden approval and store selection states"
 ```
 
@@ -255,7 +255,7 @@ git commit -m "feat(onboarding): harden approval and store selection states"
 Run:
 
 ```bash
-cd unknown
+cd app
 dart format --output=none --set-exit-if-changed lib test
 flutter analyze
 flutter test
@@ -288,7 +288,7 @@ Run: `graphify update .`
 Expected: graph update completes.
 
 ```bash
-git add docs unknown
+git add docs app
 git commit -m "docs: verify Ink Ledger onboarding flow"
 ```
 

@@ -4,7 +4,7 @@
 
 **Status:** Awaiting written-spec approval
 
-**Repositories:** `backend` (FastAPI/PostgreSQL), `unknown` (Flutter)
+**Repositories:** `backend` (FastAPI/PostgreSQL), `app` (Flutter)
 **Related designs:**
 - `docs/backend/specs/2026-10-07-backend-foundation-firebase-design.md`
 - `docs/mobile/specs/2026-10-09-flutter-online-backend-integration-design.md`

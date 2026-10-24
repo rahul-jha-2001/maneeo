@@ -37,20 +37,20 @@
 
 | File | Responsibility |
 |---|---|
-| `unknown/lib/core/database/app_database.dart` | Store-scoped schema and v6 migration |
-| `unknown/lib/features/offline/data/device_identity_store.dart` | Singleton device UUID and monotonic sequence allocation |
-| `unknown/lib/features/offline/data/offline_session_store.dart` | Cached membership/permission validity and store transition erasure |
-| `unknown/lib/features/offline/data/draft_outbox_store.dart` | Atomic operation/projection persistence and retry states |
-| `unknown/lib/features/offline/domain/offline_models.dart` | Device, session, operation, sync-state, and retry-state value types |
-| `unknown/lib/features/offline/application/connectivity_monitor.dart` | Replaceable online/offline hint stream |
+| `app/lib/core/database/app_database.dart` | Store-scoped schema and v6 migration |
+| `app/lib/features/offline/data/device_identity_store.dart` | Singleton device UUID and monotonic sequence allocation |
+| `app/lib/features/offline/data/offline_session_store.dart` | Cached membership/permission validity and store transition erasure |
+| `app/lib/features/offline/data/draft_outbox_store.dart` | Atomic operation/projection persistence and retry states |
+| `app/lib/features/offline/domain/offline_models.dart` | Device, session, operation, sync-state, and retry-state value types |
+| `app/lib/features/offline/application/connectivity_monitor.dart` | Replaceable online/offline hint stream |
 
 ## Task 1: Migrate Drift to Store-Scoped Offline Billing
 
 **Files:**
-- Modify: `unknown/lib/core/database/app_database.dart`
-- Regenerate: `unknown/lib/core/database/app_database.g.dart`
-- Create: `unknown/test/core/database/offline_billing_schema_migration_test.dart`
-- Modify: `unknown/test/core/database/billing_schema_migration_test.dart`
+- Modify: `app/lib/core/database/app_database.dart`
+- Regenerate: `app/lib/core/database/app_database.g.dart`
+- Create: `app/test/core/database/offline_billing_schema_migration_test.dart`
+- Modify: `app/test/core/database/billing_schema_migration_test.dart`
 
 **Interfaces:**
 - Produces: the `Bills`, `BillLines`, `Customers`, `BillSettlements`, and `StorePaymentProfiles` columns from spec section 8.1.
@@ -74,7 +74,7 @@ Recreate affected SQLite tables where nullability/unique constraints change. Bac
 - [ ] **Step 4: Verify focused migration tests and generated-code consistency**
 
 ```bash
-cd unknown
+cd app
 ../.tooling/flutter/bin/flutter test test/core/database/offline_billing_schema_migration_test.dart test/core/database/billing_schema_migration_test.dart
 ../.tooling/flutter/bin/dart run build_runner build --delete-conflicting-outputs
 git diff --check
@@ -85,18 +85,18 @@ Expected: tests PASS; a second codegen run creates no diff.
 - [ ] **Step 5: Commit**
 
 ```bash
-git add unknown/lib/core/database unknown/test/core/database
+git add app/lib/core/database app/test/core/database
 git commit -m "feat(offline): add store-scoped draft and outbox schema"
 ```
 
 ## Task 2: Add Device Identity and Atomic Outbox Persistence
 
 **Files:**
-- Create: `unknown/lib/features/offline/domain/offline_models.dart`
-- Create: `unknown/lib/features/offline/data/device_identity_store.dart`
-- Create: `unknown/lib/features/offline/data/draft_outbox_store.dart`
-- Test: `unknown/test/features/offline/data/device_identity_store_test.dart`
-- Test: `unknown/test/features/offline/data/draft_outbox_store_test.dart`
+- Create: `app/lib/features/offline/domain/offline_models.dart`
+- Create: `app/lib/features/offline/data/device_identity_store.dart`
+- Create: `app/lib/features/offline/data/draft_outbox_store.dart`
+- Test: `app/test/features/offline/data/device_identity_store_test.dart`
+- Test: `app/test/features/offline/data/draft_outbox_store_test.dart`
 
 **Interfaces:**
 - Produces: `enum DraftSyncState { local, pending, synced, conflicted }`.
@@ -121,7 +121,7 @@ Keep JSON encoding/canonical hashing inside `DraftOutboxStore`; callers pass typ
 - [ ] **Step 4: Verify focused tests**
 
 ```bash
-cd unknown
+cd app
 ../.tooling/flutter/bin/flutter test test/features/offline/data/device_identity_store_test.dart test/features/offline/data/draft_outbox_store_test.dart
 ```
 
@@ -130,19 +130,19 @@ Expected: all identity, ordering, atomicity, and cleanup tests PASS.
 - [ ] **Step 5: Commit**
 
 ```bash
-git add unknown/lib/features/offline unknown/test/features/offline
+git add app/lib/features/offline app/test/features/offline
 git commit -m "feat(offline): persist atomic local draft operations"
 ```
 
 ## Task 3: Cache and Enforce the 24-Hour Offline Session
 
 **Files:**
-- Create: `unknown/lib/features/offline/data/offline_session_store.dart`
-- Modify: `unknown/lib/features/auth/domain/auth_models.dart`
-- Modify: `unknown/lib/features/auth/application/session_controller.dart`
-- Modify: `unknown/lib/core/providers/repository_providers.dart`
-- Test: `unknown/test/features/offline/data/offline_session_store_test.dart`
-- Modify: `unknown/test/features/auth/application/session_controller_test.dart`
+- Create: `app/lib/features/offline/data/offline_session_store.dart`
+- Modify: `app/lib/features/auth/domain/auth_models.dart`
+- Modify: `app/lib/features/auth/application/session_controller.dart`
+- Modify: `app/lib/core/providers/repository_providers.dart`
+- Test: `app/test/features/offline/data/offline_session_store_test.dart`
+- Modify: `app/test/features/auth/application/session_controller_test.dart`
 
 **Interfaces:**
 - Produces: `OfflineAuthorization` containing Firebase UID, user ID, store ID, membership, permissions, `validatedAt`, and `validUntil`.
@@ -168,18 +168,18 @@ Expected: tests PASS with fake clocks at `validUntil - 1ms`, `validUntil`, and `
 - [ ] **Step 5: Commit**
 
 ```bash
-git add unknown/lib/features/offline unknown/lib/features/auth unknown/lib/core/providers unknown/test/features/offline unknown/test/features/auth
+git add app/lib/features/offline app/lib/features/auth app/lib/core/providers app/test/features/offline app/test/features/auth
 git commit -m "feat(offline): cache bounded store authorization"
 ```
 
 ## Task 4: Add Connectivity Hint and Foundation Verification
 
 **Files:**
-- Modify: `unknown/pubspec.yaml`
-- Modify: `unknown/pubspec.lock`
-- Create: `unknown/lib/features/offline/application/connectivity_monitor.dart`
-- Create: `unknown/lib/features/offline/application/offline_providers.dart`
-- Test: `unknown/test/features/offline/application/connectivity_monitor_test.dart`
+- Modify: `app/pubspec.yaml`
+- Modify: `app/pubspec.lock`
+- Create: `app/lib/features/offline/application/connectivity_monitor.dart`
+- Create: `app/lib/features/offline/application/offline_providers.dart`
+- Test: `app/test/features/offline/application/connectivity_monitor_test.dart`
 
 **Interfaces:**
 - Produces: `abstract interface class ConnectivityMonitor { Stream<bool> get onlineHints; Future<bool> get currentHint; }`.
@@ -197,7 +197,7 @@ Add the current project-compatible `connectivity_plus` version. Normalize platfo
 - [ ] **Step 3: Run the Flutter foundation gate**
 
 ```bash
-cd unknown
+cd app
 ../.tooling/flutter/bin/dart format --output=none --set-exit-if-changed lib test
 ../.tooling/flutter/bin/flutter analyze
 ../.tooling/flutter/bin/flutter test test/core/database test/features/offline test/features/auth/application/session_controller_test.dart
@@ -209,6 +209,6 @@ Expected: format clean, analyzer clean, and all focused tests PASS.
 - [ ] **Step 4: Commit**
 
 ```bash
-git add unknown/pubspec.yaml unknown/pubspec.lock unknown/lib/features/offline unknown/test/features/offline
+git add app/pubspec.yaml app/pubspec.lock app/lib/features/offline app/test/features/offline
 git commit -m "feat(offline): expose network availability hints"
 ```

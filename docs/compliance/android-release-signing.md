@@ -1,14 +1,14 @@
 # Android release signing
 
-> **Status:** Implemented in `unknown/android/app/build.gradle.kts`. Generated 2026-10-16.
+> **Status:** Implemented in `app/android/app/build.gradle.kts`. Generated 2026-10-16.
 
 Google Play will not accept an app bundle signed with the Android debug key. Release builds must be signed with a dedicated **upload key**, and the app must be enrolled in **Play App Signing** so Google holds the actual distribution key.
 
-The Gradle config reads signing material from `unknown/android/key.properties`. When that file is absent, release builds fall back to the debug key so `flutter run --release` and local testing keep working — but such an artifact is **not publishable**.
+The Gradle config reads signing material from `app/android/key.properties`. When that file is absent, release builds fall back to the debug key so `flutter run --release` and local testing keep working — but such an artifact is **not publishable**.
 
 ## One-time setup
 
-1. **Generate an upload keystore.** Run from `unknown/android`:
+1. **Generate an upload keystore.** Run from `app/android`:
 
    ```sh
    keytool -genkey -v -keystore upload-keystore.jks -storetype JKS \
@@ -23,14 +23,14 @@ The Gradle config reads signing material from `unknown/android/key.properties`. 
    cp key.properties.example key.properties
    ```
 
-   Then fill in `storePassword`, `keyPassword` and `keyAlias`. `storeFile` is resolved relative to `unknown/android/app/`, so `../upload-keystore.jks` refers to `unknown/android/upload-keystore.jks`.
+   Then fill in `storePassword`, `keyPassword` and `keyAlias`. `storeFile` is resolved relative to `app/android/app/`, so `../upload-keystore.jks` refers to `app/android/upload-keystore.jks`.
 
 3. **Enrol in Play App Signing.** In Play Console, when the first app bundle is uploaded, choose to let Google manage the app signing key and register the keystore above as the upload key.
 
 ## Verify
 
 ```sh
-cd unknown
+cd app
 flutter build appbundle --release
 ```
 
@@ -38,4 +38,4 @@ The output under `build/app/outputs/bundle/release/` should be signed with the u
 
 ## What is git-ignored
 
-`unknown/android/.gitignore` already excludes `key.properties`, `**/*.keystore` and `**/*.jks`. The template `key.properties.example` is intentionally tracked.
+`app/android/.gitignore` already excludes `key.properties`, `**/*.keystore` and `**/*.jks`. The template `key.properties.example` is intentionally tracked.

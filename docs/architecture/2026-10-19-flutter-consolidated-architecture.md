@@ -22,7 +22,7 @@ flowchart TB
 
     subgraph Root[Application root and session routing]
         Main[main.dart]
-        App[UnknownApp / app.dart]
+        App[ManeeoApp / app.dart]
         Session[SessionController]
         Router{Session state router}
         Theme[Ink Ledger theme]
@@ -308,14 +308,14 @@ UI continuity, but PostgreSQL is the financial authority.
 
 | Concern | Source |
 |---|---|
-| Root navigation | `unknown/lib/app.dart` |
-| Providers and implementation selection | `unknown/lib/core/providers/repository_providers.dart` |
-| Drift schema | `unknown/lib/core/database/app_database.dart` |
-| Session state machine | `unknown/lib/features/auth/application/session_controller.dart` |
-| Billing workspace | `unknown/lib/features/billing/application/billing_workspace_controller.dart` |
-| Local-first billing | `unknown/lib/features/billing/data/local_first_billing_repository.dart` |
-| Offline outbox | `unknown/lib/features/offline/data/draft_outbox_store.dart` |
-| Draft reconciliation | `unknown/lib/features/offline/application/draft_sync_controller.dart` |
-| Dataset synchronization | `unknown/lib/features/sync/application/sync_controller.dart` |
-| API transport | `unknown/lib/core/network/api_client.dart` |
+| Root navigation | `app/lib/app.dart` |
+| Providers and implementation selection | `app/lib/core/providers/repository_providers.dart` |
+| Drift schema | `app/lib/core/database/app_database.dart` |
+| Session state machine | `app/lib/features/auth/application/session_controller.dart` |
+| Billing workspace | `app/lib/features/billing/application/billing_workspace_controller.dart` |
+| Local-first billing | `app/lib/features/billing/data/local_first_billing_repository.dart` |
+| Offline outbox | `app/lib/features/offline/data/draft_outbox_store.dart` |
+| Draft reconciliation | `app/lib/features/offline/application/draft_sync_controller.dart` |
+| Dataset synchronization | `app/lib/features/sync/application/sync_controller.dart` |
+| API transport | `app/lib/core/network/api_client.dart` |
 

@@ -13,7 +13,7 @@
 ## Global Constraints
 
 - Phase 1 must be implemented, reviewed, and green before this plan starts.
-- Run commands from `unknown/`; Flutter is `../.tooling/flutter/bin/flutter`.
+- Run commands from `app/`; Flutter is `../.tooling/flutter/bin/flutter`.
 - Match mockups `docs/billing/assets/camera-first/04-research-backed-collapsed.png` and `05-research-backed-expanded.png` in hierarchy, not illustrative product imagery.
 - Preserve current Billing mutations, permissions, quantity flows, suggestions, unknown-barcode recovery, checkout, recent bills, and stock-shortage behavior.
 - Drawer has exactly two resting states and cannot be dismissed.
@@ -34,23 +34,23 @@
 
 ## File Map
 
-- Create `unknown/lib/features/billing/presentation/workspace/camera_first_billing_workspace.dart` — stable `Stack` composition.
-- Create `unknown/lib/features/billing/presentation/workspace/billing_bill_drawer.dart` — two-detent sheet and header semantics.
-- Create `unknown/lib/features/billing/presentation/workspace/billing_camera_header.dart` — compact overlay header/status/torch.
-- Create `unknown/lib/features/billing/presentation/workspace/billing_scan_guide.dart` — scan guide and status feedback independent of camera texture.
-- Modify `unknown/lib/features/billing/presentation/workspace/recent_bill_bar.dart` — floating rail treatment and unchanged callbacks.
-- Modify `unknown/lib/features/billing/presentation/workspace/bill_cart.dart` — accept the sheet-provided scroll controller.
-- Modify `unknown/lib/features/billing/presentation/workspace/billing_action_bar.dart` — collapsed/expanded composition without behavioral changes.
-- Refactor `unknown/lib/features/billing/presentation/billing_page.dart` — orchestration and routes only.
+- Create `app/lib/features/billing/presentation/workspace/camera_first_billing_workspace.dart` — stable `Stack` composition.
+- Create `app/lib/features/billing/presentation/workspace/billing_bill_drawer.dart` — two-detent sheet and header semantics.
+- Create `app/lib/features/billing/presentation/workspace/billing_camera_header.dart` — compact overlay header/status/torch.
+- Create `app/lib/features/billing/presentation/workspace/billing_scan_guide.dart` — scan guide and status feedback independent of camera texture.
+- Modify `app/lib/features/billing/presentation/workspace/recent_bill_bar.dart` — floating rail treatment and unchanged callbacks.
+- Modify `app/lib/features/billing/presentation/workspace/bill_cart.dart` — accept the sheet-provided scroll controller.
+- Modify `app/lib/features/billing/presentation/workspace/billing_action_bar.dart` — collapsed/expanded composition without behavioral changes.
+- Refactor `app/lib/features/billing/presentation/billing_page.dart` — orchestration and routes only.
 - Retire or reduce `billing_scanner_panel.dart` after equivalent states move into the new workspace components.
 
 ### Task 1: Build the camera-first composition shell
 
 **Files:**
-- Create: `unknown/lib/features/billing/presentation/workspace/camera_first_billing_workspace.dart`
-- Create: `unknown/lib/features/billing/presentation/workspace/billing_camera_header.dart`
-- Create: `unknown/lib/features/billing/presentation/workspace/billing_scan_guide.dart`
-- Test: `unknown/test/features/billing/presentation/camera_first_billing_workspace_test.dart`
+- Create: `app/lib/features/billing/presentation/workspace/camera_first_billing_workspace.dart`
+- Create: `app/lib/features/billing/presentation/workspace/billing_camera_header.dart`
+- Create: `app/lib/features/billing/presentation/workspace/billing_scan_guide.dart`
+- Test: `app/test/features/billing/presentation/camera_first_billing_workspace_test.dart`
 
 **Interfaces:**
 - Consumes: Phase 1 scanner widget/controller, active `Bill`, `ScannerStatus`, permissions, and callbacks already supplied by `BillingPage`.
@@ -115,9 +115,9 @@ Expected: focused tests pass.
 ### Task 2: Implement the persistent two-detent bill drawer
 
 **Files:**
-- Create: `unknown/lib/features/billing/presentation/workspace/billing_bill_drawer.dart`
-- Modify: `unknown/lib/features/billing/presentation/workspace/bill_cart.dart`
-- Test: `unknown/test/features/billing/presentation/billing_bill_drawer_test.dart`
+- Create: `app/lib/features/billing/presentation/workspace/billing_bill_drawer.dart`
+- Modify: `app/lib/features/billing/presentation/workspace/bill_cart.dart`
+- Test: `app/test/features/billing/presentation/billing_bill_drawer_test.dart`
 
 **Interfaces:**
 - Consumes: `BillingDrawerState`, `Bill`, existing cart callbacks, `beginBillReview()`, and `finishBillReviewCollapse()`.
@@ -195,13 +195,13 @@ git commit -m "feat(billing): add persistent two-state bill drawer"
 ### Task 3: Integrate the surface into `BillingPage`
 
 **Files:**
-- Modify: `unknown/lib/features/billing/presentation/billing_page.dart`
-- Modify: `unknown/lib/features/billing/presentation/workspace/recent_bill_bar.dart`
-- Modify: `unknown/lib/features/billing/presentation/workspace/billing_action_bar.dart`
-- Modify or remove: `unknown/lib/features/billing/presentation/workspace/billing_scanner_panel.dart`
-- Modify: `unknown/test/features/billing/presentation/billing_page_test.dart`
-- Modify: `unknown/test/features/billing/presentation/multiple_bills_test.dart`
-- Modify: `unknown/test/features/billing/presentation/billing_permissions_test.dart`
+- Modify: `app/lib/features/billing/presentation/billing_page.dart`
+- Modify: `app/lib/features/billing/presentation/workspace/recent_bill_bar.dart`
+- Modify: `app/lib/features/billing/presentation/workspace/billing_action_bar.dart`
+- Modify or remove: `app/lib/features/billing/presentation/workspace/billing_scanner_panel.dart`
+- Modify: `app/test/features/billing/presentation/billing_page_test.dart`
+- Modify: `app/test/features/billing/presentation/multiple_bills_test.dart`
+- Modify: `app/test/features/billing/presentation/billing_permissions_test.dart`
 
 **Interfaces:**
 - Consumes: Tasks 1–2 and all existing Billing callbacks.
@@ -255,9 +255,9 @@ Expected: all Billing presentation tests pass.
 ### Task 4: Responsive and accessibility proof
 
 **Files:**
-- Create: `unknown/test/features/billing/presentation/camera_first_billing_accessibility_test.dart`
-- Modify: `unknown/lib/features/billing/presentation/workspace/billing_bill_drawer.dart`
-- Modify: `unknown/lib/features/billing/presentation/workspace/billing_camera_header.dart`
+- Create: `app/test/features/billing/presentation/camera_first_billing_accessibility_test.dart`
+- Modify: `app/lib/features/billing/presentation/workspace/billing_bill_drawer.dart`
+- Modify: `app/lib/features/billing/presentation/workspace/billing_camera_header.dart`
 
 **Interfaces:**
 - Consumes: integrated Phase 2 surface.

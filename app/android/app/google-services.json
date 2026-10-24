@@ -1,0 +1,48 @@
+{
+  "project_info": {
+    "project_number": "996305883162",
+    "project_id": "some-shit-69380",
+    "storage_bucket": "some-shit-69380.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:996305883162:android:91fcffff4e789db29bc1a3",
+        "android_client_info": {
+          "package_name": "com.maneeo.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyA2kVi-jZmDx6598hVpOTlbqeR2zDbDtTo"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:996305883162:android:fdcfaa24731bc09b9bc1a3",
+        "android_client_info": {
+          "package_name": "com.rahul.unknown"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyA2kVi-jZmDx6598hVpOTlbqeR2zDbDtTo"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

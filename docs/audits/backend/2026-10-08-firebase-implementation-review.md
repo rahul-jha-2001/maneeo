@@ -20,7 +20,7 @@ No P0 defect was confirmed. Four P1 correctness/security issues should be resolv
 
 ### Passed
 
-With access to the healthy `retail-backend-db` PostgreSQL container:
+With access to the healthy `maneeo-backend-db` PostgreSQL container:
 
 ```text
 ./scripts/run_tests.sh
@@ -36,7 +36,7 @@ Alembic model/history consistency also passed:
 No new upgrade operations detected.
 ```
 
-Both `backend` and `unknown` repositories were clean at review start.
+Both `backend` and `app` repositories were clean at review start.
 
 ### Failed or incomplete
 
@@ -172,7 +172,7 @@ The current identity test is one long sequential scenario at `backend/tests/test
 
 ### 8. The “reproducible runner” claim is too broad
 
-`unknown/PROJECT_PROGRESS.md:193-198` records clean formatting and calls the runner reproducible. The runner:
+`app/PROJECT_PROGRESS.md:193-198` records clean formatting and calls the runner reproducible. The runner:
 
 - assumes `.venv` already exists;
 - assumes PostgreSQL is already running and ready;
@@ -189,11 +189,11 @@ The new Firebase design exists at:
 
 - `docs/backend/specs/2026-10-07-backend-foundation-firebase-design.md`
 
-The version-controlled design and implementation plan under `unknown/docs/backend/` still describe phone/password authentication, and the old plan still says `Approved for Implementation`:
+The version-controlled design and implementation plan under `app/docs/backend/` still describe phone/password authentication, and the old plan still says `Approved for Implementation`:
 
-- `unknown/docs/backend/specs/2026-10-07-backend-foundation-design.md:116`
-- `unknown/docs/backend/plans/2026-10-07-backend-foundation-plan.md:4`
-- `unknown/docs/backend/plans/2026-10-07-backend-foundation-plan.md:237`
+- `app/docs/backend/specs/2026-10-07-backend-foundation-design.md:116`
+- `app/docs/backend/plans/2026-10-07-backend-foundation-plan.md:4`
+- `app/docs/backend/plans/2026-10-07-backend-foundation-plan.md:237`
 
 A fresh agent can therefore select the wrong source of truth. The handoff needs one canonical documentation location and an explicit supersession notice.
 

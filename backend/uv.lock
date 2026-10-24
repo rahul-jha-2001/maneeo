@@ -1856,7 +1856,7 @@ wheels = [
 ]
 
 [[package]]
-name = "retail-backend"
+name = "maneeo-backend"
 version = "0.1.0"
 source = { virtual = "." }
 dependencies = [

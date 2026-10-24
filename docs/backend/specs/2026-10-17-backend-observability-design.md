@@ -73,7 +73,7 @@ Replaces `RequestIDMiddleware` as a pure ASGI middleware:
 `user_id`, `store_id`, and `role` are bound into the context by `TenantContext` resolution (`stores/dependencies.py`) once auth succeeds, and `user_id` alone by the auth dependency for non-store routes.
 
 ### 5.4 Tracing (new `shared/observability/tracing.py`)
-- OpenTelemetry SDK with an OTLP gRPC exporter; resource attributes `service.name=retail-backend`, version, environment.
+- OpenTelemetry SDK with an OTLP gRPC exporter; resource attributes `service.name=maneeo-backend`, version, environment.
 - FastAPI instrumentation for the request span; SQLAlchemy instrumentation on the async engine's `sync_engine` for SQL spans; each span tagged with `request_id`.
 - A small `@traced("name")` decorator (sync and async) for service methods. Applied initially to: `CheckoutService.checkout`, `BillingService` public methods, `InventoryService` stock mutations, `CatalogService` create/update, `BarcodeService` resolution, `StoreService` bootstrap/join, `ScopedIdempotency.claim/complete`. Not applied to private helpers.
 - Span attributes carry ids and codes (`bill_id`, `product_id`, `error.code`), never personal data.
@@ -101,7 +101,7 @@ In development only (`LOG_REQUEST_BODIES`), mutating requests (POST/PUT/PATCH/DE
 Add a `jaeger` service (all-in-one image, OTLP gRPC on 4317, UI on 16686) to `backend/docker-compose.yml`. The README gets a short "trace a request" section.
 
 ### 5.10 Android
-The Flutter API client adds an `X-Request-ID` header (a fresh UUID per request) so the phone and backend share the id. Reuse the existing network client in `unknown/lib/core/network/api_client.dart`; log the id in the client's existing error path if one exists.
+The Flutter API client adds an `X-Request-ID` header (a fresh UUID per request) so the phone and backend share the id. Reuse the existing network client in `app/lib/core/network/api_client.dart`; log the id in the client's existing error path if one exists.
 
 ## 6. What this changes in existing code
 - `main.py`: swap `RequestIDMiddleware` for the new middleware; call observability setup at startup; keep the three exception handlers, with `request.rejected`/`request.failed` logging added.

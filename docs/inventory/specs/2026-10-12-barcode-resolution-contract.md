@@ -228,7 +228,7 @@ Behavior by workspace:
 | Suggestion withdrawn between scan and save | Product save still succeeds; `catalog_entry_id` is stored as null |
 | Code assigned by another user before save | `409 duplicate_barcode` with the conflicting product and option; retain form input |
 | Suggestion conflicts with what the operator sees on the pack | Operator edits or discards it; the store's saved data is authoritative |
-| Pack barcode points to a deactivated option | Ignore that stale assignment and continue catalogue/unknown resolution for the same scanned code; never substitute a different generic barcode belonging to the product |
+| Pack barcode points to a deactivated option | Ignore that stale assignment and continue catalogue/app resolution for the same scanned code; never substitute a different generic barcode belonging to the product |
 
 ## Non-Goals
 

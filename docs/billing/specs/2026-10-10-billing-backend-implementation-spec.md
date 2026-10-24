@@ -2,7 +2,7 @@
 
 > **Status:** Ready for review; implementation is not authorized  
 > **Date:** 2026-10-10  
-> **Target repository:** `/home/rahul/some-shit/backend`  
+> **Target repository:** `/home/rahul/some-shit/backend`
 > **Observed backend baseline:** commit `75aaa03`; verify again before implementation  
 > **Coding authorization:** Not granted by this document
 

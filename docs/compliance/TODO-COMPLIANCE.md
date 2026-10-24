@@ -2,7 +2,7 @@
 
 > **Live tracker.** Supersedes the snapshot checklist in §6 of
 > [the compliance audit](./2026-10-16-google-play-india-compliance.md); the audit remains the evidence and source record.
-> **Goal:** a Play-ready Android release of the Flutter app in `unknown/`, compliant for Indian users.
+> **Goal:** a Play-ready Android release of the Flutter app in `app/`, compliant for Indian users.
 > **Last updated:** 2026-10-17
 
 Conventions:
@@ -18,10 +18,10 @@ Conventions:
 
 | Item | Evidence |
 |---|---|
-| `targetSdk` 36 meets the 31 Aug 2026 deadline | `unknown/android/app/build.gradle.kts:31` (§5.1) |
-| HTTPS-only API in release builds | `unknown/lib/core/config/app_config.dart:13-24` (§5.1) |
-| No high-risk permissions → no Permissions Declaration Form | `unknown/android/app/src/main/AndroidManifest.xml:2-5` (§5.1) |
-| No third-party analytics/crash SDKs | `unknown/pubspec.yaml` (§5.1) |
+| `targetSdk` 36 meets the 31 Aug 2026 deadline | `app/android/app/build.gradle.kts:31` (§5.1) |
+| HTTPS-only API in release builds | `app/lib/core/config/app_config.dart:13-24` (§5.1) |
+| No high-risk permissions → no Permissions Declaration Form | `app/android/app/src/main/AndroidManifest.xml:2-5` (§5.1) |
+| No third-party analytics/crash SDKs | `app/pubspec.yaml` (§5.1) |
 | Release signing wired to `key.properties` | `build.gradle.kts`; `key.properties.example` tracked (§5.2) |
 | In-app privacy policy, reachable before sign-in and from Profile | `features/legal/` (§5.2) |
 | Prominent camera disclosure before the system prompt | `features/scanner/presentation/camera_disclosure_gate.dart` (§5.2) |
@@ -35,8 +35,8 @@ Conventions:
 
 These gate everything else; two of them cannot be undone after the first production release.
 
-- [ ] 🔒 Choose the **store-facing app name** (currently `android:label="unknown"`)
-- [ ] 🔒 Choose the final **`applicationId`** (currently `com.rahul.unknown`) — the package name is frozen at first publication; changing it later means a new listing with zero installs
+- [x] 🔒 Store-facing app name: **Maneeo**
+- [x] 🔒 Final **`applicationId`**: `com.maneeo.app` — this remains changeable only because the app has not been published
 - [ ] 📵 Decide **Personal vs Organization** Play account (Organization needs a D-U-N-S number; it waives the 12-testers/14-days gate and the production-access application — §1)
 - [ ] Choose the **reviewer access** approach (recommended: a Firebase test phone number — §4)
 - [ ] Decide whether to **seed a Demo Shop** for reviewers (recommended: yes)
@@ -49,10 +49,10 @@ These gate everything else; two of them cannot be undone after the first product
 
 ### 2.1 Identity 🔒
 
-- [ ] `namespace` and `applicationId` in `unknown/android/app/build.gradle.kts:26,36`
-- [ ] `android:label` in `unknown/android/app/src/main/AndroidManifest.xml:7`
-- [ ] `package` + directory of `unknown/android/app/src/main/kotlin/com/rahul/unknown/MainActivity.kt`
-- [ ] 📵 **Re-register the Android app in the Firebase Console** under the new package and regenerate `unknown/android/app/google-services.json` — it pins `"package_name": "com.rahul.unknown"`, so the rename is not purely in-repo
+- [x] `namespace` and `applicationId` in `app/android/app/build.gradle.kts:26,36`
+- [x] `android:label` in `app/android/app/src/main/AndroidManifest.xml:7`
+- [x] `package` + directory of `app/android/app/src/main/kotlin/com/maneeo/app/MainActivity.kt`
+- [ ] 📵 **Register the Maneeo Android and iOS apps in Firebase and regenerate configuration** — see [`../mobile/firebase-identity-migration.md`](../mobile/firebase-identity-migration.md)
 - [ ] 📵 Add the **Play App Signing** SHA-1 and SHA-256 to the Firebase project. With Play App Signing, Google re-signs the bundle, so phone auth's app verification checks Play's certificate, not the local upload key. Omitting this makes phone auth fail in production — with the same symptom as a broken test number
 
 ### 2.2 Release build
@@ -79,7 +79,7 @@ These gate everything else; two of them cannot be undone after the first product
 
 ### 2.5 Privacy policy
 
-- [ ] Fill the placeholders in `unknown/assets/legal/privacy_policy.md`: `[DATE]`, `[APP NAME]`, `[COMPANY LEGAL NAME]`, `[REGISTERED ADDRESS]`, `[GRIEVANCE EMAIL]`, `[PROVIDER DETAILS]`
+- [ ] Fill the placeholders in `app/assets/legal/privacy_policy.md`: `[DATE]`, `[APP NAME]`, `[COMPANY LEGAL NAME]`, `[REGISTERED ADDRESS]`, `[GRIEVANCE EMAIL]`, `[PROVIDER DETAILS]`
 - [ ] 📵 Host the policy at a public **HTTPS URL**
 - [ ] 📵 Link that URL in the Play Console listing **and** keep the in-app copy in sync
 

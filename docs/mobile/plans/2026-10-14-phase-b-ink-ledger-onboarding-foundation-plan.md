@@ -32,10 +32,10 @@
 ### Task 1: Add Ink Ledger theme tokens
 
 **Files:**
-- Create: `unknown/lib/core/theme/app_colors.dart`
-- Create: `unknown/lib/core/theme/app_theme.dart`
-- Modify: `unknown/lib/app.dart`
-- Test: `unknown/test/core/theme/app_theme_test.dart`
+- Create: `app/lib/core/theme/app_colors.dart`
+- Create: `app/lib/core/theme/app_theme.dart`
+- Modify: `app/lib/app.dart`
+- Test: `app/test/core/theme/app_theme_test.dart`
 
 **Interfaces:**
 - Produces: `AppColors` constants and `AppTheme.light()`
@@ -46,7 +46,7 @@ Assert that `AppTheme.light().colorScheme` exposes primary `0xFF2457A7`, surface
 
 - [ ] **Step 2: Run the theme test and verify failure**
 
-Run: `cd unknown && flutter test test/core/theme/app_theme_test.dart`
+Run: `cd app && flutter test test/core/theme/app_theme_test.dart`
 Expected: FAIL because the theme files do not exist.
 
 - [ ] **Step 3: Implement the focused theme files**
@@ -70,22 +70,22 @@ Build Material 3 component themes for inputs, cards, sheets, filled/outlined/tex
 
 - [ ] **Step 4: Run focused and smoke tests**
 
-Run: `cd unknown && flutter test test/core/theme/app_theme_test.dart test/widget_test.dart`
+Run: `cd app && flutter test test/core/theme/app_theme_test.dart test/widget_test.dart`
 Expected: PASS.
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add unknown/lib/core/theme unknown/lib/app.dart unknown/test/core/theme unknown/test/widget_test.dart
+git add app/lib/core/theme app/lib/app.dart app/test/core/theme app/test/widget_test.dart
 git commit -m "feat(ui): establish Ink Ledger theme"
 ```
 
 ### Task 2: Add native splash and brand mark
 
 **Files:**
-- Create: `unknown/assets/brand/ink_ledger_mark.png`
-- Create: `unknown/flutter_native_splash.yaml`
-- Modify: `unknown/pubspec.yaml`
+- Create: `app/assets/brand/ink_ledger_mark.png`
+- Create: `app/flutter_native_splash.yaml`
+- Modify: `app/pubspec.yaml`
 - Generated: native Android/iOS splash resources produced by the package command
 
 **Interfaces:**
@@ -98,28 +98,28 @@ Add `flutter_native_splash: ^2.4.8` under `dev_dependencies` and register `asset
 
 - [ ] **Step 2: Generate native resources**
 
-Run: `cd unknown && dart run flutter_native_splash:create --path=flutter_native_splash.yaml`
+Run: `cd app && dart run flutter_native_splash:create --path=flutter_native_splash.yaml`
 Expected: Android and iOS launch resources are updated without errors.
 
 - [ ] **Step 3: Verify platform resources and debug build**
 
-Run: `cd unknown && flutter build apk --debug`
+Run: `cd app && flutter build apk --debug`
 Expected: build succeeds and the produced APK contains the generated splash resources.
 
 - [ ] **Step 4: Commit**
 
 ```bash
-git add unknown/assets/brand unknown/flutter_native_splash.yaml unknown/pubspec.yaml unknown/pubspec.lock unknown/android unknown/ios
+git add app/assets/brand app/flutter_native_splash.yaml app/pubspec.yaml app/pubspec.lock app/android app/ios
 git commit -m "feat(onboarding): add Ink Ledger native splash"
 ```
 
 ### Task 3: Persist first-install welcome state
 
 **Files:**
-- Create: `unknown/lib/features/auth/data/onboarding_preferences.dart`
-- Modify: `unknown/lib/core/providers/repository_providers.dart`
-- Modify: `unknown/pubspec.yaml`
-- Test: `unknown/test/features/auth/data/onboarding_preferences_test.dart`
+- Create: `app/lib/features/auth/data/onboarding_preferences.dart`
+- Modify: `app/lib/core/providers/repository_providers.dart`
+- Modify: `app/pubspec.yaml`
+- Test: `app/test/features/auth/data/onboarding_preferences_test.dart`
 
 **Interfaces:**
 - Produces: `abstract interface class OnboardingPreferences` with `Future<bool> hasSeenWelcome()` and `Future<void> markWelcomeSeen()`
@@ -130,7 +130,7 @@ Test missing key → `false`, marked key → `true`, and an injected throwing im
 
 - [ ] **Step 2: Run the test and verify failure**
 
-Run: `cd unknown && flutter test test/features/auth/data/onboarding_preferences_test.dart`
+Run: `cd app && flutter test test/features/auth/data/onboarding_preferences_test.dart`
 Expected: FAIL because the contract and implementation do not exist.
 
 - [ ] **Step 3: Add the dependency and async implementation**
@@ -139,26 +139,26 @@ Add `shared_preferences: ^2.5.6`. Implement the interface with `SharedPreference
 
 - [ ] **Step 4: Run the preference tests**
 
-Run: `cd unknown && flutter test test/features/auth/data/onboarding_preferences_test.dart`
+Run: `cd app && flutter test test/features/auth/data/onboarding_preferences_test.dart`
 Expected: PASS.
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add unknown/pubspec.yaml unknown/pubspec.lock unknown/lib/features/auth/data unknown/lib/core/providers unknown/test/features/auth/data
+git add app/pubspec.yaml app/pubspec.lock app/lib/features/auth/data app/lib/core/providers app/test/features/auth/data
 git commit -m "feat(onboarding): remember first-install welcome"
 ```
 
 ### Task 4: Build the reusable onboarding shell and Welcome
 
 **Files:**
-- Create: `unknown/lib/features/auth/presentation/widgets/onboarding_scaffold.dart`
-- Create: `unknown/lib/features/auth/presentation/welcome_page.dart`
-- Create: `unknown/assets/illustrations/onboarding/welcome_shop.png`
-- Modify: `unknown/pubspec.yaml`
-- Modify: `unknown/lib/app.dart`
-- Test: `unknown/test/features/auth/presentation/welcome_page_test.dart`
-- Test: `unknown/test/features/auth/presentation/onboarding_root_test.dart`
+- Create: `app/lib/features/auth/presentation/widgets/onboarding_scaffold.dart`
+- Create: `app/lib/features/auth/presentation/welcome_page.dart`
+- Create: `app/assets/illustrations/onboarding/welcome_shop.png`
+- Modify: `app/pubspec.yaml`
+- Modify: `app/lib/app.dart`
+- Test: `app/test/features/auth/presentation/welcome_page_test.dart`
+- Test: `app/test/features/auth/presentation/onboarding_root_test.dart`
 
 **Interfaces:**
 - Produces: `OnboardingScaffold`, `WelcomePage(onContinue: ...)`, and the signed-out welcome gate
@@ -169,7 +169,7 @@ Test exact headline/actions, both actions calling `markWelcomeSeen`, decorative 
 
 - [ ] **Step 2: Run tests and verify failure**
 
-Run: `cd unknown && flutter test test/features/auth/presentation/welcome_page_test.dart test/features/auth/presentation/onboarding_root_test.dart`
+Run: `cd app && flutter test test/features/auth/presentation/welcome_page_test.dart test/features/auth/presentation/onboarding_root_test.dart`
 Expected: FAIL because the shell and page do not exist.
 
 - [ ] **Step 3: Implement shell and app-root gate**
@@ -180,19 +180,19 @@ When `SessionSignedOut` is active, app root asynchronously reads the preference.
 
 - [ ] **Step 4: Run foundation verification**
 
-Run: `cd unknown && dart format --output=none --set-exit-if-changed lib test`
+Run: `cd app && dart format --output=none --set-exit-if-changed lib test`
 Expected: exit 0.
 
-Run: `cd unknown && flutter analyze`
+Run: `cd app && flutter analyze`
 Expected: no issues.
 
-Run: `cd unknown && flutter test test/features/auth test/widget_test.dart`
+Run: `cd app && flutter test test/features/auth test/widget_test.dart`
 Expected: PASS.
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add unknown/assets/illustrations/onboarding unknown/pubspec.yaml unknown/lib/app.dart unknown/lib/features/auth unknown/test/features/auth
+git add app/assets/illustrations/onboarding app/pubspec.yaml app/lib/app.dart app/lib/features/auth app/test/features/auth
 git commit -m "feat(onboarding): add responsive first-install welcome"
 ```
 

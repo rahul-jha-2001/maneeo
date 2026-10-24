@@ -12,7 +12,7 @@
 
 ## Global Constraints
 
-- Run commands from `unknown/`; Flutter is `../.tooling/flutter/bin/flutter`.
+- Run commands from `app/`; Flutter is `../.tooling/flutter/bin/flutter`.
 - Preserve all backend, repository, checkout, inventory, quantity, selling-option, and idempotency contracts.
 - Use exactly `BillingDrawerState.collapsed` and `BillingDrawerState.expanded`; no third stable state.
 - `ScannerPauseReason.billExpanded` replaces the unused `manualReview` meaning.
@@ -34,20 +34,20 @@
 
 ## File Map
 
-- Modify `unknown/lib/features/billing/application/billing_workspace_state.dart` — drawer enum, pause reason, and derived eligibility.
-- Modify `unknown/lib/features/billing/application/billing_workspace_controller.dart` — explicit review intents; remove boolean toggle.
-- Create `unknown/lib/features/billing/presentation/workspace/billing_scanner_configuration.dart` — pinned controller construction.
-- Modify `unknown/lib/features/scanner/presentation/barcode_scanner_view.dart` — accept a supplied controller and an analysis-enabled flag.
-- Modify `unknown/lib/features/billing/presentation/billing_page.dart` — own and dispose the Billing scanner controller.
-- Modify `unknown/lib/features/billing/presentation/workspace/billing_scanner_panel.dart` — temporary compatibility wiring to the new drawer state.
+- Modify `app/lib/features/billing/application/billing_workspace_state.dart` — drawer enum, pause reason, and derived eligibility.
+- Modify `app/lib/features/billing/application/billing_workspace_controller.dart` — explicit review intents; remove boolean toggle.
+- Create `app/lib/features/billing/presentation/workspace/billing_scanner_configuration.dart` — pinned controller construction.
+- Modify `app/lib/features/scanner/presentation/barcode_scanner_view.dart` — accept a supplied controller and an analysis-enabled flag.
+- Modify `app/lib/features/billing/presentation/billing_page.dart` — own and dispose the Billing scanner controller.
+- Modify `app/lib/features/billing/presentation/workspace/billing_scanner_panel.dart` — temporary compatibility wiring to the new drawer state.
 - Modify affected provider overrides in existing widget tests for the new scanner-builder signature.
 
 ### Task 1: Replace camera-collapse state with drawer intents
 
 **Files:**
-- Modify: `unknown/lib/features/billing/application/billing_workspace_state.dart`
-- Modify: `unknown/lib/features/billing/application/billing_workspace_controller.dart`
-- Test: `unknown/test/features/billing/application/billing_workspace_controller_test.dart`
+- Modify: `app/lib/features/billing/application/billing_workspace_state.dart`
+- Modify: `app/lib/features/billing/application/billing_workspace_controller.dart`
+- Test: `app/test/features/billing/application/billing_workspace_controller_test.dart`
 
 **Interfaces:**
 - Consumes: existing immutable `BillingWorkspaceState`, scan generation, and pause-reason set.
@@ -139,8 +139,8 @@ git commit -m "refactor(billing): model bill review as scanner pause state"
 ### Task 2: Pin the Billing scanner configuration
 
 **Files:**
-- Create: `unknown/lib/features/billing/presentation/workspace/billing_scanner_configuration.dart`
-- Create: `unknown/test/features/billing/presentation/billing_scanner_configuration_test.dart`
+- Create: `app/lib/features/billing/presentation/workspace/billing_scanner_configuration.dart`
+- Create: `app/test/features/billing/presentation/billing_scanner_configuration_test.dart`
 
 **Interfaces:**
 - Consumes: `mobile_scanner` controller constructor.
@@ -208,12 +208,12 @@ git commit -m "feat(billing): pin scanner analysis configuration"
 ### Task 3: Give Billing one persistent scanner controller
 
 **Files:**
-- Modify: `unknown/lib/features/scanner/presentation/barcode_scanner_view.dart`
-- Modify: `unknown/lib/features/billing/presentation/billing_page.dart`
-- Modify: `unknown/lib/features/billing/presentation/workspace/billing_scanner_panel.dart`
-- Modify: `unknown/test/features/billing/presentation/billing_lifecycle_test.dart`
-- Modify: `unknown/test/features/billing/presentation/scanning_workspace_test.dart`
-- Modify: scanner-builder overrides found by `rg -n 'billingScannerBuilderProvider' unknown/test`
+- Modify: `app/lib/features/scanner/presentation/barcode_scanner_view.dart`
+- Modify: `app/lib/features/billing/presentation/billing_page.dart`
+- Modify: `app/lib/features/billing/presentation/workspace/billing_scanner_panel.dart`
+- Modify: `app/test/features/billing/presentation/billing_lifecycle_test.dart`
+- Modify: `app/test/features/billing/presentation/scanning_workspace_test.dart`
+- Modify: scanner-builder overrides found by `rg -n 'billingScannerBuilderProvider' app/test`
 
 **Interfaces:**
 - Consumes: `createBillingScannerController`, `BillingDrawerState`, and existing test scanner injection.

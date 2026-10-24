@@ -40,35 +40,35 @@
 
 ### Domain and data
 
-- Modify `unknown/lib/features/billing/domain/bill.dart` — expanded bill, customer, settlement, and request domain.
-- Create `unknown/lib/features/billing/domain/checkout.dart` — sealed checkout requests and canonical identities.
-- Create `unknown/lib/features/billing/domain/upi_payment.dart` — stable reference and encoded UPI payload.
-- Create `unknown/lib/features/billing/domain/phone_number.dart` — Indian mobile input normalization.
-- Modify `unknown/lib/features/billing/data/billing_repository.dart` — version-explicit draft and checkout contract plus Drift parity.
-- Modify `unknown/lib/features/billing/data/remote_billing_repository.dart` — backend workspace/checkout API mapping.
-- Create `unknown/lib/features/billing/data/customer_repository.dart` and `remote_customer_repository.dart` — exact customer lookup.
-- Create `unknown/lib/features/billing/data/payment_profile_repository.dart` and `remote_payment_profile_repository.dart` — store UPI profile.
-- Modify `unknown/lib/core/database/app_database.dart` and generated file — Drift schema version 3.
-- Modify `unknown/lib/core/errors/app_exception.dart` and `unknown/lib/core/network/api_client.dart` — typed billing errors.
+- Modify `app/lib/features/billing/domain/bill.dart` — expanded bill, customer, settlement, and request domain.
+- Create `app/lib/features/billing/domain/checkout.dart` — sealed checkout requests and canonical identities.
+- Create `app/lib/features/billing/domain/upi_payment.dart` — stable reference and encoded UPI payload.
+- Create `app/lib/features/billing/domain/phone_number.dart` — Indian mobile input normalization.
+- Modify `app/lib/features/billing/data/billing_repository.dart` — version-explicit draft and checkout contract plus Drift parity.
+- Modify `app/lib/features/billing/data/remote_billing_repository.dart` — backend workspace/checkout API mapping.
+- Create `app/lib/features/billing/data/customer_repository.dart` and `remote_customer_repository.dart` — exact customer lookup.
+- Create `app/lib/features/billing/data/payment_profile_repository.dart` and `remote_payment_profile_repository.dart` — store UPI profile.
+- Modify `app/lib/core/database/app_database.dart` and generated file — Drift schema version 3.
+- Modify `app/lib/core/errors/app_exception.dart` and `app/lib/core/network/api_client.dart` — typed billing errors.
 
 ### Application
 
-- Replace `unknown/lib/features/billing/application/billing_controller.dart` with focused coordination helpers or keep only quantity/domain operations.
-- Create `unknown/lib/features/billing/application/billing_workspace_controller.dart` — drafts, active bill, switching, scan sessions, mutations.
-- Create `unknown/lib/features/billing/application/billing_workspace_state.dart` — immutable workspace/scanner state.
-- Create `unknown/lib/features/billing/application/checkout_controller.dart` and `checkout_state.dart` — checkout method, form, retry, and recovery state.
-- Modify `unknown/lib/core/providers/repository_providers.dart` — repository and controller providers.
+- Replace `app/lib/features/billing/application/billing_controller.dart` with focused coordination helpers or keep only quantity/domain operations.
+- Create `app/lib/features/billing/application/billing_workspace_controller.dart` — drafts, active bill, switching, scan sessions, mutations.
+- Create `app/lib/features/billing/application/billing_workspace_state.dart` — immutable workspace/scanner state.
+- Create `app/lib/features/billing/application/checkout_controller.dart` and `checkout_state.dart` — checkout method, form, retry, and recovery state.
+- Modify `app/lib/core/providers/repository_providers.dart` — repository and controller providers.
 
 ### Presentation
 
-- Refactor `unknown/lib/features/billing/presentation/billing_page.dart` — focused surface composition only.
-- Replace `unknown/lib/features/billing/presentation/draft_bill_switcher.dart` with recent chips plus all-bills access.
-- Modify `unknown/lib/features/billing/presentation/quantity_sheet.dart` — bill identity, computed total, retained input.
-- Create `unknown/lib/features/billing/presentation/workspace/` widgets for header, scanner panel, cart, bill chips, all bills, search, and unknown barcode recovery.
-- Create `unknown/lib/features/billing/presentation/checkout/` widgets for selection, Cash, UPI, Credit, success, and UPI setup.
-- Modify `unknown/lib/features/scanner/presentation/barcode_scanner_view.dart` — controlled pause/resume and feedback callback.
-- Modify `unknown/lib/app.dart` — focused Billing shell and permission-aware workspace navigation.
-- Modify `unknown/pubspec.yaml` and lockfile — QR rendering dependency.
+- Refactor `app/lib/features/billing/presentation/billing_page.dart` — focused surface composition only.
+- Replace `app/lib/features/billing/presentation/draft_bill_switcher.dart` with recent chips plus all-bills access.
+- Modify `app/lib/features/billing/presentation/quantity_sheet.dart` — bill identity, computed total, retained input.
+- Create `app/lib/features/billing/presentation/workspace/` widgets for header, scanner panel, cart, bill chips, all bills, search, and unknown barcode recovery.
+- Create `app/lib/features/billing/presentation/checkout/` widgets for selection, Cash, UPI, Credit, success, and UPI setup.
+- Modify `app/lib/features/scanner/presentation/barcode_scanner_view.dart` — controlled pause/resume and feedback callback.
+- Modify `app/lib/app.dart` — focused Billing shell and permission-aware workspace navigation.
+- Modify `app/pubspec.yaml` and lockfile — QR rendering dependency.
 
 ### Tests
 
@@ -80,11 +80,11 @@
 ### Task 1: Define the Mobile Billing Domain and Typed Errors
 
 **Files:**
-- Modify: `unknown/lib/features/billing/domain/bill.dart`
-- Create: `unknown/lib/features/billing/domain/checkout.dart`
-- Create: `unknown/lib/features/billing/domain/phone_number.dart`
-- Modify: `unknown/lib/core/errors/app_exception.dart`
-- Test: `unknown/test/features/billing/domain/billing_domain_test.dart`
+- Modify: `app/lib/features/billing/domain/bill.dart`
+- Create: `app/lib/features/billing/domain/checkout.dart`
+- Create: `app/lib/features/billing/domain/phone_number.dart`
+- Modify: `app/lib/core/errors/app_exception.dart`
+- Test: `app/test/features/billing/domain/billing_domain_test.dart`
 
 **Interfaces:**
 - Consumes: Existing `Money`, `BillLine`, backend JSON field semantics from the specification.
@@ -174,13 +174,13 @@ git commit -m "feat(billing): define checkout and settlement domain"
 ### Task 2: Upgrade Drift Parity and Replace the Repository Contract
 
 **Files:**
-- Modify: `unknown/lib/core/database/app_database.dart`
-- Regenerate: `unknown/lib/core/database/app_database.g.dart`
-- Modify: `unknown/lib/features/billing/data/billing_repository.dart`
-- Create: `unknown/lib/features/billing/data/customer_repository.dart`
-- Create: `unknown/lib/features/billing/data/payment_profile_repository.dart`
-- Modify: `unknown/test/features/billing/data/billing_repository_test.dart`
-- Create: `unknown/test/core/database/billing_schema_migration_test.dart`
+- Modify: `app/lib/core/database/app_database.dart`
+- Regenerate: `app/lib/core/database/app_database.g.dart`
+- Modify: `app/lib/features/billing/data/billing_repository.dart`
+- Create: `app/lib/features/billing/data/customer_repository.dart`
+- Create: `app/lib/features/billing/data/payment_profile_repository.dart`
+- Modify: `app/test/features/billing/data/billing_repository_test.dart`
+- Create: `app/test/core/database/billing_schema_migration_test.dart`
 
 **Interfaces:**
 - Consumes: Task 1 domain objects.
@@ -252,16 +252,16 @@ git commit -m "refactor(billing): migrate repository to settlement checkout"
 ### Task 3: Implement Exact Remote Billing, Customer, and Payment APIs
 
 **Files:**
-- Modify: `unknown/lib/features/billing/data/remote_billing_repository.dart`
-- Modify: `unknown/lib/features/billing/data/customer_repository.dart`
-- Create: `unknown/lib/features/billing/data/remote_customer_repository.dart`
-- Modify: `unknown/lib/features/billing/data/payment_profile_repository.dart`
-- Create: `unknown/lib/features/billing/data/remote_payment_profile_repository.dart`
-- Modify: `unknown/lib/core/network/api_client.dart`
-- Modify: `unknown/lib/core/providers/repository_providers.dart`
-- Create: `unknown/test/features/billing/data/remote_billing_repository_test.dart`
-- Create: `unknown/test/features/billing/data/remote_checkout_support_test.dart`
-- Modify: `unknown/test/core/network/api_client_test.dart`
+- Modify: `app/lib/features/billing/data/remote_billing_repository.dart`
+- Modify: `app/lib/features/billing/data/customer_repository.dart`
+- Create: `app/lib/features/billing/data/remote_customer_repository.dart`
+- Modify: `app/lib/features/billing/data/payment_profile_repository.dart`
+- Create: `app/lib/features/billing/data/remote_payment_profile_repository.dart`
+- Modify: `app/lib/core/network/api_client.dart`
+- Modify: `app/lib/core/providers/repository_providers.dart`
+- Create: `app/test/features/billing/data/remote_billing_repository_test.dart`
+- Create: `app/test/features/billing/data/remote_checkout_support_test.dart`
+- Modify: `app/test/core/network/api_client_test.dart`
 
 **Interfaces:**
 - Consumes: Task 1 models and Task 2 repository signatures.
@@ -327,11 +327,11 @@ git commit -m "feat(billing): integrate workspace and checkout APIs"
 ### Task 4: Build the Workspace Controller and Scan-Session Safety
 
 **Files:**
-- Create: `unknown/lib/features/billing/application/billing_workspace_state.dart`
-- Create: `unknown/lib/features/billing/application/billing_workspace_controller.dart`
-- Modify: `unknown/lib/features/billing/application/billing_controller.dart`
-- Modify: `unknown/lib/core/providers/repository_providers.dart`
-- Create: `unknown/test/features/billing/application/billing_workspace_controller_test.dart`
+- Create: `app/lib/features/billing/application/billing_workspace_state.dart`
+- Create: `app/lib/features/billing/application/billing_workspace_controller.dart`
+- Modify: `app/lib/features/billing/application/billing_controller.dart`
+- Modify: `app/lib/core/providers/repository_providers.dart`
+- Create: `app/test/features/billing/application/billing_workspace_controller_test.dart`
 
 **Interfaces:**
 - Consumes: Task 2 repository and existing `ProductRepository`.
@@ -406,17 +406,17 @@ git commit -m "feat(billing): add safe multi-bill workspace state"
 ### Task 5: Implement Recent Bills, All Bills, Cart, and Focused Billing Shell
 
 **Files:**
-- Refactor: `unknown/lib/features/billing/presentation/billing_page.dart`
-- Replace: `unknown/lib/features/billing/presentation/draft_bill_switcher.dart`
-- Create: `unknown/lib/features/billing/presentation/workspace/billing_header.dart`
-- Create: `unknown/lib/features/billing/presentation/workspace/recent_bill_bar.dart`
-- Create: `unknown/lib/features/billing/presentation/workspace/all_bills_sheet.dart`
-- Create: `unknown/lib/features/billing/presentation/workspace/bill_cart.dart`
-- Create: `unknown/lib/features/billing/presentation/workspace/billing_action_bar.dart`
-- Modify: `unknown/lib/app.dart`
-- Modify: `unknown/test/features/billing/presentation/billing_page_test.dart`
-- Create: `unknown/test/features/billing/presentation/multiple_bills_test.dart`
-- Modify: `unknown/test/features/auth/presentation/rbac_navigation_test.dart`
+- Refactor: `app/lib/features/billing/presentation/billing_page.dart`
+- Replace: `app/lib/features/billing/presentation/draft_bill_switcher.dart`
+- Create: `app/lib/features/billing/presentation/workspace/billing_header.dart`
+- Create: `app/lib/features/billing/presentation/workspace/recent_bill_bar.dart`
+- Create: `app/lib/features/billing/presentation/workspace/all_bills_sheet.dart`
+- Create: `app/lib/features/billing/presentation/workspace/bill_cart.dart`
+- Create: `app/lib/features/billing/presentation/workspace/billing_action_bar.dart`
+- Modify: `app/lib/app.dart`
+- Modify: `app/test/features/billing/presentation/billing_page_test.dart`
+- Create: `app/test/features/billing/presentation/multiple_bills_test.dart`
+- Modify: `app/test/features/auth/presentation/rbac_navigation_test.dart`
 
 **Interfaces:**
 - Consumes: Task 4 workspace controller/state.
@@ -475,15 +475,15 @@ git commit -m "feat(billing): build focused multi-bill workspace"
 ### Task 6: Implement Confirmed Scanning, Unknown-Barcode Recovery, and Camera Fallback
 
 **Files:**
-- Modify: `unknown/lib/features/scanner/presentation/barcode_scanner_view.dart`
-- Modify: `unknown/lib/features/scanner/application/scan_gate.dart`
-- Create: `unknown/lib/features/billing/presentation/workspace/billing_scanner_panel.dart`
-- Create: `unknown/lib/features/billing/presentation/workspace/unknown_barcode_sheet.dart`
-- Create: `unknown/lib/features/billing/presentation/workspace/product_search_sheet.dart`
-- Modify: `unknown/lib/features/billing/presentation/quantity_sheet.dart`
-- Modify: `unknown/lib/features/inventory/presentation/product_form_page.dart` only if returning the created product is required
-- Modify: `unknown/test/features/scanner/application/scan_gate_test.dart`
-- Create: `unknown/test/features/billing/presentation/scanning_workspace_test.dart`
+- Modify: `app/lib/features/scanner/presentation/barcode_scanner_view.dart`
+- Modify: `app/lib/features/scanner/application/scan_gate.dart`
+- Create: `app/lib/features/billing/presentation/workspace/billing_scanner_panel.dart`
+- Create: `app/lib/features/billing/presentation/workspace/unknown_barcode_sheet.dart`
+- Create: `app/lib/features/billing/presentation/workspace/product_search_sheet.dart`
+- Modify: `app/lib/features/billing/presentation/quantity_sheet.dart`
+- Modify: `app/lib/features/inventory/presentation/product_form_page.dart` only if returning the created product is required
+- Modify: `app/test/features/scanner/application/scan_gate_test.dart`
+- Create: `app/test/features/billing/presentation/scanning_workspace_test.dart`
 
 **Interfaces:**
 - Consumes: Task 4 scan states and Task 5 surface slots.
@@ -540,12 +540,12 @@ git commit -m "feat(billing): add confirmed scanning and recovery"
 ### Task 7: Implement Checkout State, UPI Payloads, and Retry Semantics
 
 **Files:**
-- Create: `unknown/lib/features/billing/domain/upi_payment.dart`
-- Create: `unknown/lib/features/billing/application/checkout_state.dart`
-- Create: `unknown/lib/features/billing/application/checkout_controller.dart`
-- Modify: `unknown/lib/core/providers/repository_providers.dart`
-- Create: `unknown/test/features/billing/domain/upi_payment_test.dart`
-- Create: `unknown/test/features/billing/application/checkout_controller_test.dart`
+- Create: `app/lib/features/billing/domain/upi_payment.dart`
+- Create: `app/lib/features/billing/application/checkout_state.dart`
+- Create: `app/lib/features/billing/application/checkout_controller.dart`
+- Modify: `app/lib/core/providers/repository_providers.dart`
+- Create: `app/test/features/billing/domain/upi_payment_test.dart`
+- Create: `app/test/features/billing/application/checkout_controller_test.dart`
 
 **Interfaces:**
 - Consumes: Task 1 checkout requests and Task 3 repositories.
@@ -632,18 +632,18 @@ git commit -m "feat(billing): orchestrate safe settlement checkout"
 ### Task 8: Build Cash, UPI, Credit, Setup, and Success Screens
 
 **Files:**
-- Modify: `unknown/pubspec.yaml`
-- Modify: `unknown/pubspec.lock`
-- Create: `unknown/lib/features/billing/presentation/checkout/checkout_sheet.dart`
-- Create: `unknown/lib/features/billing/presentation/checkout/payment_selection_view.dart`
-- Create: `unknown/lib/features/billing/presentation/checkout/cash_checkout_view.dart`
-- Create: `unknown/lib/features/billing/presentation/checkout/upi_checkout_view.dart`
-- Create: `unknown/lib/features/billing/presentation/checkout/credit_checkout_view.dart`
-- Create: `unknown/lib/features/billing/presentation/checkout/checkout_success_view.dart`
-- Create: `unknown/lib/features/billing/presentation/checkout/upi_setup_sheet.dart`
-- Modify: `unknown/lib/features/billing/presentation/billing_page.dart`
-- Create: `unknown/test/features/billing/presentation/checkout_flow_test.dart`
-- Create: `unknown/test/features/billing/presentation/checkout_accessibility_test.dart`
+- Modify: `app/pubspec.yaml`
+- Modify: `app/pubspec.lock`
+- Create: `app/lib/features/billing/presentation/checkout/checkout_sheet.dart`
+- Create: `app/lib/features/billing/presentation/checkout/payment_selection_view.dart`
+- Create: `app/lib/features/billing/presentation/checkout/cash_checkout_view.dart`
+- Create: `app/lib/features/billing/presentation/checkout/upi_checkout_view.dart`
+- Create: `app/lib/features/billing/presentation/checkout/credit_checkout_view.dart`
+- Create: `app/lib/features/billing/presentation/checkout/checkout_success_view.dart`
+- Create: `app/lib/features/billing/presentation/checkout/upi_setup_sheet.dart`
+- Modify: `app/lib/features/billing/presentation/billing_page.dart`
+- Create: `app/test/features/billing/presentation/checkout_flow_test.dart`
+- Create: `app/test/features/billing/presentation/checkout_accessibility_test.dart`
 
 **Interfaces:**
 - Consumes: Task 7 controller/state.
@@ -714,13 +714,13 @@ git commit -m "feat(billing): build cash upi and credit checkout"
 ### Task 9: Integrate Permissions, Lifecycle, and Cross-Feature Regressions
 
 **Files:**
-- Modify: `unknown/lib/app.dart`
-- Modify: `unknown/lib/features/auth/application/session_controller.dart` only if Billing resume state needs a store-scoped reset hook
-- Modify: `unknown/lib/core/providers/repository_providers.dart`
-- Modify: `unknown/test/widget_test.dart`
-- Modify: `unknown/test/features/auth/presentation/rbac_navigation_test.dart`
-- Create: `unknown/test/features/billing/presentation/billing_lifecycle_test.dart`
-- Create: `unknown/test/features/billing/presentation/billing_permissions_test.dart`
+- Modify: `app/lib/app.dart`
+- Modify: `app/lib/features/auth/application/session_controller.dart` only if Billing resume state needs a store-scoped reset hook
+- Modify: `app/lib/core/providers/repository_providers.dart`
+- Modify: `app/test/widget_test.dart`
+- Modify: `app/test/features/auth/presentation/rbac_navigation_test.dart`
+- Create: `app/test/features/billing/presentation/billing_lifecycle_test.dart`
+- Create: `app/test/features/billing/presentation/billing_permissions_test.dart`
 
 **Interfaces:**
 - Consumes: Tasks 4–8 complete Billing feature.
@@ -770,7 +770,7 @@ passed all 201 tests.
 ### Task 10: Complete Automated, Backend-Connected, and Physical-Device Verification
 
 **Files:**
-- Modify: `unknown/README.md`
+- Modify: `app/README.md`
 - Modify: `docs/PROJECT_PROGRESS.md`
 - Modify: `docs/README.md`
 - Modify: this plan only to mark completed checkboxes during execution
@@ -829,8 +829,8 @@ Document exact API assumptions, local run command, QR dependency, test totals, p
 - [ ] **Step 8: Inspect both repositories before committing**
 
 ```bash
-git -C /home/rahul/some-shit/unknown status --short
-git -C /home/rahul/some-shit/unknown diff --check
+git -C /home/rahul/some-shit/app status --short
+git -C /home/rahul/some-shit/app diff --check
 git -C /home/rahul/some-shit/docs status --short
 git -C /home/rahul/some-shit/docs diff --check
 ```
@@ -862,7 +862,7 @@ git commit -m "docs: verify flutter billing workspace and checkout"
 Before declaring this plan complete, verify all of the following from fresh output:
 
 ```bash
-cd /home/rahul/some-shit/unknown
+cd /home/rahul/some-shit/app
 rg -n "/api/v1/bills/.*/complete|completeBill|Complete bill" lib
 dart format --output=none --set-exit-if-changed lib test
 flutter analyze

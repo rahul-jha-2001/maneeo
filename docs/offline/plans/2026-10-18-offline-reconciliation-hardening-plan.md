@@ -37,20 +37,20 @@
 
 | File | Responsibility |
 |---|---|
-| `unknown/lib/features/offline/application/draft_conflict_recovery.dart` | Atomic recovered-draft construction and conflict/rejection classification |
-| `unknown/lib/features/offline/application/offline_lifecycle_coordinator.dart` | Launch/resume/connectivity trigger wiring and interrupted-send recovery |
-| `unknown/lib/features/billing/presentation/workspace/draft_attention_sheet.dart` | Explain and resolve ownership/product/option problems |
-| `unknown/test/integration/offline_draft_sync_integration_test.dart` | Real backend + file Drift tracer-bullet flow |
+| `app/lib/features/offline/application/draft_conflict_recovery.dart` | Atomic recovered-draft construction and conflict/rejection classification |
+| `app/lib/features/offline/application/offline_lifecycle_coordinator.dart` | Launch/resume/connectivity trigger wiring and interrupted-send recovery |
+| `app/lib/features/billing/presentation/workspace/draft_attention_sheet.dart` | Explain and resolve ownership/product/option problems |
+| `app/test/integration/offline_draft_sync_integration_test.dart` | Real backend + file Drift tracer-bullet flow |
 | `docs/offline/verification/2026-10-18-offline-billing-device-checklist.md` | Physical-device evidence and release decision |
 
 ## Task 1: Make Conflict Recovery Atomic and Idempotent
 
 **Files:**
-- Create: `unknown/lib/features/offline/application/draft_conflict_recovery.dart`
-- Modify: `unknown/lib/features/offline/application/draft_sync_controller.dart`
-- Create: `unknown/lib/features/billing/presentation/workspace/draft_attention_sheet.dart`
-- Test: `unknown/test/features/offline/application/draft_conflict_recovery_test.dart`
-- Test: `unknown/test/features/billing/presentation/draft_attention_sheet_test.dart`
+- Create: `app/lib/features/offline/application/draft_conflict_recovery.dart`
+- Modify: `app/lib/features/offline/application/draft_sync_controller.dart`
+- Create: `app/lib/features/billing/presentation/workspace/draft_attention_sheet.dart`
+- Test: `app/test/features/offline/application/draft_conflict_recovery_test.dart`
+- Test: `app/test/features/billing/presentation/draft_attention_sheet_test.dart`
 
 **Interfaces:**
 - Produces: `Future<RecoveryResult> recover({required String conflictedBillId, required Bill authoritativeBill, required DraftConflict conflict})`.
@@ -76,19 +76,19 @@ Expected: all atomicity, idempotency, classification, and presentation tests PAS
 - [ ] **Step 5: Commit**
 
 ```bash
-git add unknown/lib/features/offline unknown/lib/features/billing/presentation unknown/test/features/offline unknown/test/features/billing/presentation
+git add app/lib/features/offline app/lib/features/billing/presentation app/test/features/offline app/test/features/billing/presentation
 git commit -m "feat(offline): preserve conflicted drafts through recovery"
 ```
 
 ## Task 2: Harden Lifecycle, Retry, and Authorization Revocation
 
 **Files:**
-- Create: `unknown/lib/features/offline/application/offline_lifecycle_coordinator.dart`
-- Modify: `unknown/lib/features/offline/application/draft_sync_controller.dart`
-- Modify: `unknown/lib/features/auth/application/session_controller.dart`
-- Modify: `unknown/lib/app.dart`
-- Test: `unknown/test/features/offline/application/offline_lifecycle_coordinator_test.dart`
-- Modify: `unknown/test/features/auth/application/session_controller_test.dart`
+- Create: `app/lib/features/offline/application/offline_lifecycle_coordinator.dart`
+- Modify: `app/lib/features/offline/application/draft_sync_controller.dart`
+- Modify: `app/lib/features/auth/application/session_controller.dart`
+- Modify: `app/lib/app.dart`
+- Test: `app/test/features/offline/application/offline_lifecycle_coordinator_test.dart`
+- Modify: `app/test/features/auth/application/session_controller_test.dart`
 
 **Interfaces:**
 - Produces: one lifecycle owner that triggers sync on launch, resume, Billing entry, connectivity restoration, mutation, and manual retry.
@@ -114,18 +114,18 @@ Expected: all lifecycle, session, store-selection, sign-out, and sync invalidati
 - [ ] **Step 5: Commit**
 
 ```bash
-git add unknown/lib/app.dart unknown/lib/features/offline unknown/lib/features/auth unknown/test/features/offline unknown/test/features/auth
+git add app/lib/app.dart app/lib/features/offline app/lib/features/auth app/test/features/offline app/test/features/auth
 git commit -m "fix(offline): harden retries lifecycle and authorization"
 ```
 
 ## Task 3: Prove Store Isolation and Feature Rollback
 
 **Files:**
-- Modify: `unknown/lib/core/config/app_config.dart`
-- Modify: `unknown/lib/core/providers/repository_providers.dart`
-- Modify: `unknown/lib/features/auth/application/session_controller.dart`
-- Test: `unknown/test/features/offline/store_isolation_test.dart`
-- Test: `unknown/test/features/offline/offline_feature_flag_test.dart`
+- Modify: `app/lib/core/config/app_config.dart`
+- Modify: `app/lib/core/providers/repository_providers.dart`
+- Modify: `app/lib/features/auth/application/session_controller.dart`
+- Test: `app/test/features/offline/store_isolation_test.dart`
+- Test: `app/test/features/offline/offline_feature_flag_test.dart`
 
 **Interfaces:**
 - Produces: compile-time `OFFLINE_DRAFTS_ENABLED`, default `false` until device checklist approval.
@@ -151,16 +151,16 @@ Expected: new tests plus existing cache store-mismatch/session tests PASS.
 - [ ] **Step 5: Commit**
 
 ```bash
-git add unknown/lib/core unknown/lib/features/auth unknown/test/features/offline
+git add app/lib/core app/lib/features/auth app/test/features/offline
 git commit -m "feat(offline): add safe rollout and store isolation"
 ```
 
 ## Task 4: Add a Real Backend-to-Device Tracer Bullet
 
 **Files:**
-- Create: `unknown/test/integration/offline_draft_sync_integration_test.dart`
+- Create: `app/test/integration/offline_draft_sync_integration_test.dart`
 - Create: `backend/tests/test_offline_draft_tracer.py`
-- Create: `unknown/test/support/test_api_server.dart`
+- Create: `app/test/support/test_api_server.dart`
 
 **Interfaces:**
 - Consumes: production FastAPI routes, PostgreSQL test database, file-backed Drift, Firebase test verifier, and local-first repository.
@@ -182,7 +182,7 @@ Drop the first batch response after commit and assert duplicate replay. Separate
 
 ```bash
 cd backend && ./scripts/run_tests.sh
-cd ../unknown
+cd ../app
 ../.tooling/flutter/bin/dart format --output=none --set-exit-if-changed lib test
 ../.tooling/flutter/bin/flutter analyze
 ../.tooling/flutter/bin/flutter test
@@ -194,7 +194,7 @@ Expected: backend and Flutter full suites PASS; format/analyzer clean; no diff e
 - [ ] **Step 5: Commit**
 
 ```bash
-git add backend/tests unknown/test/integration unknown/test/support
+git add backend/tests app/test/integration app/test/support
 git commit -m "test(offline): verify draft sync end to end"
 ```
 
@@ -204,7 +204,7 @@ git commit -m "test(offline): verify draft sync end to end"
 - Create: `docs/offline/verification/2026-10-18-offline-billing-device-checklist.md`
 - Modify: `docs/README.md`
 - Modify: `docs/PROJECT_PROGRESS.md`
-- Modify: `unknown/lib/core/config/app_config.dart`
+- Modify: `app/lib/core/config/app_config.dart`
 
 **Interfaces:**
 - Consumes: completed automated gates and development backend.
@@ -229,7 +229,7 @@ Set `OFFLINE_DRAFTS_ENABLED` default true only when every critical scenario pass
 - [ ] **Step 5: Run final verification and commit**
 
 ```bash
-cd unknown
+cd app
 ../.tooling/flutter/bin/flutter analyze
 ../.tooling/flutter/bin/flutter test
 cd ../backend
@@ -241,6 +241,6 @@ git diff --check
 Expected: all gates PASS and the checklist contains physical evidence.
 
 ```bash
-git add docs/offline docs/README.md docs/PROJECT_PROGRESS.md unknown/lib/core/config/app_config.dart
+git add docs/offline docs/README.md docs/PROJECT_PROGRESS.md app/lib/core/config/app_config.dart
 git commit -m "docs(offline): verify and release offline billing drafts"
 ```

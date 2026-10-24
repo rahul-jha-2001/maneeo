@@ -4,7 +4,7 @@
 **Date:** 2026-10-14
 **Surface mode:** Operate
 **Audience:** Indian small-shop owners and staff on affordable Android phones
-**Visual authority:** `unknown/.impeccable/mocks/ink-ledger-welcome-v1.png`
+**Visual authority:** `app/.impeccable/mocks/ink-ledger-welcome-v1.png`
 
 ## Outcome
 

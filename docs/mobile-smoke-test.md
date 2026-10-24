@@ -14,7 +14,7 @@ Date: 2026-10-07
 - Connection: paired wireless ADB
 
 The APK was built, installed, and launched with `flutter run` on the physical
-device. The application package is `com.example.unknown`.
+device. The application package is `com.maneeo.app`.
 
 ## Automated gates
 

@@ -2,8 +2,8 @@
 
 > **Generated:** 2026-10-16
 > **Truth pass:** 2026-10-19 (Billing local-first/outbox, scanner reliability Task 11; device claims reclassified)
-> **Scope:** Entire repository — `backend/` (FastAPI + PostgreSQL), `unknown/` (Flutter Android app), `docs/` (specs, plans, research, audits), Alembic migrations, and tests.
-> **Method:** Consolidated from a full read of every doc, plan, architecture note, spec, migration, and source module (via `docs/` + `backend/src` + `unknown/lib`), cross-checked against the code and test suite. Citations are `path:line` where useful.
+> **Scope:** Entire repository — `backend/` (FastAPI + PostgreSQL), `app/` (Flutter Android app), `docs/` (specs, plans, research, audits), Alembic migrations, and tests.
+> **Method:** Consolidated from a full read of every doc, plan, architecture note, spec, migration, and source module (via `docs/` + `backend/src` + `app/lib`), cross-checked against the code and test suite. Citations are `path:line` where useful.
 > **Companion artifacts:** `docs/README.md` (doc index), `graphify-out/GRAPH_REPORT.md` (knowledge graph), `docs/PROJECT_PROGRESS.md` (dated implementation record).
 
 This document is the single oriented view of *what the system is, how it is built, and where it stands*. It deliberately calls out **documentation drift** and **superseded sources**, because several older docs describe states that no longer exist.
@@ -16,7 +16,7 @@ A **retail inventory & billing system for small shops** (India-first kirana coun
 
 | Layer | Location | Role / authority |
 |---|---|---|
-| Flutter Android app | `unknown/` | Client UI + Drift/SQLite working store. **Not** authoritative. Billing drafts are local-first with an outbox when `OFFLINE_DRAFTS_ENABLED` is on (default off); checkout, payments, stock, and auth remain online-only. |
+| Flutter Android app | `app/` | Client UI + Drift/SQLite working store. **Not** authoritative. Billing drafts are local-first with an outbox when `OFFLINE_DRAFTS_ENABLED` is on (default off); checkout, payments, stock, and auth remain online-only. |
 | FastAPI backend | `backend/src/` | **Source of truth** for stores, users, catalog, stock, bills, settlements. Validates every sale intent. |
 | PostgreSQL + SQLAlchemy (async) | `backend/src/shared/database.py` | Durable store; integrity encoded as DB constraints. |
 | Firebase Auth | `backend/src/identity/` | Identity provider only; `users.firebase_uid` is the external identity. |
@@ -38,12 +38,12 @@ A **retail inventory & billing system for small shops** (India-first kirana coun
 **Repository map**
 
 ```
-some-shit/
+maneeo/
 ├── backend/            FastAPI service (identity, stores, catalog, barcodes, inventory, billing, customers, payments, imports, visual, shared)
 │   ├── src/            application modules (router → service → SQLAlchemy models)
 │   ├── alembic/versions 18 forward-only migrations (head: f2c4d6e8a0b1_add_store_type)
 │   └── tests/          41 test modules (incl. concurrency + opt-in Firebase emulator smoke)
-├── unknown/            Flutter Android app (Material 3, Riverpod, Drift cache, mobile_scanner)
+├── app/            Flutter Android app (Material 3, Riverpod, Drift cache, mobile_scanner)
 │   ├── lib/core/       config, database, errors, models, network, providers, storage, theme
 │   ├── lib/features/   auth, billing, inventory, home, scanner, suggestions
 │   └── test/           75 test files (~657 cases)
@@ -504,7 +504,7 @@ Additive only; multiple roles union; no deny rules or per-user overrides. Owner 
 ### 5.4 Store type
 
 - `StoreType` Literal of exactly 8 values: `kirana_grocery, pharmacy, stationery, hardware, clothing, electronics_mobile, food_beverage, general_retail` (`stores/types.py`). Personalizes defaults **only** — must not affect permissions, units, products, billing, inventory, barcode behavior or tenant isolation.
-- Persisted `stores.store_type` (`String(40) NOT NULL`, 8-value CHECK; migration backfills `general_retail`). Required on create (422 otherwise); flows through bootstrap `StoreMembershipSummary.store_type`. Flutter mirror: `unknown/lib/features/auth/domain/store_type.dart`.
+- Persisted `stores.store_type` (`String(40) NOT NULL`, 8-value CHECK; migration backfills `general_retail`). Required on create (422 otherwise); flows through bootstrap `StoreMembershipSummary.store_type`. Flutter mirror: `app/lib/features/auth/domain/store_type.dart`.
 
 ### 5.5 Backend foundation
 
@@ -531,7 +531,7 @@ Additive only; multiple roles union; no deny rules or per-user overrides. Owner 
 
 ### 6.1 Stack & bootstrap
 
-Dart package `unknown`; Flutter, Material 3, Android-first (physical target: moto g31). State: `flutter_riverpod` (no codegen). Persistence: `drift` (local cache/tests only). Networking: `http`. Auth: `firebase_core` + `firebase_auth`. Scanning/camera: `mobile_scanner`, `camera`, `image_picker`, `google_mlkit_object_detection`. Payments: `qr_flutter`. `main()` initializes Firebase then `ProviderScope` (overriding `photoCaptureProvider`). `_AppRoot` switches top-level surface on `sessionControllerProvider` state.
+Dart package `maneeo`; Flutter, Material 3, Android-first (physical target: moto g31). State: `flutter_riverpod` (no codegen). Persistence: `drift` (local cache/tests only). Networking: `http`. Auth: `firebase_core` + `firebase_auth`. Scanning/camera: `mobile_scanner`, `camera`, `image_picker`, `google_mlkit_object_detection`. Payments: `qr_flutter`. `main()` initializes Firebase then `ProviderScope` (overriding `photoCaptureProvider`). `_AppRoot` switches top-level surface on `sessionControllerProvider` state.
 
 ### 6.2 Core layer (`lib/core/**`)
 
@@ -637,13 +637,13 @@ Automated evidence: `flutter analyze` clean, formatting clean, full suite 1,281 
 
 | Milestone / feature | Repo / branch | Status |
 |---|---|---|
-| **M0 — Mobile MVP (Flutter/Drift, local)** | `unknown` | **Done, device-verified** (82 tests; smoke 2026-10-07 rev `177b1c8`, 69 tests, all 10 physical scenarios pass) |
+| **M0 — Mobile MVP (Flutter/Drift, local)** | `app` | **Done, device-verified** (82 tests; smoke 2026-10-07 rev `177b1c8`, 69 tests, all 10 physical scenarios pass) |
 | **M1 — Backend foundation + Firebase remediation** | `backend` | **Implemented through `0bf8113`** (42 passed / 1 skipped) |
 | **Backend billing workspace + checkout** | `backend` `feat/billing-checkout` | **Complete & verified** 2026-10-10 (77 passed / 1 skipped) |
-| **Flutter billing workspace & checkout** | `unknown` | Tasks 1–9 implemented; local-first draft path behind `OFFLINE_DRAFTS_ENABLED` (default off); **physical-device verification NOT RUN** |
-| **Camera-first billing Phase 1** | `unknown` `feature/camera-first-billing` | Code complete; prior device claim reclassified (see §8) |
-| **Camera-first billing Phase 2** | `unknown` `feature/camera-first-billing` | Code complete; prior device claim reclassified (see §8) |
-| **Scanner reliability & local-first billing (2026-10-19)** | `unknown` | Tasks 1–10 implemented; automated suites pass; **physical-device verification NOT RUN** |
+| **Flutter billing workspace & checkout** | `app` | Tasks 1–9 implemented; local-first draft path behind `OFFLINE_DRAFTS_ENABLED` (default off); **physical-device verification NOT RUN** |
+| **Camera-first billing Phase 1** | `app` `feature/camera-first-billing` | Code complete; prior device claim reclassified (see §8) |
+| **Camera-first billing Phase 2** | `app` `feature/camera-first-billing` | Code complete; prior device claim reclassified (see §8) |
+| **Scanner reliability & local-first billing (2026-10-19)** | `app` | Tasks 1–10 implemented; automated suites pass; **physical-device verification NOT RUN** |
 
 ### 7.4 Long-term roadmap
 

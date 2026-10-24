@@ -81,7 +81,7 @@ The implementation phase is complete for current development purposes. Before pr
 - Treat migration `917d80b304a7` as unreleased and edit it directly.
 - The migration is intentionally irreversible after Firebase identities exist. `downgrade()` must raise a clear error rather than contain invalid generated SQL.
 - Legacy populated prototype databases must be reset explicitly. The migration refuses them and does not run `TRUNCATE` with `CASCADE`.
-- Canonical documentation lives under the workspace-level `docs/` hierarchy. Do not create competing copies inside `backend/` or `unknown/`.
+- Canonical documentation lives under the workspace-level `docs/` hierarchy. Do not create competing copies inside `backend/` or `app/`.
 
 ## Target File Map
 
@@ -984,8 +984,8 @@ Configure Auth Emulator on `127.0.0.1:9099`. The smoke script sets:
 
 ```bash
 export FIREBASE_AUTH_EMULATOR_HOST="127.0.0.1:9099"
-export FIREBASE_PROJECT_ID="retail-backend-local"
-export GCLOUD_PROJECT="retail-backend-local"
+export FIREBASE_PROJECT_ID="maneeo-backend-local"
+export GCLOUD_PROJECT="maneeo-backend-local"
 ```
 
 The smoke test must obtain an emulator-issued ID token through this exact flow:
@@ -1072,7 +1072,7 @@ Do not delete historical documents; remove any `Approved for Implementation` wor
 
 - [x] **Step 3: Remove duplicate documentation copies**
 
-Remove the duplicate `unknown/docs/` tree after confirming its documents are identical to, or merged into, root `docs/`. Git history in the `unknown` repository remains the recovery path for deleted historical copies.
+Remove the duplicate `app/docs/` tree after confirming its documents are identical to, or merged into, root `docs/`. Git history in the `unknown` repository remains the recovery path for deleted historical copies.
 
 - [x] **Step 4: Update `docs/PROJECT_PROGRESS.md` with exact evidence**
 
@@ -1098,17 +1098,17 @@ Expected: matches appear only in clearly labelled historical discussion or curre
 
 - [x] **Step 6: Record the consolidation location**
 
-Root `docs/` is currently in a workspace that is not itself a Git repository. Do not claim these consolidated copies are committed. The former `unknown/docs/` copies remain recoverable from `unknown` repository history.
+Root `docs/` is currently in a workspace that is not itself a Git repository. Do not claim these consolidated copies are committed. The former `app/docs/` copies remain recoverable from `unknown` repository history.
 
 **Acceptance criteria:**
 - A fresh agent finds every current project document under root `docs/`.
-- No second documentation tree exists inside `backend/` or `unknown/`.
+- No second documentation tree exists inside `backend/` or `app/`.
 - Old password documents are unmistakably historical.
 - Progress claims cite commands, date, and commit.
 - Documentation says Flutter integration is the next separately approved phase.
 
 **Verification:**
-Run: `find /home/rahul/some-shit/docs -type f | sort && find /home/rahul/some-shit/unknown -path '*/docs/*' -type f`  
+Run: `find /home/rahul/some-shit/docs -type f | sort && find /home/rahul/some-shit/app -path '*/docs/*' -type f`
 Expected: the first command lists all canonical documents and the second produces no output.
 
 ---
@@ -1124,7 +1124,7 @@ cd /home/rahul/some-shit/backend
 git diff --check
 git status --short
 
-cd /home/rahul/some-shit/unknown
+cd /home/rahul/some-shit/app
 git diff --check
 git status --short
 ```

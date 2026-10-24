@@ -2,7 +2,7 @@
 
 > **Status:** Implemented and Verified  
 > **Date:** 2026-10-16  
-> **Repository:** `unknown` (Flutter mobile application)  
+> **Repository:** `app` (Flutter mobile application)
 > **Mode:** Operate — repeated, one-handed counter work under interruption  
 > **Verification Evidence:** [Device Checklist](../verification/2026-10-16-camera-first-billing-device-checklist.md)
 
@@ -346,7 +346,7 @@ After this specification is approved, create three separate agent-readable plans
 
 1. **Camera lifecycle and workspace state** — state migration, persistent controller, explicit scanner configuration, pause-reason safety, and controller tests.
 2. **Two-detent Billing surface** — edge-to-edge stack, drawer, headers, recent bills, cart integration, Back/drag/tap behavior, responsive and accessibility widget tests.
-3. **Flow integration and release hardening** — quantity/search/unknown/checkout integration, lifecycle and store-switch regressions, performance isolation, full regression suite, and physical-device checklist.
+3. **Flow integration and release hardening** — quantity/search/app/checkout integration, lifecycle and store-switch regressions, performance isolation, full regression suite, and physical-device checklist.
 
 Each plan must be implemented, reviewed, verified, and committed independently. No plan may bundle backend work or unrelated Home, Inventory, Users, Customers, or Bills-history features.
 

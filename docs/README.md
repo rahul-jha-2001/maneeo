@@ -1,6 +1,6 @@
 # Project Documentation
 
-This directory is the single canonical location for project documentation. Do not create duplicate documentation trees inside `backend/` or `unknown/`.
+This directory is the single canonical location for project documentation. Do not create duplicate documentation trees inside `backend/` or `app/`.
 
 ## Start Here
 

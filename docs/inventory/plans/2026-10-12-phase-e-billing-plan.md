@@ -8,7 +8,7 @@
 **Prerequisites:** Phase A is deployed to the development backend; Phase B is merged; Phase C/D Task 10A is merged before Task 14A, Task 10B before Task 15B UI work, and Task 11B before suggestion-to-product save tests in Task 15B.  
 **Goal:** Preserve the existing scanner-first, multi-bill workspace while adding exact loose/pack quantities, pack-barcode fast entry, honest stock-use summaries and recoverable checkout shortages.  
 **Layout reference:** `docs/inventory/assets/product-to-billing-workflow-v1.png`. The specs and this plan win where the mockup differs.  
-**Working directories:** `unknown/` except Task 16A, which runs in `backend/`.
+**Working directories:** `app/` except Task 16A, which runs in `backend/`.
 
 ## Global Constraints
 
@@ -72,7 +72,7 @@ Use `test/support/compact_device.dart` from Phase C for compact/large-text tests
 
 ## Task 14A: Exact quantity preview and presentation primitives
 
-**Working directory:** `unknown/`
+**Working directory:** `app/`
 
 **Files:**
 - Create: `lib/features/billing/domain/quantity_preview.dart`
@@ -131,7 +131,7 @@ Rules:
 
 ## Task 14B: Measured and fixed quantity sheet
 
-**Working directory:** `unknown/`
+**Working directory:** `app/`
 
 **Files:**
 - Create: `lib/features/billing/presentation/quantity/measured_quantity_input.dart`
@@ -197,7 +197,7 @@ Sheet behavior:
 
 ## Task 15A: Safe barcode-to-sale resolution
 
-**Working directory:** `unknown/`
+**Working directory:** `app/`
 
 **Files:**
 - Modify: `lib/features/billing/application/billing_workspace_controller.dart`
@@ -265,7 +265,7 @@ Resolution algorithm inside `acceptDetection`:
 
 ## Task 15B: Suggestion and scan-confirmation UI
 
-**Working directory:** `unknown/`
+**Working directory:** `app/`
 
 **Files:**
 - Modify: `lib/features/billing/presentation/workspace/unknown_barcode_sheet.dart`
@@ -355,7 +355,7 @@ class UpdateBillLineRequest(BaseModel):
 
 ## Task 16B: Snapshot-driven cart and line editing
 
-**Working directory:** `unknown/`
+**Working directory:** `app/`
 
 **Files:**
 - Create: `lib/features/billing/domain/line_presentation.dart`
@@ -425,7 +425,7 @@ Behavior:
 
 ## Task 16C: Product-level checkout shortage recovery
 
-**Working directory:** `unknown/`
+**Working directory:** `app/`
 
 **Files:**
 - Modify: `lib/core/errors/app_exception.dart`

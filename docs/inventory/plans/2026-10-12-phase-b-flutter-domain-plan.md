@@ -9,7 +9,7 @@
 **Goal:** Map the final Phase A contracts into Flutter domain, remote repositories and the Drift cache without changing screens, then add one safe sale-decision resolver for later billing work.  
 **Architecture:** The backend remains authoritative for barcode resolution, receipt conversion, option lifecycle and stock mutation. Flutter represents active and retired options separately, sends exact receipt inputs rather than calculated deltas, and stores response snapshots only as an online-first cache.  
 **Tech stack:** Dart, Flutter, Riverpod, Drift, `ApiClient`, Flutter test.  
-**Working directory:** `unknown/`.
+**Working directory:** `app/`.
 
 ## Global Constraints
 
@@ -225,7 +225,7 @@ SellingOption _mapSellingOptionFromJson(
 }
 ```
 
-- [ ] **Step 1: Write failing recorded-request tests** for cost-basis round trip, explicit null basis, active/retired separation, option barcode, unknown/missing kind, missing lifecycle, unknown base unit and UTC timestamps.
+- [ ] **Step 1: Write failing recorded-request tests** for cost-basis round trip, explicit null basis, active/retired separation, option barcode, app/missing kind, missing lifecycle, unknown base unit and UTC timestamps.
 - [ ] **Step 2: Add request tests** proving create sends catalogue provenance and cost basis, update sends active options only, and no retired ID occurs in the PATCH body.
 - [ ] **Step 3: Run** the focused file. Expected: new assertions fail.
 - [ ] **Step 4: Implement** strict mapping and request bodies.

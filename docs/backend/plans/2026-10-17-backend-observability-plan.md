@@ -59,7 +59,7 @@
 **Interfaces:**
 - Consumes: `redaction_processor` (Task 1), `Settings`.
 - Produces: `configure_logging(*, log_format: Literal["console","json"], level: str, sink: Callable[[dict[str, Any]], None] | None = None) -> None` — idempotent; when `sink` is given, the final processor passes the event dict to `sink` instead of rendering (used by tests). `get_logger(name: str | None = None) -> structlog.stdlib.BoundLogger`. `bind_request_context(**kwargs: Any) -> None` and `clear_request_context() -> None` wrap `structlog.contextvars`.
-- Processor chain (in order): merge contextvars, add level, ISO-8601 UTC timestamp, `service="retail-backend"`, `version`, `environment`, current OpenTelemetry `trace_id`/`span_id` (hex; omitted when no active span), redaction, renderer. Stdlib `logging` (root, uvicorn, sqlalchemy) is routed through the same chain via `structlog.stdlib.ProcessorFormatter`.
+- Processor chain (in order): merge contextvars, add level, ISO-8601 UTC timestamp, `service="maneeo-backend"`, `version`, `environment`, current OpenTelemetry `trace_id`/`span_id` (hex; omitted when no active span), redaction, renderer. Stdlib `logging` (root, uvicorn, sqlalchemy) is routed through the same chain via `structlog.stdlib.ProcessorFormatter`.
 
 - [ ] **Step 1: Write failing tests** — a `log_sink` fixture (in this file) calling `configure_logging(log_format="json", level="INFO", sink=events.append)`; `test_bound_context_appears_on_every_event`, `test_sensitive_fields_are_masked_in_events`, `test_stdlib_logger_calls_go_through_the_chain` (a `logging.getLogger("x").warning("hi")` appears in `events` with `event == "hi"`), `test_json_renderer_emits_valid_json_with_required_fields` (capture stdout via a second configure without sink; fields: `level`, `timestamp`, `service`, `environment`, `event`).
 - [ ] **Step 2: Run** `pytest tests/test_observability_logging.py -v` — expect FAIL.
@@ -96,7 +96,7 @@
 
 **Interfaces:**
 - Consumes: `Settings.OTEL_*`; `bind_request_context` for tagging spans with `request_id` (the middleware sets the attribute on the current span).
-- Produces: `configure_tracing(settings: Settings, *, exporter: SpanExporter | None = None) -> None` (no-op when `OTEL_ENABLED` is false and no exporter given; sampler `ParentBased(TraceIdRatioBased(ratio))`; resource `service.name=retail-backend`, version, environment); `traced(name: str) -> Callable` decorator for sync and async callables (no-op passthrough when tracing is off; records exceptions and sets `error.code` from `AppException.code` when present); `current_trace_id() -> str | None`; `add_span_event(name: str, attributes: dict[str, Any]) -> None`.
+- Produces: `configure_tracing(settings: Settings, *, exporter: SpanExporter | None = None) -> None` (no-op when `OTEL_ENABLED` is false and no exporter given; sampler `ParentBased(TraceIdRatioBased(ratio))`; resource `service.name=maneeo-backend`, version, environment); `traced(name: str) -> Callable` decorator for sync and async callables (no-op passthrough when tracing is off; records exceptions and sets `error.code` from `AppException.code` when present); `current_trace_id() -> str | None`; `add_span_event(name: str, attributes: dict[str, Any]) -> None`.
 
 - [ ] **Step 1: Verify SQL spans first (spike inside the test)** — write `test_checkout_trace_contains_http_service_and_sql_spans`: configure tracing with `InMemorySpanExporter`, run a full create-product → create-bill → add-line → checkout flow (copy the setup from `tests/test_concurrency.py`), assert one trace includes the FastAPI request span, a span named `CheckoutService.checkout`, and ≥ 1 span with a `db.statement` attribute. If no SQL span appears for the async engine, implement a manual `before_cursor_execute`/`after_cursor_execute` listener on `engine.sync_engine` that creates a span per statement, and note the result in the commit message.
 - [ ] **Step 2: Write remaining failing tests** — `test_traced_marks_span_error_with_app_exception_code` (a rejected checkout: span status error, `error.code` attribute equals the exception's code), `test_traced_is_passthrough_when_disabled`, `test_request_id_attribute_on_request_span`.
@@ -125,8 +125,8 @@
 ### Task 6: Android `X-Request-ID` and README
 
 **Files:**
-- Modify: `unknown/lib/core/network/api_client.dart` (`_authHeaders` at ~line 235: add `X-Request-ID` with a fresh `const Uuid().v4()`; `uuid` is already in `pubspec.yaml`)
-- Test: `unknown/test/core/network/api_client_test.dart`
+- Modify: `app/lib/core/network/api_client.dart` (`_authHeaders` at ~line 235: add `X-Request-ID` with a fresh `const Uuid().v4()`; `uuid` is already in `pubspec.yaml`)
+- Test: `app/test/core/network/api_client_test.dart`
 - Modify: `backend/README.md` (new "Trace a request" section: `docker compose up -d jaeger`, run backend, open `http://localhost:16686`, search by tag `request_id`, where the JSON/console logs are, how to turn body recording on/off)
 
 **Interfaces:**
