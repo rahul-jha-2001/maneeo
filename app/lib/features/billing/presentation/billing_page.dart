@@ -45,6 +45,7 @@ import 'package:maneeo/features/inventory/domain/product.dart';
 import 'package:maneeo/features/inventory/presentation/product_form_page.dart';
 import 'package:maneeo/features/scanner/application/camera_failure.dart';
 import 'package:maneeo/features/scanner/application/camera_lifecycle_coordinator.dart';
+import 'package:maneeo/features/scanner/application/indian_retail_barcode_policy.dart';
 import 'package:maneeo/features/scanner/application/scan_intake_coordinator.dart';
 import 'package:maneeo/features/scanner/application/single_camera_controller.dart';
 import 'package:maneeo/features/scanner/presentation/barcode_scanner_view.dart';
@@ -91,6 +92,7 @@ final billingScannerBuilderProvider = Provider<BillingScannerBuilder>((ref) {
   return (controller, analysisEnabled, onDetected) => BarcodeScannerView(
     controller: controller,
     analysisEnabled: analysisEnabled,
+    acceptsBarcode: acceptsIndianRetailBarcode,
     onDetected: onDetected,
     cameraFirst: true,
     enableFeedback: false,

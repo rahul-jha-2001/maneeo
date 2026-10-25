@@ -86,6 +86,26 @@ void main() {
   });
 
   test(
+    'a rejected scan stays silent and the next accepted scan runs',
+    () async {
+      final calls = <String>[];
+      final dropped = <String>[];
+      final coordinator = ScanIntakeCoordinator(
+        onAccepted: (barcode) async => calls.add(barcode),
+        isEnabled: () => true,
+        acceptsBarcode: (barcode) => barcode.startsWith('890'),
+        onDropped: dropped.add,
+      );
+
+      await coordinator.submit('4006381333931');
+      await coordinator.submit('8901234567890');
+
+      expect(calls, ['8901234567890']);
+      expect(dropped, isEmpty);
+    },
+  );
+
+  test(
     'disabling analysis before the active scan completes drops pending',
     () async {
       final firstGate = Completer<void>();

@@ -15,19 +15,28 @@ final class ScanIntakeCoordinator {
   ScanIntakeCoordinator({
     required AsyncBarcodeHandler onAccepted,
     required bool Function() isEnabled,
+    bool Function(String barcode)? acceptsBarcode,
     ScanGate? gate,
     void Function(String barcode)? onDropped,
-  }) : this._(onAccepted, isEnabled, gate ?? ScanGate(), onDropped);
+  }) : this._(
+         onAccepted,
+         isEnabled,
+         acceptsBarcode ?? _acceptAnyBarcode,
+         gate ?? ScanGate(),
+         onDropped,
+       );
 
   ScanIntakeCoordinator._(
     this._onAccepted,
     this._isEnabled,
+    this._acceptsBarcode,
     this._gate,
     this._onDropped,
   );
 
   final AsyncBarcodeHandler _onAccepted;
   final bool Function() _isEnabled;
+  final bool Function(String barcode) _acceptsBarcode;
   final ScanGate _gate;
   final void Function(String barcode)? _onDropped;
 
@@ -45,6 +54,7 @@ final class ScanIntakeCoordinator {
   Future<void> submit(String rawBarcode) async {
     final value = rawBarcode.trim();
     if (value.isEmpty) return;
+    if (!_acceptsBarcode(value)) return;
 
     if (_busy) {
       if (value == _active || value == _pending) return;
@@ -112,3 +122,5 @@ final class ScanIntakeCoordinator {
     }
   }
 }
+
+bool _acceptAnyBarcode(String _) => true;

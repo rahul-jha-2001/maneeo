@@ -16,6 +16,7 @@ class BarcodeScannerView extends StatefulWidget {
     this.compact = false,
     this.cameraFirst = false,
     this.enableFeedback = true,
+    this.acceptsBarcode,
     this.onPermissionDenied,
     super.key,
   });
@@ -26,6 +27,7 @@ class BarcodeScannerView extends StatefulWidget {
   final bool compact;
   final bool cameraFirst;
   final bool enableFeedback;
+  final bool Function(String barcode)? acceptsBarcode;
   final VoidCallback? onPermissionDenied;
 
   @override
@@ -43,6 +45,7 @@ class _BarcodeScannerViewState extends State<BarcodeScannerView> {
     _intake = ScanIntakeCoordinator(
       gate: _gate,
       isEnabled: () => widget.analysisEnabled,
+      acceptsBarcode: widget.acceptsBarcode,
       onAccepted: (barcode) async {
         // Feedback belongs to an accepted dispatch only: dropped or duplicate
         // frames must stay silent.

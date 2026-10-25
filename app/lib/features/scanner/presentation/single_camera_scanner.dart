@@ -12,6 +12,7 @@ import 'package:maneeo/features/scanner/application/camera_failure.dart';
 import 'package:maneeo/features/scanner/application/camera_lifecycle_coordinator.dart';
 import 'package:maneeo/features/scanner/application/frame_geometry.dart';
 import 'package:maneeo/features/scanner/application/frame_throttle.dart';
+import 'package:maneeo/features/scanner/application/indian_retail_barcode_policy.dart';
 import 'package:maneeo/features/scanner/application/image_stream_switch.dart';
 import 'package:maneeo/features/scanner/application/scanner_formats.dart';
 import 'package:maneeo/features/scanner/application/scan_frame_pipeline.dart';
@@ -112,6 +113,7 @@ class _SingleCameraScannerState extends State<SingleCameraScanner>
     _intake = ScanIntakeCoordinator(
       gate: _gate,
       isEnabled: () => widget.analysisEnabled && !_disposed,
+      acceptsBarcode: acceptsIndianRetailBarcode,
       onAccepted: (barcode) async {
         // Feedback belongs to an accepted dispatch only.
         if (widget.enableFeedback) {

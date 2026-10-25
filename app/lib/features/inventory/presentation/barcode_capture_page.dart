@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:maneeo/core/l10n/l10n_context.dart';
+import 'package:maneeo/features/scanner/application/indian_retail_barcode_policy.dart';
 import 'package:maneeo/features/scanner/presentation/barcode_scanner_view.dart';
 import 'package:maneeo/features/scanner/presentation/camera_disclosure_gate.dart';
 
@@ -11,8 +12,10 @@ typedef InventoryScannerBuilder = Widget Function(
 final inventoryScannerBuilderProvider = Provider<InventoryScannerBuilder>((
   ref,
 ) {
-  return (onDetected) =>
-      BarcodeScannerView(onDetected: (code) async => onDetected(code));
+  return (onDetected) => BarcodeScannerView(
+    acceptsBarcode: acceptsIndianRetailBarcode,
+    onDetected: (code) async => onDetected(code),
+  );
 });
 
 class BarcodeCapturePage extends ConsumerStatefulWidget {
