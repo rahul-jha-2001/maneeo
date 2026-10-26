@@ -1,0 +1,29 @@
+from typing import Any
+
+from langgraph.types import Command
+
+from src.agent.graph import AgentContext, build_graph
+from src.agent.messages import Outgoing, decode
+from src.agent.types import Incoming
+
+_FRESH: dict[str, Any] = {"basket": [], "queue": [], "out": [], "prompt": ""}
+
+
+class AgentRunner:
+    def __init__(self, checkpointer: Any) -> None:
+        self._graph = build_graph(checkpointer)
+
+    async def handle(self, thread_id: str, msg: Incoming, context: AgentContext) -> list[Outgoing]:
+        config = {"configurable": {"thread_id": thread_id}}
+        snapshot = await self._graph.aget_state(config)
+        if snapshot.next:
+            graph_input: Any = Command(resume={"kind": msg.kind, "text": msg.text, "id": msg.id})
+        else:
+            # No open conversation (or the last one finished): start again at the greeting.
+            graph_input = dict(_FRESH)
+        result = await self._graph.ainvoke(graph_input, config, context=context)
+        if "__interrupt__" in result:
+            payload = result["__interrupt__"][0].value
+        else:
+            payload = result.get("out", [])
+        return [decode(raw) for raw in payload]
