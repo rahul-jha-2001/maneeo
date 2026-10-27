@@ -4,7 +4,11 @@
 
 Google Play will not accept an app bundle signed with the Android debug key. Release builds must be signed with a dedicated **upload key**, and the app must be enrolled in **Play App Signing** so Google holds the actual distribution key.
 
-The Gradle config reads signing material from `app/android/key.properties`. When that file is absent, release builds fall back to the debug key so `flutter run --release` and local testing keep working — but such an artifact is **not publishable**.
+The Gradle config reads signing material from `app/android/key.properties`.
+When that file is absent, local `flutter run --release` / `assembleRelease`
+work may fall back to the debug key. The Play artifact path is stricter:
+`bundleRelease` fails before producing an AAB unless upload signing exists and
+the build contains an HTTPS `API_BASE_URL` Dart define.
 
 ## One-time setup
 
@@ -31,10 +35,17 @@ The Gradle config reads signing material from `app/android/key.properties`. When
 
 ```sh
 cd app
-flutter build appbundle --release
+flutter build appbundle --release \
+  --dart-define=API_BASE_URL=https://api.example.com
 ```
 
-The output under `build/app/outputs/bundle/release/` should be signed with the upload key, not the debug key. If `key.properties` is missing or its `storeFile` does not exist, the build falls back to debug signing and reports a clear error only for a malformed file — check the signing config before uploading.
+Replace the example URL with the production API origin. The output under
+`build/app/outputs/bundle/release/` is signed with the upload key, not the
+debug key. The bundle command fails when the URL is missing or not HTTPS,
+when `key.properties` is absent, or when its configured keystore does not
+exist. This distinction preserves convenient local release-mode testing
+without allowing a debug-signed or launch-crashing bundle to look
+publishable.
 
 ## What is git-ignored
 

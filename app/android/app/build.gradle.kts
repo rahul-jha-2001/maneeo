@@ -1,5 +1,7 @@
 import java.io.FileInputStream
+import java.util.Base64
 import java.util.Properties
+import org.gradle.api.GradleException
 
 plugins {
     id("com.android.application")
@@ -14,11 +16,57 @@ plugins {
 // Without it the release build falls back to the debug key so local
 // `flutter run --release` keeps working; that artifact is NOT publishable.
 // See docs/compliance/android-release-signing.md for how to generate it.
-val keystorePropertiesFile = rootProject.file("key.properties")
+val keystorePropertiesFile = rootProject.file(
+    providers.gradleProperty("maneeoKeyPropertiesFile").orNull ?: "key.properties",
+)
 val hasReleaseSigning = keystorePropertiesFile.exists()
 val keystoreProperties = Properties().apply {
     if (hasReleaseSigning) {
         FileInputStream(keystorePropertiesFile).use { load(it) }
+    }
+}
+
+val releaseBundleRequested = gradle.startParameter.taskNames.any { taskName ->
+    taskName.substringAfterLast(':').equals("bundleRelease", ignoreCase = true)
+}
+
+if (releaseBundleRequested) {
+    val dartDefines = providers.gradleProperty("dart-defines").orNull
+        ?.split(',')
+        ?.filter { it.isNotBlank() }
+        ?.associate { encoded ->
+            val decoded = String(Base64.getDecoder().decode(encoded), Charsets.UTF_8)
+            val separator = decoded.indexOf('=')
+            if (separator < 1) decoded to "" else decoded.substring(0, separator) to decoded.substring(separator + 1)
+        }
+        .orEmpty()
+    val apiBaseUrl = dartDefines["API_BASE_URL"]
+    if (apiBaseUrl.isNullOrBlank()) {
+        throw GradleException(
+            "Play bundle requires --dart-define=API_BASE_URL=https://...",
+        )
+    }
+    if (!apiBaseUrl.startsWith("https://")) {
+        throw GradleException(
+            "Play bundle requires an HTTPS API_BASE_URL; got $apiBaseUrl",
+        )
+    }
+    if (!hasReleaseSigning) {
+        throw GradleException(
+            "Play bundle requires android/key.properties and an upload keystore",
+        )
+    }
+    val missingSigningProperties = listOf(
+        "keyAlias",
+        "keyPassword",
+        "storeFile",
+        "storePassword",
+    ).filter { keystoreProperties.getProperty(it).isNullOrBlank() }
+    if (missingSigningProperties.isNotEmpty()) {
+        throw GradleException(
+            "Play bundle signing configuration is missing: " +
+                missingSigningProperties.joinToString(", "),
+        )
     }
 }
 
