@@ -1,0 +1,309 @@
+{
+  "schema_version": 1,
+  "fetched_on": "2026-10-27",
+  "notes": "Names, brands, pack descriptions, and barcodes are sourced data. Demo prices, costs, and stock are intentionally not part of this source layer.",
+  "sources": {
+    "open_food_facts": {
+      "name": "Open Food Facts",
+      "license": "Open Database License 1.0",
+      "license_url": "https://opendatacommons.org/licenses/odbl/1-0/",
+      "attribution": "Contains information from Open Food Facts, made available under the Open Database License."
+    },
+    "open_products_facts": {
+      "name": "Open Products Facts",
+      "license": "Open Database License 1.0",
+      "license_url": "https://opendatacommons.org/licenses/odbl/1-0/",
+      "attribution": "Contains information from Open Products Facts, made available under the Open Database License."
+    }
+  },
+  "products": [
+    {
+      "barcode": "8901719134845",
+      "name": "Parle-G Biscuits 45 g",
+      "brand": "Parle",
+      "pack": "45 g",
+      "category": "Biscuits",
+      "source": "open_food_facts",
+      "source_record_url": "https://world.openfoodfacts.org/product/8901719134845"
+    },
+    {
+      "barcode": "8901063139329",
+      "name": "Bourbon Biscuits 50 g",
+      "brand": "Britannia",
+      "pack": "50 g",
+      "category": "Biscuits",
+      "source": "open_food_facts",
+      "source_record_url": "https://world.openfoodfacts.org/product/8901063139329"
+    },
+    {
+      "barcode": "8901063093522",
+      "name": "Good Day Cashew Cookies 52.5 g",
+      "brand": "Britannia",
+      "pack": "52.5 g",
+      "category": "Biscuits",
+      "source": "open_food_facts",
+      "source_record_url": "https://world.openfoodfacts.org/product/8901063093522"
+    },
+    {
+      "barcode": "8901063162914",
+      "name": "Marie Gold Biscuits 64 g",
+      "brand": "Britannia",
+      "pack": "64 g",
+      "category": "Biscuits",
+      "source": "open_food_facts",
+      "source_record_url": "https://world.openfoodfacts.org/product/8901063162914"
+    },
+    {
+      "barcode": "7622202225512",
+      "name": "Original Oreo 41.75 g",
+      "brand": "Cadbury",
+      "pack": "41.75 g",
+      "category": "Biscuits",
+      "source": "open_food_facts",
+      "source_record_url": "https://world.openfoodfacts.org/product/7622202225512"
+    },
+    {
+      "barcode": "8901063029255",
+      "name": "Jim Jam Biscuits 57 g",
+      "brand": "Britannia",
+      "pack": "57 g",
+      "category": "Biscuits",
+      "source": "open_food_facts",
+      "source_record_url": "https://world.openfoodfacts.org/product/8901063029255"
+    },
+    {
+      "barcode": "8906010500764",
+      "name": "Chataka Pataka 25 g",
+      "brand": "Balaji",
+      "pack": "25 g",
+      "category": "Snacks",
+      "source": "open_food_facts",
+      "source_record_url": "https://world.openfoodfacts.org/product/8906010500764"
+    },
+    {
+      "barcode": "8906010500559",
+      "name": "Mung Dal 25 g",
+      "brand": "Balaji",
+      "pack": "25 g",
+      "category": "Snacks",
+      "source": "open_food_facts",
+      "source_record_url": "https://world.openfoodfacts.org/product/8906010500559"
+    },
+    {
+      "barcode": "8901491100519",
+      "name": "Kurkure 78 g",
+      "brand": "Kurkure",
+      "pack": "78 g",
+      "category": "Snacks",
+      "source": "open_food_facts",
+      "source_record_url": "https://world.openfoodfacts.org/product/8901491100519"
+    },
+    {
+      "barcode": "8906010500078",
+      "name": "Farali Chivda 22 g",
+      "brand": "Balaji",
+      "pack": "22 g",
+      "category": "Snacks",
+      "source": "open_food_facts",
+      "source_record_url": "https://world.openfoodfacts.org/product/8906010500078"
+    },
+    {
+      "barcode": "8906010500337",
+      "name": "Aloo Sev 22 g",
+      "brand": "Balaji",
+      "pack": "22 g",
+      "category": "Snacks",
+      "source": "open_food_facts",
+      "source_record_url": "https://world.openfoodfacts.org/product/8906010500337"
+    },
+    {
+      "barcode": "7622202334009",
+      "name": "Dairy Milk Chocolate 11 g",
+      "brand": "Cadbury",
+      "pack": "11 g",
+      "category": "Chocolate",
+      "source": "open_food_facts",
+      "source_record_url": "https://world.openfoodfacts.org/product/7622202334009"
+    },
+    {
+      "barcode": "8901058017687",
+      "name": "Maggi Instant Noodles 75 g",
+      "brand": "Maggi",
+      "pack": "75 g",
+      "category": "Instant Food",
+      "source": "open_food_facts",
+      "source_record_url": "https://world.openfoodfacts.org/product/8901058017687"
+    },
+    {
+      "barcode": "8904043901015",
+      "name": "Tata Salt 1 kg",
+      "brand": "Tata",
+      "pack": "1 kg",
+      "category": "Staples",
+      "source": "open_food_facts",
+      "source_record_url": "https://world.openfoodfacts.org/product/8904043901015"
+    },
+    {
+      "barcode": "8906004620157",
+      "name": "Filtered Groundnut Oil 910 g",
+      "brand": "Dhara",
+      "pack": "910 g",
+      "category": "Cooking Oil",
+      "source": "open_products_facts",
+      "source_record_url": "https://world.openproductsfacts.org/product/8906004620157"
+    },
+    {
+      "barcode": "8901030897542",
+      "name": "Fresh Tomato Ketchup 90 g",
+      "brand": "Kissan",
+      "pack": "90 g",
+      "category": "Condiments",
+      "source": "open_food_facts",
+      "source_record_url": "https://world.openfoodfacts.org/product/8901030897542"
+    },
+    {
+      "barcode": "8901030535895",
+      "name": "Instant Coffee 1.2 g",
+      "brand": "Bru",
+      "pack": "1.2 g",
+      "category": "Beverage Mixes",
+      "source": "open_food_facts",
+      "source_record_url": "https://world.openfoodfacts.org/product/8901030535895"
+    },
+    {
+      "barcode": "8901262010016",
+      "name": "Pasteurised Butter 100 g",
+      "brand": "Amul",
+      "pack": "100 g",
+      "category": "Dairy",
+      "source": "open_food_facts",
+      "source_record_url": "https://world.openfoodfacts.org/product/8901262010016"
+    },
+    {
+      "barcode": "8901262200196",
+      "name": "Masti Spiced Buttermilk 200 ml",
+      "brand": "Amul",
+      "pack": "200 ml",
+      "category": "Dairy",
+      "source": "open_food_facts",
+      "source_record_url": "https://world.openfoodfacts.org/product/8901262200196"
+    },
+    {
+      "barcode": "8902080000227",
+      "name": "Sting Energy Drink",
+      "brand": "Sting",
+      "pack": "single bottle",
+      "category": "Beverages",
+      "source": "open_food_facts",
+      "source_record_url": "https://world.openfoodfacts.org/product/8902080000227"
+    },
+    {
+      "barcode": "8901764042911",
+      "name": "Thums Up 250 ml",
+      "brand": "Thums Up",
+      "pack": "250 ml",
+      "category": "Beverages",
+      "source": "open_food_facts",
+      "source_record_url": "https://world.openfoodfacts.org/product/8901764042911"
+    },
+    {
+      "barcode": "8901764032912",
+      "name": "Sprite 250 ml",
+      "brand": "Sprite",
+      "pack": "250 ml",
+      "category": "Beverages",
+      "source": "open_food_facts",
+      "source_record_url": "https://world.openfoodfacts.org/product/8901764032912"
+    },
+    {
+      "barcode": "8901764092206",
+      "name": "Maaza 600 ml",
+      "brand": "Maaza",
+      "pack": "600 ml",
+      "category": "Beverages",
+      "source": "open_food_facts",
+      "source_record_url": "https://world.openfoodfacts.org/product/8901764092206"
+    },
+    {
+      "barcode": "8906017290040",
+      "name": "Packaged Drinking Water 1 L",
+      "brand": "Bisleri",
+      "pack": "1 L",
+      "category": "Water",
+      "source": "open_food_facts",
+      "source_record_url": "https://world.openfoodfacts.org/product/8906017290040"
+    },
+    {
+      "barcode": "8901764082405",
+      "name": "Packaged Drinking Water 1 L",
+      "brand": "Kinley",
+      "pack": "1 L",
+      "category": "Water",
+      "source": "open_food_facts",
+      "source_record_url": "https://world.openfoodfacts.org/product/8901764082405"
+    },
+    {
+      "barcode": "8901287100518",
+      "name": "Mysore Sandal Soap 450 g",
+      "brand": "Mysore Sandal",
+      "pack": "450 g",
+      "category": "Personal Care",
+      "source": "open_products_facts",
+      "source_record_url": "https://world.openproductsfacts.org/product/8901287100518"
+    },
+    {
+      "barcode": "8901030535697",
+      "name": "Vim Maha Dishwash Bar 110 g + 45 g",
+      "brand": "Vim",
+      "pack": "155 g",
+      "category": "Cleaning",
+      "source": "open_products_facts",
+      "source_record_url": "https://world.openproductsfacts.org/product/8901030535697"
+    },
+    {
+      "barcode": "8909106026346",
+      "name": "Surf Excel Easy Wash 500 g",
+      "brand": "Surf Excel",
+      "pack": "500 g",
+      "category": "Cleaning",
+      "source": "open_products_facts",
+      "source_record_url": "https://world.openproductsfacts.org/product/8909106026346"
+    },
+    {
+      "barcode": "8901396152002",
+      "name": "Harpic Power Plus 200 ml",
+      "brand": "Harpic",
+      "pack": "200 ml",
+      "category": "Cleaning",
+      "source": "open_products_facts",
+      "source_record_url": "https://world.openproductsfacts.org/product/8901396152002"
+    },
+    {
+      "barcode": "8902519001993",
+      "name": "Exercise Book 140 Pages",
+      "brand": "Classmate",
+      "pack": "1 piece",
+      "category": "Stationery",
+      "source": "open_products_facts",
+      "source_record_url": "https://world.openproductsfacts.org/product/8902519001993"
+    },
+    {
+      "barcode": "8901860630241",
+      "name": "Fevicol Adhesive 20 g",
+      "brand": "Fevicol",
+      "pack": "20 g",
+      "category": "Stationery",
+      "source": "open_products_facts",
+      "source_record_url": "https://world.openproductsfacts.org/product/8901860630241"
+    },
+    {
+      "barcode": "8901425076804",
+      "name": "Camlin White Glue 45 g",
+      "brand": "Camlin",
+      "pack": "45 g",
+      "category": "Stationery",
+      "source": "open_products_facts",
+      "source_record_url": "https://world.openproductsfacts.org/product/8901425076804"
+    }
+  ]
+}

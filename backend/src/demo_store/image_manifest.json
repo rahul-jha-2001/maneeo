@@ -1,0 +1,43 @@
+{
+  "schema_version": 1,
+  "fetched_on": "2026-10-27",
+  "license": "Creative Commons Attribution-ShareAlike",
+  "license_information_url": "https://openfoodfacts.github.io/documentation/docs/Product-Opener/api/tutorials/license-be-on-the-legal-side/",
+  "attribution": "Product images contributed by the Open Food Facts and Open Products Facts communities.",
+  "images": [
+    {"barcode": "8901719134845", "source_url": "https://images.openfoodfacts.org/images/products/890/171/913/4845/front_en.11.200.jpg"},
+    {"barcode": "8901063139329", "source_url": "https://images.openfoodfacts.org/images/products/890/106/313/9329/front_en.14.200.jpg"},
+    {"barcode": "8902080000227", "source_url": "https://images.openfoodfacts.org/images/products/890/208/000/0227/front_en.81.200.jpg"},
+    {"barcode": "8901063093522", "source_url": "https://images.openfoodfacts.org/images/products/890/106/309/3522/front_en.28.200.jpg"},
+    {"barcode": "8901058017687", "source_url": "https://images.openfoodfacts.org/images/products/890/105/801/7687/front_en.13.200.jpg"},
+    {"barcode": "8901063162914", "source_url": "https://images.openfoodfacts.org/images/products/890/106/316/2914/front_en.3.200.jpg"},
+    {"barcode": "8906010500559", "source_url": "https://images.openfoodfacts.org/images/products/890/601/050/0559/front_es.15.200.jpg"},
+    {"barcode": "8901764042911", "source_url": "https://images.openfoodfacts.org/images/products/890/176/404/2911/front_en.41.200.jpg"},
+    {"barcode": "8901764032912", "source_url": "https://images.openfoodfacts.org/images/products/890/176/403/2912/front_en.48.200.jpg"},
+    {"barcode": "7622202225512", "source_url": "https://images.openfoodfacts.org/images/products/762/220/222/5512/front_en.28.200.jpg"},
+    {"barcode": "8904043901015", "source_url": "https://images.openfoodfacts.org/images/products/890/404/390/1015/front_en.34.200.jpg"},
+    {"barcode": "8906017290040", "source_url": "https://images.openfoodfacts.org/images/products/890/601/729/0040/front_en.8.200.jpg"},
+    {"barcode": "7622202334009", "source_url": "https://images.openfoodfacts.org/images/products/762/220/233/4009/front_en.9.200.jpg"},
+    {"barcode": "8901764092206", "source_url": "https://images.openfoodfacts.org/images/products/890/176/409/2206/front_en.86.200.jpg"},
+    {"barcode": "8901030535895", "source_url": "https://images.openfoodfacts.org/images/products/890/103/053/5895/front_en.3.200.jpg"},
+    {"barcode": "8901030897542", "source_url": "https://images.openfoodfacts.org/images/products/890/103/089/7542/front_en.22.200.jpg"},
+    {"barcode": "8901764082405", "source_url": "https://images.openfoodfacts.org/images/products/890/176/408/2405/front_en.40.200.jpg"},
+    {"barcode": "8906010500337", "source_url": "https://images.openfoodfacts.org/images/products/890/601/050/0337/front_en.4.200.jpg"},
+    {"barcode": "8901063029255", "source_url": "https://images.openfoodfacts.org/images/products/890/106/302/9255/front_en.9.200.jpg"},
+    {"barcode": "8901491100519", "source_url": "https://images.openfoodfacts.org/images/products/890/149/110/0519/front_en.48.200.jpg"},
+    {"barcode": "8901262010016", "source_url": "https://images.openfoodfacts.org/images/products/890/126/201/0016/front_en.53.200.jpg"},
+    {"barcode": "8901262200196", "source_url": "https://images.openfoodfacts.org/images/products/890/126/220/0196/front_en.54.200.jpg"},
+    {"barcode": "8902519001993", "source_url": "https://images.openproductsfacts.org/images/products/890/251/900/1993/front_en.12.200.jpg"},
+    {"barcode": "8901030535697", "source_url": "https://images.openproductsfacts.org/images/products/890/103/053/5697/front_en.21.200.jpg"},
+    {"barcode": "8909106026346", "source_url": "https://images.openproductsfacts.org/images/products/890/910/602/6346/front_en.8.200.jpg"},
+    {"barcode": "8901396152002", "source_url": "https://images.openproductsfacts.org/images/products/890/139/615/2002/front_en.21.200.jpg"},
+    {"barcode": "8901425076804", "source_url": "https://images.openproductsfacts.org/images/products/890/142/507/6804/front_en.10.200.jpg"}
+  ],
+  "missing": [
+    {"barcode": "8906010500764", "reason": "No selected front image was published by the source."},
+    {"barcode": "8906004620157", "reason": "No selected front image was published by the source."},
+    {"barcode": "8901287100518", "reason": "The source-selected image showed only a side panel."},
+    {"barcode": "8901860630241", "reason": "The source-selected image showed the back label."},
+    {"barcode": "8906010500078", "reason": "The source-selected image showed the back label."}
+  ]
+}

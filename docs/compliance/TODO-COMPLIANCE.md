@@ -3,7 +3,7 @@
 > **Live tracker.** Supersedes the snapshot checklist in §6 of
 > [the compliance audit](./2026-10-16-google-play-india-compliance.md); the audit remains the evidence and source record.
 > **Goal:** a Play-ready Android release of the Flutter app in `app/`, compliant for Indian users.
-> **Last updated:** 2026-10-17
+> **Last updated:** 2026-10-27
 
 Conventions:
 
@@ -37,9 +37,9 @@ These gate everything else; two of them cannot be undone after the first product
 
 - [x] 🔒 Store-facing app name: **Maneeo**
 - [x] 🔒 Final **`applicationId`**: `com.maneeo.app` — this remains changeable only because the app has not been published
-- [ ] 📵 Decide **Personal vs Organization** Play account (Organization needs a D-U-N-S number; it waives the 12-testers/14-days gate and the production-access application — §1)
-- [ ] Choose the **reviewer access** approach (recommended: a Firebase test phone number — §4)
-- [ ] Decide whether to **seed a Demo Shop** for reviewers (recommended: yes)
+- [x] 📵 Play account type: **Personal for the initial release**. Complete the personal-account closed-testing and production-access requirements in §3.3
+- [x] Reviewer access approach: **Firebase test phone number with a fixed 6-digit verification code** (§4). Keep the number and code out of source control; configure them in Firebase and provide them through Play Console App access
+- [x] Seed a reusable **Demo Shop** for Play reviewers and broader product, barcode-scanning, billing, and inventory testing
 - [ ] Decide whether to **protect the demo account from deletion** (a reviewer can currently erase it from the Profile page)
 - [ ] Settle the **legal entity details** for the policy: company legal name, registered address, grievance email
 
