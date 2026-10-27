@@ -30,6 +30,23 @@ def test_development_config_allows_local_defaults() -> None:
     )
     assert settings.ENVIRONMENT == "development"
     assert "*" in settings.CORS_ORIGINS
+    assert settings.DEMO_STORE_SEEDING_ENABLED is False
+    assert settings.DEMO_STORE_ALLOWED_FIREBASE_UIDS == []
+
+
+def test_production_rejects_demo_seeding_without_an_allowlist() -> None:
+    with pytest.raises(
+        ValueError,
+        match="DEMO_STORE_ALLOWED_FIREBASE_UIDS must not be empty",
+    ):
+        Settings(
+            ENVIRONMENT="production",
+            FIREBASE_PROJECT_ID="my-firebase-prod",
+            CORS_ORIGINS=["https://app.example.com"],
+            DATABASE_URL="postgresql+asyncpg://user:pass@remote:5432/db",
+            DEMO_STORE_SEEDING_ENABLED=True,
+            DEMO_STORE_ALLOWED_FIREBASE_UIDS=[],
+        )
 
 
 def test_production_config_rejects_request_body_logging() -> None:

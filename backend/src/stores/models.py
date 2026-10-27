@@ -3,6 +3,7 @@ import uuid
 from typing import TYPE_CHECKING, Any
 
 from sqlalchemy import (
+    Boolean,
     CheckConstraint,
     DateTime,
     ForeignKey,
@@ -31,6 +32,10 @@ class Store(Base, UUIDPrimaryKeyMixin, TimestampMixin):
             "'clothing', 'electronics_mobile', 'food_beverage', 'general_retail')",
             name="chk_stores_store_type",
         ),
+        CheckConstraint(
+            "demo_seed_status IS NULL OR demo_seed_status IN ('seeding', 'ready')",
+            name="chk_stores_demo_seed_status",
+        ),
     )
 
     name: Mapped[str] = mapped_column(
@@ -51,6 +56,20 @@ class Store(Base, UUIDPrimaryKeyMixin, TimestampMixin):
         unique=True,
         nullable=False,
         index=True,
+    )
+    is_demo: Mapped[bool] = mapped_column(
+        Boolean,
+        default=False,
+        server_default=text("false"),
+        nullable=False,
+    )
+    demo_fixture_version: Mapped[str | None] = mapped_column(
+        String(64),
+        nullable=True,
+    )
+    demo_seed_status: Mapped[str | None] = mapped_column(
+        String(16),
+        nullable=True,
     )
 
     memberships: Mapped[list["StoreMembership"]] = relationship(

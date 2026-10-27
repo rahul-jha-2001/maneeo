@@ -37,6 +37,8 @@ class Settings(BaseSettings):
     OTEL_ENABLED: bool = Field(default=True)
     OTEL_EXPORTER_OTLP_ENDPOINT: str = Field(default="http://localhost:4317")
     OTEL_TRACES_SAMPLER_RATIO: float = Field(default=1.0, ge=0.0, le=1.0)
+    DEMO_STORE_SEEDING_ENABLED: bool = Field(default=False)
+    DEMO_STORE_ALLOWED_FIREBASE_UIDS: list[str] = Field(default_factory=list)
 
     @model_validator(mode="before")
     @classmethod
@@ -69,6 +71,11 @@ class Settings(BaseSettings):
                 raise ValueError("Default development database credentials forbidden in production")
             if self.LOG_REQUEST_BODIES:
                 raise ValueError("LOG_REQUEST_BODIES must be false in production")
+            if self.DEMO_STORE_SEEDING_ENABLED and not self.DEMO_STORE_ALLOWED_FIREBASE_UIDS:
+                raise ValueError(
+                    "DEMO_STORE_ALLOWED_FIREBASE_UIDS must not be empty when demo store "
+                    "seeding is enabled in production"
+                )
         return self
 
 
