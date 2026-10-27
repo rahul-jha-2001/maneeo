@@ -94,7 +94,7 @@ class DemoStoreService:
             role_codes=frozenset({"owner"}),
             permissions=ALL_PERMISSIONS,
         )
-        snapshot = build_demo_snapshot(datetime.datetime.now(datetime.UTC))
+        snapshot = build_demo_snapshot(datetime.datetime.now(datetime.UTC), store_id=store_id)
         product_ids = {product.id for product in snapshot.products}
         existing_ids = set(await db.scalars(select(Product.id).where(Product.store_id == store_id)))
         if existing_ids and existing_ids != product_ids:

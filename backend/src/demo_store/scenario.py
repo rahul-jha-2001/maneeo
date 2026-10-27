@@ -61,15 +61,18 @@ _BILL_DATA: tuple[tuple[int, tuple[tuple[int, int], ...]], ...] = (
 )
 
 
-def _demo_id(kind: str, value: str) -> uuid.UUID:
-    return uuid.uuid5(_DEMO_NAMESPACE, f"{kind}:{value}")
+def _demo_id(kind: str, value: str, store_id: uuid.UUID | None = None) -> uuid.UUID:
+    namespace = uuid.uuid5(_DEMO_NAMESPACE, f"store:{store_id}") if store_id else _DEMO_NAMESPACE
+    return uuid.uuid5(namespace, f"{kind}:{value}")
 
 
-def demo_product_id(barcode: str) -> uuid.UUID:
-    return _demo_id("product", barcode)
+def demo_product_id(barcode: str, store_id: uuid.UUID | None = None) -> uuid.UUID:
+    return _demo_id("product", barcode, store_id)
 
 
-def build_demo_snapshot(seed_time: datetime) -> MobileSnapshotImportRequest:
+def build_demo_snapshot(
+    seed_time: datetime, store_id: uuid.UUID | None = None
+) -> MobileSnapshotImportRequest:
     if seed_time.tzinfo is None:
         raise ValueError("seed_time must be timezone-aware")
 
@@ -83,7 +86,7 @@ def build_demo_snapshot(seed_time: datetime) -> MobileSnapshotImportRequest:
     for source_product, (cost, price, stock, threshold) in zip(
         source.products, _PRODUCT_DATA, strict=True
     ):
-        product_id = demo_product_id(source_product.barcode)
+        product_id = demo_product_id(source_product.barcode, store_id)
         products.append(
             SnapshotProduct(
                 id=product_id,
@@ -102,7 +105,7 @@ def build_demo_snapshot(seed_time: datetime) -> MobileSnapshotImportRequest:
         )
         options.append(
             SnapshotSellingOption(
-                id=_demo_id("option", source_product.barcode),
+                id=_demo_id("option", source_product.barcode, store_id),
                 product_id=product_id,
                 label="piece",
                 base_units_per_input_unit=1,
@@ -117,7 +120,7 @@ def build_demo_snapshot(seed_time: datetime) -> MobileSnapshotImportRequest:
     bill_lines: list[SnapshotBillLine] = []
     sale_entries: list[SnapshotLedgerEntry] = []
     for bill_number, (days_ago, line_specs) in enumerate(_BILL_DATA, start=1):
-        bill_id = _demo_id("bill", str(bill_number))
+        bill_id = _demo_id("bill", str(bill_number), store_id)
         completed_at = seed_time - timedelta(days=days_ago)
         total_paise = 0
         for line_number, (product_index, quantity) in enumerate(line_specs, start=1):
@@ -130,7 +133,7 @@ def build_demo_snapshot(seed_time: datetime) -> MobileSnapshotImportRequest:
             )
             bill_lines.append(
                 SnapshotBillLine(
-                    id=_demo_id("bill-line", f"{bill_number}:{line_number}"),
+                    id=_demo_id("bill-line", f"{bill_number}:{line_number}", store_id),
                     bill_id=bill_id,
                     product_id=product.id,
                     product_name=product.name,
@@ -148,7 +151,7 @@ def build_demo_snapshot(seed_time: datetime) -> MobileSnapshotImportRequest:
             )
             sale_entries.append(
                 SnapshotLedgerEntry(
-                    id=_demo_id("sale", f"{bill_number}:{line_number}"),
+                    id=_demo_id("sale", f"{bill_number}:{line_number}", store_id),
                     product_id=product.id,
                     delta_base_quantity=-quantity,
                     type="sale",
@@ -173,7 +176,7 @@ def build_demo_snapshot(seed_time: datetime) -> MobileSnapshotImportRequest:
 
     opening_entries = [
         SnapshotLedgerEntry(
-            id=_demo_id("opening", product.barcode or str(product.id)),
+            id=_demo_id("opening", product.barcode or str(product.id), store_id),
             product_id=product.id,
             delta_base_quantity=product.stock_base_quantity + sold_by_product[product.id],
             type="opening",
@@ -184,7 +187,7 @@ def build_demo_snapshot(seed_time: datetime) -> MobileSnapshotImportRequest:
     ]
 
     return MobileSnapshotImportRequest(
-        import_id=_demo_id("import", DEMO_FIXTURE_VERSION),
+        import_id=_demo_id("import", DEMO_FIXTURE_VERSION, store_id),
         products=products,
         selling_options=options,
         ledger_entries=[*opening_entries, *sale_entries],

@@ -74,3 +74,13 @@ def test_demo_product_ids_are_stable_for_barcode() -> None:
 
     assert demo_product_id("8901719134845") == expected
     assert build_demo_snapshot(datetime(2026, 10, 27, tzinfo=UTC)).products[0].id == expected
+
+
+def test_demo_snapshot_ids_are_scoped_to_each_store() -> None:
+    seed_time = datetime(2026, 10, 27, tzinfo=UTC)
+    first = build_demo_snapshot(seed_time, store_id=uuid.UUID(int=1))
+    second = build_demo_snapshot(seed_time, store_id=uuid.UUID(int=2))
+
+    assert {product.id for product in first.products}.isdisjoint(
+        product.id for product in second.products
+    )
