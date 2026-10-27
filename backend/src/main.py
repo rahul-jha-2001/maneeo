@@ -17,6 +17,7 @@ from src.billing.router import billing_router
 from src.catalog.image_router import image_router
 from src.catalog.router import catalog_router
 from src.customers.router import customers_router
+from src.demo_store.router import demo_store_router
 from src.identity.router import auth_router
 from src.imports.router import imports_router
 from src.inventory.router import inventory_router
@@ -170,6 +171,7 @@ app.include_router(barcodes_router)
 app.include_router(inventory_router)
 app.include_router(billing_router)
 app.include_router(customers_router)
+app.include_router(demo_store_router)
 app.include_router(payments_router)
 app.include_router(imports_router)
 app.include_router(sync_router)
