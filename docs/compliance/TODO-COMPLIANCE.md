@@ -3,7 +3,7 @@
 > **Live tracker.** Supersedes the snapshot checklist in §6 of
 > [the compliance audit](./2026-10-16-google-play-india-compliance.md); the audit remains the evidence and source record.
 > **Goal:** a Play-ready Android release of the Flutter app in `app/`, compliant for Indian users.
-> **Last updated:** 2026-10-28
+> **Last updated:** 2026-10-29
 
 Conventions:
 
@@ -60,7 +60,8 @@ These gate everything else; two of them cannot be undone after the first product
 
 - [ ] Generate the upload keystore and `android/key.properties` ([`android-release-signing.md`](./android-release-signing.md))
 - [ ] Enrol in **Play App Signing**
-- [ ] Confirm release builds are produced with `--dart-define=API_BASE_URL=https://…` (a missing or non-HTTPS value throws at launch)
+- [x] Release AABs are built and validated by `app/tool/play_release.py` — `build` enforces a non-empty HTTPS `API_BASE_URL`, then `validate-bundle` checks the required entries, arm64 libraries, 16 KB `LOAD` alignment of every 64-bit native library, the JAR signature (rejecting the Android debug key), and the package/version against the merged manifest, and writes a secret-free `build/play-release/evidence.json`
+- [ ] Fix the Android SDK layout on the build machine — `cmdline-tools` is installed at `cmdline-tools/bin`, so Flutter cannot find `apkanalyzer` and reports a false *"failed to strip debug symbols"* error even though the bundle carries `libflutter.so.sym`/`libapp.so.sym`; `flutter doctor` is not clean until it is installed as `cmdline-tools/latest`
 
 ### 2.3 Reviewer access and demo data
 
@@ -73,7 +74,7 @@ These gate everything else; two of them cannot be undone after the first product
 ### 2.4 Android backup and device transfer
 
 - [x] Exclude local shop data from Android backup and device transfer — `android:allowBackup="false"`, `android:fullBackupContent="false"`, and `@xml/data_extraction_rules` exclude `root`, `file`, `database`, `sharedpref`, `external` and device-protected storage in both the `cloud-backup` and `device-transfer` sections
-- [x] Enforce it in the release contract — `validate-manifest` requires all three attributes and `validate-backup-rules` rejects any `<include>` or missing domain; 21 release-contract tests pass, and the real merged manifest plus the aapt-packaged rules validate
+- [x] Enforce it in the release contract — `validate-manifest` requires all three attributes and `validate-backup-rules` rejects any `<include>` or missing domain; 44 release-contract tests pass, and the real merged manifest plus the aapt-packaged rules validate
 
 ### 2.5 DPDP consent and data (§3.1)
 
@@ -132,7 +133,9 @@ These gate everything else; two of them cannot be undone after the first product
 ## 5. Pre-submission verification gate
 
 - [ ] Full suites green: backend + Flutter, `flutter analyze`, `ruff`, `mypy`
-- [ ] Release AAB builds with the real `API_BASE_URL`
+- [ ] Release AAB built with the real `API_BASE_URL` and `android/key.properties` — the validator is ready, but neither exists yet
+- [ ] Archive the `validate-bundle` evidence: arm64 + 16 KB alignment, signer SHA-256 matching Play App Signing, permissions, and version
+- [ ] Keep the per-device download under Play's 200 MB limit — the current arm64 base module is ~119 MiB, of which `assets/models/dinov2-small.onnx` alone is 78 MiB compressed
 - [ ] 🔒 Identity is final (name + `applicationId`) and Firebase has been re-registered for it
 - [ ] Reviewer walkthrough performed end-to-end: fresh install → test number → lands in the Demo Shop → can ring up a bill → delete-account behaves as designed
 - [ ] Every 🔒 and §1 decision is closed
