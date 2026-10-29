@@ -3,11 +3,13 @@ import os
 import subprocess
 import tempfile
 import unittest
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
 from tool.play_release import (
     ALLOWED_RELEASE_PERMISSIONS,
     ReleaseValidationError,
+    validate_backup_rules,
     validate_manifest,
 )
 
@@ -18,17 +20,56 @@ ANDROID_ROOT = APP_ROOT / "android"
 GRADLE_USER_HOME = APP_ROOT.parent / ".tooling" / "gradle-home"
 
 
-def _manifest_xml(*permissions: str) -> str:
+def _manifest_xml(
+    *permissions: str,
+    allow_backup: str | None = "false",
+    full_backup_content: str | None = "false",
+    data_extraction_rules: str | None = "@xml/data_extraction_rules",
+) -> str:
     permission_nodes = "\n".join(
         f'    <uses-permission android:name="{permission}" />'
         for permission in permissions
     )
+    application_attributes = [
+        'android:versionCode="1"',
+        'android:versionName="1.0.0"',
+    ]
+    if allow_backup is not None:
+        application_attributes.append(f'android:allowBackup="{allow_backup}"')
+    if full_backup_content is not None:
+        application_attributes.append(
+            f'android:fullBackupContent="{full_backup_content}"'
+        )
+    if data_extraction_rules is not None:
+        application_attributes.append(
+            f'android:dataExtractionRules="{data_extraction_rules}"'
+        )
     return f"""\
 <manifest xmlns:android="{ANDROID_NS}" package="com.maneeo.app">
     <uses-sdk android:minSdkVersion="24" android:targetSdkVersion="36" />
 {permission_nodes}
-    <application android:versionCode="1" android:versionName="1.0.0" />
+    <application {' '.join(application_attributes)} />
 </manifest>
+"""
+
+
+def _backup_rules_xml(
+    sections: tuple[str, ...] = ("cloud-backup", "device-transfer"),
+    domains: tuple[str, ...] = ("root", "file", "database", "sharedpref"),
+    include: bool = False,
+) -> str:
+    exclude_nodes = "\n".join(
+        f'        <exclude domain="{domain}" path="." />' for domain in domains
+    )
+    include_nodes = '        <include domain="database" path="maneeo.db" />\n' if include else ""
+    body = "\n".join(
+        f"    <{section}>\n{include_nodes}{exclude_nodes}\n    </{section}>"
+        for section in sections
+    )
+    return f"""\
+<data-extraction-rules>
+{body}
+</data-extraction-rules>
 """
 
 
@@ -78,6 +119,136 @@ class ManifestValidationTest(unittest.TestCase):
                     f"unexpected release permissions: {permission}",
                 ):
                     validate_manifest(path)
+
+
+class BackupContractTest(unittest.TestCase):
+    def _write_manifest(self, **kwargs: object) -> Path:
+        directory = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        path = directory / "AndroidManifest.xml"
+        path.write_text(
+            _manifest_xml(*sorted(ALLOWED_RELEASE_PERMISSIONS), **kwargs),
+            encoding="utf-8",
+        )
+        return path
+
+    def _write_backup_rules(self, **kwargs: object) -> Path:
+        directory = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        path = directory / "data_extraction_rules.xml"
+        path.write_text(_backup_rules_xml(**kwargs), encoding="utf-8")
+        return path
+
+    def test_accepts_the_checked_in_backup_contract(self) -> None:
+        evidence = validate_manifest(self._write_manifest())
+
+        self.assertEqual(evidence.backup.allow_backup, "false")
+        self.assertEqual(evidence.backup.full_backup_content, "false")
+        self.assertEqual(
+            evidence.backup.data_extraction_rules, "@xml/data_extraction_rules"
+        )
+
+    def test_rejects_a_manifest_that_allows_backup(self) -> None:
+        with self.assertRaisesRegex(
+            ReleaseValidationError, "must disable Android backup"
+        ):
+            validate_manifest(self._write_manifest(allow_backup="true"))
+
+    def test_rejects_a_manifest_without_the_backup_attribute(self) -> None:
+        with self.assertRaisesRegex(
+            ReleaseValidationError, "must disable Android backup"
+        ):
+            validate_manifest(self._write_manifest(allow_backup=None))
+
+    def test_rejects_a_manifest_without_legacy_backup_disable(self) -> None:
+        with self.assertRaisesRegex(
+            ReleaseValidationError, "must set android:fullBackupContent"
+        ):
+            validate_manifest(self._write_manifest(full_backup_content=None))
+
+    def test_rejects_a_manifest_without_data_extraction_rules(self) -> None:
+        with self.assertRaisesRegex(
+            ReleaseValidationError, "must declare android:dataExtractionRules"
+        ):
+            validate_manifest(self._write_manifest(data_extraction_rules=None))
+
+    def test_rejects_an_unexpected_data_extraction_rules_resource(self) -> None:
+        with self.assertRaisesRegex(
+            ReleaseValidationError, "unexpected data extraction rules resource"
+        ):
+            validate_manifest(
+                self._write_manifest(data_extraction_rules="@xml/other_rules")
+            )
+
+    def test_accepts_a_linked_numeric_data_extraction_rules_reference(self) -> None:
+        evidence = validate_manifest(
+            self._write_manifest(data_extraction_rules="@0x7f130000")
+        )
+
+        self.assertEqual(evidence.backup.data_extraction_rules, "@0x7f130000")
+
+    def test_backup_rules_exclude_every_required_domain(self) -> None:
+        validate_backup_rules(self._write_backup_rules())
+
+    def test_backup_rules_require_both_transfer_sections(self) -> None:
+        with self.assertRaisesRegex(
+            ReleaseValidationError, "missing <device-transfer>"
+        ):
+            validate_backup_rules(self._write_backup_rules(sections=("cloud-backup",)))
+
+    def test_backup_rules_reject_inclusion(self) -> None:
+        with self.assertRaisesRegex(
+            ReleaseValidationError, "must not <include> data"
+        ):
+            validate_backup_rules(self._write_backup_rules(include=True))
+
+    def test_backup_rules_require_each_domain(self) -> None:
+        with self.assertRaisesRegex(
+            ReleaseValidationError, "do not exclude database"
+        ):
+            validate_backup_rules(
+                self._write_backup_rules(
+                    domains=("root", "file", "sharedpref"),
+                )
+            )
+
+
+class CheckedInAndroidContractTest(unittest.TestCase):
+    """Guards the real source files, not just synthetic fixtures."""
+
+    def test_source_manifest_disables_backup(self) -> None:
+        manifest = ANDROID_ROOT / "app" / "src" / "main" / "AndroidManifest.xml"
+
+        root = ET.parse(manifest).getroot()
+        application = root.find("application")
+        self.assertIsNotNone(application)
+        self.assertEqual(
+            application.get("{http://schemas.android.com/apk/res/android}allowBackup"),
+            "false",
+        )
+        self.assertEqual(
+            application.get(
+                "{http://schemas.android.com/apk/res/android}fullBackupContent"
+            ),
+            "false",
+        )
+        self.assertEqual(
+            application.get(
+                "{http://schemas.android.com/apk/res/android}dataExtractionRules"
+            ),
+            "@xml/data_extraction_rules",
+        )
+
+    def test_checked_in_extraction_rules_exclude_all_data(self) -> None:
+        rules = (
+            ANDROID_ROOT
+            / "app"
+            / "src"
+            / "main"
+            / "res"
+            / "xml"
+            / "data_extraction_rules.xml"
+        )
+
+        validate_backup_rules(rules)
 
 
 class GradlePlayBundleContractTest(unittest.TestCase):

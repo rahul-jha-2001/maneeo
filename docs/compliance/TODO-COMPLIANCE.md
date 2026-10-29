@@ -72,8 +72,8 @@ These gate everything else; two of them cannot be undone after the first product
 
 ### 2.4 Android backup and device transfer
 
-- [ ] Explicitly define Android backup/data-extraction behavior for the local Drift database, preferences, offline queues, device identity, and product images; the manifest currently leaves Android's default broad backup behavior in effect
-- [ ] Verify both the Android 11-and-lower backup rules and Android 12+ cloud/device-transfer rules in the merged release manifest
+- [x] Exclude local shop data from Android backup and device transfer — `android:allowBackup="false"`, `android:fullBackupContent="false"`, and `@xml/data_extraction_rules` exclude `root`, `file`, `database`, `sharedpref`, `external` and device-protected storage in both the `cloud-backup` and `device-transfer` sections
+- [x] Enforce it in the release contract — `validate-manifest` requires all three attributes and `validate-backup-rules` rejects any `<include>` or missing domain; 21 release-contract tests pass, and the real merged manifest plus the aapt-packaged rules validate
 
 ### 2.5 DPDP consent and data (§3.1)
 
