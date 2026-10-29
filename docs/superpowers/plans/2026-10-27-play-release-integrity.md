@@ -46,7 +46,7 @@
 
 Add tests proving that `validate_manifest` accepts only the expected merged permissions, reports unexpected permissions, and specifically rejects microphone and legacy storage permissions.
 
-- [ ] **Step 2: Run the focused tests and verify RED**
+- [x] **Step 2: Run the focused tests and verify RED**
 
 Run: `python3 -m unittest tool/test_play_release.py -v`
 
@@ -120,8 +120,14 @@ Document the distinction between local release execution and Play bundle creatio
 - Produces: CLI `python3 tool/play_release.py build --api-base-url <https-url>`.
 - Produces: CLI `python3 tool/play_release.py validate-bundle <path.aab>`.
 - Produces: `app/build/play-release/evidence.json` containing no secrets.
+- Done: verified against a real arm64/armeabi-v7a/x86_64 bundle (all 64-bit
+  libraries at `0x4000`/`0x10000` LOAD alignment). `bundletool` is not
+  required. Flutter's own AAB check reports a false strip failure when
+  `cmdline-tools` is not laid out as `cmdline-tools/latest`; that specific
+  failure is accepted only when the bundle carries `libflutter.so.sym` and
+  `libapp.so.sym`.
 
-- [ ] **Step 1: Add failing artifact-validator tests**
+- [x] **Step 1: Add failing artifact-validator tests**
 
 Use temporary ZIP/ELF fixtures to prove the validator rejects a missing/invalid AAB, invalid JAR signature, missing arm64 libraries, and native LOAD alignment below `0x4000`; prove evidence output excludes signing secrets and includes application ID, target SDK, version, permissions, ABIs, alignment, and signature status.
 
@@ -131,17 +137,17 @@ Run: `python3 -m unittest tool/test_play_release.py -v`
 
 Expected: FAIL because bundle validation and build orchestration do not exist.
 
-- [ ] **Step 3: Implement artifact inspection and evidence output**
+- [x] **Step 3: Implement artifact inspection and evidence output**
 
 Use standard-library ZIP/XML/JSON/subprocess support plus `jarsigner` and `readelf`; invoke the repository-pinned Flutter SDK when `flutter` is not on `PATH`.
 
-- [ ] **Step 4: Verify the focused tests pass**
+- [x] **Step 4: Verify the focused tests pass**
 
 Run: `python3 -m unittest tool/test_play_release.py -v`
 
 Expected: PASS.
 
-- [ ] **Step 5: Update the live compliance tracker**
+- [x] **Step 5: Update the live compliance tracker**
 
 Correct Android Firebase registration status, add the merged-permission and canonical-artifact gates, and leave credential/Console tasks unchecked.
 
