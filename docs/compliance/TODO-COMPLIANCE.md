@@ -87,7 +87,8 @@ These gate everything else; two of them cannot be undone after the first product
 
 ### 2.6 Privacy policy
 
-- [ ] Fill the placeholders in `app/assets/legal/privacy_policy.md`: `[DATE]`, `[APP NAME]`, `[COMPANY LEGAL NAME]`, `[REGISTERED ADDRESS]`, `[GRIEVANCE EMAIL]`, `[PROVIDER DETAILS]`
+- [x] Single source for the grievance address — `app/lib/features/legal/legal_details.dart` feeds the account-deletion screen, and `validate-legal` fails the build if it disagrees with the policy or is still a placeholder
+- [ ] Fill the placeholders in `app/assets/legal/privacy_policy.md`: `[DATE]`, `[APP NAME]`, `[COMPANY LEGAL NAME]`, `[REGISTERED ADDRESS]`, `[GRIEVANCE EMAIL]`, `[PROVIDER DETAILS]` — `python3 tool/play_release.py validate-legal` currently refuses with all six
 - [ ] 📵 Host the policy at a public **HTTPS URL**
 - [ ] 📵 Link that URL in the Play Console listing **and** keep the in-app copy in sync
 

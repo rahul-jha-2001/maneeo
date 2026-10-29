@@ -3,6 +3,7 @@ import 'package:maneeo/core/errors/app_exception.dart';
 import 'package:maneeo/core/errors/error_messages.dart';
 import 'package:maneeo/core/l10n/l10n_context.dart';
 import 'package:maneeo/core/theme/app_colors.dart';
+import 'package:maneeo/features/legal/legal_details.dart';
 import 'package:maneeo/features/legal/presentation/legal_document_page.dart';
 import 'package:maneeo/l10n/app_localizations.dart';
 
@@ -24,9 +25,9 @@ class AccountDeletionPage extends StatefulWidget {
     required this.onDeleteAccount,
   });
 
-  /// Contact for privacy questions. Replace with the published grievance
-  /// address before release.
-  static const privacySupportEmail = 'privacy@example.com';
+  /// Contact for privacy questions, sourced from [legalGrievanceEmail] so the
+  /// app and the privacy policy cannot drift apart.
+  static const privacySupportEmail = legalGrievanceEmail;
 
   final String phoneNumber;
   final String displayName;

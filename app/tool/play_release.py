@@ -36,6 +36,8 @@ APP_ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_BUNDLE_PATH = Path("build/app/outputs/bundle/release/app-release.aab")
 DEFAULT_EVIDENCE_PATH = Path("build/play-release/evidence.json")
 DEFAULT_KEY_PROPERTIES = Path("android/key.properties")
+DEFAULT_PRIVACY_POLICY = Path("assets/legal/privacy_policy.md")
+DEFAULT_LEGAL_DETAILS = Path("lib/features/legal/legal_details.dart")
 GRADLE_USER_HOME = APP_ROOT.parent / ".tooling" / "gradle-home"
 BUNDLED_FLUTTER = APP_ROOT.parent / ".tooling" / "flutter" / "bin" / "flutter"
 
@@ -75,6 +77,11 @@ DEBUG_SIGNER_SUBJECT = "CN=Android Debug"
 # when cmdline-tools is laid out as cmdline-tools/latest. Without that it reports
 # a strip failure even for a correctly stripped bundle.
 STRIP_FAILURE_MARKER = "failed to strip debug symbols"
+LEGAL_PLACEHOLDER = re.compile(r"\[[A-Z][A-Z0-9 _/-]*\]")
+LEGAL_EMAIL_CONSTANT = re.compile(
+    r"const\s+legalGrievanceEmail\s*=\s*'([^']*)';"
+)
+PLACEHOLDER_EMAIL_DOMAIN = "example.com"
 
 
 class ReleaseValidationError(ValueError):
@@ -450,6 +457,37 @@ def strip_failure_is_environmental(output: str, bundle: Path) -> bool:
     return _has_native_debug_symbols(bundle)
 
 
+def validate_legal(policy: Path, details: Path) -> None:
+    """Refuse to publish a policy that is still a template.
+
+    The policy ships as an asset and is also hosted publicly, so a leftover
+    placeholder is visible to every reviewer and user. The grievance address is
+    duplicated in Dart for the account-deletion screen; it must resolve and
+    match the policy.
+    """
+    text = policy.read_text(encoding="utf-8")
+    placeholders = sorted(set(LEGAL_PLACEHOLDER.findall(text)))
+    if placeholders:
+        raise ReleaseValidationError(
+            "privacy policy still contains placeholders: "
+            + ", ".join(placeholders)
+        )
+    match = LEGAL_EMAIL_CONSTANT.search(details.read_text(encoding="utf-8"))
+    if match is None:
+        raise ReleaseValidationError(
+            "legal details do not define a legalGrievanceEmail constant"
+        )
+    email = match.group(1).strip()
+    if not email or PLACEHOLDER_EMAIL_DOMAIN in email or "[" in email:
+        raise ReleaseValidationError(
+            f"legal grievance email is still a placeholder: {email!r}"
+        )
+    if email not in text:
+        raise ReleaseValidationError(
+            f"legal grievance email {email!r} does not appear in the privacy policy"
+        )
+
+
 def validate_bundle(
     path: Path, merged_manifest: Path | None = None
 ) -> BundleEvidence:
@@ -570,6 +608,10 @@ def build_bundle(
             f"missing {key_properties}; create the upload keystore first "
             "(see docs/compliance/android-release-signing.md)"
         )
+    validate_legal(
+        app_root / DEFAULT_PRIVACY_POLICY,
+        app_root / DEFAULT_LEGAL_DETAILS,
+    )
     flutter_command = flutter or (
         str(BUNDLED_FLUTTER) if BUNDLED_FLUTTER.is_file() else "flutter"
     )
@@ -638,6 +680,10 @@ def _parser() -> argparse.ArgumentParser:
     backup_rules = subparsers.add_parser("validate-backup-rules")
     backup_rules.add_argument("path", type=Path)
 
+    legal = subparsers.add_parser("validate-legal")
+    legal.add_argument("--policy", type=Path, default=APP_ROOT / DEFAULT_PRIVACY_POLICY)
+    legal.add_argument("--details", type=Path, default=APP_ROOT / DEFAULT_LEGAL_DETAILS)
+
     bundle = subparsers.add_parser("validate-bundle")
     bundle.add_argument("path", type=Path)
     bundle.add_argument(
@@ -686,6 +732,9 @@ def main(argv: list[str] | None = None) -> int:
         elif args.command == "validate-backup-rules":
             validate_backup_rules(args.path)
             print("Play backup rules valid: cloud backup and transfer excluded")
+        elif args.command == "validate-legal":
+            validate_legal(args.policy, args.details)
+            print("Play legal details valid: no placeholders remain")
         elif args.command == "validate-bundle":
             if args.evidence is not None and args.merged_manifest is None:
                 parser.error("--evidence requires --merged-manifest")

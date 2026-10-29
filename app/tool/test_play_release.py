@@ -26,6 +26,7 @@ from tool.play_release import (
     validate_api_base_url,
     validate_backup_rules,
     validate_bundle,
+    validate_legal,
     validate_manifest,
 )
 
@@ -567,6 +568,73 @@ class ApiBaseUrlTest(unittest.TestCase):
     def test_rejects_a_hostless_url(self) -> None:
         with self.assertRaisesRegex(ReleaseValidationError, "requires an HTTPS"):
             validate_api_base_url("https://")
+
+
+class LegalValidationTest(unittest.TestCase):
+    def _files(
+        self, policy: str, email: str = "grievance@maneeo.in"
+    ) -> tuple[Path, Path]:
+        directory = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        policy_path = directory / "privacy_policy.md"
+        details_path = directory / "legal_details.dart"
+        policy_path.write_text(policy, encoding="utf-8")
+        details_path.write_text(
+            f"library;\n\nconst legalGrievanceEmail = '{email}';\n",
+            encoding="utf-8",
+        )
+        return policy_path, details_path
+
+    def test_accepts_a_resolved_policy(self) -> None:
+        validate_legal(
+            *self._files("# Privacy Policy\nContact: grievance@maneeo.in\n")
+        )
+
+    def test_rejects_remaining_placeholders(self) -> None:
+        policy = (
+            "# Privacy Policy\n"
+            "Last updated: [DATE]\n"
+            "Registered address: [REGISTERED ADDRESS]\n"
+            "Contact: grievance@maneeo.in\n"
+        )
+
+        with self.assertRaisesRegex(
+            ReleaseValidationError, r"placeholders: \[DATE\], \[REGISTERED ADDRESS\]"
+        ):
+            validate_legal(*self._files(policy))
+
+    def test_rejects_a_placeholder_email(self) -> None:
+        with self.assertRaisesRegex(
+            ReleaseValidationError, "email is still a placeholder"
+        ):
+            validate_legal(
+                *self._files(
+                    "# Privacy Policy\nContact: privacy@example.com\n",
+                    email="privacy@example.com",
+                )
+            )
+
+    def test_rejects_an_email_missing_from_the_policy(self) -> None:
+        with self.assertRaisesRegex(
+            ReleaseValidationError, "does not appear in the privacy policy"
+        ):
+            validate_legal(
+                *self._files(
+                    "# Privacy Policy\nContact: other@maneeo.in\n",
+                    email="grievance@maneeo.in",
+                )
+            )
+
+    def test_rejects_missing_email_constant(self) -> None:
+        directory = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        policy = directory / "privacy_policy.md"
+        details = directory / "legal_details.dart"
+        policy.write_text("# Privacy Policy\nContact: x@maneeo.in\n", encoding="utf-8")
+        details.write_text("library;\n", encoding="utf-8")
+
+        with self.assertRaisesRegex(
+            ReleaseValidationError, "do not define a legalGrievanceEmail"
+        ):
+            validate_legal(policy, details)
 
 
 class StripFailureFallbackTest(unittest.TestCase):
