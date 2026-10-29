@@ -105,7 +105,8 @@ These gate everything else; two of them cannot be undone after the first product
 ### 3.2 Store listing and declarations (§4)
 
 - [ ] Create the app and upload an Android App Bundle
-- [ ] **Data safety form** matching §5.5 (phone, name, photos/camera, third-party customer data, financial info; ML Kit runs on-device and is not off-device collection)
+- [x] **Data safety answers** derived from the release code — [`data-safety.md`](./data-safety.md); four judgment calls still need a decision
+- [ ] 📵 **Enter the Data safety form** in Console to match [`data-safety.md`](./data-safety.md) (phone, name, user and installation IDs, photos, third-party customer data, financial info; ML Kit and the barcode scanner run on-device and are not off-device collection)
 - [ ] **Content rating** questionnaire, **target audience**, **ads** declaration
 - [ ] Privacy policy URL
 - [ ] **Account deletion URL** — Play requires the deletion route declared in Console alongside the in-app path (§5.3)
