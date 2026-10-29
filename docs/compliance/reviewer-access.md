@@ -51,8 +51,8 @@ Do this with the artifact that will be uploaded, not a debug build:
 - [ ] Land in the Demo Shop with products, stock and 4 sample bills visible
 - [ ] Ring up one bill end to end
 - [ ] Profile → Delete account shows the confirmation and the privacy contact
-- [ ] Re-run the seed if the demo account was deleted; the account-protection
-      decision is still open (§1)
+- [ ] Re-seed if the demo account was deleted — there is no protection; follow
+      [demo-shop-runbook.md](demo-shop-runbook.md)
 
 ## Failure signatures
 

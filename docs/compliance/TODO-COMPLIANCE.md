@@ -40,7 +40,7 @@ These gate everything else; two of them cannot be undone after the first product
 - [x] 📵 Play account type: **Personal for the initial release**. Complete the personal-account closed-testing and production-access requirements in §3.3
 - [x] Reviewer access approach: **Firebase test phone number with a fixed 6-digit verification code** (§4). Keep the number and code out of source control; configure them in Firebase and provide them through Play Console App access
 - [x] Seed a reusable **Demo Shop** for Play reviewers and broader product, barcode-scanning, billing, and inventory testing
-- [ ] Decide whether to **protect the demo account from deletion** (a reviewer can currently erase it from the Profile page)
+- [x] Demo account protection: **not protected** — the seed API recreates the shop on demand. A deleted account gets a new Firebase UID, so allowlisting the new UID and re-seeding restores a populated shop ([runbook](./demo-shop-runbook.md))
 - [ ] Settle the **legal entity details** for the policy: company legal name, registered address, grievance email
 
 ---
@@ -68,7 +68,7 @@ These gate everything else; two of them cannot be undone after the first product
 - [x] Protected `POST /api/v1/demo-store/seed` endpoint creates a deterministic Demo Shop only for an explicitly allowlisted Firebase UID; disabled by default
 - [x] Seed the reviewer as the Demo Shop owner without changing the database schema
 - [x] Make seeding re-runnable for the same intact Demo Shop; the fixture contains 32 products, 27 product images, inventory states, and 4 sample bills
-- [ ] Document the production operator runbook: enable seeding temporarily, allowlist the reviewer UID, call the endpoint, verify the counts, then disable seeding
+- [x] Production operator runbook: enable seeding temporarily, allowlist the reviewer UID, mint a token for that UID, call the endpoint, verify the counts, then disable seeding — [`demo-shop-runbook.md`](./demo-shop-runbook.md)
 - [x] Note the constraints the app already imposes on a test number: **`+91` + exactly 10 digits**, **6-digit code**, no real SMS sent (§4) — pinned by three regression tests and written up in [`reviewer-access.md`](./reviewer-access.md)
 
 ### 2.4 Android backup and device transfer
