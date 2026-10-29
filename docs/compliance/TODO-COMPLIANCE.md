@@ -3,7 +3,7 @@
 > **Live tracker.** Supersedes the snapshot checklist in §6 of
 > [the compliance audit](./2026-10-16-google-play-india-compliance.md); the audit remains the evidence and source record.
 > **Goal:** a Play-ready Android release of the Flutter app in `app/`, compliant for Indian users.
-> **Last updated:** 2026-10-27
+> **Last updated:** 2026-10-28
 
 Conventions:
 
@@ -52,7 +52,8 @@ These gate everything else; two of them cannot be undone after the first product
 - [x] `namespace` and `applicationId` in `app/android/app/build.gradle.kts:26,36`
 - [x] `android:label` in `app/android/app/src/main/AndroidManifest.xml:7`
 - [x] `package` + directory of `app/android/app/src/main/kotlin/com/maneeo/app/MainActivity.kt`
-- [ ] 📵 **Register the Maneeo Android and iOS apps in Firebase and regenerate configuration** — see [`../mobile/firebase-identity-migration.md`](../mobile/firebase-identity-migration.md)
+- [x] 📵 Register the **Android** app (`com.maneeo.app`) in Firebase and check in matching Android/Flutter configuration — see [`../mobile/firebase-identity-migration.md`](../mobile/firebase-identity-migration.md)
+- [ ] 📵 Register the **iOS** app in the Maneeo Firebase project and regenerate its configuration (not required for the Android Play submission)
 - [ ] 📵 Add the **Play App Signing** SHA-1 and SHA-256 to the Firebase project. With Play App Signing, Google re-signs the bundle, so phone auth's app verification checks Play's certificate, not the local upload key. Omitting this makes phone auth fail in production — with the same symptom as a broken test number
 
 ### 2.2 Release build
@@ -63,12 +64,18 @@ These gate everything else; two of them cannot be undone after the first product
 
 ### 2.3 Reviewer access and demo data
 
-- [ ] Tool to (re)create the **Demo Shop** and seed it via the existing `POST /api/v1/imports/mobile-snapshot` (store-scoped, refuses a non-empty store — no new backend code required)
-- [ ] Attach the Demo Shop to the reviewer test-number user (created on that number's first sign-in)
-- [ ] Make the seed **re-runnable**, and re-seed before each submission (a reviewer can delete the demo account, and concurrent reviewers share one account)
+- [x] Protected `POST /api/v1/demo-store/seed` endpoint creates a deterministic Demo Shop only for an explicitly allowlisted Firebase UID; disabled by default
+- [x] Seed the reviewer as the Demo Shop owner without changing the database schema
+- [x] Make seeding re-runnable for the same intact Demo Shop; the fixture contains 32 products, 27 product images, inventory states, and 4 sample bills
+- [ ] Document the production operator runbook: enable seeding temporarily, allowlist the reviewer UID, call the endpoint, verify the counts, then disable seeding
 - [ ] Note the constraints the app already imposes on a test number: **`+91` + exactly 10 digits**, **6-digit code**, no real SMS sent (§4)
 
-### 2.4 DPDP consent and data (§3.1)
+### 2.4 Android backup and device transfer
+
+- [ ] Explicitly define Android backup/data-extraction behavior for the local Drift database, preferences, offline queues, device identity, and product images; the manifest currently leaves Android's default broad backup behavior in effect
+- [ ] Verify both the Android 11-and-lower backup rules and Android 12+ cloud/device-transfer rules in the merged release manifest
+
+### 2.5 DPDP consent and data (§3.1)
 
 - [ ] **Consent capture at onboarding** — plain-language notice, affirmative consent before collection, a stored consent artefact (version + timestamp), and a withdrawal path. No consent surface exists today
 - [ ] Replace the placeholder privacy contact (`privacy@example.com` in `account_deletion_page.dart`)
@@ -77,7 +84,7 @@ These gate everything else; two of them cannot be undone after the first product
 - [ ] Plan for the consent notice in the 22 Eighth-Schedule languages (§3.1)
 - [ ] Harden the **Firebase deletion residual gap**: `delete_user` runs after the DB commit, best-effort, and a failure is logged but not surfaced (§5.4) — monitor the log line, or make the purge reconcilable
 
-### 2.5 Privacy policy
+### 2.6 Privacy policy
 
 - [ ] Fill the placeholders in `app/assets/legal/privacy_policy.md`: `[DATE]`, `[APP NAME]`, `[COMPANY LEGAL NAME]`, `[REGISTERED ADDRESS]`, `[GRIEVANCE EMAIL]`, `[PROVIDER DETAILS]`
 - [ ] 📵 Host the policy at a public **HTTPS URL**
