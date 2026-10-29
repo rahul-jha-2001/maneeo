@@ -14,6 +14,7 @@ This directory is the single canonical location for project documentation. Do no
 ## Current Status
 
 - [Project progress](PROJECT_PROGRESS.md)
+- [Project TODO](TODO.md) — deferred, non-blocking work
 - Backend foundation and Firebase remediation are implemented through backend commit `0bf8113`.
 - The Firebase Auth Emulator smoke test remains pending local Firebase tooling setup.
 
