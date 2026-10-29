@@ -176,6 +176,74 @@ void main() {
     expect(gateway.otpSubmissions, 1);
   });
 
+  testWidgets('an overlong phone number is capped at ten digits', (
+    tester,
+  ) async {
+    final gateway = _OtpAuthGateway();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [authGatewayProvider.overrideWithValue(gateway)],
+        child: const MaterialApp(home: PhoneSignInPage()),
+      ),
+    );
+
+    await tester.enterText(
+      find.byKey(const ValueKey('phone-number-field')),
+      '997763663312',
+    );
+    await tester.tap(find.text('Send code'));
+    await tester.pump();
+
+    expect(gateway.requestedPhoneNumber, '+919977636633');
+    expect(find.text('Enter a valid 10-digit mobile number.'), findsNothing);
+  });
+
+  testWidgets('separators in a pasted number are stripped', (tester) async {
+    final gateway = _OtpAuthGateway();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [authGatewayProvider.overrideWithValue(gateway)],
+        child: const MaterialApp(home: PhoneSignInPage()),
+      ),
+    );
+
+    await tester.enterText(
+      find.byKey(const ValueKey('phone-number-field')),
+      '98765-43210',
+    );
+    await tester.tap(find.text('Send code'));
+    await tester.pump();
+
+    expect(gateway.requestedPhoneNumber, '+919876543210');
+  });
+
+  testWidgets('the SMS code field caps at six digits and submits once', (
+    tester,
+  ) async {
+    final gateway = _OtpAuthGateway();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [authGatewayProvider.overrideWithValue(gateway)],
+        child: const MaterialApp(home: PhoneSignInPage()),
+      ),
+    );
+
+    await tester.enterText(
+      find.byKey(const ValueKey('phone-number-field')),
+      '9977636633',
+    );
+    await tester.tap(find.text('Send code'));
+    await tester.pump();
+    await tester.enterText(
+      find.byKey(const ValueKey('otp-code-field')),
+      '12345678',
+    );
+    await tester.pump();
+
+    expect(gateway.submittedCode, '123456');
+    expect(gateway.otpSubmissions, 1);
+  });
+
   testWidgets('phone state fits 360x640 at 200 percent text', (tester) async {
     tester.view.physicalSize = const Size(360, 640);
     tester.view.devicePixelRatio = 1;

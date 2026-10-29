@@ -69,12 +69,12 @@ These gate everything else; two of them cannot be undone after the first product
 - [x] Seed the reviewer as the Demo Shop owner without changing the database schema
 - [x] Make seeding re-runnable for the same intact Demo Shop; the fixture contains 32 products, 27 product images, inventory states, and 4 sample bills
 - [ ] Document the production operator runbook: enable seeding temporarily, allowlist the reviewer UID, call the endpoint, verify the counts, then disable seeding
-- [ ] Note the constraints the app already imposes on a test number: **`+91` + exactly 10 digits**, **6-digit code**, no real SMS sent (§4)
+- [x] Note the constraints the app already imposes on a test number: **`+91` + exactly 10 digits**, **6-digit code**, no real SMS sent (§4) — pinned by three regression tests and written up in [`reviewer-access.md`](./reviewer-access.md)
 
 ### 2.4 Android backup and device transfer
 
 - [x] Exclude local shop data from Android backup and device transfer — `android:allowBackup="false"`, `android:fullBackupContent="false"`, and `@xml/data_extraction_rules` exclude `root`, `file`, `database`, `sharedpref`, `external` and device-protected storage in both the `cloud-backup` and `device-transfer` sections
-- [x] Enforce it in the release contract — `validate-manifest` requires all three attributes and `validate-backup-rules` rejects any `<include>` or missing domain; 44 release-contract tests pass, and the real merged manifest plus the aapt-packaged rules validate
+- [x] Enforce it in the release contract — `validate-manifest` requires all three attributes and `validate-backup-rules` rejects any `<include>` or missing domain; 49 release-contract tests pass, and the real merged manifest plus the aapt-packaged rules validate
 
 ### 2.5 DPDP consent and data (§3.1)
 
