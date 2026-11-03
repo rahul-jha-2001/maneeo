@@ -14,9 +14,13 @@ from src.shared.errors import (
     EmptyOrderException,
     InvalidFixedQuantityException,
     OrderNotFoundException,
+    OrderInvalidTransitionException,
     ProductInactiveException,
     SellingOptionInactiveException,
+    VersionConflictException,
 )
+from src.shared.idempotency import ScopedIdempotency
+from src.shared.request_hash import canonical_request_hash
 from src.shared.money import price_for_base_quantity
 from src.stores.dependencies import TenantContext
 from src.shared.models import utc_now
@@ -259,6 +263,189 @@ class OrderService:
             .limit(limit)
         )
         return list((await db.execute(stmt)).scalars().all())
+
+    @staticmethod
+    async def accept(db, tenant, order_id, expected_version, idempotency_key) -> "OrderResponse":
+        from src.sync.revisions import mark_sync_changed, flush_sync_changes
+        import json
+
+        route = "/api/v1/orders/{order_id}/accept"
+        req_hash = canonical_request_hash(
+            path_params={"order_id": order_id}, body=None, preconditions={"if_match": expected_version}
+        )
+        claim = await ScopedIdempotency.claim(
+            db, scope_type="store_user", scope_id=f"{tenant.store_id}:{tenant.user_id}",
+            http_method="POST", route_template=route, idempotency_key=idempotency_key,
+            request_hash=req_hash, user_id=tenant.user_id, store_id=tenant.store_id,
+        )
+        if not claim.is_owner:
+            # replay stored response
+            data = json.loads(claim.response_body)
+            resp = OrderResponse.model_validate(data)
+            return resp
+
+        # lock order
+        order = await db.scalar(
+            select(models.Order).where(models.Order.id == order_id, models.Order.store_id == tenant.store_id).with_for_update()
+        )
+        if order is None:
+            raise OrderNotFoundException()
+        if order.version != expected_version:
+            raise VersionConflictException(details={"current_version": order.version})
+        prev_status = order.status
+        new_status = states.next_status(order.status, order.fulfilment, "accept")
+        # compute shortages
+        product_ids = [l.product_id for l in order.lines]
+        # lock products ascending
+        from src.catalog.models import Product
+        prods = (
+            await db.execute(
+                select(Product).where(Product.store_id == tenant.store_id, Product.id.in_(product_ids)).order_by(Product.id).with_for_update()
+            )
+        ).scalars().all()
+        prod_map = {p.id: p for p in prods}
+        committed_map = await committed.committed_by_product(
+            db, store_id=tenant.store_id, product_ids=product_ids, exclude_order_id=order.id
+        )
+        req_by_product = {}
+        for l in order.lines:
+            req_by_product[l.product_id] = req_by_product.get(l.product_id, 0) + l.base_quantity
+        for pid, req in req_by_product.items():
+            p = prod_map.get(pid)
+            avail_stock = p.stock_base_quantity if p else 0
+            committed_other = committed_map.get(pid, 0)
+            available = avail_stock - committed_other
+            if available < req:
+                shortages.append({"product_id": pid, "product_name": next(l.product_name for l in order.lines if l.product_id == pid), "required": req, "available": available})
+        # mutate
+        order.status = new_status
+        event = models.OrderEvent(
+            store_id=tenant.store_id, order_id=order.id, from_status=prev_status, to_status=new_status,
+            action="accept", actor_user_id=tenant.user_id, remark=None,
+        )
+        db.add(event)
+        await db.flush()
+        order.version += 1
+        await notifications.order_status_changed(db, order=order, event=event)
+        # mark sync
+        mark_sync_changed(db, tenant.store_id, "stock")
+        # load relations
+        await db.refresh(order)
+        order = await db.scalar(
+            select(models.Order).where(models.Order.id == order.id)
+            .options(selectinload(models.Order.lines), selectinload(models.Order.events), selectinload(models.Order.customer))
+        )
+        avail = await committed.available_by_product(db, store_id=tenant.store_id, product_ids=[l.product_id for l in order.lines])
+        resp = to_order_response(order, avail)
+        # set shortages on response
+        resp.shortages = [Shortage(**s) for s in shortages]
+        # idempotency complete
+        ScopedIdempotency.complete(db, claim=claim, response_code=200, response_body=resp.model_dump_json())
+        await flush_sync_changes(db)
+        await db.commit()
+        return resp
+
+    @staticmethod
+    async def decline(db, tenant, order_id, expected_version, idempotency_key, remark: str) -> "OrderResponse":
+        from src.sync.revisions import flush_sync_changes
+        import json
+
+        route = "/api/v1/orders/{order_id}/decline"
+        req_hash = canonical_request_hash(
+            path_params={"order_id": order_id}, body={"remark": remark}, preconditions={"if_match": expected_version}
+        )
+        claim = await ScopedIdempotency.claim(
+            db, scope_type="store_user", scope_id=f"{tenant.store_id}:{tenant.user_id}",
+            http_method="POST", route_template=route, idempotency_key=idempotency_key,
+            request_hash=req_hash, user_id=tenant.user_id, store_id=tenant.store_id,
+        )
+        if not claim.is_owner:
+            data = json.loads(claim.response_body)
+            return OrderResponse.model_validate(data)
+
+        order = await db.scalar(
+            select(models.Order).where(models.Order.id == order_id, models.Order.store_id == tenant.store_id).with_for_update()
+        )
+        if order is None:
+            raise OrderNotFoundException()
+        if order.version != expected_version:
+            raise VersionConflictException(details={"current_version": order.version})
+        prev_status = order.status
+        new_status = states.next_status(order.status, order.fulfilment, "decline")
+        order.status = new_status
+        order.status_reason = remark
+        event = models.OrderEvent(
+            store_id=tenant.store_id, order_id=order.id, from_status=prev_status,
+            to_status=new_status, action="decline", actor_user_id=tenant.user_id, remark=remark,
+        )
+        db.add(event)
+        await db.flush()
+        # set from_status correctly requires previous; redo:
+        await db.rollback() if False else None
+        order.version += 1
+        await notifications.order_status_changed(db, order=order, event=event)
+        await db.refresh(order)
+        order = await db.scalar(
+            select(models.Order).where(models.Order.id == order.id)
+            .options(selectinload(models.Order.lines), selectinload(models.Order.events), selectinload(models.Order.customer))
+        )
+        avail = await committed.available_by_product(db, store_id=tenant.store_id, product_ids=[l.product_id for l in order.lines])
+        resp = to_order_response(order, avail)
+        ScopedIdempotency.complete(db, claim=claim, response_code=200, response_body=resp.model_dump_json())
+        await flush_sync_changes(db)
+        await db.commit()
+        return resp
+
+    @staticmethod
+    async def cancel(db, tenant, order_id, expected_version, idempotency_key, remark: str) -> "OrderResponse":
+        from src.sync.revisions import mark_sync_changed, flush_sync_changes
+        import json
+
+        route = "/api/v1/orders/{order_id}/cancel"
+        req_hash = canonical_request_hash(
+            path_params={"order_id": order_id}, body={"remark": remark}, preconditions={"if_match": expected_version}
+        )
+        claim = await ScopedIdempotency.claim(
+            db, scope_type="store_user", scope_id=f"{tenant.store_id}:{tenant.user_id}",
+            http_method="POST", route_template=route, idempotency_key=idempotency_key,
+            request_hash=req_hash, user_id=tenant.user_id, store_id=tenant.store_id,
+        )
+        if not claim.is_owner:
+            data = json.loads(claim.response_body)
+            return OrderResponse.model_validate(data)
+
+        order = await db.scalar(
+            select(models.Order).where(models.Order.id == order_id, models.Order.store_id == tenant.store_id).with_for_update()
+        )
+        if order is None:
+            raise OrderNotFoundException()
+        if order.version != expected_version:
+            raise VersionConflictException(details={"current_version": order.version})
+        prev_status = order.status
+        new_status = states.next_status(order.status, order.fulfilment, "cancel")
+        order.status = new_status
+        order.status_reason = remark
+        event = models.OrderEvent(
+            store_id=tenant.store_id, order_id=order.id, from_status=prev_status, to_status=new_status,
+            action="cancel", actor_user_id=tenant.user_id, remark=remark,
+        )
+        db.add(event)
+        await db.flush()
+        if prev_status == "accepted":
+            mark_sync_changed(db, tenant.store_id, "stock")
+        order.version += 1
+        await notifications.order_status_changed(db, order=order, event=event)
+        await db.refresh(order)
+        order = await db.scalar(
+            select(models.Order).where(models.Order.id == order.id)
+            .options(selectinload(models.Order.lines), selectinload(models.Order.events), selectinload(models.Order.customer))
+        )
+        avail = await committed.available_by_product(db, store_id=tenant.store_id, product_ids=[l.product_id for l in order.lines])
+        resp = to_order_response(order, avail)
+        ScopedIdempotency.complete(db, claim=claim, response_code=200, response_body=resp.model_dump_json())
+        await flush_sync_changes(db)
+        await db.commit()
+        return resp
 
 
 def to_order_response(order, available) -> OrderResponse:

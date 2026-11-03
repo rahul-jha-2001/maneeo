@@ -5,7 +5,9 @@ from fastapi import APIRouter, Depends, Query, Response
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.shared.database import get_db_session as get_db
+from src.shared.dependencies import require_idempotency_key, require_if_match
 from src.stores.dependencies import TenantContext, get_current_tenant as get_tenant_context, require_permission
+from src.orders import schemas as order_schemas
 from src.orders import service as order_service
 
 orders_router = APIRouter(prefix="/api/v1/orders", tags=["orders"])
@@ -32,5 +34,52 @@ async def get_order(
     _=Depends(require_permission("orders.read")),
 ):
     resp = await order_service.OrderService.get(db, tenant, order_id)
+    response.headers["ETag"] = f'"{resp.version}"'
+    return resp
+
+
+@orders_router.post("/{order_id}/accept")
+async def accept_order(
+    order_id: uuid.UUID,
+    response: Response,
+    tenant: TenantContext = Depends(get_tenant_context),
+    db: AsyncSession = Depends(get_db),
+    idempotency_key=Depends(require_idempotency_key),
+    expected_version: int = Depends(require_if_match),
+    _=Depends(require_permission("orders.manage")),
+):
+    resp = await order_service.OrderService.accept(db, tenant, order_id, expected_version, idempotency_key)
+    response.headers["ETag"] = f'"{resp.version}"'
+    return resp
+
+
+@orders_router.post("/{order_id}/decline")
+async def decline_order(
+    order_id: uuid.UUID,
+    body: order_schemas.RemarkRequest,
+    response: Response,
+    tenant: TenantContext = Depends(get_tenant_context),
+    db: AsyncSession = Depends(get_db),
+    idempotency_key=Depends(require_idempotency_key),
+    expected_version: int = Depends(require_if_match),
+    _=Depends(require_permission("orders.manage")),
+):
+    resp = await order_service.OrderService.decline(db, tenant, order_id, expected_version, idempotency_key, body.remark)
+    response.headers["ETag"] = f'"{resp.version}"'
+    return resp
+
+
+@orders_router.post("/{order_id}/cancel")
+async def cancel_order(
+    order_id: uuid.UUID,
+    body: order_schemas.RemarkRequest,
+    response: Response,
+    tenant: TenantContext = Depends(get_tenant_context),
+    db: AsyncSession = Depends(get_db),
+    idempotency_key=Depends(require_idempotency_key),
+    expected_version: int = Depends(require_if_match),
+    _=Depends(require_permission("orders.manage")),
+):
+    resp = await order_service.OrderService.cancel(db, tenant, order_id, expected_version, idempotency_key, body.remark)
     response.headers["ETag"] = f'"{resp.version}"'
     return resp

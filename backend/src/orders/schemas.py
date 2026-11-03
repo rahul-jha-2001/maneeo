@@ -2,7 +2,7 @@ import uuid
 from datetime import datetime
 from typing import Literal, Optional
 
-from pydantic import BaseModel, Field, PositiveInt
+from pydantic import BaseModel, Field, PositiveInt, field_validator
 
 
 class PlaceOrderLine(BaseModel):
@@ -101,3 +101,15 @@ class Shortage(BaseModel):
     product_name: str
     required: int
     available: int
+
+
+class RemarkRequest(BaseModel):
+    remark: str = Field(..., min_length=1, max_length=500)
+
+    @field_validator("remark")
+    @classmethod
+    def _trim(cls, v: str) -> str:
+        v = v.strip()
+        if not v or len(v) > 500:
+            raise ValueError("remark must be 1-500 chars after trim")
+        return v
