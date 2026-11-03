@@ -103,7 +103,8 @@ def fit_amount(
     return None
 
 
-def _format_base(base_quantity: int, base_unit: str) -> str:
+def format_base(base_quantity: int, base_unit: str) -> str:
+    """A plain amount in base units: "1.5 kg", "700 g", "3 pc"."""
     if base_unit == "gram":
         big, small = "kg", "g"
     elif base_unit == "millilitre":
@@ -121,7 +122,7 @@ def describe(option: OptionView, base_unit: str, base_quantity: int) -> str:
     if option.kind == "fixed":
         packs = base_quantity // option.base_units_per_input_unit
         return f"{packs} × {option.label}"
-    return _format_base(base_quantity, base_unit)
+    return format_base(base_quantity, base_unit)
 
 
 def read_amount(text: str) -> Amount | None:

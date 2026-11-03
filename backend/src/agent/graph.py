@@ -9,7 +9,15 @@ from langgraph.runtime import Runtime
 from langgraph.types import Command, interrupt
 
 from src.agent.amounts import Amount, Fit, FitChoice, fit_amount, read_amount
-from src.agent.cart import CartLine, add_line, for_parser
+from src.agent.cart import (
+    CartLine,
+    add_line,
+    change_quantity,
+    for_parser,
+    lines_for,
+    remove_line,
+    set_quantity,
+)
 from src.agent.catalog_view import OptionView, ProductView
 from src.agent.grounding import tokens
 from src.agent.matcher import match_product, suggest
@@ -18,11 +26,13 @@ from src.agent.parser import ParsedItem, parse_order_text
 from src.agent.presenters import (
     amount_question,
     cart_view,
+    duplicate_add,
     fit_choice,
     greeting,
     not_found,
     option_list,
     product_list,
+    which_line,
 )
 from src.agent.types import Incoming
 
@@ -223,12 +233,16 @@ def _ask_amount(
 
 
 def _fit(
-    pre: list[dict[str, Any]], product: ProductView, amount: Amount
+    pre: list[dict[str, Any]],
+    product: ProductView,
+    amount: Amount,
+    option: OptionView | None = None,
 ) -> tuple[Fit | None, list[dict[str, Any]]]:
-    """Map the amount onto what the shop sells, asking when it does not fit."""
+    """Map the amount onto what the shop sells (or onto one option), asking when it does
+    not fit."""
     out = list(pre)
     while True:
-        fit = fit_amount(product, amount)
+        fit = fit_amount(product, amount, option)
         if fit is None:  # a count, and several pack sizes
             option, out = _pick_option(out, product)
             fit = fit_amount(product, amount, option)
@@ -250,27 +264,144 @@ def _fit(
         return valid.get(reply.id), []
 
 
+def _line_product(
+    line: CartLine, catalogue: list[ProductView]
+) -> tuple[ProductView, OptionView] | None:
+    for product in catalogue:
+        if str(product.id) == line.product_id:
+            for option in product.options:
+                if str(option.id) == line.option_id:
+                    return product, option
+    return None
+
+
+def _pick_line(
+    pre: list[dict[str, Any]], lines: list[CartLine]
+) -> tuple[CartLine | None, list[dict[str, Any]]]:
+    """One line is used as is; several ask which. "Kuch nahi" gives None."""
+    if len(lines) == 1:
+        return lines[0], list(pre)
+    msg = which_line(lines)
+    valid = {f"l:{line.line}": line for line in lines}
+    reply = _ask(pre, msg)
+    while reply.id not in valid and reply.id != "none":
+        reply = _ask([], msg)
+    return valid.get(reply.id), []
+
+
+def _target_line(
+    pre: list[dict[str, Any]],
+    item: dict[str, Any],
+    cart: list[CartLine],
+    catalogue: list[ProductView],
+) -> tuple[CartLine | None, bool, list[dict[str, Any]]]:
+    """The cart line a change applies to: (line, product found in cart, replies)."""
+    in_cart = {line.product_id for line in cart}
+    match = match_product(item["text"], [p for p in catalogue if str(p.id) in in_cart])
+    named = {str(p.id) for p in match.candidates} if match.kind != "none" else set()
+    by_number = {line.line: line for line in cart}
+    if item.get("line") in by_number:
+        line = by_number[item["line"]]
+        if line.product_id in named:
+            return line, True, list(pre)
+        picked, out = _pick_line(pre, cart)  # the line and the name disagree: ask
+        return picked, True, out
+    lines = [line for line in cart if line.product_id in named]
+    if not lines:
+        return None, False, list(pre)
+    picked, out = _pick_line(pre, lines)
+    return picked, True, out
+
+
+def _change(
+    pre: list[dict[str, Any]],
+    item: dict[str, Any],
+    cart: list[CartLine],
+    catalogue: list[ProductView],
+    message_adds: bool,
+) -> tuple[list[CartLine], int | None, list[dict[str, Any]]]:
+    """Apply set / increase / decrease / remove; returns (cart, line touched, replies)."""
+    line, found, out = _target_line(pre, item, cart, catalogue)
+    action = item["action"]
+    if line is None:
+        if not found and not (action == "remove" and message_adds):
+            out.append(encode(Text(f"{item['text']} cart mein nahi hai.")))
+        return cart, None, out
+    if action == "remove":
+        return remove_line(cart, line.line), None, out
+    known = _line_product(line, catalogue)
+    if known is None:
+        out.append(encode(Text(f"{line.name} ab nahi milta.")))
+        return cart, None, out
+    product, option = known
+    amount = _amount(item)
+    if amount is None:
+        amount, out = _ask_amount(out, product)
+        if amount is None:
+            return cart, line.line, out
+    fit, out = _fit(out, product, amount, option)
+    if fit is None:
+        return cart, line.line, out
+    if action == "set":
+        cart = set_quantity(cart, line.line, fit.base_quantity)
+    elif action == "increase":
+        cart = change_quantity(cart, line.line, fit.base_quantity)
+    else:
+        cart = change_quantity(cart, line.line, -fit.base_quantity)
+    still_there = any(entry.line == line.line for entry in cart)
+    return cart, (line.line if still_there else None), out
+
+
+def _add(
+    pre: list[dict[str, Any]],
+    item: dict[str, Any],
+    cart: list[CartLine],
+    catalogue: list[ProductView],
+) -> tuple[list[CartLine], int | None, list[dict[str, Any]]]:
+    """Add a product; one already in the cart asks whether to replace or add to it."""
+    product, out = _pick_product(pre, item["text"], catalogue)
+    if product is None:
+        return cart, None, out
+    existing = lines_for(cart, str(product.id))
+    known = _line_product(existing[0], catalogue) if existing else None
+    amount = _amount(item)
+    if amount is None:
+        amount, out = _ask_amount(out, product)
+        if amount is None:
+            return cart, None, out
+    fit, out = _fit(out, product, amount, known[1] if known else None)
+    if fit is None:
+        return cart, None, out
+    if not existing:
+        cart, number = add_line(cart, product, fit)
+        return cart, number, out
+    line = existing[0]
+    msg = duplicate_add(line, fit)
+    reply = _ask(out, msg)
+    while reply.id not in ("dup:set", "dup:add"):
+        reply = _ask([], msg)
+    if reply.id == "dup:set":
+        return set_quantity(cart, line.line, fit.base_quantity), line.line, []
+    return change_quantity(cart, line.line, fit.base_quantity), line.line, []
+
+
 def resolve(state: AgentState, runtime: Rt) -> Command[Any]:
     """Work through queued items, asking one question at a time when unsure."""
     catalogue = runtime.context.catalogue
     cart = _cart(state)
     last = state.get("last_line")
     out = list(state.get("out", []))
-    for item in state.get("queue", []):
-        if item.get("action", "add") != "add":
-            continue  # cart changes are applied by the action handling below (Task 5)
-        product, out = _pick_product(out, item["text"], catalogue)
-        if product is None:
-            continue
-        amount = _amount(item)
-        if amount is None:
-            amount, out = _ask_amount(out, product)
-            if amount is None:
-                continue
-        fit, out = _fit(out, product, amount)
-        if fit is None:
-            continue
-        cart, last = add_line(cart, product, fit)
+    queue = state.get("queue", [])
+    message_adds = any(item.get("action", "add") == "add" for item in queue)
+    for item in queue:
+        if item.get("action", "add") == "add":
+            cart, touched, out = _add(out, item, cart, catalogue)
+        else:
+            cart, touched, out = _change(out, item, cart, catalogue, message_adds)
+        if touched is not None:
+            last = touched
+        elif last is not None and not any(line.line == last for line in cart):
+            last = None
     update: AgentState = {
         "out": out,
         "queue": [],

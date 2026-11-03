@@ -1,4 +1,4 @@
-from src.agent.amounts import FitChoice, describe
+from src.agent.amounts import Fit, FitChoice, describe, format_base
 from src.agent.cart import CartLine, describe_line, line_total
 from src.agent.catalog_view import ProductView
 from src.agent.messages import Button, Buttons, ListMessage, Row, Text
@@ -107,3 +107,29 @@ def cart_view(cart: list[CartLine], last: int | None) -> Buttons:
     total = sum(line_total(line) for line in cart)
     body = "Aapka cart:\n" + "\n".join(lines) + f"\n\nTotal: {money(total)}"
     return Buttons(body, (Button("place_order", "Place order"), Button("add_more", "Kuch aur")))
+
+
+def which_line(lines: list[CartLine]) -> ListMessage:
+    """Ask which cart line a change is for."""
+    rows = tuple(Row(f"l:{line.line}", line.name[:24], describe_line(line)) for line in lines[:9])
+    return ListMessage(
+        "Cart mein kaunsi line badalni hai?", "Choose line", (*rows, Row("none", "Kuch nahi"))
+    )
+
+
+def _fit_title(text: str) -> str:
+    return text if len(text) <= 20 else text[:19] + "…"
+
+
+def duplicate_add(existing: CartLine, fit: Fit) -> Buttons:
+    """The product is already in the cart: replace its amount, or add to it."""
+    have = format_base(existing.base_quantity, existing.base_unit)
+    new = format_base(fit.base_quantity, existing.base_unit)
+    total = format_base(existing.base_quantity + fit.base_quantity, existing.base_unit)
+    return Buttons(
+        f"Cart mein {have} {existing.name} hai.",
+        (
+            Button("dup:set", _fit_title(f"{new} kar do")),
+            Button("dup:add", _fit_title(f"Aur {new}, total {total}")),
+        ),
+    )

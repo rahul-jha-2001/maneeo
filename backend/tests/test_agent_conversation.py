@@ -379,3 +379,162 @@ async def test_retyping_gives_up_after_two_tries() -> None:
     await chat.say("xyzzy")
     out = await chat.say("qwerty")
     assert "skipping" in bodies(out).lower()
+
+
+# --- cart changes (parser stubbed: these test the graph, not the model) ------------------
+
+from decimal import Decimal  # noqa: E402
+from typing import Any  # noqa: E402
+
+from src.agent.parser import ParsedItem  # noqa: E402
+
+
+def _p(
+    name: str,
+    qty: float | None = None,
+    unit: str | None = None,
+    action: str = "add",
+    line: int | None = None,
+) -> ParsedItem:
+    return ParsedItem(name, None if qty is None else Decimal(str(qty)), unit, action, line)  # type: ignore[arg-type]
+
+
+class ScriptedChat(Chat):
+    """A chat whose parser returns fixed items per message."""
+
+    def __init__(self, script: dict[str, list[ParsedItem]]) -> None:
+        super().__init__()
+
+        async def understand(text: str, cart: list[dict[str, Any]]) -> list[ParsedItem]:
+            return script[text]
+
+        self.context = AgentContext("Sharma Store", None, CATALOGUE, understand)
+
+    async def start_order(self) -> None:
+        await self.say("hi")
+        await self.tap("order")
+
+
+SCRIPT = {
+    "hi": [],
+    "1 kg basmati": [_p("basmati rice", 1, "kg")],
+    "1 kg sona": [_p("sona masoori rice", 1, "kg")],
+    "1 kg sugar": [_p("sugar", 1, "kg")],
+    "2 salt": [_p("tata salt", 2)],
+    "set rice 2 kg": [_p("basmati rice", 2, "kg", "set", 1)],
+    "500 g aur": [_p("sugar", 500, "g", "increase", 1)],
+    "2 kg kam": [_p("sugar", 2, "kg", "decrease", 1)],
+    "salt hata do": [_p("tata salt", action="remove", line=1)],
+    "rice 2 kg kar do": [_p("rice", 2, "kg", "set", None)],
+    "dal hata do": [_p("dal", action="remove")],
+    "sugar do, dal mat": [_p("sugar", 1, "kg"), _p("dal", action="remove")],
+    "2 kg basmati": [_p("basmati rice", 2, "kg")],
+    "sugar line 1 set": [_p("sugar", 1, "kg", "set", 1)],
+}
+
+
+@pytest.mark.asyncio
+async def test_set_changes_the_line_amount() -> None:
+    chat = ScriptedChat(SCRIPT)
+    await chat.start_order()
+    await chat.say("1 kg basmati")
+    out = await chat.say("set rice 2 kg")
+    assert "Basmati Rice: 2 × 1 kg" in bodies(out)
+
+
+@pytest.mark.asyncio
+async def test_increase_converts_units() -> None:
+    chat = ScriptedChat(SCRIPT)
+    await chat.start_order()
+    await chat.say("1 kg sugar")
+    out = await chat.say("500 g aur")
+    assert "Sugar: 1.5 kg" in bodies(out)
+
+
+@pytest.mark.asyncio
+async def test_decrease_below_zero_removes() -> None:
+    chat = ScriptedChat(SCRIPT)
+    await chat.start_order()
+    await chat.say("1 kg sugar")
+    out = await chat.say("2 kg kam")
+    assert "Sugar:" not in bodies(out)
+    assert "cart khali" in bodies(out).lower()
+
+
+@pytest.mark.asyncio
+async def test_remove_drops_the_line() -> None:
+    chat = ScriptedChat(SCRIPT)
+    await chat.start_order()
+    await chat.say("2 salt")
+    await chat.say("1 kg sugar")
+    out = await chat.say("salt hata do")
+    assert "Tata Salt" not in bodies(out) and "Sugar: 1 kg" in bodies(out)
+
+
+@pytest.mark.asyncio
+async def test_change_without_a_line_asks_which() -> None:
+    chat = ScriptedChat(SCRIPT)
+    await chat.start_order()
+    await chat.say("1 kg basmati")
+    await chat.say("1 kg sona")
+    out = await chat.say("rice 2 kg kar do")
+    listing = out[-1]
+    assert isinstance(listing, ListMessage)
+    assert [r.id for r in listing.rows][:2] == ["l:1", "l:2"]
+    out = await chat.tap("l:2")
+    assert "Sona Masoori Rice: 2 × 1 kg" in bodies(out)
+
+
+@pytest.mark.asyncio
+async def test_line_and_name_that_disagree_ask_which() -> None:
+    chat = ScriptedChat(SCRIPT)
+    await chat.start_order()
+    await chat.say("2 salt")
+    await chat.say("1 kg sugar")
+    out = await chat.say("sugar line 1 set")  # line 1 is salt, name says sugar
+    assert isinstance(out[-1], ListMessage)
+
+
+@pytest.mark.asyncio
+async def test_change_to_a_missing_product_says_not_in_cart() -> None:
+    chat = ScriptedChat(SCRIPT)
+    await chat.start_order()
+    await chat.say("2 salt")
+    out = await chat.say("dal hata do")
+    assert "dal cart mein nahi hai" in bodies(out).lower()
+
+
+@pytest.mark.asyncio
+async def test_remove_of_missing_item_is_silent_when_the_message_also_adds() -> None:
+    chat = ScriptedChat(SCRIPT)
+    await chat.start_order()
+    await chat.say("2 salt")
+    out = await chat.say("sugar do, dal mat")
+    assert "nahi hai" not in bodies(out)
+    assert "Sugar: 1 kg" in bodies(out)
+
+
+@pytest.mark.asyncio
+async def test_duplicate_add_offers_set_or_add() -> None:
+    chat = ScriptedChat(SCRIPT)
+    await chat.start_order()
+    await chat.say("1 kg basmati")
+    out = await chat.say("2 kg basmati")
+    msg = out[-1]
+    assert isinstance(msg, Buttons) and button_ids(msg) == ["dup:set", "dup:add"]
+    assert "Cart mein" in msg.body
+    assert all(len(b.title) <= 20 for b in msg.buttons)
+    out = await chat.tap("dup:add")
+    assert "Basmati Rice: 3 × 1 kg" in bodies(out)
+
+
+@pytest.mark.asyncio
+async def test_duplicate_add_can_set_instead() -> None:
+    chat = ScriptedChat(SCRIPT)
+    await chat.start_order()
+    await chat.say("1 kg basmati")
+    await chat.say("2 kg basmati")
+    out = await chat.tap("dup:set")
+    cart = bodies(out)
+    assert "Basmati Rice: 2 × 1 kg" in cart
+    assert cart.count("Basmati Rice:") == 1  # set the existing line, no second line
