@@ -513,3 +513,38 @@ class DraftOwnedByAnotherUserException(ConflictException):
         details: dict[str, Any] | None = None,
     ) -> None:
         super().__init__(code="draft_owned_by_another_user", message=message, details=details)
+
+
+class OrderNotFoundException(NotFoundException):
+    def __init__(self, message: str = "Order not found", details: dict[str, Any] | None = None) -> None:
+        super().__init__(code="order_not_found", message=message, details=details)
+
+
+class OrderInvalidTransitionException(ConflictException):
+    def __init__(self, message: str = "Invalid order transition", details: dict[str, Any] | None = None) -> None:
+        super().__init__(code="order_invalid_transition", message=message, details=details)
+
+
+class EmptyOrderException(ValidationException):
+    def __init__(self, message: str = "Order must contain at least one line", details: dict[str, Any] | None = None) -> None:
+        super().__init__(code="empty_order", message=message, details=details)
+
+
+class DeliveryAddressRequiredException(ValidationException):
+    def __init__(self, message: str = "Delivery address is required", details: dict[str, Any] | None = None) -> None:
+        super().__init__(code="delivery_address_required", message=message, details=details)
+
+
+class InvalidPackLinesException(ValidationException):
+    def __init__(self, message: str = "Pack lines do not match the order", details: dict[str, Any] | None = None) -> None:
+        super().__init__(code="invalid_pack_lines", message=message, details=details)
+
+
+class InvalidPackedQuantityException(ValidationException):
+    def __init__(self, message: str = "Invalid packed quantity", details: dict[str, Any] | None = None) -> None:
+        super().__init__(code="invalid_packed_quantity", message=message, details=details)
+
+
+class NothingPackedException(ConflictException):
+    def __init__(self, message: str = "Nothing was packed", details: dict[str, Any] | None = None) -> None:
+        super().__init__(code="nothing_packed", message=message, details=details)

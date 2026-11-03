@@ -1,0 +1,103 @@
+import uuid
+from datetime import datetime
+from typing import Literal, Optional
+
+from pydantic import BaseModel, Field, PositiveInt
+
+
+class PlaceOrderLine(BaseModel):
+    product_id: uuid.UUID
+    selling_option_id: uuid.UUID
+    base_quantity: PositiveInt
+
+
+class PlaceOrderRequest(BaseModel):
+    customer_phone: str
+    customer_name: str
+    fulfilment: Literal["pickup", "delivery"]
+    delivery_address: Optional[str] = None
+    conversation_id: Optional[uuid.UUID] = None
+    lines: list[PlaceOrderLine]
+
+
+class OrderLineCustomer(BaseModel):
+    id: uuid.UUID
+    phone_number: str
+    display_name: str
+
+
+class OrderLineResponse(BaseModel):
+    id: uuid.UUID
+    product_id: uuid.UUID
+    product_name: str
+    selling_option_id: uuid.UUID
+    selling_option_label: str
+    selling_option_kind: str
+    product_base_unit: str
+    base_units_per_input_unit: int
+    base_quantity: int
+    unit_price_paise: int
+    priced_base_quantity: int
+    line_total_paise: int
+    packed_base_quantity: Optional[int] = None
+    confirmed_by: Optional[str] = None
+    available_base_quantity: int = 0
+
+
+class OrderEventResponse(BaseModel):
+    from_status: Optional[str] = None
+    to_status: str
+    action: str
+    actor_user_id: Optional[uuid.UUID] = None
+    remark: Optional[str] = None
+    created_at: datetime
+
+
+class OrderResponse(BaseModel):
+    id: uuid.UUID
+    number: int
+    status: str
+    fulfilment: str
+    delivery_address: Optional[str] = None
+    payment_method: str
+    customer: OrderLineCustomer
+    placed_total_paise: int
+    bill_id: Optional[uuid.UUID] = None
+    bill_total_paise: Optional[int] = None
+    status_reason: Optional[str] = None
+    version: int
+    created_at: datetime
+    updated_at: datetime
+    lines: list[OrderLineResponse] = Field(default_factory=list)
+    events: list[OrderEventResponse] = Field(default_factory=list)
+    shortages: list["Shortage"] = Field(default_factory=list)
+
+
+class OrderSummary(BaseModel):
+    id: uuid.UUID
+    number: int
+    status: str
+    fulfilment: str
+    delivery_address: Optional[str] = None
+    payment_method: str
+    customer: OrderLineCustomer
+    placed_total_paise: int
+    bill_id: Optional[uuid.UUID] = None
+    bill_total_paise: Optional[int] = None
+    status_reason: Optional[str] = None
+    version: int
+    created_at: datetime
+    updated_at: datetime
+    line_count: int = 0
+
+
+class OrderListResponse(BaseModel):
+    items: list[OrderSummary]
+    next_cursor: Optional[str] = None
+
+
+class Shortage(BaseModel):
+    product_id: uuid.UUID
+    product_name: str
+    required: int
+    available: int

@@ -21,6 +21,7 @@ from src.demo_store.router import demo_store_router
 from src.identity.router import auth_router
 from src.imports.router import imports_router
 from src.inventory.router import inventory_router
+from src.orders.router import orders_router
 from src.payments.router import payments_router
 from src.shared.config import get_settings
 from src.shared.database import async_session_factory
@@ -170,6 +171,7 @@ app.include_router(visual_router)
 app.include_router(barcodes_router)
 app.include_router(inventory_router)
 app.include_router(billing_router)
+app.include_router(orders_router)
 app.include_router(customers_router)
 app.include_router(demo_store_router)
 app.include_router(payments_router)
