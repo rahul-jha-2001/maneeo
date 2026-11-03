@@ -538,3 +538,40 @@ async def test_duplicate_add_can_set_instead() -> None:
     cart = bodies(out)
     assert "Basmati Rice: 2 × 1 kg" in cart
     assert cart.count("Basmati Rice:") == 1  # set the existing line, no second line
+
+
+# --- the parser could not read a cart change ------------------------------------------
+
+from src.agent.llm_understand import NotUnderstood  # noqa: E402
+
+
+class FailingChat(ScriptedChat):
+    """Raises NotUnderstood for one message, the way the real parser does on a model failure."""
+
+    def __init__(self, script: dict[str, list[ParsedItem]], fails: str) -> None:
+        super().__init__(script)
+
+        async def understand(text: str, cart: list[dict[str, Any]]) -> list[ParsedItem]:
+            if text == fails:
+                raise NotUnderstood(text)
+            return script[text]
+
+        self.context = AgentContext("Sharma Store", None, CATALOGUE, understand)
+
+
+@pytest.mark.asyncio
+async def test_not_understood_leaves_the_cart_and_says_so() -> None:
+    chat = FailingChat(SCRIPT, fails="salt hata do")
+    await chat.start_order()
+    await chat.say("2 salt")
+    out = await chat.say("salt hata do")
+    assert "Samajh nahi aaya, phir se bhejiye" in bodies(out)
+    assert "Tata Salt: 2 × 1 kg" in bodies(out)  # cart view again, unchanged
+
+
+@pytest.mark.asyncio
+async def test_not_understood_on_the_first_message_shows_the_opening() -> None:
+    chat = FailingChat({}, fails="maggi hata do")
+    out = await chat.say("maggi hata do")
+    assert "Samajh nahi aaya, phir se bhejiye" in bodies(out)
+    assert OPENING in bodies(out)

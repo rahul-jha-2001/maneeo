@@ -20,6 +20,7 @@ from src.agent.cart import (
 )
 from src.agent.catalog_view import OptionView, ProductView
 from src.agent.grounding import tokens
+from src.agent.llm_understand import NotUnderstood
 from src.agent.matcher import match_product, suggest
 from src.agent.messages import Outgoing, Text, encode
 from src.agent.parser import ParsedItem, parse_order_text
@@ -41,6 +42,7 @@ _RETRY_PROMPT = "Please tell me what you'd like, for example “2 kg rice, 1 lit
 _EMPTY_PROMPT = "Aapka cart khali hai. Kya chahiye?"
 _MORE_PROMPT = "Aur kya chahiye?"
 _NOT_READ = "Samajh nahi aaya. Item ka naam aur amount bhejiye, jaise “2 kg chawal”."
+_NOT_UNDERSTOOD = "Samajh nahi aaya, phir se bhejiye."
 _MAX_RETYPES = 2  # after this many unsuccessful retypes an item is skipped
 
 
@@ -122,7 +124,11 @@ async def start(state: AgentState, runtime: Rt) -> Command[Any]:
     opening = state.get("opening") or {}
     text = opening.get("text", "") if opening.get("kind") == "text" else ""
     if text.strip():
-        items = await ctx.understand(text, [])
+        try:
+            items = await ctx.understand(text, [])
+        except NotUnderstood:
+            sorry = [encode(Text(_NOT_UNDERSTOOD))]
+            return Command(update={"opening": None, "out": sorry}, goto="greet")
         if any(match_product(i.text, ctx.catalogue).kind != "none" for i in items):
             hello = (
                 [encode(Text(f"Hello {ctx.customer_name}! Let me check your list."))]
@@ -149,7 +155,16 @@ async def read_items(state: AgentState, runtime: Rt) -> Command[Any]:
     """Read the customer's message once. Kept apart from ask_items because a node
     re-runs from the top on every resume, which would repeat the model call."""
     cart = for_parser(_cart(state), state.get("last_line"))
-    items = await runtime.context.understand(state.get("pending_text", ""), cart)
+    try:
+        items = await runtime.context.understand(state.get("pending_text", ""), cart)
+    except NotUnderstood:  # a cart change the model could not read: change nothing
+        sorry = [encode(Text(_NOT_UNDERSTOOD))]
+        if state.get("cart"):
+            return Command(update={"pending_text": "", "out": sorry}, goto="cart_view")
+        return Command(
+            update={"pending_text": "", "out": sorry, "prompt": _DEFAULT_PROMPT},
+            goto="ask_items",
+        )
     if not items:
         if state.get("cart"):
             return Command(
