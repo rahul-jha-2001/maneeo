@@ -45,9 +45,14 @@ def load_catalogue() -> list[ProductView]:
                     uuid.uuid5(uuid.NAMESPACE_URL, f"{p['name']}/{o['label']}"),
                     o["label"],
                     round(o["price"] * 100),
+                    # a pack is priced per pack; a loose option per `size` base units
+                    o.get("kind", "fixed"),
+                    o.get("size", 1),
+                    o.get("size", 1),
                 )
                 for o in p["options"]
             ),
+            p.get("base_unit", "piece"),
         )
         for p in raw
     ]
