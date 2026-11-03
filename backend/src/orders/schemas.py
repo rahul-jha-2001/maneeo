@@ -2,7 +2,9 @@ import uuid
 from datetime import datetime
 from typing import Literal, Optional
 
-from pydantic import BaseModel, Field, PositiveInt, field_validator
+from typing import Annotated
+
+from pydantic import BaseModel, ConfigDict, Field, PositiveInt, field_validator
 
 
 class PlaceOrderLine(BaseModel):
@@ -120,6 +122,30 @@ class PackLine(BaseModel):
     packed_base_quantity: int = Field(ge=0)
     confirmed_by: Optional[Literal["scan", "photo", "manual"]] = None
 
+
+class PayOrderRequestCash(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    method: Literal["cash"]
+    amount_tendered_paise: int = Field(ge=0)
+
+
+class PayOrderRequestUpi(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    method: Literal["upi"]
+    upi_reference: str = Field(min_length=1, max_length=100)
+
+    @field_validator("upi_reference", mode="before")
+    @classmethod
+    def validate_upi_reference(cls, v):
+        if isinstance(v, str):
+            trimmed = v.strip()
+            if not trimmed:
+                raise ValueError("upi_reference cannot be blank or whitespace only")
+            return trimmed
+        return v
+
+
+PayOrderRequest = Annotated[PayOrderRequestCash | PayOrderRequestUpi, Field(discriminator="method")]
 
 class PackRequest(BaseModel):
     lines: list[PackLine]

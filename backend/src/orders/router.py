@@ -99,3 +99,50 @@ async def pack_order(
     resp = await order_service.OrderService.pack(db, tenant, order_id, expected_version, idempotency_key, body)
     response.headers["ETag"] = f'"{resp.version}"'
     return resp
+
+
+@orders_router.post("/{order_id}/hand-over")
+async def hand_over_order(
+    order_id: uuid.UUID,
+    response: Response,
+    tenant: TenantContext = Depends(get_tenant_context),
+    db: AsyncSession = Depends(get_db),
+    idempotency_key=Depends(require_idempotency_key),
+    expected_version: int = Depends(require_if_match),
+    _=Depends(require_permission("orders.manage")),
+):
+    resp = await order_service.OrderService.hand_over(db, tenant, order_id, expected_version, idempotency_key)
+    response.headers["ETag"] = f'"{resp.version}"'
+    return resp
+
+
+@orders_router.post("/{order_id}/pay")
+async def pay_order(
+    order_id: uuid.UUID,
+    body: order_schemas.PayOrderRequest,
+    response: Response,
+    tenant: TenantContext = Depends(get_tenant_context),
+    db: AsyncSession = Depends(get_db),
+    idempotency_key=Depends(require_idempotency_key),
+    expected_version: int = Depends(require_if_match),
+    _=Depends(require_permission("orders.manage")),
+):
+    resp = await order_service.OrderService.pay(db, tenant, order_id, expected_version, idempotency_key, body)
+    response.headers["ETag"] = f'"{resp.version}"'
+    return resp
+
+
+@orders_router.post("/{order_id}/return")
+async def return_order(
+    order_id: uuid.UUID,
+    body: order_schemas.RemarkRequest,
+    response: Response,
+    tenant: TenantContext = Depends(get_tenant_context),
+    db: AsyncSession = Depends(get_db),
+    idempotency_key=Depends(require_idempotency_key),
+    expected_version: int = Depends(require_if_match),
+    _=Depends(require_permission("orders.manage")),
+):
+    resp = await order_service.OrderService.return_order(db, tenant, order_id, expected_version, idempotency_key, body.remark)
+    response.headers["ETag"] = f'"{resp.version}"'
+    return resp
