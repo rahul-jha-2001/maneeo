@@ -6,7 +6,7 @@ from src.agent.graph import AgentContext, build_graph
 from src.agent.messages import Outgoing, decode
 from src.agent.types import Incoming
 
-_FRESH: dict[str, Any] = {"basket": [], "queue": [], "out": [], "prompt": ""}
+_FRESH: dict[str, Any] = {"cart": [], "last_line": None, "queue": [], "out": [], "prompt": ""}
 
 
 class AgentRunner:

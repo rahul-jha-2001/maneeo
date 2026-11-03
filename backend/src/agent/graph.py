@@ -8,16 +8,29 @@ from langgraph.graph import END, START, StateGraph
 from langgraph.runtime import Runtime
 from langgraph.types import Command, interrupt
 
+from src.agent.amounts import Amount, Fit, FitChoice, fit_amount, read_amount
+from src.agent.cart import CartLine, add_line, for_parser
 from src.agent.catalog_view import OptionView, ProductView
 from src.agent.grounding import tokens
 from src.agent.matcher import match_product, suggest
 from src.agent.messages import Outgoing, Text, encode
 from src.agent.parser import ParsedItem, parse_order_text
-from src.agent.presenters import basket_review, greeting, not_found, option_list, product_list
+from src.agent.presenters import (
+    amount_question,
+    cart_view,
+    fit_choice,
+    greeting,
+    not_found,
+    option_list,
+    product_list,
+)
 from src.agent.types import Incoming
 
 _DEFAULT_PROMPT = "What would you like to order? Send items one by one or all at once."
 _RETRY_PROMPT = "Please tell me what you'd like, for example “2 kg rice, 1 litre oil”."
+_EMPTY_PROMPT = "Aapka cart khali hai. Kya chahiye?"
+_MORE_PROMPT = "Aur kya chahiye?"
+_NOT_READ = "Samajh nahi aaya. Item ka naam aur amount bhejiye, jaise “2 kg chawal”."
 _MAX_RETYPES = 2  # after this many unsuccessful retypes an item is skipped
 
 
@@ -39,7 +52,8 @@ class AgentContext:
 
 
 class AgentState(TypedDict, total=False):
-    basket: list[dict[str, Any]]  # JSON-only so any checkpointer can store it
+    cart: list[dict[str, Any]]  # CartLine.to_dict(); JSON-only so any checkpointer can store it
+    last_line: int | None  # the line added or changed most recently ("isko", "ek aur")
     queue: list[dict[str, Any]]
     out: list[dict[str, Any]]  # replies to send before the next question
     prompt: str
@@ -56,21 +70,25 @@ def _ask(pre: list[dict[str, Any]], *msgs: Outgoing) -> Incoming:
     return Incoming(kind=raw["kind"], text=raw.get("text", ""), id=raw.get("id", ""))
 
 
-def _choose[T](pre: list[dict[str, Any]], msg: Outgoing, valid: dict[str, T]) -> T | None:
-    """Ask until the customer taps a valid row; ``None`` means "none of these"."""
-    reply = _ask(pre, msg)
-    while reply.id != "none" and reply.id not in valid:
-        reply = _ask([], Text("Please pick one of the options in the list."), msg)
-    return valid.get(reply.id)
+def _cart(state: AgentState) -> list[CartLine]:
+    return [CartLine.from_dict(d) for d in state.get("cart", [])]
 
 
 def _item(item: ParsedItem) -> dict[str, Any]:
-    return {"text": item.text, "quantity": str(item.quantity) if item.quantity else None}
+    return {
+        "text": item.text,
+        "quantity": str(item.quantity) if item.quantity is not None else None,
+        "unit": item.unit,
+        "action": item.action,
+        "line": item.line,
+    }
 
 
-def _quantity(raw: str | None) -> int:
-    qty = Decimal(raw) if raw else Decimal(1)
-    return int(qty) if qty >= 1 and qty == int(qty) else 1
+def _amount(item: dict[str, Any]) -> Amount | None:
+    """The amount the customer wrote, or None ("kilo wala atta" names a unit but no amount)."""
+    if item.get("quantity") is None:
+        return None
+    return Amount(Decimal(item["quantity"]), item.get("unit"))
 
 
 def greet(state: AgentState, runtime: Rt) -> Command[Any]:
@@ -120,8 +138,13 @@ def ask_items(state: AgentState, runtime: Rt) -> Command[Any]:
 async def read_items(state: AgentState, runtime: Rt) -> Command[Any]:
     """Read the customer's message once. Kept apart from ask_items because a node
     re-runs from the top on every resume, which would repeat the model call."""
-    items = await runtime.context.understand(state.get("pending_text", ""), [])
+    cart = for_parser(_cart(state), state.get("last_line"))
+    items = await runtime.context.understand(state.get("pending_text", ""), cart)
     if not items:
+        if state.get("cart"):
+            return Command(
+                update={"pending_text": "", "out": [encode(Text(_NOT_READ))]}, goto="cart_view"
+            )
         return Command(update={"pending_text": "", "prompt": _RETRY_PROMPT}, goto="ask_items")
     return Command(update={"pending_text": "", "queue": [_item(i) for i in items]}, goto="resolve")
 
@@ -184,46 +207,95 @@ def _pick_option(
         reply = _ask([], Text("Please pick a size from the list."), msg)
 
 
+def _ask_amount(
+    pre: list[dict[str, Any]], product: ProductView
+) -> tuple[Amount | None, list[dict[str, Any]]]:
+    """Ask "Kitna?" until a readable amount comes back; Skip gives None."""
+    msg = amount_question(product)
+    reply = _ask(pre, msg)
+    while True:
+        if reply.kind == "reply" and reply.id == "skip":
+            return None, []
+        amount = read_amount(reply.text) if reply.kind == "text" else None
+        if amount is not None:
+            return amount, []
+        reply = _ask([], msg)
+
+
+def _fit(
+    pre: list[dict[str, Any]], product: ProductView, amount: Amount
+) -> tuple[Fit | None, list[dict[str, Any]]]:
+    """Map the amount onto what the shop sells, asking when it does not fit."""
+    out = list(pre)
+    while True:
+        fit = fit_amount(product, amount)
+        if fit is None:  # a count, and several pack sizes
+            option, out = _pick_option(out, product)
+            fit = fit_amount(product, amount, option)
+        if isinstance(fit, Fit):
+            return fit, out
+        assert isinstance(fit, FitChoice)
+        msg = fit_choice(product, fit)
+        if isinstance(msg, Text):  # the unit cannot work for this product: ask again
+            out.append(encode(msg))
+            asked, out = _ask_amount(out, product)
+            if asked is None:
+                return None, out
+            amount = asked
+            continue
+        valid = {f"fit:{c.option.id}:{c.base_quantity}": c for c in fit.choices}
+        reply = _ask(out, msg)
+        while reply.id not in valid and reply.id != "skip":
+            reply = _ask([], msg)
+        return valid.get(reply.id), []
+
+
 def resolve(state: AgentState, runtime: Rt) -> Command[Any]:
     """Work through queued items, asking one question at a time when unsure."""
     catalogue = runtime.context.catalogue
-    basket = list(state.get("basket", []))
+    cart = _cart(state)
+    last = state.get("last_line")
     out = list(state.get("out", []))
     for item in state.get("queue", []):
+        if item.get("action", "add") != "add":
+            continue  # cart changes are applied by the action handling below (Task 5)
         product, out = _pick_product(out, item["text"], catalogue)
         if product is None:
             continue
-        option, out = _pick_option(out, product)
-        basket.append(
-            {
-                "product_id": str(product.id),
-                "option_id": str(option.id),
-                "name": product.name,
-                "option_label": option.label,
-                "unit_price_paise": option.price_paise,  # locked when added
-                "quantity": _quantity(item["quantity"]),
-            }
-        )
-    if not basket:
-        update: AgentState = {
-            "out": out,
-            "queue": [],
-            "prompt": "Your basket is empty. What would you like to order?",
-        }
+        amount = _amount(item)
+        if amount is None:
+            amount, out = _ask_amount(out, product)
+            if amount is None:
+                continue
+        fit, out = _fit(out, product, amount)
+        if fit is None:
+            continue
+        cart, last = add_line(cart, product, fit)
+    update: AgentState = {
+        "out": out,
+        "queue": [],
+        "cart": [line.to_dict() for line in cart],
+        "last_line": last,
+    }
+    if not cart:
+        update["prompt"] = _EMPTY_PROMPT
         return Command(update=update, goto="ask_items")
-    return Command(update={"out": out, "queue": [], "basket": basket}, goto="review")
+    return Command(update=update, goto="cart_view")
 
 
-def review(state: AgentState, runtime: Rt) -> Command[Any]:
-    msg = basket_review(state["basket"])
+def show_cart(state: AgentState, runtime: Rt) -> Command[Any]:
+    """The cart after every change: Place order, add more, or type the next change."""
+    cart = _cart(state)
+    msg = cart_view(cart, state.get("last_line"))
     reply = _ask(state.get("out", []), msg)
-    while reply.id not in ("confirm", "add_more"):
+    while True:
+        if reply.kind == "reply" and reply.id == "place_order" and cart:
+            return Command(update={"out": []}, goto="fulfilment")
+        if reply.kind == "reply" and reply.id == "add_more":
+            return Command(update={"out": [], "prompt": _MORE_PROMPT}, goto="ask_items")
+        if reply.kind == "text" and reply.text.strip():
+            return Command(update={"out": [], "pending_text": reply.text}, goto="read_items")
         reply = _ask([], msg)
-    if reply.id == "add_more":
-        return Command(
-            update={"out": [], "prompt": "Sure, what else would you like?"}, goto="ask_items"
-        )
-    return Command(update={"out": []}, goto="fulfilment")
 
 
 def fulfilment(state: AgentState, runtime: Rt) -> AgentState:
@@ -238,7 +310,7 @@ def build_graph(checkpointer: Any) -> Any:
         ("ask_items", ask_items),
         ("read_items", read_items),
         ("resolve", resolve),
-        ("review", review),
+        ("cart_view", show_cart),
         ("fulfilment", fulfilment),
     ):
         builder.add_node(name, node)

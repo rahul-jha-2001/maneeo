@@ -1,8 +1,7 @@
-from typing import Any
-
+from src.agent.amounts import FitChoice, describe
 from src.agent.cart import CartLine, describe_line, line_total
 from src.agent.catalog_view import ProductView
-from src.agent.messages import Button, Buttons, ListMessage, Row
+from src.agent.messages import Button, Buttons, ListMessage, Row, Text
 
 MAX_OPTION_ROWS = 10
 
@@ -13,13 +12,13 @@ def money(paise: int) -> str:
 
 
 def greeting(store_name: str, customer_name: str | None) -> Buttons:
+    """The opening (the user's wording), with the menu buttons."""
+    hello = f"Hello {customer_name}, this is" if customer_name else "Hello, this is"
+    body = f"{hello} {store_name}. Aap kya order karna chahenge?"
     if customer_name is None:
-        return Buttons(
-            f"Welcome to {store_name}! What would you like to do?",
-            (Button("order", "Order"),),
-        )
+        return Buttons(body, (Button("order", "Order"),))
     return Buttons(
-        f"Hello {customer_name}, welcome to {store_name}! What would you like to do?",
+        body,
         (
             Button("order", "Order"),
             Button("past_orders", "Past orders"),
@@ -70,15 +69,30 @@ def option_list(product: ProductView) -> ListMessage:
     return ListMessage(f"Which size of {product.name}?", "Choose size", rows)
 
 
-def basket_review(basket: list[dict[str, Any]]) -> Buttons:
-    lines = [
-        f"{ln['quantity']} × {ln['name']} ({ln['option_label']}) — "
-        f"{money(ln['unit_price_paise'] * ln['quantity'])}"
-        for ln in basket
+def amount_question(product: ProductView) -> Buttons:
+    """Ask how much, with a way out. Packs-only products are asked as a count."""
+    packs = [o for o in product.options if o.kind == "fixed"]
+    if len(product.options) == 1 and packs:
+        body = f"Kitne packet {product.name}? ({packs[0].label} ka pack)"
+    else:
+        body = f"Kitna {product.name}? Jaise 1 kg, 500 g ya 2 packet."
+    return Buttons(body, (Button("skip", "Skip"),))
+
+
+def fit_choice(product: ProductView, choice: FitChoice) -> Buttons | Text:
+    """The amount does not fit what the shop sells: offer the nearest packs, or explain."""
+    if choice.reason == "unit" or not choice.choices:
+        sold = ", ".join(o.label for o in product.options)
+        return Text(f"{product.name} aise milta hai: {sold}.")
+    buttons = [
+        Button(
+            f"fit:{c.option.id}:{c.base_quantity}",
+            describe(c.option, product.base_unit, c.base_quantity)[:20],
+        )
+        for c in choice.choices[:2]
     ]
-    total = sum(ln["unit_price_paise"] * ln["quantity"] for ln in basket)
-    body = "Your basket:\n" + "\n".join(lines) + f"\n\nTotal: {money(total)}"
-    return Buttons(body, (Button("confirm", "Confirm"), Button("add_more", "Add more")))
+    buttons.append(Button("skip", "Skip"))
+    return Buttons(f"{product.name}: itna ka pack nahi hai. Kaunsa chahiye?", tuple(buttons))
 
 
 def cart_view(cart: list[CartLine], last: int | None) -> Buttons:
