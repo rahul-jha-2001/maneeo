@@ -147,7 +147,7 @@ def test_migration_succeeds_with_single_owner(migration_db: MigrationDatabase) -
     role_count = migration_db.scalar("SELECT count(*) FROM roles")
     assert role_count == 2
     perm_count = migration_db.scalar("SELECT count(*) FROM permissions")
-    assert perm_count == 12
+    assert perm_count == 15
 
 
 def test_migration_refuses_store_without_owner(migration_db: MigrationDatabase) -> None:
@@ -688,3 +688,67 @@ def test_receipt_pricing_and_hsn_migration_round_trip(
         )
         == 0
     )
+
+
+def test_orders_migration_creates_tables_and_grants_cashier(
+    migration_db: MigrationDatabase,
+) -> None:
+    migration_db.run_alembic("upgrade", "head")
+    assert migration_db.scalar("SELECT to_regclass('public.orders') IS NOT NULL") is True
+    assert migration_db.scalar("SELECT to_regclass('public.order_lines') IS NOT NULL") is True
+    assert migration_db.scalar("SELECT to_regclass('public.order_events') IS NOT NULL") is True
+    assert (
+        migration_db.scalar(
+            "SELECT count(*) FROM role_permissions rp "
+            "JOIN roles r ON r.id = rp.role_id "
+            "WHERE r.code = 'cashier' AND rp.permission_code LIKE 'orders.%%'"
+        )
+        == 3
+    )
+
+
+def test_orders_migration_downgrade_succeeds_when_empty(
+    migration_db: MigrationDatabase,
+) -> None:
+    migration_db.run_alembic("upgrade", "head")
+    migration_db.run_alembic("downgrade", "-1")
+    assert migration_db.scalar("SELECT to_regclass('public.orders')") is None
+
+
+def test_orders_migration_downgrade_refuses_when_data_exists(
+    migration_db: MigrationDatabase,
+) -> None:
+    assert migration_db.run_alembic("upgrade", "head").returncode == 0
+
+    user_id = uuid.uuid4()
+    store_id = uuid.uuid4()
+    customer_id = uuid.uuid4()
+    order_id = uuid.uuid4()
+
+    migration_db.execute(
+        "INSERT INTO users (id, firebase_uid, phone_number, display_name, "
+        "is_active, created_at, updated_at) "
+        "VALUES (%s, %s, %s, %s, TRUE, now(), now())",
+        (user_id, "fb-orders-user", "+919988776604", "Orders User"),
+    )
+    migration_db.execute(
+        "INSERT INTO stores (id, name, currency_code, join_code, store_type, "
+        "created_at, updated_at) VALUES (%s, %s, %s, %s, %s, now(), now())",
+        (store_id, "Orders Store", "INR", "8K4M1U", "kirana_grocery"),
+    )
+    migration_db.execute(
+        "INSERT INTO customers (id, store_id, phone_number, display_name, "
+        "created_at, updated_at) VALUES (%s, %s, %s, %s, now(), now())",
+        (customer_id, store_id, "+919811100001", "Asha"),
+    )
+    migration_db.execute(
+        "INSERT INTO orders (id, store_id, number, customer_id, status, fulfilment, "
+        "payment_method, placed_total_paise, version, created_at, updated_at) "
+        "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, 1, now(), now())",
+        (order_id, store_id, 1, customer_id, "placed", "pickup", "cod", 0),
+    )
+
+    downgrade = migration_db.run_alembic("downgrade", "-1")
+    assert downgrade.returncode != 0
+    assert "orders contains data" in downgrade.stdout + downgrade.stderr
+    assert migration_db.scalar("SELECT to_regclass('public.orders')") == "orders"

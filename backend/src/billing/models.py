@@ -32,7 +32,10 @@ class Bill(Base, UUIDPrimaryKeyMixin, TimestampMixin, VersionMixin):
             text("updated_at DESC"),
             text("id DESC"),
         ),
-        CheckConstraint("status IN ('draft', 'completed', 'cancelled')", name="chk_bills_status"),
+        CheckConstraint(
+            "status IN ('draft', 'awaiting_payment', 'completed', 'cancelled')",
+            name="chk_bills_status",
+        ),
         CheckConstraint("total_paise >= 0", name="chk_bills_total_paise_non_negative"),
     )
 

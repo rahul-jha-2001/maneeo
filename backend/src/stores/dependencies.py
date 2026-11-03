@@ -32,6 +32,9 @@ ALL_PERMISSIONS: frozenset[str] = frozenset(
         "billing.complete",
         "billing.cancel",
         "imports.execute",
+        "orders.read",
+        "orders.manage",
+        "orders.pack",
     }
 )
 
@@ -54,6 +57,9 @@ ROLE_PERMISSIONS: dict[str, frozenset[str]] = {
             "billing.update",
             "billing.complete",
             "billing.cancel",
+            "orders.read",
+            "orders.manage",
+            "orders.pack",
         }
     ),
 }

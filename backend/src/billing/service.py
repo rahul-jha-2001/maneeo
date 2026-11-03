@@ -260,6 +260,10 @@ class BillingService:
         )
         if status:
             stmt = stmt.where(Bill.status == status)
+        else:
+            # Orders hold their bill as awaiting_payment until the customer pays;
+            # it is not a counter bill until then.
+            stmt = stmt.where(Bill.status != "awaiting_payment")
 
         # Date bounds are inclusive Asia/Kolkata calendar dates compared against
         # the bill's UTC created_at timestamp.
