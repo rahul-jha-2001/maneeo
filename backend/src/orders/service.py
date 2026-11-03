@@ -448,6 +448,191 @@ class OrderService:
         return resp
 
 
+    @staticmethod
+    async def pack(db, tenant, order_id, expected_version, idempotency_key, request) -> "OrderResponse":
+        from src.billing.models import Bill, BillLine
+        from src.billing.stock_step import deduct_stock_for_bill
+        from src.billing.numbers import next_bill_number
+        from src.shared.errors import (
+            InvalidPackLinesException,
+            InvalidPackedQuantityException,
+            NothingPackedException,
+            InsufficientStockException,
+        )
+        from src.catalog.models import Product, SellingOption
+        from src.sync.revisions import mark_sync_changed, flush_sync_changes
+        import json
+
+        route = "/api/v1/orders/{order_id}/pack"
+        body = {"lines": [l.model_dump(mode="json") for l in request.lines]}
+        req_hash = canonical_request_hash(
+            path_params={"order_id": order_id}, body=body, preconditions={"if_match": expected_version}
+        )
+        claim = await ScopedIdempotency.claim(
+            db, scope_type="store_user", scope_id=f"{tenant.store_id}:{tenant.user_id}",
+            http_method="POST", route_template=route, idempotency_key=idempotency_key,
+            request_hash=req_hash, user_id=tenant.user_id, store_id=tenant.store_id,
+        )
+        if not claim.is_owner:
+            data = json.loads(claim.response_body)
+            return OrderResponse.model_validate(data)
+
+        order = await db.scalar(
+            select(models.Order).where(models.Order.id == order_id, models.Order.store_id == tenant.store_id)
+            .options(selectinload(models.Order.lines))
+            .with_for_update()
+        )
+        if order is None:
+            raise OrderNotFoundException()
+        if order.version != expected_version:
+            raise VersionConflictException(details={"current_version": order.version})
+        prev_status = order.status
+        new_status = states.next_status(order.status, order.fulfilment, "pack")
+
+        # validate line ids exactly
+        order_line_ids = [l.id for l in order.lines]
+        order_line_set = set(order_line_ids)
+        req_ids = [l.order_line_id for l in request.lines]
+        if len(req_ids) != len(set(req_ids)) or set(req_ids) != order_line_set:
+            raise InvalidPackLinesException()
+
+        line_map = {l.id: l for l in order.lines}
+
+        # per-line validation
+        for pl in request.lines:
+            ol = line_map[pl.order_line_id]
+            packed = pl.packed_base_quantity
+            if packed > 0 and pl.confirmed_by is None:
+                raise InvalidPackedQuantityException(details={"order_line_id": str(ol.id), "reason": "confirmed_by_required"})
+            if ol.selling_option_kind == "fixed":
+                if packed % ol.base_units_per_input_unit != 0:
+                    raise InvalidPackedQuantityException(details={"order_line_id": str(ol.id), "reason": "not_whole_packs"})
+                if packed > ol.base_quantity:
+                    raise InvalidPackedQuantityException(details={"order_line_id": str(ol.id), "reason": "over_ordered"})
+            else:
+                extra = packed - ol.base_quantity
+                if extra > 0:
+                    # defer stock check; collect
+                    pass
+
+        # measured extra stock check
+        # lock products ascending
+        measured_extras = {}
+        for pl in request.lines:
+            ol = line_map[pl.order_line_id]
+            packed = pl.packed_base_quantity
+            if ol.selling_option_kind != "fixed":
+                extra = packed - ol.base_quantity
+                if extra > 0:
+                    measured_extras[ol.product_id] = measured_extras.get(ol.product_id, 0) + extra
+
+        if measured_extras:
+            pids = sorted(measured_extras.keys())
+            prods = (
+                await db.execute(
+                    select(Product).where(Product.store_id == tenant.store_id, Product.id.in_(pids)).order_by(Product.id).with_for_update()
+                )
+            ).scalars().all()
+            prod_map = {p.id: p for p in prods}
+            committed_map = await committed.committed_by_product(
+                db, store_id=tenant.store_id, product_ids=pids
+            )
+            for pid, extra in measured_extras.items():
+                p = prod_map.get(pid)
+                stock = p.stock_base_quantity if p else 0
+                committed_other = committed_map.get(pid, 0)  # includes this order (accepted)
+                available = stock - committed_other
+                if extra > available:
+                    # find the line for this product to report
+                    for pl in request.lines:
+                        ol = line_map[pl.order_line_id]
+                        if ol.product_id == pid and (pl.packed_base_quantity - ol.base_quantity) > 0:
+                            raise InvalidPackedQuantityException(details={"order_line_id": str(ol.id), "reason": "over_available"})
+                            break
+
+        # all zero?
+        if all(pl.packed_base_quantity == 0 for pl in request.lines):
+            raise NothingPackedException()
+
+        # create bill
+        bill_total = 0
+        bill = Bill(
+            store_id=tenant.store_id,
+            number=await next_bill_number(db, tenant.store_id),
+            status="awaiting_payment",
+            customer_id=order.customer_id,
+            creator_user_id=tenant.user_id,
+            version=1,
+            total_paise=0,
+        )
+        db.add(bill)
+        await db.flush()
+
+        for pl in request.lines:
+            ol = line_map[pl.order_line_id]
+            packed = pl.packed_base_quantity
+            if packed <= 0:
+                continue
+            line_total = price_for_base_quantity(ol.unit_price_paise, ol.priced_base_quantity, packed)
+            bill_total += line_total
+            bl = BillLine(
+                store_id=tenant.store_id,
+                bill_id=bill.id,
+                product_id=ol.product_id,
+                selling_option_id=ol.selling_option_id,
+                product_name=ol.product_name,
+                selling_option_label=ol.selling_option_label,
+                selling_option_kind=ol.selling_option_kind,
+                product_base_unit=ol.product_base_unit,
+                base_units_per_input_unit=ol.base_units_per_input_unit,
+                base_quantity=packed,
+                unit_price_paise=ol.unit_price_paise,
+                priced_base_quantity=ol.priced_base_quantity,
+                line_total_paise=line_total,
+                position=ol.position,
+            )
+            db.add(bl)
+            ol.packed_base_quantity = packed
+            ol.confirmed_by = pl.confirmed_by
+
+        bill.total_paise = bill_total
+        await db.flush()
+
+        # deduct stock
+        try:
+            await deduct_stock_for_bill(db, store_id=tenant.store_id, actor_user_id=tenant.user_id, bill=bill)
+        except InsufficientStockException:
+            raise
+
+        # stock changed as a result of packing; bump sync revision explicitly
+        # (do not rely on deduct_stock_for_bill to signal this)
+        mark_sync_changed(db, tenant.store_id, "stock")
+
+        order.status = new_status
+        order.bill_id = bill.id
+        event = models.OrderEvent(
+            store_id=tenant.store_id, order_id=order.id, from_status=prev_status, to_status=new_status,
+            action="pack", actor_user_id=tenant.user_id, remark=None,
+        )
+        db.add(event)
+        await db.flush()
+        order.version += 1
+        await notifications.order_status_changed(db, order=order, event=event)
+        # committed released (accepted->packed): mark stock sync
+        mark_sync_changed(db, tenant.store_id, "stock")
+        await db.refresh(order)
+        order = await db.scalar(
+            select(models.Order).where(models.Order.id == order.id)
+            .options(selectinload(models.Order.lines), selectinload(models.Order.events), selectinload(models.Order.customer))
+        )
+        avail = await committed.available_by_product(db, store_id=tenant.store_id, product_ids=[l.product_id for l in order.lines])
+        resp = to_order_response(order, avail)
+        resp.bill_total_paise = bill_total
+        ScopedIdempotency.complete(db, claim=claim, response_code=200, response_body=resp.model_dump_json())
+        await flush_sync_changes(db)
+        await db.commit()
+        return resp
+
 def to_order_response(order, available) -> OrderResponse:
     from src.orders.schemas import OrderLineResponse, OrderEventResponse, OrderLineCustomer
 

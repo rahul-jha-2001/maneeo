@@ -83,3 +83,19 @@ async def cancel_order(
     resp = await order_service.OrderService.cancel(db, tenant, order_id, expected_version, idempotency_key, body.remark)
     response.headers["ETag"] = f'"{resp.version}"'
     return resp
+
+
+@orders_router.post("/{order_id}/pack")
+async def pack_order(
+    order_id: uuid.UUID,
+    body: order_schemas.PackRequest,
+    response: Response,
+    tenant: TenantContext = Depends(get_tenant_context),
+    db: AsyncSession = Depends(get_db),
+    idempotency_key=Depends(require_idempotency_key),
+    expected_version: int = Depends(require_if_match),
+    _=Depends(require_permission("orders.pack")),
+):
+    resp = await order_service.OrderService.pack(db, tenant, order_id, expected_version, idempotency_key, body)
+    response.headers["ETag"] = f'"{resp.version}"'
+    return resp

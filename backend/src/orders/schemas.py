@@ -113,3 +113,13 @@ class RemarkRequest(BaseModel):
         if not v or len(v) > 500:
             raise ValueError("remark must be 1-500 chars after trim")
         return v
+
+
+class PackLine(BaseModel):
+    order_line_id: uuid.UUID
+    packed_base_quantity: int = Field(ge=0)
+    confirmed_by: Optional[Literal["scan", "photo", "manual"]] = None
+
+
+class PackRequest(BaseModel):
+    lines: list[PackLine]
