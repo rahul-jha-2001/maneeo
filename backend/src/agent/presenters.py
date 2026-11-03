@@ -75,7 +75,15 @@ def amount_question(product: ProductView) -> Buttons:
     if len(product.options) == 1 and packs:
         body = f"Kitne packet {product.name}? ({packs[0].label} ka pack)"
     else:
-        body = f"Kitna {product.name}? Jaise 1 kg, 500 g ya 2 packet."
+        examples = {"gram": ["1 kg", "500 g"], "millilitre": ["1 litre", "500 ml"]}.get(
+            product.base_unit, ["2"]
+        )
+        if packs and product.base_unit != "piece":
+            examples.append("2 packet")
+        shown = (
+            examples[0] if len(examples) == 1 else f"{', '.join(examples[:-1])} ya {examples[-1]}"
+        )
+        body = f"Kitna {product.name}? Jaise {shown}."
     return Buttons(body, (Button("skip", "Skip"),))
 
 
@@ -122,7 +130,7 @@ def _fit_title(text: str) -> str:
 
 
 def duplicate_add(existing: CartLine, fit: Fit) -> Buttons:
-    """The product is already in the cart: replace its amount, or add to it."""
+    """The product is already in the cart: replace its amount, add to it, or skip."""
     have = format_base(existing.base_quantity, existing.base_unit)
     new = format_base(fit.base_quantity, existing.base_unit)
     total = format_base(existing.base_quantity + fit.base_quantity, existing.base_unit)
@@ -131,5 +139,6 @@ def duplicate_add(existing: CartLine, fit: Fit) -> Buttons:
         (
             Button("dup:set", _fit_title(f"{new} kar do")),
             Button("dup:add", _fit_title(f"Aur {new}, total {total}")),
+            Button("skip", "Skip"),
         ),
     )

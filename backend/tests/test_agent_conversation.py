@@ -521,7 +521,7 @@ async def test_duplicate_add_offers_set_or_add() -> None:
     await chat.say("1 kg basmati")
     out = await chat.say("2 kg basmati")
     msg = out[-1]
-    assert isinstance(msg, Buttons) and button_ids(msg) == ["dup:set", "dup:add"]
+    assert isinstance(msg, Buttons) and button_ids(msg) == ["dup:set", "dup:add", "skip"]
     assert "Cart mein" in msg.body
     assert all(len(b.title) <= 20 for b in msg.buttons)
     out = await chat.tap("dup:add")
@@ -627,3 +627,113 @@ async def test_new_item_typed_during_size_question_is_added_and_question_returns
     out = await chat.tap(five)
     cart = bodies(out)
     assert "Basmati Rice: 2 × 5 kg" in cart and "Tata Salt: 2 × 1 kg" in cart
+
+
+# --- review fixes -------------------------------------------------------------------
+
+REVIEW = {
+    "hi": [],
+    "rice": [_p("rice")],
+    "sugar": [_p("sugar")],
+    "2 salt": [_p("tata salt", 2)],
+    "1 kg basmati": [_p("basmati rice", 1, "kg")],
+    "2 kg basmati": [_p("basmati rice", 2, "kg")],
+    "1 kg sona": [_p("sona masoori rice", 1, "kg")],
+    "700 g basmati": [_p("basmati rice", 700, "g")],
+    "dal line 1 hata do": [_p("dal", action="remove", line=1)],
+    "rice 2 kg kar do": [_p("rice", 2, "kg", "set", None)],
+    "basmati 1 kg": [_p("basmati rice", 1, "kg")],
+    "rehne do": [],
+}
+
+
+@pytest.mark.asyncio
+async def test_line_and_name_that_disagree_ask_even_with_one_line() -> None:
+    chat = ScriptedChat(REVIEW)
+    await chat.start_order()
+    await chat.say("1 kg basmati")
+    out = await chat.say("dal line 1 hata do")  # line 1 is basmati, the name says dal
+    assert isinstance(out[-1], ListMessage)
+    out = await chat.tap("none")
+    assert "Basmati Rice: 1 × 1 kg" in bodies(out)
+
+
+@pytest.mark.asyncio
+async def test_not_understood_during_a_question_asks_the_question_again() -> None:
+    chat = FailingChat(REVIEW, fails="2 salt")
+    await chat.start_order()
+    await chat.say("sugar")  # Kitna Sugar?
+    out = await chat.say("2 salt")  # a new message, and the model fails on it
+    assert "Samajh nahi aaya, phir se bhejiye" in bodies(out)
+    assert "Kitna Sugar" in bodies(out)
+    out = await chat.say("1 kg")
+    assert "Sugar: 1 kg" in bodies(out)
+
+
+@pytest.mark.asyncio
+async def test_rehne_do_is_not_read_as_two() -> None:
+    chat = ScriptedChat(REVIEW)
+    await chat.start_order()
+    await chat.say("sugar")  # Kitna Sugar?
+    out = await chat.say("rehne do")
+    assert "Sugar: 2 kg" not in bodies(out)
+
+
+@pytest.mark.asyncio
+async def test_retyped_choice_with_an_amount_answers_the_question() -> None:
+    chat = ScriptedChat(REVIEW)
+    await chat.start_order()
+    await chat.say("rice")  # which rice?
+    out = await chat.say("basmati 1 kg")
+    assert "Basmati Rice: 1 × 1 kg" in bodies(out)
+    assert "place_order" in button_ids(out[-1])
+
+
+@pytest.mark.asyncio
+async def test_new_item_typed_at_the_pack_question_is_added_and_question_returns() -> None:
+    chat = ScriptedChat(REVIEW)
+    await chat.start_order()
+    out = await chat.say("700 g basmati")  # no 700 g pack: which?
+    fit = next(i for i in button_ids(out[-1]) if i.startswith("fit:"))
+    out = await chat.say("2 salt")
+    assert fit in button_ids(out[-1])
+    out = await chat.tap(fit)
+    cart = bodies(out)
+    assert "Basmati Rice: 1 × 1 kg" in cart and "Tata Salt: 2 × 1 kg" in cart
+
+
+@pytest.mark.asyncio
+async def test_new_item_typed_at_the_duplicate_question_is_added_and_question_returns() -> None:
+    chat = ScriptedChat(REVIEW)
+    await chat.start_order()
+    await chat.say("1 kg basmati")
+    await chat.say("2 kg basmati")
+    out = await chat.say("2 salt")
+    assert "dup:add" in button_ids(out[-1])
+    out = await chat.tap("dup:add")
+    cart = bodies(out)
+    assert "Basmati Rice: 3 × 1 kg" in cart and "Tata Salt: 2 × 1 kg" in cart
+
+
+@pytest.mark.asyncio
+async def test_duplicate_question_can_be_skipped() -> None:
+    chat = ScriptedChat(REVIEW)
+    await chat.start_order()
+    await chat.say("1 kg basmati")
+    await chat.say("2 kg basmati")
+    out = await chat.tap("skip")
+    assert "Basmati Rice: 1 × 1 kg" in bodies(out)
+
+
+@pytest.mark.asyncio
+async def test_new_item_typed_at_the_line_question_is_added_and_question_returns() -> None:
+    chat = ScriptedChat(REVIEW)
+    await chat.start_order()
+    await chat.say("1 kg basmati")
+    await chat.say("1 kg sona")
+    await chat.say("rice 2 kg kar do")  # which line?
+    out = await chat.say("2 salt")
+    assert isinstance(out[-1], ListMessage)
+    out = await chat.tap("l:2")
+    cart = bodies(out)
+    assert "Sona Masoori Rice: 2 × 1 kg" in cart and "Tata Salt: 2 × 1 kg" in cart

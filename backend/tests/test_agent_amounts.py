@@ -93,3 +93,29 @@ def test_read_amount_rejects_text_without_one_clear_amount() -> None:
 def test_read_amount_counts_dozens_in_full() -> None:
     assert read_amount("1 dozen") == Amount(Decimal(12), "pc")
     assert read_amount("do darjan") == Amount(Decimal(24), "pc")
+
+
+@pytest.mark.parametrize(
+    "text", ["rehne do", "chhod do", "jaane do", "mat do", "रहने दो", "bas do", "haan de do"]
+)
+def test_read_amount_does_not_read_the_verb_do_as_two(text: str) -> None:
+    assert read_amount(text) is None
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("1 kilo de do", Amount(Decimal(1), "kg")),
+        ("aadha kilo bhej do", Amount(Decimal("0.5"), "kg")),
+        ("do kilo de do", Amount(Decimal(2), "kg")),
+    ],
+)
+def test_read_amount_reads_the_number_before_a_verb_do(text: str, expected: Amount) -> None:
+    assert read_amount(text) == expected
+
+
+def test_packets_of_a_product_sold_only_loose_ask_again() -> None:
+    packets = Amount(Decimal(2), "pc")
+    assert fit_amount(LOOSE_SUGAR, packets) == FitChoice("unit", ())
+    assert fit_amount(LOOSE_SUGAR, packets, LOOSE_SUGAR.options[0]) == FitChoice("unit", ())
+    assert fit_amount(MAGGI, packets) == Fit(MAGGI.options[0], 2)  # pieces stay pieces

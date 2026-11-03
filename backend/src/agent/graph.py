@@ -159,6 +159,8 @@ async def read_items(state: AgentState, runtime: Rt) -> Command[Any]:
         items = await runtime.context.understand(state.get("pending_text", ""), cart)
     except NotUnderstood:  # a cart change the model could not read: change nothing
         sorry = [encode(Text(_NOT_UNDERSTOOD))]
+        if state.get("queue"):  # a question was interrupted: ask it again
+            return Command(update={"pending_text": "", "out": sorry}, goto="resolve")
         if state.get("cart"):
             return Command(update={"pending_text": "", "out": sorry}, goto="cart_view")
         return Command(
@@ -186,6 +188,12 @@ class _NewMessage(Exception):
         self.text = text
 
 
+def _typed(reply: Incoming) -> None:
+    """Typed text at a buttons-only question is a new message."""
+    if reply.kind == "text" and reply.text.strip():
+        raise _NewMessage(reply.text)
+
+
 def _names_other_product(text: str, catalogue: list[ProductView], asked: ProductView) -> bool:
     """The reply names some catalogue product other than the one being asked about."""
     match = match_product(text, catalogue)
@@ -194,23 +202,24 @@ def _names_other_product(text: str, catalogue: list[ProductView], asked: Product
 
 def _pick_product(
     pre: list[dict[str, Any]], query: str, catalogue: list[ProductView]
-) -> tuple[ProductView | None, list[dict[str, Any]]]:
+) -> tuple[ProductView | None, list[dict[str, Any]], Amount | None]:
     """Find the product the customer means, asking them to pick or retype when unsure.
 
-    Returns the product (``None`` if skipped) and any replies still to be sent.
-    Deterministic, so it is safe to replay when the node resumes. A typed reply that is
-    a new request (another product, or an amount) raises _NewMessage.
+    Returns the product (``None`` if skipped), any replies still to be sent, and an
+    amount typed with a retype ("basmati 1 kg"). Deterministic, so it is safe to replay
+    when the node resumes. A typed reply that is a new request (another product, or an
+    amount without one of the offered products) raises _NewMessage.
     """
     out = list(pre)
-    text, retypes = query, 0
+    text, retypes, typed_amount = query, 0, None
     while True:
         result = match_product(text, catalogue)
         available = [p for p in result.candidates if p.in_stock]
         if result.kind != "none" and not available:
             out.append(encode(Text(f"Sorry, {result.candidates[0].name} is out of stock.")))
-            return None, out
+            return None, out, None
         if result.kind == "direct":
-            return available[0], out
+            return available[0], out, typed_amount
         if result.kind == "ambiguous":
             msg: Outgoing = product_list(text, available)
             valid = {f"p:{p.id}": p for p in available}
@@ -219,7 +228,7 @@ def _pick_product(
                 out.append(
                     encode(Text(f"Sorry, I still couldn't find “{query}”. Skipping it for now."))
                 )
-                return None, out
+                return None, out, None
             suggestions = suggest(text, catalogue)
             msg = not_found(text, suggestions)
             valid = {f"p:{p.id}": p for p in suggestions}
@@ -228,15 +237,23 @@ def _pick_product(
         while reply.kind == "reply" and reply.id not in valid and reply.id not in ("none", "skip"):
             reply = _ask([], Text("Please pick one of the options, or type the name again."), msg)
         if reply.kind == "reply":
-            return valid.get(reply.id), out
-        if read_amount(reply.text) is not None:  # "1 kg sugar bhi": a new item, not a retype
+            return valid.get(reply.id), out, None
+        amount = read_amount(reply.text)
+        retype = reply.text
+        if amount is not None and len(named := parse_order_text(reply.text)) == 1:
+            retype = named[0].text  # match "basmati", not "basmati 1 kg"
+        retyped = match_product(retype, catalogue)
+        offered = {p.id for p in valid.values()}
+        names_offered = retyped.kind != "none" and bool(
+            offered & {p.id for p in retyped.candidates}
+        )
+        if amount is not None and not names_offered:  # "1 kg sugar bhi": a new item
             raise _NewMessage(reply.text)
-        if result.kind == "ambiguous":
-            offered = {p.id for p in available}
-            retyped = match_product(reply.text, catalogue)
-            if retyped.kind != "none" and not offered & {p.id for p in retyped.candidates}:
-                raise _NewMessage(reply.text)  # names a different product
-        text, retypes = reply.text, retypes + 1
+        if result.kind == "ambiguous" and retyped.kind != "none" and not names_offered:
+            raise _NewMessage(reply.text)  # names a different product
+        if amount is not None:
+            typed_amount = amount  # "basmati 1 kg": the answer, and how much
+        text, retypes = retype, retypes + 1
 
 
 def _pick_option(
@@ -306,6 +323,7 @@ def _fit(
         valid = {f"fit:{c.option.id}:{c.base_quantity}": c for c in fit.choices}
         reply = _ask(out, msg)
         while reply.id not in valid and reply.id != "skip":
+            _typed(reply)
             reply = _ask([], msg)
         return valid.get(reply.id), []
 
@@ -322,15 +340,16 @@ def _line_product(
 
 
 def _pick_line(
-    pre: list[dict[str, Any]], lines: list[CartLine]
+    pre: list[dict[str, Any]], lines: list[CartLine], always_ask: bool = False
 ) -> tuple[CartLine | None, list[dict[str, Any]]]:
-    """One line is used as is; several ask which. "Kuch nahi" gives None."""
-    if len(lines) == 1:
+    """One line is used as is unless always_ask; several ask which. "Kuch nahi" gives None."""
+    if len(lines) == 1 and not always_ask:
         return lines[0], list(pre)
     msg = which_line(lines)
     valid = {f"l:{line.line}": line for line in lines}
     reply = _ask(pre, msg)
     while reply.id not in valid and reply.id != "none":
+        _typed(reply)
         reply = _ask([], msg)
     return valid.get(reply.id), []
 
@@ -350,7 +369,7 @@ def _target_line(
         line = by_number[item["line"]]
         if line.product_id in named:
             return line, True, list(pre)
-        picked, out = _pick_line(pre, cart)  # the line and the name disagree: ask
+        picked, out = _pick_line(pre, cart, always_ask=True)  # line and name disagree
         return picked, True, out
     lines = [line for line in cart if line.product_id in named]
     if not lines:
@@ -405,12 +424,12 @@ def _add(
     catalogue: list[ProductView],
 ) -> tuple[list[CartLine], int | None, list[dict[str, Any]]]:
     """Add a product; one already in the cart asks whether to replace or add to it."""
-    product, out = _pick_product(pre, item["text"], catalogue)
+    product, out, typed_amount = _pick_product(pre, item["text"], catalogue)
     if product is None:
         return cart, None, out
     existing = lines_for(cart, str(product.id))
     known = _line_product(existing[0], catalogue) if existing else None
-    amount = _amount(item)
+    amount = typed_amount or _amount(item)
     if amount is None:
         amount, out = _ask_amount(out, product, catalogue)
         if amount is None:
@@ -424,8 +443,11 @@ def _add(
     line = existing[0]
     msg = duplicate_add(line, fit)
     reply = _ask(out, msg)
-    while reply.id not in ("dup:set", "dup:add"):
+    while reply.id not in ("dup:set", "dup:add", "skip"):
+        _typed(reply)
         reply = _ask([], msg)
+    if reply.id == "skip":
+        return cart, None, []
     if reply.id == "dup:set":
         return set_quantity(cart, line.line, fit.base_quantity), line.line, []
     return change_quantity(cart, line.line, fit.base_quantity), line.line, []

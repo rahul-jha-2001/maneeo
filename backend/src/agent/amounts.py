@@ -94,6 +94,10 @@ def fit_amount(
             return _fit_base(whole, ProductView(product.id, product.name, product.in_stock,
                                                 (option,), product.base_unit))  # fmt: skip
         return _fit_base(whole, product)
+    if amount.unit == "pc" and product.base_unit != "piece":
+        sold = (option,) if option is not None else product.options
+        if not any(o.kind == "fixed" for o in sold):
+            return FitChoice("unit", ())  # "2 packet" of a product sold only loose
     # a count of packs ("3", "3 packet")
     if option is not None:
         return _fit_count(amount.value, option)
@@ -125,9 +129,22 @@ def describe(option: OptionView, base_unit: str, base_quantity: int) -> str:
     return format_base(base_quantity, base_unit)
 
 
+# "do" / "दो" after these is the verb "give / let" ("rehne do", "de do"), not the number two
+_BEFORE_VERB_DO = {
+    "de", "bhej", "kar", "le", "rehne", "rahne", "chhod", "chod", "jaane", "jane", "mat",
+    "bas", "daal", "dal", "nikal", "nikaal", "hata", "ghata", "badha", "rakh", "bata",
+    "दे", "भेज", "कर", "ले", "रहने", "छोड़", "जाने", "मत", "बस", "डाल", "निकाल", "हटा",
+}  # fmt: skip
+
+
 def read_amount(text: str) -> Amount | None:
     """Read a typed answer to "Kitna?": exactly one amount and at most one unit."""
     words = tokens(text)
+    words = [
+        w
+        for i, w in enumerate(words)
+        if not (w in ("do", "दो") and i > 0 and words[i - 1] in _BEFORE_VERB_DO)
+    ]
     found = _quantities(words)
     if any(w in _DOZEN for w in words):  # grounding keeps "1" and "12"; an answer means 12
         bare = _quantities([w for w in words if w not in _DOZEN])

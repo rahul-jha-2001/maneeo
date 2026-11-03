@@ -18,20 +18,20 @@ events = get_logger(__name__)
 
 Action = Literal["add", "set", "increase", "decrease", "remove"]
 
-# Words that mean the message changes what is already in the cart. When the model fails on
-# such a message, the plain parser (adds only) would do the wrong thing, so nothing changes.
-_CHANGE_WORDS = {
-    "hata", "hatao", "hatado", "kam", "remove", "delete", "cancel", "set", "karo", "kardo",
-    "nahi", "mat", "हटा", "हटाओ", "कम", "नहीं",
-}  # fmt: skip
-
-
 # A remove must say so in the customer's own words. Without one, the model has turned a
 # mention ("tamatar kitne ka hai", "delivery kab tak") into a remove.
 _REMOVE_WORDS = {
-    "hata", "hatao", "hatado", "hatana", "nikal", "nikalo", "nikaldo", "remove", "delete",
-    "cancel", "mat", "nahi", "nai", "nahin", "na", "no", "without", "rehne", "bina",
-    "हटा", "हटाओ", "हटाना", "निकाल", "नहीं", "मत", "बिना",
+    "hata", "hatao", "hatado", "hatana", "nikal", "nikalo", "nikaldo", "nikaal", "nikaalo",
+    "nikaaldo", "remove", "delete", "cancel", "mat", "nahi", "nai", "nahin", "na", "no",
+    "without", "rehne", "bina", "wapas", "vapas",
+    "हटा", "हटाओ", "हटाना", "निकाल", "निकालो", "नहीं", "मत", "बिना", "वापस",
+}  # fmt: skip
+
+# Words that mean the message changes what is already in the cart. When the model fails on
+# such a message, the plain parser (adds only) would do the wrong thing, so nothing changes.
+_CHANGE_WORDS = _REMOVE_WORDS | {
+    "kam", "set", "kar", "karo", "kardo", "ghata", "ghatao", "ghatado", "badha", "badhao",
+    "badhado", "कम", "कर", "करो", "घटा", "घटाओ", "बढ़ा", "बढ़ाओ",
 }  # fmt: skip
 
 
@@ -53,17 +53,34 @@ _ORDER_WORDS = {
     "daalo", "rakh", "rakho", "bhijwa", "भेज", "भेजो", "भेजना", "चाहिए", "दे", "देना",
     "ला", "लाना", "लाओ", "ले",  # not "दो": it also means "two"
 }  # fmt: skip
+_SENTENCE_BREAK = re.compile(r"[,?.!;\n]")
 _CLAUSE_BREAK = re.compile(r"[,?.!;\n]|\s+(?:aur|and|और|phir|fir)\s+", re.IGNORECASE)
 
 
-def _in_question_clause(message: str, said: str) -> bool:
-    """The item's own clause asks a question and does not order anything."""
+def _in_question_clause(message: str, said: str, has_amount: bool) -> bool:
+    """The item's own clause asks a question and does not order anything.
+
+    An item with an amount that a later clause orders is kept: in "2 kg chawal kitne ka
+    padega, bhej do" the "bhej do" is for the chawal."""
     said_words = set(tokens(said))
-    for clause in _CLAUSE_BREAK.split(message):
-        words = set(tokens(clause))
+    clauses = [set(tokens(clause)) for clause in _CLAUSE_BREAK.split(message)]
+    for i, words in enumerate(clauses):
         if said_words and said_words <= words:
-            return bool(words & _QUESTION_WORDS) and not words & _ORDER_WORDS
+            if not words & _QUESTION_WORDS or words & _ORDER_WORDS:
+                return False
+            ordered_later = any(later & _ORDER_WORDS for later in clauses[i + 1 :])
+            return not (has_amount and ordered_later)
     return False
+
+
+def _says_remove(message: str, said: str) -> bool:
+    """A removal word in the item's own sentence ("maggi aur parle-g hata do")."""
+    said_words = set(tokens(said))
+    for sentence in _SENTENCE_BREAK.split(message):
+        words = set(tokens(sentence))
+        if said_words and said_words <= words:
+            return bool(words & _REMOVE_WORDS)
+    return bool(said_words & _REMOVE_WORDS)
 
 
 class NotUnderstood(Exception):
@@ -157,11 +174,12 @@ class LlmUnderstander:
                 events.info("agent.llm_item_rejected", said=raw.said, name=raw.name)
                 continue
             if name in _NOT_PRODUCTS or (
-                raw.action != "remove" and _in_question_clause(text, raw.said)
+                raw.action != "remove"
+                and _in_question_clause(text, raw.said, trusted[0] is not None)
             ):
                 events.info("agent.llm_item_rejected", said=raw.said, name=raw.name)
                 continue
-            if raw.action == "remove" and not set(words) & _REMOVE_WORDS:
+            if raw.action == "remove" and not _says_remove(text, raw.said):
                 events.info("agent.llm_remove_rejected", said=raw.said, name=raw.name)
                 continue
             seen_words.add(words)

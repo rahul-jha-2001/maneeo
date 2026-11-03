@@ -384,3 +384,57 @@ async def test_an_item_in_a_question_clause_without_an_order_word_is_dropped(
     model = FakeModel(LlmOrder(items=[LlmItem(said=said, name="x item")]))
     items = await LlmUnderstander(model)(message)
     assert bool(items) is kept
+
+
+@pytest.mark.parametrize(
+    "message",
+    [
+        "chawal 2 kg kar do",
+        "maggi nikal do",
+        "maggi nikalo",
+        "maggi nikaal do",
+        "maggi rehne do",
+        "maggi ghata do",
+        "चावल बढ़ा दो",
+    ],
+)
+@pytest.mark.asyncio
+async def test_failure_on_any_change_word_raises_not_understood(message: str) -> None:
+    with pytest.raises(NotUnderstood):
+        await LlmUnderstander(FakeModel(TimeoutError()))(message, CART)
+
+
+@pytest.mark.parametrize(
+    ("message", "said", "kg"),
+    [
+        (
+            "toh woh kya hai ki ghar mein mehmaan aa rahe hain toh paanch kilo atta aur do "
+            "litre doodh chahiye",
+            "paanch kilo atta",
+            5,
+        ),
+        ("2 kg chawal kitne ka padega, bhej do", "2 kg chawal", 2),
+    ],
+)
+@pytest.mark.asyncio
+async def test_an_item_with_an_amount_ordered_by_a_later_clause_is_kept(
+    message: str, said: str, kg: float
+) -> None:
+    model = FakeModel(LlmOrder(items=[LlmItem(said=said, name="x item", quantity=kg, unit="kg")]))
+    assert await LlmUnderstander(model)(message)
+
+
+@pytest.mark.parametrize(
+    ("message", "said"),
+    [
+        ("maggi hata do", "maggi"),
+        ("maggi aur parle-g hata do", "maggi"),
+        ("maggi nikaal do", "maggi nikaal do"),
+        ("maggi wapas le lo", "maggi"),
+    ],
+)
+@pytest.mark.asyncio
+async def test_a_removal_word_in_the_message_keeps_the_remove(message: str, said: str) -> None:
+    model = FakeModel(LlmOrder(items=[LlmItem(said=said, action="remove", name="maggi")]))
+    [item] = await LlmUnderstander(model)(message, CART)
+    assert item.action == "remove"
