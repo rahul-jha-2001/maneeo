@@ -165,6 +165,10 @@ async def read_items(state: AgentState, runtime: Rt) -> Command[Any]:
             update={"pending_text": "", "out": sorry, "prompt": _DEFAULT_PROMPT},
             goto="ask_items",
         )
+    pending = list(state.get("queue", []))
+    if pending:  # a question was interrupted: the new items go after it
+        new = [_item(i) for i in items]
+        return Command(update={"pending_text": "", "queue": pending + new}, goto="resolve")
     if not items:
         if state.get("cart"):
             return Command(
@@ -174,13 +178,28 @@ async def read_items(state: AgentState, runtime: Rt) -> Command[Any]:
     return Command(update={"pending_text": "", "queue": [_item(i) for i in items]}, goto="resolve")
 
 
+class _NewMessage(Exception):
+    """A typed reply that is a new request, not an answer to the pending question."""
+
+    def __init__(self, text: str) -> None:
+        super().__init__(text)
+        self.text = text
+
+
+def _names_other_product(text: str, catalogue: list[ProductView], asked: ProductView) -> bool:
+    """The reply names some catalogue product other than the one being asked about."""
+    match = match_product(text, catalogue)
+    return match.kind != "none" and all(p.id != asked.id for p in match.candidates)
+
+
 def _pick_product(
     pre: list[dict[str, Any]], query: str, catalogue: list[ProductView]
 ) -> tuple[ProductView | None, list[dict[str, Any]]]:
     """Find the product the customer means, asking them to pick or retype when unsure.
 
     Returns the product (``None`` if skipped) and any replies still to be sent.
-    Deterministic, so it is safe to replay when the node resumes.
+    Deterministic, so it is safe to replay when the node resumes. A typed reply that is
+    a new request (another product, or an amount) raises _NewMessage.
     """
     out = list(pre)
     text, retypes = query, 0
@@ -210,11 +229,18 @@ def _pick_product(
             reply = _ask([], Text("Please pick one of the options, or type the name again."), msg)
         if reply.kind == "reply":
             return valid.get(reply.id), out
+        if read_amount(reply.text) is not None:  # "1 kg sugar bhi": a new item, not a retype
+            raise _NewMessage(reply.text)
+        if result.kind == "ambiguous":
+            offered = {p.id for p in available}
+            retyped = match_product(reply.text, catalogue)
+            if retyped.kind != "none" and not offered & {p.id for p in retyped.candidates}:
+                raise _NewMessage(reply.text)  # names a different product
         text, retypes = reply.text, retypes + 1
 
 
 def _pick_option(
-    pre: list[dict[str, Any]], product: ProductView
+    pre: list[dict[str, Any]], product: ProductView, catalogue: list[ProductView]
 ) -> tuple[OptionView, list[dict[str, Any]]]:
     """Ask which size; a typed answer such as "5 kg" is matched against the labels."""
     if len(product.options) == 1:
@@ -229,11 +255,13 @@ def _pick_option(
         typed_match = [o for o in product.options if tokens(o.label) == typed]
         if reply.kind == "text" and len(typed_match) == 1:
             return typed_match[0], []
+        if reply.kind == "text" and _names_other_product(reply.text, catalogue, product):
+            raise _NewMessage(reply.text)
         reply = _ask([], Text("Please pick a size from the list."), msg)
 
 
 def _ask_amount(
-    pre: list[dict[str, Any]], product: ProductView
+    pre: list[dict[str, Any]], product: ProductView, catalogue: list[ProductView]
 ) -> tuple[Amount | None, list[dict[str, Any]]]:
     """Ask "Kitna?" until a readable amount comes back; Skip gives None."""
     msg = amount_question(product)
@@ -241,6 +269,8 @@ def _ask_amount(
     while True:
         if reply.kind == "reply" and reply.id == "skip":
             return None, []
+        if reply.kind == "text" and _names_other_product(reply.text, catalogue, product):
+            raise _NewMessage(reply.text)  # "2 salt" is a new item, not "2" of this one
         amount = read_amount(reply.text) if reply.kind == "text" else None
         if amount is not None:
             return amount, []
@@ -251,6 +281,7 @@ def _fit(
     pre: list[dict[str, Any]],
     product: ProductView,
     amount: Amount,
+    catalogue: list[ProductView],
     option: OptionView | None = None,
 ) -> tuple[Fit | None, list[dict[str, Any]]]:
     """Map the amount onto what the shop sells (or onto one option), asking when it does
@@ -259,7 +290,7 @@ def _fit(
     while True:
         fit = fit_amount(product, amount, option)
         if fit is None:  # a count, and several pack sizes
-            option, out = _pick_option(out, product)
+            option, out = _pick_option(out, product, catalogue)
             fit = fit_amount(product, amount, option)
         if isinstance(fit, Fit):
             return fit, out
@@ -267,7 +298,7 @@ def _fit(
         msg = fit_choice(product, fit)
         if isinstance(msg, Text):  # the unit cannot work for this product: ask again
             out.append(encode(msg))
-            asked, out = _ask_amount(out, product)
+            asked, out = _ask_amount(out, product, catalogue)
             if asked is None:
                 return None, out
             amount = asked
@@ -351,10 +382,10 @@ def _change(
     product, option = known
     amount = _amount(item)
     if amount is None:
-        amount, out = _ask_amount(out, product)
+        amount, out = _ask_amount(out, product, catalogue)
         if amount is None:
             return cart, line.line, out
-    fit, out = _fit(out, product, amount, option)
+    fit, out = _fit(out, product, amount, catalogue, option)
     if fit is None:
         return cart, line.line, out
     if action == "set":
@@ -381,10 +412,10 @@ def _add(
     known = _line_product(existing[0], catalogue) if existing else None
     amount = _amount(item)
     if amount is None:
-        amount, out = _ask_amount(out, product)
+        amount, out = _ask_amount(out, product, catalogue)
         if amount is None:
             return cart, None, out
-    fit, out = _fit(out, product, amount, known[1] if known else None)
+    fit, out = _fit(out, product, amount, catalogue, known[1] if known else None)
     if fit is None:
         return cart, None, out
     if not existing:
@@ -408,11 +439,22 @@ def resolve(state: AgentState, runtime: Rt) -> Command[Any]:
     out = list(state.get("out", []))
     queue = state.get("queue", [])
     message_adds = any(item.get("action", "add") == "add" for item in queue)
-    for item in queue:
-        if item.get("action", "add") == "add":
-            cart, touched, out = _add(out, item, cart, catalogue)
-        else:
-            cart, touched, out = _change(out, item, cart, catalogue, message_adds)
+    for index, item in enumerate(queue):
+        try:
+            if item.get("action", "add") == "add":
+                cart, touched, out = _add(out, item, cart, catalogue)
+            else:
+                cart, touched, out = _change(out, item, cart, catalogue, message_adds)
+        except _NewMessage as new:
+            # Read the new message first; this item (and the rest) is asked again after.
+            pending: AgentState = {
+                "out": [],
+                "queue": queue[index:],
+                "cart": [line.to_dict() for line in cart],
+                "last_line": last,
+                "pending_text": new.text,
+            }
+            return Command(update=pending, goto="read_items")
         if touched is not None:
             last = touched
         elif last is not None and not any(line.line == last for line in cart):

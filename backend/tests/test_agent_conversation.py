@@ -575,3 +575,55 @@ async def test_not_understood_on_the_first_message_shows_the_opening() -> None:
     out = await chat.say("maggi hata do")
     assert "Samajh nahi aaya, phir se bhejiye" in bodies(out)
     assert OPENING in bodies(out)
+
+
+# --- a new message typed while a question is pending ----------------------------------
+
+PENDING = {
+    "hi": [],
+    "rice": [_p("rice")],
+    "sugar": [_p("sugar")],
+    "1 kg sugar bhi": [_p("sugar", 1, "kg")],
+    "2 salt": [_p("tata salt", 2)],
+    "2 basmati": [_p("basmati rice", 2)],
+}
+
+
+@pytest.mark.asyncio
+async def test_new_item_typed_during_product_question_is_added_and_question_returns() -> None:
+    chat = ScriptedChat(PENDING)
+    await chat.start_order()
+    await chat.say("rice")  # ambiguous: which rice?
+    out = await chat.say("1 kg sugar bhi")  # not an answer to "which rice"
+    assert isinstance(out[-1], ListMessage) and "rice" in out[-1].body.lower()
+    basmati = next(r.id for r in out[-1].rows if r.title == "Basmati Rice")
+    await chat.tap(basmati)
+    out = await chat.say("1 kg")
+    cart = bodies(out)
+    assert "Basmati Rice: 1 × 1 kg" in cart and "Sugar: 1 kg" in cart
+
+
+@pytest.mark.asyncio
+async def test_new_item_typed_during_amount_question_is_not_read_as_the_amount() -> None:
+    chat = ScriptedChat(PENDING)
+    await chat.start_order()
+    await chat.say("sugar")  # Kitna Sugar?
+    out = await chat.say("2 salt")  # a new item, not "2" for sugar
+    assert "Kitna Sugar" in bodies(out)
+    out = await chat.say("500 g")
+    cart = bodies(out)
+    assert "Sugar: 500 g" in cart and "Tata Salt: 2 × 1 kg" in cart
+
+
+@pytest.mark.asyncio
+async def test_new_item_typed_during_size_question_is_added_and_question_returns() -> None:
+    chat = ScriptedChat(PENDING)
+    await chat.start_order()
+    out = await chat.say("2 basmati")  # which size?
+    assert isinstance(out[-1], ListMessage)
+    out = await chat.say("2 salt")
+    assert isinstance(out[-1], ListMessage) and "size" in out[-1].body.lower()
+    five = next(r.id for r in out[-1].rows if r.title == "5 kg")
+    out = await chat.tap(five)
+    cart = bodies(out)
+    assert "Basmati Rice: 2 × 5 kg" in cart and "Tata Salt: 2 × 1 kg" in cart
