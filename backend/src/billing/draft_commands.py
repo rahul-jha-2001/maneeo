@@ -10,11 +10,12 @@ sequence.
 import uuid
 from dataclasses import dataclass
 
-from sqlalchemy import func, select
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from src.billing.models import Bill, BillLine
+from src.billing.numbers import next_bill_number
 from src.catalog.models import Product, SellingOption
 from src.shared.errors import (
     ConflictException,
@@ -28,7 +29,6 @@ from src.shared.errors import (
 )
 from src.shared.models import utc_now
 from src.shared.money import price_for_base_quantity
-from src.stores.models import Store
 
 
 @dataclass(frozen=True)
@@ -144,14 +144,7 @@ class DraftCommandService:
             )
 
         # Lock the store to serialize human bill-number allocation within it.
-        store = await db.scalar(select(Store).where(Store.id == ctx.store_id).with_for_update())
-        if not store:
-            raise NotFoundException("Store not found")
-
-        max_num = await db.scalar(
-            select(func.coalesce(func.max(Bill.number), 0)).where(Bill.store_id == ctx.store_id)
-        )
-        next_number = (max_num or 0) + 1
+        next_number = await next_bill_number(db, ctx.store_id)
 
         bill = Bill(
             id=resolved_id,

@@ -32,6 +32,7 @@ async def create_product(
     price_paise: int = 15000,
     kind: str = "measured",
     cost_price_paise: int = 10000,
+    cost_basis_base_quantity: int | None = None,
     opening_stock: int = 100000,
 ) -> tuple[uuid.UUID, uuid.UUID]:
     res = await client.post(
@@ -41,6 +42,7 @@ async def create_product(
             "name": name,
             "base_unit": base_unit,
             "cost_price_paise": cost_price_paise,
+            "cost_basis_base_quantity": cost_basis_base_quantity,
             "default_selling_price_paise": price_paise,
             "opening_stock_base_quantity": opening_stock,
             "selling_options": [
