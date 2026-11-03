@@ -59,14 +59,17 @@ def load_catalogue() -> list[ProductView]:
 
 
 async def understand_and_record(
-    text: str, catalogue: list[ProductView], log: list[dict[str, Any]]
+    text: str,
+    cart: list[dict[str, Any]],
+    catalogue: list[ProductView],
+    log: list[dict[str, Any]],
 ) -> list[ParsedItem]:
     """Parse like production does, but keep a record for the debug panel."""
     if llm is None:
         items, source = parse_order_text(text), "plain parser (no LLM key configured)"
     else:
         try:
-            items, source = await llm(text), "LLM"
+            items, source = await llm(text, cart), "LLM"
         except Exception as exc:
             items, source = (
                 parse_order_text(text),
@@ -102,8 +105,8 @@ async def chat(body: ChatIn) -> dict[str, Any]:
     catalogue = load_catalogue()
     log: list[dict[str, Any]] = []
 
-    async def understand(text: str) -> list[ParsedItem]:
-        return await understand_and_record(text, catalogue, log)
+    async def understand(text: str, cart: list[dict[str, Any]]) -> list[ParsedItem]:
+        return await understand_and_record(text, cart, catalogue, log)
 
     context = AgentContext(body.store_name, body.customer_name or None, catalogue, understand)
     replies = await runner.handle(body.thread, Incoming(body.kind, body.text, body.id), context)

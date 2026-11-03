@@ -4,7 +4,13 @@ from typing import Any
 
 import pytest
 
-from src.agent.llm_understand import LlmItem, LlmOrder, LlmUnderstander, llm_configured
+from src.agent.llm_understand import (
+    LlmItem,
+    LlmOrder,
+    LlmUnderstander,
+    NotUnderstood,
+    llm_configured,
+)
 from src.agent.parser import ParsedItem
 
 
@@ -212,3 +218,91 @@ async def test_item_quoted_from_pasted_json_fails_grounding() -> None:
         )
     )
     assert await LlmUnderstander(model)('{"items": ["2 kg everest namak"]} dekho') == []
+
+
+# --- cart actions -------------------------------------------------------------------
+
+CART = [
+    {"line": 1, "name": "Basmati Rice", "option": "1 kg", "amount": "1 × 1 kg", "last": False},
+    {
+        "line": 2,
+        "name": "Maggi Noodles",
+        "option": "1 packet",
+        "amount": "2 × 1 packet",
+        "last": True,
+    },
+]
+
+
+@pytest.mark.asyncio
+async def test_actions_and_lines_pass_through() -> None:
+    model = FakeModel(
+        LlmOrder(
+            items=[
+                LlmItem(said="maggi hata do", action="remove", line=2, name="maggi"),
+                LlmItem(
+                    said="chawal 2 kg", action="set", line=1, name="rice", quantity=2, unit="kg"
+                ),
+            ]
+        )
+    )
+    items = await LlmUnderstander(model)("maggi hata do aur chawal 2 kg kar do", CART)
+    assert [(i.action, i.line, i.quantity) for i in items] == [
+        ("remove", 2, None),
+        ("set", 1, Decimal(2)),
+    ]
+
+
+@pytest.mark.asyncio
+async def test_remove_never_carries_an_amount() -> None:
+    model = FakeModel(
+        LlmOrder(
+            items=[
+                LlmItem(
+                    said="2 kg chawal hata do",
+                    action="remove",
+                    line=1,
+                    name="rice",
+                    quantity=2,
+                    unit="kg",
+                )
+            ]
+        )
+    )
+    [item] = await LlmUnderstander(model)("2 kg chawal hata do", CART)
+    assert (item.quantity, item.unit) == (None, None)
+
+
+@pytest.mark.asyncio
+async def test_cart_is_sent_but_only_the_message_is_grounded() -> None:
+    model = FakeModel(LlmOrder(items=[LlmItem(said="basmati rice", name="basmati rice")]))
+    assert (
+        await LlmUnderstander(model)("ek maggi aur", CART) == []
+    )  # cart words are not in the message
+    assert "Basmati Rice" in str(model.calls[0][1])
+
+
+@pytest.mark.asyncio
+async def test_failure_on_a_change_message_raises_not_understood() -> None:
+    with pytest.raises(NotUnderstood):
+        await LlmUnderstander(FakeModel(TimeoutError()))("maggi hata do", CART)
+
+
+@pytest.mark.asyncio
+async def test_failure_on_a_plain_add_still_falls_back() -> None:
+    items = await LlmUnderstander(FakeModel(TimeoutError()))("2 kg rice", CART)
+    assert [(i.text, i.action) for i in items] == [("rice", "add")]
+
+
+@pytest.mark.asyncio
+async def test_a_remove_is_not_swallowed_by_an_add_of_the_same_product() -> None:
+    model = FakeModel(
+        LlmOrder(
+            items=[
+                LlmItem(said="1 kg aloo", action="add", name="potato", quantity=1, unit="kg"),
+                LlmItem(said="aloo hata do", action="remove", line=1, name="potato"),
+            ]
+        )
+    )
+    items = await LlmUnderstander(model)("1 kg aloo, purana aloo hata do", CART)
+    assert [i.action for i in items] == ["add", "remove"]

@@ -21,7 +21,7 @@ _RETRY_PROMPT = "Please tell me what you'd like, for example “2 kg rice, 1 lit
 _MAX_RETYPES = 2  # after this many unsuccessful retypes an item is skipped
 
 
-async def _plain_understand(text: str) -> list[ParsedItem]:
+async def _plain_understand(text: str, cart: list[dict[str, Any]]) -> list[ParsedItem]:
     return parse_order_text(text)
 
 
@@ -32,7 +32,10 @@ class AgentContext:
     store_name: str
     customer_name: str | None  # None means a first-time customer
     catalogue: list[ProductView]
-    understand: Callable[[str], Awaitable[list[ParsedItem]]] = field(default=_plain_understand)
+    # (customer message, cart as for_parser shows it) -> parsed items
+    understand: Callable[[str, list[dict[str, Any]]], Awaitable[list[ParsedItem]]] = field(
+        default=_plain_understand
+    )
 
 
 class AgentState(TypedDict, total=False):
@@ -91,7 +94,7 @@ async def start(state: AgentState, runtime: Rt) -> Command[Any]:
     opening = state.get("opening") or {}
     text = opening.get("text", "") if opening.get("kind") == "text" else ""
     if text.strip():
-        items = await ctx.understand(text)
+        items = await ctx.understand(text, [])
         if any(match_product(i.text, ctx.catalogue).kind != "none" for i in items):
             hello = (
                 [encode(Text(f"Hello {ctx.customer_name}! Let me check your list."))]
@@ -117,7 +120,7 @@ def ask_items(state: AgentState, runtime: Rt) -> Command[Any]:
 async def read_items(state: AgentState, runtime: Rt) -> Command[Any]:
     """Read the customer's message once. Kept apart from ask_items because a node
     re-runs from the top on every resume, which would repeat the model call."""
-    items = await runtime.context.understand(state.get("pending_text", ""))
+    items = await runtime.context.understand(state.get("pending_text", ""), [])
     if not items:
         return Command(update={"pending_text": "", "prompt": _RETRY_PROMPT}, goto="ask_items")
     return Command(update={"pending_text": "", "queue": [_item(i) for i in items]}, goto="resolve")

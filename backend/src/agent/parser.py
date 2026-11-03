@@ -1,6 +1,7 @@
 import re
 from dataclasses import dataclass
 from decimal import Decimal
+from typing import Literal
 
 _UNIT_ALIASES = {
     "kg": "kg", "kgs": "kg", "kilo": "kg", "kilos": "kg", "kilogram": "kg",
@@ -22,6 +23,8 @@ class ParsedItem:
     text: str
     quantity: Decimal | None
     unit: str | None
+    action: Literal["add", "set", "increase", "decrease", "remove"] = "add"
+    line: int | None = None  # the cart line set / increase / decrease / remove applies to
 
 
 def _parse_one(chunk: str) -> ParsedItem | None:

@@ -138,7 +138,7 @@ async def _run_case(understand: LlmUnderstander, message: str) -> tuple[list[Ite
     for attempt in range(_RETRIES):
         start = time.perf_counter()
         try:
-            return _as_items(await understand(message)), time.perf_counter() - start
+            return _as_items(await understand(message, [])), time.perf_counter() - start
         except Exception as exc:
             error = f"{type(exc).__name__}: {str(exc)[-120:]}"
             await asyncio.sleep(2 * (attempt + 1))
