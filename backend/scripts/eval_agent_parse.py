@@ -2,6 +2,7 @@
 
     uv run python -m scripts.eval_agent_parse              # the original 54 cases, once
     uv run python -m scripts.eval_agent_parse --set gold   # the 304-case gold set
+    uv run python -m scripts.eval_agent_parse --set cart   # cart-context cases (actions, lines)
     uv run python -m scripts.eval_agent_parse --runs 3     # every case 3 times: shows flaky cases
     uv run python -m scripts.eval_agent_parse -c hinglish typo -v
 
@@ -18,14 +19,18 @@ from collections import defaultdict
 from decimal import Decimal
 
 from src.agent.llm_understand import LlmUnderstander, build_understander, llm_configured
-from tests.agent_eval.cases import CASES, Case, Item
+from tests.agent_eval.cart_cases import CART_CASES
+from tests.agent_eval.cases import CASES, Item
 from tests.agent_eval.gold_cases import GOLD
 
 _RETRIES = 5  # the provider answers HTTP 429 when called too fast
 
 
 def _as_items(parsed: list) -> list[Item]:  # type: ignore[type-arg]
-    return [(p.text, float(p.quantity) if p.quantity is not None else None, p.unit) for p in parsed]
+    return [
+        (p.text, float(p.quantity) if p.quantity is not None else None, p.unit, p.action, p.line)
+        for p in parsed
+    ]
 
 
 # Names that find the same catalogue product. Scoring a naming choice as a parse failure
@@ -100,10 +105,14 @@ def _canonical(name: str) -> str:
     return " ".join(out).replace(" - ", "-")
 
 
-def _key(item: Item) -> tuple[str, str, str | None]:
-    name, quantity, unit = item
+Key = tuple[str, str, str | None, str, int | None]
+
+
+def _key(item: Item) -> Key:
+    name, quantity, unit = item[0], item[1], item[2]
+    action, line = (item[3], item[4]) if len(item) == 5 else ("add", None)  # type: ignore[misc]
     q = "" if quantity is None else str(Decimal(str(quantity)).normalize())
-    return _canonical(name), q, unit
+    return _canonical(name), q, unit, action, line
 
 
 def _name_fits(got_name: str, want_name: str) -> bool:
@@ -114,11 +123,14 @@ def _name_fits(got_name: str, want_name: str) -> bool:
 
 
 def _same(got: list[Item], want: list[Item]) -> bool:
-    """Same items, in any order: the parser may list them differently from the label."""
+    """Same items, in any order: the parser may list them differently from the label.
+
+    A change aimed at a cart line is judged by the line, not the product name: the line
+    is what the cart code acts on, and "maggi" or "maggi noodles" both mean line 2."""
     if len(got) != len(want):
         return False
-    got_left: list[tuple[str, str, str | None] | None] = [_key(g) for g in got]
-    want_left: list[tuple[str, str, str | None] | None] = [_key(w) for w in want]
+    got_left: list[Key | None] = [_key(g) for g in got]
+    want_left: list[Key | None] = [_key(w) for w in want]
     # exact names first, so a more-specific match never steals another item's exact match
     for exact in (True, False):
         for wi, w in enumerate(want_left):
@@ -127,18 +139,21 @@ def _same(got: list[Item], want: list[Item]) -> bool:
             for gi, g in enumerate(got_left):
                 if g is None or g[1:] != w[1:]:
                     continue
-                if g[0] == w[0] or (not exact and _name_fits(g[0], w[0])):
+                by_line = w[3] != "add" and w[4] is not None
+                if by_line or g[0] == w[0] or (not exact and _name_fits(g[0], w[0])):
                     got_left[gi] = want_left[wi] = None
                     break
     return all(w is None for w in want_left)
 
 
-async def _run_case(understand: LlmUnderstander, message: str) -> tuple[list[Item] | str, float]:
+async def _run_case(
+    understand: LlmUnderstander, message: str, cart: list[dict[str, object]]
+) -> tuple[list[Item] | str, float]:
     error = ""
     for attempt in range(_RETRIES):
         start = time.perf_counter()
         try:
-            return _as_items(await understand(message, [])), time.perf_counter() - start
+            return _as_items(await understand(message, cart)), time.perf_counter() - start
         except Exception as exc:
             error = f"{type(exc).__name__}: {str(exc)[-120:]}"
             await asyncio.sleep(2 * (attempt + 1))
@@ -152,42 +167,46 @@ async def main() -> int:
     args.add_argument("--runs", type=int, default=1, help="repeat every case N times")
     args.add_argument(
         "--set",
-        choices=("basic", "gold", "all"),
+        choices=("basic", "gold", "all", "cart"),
         default="basic",
-        help="basic: the original 54; gold: the reviewed 304; all: both",
+        help="basic: the original 54; gold: the reviewed 304; all: both; cart: with a cart",
     )
     opts = args.parse_args()
     if not llm_configured():
         print("No LLM key configured; set it in backend/.env first.")
         return 2
 
-    pool = {"basic": CASES, "gold": GOLD, "all": CASES + GOLD}[opts.set]
-    cases: list[Case] = [c for c in pool if not opts.categories or c[0] in opts.categories]
+    flat = [(c, m, w, []) for c, m, w in {"basic": CASES, "gold": GOLD, "all": CASES + GOLD,
+                                          "cart": []}[opts.set]]  # fmt: skip
+    if opts.set == "cart":
+        flat = [(c, m, w, cart) for c, cart, m, w in CART_CASES]
+    cases = [c for c in flat if not opts.categories or c[0] in opts.categories]
     understand = build_understander(fallback=False, rate_limited=False)
 
-    passes: dict[str, int] = defaultdict(int)
-    wrong: dict[str, list[list[Item]]] = defaultdict(list)
-    errors: dict[str, list[str]] = defaultdict(list)
+    # keyed by case number: the same message can appear with different carts
+    passes: dict[int, int] = defaultdict(int)
+    wrong: dict[int, list[list[Item]]] = defaultdict(list)
+    errors: dict[int, list[str]] = defaultdict(list)
     latencies: list[float] = []
     run_scores: list[int] = []
     for _ in range(opts.runs):
         score = 0
-        for _category, message, want in cases:  # one at a time: the provider rate-limits
-            got, seconds = await _run_case(understand, message)
+        for i, (_category, message, want, cart) in enumerate(cases):  # one at a time: rate limits
+            got, seconds = await _run_case(understand, message, cart)
             if isinstance(got, str):
-                errors[message].append(got)
+                errors[i].append(got)
                 continue
             latencies.append(seconds)
             if _same(got, want):
-                passes[message] += 1
+                passes[i] += 1
                 score += 1
             else:
-                wrong[message].append(got)
+                wrong[i].append(got)
         run_scores.append(score)
 
     by_category: dict[str, list[int]] = defaultdict(list)
-    for category, message, want in cases:
-        ok = passes[message]
+    for i, (category, message, want, _cart) in enumerate(cases):
+        ok = passes[i]
         by_category[category].append(ok)
         if ok == opts.runs and not opts.verbose:
             continue
@@ -195,15 +214,15 @@ async def main() -> int:
         print(f"{label} {ok}/{opts.runs} [{category}] {message!r}")
         if ok < opts.runs:
             print(f"        want {want}")
-            for got in {repr(g): g for g in wrong[message]}.values():
+            for got in {repr(g): g for g in wrong[i]}.values():
                 print(f"        got  {got}")
-            for error in set(errors[message]):
+            for error in set(errors[i]):
                 print(f"        error {error}")
 
     print("\nBy category (cases passing every run / cases):")
     for category, oks in by_category.items():
         print(f"  {category:<12} {sum(o == opts.runs for o in oks)}/{len(oks)}")
-    stable = sum(passes[m] == opts.runs for _, m, _ in cases)
+    stable = sum(passes[i] == opts.runs for i in range(len(cases)))
     print(f"\nPassed every run: {stable}/{len(cases)}")
     print(f"Per-run scores:   {run_scores} of {len(cases)}")
     print(f"Errored calls:    {sum(len(e) for e in errors.values())}")

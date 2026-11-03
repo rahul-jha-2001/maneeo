@@ -1,5 +1,6 @@
 import asyncio
 import json
+import re
 from typing import Any, Literal, Protocol
 
 from pydantic import BaseModel, Field
@@ -23,6 +24,46 @@ _CHANGE_WORDS = {
     "hata", "hatao", "hatado", "kam", "remove", "delete", "cancel", "set", "karo", "kardo",
     "nahi", "mat", "हटा", "हटाओ", "कम", "नहीं",
 }  # fmt: skip
+
+
+# A remove must say so in the customer's own words. Without one, the model has turned a
+# mention ("tamatar kitne ka hai", "delivery kab tak") into a remove.
+_REMOVE_WORDS = {
+    "hata", "hatao", "hatado", "hatana", "nikal", "nikalo", "nikaldo", "remove", "delete",
+    "cancel", "mat", "nahi", "nai", "nahin", "na", "no", "without", "rehne", "bina",
+    "हटा", "हटाओ", "हटाना", "निकाल", "नहीं", "मत", "बिना",
+}  # fmt: skip
+
+
+# Names the model sometimes lists that are never products.
+_NOT_PRODUCTS = {
+    "delivery", "bill", "payment", "price", "prices", "rate", "order", "namaste", "hello",
+    "hi", "typo", "discount", "cash", "upi", "prompt", "time", "paise", "money",
+}  # fmt: skip
+
+# A clause that asks a price / availability / status question and has no order word is
+# a mention, not an order: "aur tamatar kitne ka hai?", "batao ghee ka rate".
+_QUESTION_WORDS = {
+    "kitne", "kitna", "kitni", "rate", "daam", "dam", "price", "bhav", "kya", "kab",
+    "milega", "milegi", "milenge", "कितने", "कितना", "कितनी", "रेट", "दाम", "क्या", "कब",
+}  # fmt: skip
+_ORDER_WORDS = {
+    "bhej", "bhejo", "bhejna", "bhejdo", "bhejiye", "chahiye", "chaiye", "de", "dena", "dedo",
+    "dijiye", "la", "lana", "laana", "lao", "le", "lena", "aana", "send", "add", "daal",
+    "daalo", "rakh", "rakho", "bhijwa", "भेज", "भेजो", "भेजना", "चाहिए", "दे", "देना",
+    "ला", "लाना", "लाओ", "ले",  # not "दो": it also means "two"
+}  # fmt: skip
+_CLAUSE_BREAK = re.compile(r"[,?.!;\n]|\s+(?:aur|and|और|phir|fir)\s+", re.IGNORECASE)
+
+
+def _in_question_clause(message: str, said: str) -> bool:
+    """The item's own clause asks a question and does not order anything."""
+    said_words = set(tokens(said))
+    for clause in _CLAUSE_BREAK.split(message):
+        words = set(tokens(clause))
+        if said_words and said_words <= words:
+            return bool(words & _QUESTION_WORDS) and not words & _ORDER_WORDS
+    return False
 
 
 class NotUnderstood(Exception):
@@ -115,9 +156,20 @@ class LlmUnderstander:
             if trusted is None or words in seen_words:
                 events.info("agent.llm_item_rejected", said=raw.said, name=raw.name)
                 continue
+            if name in _NOT_PRODUCTS or (
+                raw.action != "remove" and _in_question_clause(text, raw.said)
+            ):
+                events.info("agent.llm_item_rejected", said=raw.said, name=raw.name)
+                continue
+            if raw.action == "remove" and not set(words) & _REMOVE_WORDS:
+                events.info("agent.llm_remove_rejected", said=raw.said, name=raw.name)
+                continue
             seen_words.add(words)
-            quantity, unit = (None, None) if raw.action == "remove" else trusted
-            items.append(ParsedItem(name, quantity, unit, raw.action, raw.line))
+            action, line = raw.action, raw.line
+            if not cart and action in ("set", "increase"):
+                action, line = "add", None  # nothing to change yet: it can only be an add
+            quantity, unit = (None, None) if action == "remove" else trusted
+            items.append(ParsedItem(name, quantity, unit, action, line))
         return _clean(items)
 
 

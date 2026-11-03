@@ -5,7 +5,8 @@ name is lowercase English or a brand as written; quantity is a number or None; u
 kg/g/l/ml/pc or None (pc only when the customer says packet/piece/pcs).
 """
 
-Item = tuple[str, float | None, str | None]
+# (name, quantity, unit), or (name, quantity, unit, action, line); a 3-tuple means add.
+Item = tuple[str, float | None, str | None] | tuple[str, float | None, str | None, str, int | None]
 Case = tuple[str, str, list[Item]]
 
 CASES: list[Case] = [

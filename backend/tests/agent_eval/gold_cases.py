@@ -520,7 +520,7 @@ GOLD: list[Case] = [
     (
         "voice",
         "doodh mat lana aaj maa dairy ka nahi lena par ghee zaroor 500 g le aana",
-        [("ghee", 500, "g")],
+        [("ghee", 500, "g"), ("milk", None, None, "remove", None)],
     ),
     (
         "voice",
@@ -625,26 +625,66 @@ GOLD: list[Case] = [
     ("correction", "sava kilo cheeni, nahi dedh kilo", [("sugar", 1.5, "kg")]),
     ("correction", "4 maggi nahi 2 maggi", [("maggi", 2, None)]),
     ("correction", "पांच किलो आटा भेजो, नहीं दस किलो", [("flour", 10, "kg")]),
-    ("negation", "doodh mat bhejna, sirf 2 bread", [("bread", 2, None)]),
-    ("negation", "1 kg chawal, dal nahi chahiye", [("rice", 1, "kg")]),
-    ("negation", "tata salt mat lana, 1 kg normal namak de do", [("salt", 1, "kg")]),
-    ("negation", "aaj anda nahi, bas 500 g paneer", [("paneer", 500, "g")]),
-    ("negation", "maggi cancel karo, 2 packet good day bhejo", [("good day", 2, "pc")]),
-    ("negation", "chini nahi chahiye, 1 litre doodh bhej do", [("milk", 1, "l")]),
-    ("negation", "dahi mat lana warna kharab ho jayega, 1 kg aloo le aana", [("potato", 1, "kg")]),
-    ("negation", "दूध नहीं चाहिए, एक किलो चीनी भेजो", [("sugar", 1, "kg")]),
-    ("negation", "no milk today, just 2 kg rice", [("rice", 2, "kg")]),
+    (
+        "negation",
+        "doodh mat bhejna, sirf 2 bread",
+        [("bread", 2, None), ("milk", None, None, "remove", None)],
+    ),
+    (
+        "negation",
+        "1 kg chawal, dal nahi chahiye",
+        [("rice", 1, "kg"), ("dal", None, None, "remove", None)],
+    ),
+    (
+        "negation",
+        "tata salt mat lana, 1 kg normal namak de do",
+        [("salt", 1, "kg"), ("tata salt", None, None, "remove", None)],
+    ),
+    (
+        "negation",
+        "aaj anda nahi, bas 500 g paneer",
+        [("paneer", 500, "g"), ("eggs", None, None, "remove", None)],
+    ),
+    (
+        "negation",
+        "maggi cancel karo, 2 packet good day bhejo",
+        [("good day", 2, "pc"), ("maggi", None, None, "remove", None)],
+    ),
+    (
+        "negation",
+        "chini nahi chahiye, 1 litre doodh bhej do",
+        [("milk", 1, "l"), ("sugar", None, None, "remove", None)],
+    ),
+    (
+        "negation",
+        "dahi mat lana warna kharab ho jayega, 1 kg aloo le aana",
+        [("potato", 1, "kg"), ("curd", None, None, "remove", None)],
+    ),
+    (
+        "negation",
+        "दूध नहीं चाहिए, एक किलो चीनी भेजो",
+        [("sugar", 1, "kg"), ("milk", None, None, "remove", None)],
+    ),
+    (
+        "negation",
+        "no milk today, just 2 kg rice",
+        [("rice", 2, "kg"), ("milk", None, None, "remove", None)],
+    ),
     (
         "negation",
         "pichli baar wala ghee mat bhejna, 1 l fortune oil bhejo",
-        [("fortune oil", 1, "l")],
+        [("fortune oil", 1, "l"), ("ghee", None, None, "remove", None)],
     ),
     (
         "negation",
         "1 kilo tamatar aur 1 kilo pyaaz bhejo, aloo nahi",
-        [("tomato", 1, "kg"), ("onion", 1, "kg")],
+        [("tomato", 1, "kg"), ("onion", 1, "kg"), ("potato", None, None, "remove", None)],
     ),
-    ("negation", "sabun nahi lena, bas 3 packet maggi", [("maggi", 3, "pc")]),
+    (
+        "negation",
+        "sabun nahi lena, bas 3 packet maggi",
+        [("maggi", 3, "pc"), ("soap", None, None, "remove", None)],
+    ),
     ("order_question", "2 kg aloo bhejo, aur tamatar kitne ka hai?", [("potato", 2, "kg")]),
     ("order_question", "paneer hai kya? 1 kg chawal toh bhej hi do", [("rice", 1, "kg")]),
     ("order_question", "1 dozen anda bhejna, delivery kab tak hogi?", [("eggs", 12, "pc")]),
@@ -759,7 +799,7 @@ GOLD: list[Case] = [
     (
         "voice",
         "bhaiya main bol rahi thi ki dedh kilo aloo aur ek kilo pyaaz aur haan tamatar mat bhejna",
-        [("potato", 1.5, "kg"), ("onion", 1, "kg")],
+        [("potato", 1.5, "kg"), ("onion", 1, "kg"), ("tomato", None, None, "remove", None)],
     ),
     (
         "voice",

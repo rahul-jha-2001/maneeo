@@ -246,13 +246,38 @@ HAND = [
     ("voice", "accha accha ek kaam karo paanch litre wala fortune bhej do", [("fortune", 5, "l")]),
 ]
 
+# "Don't send X" is a remove of X (line None: nothing is in the cart in these cases).
+# Self-corrections ("pyaaz rehne do") and "not now" stay as they are.
+REMOVES: dict[str, list[str]] = {
+    "doodh mat bhejna, sirf 2 bread": ["milk"],
+    "1 kg chawal, dal nahi chahiye": ["dal"],
+    "tata salt mat lana, 1 kg normal namak de do": ["tata salt"],
+    "aaj anda nahi, bas 500 g paneer": ["eggs"],
+    "maggi cancel karo, 2 packet good day bhejo": ["maggi"],
+    "chini nahi chahiye, 1 litre doodh bhej do": ["sugar"],
+    "dahi mat lana warna kharab ho jayega, 1 kg aloo le aana": ["curd"],
+    "दूध नहीं चाहिए, एक किलो चीनी भेजो": ["milk"],
+    "no milk today, just 2 kg rice": ["milk"],
+    "pichli baar wala ghee mat bhejna, 1 l fortune oil bhejo": ["ghee"],
+    "1 kilo tamatar aur 1 kilo pyaaz bhejo, aloo nahi": ["potato"],
+    "sabun nahi lena, bas 3 packet maggi": ["soap"],
+    "doodh mat lana aaj maa dairy ka nahi lena par ghee zaroor 500 g le aana": ["milk"],
+    "bhaiya main bol rahi thi ki dedh kilo aloo aur ek kilo pyaaz aur haan tamatar mat bhejna": [
+        "tomato"
+    ],
+}
+
 seen, rows = set(), []
 for kind, msg, items in curated + HAND:
     key = " ".join(msg.lower().split())
     if key in seen:
         continue
     seen.add(key)
-    rows.append((kind, msg, items))
+    removes = [(name, None, None, "remove", None) for name in REMOVES.get(msg, [])]
+    rows.append((kind, msg, list(items) + removes))
+
+unused = set(REMOVES) - {msg for _, msg, _ in rows}
+assert not unused, f"REMOVES keys match no case: {unused}"
 
 HEADER = '''"""Gold eval set for the order parser: messages with hand-checked expected items.
 

@@ -37,7 +37,10 @@ Every item has an action:
 - set: change a cart line to exactly this amount ("chawal 2 kg kar do", "maggi 3 packet karo").
 - increase: more of a cart line ("1 kg aur chawal", "ek packet aur maggi").
 - decrease: less of a cart line ("chawal 1 kg kam karo", "ek maggi kam").
-- remove: take a product out, or do not send it ("maggi hata do", "dal nahi chahiye", "besan mat bhejna"). Its quantity and unit are null.
+- remove: only when the customer explicitly says to take a product out or not to send it ("maggi hata do", "dal nahi chahiye", "besan mat bhejna", "no milk"). Its quantity and unit are null.
+  A product that is only mentioned (a price question, availability, a comment, a complaint, "not now", "agli baar") is not a remove: leave it out entirely.
+  Never use remove for things that are not products (delivery, bill, payment, rate, price, order) or for a remark.
+  "mat bhoolna" means "don't forget": that is an add, not a remove.
 "line" is the cart line number for set, increase, decrease and remove, and null for add. If that product is not in the cart, line is null.
 "isko", "iska", "ye wala", "wo wala" and a bare "ek aur" mean the line marked last.
 "aur" means "more" only when that product is already in the cart ("1 kg aur chawal" with rice in the cart is increase); otherwise "aur" means "and" ("doodh aur bread" is two adds).

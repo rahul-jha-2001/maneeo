@@ -306,3 +306,81 @@ async def test_a_remove_is_not_swallowed_by_an_add_of_the_same_product() -> None
     )
     items = await LlmUnderstander(model)("1 kg aloo, purana aloo hata do", CART)
     assert [i.action for i in items] == ["add", "remove"]
+
+
+@pytest.mark.asyncio
+async def test_a_remove_without_a_removal_word_is_dropped() -> None:
+    model = FakeModel(
+        LlmOrder(
+            items=[
+                LlmItem(said="2 kg aloo", action="add", name="potato", quantity=2, unit="kg"),
+                LlmItem(said="tamatar kitne ka hai", action="remove", name="tomato"),
+                LlmItem(said="delivery kab tak", action="remove", name="delivery"),
+            ]
+        )
+    )
+    items = await LlmUnderstander(model)(
+        "2 kg aloo bhejo, aur tamatar kitne ka hai? delivery kab tak?"
+    )
+    assert [(i.text, i.action) for i in items] == [("potato", "add")]
+
+
+@pytest.mark.asyncio
+async def test_a_remove_with_a_removal_word_is_kept() -> None:
+    model = FakeModel(LlmOrder(items=[LlmItem(said="no milk", action="remove", name="milk")]))
+    [item] = await LlmUnderstander(model)("no milk today, just bread")
+    assert (item.text, item.action) == ("milk", "remove")
+
+
+@pytest.mark.asyncio
+async def test_set_or_increase_on_an_empty_cart_is_an_add() -> None:
+    model = FakeModel(
+        LlmOrder(
+            items=[
+                LlmItem(
+                    said="atta saadhe 2 kg", action="set", name="flour", quantity=2.5, unit="kg"
+                )
+            ]
+        )
+    )
+    [item] = await LlmUnderstander(model)("atta saadhe 2 kg rakh lo", [])
+    assert (item.action, item.line, item.quantity) == ("add", None, Decimal("2.5"))
+
+
+@pytest.mark.asyncio
+async def test_words_that_are_never_products_are_dropped() -> None:
+    model = FakeModel(
+        LlmOrder(
+            items=[
+                LlmItem(said="2 litre doodh", name="milk", quantity=2, unit="l"),
+                LlmItem(said="bill", name="bill"),
+                LlmItem(said="delivery", name="delivery"),
+                LlmItem(said="namaste", name="namaste"),
+            ]
+        )
+    )
+    items = await LlmUnderstander(model)("namaste, 2 litre doodh bhejo, bill aur delivery?")
+    assert [i.text for i in items] == ["milk"]
+
+
+@pytest.mark.parametrize(
+    ("message", "said", "kept"),
+    [
+        ("2 kg aloo bhejo, aur tamatar kitne ka hai?", "tamatar", False),
+        ("atta 10 kg bhejo, aur batao ghee ka rate", "ghee", False),
+        ("1 kg cheeni bhejo, 1 kg chai patti kitne ki hai?", "1 kg chai patti", False),
+        ("500 g paneer ka rate kya hai", "500 g paneer", False),
+        ("kya 2 kg chini bhej sakte ho?", "2 kg chini", True),
+        ("paneer hai kya? 1 kg chawal toh bhej hi do", "1 kg chawal", True),
+        ("2 kg aloo bhejo, aur tamatar kitne ka hai?", "2 kg aloo", True),
+        ("दो किलो चीनी कितने की है", "दो किलो चीनी", False),  # "दो" here is "two"
+        ("चावल 2 किलो भेजो, दाल कितने की है?", "चावल 2 किलो", True),
+    ],
+)
+@pytest.mark.asyncio
+async def test_an_item_in_a_question_clause_without_an_order_word_is_dropped(
+    message: str, said: str, kept: bool
+) -> None:
+    model = FakeModel(LlmOrder(items=[LlmItem(said=said, name="x item")]))
+    items = await LlmUnderstander(model)(message)
+    assert bool(items) is kept
