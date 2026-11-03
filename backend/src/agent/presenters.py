@@ -1,5 +1,6 @@
 from typing import Any
 
+from src.agent.cart import CartLine, describe_line, line_total
 from src.agent.catalog_view import ProductView
 from src.agent.messages import Button, Buttons, ListMessage, Row
 
@@ -78,3 +79,17 @@ def basket_review(basket: list[dict[str, Any]]) -> Buttons:
     total = sum(ln["unit_price_paise"] * ln["quantity"] for ln in basket)
     body = "Your basket:\n" + "\n".join(lines) + f"\n\nTotal: {money(total)}"
     return Buttons(body, (Button("confirm", "Confirm"), Button("add_more", "Add more")))
+
+
+def cart_view(cart: list[CartLine], last: int | None) -> Buttons:
+    """The cart after a change: numbered lines, the total, and Place order."""
+    if not cart:
+        return Buttons("Aapka cart khali hai. Kya chahiye?", (Button("add_more", "Kuch aur"),))
+    lines = [
+        f"{line.line}. {line.name}: {describe_line(line)} = {money(line_total(line))}"
+        + ("  ← abhi" if line.line == last else "")
+        for line in cart
+    ]
+    total = sum(line_total(line) for line in cart)
+    body = "Aapka cart:\n" + "\n".join(lines) + f"\n\nTotal: {money(total)}"
+    return Buttons(body, (Button("place_order", "Place order"), Button("add_more", "Kuch aur")))
