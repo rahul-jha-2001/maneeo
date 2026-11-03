@@ -51,9 +51,24 @@ CASES: list[Case] = [
     # --- typos and informal spelling ---
     ("typo", "2 kg raice", [("rice", 2, "kg")]),
     ("typo", "1 ltr mlik", [("milk", 1, "l")]),
-    # The matcher, not the model, absorbs small spelling slips in brand names.
-    ("typo", "parleg biscut 2", [("parle-g biscut", 2, None)]),
+    ("typo", "parleg biscut 2", [("parle-g biscuit", 2, None)]),
     ("typo", "1kg shugar", [("sugar", 1, "kg")]),
+    # --- sava / saadhe / paune: quarter and half steps ---
+    ("fraction", "sava kilo cheeni", [("sugar", 1.25, "kg")]),
+    ("fraction", "paune 2 kg aloo", [("potato", 1.75, "kg")]),
+    ("fraction", "sade teen kilo atta", [("flour", 3.5, "kg")]),
+    ("fraction", "paune kilo dal", [("dal", 0.75, "kg")]),
+    ("fraction", "saadhe 2 litre doodh", [("milk", 2.5, "l")]),
+    ("fraction", "पौने दो किलो आलू", [("potato", 1.75, "kg")]),
+    # --- no quantity written: quantity must stay null ---
+    ("no_quantity", "@kg chawal", [("rice", None, "kg")]),
+    ("no_quantity", "chawal chahiye", [("rice", None, None)]),
+    ("no_quantity", "kilo wala atta", [("flour", None, "kg")]),
+    (
+        "no_quantity",
+        "@kg chawal , ek packet madia , ek kilo gayhu",
+        [("rice", None, "kg"), ("maida", 1, "pc"), ("wheat", 1, "kg")],
+    ),
     # --- no item: must return nothing ---
     ("no_item", "hi", []),
     ("no_item", "good morning, are you open?", []),

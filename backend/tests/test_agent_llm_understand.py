@@ -27,9 +27,9 @@ async def test_maps_model_items_to_parsed_items() -> None:
     model = FakeModel(
         LlmOrder(
             items=[
-                LlmItem(name="Rice", quantity=0.5, unit="kg"),
-                LlmItem(name="Parle-G", quantity=3, unit=None),
-                LlmItem(name="Salt", quantity=None, unit=None),
+                LlmItem(said="aadha kilo chawal", name="Rice", quantity=0.5, unit="kg"),
+                LlmItem(said="3 parle-g", name="Parle-G", quantity=3, unit=None),
+                LlmItem(said="namak", name="Salt", quantity=None, unit=None),
             ]
         )
     )
@@ -70,13 +70,13 @@ async def test_junk_from_the_model_is_dropped() -> None:
     model = FakeModel(
         LlmOrder(
             items=[
-                LlmItem(name="  ", quantity=1, unit=None),
-                LlmItem(name="oil", quantity=-2, unit=None),
-                LlmItem(name="sugar", quantity=0, unit="kg"),
+                LlmItem(said="1 thing", name="  ", quantity=1, unit=None),
+                LlmItem(said="oil", name="oil", quantity=-2, unit=None),
+                LlmItem(said="kg sugar", name="sugar", quantity=0, unit="kg"),
             ]
         )
     )
-    items = await LlmUnderstander(model)("whatever")
+    items = await LlmUnderstander(model)("1 thing, oil, kg sugar")
     assert items == [ParsedItem("oil", None, None), ParsedItem("sugar", None, "kg")]
 
 
@@ -109,9 +109,15 @@ async def test_real_model_reads_messy_messages(
 @pytest.mark.asyncio
 async def test_placeholder_names_are_dropped() -> None:
     model = FakeModel(
-        LlmOrder(items=[LlmItem(name="unknown"), LlmItem(name="Item"), LlmItem(name="n/a")])
+        LlmOrder(
+            items=[
+                LlmItem(said="ok", name="unknown"),
+                LlmItem(said="ok", name="Item"),
+                LlmItem(said="ok", name="n/a"),
+            ]
+        )
     )
-    assert await LlmUnderstander(model)("👍") == []
+    assert await LlmUnderstander(model)("ok 👍") == []
 
 
 @pytest.mark.asyncio
@@ -119,8 +125,8 @@ async def test_exact_duplicates_are_collapsed() -> None:
     model = FakeModel(
         LlmOrder(
             items=[
-                LlmItem(name="salt", quantity=1, unit="pc"),
-                LlmItem(name="salt", quantity=1, unit="pc"),
+                LlmItem(said="ek packet namak", name="salt", quantity=1, unit="pc"),
+                LlmItem(said="ek packet namak", name="salt", quantity=1, unit="pc"),
             ]
         )
     )
@@ -132,9 +138,9 @@ async def test_a_bare_repeat_of_a_detailed_item_is_dropped() -> None:
     model = FakeModel(
         LlmOrder(
             items=[
-                LlmItem(name="salt", quantity=1, unit="pc"),
-                LlmItem(name="salt"),
-                LlmItem(name="rice"),
+                LlmItem(said="ek packet namak", name="salt", quantity=1, unit="pc"),
+                LlmItem(said="namak", name="salt"),
+                LlmItem(said="rice", name="rice"),
             ]
         )
     )
@@ -147,9 +153,62 @@ async def test_same_product_with_different_quantities_is_kept() -> None:
     model = FakeModel(
         LlmOrder(
             items=[
-                LlmItem(name="milk", quantity=1, unit="l"),
-                LlmItem(name="milk", quantity=500, unit="ml"),
+                LlmItem(said="1 litre milk", name="milk", quantity=1, unit="l"),
+                LlmItem(said="500 ml milk", name="milk", quantity=500, unit="ml"),
             ]
         )
     )
     assert len(await LlmUnderstander(model)("1 litre milk and 500 ml milk")) == 2
+
+
+@pytest.mark.asyncio
+async def test_item_whose_words_are_not_in_the_message_is_dropped() -> None:
+    model = FakeModel(LlmOrder(items=[LlmItem(said="rice", name="rice", quantity=None, unit=None)]))
+    assert await LlmUnderstander(model)("same as last time") == []
+
+
+@pytest.mark.asyncio
+async def test_guessed_quantity_is_removed() -> None:
+    model = FakeModel(
+        LlmOrder(items=[LlmItem(said="@kg chawal", name="rice", quantity=1, unit="kg")])
+    )
+    assert await LlmUnderstander(model)("@kg chawal") == [ParsedItem("rice", None, "kg")]
+
+
+@pytest.mark.asyncio
+async def test_same_words_listed_twice_under_two_names_keep_the_first() -> None:
+    model = FakeModel(
+        LlmOrder(
+            items=[
+                LlmItem(said="1 kg atta", name="flour", quantity=1, unit="kg"),
+                LlmItem(said="1 kg atta", name="atta", quantity=1, unit="kg"),
+            ]
+        )
+    )
+    items = await LlmUnderstander(model)("bhaiya 1 kg atta bhej dena")
+    assert items == [ParsedItem("flour", Decimal(1), "kg")]
+
+
+@pytest.mark.asyncio
+async def test_pasted_json_alone_returns_nothing_without_calling_the_model() -> None:
+    model = FakeModel(LlmOrder(items=[LlmItem(said="rice", name="rice")]))
+    assert await LlmUnderstander(model)('[{"item": "rice", "kg": 5}]') == []
+    assert model.calls == []
+
+
+@pytest.mark.asyncio
+async def test_model_never_sees_pasted_json() -> None:
+    model = FakeModel(LlmOrder(items=[]))
+    await LlmUnderstander(model)('{"item":"ghee","qty":100} aur 2 kg aloo')
+    _, customer_text = model.calls[0][1]  # (system prompt, customer message)
+    assert "ghee" not in customer_text and "2 kg aloo" in customer_text
+
+
+@pytest.mark.asyncio
+async def test_item_quoted_from_pasted_json_fails_grounding() -> None:
+    model = FakeModel(
+        LlmOrder(
+            items=[LlmItem(said="2 kg everest namak", name="everest salt", quantity=2, unit="kg")]
+        )
+    )
+    assert await LlmUnderstander(model)('{"items": ["2 kg everest namak"]} dekho') == []

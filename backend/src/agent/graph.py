@@ -9,13 +9,16 @@ from langgraph.runtime import Runtime
 from langgraph.types import Command, interrupt
 
 from src.agent.catalog_view import OptionView, ProductView
-from src.agent.matcher import match_product
+from src.agent.grounding import tokens
+from src.agent.matcher import match_product, suggest
 from src.agent.messages import Outgoing, Text, encode
 from src.agent.parser import ParsedItem, parse_order_text
-from src.agent.presenters import basket_review, greeting, option_list, product_list
+from src.agent.presenters import basket_review, greeting, not_found, option_list, product_list
 from src.agent.types import Incoming
 
 _DEFAULT_PROMPT = "What would you like to order? Send items one by one or all at once."
+_RETRY_PROMPT = "Please tell me what you'd like, for example “2 kg rice, 1 litre oil”."
+_MAX_RETYPES = 2  # after this many unsuccessful retypes an item is skipped
 
 
 async def _plain_understand(text: str) -> list[ParsedItem]:
@@ -37,6 +40,8 @@ class AgentState(TypedDict, total=False):
     queue: list[dict[str, Any]]
     out: list[dict[str, Any]]  # replies to send before the next question
     prompt: str
+    opening: dict[str, Any] | None  # the message that started this conversation
+    pending_text: str  # the customer's latest item message, read once by read_items
 
 
 Rt = Runtime[AgentContext]
@@ -76,16 +81,104 @@ def greet(state: AgentState, runtime: Rt) -> Command[Any]:
     return Command(update={"out": []}, goto="greet")
 
 
-async def ask_items(state: AgentState, runtime: Rt) -> Command[Any]:
+async def start(state: AgentState, runtime: Rt) -> Command[Any]:
+    """Skip the menu when the very first message already lists products.
+
+    It must name at least one catalogue product, so "hi" (or a fallback parse of it)
+    still gets the menu. No interrupt here, so the model is called exactly once.
+    """
+    ctx = runtime.context
+    opening = state.get("opening") or {}
+    text = opening.get("text", "") if opening.get("kind") == "text" else ""
+    if text.strip():
+        items = await ctx.understand(text)
+        if any(match_product(i.text, ctx.catalogue).kind != "none" for i in items):
+            hello = (
+                [encode(Text(f"Hello {ctx.customer_name}! Let me check your list."))]
+                if ctx.customer_name
+                else []
+            )
+            update: AgentState = {
+                "opening": None,
+                "out": hello,
+                "queue": [_item(i) for i in items],
+            }
+            return Command(update=update, goto="resolve")
+    return Command(update={"opening": None}, goto="greet")
+
+
+def ask_items(state: AgentState, runtime: Rt) -> Command[Any]:
     reply = _ask(state.get("out", []), Text(state.get("prompt", _DEFAULT_PROMPT)))
+    while reply.kind != "text" or not reply.text.strip():
+        reply = _ask([], Text("Please type the items you'd like."))
+    return Command(update={"out": [], "pending_text": reply.text}, goto="read_items")
+
+
+async def read_items(state: AgentState, runtime: Rt) -> Command[Any]:
+    """Read the customer's message once. Kept apart from ask_items because a node
+    re-runs from the top on every resume, which would repeat the model call."""
+    items = await runtime.context.understand(state.get("pending_text", ""))
+    if not items:
+        return Command(update={"pending_text": "", "prompt": _RETRY_PROMPT}, goto="ask_items")
+    return Command(update={"pending_text": "", "queue": [_item(i) for i in items]}, goto="resolve")
+
+
+def _pick_product(
+    pre: list[dict[str, Any]], query: str, catalogue: list[ProductView]
+) -> tuple[ProductView | None, list[dict[str, Any]]]:
+    """Find the product the customer means, asking them to pick or retype when unsure.
+
+    Returns the product (``None`` if skipped) and any replies still to be sent.
+    Deterministic, so it is safe to replay when the node resumes.
+    """
+    out = list(pre)
+    text, retypes = query, 0
     while True:
-        items = await runtime.context.understand(reply.text) if reply.kind == "text" else []
-        if items:
-            break
-        reply = _ask(
-            [], Text("Please tell me what you'd like, for example “2 kg rice, 1 litre oil”.")
-        )
-    return Command(update={"out": [], "queue": [_item(i) for i in items]}, goto="resolve")
+        result = match_product(text, catalogue)
+        available = [p for p in result.candidates if p.in_stock]
+        if result.kind != "none" and not available:
+            out.append(encode(Text(f"Sorry, {result.candidates[0].name} is out of stock.")))
+            return None, out
+        if result.kind == "direct":
+            return available[0], out
+        if result.kind == "ambiguous":
+            msg: Outgoing = product_list(text, available)
+            valid = {f"p:{p.id}": p for p in available}
+        else:
+            if retypes >= _MAX_RETYPES:
+                out.append(
+                    encode(Text(f"Sorry, I still couldn't find “{query}”. Skipping it for now."))
+                )
+                return None, out
+            suggestions = suggest(text, catalogue)
+            msg = not_found(text, suggestions)
+            valid = {f"p:{p.id}": p for p in suggestions}
+        reply = _ask(out, msg)
+        out = []
+        while reply.kind == "reply" and reply.id not in valid and reply.id not in ("none", "skip"):
+            reply = _ask([], Text("Please pick one of the options, or type the name again."), msg)
+        if reply.kind == "reply":
+            return valid.get(reply.id), out
+        text, retypes = reply.text, retypes + 1
+
+
+def _pick_option(
+    pre: list[dict[str, Any]], product: ProductView
+) -> tuple[OptionView, list[dict[str, Any]]]:
+    """Ask which size; a typed answer such as "5 kg" is matched against the labels."""
+    if len(product.options) == 1:
+        return product.options[0], list(pre)
+    msg = option_list(product)
+    reply = _ask(pre, msg)
+    while True:
+        by_id = {f"o:{o.id}": o for o in product.options}
+        if reply.kind == "reply" and reply.id in by_id:
+            return by_id[reply.id], []
+        typed = tokens(reply.text)
+        typed_match = [o for o in product.options if tokens(o.label) == typed]
+        if reply.kind == "text" and len(typed_match) == 1:
+            return typed_match[0], []
+        reply = _ask([], Text("Please pick a size from the list."), msg)
 
 
 def resolve(state: AgentState, runtime: Rt) -> Command[Any]:
@@ -94,29 +187,10 @@ def resolve(state: AgentState, runtime: Rt) -> Command[Any]:
     basket = list(state.get("basket", []))
     out = list(state.get("out", []))
     for item in state.get("queue", []):
-        result = match_product(item["text"], catalogue)
-        available = [p for p in result.candidates if p.in_stock]
-        if result.kind == "none":
-            out.append(encode(Text(f"Sorry, I couldn't find “{item['text']}” in this store.")))
-            continue
-        if not available:
-            out.append(encode(Text(f"Sorry, {result.candidates[0].name} is out of stock.")))
-            continue
-        if result.kind == "direct":
-            product: ProductView | None = available[0]
-        else:
-            product = _choose(
-                out, product_list(item["text"], available), {f"p:{p.id}": p for p in available}
-            )
-            out = []
+        product, out = _pick_product(out, item["text"], catalogue)
         if product is None:
             continue
-        option: OptionView | None = product.options[0]
-        if len(product.options) > 1:
-            option = _choose(out, option_list(product), {f"o:{o.id}": o for o in product.options})
-            out = []
-        if option is None:
-            continue
+        option, out = _pick_option(out, product)
         basket.append(
             {
                 "product_id": str(product.id),
@@ -156,14 +230,16 @@ def fulfilment(state: AgentState, runtime: Rt) -> AgentState:
 def build_graph(checkpointer: Any) -> Any:
     builder = StateGraph(AgentState, context_schema=AgentContext)
     for name, node in (
+        ("start", start),
         ("greet", greet),
         ("ask_items", ask_items),
+        ("read_items", read_items),
         ("resolve", resolve),
         ("review", review),
         ("fulfilment", fulfilment),
     ):
         builder.add_node(name, node)
-    builder.add_edge(START, "greet")
+    builder.add_edge(START, "start")
     builder.add_edge("fulfilment", END)
     return builder.compile(checkpointer=checkpointer)
 

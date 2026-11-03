@@ -1,22 +1,17 @@
 import asyncio
-from decimal import Decimal
 from typing import Any, Literal, Protocol
 
 from pydantic import BaseModel, Field
 
+from src.agent.grounding import ground, tokens
 from src.agent.parser import ParsedItem, parse_order_text
+from src.agent.pasted import without_pasted_data
 from src.agent.prompts import ORDER_PARSE_SYSTEM
 from src.agent.rate_limit import AsyncRateLimiter
 from src.shared.config import get_settings
 from src.shared.observability.logging import get_logger
 
 events = get_logger(__name__)
-
-
-def _to_decimal(value: float | None) -> Decimal | None:
-    if value is None or value <= 0:
-        return None
-    return Decimal(int(value)) if value == int(value) else Decimal(str(value))
 
 
 _PLACEHOLDERS = {"unknown", "item", "items", "product", "none", "n/a", "na", "null"}
@@ -38,6 +33,7 @@ def _clean(items: list[ParsedItem]) -> list[ParsedItem]:
 
 
 class LlmItem(BaseModel):
+    said: str  # the customer's own words for this item, checked against the message
     name: str
     quantity: float | None = None
     unit: Literal["kg", "g", "l", "ml", "pc"] | None = None
@@ -71,6 +67,9 @@ class LlmUnderstander:
         return await asyncio.wait_for(self._model.ainvoke(messages), self._timeout)
 
     async def __call__(self, text: str) -> list[ParsedItem]:
+        text = without_pasted_data(text)  # pasted JSON is never an order
+        if not tokens(text):
+            return []
         try:
             if self._limiter is None:
                 raw_order = await self._invoke(text)
@@ -86,12 +85,16 @@ class LlmUnderstander:
             )
             return parse_order_text(text)
         items: list[ParsedItem] = []
+        seen_words: set[tuple[str, ...]] = set()
         for raw in order.items:
             name = raw.name.strip().lower()
-            if not name:
+            words = tuple(tokens(raw.said))
+            trusted = ground(text, raw.said, raw.quantity, raw.unit) if name else None
+            if trusted is None or words in seen_words:
+                events.info("agent.llm_item_rejected", said=raw.said, name=raw.name)
                 continue
-            quantity = _to_decimal(raw.quantity)
-            items.append(ParsedItem(name, quantity, raw.unit))
+            seen_words.add(words)
+            items.append(ParsedItem(name, *trusted))
         return _clean(items)
 
 
@@ -148,11 +151,11 @@ def _shared_limiter() -> AsyncRateLimiter:
     return _limiter
 
 
-def build_understander(fallback: bool = True) -> LlmUnderstander:
+def build_understander(fallback: bool = True, rate_limited: bool = True) -> LlmUnderstander:
     chat = _build_chat_model()
     return LlmUnderstander(
         chat.with_structured_output(LlmOrder),
         get_settings().AGENT_LLM_TIMEOUT_SECONDS,
         fallback=fallback,
-        limiter=_shared_limiter(),
+        limiter=_shared_limiter() if rate_limited else None,
     )

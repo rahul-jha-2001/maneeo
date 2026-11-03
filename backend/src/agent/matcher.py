@@ -11,7 +11,14 @@ _MIN_SCORE = 0.55
 _DIRECT_SCORE = 0.85
 _DIRECT_MARGIN = 0.1
 
+# A suggestion needs one typed word that is a near spelling of a word in the name.
+# Whole-name scores are too noisy for this: "laptop" scores 0.5 against "Potato".
+_SUGGEST_WORD_SCORE = 0.75
+MAX_SUGGESTIONS = 3
+
 _NON_WORD = re.compile(r"[^a-z0-9 ]+")
+# Words customers add around a product name that never name a product themselves.
+_FILLER = {"wala", "wali", "wale", "vala", "chahiye", "please", "plz", "bhaiya", "bhai", "ji"}
 
 
 @dataclass(frozen=True)
@@ -29,14 +36,15 @@ def _token_score(query_token: str, name_tokens: list[str]) -> float:
 
 
 def _score(query: str, name: str) -> float:
-    q_tokens, n_tokens = _norm(query).split(), _norm(name).split()
+    q_tokens = [t for t in _norm(query).split() if t not in _FILLER]
+    n_tokens = _norm(name).split()
     if not q_tokens or not n_tokens:
         return 0.0
     # Every query word must find a close name word; short queries ("rice") match any
     # product containing them, and extra name words are not penalised.
     per_token = [_token_score(t, n_tokens) for t in q_tokens]
     coverage = sum(per_token) / len(per_token)
-    whole = SequenceMatcher(None, _norm(query), _norm(name)).ratio()
+    whole = SequenceMatcher(None, " ".join(q_tokens), _norm(name)).ratio()
     return max(coverage * 0.8 + whole * 0.2, whole)
 
 
@@ -52,3 +60,19 @@ def match_product(query: str, catalogue: list[ProductView]) -> MatchResult:
     if top_score >= _DIRECT_SCORE and top_score - runner_up >= _DIRECT_MARGIN:
         return MatchResult("direct", (hits[0][1],))
     return MatchResult("ambiguous", tuple(p for _, p in hits[:MAX_CANDIDATES]))
+
+
+def suggest(query: str, catalogue: list[ProductView]) -> tuple[ProductView, ...]:
+    """Close in-stock products for a query that matched nothing, for "Did you mean…?"."""
+    q_tokens = [t for t in _norm(query).split() if t not in _FILLER]
+
+    def shares_a_word(product: ProductView) -> bool:
+        n_tokens = _norm(product.name).split()
+        return any(_token_score(t, n_tokens) >= _SUGGEST_WORD_SCORE for t in q_tokens)
+
+    scored = sorted(
+        ((_score(query, p.name), p) for p in catalogue if p.in_stock and shares_a_word(p)),
+        key=lambda sp: sp[0],
+        reverse=True,
+    )
+    return tuple(p for _, p in scored[:MAX_SUGGESTIONS])

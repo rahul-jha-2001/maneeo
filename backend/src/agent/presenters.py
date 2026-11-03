@@ -36,7 +36,29 @@ def price_range(product: ProductView) -> str:
 def product_list(query: str, products: list[ProductView]) -> ListMessage:
     rows = [Row(f"p:{p.id}", p.name[:24], price_range(p)) for p in products]
     rows.append(Row("none", "None of these"))
-    return ListMessage(f"Which “{query}” do you mean?", "Choose item", tuple(rows))
+    return ListMessage(
+        f"I found a few matches for “{query}”. Which one do you want? "
+        "Pick from the list, or type the name again.",
+        "Choose item",
+        tuple(rows),
+    )
+
+
+def not_found(query: str, suggestions: tuple[ProductView, ...]) -> ListMessage | Buttons:
+    """Ask the customer to retype an item we could not find, offering close matches."""
+    if suggestions:
+        rows = [Row(f"p:{p.id}", p.name[:24], price_range(p)) for p in suggestions]
+        rows.append(Row("skip", "Skip this item"))
+        return ListMessage(
+            f"I couldn't find “{query}”. Did you mean one of these? You can also type it again.",
+            "See suggestions",
+            tuple(rows),
+        )
+    return Buttons(
+        f"I couldn't find “{query}” in this store. Please type it again, "
+        "for example with the brand name, or skip it.",
+        (Button("skip", "Skip this item"),),
+    )
 
 
 def option_list(product: ProductView) -> ListMessage:

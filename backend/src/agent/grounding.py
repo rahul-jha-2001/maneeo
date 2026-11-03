@@ -1,0 +1,162 @@
+"""Check the model's items against the customer's own words.
+
+The model returns, for each item, the words it read (``said``). Code then decides what
+to trust: an item whose words are not in the message is dropped, and a quantity or unit
+is kept only when the customer actually wrote one. This is what stops the model from
+turning "@kg chawal" into 1 kg, or "500 g" into 0.5.
+"""
+
+import re
+import unicodedata
+from collections import Counter
+from collections.abc import Callable
+from decimal import Decimal
+
+_DIGIT_LETTER_BOUNDARY = re.compile(r"(?<=\d)(?=[^\d\s.\-])|(?<=[^\d\s.\-])(?=\d)")
+_NUMBER = re.compile(r"\d+(?:\.\d+)?")
+
+
+def _between(text: str, i: int, test: Callable[[str], bool]) -> bool:
+    return 0 < i < len(text) - 1 and test(text[i - 1]) and test(text[i + 1])
+
+
+def tokens(text: str) -> list[str]:
+    """Lowercase words and numbers, in any script.
+
+    "500g" splits into "500" and "g"; hyphenated names such as "parle-g" stay whole.
+    """
+    text = unicodedata.normalize("NFKC", text).lower()
+    chars: list[str] = []
+    for i, ch in enumerate(text):
+        if ch.isdecimal():
+            chars.append(str(unicodedata.decimal(ch)))  # Devanagari digits too
+        elif unicodedata.category(ch)[0] in "LMN":  # letters, vowel signs, numerals
+            chars.append(ch)
+        elif (ch == "." and _between(text, i, str.isdecimal)) or (
+            ch == "-" and _between(text, i, str.isalnum)
+        ):
+            chars.append(ch)
+        else:
+            chars.append(" ")
+    return _DIGIT_LETTER_BOUNDARY.sub(" ", "".join(chars)).split()
+
+
+def _keyed(words: dict[str, str] | dict[str, Decimal]) -> dict[str, str | Decimal]:
+    """Normalise dictionary keys exactly as message text is normalised."""
+    return {" ".join(tokens(k)): v for k, v in words.items()}
+
+
+_NUMBER_WORDS = _keyed(
+    {
+        **dict.fromkeys(["aadha", "adha", "aadhaa", "half", "आधा"], Decimal("0.5")),
+        **dict.fromkeys(["paav", "pav", "pao", "पाव"], Decimal("0.25")),
+        **dict.fromkeys(["dedh", "derh", "डेढ़", "डेढ"], Decimal("1.5")),
+        **dict.fromkeys(["dhai", "ढाई"], Decimal("2.5")),
+        **dict.fromkeys(["ek", "one", "एक"], Decimal(1)),
+        **dict.fromkeys(["do", "two", "दो"], Decimal(2)),
+        **dict.fromkeys(["teen", "three", "तीन"], Decimal(3)),
+        **dict.fromkeys(["char", "chaar", "four", "चार"], Decimal(4)),
+        **dict.fromkeys(["paanch", "panch", "five", "पांच", "पाँच"], Decimal(5)),
+        **dict.fromkeys(["chhe", "six", "छह"], Decimal(6)),
+        **dict.fromkeys(["saat", "seven", "सात"], Decimal(7)),
+        **dict.fromkeys(["aath", "eight", "आठ"], Decimal(8)),
+        **dict.fromkeys(["nau", "nine", "नौ"], Decimal(9)),
+        **dict.fromkeys(["das", "ten", "दस"], Decimal(10)),
+    }
+)
+_DOZEN = set(_keyed(dict.fromkeys(["dozen", "dozens", "darjan", "darjen", "दर्जन"], "")))
+_UNIT_WORDS = _keyed(
+    {
+        **dict.fromkeys(
+            ["kg", "kgs", "kilo", "kilos", "kilogram", "kilograms", "किलो", "केजी"], "kg"
+        ),
+        **dict.fromkeys(["g", "gm", "gms", "gram", "grams", "gramme", "ग्राम"], "g"),
+        **dict.fromkeys(
+            ["l", "ltr", "ltrs", "litre", "litres", "liter", "liters", "लीटर", "लिटर"], "l"
+        ),
+        **dict.fromkeys(["ml", "mls", "millilitre", "milliliter", "मिली", "एमएल"], "ml"),
+        **dict.fromkeys(
+            [
+                "pc", "pcs", "piece", "pieces", "packet", "packets", "pkt", "pkts",
+                "pack", "packs", "पैकेट", "पीस", "dozen", "dozens", "darjan", "दर्जन",
+            ],
+            "pc",
+        ),
+    }
+)  # fmt: skip
+
+
+# sava / saadhe / paune adjust the number after them: "paune do" is 1.75, never 2.
+# On their own, "sava kilo" is 1.25 and "paune kilo" is 0.75.
+_MODIFIERS: dict[str, tuple[Decimal, Decimal | None]] = {
+    " ".join(tokens(k)): v
+    for keys, v in (
+        (["sava", "sawa", "savaa", "sawaa", "सवा"], (Decimal("0.25"), Decimal("1.25"))),
+        (["saadhe", "sadhe", "sade", "saade", "साढ़े", "साढे"], (Decimal("0.5"), None)),
+        (["paune", "pone", "paun", "paone", "पौने"], (Decimal("-0.25"), Decimal("0.75"))),
+    )
+    for k in keys
+}
+
+
+def _value(word: str) -> Decimal | None:
+    if _NUMBER.fullmatch(word):
+        return Decimal(word)
+    value = _NUMBER_WORDS.get(word)
+    return value if isinstance(value, Decimal) else None
+
+
+def _quantities(words: list[str]) -> set[Decimal]:
+    found: set[Decimal] = set()
+    i = 0
+    while i < len(words):
+        if words[i] in _MODIFIERS:
+            delta, alone = _MODIFIERS[words[i]]
+            following = _value(words[i + 1]) if i + 1 < len(words) else None
+            if following is not None:
+                found.add(following + delta)
+                i += 2  # the bare number is not a candidate on its own
+                continue
+            if alone is not None:
+                found.add(alone)
+        elif (value := _value(words[i])) is not None:
+            found.add(value)
+        i += 1
+    if any(w in _DOZEN for w in words):
+        found = {n * 12 for n in found} | found if found else {Decimal(12)}
+    return found
+
+
+def _as_decimal(value: float | None) -> Decimal | None:
+    if value is None or value <= 0:
+        return None
+    return Decimal(int(value)) if value == int(value) else Decimal(str(value))
+
+
+def ground(
+    message: str, said: str, quantity: float | None, unit: str | None
+) -> tuple[Decimal | None, str | None] | None:
+    """Return the trusted (quantity, unit), or ``None`` when the item is not in the message."""
+    said_words = tokens(said)
+    if not said_words or Counter(said_words) - Counter(tokens(message)):
+        return None
+
+    written = _quantities(said_words)
+    claimed = _as_decimal(quantity)
+    trusted_quantity: Decimal | None = None
+    for candidate in (claimed, None if claimed is None else claimed * 1000):
+        # the second candidate catches the model converting "500 g" to 0.5
+        match = next((w for w in written if w == candidate), None)
+        if match is not None:
+            trusted_quantity = match
+            break
+    # Any other disagreement stays None: the bot should ask, not pick a number.
+
+    units = {u for w in said_words if isinstance(u := _UNIT_WORDS.get(w), str)}
+    if unit in units:
+        trusted_unit = unit
+    elif len(units) == 1:
+        trusted_unit = next(iter(units))
+    else:
+        trusted_unit = None
+    return trusted_quantity, trusted_unit

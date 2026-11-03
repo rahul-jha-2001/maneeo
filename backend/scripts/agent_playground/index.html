@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agent Playground</title>
+<style>
+  :root {
+    --bg: #efeae2; --panel: #ffffff; --ink: #111b21; --muted: #667781;
+    --bot: #ffffff; --me: #d9fdd3; --accent: #00a884; --line: #e2e2e2;
+    --chip: #f0f2f5; --warn: #b54708; --bad: #b42318;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0b141a; --panel: #111b21; --ink: #e9edef; --muted: #8696a0;
+      --bot: #202c33; --me: #005c4b; --accent: #00a884; --line: #2a3942;
+      --chip: #202c33; --warn: #f79009; --bad: #f97066;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif;
+         background: var(--bg); color: var(--ink); height: 100vh; display: flex; flex-direction: column; }
+  header { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 10px 16px;
+           background: var(--panel); border-bottom: 1px solid var(--line); }
+  header h1 { font-size: 15px; margin: 0 12px 0 0; }
+  header label { color: var(--muted); font-size: 12px; display: flex; gap: 6px; align-items: center; }
+  input { font: inherit; color: var(--ink); background: var(--chip); border: 1px solid var(--line);
+          border-radius: 8px; padding: 6px 10px; }
+  button { font: inherit; cursor: pointer; border-radius: 8px; border: 1px solid var(--line);
+           background: var(--chip); color: var(--ink); padding: 6px 12px; }
+  button:disabled { opacity: .45; cursor: default; }
+  .primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  main { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) 380px; min-height: 0; }
+  #chat { display: flex; flex-direction: column; min-height: 0; }
+  #log { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 6px; }
+  .msg { max-width: 75%; padding: 7px 10px; border-radius: 8px; white-space: pre-wrap;
+         box-shadow: 0 1px .5px rgba(0,0,0,.13); }
+  .bot { background: var(--bot); align-self: flex-start; }
+  .me { background: var(--me); align-self: flex-end; }
+  .actions { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }
+  .actions button { color: var(--accent); background: transparent; text-align: center; }
+  .rows { display: none; flex-direction: column; gap: 2px; margin-top: 6px; }
+  .rows.open { display: flex; }
+  .rows button { text-align: left; color: var(--ink); display: flex; flex-direction: column; }
+  .rows small { color: var(--muted); }
+  .typing { color: var(--muted); font-style: italic; align-self: flex-start; }
+  form { display: flex; gap: 8px; padding: 10px 16px; background: var(--panel); border-top: 1px solid var(--line); }
+  form input { flex: 1; }
+  aside { background: var(--panel); border-left: 1px solid var(--line); overflow-y: auto; padding: 12px 14px; }
+  aside h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 6px 0 8px; }
+  .parse { border: 1px solid var(--line); border-radius: 8px; padding: 8px; margin-bottom: 8px; }
+  .parse .src { font-size: 12px; color: var(--muted); }
+  .parse .src.fallback { color: var(--warn); }
+  table { width: 100%; border-collapse: collapse; margin-top: 6px; font-size: 13px; }
+  td, th { text-align: left; padding: 3px 4px; border-top: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 500; }
+  .none { color: var(--bad); } .ambiguous { color: var(--warn); } .direct { color: var(--accent); }
+  .null { color: var(--muted); font-style: italic; }
+  details { margin-top: 12px; } summary { cursor: pointer; color: var(--muted); }
+  #catalogue { font-size: 13px; margin: 6px 0 0; padding-left: 18px; }
+  .oos { color: var(--bad); }
+  @media (max-width: 800px) {
+    main { grid-template-columns: 1fr; grid-template-rows: 1fr auto; }
+    aside { max-height: 40vh; border-left: 0; border-top: 1px solid var(--line); }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>Ordering agent playground</h1>
+  <label>Store <input id="store" value="Sharma Kirana" size="14"></label>
+  <label>Customer <input id="customer" placeholder="blank = new customer" size="16"></label>
+  <button id="reset">New chat</button>
+</header>
+<main>
+  <section id="chat">
+    <div id="log"></div>
+    <form id="form">
+      <input id="text" placeholder="Type a message, e.g. hi" autocomplete="off" autofocus>
+      <button class="primary">Send</button>
+    </form>
+  </section>
+  <aside>
+    <h2>What the parser understood</h2>
+    <div id="debug"><p class="null">Order something to see the parse here.</p></div>
+    <details>
+      <summary>Catalogue (edit scripts/agent_playground/catalogue.json)</summary>
+      <ul id="catalogue"></ul>
+    </details>
+  </aside>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+let thread = crypto.randomUUID();
+let busy = false;
+
+function el(tag, cls, text) {
+  const node = document.createElement(tag);
+  if (cls) node.className = cls;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+
+function scrollDown() { $("log").scrollTop = $("log").scrollHeight; }
+
+function freezeOld() {
+  document.querySelectorAll("#log button").forEach((b) => (b.disabled = true));
+}
+
+function renderReply(msg) {
+  const bubble = el("div", "msg bot", msg.body);
+  if (msg.type === "Buttons") {
+    const actions = el("div", "actions");
+    for (const b of msg.buttons) {
+      const btn = el("button", "", b.title);
+      btn.onclick = () => send({ kind: "reply", id: b.id }, b.title);
+      actions.append(btn);
+    }
+    bubble.append(actions);
+  } else if (msg.type === "ListMessage") {
+    const actions = el("div", "actions");
+    const rows = el("div", "rows");
+    const toggle = el("button", "", "☰ " + msg.button_label);
+    toggle.onclick = () => rows.classList.toggle("open");
+    for (const r of msg.rows) {
+      const btn = el("button");
+      btn.append(el("span", "", r.title));
+      if (r.description) btn.append(el("small", "", r.description));
+      btn.onclick = () => send({ kind: "reply", id: r.id }, r.title);
+      rows.append(btn);
+    }
+    actions.append(toggle, rows);
+    bubble.append(actions);
+  }
+  $("log").append(bubble);
+}
+
+function renderParse(entries) {
+  if (!entries.length) return;
+  const debug = $("debug");
+  if (debug.querySelector(".null")) debug.innerHTML = "";
+  for (const entry of entries) {
+    const box = el("div", "parse");
+    box.append(el("div", "", "“" + entry.text + "”"));
+    box.append(el("div", "src" + (entry.source === "LLM" ? "" : " fallback"), "via " + entry.source));
+    if (!entry.items.length) {
+      box.append(el("div", "null", "no items found"));
+    } else {
+      const table = el("table");
+      const head = el("tr");
+      for (const h of ["name", "qty", "unit", "catalogue match"]) head.append(el("th", "", h));
+      table.append(head);
+      for (const item of entry.items) {
+        const row = el("tr");
+        row.append(el("td", "", item.name));
+        row.append(el("td", item.quantity ? "" : "null", item.quantity ?? "—"));
+        row.append(el("td", item.unit ? "" : "null", item.unit ?? "—"));
+        const match = el("td", item.match);
+        match.textContent = item.match === "none" ? "not found"
+          : item.match + ": " + item.candidates.join(", ");
+        row.append(match);
+        table.append(row);
+      }
+      box.append(table);
+    }
+    debug.prepend(box);
+  }
+}
+
+async function send(payload, echo) {
+  if (busy) return;
+  busy = true;
+  freezeOld();
+  $("log").append(el("div", "msg me", echo));
+  const typing = el("div", "typing", "typing…");
+  $("log").append(typing);
+  scrollDown();
+  try {
+    const res = await fetch("/api/chat", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        thread, ...payload,
+        store_name: $("store").value || "Sharma Kirana",
+        customer_name: $("customer").value.trim() || null,
+      }),
+    });
+    if (!res.ok) throw new Error(res.status + " " + (await res.text()).slice(0, 200));
+    const data = await res.json();
+    typing.remove();
+    data.replies.forEach(renderReply);
+    renderParse(data.parse);
+  } catch (err) {
+    typing.remove();
+    $("log").append(el("div", "msg bot", "⚠️ " + err.message));
+  } finally {
+    busy = false;
+    scrollDown();
+    $("text").focus();
+  }
+}
+
+$("form").onsubmit = (e) => {
+  e.preventDefault();
+  const text = $("text").value.trim();
+  if (!text) return;
+  $("text").value = "";
+  send({ kind: "text", text }, text);
+};
+
+$("reset").onclick = () => {
+  thread = crypto.randomUUID();
+  $("log").innerHTML = "";
+  $("debug").innerHTML = '<p class="null">Order something to see the parse here.</p>';
+  $("text").focus();
+};
+
+fetch("/api/catalogue").then((r) => r.json()).then((items) => {
+  for (const p of items) {
+    const li = el("li", p.in_stock ? "" : "oos", p.name + " — " + p.options.join(", "));
+    if (!p.in_stock) li.textContent += " (out of stock)";
+    $("catalogue").append(li);
+  }
+});
+</script>
+</body>
+</html>

@@ -20,7 +20,8 @@ class AgentRunner:
             graph_input: Any = Command(resume={"kind": msg.kind, "text": msg.text, "id": msg.id})
         else:
             # No open conversation (or the last one finished): start again at the greeting.
-            graph_input = dict(_FRESH)
+            opening = {"kind": msg.kind, "text": msg.text, "id": msg.id}
+            graph_input = {**_FRESH, "opening": opening}
         result = await self._graph.ainvoke(graph_input, config, context=context)
         if "__interrupt__" in result:
             payload = result["__interrupt__"][0].value

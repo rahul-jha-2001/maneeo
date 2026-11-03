@@ -52,3 +52,26 @@ def test_out_of_stock_is_reported_not_hidden() -> None:
     result = match_product("tata salt", [_p("Tata Salt", in_stock=False)])
     assert result.kind == "direct"
     assert not result.candidates[0].in_stock
+
+
+def test_suggest_offers_near_spellings() -> None:
+    from src.agent.matcher import suggest
+
+    assert [p.name for p in suggest("basmatee chawal", CATALOGUE)] == ["Basmati Rice"]
+
+
+def test_suggest_offers_nothing_for_unrelated_words() -> None:
+    from src.agent.matcher import suggest
+
+    assert suggest("laptop", CATALOGUE) == ()
+    assert suggest("surf excel", CATALOGUE) == ()
+
+
+def test_suggest_skips_out_of_stock() -> None:
+    from src.agent.matcher import suggest
+
+    assert suggest("tata", [_p("Tata Salt", in_stock=False)]) == ()
+
+
+def test_filler_words_do_not_hurt_matching() -> None:
+    assert match_product("basmati wala", CATALOGUE).candidates[0].name == "Basmati Rice"

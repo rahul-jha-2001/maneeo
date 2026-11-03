@@ -182,3 +182,96 @@ async def test_add_more_keeps_basket() -> None:
     out = await chat.tap(next(r.id for r in out[-1].rows if r.title == "1 kg"))  # type: ignore[union-attr]
     review = bodies(out)
     assert "Tata Salt" in review and "Basmati Rice" in review
+
+
+# --- first message already contains the order -------------------------------------
+
+
+@pytest.mark.asyncio
+async def test_first_message_with_a_list_skips_the_order_button() -> None:
+    out = await Chat().say("2 tata salt")
+    assert not any(isinstance(m, Buttons) and "What would you like to do" in m.body for m in out)
+    assert "2 × Tata Salt" in bodies(out)
+
+
+@pytest.mark.asyncio
+async def test_returning_customer_with_a_list_is_greeted_by_name_without_the_menu() -> None:
+    out = await Chat("Asha").say("2 tata salt")
+    assert "Asha" in bodies(out)
+    assert "2 × Tata Salt" in bodies(out)
+
+
+@pytest.mark.asyncio
+async def test_plain_greeting_still_shows_the_menu() -> None:
+    out = await Chat().say("hello there")
+    assert isinstance(out[0], Buttons) and "What would you like to do" in out[0].body
+
+
+@pytest.mark.asyncio
+async def test_first_message_with_unknown_words_only_shows_the_menu() -> None:
+    out = await Chat().say("laptop")
+    assert isinstance(out[-1], Buttons) and "What would you like to do" in out[-1].body
+
+
+# --- unclear and unknown items -------------------------------------------------------
+
+
+@pytest.mark.asyncio
+async def test_ambiguous_item_invites_retyping() -> None:
+    chat = Chat()
+    await chat.start_order()
+    out = await chat.say("rice")
+    assert isinstance(out[-1], ListMessage)
+    assert "type" in out[-1].body.lower()
+
+
+@pytest.mark.asyncio
+async def test_retyped_name_resolves_an_ambiguous_item() -> None:
+    chat = Chat()
+    await chat.start_order()
+    await chat.say("rice")
+    out = await chat.say("basmati")
+    assert isinstance(out[-1], ListMessage)
+    assert [r.title for r in out[-1].rows] == ["1 kg", "5 kg"]  # now asking the size
+
+
+@pytest.mark.asyncio
+async def test_unknown_item_offers_close_suggestions() -> None:
+    chat = Chat()
+    await chat.start_order()
+    out = await chat.say("basmatee chawal")
+    listing = out[-1]
+    assert isinstance(listing, ListMessage)
+    assert "Basmati Rice" in {r.title for r in listing.rows}
+    assert "Skip this item" in {r.title for r in listing.rows}
+
+
+@pytest.mark.asyncio
+async def test_unknown_item_without_suggestions_can_be_retyped() -> None:
+    chat = Chat()
+    await chat.start_order()
+    out = await chat.say("laptop")
+    assert "laptop" in bodies(out)
+    assert isinstance(out[-1], Buttons) and "skip" in out[-1].buttons[0].id
+    out = await chat.say("tata salt")
+    assert "1 × Tata Salt" in bodies(out)
+
+
+@pytest.mark.asyncio
+async def test_skip_button_drops_an_unknown_item() -> None:
+    chat = Chat()
+    await chat.start_order()
+    await chat.say("laptop, tata salt")
+    out = await chat.tap("skip")
+    review = bodies(out)
+    assert "Tata Salt" in review and "laptop" not in review.split("Your basket")[-1]
+
+
+@pytest.mark.asyncio
+async def test_retyping_gives_up_after_two_tries() -> None:
+    chat = Chat()
+    await chat.start_order()
+    await chat.say("laptop")
+    await chat.say("xyzzy")
+    out = await chat.say("qwerty")
+    assert "skipping" in bodies(out).lower()

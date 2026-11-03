@@ -51,6 +51,13 @@ ignore = ["B008"]
 
 [tool.ruff.lint.per-file-ignores]
 "src/agent/prompts.py" = ["E501"]  # prompt prose reads better unwrapped
+"tests/agent_eval/gold_cases.py" = ["E501"]  # one customer message per line
+"scripts/agent_datagen/generate.py" = ["E501"]  # prompt prose and product tables
+"scripts/agent_datagen/build_gold.py" = ["E501"]  # one customer message per line
+"scripts/agent_datagen/fix_flagged.py" = ["E501"]  # prompt prose
+"scripts/agent_datagen/routing_data.py" = ["E501"]  # prompt prose and intent descriptions
+"scripts/agent_datagen/intents.py" = ["E501"]  # intent descriptions
+"scripts/agent_datagen/train_router.py" = ["E501"]  # report lines
 
 [tool.mypy]
 python_version = "3.13"
