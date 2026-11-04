@@ -255,6 +255,11 @@ class SyncController extends Notifier<SyncState> {
     final storeId = ref.read(selectedStoreIdProvider);
     if (storeId == null || storeId.isEmpty) return;
 
+    final session = _capture();
+    if (session.storeId != storeId) return;
+
+    state = state.copyWith(isRefreshing: true, clearLastError: true);
+
     // Reconcile a mismatched cache stamp (e.g. after a failed sign-out clear)
     // before downloading: clear the stale store's rows so the new store can be
     // populated and the reader stops rejecting everything.
@@ -264,14 +269,26 @@ class SyncController extends Notifier<SyncState> {
       if (meta != null && meta.storeId != storeId) {
         await cache.clearForStoreChange(storeId);
       }
-    } catch (_) {
-      // Best-effort; the store-stamp guard still prevents data leakage.
+    } catch (error) {
+      // A mismatched stamp cannot be treated as a usable cache. Stop before the
+      // manifest request so equal revision numbers from different stores can
+      // never produce a false-success state; an explicit retry re-attempts the
+      // transactional clear.
+      _updateGuarded(
+        session,
+        (s) => s.copyWith(
+          isRefreshing: false,
+          isBillingReady: false,
+          isStale: false,
+          requiresRetry: true,
+          lastCheckedAt: _now(),
+          lastErrorMessage: _describe(error),
+        ),
+      );
+      return;
     }
 
-    final session = _capture();
-    if (session.storeId != storeId) return;
-
-    state = state.copyWith(isRefreshing: true, clearLastError: true);
+    if (!_sameSession(session, _capture())) return;
 
     // Capture the invalidation generation for every dataset so we can tell a
     // repeat invalidation that lands during this refresh apart from the one we
@@ -359,7 +376,9 @@ class SyncController extends Notifier<SyncState> {
     final currentMetadata = await _safeMetadata();
     final sameStore =
         currentMetadata != null && currentMetadata.storeId == session.storeId;
-    final hasCache = sameStore && SyncCache.isCatalogReady(currentMetadata);
+    // Billing needs catalogue and stock: a cache with only the catalogue cannot
+    // bill, so it must expose retry rather than a quiet stale state.
+    final hasCache = sameStore && SyncCache.isLocallyReady(currentMetadata);
 
     // A dataset is freshly confirmed when the manifest already matched it or
     // its snapshot committed. Only those whose invalidation generation has not
@@ -370,16 +389,20 @@ class SyncController extends Notifier<SyncState> {
       if (stockConfirmed) SyncDataset.stock,
       if (embeddingsConfirmed) SyncDataset.embeddings,
     };
-    final survived = <SyncDataset>{};
+    // Only an invalidation that arrived during this refresh earns a follow-up.
+    // A dataset that simply failed stays stale for the next trigger; following
+    // up on it would retry in a loop while the network is down.
+    var newerInvalidationSurvived = false;
     _updateGuarded(session, (s) {
       final nextStale = <SyncDataset>{};
       for (final dataset in s.staleDatasets) {
-        if (!confirmed.contains(dataset) ||
+        final generationAdvanced =
             (_invalidationGeneration[dataset] ?? 0) !=
-                (staleGensAtStart[dataset] ?? 0)) {
-          survived.add(dataset);
+            (staleGensAtStart[dataset] ?? 0);
+        if (!confirmed.contains(dataset) || generationAdvanced) {
           nextStale.add(dataset);
         }
+        if (generationAdvanced) newerInvalidationSurvived = true;
       }
       return s.copyWith(
         isRefreshing: false,
@@ -394,7 +417,7 @@ class SyncController extends Notifier<SyncState> {
 
     // If a newer invalidation survived this completion, schedule one coalesced
     // follow-up manifest check so the mutation is not missed.
-    if (survived.isNotEmpty) {
+    if (newerInvalidationSurvived) {
       _needsFollowUp = true;
     }
   }

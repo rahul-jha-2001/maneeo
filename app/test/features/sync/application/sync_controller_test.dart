@@ -132,6 +132,7 @@ class _Repo implements SyncRepository {
   SyncManifest? manifest;
   Object? manifestError;
   Object? catalogError;
+  Object? Function(int call)? catalogErrorForCall;
   Object? stockError;
   Object? embeddingsError;
 
@@ -171,7 +172,8 @@ class _Repo implements SyncRepository {
     order.add('catalog');
     catalogRequested?.complete();
     if (catalogGate != null) await catalogGate!.future;
-    if (catalogError != null) throw catalogError!;
+    final error = catalogErrorForCall?.call(call) ?? catalogError;
+    if (error != null) throw error;
     return catalog!(call);
   }
 
@@ -199,6 +201,21 @@ class _Repo implements SyncRepository {
   }
 }
 
+class _FailOnceClearSyncCache extends SyncCache {
+  _FailOnceClearSyncCache(super.database);
+
+  int clearCalls = 0;
+
+  @override
+  Future<void> clearForStoreChange(String newStoreId) async {
+    clearCalls++;
+    if (clearCalls == 1) {
+      throw StateError('simulated cache clear failure');
+    }
+    await super.clearForStoreChange(newStoreId);
+  }
+}
+
 void main() {
   late AppDatabase db;
   late SyncCache cache;
@@ -220,11 +237,14 @@ void main() {
     String? storeId = 'store-1',
     DateTime Function()? now,
     Duration staleInterval = const Duration(minutes: 5),
+    SyncCache? cacheOverride,
   }) {
     final container = ProviderContainer(
       overrides: [
         appDatabaseProvider.overrideWithValue(db),
         syncRepositoryProvider.overrideWithValue(repo),
+        if (cacheOverride != null)
+          syncCacheProvider.overrideWithValue(cacheOverride),
         sessionControllerProvider.overrideWith(
           () => session ?? _FakeSessionController(),
         ),
@@ -489,6 +509,45 @@ void main() {
     });
   });
 
+  group('coalescing follow-ups', () {
+    test(
+      'a newer invalidation during refresh gets one follow-up check',
+      () async {
+        await cache.applyCatalog(catalogSnapshot(revision: 1), 'store-1');
+        await cache.applyStock(stockSnapshot(revision: 1), 'store-1');
+        final repo = _Repo()
+          ..manifest = manifest(catalog: 1, stock: 1, embedding: 1)
+          ..manifestGate = Completer<void>()
+          ..manifestRequested = Completer<void>();
+        final container = createContainer(repo);
+        addTearDown(container.dispose);
+
+        final controller = container.read(syncControllerProvider.notifier);
+        final first = controller.invalidate({SyncDataset.catalog});
+        await repo.manifestRequested!.future;
+
+        final gate = repo.manifestGate!;
+        repo
+          ..manifestGate = null
+          ..manifestRequested = null;
+        final second = controller.invalidate({SyncDataset.catalog});
+        gate.complete();
+        await Future.wait([first, second]);
+
+        for (
+          var attempt = 0;
+          attempt < 10 && repo.manifestCalls < 2;
+          attempt++
+        ) {
+          await Future<void>.delayed(Duration.zero);
+        }
+
+        expect(repo.manifestCalls, 2);
+        expect(stateOf(container).staleDatasets, isEmpty);
+      },
+    );
+  });
+
   group('stale session safety', () {
     test(
       'a completion from an old store cannot write into the new cache',
@@ -618,5 +677,91 @@ void main() {
       // the coordinator simply stops and surfaces the failure.
       expect(stateOf(container).lastErrorMessage, isNotNull);
     });
+  });
+
+  group('failure recovery', () {
+    test(
+      'first stock snapshot failure keeps Billing blocked for retry',
+      () async {
+        final repo = _Repo()
+          ..manifest = manifest(catalog: 1, stock: 1, embedding: 1)
+          ..catalog = ((_) => catalogSnapshot(revision: 1))
+          ..stockError = const NetworkUnavailableException()
+          ..embeddings = ((_) => embeddingSnapshot(revision: 1));
+        final container = createContainer(repo);
+        addTearDown(container.dispose);
+
+        await container
+            .read(syncControllerProvider.notifier)
+            .checkAndRefresh(reason: SyncReason.startup);
+
+        expect(stateOf(container).isBillingReady, isFalse);
+        expect(stateOf(container).requiresRetry, isTrue);
+        expect(stateOf(container).isStale, isFalse);
+        expect(SyncCache.isLocallyReady(await cache.metadata()), isFalse);
+      },
+    );
+
+    test('failed snapshot does not schedule an automatic retry loop', () async {
+      await cache.applyCatalog(catalogSnapshot(revision: 1), 'store-1');
+      await cache.applyStock(stockSnapshot(revision: 1), 'store-1');
+
+      final repo = _Repo()
+        ..manifest = manifest(catalog: 2, stock: 1, embedding: 1)
+        ..catalogErrorForCall = ((call) =>
+            call == 1 ? const NetworkUnavailableException() : null)
+        ..catalog = ((_) => catalogSnapshot(revision: 2))
+        ..embeddings = ((_) => embeddingSnapshot(revision: 1));
+      final container = createContainer(repo);
+      addTearDown(container.dispose);
+
+      await container.read(syncControllerProvider.notifier).invalidate({
+        SyncDataset.catalog,
+      });
+      await Future<void>.delayed(Duration.zero);
+      await Future<void>.delayed(Duration.zero);
+
+      expect(repo.catalogCalls, 1);
+      expect(stateOf(container).staleDatasets, contains(SyncDataset.catalog));
+    });
+
+    test(
+      'cache store mismatch clear failure blocks refresh and retry recovers',
+      () async {
+        await cache.applyCatalog(
+          catalogSnapshot(storeId: 'store-old', revision: 1),
+          'store-old',
+        );
+        await cache.applyStock(
+          stockSnapshot(storeId: 'store-old', revision: 1),
+          'store-old',
+        );
+        final failingCache = _FailOnceClearSyncCache(db);
+        final repo = _Repo()
+          ..manifest = manifest(catalog: 1, stock: 1, embedding: 1)
+          ..catalog = ((_) => catalogSnapshot(revision: 1))
+          ..stock = ((_) => stockSnapshot(revision: 1))
+          ..embeddings = ((_) => embeddingSnapshot(revision: 1));
+        final container = createContainer(repo, cacheOverride: failingCache);
+        addTearDown(container.dispose);
+
+        final controller = container.read(syncControllerProvider.notifier);
+        await controller.checkAndRefresh(reason: SyncReason.startup);
+
+        expect(failingCache.clearCalls, 1);
+        expect(repo.manifestCalls, 0);
+        expect(stateOf(container).requiresRetry, isTrue);
+        expect(stateOf(container).isBillingReady, isFalse);
+        expect((await failingCache.metadata())!.storeId, 'store-old');
+
+        await controller.checkAndRefresh(reason: SyncReason.startup);
+
+        expect(failingCache.clearCalls, 2);
+        expect(repo.manifestCalls, 1);
+        expect(stateOf(container).requiresRetry, isFalse);
+        expect(stateOf(container).isBillingReady, isTrue);
+        expect((await failingCache.metadata())!.storeId, 'store-1');
+      },
+    );
   });
 }
