@@ -15,7 +15,9 @@ from src.stores.models import Store
 
 
 async def next_bill_number(db: AsyncSession, store_id: uuid.UUID) -> int:
-    store = await db.scalar(select(Store).where(Store.id == store_id).with_for_update(key_share=True))
+    store = await db.scalar(
+        select(Store).where(Store.id == store_id).with_for_update(key_share=True)
+    )
     if not store:
         raise NotFoundException("Store not found")
 

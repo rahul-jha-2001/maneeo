@@ -1,6 +1,6 @@
 import uuid
 from datetime import datetime
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, PositiveInt, field_validator
 
@@ -134,7 +134,7 @@ class PayOrderRequestUpi(BaseModel):
 
     @field_validator("upi_reference", mode="before")
     @classmethod
-    def validate_upi_reference(cls, v):
+    def validate_upi_reference(cls, v: Any) -> Any:
         if isinstance(v, str):
             trimmed = v.strip()
             if not trimmed:
@@ -144,6 +144,7 @@ class PayOrderRequestUpi(BaseModel):
 
 
 PayOrderRequest = Annotated[PayOrderRequestCash | PayOrderRequestUpi, Field(discriminator="method")]
+
 
 class PackRequest(BaseModel):
     lines: list[PackLine]

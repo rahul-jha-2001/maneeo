@@ -8,7 +8,9 @@ def next_status(status: str, fulfilment: str, action: str) -> str:
         ("placed", "cancel"): "cancelled",
         ("accepted", "cancel"): "cancelled",
         ("accepted", "pack"): "packed",
-        ("packed", "hand_over"): "out_for_delivery" if fulfilment == "delivery" else "ready_for_pickup",
+        ("packed", "hand_over"): "out_for_delivery"
+        if fulfilment == "delivery"
+        else "ready_for_pickup",
         ("ready_for_pickup", "pay"): "completed",
         ("out_for_delivery", "pay"): "completed",
         ("out_for_delivery", "return"): "returned",

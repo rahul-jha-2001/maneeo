@@ -1,4 +1,6 @@
+import builtins
 import uuid
+from typing import Any
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -33,10 +35,12 @@ from src.stores.dependencies import TenantContext
 
 class OrderService:
     @staticmethod
-    async def place(db: AsyncSession, *, store_id: uuid.UUID, request) -> models.Order:
+    async def place(db: AsyncSession, *, store_id: uuid.UUID, request: Any) -> models.Order:
         if not request.lines:
             raise EmptyOrderException()
-        if request.fulfilment == "delivery" and not (request.delivery_address and request.delivery_address.strip()):
+        if request.fulfilment == "delivery" and not (
+            request.delivery_address and request.delivery_address.strip()
+        ):
             raise DeliveryAddressRequiredException()
 
         # lock store row
@@ -53,15 +57,17 @@ class OrderService:
         number = (max_num or 0) + 1
 
         # load products/options
-        product_ids = [l.product_id for l in request.lines]
-        option_ids = [l.selling_option_id for l in request.lines]
+        product_ids = [line.product_id for line in request.lines]
+        option_ids = [line.selling_option_id for line in request.lines]
         products = {
             p.id: p
             for p in (
                 await db.execute(
                     select(Product).where(Product.store_id == store_id, Product.id.in_(product_ids))
                 )
-            ).scalars().all()
+            )
+            .scalars()
+            .all()
         }
         options = {
             o.id: o
@@ -71,25 +77,29 @@ class OrderService:
                         SellingOption.store_id == store_id, SellingOption.id.in_(option_ids)
                     )
                 )
-            ).scalars().all()
+            )
+            .scalars()
+            .all()
         }
 
         # validate
         lines_data = []
-        for idx, l in enumerate(request.lines):
-            prod = products.get(l.product_id)
+        for idx, line in enumerate(request.lines):
+            prod = products.get(line.product_id)
             if prod is None or not prod.is_active:
                 raise ProductInactiveException()
-            opt = options.get(l.selling_option_id)
+            opt = options.get(line.selling_option_id)
             if opt is None or not opt.is_active or opt.product_id != prod.id:
                 raise SellingOptionInactiveException()
             if opt.kind == "fixed":
-                if l.base_quantity % opt.base_units_per_input_unit != 0:
+                if line.base_quantity % opt.base_units_per_input_unit != 0:
                     raise InvalidFixedQuantityException()
             line_total = price_for_base_quantity(
-                base_quantity=l.base_quantity, price_paise=opt.price_paise, priced_base_quantity=opt.priced_base_quantity
+                base_quantity=line.base_quantity,
+                price_paise=opt.price_paise,
+                priced_base_quantity=opt.priced_base_quantity,
             )
-            lines_data.append((idx, l, prod, opt, line_total))
+            lines_data.append((idx, line, prod, opt, line_total))
 
         customer = await CustomerService.upsert_for_checkout(
             db,
@@ -105,14 +115,19 @@ class OrderService:
             conversation_id=request.conversation_id,
             status="placed",
             fulfilment=request.fulfilment,
-            delivery_address=(request.delivery_address.strip() if (request.fulfilment == "delivery" and request.delivery_address) else None),            payment_method="cod",
+            delivery_address=(
+                request.delivery_address.strip()
+                if (request.fulfilment == "delivery" and request.delivery_address)
+                else None
+            ),
+            payment_method="cod",
             placed_total_paise=sum(ld[4] for ld in lines_data),
             version=1,
         )
         db.add(order)
         await db.flush()
 
-        for idx, l, prod, opt, line_total in lines_data:
+        for idx, line, prod, opt, line_total in lines_data:
             ol = models.OrderLine(
                 store_id=store_id,
                 order_id=order.id,
@@ -123,7 +138,7 @@ class OrderService:
                 selling_option_kind=opt.kind,
                 product_base_unit=prod.base_unit,
                 base_units_per_input_unit=opt.base_units_per_input_unit,
-                base_quantity=l.base_quantity,
+                base_quantity=line.base_quantity,
                 unit_price_paise=opt.price_paise,
                 priced_base_quantity=opt.priced_base_quantity,
                 line_total_paise=line_total,
@@ -161,21 +176,38 @@ class OrderService:
         if order is None:
             raise OrderNotFoundException()
         avail = await committed.available_by_product(
-            db, store_id=tenant.store_id, product_ids=[l.product_id for l in order.lines]
+            db, store_id=tenant.store_id, product_ids=[line.product_id for line in order.lines]
         )
         bill_total = None
         if order.bill_id is not None:
             from src.billing.models import Bill
+
             bt = await db.scalar(select(Bill.total_paise).where(Bill.id == order.bill_id))
             bill_total = bt
         return to_order_response(order, avail, bill_total)
 
     @staticmethod
-    async def list(db, tenant, statuses: list[str] | None, limit: int, cursor: str | None) -> OrderListResponse:
+    async def list(
+        db: AsyncSession,
+        tenant: TenantContext,
+        statuses: list[str] | None,
+        limit: int,
+        cursor: str | None,
+    ) -> OrderListResponse:
         import base64
         from datetime import datetime
 
-        VALID_STATUSES = {"placed", "accepted", "packed", "out_for_delivery", "ready_for_pickup", "completed", "declined", "cancelled", "returned"}
+        VALID_STATUSES = {
+            "placed",
+            "accepted",
+            "packed",
+            "out_for_delivery",
+            "ready_for_pickup",
+            "completed",
+            "declined",
+            "cancelled",
+            "returned",
+        }
         if statuses:
             for s in statuses:
                 if s not in VALID_STATUSES:
@@ -207,7 +239,7 @@ class OrderService:
                     | ((models.Order.created_at == c_dt) & (models.Order.id > uuid.UUID(c_id)))
                 )
             except Exception:
-                raise ValidationException(code="invalid_cursor")
+                raise ValidationException(code="invalid_cursor") from None
         stmt = stmt.limit(limit + 1)
         rows = (await db.execute(stmt)).scalars().all()
         has_more = len(rows) > limit
@@ -216,7 +248,10 @@ class OrderService:
         bill_totals = {}
         if bill_ids:
             from src.billing.models import Bill
-            bt_rows = (await db.execute(select(Bill.id, Bill.total_paise).where(Bill.id.in_(bill_ids)))).all()
+
+            bt_rows = (
+                await db.execute(select(Bill.id, Bill.total_paise).where(Bill.id.in_(bill_ids)))
+            ).all()
             bill_totals = {r[0]: r[1] for r in bt_rows}
         items = []
         for o in rows:
@@ -228,7 +263,11 @@ class OrderService:
                     fulfilment=o.fulfilment,
                     delivery_address=o.delivery_address,
                     payment_method=o.payment_method,
-                    customer=OrderLineCustomer(id=o.customer.id, phone_number=o.customer.phone_number, display_name=o.customer.display_name),
+                    customer=OrderLineCustomer(
+                        id=o.customer.id,
+                        phone_number=o.customer.phone_number,
+                        display_name=o.customer.display_name,
+                    ),
                     placed_total_paise=o.placed_total_paise,
                     bill_id=o.bill_id,
                     bill_total_paise=bill_totals.get(o.bill_id) if o.bill_id is not None else None,
@@ -248,9 +287,12 @@ class OrderService:
         return OrderListResponse(items=items, next_cursor=next_cursor)
 
     @staticmethod
-    async def open_orders_for(db, *, store_id, customer_phone) -> list:
+    async def open_orders_for(
+        db: AsyncSession, *, store_id: uuid.UUID, customer_phone: str
+    ) -> builtins.list[models.Order]:
         from src.customers.models import Customer
-        from src.customers.service import normalize_phone_number
+        from src.shared.security import normalize_phone_number
+
         phone = normalize_phone_number(customer_phone)
         cust = await db.scalar(
             select(Customer).where(Customer.store_id == store_id, Customer.phone_number == phone)
@@ -260,14 +302,19 @@ class OrderService:
         stmt = select(models.Order).where(
             models.Order.store_id == store_id,
             models.Order.customer_id == cust.id,
-            models.Order.status.in_(["placed", "accepted", "packed", "out_for_delivery", "ready_for_pickup"]),
+            models.Order.status.in_(
+                ["placed", "accepted", "packed", "out_for_delivery", "ready_for_pickup"]
+            ),
         )
         return list((await db.execute(stmt)).scalars().all())
 
     @staticmethod
-    async def recent_completed_for(db, *, store_id, customer_phone, limit=5) -> list:
+    async def recent_completed_for(
+        db: AsyncSession, *, store_id: uuid.UUID, customer_phone: str, limit: int = 5
+    ) -> builtins.list[models.Order]:
         from src.customers.models import Customer
-        from src.customers.service import normalize_phone_number
+        from src.shared.security import normalize_phone_number
+
         phone = normalize_phone_number(customer_phone)
         cust = await db.scalar(
             select(Customer).where(Customer.store_id == store_id, Customer.phone_number == phone)
@@ -287,29 +334,45 @@ class OrderService:
         return list((await db.execute(stmt)).scalars().all())
 
     @staticmethod
-    async def accept(db, tenant, order_id, expected_version, idempotency_key) -> "OrderResponse":
+    async def accept(
+        db: AsyncSession,
+        tenant: TenantContext,
+        order_id: uuid.UUID,
+        expected_version: int,
+        idempotency_key: uuid.UUID,
+    ) -> "OrderResponse":
         import json
 
         from src.sync.revisions import flush_sync_changes, mark_sync_changed
 
         route = "/api/v1/orders/{order_id}/accept"
         req_hash = canonical_request_hash(
-            path_params={"order_id": order_id}, body=None, preconditions={"if_match": expected_version}
+            path_params={"order_id": order_id},
+            body=None,
+            preconditions={"if_match": expected_version},
         )
         claim = await ScopedIdempotency.claim(
-            db, scope_type="store_user", scope_id=f"{tenant.store_id}:{tenant.user_id}",
-            http_method="POST", route_template=route, idempotency_key=idempotency_key,
-            request_hash=req_hash, user_id=tenant.user_id, store_id=tenant.store_id,
+            db,
+            scope_type="store_user",
+            scope_id=f"{tenant.store_id}:{tenant.user_id}",
+            http_method="POST",
+            route_template=route,
+            idempotency_key=idempotency_key,
+            request_hash=req_hash,
+            user_id=tenant.user_id,
+            store_id=tenant.store_id,
         )
         if not claim.is_owner:
             # replay stored response
-            data = json.loads(claim.response_body)
+            data = json.loads(claim.response_body or "{}")
             resp = OrderResponse.model_validate(data)
             return resp
 
         # lock order
         order = await db.scalar(
-            select(models.Order).where(models.Order.id == order_id, models.Order.store_id == tenant.store_id).with_for_update()
+            select(models.Order)
+            .where(models.Order.id == order_id, models.Order.store_id == tenant.store_id)
+            .with_for_update()
         )
         if order is None:
             raise OrderNotFoundException()
@@ -318,34 +381,58 @@ class OrderService:
         prev_status = order.status
         new_status = states.next_status(order.status, order.fulfilment, "accept")
         # compute shortages
-        product_ids = [l.product_id for l in order.lines]
+        product_ids = [line.product_id for line in order.lines]
         # lock products ascending
         from src.catalog.models import Product
+
         prods = (
-            await db.execute(
-                select(Product).where(Product.store_id == tenant.store_id, Product.id.in_(product_ids)).order_by(Product.id).with_for_update()
+            (
+                await db.execute(
+                    select(Product)
+                    .where(Product.store_id == tenant.store_id, Product.id.in_(product_ids))
+                    .order_by(Product.id)
+                    .with_for_update()
+                )
             )
-        ).scalars().all()
+            .scalars()
+            .all()
+        )
         prod_map = {p.id: p for p in prods}
         committed_map = await committed.committed_by_product(
             db, store_id=tenant.store_id, product_ids=product_ids, exclude_order_id=order.id
         )
-        shortages = []
-        req_by_product = {}
-        for l in order.lines:
-            req_by_product[l.product_id] = req_by_product.get(l.product_id, 0) + l.base_quantity
+        shortages: list[dict[str, object]] = []
+        req_by_product: dict[uuid.UUID, int] = {}
+        for line in order.lines:
+            req_by_product[line.product_id] = (
+                req_by_product.get(line.product_id, 0) + line.base_quantity
+            )
         for pid, req in req_by_product.items():
             p = prod_map.get(pid)
             avail_stock = p.stock_base_quantity if p else 0
             committed_other = committed_map.get(pid, 0)
             available = avail_stock - committed_other
             if available < req:
-                shortages.append({"product_id": pid, "product_name": next(l.product_name for l in order.lines if l.product_id == pid), "required": req, "available": available})
+                shortages.append(
+                    {
+                        "product_id": pid,
+                        "product_name": next(
+                            line.product_name for line in order.lines if line.product_id == pid
+                        ),
+                        "required": req,
+                        "available": available,
+                    }
+                )
         # mutate
         order.status = new_status
         event = models.OrderEvent(
-            store_id=tenant.store_id, order_id=order.id, from_status=prev_status, to_status=new_status,
-            action="accept", actor_user_id=tenant.user_id, remark=None,
+            store_id=tenant.store_id,
+            order_id=order.id,
+            from_status=prev_status,
+            to_status=new_status,
+            action="accept",
+            actor_user_id=tenant.user_id,
+            remark=None,
         )
         db.add(event)
         order.version += 1
@@ -356,42 +443,77 @@ class OrderService:
         # load relations
         _v = order.version
         order = await db.scalar(
-            select(models.Order).where(models.Order.id == order.id)
-            .options(selectinload(models.Order.lines), selectinload(models.Order.events), selectinload(models.Order.customer))
+            select(models.Order)
+            .where(models.Order.id == order.id)
+            .options(
+                selectinload(models.Order.lines),
+                selectinload(models.Order.events),
+                selectinload(models.Order.customer),
+            )
             .execution_options(populate_existing=True)
         )
+        assert order is not None
         order.version = _v
-        avail = await committed.available_by_product(db, store_id=tenant.store_id, product_ids=[l.product_id for l in order.lines])
+        avail = await committed.available_by_product(
+            db, store_id=tenant.store_id, product_ids=[line.product_id for line in order.lines]
+        )
         resp = to_order_response(order, avail)
         # set shortages on response
-        resp.shortages = [Shortage(**s) for s in shortages]
+        resp.shortages = [
+            Shortage(
+                product_id=uuid.UUID(str(s["product_id"])),
+                product_name=str(s["product_name"]),
+                required=int(str(s["required"])),
+                available=int(str(s["available"])),
+            )
+            for s in shortages
+        ]
         # idempotency complete
-        await ScopedIdempotency.complete(db, claim=claim, response_code=200, response_body=resp.model_dump_json())
+        await ScopedIdempotency.complete(
+            db, claim=claim, response_code=200, response_body=resp.model_dump_json()
+        )
         await flush_sync_changes(db)
         await db.commit()
         return resp
 
     @staticmethod
-    async def decline(db, tenant, order_id, expected_version, idempotency_key, remark: str) -> "OrderResponse":
+    async def decline(
+        db: AsyncSession,
+        tenant: TenantContext,
+        order_id: uuid.UUID,
+        expected_version: int,
+        idempotency_key: uuid.UUID,
+        remark: str,
+    ) -> "OrderResponse":
         import json
 
         from src.sync.revisions import flush_sync_changes
 
         route = "/api/v1/orders/{order_id}/decline"
         req_hash = canonical_request_hash(
-            path_params={"order_id": order_id}, body={"remark": remark}, preconditions={"if_match": expected_version}
+            path_params={"order_id": order_id},
+            body={"remark": remark},
+            preconditions={"if_match": expected_version},
         )
         claim = await ScopedIdempotency.claim(
-            db, scope_type="store_user", scope_id=f"{tenant.store_id}:{tenant.user_id}",
-            http_method="POST", route_template=route, idempotency_key=idempotency_key,
-            request_hash=req_hash, user_id=tenant.user_id, store_id=tenant.store_id,
+            db,
+            scope_type="store_user",
+            scope_id=f"{tenant.store_id}:{tenant.user_id}",
+            http_method="POST",
+            route_template=route,
+            idempotency_key=idempotency_key,
+            request_hash=req_hash,
+            user_id=tenant.user_id,
+            store_id=tenant.store_id,
         )
         if not claim.is_owner:
-            data = json.loads(claim.response_body)
+            data = json.loads(claim.response_body or "{}")
             return OrderResponse.model_validate(data)
 
         order = await db.scalar(
-            select(models.Order).where(models.Order.id == order_id, models.Order.store_id == tenant.store_id).with_for_update()
+            select(models.Order)
+            .where(models.Order.id == order_id, models.Order.store_id == tenant.store_id)
+            .with_for_update()
         )
         if order is None:
             raise OrderNotFoundException()
@@ -402,8 +524,13 @@ class OrderService:
         order.status = new_status
         order.status_reason = remark
         event = models.OrderEvent(
-            store_id=tenant.store_id, order_id=order.id, from_status=prev_status,
-            to_status=new_status, action="decline", actor_user_id=tenant.user_id, remark=remark,
+            store_id=tenant.store_id,
+            order_id=order.id,
+            from_status=prev_status,
+            to_status=new_status,
+            action="decline",
+            actor_user_id=tenant.user_id,
+            remark=remark,
         )
         db.add(event)
         order.version += 1
@@ -411,42 +538,70 @@ class OrderService:
         await notifications.order_status_changed(db, order=order, event=event)
         _v = order.version
         order = await db.scalar(
-            select(models.Order).where(models.Order.id == order.id)
-            .options(selectinload(models.Order.lines), selectinload(models.Order.events), selectinload(models.Order.customer))
+            select(models.Order)
+            .where(models.Order.id == order.id)
+            .options(
+                selectinload(models.Order.lines),
+                selectinload(models.Order.events),
+                selectinload(models.Order.customer),
+            )
             .execution_options(populate_existing=True)
         )
+        assert order is not None
         order.version = _v
-        avail = await committed.available_by_product(db, store_id=tenant.store_id, product_ids=[l.product_id for l in order.lines])
+        avail = await committed.available_by_product(
+            db, store_id=tenant.store_id, product_ids=[line.product_id for line in order.lines]
+        )
         import sys
+
         print("DEBUG decline order.version=", order.version, "resp.version before", file=sys.stderr)
         resp = to_order_response(order, avail)
         print("DEBUG resp.version=", resp.version, file=sys.stderr)
-        await ScopedIdempotency.complete(db, claim=claim, response_code=200, response_body=resp.model_dump_json())
+        await ScopedIdempotency.complete(
+            db, claim=claim, response_code=200, response_body=resp.model_dump_json()
+        )
         await flush_sync_changes(db)
         await db.commit()
         return resp
 
     @staticmethod
-    async def cancel(db, tenant, order_id, expected_version, idempotency_key, remark: str) -> "OrderResponse":
+    async def cancel(
+        db: AsyncSession,
+        tenant: TenantContext,
+        order_id: uuid.UUID,
+        expected_version: int,
+        idempotency_key: uuid.UUID,
+        remark: str,
+    ) -> "OrderResponse":
         import json
 
         from src.sync.revisions import flush_sync_changes, mark_sync_changed
 
         route = "/api/v1/orders/{order_id}/cancel"
         req_hash = canonical_request_hash(
-            path_params={"order_id": order_id}, body={"remark": remark}, preconditions={"if_match": expected_version}
+            path_params={"order_id": order_id},
+            body={"remark": remark},
+            preconditions={"if_match": expected_version},
         )
         claim = await ScopedIdempotency.claim(
-            db, scope_type="store_user", scope_id=f"{tenant.store_id}:{tenant.user_id}",
-            http_method="POST", route_template=route, idempotency_key=idempotency_key,
-            request_hash=req_hash, user_id=tenant.user_id, store_id=tenant.store_id,
+            db,
+            scope_type="store_user",
+            scope_id=f"{tenant.store_id}:{tenant.user_id}",
+            http_method="POST",
+            route_template=route,
+            idempotency_key=idempotency_key,
+            request_hash=req_hash,
+            user_id=tenant.user_id,
+            store_id=tenant.store_id,
         )
         if not claim.is_owner:
-            data = json.loads(claim.response_body)
+            data = json.loads(claim.response_body or "{}")
             return OrderResponse.model_validate(data)
 
         order = await db.scalar(
-            select(models.Order).where(models.Order.id == order_id, models.Order.store_id == tenant.store_id).with_for_update()
+            select(models.Order)
+            .where(models.Order.id == order_id, models.Order.store_id == tenant.store_id)
+            .with_for_update()
         )
         if order is None:
             raise OrderNotFoundException()
@@ -457,8 +612,13 @@ class OrderService:
         order.status = new_status
         order.status_reason = remark
         event = models.OrderEvent(
-            store_id=tenant.store_id, order_id=order.id, from_status=prev_status, to_status=new_status,
-            action="cancel", actor_user_id=tenant.user_id, remark=remark,
+            store_id=tenant.store_id,
+            order_id=order.id,
+            from_status=prev_status,
+            to_status=new_status,
+            action="cancel",
+            actor_user_id=tenant.user_id,
+            remark=remark,
         )
         db.add(event)
         order.version += 1
@@ -468,21 +628,37 @@ class OrderService:
         await notifications.order_status_changed(db, order=order, event=event)
         _v = order.version
         order = await db.scalar(
-            select(models.Order).where(models.Order.id == order.id)
-            .options(selectinload(models.Order.lines), selectinload(models.Order.events), selectinload(models.Order.customer))
+            select(models.Order)
+            .where(models.Order.id == order.id)
+            .options(
+                selectinload(models.Order.lines),
+                selectinload(models.Order.events),
+                selectinload(models.Order.customer),
+            )
             .execution_options(populate_existing=True)
         )
+        assert order is not None
         order.version = _v
-        avail = await committed.available_by_product(db, store_id=tenant.store_id, product_ids=[l.product_id for l in order.lines])
+        avail = await committed.available_by_product(
+            db, store_id=tenant.store_id, product_ids=[line.product_id for line in order.lines]
+        )
         resp = to_order_response(order, avail)
-        await ScopedIdempotency.complete(db, claim=claim, response_code=200, response_body=resp.model_dump_json())
+        await ScopedIdempotency.complete(
+            db, claim=claim, response_code=200, response_body=resp.model_dump_json()
+        )
         await flush_sync_changes(db)
         await db.commit()
         return resp
 
-
     @staticmethod
-    async def pack(db, tenant, order_id, expected_version, idempotency_key, request) -> "OrderResponse":
+    async def pack(
+        db: AsyncSession,
+        tenant: TenantContext,
+        order_id: uuid.UUID,
+        expected_version: int,
+        idempotency_key: uuid.UUID,
+        request: Any,
+    ) -> "OrderResponse":
         import json
 
         from src.billing.models import Bill, BillLine
@@ -498,21 +674,30 @@ class OrderService:
         from src.sync.revisions import flush_sync_changes, mark_sync_changed
 
         route = "/api/v1/orders/{order_id}/pack"
-        body = {"lines": [l.model_dump(mode="json") for l in request.lines]}
+        body = {"lines": [line.model_dump(mode="json") for line in request.lines]}
         req_hash = canonical_request_hash(
-            path_params={"order_id": order_id}, body=body, preconditions={"if_match": expected_version}
+            path_params={"order_id": order_id},
+            body=body,
+            preconditions={"if_match": expected_version},
         )
         claim = await ScopedIdempotency.claim(
-            db, scope_type="store_user", scope_id=f"{tenant.store_id}:{tenant.user_id}",
-            http_method="POST", route_template=route, idempotency_key=idempotency_key,
-            request_hash=req_hash, user_id=tenant.user_id, store_id=tenant.store_id,
+            db,
+            scope_type="store_user",
+            scope_id=f"{tenant.store_id}:{tenant.user_id}",
+            http_method="POST",
+            route_template=route,
+            idempotency_key=idempotency_key,
+            request_hash=req_hash,
+            user_id=tenant.user_id,
+            store_id=tenant.store_id,
         )
         if not claim.is_owner:
-            data = json.loads(claim.response_body)
+            data = json.loads(claim.response_body or "{}")
             return OrderResponse.model_validate(data)
 
         order = await db.scalar(
-            select(models.Order).where(models.Order.id == order_id, models.Order.store_id == tenant.store_id)
+            select(models.Order)
+            .where(models.Order.id == order_id, models.Order.store_id == tenant.store_id)
             .options(selectinload(models.Order.lines))
             .with_for_update()
         )
@@ -524,25 +709,31 @@ class OrderService:
         new_status = states.next_status(order.status, order.fulfilment, "pack")
 
         # validate line ids exactly
-        order_line_ids = [l.id for l in order.lines]
+        order_line_ids = [line.id for line in order.lines]
         order_line_set = set(order_line_ids)
-        req_ids = [l.order_line_id for l in request.lines]
+        req_ids = [line.order_line_id for line in request.lines]
         if len(req_ids) != len(set(req_ids)) or set(req_ids) != order_line_set:
             raise InvalidPackLinesException()
 
-        line_map = {l.id: l for l in order.lines}
+        line_map = {line.id: line for line in order.lines}
 
         # per-line validation
         for pl in request.lines:
             ol = line_map[pl.order_line_id]
             packed = pl.packed_base_quantity
             if packed > 0 and pl.confirmed_by is None:
-                raise InvalidPackedQuantityException(details={"order_line_id": str(ol.id), "reason": "confirmed_by_required"})
+                raise InvalidPackedQuantityException(
+                    details={"order_line_id": str(ol.id), "reason": "confirmed_by_required"}
+                )
             if ol.selling_option_kind == "fixed":
                 if packed % ol.base_units_per_input_unit != 0:
-                    raise InvalidPackedQuantityException(details={"order_line_id": str(ol.id), "reason": "not_whole_packs"})
+                    raise InvalidPackedQuantityException(
+                        details={"order_line_id": str(ol.id), "reason": "not_whole_packs"}
+                    )
                 if packed > ol.base_quantity:
-                    raise InvalidPackedQuantityException(details={"order_line_id": str(ol.id), "reason": "over_ordered"})
+                    raise InvalidPackedQuantityException(
+                        details={"order_line_id": str(ol.id), "reason": "over_ordered"}
+                    )
             else:
                 extra = packed - ol.base_quantity
                 if extra > 0:
@@ -551,7 +742,7 @@ class OrderService:
 
         # measured extra stock check
         # lock products ascending
-        measured_extras = {}
+        measured_extras: dict[uuid.UUID, int] = {}
         for pl in request.lines:
             ol = line_map[pl.order_line_id]
             packed = pl.packed_base_quantity
@@ -568,10 +759,13 @@ class OrderService:
         bill_number = await next_bill_number(db, tenant.store_id)
 
         # lock every product on the order once, ascending
-        all_pids = sorted({l.product_id for l in order.lines})
+        all_pids = sorted({line.product_id for line in order.lines})
         if all_pids:
             await db.execute(
-                select(Product).where(Product.store_id == tenant.store_id, Product.id.in_(all_pids)).order_by(Product.id).with_for_update()
+                select(Product)
+                .where(Product.store_id == tenant.store_id, Product.id.in_(all_pids))
+                .order_by(Product.id)
+                .with_for_update()
             )
 
         # measured loose-extras check
@@ -580,7 +774,10 @@ class OrderService:
                 db, store_id=tenant.store_id, product_ids=list(measured_extras.keys())
             )
             prod_rows = await db.execute(
-                select(Product).where(Product.store_id == tenant.store_id, Product.id.in_(list(measured_extras.keys())))
+                select(Product).where(
+                    Product.store_id == tenant.store_id,
+                    Product.id.in_(list(measured_extras.keys())),
+                )
             )
             prod_map = {p.id: p for p in prod_rows.scalars().all()}
             for pid, extra in measured_extras.items():
@@ -591,8 +788,13 @@ class OrderService:
                 if extra > available:
                     for pl in request.lines:
                         ol = line_map[pl.order_line_id]
-                        if ol.product_id == pid and (pl.packed_base_quantity - ol.base_quantity) > 0:
-                            raise InvalidPackedQuantityException(details={"order_line_id": str(ol.id), "reason": "over_available"})
+                        if (
+                            ol.product_id == pid
+                            and (pl.packed_base_quantity - ol.base_quantity) > 0
+                        ):
+                            raise InvalidPackedQuantityException(
+                                details={"order_line_id": str(ol.id), "reason": "over_available"}
+                            )
                             break
 
         # create bill
@@ -615,7 +817,11 @@ class OrderService:
             ol.confirmed_by = pl.confirmed_by if packed > 0 else None
             if packed <= 0:
                 continue
-            line_total = price_for_base_quantity(base_quantity=packed, price_paise=ol.unit_price_paise, priced_base_quantity=ol.priced_base_quantity)
+            line_total = price_for_base_quantity(
+                base_quantity=packed,
+                price_paise=ol.unit_price_paise,
+                priced_base_quantity=ol.priced_base_quantity,
+            )
             bill_total += line_total
             bl = BillLine(
                 store_id=tenant.store_id,
@@ -639,7 +845,9 @@ class OrderService:
 
         # deduct stock
         try:
-            await deduct_stock_for_bill(db, store_id=tenant.store_id, actor_user_id=tenant.user_id, bill=bill)
+            await deduct_stock_for_bill(
+                db, store_id=tenant.store_id, actor_user_id=tenant.user_id, bill=bill
+            )
         except InsufficientStockException:
             raise
 
@@ -650,8 +858,13 @@ class OrderService:
         order.status = new_status
         order.bill_id = bill.id
         event = models.OrderEvent(
-            store_id=tenant.store_id, order_id=order.id, from_status=prev_status, to_status=new_status,
-            action="pack", actor_user_id=tenant.user_id, remark=None,
+            store_id=tenant.store_id,
+            order_id=order.id,
+            from_status=prev_status,
+            to_status=new_status,
+            action="pack",
+            actor_user_id=tenant.user_id,
+            remark=None,
         )
         order.version += 1
         db.add(event)
@@ -661,40 +874,66 @@ class OrderService:
         mark_sync_changed(db, tenant.store_id, "stock")
         _v = order.version
         order = await db.scalar(
-            select(models.Order).where(models.Order.id == order.id)
-            .options(selectinload(models.Order.lines), selectinload(models.Order.events), selectinload(models.Order.customer))
+            select(models.Order)
+            .where(models.Order.id == order.id)
+            .options(
+                selectinload(models.Order.lines),
+                selectinload(models.Order.events),
+                selectinload(models.Order.customer),
+            )
             .execution_options(populate_existing=True)
         )
+        assert order is not None
         order.version = _v
-        avail = await committed.available_by_product(db, store_id=tenant.store_id, product_ids=[l.product_id for l in order.lines])
+        avail = await committed.available_by_product(
+            db, store_id=tenant.store_id, product_ids=[line.product_id for line in order.lines]
+        )
         resp = to_order_response(order, avail)
         resp.bill_total_paise = bill_total
-        await ScopedIdempotency.complete(db, claim=claim, response_code=200, response_body=resp.model_dump_json())
+        await ScopedIdempotency.complete(
+            db, claim=claim, response_code=200, response_body=resp.model_dump_json()
+        )
         await flush_sync_changes(db)
         await db.commit()
         return resp
 
     @staticmethod
-    async def hand_over(db, tenant, order_id, expected_version, idempotency_key) -> "OrderResponse":
+    async def hand_over(
+        db: AsyncSession,
+        tenant: TenantContext,
+        order_id: uuid.UUID,
+        expected_version: int,
+        idempotency_key: uuid.UUID,
+    ) -> "OrderResponse":
         import json
 
         from src.sync.revisions import flush_sync_changes
 
         route = "/api/v1/orders/{order_id}/hand-over"
         req_hash = canonical_request_hash(
-            path_params={"order_id": order_id}, body=None, preconditions={"if_match": expected_version}
+            path_params={"order_id": order_id},
+            body=None,
+            preconditions={"if_match": expected_version},
         )
         claim = await ScopedIdempotency.claim(
-            db, scope_type="store_user", scope_id=f"{tenant.store_id}:{tenant.user_id}",
-            http_method="POST", route_template=route, idempotency_key=idempotency_key,
-            request_hash=req_hash, user_id=tenant.user_id, store_id=tenant.store_id,
+            db,
+            scope_type="store_user",
+            scope_id=f"{tenant.store_id}:{tenant.user_id}",
+            http_method="POST",
+            route_template=route,
+            idempotency_key=idempotency_key,
+            request_hash=req_hash,
+            user_id=tenant.user_id,
+            store_id=tenant.store_id,
         )
         if not claim.is_owner:
-            data = json.loads(claim.response_body)
+            data = json.loads(claim.response_body or "{}")
             return OrderResponse.model_validate(data)
 
         order = await db.scalar(
-            select(models.Order).where(models.Order.id == order_id, models.Order.store_id == tenant.store_id).with_for_update()
+            select(models.Order)
+            .where(models.Order.id == order_id, models.Order.store_id == tenant.store_id)
+            .with_for_update()
         )
         if order is None:
             raise OrderNotFoundException()
@@ -704,8 +943,13 @@ class OrderService:
         new_status = states.next_status(order.status, order.fulfilment, "hand_over")
         order.status = new_status
         event = models.OrderEvent(
-            store_id=tenant.store_id, order_id=order.id, from_status=prev_status, to_status=new_status,
-            action="hand_over", actor_user_id=tenant.user_id, remark=None,
+            store_id=tenant.store_id,
+            order_id=order.id,
+            from_status=prev_status,
+            to_status=new_status,
+            action="hand_over",
+            actor_user_id=tenant.user_id,
+            remark=None,
         )
         order.version += 1
         db.add(event)
@@ -713,20 +957,38 @@ class OrderService:
         await notifications.order_status_changed(db, order=order, event=event)
         _v = order.version
         order = await db.scalar(
-            select(models.Order).where(models.Order.id == order.id)
-            .options(selectinload(models.Order.lines), selectinload(models.Order.events), selectinload(models.Order.customer))
+            select(models.Order)
+            .where(models.Order.id == order.id)
+            .options(
+                selectinload(models.Order.lines),
+                selectinload(models.Order.events),
+                selectinload(models.Order.customer),
+            )
             .execution_options(populate_existing=True)
         )
+        assert order is not None
+        assert order is not None
         order.version = _v
-        avail = await committed.available_by_product(db, store_id=tenant.store_id, product_ids=[l.product_id for l in order.lines])
+        avail = await committed.available_by_product(
+            db, store_id=tenant.store_id, product_ids=[line.product_id for line in order.lines]
+        )
         resp = to_order_response(order, avail)
-        await ScopedIdempotency.complete(db, claim=claim, response_code=200, response_body=resp.model_dump_json())
+        await ScopedIdempotency.complete(
+            db, claim=claim, response_code=200, response_body=resp.model_dump_json()
+        )
         await flush_sync_changes(db)
         await db.commit()
         return resp
 
     @staticmethod
-    async def pay(db, tenant, order_id, expected_version, idempotency_key, request) -> "OrderResponse":
+    async def pay(
+        db: AsyncSession,
+        tenant: TenantContext,
+        order_id: uuid.UUID,
+        expected_version: int,
+        idempotency_key: uuid.UUID,
+        request: Any,
+    ) -> "OrderResponse":
         import json
 
         from src.billing.models import Bill
@@ -737,19 +999,28 @@ class OrderService:
         route = "/api/v1/orders/{order_id}/pay"
         body = request.model_dump(mode="json")
         req_hash = canonical_request_hash(
-            path_params={"order_id": order_id}, body=body, preconditions={"if_match": expected_version}
+            path_params={"order_id": order_id},
+            body=body,
+            preconditions={"if_match": expected_version},
         )
         claim = await ScopedIdempotency.claim(
-            db, scope_type="store_user", scope_id=f"{tenant.store_id}:{tenant.user_id}",
-            http_method="POST", route_template=route, idempotency_key=idempotency_key,
-            request_hash=req_hash, user_id=tenant.user_id, store_id=tenant.store_id,
+            db,
+            scope_type="store_user",
+            scope_id=f"{tenant.store_id}:{tenant.user_id}",
+            http_method="POST",
+            route_template=route,
+            idempotency_key=idempotency_key,
+            request_hash=req_hash,
+            user_id=tenant.user_id,
+            store_id=tenant.store_id,
         )
         if not claim.is_owner:
-            data = json.loads(claim.response_body)
+            data = json.loads(claim.response_body or "{}")
             return OrderResponse.model_validate(data)
 
         order = await db.scalar(
-            select(models.Order).where(models.Order.id == order_id, models.Order.store_id == tenant.store_id)
+            select(models.Order)
+            .where(models.Order.id == order_id, models.Order.store_id == tenant.store_id)
             .options(selectinload(models.Order.lines), selectinload(models.Order.customer))
             .with_for_update()
         )
@@ -764,7 +1035,8 @@ class OrderService:
         if order.bill_id is None:
             raise OrderNotFoundException()
         bill = await db.scalar(
-            select(Bill).where(Bill.id == order.bill_id, Bill.store_id == tenant.store_id)
+            select(Bill)
+            .where(Bill.id == order.bill_id, Bill.store_id == tenant.store_id)
             .options(selectinload(Bill.lines), selectinload(Bill.settlement))
             .with_for_update()
         )
@@ -772,18 +1044,44 @@ class OrderService:
             raise OrderNotFoundException()
 
         if request.method == "cash":
-            checkout_req = CashCheckoutRequest(method="cash", amount_tendered_paise=request.amount_tendered_paise, customer=None)
+            checkout_req = CashCheckoutRequest(
+                method="cash", amount_tendered_paise=request.amount_tendered_paise, customer=None
+            )
         else:
-            checkout_req = UpiCheckoutRequest(method="upi", upi_confirmation="manual", upi_reference=request.upi_reference, customer=None)
+            checkout_req = UpiCheckoutRequest(
+                method="upi",
+                upi_confirmation="manual",
+                upi_reference=request.upi_reference,
+                customer=None,
+            )  # type: ignore[assignment]
 
-        await validate_settlement(db, store_id=tenant.store_id, request=checkout_req, total_paise=bill.total_paise, customer=order.customer)
+        await validate_settlement(
+            db,
+            store_id=tenant.store_id,
+            request=checkout_req,
+            total_paise=bill.total_paise,
+            customer=order.customer,
+        )
 
-        await record_settlement(db, store_id=tenant.store_id, actor_user_id=tenant.user_id, bill=bill, request=checkout_req, customer=order.customer, total_paise=bill.total_paise)
+        await record_settlement(
+            db,
+            store_id=tenant.store_id,
+            actor_user_id=tenant.user_id,
+            bill=bill,
+            request=checkout_req,
+            customer=order.customer,
+            total_paise=bill.total_paise,
+        )
 
         order.status = new_status
         event = models.OrderEvent(
-            store_id=tenant.store_id, order_id=order.id, from_status=prev_status, to_status=new_status,
-            action="pay", actor_user_id=tenant.user_id, remark=None,
+            store_id=tenant.store_id,
+            order_id=order.id,
+            from_status=prev_status,
+            to_status=new_status,
+            action="pay",
+            actor_user_id=tenant.user_id,
+            remark=None,
         )
         db.add(event)
         await db.flush()
@@ -791,22 +1089,40 @@ class OrderService:
         await notifications.order_status_changed(db, order=order, event=event)
         _v = order.version
         order = await db.scalar(
-            select(models.Order).where(models.Order.id == order.id)
-            .options(selectinload(models.Order.lines), selectinload(models.Order.events), selectinload(models.Order.customer))
+            select(models.Order)
+            .where(models.Order.id == order.id)
+            .options(
+                selectinload(models.Order.lines),
+                selectinload(models.Order.events),
+                selectinload(models.Order.customer),
+            )
             .execution_options(populate_existing=True)
         )
+        assert order is not None
+        assert order is not None
         order.version = _v
-        avail = await committed.available_by_product(db, store_id=tenant.store_id, product_ids=[l.product_id for l in order.lines])
+        avail = await committed.available_by_product(
+            db, store_id=tenant.store_id, product_ids=[line.product_id for line in order.lines]
+        )
         resp = to_order_response(order, avail)
         resp.bill_total_paise = bill.total_paise
         # attach settlement info not needed; bill loaded separately by tests via API
-        await ScopedIdempotency.complete(db, claim=claim, response_code=200, response_body=resp.model_dump_json())
+        await ScopedIdempotency.complete(
+            db, claim=claim, response_code=200, response_body=resp.model_dump_json()
+        )
         await flush_sync_changes(db)
         await db.commit()
         return resp
 
     @staticmethod
-    async def return_order(db, tenant, order_id, expected_version, idempotency_key, remark: str) -> "OrderResponse":
+    async def return_order(
+        db: AsyncSession,
+        tenant: TenantContext,
+        order_id: uuid.UUID,
+        expected_version: int,
+        idempotency_key: uuid.UUID,
+        remark: str,
+    ) -> "OrderResponse":
         import json
 
         from src.billing.models import Bill
@@ -816,19 +1132,28 @@ class OrderService:
 
         route = "/api/v1/orders/{order_id}/return"
         req_hash = canonical_request_hash(
-            path_params={"order_id": order_id}, body={"remark": remark}, preconditions={"if_match": expected_version}
+            path_params={"order_id": order_id},
+            body={"remark": remark},
+            preconditions={"if_match": expected_version},
         )
         claim = await ScopedIdempotency.claim(
-            db, scope_type="store_user", scope_id=f"{tenant.store_id}:{tenant.user_id}",
-            http_method="POST", route_template=route, idempotency_key=idempotency_key,
-            request_hash=req_hash, user_id=tenant.user_id, store_id=tenant.store_id,
+            db,
+            scope_type="store_user",
+            scope_id=f"{tenant.store_id}:{tenant.user_id}",
+            http_method="POST",
+            route_template=route,
+            idempotency_key=idempotency_key,
+            request_hash=req_hash,
+            user_id=tenant.user_id,
+            store_id=tenant.store_id,
         )
         if not claim.is_owner:
-            data = json.loads(claim.response_body)
+            data = json.loads(claim.response_body or "{}")
             return OrderResponse.model_validate(data)
 
         order = await db.scalar(
-            select(models.Order).where(models.Order.id == order_id, models.Order.store_id == tenant.store_id)
+            select(models.Order)
+            .where(models.Order.id == order_id, models.Order.store_id == tenant.store_id)
             .options(selectinload(models.Order.lines))
             .with_for_update()
         )
@@ -839,10 +1164,11 @@ class OrderService:
         prev_status = order.status
         new_status = states.next_status(order.status, order.fulfilment, "return")
 
-        bill = None
+        bill: Bill | None = None
         if order.bill_id is not None:
             bill = await db.scalar(
-                select(Bill).where(Bill.id == order.bill_id, Bill.store_id == tenant.store_id)
+                select(Bill)
+                .where(Bill.id == order.bill_id, Bill.store_id == tenant.store_id)
                 .options(selectinload(Bill.lines))
                 .with_for_update()
             )
@@ -853,15 +1179,25 @@ class OrderService:
             product_ids = sorted({bl.product_id for bl in bill.lines})
         if product_ids:
             prods = (
-                await db.execute(
-                    select(Product).where(Product.store_id == tenant.store_id, Product.id.in_(product_ids)).order_by(Product.id).with_for_update()
+                (
+                    await db.execute(
+                        select(Product)
+                        .where(Product.store_id == tenant.store_id, Product.id.in_(product_ids))
+                        .order_by(Product.id)
+                        .with_for_update()
+                    )
                 )
-            ).scalars().all()
+                .scalars()
+                .all()
+            )
             prod_map = {p.id: p for p in prods}
+            assert bill is not None
             # aggregate per product from bill lines
-            qty_by_product = {}
+            qty_by_product: dict[uuid.UUID, int] = {}
             for bl in bill.lines:
-                qty_by_product[bl.product_id] = qty_by_product.get(bl.product_id, 0) + bl.base_quantity
+                qty_by_product[bl.product_id] = (
+                    qty_by_product.get(bl.product_id, 0) + bl.base_quantity
+                )
             for pid, qty in qty_by_product.items():
                 p = prod_map.get(pid)
                 if p is not None:
@@ -885,8 +1221,13 @@ class OrderService:
         order.status = new_status
         order.status_reason = remark
         event = models.OrderEvent(
-            store_id=tenant.store_id, order_id=order.id, from_status=prev_status, to_status=new_status,
-            action="return", actor_user_id=tenant.user_id, remark=remark,
+            store_id=tenant.store_id,
+            order_id=order.id,
+            from_status=prev_status,
+            to_status=new_status,
+            action="return",
+            actor_user_id=tenant.user_id,
+            remark=remark,
         )
         order.version += 1
         db.add(event)
@@ -894,41 +1235,55 @@ class OrderService:
         await notifications.order_status_changed(db, order=order, event=event)
         _v = order.version
         order = await db.scalar(
-            select(models.Order).where(models.Order.id == order.id)
-            .options(selectinload(models.Order.lines), selectinload(models.Order.events), selectinload(models.Order.customer))
+            select(models.Order)
+            .where(models.Order.id == order.id)
+            .options(
+                selectinload(models.Order.lines),
+                selectinload(models.Order.events),
+                selectinload(models.Order.customer),
+            )
             .execution_options(populate_existing=True)
         )
+        assert order is not None
+        assert order is not None
         order.version = _v
-        avail = await committed.available_by_product(db, store_id=tenant.store_id, product_ids=[l.product_id for l in order.lines])
+        avail = await committed.available_by_product(
+            db, store_id=tenant.store_id, product_ids=[line.product_id for line in order.lines]
+        )
         resp = to_order_response(order, avail)
-        await ScopedIdempotency.complete(db, claim=claim, response_code=200, response_body=resp.model_dump_json())
+        await ScopedIdempotency.complete(
+            db, claim=claim, response_code=200, response_body=resp.model_dump_json()
+        )
         await flush_sync_changes(db)
         await db.commit()
         return resp
 
-def to_order_response(order, available, bill_total_paise: int | None = None) -> OrderResponse:
+
+def to_order_response(
+    order: models.Order, available: dict[uuid.UUID, int], bill_total_paise: int | None = None
+) -> OrderResponse:
     from src.orders.schemas import OrderEventResponse, OrderLineCustomer, OrderLineResponse
 
     customer = order.customer
     lines = []
-    for l in sorted(order.lines, key=lambda x: x.position):
+    for line in sorted(order.lines, key=lambda x: x.position):
         lines.append(
             OrderLineResponse(
-                id=l.id,
-                product_id=l.product_id,
-                product_name=l.product_name,
-                selling_option_id=l.selling_option_id,
-                selling_option_label=l.selling_option_label,
-                selling_option_kind=l.selling_option_kind,
-                product_base_unit=l.product_base_unit,
-                base_units_per_input_unit=l.base_units_per_input_unit,
-                base_quantity=l.base_quantity,
-                unit_price_paise=l.unit_price_paise,
-                priced_base_quantity=l.priced_base_quantity,
-                line_total_paise=l.line_total_paise,
-                packed_base_quantity=l.packed_base_quantity,
-                confirmed_by=l.confirmed_by,
-                available_base_quantity=available.get(l.product_id, 0),
+                id=line.id,
+                product_id=line.product_id,
+                product_name=line.product_name,
+                selling_option_id=line.selling_option_id,
+                selling_option_label=line.selling_option_label,
+                selling_option_kind=line.selling_option_kind,
+                product_base_unit=line.product_base_unit,
+                base_units_per_input_unit=line.base_units_per_input_unit,
+                base_quantity=line.base_quantity,
+                unit_price_paise=line.unit_price_paise,
+                priced_base_quantity=line.priced_base_quantity,
+                line_total_paise=line.line_total_paise,
+                packed_base_quantity=line.packed_base_quantity,
+                confirmed_by=line.confirmed_by,
+                available_base_quantity=available.get(line.product_id, 0),
             )
         )
     events = [
@@ -964,15 +1319,21 @@ def to_order_response(order, available, bill_total_paise: int | None = None) -> 
     )
 
 
-async def _available_for_order(db, store_id, order):
+async def _available_for_order(
+    db: AsyncSession, store_id: uuid.UUID, order: models.Order
+) -> dict[uuid.UUID, int]:
     from src.catalog.models import Product
 
-    product_ids = [l.product_id for l in order.lines]
-    committed_map = await committed.committed_by_product(db, store_id=store_id, product_ids=product_ids)
-    prods = await db.execute(
-        select(Product.id, Product.stock_base_quantity).where(Product.store_id == store_id, Product.id.in_(product_ids))
+    product_ids = [line.product_id for line in order.lines]
+    committed_map = await committed.committed_by_product(
+        db, store_id=store_id, product_ids=product_ids
     )
-    stock = {pid: s for pid, s in prods.all()}
+    prods = await db.execute(
+        select(Product.id, Product.stock_base_quantity).where(
+            Product.store_id == store_id, Product.id.in_(product_ids)
+        )
+    )
+    stock = dict(prods.all())
     out = {}
     for pid in product_ids:
         out[pid] = stock.get(pid, 0) - committed_map.get(pid, 0)

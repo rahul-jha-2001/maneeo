@@ -26,6 +26,7 @@ async def deduct_stock_for_bill(
     bill: Bill,
 ) -> None:
     from src.billing.models import BillLine
+
     lines = list(bill.lines) if "lines" in bill.__dict__ else None
     if lines is None:
         res = await db.execute(select(BillLine).where(BillLine.bill_id == bill.id))

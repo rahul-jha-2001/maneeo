@@ -1,10 +1,12 @@
 import uuid
+from typing import Any
 
 from fastapi import APIRouter, Depends, Query, Response
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.orders import schemas as order_schemas
 from src.orders import service as order_service
+from src.orders.schemas import OrderListResponse, OrderResponse
 from src.shared.database import get_db_session as get_db
 from src.shared.dependencies import require_idempotency_key, require_if_match
 from src.stores.dependencies import TenantContext, require_permission
@@ -20,8 +22,8 @@ async def list_orders(
     cursor: str | None = Query(default=None),
     tenant: TenantContext = Depends(get_tenant_context),
     db: AsyncSession = Depends(get_db),
-    _=Depends(require_permission("orders.read")),
-):
+    _: Any = Depends(require_permission("orders.read")),
+) -> OrderListResponse:
     return await order_service.OrderService.list(db, tenant, status or [], limit, cursor)
 
 
@@ -31,8 +33,8 @@ async def get_order(
     response: Response,
     tenant: TenantContext = Depends(get_tenant_context),
     db: AsyncSession = Depends(get_db),
-    _=Depends(require_permission("orders.read")),
-):
+    _: Any = Depends(require_permission("orders.read")),
+) -> OrderResponse:
     resp = await order_service.OrderService.get(db, tenant, order_id)
     response.headers["ETag"] = f'"{resp.version}"'
     return resp
@@ -44,11 +46,13 @@ async def accept_order(
     response: Response,
     tenant: TenantContext = Depends(get_tenant_context),
     db: AsyncSession = Depends(get_db),
-    idempotency_key=Depends(require_idempotency_key),
+    idempotency_key: uuid.UUID = Depends(require_idempotency_key),
     expected_version: int = Depends(require_if_match),
-    _=Depends(require_permission("orders.manage")),
-):
-    resp = await order_service.OrderService.accept(db, tenant, order_id, expected_version, idempotency_key)
+    _: Any = Depends(require_permission("orders.manage")),
+) -> OrderResponse:
+    resp = await order_service.OrderService.accept(
+        db, tenant, order_id, expected_version, idempotency_key
+    )
     response.headers["ETag"] = f'"{resp.version}"'
     return resp
 
@@ -60,11 +64,13 @@ async def decline_order(
     response: Response,
     tenant: TenantContext = Depends(get_tenant_context),
     db: AsyncSession = Depends(get_db),
-    idempotency_key=Depends(require_idempotency_key),
+    idempotency_key: uuid.UUID = Depends(require_idempotency_key),
     expected_version: int = Depends(require_if_match),
-    _=Depends(require_permission("orders.manage")),
-):
-    resp = await order_service.OrderService.decline(db, tenant, order_id, expected_version, idempotency_key, body.remark)
+    _: Any = Depends(require_permission("orders.manage")),
+) -> OrderResponse:
+    resp = await order_service.OrderService.decline(
+        db, tenant, order_id, expected_version, idempotency_key, body.remark
+    )
     response.headers["ETag"] = f'"{resp.version}"'
     return resp
 
@@ -76,11 +82,13 @@ async def cancel_order(
     response: Response,
     tenant: TenantContext = Depends(get_tenant_context),
     db: AsyncSession = Depends(get_db),
-    idempotency_key=Depends(require_idempotency_key),
+    idempotency_key: uuid.UUID = Depends(require_idempotency_key),
     expected_version: int = Depends(require_if_match),
-    _=Depends(require_permission("orders.manage")),
-):
-    resp = await order_service.OrderService.cancel(db, tenant, order_id, expected_version, idempotency_key, body.remark)
+    _: Any = Depends(require_permission("orders.manage")),
+) -> OrderResponse:
+    resp = await order_service.OrderService.cancel(
+        db, tenant, order_id, expected_version, idempotency_key, body.remark
+    )
     response.headers["ETag"] = f'"{resp.version}"'
     return resp
 
@@ -92,11 +100,13 @@ async def pack_order(
     response: Response,
     tenant: TenantContext = Depends(get_tenant_context),
     db: AsyncSession = Depends(get_db),
-    idempotency_key=Depends(require_idempotency_key),
+    idempotency_key: uuid.UUID = Depends(require_idempotency_key),
     expected_version: int = Depends(require_if_match),
-    _=Depends(require_permission("orders.pack")),
-):
-    resp = await order_service.OrderService.pack(db, tenant, order_id, expected_version, idempotency_key, body)
+    _: Any = Depends(require_permission("orders.pack")),
+) -> OrderResponse:
+    resp = await order_service.OrderService.pack(
+        db, tenant, order_id, expected_version, idempotency_key, body
+    )
     response.headers["ETag"] = f'"{resp.version}"'
     return resp
 
@@ -107,11 +117,13 @@ async def hand_over_order(
     response: Response,
     tenant: TenantContext = Depends(get_tenant_context),
     db: AsyncSession = Depends(get_db),
-    idempotency_key=Depends(require_idempotency_key),
+    idempotency_key: uuid.UUID = Depends(require_idempotency_key),
     expected_version: int = Depends(require_if_match),
-    _=Depends(require_permission("orders.manage")),
-):
-    resp = await order_service.OrderService.hand_over(db, tenant, order_id, expected_version, idempotency_key)
+    _: Any = Depends(require_permission("orders.manage")),
+) -> OrderResponse:
+    resp = await order_service.OrderService.hand_over(
+        db, tenant, order_id, expected_version, idempotency_key
+    )
     response.headers["ETag"] = f'"{resp.version}"'
     return resp
 
@@ -123,11 +135,13 @@ async def pay_order(
     response: Response,
     tenant: TenantContext = Depends(get_tenant_context),
     db: AsyncSession = Depends(get_db),
-    idempotency_key=Depends(require_idempotency_key),
+    idempotency_key: uuid.UUID = Depends(require_idempotency_key),
     expected_version: int = Depends(require_if_match),
-    _=Depends(require_permission("orders.manage")),
-):
-    resp = await order_service.OrderService.pay(db, tenant, order_id, expected_version, idempotency_key, body)
+    _: Any = Depends(require_permission("orders.manage")),
+) -> OrderResponse:
+    resp = await order_service.OrderService.pay(
+        db, tenant, order_id, expected_version, idempotency_key, body
+    )
     response.headers["ETag"] = f'"{resp.version}"'
     return resp
 
@@ -139,10 +153,12 @@ async def return_order(
     response: Response,
     tenant: TenantContext = Depends(get_tenant_context),
     db: AsyncSession = Depends(get_db),
-    idempotency_key=Depends(require_idempotency_key),
+    idempotency_key: uuid.UUID = Depends(require_idempotency_key),
     expected_version: int = Depends(require_if_match),
-    _=Depends(require_permission("orders.manage")),
-):
-    resp = await order_service.OrderService.return_order(db, tenant, order_id, expected_version, idempotency_key, body.remark)
+    _: Any = Depends(require_permission("orders.manage")),
+) -> OrderResponse:
+    resp = await order_service.OrderService.return_order(
+        db, tenant, order_id, expected_version, idempotency_key, body.remark
+    )
     response.headers["ETag"] = f'"{resp.version}"'
     return resp
