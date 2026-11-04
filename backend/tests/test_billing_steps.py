@@ -317,3 +317,16 @@ async def test_next_bill_number_continues_the_store_sequence() -> None:
         )
         assert existing_max == 1
         assert await next_bill_number(session, uuid.UUID(store_id)) == existing_max + 1
+
+
+@pytest.mark.asyncio
+async def test_deduct_stock_for_an_empty_bill_raises() -> None:
+    from src.billing.stock_step import deduct_stock_for_bill
+    from src.shared.errors import EmptyBillException
+    from src.billing.models import Bill
+    from src.shared.database import async_session_factory
+    async with async_session_factory() as db:
+        bill = Bill(store_id=uuid.uuid4(), number=1, status="draft", total_paise=0, creator_user_id=uuid.uuid4(), version=1)
+        # bill.lines defaults to empty collection in memory; no flush needed
+        with pytest.raises(EmptyBillException):
+            await deduct_stock_for_bill(db, store_id=bill.store_id, actor_user_id=bill.creator_user_id, bill=bill)
