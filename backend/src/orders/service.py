@@ -611,6 +611,8 @@ class OrderService:
         for pl in request.lines:
             ol = line_map[pl.order_line_id]
             packed = pl.packed_base_quantity
+            ol.packed_base_quantity = packed
+            ol.confirmed_by = pl.confirmed_by if packed > 0 else None
             if packed <= 0:
                 continue
             line_total = price_for_base_quantity(base_quantity=packed, price_paise=ol.unit_price_paise, priced_base_quantity=ol.priced_base_quantity)
@@ -631,8 +633,6 @@ class OrderService:
                 line_total_paise=line_total,
             )
             db.add(bl)
-            ol.packed_base_quantity = packed
-            ol.confirmed_by = pl.confirmed_by
 
         bill.total_paise = bill_total
         await db.flush()
