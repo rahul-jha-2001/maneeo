@@ -1,7 +1,7 @@
 import uuid
+
 import pytest
 from httpx import ASGITransport, AsyncClient
-from sqlalchemy import select
 
 from tests.conftest import bootstrap_test_store
 from tests.draft_sync_helpers import create_product
@@ -72,10 +72,10 @@ async def test_pickup_order_drops_an_address_and_long_address_is_422() -> None:
         assert r.json()["delivery_address"] is None
         # long address -> 422
         long_addr = "a" * 501
-        import httpx
         # place directly via API not available; test schema validation via PlaceOrderRequest
-        from src.orders.schemas import PlaceOrderRequest, PlaceOrderLine
         import pydantic
+
+        from src.orders.schemas import PlaceOrderLine, PlaceOrderRequest
         try:
             PlaceOrderRequest(customer_phone="+919811100001", customer_name="A", fulfilment="delivery", delivery_address=long_addr, lines=[PlaceOrderLine(product_id=pid, selling_option_id=oid, base_quantity=1000)])
             assert False, "expected validation error"

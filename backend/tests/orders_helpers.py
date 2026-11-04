@@ -1,11 +1,9 @@
 import uuid
 
-from httpx import AsyncClient
-
 
 async def place_test_order(store_id, lines, *, fulfilment="pickup", address=None, phone="+919811100001", name="Asha"):
-    from src.orders.service import OrderService
     from src.orders.schemas import PlaceOrderLine, PlaceOrderRequest
+    from src.orders.service import OrderService
     from src.shared.database import async_session_factory
 
     async with async_session_factory() as db:
@@ -46,7 +44,6 @@ async def register_member(client, *, owner_headers, uid, phone, role):
 
 
 async def action(client, headers, order_id, name, body=None, version=None):
-    import httpx
 
     if version is None:
         r0 = await client.get(f"/api/v1/orders/{order_id}", headers=headers)

@@ -1,23 +1,23 @@
 import uuid
-from typing import Optional, List
 
 from fastapi import APIRouter, Depends, Query, Response
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.shared.database import get_db_session as get_db
-from src.shared.dependencies import require_idempotency_key, require_if_match
-from src.stores.dependencies import TenantContext, get_current_tenant as get_tenant_context, require_permission
 from src.orders import schemas as order_schemas
 from src.orders import service as order_service
+from src.shared.database import get_db_session as get_db
+from src.shared.dependencies import require_idempotency_key, require_if_match
+from src.stores.dependencies import TenantContext, require_permission
+from src.stores.dependencies import get_current_tenant as get_tenant_context
 
 orders_router = APIRouter(prefix="/api/v1/orders", tags=["orders"])
 
 
 @orders_router.get("")
 async def list_orders(
-    status: Optional[List[str]] = Query(default=None),
+    status: list[str] | None = Query(default=None),
     limit: int = Query(default=50, ge=1, le=100),
-    cursor: Optional[str] = Query(default=None),
+    cursor: str | None = Query(default=None),
     tenant: TenantContext = Depends(get_tenant_context),
     db: AsyncSession = Depends(get_db),
     _=Depends(require_permission("orders.read")),

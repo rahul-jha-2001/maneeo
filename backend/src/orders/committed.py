@@ -1,5 +1,5 @@
 import uuid
-from typing import Iterable, Optional
+from collections.abc import Iterable
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -11,8 +11,8 @@ async def committed_by_product(
     db: AsyncSession,
     *,
     store_id: uuid.UUID,
-    product_ids: Optional[Iterable[uuid.UUID]] = None,
-    exclude_order_id: Optional[uuid.UUID] = None,
+    product_ids: Iterable[uuid.UUID] | None = None,
+    exclude_order_id: uuid.UUID | None = None,
 ) -> dict[uuid.UUID, int]:
     stmt = (
         select(OrderLine.product_id, func.sum(OrderLine.base_quantity).label("qty"))

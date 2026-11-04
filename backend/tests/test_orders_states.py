@@ -1,6 +1,7 @@
+import pytest
+
 from src.orders.states import next_status
 from src.shared.errors import OrderInvalidTransitionException
-import pytest
 
 
 @pytest.mark.parametrize(("status", "fulfilment", "action", "to"), [

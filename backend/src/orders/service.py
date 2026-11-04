@@ -1,31 +1,34 @@
 import uuid
-from typing import Optional
 
-from sqlalchemy import select, func
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from src.catalog.models import Product, SellingOption
 from src.customers.service import CustomerService
 from src.orders import committed, models, notifications, states
-from src.orders.schemas import OrderLineCustomer, OrderResponse, OrderSummary, OrderListResponse, Shortage
+from src.orders.schemas import (
+    OrderLineCustomer,
+    OrderListResponse,
+    OrderResponse,
+    OrderSummary,
+    Shortage,
+)
 from src.shared.errors import (
     DeliveryAddressRequiredException,
     EmptyOrderException,
     InvalidFixedQuantityException,
     OrderNotFoundException,
-    OrderInvalidTransitionException,
     ProductInactiveException,
     SellingOptionInactiveException,
     StoreNotFoundException,
-    VersionConflictException,
     ValidationException,
+    VersionConflictException,
 )
 from src.shared.idempotency import ScopedIdempotency
-from src.shared.request_hash import canonical_request_hash
 from src.shared.money import price_for_base_quantity
+from src.shared.request_hash import canonical_request_hash
 from src.stores.dependencies import TenantContext
-from src.shared.models import utc_now
 
 
 class OrderService:
@@ -247,7 +250,6 @@ class OrderService:
     @staticmethod
     async def open_orders_for(db, *, store_id, customer_phone) -> list:
         from src.customers.models import Customer
-
         from src.customers.service import normalize_phone_number
         phone = normalize_phone_number(customer_phone)
         cust = await db.scalar(
@@ -265,7 +267,6 @@ class OrderService:
     @staticmethod
     async def recent_completed_for(db, *, store_id, customer_phone, limit=5) -> list:
         from src.customers.models import Customer
-
         from src.customers.service import normalize_phone_number
         phone = normalize_phone_number(customer_phone)
         cust = await db.scalar(
@@ -287,8 +288,9 @@ class OrderService:
 
     @staticmethod
     async def accept(db, tenant, order_id, expected_version, idempotency_key) -> "OrderResponse":
-        from src.sync.revisions import mark_sync_changed, flush_sync_changes
         import json
+
+        from src.sync.revisions import flush_sync_changes, mark_sync_changed
 
         route = "/api/v1/orders/{order_id}/accept"
         req_hash = canonical_request_hash(
@@ -346,16 +348,19 @@ class OrderService:
             action="accept", actor_user_id=tenant.user_id, remark=None,
         )
         db.add(event)
-        await db.flush()
         order.version += 1
+        await db.flush()
         await notifications.order_status_changed(db, order=order, event=event)
         # mark sync
         mark_sync_changed(db, tenant.store_id, "stock")
         # load relations
+        _v = order.version
         order = await db.scalar(
             select(models.Order).where(models.Order.id == order.id)
             .options(selectinload(models.Order.lines), selectinload(models.Order.events), selectinload(models.Order.customer))
+            .execution_options(populate_existing=True)
         )
+        order.version = _v
         avail = await committed.available_by_product(db, store_id=tenant.store_id, product_ids=[l.product_id for l in order.lines])
         resp = to_order_response(order, avail)
         # set shortages on response
@@ -368,8 +373,9 @@ class OrderService:
 
     @staticmethod
     async def decline(db, tenant, order_id, expected_version, idempotency_key, remark: str) -> "OrderResponse":
-        from src.sync.revisions import flush_sync_changes
         import json
+
+        from src.sync.revisions import flush_sync_changes
 
         route = "/api/v1/orders/{order_id}/decline"
         req_hash = canonical_request_hash(
@@ -400,17 +406,21 @@ class OrderService:
             to_status=new_status, action="decline", actor_user_id=tenant.user_id, remark=remark,
         )
         db.add(event)
-        await db.flush()
-        # set from_status correctly requires previous; redo:
-        await db.rollback() if False else None
         order.version += 1
+        await db.flush()
         await notifications.order_status_changed(db, order=order, event=event)
+        _v = order.version
         order = await db.scalar(
             select(models.Order).where(models.Order.id == order.id)
             .options(selectinload(models.Order.lines), selectinload(models.Order.events), selectinload(models.Order.customer))
+            .execution_options(populate_existing=True)
         )
+        order.version = _v
         avail = await committed.available_by_product(db, store_id=tenant.store_id, product_ids=[l.product_id for l in order.lines])
+        import sys
+        print("DEBUG decline order.version=", order.version, "resp.version before", file=sys.stderr)
         resp = to_order_response(order, avail)
+        print("DEBUG resp.version=", resp.version, file=sys.stderr)
         await ScopedIdempotency.complete(db, claim=claim, response_code=200, response_body=resp.model_dump_json())
         await flush_sync_changes(db)
         await db.commit()
@@ -418,8 +428,9 @@ class OrderService:
 
     @staticmethod
     async def cancel(db, tenant, order_id, expected_version, idempotency_key, remark: str) -> "OrderResponse":
-        from src.sync.revisions import mark_sync_changed, flush_sync_changes
         import json
+
+        from src.sync.revisions import flush_sync_changes, mark_sync_changed
 
         route = "/api/v1/orders/{order_id}/cancel"
         req_hash = canonical_request_hash(
@@ -450,15 +461,18 @@ class OrderService:
             action="cancel", actor_user_id=tenant.user_id, remark=remark,
         )
         db.add(event)
+        order.version += 1
         await db.flush()
         if prev_status == "accepted":
             mark_sync_changed(db, tenant.store_id, "stock")
-        order.version += 1
         await notifications.order_status_changed(db, order=order, event=event)
+        _v = order.version
         order = await db.scalar(
             select(models.Order).where(models.Order.id == order.id)
             .options(selectinload(models.Order.lines), selectinload(models.Order.events), selectinload(models.Order.customer))
+            .execution_options(populate_existing=True)
         )
+        order.version = _v
         avail = await committed.available_by_product(db, store_id=tenant.store_id, product_ids=[l.product_id for l in order.lines])
         resp = to_order_response(order, avail)
         await ScopedIdempotency.complete(db, claim=claim, response_code=200, response_body=resp.model_dump_json())
@@ -469,18 +483,19 @@ class OrderService:
 
     @staticmethod
     async def pack(db, tenant, order_id, expected_version, idempotency_key, request) -> "OrderResponse":
-        from src.billing.models import Bill, BillLine
-        from src.billing.stock_step import deduct_stock_for_bill
-        from src.billing.numbers import next_bill_number
-        from src.shared.errors import (
-            InvalidPackLinesException,
-            InvalidPackedQuantityException,
-            NothingPackedException,
-            InsufficientStockException,
-        )
-        from src.catalog.models import Product, SellingOption
-        from src.sync.revisions import mark_sync_changed, flush_sync_changes
         import json
+
+        from src.billing.models import Bill, BillLine
+        from src.billing.numbers import next_bill_number
+        from src.billing.stock_step import deduct_stock_for_bill
+        from src.catalog.models import Product
+        from src.shared.errors import (
+            InsufficientStockException,
+            InvalidPackedQuantityException,
+            InvalidPackLinesException,
+            NothingPackedException,
+        )
+        from src.sync.revisions import flush_sync_changes, mark_sync_changed
 
         route = "/api/v1/orders/{order_id}/pack"
         body = {"lines": [l.model_dump(mode="json") for l in request.lines]}
@@ -638,16 +653,19 @@ class OrderService:
             store_id=tenant.store_id, order_id=order.id, from_status=prev_status, to_status=new_status,
             action="pack", actor_user_id=tenant.user_id, remark=None,
         )
+        order.version += 1
         db.add(event)
         await db.flush()
-        order.version += 1
         await notifications.order_status_changed(db, order=order, event=event)
         # committed released (accepted->packed): mark stock sync
         mark_sync_changed(db, tenant.store_id, "stock")
+        _v = order.version
         order = await db.scalar(
             select(models.Order).where(models.Order.id == order.id)
             .options(selectinload(models.Order.lines), selectinload(models.Order.events), selectinload(models.Order.customer))
+            .execution_options(populate_existing=True)
         )
+        order.version = _v
         avail = await committed.available_by_product(db, store_id=tenant.store_id, product_ids=[l.product_id for l in order.lines])
         resp = to_order_response(order, avail)
         resp.bill_total_paise = bill_total
@@ -659,6 +677,7 @@ class OrderService:
     @staticmethod
     async def hand_over(db, tenant, order_id, expected_version, idempotency_key) -> "OrderResponse":
         import json
+
         from src.sync.revisions import flush_sync_changes
 
         route = "/api/v1/orders/{order_id}/hand-over"
@@ -688,14 +707,17 @@ class OrderService:
             store_id=tenant.store_id, order_id=order.id, from_status=prev_status, to_status=new_status,
             action="hand_over", actor_user_id=tenant.user_id, remark=None,
         )
+        order.version += 1
         db.add(event)
         await db.flush()
-        order.version += 1
         await notifications.order_status_changed(db, order=order, event=event)
+        _v = order.version
         order = await db.scalar(
             select(models.Order).where(models.Order.id == order.id)
             .options(selectinload(models.Order.lines), selectinload(models.Order.events), selectinload(models.Order.customer))
+            .execution_options(populate_existing=True)
         )
+        order.version = _v
         avail = await committed.available_by_product(db, store_id=tenant.store_id, product_ids=[l.product_id for l in order.lines])
         resp = to_order_response(order, avail)
         await ScopedIdempotency.complete(db, claim=claim, response_code=200, response_body=resp.model_dump_json())
@@ -705,11 +727,12 @@ class OrderService:
 
     @staticmethod
     async def pay(db, tenant, order_id, expected_version, idempotency_key, request) -> "OrderResponse":
+        import json
+
         from src.billing.models import Bill
-        from src.billing.payment_step import validate_settlement, record_settlement
+        from src.billing.payment_step import record_settlement, validate_settlement
         from src.billing.schemas import CashCheckoutRequest, UpiCheckoutRequest
         from src.sync.revisions import flush_sync_changes
-        import json
 
         route = "/api/v1/orders/{order_id}/pay"
         body = request.model_dump(mode="json")
@@ -766,10 +789,13 @@ class OrderService:
         await db.flush()
         order.version += 1
         await notifications.order_status_changed(db, order=order, event=event)
+        _v = order.version
         order = await db.scalar(
             select(models.Order).where(models.Order.id == order.id)
             .options(selectinload(models.Order.lines), selectinload(models.Order.events), selectinload(models.Order.customer))
+            .execution_options(populate_existing=True)
         )
+        order.version = _v
         avail = await committed.available_by_product(db, store_id=tenant.store_id, product_ids=[l.product_id for l in order.lines])
         resp = to_order_response(order, avail)
         resp.bill_total_paise = bill.total_paise
@@ -781,11 +807,12 @@ class OrderService:
 
     @staticmethod
     async def return_order(db, tenant, order_id, expected_version, idempotency_key, remark: str) -> "OrderResponse":
+        import json
+
         from src.billing.models import Bill
         from src.catalog.models import Product
         from src.inventory.models import InventoryLedgerEntry
-        from src.sync.revisions import mark_sync_changed, flush_sync_changes
-        import json
+        from src.sync.revisions import flush_sync_changes, mark_sync_changed
 
         route = "/api/v1/orders/{order_id}/return"
         req_hash = canonical_request_hash(
@@ -861,14 +888,17 @@ class OrderService:
             store_id=tenant.store_id, order_id=order.id, from_status=prev_status, to_status=new_status,
             action="return", actor_user_id=tenant.user_id, remark=remark,
         )
+        order.version += 1
         db.add(event)
         await db.flush()
-        order.version += 1
         await notifications.order_status_changed(db, order=order, event=event)
+        _v = order.version
         order = await db.scalar(
             select(models.Order).where(models.Order.id == order.id)
             .options(selectinload(models.Order.lines), selectinload(models.Order.events), selectinload(models.Order.customer))
+            .execution_options(populate_existing=True)
         )
+        order.version = _v
         avail = await committed.available_by_product(db, store_id=tenant.store_id, product_ids=[l.product_id for l in order.lines])
         resp = to_order_response(order, avail)
         await ScopedIdempotency.complete(db, claim=claim, response_code=200, response_body=resp.model_dump_json())
@@ -877,7 +907,7 @@ class OrderService:
         return resp
 
 def to_order_response(order, available, bill_total_paise: int | None = None) -> OrderResponse:
-    from src.orders.schemas import OrderLineResponse, OrderEventResponse, OrderLineCustomer
+    from src.orders.schemas import OrderEventResponse, OrderLineCustomer, OrderLineResponse
 
     customer = order.customer
     lines = []

@@ -1,8 +1,6 @@
 import uuid
 from datetime import datetime
-from typing import Literal, Optional
-
-from typing import Annotated
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, PositiveInt, field_validator
 
@@ -17,8 +15,8 @@ class PlaceOrderRequest(BaseModel):
     customer_phone: str
     customer_name: str
     fulfilment: Literal["pickup", "delivery"]
-    delivery_address: Optional[str] = Field(None, max_length=500)
-    conversation_id: Optional[uuid.UUID] = None
+    delivery_address: str | None = Field(None, max_length=500)
+    conversation_id: uuid.UUID | None = None
     lines: list[PlaceOrderLine]
 
 
@@ -41,17 +39,17 @@ class OrderLineResponse(BaseModel):
     unit_price_paise: int
     priced_base_quantity: int
     line_total_paise: int
-    packed_base_quantity: Optional[int] = None
-    confirmed_by: Optional[str] = None
+    packed_base_quantity: int | None = None
+    confirmed_by: str | None = None
     available_base_quantity: int = 0
 
 
 class OrderEventResponse(BaseModel):
-    from_status: Optional[str] = None
+    from_status: str | None = None
     to_status: str
     action: str
-    actor_user_id: Optional[uuid.UUID] = None
-    remark: Optional[str] = None
+    actor_user_id: uuid.UUID | None = None
+    remark: str | None = None
     created_at: datetime
 
 
@@ -60,13 +58,13 @@ class OrderResponse(BaseModel):
     number: int
     status: str
     fulfilment: str
-    delivery_address: Optional[str] = None
+    delivery_address: str | None = None
     payment_method: str
     customer: OrderLineCustomer
     placed_total_paise: int
-    bill_id: Optional[uuid.UUID] = None
-    bill_total_paise: Optional[int] = None
-    status_reason: Optional[str] = None
+    bill_id: uuid.UUID | None = None
+    bill_total_paise: int | None = None
+    status_reason: str | None = None
     version: int
     created_at: datetime
     updated_at: datetime
@@ -80,13 +78,13 @@ class OrderSummary(BaseModel):
     number: int
     status: str
     fulfilment: str
-    delivery_address: Optional[str] = None
+    delivery_address: str | None = None
     payment_method: str
     customer: OrderLineCustomer
     placed_total_paise: int
-    bill_id: Optional[uuid.UUID] = None
-    bill_total_paise: Optional[int] = None
-    status_reason: Optional[str] = None
+    bill_id: uuid.UUID | None = None
+    bill_total_paise: int | None = None
+    status_reason: str | None = None
     version: int
     created_at: datetime
     updated_at: datetime
@@ -95,7 +93,7 @@ class OrderSummary(BaseModel):
 
 class OrderListResponse(BaseModel):
     items: list[OrderSummary]
-    next_cursor: Optional[str] = None
+    next_cursor: str | None = None
 
 
 class Shortage(BaseModel):
@@ -120,7 +118,7 @@ class RemarkRequest(BaseModel):
 class PackLine(BaseModel):
     order_line_id: uuid.UUID
     packed_base_quantity: int = Field(ge=0)
-    confirmed_by: Optional[Literal["scan", "photo", "manual"]] = None
+    confirmed_by: Literal["scan", "photo", "manual"] | None = None
 
 
 class PayOrderRequestCash(BaseModel):
