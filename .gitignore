@@ -12,3 +12,6 @@
 
 # Machine-local credentials and configuration
 /.aws/
+
+# git worktrees created by tooling; never commit them
+.worktrees/
