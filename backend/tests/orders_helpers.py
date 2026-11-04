@@ -1,20 +1,20 @@
 import uuid
-from typing import Any
+from typing import Any, Literal
+
+from src.orders.schemas import PlaceOrderLine, PlaceOrderRequest
+from src.orders.service import OrderService
+from src.shared.database import async_session_factory
 
 
 async def place_test_order(
     store_id: str | uuid.UUID,
     lines: list[tuple[uuid.UUID, uuid.UUID, int]],
     *,
-    fulfilment: str = "pickup",
+    fulfilment: Literal["pickup", "delivery"] = "pickup",
     address: str | None = None,
     phone: str = "+919811100001",
     name: str = "Asha",
 ) -> uuid.UUID:
-    from src.orders.schemas import PlaceOrderLine, PlaceOrderRequest
-    from src.orders.service import OrderService
-    from src.shared.database import async_session_factory
-
     async with async_session_factory() as db:
         req = PlaceOrderRequest(
             customer_phone=phone,

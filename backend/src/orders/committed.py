@@ -4,6 +4,7 @@ from collections.abc import Iterable
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.catalog.models import Product
 from src.orders.models import Order, OrderLine
 
 
@@ -14,6 +15,7 @@ async def committed_by_product(
     product_ids: Iterable[uuid.UUID] | None = None,
     exclude_order_id: uuid.UUID | None = None,
 ) -> dict[uuid.UUID, int]:
+    """Stock held for accepted orders, per product. Requested products with none get 0."""
     stmt = (
         select(OrderLine.product_id, func.sum(OrderLine.base_quantity).label("qty"))
         .join(Order, Order.id == OrderLine.order_id)
@@ -41,17 +43,13 @@ async def available_by_product(
     store_id: uuid.UUID,
     product_ids: Iterable[uuid.UUID],
 ) -> dict[uuid.UUID, int]:
-    from src.catalog.models import Product
-
-    committed = await committed_by_product(db, store_id=store_id, product_ids=product_ids)
-    products = await db.execute(
+    """Stock minus committed, per product; may be negative when orders oversold it."""
+    ids = list(product_ids)  # read once: callers may pass a one-shot iterator
+    committed = await committed_by_product(db, store_id=store_id, product_ids=ids)
+    rows = await db.execute(
         select(Product.id, Product.stock_base_quantity).where(
-            Product.store_id == store_id, Product.id.in_(list(product_ids))
+            Product.store_id == store_id, Product.id.in_(ids)
         )
     )
-    out: dict[uuid.UUID, int] = {}
-    for pid, stock in products.all():
-        out[pid] = (stock or 0) - committed.get(pid, 0)
-    for pid in product_ids:
-        out.setdefault(pid, -committed.get(pid, 0))
-    return out
+    stock = dict(rows.all())
+    return {pid: stock.get(pid, 0) - committed.get(pid, 0) for pid in ids}

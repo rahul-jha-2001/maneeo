@@ -26,8 +26,10 @@ async def api() -> AsyncIterator[AsyncClient]:
         yield client
 
 
-async def store(client: AsyncClient, uid: str = "orders-owner") -> tuple[str, dict[str, str]]:
-    _, store_id, headers = await bootstrap_test_store(client, uid=uid, phone="+919800000099")
+async def store(
+    client: AsyncClient, uid: str = "orders-owner", phone: str = "+919800000099"
+) -> tuple[str, dict[str, str]]:
+    _, store_id, headers = await bootstrap_test_store(client, uid=uid, phone=phone)
     return store_id, headers
 
 

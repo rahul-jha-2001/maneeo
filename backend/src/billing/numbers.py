@@ -1,7 +1,9 @@
 """Per-store bill number allocation.
 
-The store row is locked ``FOR UPDATE`` so concurrent bill creation in one store
-serializes and numbers stay unique without gaps from aborted allocations.
+The store row is locked ``FOR NO KEY UPDATE`` so concurrent bill creation in one store
+serializes and numbers stay unique without gaps from aborted allocations. NO KEY UPDATE,
+unlike FOR UPDATE, does not conflict with the key-share locks that inserts referencing the
+store take (idempotency records, orders), which would otherwise deadlock.
 """
 
 import uuid

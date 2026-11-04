@@ -37,6 +37,7 @@ async def _ready(
     await packed(c, h, order_id, [1520])
     r = await act(c, h, order_id, "hand-over")
     assert r.status_code == 200, r.text
+    assert r.json()["bill_total_paise"] == 22800  # the amount to collect
     return order_id, pid
 
 
@@ -146,6 +147,7 @@ async def test_return_puts_stock_back_and_cancels_the_bill() -> None:
         assert r.status_code == 200, r.text
         body = r.json()
         assert body["status"] == "returned" and body["status_reason"] == "Customer ne mana kiya"
+        assert body["bill_total_paise"] == 22800
         assert await stock_of(pid) == 100000
         assert (await get_bill(c, h, body["bill_id"]))["status"] == "cancelled"
         assert await ledger(pid, "return") == [("return", 1520)]
