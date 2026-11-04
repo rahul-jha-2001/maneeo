@@ -132,6 +132,8 @@ async def _load_catalog_products(
 
 
 async def _load_stock_items(session: AsyncSession, store_id: uuid.UUID) -> list[StockSnapshotItem]:
+    from src.orders.committed import committed_by_product
+
     rows = (
         await session.execute(
             select(
@@ -144,10 +146,12 @@ async def _load_stock_items(session: AsyncSession, store_id: uuid.UUID) -> list[
             .order_by(Product.id)
         )
     ).all()
+    committed = await committed_by_product(session, store_id=store_id)
     return [
         StockSnapshotItem(
             product_id=row.id,
             stock_base_quantity=row.stock_base_quantity,
+            committed_base_quantity=int(committed.get(row.id, 0)),
             product_version=row.version,
             updated_at=row.updated_at,
         )

@@ -89,6 +89,7 @@ class StockSnapshotItem(BaseModel):
 
     product_id: uuid.UUID
     stock_base_quantity: int
+    committed_base_quantity: int
     product_version: int
     updated_at: datetime
 
