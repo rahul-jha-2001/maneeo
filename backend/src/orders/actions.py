@@ -13,7 +13,7 @@ from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import selectinload
+from sqlalchemy.orm import raiseload, selectinload
 
 from src.billing.models import Bill
 from src.orders import committed, notifications, states
@@ -95,6 +95,7 @@ async def run_action(
     order = await db.scalar(
         select(Order)
         .where(Order.id == order_id, Order.store_id == tenant.store_id)
+        .options(raiseload(Order.events))  # history is read once, by load_response
         .with_for_update()
     )
     if order is None:

@@ -61,10 +61,14 @@ class PaymentProfileService:
             assert claim.response_body is not None
             return PaymentProfileResponse.model_validate_json(claim.response_body)
 
-        # When creating the first profile (version 0), lock the store row
-        # so two version-0 writes cannot create competing rows.
+        # When creating the first profile (version 0), lock the store row so two
+        # version-0 writes cannot create competing rows. NO KEY UPDATE: plain FOR UPDATE
+        # conflicts with the key-share lock the idempotency insert above took, and two
+        # first saves deadlocked.
         if expected_version == 0:
-            await db.scalar(select(Store).where(Store.id == tenant.store_id).with_for_update())
+            await db.scalar(
+                select(Store).where(Store.id == tenant.store_id).with_for_update(key_share=True)
+            )
 
         profile = await db.scalar(
             select(StorePaymentProfile)

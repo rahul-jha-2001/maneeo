@@ -328,3 +328,29 @@ async def test_pack_waits_for_a_counter_lock_and_finishes_without_deadlock() -> 
 
         r = await asyncio.wait_for(pack, timeout=10)
         assert r.status_code == 200, r.text
+
+
+async def test_same_key_retry_after_short_stock_succeeds_once_stock_is_fixed() -> None:
+    async with api() as c:
+        sid, h = await store(c)
+        pid, oid = await sugar(c, h)
+        order_id = await place(sid, [(pid, oid, 1500)])
+        order = await accepted(c, h, order_id)
+        version = (await get_order(c, h, order_id)).headers["ETag"].strip('"')
+        key = str(uuid.uuid4())
+        body = pack_body(order, [1500])
+        await set_stock(pid, 1000)
+
+        short = await act(c, h, order_id, "pack", body, key=key, version=version)
+        assert short.status_code == 409 and error_code(short) == "insufficient_stock"
+        line = (await get_order(c, h, order_id)).json()["lines"][0]
+        assert line["packed_base_quantity"] is None and line["confirmed_by"] is None
+
+        await set_stock(pid, 5000)
+        retry = await act(c, h, order_id, "pack", body, key=key, version=version)
+        replay = await act(c, h, order_id, "pack", body, key=key, version=version)
+
+        assert retry.status_code == 200, retry.text
+        assert retry.json()["bill_total_paise"] == 22500 and retry.json()["version"] == 3
+        assert replay.json() == retry.json()
+        assert await ledger(pid, "sale") == [("sale", -1500)]

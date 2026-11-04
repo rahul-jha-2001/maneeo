@@ -1,3 +1,4 @@
+import asyncio
 import uuid
 
 import pytest
@@ -178,3 +179,24 @@ async def test_store_payment_profile_non_owner_forbidden() -> None:
         )
         assert write_staff.status_code == 403
         assert write_staff.json()["error"]["code"] == "permission_denied"
+
+
+@pytest.mark.asyncio
+async def test_two_first_saves_at_once_do_not_deadlock() -> None:
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        _, _, headers = await bootstrap_test_store(client, uid="pay-race", phone="+919811100051")
+
+    async def save(vpa: str) -> int:
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as c:
+            r = await c.put(
+                "/api/v1/store-payment-profile",
+                headers={**headers, "If-Match": '"0"', "Idempotency-Key": str(uuid.uuid4())},
+                json={"upi_vpa": vpa, "upi_payee_name": "Store"},
+            )
+            return r.status_code
+
+    codes = await asyncio.wait_for(
+        asyncio.gather(save("first@bank"), save("second@bank")), timeout=20
+    )
+
+    assert sorted(codes) == [200, 409]

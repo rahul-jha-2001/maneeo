@@ -1,5 +1,7 @@
 """Accept, decline and cancel (orders plan Task 4)."""
 
+import uuid
+
 import pytest
 
 from tests.orders_flow import (
@@ -7,6 +9,7 @@ from tests.orders_flow import (
     api,
     committed,
     error_code,
+    get_order,
     place,
     stock_item,
     stock_revision,
@@ -168,3 +171,20 @@ async def test_cashier_can_accept_and_inventory_role_cannot() -> None:
 
         assert denied.status_code == 403
         assert allowed.status_code == 200, allowed.text
+
+
+async def test_accept_replay_returns_the_same_body_with_its_shortages() -> None:
+    async with api() as c:
+        sid, h = await store(c)
+        pid, oid = await sugar(c, h, stock=1000)
+        order_id = await place(sid, [(pid, oid, 1500)])
+        version = (await get_order(c, h, order_id)).headers["ETag"].strip('"')
+        key = str(uuid.uuid4())
+
+        first = await act(c, h, order_id, "accept", key=key, version=version)
+        again = await act(c, h, order_id, "accept", key=key, version=version)
+
+        assert first.status_code == 200 and again.status_code == 200
+        assert again.json() == first.json()
+        assert again.json()["shortages"][0]["available"] == 1000
+        assert again.headers["ETag"] == first.headers["ETag"] == '"2"'

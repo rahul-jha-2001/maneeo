@@ -43,8 +43,10 @@ from src.shared.errors import (
     StoreNotFoundException,
     ValidationException,
 )
+from src.shared.models import utc_now
 from src.shared.money import price_for_base_quantity
 from src.shared.security import normalize_phone_number
+from src.shared.transaction_locks import acquire_text_advisory_locks
 from src.stores.dependencies import TenantContext
 from src.stores.models import Store
 
@@ -80,18 +82,23 @@ def _decode_cursor(cursor: str) -> tuple[datetime, uuid.UUID]:
 
 async def _customer_for(db: AsyncSession, store_id: uuid.UUID, phone: str, name: str) -> Customer:
     """The store's customer for this phone. An existing customer keeps the name the shop
-    already has; a new one is named from the chat, or by the phone number."""
+    already has (a phone-number placeholder is replaced by a real name); a new one is
+    named from the chat, or by the phone number."""
+    normalized = normalize_phone_number(phone)
+    # the same lock the customer upsert takes, so a counter saving this phone right now
+    # finishes first and its name is the one we see
+    await acquire_text_advisory_locks(db, [f"customer:{store_id}:{normalized}"])
     existing = await db.scalar(
-        select(Customer).where(
-            Customer.store_id == store_id,
-            Customer.phone_number == normalize_phone_number(phone),
+        select(Customer).where(Customer.store_id == store_id, Customer.phone_number == normalized)
+    )
+    if existing is None:
+        return await CustomerService.upsert_for_checkout(
+            db, store_id=store_id, phone_number=phone, display_name=name.strip() or normalized
         )
-    )
-    if existing is not None:
-        return existing
-    return await CustomerService.upsert_for_checkout(
-        db, store_id=store_id, phone_number=phone, display_name=name.strip() or phone
-    )
+    if existing.display_name == existing.phone_number and name.strip():
+        existing.display_name = name.strip()
+        existing.updated_at = utc_now()
+    return existing
 
 
 async def _customer_id(db: AsyncSession, store_id: uuid.UUID, phone: str) -> uuid.UUID | None:

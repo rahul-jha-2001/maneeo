@@ -208,3 +208,21 @@ async def test_order_bills_stay_out_of_the_default_bill_list_until_paid() -> Non
 
         assert bill_id not in [b["id"] for b in before]
         assert bill_id in [b["id"] for b in after]
+
+
+async def test_pay_retry_with_the_same_key_after_cash_too_low_is_refused_again() -> None:
+    async with api() as c:
+        sid, h = await store(c)
+        order_id, _ = await _ready(c, h, sid)
+        version = (await get_order(c, h, order_id)).headers["ETag"].strip('"')
+        key = str(uuid.uuid4())
+        low = {"method": "cash", "amount_tendered_paise": 20000}
+
+        first = await act(c, h, order_id, "pay", low, key=key, version=version)
+        again = await act(c, h, order_id, "pay", low, key=key, version=version)
+
+        assert first.status_code == again.status_code == 400  # not 503 idempotency_incomplete
+        assert error_code(again) == "cash_received_too_low"
+        enough = {"method": "cash", "amount_tendered_paise": 22800}
+        paid = await act(c, h, order_id, "pay", enough, version=version)
+        assert paid.status_code == 200, paid.text

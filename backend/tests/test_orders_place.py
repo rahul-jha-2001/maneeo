@@ -1,11 +1,27 @@
+import asyncio
 import uuid
 
 import pytest
 from httpx import ASGITransport, AsyncClient
+from sqlalchemy import select, update
 
+from src.catalog.models import Product
+from src.customers.models import Customer
+from src.orders.committed import available_by_product, committed_by_product
+from src.orders.schemas import PlaceOrderLine, PlaceOrderRequest, RemarkRequest
+from src.orders.service import OrderService
+from src.shared.database import async_session_factory
+from src.shared.errors import (
+    DeliveryAddressRequiredException,
+    EmptyOrderException,
+    InvalidFixedQuantityException,
+    ProductInactiveException,
+)
+from src.shared.transaction_locks import acquire_text_advisory_locks
 from tests.conftest import bootstrap_test_store
 from tests.draft_sync_helpers import create_product
-from tests.orders_helpers import place_test_order
+from tests.orders_flow import act, api, place, rice_pack, store, sugar
+from tests.orders_helpers import place_test_order, register_member
 
 
 @pytest.mark.asyncio
@@ -164,25 +180,6 @@ async def test_pickup_order_drops_an_address_and_long_address_is_422() -> None:
 
 
 # --- remaining place / list / lookup coverage (orders plan Task 3, fixes plan Task 1) -------
-
-import asyncio  # noqa: E402
-
-from sqlalchemy import select, update  # noqa: E402
-
-from src.catalog.models import Product  # noqa: E402
-from src.customers.models import Customer  # noqa: E402
-from src.orders.committed import available_by_product, committed_by_product  # noqa: E402
-from src.orders.schemas import PlaceOrderLine, PlaceOrderRequest, RemarkRequest  # noqa: E402
-from src.orders.service import OrderService  # noqa: E402
-from src.shared.database import async_session_factory  # noqa: E402
-from src.shared.errors import (  # noqa: E402
-    DeliveryAddressRequiredException,
-    EmptyOrderException,
-    InvalidFixedQuantityException,
-    ProductInactiveException,
-)
-from tests.orders_flow import act, api, place, rice_pack, store, sugar  # noqa: E402
-from tests.orders_helpers import register_member  # noqa: E402
 
 
 def _request(
@@ -446,3 +443,49 @@ async def test_place_after_another_store_write_does_not_deadlock() -> None:
 
 def test_remark_is_trimmed_before_the_length_check() -> None:
     assert RemarkRequest(remark="  " + "a" * 500 + "  ").remark == "a" * 500
+
+
+@pytest.mark.asyncio
+async def test_place_upgrades_a_phone_number_placeholder_name() -> None:
+    async with api() as c:
+        sid, h = await store(c)
+        pid, oid = await sugar(c, h)
+        await place(sid, [(pid, oid, 100)], phone="+919811100031", name="  ")  # named by phone
+        await place(sid, [(pid, oid, 100)], phone="+919811100031", name="Ravi")
+
+        async with async_session_factory() as s:
+            name = await s.scalar(
+                select(Customer.display_name).where(Customer.phone_number == "+919811100031")
+            )
+
+        assert name == "Ravi"
+
+
+@pytest.mark.asyncio
+async def test_place_waits_for_a_customer_being_saved_elsewhere() -> None:
+    """The counter is saving this phone with the shop's name right now: place must wait
+    for it and then keep that name, not overwrite it with the chat name."""
+    async with api() as c:
+        sid, h = await store(c)
+        pid, oid = await sugar(c, h)
+    store_id = uuid.UUID(sid)
+    phone = "+919811100041"
+
+    async with async_session_factory() as counter:
+        await acquire_text_advisory_locks(counter, [f"customer:{store_id}:{phone}"])
+        counter.add(Customer(store_id=store_id, phone_number=phone, display_name="Ravi Bhaiya"))
+        await counter.flush()
+        placing = asyncio.create_task(
+            _place_raw(sid, _request([(pid, oid, 100)], phone=phone, name="Ravi Kumar"))
+        )
+        await asyncio.sleep(0.5)  # place is now waiting for the counter
+        assert not placing.done()
+        await counter.commit()
+
+    await asyncio.wait_for(placing, timeout=10)
+    async with async_session_factory() as s:
+        names = (
+            await s.scalars(select(Customer.display_name).where(Customer.phone_number == phone))
+        ).all()
+
+    assert names == ["Ravi Bhaiya"]
