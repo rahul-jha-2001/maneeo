@@ -12,7 +12,7 @@
 
 ## Global Constraints
 
-- All work under `backend/`. Test command prefix (call it `PT`): `cd backend && unset PYTHONPATH && DATABASE_URL=postgresql+psycopg://postgres:postgres@localhost:5434/retail_db_test .venv/bin/pytest`. If Postgres is down: `docker compose up -d --wait postgres` from the repo root.
+- All work under `backend/`. Test command prefix (call it `PT`): `cd backend && unset PYTHONPATH && DATABASE_URL=postgresql+psycopg://postgres:postgres@localhost:5434/retail_db_test .venv/bin/pytest`. If Postgres is down: `cd backend && docker compose up -d --wait postgres` (the compose file is in `backend/`).
 - Order statuses, exactly: `placed, accepted, declined, cancelled, packed, out_for_delivery, ready_for_pickup, completed, returned`. Fulfilment: `pickup, delivery`. Payment method: `cod`. `confirmed_by`: `scan, photo, manual`.
 - Bill statuses: `draft, awaiting_payment, completed, cancelled`.
 - Permissions: `orders.read`, `orders.manage`, `orders.pack`; cashier gets all three; owner gets all via `ALL_PERMISSIONS`.
@@ -89,7 +89,7 @@ async def test_next_bill_number_continues_the_store_sequence() -> None:
 ```
 
 - [ ] **Step 2: Run** `PT tests/test_billing_steps.py -q` — expect ImportError (modules missing).
-- [ ] **Step 3: Implement** the three functions by moving the existing code out of `checkout_service.py` (steps 4–9) and `draft_commands.py` (number allocation); `CheckoutService.checkout` keeps idempotency, bill lock, status/version/creator/draft guards, customer upsert, then calls `deduct_stock_for_bill` and `record_settlement`, then `validate_settlement`, `deduct_stock_for_bill`, `record_settlement` in that order (today's order: method checks before any stock change), then response/idempotency/flush/commit exactly as before.
+- [ ] **Step 3: Implement** the three functions by moving the existing code out of `checkout_service.py` (steps 4–9) and `draft_commands.py` (number allocation); `CheckoutService.checkout` keeps idempotency, bill lock, status/version/creator/draft guards, customer upsert, then calls `validate_settlement`, `deduct_stock_for_bill`, `record_settlement` in that order (today's order: method checks before any stock change), then response/idempotency/flush/commit exactly as before.
 - [ ] **Step 4: Run** `PT tests/test_billing_steps.py tests/test_checkout.py tests/test_checkout_concurrency.py tests/test_billing.py tests/test_billing_workspace.py -q` — all pass.
 - [ ] **Step 5: Commit** `git add backend/src/billing backend/tests/test_billing_steps.py && git commit -m "refactor(billing): split checkout into stock and payment steps"`
 
@@ -275,7 +275,7 @@ async def test_pack_works_for_a_product_deactivated_after_placing() -> None: ...
 ```
 
 - [ ] **Step 2: Run** `PT tests/test_orders_pack.py -q` — expect 404/405.
-- [ ] **Step 3: Implement.** After the transition guard: validate line ids (set equality, no repeats); per line: `packed > 0` needs `confirmed_by`; fixed: `packed % base_units_per_input_unit == 0` (`not_whole_packs`) and `packed ≤ base_quantity` (`over_ordered`); measured with `extra = packed − ordered > 0`: lock products ascending, `extra ≤ available` using `committed_by_product` including this order (`over_available`). All zero → `NothingPackedException`. Create `Bill(status="awaiting_payment", number=await next_bill_number(...), creator_user_id=tenant.user_id, version=1, total_paise=Σ)` and `BillLine`s for packed > 0 at the order line's frozen price (`price_for_base_quantity`), flush, `deduct_stock_for_bill`; store `packed_base_quantity`/`confirmed_by`, `order.bill_id`. Route `POST /{order_id}/pack` with `orders.pack`.
+- [ ] **Step 3: Implement.** After the transition guard: validate line ids (set equality, no repeats); per line: `packed > 0` needs `confirmed_by`; fixed: `packed % base_units_per_input_unit == 0` (`not_whole_packs`) and `packed ≤ base_quantity` (`over_ordered`); All zero → `NothingPackedException`. Then take locks in one fixed order: the order (already held), the store via `next_bill_number` (`FOR NO KEY UPDATE`), then every product on the order ascending. Only then, measured with `extra = packed − ordered > 0`: `extra ≤ available` using `committed_by_product` including this order (`over_available`). Create `Bill(status="awaiting_payment", number=<from next_bill_number>, creator_user_id=tenant.user_id, version=1, total_paise=Σ)` and `BillLine`s for packed > 0 at the order line's frozen price (`price_for_base_quantity`), flush, `deduct_stock_for_bill`; store `packed_base_quantity`/`confirmed_by`, `order.bill_id`. Route `POST /{order_id}/pack` with `orders.pack`.
 - [ ] **Step 4: Run** `PT tests/test_orders_pack.py tests/test_billing_steps.py -q` — pass.
 - [ ] **Step 5: Commit** `git commit -m "feat(orders): pack an order into a bill with one stock deduction"`
 
@@ -300,7 +300,7 @@ async def test_cash_payment_completes_order_and_bill_with_change() -> None:
     assert body["status"] == "completed"
     assert bill["status"] == "completed" and bill["settlement"]["change_due_paise"] == 2200
     assert bill["settlement"]["customer_id"] == body["customer"]["id"]
-async def test_cash_below_total_is_refused() -> None: ...  # 422 cash_received_too_low; order unchanged
+async def test_cash_below_total_is_refused() -> None: ...  # 400 cash_received_too_low; order unchanged
 async def test_upi_payment_needs_a_configured_profile() -> None: ...  # 400 upi_not_configured, then 200 after PUT payment profile
 async def test_pay_before_hand_over_is_rejected() -> None: ...  # 409 order_invalid_transition from packed
 async def test_return_puts_stock_back_and_cancels_the_bill() -> None:

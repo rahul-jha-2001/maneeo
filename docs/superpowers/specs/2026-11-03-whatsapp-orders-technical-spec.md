@@ -137,7 +137,7 @@ app can show shortages before accepting.
 | POST `/{id}/cancel` | orders.manage | same | `{remark}` required | OrderResponse |
 | POST `/{id}/pack` | orders.pack | same | `{lines: [{order_line_id, packed_base_quantity ≥ 0, confirmed_by: scan|photo|manual|null}]}` one entry per line; `confirmed_by` required when packed > 0 | OrderResponse; 422 `invalid_packed_quantity` (fixed over ordered or not whole packs; loose extra over available); 409 `nothing_packed` (all zero); 409 `insufficient_stock` (stock step) |
 | POST `/{id}/hand-over` | orders.manage | same | `{}` | OrderResponse |
-| POST `/{id}/pay` | orders.manage | same | `{method: "cash", amount_tendered_paise}` or `{method: "upi", upi_reference}` | OrderResponse; 422 `cash_received_too_low`, 400 `upi_not_configured` (as checkout) |
+| POST `/{id}/pay` | orders.manage | same | `{method: "cash", amount_tendered_paise}` or `{method: "upi", upi_reference}` | OrderResponse; 400 `cash_received_too_low`, 400 `upi_not_configured` (as checkout) |
 | POST `/{id}/return` | orders.manage | same | `{remark}` required | OrderResponse |
 
 All transitions: 409 `order_invalid_transition`, 409 `version_conflict`, idempotent

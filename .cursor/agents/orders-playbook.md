@@ -62,11 +62,11 @@ Style rules: follow surrounding code (type hints, `Mapped[...]`, dataclasses, `@
 
 1. `git diff --stat` and `git diff` since the task's base commit; read every changed file.
 2. Re-read the task section + spec section; check interface names, statuses, error codes and HTTP codes match **exactly**.
-3. Run the task's tests yourself. Re-run the named regression tests.
+3. Run the task's tests yourself. Re-run the named regression tests. Paste the `PT` summary line you got into your report and compare it with the builder's commit body.
 4. Adversarially probe the task's own "Review Focus" item from the plan, and the cross-store / idempotency / version / permission angles.
 5. Look for: hidden N+1s, missing `store_id` filters, locks taken in a non-ascending order, commits inside a helper that should not commit, stock going negative, ledger rows with the wrong shape, response fields missing from the declared schema.
 6. Report `VERDICT: APPROVE` or `VERDICT: REQUEST CHANGES` with numbered Critical / Warning / Nit findings, each with file:line and the exact fix. Reviewers do not edit code.
 
 ## Commit discipline
 
-One commit per task, message exactly as written in the plan. Never commit unrelated dirty files (the repo has unrelated untracked `reports/` and `research_notes/` — leave them alone). Never `git add -A`.
+One commit per task, message exactly as written in the plan. The commit body ends with the exact last line of the task's `PT` run (e.g. `802 passed, 2 skipped in 160.2s`); a commit without it is not done. Never commit unrelated dirty files (the repo has unrelated untracked `reports/` and `research_notes/` — leave them alone). Never `git add -A`.
