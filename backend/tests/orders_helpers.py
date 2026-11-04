@@ -55,4 +55,3 @@ async def action(client, headers, order_id, name, body=None, version=None):
     h["If-Match"] = f'"{version}"'
     h["Idempotency-Key"] = str(uuid.uuid4())
     return await client.post(f"/api/v1/orders/{order_id}/{name}", headers=h, json=body or {})
-EOF

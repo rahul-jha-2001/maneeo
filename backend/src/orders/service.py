@@ -8,7 +8,7 @@ from sqlalchemy.orm import selectinload
 from src.catalog.models import Product, SellingOption
 from src.customers.service import CustomerService
 from src.orders import committed, models, notifications, states
-from src.orders.schemas import OrderResponse, OrderSummary, OrderListResponse
+from src.orders.schemas import OrderLineCustomer, OrderResponse, OrderSummary, OrderListResponse
 from src.shared.errors import (
     DeliveryAddressRequiredException,
     EmptyOrderException,
@@ -17,7 +17,9 @@ from src.shared.errors import (
     OrderInvalidTransitionException,
     ProductInactiveException,
     SellingOptionInactiveException,
+    StoreNotFoundException,
     VersionConflictException,
+    ValidationException,
 )
 from src.shared.idempotency import ScopedIdempotency
 from src.shared.request_hash import canonical_request_hash
@@ -39,7 +41,7 @@ class OrderService:
 
         store = await db.get(Store, store_id, with_for_update=True)
         if store is None:
-            raise OrderNotFoundException()
+            raise StoreNotFoundException()
 
         # next number
         max_num = await db.scalar(
@@ -82,7 +84,7 @@ class OrderService:
                 if l.base_quantity % opt.base_units_per_input_unit != 0:
                     raise InvalidFixedQuantityException()
             line_total = price_for_base_quantity(
-                opt.price_paise, opt.priced_base_quantity, l.base_quantity
+                base_quantity=l.base_quantity, price_paise=opt.price_paise, priced_base_quantity=opt.priced_base_quantity
             )
             lines_data.append((idx, l, prod, opt, line_total))
 
@@ -100,8 +102,7 @@ class OrderService:
             conversation_id=request.conversation_id,
             status="placed",
             fulfilment=request.fulfilment,
-            delivery_address=request.delivery_address.strip() if request.delivery_address else None,
-            payment_method="cod",
+            delivery_address=(request.delivery_address.strip() if (request.fulfilment == "delivery" and request.delivery_address) else None),            payment_method="cod",
             placed_total_paise=sum(ld[4] for ld in lines_data),
             version=1,
         )
@@ -162,10 +163,15 @@ class OrderService:
         return to_order_response(order, avail)
 
     @staticmethod
-    async def list(db, tenant, statuses, limit, cursor) -> OrderListResponse:
+    async def list(db, tenant, statuses: list[str] | None, limit: int, cursor: str | None) -> OrderListResponse:
         import base64
-        import json
+        from datetime import datetime
 
+        VALID_STATUSES = {"placed", "accepted", "packed", "out_for_delivery", "ready_for_pickup", "completed", "declined", "cancelled", "returned"}
+        if statuses:
+            for s in statuses:
+                if s not in VALID_STATUSES:
+                    raise ValidationException(code="invalid_status")
         if limit < 1:
             limit = 1
         if limit > 100:
@@ -181,19 +187,19 @@ class OrderService:
             stmt = stmt.where(models.Order.status.in_(statuses))
         if cursor:
             try:
-                raw = base64.b64decode(cursor).decode()
+                raw = base64.b64decode(cursor, validate=True).decode()
                 parts = raw.split("|", 1)
+                if len(parts) != 2:
+                    raise ValueError("bad cursor")
                 c_created = parts[0]
                 c_id = parts[1]
-                from datetime import datetime
-
                 c_dt = datetime.fromisoformat(c_created)
                 stmt = stmt.where(
                     (models.Order.created_at > c_dt)
                     | ((models.Order.created_at == c_dt) & (models.Order.id > uuid.UUID(c_id)))
                 )
             except Exception:
-                pass
+                raise ValidationException(code="invalid_cursor")
         stmt = stmt.limit(limit + 1)
         rows = (await db.execute(stmt)).scalars().all()
         has_more = len(rows) > limit
@@ -208,7 +214,7 @@ class OrderService:
                     fulfilment=o.fulfilment,
                     delivery_address=o.delivery_address,
                     payment_method=o.payment_method,
-                    customer=o.customer,
+                    customer=OrderLineCustomer(id=o.customer.id, phone_number=o.customer.phone_number, display_name=o.customer.display_name),
                     placed_total_paise=o.placed_total_paise,
                     bill_id=o.bill_id,
                     bill_total_paise=None,
@@ -231,8 +237,10 @@ class OrderService:
     async def open_orders_for(db, *, store_id, customer_phone) -> list:
         from src.customers.models import Customer
 
+        from src.customers.service import normalize_phone_number
+        phone = normalize_phone_number(customer_phone)
         cust = await db.scalar(
-            select(Customer).where(Customer.store_id == store_id, Customer.phone_number == customer_phone)
+            select(Customer).where(Customer.store_id == store_id, Customer.phone_number == phone)
         )
         if cust is None:
             return []
@@ -247,8 +255,10 @@ class OrderService:
     async def recent_completed_for(db, *, store_id, customer_phone, limit=5) -> list:
         from src.customers.models import Customer
 
+        from src.customers.service import normalize_phone_number
+        phone = normalize_phone_number(customer_phone)
         cust = await db.scalar(
-            select(Customer).where(Customer.store_id == store_id, Customer.phone_number == customer_phone)
+            select(Customer).where(Customer.store_id == store_id, Customer.phone_number == phone)
         )
         if cust is None:
             return []

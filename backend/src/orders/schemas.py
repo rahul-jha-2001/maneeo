@@ -17,7 +17,7 @@ class PlaceOrderRequest(BaseModel):
     customer_phone: str
     customer_name: str
     fulfilment: Literal["pickup", "delivery"]
-    delivery_address: Optional[str] = None
+    delivery_address: Optional[str] = Field(None, max_length=500)
     conversation_id: Optional[uuid.UUID] = None
     lines: list[PlaceOrderLine]
 
