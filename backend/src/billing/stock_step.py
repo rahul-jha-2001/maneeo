@@ -25,11 +25,16 @@ async def deduct_stock_for_bill(
     actor_user_id: uuid.UUID,
     bill: Bill,
 ) -> None:
-    if not bill.lines:
+    from src.billing.models import BillLine
+    lines = list(bill.lines) if "lines" in bill.__dict__ else None
+    if lines is None:
+        res = await db.execute(select(BillLine).where(BillLine.bill_id == bill.id))
+        lines = list(res.scalars().all())
+    if not lines:
         raise EmptyBillException("Cannot deduct stock for an empty bill")
 
     required_by_product: dict[uuid.UUID, int] = defaultdict(int)
-    for line in bill.lines:
+    for line in lines:
         required_by_product[line.product_id] += line.base_quantity
 
     sorted_product_ids = sorted(required_by_product.keys())
@@ -60,7 +65,7 @@ async def deduct_stock_for_bill(
             )
 
     # Snapshot product cost.
-    for line in bill.lines:
+    for line in lines:
         product = prod_map[line.product_id]
         if product.cost_basis_base_quantity is None:
             line.cost_price_paise = None

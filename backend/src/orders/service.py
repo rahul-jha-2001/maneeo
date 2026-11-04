@@ -352,7 +352,6 @@ class OrderService:
         # mark sync
         mark_sync_changed(db, tenant.store_id, "stock")
         # load relations
-        await db.refresh(order)
         order = await db.scalar(
             select(models.Order).where(models.Order.id == order.id)
             .options(selectinload(models.Order.lines), selectinload(models.Order.events), selectinload(models.Order.customer))
@@ -362,7 +361,7 @@ class OrderService:
         # set shortages on response
         resp.shortages = [Shortage(**s) for s in shortages]
         # idempotency complete
-        ScopedIdempotency.complete(db, claim=claim, response_code=200, response_body=resp.model_dump_json())
+        await ScopedIdempotency.complete(db, claim=claim, response_code=200, response_body=resp.model_dump_json())
         await flush_sync_changes(db)
         await db.commit()
         return resp
@@ -406,14 +405,13 @@ class OrderService:
         await db.rollback() if False else None
         order.version += 1
         await notifications.order_status_changed(db, order=order, event=event)
-        await db.refresh(order)
         order = await db.scalar(
             select(models.Order).where(models.Order.id == order.id)
             .options(selectinload(models.Order.lines), selectinload(models.Order.events), selectinload(models.Order.customer))
         )
         avail = await committed.available_by_product(db, store_id=tenant.store_id, product_ids=[l.product_id for l in order.lines])
         resp = to_order_response(order, avail)
-        ScopedIdempotency.complete(db, claim=claim, response_code=200, response_body=resp.model_dump_json())
+        await ScopedIdempotency.complete(db, claim=claim, response_code=200, response_body=resp.model_dump_json())
         await flush_sync_changes(db)
         await db.commit()
         return resp
@@ -457,14 +455,13 @@ class OrderService:
             mark_sync_changed(db, tenant.store_id, "stock")
         order.version += 1
         await notifications.order_status_changed(db, order=order, event=event)
-        await db.refresh(order)
         order = await db.scalar(
             select(models.Order).where(models.Order.id == order.id)
             .options(selectinload(models.Order.lines), selectinload(models.Order.events), selectinload(models.Order.customer))
         )
         avail = await committed.available_by_product(db, store_id=tenant.store_id, product_ids=[l.product_id for l in order.lines])
         resp = to_order_response(order, avail)
-        ScopedIdempotency.complete(db, claim=claim, response_code=200, response_body=resp.model_dump_json())
+        await ScopedIdempotency.complete(db, claim=claim, response_code=200, response_body=resp.model_dump_json())
         await flush_sync_changes(db)
         await db.commit()
         return resp
@@ -548,41 +545,47 @@ class OrderService:
                 if extra > 0:
                     measured_extras[ol.product_id] = measured_extras.get(ol.product_id, 0) + extra
 
-        if measured_extras:
-            pids = sorted(measured_extras.keys())
-            prods = (
-                await db.execute(
-                    select(Product).where(Product.store_id == tenant.store_id, Product.id.in_(pids)).order_by(Product.id).with_for_update()
-                )
-            ).scalars().all()
-            prod_map = {p.id: p for p in prods}
-            committed_map = await committed.committed_by_product(
-                db, store_id=tenant.store_id, product_ids=pids
+        # all zero?
+        if all(pl.packed_base_quantity == 0 for pl in request.lines):
+            raise NothingPackedException()
+
+        # allocate bill number under store lock (order -> store -> products)
+        bill_number = await next_bill_number(db, tenant.store_id)
+
+        # lock every product on the order once, ascending
+        all_pids = sorted({l.product_id for l in order.lines})
+        if all_pids:
+            await db.execute(
+                select(Product).where(Product.store_id == tenant.store_id, Product.id.in_(all_pids)).order_by(Product.id).with_for_update()
             )
+
+        # measured loose-extras check
+        if measured_extras:
+            committed_map = await committed.committed_by_product(
+                db, store_id=tenant.store_id, product_ids=list(measured_extras.keys())
+            )
+            prod_rows = await db.execute(
+                select(Product).where(Product.store_id == tenant.store_id, Product.id.in_(list(measured_extras.keys())))
+            )
+            prod_map = {p.id: p for p in prod_rows.scalars().all()}
             for pid, extra in measured_extras.items():
                 p = prod_map.get(pid)
                 stock = p.stock_base_quantity if p else 0
-                committed_other = committed_map.get(pid, 0)  # includes this order (accepted)
+                committed_other = committed_map.get(pid, 0)
                 available = stock - committed_other
                 if extra > available:
-                    # find the line for this product to report
                     for pl in request.lines:
                         ol = line_map[pl.order_line_id]
                         if ol.product_id == pid and (pl.packed_base_quantity - ol.base_quantity) > 0:
                             raise InvalidPackedQuantityException(details={"order_line_id": str(ol.id), "reason": "over_available"})
                             break
 
-        # all zero?
-        if all(pl.packed_base_quantity == 0 for pl in request.lines):
-            raise NothingPackedException()
-
         # create bill
         bill_total = 0
         bill = Bill(
             store_id=tenant.store_id,
-            number=await next_bill_number(db, tenant.store_id),
+            number=bill_number,
             status="awaiting_payment",
-            customer_id=order.customer_id,
             creator_user_id=tenant.user_id,
             version=1,
             total_paise=0,
@@ -595,7 +598,7 @@ class OrderService:
             packed = pl.packed_base_quantity
             if packed <= 0:
                 continue
-            line_total = price_for_base_quantity(ol.unit_price_paise, ol.priced_base_quantity, packed)
+            line_total = price_for_base_quantity(base_quantity=packed, price_paise=ol.unit_price_paise, priced_base_quantity=ol.priced_base_quantity)
             bill_total += line_total
             bl = BillLine(
                 store_id=tenant.store_id,
@@ -611,7 +614,6 @@ class OrderService:
                 unit_price_paise=ol.unit_price_paise,
                 priced_base_quantity=ol.priced_base_quantity,
                 line_total_paise=line_total,
-                position=ol.position,
             )
             db.add(bl)
             ol.packed_base_quantity = packed
@@ -642,7 +644,6 @@ class OrderService:
         await notifications.order_status_changed(db, order=order, event=event)
         # committed released (accepted->packed): mark stock sync
         mark_sync_changed(db, tenant.store_id, "stock")
-        await db.refresh(order)
         order = await db.scalar(
             select(models.Order).where(models.Order.id == order.id)
             .options(selectinload(models.Order.lines), selectinload(models.Order.events), selectinload(models.Order.customer))
@@ -650,7 +651,7 @@ class OrderService:
         avail = await committed.available_by_product(db, store_id=tenant.store_id, product_ids=[l.product_id for l in order.lines])
         resp = to_order_response(order, avail)
         resp.bill_total_paise = bill_total
-        ScopedIdempotency.complete(db, claim=claim, response_code=200, response_body=resp.model_dump_json())
+        await ScopedIdempotency.complete(db, claim=claim, response_code=200, response_body=resp.model_dump_json())
         await flush_sync_changes(db)
         await db.commit()
         return resp
@@ -691,14 +692,13 @@ class OrderService:
         await db.flush()
         order.version += 1
         await notifications.order_status_changed(db, order=order, event=event)
-        await db.refresh(order)
         order = await db.scalar(
             select(models.Order).where(models.Order.id == order.id)
             .options(selectinload(models.Order.lines), selectinload(models.Order.events), selectinload(models.Order.customer))
         )
         avail = await committed.available_by_product(db, store_id=tenant.store_id, product_ids=[l.product_id for l in order.lines])
         resp = to_order_response(order, avail)
-        ScopedIdempotency.complete(db, claim=claim, response_code=200, response_body=resp.model_dump_json())
+        await ScopedIdempotency.complete(db, claim=claim, response_code=200, response_body=resp.model_dump_json())
         await flush_sync_changes(db)
         await db.commit()
         return resp
@@ -766,7 +766,6 @@ class OrderService:
         await db.flush()
         order.version += 1
         await notifications.order_status_changed(db, order=order, event=event)
-        await db.refresh(order)
         order = await db.scalar(
             select(models.Order).where(models.Order.id == order.id)
             .options(selectinload(models.Order.lines), selectinload(models.Order.events), selectinload(models.Order.customer))
@@ -775,7 +774,7 @@ class OrderService:
         resp = to_order_response(order, avail)
         resp.bill_total_paise = bill.total_paise
         # attach settlement info not needed; bill loaded separately by tests via API
-        ScopedIdempotency.complete(db, claim=claim, response_code=200, response_body=resp.model_dump_json())
+        await ScopedIdempotency.complete(db, claim=claim, response_code=200, response_body=resp.model_dump_json())
         await flush_sync_changes(db)
         await db.commit()
         return resp
@@ -866,14 +865,13 @@ class OrderService:
         await db.flush()
         order.version += 1
         await notifications.order_status_changed(db, order=order, event=event)
-        await db.refresh(order)
         order = await db.scalar(
             select(models.Order).where(models.Order.id == order.id)
             .options(selectinload(models.Order.lines), selectinload(models.Order.events), selectinload(models.Order.customer))
         )
         avail = await committed.available_by_product(db, store_id=tenant.store_id, product_ids=[l.product_id for l in order.lines])
         resp = to_order_response(order, avail)
-        ScopedIdempotency.complete(db, claim=claim, response_code=200, response_body=resp.model_dump_json())
+        await ScopedIdempotency.complete(db, claim=claim, response_code=200, response_body=resp.model_dump_json())
         await flush_sync_changes(db)
         await db.commit()
         return resp
