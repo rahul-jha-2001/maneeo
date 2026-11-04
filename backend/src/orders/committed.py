@@ -1,5 +1,3 @@
-import base64
-import json
 import uuid
 from typing import Iterable, Optional
 
@@ -24,14 +22,15 @@ async def committed_by_product(
     )
     if exclude_order_id is not None:
         stmt = stmt.where(Order.id != exclude_order_id)
-    if product_ids is not None:
-        stmt = stmt.where(OrderLine.product_id.in_(list(product_ids)))
+    ids = list(product_ids) if product_ids is not None else None
+    if ids is not None:
+        stmt = stmt.where(OrderLine.product_id.in_(ids))
     result = await db.execute(stmt)
     out: dict[uuid.UUID, int] = {}
     for pid, qty in result.all():
         out[pid] = int(qty or 0)
-    if product_ids is not None:
-        for pid in product_ids:
+    if ids is not None:
+        for pid in ids:
             out.setdefault(pid, 0)
     return out
 

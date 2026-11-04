@@ -13,7 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.billing.models import Bill
 from src.catalog.models import Product
 from src.inventory.models import InventoryLedgerEntry
-from src.shared.errors import InsufficientStockException, NotFoundException
+from src.shared.errors import EmptyBillException, InsufficientStockException, NotFoundException
 from src.shared.money import price_for_base_quantity
 from src.sync.revisions import mark_sync_changed
 
@@ -26,8 +26,7 @@ async def deduct_stock_for_bill(
     bill: Bill,
 ) -> None:
     if not bill.lines:
-        # The caller owns the empty-bill guard; nothing to deduct or sync.
-        return
+        raise EmptyBillException("Cannot deduct stock for an empty bill")
 
     required_by_product: dict[uuid.UUID, int] = defaultdict(int)
     for line in bill.lines:

@@ -106,7 +106,7 @@ class Shortage(BaseModel):
 
 
 class RemarkRequest(BaseModel):
-    remark: str = Field(..., min_length=1, max_length=500)
+    remark: str
 
     @field_validator("remark")
     @classmethod

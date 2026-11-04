@@ -8,7 +8,7 @@ from sqlalchemy.orm import selectinload
 from src.catalog.models import Product, SellingOption
 from src.customers.service import CustomerService
 from src.orders import committed, models, notifications, states
-from src.orders.schemas import OrderLineCustomer, OrderResponse, OrderSummary, OrderListResponse
+from src.orders.schemas import OrderLineCustomer, OrderResponse, OrderSummary, OrderListResponse, Shortage
 from src.shared.errors import (
     DeliveryAddressRequiredException,
     EmptyOrderException,
@@ -160,7 +160,12 @@ class OrderService:
         avail = await committed.available_by_product(
             db, store_id=tenant.store_id, product_ids=[l.product_id for l in order.lines]
         )
-        return to_order_response(order, avail)
+        bill_total = None
+        if order.bill_id is not None:
+            from src.billing.models import Bill
+            bt = await db.scalar(select(Bill.total_paise).where(Bill.id == order.bill_id))
+            bill_total = bt
+        return to_order_response(order, avail, bill_total)
 
     @staticmethod
     async def list(db, tenant, statuses: list[str] | None, limit: int, cursor: str | None) -> OrderListResponse:
@@ -204,6 +209,12 @@ class OrderService:
         rows = (await db.execute(stmt)).scalars().all()
         has_more = len(rows) > limit
         rows = rows[:limit]
+        bill_ids = [o.bill_id for o in rows if o.bill_id is not None]
+        bill_totals = {}
+        if bill_ids:
+            from src.billing.models import Bill
+            bt_rows = (await db.execute(select(Bill.id, Bill.total_paise).where(Bill.id.in_(bill_ids)))).all()
+            bill_totals = {r[0]: r[1] for r in bt_rows}
         items = []
         for o in rows:
             items.append(
@@ -217,7 +228,7 @@ class OrderService:
                     customer=OrderLineCustomer(id=o.customer.id, phone_number=o.customer.phone_number, display_name=o.customer.display_name),
                     placed_total_paise=o.placed_total_paise,
                     bill_id=o.bill_id,
-                    bill_total_paise=None,
+                    bill_total_paise=bill_totals.get(o.bill_id) if o.bill_id is not None else None,
                     status_reason=o.status_reason,
                     version=o.version,
                     created_at=o.created_at,
@@ -317,6 +328,7 @@ class OrderService:
         committed_map = await committed.committed_by_product(
             db, store_id=tenant.store_id, product_ids=product_ids, exclude_order_id=order.id
         )
+        shortages = []
         req_by_product = {}
         for l in order.lines:
             req_by_product[l.product_id] = req_by_product.get(l.product_id, 0) + l.base_quantity
@@ -724,6 +736,8 @@ class OrderService:
             raise VersionConflictException(details={"current_version": order.version})
         prev_status = order.status
 
+        new_status = states.next_status(order.status, order.fulfilment, "pay")
+
         if order.bill_id is None:
             raise OrderNotFoundException()
         bill = await db.scalar(
@@ -740,7 +754,6 @@ class OrderService:
             checkout_req = UpiCheckoutRequest(method="upi", upi_confirmation="manual", upi_reference=request.upi_reference, customer=None)
 
         await validate_settlement(db, store_id=tenant.store_id, request=checkout_req, total_paise=bill.total_paise, customer=order.customer)
-        new_status = states.next_status(order.status, order.fulfilment, "pay")
 
         await record_settlement(db, store_id=tenant.store_id, actor_user_id=tenant.user_id, bill=bill, request=checkout_req, customer=order.customer, total_paise=bill.total_paise)
 
@@ -865,7 +878,7 @@ class OrderService:
         await db.commit()
         return resp
 
-def to_order_response(order, available) -> OrderResponse:
+def to_order_response(order, available, bill_total_paise: int | None = None) -> OrderResponse:
     from src.orders.schemas import OrderLineResponse, OrderEventResponse, OrderLineCustomer
 
     customer = order.customer
@@ -913,7 +926,7 @@ def to_order_response(order, available) -> OrderResponse:
         ),
         placed_total_paise=order.placed_total_paise,
         bill_id=order.bill_id,
-        bill_total_paise=None,
+        bill_total_paise=bill_total_paise,
         status_reason=order.status_reason,
         version=order.version,
         created_at=order.created_at,
