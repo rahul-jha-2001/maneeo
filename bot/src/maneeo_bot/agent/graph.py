@@ -456,6 +456,12 @@ def _pick_line(
     return valid.get(reply.id), []
 
 
+def _in_cart(text: str, cart: list[CartLine], catalogue: list[ProductView]) -> bool:
+    """The words name a product that is in the cart."""
+    in_cart = {line.product_id for line in cart}
+    return match_product(text, [p for p in catalogue if str(p.id) in in_cart]).kind != "none"
+
+
 def _target_line(
     pre: list[dict[str, Any]],
     item: dict[str, Any],
@@ -636,6 +642,11 @@ def resolve(state: AgentState, runtime: Rt) -> Command[Any]:
                 cart, touched, out = _add(out, item, cart, catalogue)
             elif action == "ask":
                 cart, touched, out = _browse(out, item, cart, catalogue)
+            elif action in ("set", "increase") and not _in_cart(item["text"], cart, catalogue):
+                # "aur 12 ande" read as "more of the last line": a product not in the cart
+                # can only be added
+                new_item = {**item, "action": "add", "line": None}
+                cart, touched, out = _add(out, new_item, cart, catalogue)
             else:
                 cart, touched, out = _change(out, item, cart, catalogue, message_adds)
         except _NewMessage as new:

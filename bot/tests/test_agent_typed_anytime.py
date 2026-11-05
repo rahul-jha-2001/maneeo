@@ -29,6 +29,9 @@ SCRIPT: dict[str, list[ParsedItem]] = {
     "mujhe 2 parle g chahiye": [ParsedItem("parle-g biscuits", Decimal(2), None)],
     "aur 2 maggi": [ParsedItem("maggi noodles", Decimal(2), None)],
     "aur 12 ande": [ParsedItem("eggs", Decimal(12), "pc")],
+    # the model sometimes reads "aur" as "more of the last line" for a new product
+    "aur 12 ande (as increase)": [ParsedItem("eggs", Decimal(12), "pc", "increase", 1)],
+    "aur 2 maggi (as increase)": [ParsedItem("maggi noodles", Decimal(2), None, "increase", 1)],
 }
 
 
@@ -108,3 +111,24 @@ async def test_an_item_typed_at_the_summary_goes_into_the_cart() -> None:
     out = await chat.say("aur 2 maggi")
     assert "Maggi Noodles: 2 × piece" in bodies(out)
     assert not chat.api.calls  # nothing was placed
+
+
+async def test_more_of_a_product_not_in_the_cart_is_an_add() -> None:
+    chat = Chat()
+    await chat.say("hi")
+    await chat.say("mujhe 2 parle g chahiye")
+    out = await chat.say("aur 2 maggi (as increase)")
+    cart = bodies(out)
+    assert "Parle-G Biscuits: 2 × piece" in cart  # line 1 is untouched
+    assert "Maggi Noodles: 2 × piece" in cart
+    assert "kaunsi line" not in cart
+
+
+async def test_more_of_an_unknown_product_says_it_was_not_found() -> None:
+    chat = Chat()
+    await chat.say("hi")
+    await chat.say("mujhe 2 parle g chahiye")
+    await chat.tap("place_order")
+    out = await chat.say("aur 12 ande (as increase)")
+    assert "eggs" in bodies(out).lower()
+    assert "kaunsi line" not in bodies(out)
