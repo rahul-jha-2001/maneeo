@@ -16,7 +16,8 @@ from maneeo_bot.config import get_settings
 logger = logging.getLogger(__name__)
 
 
-Action = Literal["add", "set", "increase", "decrease", "remove"]
+# ask: the customer asks what the shop has or what it costs ("biscuit me kya kya hai").
+Action = Literal["add", "set", "increase", "decrease", "remove", "ask"]
 
 # A remove must say so in the customer's own words. Without one, the model has turned a
 # mention ("tamatar kitne ka hai", "delivery kab tak") into a remove.
@@ -45,7 +46,9 @@ _NOT_PRODUCTS = {
 # a mention, not an order: "aur tamatar kitne ka hai?", "batao ghee ka rate".
 _QUESTION_WORDS = {
     "kitne", "kitna", "kitni", "rate", "daam", "dam", "price", "bhav", "kya", "kab",
-    "milega", "milegi", "milenge", "कितने", "कितना", "कितनी", "रेट", "दाम", "क्या", "कब",
+    "milega", "milegi", "milenge", "milta", "milte", "kaun", "kaunsa", "kaunse", "konsa",
+    "konse", "kon", "कितने", "कितना", "कितनी", "रेट", "दाम", "क्या", "कब", "मिलता", "कौन",
+    "कौनसा",
 }  # fmt: skip
 _ORDER_WORDS = {
     "bhej", "bhejo", "bhejna", "bhejdo", "bhejiye", "chahiye", "chaiye", "de", "dena", "dedo",
@@ -54,7 +57,11 @@ _ORDER_WORDS = {
     "ला", "लाना", "लाओ", "ले",  # not "दो": it also means "two"
 }  # fmt: skip
 _SENTENCE_BREAK = re.compile(r"[,?.!;\n]")
-_CLAUSE_BREAK = re.compile(r"[,?.!;\n]|\s+(?:aur|and|और|phir|fir)\s+", re.IGNORECASE)
+# "aur kya" / "aur kaun" ("biscuit me aur kya hai") asks what else there is: not a break.
+_CLAUSE_BREAK = re.compile(
+    r"[,?.!;\n]|\s+(?:aur|and|और|phir|fir)\s+(?!(?:kya|kaun|kaunsa|konsa|kon|क्या|कौन)\b)",
+    re.IGNORECASE,
+)
 
 
 def _in_question_clause(message: str, said: str, has_amount: bool) -> bool:
@@ -71,6 +78,12 @@ def _in_question_clause(message: str, said: str, has_amount: bool) -> bool:
             ordered_later = any(later & _ORDER_WORDS for later in clauses[i + 1 :])
             return not (has_amount and ordered_later)
     return False
+
+
+def is_question(message: str) -> bool:
+    """The message asks something ("kya kya milta hai") rather than ordering."""
+    words = set(tokens(message))
+    return bool(words & _QUESTION_WORDS) and not words & _ORDER_WORDS
 
 
 def _says_remove(message: str, said: str) -> bool:
@@ -175,13 +188,19 @@ class LlmUnderstander:
             if trusted is None or words in seen_words:
                 logger.info("agent.llm_item_rejected said=%s name=%s", raw.said, raw.name)
                 continue
-            if name in _NOT_PRODUCTS or (
-                raw.action != "remove"
-                and _in_question_clause(text, raw.said, trusted[0] is not None)
-            ):
+            if name in _NOT_PRODUCTS:
                 logger.info("agent.llm_item_rejected said=%s name=%s", raw.said, raw.name)
                 continue
-            if raw.action == "remove" and not _says_remove(text, raw.said):
+            removes = raw.action == "remove" and _says_remove(text, raw.said)
+            asks = raw.action == "ask" or _in_question_clause(
+                text, raw.said, trusted[0] is not None
+            )
+            if asks and not removes:
+                # a price or availability question: answer it, never change the cart
+                seen_words.add(words)
+                items.append(ParsedItem(name, None, None, "ask"))
+                continue
+            if raw.action == "remove" and not removes:
                 logger.info("agent.llm_remove_rejected said=%s name=%s", raw.said, raw.name)
                 continue
             seen_words.add(words)

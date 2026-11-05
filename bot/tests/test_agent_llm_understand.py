@@ -330,7 +330,8 @@ async def test_a_remove_without_a_removal_word_is_dropped() -> None:
     items = await LlmUnderstander(model)(
         "2 kg aloo bhejo, aur tamatar kitne ka hai? delivery kab tak?"
     )
-    assert [(i.text, i.action) for i in items] == [("potato", "add")]
+    # the tomato is a price question, never a remove; delivery is not a product
+    assert [(i.text, i.action) for i in items] == [("potato", "add"), ("tomato", "ask")]
 
 
 @pytest.mark.asyncio
@@ -386,12 +387,14 @@ async def test_words_that_are_never_products_are_dropped() -> None:
     ],
 )
 @pytest.mark.asyncio
-async def test_an_item_in_a_question_clause_without_an_order_word_is_dropped(
+async def test_an_item_in_a_question_clause_without_an_order_word_is_a_question(
     message: str, said: str, kept: bool
 ) -> None:
     model = FakeModel(LlmOrder(items=[LlmItem(said=said, name="x item")]))
-    items = await LlmUnderstander(model)(message)
-    assert bool(items) is kept
+    [item] = await LlmUnderstander(model)(message)
+    assert item.action == ("add" if kept else "ask")
+    if not kept:
+        assert (item.quantity, item.unit) == (None, None)
 
 
 @pytest.mark.parametrize(
@@ -446,3 +449,58 @@ async def test_a_removal_word_in_the_message_keeps_the_remove(message: str, said
     model = FakeModel(LlmOrder(items=[LlmItem(said=said, action="remove", name="maggi")]))
     [item] = await LlmUnderstander(model)(message, CART)
     assert item.action == "remove"
+
+
+@pytest.mark.asyncio
+async def test_a_question_item_has_no_amount() -> None:
+    model = FakeModel(
+        LlmOrder(items=[LlmItem(said="biscuit", action="ask", name="Biscuit", quantity=2)])
+    )
+    assert await LlmUnderstander(model)("biscuit me kya kya hai") == [
+        ParsedItem("biscuit", None, None, "ask")
+    ]
+
+
+@pytest.mark.asyncio
+async def test_aur_kya_is_part_of_the_question() -> None:
+    # "biscuit me aur kya hai" asks what else there is; it never adds more of the cart line
+    model = FakeModel(
+        LlmOrder(items=[LlmItem(said="BIscuit", action="increase", line=2, name="biscuit")])
+    )
+    [item] = await LlmUnderstander(model)("BIscuit me aur kya he", CART)
+    assert (item.text, item.action) == ("biscuit", "ask")
+
+
+@pytest.mark.asyncio
+async def test_an_order_and_a_question_in_one_message() -> None:
+    model = FakeModel(
+        LlmOrder(
+            items=[
+                LlmItem(said="2 maggi", name="maggi", quantity=2),
+                LlmItem(said="biscuit", name="biscuit"),
+            ]
+        )
+    )
+    items = await LlmUnderstander(model)("2 maggi aur biscuit me kya hai")
+    assert [(i.text, i.action) for i in items] == [("maggi", "add"), ("biscuit", "ask")]
+
+
+@pytest.mark.skipif(
+    not (llm_configured() and os.environ.get("RUN_LLM_TESTS") == "1"),
+    reason="calls the real LLM: set RUN_LLM_TESTS=1 and the provider key",
+)
+@pytest.mark.parametrize(
+    ("message", "expected"),
+    [
+        ("biscuit me aur kya hai", [("biscuit", "ask")]),
+        ("2 maggi aur biscuit me kya kya hai", [("maggi", "add"), ("biscuit", "ask")]),
+        ("tel kitne ka hai", [("oil", "ask")]),
+        ("kya kya milta hai aapke yahan", []),
+    ],
+)
+@pytest.mark.asyncio
+async def test_real_model_reads_questions(message: str, expected: list[tuple[str, str]]) -> None:
+    from maneeo_bot.agent.llm_understand import build_understander
+
+    items = await build_understander()(message)
+    assert [(i.text, i.action) for i in items] == expected

@@ -27,9 +27,11 @@ _RETRIES = 5  # the provider answers HTTP 429 when called too fast
 
 
 def _as_items(parsed: list) -> list[Item]:  # type: ignore[type-arg]
+    """The parsed cart changes; questions ("ask") are not labelled in the gold sets."""
     return [
         (p.text, float(p.quantity) if p.quantity is not None else None, p.unit, p.action, p.line)
         for p in parsed
+        if p.action != "ask"
     ]
 
 

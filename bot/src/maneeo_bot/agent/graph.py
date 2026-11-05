@@ -21,13 +21,14 @@ from maneeo_bot.agent.cart import (
 )
 from maneeo_bot.agent.catalog_view import OptionView, ProductView
 from maneeo_bot.agent.grounding import tokens
-from maneeo_bot.agent.llm_understand import NotUnderstood
-from maneeo_bot.agent.matcher import match_product, suggest
+from maneeo_bot.agent.llm_understand import NotUnderstood, is_question
+from maneeo_bot.agent.matcher import MAX_CANDIDATES, match_product, search, suggest
 from maneeo_bot.agent.messages import Outgoing, Text, encode
 from maneeo_bot.agent.parser import ParsedItem, parse_order_text
 from maneeo_bot.agent.presenters import (
     address_question,
     amount_question,
+    browse_list,
     capped,
     cart_view,
     duplicate_add,
@@ -35,6 +36,7 @@ from maneeo_bot.agent.presenters import (
     fulfilment_question,
     greeting,
     not_found,
+    not_sold,
     option_list,
     order_status_list,
     order_summary,
@@ -54,6 +56,7 @@ _NOT_READ = "Samajh nahi aaya. Item ka naam aur amount bhejiye, jaise “2 kg ch
 _NOT_UNDERSTOOD = "Samajh nahi aaya, phir se bhejiye."
 _BACKEND_DOWN = "Abhi system mein dikkat hai, thodi der baad try karein"
 _ORDER_REFUSED = "Ye order abhi place nahi ho saka, cart dobara dekhiye."
+_WHAT_LOOKING_FOR = "Kya dhoondh rahe hain? Naam likhiye, jaise biscuit, dal ya tel."
 _MAX_RETYPES = 2  # after this many unsuccessful retypes an item is skipped
 
 
@@ -205,20 +208,24 @@ async def read_items(state: AgentState, runtime: Rt) -> Command[Any]:
         new = [_item(i) for i in items]
         return Command(update={"pending_text": "", "queue": pending + new}, goto="resolve")
     if not items:
+        asked = is_question(state.get("pending_text", ""))  # "kya kya milta hai"
         if state.get("cart"):
+            reply = _WHAT_LOOKING_FOR if asked else _NOT_READ
             return Command(
-                update={"pending_text": "", "out": [encode(Text(_NOT_READ))]}, goto="cart_view"
+                update={"pending_text": "", "out": [encode(Text(reply))]}, goto="cart_view"
             )
-        return Command(update={"pending_text": "", "prompt": _RETRY_PROMPT}, goto="ask_items")
+        prompt = _WHAT_LOOKING_FOR if asked else _RETRY_PROMPT
+        return Command(update={"pending_text": "", "prompt": prompt}, goto="ask_items")
     return Command(update={"pending_text": "", "queue": [_item(i) for i in items]}, goto="resolve")
 
 
 class _NewMessage(Exception):
     """A typed reply that is a new request, not an answer to the pending question."""
 
-    def __init__(self, text: str) -> None:
+    def __init__(self, text: str, answered: bool = False) -> None:
         super().__init__(text)
         self.text = text
+        self.answered = answered  # the interrupted item is done: do not ask it again
 
 
 class _OutOfStock(Exception):
@@ -525,8 +532,18 @@ def _add(
     product, out, typed_amount = _pick_product(pre, item["text"], catalogue)
     if product is None:
         return cart, None, out
+    return _add_product(out, product, typed_amount or _amount(item), cart, catalogue)
+
+
+def _add_product(
+    out: list[dict[str, Any]],
+    product: ProductView,
+    amount: Amount | None,
+    cart: list[CartLine],
+    catalogue: list[ProductView],
+) -> tuple[list[CartLine], int | None, list[dict[str, Any]]]:
+    """Add a known product: ask the amount if there is none, fit it, cap it, add it."""
     existing = lines_for(cart, str(product.id))
-    amount = typed_amount or _amount(item)
     if amount is None:
         amount, out = _ask_amount(out, product, catalogue)
         if amount is None:
@@ -559,6 +576,41 @@ def _add(
     return change_quantity(cart, line.line, fit.base_quantity), line.line, []
 
 
+def _browse(
+    pre: list[dict[str, Any]],
+    item: dict[str, Any],
+    cart: list[CartLine],
+    catalogue: list[ProductView],
+) -> tuple[list[CartLine], int | None, list[dict[str, Any]]]:
+    """A question about what the shop has: list the in-stock matches; a tap adds one.
+
+    Never changes the cart by itself. A typed reply is a new message, and the question is
+    not asked again.
+    """
+    query = item["text"]
+    out = list(pre)
+    found = search(query, catalogue)
+    if not found:
+        out.append(encode(Text(not_sold(query))))
+        return cart, None, out
+    in_stock = [p for p in found if p.in_stock]
+    if not in_stock:
+        name = found[0].name if len(found) == 1 else query
+        out.append(encode(Text(out_of_stock(name))))
+        return cart, None, out
+    shown = in_stock[:MAX_CANDIDATES]
+    msg = browse_list(query, shown, more=len(in_stock) > len(shown))
+    valid = {f"p:{p.id}": p for p in shown}
+    reply = _ask(out, msg)
+    while reply.kind == "reply" and reply.id not in valid and reply.id != "none":
+        reply = _ask([], Text("List mein se chuniye, ya naam likhiye."), msg)
+    if reply.kind == "text":
+        raise _NewMessage(reply.text, answered=True)
+    if reply.id == "none":
+        return cart, None, []
+    return _add_product([], valid[reply.id], None, cart, catalogue)
+
+
 def resolve(state: AgentState, runtime: Rt) -> Command[Any]:
     """Work through queued items, asking one question at a time when unsure."""
     catalogue = runtime.context.catalogue
@@ -569,15 +621,18 @@ def resolve(state: AgentState, runtime: Rt) -> Command[Any]:
     message_adds = any(item.get("action", "add") == "add" for item in queue)
     for index, item in enumerate(queue):
         try:
-            if item.get("action", "add") == "add":
+            action = item.get("action", "add")
+            if action == "add":
                 cart, touched, out = _add(out, item, cart, catalogue)
+            elif action == "ask":
+                cart, touched, out = _browse(out, item, cart, catalogue)
             else:
                 cart, touched, out = _change(out, item, cart, catalogue, message_adds)
         except _NewMessage as new:
             # Read the new message first; this item (and the rest) is asked again after.
             pending: AgentState = {
                 "out": [],
-                "queue": queue[index:],
+                "queue": queue[index + 1 :] if new.answered else queue[index:],
                 "cart": [line.to_dict() for line in cart],
                 "last_line": last,
                 "pending_text": new.text,

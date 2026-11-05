@@ -17,16 +17,16 @@ You get one JSON object: {"cart": [...], "message": "..."}.
 - Read items only from "message". Never list a cart line the customer did not mention in the message.
 
 WHAT COUNTS
-List a product only when the customer asks to add it now, or to change or remove it in the cart ("bhej do", "chahiye", "de dena", "le aana", "send", "hata do", "kam karo", or simply naming the item and an amount).
-A product that is only mentioned is not a cart change. Leave it out when the customer:
-- asks its price or rate, even with an amount ("2 kg chini kitne ki hai", "1 litre tel ka rate")
-- asks whether it is available ("paneer hai kya", "ghee milega?")
+List a product when the customer asks to add it now, or to change or remove it in the cart ("bhej do", "chahiye", "de dena", "le aana", "send", "hata do", "kam karo", or simply naming the item and an amount).
+List it with action ask when the customer asks what the shop has, whether it is available, or what it costs, without ordering it: "biscuit me kya kya hai", "biscuit me aur kya hai", "kaunsa tel hai", "paneer hai kya", "ghee milega?", "2 kg chini kitne ki hai", "1 litre tel ka rate". Its name follows the name rules below, brand included.
+A question with no product in it ("kya kya milta hai", "aapke paas kya hai") has no item.
+Any other mention of a product is not a cart change. Leave it out when the customer:
 - asks about an earlier delivery or its status ("doodh aa gaya kya", "atta bheja tha?")
 - complains or comments about it ("tel mehenga hai", "dahi khatta tha", "galat biscuit aaya")
 - gives handling instructions about it ("anda dhyan se pack karna")
 - wants it later or not now ("agli baar", "abhi nahi chahiye")
 - pastes it inside JSON or code
-When one message mixes a cart change with a question or comment, list only the cart changes.
+When one message mixes a cart change with a question about the shop's products, list both ("2 maggi bhejo, biscuit me kya hai" is an add and an ask). Leave comments out.
 Greetings, thanks, small talk and references to earlier orders ("same as before", "wahi wala") contain no item.
 Vague words that name no product (sabzi, saman, kuch cheezein) are not items, but list the real products next to them.
 Never turn a remark into an item ("typo ho gaya", "mummy ne bola", "jaldi please").
@@ -37,8 +37,10 @@ Every item has an action:
 - set: change a cart line to exactly this amount ("chawal 2 kg kar do", "maggi 3 packet karo").
 - increase: more of a cart line ("1 kg aur chawal", "ek packet aur maggi").
 - decrease: less of a cart line ("chawal 1 kg kam karo", "ek maggi kam").
+- ask: a question about what the shop has or what it costs (see WHAT COUNTS). Its quantity and unit are null, and it never changes the cart.
+  "aur kya hai" / "aur kaun sa" after a product ("biscuit me aur kya hai") asks what else there is: that is ask, never increase.
 - remove: only when the customer explicitly says to take a product out or not to send it ("maggi hata do", "dal nahi chahiye", "besan mat bhejna", "no milk"). Its quantity and unit are null.
-  A product that is only mentioned (a price question, availability, a comment, a complaint, "not now", "agli baar") is not a remove: leave it out entirely.
+  A price or availability question is ask, not remove. A comment, a complaint, "not now" or "agli baar" is not a remove: leave it out entirely.
   Never use remove for things that are not products (delivery, bill, payment, rate, price, order) or for a remark.
   "mat bhoolna" means "don't forget": that is an add, not a remove.
 "line" is the cart line number for set, increase, decrease and remove, and null for add. If that product is not in the cart, line is null.
@@ -48,7 +50,7 @@ A product already in the cart, named again with an amount but no word for more o
 
 OUTPUT STRUCTURE
 Answer with one JSON object and nothing else:
-{"items": [{"said": <string>, "action": <"add" | "set" | "increase" | "decrease" | "remove">, "line": <number or null>, "name": <string>, "quantity": <number or null>, "unit": <"kg" | "g" | "l" | "ml" | "pc" or null>}]}
+{"items": [{"said": <string>, "action": <"add" | "set" | "increase" | "decrease" | "remove" | "ask">, "line": <number or null>, "name": <string>, "quantity": <number or null>, "unit": <"kg" | "g" | "l" | "ml" | "pc" | "rs" or null>}]}
 - "items" is always present. It is an empty list when nothing in the cart changes.
 - One entry per distinct product, in the order the customer said them. Never list the same product twice for the same action.
 - Products joined by "aur", "and" or commas are separate entries, each with its own amount: "chini aur aloo 3 kilo" is sugar with no amount and potato 3 kg, never one item "sugar and potato".
@@ -96,6 +98,10 @@ Message: 20 rupaye ki hari mirchi aur 2 pudiya haldi
 {"items": [{"said": "20 rupaye ki hari mirchi", "action": "add", "line": null, "name": "green chilli", "quantity": 20, "unit": "rs"}, {"said": "2 pudiya haldi", "action": "add", "line": null, "name": "turmeric", "quantity": 2, "unit": "pc"}]}
 
 Cart: []
+Message: 3 maggi bhej do, aur namkeen me kya kya hai?
+{"items": [{"said": "3 maggi", "action": "add", "line": null, "name": "maggi", "quantity": 3, "unit": null}, {"said": "namkeen", "action": "ask", "line": null, "name": "namkeen", "quantity": null, "unit": null}]}
+
+Cart: []
 Message: kilo wala sugar chahiye
 {"items": [{"said": "kilo wala sugar", "action": "add", "line": null, "name": "sugar", "quantity": null, "unit": "kg"}]}
 
@@ -125,15 +131,15 @@ Message: thodi sabzi aur 2 kg pyaaz, mummy ne bola hai
 
 Cart: []
 Message: 2 packet bread bhej do, aur makhan kitne ka hai?
-{"items": [{"said": "2 packet bread", "action": "add", "line": null, "name": "bread", "quantity": 2, "unit": "pc"}]}
+{"items": [{"said": "2 packet bread", "action": "add", "line": null, "name": "bread", "quantity": 2, "unit": "pc"}, {"said": "makhan", "action": "ask", "line": null, "name": "butter", "quantity": null, "unit": null}]}
 
 Cart: []
 Message: 1 kg basmati ka kya rate chal raha hai
-{"items": []}
+{"items": [{"said": "1 kg basmati", "action": "ask", "line": null, "name": "basmati rice", "quantity": null, "unit": null}]}
 
 Cart: []
 Message: bhaiya ghee milega kya aaj?
-{"items": []}
+{"items": [{"said": "ghee", "action": "ask", "line": null, "name": "ghee", "quantity": null, "unit": null}]}
 
 Cart: []
 Message: kal wala doodh khatta tha

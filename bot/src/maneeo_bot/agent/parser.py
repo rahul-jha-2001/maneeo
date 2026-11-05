@@ -27,7 +27,7 @@ class ParsedItem:
     text: str
     quantity: Decimal | None
     unit: str | None
-    action: Literal["add", "set", "increase", "decrease", "remove"] = "add"
+    action: Literal["add", "set", "increase", "decrease", "remove", "ask"] = "add"
     line: int | None = None  # the cart line set / increase / decrease / remove applies to
 
 

@@ -43,6 +43,20 @@ def product_list(query: str, products: list[ProductView]) -> ListMessage:
     )
 
 
+def browse_list(query: str, products: list[ProductView], more: bool) -> ListMessage:
+    """Answer "what X do you have": the in-stock matches with prices; a tap adds one."""
+    rows = [Row(f"p:{p.id}", p.name[:24], price_range(p)) for p in products]
+    rows.append(Row("none", "Kuch nahi"))
+    body = f"“{query}” mein ye hain. Kuch chahiye to chuniye:"
+    if more:
+        body += "\n(Aur bhi hain: naam likh ke dhoondhiye.)"
+    return ListMessage(body, "Dekhiye", tuple(rows))
+
+
+def not_sold(query: str) -> str:
+    return f"“{query}” is dukaan mein nahi mila."
+
+
 def not_found(query: str, suggestions: tuple[ProductView, ...]) -> ListMessage | Buttons:
     """Ask the customer to retype an item we could not find, offering close matches."""
     if suggestions:

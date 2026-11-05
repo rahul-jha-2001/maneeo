@@ -176,3 +176,14 @@ def test_scoring_compares_action_and_line() -> None:
     assert not _same([("maggi", None, None, "remove", 1), ("milk", 2.0, "l", "set", 3)], want)
     assert not _same([("maggi", None, None, "add", None), ("milk", 2.0, "l", "set", 3)], want)
     assert _same([("rice", 2.0, "kg")], [("rice", 2, "kg")])  # 3-tuples mean add
+
+
+def test_scoring_counts_cart_changes_only() -> None:
+    """The gold sets label cart changes; a question ("tamatar kitne ka hai") is not one."""
+    from decimal import Decimal
+
+    from maneeo_bot.agent.parser import ParsedItem
+    from scripts.eval_agent_parse import _as_items
+
+    parsed = [ParsedItem("potato", Decimal(2), "kg"), ParsedItem("tomato", None, None, "ask")]
+    assert _as_items(parsed) == [("potato", 2.0, "kg", "add", None)]

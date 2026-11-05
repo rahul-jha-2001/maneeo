@@ -76,3 +76,23 @@ def suggest(query: str, catalogue: list[ProductView]) -> tuple[ProductView, ...]
         reverse=True,
     )
     return tuple(p for _, p in scored[:MAX_SUGGESTIONS])
+
+
+def search(query: str, catalogue: list[ProductView]) -> tuple[ProductView, ...]:
+    """Every product with a name word close to a word the customer asked about, best first.
+
+    For questions ("biscuit me kya kya hai"): unlike match_product it never picks one, and
+    unlike suggest it keeps all matches, in stock or not; the caller decides what to show.
+    """
+    q_tokens = [t for t in _norm(query).split() if t not in _FILLER]
+
+    def shares_a_word(product: ProductView) -> bool:
+        n_tokens = _norm(product.name).split()
+        return any(_token_score(t, n_tokens) >= _SUGGEST_WORD_SCORE for t in q_tokens)
+
+    scored = sorted(
+        ((_score(query, p.name), p) for p in catalogue if shares_a_word(p)),
+        key=lambda sp: sp[0],
+        reverse=True,
+    )
+    return tuple(p for _, p in scored)
