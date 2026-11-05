@@ -18,7 +18,7 @@ place), Track order and Past orders, and delivers order status messages.
   - runs the graph with an `AsyncPostgresSaver`
   - polls the backend outbox in the background
 
-**Tech Stack:** Python 3.13, uv, FastAPI, httpx, SQLAlchemy 2.1 async + asyncpg,
+**Tech Stack:** Python 3.13, uv, FastAPI, httpx, SQLAlchemy 2.1 async + psycopg 3 (not asyncpg),
 Alembic, LangGraph + `langgraph-checkpoint-postgres`, pytest.
 
 **Spec:** `docs/superpowers/specs/2026-11-03-whatsapp-orders-technical-spec.md` §6 (the
@@ -33,7 +33,7 @@ rules", "Track order", "Exits" (returned), "Customer messages", "Bot boundary".
 - **Imports:**
   - Code under `bot/` never imports `src.` (the backend package). Enforced in Task 1.
   - The backend never imports `maneeo_bot`.
-- **Running bot tests:** `cd bot && unset PYTHONPATH && BOT_DATABASE_URL=postgresql+asyncpg://postgres:postgres@localhost:5434/maneeo_bot_test uv run pytest`.
+- **Running bot tests:** `cd bot && unset PYTHONPATH && BOT_DATABASE_URL=postgresql+psycopg://postgres:postgres@localhost:5434/maneeo_bot_test uv run pytest`.
   - Check `free -h` first.
   - The backend Postgres from `backend/docker-compose.yml` serves both databases.
 - **Lint and types:** `uv run ruff check . && uv run ruff format --check . && uv run mypy src` must be clean in `bot/`. Copy the ruff and mypy settings from `backend/pyproject.toml`.
@@ -405,7 +405,7 @@ async def test_past_orders_empty() -> None:
     If the backend is unavailable before the graph runs, it records the incoming message and replies `Text("Abhi system mein dikkat hai, thodi der baad try karein")`.
   - `app.py`: `create_app(settings | None = None) -> FastAPI`. Its lifespan:
     - builds the registry from `MANEEO_BOT_KEYS`
-    - opens `AsyncPostgresSaver` on `BOT_DATABASE_URL` (psycopg form) and calls `setup()`
+    - opens `AsyncPostgresSaver` on `BOT_DATABASE_URL` with the `+psycopg` driver part removed (plain `postgresql://`) and calls `setup()`
     - builds the runner
     - starts the poller (Task 8)
 
