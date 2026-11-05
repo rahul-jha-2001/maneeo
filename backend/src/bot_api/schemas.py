@@ -1,7 +1,10 @@
 import uuid
 from datetime import datetime
+from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, NonNegativeInt, field_validator
+
+from src.orders.schemas import PlaceOrderLine
 
 
 class CreateBotKeyRequest(BaseModel):
@@ -95,3 +98,13 @@ class BotOrder(BaseModel):
 
 class BotOrderList(BaseModel):
     orders: list[BotOrder]
+
+
+class BotPlaceOrderRequest(BaseModel):
+    customer_phone: str
+    customer_name: str | None = None
+    fulfilment: Literal["pickup", "delivery"]
+    delivery_address: str | None = Field(None, max_length=500)
+    conversation_id: uuid.UUID | None = None
+    expected_total_paise: NonNegativeInt
+    lines: list[PlaceOrderLine]

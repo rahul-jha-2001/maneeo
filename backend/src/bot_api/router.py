@@ -2,7 +2,7 @@
 
 import uuid
 
-from fastapi import APIRouter, Depends, Query, Request, Response
+from fastapi import APIRouter, Depends, Query, Request, Response, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -13,17 +13,23 @@ from src.bot_api.schemas import (
     BotCustomer,
     BotOrder,
     BotOrderList,
+    BotPlaceOrderRequest,
     BotStore,
 )
 from src.bot_api.views import bill_totals, load_customer, to_bot_order
 from src.orders.models import Order
+from src.orders.schemas import PlaceOrderRequest
 from src.orders.service import OrderService
 from src.shared.database import get_db_session
+from src.shared.dependencies import require_idempotency_key
 from src.shared.errors import (
     OrderNotFoundException,
+    OrderTotalChangedException,
     StoreNotFoundException,
     ValidationException,
 )
+from src.shared.idempotency import ScopedIdempotency
+from src.shared.request_hash import canonical_request_hash
 from src.stores.models import Store
 
 bot_router = APIRouter(prefix="/api/v1/bot", tags=["bot"])
@@ -110,3 +116,71 @@ async def get_bot_order(
 
     totals = await bill_totals(db, [order])
     return to_bot_order(order, totals.get(order.bill_id) if order.bill_id else None)
+
+
+@bot_router.post("/orders", response_model=BotOrder, status_code=status.HTTP_201_CREATED)
+async def place_bot_order(
+    payload: BotPlaceOrderRequest,
+    idempotency_key: uuid.UUID = Depends(require_idempotency_key),
+    caller: BotCaller = Depends(get_bot_caller),
+    db: AsyncSession = Depends(get_db_session),
+) -> BotOrder | Response:
+    body = payload.model_dump(mode="json")
+    claim = await ScopedIdempotency.claim(
+        db,
+        scope_type="bot_order",
+        scope_id=str(caller.store_id),
+        http_method="POST",
+        route_template="/api/v1/bot/orders",
+        idempotency_key=idempotency_key,
+        request_hash=canonical_request_hash(path_params={}, body=body),
+        user_id=None,
+        store_id=caller.store_id,
+    )
+    if not claim.is_owner:
+        return Response(
+            content=claim.response_body or "{}",
+            media_type="application/json",
+            status_code=claim.response_code or status.HTTP_201_CREATED,
+        )
+
+    order = await OrderService.place(
+        db,
+        store_id=caller.store_id,
+        request=PlaceOrderRequest(
+            customer_phone=payload.customer_phone,
+            customer_name=payload.customer_name or "",
+            fulfilment=payload.fulfilment,
+            delivery_address=payload.delivery_address,
+            conversation_id=payload.conversation_id,
+            lines=payload.lines,
+        ),
+    )
+    await db.refresh(order, attribute_names=["lines"])
+
+    if order.placed_total_paise != payload.expected_total_paise:
+        raise OrderTotalChangedException(
+            details={
+                "total_paise": order.placed_total_paise,
+                "lines": [
+                    {
+                        "product_id": str(line.product_id),
+                        "selling_option_id": str(line.selling_option_id),
+                        "unit_price_paise": line.unit_price_paise,
+                        "priced_base_quantity": line.priced_base_quantity,
+                        "line_total_paise": line.line_total_paise,
+                    }
+                    for line in order.lines
+                ],
+            }
+        )
+
+    response_body = to_bot_order(order, None)
+    await ScopedIdempotency.complete(
+        db,
+        claim=claim,
+        response_code=status.HTTP_201_CREATED,
+        response_body=response_body.model_dump_json(),
+    )
+    await db.commit()
+    return response_body

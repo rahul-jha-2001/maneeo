@@ -584,3 +584,12 @@ class InvalidBotKeyException(UnauthorizedException):
         details: dict[str, Any] | None = None,
     ) -> None:
         super().__init__(code="invalid_bot_key", message=message, details=details)
+
+
+class OrderTotalChangedException(ConflictException):
+    def __init__(
+        self,
+        details: dict[str, Any],
+        message: str = "The order total changed since the customer saw it",
+    ) -> None:
+        super().__init__(code="order_total_changed", message=message, details=details)
