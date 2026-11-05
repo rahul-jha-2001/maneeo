@@ -8,11 +8,16 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.bot_api.models import BotKey
-from src.shared.errors import BotKeyLimitException, BotKeyNotFoundException
+from src.shared.errors import (
+    BotKeyLimitException,
+    BotKeyNotFoundException,
+    InvalidBotKeyException,
+)
 from src.shared.models import utc_now
 from src.stores.models import Store
 
 KEY_PREFIX = "mbk_"
+KEY_LENGTH = 47
 MAX_LIVE_KEYS = 2
 
 
@@ -55,6 +60,21 @@ async def create_key(
     db.add(row)
     await db.flush()
     return row, key
+
+
+async def authenticate(db: AsyncSession, key: str) -> BotKey:
+    """Return the live key row for a presented key. Never echoes the key."""
+    if not key.startswith(KEY_PREFIX) or len(key) != KEY_LENGTH:
+        raise InvalidBotKeyException()
+    row = await db.scalar(
+        select(BotKey).where(
+            BotKey.key_hash == hash_key(key),
+            BotKey.revoked_at.is_(None),
+        )
+    )
+    if row is None:
+        raise InvalidBotKeyException()
+    return row
 
 
 async def list_keys(db: AsyncSession, store_id: uuid.UUID) -> list[BotKey]:

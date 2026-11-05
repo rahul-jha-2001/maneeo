@@ -566,3 +566,21 @@ class BotKeyNotFoundException(NotFoundException):
         details: dict[str, Any] | None = None,
     ) -> None:
         super().__init__(code="bot_key_not_found", message=message, details=details)
+
+
+class BotKeyRequiredException(UnauthorizedException):
+    def __init__(
+        self,
+        message: str = "X-Bot-Key header is required",
+        details: dict[str, Any] | None = None,
+    ) -> None:
+        super().__init__(code="bot_key_required", message=message, details=details)
+
+
+class InvalidBotKeyException(UnauthorizedException):
+    def __init__(
+        self,
+        message: str = "Bot key is invalid or revoked",
+        details: dict[str, Any] | None = None,
+    ) -> None:
+        super().__init__(code="invalid_bot_key", message=message, details=details)

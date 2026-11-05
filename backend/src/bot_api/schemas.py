@@ -34,3 +34,8 @@ class BotKeyInfo(BaseModel):
 
 class BotKeyList(BaseModel):
     keys: list[BotKeyInfo]
+
+
+class BotStore(BaseModel):
+    store_id: uuid.UUID
+    name: str
