@@ -1,4 +1,5 @@
 import asyncio
+import os
 from decimal import Decimal
 from typing import Any
 
@@ -91,7 +92,11 @@ async def test_empty_model_answer_means_nothing_understood() -> None:
     assert await LlmUnderstander(FakeModel(LlmOrder(items=[])))("how are you") == []
 
 
-@pytest.mark.skipif(not llm_configured(), reason="needs the agent LLM provider key")
+# Paid calls to the real model: run only on request, even when a key is in bot/.env.
+@pytest.mark.skipif(
+    not (llm_configured() and os.environ.get("RUN_LLM_TESTS") == "1"),
+    reason="calls the real LLM: set RUN_LLM_TESTS=1 and the provider key",
+)
 @pytest.mark.parametrize(
     ("message", "expected"),
     [

@@ -39,6 +39,9 @@ uv run uvicorn --app-dir src maneeo_bot.app:create_app --factory --host 127.0.0.
 
 ## Test
 
+The four real-model tests in `test_agent_llm_understand.py` make paid LLM calls, so
+they run only with `RUN_LLM_TESTS=1` (and the provider key) set.
+
 ```bash
 BOT_DATABASE_URL=postgresql+psycopg://postgres:postgres@localhost:5434/maneeo_bot_test \
   uv run pytest
