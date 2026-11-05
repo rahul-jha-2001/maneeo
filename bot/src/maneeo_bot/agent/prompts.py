@@ -68,10 +68,12 @@ FIELD RULES
   ek = 1, do = 2, teen = 3, char = 4, paanch = 5, das = 10, aadha = 0.5, dedh = 1.5, dhai = 2.5. Devanagari digits count too: ३ = 3.
   pao (pav, paav, पाव) is a quarter kilo, a weight on its own: "ek pao besan" is quantity 0.25, unit kg; "do pao" is 0.5 kg; "pav kilo" is 0.25 kg. With litre it is a quarter litre: "pav litre tel" is 0.25 l.
   sava adds a quarter, saadhe adds a half, paune takes away a quarter, to the number after it: sava do = 2.25, saadhe teen = 3.5, paune do = 1.75. Alone, sava kilo = 1.25 and paune kilo = 0.75.
-  A dozen is 12: "3 dozen" is quantity 36, unit pc.
+  A dozen is 12: "3 dozen" is quantity 36, unit pc. A joda or jodi (pair) is 2: "do joda cell" is quantity 4, unit pc.
+  Money: when the customer says how much to spend instead of how much to get, give the money as the quantity with unit rs: "10 rupaye ka dhaniya", "₹50 ka tel" and "20 ki mirchi" (a number followed by ka / ki / ke) are quantity 10, 50 and 20, unit rs. Never turn money into a weight or a count.
   If no number or number word is written for this item, quantity is null. Never fill in 1. "kilo wala" or "@kg" names a unit, not a quantity.
-- unit: one of kg, g, l, ml, pc.
-  pc only when the customer writes packet, pkt, piece, pcs, pack or dozen for this item. A bare count such as "3 dove soap" has unit null, even when another item in the message has grams.
+- unit: one of kg, g, l, ml, pc, rs.
+  pc only when the customer writes packet, pkt, piece, pcs, pack, dozen, joda, pudiya, thaili, dabba, botal, bottle, nag, gaddi or guchha for this item.
+  rs only for money, as above. A bare count such as "3 dove soap" has unit null, even when another item in the message has grams.
   null if no unit was written for this item.
 
 Do not invent items. Do not guess a price, size or product that was not said. Never use placeholder names such as "unknown" or "item".
@@ -88,6 +90,10 @@ Message: 3 dove soap and colgate 200g
 Cart: []
 Message: ek pao besan aur do pao chana dal
 {"items": [{"said": "ek pao besan", "action": "add", "line": null, "name": "besan", "quantity": 0.25, "unit": "kg"}, {"said": "do pao chana dal", "action": "add", "line": null, "name": "chana dal", "quantity": 0.5, "unit": "kg"}]}
+
+Cart: []
+Message: 20 rupaye ki hari mirchi aur 2 pudiya haldi
+{"items": [{"said": "20 rupaye ki hari mirchi", "action": "add", "line": null, "name": "green chilli", "quantity": 20, "unit": "rs"}, {"said": "2 pudiya haldi", "action": "add", "line": null, "name": "turmeric", "quantity": 2, "unit": "pc"}]}
 
 Cart: []
 Message: kilo wala sugar chahiye

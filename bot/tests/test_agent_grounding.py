@@ -144,3 +144,35 @@ def test_pao_is_a_quarter_kilo(
 
 def test_one_pao_is_never_read_as_one() -> None:
     assert g("ek pao besan", 1, "kg") == (None, "kg")  # disagreement: ask, don't guess
+
+
+@pytest.mark.parametrize(
+    ("said", "quantity", "unit", "expected"),
+    [
+        # money: what the customer wants to spend
+        ("10 rupaye ka dhaniya", 10, "rs", (Decimal(10), "rs")),
+        ("50 rs ka tel", 50, "rs", (Decimal(50), "rs")),
+        ("₹30 ki bhindi", 30, "rs", (Decimal(30), "rs")),
+        ("20 ki mirchi", 20, "rs", (Decimal(20), "rs")),  # "<number> ka/ki/ke" is money
+        ("20 ki mirchi", 20, None, (Decimal(20), "rs")),
+        ("20 रुपये की मिर्ची", 20, "rs", (Decimal(20), "rs")),
+        ("2 kilo ka atta", 2, "kg", (Decimal(2), "kg")),  # a unit word wins over "ka"
+        # pack words are pieces
+        ("2 pudiya haldi", 2, "pc", (Decimal(2), "pc")),
+        ("ek thaili doodh", 1, "pc", (Decimal(1), "pc")),
+        ("3 botal pani", 3, "pc", (Decimal(3), "pc")),
+        ("ek dabba ghee", 1, "pc", (Decimal(1), "pc")),
+        ("do nag sabun", 2, "pc", (Decimal(2), "pc")),
+        ("do gaddi dhaniya", 2, "pc", (Decimal(2), "pc")),
+        ("ek guchha kela", 1, "pc", (Decimal(1), "pc")),
+        # a joda is a pair
+        ("ek joda cell", 2, "pc", (Decimal(2), "pc")),
+        ("do jodi cell", 4, "pc", (Decimal(4), "pc")),
+        # spelling
+        ("pauna kilo dal", 0.75, "kg", (Decimal("0.75"), "kg")),
+    ],
+)
+def test_money_pack_words_and_pairs(
+    said: str, quantity: float, unit: str | None, expected: tuple[Decimal, str]
+) -> None:
+    assert g(said, quantity, unit) == expected

@@ -10,7 +10,11 @@ _UNIT_ALIASES = {
     "ml": "ml",
     "pc": "pc", "pcs": "pc", "piece": "pc", "pieces": "pc",
     "packet": "pc", "packets": "pc", "pack": "pc",
+    "pudiya": "pc", "thaili": "pc", "dabba": "pc", "botal": "pc", "bottle": "pc",
+    "nag": "pc", "gaddi": "pc", "guchha": "pc",
+    "rs": "rs", "rupaye": "rs", "rupay": "rs", "rupee": "rs", "rupees": "rs", "rupiya": "rs",
 }  # fmt: skip
+_OF = re.compile(r"^(?:ka|ki|ke)\s+", re.IGNORECASE)  # "20 rupaye ki mirchi"
 _UNITS = "|".join(sorted(_UNIT_ALIASES, key=len, reverse=True))
 _NUM = r"(\d+(?:\.\d+)?)"
 _LEADING = re.compile(rf"^{_NUM}\s*(?:({_UNITS})\b)?\s*(?:of\s+)?(.+)$", re.IGNORECASE)
@@ -37,9 +41,12 @@ def _parse_one(chunk: str) -> ParsedItem | None:
         name, qty, unit = m.groups()
     else:
         return ParsedItem(chunk.lower(), None, None)
-    return ParsedItem(
-        name.strip().lower(), Decimal(qty), _UNIT_ALIASES[unit.lower()] if unit else None
-    )
+    unit = _UNIT_ALIASES[unit.lower()] if unit else None
+    name = name.strip().lower()
+    if _OF.match(name):  # "20 ki mirchi": a number then ka / ki / ke is money
+        name = _OF.sub("", name)
+        unit = unit or "rs"
+    return ParsedItem(name, Decimal(qty), unit)
 
 
 def parse_order_text(text: str) -> list[ParsedItem]:

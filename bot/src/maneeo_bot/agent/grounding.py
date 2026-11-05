@@ -30,6 +30,8 @@ def tokens(text: str) -> list[str]:
     for i, ch in enumerate(text):
         if ch.isdecimal():
             chars.append(str(unicodedata.decimal(ch)))  # Devanagari digits too
+        elif ch == "₹":
+            chars.append(" rs ")
         elif unicodedata.category(ch)[0] in "LMN":  # letters, vowel signs, numerals
             chars.append(ch)
         elif (ch == "." and _between(text, i, str.isdecimal)) or (
@@ -67,7 +69,17 @@ _NUMBER_WORDS = _keyed(
 # ("pav litre") it is a quarter of that unit.
 _PAO = set(_keyed(dict.fromkeys(["paav", "pav", "pao", "paao", "पाव"], "")))
 _QUARTER = Decimal("0.25")
-_DOZEN = set(_keyed(dict.fromkeys(["dozen", "dozens", "darjan", "darjen", "दर्जन"], "")))
+# Words that stand for a fixed count of pieces: a dozen is 12, a joda (pair) is 2.
+_MULTIPLES: dict[str, int] = {
+    " ".join(tokens(k)): v
+    for keys, v in (
+        (["dozen", "dozens", "darjan", "darjen", "दर्जन"], 12),
+        (["joda", "jodi", "jode", "jora", "jori", "जोड़ा", "जोड़ी"], 2),
+    )
+    for k in keys
+}
+# "20 ka dhaniya", "50 ki mirchi": a number followed by ka / ki / ke is money.
+_OF = set(_keyed(dict.fromkeys(["ka", "ki", "ke", "का", "की", "के"], "")))
 _UNIT_WORDS = _keyed(
     {
         **dict.fromkeys(
@@ -82,8 +94,19 @@ _UNIT_WORDS = _keyed(
             [
                 "pc", "pcs", "piece", "pieces", "packet", "packets", "pkt", "pkts",
                 "pack", "packs", "पैकेट", "पीस", "dozen", "dozens", "darjan", "दर्जन",
+                # what a kirana customer calls a piece: a paper sachet, a pouch, a box or
+                # tin, a bottle, a piece (UP/Bihar), a bunch of greens, a bunch of fruit
+                "pudiya", "pudi", "puriya", "पुड़िया", "पुडिया", "thaili", "thaila", "थैली",
+                "dabba", "dibba", "dabbe", "डब्बा", "डिब्बा", "botal", "bottle", "bottles",
+                "बोतल", "nag", "नग", "gaddi", "गड्डी", "guchha", "guchchha", "gucha",
+                "गुच्छा", "joda", "jodi", "jode", "jora", "jori", "जोड़ा", "जोड़ी",
             ],
             "pc",
+        ),
+        **dict.fromkeys(
+            ["rs", "rupaye", "rupay", "rupaiye", "rupee", "rupees", "rupiya", "rupya",
+             "रुपये", "रुपए", "रुपया", "रु"],
+            "rs",
         ),
     }
 )  # fmt: skip
@@ -96,7 +119,10 @@ _MODIFIERS: dict[str, tuple[Decimal, Decimal | None]] = {
     for keys, v in (
         (["sava", "sawa", "savaa", "sawaa", "सवा"], (Decimal("0.25"), Decimal("1.25"))),
         (["saadhe", "sadhe", "sade", "saade", "साढ़े", "साढे"], (Decimal("0.5"), None)),
-        (["paune", "pone", "paun", "paone", "पौने"], (Decimal("-0.25"), Decimal("0.75"))),
+        (
+            ["paune", "pone", "paun", "paone", "pauna", "पौने", "पौना"],
+            (Decimal("-0.25"), Decimal("0.75")),
+        ),
     )
     for k in keys
 }
@@ -131,16 +157,23 @@ def _quantities(words: list[str]) -> set[Decimal]:
                 continue
             found.add(value)
         i += 1
-    if any(w in _DOZEN for w in words):
-        found = {n * 12 for n in found} | found if found else {Decimal(12)}
+    for word in words:
+        if word in _MULTIPLES:  # "3 dozen" can mean 3 or 36: keep both candidates
+            size = Decimal(_MULTIPLES[word])
+            found = {n * size for n in found} | found if found else {size}
     return found
 
 
 def written_units(words: list[str]) -> set[str]:
-    """The units the words name; a pao with no unit word of its own is a quarter kilo."""
+    """The units the words name. With no unit word: a pao is a quarter kilo, and a number
+    followed by ka / ki / ke ("20 ki mirchi") is money."""
     units = {u for w in words if isinstance(u := _UNIT_WORDS.get(w), str)}
-    if not units and any(w in _PAO for w in words):
+    if units:
+        return units
+    if any(w in _PAO for w in words):
         return {"kg"}
+    if any(_value(w) is not None and nxt in _OF for w, nxt in zip(words, words[1:], strict=False)):
+        return {"rs"}
     return units
 
 

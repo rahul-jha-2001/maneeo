@@ -10,9 +10,9 @@ from decimal import Decimal
 from typing import Literal
 
 from maneeo_bot.agent.catalog_view import OptionView, ProductView
-from maneeo_bot.agent.grounding import _DOZEN, _quantities, tokens, written_units
+from maneeo_bot.agent.grounding import _MULTIPLES, _quantities, tokens, written_units
 
-Unit = Literal["kg", "g", "l", "ml", "pc"]
+Unit = Literal["kg", "g", "l", "ml", "pc", "rs"]  # rs: money to spend
 
 # unit -> (base unit it needs, base units per one of it)
 _TO_BASE: dict[str, tuple[str, int]] = {
@@ -76,10 +76,35 @@ def _fit_base(base: int, product: ProductView) -> Fit | FitChoice:
     return FitChoice("no_pack", tuple(Fit(smallest, n * size) for n in counts))
 
 
+def _fit_money(rupees: Decimal, product: ProductView, option: OptionView | None) -> Fit | FitChoice:
+    """What the money buys at the shop's price: the weight or volume of a loose item, or
+    whole packs. Money that does not buy whole packs offers the nearest pack counts."""
+    paise = rupees * 100
+    options = (option,) if option is not None else product.options
+    measured = [o for o in options if o.kind == "measured" and o.price_paise > 0]
+    if measured:
+        o = measured[0]
+        base = int(paise * o.priced_base_quantity / o.price_paise)  # never more than paid for
+        return Fit(o, base) if base > 0 else FitChoice("no_pack", ())
+    packs = [o for o in options if o.kind == "fixed" and o.price_paise > 0]
+    exact = [o for o in packs if paise % o.price_paise == 0]
+    if exact:
+        o = max(exact, key=lambda x: x.base_units_per_input_unit)
+        return Fit(o, int(paise // o.price_paise) * o.base_units_per_input_unit)
+    if not packs:
+        return FitChoice("no_pack", ())
+    cheapest = min(packs, key=lambda o: o.price_paise)
+    lower = int(paise // cheapest.price_paise)
+    size = cheapest.base_units_per_input_unit
+    return FitChoice("no_pack", tuple(Fit(cheapest, n * size) for n in (lower, lower + 1) if n > 0))
+
+
 def fit_amount(
     product: ProductView, amount: Amount, option: OptionView | None = None
 ) -> Fit | FitChoice | None:
     """How the amount maps onto the product; ``None`` means "ask which size" first."""
+    if amount.unit == "rs":
+        return _fit_money(amount.value, product, option)
     if amount.unit in _TO_BASE:
         needs, factor = _TO_BASE[amount.unit]
         if product.base_unit != needs:
@@ -146,9 +171,10 @@ def read_amount(text: str) -> Amount | None:
         if not (w in ("do", "दो") and i > 0 and words[i - 1] in _BEFORE_VERB_DO)
     ]
     found = _quantities(words)
-    if any(w in _DOZEN for w in words):  # grounding keeps "1" and "12"; an answer means 12
-        bare = _quantities([w for w in words if w not in _DOZEN])
-        found = {n * 12 for n in bare} if bare else {Decimal(12)}
+    sizes = [_MULTIPLES[w] for w in words if w in _MULTIPLES]
+    if sizes:  # grounding keeps "1" and "12"; an answer of "ek darjan" means 12
+        bare = _quantities([w for w in words if w not in _MULTIPLES])
+        found = {n * sizes[0] for n in bare} if bare else {Decimal(sizes[0])}
     units = written_units(words)
     if len(found) != 1 or len(units) > 1:
         return None

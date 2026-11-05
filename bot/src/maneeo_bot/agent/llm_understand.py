@@ -111,7 +111,7 @@ class LlmItem(BaseModel):
     line: int | None = None
     name: str
     quantity: float | None = None
-    unit: Literal["kg", "g", "l", "ml", "pc"] | None = None
+    unit: Literal["kg", "g", "l", "ml", "pc", "rs"] | None = None
 
 
 class LlmOrder(BaseModel):

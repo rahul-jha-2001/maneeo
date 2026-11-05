@@ -97,6 +97,45 @@ def test_read_amount_understands_pao(text: str, expected: Amount) -> None:
     assert read_amount(text) == expected
 
 
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("20 rupaye ka", Amount(Decimal(20), "rs")),
+        ("₹30", Amount(Decimal(30), "rs")),
+        ("ek joda", Amount(Decimal(2), "pc")),
+        ("3 pudiya", Amount(Decimal(3), "pc")),
+    ],
+)
+def test_read_amount_understands_money_and_pack_words(text: str, expected: Amount) -> None:
+    assert read_amount(text) == expected
+
+
+_MIRCHI = ProductView(
+    uuid4(), "Hari Mirchi", True, (OptionView(uuid4(), "kg", 8000, "measured", 1000, 1000),), "gram"
+)
+_PARLE = ProductView(uuid4(), "Parle-G", True, (OptionView(uuid4(), "piece", 500),), "piece")
+_MAGGI = ProductView(uuid4(), "Maggi", True, (OptionView(uuid4(), "piece", 1500),), "piece")
+_DAL_500 = OptionView(uuid4(), "500 g", 8000, "fixed", 500, 500)
+_DAL_1KG = OptionView(uuid4(), "1 kg", 15500, "fixed", 1000, 1000)
+_DAL = ProductView(uuid4(), "Toor Dal", True, (_DAL_500, _DAL_1KG), "gram")
+
+
+def test_money_buys_the_weight_of_a_loose_item() -> None:
+    fit = fit_amount(_MIRCHI, Amount(Decimal(20), "rs"))
+    assert fit == Fit(_MIRCHI.options[0], 250)  # ₹20 at ₹80/kg
+
+
+def test_money_buys_whole_packs_when_it_divides() -> None:
+    assert fit_amount(_PARLE, Amount(Decimal(10), "rs")) == Fit(_PARLE.options[0], 2)
+    assert fit_amount(_DAL, Amount(Decimal(160), "rs")) == Fit(_DAL_500, 1000)  # 2 × 500 g
+
+
+def test_money_that_does_not_buy_whole_packs_offers_the_nearest() -> None:
+    fit = fit_amount(_MAGGI, Amount(Decimal(25), "rs"))  # ₹15 packs
+    assert isinstance(fit, FitChoice) and fit.reason == "no_pack"
+    assert [c.base_quantity for c in fit.choices] == [1, 2]
+
+
 def test_read_amount_rejects_text_without_one_clear_amount() -> None:
     assert read_amount("pata nahi") is None
     assert read_amount("2 ya 3 kilo") is None
