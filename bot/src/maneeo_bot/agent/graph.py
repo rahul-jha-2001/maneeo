@@ -1,6 +1,6 @@
 import uuid
 from collections.abc import Awaitable, Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from decimal import Decimal
 from typing import Any, TypedDict
 
@@ -14,6 +14,7 @@ from maneeo_bot.agent.cart import (
     add_line,
     change_quantity,
     for_parser,
+    line_total,
     lines_for,
     remove_line,
     set_quantity,
@@ -25,18 +26,23 @@ from maneeo_bot.agent.matcher import match_product, suggest
 from maneeo_bot.agent.messages import Outgoing, Text, encode
 from maneeo_bot.agent.parser import ParsedItem, parse_order_text
 from maneeo_bot.agent.presenters import (
+    address_question,
     amount_question,
     capped,
     cart_view,
     duplicate_add,
     fit_choice,
+    fulfilment_question,
     greeting,
     not_found,
     option_list,
+    order_summary,
     product_list,
     which_line,
 )
 from maneeo_bot.agent.types import Incoming
+from maneeo_bot.api_types import OrderApi, PlaceLine, PlaceOrder
+from maneeo_bot.client import BackendUnavailable, OrderTotalChanged
 
 _DEFAULT_PROMPT = "What would you like to order? Send items one by one or all at once."
 _RETRY_PROMPT = "Please tell me what you'd like, for example “2 kg rice, 1 litre oil”."
@@ -44,6 +50,7 @@ _EMPTY_PROMPT = "Aapka cart khali hai. Kya chahiye?"
 _MORE_PROMPT = "Aur kya chahiye?"
 _NOT_READ = "Samajh nahi aaya. Item ka naam aur amount bhejiye, jaise “2 kg chawal”."
 _NOT_UNDERSTOOD = "Samajh nahi aaya, phir se bhejiye."
+_BACKEND_DOWN = "Abhi system mein dikkat hai, thodi der baad try karein"
 _MAX_RETYPES = 2  # after this many unsuccessful retypes an item is skipped
 
 
@@ -62,6 +69,10 @@ class AgentContext:
     understand: Callable[[str, list[dict[str, Any]]], Awaitable[list[ParsedItem]]] = field(
         default=_plain_understand
     )
+    phone: str = ""
+    orders: OrderApi | None = None
+    last_delivery_address: str | None = None
+    conversation_id: uuid.UUID | None = None
 
 
 class AgentState(TypedDict, total=False):
@@ -72,6 +83,12 @@ class AgentState(TypedDict, total=False):
     prompt: str
     opening: dict[str, Any] | None  # the message that started this conversation
     pending_text: str  # the customer's latest item message, read once by read_items
+    fulfilment: str  # "pickup" | "delivery"
+    address: str | None
+    place_key: str  # idempotency key, made in summary so it survives confirm re-running
+    expected_total: int  # paise the customer was shown
+    changed: dict[str, int]  # cart line -> the total it had before re-pricing
+    placed_number: int
 
 
 Rt = Runtime[AgentContext]
@@ -582,8 +599,136 @@ def show_cart(state: AgentState, runtime: Rt) -> Command[Any]:
         reply = _ask([], msg)
 
 
-def fulfilment(state: AgentState, runtime: Rt) -> AgentState:
-    return {"out": [encode(Text("Great! Next I'll ask for pickup or delivery (coming soon)."))]}
+def fulfilment(state: AgentState, runtime: Rt) -> Command[Any]:
+    msg = fulfilment_question()
+    reply = _ask(state.get("out", []), msg)
+    while reply.id not in ("pickup", "delivery"):
+        reply = _ask([], msg)
+    if reply.id == "pickup":
+        update: AgentState = {"out": [], "fulfilment": "pickup", "address": None}
+        return Command(update=update, goto="summary")
+    return Command(update={"out": [], "fulfilment": "delivery"}, goto="address")
+
+
+def address(state: AgentState, runtime: Rt) -> Command[Any]:
+    last = runtime.context.last_delivery_address
+    msg = address_question(last)
+    reply = _ask(state.get("out", []), msg)
+    while True:
+        if reply.kind == "reply" and reply.id == "same_address" and last:
+            return Command(update={"out": [], "address": last}, goto="summary")
+        text = reply.text.strip() if reply.kind == "text" else ""
+        if 1 <= len(text) <= 500:
+            return Command(update={"out": [], "address": text}, goto="summary")
+        reply = _ask([], msg)
+
+
+def summary(state: AgentState, runtime: Rt) -> Command[Any]:
+    """Re-price the cart from the live catalogue. Never interrupts, so the key is stable."""
+    by_id = {str(p.id): p for p in runtime.context.catalogue}
+    kept: list[CartLine] = []
+    changed: dict[str, int] = {}
+    out = list(state.get("out", []))
+    for line in _cart(state):
+        product = by_id.get(line.product_id)
+        option = (
+            next((o for o in product.options if str(o.id) == line.option_id), None)
+            if product
+            else None
+        )
+        if product is None or option is None or not product.in_stock:
+            out.append(encode(Text(f"{line.name} abhi available nahi hai")))
+            continue
+        fresh = replace(
+            line, price_paise=option.price_paise, priced_base_quantity=option.priced_base_quantity
+        )
+        if line_total(fresh) != line_total(line):
+            changed[str(line.line)] = line_total(line)
+        kept.append(fresh)
+    cart = [line.to_dict() for line in kept]
+    if len(kept) != len(_cart(state)):
+        return Command(update={"out": out, "cart": cart}, goto="cart_view")
+    update: AgentState = {
+        "out": out,
+        "cart": cart,
+        "changed": changed,
+        "place_key": str(uuid.uuid4()),
+        "expected_total": sum(line_total(line) for line in kept),
+    }
+    return Command(update=update, goto="confirm")
+
+
+async def confirm(state: AgentState, runtime: Rt) -> Command[Any]:
+    ctx = runtime.context
+    cart = _cart(state)
+    msg = order_summary(cart, state.get("changed", {}), state["fulfilment"], state.get("address"))
+    reply = _ask(state.get("out", []), msg)
+    while reply.id not in ("confirm", "change"):
+        reply = _ask([], msg)
+    if reply.id == "change":
+        return Command(update={"out": []}, goto="cart_view")
+    assert ctx.orders is not None
+    order = PlaceOrder(
+        customer_phone=ctx.phone,
+        customer_name=ctx.customer_name,
+        fulfilment="delivery" if state["fulfilment"] == "delivery" else "pickup",
+        delivery_address=state.get("address"),
+        conversation_id=ctx.conversation_id,
+        expected_total_paise=state["expected_total"],
+        lines=[
+            PlaceLine(
+                product_id=uuid.UUID(line.product_id),
+                selling_option_id=uuid.UUID(line.option_id),
+                base_quantity=line.base_quantity,
+            )
+            for line in cart
+        ],
+    )
+    try:
+        placed = await ctx.orders.place_order(order, uuid.UUID(state["place_key"]))
+    except OrderTotalChanged as err:
+        # Back through the node (not a loop here) so the new prices are checkpointed
+        # and a resume never replays the call that already answered 409.
+        new_cart, changed = _apply_backend_prices(cart, err.lines)
+        update: AgentState = {
+            "out": [encode(Text("Kuch daam badal gaye hain."))],
+            "cart": [line.to_dict() for line in new_cart],
+            "changed": changed,
+            "expected_total": err.total_paise,
+        }
+        return Command(update=update, goto="confirm")
+    except BackendUnavailable:
+        sorry = [encode(Text(_BACKEND_DOWN))]
+        return Command(update={"out": sorry}, goto="confirm")
+    return Command(update={"out": [], "placed_number": placed.number}, goto="placed")
+
+
+def _apply_backend_prices(
+    cart: list[CartLine], lines: list[dict[str, Any]]
+) -> tuple[list[CartLine], dict[str, int]]:
+    """Take the prices the backend used; remember each changed line's old total."""
+    by_option = {str(entry["selling_option_id"]): entry for entry in lines}
+    out: list[CartLine] = []
+    changed: dict[str, int] = {}
+    for line in cart:
+        entry = by_option.get(line.option_id)
+        if entry is None:
+            out.append(line)
+            continue
+        fresh = replace(
+            line,
+            price_paise=int(entry["unit_price_paise"]),
+            priced_base_quantity=int(entry["priced_base_quantity"]),
+        )
+        if line_total(fresh) != line_total(line):
+            changed[str(line.line)] = line_total(line)
+        out.append(fresh)
+    return out, changed
+
+
+def placed(state: AgentState, runtime: Rt) -> AgentState:
+    number = state["placed_number"]
+    return {"out": [encode(Text(f"Order #{number} placed. Shop confirm karegi."))]}
 
 
 def build_graph(checkpointer: Any) -> Any:
@@ -596,10 +741,14 @@ def build_graph(checkpointer: Any) -> Any:
         ("resolve", resolve),
         ("cart_view", show_cart),
         ("fulfilment", fulfilment),
+        ("address", address),
+        ("summary", summary),
+        ("confirm", confirm),
+        ("placed", placed),
     ):
         builder.add_node(name, node)
     builder.add_edge(START, "start")
-    builder.add_edge("fulfilment", END)
+    builder.add_edge("placed", END)
     return builder.compile(checkpointer=checkpointer)
 
 

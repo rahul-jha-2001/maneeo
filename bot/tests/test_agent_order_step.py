@@ -1,0 +1,154 @@
+import dataclasses
+import uuid
+
+from langgraph.checkpoint.memory import InMemorySaver
+
+from maneeo_bot.agent.catalog_view import OptionView, ProductView
+from maneeo_bot.agent.graph import AgentContext
+from maneeo_bot.agent.messages import Buttons, Outgoing
+from maneeo_bot.agent.runner import AgentRunner
+from maneeo_bot.agent.types import Incoming
+from tests.fake_api import FakeOrderApi
+
+SALT_OPTION = OptionView(uuid.uuid4(), "1 kg", 2800, "fixed", 1000, 1000)
+SALT = ProductView(uuid.uuid4(), "Tata Salt", True, (SALT_OPTION,), "gram")
+
+
+def bodies(out: list[Outgoing]) -> str:
+    return "\n".join(m.body for m in out if hasattr(m, "body"))
+
+
+def ids(msg: Outgoing) -> list[str]:
+    return [b.id for b in msg.buttons] if isinstance(msg, Buttons) else []
+
+
+class Chat:
+    def __init__(self, api: FakeOrderApi, last_address: str | None = None) -> None:
+        self.api = api
+        self.runner = AgentRunner(InMemorySaver())
+        self.context = AgentContext(
+            "Sharma Store",
+            "Asha",
+            [SALT],
+            phone="+919800000001",
+            orders=api,
+            last_delivery_address=last_address,
+        )
+
+    async def say(self, text: str) -> list[Outgoing]:
+        return await self.runner.handle("t1", Incoming("text", text), self.context)
+
+    async def tap(self, id: str) -> list[Outgoing]:
+        return await self.runner.handle("t1", Incoming("reply", id=id), self.context)
+
+    async def to_fulfilment(self) -> list[Outgoing]:
+        await self.say("hi")
+        await self.tap("order")
+        await self.say("1 tata salt")
+        return await self.tap("place_order")
+
+
+async def test_pickup_order_is_placed_after_confirm() -> None:
+    api = FakeOrderApi()
+    chat = Chat(api)
+    out = await chat.to_fulfilment()
+    assert ids(out[-1]) == ["pickup", "delivery"]
+    out = await chat.tap("pickup")
+    text = bodies(out)
+    assert "Pickup" in text and "Cash on delivery" in text
+    out = await chat.tap("confirm")
+    assert bodies(out) == "Order #1 placed. Shop confirm karegi."
+    assert len(api.calls) == 1
+    order, _key = api.calls[0]
+    assert order.fulfilment == "pickup" and order.expected_total_paise == 2800
+    assert order.customer_phone == "+919800000001" and order.customer_name == "Asha"
+
+
+async def test_delivery_offers_the_last_address() -> None:
+    chat = Chat(FakeOrderApi(), last_address="Flat 2")
+    await chat.to_fulfilment()
+    out = await chat.tap("delivery")
+    assert "same_address" in ids(out[-1])
+    out = await chat.tap("same_address")
+    assert "Flat 2" in bodies(out)
+
+
+async def test_delivery_takes_a_typed_address() -> None:
+    chat = Chat(FakeOrderApi())
+    await chat.to_fulfilment()
+    await chat.tap("delivery")
+    out = await chat.say("B-12, Sector 5")
+    assert "B-12, Sector 5" in bodies(out)
+    await chat.tap("confirm")
+    assert chat.api.calls[0][0].delivery_address == "B-12, Sector 5"
+
+
+async def test_confirm_twice_places_once() -> None:
+    api = FakeOrderApi()
+    chat = Chat(api)
+    await chat.to_fulfilment()
+    await chat.tap("pickup")
+    await chat.tap("confirm")
+    await chat.tap("confirm")  # a retried tap starts a fresh conversation
+    assert len({key for _, key in api.calls}) == 1
+    assert len(api.orders) == 1
+
+
+async def test_changed_total_shows_new_summary_then_places() -> None:
+    api = FakeOrderApi()
+    api.change_total_once(
+        3000,
+        [
+            {
+                "product_id": str(SALT.id),
+                "selling_option_id": str(SALT_OPTION.id),
+                "unit_price_paise": 3000,
+                "priced_base_quantity": 1000,
+                "line_total_paise": 3000,
+            }
+        ],
+    )
+    chat = Chat(api)
+    await chat.to_fulfilment()
+    await chat.tap("pickup")
+    out = await chat.tap("confirm")
+    text = bodies(out)
+    assert "Kuch daam badal gaye hain." in text and "₹30" in text and "₹28 → ₹30" in text
+    await chat.tap("confirm")
+    assert [c[0].expected_total_paise for c in api.calls] == [2800, 3000]
+    assert api.calls[0][1] == api.calls[1][1]
+    assert len(api.orders) == 1
+
+
+async def test_out_of_stock_line_goes_back_to_cart() -> None:
+    api = FakeOrderApi()
+    chat = Chat(api)
+    await chat.to_fulfilment()
+    chat.context = dataclasses.replace(
+        chat.context, catalogue=[dataclasses.replace(SALT, in_stock=False)]
+    )
+    out = await chat.tap("pickup")
+    assert "Tata Salt abhi available nahi hai" in bodies(out)
+    assert api.calls == []
+
+
+async def test_change_goes_back_to_cart() -> None:
+    chat = Chat(FakeOrderApi())
+    await chat.to_fulfilment()
+    await chat.tap("pickup")
+    out = await chat.tap("change")
+    assert "place_order" in ids(out[-1])
+
+
+async def test_backend_down_at_confirm_says_so_and_asks_again() -> None:
+    api = FakeOrderApi()
+    api.down = True
+    chat = Chat(api)
+    await chat.to_fulfilment()
+    await chat.tap("pickup")
+    out = await chat.tap("confirm")
+    assert "Abhi system mein dikkat hai, thodi der baad try karein" in bodies(out)
+    assert "confirm" in ids(out[-1])
+    api.down = False
+    out = await chat.tap("confirm")
+    assert "Order #1 placed" in bodies(out)

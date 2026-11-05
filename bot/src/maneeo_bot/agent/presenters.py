@@ -154,3 +154,39 @@ def capped(product: ProductView, available_base_quantity: int) -> Buttons:
             Button("skip", "Skip"),
         ),
     )
+
+
+def fulfilment_question() -> Buttons:
+    return Buttons(
+        "Pickup chahiye ya delivery?",
+        (Button("pickup", "Pickup"), Button("delivery", "Delivery")),
+    )
+
+
+def address_question(last_address: str | None) -> Buttons | Text:
+    if last_address:
+        return Buttons(
+            f"Delivery address?\nPichla address: {last_address}\nYa naya address type karein.",
+            (Button("same_address", "Same address"),),
+        )
+    return Text("Delivery address bhejiye (ghar/flat, area).")
+
+
+def order_summary(
+    cart: list[CartLine],
+    changed: dict[str, int],
+    fulfilment: str,
+    address: str | None,
+) -> Buttons:
+    """The last look before placing: lines, changed prices, total, how it is handed over."""
+    rows = []
+    for line in cart:
+        now = line_total(line)
+        old = changed.get(str(line.line))
+        price = f"{money(old)} → {money(now)}" if old is not None and old != now else money(now)
+        rows.append(f"{line.line}. {line.name}: {describe_line(line)} = {price}")
+    total = sum(line_total(line) for line in cart)
+    where = f"Delivery: {address}" if fulfilment == "delivery" else "Pickup"
+    body = "Order summary:\n" + "\n".join(rows)
+    body += f"\n\nTotal: {money(total)}\n{where}\nCash on delivery"
+    return Buttons(body, (Button("confirm", "Confirm"), Button("change", "Change")))

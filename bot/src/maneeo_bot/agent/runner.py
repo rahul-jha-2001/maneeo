@@ -6,7 +6,17 @@ from maneeo_bot.agent.graph import AgentContext, build_graph
 from maneeo_bot.agent.messages import Outgoing, decode
 from maneeo_bot.agent.types import Incoming
 
-_FRESH: dict[str, Any] = {"cart": [], "last_line": None, "queue": [], "out": [], "prompt": ""}
+_FRESH: dict[str, Any] = {
+    "cart": [],
+    "last_line": None,
+    "queue": [],
+    "out": [],
+    "prompt": "",
+    "fulfilment": "",
+    "address": None,
+    "place_key": "",
+    "changed": {},
+}
 
 
 class AgentRunner:

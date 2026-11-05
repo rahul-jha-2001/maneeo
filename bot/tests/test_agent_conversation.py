@@ -253,17 +253,13 @@ async def test_invalid_pick_re_asks_the_same_question() -> None:
 
 
 @pytest.mark.asyncio
-async def test_place_order_goes_to_fulfilment_and_next_message_restarts() -> None:
+async def test_place_order_asks_pickup_or_delivery() -> None:
     chat = Chat()
     await chat.start_order()
     await chat.say("2 tata salt")
     out = await chat.tap("place_order")
-    assert "pickup or delivery" in bodies(out)
-    out = await chat.say("hi again")
-    assert isinstance(out[0], Buttons)  # fresh conversation, empty cart
-    await chat.tap("order")
-    out = await chat.say("1 tata salt")
-    assert "Total: ₹28" in bodies(out)
+    assert "Pickup chahiye ya delivery?" in bodies(out)
+    assert button_ids(out[-1]) == ["pickup", "delivery"]
 
 
 @pytest.mark.asyncio
