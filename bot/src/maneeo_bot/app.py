@@ -11,7 +11,7 @@ from typing import Any, Literal
 import httpx
 from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request
 from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from maneeo_bot.agent.llm_understand import build_understander, llm_configured
 from maneeo_bot.agent.messages import encode
@@ -32,7 +32,8 @@ class InboundMessage(BaseModel):
     phone: str
     kind: Literal["text", "reply"]
     text: str = ""
-    id: str = ""
+    id: str = ""  # the tapped button
+    message_id: str | None = Field(default=None, max_length=100)  # the wamid
 
 
 def _checkpoint_url(url: str) -> str:
@@ -102,7 +103,7 @@ def create_app(
             raise HTTPException(status_code=422, detail=str(exc)) from None
         try:
             replies = await request.app.state.service.handle(
-                body.store_id, phone, Incoming(body.kind, body.text, body.id)
+                body.store_id, phone, Incoming(body.kind, body.text, body.id, body.message_id)
             )
         except UnknownStore:
             raise HTTPException(status_code=404, detail="unknown store") from None

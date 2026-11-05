@@ -52,6 +52,18 @@ async def start_new_thread(db: AsyncSession, conv: Conversation) -> None:
     await db.flush()
 
 
+async def already_seen(db: AsyncSession, store_id: uuid.UUID, message_id: str | None) -> bool:
+    """A WhatsApp redelivery: this message id is already stored for the store."""
+    if not message_id:
+        return False
+    found = await db.scalar(
+        select(ChatMessage.id).where(
+            ChatMessage.store_id == store_id, ChatMessage.whatsapp_message_id == message_id
+        )
+    )
+    return found is not None
+
+
 async def record_in(db: AsyncSession, conv: Conversation, msg: Incoming) -> None:
     db.add(
         ChatMessage(
@@ -61,7 +73,7 @@ async def record_in(db: AsyncSession, conv: Conversation, msg: Incoming) -> None
             kind=msg.kind,
             body=msg.text,
             payload={"kind": msg.kind},
-            whatsapp_message_id=msg.id or None,
+            whatsapp_message_id=msg.message_id or None,
             send_status=None,
         )
     )

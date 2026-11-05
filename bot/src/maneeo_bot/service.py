@@ -16,7 +16,7 @@ from maneeo_bot.agent.runner import AgentRunner
 from maneeo_bot.agent.types import Incoming
 from maneeo_bot.catalogue import to_product_views
 from maneeo_bot.client import BackendUnavailable, BotApiError, ManeeoClient
-from maneeo_bot.conversations import record_in, record_out, thread_id, touch
+from maneeo_bot.conversations import already_seen, record_in, record_out, thread_id, touch
 
 logger = logging.getLogger(__name__)
 
@@ -91,6 +91,9 @@ class BotService:
         client = self._registry.client(store_id)  # raises UnknownStore before any write
         async with self._sessionmaker() as db, db.begin():
             conv = await touch(db, store_id=store_id, phone=phone, now=self._clock())
+            # The conversation row is locked, so concurrent redeliveries queue here.
+            if await already_seen(db, store_id, msg.message_id):
+                return []
             await record_in(db, conv, msg)
             try:
                 catalogue = await client.catalogue()

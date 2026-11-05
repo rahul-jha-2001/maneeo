@@ -88,3 +88,56 @@ async def test_real_postgres_checkpointer_keeps_the_conversation(db) -> None:  #
             await c.post("/messages", json=body(kind="reply", id="order"), headers=AUTH)
             r = await c.post("/messages", json=body(text="1 tata salt"), headers=AUTH)
     assert "Aapka cart" in r.json()["replies"][-1]["body"]
+
+
+async def test_tapping_the_same_button_twice_answers_both_times(
+    client: httpx.AsyncClient,
+) -> None:
+    await client.post("/messages", json=body(), headers=AUTH)
+    first = await client.post("/messages", json=body(kind="reply", id="order"), headers=AUTH)
+    second = await client.post("/messages", json=body(kind="reply", id="order"), headers=AUTH)
+    assert first.status_code == 200 and second.status_code == 200
+    assert first.json()["replies"] and second.json()["replies"]
+
+
+async def test_a_repeated_message_id_is_ignored_and_runs_the_graph_once(
+    client: httpx.AsyncClient,
+    db,  # type: ignore[no-untyped-def]
+) -> None:
+    from sqlalchemy import func, select
+
+    from maneeo_bot.models import ChatMessage
+
+    first = await client.post("/messages", json=body(message_id="wamid.A"), headers=AUTH)
+    again = await client.post("/messages", json=body(message_id="wamid.A"), headers=AUTH)
+    assert first.status_code == 200 and first.json()["replies"]
+    assert again.status_code == 200 and again.json() == {"replies": []}
+    rows = (
+        await db.execute(
+            select(ChatMessage.direction, func.count()).group_by(ChatMessage.direction)
+        )
+    ).all()
+    assert dict(rows) == {"in": 1, "out": 1}
+    stored = (
+        await db.scalars(
+            select(ChatMessage.whatsapp_message_id).where(ChatMessage.direction == "in")
+        )
+    ).all()
+    assert stored == ["wamid.A"]
+
+
+async def test_the_button_id_is_never_stored_as_a_message_id(
+    client: httpx.AsyncClient,
+    db,  # type: ignore[no-untyped-def]
+) -> None:
+    from sqlalchemy import select
+
+    from maneeo_bot.models import ChatMessage
+
+    await client.post("/messages", json=body(kind="reply", id="order"), headers=AUTH)
+    stored = (
+        await db.scalars(
+            select(ChatMessage.whatsapp_message_id).where(ChatMessage.direction == "in")
+        )
+    ).all()
+    assert stored == [None]

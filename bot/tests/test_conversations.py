@@ -84,7 +84,7 @@ async def test_record_in_stores_the_incoming_message(db) -> None:
 
     t0 = datetime(2026, 11, 4, 10, tzinfo=UTC)
     conv = await touch(db, store_id=S, phone=PHONE, now=t0)
-    await record_in(db, conv, Incoming("text", "hi", "w1"))
+    await record_in(db, conv, Incoming("text", "hi", message_id="w1"))
     await db.commit()
     rows = (await db.execute(ChatMessage.__table__.select())).all()
     assert [r.direction for r in rows] == ["in"]

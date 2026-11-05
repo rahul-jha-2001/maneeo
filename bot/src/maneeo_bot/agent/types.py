@@ -8,4 +8,6 @@ class Incoming:
 
     kind: Literal["text", "reply"]
     text: str = ""
-    id: str = ""
+    id: str = ""  # the tapped button's id (reply messages only)
+    # The WhatsApp message id (wamid), used to drop redeliveries. Not the button id.
+    message_id: str | None = None
