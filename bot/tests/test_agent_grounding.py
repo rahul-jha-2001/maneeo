@@ -1,0 +1,120 @@
+from decimal import Decimal
+
+import pytest
+
+from maneeo_bot.agent.grounding import ground
+
+
+def g(said: str, quantity: float | None, unit: str | None, message: str | None = None):  # type: ignore[no-untyped-def]
+    return ground(message if message is not None else said, said, quantity, unit)
+
+
+def test_said_must_appear_in_the_message() -> None:
+    assert ground("2 kg rice", "2 kg rice", 2, "kg") is not None
+    assert ground("same as last time", "rice", None, None) is None
+
+
+def test_said_matching_ignores_case_spacing_and_punctuation() -> None:
+    assert ground("Bhaiya, 3 PACKET  maggi!!", "3 packet maggi", 3, "pc") is not None
+
+
+def test_empty_said_is_rejected() -> None:
+    assert ground("2 kg rice", "  ", 2, "kg") is None
+
+
+def test_quantity_without_a_written_number_becomes_null() -> None:
+    assert g("@kg chawal", 1, "kg") == (None, "kg")
+    assert g("kilo wala atta", 1, "kg") == (None, "kg")
+
+
+@pytest.mark.parametrize(
+    ("said", "quantity", "unit", "expected"),
+    [
+        ("2 kg rice", 2, "kg", (Decimal(2), "kg")),
+        ("1.5 kg onions", 1.5, "kg", (Decimal("1.5"), "kg")),
+        ("500g sugar", 500, "g", (Decimal(500), "g")),
+        ("aadha kilo chawal", 0.5, "kg", (Decimal("0.5"), "kg")),
+        ("dedh kilo cheeni", 1.5, "kg", (Decimal("1.5"), "kg")),
+        ("ek packet namak", 1, "pc", (Decimal(1), "pc")),
+        ("२ किलो चावल", 2, "kg", (Decimal(2), "kg")),
+        ("आधा किलो चीनी", 0.5, "kg", (Decimal("0.5"), "kg")),
+        ("2 dozen eggs", 24, "pc", (Decimal(24), "pc")),
+    ],
+)
+def test_written_quantities_are_kept(
+    said: str, quantity: float, unit: str, expected: tuple[Decimal, str]
+) -> None:
+    assert g(said, quantity, unit) == expected
+
+
+def test_a_converted_number_is_replaced_by_the_one_written() -> None:
+    assert g("500 g sugar", 0.5, "g") == (Decimal(500), "g")
+
+
+def test_a_mismatched_number_with_several_candidates_becomes_null() -> None:
+    assert g("2 packet 500g maggi", 7, "pc") == (None, "pc")
+
+
+def test_unit_not_written_becomes_null() -> None:
+    assert g("2 parle-g", 2, "pc") == (Decimal(2), None)
+
+
+def test_wrong_unit_is_replaced_by_the_one_written() -> None:
+    assert g("1 litre milk", 1, "kg") == (Decimal(1), "l")
+
+
+@pytest.mark.parametrize(
+    ("said", "unit"),
+    [
+        ("1kg rice", "kg"),
+        ("2 kilo aloo", "kg"),
+        ("250 gram tea", "g"),
+        ("1 ltr oil", "l"),
+        ("200ml juice", "ml"),
+        ("3 pkt maggi", "pc"),
+        ("एक लीटर दूध", "l"),
+        ("दो पैकेट नमक", "pc"),
+    ],
+)
+def test_unit_words_are_recognised(said: str, unit: str) -> None:
+    result = g(said, None, unit)
+    assert result is not None and result[1] == unit
+
+
+def test_hyphenated_brand_is_one_word() -> None:
+    assert g("2 parle-g", 2, None) == (Decimal(2), None)
+    assert g("3 7-up", 3, None) == (Decimal(3), None)
+
+
+@pytest.mark.parametrize(
+    ("said", "quantity", "expected"),
+    [
+        ("sava kilo cheeni", 1.25, Decimal("1.25")),
+        ("sawa kilo cheeni", 1.25, Decimal("1.25")),
+        ("paune kilo dal", 0.75, Decimal("0.75")),
+        ("paune 2 kg aloo", 1.75, Decimal("1.75")),
+        ("sade teen kilo atta", 3.5, Decimal("3.5")),
+        ("saadhe 2 litre doodh", 2.5, Decimal("2.5")),
+        ("sava do kilo chawal", 2.25, Decimal("2.25")),
+        ("सवा किलो चीनी", 1.25, Decimal("1.25")),
+        ("पौने दो किलो आलू", 1.75, Decimal("1.75")),
+        ("साढ़े तीन किलो आटा", 3.5, Decimal("3.5")),
+    ],
+)
+def test_sava_saadhe_paune_are_understood(said: str, quantity: float, expected: Decimal) -> None:
+    result = g(said, quantity, "kg")
+    assert result is not None and result[0] == expected
+
+
+def test_paune_two_is_never_read_as_two() -> None:
+    result = g("paune 2 kg aloo", 2, "kg")
+    assert result is not None and result[0] is None  # disagreement: ask, don't guess
+
+
+def test_disagreeing_number_becomes_null_rather_than_replaced() -> None:
+    assert g("3 kg rice", 5, "kg") == (None, "kg")
+
+
+def test_unit_conversion_slip_is_still_corrected() -> None:
+    assert g("500 g sugar", 0.5, "g") == (Decimal(500), "g")
+    assert g("250 ml oil", 0.25, "ml") == (Decimal(250), "ml")

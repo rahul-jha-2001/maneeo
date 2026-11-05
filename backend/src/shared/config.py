@@ -21,14 +21,6 @@ class Settings(BaseSettings):
     CORS_ORIGINS: list[str] = Field(default=["*"])
     DB_TIMEOUT_SECONDS: float = Field(default=10.0)
     EMBEDDING_MODEL_PATH: str | None = Field(default=None)
-    AGENT_LLM_PROVIDER: Literal["sarvam", "anthropic"] = Field(default="sarvam")
-    AGENT_PARSE_MODEL: str | None = Field(default=None)  # None: the provider's default
-    AGENT_LLM_TIMEOUT_SECONDS: float = Field(default=10.0, gt=0)
-    # Sarvam's real quota is not documented where we looked; tune these to the plan.
-    AGENT_LLM_REQUESTS_PER_MINUTE: int = Field(default=30, gt=0)
-    AGENT_LLM_MAX_CONCURRENT: int = Field(default=2, gt=0)
-    AGENT_LLM_MAX_QUEUE_WAIT_SECONDS: float = Field(default=5.0, gt=0)
-    SARVAM_API_KEY: SecretStr | None = Field(default=None)
     ANTHROPIC_API_KEY: SecretStr | None = Field(default=None)
     MATCH_MIN_SCORE: float = Field(default=0.5, ge=-1.0, le=1.0)
     LOG_LEVEL: str = Field(default="INFO")

@@ -29,7 +29,16 @@ FIXTURE_DIR = Path(__file__).resolve().parents[2] / "app" / "test" / "fixtures" 
 SAMPLE_POINTS = [
     (c, y, x)
     for c in range(3)
-    for (y, x) in [(0, 0), (0, 223), (223, 0), (223, 223), (112, 112), (50, 170), (180, 40), (100, 200)]
+    for (y, x) in [
+        (0, 0),
+        (0, 223),
+        (223, 0),
+        (223, 223),
+        (112, 112),
+        (50, 170),
+        (180, 40),
+        (100, 200),
+    ]
 ]
 
 
@@ -55,7 +64,9 @@ def high_frequency_image(width: int, height: int, seed: int) -> Image.Image:
             for i in range(0, w, unit):
                 for j in range(0, h, unit):
                     if (i // unit + j // unit) % 2 == 0:
-                        d.rectangle((x0 + i, y0 + j, x0 + i + unit - 1, y0 + j + unit - 1), fill=color)
+                        d.rectangle(
+                            (x0 + i, y0 + j, x0 + i + unit - 1, y0 + j + unit - 1), fill=color
+                        )
     return img
 
 
@@ -87,7 +98,9 @@ def main() -> None:
     model = OnnxEmbedder(model_path) if model_path else None
     write_case("parity.jpg", "parity_expected.json", model)
     for name in ("portrait.png", "portrait.jpg", "large.png"):
-        write_case(name, name.rsplit(".", 1)[0] + "_" + name.rsplit(".", 1)[1] + "_expected.json", model)
+        write_case(
+            name, name.rsplit(".", 1)[0] + "_" + name.rsplit(".", 1)[1] + "_expected.json", model
+        )
 
 
 if __name__ == "__main__":
