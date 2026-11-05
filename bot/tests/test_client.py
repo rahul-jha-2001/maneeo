@@ -196,3 +196,17 @@ async def test_outbox_and_ack_round_trip() -> None:
     assert events[0].id == 3
     assert await client.ack([3]) == 1
     await client.aclose()
+
+
+async def test_catalogue_connection_error_is_backend_unavailable() -> None:
+    from maneeo_bot.client import BackendUnavailable
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        raise httpx.ConnectError("down", request=request)
+
+    client = make_client(handler)
+    with pytest.raises(BackendUnavailable):
+        await client.catalogue()
+    with pytest.raises(BackendUnavailable):
+        await client.ack([1])
+    await client.aclose()

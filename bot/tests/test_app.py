@@ -1,0 +1,70 @@
+import uuid
+from collections.abc import AsyncIterator
+
+import httpx
+import pytest
+from langgraph.checkpoint.memory import InMemorySaver
+from pydantic import SecretStr
+
+from maneeo_bot.app import create_app
+from maneeo_bot.config import BotSettings
+from tests.conftest import TEST_URL
+from tests.fake_backend import FakeBackend
+
+STORE = uuid.uuid4()
+AUTH = {"Authorization": "Bearer secret-token"}
+
+
+@pytest.fixture
+async def client(db) -> AsyncIterator[httpx.AsyncClient]:  # type: ignore[no-untyped-def]
+    backend = FakeBackend(STORE)
+    settings = BotSettings(
+        BOT_DATABASE_URL=TEST_URL,
+        MANEEO_BOT_KEYS=SecretStr("k1"),
+        BOT_INBOUND_TOKEN=SecretStr("secret-token"),
+        BOT_POLL_SECONDS=3600,
+    )
+    app = create_app(settings, transport=backend.transport(), checkpointer=InMemorySaver())
+    async with app.router.lifespan_context(app):
+        transport = httpx.ASGITransport(app=app)
+        async with httpx.AsyncClient(transport=transport, base_url="http://bot") as c:
+            yield c
+
+
+def body(**kw: object) -> dict[str, object]:
+    return {"store_id": str(STORE), "phone": "+919800000001", "kind": "text", "text": "hi", **kw}
+
+
+async def test_health_needs_no_auth(client: httpx.AsyncClient) -> None:
+    assert (await client.get("/health")).json() == {"ok": True}
+
+
+async def test_message_returns_replies(client: httpx.AsyncClient) -> None:
+    r = await client.post("/messages", json=body(), headers=AUTH)
+    assert r.status_code == 200
+    assert r.json()["replies"][0]["type"] == "Buttons"
+
+
+async def test_wrong_or_missing_token_is_401_and_unknown_store_404(
+    client: httpx.AsyncClient,
+) -> None:
+    assert (await client.post("/messages", json=body())).status_code == 401
+    bad = {"Authorization": "Bearer nope"}
+    assert (await client.post("/messages", json=body(), headers=bad)).status_code == 401
+    assert (
+        await client.get("/pending", params={"store_id": str(STORE), "phone": "+919800000001"})
+    ).status_code == 401
+    unknown = body(store_id=str(uuid.uuid4()))
+    assert (await client.post("/messages", json=unknown, headers=AUTH)).status_code == 404
+
+
+async def test_bad_phone_is_422(client: httpx.AsyncClient) -> None:
+    r = await client.post("/messages", json=body(phone="12345"), headers=AUTH)
+    assert r.status_code == 422
+
+
+async def test_pending_is_empty_when_nothing_waits(client: httpx.AsyncClient) -> None:
+    r = await client.get(
+        "/pending", params={"store_id": str(STORE), "phone": "+919800000001"}, headers=AUTH
+    )
+    assert r.json() == {"messages": []}

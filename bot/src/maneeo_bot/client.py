@@ -72,9 +72,12 @@ class ManeeoClient:
         path: str,
         *,
         json: Any = None,
+        headers: dict[str, str] | None = None,
     ) -> httpx.Response:
         """One request, retrying connection errors (no body handling here)."""
-        kwargs = {"json": json} if json is not None else {}
+        kwargs: dict[str, Any] = {"json": json} if json is not None else {}
+        if headers:
+            kwargs["headers"] = headers
         last_exc: Exception | None = None
         for attempt in range(3):
             try:
@@ -129,9 +132,7 @@ class ManeeoClient:
             if cached is not None
             else {}
         )
-        response = await self._client.request(
-            "GET", "/api/v1/bot/catalogue", headers=headers or None
-        )
+        response = await self._request("GET", "/api/v1/bot/catalogue", headers=headers)
         if response.status_code == 304 and cached is not None:
             return cached
         if response.is_error:
@@ -185,7 +186,10 @@ class ManeeoClient:
 
     async def ack(self, ids: list[int]) -> int:
         """Mark events delivered. Never retried: the next poll re-reads them."""
-        response = await self._client.post("/api/v1/bot/outbox/ack", json={"ids": ids})
+        try:
+            response = await self._client.post("/api/v1/bot/outbox/ack", json={"ids": ids})
+        except httpx.HTTPError as exc:
+            raise BackendUnavailable("backend unavailable while acking") from exc
         if response.is_error:
             self._raise_for(response)
         return int(response.json().get("acked", 0))
