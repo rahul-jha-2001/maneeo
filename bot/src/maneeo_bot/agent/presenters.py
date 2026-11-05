@@ -16,8 +16,6 @@ def greeting(store_name: str, customer_name: str | None) -> Buttons:
     """The opening (the user's wording), with the menu buttons."""
     hello = f"Hello {customer_name}, this is" if customer_name else "Hello, this is"
     body = f"{hello} {store_name}. Aap kya order karna chahenge?"
-    if customer_name is None:
-        return Buttons(body, (Button("order", "Order"),))
     return Buttons(
         body,
         (

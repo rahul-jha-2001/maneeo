@@ -63,11 +63,12 @@ def button_ids(msg: Outgoing) -> list[str]:
 
 
 @pytest.mark.asyncio
-async def test_new_customer_sees_the_opening_with_order_button() -> None:
+async def test_new_customer_sees_the_opening_with_all_three_buttons() -> None:
     out = await Chat().say("hi")
     msg = out[0]
     assert isinstance(msg, Buttons)
-    assert button_ids(msg) == ["order"]
+    assert button_ids(msg) == ["order", "past_orders", "track_order"]
+    assert "Hello," in msg.body  # no name: only the hello text differs
     assert "Sharma Store" in msg.body and OPENING in msg.body
 
 
