@@ -30,7 +30,8 @@ ATTA = ProductView(
     (OptionView(uuid.uuid4(), "kg", 4000, "measured", 1000, 1000),),
     "gram",
 )
-CATALOGUE = [PARLE, BOURBON, MARIE, MAGGI, ATTA]
+SEV = _piece("Aloo Sev 22 g", 1000)  # a number in a name must not swallow "2"
+CATALOGUE = [PARLE, BOURBON, MARIE, MAGGI, ATTA, SEV]
 
 
 def ask(name: str) -> ParsedItem:
@@ -136,3 +137,15 @@ async def test_a_question_without_a_product_asks_what_they_are_looking_for() -> 
     await chat.start()
     out = await chat.say("kya kya milta hai")
     assert "Kya dhoondh rahe hain" in bodies(out)
+
+
+async def test_a_bare_number_answers_how_many_even_when_names_have_numbers() -> None:
+    chat = Chat()
+    await chat.start()
+    await chat.say("2 maggi aur biscuit me kya hai")
+    await chat.tap(f"p:{BOURBON.id}")
+    out = await chat.say("2")
+    cart = bodies(out)
+    assert "Bourbon Biscuits: 2 × piece = ₹20" in cart
+    assert "Maggi Noodles: 2 × piece = ₹30" in cart  # never "2 more maggi"
+    assert "mein ye hain" not in cart

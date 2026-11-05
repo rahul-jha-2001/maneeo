@@ -176,3 +176,14 @@ def test_money_pack_words_and_pairs(
     said: str, quantity: float, unit: str | None, expected: tuple[Decimal, str]
 ) -> None:
     assert g(said, quantity, unit) == expected
+
+
+@pytest.mark.parametrize(
+    ("word", "expected"),
+    [("2", True), ("kg", True), ("aadha", True), ("pao", True), ("dozen", True),
+     ("ki", True), ("sava", True), ("rupaye", True), ("salt", False), ("maggi", False)],
+)  # fmt: skip
+def test_amount_words(word: str, expected: bool) -> None:
+    from maneeo_bot.agent.grounding import is_amount_word
+
+    assert is_amount_word(word) is expected

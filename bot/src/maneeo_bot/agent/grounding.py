@@ -164,6 +164,18 @@ def _quantities(words: list[str]) -> set[Decimal]:
     return found
 
 
+def is_amount_word(word: str) -> bool:
+    """A number, a unit or an amount word ("2", "kg", "aadha", "pao", "dozen", "ka")."""
+    return (
+        _value(word) is not None
+        or word in _UNIT_WORDS
+        or word in _MULTIPLES
+        or word in _PAO
+        or word in _MODIFIERS
+        or word in _OF
+    )
+
+
 def written_units(words: list[str]) -> set[str]:
     """The units the words name. With no unit word: a pao is a quarter kilo, and a number
     followed by ka / ki / ke ("20 ki mirchi") is money."""

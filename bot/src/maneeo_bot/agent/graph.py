@@ -20,7 +20,7 @@ from maneeo_bot.agent.cart import (
     set_quantity,
 )
 from maneeo_bot.agent.catalog_view import OptionView, ProductView
-from maneeo_bot.agent.grounding import tokens
+from maneeo_bot.agent.grounding import is_amount_word, tokens
 from maneeo_bot.agent.llm_understand import NotUnderstood, is_question
 from maneeo_bot.agent.matcher import MAX_CANDIDATES, match_product, search, suggest
 from maneeo_bot.agent.messages import Outgoing, Text, encode
@@ -287,8 +287,14 @@ def _typed(reply: Incoming) -> None:
 
 
 def _names_other_product(text: str, catalogue: list[ProductView], asked: ProductView) -> bool:
-    """The reply names some catalogue product other than the one being asked about."""
-    match = match_product(text, catalogue)
+    """The reply names some catalogue product other than the one being asked about.
+
+    Amount words are left out first: "2" or "500 g" names nothing, even in a shop whose
+    product names hold numbers ("Aloo Sev 22 g")."""
+    words = [w for w in tokens(text) if not is_amount_word(w)]
+    if not words:
+        return False
+    match = match_product(" ".join(words), catalogue)
     return match.kind != "none" and all(p.id != asked.id for p in match.candidates)
 
 
