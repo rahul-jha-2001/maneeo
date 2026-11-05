@@ -100,6 +100,13 @@ returned and stock goes back.
   and guarded by version (If-Match).
 - No deadlocks between counter checkout and order actions (same product lock order).
 - Store isolation: every row carries `store_id`; no cross-store reads.
+- The bot reaches the backend only over HTTP, through the `/api/v1/bot/*` allowlist with
+  a per-store key:
+  - The backend stores only a hash of each key.
+  - A revoked key stops working on its next request.
+  - Bot keys do not work on staff endpoints, and staff logins do not work on bot
+    endpoints.
+- The bot keeps its chat history and state in its own database.
 - Bot reply latency stays within the current parse latency (median ≈ 0.4 s plus database).
 - Push failures never fail an order action.
 - Hinglish, short customer messages; the bot is a bot, no chit-chat.
@@ -107,8 +114,14 @@ returned and stock goes back.
 ## Release plan
 
 1. Backend order service (tables, states, committed stock, billing split, sync, API).
-2. Bot order step (place, summary, status messages outbox, Track/Past orders, Postgres
-   checkpointer, chat history, owner-only agent endpoint for testing against a real store).
+2. Bot, in two parts:
+   - **2a:** backend bot API (per-store bot keys, the `/api/v1/bot/*` allowlist, the
+     status outbox).
+   - **2b:** bot service in `bot/` with its own database:
+     - place, summary, Track/Past orders
+     - status messages from the outbox
+     - Postgres checkpointer and chat history
+     - a token-protected test endpoint for driving it against a real store
 3. App (orders, packing, warnings) and FCM push.
 4. WhatsApp webhook and sender (separate release).
 
@@ -119,4 +132,4 @@ returned and stock goes back.
 - Customers may not wait for acceptance; there is no expiry, so the app must make waiting
   orders obvious.
 - Until the webhook ships, customers cannot really use it; release 2 is tested through the
-  owner-only endpoint and the playground.
+  bot service's test endpoint and the playground.

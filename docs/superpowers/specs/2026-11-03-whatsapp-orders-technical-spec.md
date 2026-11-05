@@ -83,21 +83,27 @@ created_at. Index (order_id, created_at).
 New codes `orders.read`, `orders.manage`, `orders.pack`, granted to role `cashier`; owner
 gets all through `ALL_PERMISSIONS`.
 
-### conversations (release 2)
-id, store_id, customer_phone varchar(16) (normalised like customers), customer_id
-(nullable), thread_id varchar(80), last_message_at; unique (store_id, customer_phone).
+### bot_keys (release 2)
+id uuid, store_id → stores CASCADE, key_prefix varchar(12) (the first 12 characters of
+the key, shown in the app), key_hash char(64) (SHA-256 hex of the whole key; unique),
+label varchar(60), created_by_user_id → users SET NULL, created_at, last_used_at
+(nullable), revoked_at (nullable). Index (store_id). At most 2 keys per store are
+unrevoked at once (rotation: create the new one, move the bot to it, revoke the old one).
 
-### chat_messages (release 2)
-id, store_id, conversation_id → conversations CASCADE, direction (`in`, `out`), kind
-varchar(20), body text, payload jsonb, whatsapp_message_id varchar(100) nullable (unique
-per store when not null), send_status (`pending`, `sent`, `failed`; null for `in`),
-created_at. Index (conversation_id, created_at), partial index on send_status = pending.
+### bot_outbox (release 2)
+id bigint identity, store_id → stores CASCADE, order_id → orders CASCADE,
+customer_phone varchar(16), kind varchar(30) (`order_status`), payload jsonb, created_at,
+delivered_at (nullable). Partial index (store_id, id) where delivered_at is null.
+
+`orders.conversation_id` stays a plain nullable uuid with no foreign key: it is the bot's
+conversation id, which lives in the bot's database.
 
 ### device_push_tokens (release 3)
 id, store_id, user_id → users CASCADE, device_id uuid, fcm_token varchar(4096),
 updated_at; unique (user_id, device_id).
 
-LangGraph checkpoint tables (release 2) are created by `AsyncPostgresSaver.setup()`.
+Conversations, chat messages and LangGraph checkpoints are not backend tables; they
+live in the bot service's own database (§7).
 
 ## 3. Billing split (release 1)
 
@@ -146,7 +152,10 @@ replay returns the first response. Order actions are online-only.
 Sync: `GET /api/v1/sync/stock` items gain `committed_base_quantity: int`. Accept,
 cancel-from-accepted, pack and return bump `stock_revision`.
 
-## 5. Internal service API (release 1, used by the bot in release 2)
+## 5. Internal service API (release 1, backend only)
+
+These functions are called only inside the backend (by the order routers in §4 and
+the bot routers in §6). The bot never imports or calls them directly.
 
 ```
 OrderService.place(db, *, store_id, request: PlaceOrderRequest) -> Order
@@ -164,38 +173,208 @@ OrderService.recent_completed_for(db, *, store_id, customer_phone, limit=5) -> l
 committed_by_product(db, *, store_id, product_ids=None) -> dict[UUID, int]
 ```
 
-Notification seam (release 1 no-op, release 2 writes the outbox):
+Notification seam (release 1 no-op, release 2 writes `bot_outbox`):
 ```
 async def order_status_changed(db, *, order: Order, event: OrderEvent) -> None
 ```
 
 ## 6. API (release 2: bot)
 
-`POST /api/v1/agent/messages` (owner only, `store.manage`): `{phone, kind: text|reply,
-text?, reply_id?}` → `{replies: Outgoing[]}`. Runs the agent with the store's real
-catalogue (available stock) and Postgres checkpointer, stores both directions in
-`chat_messages`. The WhatsApp webhook (release 4) calls the same `AgentGateway.handle`.
+The bot is a separate service (§7). It reaches the backend only through the HTTP
+endpoints below, with a per-store key. It has no database access to the backend and does
+not import backend code. These endpoints are an allowlist: anything the bot needs that
+is not here is added here first.
 
-Outbox: order status messages are `chat_messages` rows with `direction = out`,
-`send_status = pending`, written in the transition's transaction. Release 2 marks them
-`sent` when the agent endpoint returns them to the caller of that conversation's next
-request; release 4 replaces this with the WhatsApp sender.
+### Keys
 
-Conversation reset: last_message_at older than 24 h → the next message starts a new
-LangGraph thread (`thread_id = "{store_id}:{phone}:{n}"`).
+Format: `mbk_` + 43 characters (32 random bytes, URL-safe base64 without padding).
+The backend stores only the SHA-256 hash and the first 12 characters. The plaintext is
+returned once, at creation.
 
-## 7. API (release 3: app support)
+Key management (staff, owner only, `X-Store-ID` + Firebase token as usual):
+- `POST /api/v1/bot-keys` `{label}` → 201 `{id, key, key_prefix, label, created_at}`.
+  There is no Idempotency-Key, so the plaintext is never stored in an idempotency record.
+  A retry creates another key. A third unrevoked key → 409 `bot_key_limit`.
+- `GET /api/v1/bot-keys` → `{keys: [{id, key_prefix, label, created_at, last_used_at,
+  revoked_at}]}`, never the key.
+- `DELETE /api/v1/bot-keys/{id}` → 204. Sets `revoked_at` and is idempotent. A key from
+  another store → 404 `bot_key_not_found`.
+
+Bot authentication: header `X-Bot-Key: mbk_…`. The store comes from the key; `X-Store-ID`
+is ignored.
+- Missing header → 401 `bot_key_required`.
+- Unknown or revoked key → 401 `invalid_bot_key`.
+- `last_used_at` is written at most once every 5 minutes per key.
+
+Separation:
+- `/api/v1/bot/*` routes accept only `X-Bot-Key`. A staff Firebase token there gets 401
+  `bot_key_required`.
+- Every other route ignores `X-Bot-Key`. A bot key there gets the usual 401 (no
+  `Authorization`).
+
+### Endpoints (all `X-Bot-Key`, all scoped to the key's store)
+
+| Method and path | Purpose |
+|---|---|
+| `GET /api/v1/bot/store` | `{store_id, name}` |
+| `GET /api/v1/bot/catalogue` | Active products and active selling options, with available stock |
+| `GET /api/v1/bot/customers/{phone}` | `{phone, name, last_delivery_address}` |
+| `POST /api/v1/bot/orders` | Place an order |
+| `GET /api/v1/bot/customers/{phone}/orders?state=open\|past` | Track order / Past orders |
+| `GET /api/v1/bot/orders/{id}` | One order |
+| `GET /api/v1/bot/outbox?limit=50` | Undelivered status events, oldest first |
+| `POST /api/v1/bot/outbox/ack` | Mark events delivered |
+
+**Catalogue.**
+- Response: `{catalog_revision, stock_revision, products: [{id, name, base_unit,
+  available_base_quantity, options: [{id, label, kind, price_paise,
+  base_units_per_input_unit, priced_base_quantity}]}]}`.
+- `available_base_quantity` = max(0, stock − committed).
+- Only active products that have at least one active option are listed.
+- `ETag: "c{catalog_revision}-s{stock_revision}"`. A matching `If-None-Match` → 304 with
+  no body, so the bot can cache the catalogue per store.
+
+**Customer.**
+- The phone is normalised like everywhere else (`normalize_phone_number`). Invalid → 422.
+- `name` is null when no customer exists or the stored name is the phone placeholder.
+- `last_delivery_address` comes from that customer's newest delivery order (null if none).
+
+**Place.**
+- `Idempotency-Key` is required. The scope is `bot_order` / the store id, with no user.
+- Body: `{customer_phone, customer_name | null, fulfilment, delivery_address | null,
+  conversation_id | null, expected_total_paise, lines: [{product_id, selling_option_id,
+  base_quantity}]}`.
+- A null name places the order under the phone placeholder (§5 `place` upgrades it later).
+- The backend prices the lines as `OrderService.place` does. If the total ≠
+  `expected_total_paise`, it returns 409 `order_total_changed` with `details: {total_paise,
+  lines: [{product_id, selling_option_id, unit_price_paise, priced_base_quantity,
+  line_total_paise}]}` and writes nothing.
+- Success → 201 `BotOrder`.
+- The other errors are as §5 `place`: `empty_order`, `product_inactive`,
+  `selling_option_inactive`, `invalid_fixed_quantity`, `delivery_address_required`.
+
+**Orders.**
+- `BotOrder` = `{id, number, status, fulfilment, delivery_address, status_reason,
+  placed_total_paise, bill_total_paise | null, created_at, lines: [{product_id,
+  selling_option_id, product_name, selling_option_label, base_quantity,
+  packed_base_quantity, line_total_paise}]}`.
+- `open` lists the customer's orders in open statuses, oldest first.
+- `past` lists the last 5 completed orders, newest first.
+- An order of another store → 404 `order_not_found`.
+
+**Outbox.**
+- `order_status_changed` writes one `bot_outbox` row in the transition's transaction for
+  every transition except `placed` (the bot confirms placing itself).
+- The payload is `{event: {from_status, to_status, remark}, order: BotOrder}`.
+- The `GET` response is `{events: [{id, order_id, customer_phone, kind, payload,
+  created_at}]}`. `limit` is 1–100, default 50.
+- Ack takes `{ids: [int]}` → `{acked: n}`. It sets `delivered_at` only on undelivered rows
+  of the key's store; other ids are ignored. Delivery is at least once: the bot dedupes by
+  event id.
+
+## 7. Bot service (release 2)
+
+**Code layout.**
+- A separate Python project, `bot/` at the repo root, with its own `pyproject.toml` and
+  `uv.lock`. The package is `maneeo_bot`.
+- `backend/src/agent/` moves to `bot/src/maneeo_bot/agent/`. Its tests, the playground,
+  the eval and the datagen scripts move with it.
+- The backend drops `langgraph`, `langgraph-checkpoint-postgres` and `langchain-sarvam`.
+- A test in `bot/` fails if any module imports `src.` (the backend package).
+
+**Database.** The bot has its own database (`maneeo_bot`; same Postgres server in
+development, a different database), with its own Alembic.
+- `conversations`: id uuid, store_id uuid (no FK; the store is in the backend),
+  customer_phone varchar(16), thread_seq int default 1, last_message_at, created_at;
+  unique (store_id, customer_phone). The thread id is `"{store_id}:{phone}:{thread_seq}"`.
+- `chat_messages`: id uuid, store_id uuid, conversation_id → conversations CASCADE,
+  direction (`in | out`), kind varchar(20), body text, payload jsonb,
+  whatsapp_message_id varchar(100) (nullable), outbox_event_id bigint (nullable),
+  send_status (`pending | sent | failed`, null for `in`), created_at. Indexes:
+  - (conversation_id, created_at)
+  - unique (store_id, outbox_event_id) where not null
+  - unique (store_id, whatsapp_message_id) where not null
+  - partial (store_id) where send_status = 'pending'
+- LangGraph checkpoint tables, created by `AsyncPostgresSaver.setup()` at startup.
+
+**Configuration (env).**
+- `BOT_DATABASE_URL`
+- `MANEEO_API_URL`
+- `MANEEO_BOT_KEYS`: comma-separated keys. At startup each key calls `GET /bot/store` to
+  learn its store.
+- `BOT_INBOUND_TOKEN`
+- The existing Sarvam variables.
+
+The bot never logs a key.
+
+**Backend client.** `ManeeoClient`, one per key, built on `httpx.AsyncClient` with a 5 s
+timeout.
+- GETs retry twice on connection errors and 5xx.
+- `place_order` retries with the same Idempotency-Key.
+- Errors map to `BotApiError(code, status, details)`. A 409 `order_total_changed` maps to
+  `OrderTotalChanged(total_paise, lines)`.
+- The catalogue is cached per store with `If-None-Match`.
+
+**Inbound API** (until the WhatsApp webhook, release 4).
+- `POST /messages`:
+  - Header `Authorization: Bearer <BOT_INBOUND_TOKEN>`.
+  - Body `{store_id, phone, kind: text|reply, text?, id?}` → `{replies: Outgoing[]}`.
+  - An unknown store → 404.
+  - The conversation is upserted. If it is idle for more than 24 h, `thread_seq` goes up
+    by 1, so the next message starts fresh.
+  - The incoming message is stored. The agent runs with the store's catalogue and the
+    customer's name, and the replies are stored as `sent`.
+- `GET /pending?store_id&phone` returns the outgoing messages still `pending` for that
+  conversation and marks them `sent`. It is the development sender, which the playground
+  polls; release 4 replaces it with the WhatsApp sender.
+- The service binds to 127.0.0.1 by default.
+
+**Outbox poller.** A background task polls every store every 5 s. For each event, in one
+bot-database transaction:
+- Render the status message (`status_messages.render(event)`, short Hinglish).
+- Insert it as an outgoing `pending` `chat_messages` row; a conflict on `outbox_event_id`
+  is a duplicate and is skipped.
+- For `returned`, also start a new thread (`thread_seq` + 1), seeded with the order's
+  lines as the cart at current catalogue prices; the message ends with the cart view.
+
+After the commit, ack the ids. A failed poll is logged and retried on the next tick.
+
+**Deployment.** A normal long-running service (uvicorn). Running it on AWS Lambda is
+possible later and is not part of this release.
+
+**Order step** (replaces the `fulfilment` stub):
+- Pickup / Delivery buttons.
+- For delivery, the address: a "Same address" button when `last_delivery_address`
+  exists, otherwise typed text.
+- The summary is re-priced from the catalogue. Changed prices show old → new. Lines whose
+  product is gone or has zero available go back to the cart with a message. Confirm and
+  Change buttons.
+- Confirm calls `place_order` with the key saved in state when the summary was shown, so a
+  retried Confirm never places twice.
+- On `OrderTotalChanged` the bot shows the summary again. On success it says "Order #N
+  placed. Shop confirm karegi." and the thread ends.
+- Greeting "Track order" and "Past orders" call the orders endpoint and list the results.
+- When adding to the cart, an amount above `available_base_quantity` is capped (design,
+  "Committed stock rules").
+
+## 8. API (release 3: app support)
 
 `PUT /api/v1/devices/push-token` (any member): `{device_id, fcm_token}` upsert.
 `DELETE /api/v1/devices/push-token/{device_id}` on logout.
 New-order push: after `place` commits, send FCM to tokens of members with `orders.manage`
 in the store; data payload `{type: "order_placed", order_id, number}`; failures logged.
 
-## 8. Flows (sequence)
+## 9. Flows (sequence)
 
 **Place (bot):** cart → Place order → fulfilment buttons → address text (delivery) →
-summary (re-priced; changed prices old → new) → Confirm → `OrderService.place` → commit →
-push → "Order #N placed".
+summary (re-priced from `GET /bot/catalogue`; changed prices old → new) → Confirm →
+`POST /bot/orders` with the summary's total and a key saved in the bot state → backend
+`OrderService.place` → commit → push → bot says "Order #N placed". A 409
+`order_total_changed` shows the summary again with the new prices.
+
+**Status message:** order action commits a `bot_outbox` row → bot poller reads
+`GET /bot/outbox` → bot writes the outgoing `chat_messages` row (unique on the event id)
+and commits → `POST /bot/outbox/ack`.
 
 **Accept:** app GET order (shows available per line) → POST accept → lock order → lock
 products ascending → status accepted → event → stock revision → notify → commit.
@@ -212,12 +391,20 @@ event → revision → notify (final total, changed lines) → commit.
 
 **Return:** POST return → lock → ledger rows `type = 'return'`, positive delta, bill_id,
 reason "Returned order #N" → stock added back → bill cancelled → order returned → event →
-revision → notify (bot reloads the order lines as the customer's cart in release 2) →
+revision → notify (the outbox payload carries the lines; the bot starts a new thread with them as the cart) →
 commit.
 
-## 9. Testing
+## 10. Testing
 
 - Backend: pytest against `retail_db_test` (`DATABASE_URL=...retail_db_test`, `unset
   PYTHONPATH`); concurrency tests in the style of `tests/test_checkout_concurrency.py`.
+- Bot API: separation tests:
+  - a staff token is refused on `/bot/*`
+  - a bot key is refused on staff routes
+  - a revoked key is refused on its next request
+  - one store's key cannot read another store's data
+- Bot service (`bot/`): its own pytest run against `maneeo_bot_test`, with the backend
+  faked by `httpx.MockTransport`; no paid LLM calls. A test fails if any bot module
+  imports the backend package.
 - Existing checkout, billing and sync tests must keep passing (sync snapshot contract
   tests are updated for the new field).

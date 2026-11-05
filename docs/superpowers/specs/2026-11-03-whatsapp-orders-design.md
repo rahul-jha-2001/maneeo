@@ -89,16 +89,24 @@ for a counter sale, cash is recorded at hand-over, and the customer is told at e
 - Committed stock **warns and allows**; it never blocks (see Committed stock rules).
 - Refusal at the door is **whole-order only**. After a refusal the bot gets back to the
   customer, asks for the changes, and the customer places the order again.
+- **The bot is a separate service behind HTTP.** It never calls backend functions or
+  touches the backend database. It uses a short allowlist of `/api/v1/bot/*` endpoints,
+  one per job, authenticated with a per-store key. Anything not on the list is not
+  reachable. This keeps the bot from reaching the machine or the code, and lets it run as
+  its own service later.
+- **Chat history and bot state live in the bot's own database.**
 
 ## The flow
 
 ### 1. Chat and cart (customer ↔ bot)
 
 Unchanged cart behaviour, plus:
-- Every incoming and outgoing message is stored (`conversations`, `chat_messages`).
-- The LangGraph checkpointer is Postgres (`AsyncPostgresSaver`), thread id
-  `"{store_id}:{phone}"` as today.
-- The bot's catalogue view uses **available** = stock − committed when deciding "in stock".
+- Every incoming and outgoing message is stored (`conversations`, `chat_messages`) in the
+  bot's database.
+- The LangGraph checkpointer is Postgres (`AsyncPostgresSaver`) in the bot's database,
+  thread id `"{store_id}:{phone}:{n}"` (`n` goes up when a conversation is reset).
+- The bot reads the catalogue from `GET /api/v1/bot/catalogue`, which gives **available**
+  = stock − committed; it uses that when deciding "in stock".
 
 ### 2. Place order (customer taps Place order)
 
@@ -202,10 +210,10 @@ Committed stock never blocks anything; it warns, and packing settles what is rea
 
 ## Data
 
-New tables (all carry `store_id`, scoped like every other table):
+New backend tables (all carry `store_id`, scoped like every other table):
 
 - **orders**: id, store_id, number (unique per store), customer_id → customers,
-  conversation_id → conversations, status, fulfilment (`pickup | delivery`),
+  conversation_id (the bot's conversation id; no foreign key), status, fulfilment (`pickup | delivery`),
   delivery_address (nullable, required for delivery), payment_method (`cod`),
   placed_total_paise, bill_id → bills (nullable until packed), status_reason (decline /
   cancel / return remark), version, created_at, updated_at. Index (store_id, status).
@@ -216,14 +224,21 @@ New tables (all carry `store_id`, scoped like every other table):
   until packed). Index (store_id, product_id).
 - **order_events**: id, order_id, store_id, from_status, to_status, actor_user_id
   (nullable: null means the customer or the bot), remark, created_at.
-- **conversations**: id, store_id, customer_phone, customer_id (nullable until known),
-  thread_id, last_message_at. Unique (store_id, customer_phone).
-- **chat_messages**: id, conversation_id, store_id, direction (`in | out`), kind, body,
-  payload (JSON: buttons / list rows / reply id), whatsapp_message_id (nullable, unique
-  per store when present, for later dedupe), send_status (`pending | sent | failed`,
-  outgoing only), created_at.
+- **bot_keys**: id, store_id, key_prefix, key_hash (SHA-256; the key itself is never
+  stored), label, created_by_user_id, created_at, last_used_at, revoked_at.
+- **bot_outbox**: id, store_id, order_id, customer_phone, kind, payload (the status
+  change and the order), created_at, delivered_at.
 - **device_push_tokens**: id, store_id, user_id, device_id, fcm_token, updated_at.
   Unique (user_id, device_id).
+
+Bot database (owned by the bot service, not the backend):
+
+- **conversations**: id, store_id, customer_phone, thread_seq, last_message_at.
+  Unique (store_id, customer_phone).
+- **chat_messages**: id, store_id, conversation_id, direction (`in | out`), kind, body,
+  payload (JSON: buttons / list rows / reply id), whatsapp_message_id (for later dedupe),
+  outbox_event_id (dedupe of backend events), send_status (`pending | sent | failed`,
+  outgoing only), created_at.
 - LangGraph's own checkpoint tables (created by the library's setup).
 
 Committed stock is **computed**, not stored: for a product, the sum of
@@ -251,10 +266,34 @@ drafts; order bills are created and settled server-side by whoever packs / colle
 
 ## Customer messages
 
-Order status messages are written to `chat_messages` as outgoing rows with
-`send_status = pending`, in the same transaction as the status change (an outbox). For
-now a sender marks them sent (the playground shows them); the WhatsApp webhook work later
-plugs in the real sender. Messages are short Hinglish, like the bot's.
+The backend never writes chat text; the wording belongs to the bot. Each order status
+change writes a `bot_outbox` row in the same transaction as the change (an outbox). The
+bot polls `GET /api/v1/bot/outbox`, writes the Hinglish message to its own
+`chat_messages` as `pending`, commits, and then acks the events. Delivery is at least
+once; the bot drops duplicates by event id. For now the playground shows pending
+messages and marks them sent; the WhatsApp work later plugs in the real sender.
+
+## Bot boundary
+
+- The bot service lives in `bot/` (its own project and dependencies). The agent code
+  moves there from `backend/src/agent/`.
+- It talks to the backend only through `/api/v1/bot/*`:
+  - store
+  - catalogue with available stock
+  - customer lookup
+  - place order (with an idempotency key)
+  - open and past orders
+  - one order
+  - outbox read and ack
+- Each store has its own bot key (`X-Bot-Key`):
+  - The owner creates it in the app and sees it once. The backend keeps only a hash.
+  - Up to two keys can be live at once, so a key can be rotated without downtime.
+  - Revoking a key cuts the bot off for that store immediately.
+- Bot keys work only on `/api/v1/bot/*`, and staff logins do not work there.
+- The backend never calls the bot. The bot pulls (catalogue, outbox), so the backend does
+  not need to know where the bot runs.
+- The bot service is also the part that talks to WhatsApp (release 4). For now it runs
+  as a normal service; running it on AWS Lambda can come later.
 
 ## Push notifications
 
@@ -273,11 +312,16 @@ push never fails the order.
 ## Build order
 
 1. Order service and data: tables, states, committed stock, sync change, billing split.
-2. Agent order step: pickup/delivery, address, summary, place; Postgres checkpointer;
-   chat history; outgoing message outbox; Track order / Past orders. Until the webhook
-   exists, the agent is driven through an authenticated, store-scoped endpoint (owner
-   only) that takes a phone number and a message and returns the bot's replies; the
-   playground calls it against a real store, and the webhook later calls the same service.
+2. Bot, in two parts:
+   - **2a, backend bot API:** bot keys, `/api/v1/bot/*`, outbox.
+   - **2b, bot service:** move the agent to `bot/`, its own database (chat history,
+     checkpoints), HTTP client, order step (pickup/delivery, address, summary, place),
+     Track order / Past orders, outbox poller.
+
+   Until the webhook exists, the bot service has its own token-protected `POST /messages`
+   endpoint that takes a store, a phone number and a message and returns the replies. The
+   playground calls it against a real store, and the webhook later feeds the same
+   handler.
 3. App: order list and detail, accept/decline/cancel, packing screen (scan / photo /
    weigh), hand over, paid; counter uses available stock; FCM push.
 4. Later, separately: WhatsApp webhook and sender.
@@ -302,14 +346,24 @@ push never fails the order.
 - Track order and Past orders become real (read-only).
 - Committed stock is computed from order lines, not stored as a column.
 - Order actions in the app are online-only (they lock rows on the server).
-- Outgoing customer messages go through a `chat_messages` outbox.
+- Outgoing status messages go through a backend `bot_outbox` of events; the bot renders
+  the words.
 - Packing can confirm a line manually from product search; the method is recorded.
 - Loose items may be packed over the ordered amount from available stock; packs are capped
   at the ordered count.
 - The Confirm summary re-prices at current prices and shows changes; idle conversations
   clear after 24 hours.
 - No automatic expiry of placed or accepted orders; the app shows waiting time instead.
-- An owner-only agent endpoint drives the bot against a real store until the webhook.
+- Until the webhook, the bot service's token-protected `POST /messages` drives the bot
+  against a real store.
+- Bot keys go in an `X-Bot-Key` header (not `Authorization`), so the two kinds of caller
+  can never be mixed up. Keys are SHA-256 hashed (they are long random secrets, so a slow
+  hash adds nothing).
+- Key creation has no idempotency replay, so the plaintext key is never stored.
+- Placing an order sends the total the customer saw. If prices moved since the summary,
+  the backend refuses (409) and the bot shows the new summary.
+- The bot finds its stores from its keys (`GET /bot/store`); no store list is configured.
+- The bot's database is a separate database on the same Postgres server in development.
 - UPI at the door is allowed as a way to pay a COD order (existing UPI settlement).
 - After a refusal, the returned order's lines are loaded as the customer's cart at current
   prices.
