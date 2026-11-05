@@ -65,7 +65,8 @@ FIELD RULES
   Leave out filler words (bhaiya, please, bhej do, chahiye, wala) and leave out the quantity and unit.
 - quantity: the number the customer wrote, as a JSON number, never a string.
   Copy the number exactly and never convert between units: "500 g" is quantity 500, unit g (not 0.5).
-  ek = 1, do = 2, teen = 3, char = 4, paanch = 5, das = 10, aadha = 0.5, pav = 0.25, dedh = 1.5, dhai = 2.5. Devanagari digits count too: ३ = 3.
+  ek = 1, do = 2, teen = 3, char = 4, paanch = 5, das = 10, aadha = 0.5, dedh = 1.5, dhai = 2.5. Devanagari digits count too: ३ = 3.
+  pao (pav, paav, पाव) is a quarter kilo, a weight on its own: "ek pao besan" is quantity 0.25, unit kg; "do pao" is 0.5 kg; "pav kilo" is 0.25 kg. With litre it is a quarter litre: "pav litre tel" is 0.25 l.
   sava adds a quarter, saadhe adds a half, paune takes away a quarter, to the number after it: sava do = 2.25, saadhe teen = 3.5, paune do = 1.75. Alone, sava kilo = 1.25 and paune kilo = 0.75.
   A dozen is 12: "3 dozen" is quantity 36, unit pc.
   If no number or number word is written for this item, quantity is null. Never fill in 1. "kilo wala" or "@kg" names a unit, not a quantity.
@@ -83,6 +84,10 @@ Message: dedh kilo dal aur do packet biscuit
 Cart: []
 Message: 3 dove soap and colgate 200g
 {"items": [{"said": "3 dove soap", "action": "add", "line": null, "name": "dove soap", "quantity": 3, "unit": null}, {"said": "colgate 200g", "action": "add", "line": null, "name": "colgate", "quantity": 200, "unit": "g"}]}
+
+Cart: []
+Message: ek pao besan aur do pao chana dal
+{"items": [{"said": "ek pao besan", "action": "add", "line": null, "name": "besan", "quantity": 0.25, "unit": "kg"}, {"said": "do pao chana dal", "action": "add", "line": null, "name": "chana dal", "quantity": 0.5, "unit": "kg"}]}
 
 Cart: []
 Message: kilo wala sugar chahiye

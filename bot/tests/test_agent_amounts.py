@@ -85,6 +85,18 @@ def test_read_amount(text: str, expected: Amount) -> None:
     assert read_amount(text) == expected
 
 
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("ek pao", Amount(Decimal("0.25"), "kg")),
+        ("do pao", Amount(Decimal("0.5"), "kg")),
+        ("pav litre", Amount(Decimal("0.25"), "l")),
+    ],
+)
+def test_read_amount_understands_pao(text: str, expected: Amount) -> None:
+    assert read_amount(text) == expected
+
+
 def test_read_amount_rejects_text_without_one_clear_amount() -> None:
     assert read_amount("pata nahi") is None
     assert read_amount("2 ya 3 kilo") is None

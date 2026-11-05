@@ -118,3 +118,29 @@ def test_disagreeing_number_becomes_null_rather_than_replaced() -> None:
 def test_unit_conversion_slip_is_still_corrected() -> None:
     assert g("500 g sugar", 0.5, "g") == (Decimal(500), "g")
     assert g("250 ml oil", 0.25, "ml") == (Decimal(250), "ml")
+
+
+@pytest.mark.parametrize(
+    ("said", "quantity", "unit", "expected"),
+    [
+        # a pao is a quarter kilo; a number before it counts quarters
+        ("ek pao besan", 0.25, "kg", (Decimal("0.25"), "kg")),
+        ("pao besan", 0.25, "kg", (Decimal("0.25"), "kg")),
+        ("do pao chawal", 0.5, "kg", (Decimal("0.5"), "kg")),
+        ("teen pav cheeni", 0.75, "kg", (Decimal("0.75"), "kg")),
+        ("ek पाव बेसन", 0.25, "kg", (Decimal("0.25"), "kg")),
+        # the model left the unit out: pao alone still means kilo
+        ("ek pao besan", 0.25, None, (Decimal("0.25"), "kg")),
+        # pao with its own unit word keeps that unit
+        ("pav kilo cheeni", 0.25, "kg", (Decimal("0.25"), "kg")),
+        ("ek pav litre tel", 0.25, "l", (Decimal("0.25"), "l")),
+    ],
+)
+def test_pao_is_a_quarter_kilo(
+    said: str, quantity: float, unit: str | None, expected: tuple[Decimal, str]
+) -> None:
+    assert g(said, quantity, unit) == expected
+
+
+def test_one_pao_is_never_read_as_one() -> None:
+    assert g("ek pao besan", 1, "kg") == (None, "kg")  # disagreement: ask, don't guess

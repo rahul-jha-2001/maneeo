@@ -10,7 +10,7 @@ from decimal import Decimal
 from typing import Literal
 
 from maneeo_bot.agent.catalog_view import OptionView, ProductView
-from maneeo_bot.agent.grounding import _DOZEN, _UNIT_WORDS, _quantities, tokens
+from maneeo_bot.agent.grounding import _DOZEN, _quantities, tokens, written_units
 
 Unit = Literal["kg", "g", "l", "ml", "pc"]
 
@@ -149,7 +149,7 @@ def read_amount(text: str) -> Amount | None:
     if any(w in _DOZEN for w in words):  # grounding keeps "1" and "12"; an answer means 12
         bare = _quantities([w for w in words if w not in _DOZEN])
         found = {n * 12 for n in bare} if bare else {Decimal(12)}
-    units = {u for w in words if isinstance(u := _UNIT_WORDS.get(w), str)}
+    units = written_units(words)
     if len(found) != 1 or len(units) > 1:
         return None
     unit = next(iter(units)) if units else None

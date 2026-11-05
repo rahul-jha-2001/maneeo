@@ -49,7 +49,6 @@ def _keyed(words: dict[str, str] | dict[str, Decimal]) -> dict[str, str | Decima
 _NUMBER_WORDS = _keyed(
     {
         **dict.fromkeys(["aadha", "adha", "aadhaa", "half", "आधा"], Decimal("0.5")),
-        **dict.fromkeys(["paav", "pav", "pao", "पाव"], Decimal("0.25")),
         **dict.fromkeys(["dedh", "derh", "डेढ़", "डेढ"], Decimal("1.5")),
         **dict.fromkeys(["dhai", "ढाई"], Decimal("2.5")),
         **dict.fromkeys(["ek", "one", "एक"], Decimal(1)),
@@ -64,6 +63,10 @@ _NUMBER_WORDS = _keyed(
         **dict.fromkeys(["das", "ten", "दस"], Decimal(10)),
     }
 )
+# A pao is a quarter kilo: "ek pao" is 0.25 kg, "do pao" 0.5 kg. With its own unit word
+# ("pav litre") it is a quarter of that unit.
+_PAO = set(_keyed(dict.fromkeys(["paav", "pav", "pao", "paao", "पाव"], "")))
+_QUARTER = Decimal("0.25")
 _DOZEN = set(_keyed(dict.fromkeys(["dozen", "dozens", "darjan", "darjen", "दर्जन"], "")))
 _UNIT_WORDS = _keyed(
     {
@@ -119,12 +122,26 @@ def _quantities(words: list[str]) -> set[Decimal]:
                 continue
             if alone is not None:
                 found.add(alone)
+        elif words[i] in _PAO:
+            found.add(_QUARTER)
         elif (value := _value(words[i])) is not None:
+            if i + 1 < len(words) and words[i + 1] in _PAO:
+                found.add(value * _QUARTER)  # "do pao": two quarters, never 2
+                i += 2
+                continue
             found.add(value)
         i += 1
     if any(w in _DOZEN for w in words):
         found = {n * 12 for n in found} | found if found else {Decimal(12)}
     return found
+
+
+def written_units(words: list[str]) -> set[str]:
+    """The units the words name; a pao with no unit word of its own is a quarter kilo."""
+    units = {u for w in words if isinstance(u := _UNIT_WORDS.get(w), str)}
+    if not units and any(w in _PAO for w in words):
+        return {"kg"}
+    return units
 
 
 def _as_decimal(value: float | None) -> Decimal | None:
@@ -152,7 +169,7 @@ def ground(
             break
     # Any other disagreement stays None: the bot should ask, not pick a number.
 
-    units = {u for w in said_words if isinstance(u := _UNIT_WORDS.get(w), str)}
+    units = written_units(said_words)
     if unit in units:
         trusted_unit = unit
     elif len(units) == 1:
