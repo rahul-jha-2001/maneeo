@@ -72,7 +72,8 @@ async def record_in(db: AsyncSession, conv: Conversation, msg: Incoming) -> None
             direction="in",
             kind=msg.kind,
             body=msg.text,
-            payload={"kind": msg.kind},
+            # a tap keeps which button it was (the body of a tap is empty)
+            payload={"kind": msg.kind, "id": msg.id} if msg.kind == "reply" else {"kind": msg.kind},
             whatsapp_message_id=msg.message_id or None,
             send_status=None,
         )

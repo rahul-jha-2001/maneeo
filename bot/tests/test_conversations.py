@@ -91,6 +91,17 @@ async def test_record_in_stores_the_incoming_message(db) -> None:
     assert rows[0].whatsapp_message_id == "w1"
 
 
+async def test_record_in_keeps_which_button_was_tapped(db) -> None:  # type: ignore[no-untyped-def]
+    from maneeo_bot.conversations import record_in
+
+    conv = await touch(db, store_id=S, phone=PHONE, now=datetime(2026, 11, 4, 10, tzinfo=UTC))
+    await record_in(db, conv, Incoming("reply", id="place_order", message_id="w2"))
+    await db.commit()
+    row = (await db.execute(ChatMessage.__table__.select())).one()
+    assert row.payload == {"kind": "reply", "id": "place_order"}
+    assert row.whatsapp_message_id == "w2"  # the button id is never the message id
+
+
 @pytest.mark.parametrize(
     "raw,expected",
     [
