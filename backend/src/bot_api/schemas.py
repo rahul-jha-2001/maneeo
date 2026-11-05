@@ -62,3 +62,36 @@ class BotCatalogue(BaseModel):
     catalog_revision: int
     stock_revision: int
     products: list[BotProduct]
+
+
+class BotCustomer(BaseModel):
+    phone: str
+    name: str | None
+    last_delivery_address: str | None
+
+
+class BotOrderLine(BaseModel):
+    product_id: uuid.UUID
+    selling_option_id: uuid.UUID
+    product_name: str
+    selling_option_label: str
+    base_quantity: int
+    packed_base_quantity: int | None
+    line_total_paise: int
+
+
+class BotOrder(BaseModel):
+    id: uuid.UUID
+    number: int
+    status: str
+    fulfilment: str
+    delivery_address: str | None
+    status_reason: str | None
+    placed_total_paise: int
+    bill_total_paise: int | None
+    created_at: datetime
+    lines: list[BotOrderLine]
+
+
+class BotOrderList(BaseModel):
+    orders: list[BotOrder]

@@ -1,13 +1,29 @@
 """The bot allowlist. Every route on this router authenticates with X-Bot-Key."""
 
-from fastapi import APIRouter, Depends, Request, Response
+import uuid
+
+from fastapi import APIRouter, Depends, Query, Request, Response
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.bot_api.catalogue import load_bot_catalogue, load_revisions
 from src.bot_api.dependencies import BotCaller, get_bot_caller
-from src.bot_api.schemas import BotCatalogue, BotStore
+from src.bot_api.schemas import (
+    BotCatalogue,
+    BotCustomer,
+    BotOrder,
+    BotOrderList,
+    BotStore,
+)
+from src.bot_api.views import bill_totals, load_customer, to_bot_order
+from src.orders.models import Order
+from src.orders.service import OrderService
 from src.shared.database import get_db_session
-from src.shared.errors import StoreNotFoundException
+from src.shared.errors import (
+    OrderNotFoundException,
+    StoreNotFoundException,
+    ValidationException,
+)
 from src.stores.models import Store
 
 bot_router = APIRouter(prefix="/api/v1/bot", tags=["bot"])
@@ -39,3 +55,58 @@ async def get_bot_catalogue(
     body = await load_bot_catalogue(db, caller.store_id)
     response.headers["ETag"] = etag
     return body
+
+
+@bot_router.get("/customers/{phone}", response_model=BotCustomer)
+async def get_bot_customer(
+    phone: str,
+    caller: BotCaller = Depends(get_bot_caller),
+    db: AsyncSession = Depends(get_db_session),
+) -> BotCustomer:
+    return await load_customer(db, caller.store_id, phone)
+
+
+@bot_router.get("/customers/{phone}/orders", response_model=BotOrderList)
+async def get_bot_customer_orders(
+    phone: str,
+    state: str = Query(...),
+    caller: BotCaller = Depends(get_bot_caller),
+    db: AsyncSession = Depends(get_db_session),
+) -> BotOrderList:
+    if state not in ("open", "past"):
+        raise ValidationException(
+            "Unknown order state", details={"state": state}, code="invalid_status"
+        )
+
+    if state == "open":
+        orders = await OrderService.open_orders_for(
+            db, store_id=caller.store_id, customer_phone=phone
+        )
+    else:
+        orders = await OrderService.recent_completed_for(
+            db, store_id=caller.store_id, customer_phone=phone
+        )
+
+    totals = await bill_totals(db, orders)
+    return BotOrderList(
+        orders=[
+            to_bot_order(order, totals.get(order.bill_id) if order.bill_id else None)
+            for order in orders
+        ]
+    )
+
+
+@bot_router.get("/orders/{order_id}", response_model=BotOrder)
+async def get_bot_order(
+    order_id: uuid.UUID,
+    caller: BotCaller = Depends(get_bot_caller),
+    db: AsyncSession = Depends(get_db_session),
+) -> BotOrder:
+    order = await db.scalar(
+        select(Order).where(Order.id == order_id, Order.store_id == caller.store_id)
+    )
+    if order is None:
+        raise OrderNotFoundException()
+
+    totals = await bill_totals(db, [order])
+    return to_bot_order(order, totals.get(order.bill_id) if order.bill_id else None)
