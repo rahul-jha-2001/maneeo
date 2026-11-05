@@ -187,7 +187,8 @@ def order_summary(
     total = sum(line_total(line) for line in cart)
     where = f"Delivery: {address}" if fulfilment == "delivery" else "Pickup"
     body = "Order summary:\n" + "\n".join(rows)
-    body += f"\n\nTotal: {money(total)}\n{where}\nCash on delivery"
+    payment = "Cash on delivery" if fulfilment == "delivery" else "Payment: shop par cash/UPI"
+    body += f"\n\nTotal: {money(total)}\n{where}\n{payment}"
     return Buttons(body, (Button("confirm", "Confirm"), Button("change", "Change")))
 
 

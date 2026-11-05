@@ -55,7 +55,8 @@ async def test_pickup_order_is_placed_after_confirm() -> None:
     assert ids(out[-1]) == ["pickup", "delivery"]
     out = await chat.tap("pickup")
     text = bodies(out)
-    assert "Pickup" in text and "Cash on delivery" in text
+    assert "Pickup" in text and "Payment: shop par cash/UPI" in text
+    assert "Cash on delivery" not in text
     out = await chat.tap("confirm")
     assert bodies(out) == "Order #1 placed. Shop confirm karegi."
     assert len(api.calls) == 1
@@ -79,6 +80,7 @@ async def test_delivery_takes_a_typed_address() -> None:
     await chat.tap("delivery")
     out = await chat.say("B-12, Sector 5")
     assert "B-12, Sector 5" in bodies(out)
+    assert "Cash on delivery" in bodies(out) and "shop par" not in bodies(out)
     await chat.tap("confirm")
     assert chat.api.calls[0][0].delivery_address == "B-12, Sector 5"
 
