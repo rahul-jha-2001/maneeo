@@ -152,3 +152,50 @@ async def test_backend_down_at_confirm_says_so_and_asks_again() -> None:
     api.down = False
     out = await chat.tap("confirm")
     assert "Order #1 placed" in bodies(out)
+
+
+def _order(number: int, status: str, total: int = 2800, bill: int | None = None):  # type: ignore[no-untyped-def]
+    from datetime import UTC, datetime
+
+    from maneeo_bot.api_types import BotOrder
+
+    return BotOrder(
+        id=uuid.uuid4(),
+        number=number,
+        status=status,
+        fulfilment="pickup",
+        delivery_address=None,
+        status_reason=None,
+        placed_total_paise=total,
+        bill_total_paise=bill,
+        created_at=datetime.now(UTC),
+        lines=[],
+    )
+
+
+async def test_track_order_lists_open_orders() -> None:
+    api = FakeOrderApi()
+    api.open_orders = [_order(3, "placed"), _order(4, "packed", bill=3000)]
+    chat = Chat(api)
+    await chat.say("hi")
+    out = await chat.tap("track_order")
+    text = bodies(out)
+    assert "#3 · Shop confirm karegi · ₹28" in text
+    assert "#4 · Pack ho gaya · ₹30" in text
+    assert "order" in ids(out[-1])  # the greeting again
+
+
+async def test_past_orders_empty() -> None:
+    chat = Chat(FakeOrderApi())
+    await chat.say("hi")
+    out = await chat.tap("past_orders")
+    assert "Abhi tak koi order nahi." in bodies(out)
+
+
+async def test_track_order_with_backend_down_says_so() -> None:
+    api = FakeOrderApi()
+    api.down = True
+    chat = Chat(api)
+    await chat.say("hi")
+    out = await chat.tap("track_order")
+    assert "Abhi system mein dikkat hai" in bodies(out)

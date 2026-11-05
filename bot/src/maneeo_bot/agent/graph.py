@@ -36,6 +36,7 @@ from maneeo_bot.agent.presenters import (
     greeting,
     not_found,
     option_list,
+    order_status_list,
     order_summary,
     product_list,
     which_line,
@@ -121,14 +122,21 @@ def _amount(item: dict[str, Any]) -> Amount | None:
     return Amount(Decimal(item["quantity"]), item.get("unit"))
 
 
-def greet(state: AgentState, runtime: Rt) -> Command[Any]:
+async def greet(state: AgentState, runtime: Rt) -> Command[Any]:
     ctx = runtime.context
     reply = _ask(state.get("out", []), greeting(ctx.store_name, ctx.customer_name))
     if reply.id == "order":
         return Command(update={"out": [], "prompt": _DEFAULT_PROMPT}, goto="ask_items")
-    soon = [encode(Text("That's coming soon. For now you can place a new order."))]
     if reply.id in ("past_orders", "track_order"):
-        return Command(update={"out": soon}, goto="greet")
+        if ctx.orders is None:
+            soon = [encode(Text("That's coming soon. For now you can place a new order."))]
+            return Command(update={"out": soon}, goto="greet")
+        past = reply.id == "past_orders"
+        try:
+            orders = await ctx.orders.customer_orders(ctx.phone, "past" if past else "open")
+        except BackendUnavailable:
+            return Command(update={"out": [encode(Text(_BACKEND_DOWN))]}, goto="greet")
+        return Command(update={"out": [encode(order_status_list(orders, past=past))]}, goto="greet")
     return Command(update={"out": []}, goto="greet")
 
 

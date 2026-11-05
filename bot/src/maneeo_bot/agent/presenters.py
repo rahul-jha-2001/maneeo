@@ -2,6 +2,7 @@ from maneeo_bot.agent.amounts import Fit, FitChoice, describe, format_base
 from maneeo_bot.agent.cart import CartLine, describe_line, line_total
 from maneeo_bot.agent.catalog_view import ProductView
 from maneeo_bot.agent.messages import Button, Buttons, ListMessage, Row, Text
+from maneeo_bot.api_types import BotOrder
 
 MAX_OPTION_ROWS = 10
 
@@ -190,3 +191,32 @@ def order_summary(
     body = "Order summary:\n" + "\n".join(rows)
     body += f"\n\nTotal: {money(total)}\n{where}\nCash on delivery"
     return Buttons(body, (Button("confirm", "Confirm"), Button("change", "Change")))
+
+
+_STATUS_LABELS = {
+    "placed": "Shop confirm karegi",
+    "accepted": "Confirm ho gaya",
+    "packed": "Pack ho gaya",
+    "out_for_delivery": "Raste mein hai",
+    "ready_for_pickup": "Pickup ke liye ready",
+    "completed": "Mil gaya",
+    # Not in the plan's table, but the backend has them and past orders include them.
+    "declined": "Shop ne decline kiya",
+    "cancelled": "Cancel ho gaya",
+    "returned": "Wapas aa gaya",
+}
+
+
+def order_status_list(orders: list[BotOrder], *, past: bool) -> Text:
+    if not orders:
+        return Text("Abhi tak koi order nahi." if past else "Koi open order nahi hai.")
+    lines = []
+    for order in orders:
+        total = (
+            order.bill_total_paise
+            if order.bill_total_paise is not None
+            else order.placed_total_paise
+        )
+        label = _STATUS_LABELS.get(order.status, order.status)
+        lines.append(f"#{order.number} · {label} · {money(total)}")
+    return Text(("Pichhle orders:\n" if past else "Aapke open orders:\n") + "\n".join(lines))
