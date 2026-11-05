@@ -1,19 +1,29 @@
 """Local playground for the WhatsApp ordering agent. Dev only: not mounted in the API.
 
-    cd backend && uv run python -m scripts.agent_playground     # http://127.0.0.1:8077
+    cd bot && uv run python -m scripts.agent_playground     # http://127.0.0.1:8077
 
-Uses the real agent graph and, when a key is configured, the real LLM parser. The
-catalogue is read from catalogue.json on every message, so edits apply immediately.
-Conversations live in memory and are lost when the server stops.
+Offline (default): the real agent graph and, when a key is configured, the real LLM
+parser. The catalogue is read from catalogue.json on every message, so edits apply
+immediately. Conversations live in memory; orders go to an in-memory fake.
+
+    uv run python -m scripts.agent_playground --live --store-id <uuid>
+
+Live: every message is proxied to the running bot service (BOT_URL, default
+http://127.0.0.1:8090, with BOT_INBOUND_TOKEN), so orders really reach the store, and
+/pending is polled every 3 s to show status messages.
 """
 
+import argparse
+import hashlib
 import json
+import os
 import uuid
 from pathlib import Path
 from typing import Any, Literal
 
+import httpx
 import uvicorn
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.responses import HTMLResponse
 from langgraph.checkpoint.memory import InMemorySaver
 from pydantic import BaseModel
@@ -27,9 +37,13 @@ from maneeo_bot.agent.parser import ParsedItem, parse_order_text
 from maneeo_bot.agent.runner import AgentRunner
 from maneeo_bot.agent.types import Incoming
 
+from .fake_orders import OfflineOrders
+
 HERE = Path(__file__).parent
 app = FastAPI(title="Agent playground")
 runner = AgentRunner(InMemorySaver())
+orders = OfflineOrders()
+live: dict[str, str] = {}  # set by --live: bot_url, token, store_id
 llm: LlmUnderstander | None = build_understander(fallback=False) if llm_configured() else None
 
 
@@ -100,15 +114,66 @@ class ChatIn(BaseModel):
     customer_name: str | None = None
 
 
+def _phone(thread: str) -> str:
+    """A stable fake customer phone per playground thread."""
+    digits = int(hashlib.sha256(thread.encode()).hexdigest(), 16) % 10**9
+    return f"+919{digits:09d}"
+
+
+def _auth() -> dict[str, str]:
+    return {"Authorization": f"Bearer {live['token']}"}
+
+
+async def _live_chat(body: ChatIn) -> dict[str, Any]:
+    payload = {
+        "store_id": live["store_id"],
+        "phone": _phone(body.thread),
+        "kind": body.kind,
+        "text": body.text,
+        "id": body.id,
+    }
+    async with httpx.AsyncClient(base_url=live["bot_url"], timeout=30) as client:
+        response = await client.post("/messages", json=payload, headers=_auth())
+    if response.is_error:
+        raise HTTPException(response.status_code, response.text[:200])
+    return {"replies": response.json()["replies"], "parse": []}
+
+
+@app.get("/api/mode")
+async def mode() -> dict[str, bool]:
+    return {"live": bool(live)}
+
+
+@app.get("/api/pending")
+async def pending(thread: str) -> dict[str, Any]:
+    if not live:
+        return {"messages": []}
+    params = {"store_id": live["store_id"], "phone": _phone(thread)}
+    async with httpx.AsyncClient(base_url=live["bot_url"], timeout=10) as client:
+        response = await client.get("/pending", params=params, headers=_auth())
+    if response.is_error:
+        raise HTTPException(response.status_code, response.text[:200])
+    return response.json()
+
+
 @app.post("/api/chat")
 async def chat(body: ChatIn) -> dict[str, Any]:
+    if live:
+        return await _live_chat(body)
     catalogue = load_catalogue()
     log: list[dict[str, Any]] = []
 
     async def understand(text: str, cart: list[dict[str, Any]]) -> list[ParsedItem]:
         return await understand_and_record(text, cart, catalogue, log)
 
-    context = AgentContext(body.store_name, body.customer_name or None, catalogue, understand)
+    context = AgentContext(
+        body.store_name,
+        body.customer_name or None,
+        catalogue,
+        understand,
+        phone=_phone(body.thread),
+        orders=orders,
+    )
     replies = await runner.handle(body.thread, Incoming(body.kind, body.text, body.id), context)
     return {"replies": [encode(m) for m in replies], "parse": log}
 
@@ -131,4 +196,17 @@ async def page() -> str:
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--live", action="store_true", help="talk to the running bot service")
+    parser.add_argument("--store-id", help="the store the bot key belongs to (with --live)")
+    args = parser.parse_args()
+    if args.live:
+        token = os.environ.get("BOT_INBOUND_TOKEN", "")
+        if not args.store_id or not token:
+            parser.error("--live needs --store-id and BOT_INBOUND_TOKEN in the environment")
+        live.update(
+            bot_url=os.environ.get("BOT_URL", "http://127.0.0.1:8090"),
+            token=token,
+            store_id=args.store_id,
+        )
     uvicorn.run(app, host="127.0.0.1", port=8077)

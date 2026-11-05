@@ -68,3 +68,23 @@ async def test_pending_is_empty_when_nothing_waits(client: httpx.AsyncClient) ->
         "/pending", params={"store_id": str(STORE), "phone": "+919800000001"}, headers=AUTH
     )
     assert r.json() == {"messages": []}
+
+
+async def test_real_postgres_checkpointer_keeps_the_conversation(db) -> None:  # type: ignore[no-untyped-def]
+    """The production path: AsyncPostgresSaver on a plain postgresql:// URL."""
+    backend = FakeBackend(STORE)
+    backend.add_product("Tata Salt", 2800)
+    settings = BotSettings(
+        BOT_DATABASE_URL=TEST_URL,
+        MANEEO_BOT_KEYS=SecretStr("k1"),
+        BOT_INBOUND_TOKEN=SecretStr("secret-token"),
+        BOT_POLL_SECONDS=3600,
+    )
+    app = create_app(settings, transport=backend.transport())  # no checkpointer: Postgres
+    async with app.router.lifespan_context(app):
+        transport = httpx.ASGITransport(app=app)
+        async with httpx.AsyncClient(transport=transport, base_url="http://bot") as c:
+            await c.post("/messages", json=body(), headers=AUTH)
+            await c.post("/messages", json=body(kind="reply", id="order"), headers=AUTH)
+            r = await c.post("/messages", json=body(text="1 tata salt"), headers=AUTH)
+    assert "Aapka cart" in r.json()["replies"][-1]["body"]

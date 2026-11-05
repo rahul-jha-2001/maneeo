@@ -215,6 +215,23 @@ $("reset").onclick = () => {
   $("text").focus();
 };
 
+// Live mode: status messages (order accepted, packed...) arrive via /pending.
+fetch("/api/mode").then((r) => r.json()).then(({ live }) => {
+  if (!live) return;
+  $("log").before(el("p", "null", "Live: talking to the bot service"));
+  setInterval(async () => {
+    if (busy) return;
+    try {
+      const res = await fetch("/api/pending?thread=" + encodeURIComponent(thread));
+      if (!res.ok) return;
+      const { messages } = await res.json();
+      if (messages.length) freezeOld();
+      messages.forEach(renderReply);
+      if (messages.length) scrollDown();
+    } catch (err) { /* the next tick retries */ }
+  }, 3000);
+});
+
 fetch("/api/catalogue").then((r) => r.json()).then((items) => {
   for (const p of items) {
     const li = el("li", p.in_stock ? "" : "oos", p.name + " — " + p.options.join(", "));

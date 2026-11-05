@@ -45,3 +45,17 @@ BOT_DATABASE_URL=postgresql+psycopg://postgres:postgres@localhost:5434/maneeo_bo
 ```
 
 Tests never call Sarvam or Anthropic: they use the plain parser.
+
+## Playground
+
+A browser chat for trying the agent. Dev only.
+
+```bash
+# Offline: real graph, catalogue.json, in-memory conversations and a fake order API
+PYTHONPATH=src uv run python -m scripts.agent_playground          # http://127.0.0.1:8077
+
+# Live: proxies to the running bot service, so orders reach a real store, and polls
+# /pending every 3 s to show status messages (accepted, packed, returned...)
+BOT_INBOUND_TOKEN=... PYTHONPATH=src uv run python -m scripts.agent_playground \
+  --live --store-id <store uuid>          # BOT_URL defaults to http://127.0.0.1:8090
+```
