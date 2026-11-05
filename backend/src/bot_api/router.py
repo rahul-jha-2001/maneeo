@@ -8,11 +8,16 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.bot_api.catalogue import load_bot_catalogue, load_revisions
 from src.bot_api.dependencies import BotCaller, get_bot_caller
+from src.bot_api.outbox import ack_events, pending_events
 from src.bot_api.schemas import (
     BotCatalogue,
     BotCustomer,
     BotOrder,
     BotOrderList,
+    BotOutbox,
+    BotOutboxAck,
+    BotOutboxAckResponse,
+    BotOutboxItem,
     BotPlaceOrderRequest,
     BotStore,
 )
@@ -184,3 +189,24 @@ async def place_bot_order(
     )
     await db.commit()
     return response_body
+
+
+@bot_router.get("/outbox", response_model=BotOutbox)
+async def get_bot_outbox(
+    limit: int = Query(default=50, ge=1, le=100),
+    caller: BotCaller = Depends(get_bot_caller),
+    db: AsyncSession = Depends(get_db_session),
+) -> BotOutbox:
+    events = await pending_events(db, caller.store_id, limit)
+    return BotOutbox(events=[BotOutboxItem.model_validate(event) for event in events])
+
+
+@bot_router.post("/outbox/ack", response_model=BotOutboxAckResponse)
+async def ack_bot_outbox(
+    payload: BotOutboxAck,
+    caller: BotCaller = Depends(get_bot_caller),
+    db: AsyncSession = Depends(get_db_session),
+) -> BotOutboxAckResponse:
+    acked = await ack_events(db, caller.store_id, payload.ids)
+    await db.commit()
+    return BotOutboxAckResponse(acked=acked)

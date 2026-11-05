@@ -1,6 +1,6 @@
 import uuid
 from datetime import datetime
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, NonNegativeInt, field_validator
 
@@ -108,3 +108,26 @@ class BotPlaceOrderRequest(BaseModel):
     conversation_id: uuid.UUID | None = None
     expected_total_paise: NonNegativeInt
     lines: list[PlaceOrderLine]
+
+
+class BotOutboxItem(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    order_id: uuid.UUID
+    customer_phone: str
+    kind: str
+    payload: dict[str, Any]
+    created_at: datetime
+
+
+class BotOutbox(BaseModel):
+    events: list[BotOutboxItem]
+
+
+class BotOutboxAck(BaseModel):
+    ids: list[int] = Field(default_factory=list, max_length=100)
+
+
+class BotOutboxAckResponse(BaseModel):
+    acked: int
