@@ -23,7 +23,7 @@ only.
 
 ## Global Constraints
 
-- **Running tests:** `cd backend && unset PYTHONPATH && DATABASE_URL=postgresql+asyncpg://postgres:postgres@localhost:5434/retail_db_test uv run pytest ...`.
+- **Running tests:** `cd backend && unset PYTHONPATH && DATABASE_URL=postgresql+psycopg://postgres:postgres@localhost:5434/retail_db_test uv run pytest ...`.
   - Check free memory first (`free -h`).
   - The full suite is OOM-killed if run at once, so run it in 4 chunks:
     `ls tests/test_*.py > /tmp/t && split -n l/4 /tmp/t /tmp/chunk_`, then one pytest run
