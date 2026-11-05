@@ -187,3 +187,20 @@ def test_amount_words(word: str, expected: bool) -> None:
     from maneeo_bot.agent.grounding import is_amount_word
 
     assert is_amount_word(word) is expected
+
+
+@pytest.mark.parametrize(
+    ("said", "quantity", "unit", "name", "expected"),
+    [
+        # the G of Parle-G is part of the name, not grams
+        ("2 parle G", 2, "g", "parle-g", (Decimal(2), None)),
+        ("2 parle g", 2, None, "parle g", (Decimal(2), None)),
+        # a real unit next to such a name still counts
+        ("500 g parle-g", 500, "g", "parle-g", (Decimal(500), "g")),
+        ("2 kg chawal", 2, "kg", "rice", (Decimal(2), "kg")),
+    ],
+)
+def test_a_letter_of_the_name_is_not_a_unit(
+    said: str, quantity: float, unit: str | None, name: str, expected: tuple[Decimal, str | None]
+) -> None:
+    assert ground(said, said, quantity, unit, name=name) == expected

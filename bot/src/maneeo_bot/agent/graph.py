@@ -165,7 +165,8 @@ async def start(state: AgentState, runtime: Rt) -> Command[Any]:
         except NotUnderstood:
             sorry = [encode(Text(_NOT_UNDERSTOOD))]
             return Command(update={"opening": None, "out": sorry}, goto="greet")
-        if any(match_product(i.text, ctx.catalogue).kind != "none" for i in items):
+        asks = any(i.action == "ask" for i in items)  # "ande hai?" gets an answer, sold or not
+        if asks or any(match_product(i.text, ctx.catalogue).kind != "none" for i in items):
             hello = (
                 [encode(Text(f"Hello {ctx.customer_name}! Let me check your list."))]
                 if ctx.customer_name

@@ -195,8 +195,22 @@ def _as_decimal(value: float | None) -> Decimal | None:
     return Decimal(int(value)) if value == int(value) else Decimal(str(value))
 
 
+def _outside_name(said_words: list[str], name: str) -> list[str]:
+    """The said words without those that spell the product name with the word before them:
+    in "2 parle G" for "parle-g" the G is the name, not grams; in "500 g parle-g" it is
+    grams."""
+    name_words = tokens(name)
+    pairs = set(zip(name_words, name_words[1:], strict=False))
+    joined = set(name_words)
+    return [
+        w
+        for i, w in enumerate(said_words)
+        if not (i and ((said_words[i - 1], w) in pairs or f"{said_words[i - 1]}-{w}" in joined))
+    ]
+
+
 def ground(
-    message: str, said: str, quantity: float | None, unit: str | None
+    message: str, said: str, quantity: float | None, unit: str | None, *, name: str = ""
 ) -> tuple[Decimal | None, str | None] | None:
     """Return the trusted (quantity, unit), or ``None`` when the item is not in the message."""
     said_words = tokens(said)
@@ -214,7 +228,7 @@ def ground(
             break
     # Any other disagreement stays None: the bot should ask, not pick a number.
 
-    units = written_units(said_words)
+    units = written_units(_outside_name(said_words, name))
     if unit in units:
         trusted_unit = unit
     elif len(units) == 1:

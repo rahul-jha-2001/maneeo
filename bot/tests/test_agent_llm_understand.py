@@ -106,6 +106,7 @@ async def test_empty_model_answer_means_nothing_understood() -> None:
         ("500 gram chawal, ek pao besan", [("rice", "500", "g"), ("besan", "0.25", "kg")]),
         ("50 rupaye ka tel aur 2 pudiya haldi", [("oil", "50", "rs"), ("turmeric", "2", "pc")]),
         ("ek joda cell", [("cell", "2", "pc")]),
+        ("2 parle G aur 2 jim jam", [("parle-g", "2", None), ("jim jam", "2", None)]),
         ("good morning", []),
     ],
 )

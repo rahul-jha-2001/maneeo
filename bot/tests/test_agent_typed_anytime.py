@@ -29,6 +29,7 @@ SCRIPT: dict[str, list[ParsedItem]] = {
     "mujhe 2 parle g chahiye": [ParsedItem("parle-g biscuits", Decimal(2), None)],
     "aur 2 maggi": [ParsedItem("maggi noodles", Decimal(2), None)],
     "aur 12 ande": [ParsedItem("eggs", Decimal(12), "pc")],
+    "ande hai?": [ParsedItem("eggs", None, None, "ask")],
     # the model sometimes reads "aur" as "more of the last line" for a new product
     "aur 12 ande (as increase)": [ParsedItem("eggs", Decimal(12), "pc", "increase", 1)],
     "aur 2 maggi (as increase)": [ParsedItem("maggi noodles", Decimal(2), None, "increase", 1)],
@@ -132,3 +133,10 @@ async def test_more_of_an_unknown_product_says_it_was_not_found() -> None:
     out = await chat.say("aur 12 ande (as increase)")
     assert "eggs" in bodies(out).lower()
     assert "kaunsi line" not in bodies(out)
+
+
+async def test_a_question_at_the_greeting_is_answered_even_for_a_product_not_sold() -> None:
+    chat = Chat()
+    await chat.say("hi")
+    out = await chat.say("ande hai?")
+    assert "nahi mila" in bodies(out)

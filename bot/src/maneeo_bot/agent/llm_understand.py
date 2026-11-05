@@ -184,7 +184,7 @@ class LlmUnderstander:
         for raw in order.items:
             name = raw.name.strip().lower()
             words = tuple(tokens(raw.said))
-            trusted = ground(text, raw.said, raw.quantity, raw.unit) if name else None
+            trusted = ground(text, raw.said, raw.quantity, raw.unit, name=name) if name else None
             if trusted is None or words in seen_words:
                 logger.info("agent.llm_item_rejected said=%s name=%s", raw.said, raw.name)
                 continue
