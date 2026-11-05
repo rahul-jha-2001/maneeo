@@ -14,6 +14,19 @@ every product is retained in the catalog.
 The source databases are made available under the Open Database License 1.0.
 Required attribution is recorded in `catalog.json`.
 
+## Hand-written products (demo-shop-v2)
+
+`scenario.py` also adds six synthetic products that are not from Open Food Facts and have
+no barcode. They exist to exercise selling options in billing and in the WhatsApp bot:
+
+- loose by weight, sold per kg in grams: Chawal (Rice), Cheeni (Sugar, low stock) and
+  Atta (Wheat Flour, out of stock)
+- one product in several packs: Toor Dal (500 g, 1 kg) and Amul Taaza Milk (500 ml, 1 L)
+- singles and packs: Gold Flake Kings Cigarette (1 cigarette, Pack of 10)
+
+Seeding a Demo Store that was created with demo-shop-v1 adds just these products, with
+their opening stock. Its existing products, stock and bills are not changed.
+
 ## Product images
 
 `image_manifest.json` records the source URL and attribution for every selected

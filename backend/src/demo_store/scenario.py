@@ -1,6 +1,8 @@
 import uuid
 from collections import defaultdict
+from dataclasses import dataclass
 from datetime import datetime, timedelta
+from typing import Literal
 
 from src.demo_store.fixtures import load_demo_source_fixture
 from src.imports.schemas import (
@@ -13,7 +15,7 @@ from src.imports.schemas import (
 )
 from src.shared.money import price_for_base_quantity
 
-DEMO_FIXTURE_VERSION = "demo-shop-v1"
+DEMO_FIXTURE_VERSION = "demo-shop-v2"
 _DEMO_NAMESPACE = uuid.UUID("c03b4ce9-ef50-5d15-8ab5-f875e4796571")
 
 # Synthetic test data only: (cost paise, sale paise, final stock, low-stock threshold).
@@ -61,6 +63,71 @@ _BILL_DATA: tuple[tuple[int, tuple[tuple[int, int], ...]], ...] = (
 )
 
 
+@dataclass(frozen=True)
+class _ExtraOption:
+    label: str
+    base_units: int  # base units per input unit, and the quantity the price is for
+    price_paise: int
+    kind: Literal["measured", "fixed"]
+
+
+@dataclass(frozen=True)
+class _ExtraProduct:
+    slug: str
+    name: str
+    category: str
+    base_unit: Literal["piece", "gram", "millilitre"]
+    cost_paise: int  # per cost basis: 1 piece, or 1000 g / 1000 ml
+    stock: int  # final stock, in base units
+    threshold: int
+    options: tuple[_ExtraOption, ...]
+
+
+# Hand-written synthetic products (not Open Food Facts data) that exercise selling options:
+# loose items sold by weight, one product in several packs, and cigarettes sold singly or by
+# the pack.
+_EXTRA_PRODUCTS: tuple[_ExtraProduct, ...] = (
+    _ExtraProduct(
+        "loose:chawal", "Chawal (Rice)", "Staples", "gram", 5000, 25000, 5000,
+        (_ExtraOption("kg", 1000, 6000, "measured"),),
+    ),
+    _ExtraProduct(
+        "loose:cheeni", "Cheeni (Sugar)", "Staples", "gram", 4000, 3000, 5000,
+        (_ExtraOption("kg", 1000, 4500, "measured"),),
+    ),
+    _ExtraProduct(
+        "loose:atta", "Atta (Wheat Flour)", "Staples", "gram", 3400, 0, 5000,
+        (_ExtraOption("kg", 1000, 4000, "measured"),),
+    ),
+    _ExtraProduct(
+        "packs:toor-dal", "Toor Dal", "Staples", "gram", 14000, 12000, 2000,
+        (_ExtraOption("500 g", 500, 8000, "fixed"), _ExtraOption("1 kg", 1000, 15500, "fixed")),
+    ),
+    _ExtraProduct(
+        "packs:amul-taaza", "Amul Taaza Milk", "Dairy", "millilitre", 5000, 20000, 4000,
+        (_ExtraOption("500 ml", 500, 2800, "fixed"), _ExtraOption("1 L", 1000, 5400, "fixed")),
+    ),
+    _ExtraProduct(
+        "cigarette:gold-flake-kings", "Gold Flake Kings Cigarette", "Tobacco", "piece", 1500,
+        45, 20,
+        (
+            _ExtraOption("1 cigarette", 1, 1800, "fixed"),
+            _ExtraOption("Pack of 10", 10, 17000, "fixed"),
+        ),
+    ),
+)  # fmt: skip
+
+# A bill selling extra products: (days before seeding, [(slug, option label, base quantity)]).
+_EXTRA_BILL: tuple[int, tuple[tuple[str, str, int], ...]] = (
+    2,
+    (
+        ("loose:chawal", "kg", 1500),
+        ("cigarette:gold-flake-kings", "Pack of 10", 10),
+        ("packs:amul-taaza", "1 L", 1000),
+    ),
+)
+
+
 def _demo_id(kind: str, value: str, store_id: uuid.UUID | None = None) -> uuid.UUID:
     namespace = uuid.uuid5(_DEMO_NAMESPACE, f"store:{store_id}") if store_id else _DEMO_NAMESPACE
     return uuid.uuid5(namespace, f"{kind}:{value}")
@@ -68,6 +135,11 @@ def _demo_id(kind: str, value: str, store_id: uuid.UUID | None = None) -> uuid.U
 
 def demo_product_id(barcode: str, store_id: uuid.UUID | None = None) -> uuid.UUID:
     return _demo_id("product", barcode, store_id)
+
+
+def demo_extra_product_ids(store_id: uuid.UUID | None = None) -> set[uuid.UUID]:
+    """Ids of the hand-written products added in demo-shop-v2 (a v1 store lacks them)."""
+    return {_demo_id("product", extra.slug, store_id) for extra in _EXTRA_PRODUCTS}
 
 
 def build_demo_snapshot(
@@ -83,6 +155,8 @@ def build_demo_snapshot(
     product_created_at = seed_time - timedelta(days=30)
     products: list[SnapshotProduct] = []
     options: list[SnapshotSellingOption] = []
+    # Fixture products have one "piece" option each; index i is _PRODUCT_DATA[i].
+    piece_options: list[SnapshotSellingOption] = []
     for source_product, (cost, price, stock, threshold) in zip(
         source.products, _PRODUCT_DATA, strict=True
     ):
@@ -103,29 +177,72 @@ def build_demo_snapshot(
                 updated_at=seed_time,
             )
         )
-        options.append(
-            SnapshotSellingOption(
-                id=_demo_id("option", source_product.barcode, store_id),
-                product_id=product_id,
-                label="piece",
-                base_units_per_input_unit=1,
-                price_paise=price,
-                priced_base_quantity=1,
-                kind="fixed",
+        option = SnapshotSellingOption(
+            id=_demo_id("option", source_product.barcode, store_id),
+            product_id=product_id,
+            label="piece",
+            base_units_per_input_unit=1,
+            price_paise=price,
+            priced_base_quantity=1,
+            kind="fixed",
+        )
+        options.append(option)
+        piece_options.append(option)
+
+    extra_options: dict[tuple[str, str], SnapshotSellingOption] = {}
+    for extra in _EXTRA_PRODUCTS:
+        product_id = _demo_id("product", extra.slug, store_id)
+        products.append(
+            SnapshotProduct(
+                id=product_id,
+                name=extra.name,
+                barcode=None,
+                category=extra.category,
+                cost_price_paise=extra.cost_paise,
+                cost_basis_base_quantity=1 if extra.base_unit == "piece" else 1000,
+                default_selling_price_paise=extra.options[0].price_paise,
+                base_unit=extra.base_unit,
+                stock_base_quantity=extra.stock,
+                low_stock_threshold=extra.threshold,
+                created_at=product_created_at,
+                updated_at=seed_time,
             )
         )
+        for sort_order, spec in enumerate(extra.options):
+            option = SnapshotSellingOption(
+                id=_demo_id("option", f"{extra.slug}:{spec.label}", store_id),
+                product_id=product_id,
+                label=spec.label,
+                base_units_per_input_unit=spec.base_units,
+                price_paise=spec.price_paise,
+                priced_base_quantity=spec.base_units,
+                sort_order=sort_order,
+                kind=spec.kind,
+            )
+            options.append(option)
+            extra_options[(extra.slug, spec.label)] = option
 
+    # Every bill as (days before seeding, [(option, base quantity)]).
+    bill_specs: list[tuple[int, list[tuple[SnapshotSellingOption, int]]]] = [
+        (days_ago, [(piece_options[index], quantity) for index, quantity in line_specs])
+        for days_ago, line_specs in _BILL_DATA
+    ]
+    days_ago, extra_lines = _EXTRA_BILL
+    bill_specs.append(
+        (days_ago, [(extra_options[(slug, label)], qty) for slug, label, qty in extra_lines])
+    )
+
+    products_by_id = {product.id: product for product in products}
     sold_by_product: dict[uuid.UUID, int] = defaultdict(int)
     bills: list[SnapshotBill] = []
     bill_lines: list[SnapshotBillLine] = []
     sale_entries: list[SnapshotLedgerEntry] = []
-    for bill_number, (days_ago, line_specs) in enumerate(_BILL_DATA, start=1):
+    for bill_number, (days_ago, line_specs) in enumerate(bill_specs, start=1):
         bill_id = _demo_id("bill", str(bill_number), store_id)
         completed_at = seed_time - timedelta(days=days_ago)
         total_paise = 0
-        for line_number, (product_index, quantity) in enumerate(line_specs, start=1):
-            product = products[product_index]
-            option = options[product_index]
+        for line_number, (option, quantity) in enumerate(line_specs, start=1):
+            product = products_by_id[option.product_id]
             line_total = price_for_base_quantity(
                 base_quantity=quantity,
                 price_paise=option.price_paise,
@@ -139,12 +256,12 @@ def build_demo_snapshot(
                     product_name=product.name,
                     selling_option_id=option.id,
                     selling_option_label=option.label,
-                    selling_option_kind="fixed",
-                    product_base_unit="piece",
-                    base_units_per_input_unit=1,
+                    selling_option_kind=option.kind,
+                    product_base_unit=product.base_unit,
+                    base_units_per_input_unit=option.base_units_per_input_unit,
                     base_quantity=quantity,
                     unit_price_paise=option.price_paise,
-                    priced_base_quantity=1,
+                    priced_base_quantity=option.priced_base_quantity,
                     line_total_paise=line_total,
                     created_at=completed_at,
                 )
@@ -175,13 +292,11 @@ def build_demo_snapshot(
         )
 
     opening_entries = [
-        SnapshotLedgerEntry(
-            id=_demo_id("opening", product.barcode or str(product.id), store_id),
-            product_id=product.id,
-            delta_base_quantity=product.stock_base_quantity + sold_by_product[product.id],
-            type="opening",
-            reason="Demo Shop opening stock",
-            created_at=product_created_at,
+        demo_opening_entry(
+            product,
+            product.stock_base_quantity + sold_by_product[product.id],
+            product_created_at,
+            store_id,
         )
         for product in products
     ]
@@ -193,4 +308,21 @@ def build_demo_snapshot(
         ledger_entries=[*opening_entries, *sale_entries],
         bills=bills,
         bill_lines=bill_lines,
+    )
+
+
+def demo_opening_entry(
+    product: SnapshotProduct,
+    quantity: int,
+    created_at: datetime,
+    store_id: uuid.UUID | None = None,
+) -> SnapshotLedgerEntry:
+    """The opening-stock entry for a demo product (same id whether seeded or topped up)."""
+    return SnapshotLedgerEntry(
+        id=_demo_id("opening", product.barcode or str(product.id), store_id),
+        product_id=product.id,
+        delta_base_quantity=quantity,
+        type="opening",
+        reason="Demo Shop opening stock",
+        created_at=created_at,
     )
