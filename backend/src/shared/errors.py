@@ -548,3 +548,21 @@ class InvalidPackedQuantityException(ValidationException):
 class NothingPackedException(ConflictException):
     def __init__(self, message: str = "Nothing was packed", details: dict[str, Any] | None = None) -> None:
         super().__init__(code="nothing_packed", message=message, details=details)
+
+
+class BotKeyLimitException(ConflictException):
+    def __init__(
+        self,
+        message: str = "A store can have at most two active bot keys",
+        details: dict[str, Any] | None = None,
+    ) -> None:
+        super().__init__(code="bot_key_limit", message=message, details=details)
+
+
+class BotKeyNotFoundException(NotFoundException):
+    def __init__(
+        self,
+        message: str = "Bot key not found",
+        details: dict[str, Any] | None = None,
+    ) -> None:
+        super().__init__(code="bot_key_not_found", message=message, details=details)
