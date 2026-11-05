@@ -15,6 +15,6 @@
 
 # git worktrees created by tooling; never commit them
 .worktrees/
-.codex/
+.codex/agents/
 __pycache__/
 *.py[cod]

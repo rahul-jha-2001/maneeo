@@ -199,3 +199,18 @@ async def test_track_order_with_backend_down_says_so() -> None:
     await chat.say("hi")
     out = await chat.tap("track_order")
     assert "Abhi system mein dikkat hai" in bodies(out)
+
+
+async def test_rejected_order_replies_and_does_not_park_the_thread() -> None:
+    from maneeo_bot.client import BotApiError
+
+    api = FakeOrderApi()
+    api.reject = BotApiError(code="product_inactive", status=422)
+    chat = Chat(api)
+    await chat.to_fulfilment()
+    await chat.tap("pickup")
+    out = await chat.tap("confirm")
+    assert "Ye order abhi place nahi ho saka, cart dobara dekhiye." in bodies(out)
+    assert "place_order" in ids(out[-1])  # back at the cart
+    out = await chat.say("hi")  # must not raise
+    assert out

@@ -5,7 +5,7 @@ from datetime import UTC, datetime
 from typing import Any, Literal
 
 from maneeo_bot.api_types import BotOrder, BotOrderLine, PlaceOrder
-from maneeo_bot.client import BackendUnavailable, OrderTotalChanged
+from maneeo_bot.client import BackendUnavailable, BotApiError, OrderTotalChanged
 
 
 class FakeOrderApi:
@@ -16,6 +16,7 @@ class FakeOrderApi:
         self.past_orders: list[BotOrder] = []
         self._changed: tuple[int, list[dict[str, Any]]] | None = None
         self.down = False
+        self.reject: BotApiError | None = None
 
     def change_total_once(self, total_paise: int, lines: list[dict[str, Any]]) -> None:
         self._changed = (total_paise, lines)
@@ -24,6 +25,8 @@ class FakeOrderApi:
         if self.down:
             raise BackendUnavailable("down")
         self.calls.append((order, idempotency_key))
+        if self.reject is not None:
+            raise self.reject
         if self._changed is not None:
             total, lines = self._changed
             self._changed = None

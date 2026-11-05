@@ -43,7 +43,7 @@ from maneeo_bot.agent.presenters import (
 )
 from maneeo_bot.agent.types import Incoming
 from maneeo_bot.api_types import OrderApi, PlaceLine, PlaceOrder
-from maneeo_bot.client import BackendUnavailable, OrderTotalChanged
+from maneeo_bot.client import BackendUnavailable, BotApiError, OrderTotalChanged
 
 _DEFAULT_PROMPT = "What would you like to order? Send items one by one or all at once."
 _RETRY_PROMPT = "Please tell me what you'd like, for example “2 kg rice, 1 litre oil”."
@@ -52,6 +52,7 @@ _MORE_PROMPT = "Aur kya chahiye?"
 _NOT_READ = "Samajh nahi aaya. Item ka naam aur amount bhejiye, jaise “2 kg chawal”."
 _NOT_UNDERSTOOD = "Samajh nahi aaya, phir se bhejiye."
 _BACKEND_DOWN = "Abhi system mein dikkat hai, thodi der baad try karein"
+_ORDER_REFUSED = "Ye order abhi place nahi ho saka, cart dobara dekhiye."
 _MAX_RETYPES = 2  # after this many unsuccessful retypes an item is skipped
 
 
@@ -717,6 +718,11 @@ async def confirm(state: AgentState, runtime: Rt) -> Command[Any]:
     except BackendUnavailable:
         sorry = [encode(Text(_BACKEND_DOWN))]
         return Command(update={"out": sorry}, goto="confirm")
+    except BotApiError:
+        # The backend refused the order (product_inactive, invalid_fixed_quantity, ...).
+        # Retrying the same cart cannot work: send the customer back to it.
+        refused = [encode(Text(_ORDER_REFUSED))]
+        return Command(update={"out": refused}, goto="cart_view")
     return Command(update={"out": [], "placed_number": placed.number}, goto="placed")
 
 
