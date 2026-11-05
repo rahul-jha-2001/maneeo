@@ -143,6 +143,10 @@ async def greet(state: AgentState, runtime: Rt) -> Command[Any]:
         except BackendUnavailable:
             return Command(update={"out": [encode(Text(_BACKEND_DOWN))]}, goto="greet")
         return Command(update={"out": [encode(order_status_list(orders, past=past))]}, goto="greet")
+    if reply.kind == "text" and reply.text.strip():
+        # "mujhe biscuit chahiye" typed at the menu: read it like a first message
+        opening = {"kind": "text", "text": reply.text}
+        return Command(update={"out": [], "opening": opening}, goto="start")
     return Command(update={"out": []}, goto="greet")
 
 
@@ -679,10 +683,18 @@ def show_cart(state: AgentState, runtime: Rt) -> Command[Any]:
         reply = _ask([], msg)
 
 
+def _typed_cart_change(text: str) -> Command[Any]:
+    """Text typed where buttons were offered is an order message: read it, show the cart,
+    and check out again from there."""
+    return Command(update={"out": [], "pending_text": text}, goto="read_items")
+
+
 def fulfilment(state: AgentState, runtime: Rt) -> Command[Any]:
     msg = fulfilment_question()
     reply = _ask(state.get("out", []), msg)
     while reply.id not in ("pickup", "delivery"):
+        if reply.kind == "text" and reply.text.strip():
+            return _typed_cart_change(reply.text)  # "aur 12 ande" before checking out
         reply = _ask([], msg)
     if reply.id == "pickup":
         update: AgentState = {"out": [], "fulfilment": "pickup", "address": None}
@@ -744,6 +756,8 @@ async def confirm(state: AgentState, runtime: Rt) -> Command[Any]:
     msg = order_summary(cart, state.get("changed", {}), state["fulfilment"], state.get("address"))
     reply = _ask(state.get("out", []), msg)
     while reply.id not in ("confirm", "change"):
+        if reply.kind == "text" and reply.text.strip():
+            return _typed_cart_change(reply.text)  # a change at the summary: nothing placed
         reply = _ask([], msg)
     if reply.id == "change":
         return Command(update={"out": []}, goto="cart_view")
