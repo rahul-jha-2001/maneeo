@@ -39,3 +39,26 @@ class BotKeyList(BaseModel):
 class BotStore(BaseModel):
     store_id: uuid.UUID
     name: str
+
+
+class BotOption(BaseModel):
+    id: uuid.UUID
+    label: str
+    kind: str
+    price_paise: int
+    base_units_per_input_unit: int
+    priced_base_quantity: int
+
+
+class BotProduct(BaseModel):
+    id: uuid.UUID
+    name: str
+    base_unit: str
+    available_base_quantity: int
+    options: list[BotOption]
+
+
+class BotCatalogue(BaseModel):
+    catalog_revision: int
+    stock_revision: int
+    products: list[BotProduct]
