@@ -711,7 +711,7 @@ def test_orders_migration_downgrade_succeeds_when_empty(
     migration_db: MigrationDatabase,
 ) -> None:
     migration_db.run_alembic("upgrade", "head")
-    migration_db.run_alembic("downgrade", "-1")
+    migration_db.run_alembic("downgrade", "c3d4e5f60718")
     assert migration_db.scalar("SELECT to_regclass('public.orders')") is None
 
 
@@ -748,7 +748,7 @@ def test_orders_migration_downgrade_refuses_when_data_exists(
         (order_id, store_id, 1, customer_id, "placed", "pickup", "cod", 0),
     )
 
-    downgrade = migration_db.run_alembic("downgrade", "-1")
+    downgrade = migration_db.run_alembic("downgrade", "c3d4e5f60718")
     assert downgrade.returncode != 0
     assert "orders contains data" in downgrade.stdout + downgrade.stderr
     assert migration_db.scalar("SELECT to_regclass('public.orders')") == "orders"
