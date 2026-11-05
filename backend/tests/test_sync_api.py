@@ -58,7 +58,13 @@ CATALOG_OPTION_KEYS = {
     "barcode",
 }
 
-STOCK_ITEM_KEYS = {"product_id", "stock_base_quantity", "committed_base_quantity", "product_version", "updated_at"}
+STOCK_ITEM_KEYS = {
+    "product_id",
+    "stock_base_quantity",
+    "committed_base_quantity",
+    "product_version",
+    "updated_at",
+}
 
 
 async def create_product(
