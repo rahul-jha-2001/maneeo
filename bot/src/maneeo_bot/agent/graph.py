@@ -26,6 +26,7 @@ from maneeo_bot.agent.messages import Outgoing, Text, encode
 from maneeo_bot.agent.parser import ParsedItem, parse_order_text
 from maneeo_bot.agent.presenters import (
     amount_question,
+    capped,
     cart_view,
     duplicate_add,
     fit_choice,
@@ -186,6 +187,63 @@ class _NewMessage(Exception):
     def __init__(self, text: str) -> None:
         super().__init__(text)
         self.text = text
+
+
+class _OutOfStock(Exception):
+    """The catalogue is out of stock (or a whole pack does not fit what is left)."""
+
+    def __init__(self, product: ProductView) -> None:
+        super().__init__(product.name)
+        self.product = product
+
+
+def _capped_fit(product: ProductView, option: OptionView, want: int) -> Fit | None:
+    """Cap the amount to what is left; for packs only whole packs fit.
+
+    Returns None when not even one pack fits.
+    """
+    available = product.available_base_quantity
+    if available is None:
+        return Fit(option, want)
+    if option.kind == "measured":
+        return Fit(option, min(want, available))
+    size = option.base_units_per_input_unit
+    packs = min(want, available) // size
+    if packs <= 0:
+        return None
+    return Fit(option, packs * size)
+
+
+def _check_cap(
+    pre: list[dict[str, Any]],
+    product: ProductView,
+    option: OptionView,
+    fit: Fit,
+    cart: list[CartLine],
+    already: int,
+) -> tuple[Fit | None, list[dict[str, Any]]]:
+    """Cap the line's total to what is available.
+
+    Returns (fit to use, replies) — fit is None and the cart unchanged when the
+    customer skips.
+    """
+    available = product.available_base_quantity
+    if available is None:
+        return fit, pre
+    total_wanted = already + fit.base_quantity
+    if total_wanted <= available:
+        return fit, pre
+    capped_to = _capped_fit(product, option, available)
+    if capped_to is None or capped_to.base_quantity <= already:
+        raise _OutOfStock(product)
+    msg = capped(product, capped_to.base_quantity)
+    reply = _ask(pre, msg)
+    while reply.id not in ("cap_ok", "skip"):
+        _typed(reply)
+        reply = _ask([], msg)
+    if reply.id == "skip":
+        return None, []
+    return Fit(option, capped_to.base_quantity - already), []
 
 
 def _typed(reply: Incoming) -> None:
@@ -407,6 +465,13 @@ def _change(
     fit, out = _fit(out, product, amount, catalogue, option)
     if fit is None:
         return cart, line.line, out
+    try:
+        fit, out = _check_cap(out, product, option, fit, cart, line.base_quantity)
+    except _OutOfStock:
+        out.append(encode(Text(f"Sorry, {product.name} is out of stock.")))
+        return cart, line.line, out
+    if fit is None:
+        return cart, line.line, out
     if action == "set":
         cart = set_quantity(cart, line.line, fit.base_quantity)
     elif action == "increase":
@@ -435,6 +500,15 @@ def _add(
         if amount is None:
             return cart, None, out
     fit, out = _fit(out, product, amount, catalogue, known[1] if known else None)
+    if fit is None:
+        return cart, None, out
+    try:
+        existing_total = existing[0].base_quantity if existing else 0
+        expected_option = known[1] if known else fit.option
+        fit, out = _check_cap(out, product, expected_option, fit, cart, existing_total)
+    except _OutOfStock:
+        out.append(encode(Text(f"Sorry, {product.name} is out of stock.")))
+        return cart, None, out
     if fit is None:
         return cart, None, out
     if not existing:

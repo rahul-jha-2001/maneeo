@@ -142,3 +142,15 @@ def duplicate_add(existing: CartLine, fit: Fit) -> Buttons:
             Button("skip", "Skip"),
         ),
     )
+
+
+def capped(product: ProductView, available_base_quantity: int) -> Buttons:
+    """The shop has less than the customer asked for: take what is there, or skip."""
+    amount = format_base(available_base_quantity, product.base_unit)
+    return Buttons(
+        f"{product.name} sirf {amount} available hai",
+        (
+            Button("cap_ok", _fit_title(f"{amount} le lo")),
+            Button("skip", "Skip"),
+        ),
+    )

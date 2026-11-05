@@ -22,3 +22,6 @@ class ProductView:
     in_stock: bool
     options: tuple[OptionView, ...]
     base_unit: Literal["piece", "gram", "millilitre"] = "piece"
+    # Base units the customer can still take. None means unlimited, which keeps
+    # the playground and the existing tests unchanged.
+    available_base_quantity: int | None = None

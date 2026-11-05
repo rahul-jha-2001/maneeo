@@ -1,7 +1,7 @@
 """Conversation and chat message storage."""
 
 import uuid
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from typing import Literal
 
 from sqlalchemy import select, update
@@ -77,9 +77,13 @@ async def record_out(
 ) -> bool:
     """Store replies. Returns False when the outbox id already exists."""
     values = []
-    for msg in msgs:
+    base = datetime.now(UTC)
+    for index, msg in enumerate(msgs):
         values.append(
             {
+                # Explicit, increasing stamps: rows of one batch would otherwise share
+                # now() and tie, and the uuid id cannot break the tie in send order.
+                "created_at": base + timedelta(microseconds=index),
                 "store_id": conv.store_id,
                 "conversation_id": conv.id,
                 "direction": "out",
