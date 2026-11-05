@@ -1,4 +1,4 @@
-from maneeo_bot.agent.amounts import Fit, FitChoice, describe, format_base
+from maneeo_bot.agent.amounts import Fit, FitChoice, describe
 from maneeo_bot.agent.cart import CartLine, describe_line, line_total
 from maneeo_bot.agent.catalog_view import ProductView
 from maneeo_bot.agent.messages import Button, Buttons, ListMessage, Row, Text
@@ -129,30 +129,42 @@ def _fit_title(text: str) -> str:
 
 
 def duplicate_add(existing: CartLine, fit: Fit) -> Buttons:
-    """The product is already in the cart: replace its amount, add to it, or skip."""
-    have = format_base(existing.base_quantity, existing.base_unit)
-    new = format_base(fit.base_quantity, existing.base_unit)
-    total = format_base(existing.base_quantity + fit.base_quantity, existing.base_unit)
+    """The same size is already in the cart: replace its amount, add to it, or skip.
+
+    The amounts are in the text, so the buttons stay short (WhatsApp: 20 characters).
+    """
+    have = describe_line(existing)
+    new = describe(fit.option, existing.base_unit, fit.base_quantity)
+    total = describe(fit.option, existing.base_unit, existing.base_quantity + fit.base_quantity)
     return Buttons(
-        f"Cart mein {have} {existing.name} hai.",
+        f"Cart mein {existing.name}: {have} hai.\n"
+        f"{new} kar dein, ya {new} aur jodein (total {total})?",
         (
-            Button("dup:set", _fit_title(f"{new} kar do")),
-            Button("dup:add", _fit_title(f"Aur {new}, total {total}")),
+            Button("dup:set", f"{new} kar do" if len(f"{new} kar do") <= 20 else "Badal do"),
+            Button("dup:add", "Aur jodo"),
             Button("skip", "Skip"),
         ),
     )
 
 
-def capped(product: ProductView, available_base_quantity: int) -> Buttons:
-    """The shop has less than the customer asked for: take what is there, or skip."""
-    amount = format_base(available_base_quantity, product.base_unit)
+def capped(product: ProductView, fit: Fit, more: bool = False) -> Buttons:
+    """The shop has less than the customer asked for: take what fits, or skip.
+
+    ``more``: the cart already holds some of the product, so this is what fits on top.
+    """
+    amount = describe(fit.option, product.base_unit, fit.base_quantity)
+    left = f"sirf {amount} aur available hai" if more else f"sirf {amount} available hai"
     return Buttons(
-        f"{product.name} sirf {amount} available hai",
+        f"{product.name} {left}",
         (
-            Button("cap_ok", _fit_title(f"{amount} le lo")),
+            Button("cap_ok", f"{amount} le lo" if len(f"{amount} le lo") <= 20 else "Haan, le lo"),
             Button("skip", "Skip"),
         ),
     )
+
+
+def out_of_stock(name: str) -> str:
+    return f"{name} abhi stock mein nahi hai."
 
 
 def fulfilment_question() -> Buttons:

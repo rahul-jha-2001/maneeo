@@ -38,6 +38,7 @@ from maneeo_bot.agent.presenters import (
     option_list,
     order_status_list,
     order_summary,
+    out_of_stock,
     product_list,
     which_line,
 )
@@ -228,21 +229,15 @@ class _OutOfStock(Exception):
         self.product = product
 
 
-def _capped_fit(product: ProductView, option: OptionView, want: int) -> Fit | None:
-    """Cap the amount to what is left; for packs only whole packs fit.
+def _capped_fit(option: OptionView, room: int) -> Fit | None:
+    """The most of this option that fits in ``room`` base units; for packs only whole packs.
 
-    Returns None when not even one pack fits.
+    Returns None when not even one pack (or nothing loose) fits.
     """
-    available = product.available_base_quantity
-    if available is None:
-        return Fit(option, want)
     if option.kind == "measured":
-        return Fit(option, min(want, available))
-    size = option.base_units_per_input_unit
-    packs = min(want, available) // size
-    if packs <= 0:
-        return None
-    return Fit(option, packs * size)
+        return Fit(option, room) if room > 0 else None
+    packs = room // option.base_units_per_input_unit
+    return Fit(option, packs * option.base_units_per_input_unit) if packs > 0 else None
 
 
 def _check_cap(
@@ -253,7 +248,8 @@ def _check_cap(
     cart: list[CartLine],
     already: int,
 ) -> tuple[Fit | None, list[dict[str, Any]]]:
-    """Cap the line's total to what is available.
+    """Cap ``fit`` to the stock left next to ``already`` (what else of the product stays in
+    the cart, over all its lines).
 
     Returns (fit to use, replies) — fit is None and the cart unchanged when the
     customer skips.
@@ -261,20 +257,20 @@ def _check_cap(
     available = product.available_base_quantity
     if available is None:
         return fit, pre
-    total_wanted = already + fit.base_quantity
-    if total_wanted <= available:
+    room = available - already
+    if fit.base_quantity <= room:
         return fit, pre
-    capped_to = _capped_fit(product, option, available)
-    if capped_to is None or capped_to.base_quantity <= already:
+    capped_to = _capped_fit(option, room)
+    if capped_to is None:
         raise _OutOfStock(product)
-    msg = capped(product, capped_to.base_quantity)
+    msg = capped(product, capped_to, more=already > 0)
     reply = _ask(pre, msg)
     while reply.id not in ("cap_ok", "skip"):
         _typed(reply)
         reply = _ask([], msg)
     if reply.id == "skip":
         return None, []
-    return Fit(option, capped_to.base_quantity - already), []
+    return capped_to, []
 
 
 def _typed(reply: Incoming) -> None:
@@ -305,7 +301,7 @@ def _pick_product(
         result = match_product(text, catalogue)
         available = [p for p in result.candidates if p.in_stock]
         if result.kind != "none" and not available:
-            out.append(encode(Text(f"Sorry, {result.candidates[0].name} is out of stock.")))
+            out.append(encode(Text(out_of_stock(result.candidates[0].name))))
             return None, out, None
         if result.kind == "direct":
             return available[0], out, typed_amount
@@ -496,13 +492,17 @@ def _change(
     fit, out = _fit(out, product, amount, catalogue, option)
     if fit is None:
         return cart, line.line, out
-    try:
-        fit, out = _check_cap(out, product, option, fit, cart, line.base_quantity)
-    except _OutOfStock:
-        out.append(encode(Text(f"Sorry, {product.name} is out of stock.")))
-        return cart, line.line, out
-    if fit is None:
-        return cart, line.line, out
+    if action != "decrease":
+        product_total = sum(entry.base_quantity for entry in lines_for(cart, line.product_id))
+        # "set" replaces this line's amount; "increase" adds to everything already there
+        already = product_total - line.base_quantity if action == "set" else product_total
+        try:
+            fit, out = _check_cap(out, product, option, fit, cart, already)
+        except _OutOfStock:
+            out.append(encode(Text(out_of_stock(product.name))))
+            return cart, line.line, out
+        if fit is None:
+            return cart, line.line, out
     if action == "set":
         cart = set_quantity(cart, line.line, fit.base_quantity)
     elif action == "increase":
@@ -519,33 +519,34 @@ def _add(
     cart: list[CartLine],
     catalogue: list[ProductView],
 ) -> tuple[list[CartLine], int | None, list[dict[str, Any]]]:
-    """Add a product; one already in the cart asks whether to replace or add to it."""
+    """Add a product. The size comes from the amount, or the customer picks it; the size
+    already in the cart is never assumed. The same size again asks whether to replace or
+    add to that line; another size gets its own line."""
     product, out, typed_amount = _pick_product(pre, item["text"], catalogue)
     if product is None:
         return cart, None, out
     existing = lines_for(cart, str(product.id))
-    known = _line_product(existing[0], catalogue) if existing else None
     amount = typed_amount or _amount(item)
     if amount is None:
         amount, out = _ask_amount(out, product, catalogue)
         if amount is None:
             return cart, None, out
-    fit, out = _fit(out, product, amount, catalogue, known[1] if known else None)
+    fit, out = _fit(out, product, amount, catalogue)
     if fit is None:
         return cart, None, out
     try:
-        existing_total = existing[0].base_quantity if existing else 0
-        expected_option = known[1] if known else fit.option
-        fit, out = _check_cap(out, product, expected_option, fit, cart, existing_total)
+        already = sum(line.base_quantity for line in existing)
+        fit, out = _check_cap(out, product, fit.option, fit, cart, already)
     except _OutOfStock:
-        out.append(encode(Text(f"Sorry, {product.name} is out of stock.")))
+        out.append(encode(Text(out_of_stock(product.name))))
         return cart, None, out
     if fit is None:
         return cart, None, out
-    if not existing:
+    same_size = [line for line in existing if line.option_id == str(fit.option.id)]
+    if not same_size:
         cart, number = add_line(cart, product, fit)
         return cart, number, out
-    line = existing[0]
+    line = same_size[0]
     msg = duplicate_add(line, fit)
     reply = _ask(out, msg)
     while reply.id not in ("dup:set", "dup:add", "skip"):

@@ -102,7 +102,7 @@ async def test_packs_are_capped_to_whole_packs() -> None:
     out = await chat.say("4 packet basmati")
     msg = out[-1]
     assert isinstance(msg, Buttons)
-    assert "Basmati Rice sirf 2 kg available hai" in msg.body
+    assert "Basmati Rice sirf 2 × 1 kg available hai" in msg.body
     out = await chat.tap("cap_ok")
     assert "Basmati Rice: 2 × 1 kg" in bodies(out)
 

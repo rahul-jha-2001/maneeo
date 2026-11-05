@@ -227,7 +227,7 @@ async def test_out_of_stock_item_is_not_added() -> None:
     chat = Chat()
     await chat.start_order()
     out = await chat.say("2 fresh milk")
-    assert "out of stock" in bodies(out).lower()
+    assert "Fresh Milk abhi stock mein nahi hai." in bodies(out)
     assert "Fresh Milk:" not in bodies(out)
 
 
