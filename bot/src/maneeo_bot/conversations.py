@@ -41,6 +41,7 @@ async def touch(
         return row
     if now - row.last_message_at > IDLE_RESET:
         row.thread_seq += 1
+        row.seed_cart = None  # a returned order's cart does not outlive the silence
     row.last_message_at = now
     await db.flush()
     return row

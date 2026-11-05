@@ -90,6 +90,7 @@ class AgentState(TypedDict, total=False):
     expected_total: int  # paise the customer was shown
     changed: dict[str, int]  # cart line -> the total it had before re-pricing
     placed_number: int
+    pending_reply: str  # a button the customer already tapped, answered by the next question
 
 
 Rt = Runtime[AgentContext]
@@ -167,6 +168,10 @@ async def start(state: AgentState, runtime: Rt) -> Command[Any]:
                 "queue": [_item(i) for i in items],
             }
             return Command(update=update, goto="resolve")
+    if state.get("cart"):  # a returned order seeded the cart: show it, not the menu
+        reply_id = opening.get("id", "") if opening.get("kind") == "reply" else ""
+        first = reply_id if reply_id in ("place_order", "add_more") else ""
+        return Command(update={"opening": None, "pending_reply": first}, goto="cart_view")
     return Command(update={"opening": None}, goto="greet")
 
 
@@ -596,14 +601,18 @@ def show_cart(state: AgentState, runtime: Rt) -> Command[Any]:
     """The cart after every change: Place order, add more, or type the next change."""
     cart = _cart(state)
     msg = cart_view(cart, state.get("last_line"))
-    reply = _ask(state.get("out", []), msg)
+    first = state.get("pending_reply", "")
+    # A tap that opened the thread (returned order) answers this question without asking.
+    reply = Incoming("reply", id=first) if first else _ask(state.get("out", []), msg)
     while True:
         if reply.kind == "reply" and reply.id == "place_order" and cart:
-            return Command(update={"out": []}, goto="fulfilment")
+            return Command(update={"out": [], "pending_reply": ""}, goto="fulfilment")
         if reply.kind == "reply" and reply.id == "add_more":
-            return Command(update={"out": [], "prompt": _MORE_PROMPT}, goto="ask_items")
+            update: AgentState = {"out": [], "prompt": _MORE_PROMPT, "pending_reply": ""}
+            return Command(update=update, goto="ask_items")
         if reply.kind == "text" and reply.text.strip():
-            return Command(update={"out": [], "pending_text": reply.text}, goto="read_items")
+            update = {"out": [], "pending_text": reply.text, "pending_reply": ""}
+            return Command(update=update, goto="read_items")
         reply = _ask([], msg)
 
 

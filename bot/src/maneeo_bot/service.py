@@ -113,6 +113,7 @@ class BotService:
                 conversation_id=conv.id,
                 **kwargs,
             )
-            replies = await self._runner.handle(thread_id(conv), msg, context)
+            replies = await self._runner.handle(thread_id(conv), msg, context, conv.seed_cart)
+            conv.seed_cart = None  # used: the thread now carries the cart itself
             await record_out(db, conv, replies, status="sent")
             return replies
