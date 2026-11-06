@@ -176,6 +176,32 @@ def is_amount_word(word: str) -> bool:
     )
 
 
+# unit -> (base unit, base units per one of it), to compare "1 kilo" with a "1 kg" size
+_BASE: dict[str, tuple[str, int]] = {"kg": ("g", 1000), "g": ("g", 1), "l": ("ml", 1000),
+                                     "ml": ("ml", 1)}  # fmt: skip
+
+
+def names_size(said: str, label: str, product_name: str) -> bool:
+    """The customer's words name this size: by its own words ("pack of 10") or by its
+    amount ("1 kilo" is the "1 kg" size, "aadha kilo" the "500 g" one). A word of the
+    product's own name ("cigarette" in "Gold Flake Kings Cigarette") names no size."""
+    said_words = tokens(said)
+    label_words = tokens(label)
+    own = set(label_words) - set(tokens(product_name)) - {"of"}
+    if {w for w in own if _value(w) is None} & set(said_words):
+        return True
+    label_units = written_units(label_words)
+    if len(label_units) != 1 or (label_unit := next(iter(label_units))) not in _BASE:
+        return False
+    base, factor = _BASE[label_unit]
+    wanted = {q * factor for q in _quantities(label_words)}
+    for unit in written_units(said_words):
+        if unit in _BASE and _BASE[unit][0] == base:
+            if {q * _BASE[unit][1] for q in _quantities(said_words)} & wanted:
+                return True
+    return False
+
+
 def written_units(words: list[str]) -> set[str]:
     """The units the words name. With no unit word: a pao is a quarter kilo, and a number
     followed by ka / ki / ke ("20 ki mirchi") is money."""

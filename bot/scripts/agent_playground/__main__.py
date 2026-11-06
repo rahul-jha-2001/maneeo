@@ -83,7 +83,7 @@ async def understand_and_record(
         items, source = parse_order_text(text), "plain parser (no LLM key configured)"
     else:
         try:
-            items, source = await llm(text, cart), "LLM"
+            items, source = await llm(text, cart, catalogue=catalogue), "LLM"
         except Exception as exc:
             items, source = (
                 parse_order_text(text),

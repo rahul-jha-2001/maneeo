@@ -29,6 +29,10 @@ class ParsedItem:
     unit: str | None
     action: Literal["add", "set", "increase", "decrease", "remove", "ask"] = "add"
     line: int | None = None  # the cart line set / increase / decrease / remove applies to
+    # From a catalogue-grounded parse (ids are checked against the catalogue):
+    product_id: str | None = None  # the catalogue product the customer means
+    option_id: str | None = None  # the size, only when the customer named it
+    matches: tuple[str, ...] = ()  # for an ask: the catalogue products that answer it
 
 
 def _parse_one(chunk: str) -> ParsedItem | None:

@@ -117,8 +117,14 @@ async def test_real_model_reads_messy_messages(
     from maneeo_bot.agent.llm_understand import build_understander
 
     items = await build_understander()(message)
-    got = [(i.text, str(i.quantity) if i.quantity is not None else None, i.unit) for i in items]
-    assert got == [(n, q, u) for n, q, u in expected]
+
+    def same(name: str) -> str:  # "parle g" and "parle-g" find the same product
+        return name.replace("-", " ")
+
+    got = [
+        (same(i.text), str(i.quantity) if i.quantity is not None else None, i.unit) for i in items
+    ]
+    assert got == [(same(n), q, u) for n, q, u in expected]
 
 
 @pytest.mark.asyncio
@@ -505,3 +511,227 @@ async def test_real_model_reads_questions(message: str, expected: list[tuple[str
 
     items = await build_understander()(message)
     assert [(i.text, i.action) for i in items] == expected
+
+
+# --- catalogue-grounded parsing ------------------------------------------------------
+
+import json as _json  # noqa: E402
+import uuid as _uuid  # noqa: E402
+
+from maneeo_bot.agent.catalog_view import OptionView, ProductView  # noqa: E402
+
+_PARLE = ProductView(
+    _uuid.uuid4(), "Parle-G Biscuits 45 g", True, (OptionView(_uuid.uuid4(), "piece", 500),)
+)
+_DAL_HALF = OptionView(_uuid.uuid4(), "500 g", 8000, "fixed", 500, 500)
+_DAL_KILO = OptionView(_uuid.uuid4(), "1 kg", 15500, "fixed", 1000, 1000)
+_DAL = ProductView(_uuid.uuid4(), "Toor Dal", True, (_DAL_HALF, _DAL_KILO), "gram")
+_OREO = ProductView(
+    _uuid.uuid4(), "Original Oreo 41.75 g", True, (OptionView(_uuid.uuid4(), "piece", 1000),)
+)
+_SHOP = [_PARLE, _DAL, _OREO]
+
+
+def _sent(model: FakeModel) -> dict[str, Any]:
+    return _json.loads(model.calls[0][-1][1])
+
+
+@pytest.mark.asyncio
+async def test_the_catalogue_is_sent_with_short_ids() -> None:
+    model = FakeModel(LlmOrder(items=[]))
+    await LlmUnderstander(model)("2 parle g", [], catalogue=_SHOP)
+    assert _sent(model)["catalogue"] == [
+        {"id": "p1", "name": "Parle-G Biscuits 45 g"},
+        {"id": "p2", "name": "Toor Dal", "sizes": [{"id": "p2o1", "label": "500 g"},
+                                                    {"id": "p2o2", "label": "1 kg"}]},
+        {"id": "p3", "name": "Original Oreo 41.75 g"},
+    ]  # fmt: skip
+
+
+@pytest.mark.asyncio
+async def test_without_a_catalogue_the_request_is_unchanged() -> None:
+    model = FakeModel(LlmOrder(items=[]))
+    await LlmUnderstander(model)("2 parle g", [])
+    assert "catalogue" not in _sent(model)
+
+
+@pytest.mark.asyncio
+async def test_product_and_size_ids_map_back_to_the_catalogue() -> None:
+    model = FakeModel(
+        LlmOrder(
+            items=[
+                LlmItem(said="2 parle G", name="parle-g", quantity=2, product="p1"),
+                LlmItem(said="500 g dal", name="dal", quantity=500, unit="g",
+                        product="p2", size="p2o1"),
+            ]
+        )
+    )  # fmt: skip
+    items = await LlmUnderstander(model)("2 parle G, 500 g dal", [], catalogue=_SHOP)
+    assert [(i.product_id, i.option_id) for i in items] == [
+        (str(_PARLE.id), None),
+        (str(_DAL.id), str(_DAL_HALF.id)),
+    ]
+
+
+@pytest.mark.asyncio
+async def test_unknown_ids_and_a_size_of_another_product_are_dropped() -> None:
+    model = FakeModel(
+        LlmOrder(
+            items=[
+                LlmItem(said="2 parle G", name="parle-g", quantity=2, product="p9"),
+                LlmItem(said="1 dal", name="dal", quantity=1, product="p2", size="p1o1"),
+            ]
+        )
+    )
+    items = await LlmUnderstander(model)("2 parle G, 1 dal", [], catalogue=_SHOP)
+    assert [(i.text, i.product_id, i.option_id) for i in items] == [
+        ("parle-g", None, None),
+        ("dal", str(_DAL.id), None),
+    ]
+
+
+@pytest.mark.asyncio
+async def test_a_question_keeps_the_products_that_answer_it() -> None:
+    model = FakeModel(
+        LlmOrder(
+            items=[
+                LlmItem(said="biscuit", action="ask", name="biscuit",
+                        matches=["p1", "p3", "p9"])
+            ]
+        )
+    )  # fmt: skip
+    [item] = await LlmUnderstander(model)("biscuit me kya hai", [], catalogue=_SHOP)
+    assert item.action == "ask" and item.matches == (str(_PARLE.id), str(_OREO.id))
+
+
+@pytest.mark.asyncio
+async def test_the_trace_records_what_the_model_said() -> None:
+    model = FakeModel(
+        LlmOrder(items=[LlmItem(said="2 parle G", name="parle-g", quantity=2, unit="g",
+                                product="p1")])
+    )  # fmt: skip
+    trace: dict[str, Any] = {}
+    await LlmUnderstander(model)("2 parle G", [], catalogue=_SHOP, trace=trace)
+    assert trace["source"] == "llm"
+    assert trace["raw"] == [
+        {"said": "2 parle G", "action": "add", "line": None, "name": "parle-g",
+         "quantity": 2.0, "unit": "g", "product": "p1", "size": None, "matches": []}
+    ]  # fmt: skip
+
+
+@pytest.mark.asyncio
+async def test_the_trace_records_a_fallback() -> None:
+    trace: dict[str, Any] = {}
+    await LlmUnderstander(FakeModel(TimeoutError("slow")))("2 kg rice", [], trace=trace)
+    assert trace["source"] == "fallback" and trace["error"] == "TimeoutError"
+
+
+def _demo_shop() -> list[ProductView]:
+    def piece(name: str) -> ProductView:
+        return ProductView(_uuid.uuid4(), name, True, (OptionView(_uuid.uuid4(), "piece", 1000),))
+
+    def sizes(name: str, unit: str, *labels: str) -> ProductView:
+        options = tuple(OptionView(_uuid.uuid4(), label, 1000) for label in labels)
+        return ProductView(_uuid.uuid4(), name, True, options, unit)  # type: ignore[arg-type]
+
+    return [
+        piece("Parle-G Biscuits 45 g — 45 g"),
+        piece("Jim Jam Biscuits 57 g — 57 g"),
+        piece("Original Oreo 41.75 g — 41.75 g"),
+        piece("Good Day Cashew Cookies 52.5 g — 52.5 g"),
+        piece("Thums Up 250 ml — 250 ml"),
+        piece("Dairy Milk Chocolate 11 g — 11 g"),
+        piece("Farali Chivda 22 g — 22 g"),
+        piece("Kurkure 78 g — 78 g"),
+        sizes("Toor Dal", "gram", "500 g", "1 kg"),
+        sizes("Amul Taaza Milk", "millilitre", "500 ml", "1 L"),
+        sizes("Gold Flake Kings Cigarette", "piece", "1 cigarette", "Pack of 10"),
+        ProductView(_uuid.uuid4(), "Cheeni (Sugar)", True,
+                    (OptionView(_uuid.uuid4(), "kg", 4500, "measured", 1000, 1000),), "gram"),
+    ]  # fmt: skip
+
+
+@pytest.mark.skipif(
+    not (llm_configured() and os.environ.get("RUN_LLM_TESTS") == "1"),
+    reason="calls the real LLM: set RUN_LLM_TESTS=1 and the provider key",
+)
+@pytest.mark.parametrize(
+    ("message", "expected"),
+    [
+        ("2 parle G aur 2 jim jam", [("Parle-G", None), ("Jim Jam", None)]),
+        ("1 kilo wali toor dal", [("Toor Dal", "1 kg")]),
+        ("1 litre amul doodh", [("Amul Taaza Milk", "1 L")]),
+        ("ek packet gold flake", [("Gold Flake", None)]),  # packet is not a size
+        ("aadha kilo cheeni", [("Cheeni", None)]),
+    ],
+)
+@pytest.mark.asyncio
+async def test_real_model_links_items_to_the_catalogue(
+    message: str, expected: list[tuple[str, str | None]]
+) -> None:
+    from maneeo_bot.agent.llm_understand import build_understander
+
+    shop = _demo_shop()
+    names = {str(p.id): p.name for p in shop}
+    labels = {str(o.id): o.label for p in shop for o in p.options}
+    items = await build_understander()(message, [], catalogue=shop)
+    got = [(names.get(i.product_id or "", "-"), labels.get(i.option_id or "")) for i in items]
+    assert [
+        (n.startswith(want), size) for (n, size), (want, _) in zip(got, expected, strict=True)
+    ] == [(True, size) for _, size in expected]
+
+
+@pytest.mark.skipif(
+    not (llm_configured() and os.environ.get("RUN_LLM_TESTS") == "1"),
+    reason="calls the real LLM: set RUN_LLM_TESTS=1 and the provider key",
+)
+@pytest.mark.asyncio
+async def test_real_model_answers_biscuit_with_every_biscuit() -> None:
+    from maneeo_bot.agent.llm_understand import build_understander
+
+    shop = _demo_shop()
+    names = {str(p.id): p.name for p in shop}
+    [item] = await build_understander()("biscuit me kya kya hai", [], catalogue=shop)
+    found = {names[m].split()[0] for m in item.matches}
+    assert item.action == "ask"
+    assert {"Parle-G", "Jim", "Original", "Good"} <= found  # Oreo and the cookies too
+
+
+@pytest.mark.parametrize("name", ["general", "anything", "everything", "sab kuch", "saman"])
+@pytest.mark.asyncio
+async def test_a_question_about_nothing_in_particular_has_no_item(name: str) -> None:
+    model = FakeModel(LlmOrder(items=[LlmItem(said="kya kya milta hai", action="ask", name=name)]))
+    assert await LlmUnderstander(model)("kya kya milta hai aapke yahan") == []
+
+
+_SINGLE = OptionView(_uuid.uuid4(), "1 cigarette", 1800)
+_PACK = OptionView(_uuid.uuid4(), "Pack of 10", 17000, "fixed", 10, 10)
+_GOLD = ProductView(_uuid.uuid4(), "Gold Flake Kings Cigarette", True, (_SINGLE, _PACK))
+_SIZED_SHOP = [_DAL, _GOLD]  # p1: dal (p1o1 500 g, p1o2 1 kg), p2: gold flake (p2o1, p2o2)
+
+
+@pytest.mark.parametrize(
+    ("said", "product", "size", "kept"),
+    [
+        ("ek packet gold flake", "p2", "p2o2", None),  # "packet" does not name "Pack of 10"
+        ("pack of 10 gold flake", "p2", "p2o2", "pack"),
+        ("2 single cigarette", "p2", "p2o1", None),  # "cigarette" is the product's own name
+        ("1 kilo wali toor dal", "p1", "p1o2", "kilo"),
+        ("aadha kilo wali dal", "p1", "p1o1", "half"),  # 0.5 kg is the 500 g pack
+        ("1 dal", "p1", "p1o2", None),  # a bare count names no size
+    ],
+)
+@pytest.mark.asyncio
+async def test_a_size_is_kept_only_when_the_customer_wrote_it(
+    said: str, product: str, size: str, kept: str | None
+) -> None:
+    model = FakeModel(LlmOrder(items=[LlmItem(said=said, name="x", product=product, size=size)]))
+    [item] = await LlmUnderstander(model)(said, [], catalogue=_SIZED_SHOP)
+    expected = {
+        None: None,
+        "pack": str(_PACK.id),
+        "single": str(_SINGLE.id),
+        "kilo": str(_DAL_KILO.id),
+        "half": str(_DAL_HALF.id),
+    }[kept]
+    assert item.option_id == expected

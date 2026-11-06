@@ -6,7 +6,8 @@ from typing import Any, Literal, Protocol
 
 from pydantic import BaseModel, Field
 
-from maneeo_bot.agent.grounding import ground, tokens
+from maneeo_bot.agent.catalog_view import ProductView
+from maneeo_bot.agent.grounding import ground, names_size, tokens
 from maneeo_bot.agent.parser import ParsedItem, parse_order_text
 from maneeo_bot.agent.pasted import without_pasted_data
 from maneeo_bot.agent.prompts import ORDER_PARSE_SYSTEM
@@ -100,7 +101,12 @@ class NotUnderstood(Exception):
     """The model failed on a message that changes the cart; the cart must stay as it is."""
 
 
-_PLACEHOLDERS = {"unknown", "item", "items", "product", "none", "n/a", "na", "null"}
+_PLACEHOLDERS = {
+    "unknown", "item", "items", "product", "products", "none", "n/a", "na", "null",
+    # an open question ("kya kya milta hai") names nothing in particular
+    "general", "anything", "everything", "all", "sab", "sab kuch", "sabkuch", "kuch",
+    "saman", "samaan", "cheez", "cheezein", "stock",
+}  # fmt: skip
 
 
 def _clean(items: list[ParsedItem]) -> list[ParsedItem]:
@@ -125,6 +131,46 @@ class LlmItem(BaseModel):
     name: str
     quantity: float | None = None
     unit: Literal["kg", "g", "l", "ml", "pc", "rs"] | None = None
+    # With a catalogue: its short ids ("p3", "p3o2"); checked and mapped back by code.
+    product: str | None = None
+    size: str | None = None
+    matches: list[str] = Field(default_factory=list)
+
+
+class _Catalogue:
+    """The store's catalogue as the model sees it, with short ids it can copy reliably."""
+
+    def __init__(self, products: list[ProductView]) -> None:
+        self.payload: list[dict[str, Any]] = []
+        self.products: dict[str, str] = {}  # "p3" -> product id
+        self.sizes: dict[str, tuple[str, str, str, str]] = {}  # "p3o2" -> (p, id, label, name)
+        for n, product in enumerate(products, start=1):
+            short = f"p{n}"
+            self.products[short] = str(product.id)
+            entry: dict[str, Any] = {"id": short, "name": product.name}
+            if len(product.options) > 1:
+                entry["sizes"] = []
+                for m, option in enumerate(product.options, start=1):
+                    size = f"{short}o{m}"
+                    self.sizes[size] = (short, str(option.id), option.label, product.name)
+                    entry["sizes"].append({"id": size, "label": option.label})
+            self.payload.append(entry)
+
+    def ids(self, raw: "LlmItem") -> tuple[str | None, str | None, tuple[str, ...]]:
+        """(product id, option id, matching product ids); anything unknown is dropped, and a
+        size is kept only when the customer's own words name it."""
+        product = self.products.get(raw.product or "")
+        size = self.sizes.get(raw.size or "")
+        option = (
+            size[1]
+            if size
+            and product
+            and size[0] == raw.product
+            and names_size(raw.said, size[2], size[3])
+            else None
+        )
+        matches = tuple(dict.fromkeys(self.products[m] for m in raw.matches if m in self.products))
+        return product, option, matches
 
 
 class LlmOrder(BaseModel):
@@ -150,25 +196,42 @@ class LlmUnderstander:
         self._fallback = fallback  # False lets errors surface, for evaluation
         self._limiter = limiter
 
-    async def _invoke(self, text: str, cart: list[dict[str, object]]) -> Any:
-        payload = json.dumps({"cart": cart, "message": text}, ensure_ascii=False)
+    async def _invoke(
+        self, text: str, cart: list[dict[str, object]], catalogue: "_Catalogue | None"
+    ) -> Any:
+        body: dict[str, Any] = {"cart": cart}
+        if catalogue is not None:
+            body["catalogue"] = catalogue.payload
+        body["message"] = text
+        payload = json.dumps(body, ensure_ascii=False)
         messages = [("system", ORDER_PARSE_SYSTEM), ("human", payload)]
         return await asyncio.wait_for(self._model.ainvoke(messages), self._timeout)
 
     async def __call__(
-        self, text: str, cart: list[dict[str, object]] | None = None
+        self,
+        text: str,
+        cart: list[dict[str, object]] | None = None,
+        catalogue: list[ProductView] | None = None,
+        trace: dict[str, Any] | None = None,
     ) -> list[ParsedItem]:
+        """Read one message. ``catalogue`` grounds the model in the store's products;
+        ``trace`` (when given) records the call: source, the model's raw items, errors."""
+        trace = trace if trace is not None else {}
         text = without_pasted_data(text)  # pasted JSON is never an order
         if not tokens(text):
+            trace["source"] = "empty"
             return []
+        shop = _Catalogue(catalogue) if catalogue else None
         try:
             if self._limiter is None:
-                raw_order = await self._invoke(text, cart or [])
+                raw_order = await self._invoke(text, cart or [], shop)
             else:
                 async with self._limiter.slot():
-                    raw_order = await self._invoke(text, cart or [])
+                    raw_order = await self._invoke(text, cart or [], shop)
             order = LlmOrder.model_validate(raw_order)
         except Exception as exc:  # network, timeout, bad output: never block the customer
+            trace["source"] = "fallback"
+            trace["error"] = type(exc).__name__
             if not self._fallback:
                 raise
             logger.warning(
@@ -179,9 +242,12 @@ class LlmUnderstander:
             if set(tokens(text)) & _CHANGE_WORDS:
                 raise NotUnderstood(text) from exc
             return parse_order_text(text)
+        trace["source"] = "llm"
+        trace["raw"] = [raw.model_dump() for raw in order.items]
         items: list[ParsedItem] = []
         seen_words: set[tuple[str, ...]] = set()
         for raw in order.items:
+            product_id, option_id, matches = shop.ids(raw) if shop else (None, None, ())
             name = raw.name.strip().lower()
             words = tuple(tokens(raw.said))
             trusted = ground(text, raw.said, raw.quantity, raw.unit, name=name) if name else None
@@ -198,7 +264,7 @@ class LlmUnderstander:
             if asks and not removes:
                 # a price or availability question: answer it, never change the cart
                 seen_words.add(words)
-                items.append(ParsedItem(name, None, None, "ask"))
+                items.append(ParsedItem(name, None, None, "ask", matches=matches))
                 continue
             if raw.action == "remove" and not removes:
                 logger.info("agent.llm_remove_rejected said=%s name=%s", raw.said, raw.name)
@@ -208,7 +274,7 @@ class LlmUnderstander:
             if not cart and action in ("set", "increase"):
                 action, line = "add", None  # nothing to change yet: it can only be an add
             quantity, unit = (None, None) if action == "remove" else trusted
-            items.append(ParsedItem(name, quantity, unit, action, line))
+            items.append(ParsedItem(name, quantity, unit, action, line, product_id, option_id))
         return _clean(items)
 
 

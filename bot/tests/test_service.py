@@ -77,3 +77,36 @@ async def test_unknown_store_raises(db: AsyncSession) -> None:
     service = await make(db, FakeBackend(STORE), Clock())
     with pytest.raises(UnknownStore):
         await service.handle(uuid.uuid4(), PHONE, Incoming("text", "hi"))
+
+
+async def test_each_parse_is_stored_with_its_message(db: AsyncSession) -> None:
+    backend = FakeBackend(STORE)
+    backend.add_product("Tata Salt", 2800)
+    service = await make(db, backend, Clock())
+    await service.handle(STORE, PHONE, Incoming("text", "hi"))
+    await service.handle(STORE, PHONE, Incoming("reply", id="order"))
+    await service.handle(STORE, PHONE, Incoming("text", "1 tata salt"))
+    rows = (
+        await db.scalars(
+            select(ChatMessage)
+            .where(ChatMessage.direction == "in")
+            .order_by(ChatMessage.created_at)
+        )
+    ).all()
+    tap, typed = rows[1], rows[2]
+    assert tap.parse is None  # a tap is never parsed
+    [parse] = typed.parse
+    assert parse["source"] == "plain" and parse["text"] == "1 tata salt"
+    assert parse["items"] == [
+        {
+            "text": "tata salt",
+            "quantity": "1",
+            "unit": None,
+            "action": "add",
+            "line": None,
+            "product_id": None,
+            "option_id": None,
+            "matches": [],
+        }
+    ]
+    assert isinstance(parse["ms"], int)

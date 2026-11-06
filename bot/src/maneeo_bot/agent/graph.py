@@ -111,13 +111,16 @@ def _cart(state: AgentState) -> list[CartLine]:
     return [CartLine.from_dict(d) for d in state.get("cart", [])]
 
 
-def _item(item: ParsedItem) -> dict[str, Any]:
+def item_dict(item: ParsedItem) -> dict[str, Any]:
     return {
         "text": item.text,
         "quantity": str(item.quantity) if item.quantity is not None else None,
         "unit": item.unit,
         "action": item.action,
         "line": item.line,
+        "product_id": item.product_id,
+        "option_id": item.option_id,
+        "matches": list(item.matches),
     }
 
 
@@ -175,7 +178,7 @@ async def start(state: AgentState, runtime: Rt) -> Command[Any]:
             update: AgentState = {
                 "opening": None,
                 "out": hello,
-                "queue": [_item(i) for i in items],
+                "queue": [item_dict(i) for i in items],
             }
             return Command(update=update, goto="resolve")
     if state.get("cart"):  # a returned order seeded the cart: show it, not the menu
@@ -210,7 +213,7 @@ async def read_items(state: AgentState, runtime: Rt) -> Command[Any]:
         )
     pending = list(state.get("queue", []))
     if pending:  # a question was interrupted: the new items go after it
-        new = [_item(i) for i in items]
+        new = [item_dict(i) for i in items]
         return Command(update={"pending_text": "", "queue": pending + new}, goto="resolve")
     if not items:
         asked = is_question(state.get("pending_text", ""))  # "kya kya milta hai"
@@ -221,7 +224,9 @@ async def read_items(state: AgentState, runtime: Rt) -> Command[Any]:
             )
         prompt = _WHAT_LOOKING_FOR if asked else _RETRY_PROMPT
         return Command(update={"pending_text": "", "prompt": prompt}, goto="ask_items")
-    return Command(update={"pending_text": "", "queue": [_item(i) for i in items]}, goto="resolve")
+    return Command(
+        update={"pending_text": "", "queue": [item_dict(i) for i in items]}, goto="resolve"
+    )
 
 
 class _NewMessage(Exception):
@@ -457,10 +462,14 @@ def _pick_line(
     return valid.get(reply.id), []
 
 
-def _in_cart(text: str, cart: list[CartLine], catalogue: list[ProductView]) -> bool:
-    """The words name a product that is in the cart."""
+def _in_cart(item: dict[str, Any], cart: list[CartLine], catalogue: list[ProductView]) -> bool:
+    """The item names a product that is in the cart (by catalogue id or by name)."""
     in_cart = {line.product_id for line in cart}
-    return match_product(text, [p for p in catalogue if str(p.id) in in_cart]).kind != "none"
+    if item.get("product_id") in in_cart:
+        return True
+    return (
+        match_product(item["text"], [p for p in catalogue if str(p.id) in in_cart]).kind != "none"
+    )
 
 
 def _target_line(
@@ -473,6 +482,8 @@ def _target_line(
     in_cart = {line.product_id for line in cart}
     match = match_product(item["text"], [p for p in catalogue if str(p.id) in in_cart])
     named = {str(p.id) for p in match.candidates} if match.kind != "none" else set()
+    if item.get("product_id") in in_cart:
+        named.add(item["product_id"])  # the model named it by catalogue id
     by_number = {line.line: line for line in cart}
     if item.get("line") in by_number:
         line = by_number[item["line"]]
@@ -546,10 +557,20 @@ def _add(
     """Add a product. The size comes from the amount, or the customer picks it; the size
     already in the cart is never assumed. The same size again asks whether to replace or
     add to that line; another size gets its own line."""
+    known = _by_id(item.get("product_id"), catalogue)
+    if known is not None:  # the model picked it from the catalogue
+        if not known.in_stock:
+            return cart, None, [*pre, encode(Text(out_of_stock(known.name)))]
+        option = next((o for o in known.options if str(o.id) == item.get("option_id")), None)
+        return _add_product(list(pre), known, _amount(item), cart, catalogue, option)
     product, out, typed_amount = _pick_product(pre, item["text"], catalogue)
     if product is None:
         return cart, None, out
     return _add_product(out, product, typed_amount or _amount(item), cart, catalogue)
+
+
+def _by_id(product_id: str | None, catalogue: list[ProductView]) -> ProductView | None:
+    return next((p for p in catalogue if str(p.id) == product_id), None) if product_id else None
 
 
 def _add_product(
@@ -558,14 +579,18 @@ def _add_product(
     amount: Amount | None,
     cart: list[CartLine],
     catalogue: list[ProductView],
+    option: OptionView | None = None,
 ) -> tuple[list[CartLine], int | None, list[dict[str, Any]]]:
-    """Add a known product: ask the amount if there is none, fit it, cap it, add it."""
+    """Add a known product: ask the amount if there is none, fit it, cap it, add it.
+
+    ``option`` is a size the customer named ("1 kilo wali dal"); otherwise the amount
+    or the customer picks it."""
     existing = lines_for(cart, str(product.id))
     if amount is None:
         amount, out = _ask_amount(out, product, catalogue)
         if amount is None:
             return cart, None, out
-    fit, out = _fit(out, product, amount, catalogue)
+    fit, out = _fit(out, product, amount, catalogue, option)
     if fit is None:
         return cart, None, out
     try:
@@ -606,7 +631,10 @@ def _browse(
     """
     query = item["text"]
     out = list(pre)
-    found = search(query, catalogue)
+    picked = [p for p in (_by_id(i, catalogue) for i in item.get("matches", [])) if p]
+    # Products named like the question first; then the model's other matches, which find
+    # what names cannot (Oreo for "biscuit") but sometimes add a nearby snack.
+    found = list(dict.fromkeys([*search(query, catalogue), *picked]))
     if not found:
         out.append(encode(Text(not_sold(query))))
         return cart, None, out
@@ -643,7 +671,7 @@ def resolve(state: AgentState, runtime: Rt) -> Command[Any]:
                 cart, touched, out = _add(out, item, cart, catalogue)
             elif action == "ask":
                 cart, touched, out = _browse(out, item, cart, catalogue)
-            elif action in ("set", "increase") and not _in_cart(item["text"], cart, catalogue):
+            elif action in ("set", "increase") and not _in_cart(item, cart, catalogue):
                 # "aur 12 ande" read as "more of the last line": a product not in the cart
                 # can only be added
                 new_item = {**item, "action": "add", "line": None}

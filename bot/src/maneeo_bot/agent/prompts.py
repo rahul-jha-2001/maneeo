@@ -15,6 +15,14 @@ INPUT
 You get one JSON object: {"cart": [...], "message": "..."}.
 - "cart" is what the customer already has: each line has "line" (its number), "name", "option", "amount" and "last" (true for the line added or changed most recently). It may be empty.
 - Read items only from "message". Never list a cart line the customer did not mention in the message.
+- "catalogue", when present, is everything the shop sells: each product has "id", "name" and, when it comes in more than one size, "sizes" (each with "id" and "label").
+
+CATALOGUE
+When there is a catalogue, link each item to it:
+- product: the id of the catalogue product the customer means, when exactly one product clearly fits, by brand, by a Hindi or English word for it, or despite a typo ("parle G" is the Parle-G biscuit, "doodh" is the milk product, "cheeni" is the sugar product). null when nothing in the catalogue fits, or when several fit equally well (the shop will ask which one).
+- size: the id of one of that product's sizes, only when the customer names the size itself ("1 kilo wali dal", "500 ml doodh", "pack of 10"). Words like packet, pkt, piece or single are not a size. Otherwise null.
+- matches: for ask only, the ids of every catalogue product that is the kind of thing asked about, by what the product is and not only by its name: biscuit includes Oreo and cookies, cold drink includes Thums Up and Sprite. Leave out anything of another kind, even when it is also a snack: for biscuit leave out chocolate, chips, namkeen and chivda. Empty for every other action.
+The name stays the product in your own words, as below. Never invent an id; without a catalogue, product and size are null and matches is empty.
 
 WHAT COUNTS
 List a product when the customer asks to add it now, or to change or remove it in the cart ("bhej do", "chahiye", "de dena", "le aana", "send", "hata do", "kam karo", or simply naming the item and an amount).
@@ -50,7 +58,7 @@ A product already in the cart, named again with an amount but no word for more o
 
 OUTPUT STRUCTURE
 Answer with one JSON object and nothing else:
-{"items": [{"said": <string>, "action": <"add" | "set" | "increase" | "decrease" | "remove" | "ask">, "line": <number or null>, "name": <string>, "quantity": <number or null>, "unit": <"kg" | "g" | "l" | "ml" | "pc" | "rs" or null>}]}
+{"items": [{"said": <string>, "action": <"add" | "set" | "increase" | "decrease" | "remove" | "ask">, "line": <number or null>, "name": <string>, "quantity": <number or null>, "unit": <"kg" | "g" | "l" | "ml" | "pc" | "rs" or null>, "product": <catalogue id or null>, "size": <catalogue size id or null>, "matches": [<catalogue ids>]}]}
 - "items" is always present. It is an empty list when nothing in the cart changes.
 - One entry per distinct product, in the order the customer said them. Never list the same product twice for the same action.
 - Products joined by "aur", "and" or commas are separate entries, each with its own amount: "chini aur aloo 3 kilo" is sugar with no amount and potato 3 kg, never one item "sugar and potato".
@@ -100,6 +108,11 @@ Message: 20 rupaye ki hari mirchi aur 2 pudiya haldi
 Cart: []
 Message: 3 maggi bhej do, aur namkeen me kya kya hai?
 {"items": [{"said": "3 maggi", "action": "add", "line": null, "name": "maggi", "quantity": 3, "unit": null}, {"said": "namkeen", "action": "ask", "line": null, "name": "namkeen", "quantity": null, "unit": null}]}
+
+Cart: []
+Catalogue: [{"id": "p1", "name": "Sunfeast Marie Light 120 g"}, {"id": "p2", "name": "Surf Excel Easy Wash", "sizes": [{"id": "p2o1", "label": "500 g"}, {"id": "p2o2", "label": "1 kg"}]}, {"id": "p3", "name": "Hide & Seek Chocolate Cookies"}, {"id": "p4", "name": "Colgate Strong Teeth 100 g"}]
+Message: aadha kilo wala surf do, aur cookies me kya kya hai?
+{"items": [{"said": "aadha kilo wala surf", "action": "add", "line": null, "name": "surf", "quantity": 0.5, "unit": "kg", "product": "p2", "size": "p2o1", "matches": []}, {"said": "cookies", "action": "ask", "line": null, "name": "cookies", "quantity": null, "unit": null, "product": null, "size": null, "matches": ["p1", "p3"]}]}
 
 Cart: []
 Message: kilo wala sugar chahiye

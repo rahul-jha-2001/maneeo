@@ -111,6 +111,8 @@ class ChatMessage(Base):
     whatsapp_message_id: Mapped[str | None] = mapped_column(String(100), nullable=True)
     outbox_event_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
     send_status: Mapped[str | None] = mapped_column(String(8), nullable=True)
+    # An incoming message's parses: what the model said, what was kept, how long it took.
+    parse: Mapped[list[dict[str, Any]] | None] = mapped_column(JSONB, nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )
