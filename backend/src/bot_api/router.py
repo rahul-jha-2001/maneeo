@@ -2,7 +2,7 @@
 
 import uuid
 
-from fastapi import APIRouter, Depends, Query, Request, Response, status
+from fastapi import APIRouter, BackgroundTasks, Depends, Query, Request, Response, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -22,6 +22,7 @@ from src.bot_api.schemas import (
     BotStore,
 )
 from src.bot_api.views import bill_totals, load_customer, to_bot_order
+from src.devices.push import PushSender, get_push_sender, notify_new_order
 from src.orders.models import Order
 from src.orders.schemas import PlaceOrderRequest
 from src.orders.service import OrderService
@@ -126,9 +127,11 @@ async def get_bot_order(
 @bot_router.post("/orders", response_model=BotOrder, status_code=status.HTTP_201_CREATED)
 async def place_bot_order(
     payload: BotPlaceOrderRequest,
+    background: BackgroundTasks,
     idempotency_key: uuid.UUID = Depends(require_idempotency_key),
     caller: BotCaller = Depends(get_bot_caller),
     db: AsyncSession = Depends(get_db_session),
+    sender: PushSender = Depends(get_push_sender),
 ) -> BotOrder | Response:
     body = payload.model_dump(mode="json")
     claim = await ScopedIdempotency.claim(
@@ -188,6 +191,7 @@ async def place_bot_order(
         response_body=response_body.model_dump_json(),
     )
     await db.commit()
+    background.add_task(notify_new_order, order.id, sender)
     return response_body
 
 

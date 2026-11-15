@@ -7,6 +7,7 @@ import pytest_asyncio
 from httpx import AsyncClient
 from sqlalchemy import text
 
+from src.devices.push import PushMessage, get_push_sender
 from src.identity.firebase import (
     FakeFirebaseTokenVerifier,
     FakeFirebaseUserAdmin,
@@ -55,6 +56,30 @@ def fake_firebase_user_admin() -> Iterator[FakeFirebaseUserAdmin]:
     app.dependency_overrides[get_user_admin] = lambda: fake
     yield fake
     app.dependency_overrides.pop(get_user_admin, None)
+
+
+class FakePushSender:
+    """Records messages; `rejected` lists tokens reported unregistered, `raises` fails the send."""
+
+    def __init__(self) -> None:
+        self.sent: list[PushMessage] = []
+        self.rejected: list[str] = []
+        self.raises: Exception | None = None
+
+    def send(self, messages: list[PushMessage]) -> list[str]:
+        if self.raises is not None:
+            raise self.raises
+        self.sent.extend(messages)
+        return list(self.rejected)
+
+
+@pytest.fixture(autouse=True)
+def fake_push_sender() -> Iterator[FakePushSender]:
+    """Never reach FCM from tests."""
+    fake = FakePushSender()
+    app.dependency_overrides[get_push_sender] = lambda: fake
+    yield fake
+    app.dependency_overrides.pop(get_push_sender, None)
 
 
 @pytest.fixture(autouse=True)
