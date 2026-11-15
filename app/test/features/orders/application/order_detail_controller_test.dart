@@ -75,6 +75,39 @@ void main() {
     expect(repo.remarks[1], 'out of stock');
   });
 
+  test('a retry with a different reason gets a new key', () async {
+    await controller().load();
+    repo.failNextAction = const NetworkUnavailableException();
+    await controller().run(OrderAction.decline, remark: 'first');
+    await controller().run(OrderAction.decline, remark: 'second');
+
+    expect(repo.keys[0], isNot(repo.keys[1]));
+  });
+
+  test('a refused action reloads so no stale buttons remain', () async {
+    await controller().load();
+    final before = repo.getCalls;
+    repo.order = makeOrder(version: 4, status: OrderStatus.cancelled);
+    repo.failNextAction = const ConflictException();
+
+    await controller().run(OrderAction.accept);
+
+    expect(repo.getCalls, before + 1);
+    expect(state().order?.status, OrderStatus.cancelled);
+    expect(state().error, isA<ConflictException>());
+    expect(state().busy, isFalse);
+  });
+
+  test('a network failure does not reload', () async {
+    await controller().load();
+    final before = repo.getCalls;
+    repo.failNextAction = const NetworkUnavailableException();
+
+    await controller().run(OrderAction.accept);
+
+    expect(repo.getCalls, before);
+  });
+
   test('version conflict reloads and sets the notice', () async {
     await controller().load();
     repo.order = makeOrder(version: 5, status: OrderStatus.cancelled);

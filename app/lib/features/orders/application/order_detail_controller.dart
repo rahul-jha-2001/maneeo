@@ -60,7 +60,8 @@ class OrderDetailController extends Notifier<OrderDetailState> {
   }) async {
     final order = state.order;
     if (order == null || state.busy) return;
-    final keyId = '${action.name}:${order.version}';
+    final keyId =
+        '${action.name}:${order.version}:${_body(remark, lines, payment)}';
     final key = _keys.putIfAbsent(keyId, _uuid.v4);
     state = OrderDetailState(order: order, busy: true);
     final repo = ref.read(ordersRepositoryProvider);
@@ -106,8 +107,43 @@ class OrderDetailController extends Notifier<OrderDetailState> {
         notice: ordersChangedReloadNotice,
       );
     } catch (error) {
-      state = OrderDetailState(order: order, error: error);
+      if (_serverStateMayDiffer(error)) {
+        // The server refused for a reason a retry cannot fix (invalid
+        // transition, permission change, ...): drop the key, show fresh state.
+        _keys.remove(keyId);
+        await load();
+        state = OrderDetailState(order: state.order, error: error);
+      } else {
+        // Network or timeout: keep the key so a retry replays safely.
+        state = OrderDetailState(order: order, error: error);
+      }
     }
+  }
+
+  static bool _serverStateMayDiffer(Object error) =>
+      error is ConflictException ||
+      error is IdempotencyConflictException ||
+      error is PermissionDeniedException ||
+      error is StoreAccessDeniedException ||
+      error is NotFoundException;
+
+  /// What the request carries, so a retry with different input gets a new key.
+  static String _body(
+    String? remark,
+    List<PackLineInput>? lines,
+    Payment? payment,
+  ) {
+    final lineSig = lines
+        ?.map(
+          (l) => '${l.orderLineId}/${l.packedBaseQuantity}/${l.confirmedBy}',
+        )
+        .join(',');
+    final paymentSig = switch (payment) {
+      CashPayment(:final amountTenderedPaise) => 'cash/$amountTenderedPaise',
+      UpiPayment(:final reference) => 'upi/$reference',
+      null => null,
+    };
+    return '${remark ?? ''}|${lineSig ?? ''}|${paymentSig ?? ''}';
   }
 
   T _required<T>(T? value) {
