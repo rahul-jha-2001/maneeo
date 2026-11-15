@@ -135,3 +135,9 @@ kotlin {
 flutter {
     source = "../.."
 }
+
+// ML Kit's linkfirebase pulls the legacy firebase-iid, whose classes
+// firebase-messaging already bundles; keeping both fails the duplicate-class check.
+configurations.all {
+    exclude(group = "com.google.firebase", module = "firebase-iid")
+}

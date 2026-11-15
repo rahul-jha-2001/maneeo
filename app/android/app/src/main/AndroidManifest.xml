@@ -3,6 +3,7 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.VIBRATE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- CameraX contributes recording and legacy shared-storage access even
          though Maneeo's camera controllers disable audio and use app storage. -->
     <uses-permission

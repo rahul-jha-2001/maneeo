@@ -3190,4 +3190,12 @@ class AppLocalizationsOr extends AppLocalizations {
   String ordersPayChange(String amount) {
     return 'Change to return: $amount';
   }
+
+  @override
+  String ordersNewOrderSnack(String number) {
+    return 'Naya order #$number';
+  }
+
+  @override
+  String get ordersNewOrderOpen => 'Open';
 }

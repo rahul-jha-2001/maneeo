@@ -4548,5 +4548,9 @@
   "ordersPayReference": "UPI reference",
   "@ordersPayReference": {"description": "Field: UPI transaction reference."},
   "ordersPayChange": "Change to return: {amount}",
-  "@ordersPayChange": {"description": "Change owed back to the customer.", "placeholders": {"amount": {"type": "String"}}}
+  "@ordersPayChange": {"description": "Change owed back to the customer.", "placeholders": {"amount": {"type": "String"}}},
+  "ordersNewOrderSnack": "Naya order #{number}",
+  "@ordersNewOrderSnack": {"description": "Snackbar shown when a new order arrives while the app is open.", "placeholders": {"number": {"type": "String"}}},
+  "ordersNewOrderOpen": "Open",
+  "@ordersNewOrderOpen": {"description": "Snackbar action that opens the new order."}
 }

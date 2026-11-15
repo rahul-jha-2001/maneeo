@@ -12,6 +12,7 @@ import 'package:maneeo/features/auth/domain/store_type.dart';
 // before the new store is downloaded, and on sign-out before the signed-out UI
 // is exposed.
 import 'package:maneeo/features/offline/domain/offline_models.dart';
+import 'package:maneeo/features/push/push_providers.dart';
 import 'package:maneeo/features/sync/application/sync_providers.dart';
 import 'package:uuid/uuid.dart';
 
@@ -587,6 +588,11 @@ class SessionController extends Notifier<SessionState> {
   }
 
   Future<void> signOut() async {
+    // Stop pushes for this device while the token can still authorize the
+    // request; the registrar swallows and logs any failure.
+    try {
+      await ref.read(pushTokenRegistrarProvider).unregister();
+    } catch (_) {}
     _applySelectedStore(null);
     // Clear every store-owned table and the sync metadata before the
     // signed-out UI is exposed. A cache failure is logged but does not block

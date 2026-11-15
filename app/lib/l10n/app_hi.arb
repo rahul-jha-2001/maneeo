@@ -880,5 +880,7 @@
   "ordersPayUpi": "UPI",
   "ordersPayTendered": "प्राप्त राशि",
   "ordersPayReference": "UPI संदर्भ",
-  "ordersPayChange": "वापस करें: {amount}"
+  "ordersPayChange": "वापस करें: {amount}",
+  "ordersNewOrderSnack": "नया ऑर्डर #{number}",
+  "ordersNewOrderOpen": "खोलें"
 }

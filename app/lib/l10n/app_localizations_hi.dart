@@ -3189,4 +3189,12 @@ class AppLocalizationsHi extends AppLocalizations {
   String ordersPayChange(String amount) {
     return 'वापस करें: $amount';
   }
+
+  @override
+  String ordersNewOrderSnack(String number) {
+    return 'नया ऑर्डर #$number';
+  }
+
+  @override
+  String get ordersNewOrderOpen => 'खोलें';
 }

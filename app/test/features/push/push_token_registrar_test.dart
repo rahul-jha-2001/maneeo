@@ -1,0 +1,103 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:maneeo/core/config/app_config.dart';
+import 'package:maneeo/core/network/api_client.dart';
+import 'package:maneeo/features/push/push_token_registrar.dart';
+
+class FakeSource implements PushTokenSource {
+  FakeSource(this.current);
+  String? current;
+  int permissionAsks = 0;
+  final refresh = StreamController<String>.broadcast();
+
+  @override
+  Future<String?> token() async => current;
+  @override
+  Stream<String> get onTokenRefresh => refresh.stream;
+  @override
+  Future<bool> requestPermission() async {
+    permissionAsks++;
+    return true;
+  }
+}
+
+void main() {
+  late List<http.Request> requests;
+  late int status;
+
+  PushTokenRegistrar build(FakeSource source) {
+    requests = [];
+    final client = MockClient((request) async {
+      requests.add(request);
+      return http.Response('', status);
+    });
+    final api = ApiClient(
+      config: const AppConfig(apiBaseUrl: 'http://test-server:8000'),
+      tokenProvider: ({bool forceRefresh = false}) async => 'id-token',
+      storeIdProvider: () => 'store-1',
+      httpClient: client,
+    );
+    return PushTokenRegistrar(
+      apiClient: api,
+      source: source,
+      deviceId: () async => 'd1',
+    );
+  }
+
+  setUp(() => status = 204);
+
+  test('register puts the device id and token', () async {
+    final registrar = build(FakeSource('t1'));
+    await registrar.register();
+    expect(requests, hasLength(1));
+    expect(requests.single.method, 'PUT');
+    expect(requests.single.url.path, '/api/v1/devices/push-token');
+    expect(jsonDecode(requests.single.body), {
+      'device_id': 'd1',
+      'fcm_token': 't1',
+    });
+  });
+
+  test('permission is asked once across registers', () async {
+    final source = FakeSource('t1');
+    final registrar = build(source);
+    await registrar.register();
+    await registrar.register();
+    expect(source.permissionAsks, 1);
+  });
+
+  test('no token means no request', () async {
+    final registrar = build(FakeSource(null));
+    await registrar.register();
+    expect(requests, isEmpty);
+  });
+
+  test('a failing register never throws', () async {
+    final registrar = build(FakeSource('t1'));
+    status = 500;
+    await registrar.register();
+  });
+
+  test('a token refresh registers again', () async {
+    final source = FakeSource('t1');
+    final registrar = build(source);
+    registrar.listenForRefresh();
+    source.refresh.add('t2');
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    expect(requests, hasLength(1));
+    expect(jsonDecode(requests.single.body)['fcm_token'], 't2');
+    registrar.dispose();
+  });
+
+  test('unregister deletes and swallows errors', () async {
+    final registrar = build(FakeSource('t1'));
+    status = 500;
+    await registrar.unregister();
+    expect(requests.single.method, 'DELETE');
+    expect(requests.single.url.path, '/api/v1/devices/push-token/d1');
+  });
+}

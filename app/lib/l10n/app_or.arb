@@ -949,5 +949,9 @@
   "ordersPayReference": "UPI reference",
   "@ordersPayReference": {"description": "Odia translation pending; English text used."},
   "ordersPayChange": "Change to return: {amount}",
-  "@ordersPayChange": {"description": "Odia translation pending; English text used."}
+  "@ordersPayChange": {"description": "Odia translation pending; English text used."},
+  "ordersNewOrderSnack": "Naya order #{number}",
+  "@ordersNewOrderSnack": {"description": "Odia translation pending; English text used."},
+  "ordersNewOrderOpen": "Open",
+  "@ordersNewOrderOpen": {"description": "Odia translation pending; English text used."}
 }

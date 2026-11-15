@@ -5394,6 +5394,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Change to return: {amount}'**
   String ordersPayChange(String amount);
+
+  /// Snackbar shown when a new order arrives while the app is open.
+  ///
+  /// In en, this message translates to:
+  /// **'Naya order #{number}'**
+  String ordersNewOrderSnack(String number);
+
+  /// Snackbar action that opens the new order.
+  ///
+  /// In en, this message translates to:
+  /// **'Open'**
+  String get ordersNewOrderOpen;
 }
 
 class _AppLocalizationsDelegate

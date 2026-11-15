@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -19,7 +21,11 @@ import 'package:maneeo/features/billing/presentation/billing_page.dart';
 import 'package:maneeo/features/billing/presentation/history/bills_page.dart';
 import 'package:maneeo/features/customers/presentation/customers_page.dart';
 import 'package:maneeo/features/home/presentation/home_page.dart';
+import 'package:maneeo/features/orders/application/order_list_controller.dart';
+import 'package:maneeo/features/orders/presentation/order_detail_page.dart';
 import 'package:maneeo/features/orders/presentation/orders_page.dart';
+import 'package:maneeo/features/push/push_messages.dart';
+import 'package:maneeo/features/push/push_providers.dart';
 import 'package:maneeo/features/inventory/presentation/inventory_page.dart';
 import 'package:maneeo/features/legal/presentation/account_deletion_page.dart';
 import 'package:maneeo/features/legal/presentation/legal_document_page.dart';
@@ -297,11 +303,68 @@ class _SyncLifecycleState extends ConsumerState<_SyncLifecycle>
       ref
           .read(syncControllerProvider.notifier)
           .checkAndRefresh(reason: SyncReason.startup);
+      _startPush();
     });
+  }
+
+  final List<StreamSubscription<Map<String, dynamic>>> _pushSubscriptions = [];
+
+  /// Registers this device for pushes and listens for order messages. A
+  /// failure here (no Firebase, no permission) never blocks the app; the
+  /// registration is retried at the next start.
+  Future<void> _startPush() async {
+    try {
+      final registrar = ref.read(pushTokenRegistrarProvider);
+      registrar.listenForRefresh();
+      unawaited(registrar.register());
+      final messages = ref.read(pushMessageSourceProvider);
+      _pushSubscriptions
+        ..add(messages.onOpened.listen(_openFromPush))
+        ..add(messages.onForeground.listen(_showNewOrder));
+      final initial = await messages.initialMessage();
+      if (initial != null && mounted) _openFromPush(initial);
+    } catch (error) {
+      debugPrint('Push setup failed: $error');
+    }
+  }
+
+  void _openFromPush(Map<String, dynamic> data) {
+    final orderId = orderIdFromPush(data);
+    if (orderId == null || !mounted) return;
+    _openOrder(orderId);
+  }
+
+  void _openOrder(String orderId) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => OrderDetailPage(orderId: orderId),
+      ),
+    );
+  }
+
+  void _showNewOrder(Map<String, dynamic> data) {
+    final orderId = orderIdFromPush(data);
+    if (orderId == null || !mounted) return;
+    ref.read(orderListControllerProvider.notifier).refresh();
+    final l10n = context.l10n;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(l10n.ordersNewOrderSnack('${data['number'] ?? ''}')),
+        action: SnackBarAction(
+          label: l10n.ordersNewOrderOpen,
+          onPressed: () {
+            if (mounted) _openOrder(orderId);
+          },
+        ),
+      ),
+    );
   }
 
   @override
   void dispose() {
+    for (final subscription in _pushSubscriptions) {
+      subscription.cancel();
+    }
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -315,5 +378,15 @@ class _SyncLifecycleState extends ConsumerState<_SyncLifecycle>
   }
 
   @override
-  Widget build(BuildContext context) => widget.child;
+  Widget build(BuildContext context) {
+    // A store switch changes which shop the token belongs to.
+    ref.listen<SessionState>(sessionControllerProvider, (previous, next) {
+      if (previous is SessionReady &&
+          next is SessionReady &&
+          previous.selectedStore.storeId != next.selectedStore.storeId) {
+        unawaited(ref.read(pushTokenRegistrarProvider).register());
+      }
+    });
+    return widget.child;
+  }
 }
