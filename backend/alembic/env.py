@@ -13,6 +13,7 @@ import src.bot_api.models  # noqa: F401
 import src.catalog.image_models  # noqa: F401
 import src.catalog.models  # noqa: F401
 import src.customers.models  # noqa: F401
+import src.devices.models  # noqa: F401
 import src.identity.models  # noqa: F401
 import src.inventory.models  # noqa: F401
 import src.orders.models  # noqa: F401
