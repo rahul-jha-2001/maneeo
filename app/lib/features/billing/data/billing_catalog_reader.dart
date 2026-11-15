@@ -151,6 +151,7 @@ final class DriftBillingCatalogReader implements BillingCatalogReader {
       defaultSellingPricePaise: row.defaultSellingPricePaise,
       baseUnit: BaseUnit.fromWire(row.baseUnit),
       stockBaseQuantity: row.stockBaseQuantity,
+      committedBaseQuantity: row.committedBaseQuantity,
       lowStockThresholdBaseQuantity: row.lowStockThresholdBaseQuantity,
       sellingOptions: activeOptions,
       retiredSellingOptions: retiredOptions,

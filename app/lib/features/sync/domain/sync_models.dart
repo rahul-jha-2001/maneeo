@@ -342,6 +342,7 @@ final class StockItem {
   const StockItem({
     required this.productId,
     required this.stockBaseQuantity,
+    this.committedBaseQuantity = 0,
     required this.productVersion,
     required this.updatedAt,
   });
@@ -350,6 +351,9 @@ final class StockItem {
     return StockItem(
       productId: _requireNonEmptyString(json, 'product_id'),
       stockBaseQuantity: _requireInt(json, 'stock_base_quantity'),
+      committedBaseQuantity: json['committed_base_quantity'] == null
+          ? 0
+          : _requireInt(json, 'committed_base_quantity'),
       productVersion: _requirePositiveInt(json, 'product_version'),
       updatedAt: _requireUtcDateTime(json, 'updated_at'),
     );
@@ -357,6 +361,9 @@ final class StockItem {
 
   final String productId;
   final int stockBaseQuantity;
+
+  /// Base units held for accepted orders; 0 from servers that do not send it.
+  final int committedBaseQuantity;
   final int productVersion;
   final DateTime updatedAt;
 
@@ -365,12 +372,18 @@ final class StockItem {
       other is StockItem &&
       other.productId == productId &&
       other.stockBaseQuantity == stockBaseQuantity &&
+      other.committedBaseQuantity == committedBaseQuantity &&
       other.productVersion == productVersion &&
       other.updatedAt == updatedAt;
 
   @override
-  int get hashCode =>
-      Object.hash(productId, stockBaseQuantity, productVersion, updatedAt);
+  int get hashCode => Object.hash(
+    productId,
+    stockBaseQuantity,
+    committedBaseQuantity,
+    productVersion,
+    updatedAt,
+  );
 }
 
 /// `GET /api/v1/sync/stock` response. Includes every current product,

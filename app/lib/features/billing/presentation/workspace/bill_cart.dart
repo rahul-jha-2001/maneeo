@@ -4,6 +4,7 @@ import 'package:maneeo/core/errors/app_exception.dart';
 import 'package:maneeo/core/models/money.dart';
 import 'package:maneeo/features/billing/domain/bill.dart';
 import 'package:maneeo/features/billing/domain/line_presentation.dart';
+import 'package:maneeo/features/billing/domain/reserved_stock.dart';
 import 'package:maneeo/features/inventory/application/quantity_entry.dart';
 
 const emptyCartViewKey = ValueKey('empty-cart-view');
@@ -19,6 +20,7 @@ class BillCart extends StatefulWidget {
     required this.onDeleteLine,
     this.highlightedLineId,
     this.stockShortage,
+    this.stockLevels = const {},
     this.isBusy = false,
     this.canEdit = true,
     this.scrollController,
@@ -35,6 +37,10 @@ class BillCart extends StatefulWidget {
   /// Checkout refused this product for lack of stock. Every line of the
   /// product is marked: the backend aggregates the requirement per product.
   final StockShortage? stockShortage;
+
+  /// Stock and committed stock by product id, to warn about billing into
+  /// stock reserved for orders. Absent products never warn.
+  final Map<String, ProductStockLevel> stockLevels;
   final bool isBusy;
   final bool canEdit;
   final ScrollController? scrollController;
@@ -89,6 +95,11 @@ class _BillCartState extends State<BillCart> {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final lines = bill?.lines ?? const [];
+    final billed = <String, int>{};
+    for (final line in lines) {
+      billed[line.productId] =
+          (billed[line.productId] ?? 0) + line.baseQuantity;
+    }
 
     if (lines.isEmpty) {
       return Center(
@@ -149,6 +160,14 @@ class _BillCartState extends State<BillCart> {
 
         final presentation = presentLine(line, context.l10n);
         final editable = !isBusy && canEdit;
+        final level = widget.stockLevels[line.productId];
+        final isReserved =
+            level != null &&
+            reservedForOrders(
+              level.stock,
+              level.committed,
+              billed[line.productId] ?? 0,
+            );
         final isShort =
             shortage != null && line.productId == shortage.productId;
 
@@ -182,6 +201,31 @@ class _BillCartState extends State<BillCart> {
                         color: colorScheme.onSurfaceVariant,
                       ),
                     ),
+                    if (isReserved)
+                      Padding(
+                        key: ValueKey('reserved-line-${line.id}'),
+                        padding: const EdgeInsets.only(top: 4),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.info_outline,
+                              size: 16,
+                              color: colorScheme.tertiary,
+                            ),
+                            const SizedBox(width: 4),
+                            Flexible(
+                              child: Text(
+                                context.l10n.ordersReservedWarning,
+                                style: theme.textTheme.labelMedium?.copyWith(
+                                  color: colorScheme.tertiary,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                     if (isShort)
                       Padding(
                         key: ValueKey('shortage-line-${line.id}'),

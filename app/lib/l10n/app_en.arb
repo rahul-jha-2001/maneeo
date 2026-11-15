@@ -1044,6 +1044,10 @@
   "@billingShortOnStock": {
     "description": "Warning on a bill line when the product has less stock than the bill needs. Stock means quantity on hand."
   },
+  "ordersReservedWarning": "Is saman ka kuch hissa order ke liye rakha hai",
+  "@ordersReservedWarning": {
+    "description": "Warning on a bill line when billing it would use stock that is reserved for accepted orders. Never blocks the sale. The Odia text is an English-script placeholder until translated."
+  },
   "billingStockShortage": "These items need {required}; only {available} is available",
   "@billingStockShortage": {
     "description": "Banner shown when checkout is refused for lack of stock; the values are quantities with units.",

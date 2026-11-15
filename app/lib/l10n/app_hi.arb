@@ -208,6 +208,7 @@
   "billingCartEmpty": "कार्ट खाली है",
   "billingCartEmptyHint": "बारकोड स्कैन करें या नीचे “आइटम खोजें” से प्रोडक्ट जोड़ें",
   "billingShortOnStock": "स्टॉक कम है",
+  "ordersReservedWarning": "इस सामान का कुछ हिस्सा ऑर्डर के लिए रखा है",
   "billingStockShortage": "इन आइटम के लिए {required} चाहिए; सिर्फ़ {available} उपलब्ध है",
   "billingLineMeasuredDetail": "{price} के हिसाब से {quantity}",
   "billingLinePackDetail": "{packs} · स्टॉक से {stock} लगेगा",

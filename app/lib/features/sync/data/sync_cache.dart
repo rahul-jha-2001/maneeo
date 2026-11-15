@@ -176,6 +176,7 @@ class SyncCache {
         )..where((table) => table.id.equals(item.productId))).write(
           ProductsCompanion(
             stockBaseQuantity: Value(item.stockBaseQuantity),
+            committedBaseQuantity: Value(item.committedBaseQuantity),
             version: Value(mergedVersion),
           ),
         );
@@ -350,6 +351,7 @@ class SyncCache {
             isActive: Value(false),
             barcode: Value(null),
             stockBaseQuantity: Value(0),
+            committedBaseQuantity: Value(0),
           ),
         );
         await (database.delete(

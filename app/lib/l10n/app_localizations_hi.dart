@@ -733,6 +733,10 @@ class AppLocalizationsHi extends AppLocalizations {
   String get billingShortOnStock => 'स्टॉक कम है';
 
   @override
+  String get ordersReservedWarning =>
+      'इस सामान का कुछ हिस्सा ऑर्डर के लिए रखा है';
+
+  @override
   String billingStockShortage(String required, String available) {
     return 'इन आइटम के लिए $required चाहिए; सिर्फ़ $available उपलब्ध है';
   }

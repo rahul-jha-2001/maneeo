@@ -127,6 +127,17 @@ class $ProductsTable extends Products
     requiredDuringInsert: false,
     defaultValue: const Constant(0),
   );
+  static const VerificationMeta _committedBaseQuantityMeta =
+      const VerificationMeta('committedBaseQuantity');
+  @override
+  late final GeneratedColumn<int> committedBaseQuantity = GeneratedColumn<int>(
+    'committed_base_quantity',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
   static const VerificationMeta _lowStockThresholdBaseQuantityMeta =
       const VerificationMeta('lowStockThresholdBaseQuantity');
   @override
@@ -212,6 +223,7 @@ class $ProductsTable extends Products
     defaultSellingPricePaise,
     baseUnit,
     stockBaseQuantity,
+    committedBaseQuantity,
     lowStockThresholdBaseQuantity,
     isActive,
     deactivatedAt,
@@ -316,6 +328,15 @@ class $ProductsTable extends Products
         ),
       );
     }
+    if (data.containsKey('committed_base_quantity')) {
+      context.handle(
+        _committedBaseQuantityMeta,
+        committedBaseQuantity.isAcceptableOrUnknown(
+          data['committed_base_quantity']!,
+          _committedBaseQuantityMeta,
+        ),
+      );
+    }
     if (data.containsKey('low_stock_threshold_base_quantity')) {
       context.handle(
         _lowStockThresholdBaseQuantityMeta,
@@ -415,6 +436,10 @@ class $ProductsTable extends Products
         DriftSqlType.int,
         data['${effectivePrefix}stock_base_quantity'],
       )!,
+      committedBaseQuantity: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}committed_base_quantity'],
+      )!,
       lowStockThresholdBaseQuantity: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}low_stock_threshold_base_quantity'],
@@ -460,6 +485,10 @@ class ProductRow extends DataClass implements Insertable<ProductRow> {
   final int defaultSellingPricePaise;
   final String baseUnit;
   final int stockBaseQuantity;
+
+  /// Base units reserved for accepted orders. A server-owned figure, written
+  /// only by stock sync; the counter uses it to warn before billing into it.
+  final int committedBaseQuantity;
   final int? lowStockThresholdBaseQuantity;
   final bool isActive;
   final DateTime? deactivatedAt;
@@ -478,6 +507,7 @@ class ProductRow extends DataClass implements Insertable<ProductRow> {
     required this.defaultSellingPricePaise,
     required this.baseUnit,
     required this.stockBaseQuantity,
+    required this.committedBaseQuantity,
     this.lowStockThresholdBaseQuantity,
     required this.isActive,
     this.deactivatedAt,
@@ -511,6 +541,7 @@ class ProductRow extends DataClass implements Insertable<ProductRow> {
     );
     map['base_unit'] = Variable<String>(baseUnit);
     map['stock_base_quantity'] = Variable<int>(stockBaseQuantity);
+    map['committed_base_quantity'] = Variable<int>(committedBaseQuantity);
     if (!nullToAbsent || lowStockThresholdBaseQuantity != null) {
       map['low_stock_threshold_base_quantity'] = Variable<int>(
         lowStockThresholdBaseQuantity,
@@ -549,6 +580,7 @@ class ProductRow extends DataClass implements Insertable<ProductRow> {
       defaultSellingPricePaise: Value(defaultSellingPricePaise),
       baseUnit: Value(baseUnit),
       stockBaseQuantity: Value(stockBaseQuantity),
+      committedBaseQuantity: Value(committedBaseQuantity),
       lowStockThresholdBaseQuantity:
           lowStockThresholdBaseQuantity == null && nullToAbsent
           ? const Value.absent()
@@ -584,6 +616,9 @@ class ProductRow extends DataClass implements Insertable<ProductRow> {
       ),
       baseUnit: serializer.fromJson<String>(json['baseUnit']),
       stockBaseQuantity: serializer.fromJson<int>(json['stockBaseQuantity']),
+      committedBaseQuantity: serializer.fromJson<int>(
+        json['committedBaseQuantity'],
+      ),
       lowStockThresholdBaseQuantity: serializer.fromJson<int?>(
         json['lowStockThresholdBaseQuantity'],
       ),
@@ -611,6 +646,7 @@ class ProductRow extends DataClass implements Insertable<ProductRow> {
       ),
       'baseUnit': serializer.toJson<String>(baseUnit),
       'stockBaseQuantity': serializer.toJson<int>(stockBaseQuantity),
+      'committedBaseQuantity': serializer.toJson<int>(committedBaseQuantity),
       'lowStockThresholdBaseQuantity': serializer.toJson<int?>(
         lowStockThresholdBaseQuantity,
       ),
@@ -634,6 +670,7 @@ class ProductRow extends DataClass implements Insertable<ProductRow> {
     int? defaultSellingPricePaise,
     String? baseUnit,
     int? stockBaseQuantity,
+    int? committedBaseQuantity,
     Value<int?> lowStockThresholdBaseQuantity = const Value.absent(),
     bool? isActive,
     Value<DateTime?> deactivatedAt = const Value.absent(),
@@ -655,6 +692,7 @@ class ProductRow extends DataClass implements Insertable<ProductRow> {
         defaultSellingPricePaise ?? this.defaultSellingPricePaise,
     baseUnit: baseUnit ?? this.baseUnit,
     stockBaseQuantity: stockBaseQuantity ?? this.stockBaseQuantity,
+    committedBaseQuantity: committedBaseQuantity ?? this.committedBaseQuantity,
     lowStockThresholdBaseQuantity: lowStockThresholdBaseQuantity.present
         ? lowStockThresholdBaseQuantity.value
         : this.lowStockThresholdBaseQuantity,
@@ -687,6 +725,9 @@ class ProductRow extends DataClass implements Insertable<ProductRow> {
       stockBaseQuantity: data.stockBaseQuantity.present
           ? data.stockBaseQuantity.value
           : this.stockBaseQuantity,
+      committedBaseQuantity: data.committedBaseQuantity.present
+          ? data.committedBaseQuantity.value
+          : this.committedBaseQuantity,
       lowStockThresholdBaseQuantity: data.lowStockThresholdBaseQuantity.present
           ? data.lowStockThresholdBaseQuantity.value
           : this.lowStockThresholdBaseQuantity,
@@ -714,6 +755,7 @@ class ProductRow extends DataClass implements Insertable<ProductRow> {
           ..write('defaultSellingPricePaise: $defaultSellingPricePaise, ')
           ..write('baseUnit: $baseUnit, ')
           ..write('stockBaseQuantity: $stockBaseQuantity, ')
+          ..write('committedBaseQuantity: $committedBaseQuantity, ')
           ..write(
             'lowStockThresholdBaseQuantity: $lowStockThresholdBaseQuantity, ',
           )
@@ -739,6 +781,7 @@ class ProductRow extends DataClass implements Insertable<ProductRow> {
     defaultSellingPricePaise,
     baseUnit,
     stockBaseQuantity,
+    committedBaseQuantity,
     lowStockThresholdBaseQuantity,
     isActive,
     deactivatedAt,
@@ -761,6 +804,7 @@ class ProductRow extends DataClass implements Insertable<ProductRow> {
           other.defaultSellingPricePaise == this.defaultSellingPricePaise &&
           other.baseUnit == this.baseUnit &&
           other.stockBaseQuantity == this.stockBaseQuantity &&
+          other.committedBaseQuantity == this.committedBaseQuantity &&
           other.lowStockThresholdBaseQuantity ==
               this.lowStockThresholdBaseQuantity &&
           other.isActive == this.isActive &&
@@ -782,6 +826,7 @@ class ProductsCompanion extends UpdateCompanion<ProductRow> {
   final Value<int> defaultSellingPricePaise;
   final Value<String> baseUnit;
   final Value<int> stockBaseQuantity;
+  final Value<int> committedBaseQuantity;
   final Value<int?> lowStockThresholdBaseQuantity;
   final Value<bool> isActive;
   final Value<DateTime?> deactivatedAt;
@@ -801,6 +846,7 @@ class ProductsCompanion extends UpdateCompanion<ProductRow> {
     this.defaultSellingPricePaise = const Value.absent(),
     this.baseUnit = const Value.absent(),
     this.stockBaseQuantity = const Value.absent(),
+    this.committedBaseQuantity = const Value.absent(),
     this.lowStockThresholdBaseQuantity = const Value.absent(),
     this.isActive = const Value.absent(),
     this.deactivatedAt = const Value.absent(),
@@ -821,6 +867,7 @@ class ProductsCompanion extends UpdateCompanion<ProductRow> {
     required int defaultSellingPricePaise,
     required String baseUnit,
     this.stockBaseQuantity = const Value.absent(),
+    this.committedBaseQuantity = const Value.absent(),
     this.lowStockThresholdBaseQuantity = const Value.absent(),
     this.isActive = const Value.absent(),
     this.deactivatedAt = const Value.absent(),
@@ -847,6 +894,7 @@ class ProductsCompanion extends UpdateCompanion<ProductRow> {
     Expression<int>? defaultSellingPricePaise,
     Expression<String>? baseUnit,
     Expression<int>? stockBaseQuantity,
+    Expression<int>? committedBaseQuantity,
     Expression<int>? lowStockThresholdBaseQuantity,
     Expression<bool>? isActive,
     Expression<DateTime>? deactivatedAt,
@@ -869,6 +917,8 @@ class ProductsCompanion extends UpdateCompanion<ProductRow> {
         'default_selling_price_paise': defaultSellingPricePaise,
       if (baseUnit != null) 'base_unit': baseUnit,
       if (stockBaseQuantity != null) 'stock_base_quantity': stockBaseQuantity,
+      if (committedBaseQuantity != null)
+        'committed_base_quantity': committedBaseQuantity,
       if (lowStockThresholdBaseQuantity != null)
         'low_stock_threshold_base_quantity': lowStockThresholdBaseQuantity,
       if (isActive != null) 'is_active': isActive,
@@ -892,6 +942,7 @@ class ProductsCompanion extends UpdateCompanion<ProductRow> {
     Value<int>? defaultSellingPricePaise,
     Value<String>? baseUnit,
     Value<int>? stockBaseQuantity,
+    Value<int>? committedBaseQuantity,
     Value<int?>? lowStockThresholdBaseQuantity,
     Value<bool>? isActive,
     Value<DateTime?>? deactivatedAt,
@@ -914,6 +965,8 @@ class ProductsCompanion extends UpdateCompanion<ProductRow> {
           defaultSellingPricePaise ?? this.defaultSellingPricePaise,
       baseUnit: baseUnit ?? this.baseUnit,
       stockBaseQuantity: stockBaseQuantity ?? this.stockBaseQuantity,
+      committedBaseQuantity:
+          committedBaseQuantity ?? this.committedBaseQuantity,
       lowStockThresholdBaseQuantity:
           lowStockThresholdBaseQuantity ?? this.lowStockThresholdBaseQuantity,
       isActive: isActive ?? this.isActive,
@@ -965,6 +1018,11 @@ class ProductsCompanion extends UpdateCompanion<ProductRow> {
     if (stockBaseQuantity.present) {
       map['stock_base_quantity'] = Variable<int>(stockBaseQuantity.value);
     }
+    if (committedBaseQuantity.present) {
+      map['committed_base_quantity'] = Variable<int>(
+        committedBaseQuantity.value,
+      );
+    }
     if (lowStockThresholdBaseQuantity.present) {
       map['low_stock_threshold_base_quantity'] = Variable<int>(
         lowStockThresholdBaseQuantity.value,
@@ -1005,6 +1063,7 @@ class ProductsCompanion extends UpdateCompanion<ProductRow> {
           ..write('defaultSellingPricePaise: $defaultSellingPricePaise, ')
           ..write('baseUnit: $baseUnit, ')
           ..write('stockBaseQuantity: $stockBaseQuantity, ')
+          ..write('committedBaseQuantity: $committedBaseQuantity, ')
           ..write(
             'lowStockThresholdBaseQuantity: $lowStockThresholdBaseQuantity, ',
           )
@@ -9459,6 +9518,7 @@ typedef $$ProductsTableCreateCompanionBuilder = ProductsCompanion Function({
   required int defaultSellingPricePaise,
   required String baseUnit,
   Value<int> stockBaseQuantity,
+  Value<int> committedBaseQuantity,
   Value<int?> lowStockThresholdBaseQuantity,
   Value<bool> isActive,
   Value<DateTime?> deactivatedAt,
@@ -9479,6 +9539,7 @@ typedef $$ProductsTableUpdateCompanionBuilder = ProductsCompanion Function({
   Value<int> defaultSellingPricePaise,
   Value<String> baseUnit,
   Value<int> stockBaseQuantity,
+  Value<int> committedBaseQuantity,
   Value<int?> lowStockThresholdBaseQuantity,
   Value<bool> isActive,
   Value<DateTime?> deactivatedAt,
@@ -9611,6 +9672,11 @@ class $$ProductsTableFilterComposer
 
   ColumnFilters<int> get stockBaseQuantity => $composableBuilder(
     column: $table.stockBaseQuantity,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get committedBaseQuantity => $composableBuilder(
+    column: $table.committedBaseQuantity,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -9784,6 +9850,11 @@ class $$ProductsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<int> get committedBaseQuantity => $composableBuilder(
+    column: $table.committedBaseQuantity,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<int> get lowStockThresholdBaseQuantity => $composableBuilder(
     column: $table.lowStockThresholdBaseQuantity,
     builder: (column) => ColumnOrderings(column),
@@ -9862,6 +9933,11 @@ class $$ProductsTableAnnotationComposer
 
   GeneratedColumn<int> get stockBaseQuantity => $composableBuilder(
     column: $table.stockBaseQuantity,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get committedBaseQuantity => $composableBuilder(
+    column: $table.committedBaseQuantity,
     builder: (column) => column,
   );
 
@@ -10007,6 +10083,7 @@ class $$ProductsTableTableManager
                 Value<int> defaultSellingPricePaise = const Value.absent(),
                 Value<String> baseUnit = const Value.absent(),
                 Value<int> stockBaseQuantity = const Value.absent(),
+                Value<int> committedBaseQuantity = const Value.absent(),
                 Value<int?> lowStockThresholdBaseQuantity =
                     const Value.absent(),
                 Value<bool> isActive = const Value.absent(),
@@ -10027,6 +10104,7 @@ class $$ProductsTableTableManager
                 defaultSellingPricePaise: defaultSellingPricePaise,
                 baseUnit: baseUnit,
                 stockBaseQuantity: stockBaseQuantity,
+                committedBaseQuantity: committedBaseQuantity,
                 lowStockThresholdBaseQuantity: lowStockThresholdBaseQuantity,
                 isActive: isActive,
                 deactivatedAt: deactivatedAt,
@@ -10048,6 +10126,7 @@ class $$ProductsTableTableManager
                 required int defaultSellingPricePaise,
                 required String baseUnit,
                 Value<int> stockBaseQuantity = const Value.absent(),
+                Value<int> committedBaseQuantity = const Value.absent(),
                 Value<int?> lowStockThresholdBaseQuantity =
                     const Value.absent(),
                 Value<bool> isActive = const Value.absent(),
@@ -10068,6 +10147,7 @@ class $$ProductsTableTableManager
                 defaultSellingPricePaise: defaultSellingPricePaise,
                 baseUnit: baseUnit,
                 stockBaseQuantity: stockBaseQuantity,
+                committedBaseQuantity: committedBaseQuantity,
                 lowStockThresholdBaseQuantity: lowStockThresholdBaseQuantity,
                 isActive: isActive,
                 deactivatedAt: deactivatedAt,

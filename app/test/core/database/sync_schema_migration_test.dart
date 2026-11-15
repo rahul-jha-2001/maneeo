@@ -185,7 +185,7 @@ void main() {
 
       final version =
           after.select('PRAGMA user_version').single.values.first as int;
-      expect(version, 10);
+      expect(version, 11);
 
       // The new sync tables exist.
       final tableNames = after
@@ -217,6 +217,7 @@ void main() {
       expect(product['updated_at'], nowSec);
       expect(product['version'], 1);
       expect(product['hsn_code'], isNull);
+      expect(product['committed_base_quantity'], 0);
 
       // Selling options survive; new columns are nullable-safe.
       final option = after
@@ -489,6 +490,47 @@ void main() {
           .get();
       final details = plan.map((row) => row.read<String>('detail')).join(' ');
       expect(details.toUpperCase(), contains('USING INDEX'));
+    });
+  });
+
+  group('v10 to v11 file migration', () {
+    test('schema 10 database migrates to 11 with committed 0', () async {
+      final tempDir = await Directory.systemTemp.createTemp('drift_sync_v11');
+      final dbFile = File('${tempDir.path}/cache_v10.db');
+      // Build a current database, then take the new column away and stamp it
+      // as version 10, which is exactly what a v10 install looks like.
+      final first = AppDatabase(NativeDatabase(dbFile));
+      await first.customSelect('SELECT 1').get();
+      await first.customStatement(
+        "INSERT INTO products (id, name, cost_price_paise, "
+        "default_selling_price_paise, base_unit, stock_base_quantity, "
+        "created_at, updated_at) VALUES ('p10', 'V10 Rice', 1, 2, 'gram', "
+        "900, 1, 1)",
+      );
+      await first.customStatement(
+        'ALTER TABLE products DROP COLUMN committed_base_quantity',
+      );
+      await first.customStatement('PRAGMA user_version = 10');
+      await first.close();
+
+      final appDb = AppDatabase(NativeDatabase(dbFile));
+      await appDb.customSelect('SELECT 1').get();
+      await appDb.close();
+
+      final after = sqlite3.open(dbFile.path);
+      addTearDown(() {
+        after.close();
+        tempDir.deleteSync(recursive: true);
+      });
+      expect(
+        after.select('PRAGMA user_version').single.values.first as int,
+        11,
+      );
+      final product = after
+          .select("SELECT * FROM products WHERE id = 'p10'")
+          .single;
+      expect(product['stock_base_quantity'], 900);
+      expect(product['committed_base_quantity'], 0);
     });
   });
 }

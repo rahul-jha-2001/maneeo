@@ -214,6 +214,7 @@ final class Product {
     required this.defaultSellingPricePaise,
     required this.baseUnit,
     required this.stockBaseQuantity,
+    this.committedBaseQuantity = 0,
     this.lowStockThresholdBaseQuantity,
     required this.sellingOptions,
     this.retiredSellingOptions = const [],
@@ -237,6 +238,10 @@ final class Product {
   final int defaultSellingPricePaise;
   final BaseUnit baseUnit;
   final int stockBaseQuantity;
+
+  /// Base units held for accepted orders (synced); not part of the stock edit
+  /// flow, so [copyWith] carries it over unchanged.
+  final int committedBaseQuantity;
   final int? lowStockThresholdBaseQuantity;
   final List<SellingOption> sellingOptions;
   final List<SellingOption> retiredSellingOptions;
@@ -305,6 +310,7 @@ final class Product {
           defaultSellingPricePaise ?? this.defaultSellingPricePaise,
       baseUnit: baseUnit ?? this.baseUnit,
       stockBaseQuantity: stockBaseQuantity ?? this.stockBaseQuantity,
+      committedBaseQuantity: committedBaseQuantity,
       lowStockThresholdBaseQuantity:
           lowStockThresholdBaseQuantity ?? this.lowStockThresholdBaseQuantity,
       sellingOptions: sellingOptions ?? this.sellingOptions,

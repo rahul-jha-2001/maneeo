@@ -209,7 +209,7 @@ void main() {
 
       expect(
         after.select('PRAGMA user_version').single.values.first as int,
-        10,
+        11,
       );
 
       // The store stamp backfills every store-owned billing row.

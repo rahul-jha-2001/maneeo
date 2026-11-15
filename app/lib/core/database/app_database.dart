@@ -17,6 +17,11 @@ class Products extends Table {
   IntColumn get defaultSellingPricePaise => integer()();
   TextColumn get baseUnit => text()();
   IntColumn get stockBaseQuantity => integer().withDefault(const Constant(0))();
+
+  /// Base units reserved for accepted orders. A server-owned figure, written
+  /// only by stock sync; the counter uses it to warn before billing into it.
+  IntColumn get committedBaseQuantity =>
+      integer().withDefault(const Constant(0))();
   IntColumn get lowStockThresholdBaseQuantity => integer().nullable()();
   BoolColumn get isActive => boolean().withDefault(const Constant(true))();
   DateTimeColumn get deactivatedAt => dateTime().nullable()();
@@ -355,7 +360,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase(super.executor);
 
   @override
-  int get schemaVersion => 10;
+  int get schemaVersion => 11;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -444,6 +449,9 @@ class AppDatabase extends _$AppDatabase {
           stockTransactions,
           stockTransactions.receiptPrimarySellingOptionId,
         );
+      }
+      if (from < 11) {
+        await migrator.addColumn(products, products.committedBaseQuantity);
       }
       // Add this before the v7 table rebuild: Drift copies every column in the
       // current Bills definition while migrating older databases.

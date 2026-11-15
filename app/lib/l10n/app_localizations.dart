@@ -1348,6 +1348,12 @@ abstract class AppLocalizations {
   /// **'Short on stock'**
   String get billingShortOnStock;
 
+  /// Warning on a bill line when billing it would use stock that is reserved for accepted orders. Never blocks the sale. The Odia text is an English-script placeholder until translated.
+  ///
+  /// In en, this message translates to:
+  /// **'Is saman ka kuch hissa order ke liye rakha hai'**
+  String get ordersReservedWarning;
+
   /// Banner shown when checkout is refused for lack of stock; the values are quantities with units.
   ///
   /// In en, this message translates to:

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:camera/camera.dart';
+import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -1057,6 +1058,43 @@ void main() {
         final strip = tester.getRect(find.byKey(draftSyncStatusKey));
         expect(strip.left, greaterThanOrEqualTo(0));
         expect(strip.right, lessThanOrEqualTo(360));
+      },
+    );
+  });
+
+  group('stock reserved for orders', () {
+    billingTestWidgets(
+      'warns on a line over free stock and checkout still completes',
+      (tester) async {
+        final soap = await products.createProduct(pieceDraft(stock: 10));
+        await (database.update(database.products)
+              ..where((table) => table.id.equals(soap.id)))
+            .write(const ProductsCompanion(committedBaseQuantity: Value(8)));
+        final draft = await bills.createDraftAuto();
+        await bills.addLineAuto(
+          AddBillLine(
+            billId: draft.id,
+            product: soap,
+            sellingOption: soap.sellingOptions.single,
+            baseQuantity: 3,
+          ),
+        );
+        await tester.pumpBilling(products, bills);
+        await tester.openCart();
+
+        expect(
+          find.text('Is saman ka kuch hissa order ke liye rakha hai'),
+          findsOneWidget,
+        );
+
+        await tester.tap(find.byKey(completeBillButtonKey));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(payByCashKey));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(confirmCashPaymentKey));
+        await tester.pumpAndSettle();
+
+        expect((await bills.getById(draft.id))!.status.name, 'completed');
       },
     );
   });

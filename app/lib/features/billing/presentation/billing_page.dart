@@ -36,6 +36,7 @@ import 'package:maneeo/features/suggestions/application/suggestion_providers.dar
 import 'package:maneeo/features/suggestions/domain/product_suggestion.dart';
 import 'package:maneeo/features/offline/application/offline_providers.dart';
 import 'package:maneeo/features/offline/domain/offline_models.dart';
+import 'package:maneeo/features/billing/domain/reserved_stock.dart';
 import 'package:maneeo/features/sync/application/sync_controller.dart';
 import 'package:maneeo/features/sync/application/sync_providers.dart';
 import 'package:maneeo/features/billing/presentation/workspace/recent_bill_bar.dart';
@@ -74,6 +75,25 @@ export 'package:maneeo/features/billing/presentation/workspace/recent_bill_bar.d
 const billingProductSearchInputKey = ValueKey('billing-product-search-input');
 const billingCameraFailureKey = ValueKey('billing-camera-failure');
 const billingCameraFailureActionKey = ValueKey('billing-camera-failure-action');
+
+/// Stock and order-committed stock for the products on a bill, keyed by the
+/// comma-joined sorted product ids. Re-reads when sync lands new stock.
+final billStockLevelsProvider = FutureProvider.autoDispose
+    .family<Map<String, ProductStockLevel>, String>((ref, productIds) async {
+      ref.watch(syncControllerProvider);
+      final reader = ref.watch(billingCatalogReaderProvider);
+      final levels = <String, ProductStockLevel>{};
+      for (final id in productIds.split(',').where((id) => id.isNotEmpty)) {
+        final product = await reader.getById(id);
+        if (product != null && product.committedBaseQuantity > 0) {
+          levels[id] = ProductStockLevel(
+            stock: product.stockBaseQuantity,
+            committed: product.committedBaseQuantity,
+          );
+        }
+      }
+      return levels;
+    });
 
 typedef CameraSettingsOpener = Future<void> Function();
 
@@ -646,6 +666,17 @@ class _BillingPageState extends ConsumerState<BillingPage>
       return _buildEmptyState(canCreate: canCreate);
     }
 
+    final stockLevels =
+        ref
+            .watch(
+              billStockLevelsProvider(
+                ({
+                  for (final line in active.lines) line.productId,
+                }.toList()..sort()).join(','),
+              ),
+            )
+            .value ??
+        const <String, ProductStockLevel>{};
     final builder = ref.watch(billingScannerBuilderProvider);
     final autoOn =
         ref.watch(suggestionsEnabledProvider) &&
@@ -912,6 +943,7 @@ class _BillingPageState extends ConsumerState<BillingPage>
                           isBusy: state.mutationInFlight,
                           canEdit: canUpdate,
                           highlightedLineId: state.lastAddedLineId,
+                          stockLevels: stockLevels,
                           stockShortage:
                               state.stockShortage?.billId == active.id
                               ? state.stockShortage?.shortage

@@ -30,10 +30,12 @@ StockItem stockItem({
   required String productId,
   required int stockBaseQuantity,
   required int productVersion,
+  int committedBaseQuantity = 0,
   DateTime? updatedAt,
 }) => StockItem(
   productId: productId,
   stockBaseQuantity: stockBaseQuantity,
+  committedBaseQuantity: committedBaseQuantity,
   productVersion: productVersion,
   updatedAt: updatedAt ?? DateTime.utc(2026, 10, 13, 12),
 );
@@ -95,6 +97,28 @@ void main() {
       final p2 = await readProduct(db, 'p2');
       expect(p2.stockBaseQuantity, 3);
       expect(p2.version, 4);
+    });
+
+    test('writes the committed quantity next to the stock', () async {
+      await cache.applyCatalog(
+        catalogSnapshot(products: [catalogProduct(id: 'p1')]),
+        'store-1',
+      );
+      await cache.applyStock(
+        stockSnapshot(
+          items: [
+            stockItem(
+              productId: 'p1',
+              stockBaseQuantity: 1000,
+              committedBaseQuantity: 800,
+              productVersion: 2,
+            ),
+          ],
+        ),
+        'store-1',
+      );
+
+      expect((await readProduct(db, 'p1')).committedBaseQuantity, 800);
     });
 
     test('commits stockRevision last and flips local readiness', () async {

@@ -344,6 +344,31 @@ void main() {
   });
 
   group('StockSnapshot', () {
+    test('parses committed_base_quantity and defaults it to 0 when absent', () {
+      final snapshot = StockSnapshot.fromJson({
+        'store_id': 'store-1',
+        'revision': 1,
+        'items': [
+          {
+            'product_id': 'prod-1',
+            'stock_base_quantity': 1000,
+            'committed_base_quantity': 800,
+            'product_version': 1,
+            'updated_at': '2026-10-17T10:00:00Z',
+          },
+          {
+            'product_id': 'prod-2',
+            'stock_base_quantity': 5,
+            'product_version': 1,
+            'updated_at': '2026-10-17T10:00:00Z',
+          },
+        ],
+      }, expectedStoreId: 'store-1');
+
+      expect(snapshot.items.first.committedBaseQuantity, 800);
+      expect(snapshot.items[1].committedBaseQuantity, 0);
+    });
+
     test('maps product ids, quantities and product versions', () {
       final snapshot = StockSnapshot.fromJson({
         'store_id': 'store-1',

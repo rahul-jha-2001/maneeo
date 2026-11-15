@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:maneeo/core/errors/app_exception.dart';
 import 'package:maneeo/core/models/quantity.dart';
 import 'package:maneeo/features/billing/domain/bill.dart';
+import 'package:maneeo/features/billing/domain/reserved_stock.dart';
 import 'package:maneeo/features/billing/presentation/workspace/bill_cart.dart';
 import 'package:maneeo/features/inventory/domain/product.dart';
 
@@ -45,20 +46,25 @@ Bill _bill(List<BillLine> lines) => Bill(
   updatedAt: DateTime.utc(2026, 10, 12),
 );
 
-Widget _cart(Bill bill, {StockShortage? shortage, bool canEdit = true}) =>
-    MaterialApp(
-      home: Scaffold(
-        body: BillCart(
-          bill: bill,
-          stockShortage: shortage,
-          canEdit: canEdit,
-          onIncrementLine: (_) {},
-          onDecrementLine: (_) {},
-          onEditQuantity: (_) {},
-          onDeleteLine: (_) {},
-        ),
-      ),
-    );
+Widget _cart(
+  Bill bill, {
+  StockShortage? shortage,
+  bool canEdit = true,
+  Map<String, ProductStockLevel> stockLevels = const {},
+}) => MaterialApp(
+  home: Scaffold(
+    body: BillCart(
+      bill: bill,
+      stockShortage: shortage,
+      stockLevels: stockLevels,
+      canEdit: canEdit,
+      onIncrementLine: (_) {},
+      onDecrementLine: (_) {},
+      onEditQuantity: (_) {},
+      onDeleteLine: (_) {},
+    ),
+  ),
+);
 
 const _shortage = StockShortage(
   productId: 'rice',
@@ -148,5 +154,43 @@ void main() {
       ),
       findsWidgets,
     );
+  });
+
+  group('reserved for orders', () {
+    const reserved = 'Is saman ka kuch hissa order ke liye rakha hai';
+
+    testWidgets('every line of a product billed into reserved stock warns', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        _cart(
+          _bill(lines),
+          // rice: 25 kg + 5 kg on the bill against 30 kg stock, 10 kg held.
+          stockLevels: const {
+            'rice': ProductStockLevel(stock: 30000, committed: 10000),
+            'salt': ProductStockLevel(stock: 10, committed: 0),
+          },
+        ),
+      );
+
+      expect(find.text(reserved), findsNWidgets(2));
+      expect(find.byKey(const ValueKey('reserved-line-l-1')), findsOneWidget);
+      expect(find.byKey(const ValueKey('reserved-line-l-other')), findsNothing);
+    });
+
+    testWidgets('no warning while the bill fits the free stock', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        _cart(
+          _bill(lines),
+          stockLevels: const {
+            'rice': ProductStockLevel(stock: 60000, committed: 10000),
+          },
+        ),
+      );
+
+      expect(find.text(reserved), findsNothing);
+    });
   });
 }
