@@ -26,6 +26,7 @@ import 'package:maneeo/features/orders/presentation/order_detail_page.dart';
 import 'package:maneeo/features/orders/presentation/orders_page.dart';
 import 'package:maneeo/features/push/push_messages.dart';
 import 'package:maneeo/features/push/push_providers.dart';
+import 'package:maneeo/features/push/push_token_registrar.dart';
 import 'package:maneeo/features/inventory/presentation/inventory_page.dart';
 import 'package:maneeo/features/legal/presentation/account_deletion_page.dart';
 import 'package:maneeo/features/legal/presentation/legal_document_page.dart';
@@ -308,6 +309,7 @@ class _SyncLifecycleState extends ConsumerState<_SyncLifecycle>
   }
 
   final List<StreamSubscription<Map<String, dynamic>>> _pushSubscriptions = [];
+  PushTokenRegistrar? _registrar;
 
   /// Registers this device for pushes and listens for order messages. A
   /// failure here (no Firebase, no permission) never blocks the app; the
@@ -315,6 +317,7 @@ class _SyncLifecycleState extends ConsumerState<_SyncLifecycle>
   Future<void> _startPush() async {
     try {
       final registrar = ref.read(pushTokenRegistrarProvider);
+      _registrar = registrar;
       registrar.listenForRefresh();
       unawaited(registrar.register());
       final messages = ref.read(pushMessageSourceProvider);
@@ -335,9 +338,17 @@ class _SyncLifecycleState extends ConsumerState<_SyncLifecycle>
   }
 
   void _openOrder(String orderId) {
+    final session = ref.read(sessionControllerProvider);
+    if (session is! SessionReady || !session.selectedStore.can('orders.read')) {
+      return;
+    }
     Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => OrderDetailPage(orderId: orderId),
+        builder: (_) => _WorkspacePermissionGuard(
+          permission: 'orders.read',
+          storeId: session.selectedStore.storeId,
+          child: OrderDetailPage(orderId: orderId),
+        ),
       ),
     );
   }
@@ -365,6 +376,7 @@ class _SyncLifecycleState extends ConsumerState<_SyncLifecycle>
     for (final subscription in _pushSubscriptions) {
       subscription.cancel();
     }
+    _registrar?.dispose();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }

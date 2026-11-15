@@ -5359,6 +5359,24 @@ abstract class AppLocalizations {
   /// **'Could not capture a photo'**
   String get ordersPackFailed;
 
+  /// Ordered item is missing from every line; Packed is off.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing to pack. Use Cancel on the order instead.'**
+  String get ordersPackNothingToPack;
+
+  /// Shown when the server refuses a pack where every line is 0.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing was packed. Use Cancel on the order instead.'**
+  String get ordersPackNothingPacked;
+
+  /// Shown when the server refuses a packed amount as invalid.
+  ///
+  /// In en, this message translates to:
+  /// **'A packed amount is more than is in stock or ordered.'**
+  String get ordersPackInvalidQuantity;
+
   /// Title of the payment sheet.
   ///
   /// In en, this message translates to:

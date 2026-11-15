@@ -5,6 +5,7 @@ import 'package:maneeo/core/errors/app_exception.dart';
 import 'package:maneeo/core/providers/repository_providers.dart';
 import 'package:maneeo/core/theme/app_theme.dart';
 import 'package:maneeo/features/orders/application/order_detail_controller.dart';
+import 'package:maneeo/features/orders/application/packing_controller.dart';
 import 'package:maneeo/features/orders/domain/order.dart';
 import 'package:maneeo/features/orders/presentation/packing_page.dart';
 
@@ -135,5 +136,60 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(PackingPage), findsNothing);
+  });
+
+  testWidgets('Packed stays off and a hint shows when every line is missing', (
+    tester,
+  ) async {
+    final (repo, _) = await pumpPacking(tester);
+    // pumpPacking confirmed l1; mark it missing instead.
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(PackingPage)),
+    );
+    container
+        .read(packingControllerProvider('o1').notifier)
+        .markUnavailable('l1');
+    await tester.pumpAndSettle();
+
+    expect(
+      tester.widget<FilledButton>(find.byKey(packSubmitKey)).onPressed,
+      isNull,
+    );
+    expect(
+      find.text('Nothing to pack. Use Cancel on the order instead.'),
+      findsOneWidget,
+    );
+    expect(repo.packed, isNull);
+  });
+
+  testWidgets('nothing_packed from the server gets its own message', (
+    tester,
+  ) async {
+    final (repo, _) = await pumpPacking(tester);
+    repo.failNextAction = const ConflictException('nothing', 'nothing_packed');
+
+    await tester.tap(find.byKey(packSubmitKey));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('Nothing was packed. Use Cancel on the order instead.'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('invalid_packed_quantity gets its own message', (tester) async {
+    final (repo, _) = await pumpPacking(tester);
+    repo.failNextAction = const ValidationException(
+      'bad',
+      code: 'invalid_packed_quantity',
+    );
+
+    await tester.tap(find.byKey(packSubmitKey));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('A packed amount is more than is in stock or ordered.'),
+      findsOneWidget,
+    );
   });
 }

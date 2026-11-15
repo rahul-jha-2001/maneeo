@@ -50,4 +50,71 @@ void main() {
   test('no orders.manage means no actions', () {
     expect(allowed(OrderStatus.placed, (_) => false), isEmpty);
   });
+
+  group('placedShortages', () {
+    OrderLine line(String id, String productId, int qty, int available) =>
+        OrderLine(
+          id: id,
+          productId: productId,
+          productName: 'Atta',
+          sellingOptionId: 'so',
+          sellingOptionLabel: '1 kg',
+          sellingOptionKind: 'fixed',
+          productBaseUnit: 'g',
+          baseUnitsPerInputUnit: 1000,
+          baseQuantity: qty,
+          unitPricePaise: 1,
+          pricedBaseQuantity: qty,
+          lineTotalPaise: 1,
+          packedBaseQuantity: null,
+          confirmedBy: null,
+          availableBaseQuantity: available,
+        );
+
+    test('sums two lines of one product against its available stock', () {
+      final order = makeOrder(
+        lines: [line('l1', 'p1', 3000, 5000), line('l2', 'p1', 3000, 5000)],
+      );
+      final shortages = placedShortages(order);
+      expect(shortages, hasLength(1));
+      expect(shortages.single.productId, 'p1');
+      expect(shortages.single.productName, 'Atta');
+      expect(shortages.single.required, 6000);
+      expect(shortages.single.available, 5000);
+    });
+
+    test('exactly equal is no shortage', () {
+      final order = makeOrder(lines: [line('l1', 'p1', 5000, 5000)]);
+      expect(placedShortages(order), isEmpty);
+    });
+
+    test('a negative available is a shortage', () {
+      final order = makeOrder(lines: [line('l1', 'p1', 1000, -500)]);
+      final shortages = placedShortages(order);
+      expect(shortages.single.required, 1000);
+      expect(shortages.single.available, -500);
+    });
+
+    test('keeps the server list when it is not empty', () {
+      const server = Shortage(
+        productId: 'p9',
+        productName: 'Dal',
+        required: 9,
+        available: 1,
+      );
+      final order = makeOrder(
+        shortages: const [server],
+        lines: [line('l1', 'p1', 9000, 1)],
+      );
+      expect(placedShortages(order), [server]);
+    });
+
+    test('only a placed order has computed shortages', () {
+      final order = makeOrder(
+        status: OrderStatus.accepted,
+        lines: [line('l1', 'p1', 9000, 1)],
+      );
+      expect(placedShortages(order), isEmpty);
+    });
+  });
 }

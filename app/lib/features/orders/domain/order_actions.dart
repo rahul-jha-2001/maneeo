@@ -33,3 +33,34 @@ List<OrderAction> allowedActions(
       )
       .toList(growable: false);
 }
+
+/// What stops [order] being accepted in full.
+///
+/// The server fills `shortages` only in the accept response, so for a placed
+/// order they are worked out from each line's `availableBaseQuantity` (stock
+/// minus what other orders have committed), the same comparison accept makes.
+/// A non-empty server list wins.
+List<Shortage> placedShortages(Order order) {
+  if (order.shortages.isNotEmpty) return order.shortages;
+  if (order.status != OrderStatus.placed) return const [];
+  final required = <String, int>{};
+  final first = <String, OrderLine>{};
+  for (final line in order.lines) {
+    required.update(
+      line.productId,
+      (sum) => sum + line.baseQuantity,
+      ifAbsent: () => line.baseQuantity,
+    );
+    first.putIfAbsent(line.productId, () => line);
+  }
+  return [
+    for (final entry in required.entries)
+      if (entry.value > first[entry.key]!.availableBaseQuantity)
+        Shortage(
+          productId: entry.key,
+          productName: first[entry.key]!.productName,
+          required: entry.value,
+          available: first[entry.key]!.availableBaseQuantity,
+        ),
+  ];
+}

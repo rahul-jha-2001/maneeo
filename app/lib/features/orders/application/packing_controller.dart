@@ -147,7 +147,16 @@ class PackingController extends Notifier<List<PackLineState>> {
     ),
   );
 
-  bool get canSubmit => state.every((s) => s.check != LineCheck.pending);
+  bool get _allChecked => state.every((s) => s.check != LineCheck.pending);
+
+  /// Every line is checked and none has anything packed: the server refuses
+  /// this (`nothing_packed`); the order should be cancelled instead.
+  bool get allMissed =>
+      state.isNotEmpty &&
+      _allChecked &&
+      state.every((s) => s.packedBaseQuantity == 0);
+
+  bool get canSubmit => _allChecked && !allMissed;
 
   List<PackLineInput> toInputs() => [
     for (final s in state)

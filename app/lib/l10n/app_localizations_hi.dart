@@ -3171,6 +3171,18 @@ class AppLocalizationsHi extends AppLocalizations {
   String get ordersPackFailed => 'फोटो नहीं ली जा सकी';
 
   @override
+  String get ordersPackNothingToPack =>
+      'पैक करने को कुछ नहीं है। इसके बजाय ऑर्डर कैंसिल करें।';
+
+  @override
+  String get ordersPackNothingPacked =>
+      'कुछ भी पैक नहीं हुआ। इसके बजाय ऑर्डर कैंसिल करें।';
+
+  @override
+  String get ordersPackInvalidQuantity =>
+      'पैक की गई मात्रा स्टॉक या ऑर्डर से ज़्यादा है।';
+
+  @override
   String get ordersPayTitle => 'भुगतान लें';
 
   @override

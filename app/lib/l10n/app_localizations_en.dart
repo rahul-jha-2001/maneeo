@@ -3175,6 +3175,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get ordersPackFailed => 'Could not capture a photo';
 
   @override
+  String get ordersPackNothingToPack =>
+      'Nothing to pack. Use Cancel on the order instead.';
+
+  @override
+  String get ordersPackNothingPacked =>
+      'Nothing was packed. Use Cancel on the order instead.';
+
+  @override
+  String get ordersPackInvalidQuantity =>
+      'A packed amount is more than is in stock or ordered.';
+
+  @override
   String get ordersPayTitle => 'Take payment';
 
   @override

@@ -65,7 +65,7 @@ class _OrderDetailPageState extends ConsumerState<OrderDetailPage> {
     final l10n = context.l10n;
     switch (action) {
       case OrderAction.accept:
-        if (order.shortages.isNotEmpty) {
+        if (placedShortages(order).isNotEmpty) {
           final ok = await _confirm(l10n.ordersAcceptShortConfirm);
           if (ok != true) return;
         }
@@ -128,7 +128,7 @@ class _OrderDetailPageState extends ConsumerState<OrderDetailPage> {
           next.order != null &&
           !identical(next.error, previous?.error)) {
         messenger.showSnackBar(
-          SnackBar(content: Text(l10n.ordersActionFailed)),
+          SnackBar(content: Text(orderActionErrorText(l10n, next.error!))),
         );
       }
     });
@@ -198,6 +198,7 @@ class _Detail extends StatelessWidget {
       color: AppColors.ink,
     );
     final events = order.events.reversed.toList();
+    final shortages = placedShortages(order);
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
@@ -240,10 +241,10 @@ class _Detail extends StatelessWidget {
             ),
           ],
         ),
-        if (order.shortages.isNotEmpty) ...[
+        if (shortages.isNotEmpty) ...[
           const SizedBox(height: 16),
           Text(l10n.ordersShortages, style: heading),
-          for (final s in order.shortages)
+          for (final s in shortages)
             Text(
               _shortageText(l10n, order, s),
               style: theme.textTheme.bodyMedium,
@@ -274,7 +275,7 @@ class _Detail extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    '${orderStatusLabel(context, OrderStatus.fromWire(event.toStatus))}'
+                    '${_eventStatusText(context, event.toStatus)}'
                     ' · ${DateFormat('d MMM, h:mm a').format(event.createdAt.toLocal())}',
                   ),
                   if (event.remark != null) Text(event.remark!, style: muted),
@@ -284,6 +285,14 @@ class _Detail extends StatelessWidget {
         ],
       ],
     );
+  }
+
+  /// A status this app does not know yet is shown as the server sent it.
+  String _eventStatusText(BuildContext context, String wire) {
+    for (final status in OrderStatus.values) {
+      if (status.wire == wire) return orderStatusLabel(context, status);
+    }
+    return wire;
   }
 
   String _actionLabel(AppLocalizations l10n, OrderAction action) =>
@@ -309,7 +318,7 @@ class _Detail extends StatelessWidget {
         formatQuantity(baseQuantity: base, baseUnitsPerInputUnit: perUnit ?? 1);
     return l10n.ordersShortageLine(
       s.productName,
-      qty(s.available),
+      qty(s.available < 0 ? 0 : s.available),
       qty(s.required),
     );
   }

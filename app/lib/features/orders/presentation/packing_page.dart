@@ -8,6 +8,7 @@ import 'package:maneeo/features/orders/application/order_detail_controller.dart'
 import 'package:maneeo/features/orders/application/packing_controller.dart';
 import 'package:maneeo/features/orders/domain/order.dart';
 import 'package:maneeo/features/orders/domain/order_actions.dart';
+import 'package:maneeo/features/orders/presentation/order_labels.dart';
 import 'package:maneeo/features/suggestions/application/suggestion_providers.dart';
 
 ValueKey<String> packConfirmKey(String lineId) =>
@@ -140,7 +141,7 @@ class _PackingPageState extends ConsumerState<PackingPage> {
         );
       } else if (next.error != null && !identical(next.error, prev?.error)) {
         messenger.showSnackBar(
-          SnackBar(content: Text(l10n.ordersActionFailed)),
+          SnackBar(content: Text(orderActionErrorText(l10n, next.error!))),
         );
       }
       final order = next.order;
@@ -208,6 +209,14 @@ class _PackingPageState extends ConsumerState<PackingPage> {
               ],
             ),
           ),
+          if (_packing.allMissed)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+              child: Text(
+                l10n.ordersPackNothingToPack,
+                style: Theme.of(context).textTheme.bodyMedium,
+              ),
+            ),
           SafeArea(
             child: Padding(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),

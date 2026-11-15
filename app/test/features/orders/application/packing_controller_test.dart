@@ -115,17 +115,26 @@ void main() {
     expect(state().single.packedBaseQuantity, 1000);
   });
 
-  test('unavailable packs zero and allows submit', () async {
-    await setUpOrder([line('l1', 'p1')]);
+  test('unavailable packs zero; with another packed line it submits', () async {
+    await setUpOrder([line('l1', 'p1'), line('l2', 'p2')]);
+    controller().confirmManual('l2');
     controller().markUnavailable('l1');
-    expect(state().single.check, LineCheck.unavailable);
-    expect(state().single.packedBaseQuantity, 0);
-    expect(state().single.confirmedBy, isNull);
+    expect(state().first.check, LineCheck.unavailable);
+    expect(state().first.packedBaseQuantity, 0);
+    expect(state().first.confirmedBy, isNull);
     expect(controller().canSubmit, isTrue);
-    final input = controller().toInputs().single;
+    final input = controller().toInputs().first;
     expect(input.orderLineId, 'l1');
     expect(input.packedBaseQuantity, 0);
     expect(input.confirmedBy, isNull);
+  });
+
+  test('every line unavailable cannot be submitted', () async {
+    await setUpOrder([line('l1', 'p1'), line('l2', 'p2')]);
+    controller().markUnavailable('l1');
+    controller().markUnavailable('l2');
+    expect(controller().allMissed, isTrue);
+    expect(controller().canSubmit, isFalse);
   });
 
   test('canSubmit is false while any line is pending', () async {

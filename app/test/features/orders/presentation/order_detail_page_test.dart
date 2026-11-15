@@ -111,6 +111,107 @@ void main() {
     expect(repo.keys, hasLength(1));
   });
 
+  testWidgets('real-shaped placed order: confirm and list from line stock', (
+    tester,
+  ) async {
+    repo.order = Order.fromJson({
+      'id': 'o1',
+      'number': 7,
+      'status': 'placed',
+      'fulfilment': 'pickup',
+      'delivery_address': null,
+      'payment_method': 'cash',
+      'customer': {
+        'id': 'c1',
+        'phone_number': '+919876543210',
+        'display_name': 'Anita',
+      },
+      'placed_total_paise': 5000,
+      'bill_id': null,
+      'bill_total_paise': null,
+      'status_reason': null,
+      'version': 1,
+      'created_at': '2026-11-01T10:00:00Z',
+      'updated_at': '2026-11-01T10:00:00Z',
+      'lines': [
+        {
+          'id': 'l1',
+          'product_id': 'p1',
+          'product_name': 'Atta',
+          'selling_option_id': 'so1',
+          'selling_option_label': '1 kg',
+          'selling_option_kind': 'fixed',
+          'product_base_unit': 'g',
+          'base_units_per_input_unit': 1000,
+          'base_quantity': 2000,
+          'unit_price_paise': 2500,
+          'priced_base_quantity': 1000,
+          'line_total_paise': 5000,
+          'packed_base_quantity': null,
+          'confirmed_by': null,
+          'available_base_quantity': 1000,
+        },
+      ],
+      'events': [],
+      'shortages': [],
+    });
+    await pumpApp(tester);
+    expect(find.text('Atta: 1 of 2 available'), findsOneWidget);
+
+    await tester.tap(find.byKey(orderActionKey(OrderAction.accept)));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Kuch saman kam hai. Phir bhi accept karein?'), findsOne);
+    expect(repo.keys, isEmpty);
+  });
+
+  testWidgets('history shows an unknown future status as raw text', (
+    tester,
+  ) async {
+    repo.order = makeOrder(
+      events: [
+        OrderEvent(
+          fromStatus: 'placed',
+          toStatus: 'on_the_moon',
+          action: 'launch',
+          actorUserId: null,
+          remark: null,
+          createdAt: DateTime.utc(2026, 11, 1),
+        ),
+      ],
+    );
+    await pumpApp(tester);
+
+    expect(tester.takeException(), isNull);
+    expect(find.textContaining('on_the_moon'), findsOneWidget);
+  });
+
+  testWidgets('a negative available shows as 0', (tester) async {
+    repo.order = makeOrder(
+      lines: const [
+        OrderLine(
+          id: 'l1',
+          productId: 'p1',
+          productName: 'Atta',
+          sellingOptionId: 'so1',
+          sellingOptionLabel: '1 kg',
+          sellingOptionKind: 'fixed',
+          productBaseUnit: 'g',
+          baseUnitsPerInputUnit: 1000,
+          baseQuantity: 2000,
+          unitPricePaise: 2500,
+          pricedBaseQuantity: 1000,
+          lineTotalPaise: 5000,
+          packedBaseQuantity: null,
+          confirmedBy: null,
+          availableBaseQuantity: -500,
+        ),
+      ],
+    );
+    await pumpApp(tester);
+    expect(find.text('Atta: 0 of 2 available'), findsOneWidget);
+  });
+
   testWidgets('accept without shortages goes straight through', (tester) async {
     await pumpApp(tester);
 

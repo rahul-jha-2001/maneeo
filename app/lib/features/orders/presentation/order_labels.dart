@@ -1,4 +1,5 @@
 import 'package:flutter/widgets.dart';
+import 'package:maneeo/core/errors/app_exception.dart';
 import 'package:maneeo/core/l10n/l10n_context.dart';
 import 'package:maneeo/features/orders/domain/order.dart';
 import 'package:maneeo/l10n/app_localizations.dart';
@@ -35,4 +36,18 @@ String orderAge(AppLocalizations l10n, DateTime createdAt, DateTime now) {
   if (age.inHours < 1) return l10n.ordersAgeMinutes(age.inMinutes);
   if (age.inDays < 1) return l10n.ordersAgeHours(age.inHours);
   return l10n.ordersAgeDays(age.inDays);
+}
+
+/// The message for a failed order action; the server's pack refusals get
+/// their own text, anything else the generic one.
+String orderActionErrorText(AppLocalizations l10n, Object error) {
+  if (error is AppException) {
+    switch (error.code) {
+      case 'nothing_packed':
+        return l10n.ordersPackNothingPacked;
+      case 'invalid_packed_quantity':
+        return l10n.ordersPackInvalidQuantity;
+    }
+  }
+  return l10n.ordersActionFailed;
 }
