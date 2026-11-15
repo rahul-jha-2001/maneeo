@@ -19,6 +19,7 @@ import 'package:maneeo/features/billing/presentation/billing_page.dart';
 import 'package:maneeo/features/billing/presentation/history/bills_page.dart';
 import 'package:maneeo/features/customers/presentation/customers_page.dart';
 import 'package:maneeo/features/home/presentation/home_page.dart';
+import 'package:maneeo/features/orders/presentation/orders_page.dart';
 import 'package:maneeo/features/inventory/presentation/inventory_page.dart';
 import 'package:maneeo/features/legal/presentation/account_deletion_page.dart';
 import 'package:maneeo/features/legal/presentation/legal_document_page.dart';
@@ -125,6 +126,13 @@ class _AppRoot extends ConsumerWidget {
               permission: 'billing.read',
               storeId: selectedStore.storeId,
               immersive: true,
+            ),
+            onOpenOrders: () => _openWorkspace(
+              context,
+              title: context.l10n.ordersTitle,
+              workspace: const OrdersPage(),
+              permission: 'orders.read',
+              storeId: selectedStore.storeId,
             ),
             onOpenBills: () => _openWorkspace(
               context,

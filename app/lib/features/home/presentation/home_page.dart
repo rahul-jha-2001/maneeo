@@ -5,6 +5,7 @@ import 'package:maneeo/core/theme/app_colors.dart';
 import 'package:maneeo/features/auth/domain/auth_models.dart';
 
 const homeBillingCardKey = ValueKey('home-billing-card');
+const homeOrdersCardKey = ValueKey('home-orders-card');
 const homeBillsCardKey = ValueKey('home-bills-card');
 const homeCustomersCardKey = ValueKey('home-customers-card');
 const homeInventoryCardKey = ValueKey('home-inventory-card');
@@ -19,6 +20,7 @@ class HomePage extends StatelessWidget {
     required this.user,
     required this.selectedStore,
     required this.onOpenBilling,
+    required this.onOpenOrders,
     required this.onOpenBills,
     required this.onOpenCustomers,
     required this.onOpenInventory,
@@ -29,6 +31,7 @@ class HomePage extends StatelessWidget {
   final UserProfile user;
   final StoreMembershipSummary selectedStore;
   final VoidCallback onOpenBilling;
+  final VoidCallback onOpenOrders;
   final VoidCallback onOpenBills;
   final VoidCallback onOpenCustomers;
   final VoidCallback onOpenInventory;
@@ -47,6 +50,15 @@ class HomePage extends StatelessWidget {
           color: AppColors.actionContainer,
           onTap: onOpenBilling,
           isHero: true,
+        ),
+      if (selectedStore.can('orders.read'))
+        _WorkspaceDefinition(
+          key: homeOrdersCardKey,
+          title: context.l10n.ordersHomeTitle,
+          description: context.l10n.ordersHomeDescription,
+          asset: 'assets/illustrations/home/home_bills.png',
+          color: AppColors.copperContainer,
+          onTap: onOpenOrders,
         ),
       if (selectedStore.can('billing.read'))
         _WorkspaceDefinition(

@@ -79,6 +79,34 @@ void main() {
     expect(find.text('Credit balances and history'), findsOneWidget);
   });
 
+  testWidgets('shows the Orders card only with orders.read', (tester) async {
+    await tester.pumpWidget(
+      homeApp(store: _store(permissions: {'orders.read'})),
+    );
+    expect(find.byKey(homeOrdersCardKey), findsOneWidget);
+
+    await tester.pumpWidget(
+      homeApp(store: _store(permissions: {'inventory.read'})),
+    );
+    await tester.pump();
+    expect(find.byKey(homeOrdersCardKey), findsNothing);
+  });
+
+  testWidgets('opens Orders when its card is tapped', (tester) async {
+    var opened = 0;
+    await tester.pumpWidget(
+      homeApp(
+        store: _store(permissions: {'orders.read'}),
+        onOpenOrders: () => opened++,
+      ),
+    );
+
+    await tester.tap(find.byKey(homeOrdersCardKey));
+    await tester.pump();
+
+    expect(opened, 1);
+  });
+
   testWidgets('hides the Customers card without billing.read', (tester) async {
     await tester.pumpWidget(homeApp(store: _store(permissions: {})));
 
@@ -180,7 +208,7 @@ void main() {
     );
 
     final illustrations = tester.widgetList<Image>(find.byType(Image));
-    expect(illustrations, hasLength(5));
+    expect(illustrations, hasLength(6));
     for (final illustration in illustrations) {
       expect(illustration.image, isA<ResizeImage>());
       expect((illustration.image as ResizeImage).width, lessThanOrEqualTo(490));
@@ -208,6 +236,7 @@ void main() {
         .color;
 
     expect(cardColor(homeBillingCardKey), AppColors.actionContainer);
+    expect(cardColor(homeOrdersCardKey), AppColors.copperContainer);
     expect(cardColor(homeBillsCardKey), AppColors.actionContainer);
     expect(cardColor(homeCustomersCardKey), AppColors.copperContainer);
     expect(cardColor(homeInventoryCardKey), AppColors.copperContainer);
@@ -280,6 +309,8 @@ void main() {
         ),
       );
 
+      await tester.ensureVisible(find.byKey(homeCustomersCardKey));
+      await tester.pump();
       await tester.tap(find.byKey(homeCustomersCardKey));
       await tester.pumpAndSettle();
 
@@ -346,6 +377,7 @@ Widget homeApp({
   required StoreMembershipSummary store,
   VoidCallback? onOpenBills,
   VoidCallback? onOpenCustomers,
+  VoidCallback? onOpenOrders,
 }) {
   return ProviderScope(
     overrides: [
@@ -358,6 +390,7 @@ Widget homeApp({
         user: _user(),
         selectedStore: store,
         onOpenBilling: () {},
+        onOpenOrders: onOpenOrders ?? () {},
         onOpenBills: onOpenBills ?? () {},
         onOpenCustomers: onOpenCustomers ?? () {},
         onOpenInventory: () {},

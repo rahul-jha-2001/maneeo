@@ -2943,4 +2943,99 @@ class AppLocalizationsOr extends AppLocalizations {
 
   @override
   String get storesScanQrPurpose => 'ଦେୟ କ୍ୟୁଆର୍ କୋଡ୍ ସ୍କାନ୍ କରିବା';
+
+  @override
+  String get ordersTitle => 'Orders';
+
+  @override
+  String get ordersHomeTitle => 'Orders';
+
+  @override
+  String get ordersHomeDescription => 'Customer orders to pack and hand over';
+
+  @override
+  String get ordersTabWaiting => 'Waiting';
+
+  @override
+  String get ordersTabDone => 'Done';
+
+  @override
+  String get ordersEmptyWaiting => 'Abhi koi order nahi';
+
+  @override
+  String get ordersEmptyDone => 'Koi purana order nahi';
+
+  @override
+  String get ordersLoadFailed => 'Could not load orders';
+
+  @override
+  String ordersNumber(int number) {
+    return '#$number';
+  }
+
+  @override
+  String get ordersStatusPlaced => 'Placed';
+
+  @override
+  String get ordersStatusAccepted => 'Accepted';
+
+  @override
+  String get ordersStatusDeclined => 'Declined';
+
+  @override
+  String get ordersStatusCancelled => 'Cancelled';
+
+  @override
+  String get ordersStatusPacked => 'Packed';
+
+  @override
+  String get ordersStatusOutForDelivery => 'Out for delivery';
+
+  @override
+  String get ordersStatusReadyForPickup => 'Ready for pickup';
+
+  @override
+  String get ordersStatusCompleted => 'Completed';
+
+  @override
+  String get ordersStatusReturned => 'Returned';
+
+  @override
+  String get ordersFulfilmentPickup => 'Pickup';
+
+  @override
+  String get ordersFulfilmentDelivery => 'Delivery';
+
+  @override
+  String get ordersAgeNow => 'Abhi';
+
+  @override
+  String ordersAgeMinutes(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count min',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String ordersAgeHours(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count ghante',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String ordersAgeDays(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count din',
+    );
+    return '$_temp0';
+  }
 }

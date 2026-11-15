@@ -1,0 +1,38 @@
+import 'package:flutter/widgets.dart';
+import 'package:maneeo/core/l10n/l10n_context.dart';
+import 'package:maneeo/features/orders/domain/order.dart';
+import 'package:maneeo/l10n/app_localizations.dart';
+
+String orderStatusLabel(BuildContext context, OrderStatus status) {
+  final l10n = context.l10n;
+  return switch (status) {
+    OrderStatus.placed => l10n.ordersStatusPlaced,
+    OrderStatus.accepted => l10n.ordersStatusAccepted,
+    OrderStatus.declined => l10n.ordersStatusDeclined,
+    OrderStatus.cancelled => l10n.ordersStatusCancelled,
+    OrderStatus.packed => l10n.ordersStatusPacked,
+    OrderStatus.outForDelivery => l10n.ordersStatusOutForDelivery,
+    OrderStatus.readyForPickup => l10n.ordersStatusReadyForPickup,
+    OrderStatus.completed => l10n.ordersStatusCompleted,
+    OrderStatus.returned => l10n.ordersStatusReturned,
+  };
+}
+
+String fulfilmentLabel(BuildContext context, String fulfilment) {
+  final l10n = context.l10n;
+  return fulfilment == 'delivery'
+      ? l10n.ordersFulfilmentDelivery
+      : l10n.ordersFulfilmentPickup;
+}
+
+/// How long ago an order was placed: "Abhi", "12 min", "3 ghante", "2 din".
+///
+/// Takes [AppLocalizations] rather than a [BuildContext] so it stays a pure
+/// function of its inputs.
+String orderAge(AppLocalizations l10n, DateTime createdAt, DateTime now) {
+  final age = now.difference(createdAt);
+  if (age.inMinutes < 1) return l10n.ordersAgeNow;
+  if (age.inHours < 1) return l10n.ordersAgeMinutes(age.inMinutes);
+  if (age.inDays < 1) return l10n.ordersAgeHours(age.inHours);
+  return l10n.ordersAgeDays(age.inDays);
+}

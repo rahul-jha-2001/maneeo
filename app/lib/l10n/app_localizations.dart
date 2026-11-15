@@ -4974,6 +4974,150 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'scan a payment QR code'**
   String get storesScanQrPurpose;
+
+  /// App bar title of the orders workspace.
+  ///
+  /// In en, this message translates to:
+  /// **'Orders'**
+  String get ordersTitle;
+
+  /// Title of the home card that opens the shop's orders.
+  ///
+  /// In en, this message translates to:
+  /// **'Orders'**
+  String get ordersHomeTitle;
+
+  /// Subtitle of the Orders card on the home screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Customer orders to pack and hand over'**
+  String get ordersHomeDescription;
+
+  /// Tab listing orders that still need action.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting'**
+  String get ordersTabWaiting;
+
+  /// Tab listing finished orders.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get ordersTabDone;
+
+  /// Shown when no order is waiting.
+  ///
+  /// In en, this message translates to:
+  /// **'Abhi koi order nahi'**
+  String get ordersEmptyWaiting;
+
+  /// Shown when there are no finished orders.
+  ///
+  /// In en, this message translates to:
+  /// **'Koi purana order nahi'**
+  String get ordersEmptyDone;
+
+  /// Shown when the orders list fails to load.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load orders'**
+  String get ordersLoadFailed;
+
+  /// Order number with a leading hash.
+  ///
+  /// In en, this message translates to:
+  /// **'#{number}'**
+  String ordersNumber(int number);
+
+  /// Order status.
+  ///
+  /// In en, this message translates to:
+  /// **'Placed'**
+  String get ordersStatusPlaced;
+
+  /// Order status.
+  ///
+  /// In en, this message translates to:
+  /// **'Accepted'**
+  String get ordersStatusAccepted;
+
+  /// Order status.
+  ///
+  /// In en, this message translates to:
+  /// **'Declined'**
+  String get ordersStatusDeclined;
+
+  /// Order status.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancelled'**
+  String get ordersStatusCancelled;
+
+  /// Order status.
+  ///
+  /// In en, this message translates to:
+  /// **'Packed'**
+  String get ordersStatusPacked;
+
+  /// Order status.
+  ///
+  /// In en, this message translates to:
+  /// **'Out for delivery'**
+  String get ordersStatusOutForDelivery;
+
+  /// Order status.
+  ///
+  /// In en, this message translates to:
+  /// **'Ready for pickup'**
+  String get ordersStatusReadyForPickup;
+
+  /// Order status.
+  ///
+  /// In en, this message translates to:
+  /// **'Completed'**
+  String get ordersStatusCompleted;
+
+  /// Order status.
+  ///
+  /// In en, this message translates to:
+  /// **'Returned'**
+  String get ordersStatusReturned;
+
+  /// How the customer gets the order.
+  ///
+  /// In en, this message translates to:
+  /// **'Pickup'**
+  String get ordersFulfilmentPickup;
+
+  /// How the customer gets the order.
+  ///
+  /// In en, this message translates to:
+  /// **'Delivery'**
+  String get ordersFulfilmentDelivery;
+
+  /// Age of an order placed less than a minute ago.
+  ///
+  /// In en, this message translates to:
+  /// **'Abhi'**
+  String get ordersAgeNow;
+
+  /// Age of an order in minutes.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, other{{count} min}}'**
+  String ordersAgeMinutes(int count);
+
+  /// Age of an order in hours.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, other{{count} ghante}}'**
+  String ordersAgeHours(int count);
+
+  /// Age of an order in days.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, other{{count} din}}'**
+  String ordersAgeDays(int count);
 }
 
 class _AppLocalizationsDelegate

@@ -2942,4 +2942,99 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get storesScanQrPurpose => 'भुगतान QR कोड स्कैन करना';
+
+  @override
+  String get ordersTitle => 'ऑर्डर';
+
+  @override
+  String get ordersHomeTitle => 'ऑर्डर';
+
+  @override
+  String get ordersHomeDescription => 'पैक और हैंडओवर के लिए ग्राहक ऑर्डर';
+
+  @override
+  String get ordersTabWaiting => 'इंतज़ार में';
+
+  @override
+  String get ordersTabDone => 'पूरे';
+
+  @override
+  String get ordersEmptyWaiting => 'अभी कोई ऑर्डर नहीं';
+
+  @override
+  String get ordersEmptyDone => 'कोई पुराना ऑर्डर नहीं';
+
+  @override
+  String get ordersLoadFailed => 'ऑर्डर लोड नहीं हो सके';
+
+  @override
+  String ordersNumber(int number) {
+    return '#$number';
+  }
+
+  @override
+  String get ordersStatusPlaced => 'नया';
+
+  @override
+  String get ordersStatusAccepted => 'स्वीकार किया';
+
+  @override
+  String get ordersStatusDeclined => 'मना किया';
+
+  @override
+  String get ordersStatusCancelled => 'रद्द';
+
+  @override
+  String get ordersStatusPacked => 'पैक हो गया';
+
+  @override
+  String get ordersStatusOutForDelivery => 'डिलीवरी पर निकला';
+
+  @override
+  String get ordersStatusReadyForPickup => 'लेने के लिए तैयार';
+
+  @override
+  String get ordersStatusCompleted => 'पूरा हुआ';
+
+  @override
+  String get ordersStatusReturned => 'वापस आया';
+
+  @override
+  String get ordersFulfilmentPickup => 'दुकान से लेना';
+
+  @override
+  String get ordersFulfilmentDelivery => 'डिलीवरी';
+
+  @override
+  String get ordersAgeNow => 'अभी';
+
+  @override
+  String ordersAgeMinutes(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count मिनट',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String ordersAgeHours(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count घंटे',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String ordersAgeDays(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count दिन',
+    );
+    return '$_temp0';
+  }
 }
