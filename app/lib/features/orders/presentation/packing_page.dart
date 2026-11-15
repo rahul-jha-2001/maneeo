@@ -38,6 +38,14 @@ class _PackingPageState extends ConsumerState<PackingPage> {
   PackingController get _packing =>
       ref.read(packingControllerProvider(widget.orderId).notifier);
 
+  static bool _sameIds(List<String> a, List<String> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
+  }
+
   Set<String> _pendingIds() => {
     for (final s in ref.read(packingControllerProvider(widget.orderId)))
       if (s.check == LineCheck.pending) s.line.id,
@@ -74,15 +82,22 @@ class _PackingPageState extends ConsumerState<PackingPage> {
   }
 
   Future<void> _photo() async {
-    final still = await ref.read(stillCaptureProvider).capture();
-    if (!mounted) return;
-    if (still == null) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(context.l10n.ordersPackFailed)));
-      return;
+    try {
+      final still = await ref.read(stillCaptureProvider).capture();
+      if (!mounted) return;
+      if (still == null) return _photoFailed();
+      final cropped = await ref.read(objectCropperProvider).crop(still);
+      if (!mounted) return;
+      await _afterMatch(() => _packing.confirmByPhoto(cropped));
+    } on Object {
+      _photoFailed();
     }
-    final cropped = await ref.read(objectCropperProvider).crop(still);
-    await _afterMatch(() => _packing.confirmByPhoto(cropped));
+  }
+
+  void _photoFailed() {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(context.l10n.ordersPackFailed)));
   }
 
   Future<void> _confirmManual(PackLineState s) async {
@@ -117,6 +132,34 @@ class _PackingPageState extends ConsumerState<PackingPage> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+    ref.listen(orderDetailControllerProvider(widget.orderId), (prev, next) {
+      final messenger = ScaffoldMessenger.of(context);
+      if (next.notice != null && next.notice != prev?.notice) {
+        messenger.showSnackBar(
+          SnackBar(content: Text(l10n.ordersChangedReload)),
+        );
+      } else if (next.error != null && !identical(next.error, prev?.error)) {
+        messenger.showSnackBar(
+          SnackBar(content: Text(l10n.ordersActionFailed)),
+        );
+      }
+      final order = next.order;
+      if (order == null || next.busy) return;
+      if (order.status != OrderStatus.accepted) {
+        // Moved on (cancelled, packed elsewhere): nothing left to pack here.
+        if (order.status != OrderStatus.packed) {
+          Navigator.of(context).maybePop();
+        }
+        return;
+      }
+      final seeded = ref
+          .read(packingControllerProvider(widget.orderId))
+          .map((s) => s.line.id)
+          .toList();
+      if (!_sameIds(seeded, order.lines.map((l) => l.id).toList())) {
+        ref.invalidate(packingControllerProvider(widget.orderId));
+      }
+    });
     final lines = ref.watch(packingControllerProvider(widget.orderId));
     final busy = ref.watch(
       orderDetailControllerProvider(widget.orderId).select((s) => s.busy),

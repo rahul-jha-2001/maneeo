@@ -135,4 +135,26 @@ void main() {
     controller().confirmManual('l2');
     expect(controller().canSubmit, isTrue);
   });
+
+  test(
+    'lines sharing a product are confirmed one per scan, in order',
+    () async {
+      await setUpOrder([line('l1', 'p1'), line('l2', 'p1')]);
+      expect(await controller().confirmByBarcode('111'), isTrue);
+      expect(state()[0].check, LineCheck.confirmed);
+      expect(state()[1].check, LineCheck.pending);
+      expect(await controller().confirmByBarcode('111'), isTrue);
+      expect(state()[1].check, LineCheck.confirmed);
+      expect(await controller().confirmByBarcode('111'), isFalse);
+    },
+  );
+
+  test('a confirmed line is never re-confirmed by a scan', () async {
+    await setUpOrder([line('l1', 'p1', kind: 'measured', base: 1500)]);
+    expect(await controller().confirmByBarcode('111'), isTrue);
+    controller().setPackedQuantity('l1', 1600);
+    expect(await controller().confirmByBarcode('111'), isFalse);
+    expect(state().single.packedBaseQuantity, 1600);
+    expect(state().single.confirmedBy, 'scan');
+  });
 }
