@@ -12,6 +12,7 @@ Order makeOrder({
   List<Shortage> shortages = const [],
   List<OrderEvent> events = const [],
   List<OrderLine>? lines,
+  int? billTotalPaise,
 }) => Order(
   id: id,
   number: number,
@@ -24,7 +25,7 @@ Order makeOrder({
   customerPhone: '+919876543210',
   placedTotalPaise: 5000,
   billId: null,
-  billTotalPaise: null,
+  billTotalPaise: billTotalPaise,
   statusReason: null,
   version: version,
   createdAt: DateTime.utc(2026, 11, 1),
@@ -140,6 +141,18 @@ class DetailFakeRepository implements OrdersRepository {
           : OrderStatus.readyForPickup,
     ),
   );
+
+  Payment? paid;
+
+  @override
+  Future<Order> pay(
+    Order o,
+    Payment payment, {
+    required String idempotencyKey,
+  }) {
+    paid = payment;
+    return _act(idempotencyKey, null, _to(o, OrderStatus.completed));
+  }
 
   @override
   Future<Order> returnOrder(

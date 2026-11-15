@@ -5352,6 +5352,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Could not capture a photo'**
   String get ordersPackFailed;
+
+  /// Title of the payment sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Take payment'**
+  String get ordersPayTitle;
+
+  /// Payment method: cash.
+  ///
+  /// In en, this message translates to:
+  /// **'Cash'**
+  String get ordersPayCash;
+
+  /// Payment method: UPI.
+  ///
+  /// In en, this message translates to:
+  /// **'UPI'**
+  String get ordersPayUpi;
+
+  /// Field: cash handed over by the customer, in rupees.
+  ///
+  /// In en, this message translates to:
+  /// **'Amount received'**
+  String get ordersPayTendered;
+
+  /// Field: UPI transaction reference.
+  ///
+  /// In en, this message translates to:
+  /// **'UPI reference'**
+  String get ordersPayReference;
+
+  /// Change owed back to the customer.
+  ///
+  /// In en, this message translates to:
+  /// **'Change to return: {amount}'**
+  String ordersPayChange(String amount);
 }
 
 class _AppLocalizationsDelegate

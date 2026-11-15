@@ -873,5 +873,11 @@
   "ordersPackWeightTitle": "पैक किया वज़न",
   "ordersPackWeightHint": "मात्रा ({unit} में)",
   "ordersPackWeightSave": "सेव करें",
-  "ordersPackFailed": "फोटो नहीं ली जा सकी"
+  "ordersPackFailed": "फोटो नहीं ली जा सकी",
+  "ordersPayTitle": "भुगतान लें",
+  "ordersPayCash": "नकद",
+  "ordersPayUpi": "UPI",
+  "ordersPayTendered": "प्राप्त राशि",
+  "ordersPayReference": "UPI संदर्भ",
+  "ordersPayChange": "वापस करें: {amount}"
 }

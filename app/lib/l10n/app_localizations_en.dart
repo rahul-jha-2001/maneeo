@@ -3169,4 +3169,24 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get ordersPackFailed => 'Could not capture a photo';
+
+  @override
+  String get ordersPayTitle => 'Take payment';
+
+  @override
+  String get ordersPayCash => 'Cash';
+
+  @override
+  String get ordersPayUpi => 'UPI';
+
+  @override
+  String get ordersPayTendered => 'Amount received';
+
+  @override
+  String get ordersPayReference => 'UPI reference';
+
+  @override
+  String ordersPayChange(String amount) {
+    return 'Change to return: $amount';
+  }
 }

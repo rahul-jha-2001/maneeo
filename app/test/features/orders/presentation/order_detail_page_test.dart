@@ -144,7 +144,9 @@ void main() {
     );
   });
 
-  testWidgets('Pack opens the packing page; Paid stays hidden', (tester) async {
+  testWidgets('Pack opens the packing page; Paid shows once handed over', (
+    tester,
+  ) async {
     repo.order = makeOrder(status: OrderStatus.accepted);
     await pumpApp(tester, permissions: {'orders.manage', 'orders.pack'});
     await tester.tap(find.byKey(orderActionKey(OrderAction.pack)));
@@ -154,7 +156,7 @@ void main() {
     repo.order = makeOrder(status: OrderStatus.readyForPickup);
     await tester.pumpWidget(const SizedBox());
     await pumpApp(tester);
-    expect(find.byKey(orderActionKey(OrderAction.pay)), findsNothing);
+    expect(find.byKey(orderActionKey(OrderAction.pay)), findsOneWidget);
     expect(find.byKey(orderActionKey(OrderAction.returnOrder)), findsOne);
   });
 }

@@ -3165,4 +3165,24 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get ordersPackFailed => 'फोटो नहीं ली जा सकी';
+
+  @override
+  String get ordersPayTitle => 'भुगतान लें';
+
+  @override
+  String get ordersPayCash => 'नकद';
+
+  @override
+  String get ordersPayUpi => 'UPI';
+
+  @override
+  String get ordersPayTendered => 'प्राप्त राशि';
+
+  @override
+  String get ordersPayReference => 'UPI संदर्भ';
+
+  @override
+  String ordersPayChange(String amount) {
+    return 'वापस करें: $amount';
+  }
 }

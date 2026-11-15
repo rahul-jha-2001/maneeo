@@ -4532,5 +4532,17 @@
   "ordersPackWeightSave": "Save",
   "@ordersPackWeightSave": {"description": "Button: save the packed weight."},
   "ordersPackFailed": "Could not capture a photo",
-  "@ordersPackFailed": {"description": "Shown when the camera gave no photo."}
+  "@ordersPackFailed": {"description": "Shown when the camera gave no photo."},
+  "ordersPayTitle": "Take payment",
+  "@ordersPayTitle": {"description": "Title of the payment sheet."},
+  "ordersPayCash": "Cash",
+  "@ordersPayCash": {"description": "Payment method: cash."},
+  "ordersPayUpi": "UPI",
+  "@ordersPayUpi": {"description": "Payment method: UPI."},
+  "ordersPayTendered": "Amount received",
+  "@ordersPayTendered": {"description": "Field: cash handed over by the customer, in rupees."},
+  "ordersPayReference": "UPI reference",
+  "@ordersPayReference": {"description": "Field: UPI transaction reference."},
+  "ordersPayChange": "Change to return: {amount}",
+  "@ordersPayChange": {"description": "Change owed back to the customer.", "placeholders": {"amount": {"type": "String"}}}
 }

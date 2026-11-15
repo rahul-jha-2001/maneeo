@@ -936,5 +936,17 @@
   "ordersPackWeightSave": "Save",
   "@ordersPackWeightSave": {"description": "Odia translation pending; English text used."},
   "ordersPackFailed": "Could not capture a photo",
-  "@ordersPackFailed": {"description": "Odia translation pending; English text used."}
+  "@ordersPackFailed": {"description": "Odia translation pending; English text used."},
+  "ordersPayTitle": "Take payment",
+  "@ordersPayTitle": {"description": "Odia translation pending; English text used."},
+  "ordersPayCash": "Cash",
+  "@ordersPayCash": {"description": "Odia translation pending; English text used."},
+  "ordersPayUpi": "UPI",
+  "@ordersPayUpi": {"description": "Odia translation pending; English text used."},
+  "ordersPayTendered": "Amount received",
+  "@ordersPayTendered": {"description": "Odia translation pending; English text used."},
+  "ordersPayReference": "UPI reference",
+  "@ordersPayReference": {"description": "Odia translation pending; English text used."},
+  "ordersPayChange": "Change to return: {amount}",
+  "@ordersPayChange": {"description": "Odia translation pending; English text used."}
 }
