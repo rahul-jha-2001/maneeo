@@ -14,6 +14,8 @@ import 'package:maneeo/features/auth/domain/auth_models.dart';
 import 'package:maneeo/features/auth/domain/store_type.dart';
 import 'package:maneeo/features/offline/data/offline_session_store.dart';
 import 'package:maneeo/features/offline/domain/offline_models.dart';
+import 'package:maneeo/features/push/push_providers.dart';
+import 'package:maneeo/features/push/push_token_registrar.dart';
 import 'package:maneeo/features/sync/application/sync_controller.dart';
 import 'package:maneeo/features/sync/application/sync_providers.dart';
 import 'package:maneeo/features/sync/data/sync_cache.dart';
@@ -48,8 +50,11 @@ class FakeAuthGateway implements AuthGateway {
     required String smsCode,
   }) async {}
 
+  int signOutCalls = 0;
+
   @override
   Future<void> signOut() async {
+    signOutCalls++;
     _authStream.add(null);
   }
 
@@ -85,6 +90,35 @@ class FakeApiClient extends Fake implements ApiClient {
       return postHandler!(path, body, idempotencyKey);
     }
     throw UnimplementedError();
+  }
+}
+
+class _NoPushSource implements PushTokenSource {
+  @override
+  Future<String?> token() async => null;
+  @override
+  Stream<String> get onTokenRefresh => const Stream.empty();
+  @override
+  Future<bool> requestPermission() async => true;
+}
+
+/// An API client whose DELETE behaves as [onDelete] says.
+class _DeleteApiClient extends Fake implements ApiClient {
+  _DeleteApiClient(this.onDelete);
+  final Future<dynamic> Function() onDelete;
+  int deletes = 0;
+
+  @override
+  Future<dynamic> delete(
+    String path, {
+    dynamic body,
+    String? idempotencyKey,
+    int? ifMatch,
+    Map<String, String>? headers,
+    bool includeStoreContext = true,
+  }) {
+    deletes++;
+    return onDelete();
   }
 }
 
@@ -1127,6 +1161,84 @@ void main() {
       await Future<void>.delayed(const Duration(milliseconds: 20));
 
       expect(container.read(sessionControllerProvider), isA<SessionError>());
+    });
+  });
+
+  group('sign-out always completes', () {
+    late FakeAuthGateway gateway;
+    late ProviderContainer container;
+    late _DeleteApiClient api;
+
+    // Mirrors the real wiring: a 401 on any request calls the session
+    // controller's signOut, as ApiClient.onSessionExpired does.
+    void setUpWith(Future<dynamic> Function(ProviderContainer) onDelete) {
+      gateway = FakeAuthGateway();
+      late ProviderContainer c;
+      api = _DeleteApiClient(() => onDelete(c));
+      c = ProviderContainer(
+        overrides: [
+          authGatewayProvider.overrideWithValue(gateway),
+          apiClientProvider.overrideWithValue(api),
+          appDatabaseProvider.overrideWithValue(cacheDb),
+          pushTokenSourceProvider.overrideWithValue(_NoPushSource()),
+        ],
+      );
+      container = c;
+      addTearDown(c.dispose);
+    }
+
+    Future<dynamic> answers401(ProviderContainer c) async {
+      unawaited(c.read(sessionControllerProvider.notifier).signOut());
+      throw const AuthRequiredException();
+    }
+
+    test('a 401 on the push-token DELETE does not loop', () async {
+      setUpWith(answers401);
+      await container.read(sessionControllerProvider.notifier).signOut();
+      expect(gateway.signOutCalls, 1);
+      // Let the auth-state listener finish before the container is disposed.
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+      expect(api.deletes, 1);
+    });
+
+    test('a hung push-token DELETE does not stall sign-out', () async {
+      setUpWith((_) => Completer<dynamic>().future);
+      await container
+          .read(sessionControllerProvider.notifier)
+          .signOut()
+          .timeout(const Duration(seconds: 6));
+      expect(gateway.signOutCalls, 1);
+      // Let the auth-state listener finish before the container is disposed.
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+    });
+
+    test('deleteAccount signs out once when the DELETE answers 401', () async {
+      setUpWith(answers401);
+      // deleteAccount's own account DELETE goes through the same client.
+      await container
+          .read(sessionControllerProvider.notifier)
+          .deleteAccount()
+          .catchError((Object _) {});
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+      expect(gateway.signOutCalls, 1);
+    });
+
+    test('deleteAccount completes when the DELETE never answers', () async {
+      var first = true;
+      setUpWith((_) {
+        if (first) {
+          first = false;
+          return Future<dynamic>.value(null); // the account DELETE succeeds
+        }
+        return Completer<dynamic>().future; // the push-token DELETE hangs
+      });
+      await container
+          .read(sessionControllerProvider.notifier)
+          .deleteAccount()
+          .timeout(const Duration(seconds: 6));
+      expect(gateway.signOutCalls, 1);
+      // Let the auth-state listener finish before the container is disposed.
+      await Future<void>.delayed(const Duration(milliseconds: 200));
     });
   });
 }

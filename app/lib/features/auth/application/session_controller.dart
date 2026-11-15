@@ -587,11 +587,24 @@ class SessionController extends Notifier<SessionState> {
     }
   }
 
-  Future<void> signOut() async {
+  Future<void>? _signOutInFlight;
+
+  /// Signs out. Re-entrant: a call while one is running (for example from the
+  /// API client's session-expired callback when the push-token DELETE answers
+  /// 401) returns the same future instead of starting another.
+  Future<void> signOut() => _signOutInFlight ??= _signOut().whenComplete(
+    () => _signOutInFlight = null,
+  );
+
+  Future<void> _signOut() async {
     // Stop pushes for this device while the token can still authorize the
-    // request; the registrar swallows and logs any failure.
+    // request. Bounded so an offline or hung request never delays sign-out;
+    // the registrar swallows and logs any failure.
     try {
-      await ref.read(pushTokenRegistrarProvider).unregister();
+      await ref
+          .read(pushTokenRegistrarProvider)
+          .unregister()
+          .timeout(const Duration(seconds: 3));
     } catch (_) {}
     _applySelectedStore(null);
     // Clear every store-owned table and the sync metadata before the
