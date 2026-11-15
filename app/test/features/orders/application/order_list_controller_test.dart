@@ -5,6 +5,8 @@ import 'package:maneeo/features/orders/application/order_list_controller.dart';
 import 'package:maneeo/features/orders/data/orders_repository.dart';
 import 'package:maneeo/features/orders/domain/order.dart';
 
+import '../order_fixtures.dart';
+
 OrderSummary summary(String id, {int number = 1}) => OrderSummary(
   id: id,
   number: number,
@@ -34,6 +36,9 @@ class FakeOrdersRepository implements OrdersRepository {
     calls.add((statuses: statuses, cursor: cursor));
     return onList(statuses, cursor);
   }
+
+  @override
+  Future<Order> get(String id) async => makeOrder(id: id, number: 7);
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);

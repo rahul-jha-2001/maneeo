@@ -6,6 +6,7 @@ import 'package:maneeo/core/providers/repository_providers.dart';
 import 'package:maneeo/core/theme/app_colors.dart';
 import 'package:maneeo/features/orders/application/order_list_controller.dart';
 import 'package:maneeo/features/orders/domain/order.dart';
+import 'package:maneeo/features/orders/presentation/order_detail_page.dart';
 import 'package:maneeo/features/orders/presentation/order_labels.dart';
 
 const ordersTabWaitingKey = ValueKey('orders-tab-waiting');
@@ -16,13 +17,10 @@ const ordersRetryKey = ValueKey('orders-retry');
 
 ValueKey<String> orderRowKey(String id) => ValueKey('order-row-$id');
 
-/// Opens one order from the list. Kept in one place so the detail page can
-/// replace the placeholder without touching the list.
+/// Opens one order from the list.
 void openOrder(BuildContext context, OrderSummary order) {
   Navigator.of(context).push(
-    MaterialPageRoute<void>(
-      builder: (_) => _OrderPlaceholderPage(number: order.number),
-    ),
+    MaterialPageRoute<void>(builder: (_) => OrderDetailPage(orderId: order.id)),
   );
 }
 
@@ -226,21 +224,6 @@ class _OrderRow extends StatelessWidget {
           ),
         ),
       ),
-    );
-  }
-}
-
-/// Stand-in until the order detail page replaces it.
-class _OrderPlaceholderPage extends StatelessWidget {
-  const _OrderPlaceholderPage({required this.number});
-
-  final int number;
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: Text(context.l10n.ordersNumber(number))),
-      body: const SizedBox.shrink(),
     );
   }
 }

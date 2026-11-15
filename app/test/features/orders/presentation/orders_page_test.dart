@@ -10,6 +10,7 @@ import 'package:maneeo/l10n/app_localizations_en.dart';
 
 import '../application/order_list_controller_test.dart'
     show FakeOrdersRepository, summary;
+import '../order_fixtures.dart' show FakeOrderSession;
 
 void main() {
   late FakeOrdersRepository repo;
@@ -17,7 +18,12 @@ void main() {
   setUp(() => repo = FakeOrdersRepository());
 
   Widget app() => ProviderScope(
-    overrides: [ordersRepositoryProvider.overrideWithValue(repo)],
+    overrides: [
+      ordersRepositoryProvider.overrideWithValue(repo),
+      sessionControllerProvider.overrideWith(
+        () => FakeOrderSession(const {'orders.manage'}),
+      ),
+    ],
     child: MaterialApp(theme: AppTheme.light(), home: const OrdersPage()),
   );
 
@@ -74,7 +80,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('#7'), findsOneWidget);
-    expect(find.text('Anita'), findsNothing);
+    expect(find.text('Atta'), findsOneWidget);
   });
 
   test('orderAge buckets', () {

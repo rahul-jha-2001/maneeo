@@ -5118,6 +5118,156 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{count, plural, other{{count} din}}'**
   String ordersAgeDays(int count);
+
+  /// Shown after an order changed elsewhere and was reloaded.
+  ///
+  /// In en, this message translates to:
+  /// **'Order badal gaya, dobara dekhiye'**
+  String get ordersChangedReload;
+
+  /// Asked before accepting an order that has stock shortages.
+  ///
+  /// In en, this message translates to:
+  /// **'Kuch saman kam hai. Phir bhi accept karein?'**
+  String get ordersAcceptShortConfirm;
+
+  /// Button: accept the order.
+  ///
+  /// In en, this message translates to:
+  /// **'Accept'**
+  String get ordersActionAccept;
+
+  /// Button: decline the order.
+  ///
+  /// In en, this message translates to:
+  /// **'Decline'**
+  String get ordersActionDecline;
+
+  /// Button: cancel the order.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel order'**
+  String get ordersActionCancel;
+
+  /// Button: pack the order.
+  ///
+  /// In en, this message translates to:
+  /// **'Pack'**
+  String get ordersActionPack;
+
+  /// Button: record payment for the order.
+  ///
+  /// In en, this message translates to:
+  /// **'Paid'**
+  String get ordersActionPay;
+
+  /// Button: the order came back undelivered.
+  ///
+  /// In en, this message translates to:
+  /// **'Returned'**
+  String get ordersActionReturned;
+
+  /// Button: hand a delivery order to the customer's courier.
+  ///
+  /// In en, this message translates to:
+  /// **'Out for delivery'**
+  String get ordersOutForDelivery;
+
+  /// Button: tell the customer the order is ready to collect.
+  ///
+  /// In en, this message translates to:
+  /// **'Ready for pickup'**
+  String get ordersReadyForPickup;
+
+  /// Title of the dialog asking why an order is declined, cancelled or returned.
+  ///
+  /// In en, this message translates to:
+  /// **'Reason'**
+  String get ordersReasonTitle;
+
+  /// Hint in the reason field.
+  ///
+  /// In en, this message translates to:
+  /// **'Why?'**
+  String get ordersReasonHint;
+
+  /// Confirms the reason dialog.
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get ordersReasonSave;
+
+  /// Dismisses a dialog without acting.
+  ///
+  /// In en, this message translates to:
+  /// **'Back'**
+  String get ordersDialogCancel;
+
+  /// Confirms a question dialog.
+  ///
+  /// In en, this message translates to:
+  /// **'Yes'**
+  String get ordersConfirmYes;
+
+  /// Shown when an order action fails.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not complete. Try again.'**
+  String get ordersActionFailed;
+
+  /// Section label.
+  ///
+  /// In en, this message translates to:
+  /// **'Customer'**
+  String get ordersCustomer;
+
+  /// Section label.
+  ///
+  /// In en, this message translates to:
+  /// **'Address'**
+  String get ordersAddress;
+
+  /// Section label.
+  ///
+  /// In en, this message translates to:
+  /// **'Items'**
+  String get ordersItems;
+
+  /// Order total label.
+  ///
+  /// In en, this message translates to:
+  /// **'Total'**
+  String get ordersTotal;
+
+  /// Section label for lines that are short.
+  ///
+  /// In en, this message translates to:
+  /// **'Short on stock'**
+  String get ordersShortages;
+
+  /// One shortage line.
+  ///
+  /// In en, this message translates to:
+  /// **'{product}: {available} of {required} available'**
+  String ordersShortageLine(String product, String available, String required);
+
+  /// Quantity and selling option of an order line.
+  ///
+  /// In en, this message translates to:
+  /// **'{quantity} × {option}'**
+  String ordersLineQuantity(String quantity, String option);
+
+  /// Packed amount of an order line.
+  ///
+  /// In en, this message translates to:
+  /// **'Packed: {quantity}'**
+  String ordersLinePacked(String quantity);
+
+  /// Section label for the order's events.
+  ///
+  /// In en, this message translates to:
+  /// **'History'**
+  String get ordersHistory;
 }
 
 class _AppLocalizationsDelegate

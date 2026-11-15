@@ -3037,4 +3037,86 @@ class AppLocalizationsHi extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get ordersChangedReload => 'ऑर्डर बदल गया, दोबारा देखिए';
+
+  @override
+  String get ordersAcceptShortConfirm =>
+      'कुछ सामान कम है। फिर भी स्वीकार करें?';
+
+  @override
+  String get ordersActionAccept => 'स्वीकार करें';
+
+  @override
+  String get ordersActionDecline => 'मना करें';
+
+  @override
+  String get ordersActionCancel => 'ऑर्डर रद्द करें';
+
+  @override
+  String get ordersActionPack => 'पैक करें';
+
+  @override
+  String get ordersActionPay => 'भुगतान मिला';
+
+  @override
+  String get ordersActionReturned => 'वापस आया';
+
+  @override
+  String get ordersOutForDelivery => 'डिलीवरी के लिए निकला';
+
+  @override
+  String get ordersReadyForPickup => 'पिकअप के लिए तैयार';
+
+  @override
+  String get ordersReasonTitle => 'कारण';
+
+  @override
+  String get ordersReasonHint => 'क्यों?';
+
+  @override
+  String get ordersReasonSave => 'सेव करें';
+
+  @override
+  String get ordersDialogCancel => 'वापस';
+
+  @override
+  String get ordersConfirmYes => 'हाँ';
+
+  @override
+  String get ordersActionFailed => 'पूरा नहीं हो सका। फिर कोशिश करें।';
+
+  @override
+  String get ordersCustomer => 'ग्राहक';
+
+  @override
+  String get ordersAddress => 'पता';
+
+  @override
+  String get ordersItems => 'सामान';
+
+  @override
+  String get ordersTotal => 'कुल';
+
+  @override
+  String get ordersShortages => 'स्टॉक कम है';
+
+  @override
+  String ordersShortageLine(String product, String available, String required) {
+    return '$product: $required में से $available उपलब्ध';
+  }
+
+  @override
+  String ordersLineQuantity(String quantity, String option) {
+    return '$quantity × $option';
+  }
+
+  @override
+  String ordersLinePacked(String quantity) {
+    return 'पैक किया: $quantity';
+  }
+
+  @override
+  String get ordersHistory => 'इतिहास';
 }
