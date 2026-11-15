@@ -5268,6 +5268,90 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'History'**
   String get ordersHistory;
+
+  /// Title of the packing screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Pack order'**
+  String get ordersPackTitle;
+
+  /// Button: scan an item's barcode while packing.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan'**
+  String get ordersPackScan;
+
+  /// Button: photograph an item to match it while packing.
+  ///
+  /// In en, this message translates to:
+  /// **'Photo'**
+  String get ordersPackPhoto;
+
+  /// Button: confirm a line was picked by hand.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm'**
+  String get ordersPackConfirm;
+
+  /// Button: mark a line as not available.
+  ///
+  /// In en, this message translates to:
+  /// **'Not available'**
+  String get ordersPackUnavailable;
+
+  /// Shown when a scanned or photographed item matches no pending line.
+  ///
+  /// In en, this message translates to:
+  /// **'Ye saman is order mein nahi hai'**
+  String get ordersPackNoMatch;
+
+  /// Button: finish packing and submit.
+  ///
+  /// In en, this message translates to:
+  /// **'Packed'**
+  String get ordersPackDone;
+
+  /// Status chip of a line not yet checked.
+  ///
+  /// In en, this message translates to:
+  /// **'To pack'**
+  String get ordersPackPending;
+
+  /// Status chip of a line marked unavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Not available'**
+  String get ordersPackUnavailableChip;
+
+  /// Ordered amount of a line while packing.
+  ///
+  /// In en, this message translates to:
+  /// **'Ordered: {quantity}'**
+  String ordersPackOrdered(String quantity);
+
+  /// Title of the sheet asking the packed weight.
+  ///
+  /// In en, this message translates to:
+  /// **'Weight packed'**
+  String get ordersPackWeightTitle;
+
+  /// Hint of the weight field.
+  ///
+  /// In en, this message translates to:
+  /// **'Amount in {unit}'**
+  String ordersPackWeightHint(String unit);
+
+  /// Button: save the packed weight.
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get ordersPackWeightSave;
+
+  /// Shown when the camera gave no photo.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not capture a photo'**
+  String get ordersPackFailed;
 }
 
 class _AppLocalizationsDelegate

@@ -859,5 +859,19 @@
   "ordersShortageLine": "{product}: {required} में से {available} उपलब्ध",
   "ordersLineQuantity": "{quantity} × {option}",
   "ordersLinePacked": "पैक किया: {quantity}",
-  "ordersHistory": "इतिहास"
+  "ordersHistory": "इतिहास",
+  "ordersPackTitle": "ऑर्डर पैक करें",
+  "ordersPackScan": "स्कैन",
+  "ordersPackPhoto": "फोटो",
+  "ordersPackConfirm": "पक्का करें",
+  "ordersPackUnavailable": "उपलब्ध नहीं",
+  "ordersPackNoMatch": "यह सामान इस ऑर्डर में नहीं है",
+  "ordersPackDone": "पैक हो गया",
+  "ordersPackPending": "पैक करना है",
+  "ordersPackUnavailableChip": "उपलब्ध नहीं",
+  "ordersPackOrdered": "ऑर्डर: {quantity}",
+  "ordersPackWeightTitle": "पैक किया वज़न",
+  "ordersPackWeightHint": "मात्रा ({unit} में)",
+  "ordersPackWeightSave": "सेव करें",
+  "ordersPackFailed": "फोटो नहीं ली जा सकी"
 }

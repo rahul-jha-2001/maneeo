@@ -117,6 +117,18 @@ class DetailFakeRepository implements OrdersRepository {
     required String idempotencyKey,
   }) => _act(idempotencyKey, remark, _to(o, OrderStatus.cancelled));
 
+  List<PackLineInput>? packed;
+
+  @override
+  Future<Order> pack(
+    Order o,
+    List<PackLineInput> lines, {
+    required String idempotencyKey,
+  }) {
+    packed = lines;
+    return _act(idempotencyKey, null, _to(o, OrderStatus.packed));
+  }
+
   @override
   Future<Order> handOver(Order o, {required String idempotencyKey}) => _act(
     idempotencyKey,

@@ -6,6 +6,7 @@ import 'package:maneeo/core/theme/app_theme.dart';
 import 'package:maneeo/features/orders/domain/order.dart';
 import 'package:maneeo/features/orders/domain/order_actions.dart';
 import 'package:maneeo/features/orders/presentation/order_detail_page.dart';
+import 'package:maneeo/features/orders/presentation/packing_page.dart';
 
 import '../order_fixtures.dart';
 
@@ -143,12 +144,12 @@ void main() {
     );
   });
 
-  testWidgets('Pack and Paid stay hidden until their screens exist', (
-    tester,
-  ) async {
+  testWidgets('Pack opens the packing page; Paid stays hidden', (tester) async {
     repo.order = makeOrder(status: OrderStatus.accepted);
     await pumpApp(tester, permissions: {'orders.manage', 'orders.pack'});
-    expect(find.byKey(orderActionKey(OrderAction.pack)), findsNothing);
+    await tester.tap(find.byKey(orderActionKey(OrderAction.pack)));
+    await tester.pumpAndSettle();
+    expect(find.byType(PackingPage), findsOneWidget);
 
     repo.order = makeOrder(status: OrderStatus.readyForPickup);
     await tester.pumpWidget(const SizedBox());

@@ -3119,4 +3119,50 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get ordersHistory => 'इतिहास';
+
+  @override
+  String get ordersPackTitle => 'ऑर्डर पैक करें';
+
+  @override
+  String get ordersPackScan => 'स्कैन';
+
+  @override
+  String get ordersPackPhoto => 'फोटो';
+
+  @override
+  String get ordersPackConfirm => 'पक्का करें';
+
+  @override
+  String get ordersPackUnavailable => 'उपलब्ध नहीं';
+
+  @override
+  String get ordersPackNoMatch => 'यह सामान इस ऑर्डर में नहीं है';
+
+  @override
+  String get ordersPackDone => 'पैक हो गया';
+
+  @override
+  String get ordersPackPending => 'पैक करना है';
+
+  @override
+  String get ordersPackUnavailableChip => 'उपलब्ध नहीं';
+
+  @override
+  String ordersPackOrdered(String quantity) {
+    return 'ऑर्डर: $quantity';
+  }
+
+  @override
+  String get ordersPackWeightTitle => 'पैक किया वज़न';
+
+  @override
+  String ordersPackWeightHint(String unit) {
+    return 'मात्रा ($unit में)';
+  }
+
+  @override
+  String get ordersPackWeightSave => 'सेव करें';
+
+  @override
+  String get ordersPackFailed => 'फोटो नहीं ली जा सकी';
 }

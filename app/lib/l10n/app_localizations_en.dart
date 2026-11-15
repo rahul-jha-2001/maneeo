@@ -3123,4 +3123,50 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get ordersHistory => 'History';
+
+  @override
+  String get ordersPackTitle => 'Pack order';
+
+  @override
+  String get ordersPackScan => 'Scan';
+
+  @override
+  String get ordersPackPhoto => 'Photo';
+
+  @override
+  String get ordersPackConfirm => 'Confirm';
+
+  @override
+  String get ordersPackUnavailable => 'Not available';
+
+  @override
+  String get ordersPackNoMatch => 'Ye saman is order mein nahi hai';
+
+  @override
+  String get ordersPackDone => 'Packed';
+
+  @override
+  String get ordersPackPending => 'To pack';
+
+  @override
+  String get ordersPackUnavailableChip => 'Not available';
+
+  @override
+  String ordersPackOrdered(String quantity) {
+    return 'Ordered: $quantity';
+  }
+
+  @override
+  String get ordersPackWeightTitle => 'Weight packed';
+
+  @override
+  String ordersPackWeightHint(String unit) {
+    return 'Amount in $unit';
+  }
+
+  @override
+  String get ordersPackWeightSave => 'Save';
+
+  @override
+  String get ordersPackFailed => 'Could not capture a photo';
 }

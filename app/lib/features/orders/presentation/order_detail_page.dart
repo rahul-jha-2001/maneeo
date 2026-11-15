@@ -11,6 +11,7 @@ import 'package:maneeo/features/orders/application/order_detail_controller.dart'
 import 'package:maneeo/features/orders/domain/order.dart';
 import 'package:maneeo/features/orders/domain/order_actions.dart';
 import 'package:maneeo/features/orders/presentation/order_labels.dart';
+import 'package:maneeo/features/orders/presentation/packing_page.dart';
 import 'package:maneeo/l10n/app_localizations.dart';
 
 ValueKey<OrderAction> orderActionKey(OrderAction action) => ValueKey(action);
@@ -19,9 +20,10 @@ const orderReasonSaveKey = ValueKey('order-reason-save');
 const orderConfirmYesKey = ValueKey('order-confirm-yes');
 const orderDetailRetryKey = ValueKey('order-detail-retry');
 
-/// Actions whose screens exist. Pack (PackingPage) and Paid (PaymentSheet)
-/// land in later tasks; add them here when they do.
+/// Actions whose screens exist. Paid (PaymentSheet) lands in a later task;
+/// add it here when it does.
 const _availableActions = {
+  OrderAction.pack,
   OrderAction.accept,
   OrderAction.decline,
   OrderAction.cancel,
@@ -76,7 +78,13 @@ class _OrderDetailPageState extends ConsumerState<OrderDetailPage> {
         await controller.run(action, remark: remark);
       case OrderAction.handOver:
         await controller.run(action);
-      case OrderAction.pack || OrderAction.pay:
+      case OrderAction.pack:
+        await Navigator.of(context).push<void>(
+          MaterialPageRoute(
+            builder: (_) => PackingPage(orderId: widget.orderId),
+          ),
+        );
+      case OrderAction.pay:
         break;
     }
   }
