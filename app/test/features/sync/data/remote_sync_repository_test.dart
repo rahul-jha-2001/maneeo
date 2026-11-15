@@ -15,7 +15,7 @@ class _FakeApiClient extends Fake implements ApiClient {
   @override
   Future<dynamic> get(
     String path, {
-    Map<String, String>? queryParams,
+    Map<String, dynamic>? queryParams,
     Map<String, String>? headers,
     bool includeStoreContext = true,
   }) {

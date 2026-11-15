@@ -36,7 +36,7 @@ class ApiClient {
 
   Future<dynamic> get(
     String path, {
-    Map<String, String>? queryParams,
+    Map<String, dynamic>? queryParams,
     Map<String, String>? headers,
     bool includeStoreContext = true,
   }) async {
@@ -128,7 +128,7 @@ class ApiClient {
   Future<dynamic> _sendWithRetry({
     required String method,
     required String path,
-    Map<String, String>? queryParams,
+    Map<String, dynamic>? queryParams,
     dynamic body,
     String? idempotencyKey,
     int? ifMatch,
@@ -216,7 +216,7 @@ class ApiClient {
 
   Future<Uint8List> getBytes(
     String path, {
-    Map<String, String>? queryParams,
+    Map<String, dynamic>? queryParams,
     bool isRetry = false,
   }) async {
     final headers = await _authHeaders(forceRefresh: isRetry);
@@ -292,7 +292,7 @@ class ApiClient {
     _handleErrorResponse(response);
   }
 
-  Uri _buildUri(String path, Map<String, String>? queryParams) {
+  Uri _buildUri(String path, Map<String, dynamic>? queryParams) {
     final base = Uri.parse(config.apiBaseUrl);
     final normalizedPath = path.startsWith('/') ? path : '/$path';
     return base.replace(

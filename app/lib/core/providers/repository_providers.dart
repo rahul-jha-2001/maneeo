@@ -27,6 +27,8 @@ import 'package:maneeo/features/inventory/data/product_repository.dart';
 import 'package:maneeo/features/inventory/data/remote_product_repository.dart';
 import 'package:maneeo/features/inventory/domain/product.dart';
 import 'package:maneeo/features/offline/data/device_identity_store.dart';
+import 'package:maneeo/features/orders/data/orders_repository.dart';
+import 'package:maneeo/features/orders/data/remote_orders_repository.dart';
 import 'package:maneeo/features/offline/data/draft_outbox_store.dart';
 import 'package:maneeo/features/offline/data/offline_session_store.dart';
 import 'package:maneeo/features/offline/domain/offline_models.dart';
@@ -301,4 +303,8 @@ final inventoryControllerProvider = Provider<InventoryController>((ref) {
     },
     invalidateDatasets: ref.watch(syncDatasetInvalidationProvider),
   );
+});
+
+final ordersRepositoryProvider = Provider<OrdersRepository>((ref) {
+  return RemoteOrdersRepository(apiClient: ref.watch(apiClientProvider));
 });
