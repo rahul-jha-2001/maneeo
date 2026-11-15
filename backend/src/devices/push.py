@@ -29,16 +29,22 @@ class PushMessage:
     data: dict[str, str]
 
 
+@dataclass(frozen=True)
+class SendResult:
+    rejected: list[str]  # tokens FCM reported unregistered or invalid
+    failed: int  # messages that did not succeed, for any reason
+
+
 class PushSender(Protocol):
-    def send(self, messages: list[PushMessage]) -> list[str]:
-        """Send; return the tokens FCM rejected as unregistered or invalid."""
+    def send(self, messages: list[PushMessage]) -> SendResult:
+        """Send every message; report the rejected tokens and the failure count."""
         ...
 
 
 class FirebasePushSender:
-    def send(self, messages: list[PushMessage]) -> list[str]:
+    def send(self, messages: list[PushMessage]) -> SendResult:
         if not messages:
-            return []
+            return SendResult(rejected=[], failed=0)
         ensure_firebase_app()
         from firebase_admin import messaging
         from firebase_admin.exceptions import InvalidArgumentError
@@ -54,9 +60,11 @@ class FirebasePushSender:
         ]
         response = messaging.send_each(fcm_messages)
         rejected: list[str] = []
+        failed = 0
         for message, result in zip(messages, response.responses, strict=True):
             if result.success:
                 continue
+            failed += 1
             if isinstance(
                 result.exception,
                 messaging.UnregisteredError
@@ -64,7 +72,7 @@ class FirebasePushSender:
                 | InvalidArgumentError,
             ):
                 rejected.append(message.token)
-        return rejected
+        return SendResult(rejected=rejected, failed=failed)
 
 
 _default_sender: PushSender | None = None
@@ -110,7 +118,9 @@ async def notify_new_order(order_id: uuid.UUID, sender: PushSender) -> None:
                 return
             tokens = (
                 await db.scalars(
-                    select(DevicePushToken.fcm_token).where(
+                    select(DevicePushToken.fcm_token)
+                    .distinct()
+                    .where(
                         DevicePushToken.store_id == order.store_id,
                         DevicePushToken.user_id.in_(user_ids),
                     )
@@ -131,14 +141,23 @@ async def notify_new_order(order_id: uuid.UUID, sender: PushSender) -> None:
             }
             messages = [PushMessage(token=t, title=title, body=body, data=data) for t in tokens]
 
-            rejected = await asyncio.to_thread(sender.send, messages)
-            if rejected:
-                await db.execute(
+            result = await asyncio.to_thread(sender.send, messages)
+            pruned = 0
+            if result.rejected:
+                deleted = await db.execute(
                     delete(DevicePushToken).where(
                         DevicePushToken.store_id == order.store_id,
-                        DevicePushToken.fcm_token.in_(rejected),
+                        DevicePushToken.fcm_token.in_(result.rejected),
                     )
                 )
                 await db.commit()
+                pruned = deleted.rowcount  # type: ignore[attr-defined]
+            logger.info(
+                "push.new_order_sent order_id=%s sent=%d failed=%d pruned=%d",
+                order.id,
+                len(messages),
+                result.failed,
+                pruned,
+            )
     except Exception as err:
         logger.error("push.new_order_failed order_id=%s error=%s", order_id, type(err).__name__)

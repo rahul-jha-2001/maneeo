@@ -1,9 +1,10 @@
 """A new order pushes to the phones of the store's order managers."""
 
+import logging
 import uuid
 
 import pytest
-from sqlalchemy import select
+from sqlalchemy import select, update
 
 from src.devices.models import DevicePushToken
 from src.shared.database import async_session_factory
@@ -144,3 +145,46 @@ async def test_other_stores_tokens_get_nothing(fake_push_sender) -> None:
         assert res.status_code == 201, res.text
     assert "tok-other" not in [m.token for m in fake_push_sender.sent]
     assert len(fake_push_sender.sent) == 2
+
+
+async def test_a_shared_token_from_another_store_stops_getting_pushes(fake_push_sender) -> None:
+    async with api() as c:
+        _, owner_a = await store(c)
+        _, owner_b = await store(c, uid="other-owner", phone="+919800000077")
+        await _register(c, owner_a, "tok-x")
+        await _register(c, owner_b, "tok-x")
+        pid, oid = await sugar(c, owner_a)
+        key = await create_bot_key(c, owner_a)
+        res = await _place(c, key, place_body(pid, oid))
+        assert res.status_code == 201, res.text
+    assert "tok-x" not in [m.token for m in fake_push_sender.sent]
+
+
+async def test_one_message_per_distinct_token(fake_push_sender) -> None:
+    async with api() as c:
+        _, owner = await _team(c)
+        async with async_session_factory() as s:
+            await s.execute(update(DevicePushToken).values(fcm_token="tok-dup"))
+            await s.commit()
+        pid, oid = await sugar(c, owner)
+        key = await create_bot_key(c, owner)
+        res = await _place(c, key, place_body(pid, oid))
+        assert res.status_code == 201, res.text
+    assert [m.token for m in fake_push_sender.sent] == ["tok-dup"]
+
+
+async def test_each_push_is_logged_without_tokens(
+    fake_push_sender, caplog: pytest.LogCaptureFixture
+) -> None:
+    fake_push_sender.rejected = ["tok-cashier"]
+    fake_push_sender.failed = 2
+    caplog.set_level(logging.INFO)
+    async with api() as c:
+        _, owner = await _team(c)
+        pid, oid = await sugar(c, owner)
+        key = await create_bot_key(c, owner)
+        res = await _place(c, key, place_body(pid, oid))
+        assert res.status_code == 201, res.text
+    lines = [r.getMessage() for r in caplog.records if "push.new_order_sent" in r.getMessage()]
+    assert lines == [f"push.new_order_sent order_id={res.json()['id']} sent=2 failed=2 pruned=1"]
+    assert all("tok-" not in r.getMessage() for r in caplog.records if r.name == "src.devices.push")

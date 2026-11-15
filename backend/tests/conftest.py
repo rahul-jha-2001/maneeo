@@ -7,7 +7,7 @@ import pytest_asyncio
 from httpx import AsyncClient
 from sqlalchemy import text
 
-from src.devices.push import PushMessage, get_push_sender
+from src.devices.push import PushMessage, SendResult, get_push_sender
 from src.identity.firebase import (
     FakeFirebaseTokenVerifier,
     FakeFirebaseUserAdmin,
@@ -64,13 +64,14 @@ class FakePushSender:
     def __init__(self) -> None:
         self.sent: list[PushMessage] = []
         self.rejected: list[str] = []
+        self.failed = 0
         self.raises: Exception | None = None
 
-    def send(self, messages: list[PushMessage]) -> list[str]:
+    def send(self, messages: list[PushMessage]) -> SendResult:
         if self.raises is not None:
             raise self.raises
         self.sent.extend(messages)
-        return list(self.rejected)
+        return SendResult(rejected=list(self.rejected), failed=self.failed)
 
 
 @pytest.fixture(autouse=True)

@@ -55,6 +55,8 @@
 
 ### Task 1: Order reads need `orders.read`
 
+> The router already had the `orders.read` dependency, so this task became tests-only.
+
 **Files:**
 - Modify: `backend/src/orders/router.py` (`list_orders`, `get_order`)
 - Test: `backend/tests/test_orders_read_permission.py`

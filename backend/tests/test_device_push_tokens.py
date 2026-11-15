@@ -116,3 +116,20 @@ async def test_missing_auth_is_401() -> None:
         d = uuid.uuid4()
         assert (await c.put(URL, json=_body(d))).status_code == 401
         assert (await c.delete(f"{URL}/{d}")).status_code == 401
+
+
+async def test_a_token_registered_by_a_second_user_moves_to_them() -> None:
+    async with api() as c:
+        _, owner = await store(c)
+        cashier = await register_member(
+            c, owner_headers=owner, uid="cashier-1", phone="+919800000011", role="cashier"
+        )
+        assert (
+            await c.put(URL, headers=owner, json=_body(uuid.uuid4(), "tok-shared"))
+        ).status_code == 204
+        d2 = uuid.uuid4()
+        res = await c.put(URL, headers=cashier, json=_body(d2, "tok-shared"))
+        assert res.status_code == 204, res.text
+        rows = [r for r in await _rows() if r.fcm_token == "tok-shared"]
+        assert len(rows) == 1
+        assert rows[0].device_id == d2

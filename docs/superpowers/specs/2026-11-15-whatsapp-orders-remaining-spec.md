@@ -28,9 +28,9 @@ customer self-cancel, order expiry, iOS, free typing at button steps (parked in
 ## Part A: backend
 
 ### A1. Order reads need `orders.read`
-`GET /api/v1/orders` and `GET /api/v1/orders/{id}` today check only store membership.
-They require `orders.read` (owners have every permission). Without it: 403
-`permission_denied`, as every other permission check.
+`GET /api/v1/orders` and `GET /api/v1/orders/{id}` already require `orders.read` (they did at
+48a021a; owners have every permission). Without it: 403 `permission_denied`, as every other
+permission check. This release only adds regression tests pinning it.
 
 ### A2. Device push tokens
 Table `device_push_tokens` (technical spec §2): id, store_id → stores CASCADE,

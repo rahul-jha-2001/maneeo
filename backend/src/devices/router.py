@@ -1,7 +1,7 @@
 import uuid
 
 from fastapi import APIRouter, Depends, Response
-from sqlalchemy import delete
+from sqlalchemy import delete, tuple_
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -22,6 +22,14 @@ async def register_push_token(
     db: AsyncSession = Depends(get_db),
 ) -> Response:
     now = utc_now()
+    # An FCM token belongs to the app install: any other row holding it is stale.
+    await db.execute(
+        delete(DevicePushToken).where(
+            DevicePushToken.fcm_token == body.fcm_token,
+            tuple_(DevicePushToken.user_id, DevicePushToken.device_id)
+            != tuple_(tenant.user_id, body.device_id),
+        )
+    )
     stmt = pg_insert(DevicePushToken).values(
         id=uuid.uuid4(),
         store_id=tenant.store_id,
