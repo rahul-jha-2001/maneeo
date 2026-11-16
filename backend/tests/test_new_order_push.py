@@ -9,6 +9,7 @@ from sqlalchemy import select, update
 from src.devices.models import DevicePushToken
 from src.shared.database import async_session_factory
 from tests.bot_flow import bot_headers, create_bot_key
+from tests.conftest import FakePushSender
 from tests.draft_sync_helpers import create_product
 from tests.orders_flow import api, store, sugar
 from tests.orders_helpers import register_member
@@ -19,10 +20,11 @@ pytestmark = pytest.mark.asyncio
 URL = "/api/v1/devices/push-token"
 
 
-async def _register(c, headers: dict[str, str], token: str) -> None:
-    res = await c.put(
-        URL, headers=headers, json={"device_id": str(uuid.uuid4()), "fcm_token": token}
-    )
+async def _register(c, headers: dict[str, str], token: str, language: str | None = None) -> None:
+    body = {"device_id": str(uuid.uuid4()), "fcm_token": token}
+    if language is not None:
+        body["language"] = language
+    res = await c.put(URL, headers=headers, json=body)
     assert res.status_code == 204, res.text
 
 
@@ -57,7 +59,7 @@ async def test_new_order_pushes_to_owner_and_cashier_not_inventory(fake_push_sen
     msgs = fake_push_sender.sent
     assert sorted(m.token for m in msgs) == ["tok-cashier", "tok-owner"]
     for m in msgs:
-        assert m.title == "Naya order #1"
+        assert m.title == "New order #1"
         assert m.body == "₹225 · Pickup"
         assert m.data == {"type": "order_placed", "order_id": order["id"], "number": "1"}
 
@@ -188,3 +190,26 @@ async def test_each_push_is_logged_without_tokens(
     lines = [r.getMessage() for r in caplog.records if "push.new_order_sent" in r.getMessage()]
     assert lines == [f"push.new_order_sent order_id={res.json()['id']} sent=2 failed=2 pruned=1"]
     assert all("tok-" not in r.getMessage() for r in caplog.records if r.name == "src.devices.push")
+
+
+async def test_push_text_follows_each_phones_language(
+    fake_push_sender: FakePushSender,
+) -> None:
+    async with api() as c:
+        _, owner = await store(c)
+        cashier = await register_member(
+            c, owner_headers=owner, uid="cashier-1", phone="+919800000011", role="cashier"
+        )
+        await _register(c, owner, "tok-hi", language="hi")
+        await _register(c, cashier, "tok-or", language="or")
+        pid, oid = await sugar(c, owner)
+        key = await create_bot_key(c, owner)
+        res = await _place(c, key, place_body(pid, oid, fulfilment="delivery", address="12 Lane"))
+        assert res.status_code == 201, res.text
+
+    by_token = {m.token: m for m in fake_push_sender.sent}
+    assert by_token["tok-hi"].title == "नया ऑर्डर #1"
+    assert by_token["tok-hi"].body == "₹225 · डिलीवरी"
+    # Odia has no translation yet: English.
+    assert by_token["tok-or"].title == "New order #1"
+    assert by_token["tok-or"].body == "₹225 · Delivery"

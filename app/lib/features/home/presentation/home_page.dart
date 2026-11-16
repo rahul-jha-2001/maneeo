@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:maneeo/core/l10n/l10n_context.dart';
 import 'package:maneeo/core/theme/app_colors.dart';
 import 'package:maneeo/features/auth/domain/auth_models.dart';
+import 'package:maneeo/features/orders/application/waiting_orders_count.dart';
 
 const homeBillingCardKey = ValueKey('home-billing-card');
 const homeOrdersCardKey = ValueKey('home-orders-card');
@@ -11,6 +12,7 @@ const homeCustomersCardKey = ValueKey('home-customers-card');
 const homeInventoryCardKey = ValueKey('home-inventory-card');
 const homeStaffCardKey = ValueKey('home-staff-card');
 const homeProfileButtonKey = ValueKey('home-profile-button');
+const homeOrdersBadgeKey = ValueKey('home-orders-badge');
 
 const _homeContentMaxWidth = 720.0;
 
@@ -26,6 +28,7 @@ class HomePage extends StatelessWidget {
     required this.onOpenInventory,
     required this.onOpenStaff,
     required this.onOpenProfile,
+    this.ordersWaiting,
   });
 
   final UserProfile user;
@@ -38,8 +41,12 @@ class HomePage extends StatelessWidget {
   final VoidCallback onOpenStaff;
   final VoidCallback onOpenProfile;
 
+  /// Live count for the Orders card; null while unknown or not permitted.
+  final WaitingOrdersCount? ordersWaiting;
+
   @override
   Widget build(BuildContext context) {
+    final ordersBadge = _ordersBadgeText(context, ordersWaiting);
     final workspaces = <_WorkspaceDefinition>[
       if (selectedStore.can('billing.read'))
         _WorkspaceDefinition(
@@ -56,9 +63,10 @@ class HomePage extends StatelessWidget {
           key: homeOrdersCardKey,
           title: context.l10n.ordersHomeTitle,
           description: context.l10n.ordersHomeDescription,
-          asset: 'assets/illustrations/home/home_bills.png',
+          asset: 'assets/illustrations/home/home_orders.png',
           color: AppColors.copperContainer,
           onTap: onOpenOrders,
+          badges: ordersBadge,
         ),
       if (selectedStore.can('billing.read'))
         _WorkspaceDefinition(
@@ -216,34 +224,24 @@ class _HomeHeader extends StatelessWidget {
         Semantics(
           button: true,
           label: context.l10n.homeOpenProfile,
-          child: DecoratedBox(
-            decoration: const BoxDecoration(
-              shape: BoxShape.circle,
-              boxShadow: [
-                BoxShadow(
-                  color: Color(0x1F242722),
-                  blurRadius: 16,
-                  offset: Offset(0, 6),
-                ),
-              ],
-            ),
-            child: Material(
-              color: AppColors.ink,
-              shape: const CircleBorder(),
-              clipBehavior: Clip.antiAlias,
-              child: InkWell(
-                key: homeProfileButtonKey,
-                onTap: onOpenProfile,
-                child: SizedBox(
-                  width: 52,
-                  height: 52,
-                  child: Center(
-                    child: Text(
-                      initial,
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        color: Colors.white,
-                        fontWeight: FontWeight.w800,
-                      ),
+          child: Material(
+            color: AppColors.ink,
+            shape: const CircleBorder(),
+            elevation: 3,
+            shadowColor: AppColors.ink,
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              key: homeProfileButtonKey,
+              onTap: onOpenProfile,
+              child: SizedBox(
+                width: 52,
+                height: 52,
+                child: Center(
+                  child: Text(
+                    initial,
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w800,
                     ),
                   ),
                 ),
@@ -273,7 +271,12 @@ class _WorkspaceLayout extends StatelessWidget {
       builder: (context, constraints) {
         final useColumns = constraints.maxWidth >= 330 && textScale <= 1.4;
         final children = <Widget>[
-          if (hero != null) _HomeWorkspaceCard(definition: hero, height: 224),
+          if (hero != null)
+            _HomeWorkspaceCard(
+              definition: hero,
+              height: 224,
+              width: constraints.maxWidth,
+            ),
         ];
 
         // Secondary cards pair up two per row on wide, single-scale screens;
@@ -287,19 +290,25 @@ class _WorkspaceLayout extends StatelessWidget {
           if (children.isNotEmpty) children.add(const SizedBox(height: 16));
           if (useColumns && row.length == 2) {
             children.add(
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  for (var index = 0; index < row.length; index++) ...[
-                    if (index > 0) const SizedBox(width: 16),
-                    Expanded(
-                      child: _HomeWorkspaceCard(
-                        definition: row[index],
-                        height: 252,
+              // Equal heights: a card that grows (large text, a live badge)
+              // pulls its partner with it.
+              IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (var index = 0; index < row.length; index++) ...[
+                      if (index > 0) const SizedBox(width: 16),
+                      Expanded(
+                        child: _HomeWorkspaceCard(
+                          definition: row[index],
+                          height: 236,
+                          width: (constraints.maxWidth - 16) / 2,
+                          paired: true,
+                        ),
                       ),
-                    ),
+                    ],
                   ],
-                ],
+                ),
               ),
             );
           } else {
@@ -309,7 +318,11 @@ class _WorkspaceLayout extends StatelessWidget {
             for (var index = 0; index < row.length; index++) {
               if (index > 0) children.add(const SizedBox(height: 16));
               children.add(
-                _HomeWorkspaceCard(definition: row[index], height: stackHeight),
+                _HomeWorkspaceCard(
+                  definition: row[index],
+                  height: stackHeight,
+                  width: constraints.maxWidth,
+                ),
               );
             }
           }
@@ -321,36 +334,62 @@ class _WorkspaceLayout extends StatelessWidget {
   }
 }
 
+/// A workspace card. [height] is a minimum: the card grows with its text, so
+/// large system font sizes never clip the title or description.
 class _HomeWorkspaceCard extends StatelessWidget {
-  const _HomeWorkspaceCard({required this.definition, required this.height});
+  const _HomeWorkspaceCard({
+    required this.definition,
+    required this.height,
+    required this.width,
+    this.paired = false,
+  });
 
   final _WorkspaceDefinition definition;
   final double height;
 
+  /// The card's width, from the layout. Passed in rather than measured so
+  /// the card supports intrinsic height (pairs size to the taller card).
+  final double width;
+
+  /// Half-width card in a two-up row.
+  final bool paired;
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final l10n = context.l10n;
+    final label = [
+      l10n.homeCardSemanticLabel(definition.description, definition.title),
+      for (final badge in definition.badges) badge.text,
+    ].join('. ');
+
+    // One announcement per card: the label carries title, description and
+    // any live count, so the texts inside are excluded.
     return Semantics(
       button: true,
-      label: context.l10n.homeCardSemanticLabel(
-        definition.description,
-        definition.title,
-      ),
+      label: label,
+      excludeSemantics: true,
+      onTap: definition.onTap,
       child: SizedBox(
         key: definition.key,
         width: double.infinity,
-        height: height,
         child: Material(
           color: definition.color,
           borderRadius: BorderRadius.circular(16),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
             onTap: definition.onTap,
-            child: LayoutBuilder(
-              builder: (context, constraints) {
+            child: Builder(
+              builder: (context) {
+                // Half cards keep their art to the right of the arrow; wide
+                // cards keep it beside the text.
                 final maxImageWidth = definition.isHero ? 245.0 : 190.0;
-                final availableShare = definition.isHero ? 0.76 : 0.92;
-                final imageWidth = (constraints.maxWidth * availableShare)
+                final share = definition.isHero
+                    ? 0.76
+                    : paired
+                    ? 0.68
+                    : 0.5;
+                final imageWidth = (width * share)
                     .clamp(0, maxImageWidth)
                     .toDouble();
                 final imageHeight =
@@ -358,75 +397,84 @@ class _HomeWorkspaceCard extends StatelessWidget {
                 final cacheWidth =
                     (imageWidth * MediaQuery.devicePixelRatioOf(context))
                         .ceil();
+                final textWidth = paired ? width - 44 : width * 0.56;
+                final endInset = (width - 22 - textWidth).clamp(22.0, width);
 
-                return Stack(
-                  children: [
-                    Positioned(
-                      right: definition.isHero ? -10 : -8,
-                      bottom: definition.isHero ? -28 : -12,
-                      width: imageWidth,
-                      height: imageHeight,
-                      child: Image.asset(
-                        definition.asset,
-                        cacheWidth: cacheWidth,
-                        fit: BoxFit.contain,
-                        alignment: Alignment.bottomRight,
-                        excludeFromSemantics: true,
-                      ),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.all(22),
-                      child: ConstrainedBox(
-                        constraints: BoxConstraints(
-                          maxWidth: definition.isHero ? 180 : 150,
+                return ConstrainedBox(
+                  constraints: BoxConstraints(minHeight: height),
+                  child: IntrinsicHeight(
+                    child: Stack(
+                      children: [
+                        PositionedDirectional(
+                          end: definition.isHero ? -10 : -8,
+                          bottom: definition.isHero ? -28 : -12,
+                          width: imageWidth,
+                          height: imageHeight,
+                          child: Image.asset(
+                            definition.asset,
+                            cacheWidth: cacheWidth,
+                            fit: BoxFit.contain,
+                            alignment: AlignmentDirectional.bottomEnd,
+                            excludeFromSemantics: true,
+                          ),
                         ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              definition.title,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: theme.textTheme.headlineSmall?.copyWith(
-                                color: AppColors.ink,
-                                fontWeight: FontWeight.w800,
-                                letterSpacing: -0.3,
+                        // The end inset, not a max-width box, narrows the text:
+                        // intrinsic height measures through padding but not
+                        // through a ConstrainedBox, and the card sizes by it.
+                        Padding(
+                          padding: EdgeInsetsDirectional.fromSTEB(
+                            22,
+                            22,
+                            endInset,
+                            22,
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                definition.title,
+                                style: theme.textTheme.headlineSmall?.copyWith(
+                                  color: AppColors.ink,
+                                  fontWeight: FontWeight.w800,
+                                  letterSpacing: -0.3,
+                                ),
                               ),
-                            ),
-                            const SizedBox(height: 6),
-                            Flexible(
-                              child: Text(
+                              const SizedBox(height: 6),
+                              Text(
                                 definition.description,
-                                maxLines: 3,
-                                overflow: TextOverflow.ellipsis,
                                 style: theme.textTheme.bodyMedium?.copyWith(
                                   color: AppColors.mutedInk,
                                   fontWeight: FontWeight.w600,
                                   height: 1.25,
                                 ),
                               ),
-                            ),
-                            const Spacer(),
-                            const DecoratedBox(
-                              decoration: BoxDecoration(
-                                color: Color(0xD9FFFFFF),
-                                shape: BoxShape.circle,
-                              ),
-                              child: SizedBox(
-                                width: 38,
-                                height: 38,
-                                child: Icon(
-                                  Icons.arrow_forward_rounded,
-                                  size: 20,
-                                  color: AppColors.ink,
+                              if (definition.badges.isNotEmpty) ...[
+                                const SizedBox(height: 12),
+                                _CardBadges(badges: definition.badges),
+                              ],
+                              const Spacer(),
+                              const SizedBox(height: 16),
+                              const DecoratedBox(
+                                decoration: BoxDecoration(
+                                  color: Color(0xD9FFFFFF),
+                                  shape: BoxShape.circle,
+                                ),
+                                child: SizedBox(
+                                  width: 38,
+                                  height: 38,
+                                  child: Icon(
+                                    Icons.arrow_forward_rounded,
+                                    size: 20,
+                                    color: AppColors.ink,
+                                  ),
                                 ),
                               ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
-                      ),
+                      ],
                     ),
-                  ],
+                  ),
                 );
               },
             ),
@@ -470,6 +518,87 @@ class _NoWorkspaceState extends StatelessWidget {
   }
 }
 
+/// The Orders card's live lines: "2 new" when orders wait for a decision,
+/// then the total still being worked on. Empty when nothing is waiting.
+List<_CardBadge> _ordersBadgeText(
+  BuildContext context,
+  WaitingOrdersCount? waiting,
+) {
+  if (waiting == null || waiting.count == 0) return const [];
+  final l10n = context.l10n;
+  return [
+    if (waiting.newCount > 0)
+      _CardBadge(l10n.ordersNewCount(waiting.newCount), urgent: true),
+    // "10 new · 10 waiting" says one thing twice: skip the total when every
+    // waiting order is new.
+    if (waiting.more || waiting.newCount < waiting.count)
+      _CardBadge(
+        waiting.more
+            ? l10n.ordersWaitingMany(waiting.count)
+            : l10n.ordersWaitingCount(waiting.count),
+      ),
+  ];
+}
+
+class _CardBadge {
+  const _CardBadge(this.text, {this.urgent = false});
+
+  final String text;
+  final bool urgent;
+}
+
+class _CardBadges extends StatelessWidget {
+  const _CardBadges({required this.badges});
+
+  final List<_CardBadge> badges;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = Theme.of(context).textTheme.labelLarge;
+    return Wrap(
+      key: homeOrdersBadgeKey,
+      spacing: 6,
+      runSpacing: 6,
+      children: [
+        for (final badge in badges)
+          DecoratedBox(
+            decoration: BoxDecoration(
+              color: badge.urgent ? AppColors.warning : AppColors.surface,
+              borderRadius: BorderRadius.circular(999),
+            ),
+            child: Padding(
+              padding: const EdgeInsetsDirectional.fromSTEB(8, 4, 10, 4),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (badge.urgent) ...[
+                    const Icon(
+                      Icons.notifications_active,
+                      size: 15,
+                      color: AppColors.surface,
+                    ),
+                    const SizedBox(width: 4),
+                  ],
+                  Flexible(
+                    child: Text(
+                      badge.text,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: style?.copyWith(
+                        color: badge.urgent ? AppColors.surface : AppColors.ink,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
 class _WorkspaceDefinition {
   const _WorkspaceDefinition({
     required this.key,
@@ -479,6 +608,7 @@ class _WorkspaceDefinition {
     required this.color,
     required this.onTap,
     this.isHero = false,
+    this.badges = const [],
   });
 
   final Key key;
@@ -488,4 +618,5 @@ class _WorkspaceDefinition {
   final Color color;
   final VoidCallback onTap;
   final bool isHero;
+  final List<_CardBadge> badges;
 }

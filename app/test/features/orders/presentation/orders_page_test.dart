@@ -42,23 +42,24 @@ void main() {
     expect(find.text('Placed'), findsOneWidget);
   });
 
-  testWidgets('empty waiting tab says Abhi koi order nahi', (tester) async {
+  testWidgets('empty waiting tab says No orders right now', (tester) async {
     await tester.pumpWidget(app());
     await tester.pumpAndSettle();
 
-    expect(find.text('Abhi koi order nahi'), findsOneWidget);
+    expect(find.text('No orders right now'), findsOneWidget);
   });
 
   testWidgets('pull to refresh reloads', (tester) async {
     repo.onList = (_, _) async => OrderPage(items: [summary('a')]);
     await tester.pumpWidget(app());
     await tester.pumpAndSettle();
-    expect(repo.calls, hasLength(1));
+    // The list and the Waiting tab count each read the first page.
+    final before = repo.calls.length;
 
     await tester.fling(find.text('Anita'), const Offset(0, 400), 1000);
     await tester.pumpAndSettle();
 
-    expect(repo.calls, hasLength(2));
+    expect(repo.calls.length, greaterThan(before));
   });
 
   testWidgets('the Done tab loads the closed statuses', (tester) async {
@@ -68,7 +69,10 @@ void main() {
     await tester.tap(find.text('Done'));
     await tester.pumpAndSettle();
 
-    expect(repo.calls.last.statuses, contains(OrderStatus.completed));
+    expect(
+      repo.calls.any((c) => c.statuses.contains(OrderStatus.completed)),
+      isTrue,
+    );
   });
 
   testWidgets('tapping a row opens the order', (tester) async {
@@ -88,9 +92,35 @@ void main() {
     final now = DateTime.utc(2026, 11, 15, 12);
     String age(Duration d) => orderAge(l10n, now.subtract(d), now);
 
-    expect(age(const Duration(seconds: 30)), 'Abhi');
-    expect(age(const Duration(minutes: 12)), '12 min');
-    expect(age(const Duration(hours: 3)), '3 ghante');
-    expect(age(const Duration(days: 2)), '2 din');
+    expect(age(const Duration(seconds: 30)), 'Just now');
+    expect(age(const Duration(minutes: 12)), '12 min ago');
+    expect(age(const Duration(hours: 1)), '1 hr ago');
+    expect(age(const Duration(hours: 3)), '3 hrs ago');
+    expect(age(const Duration(days: 2)), '2 days ago');
+  });
+
+  test('displayPhone groups an Indian mobile number', () {
+    expect(displayPhone('+919800000123'), '98000 00123');
+    expect(displayPhone('+14155550100'), '+14155550100');
+  });
+
+  testWidgets('the Waiting tab shows its count', (tester) async {
+    repo.onList = (_, _) async =>
+        OrderPage(items: [summary('a'), summary('b')]);
+    await tester.pumpWidget(app());
+    await tester.pumpAndSettle();
+
+    expect(find.text('Waiting (2)'), findsOneWidget);
+  });
+
+  testWidgets('an empty Waiting tab says where orders come from', (
+    tester,
+  ) async {
+    repo.onList = (_, _) async => const OrderPage(items: []);
+    await tester.pumpWidget(app());
+    await tester.pumpAndSettle();
+
+    expect(find.text('No orders right now'), findsOneWidget);
+    expect(find.text('New WhatsApp orders show up here.'), findsOneWidget);
   });
 }

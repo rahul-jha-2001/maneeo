@@ -1,8 +1,19 @@
 import 'dart:async';
 
 import 'package:firebase_messaging/firebase_messaging.dart';
-import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
+import 'package:maneeo/core/l10n/app_languages.dart';
 import 'package:maneeo/core/network/api_client.dart';
+
+/// The language the backend writes this device's pushes in: the language the
+/// user chose, else the device language when the app ships it, else English.
+String pushLanguageFor(Locale? chosen, Locale device) {
+  final code = (chosen ?? device).languageCode;
+  for (final locale in availableLocales) {
+    if (locale.languageCode == code) return code;
+  }
+  return 'en';
+}
 
 /// Where the device's push token comes from. Keeps Firebase out of tests.
 abstract interface class PushTokenSource {
@@ -35,6 +46,7 @@ class PushTokenRegistrar {
     required ApiClient apiClient,
     required this.source,
     required this.deviceId,
+    required this.language,
   }) : _api = apiClient;
 
   static const _path = '/api/v1/devices/push-token';
@@ -42,6 +54,9 @@ class PushTokenRegistrar {
   final ApiClient _api;
   final PushTokenSource source;
   final Future<String> Function() deviceId;
+
+  /// The language code sent with the token; read at each registration.
+  final String Function() language;
   StreamSubscription<String>? _refreshSubscription;
   bool _permissionAsked = false;
 
@@ -90,7 +105,11 @@ class PushTokenRegistrar {
   Future<void> _put(String token) async {
     await _api.put(
       _path,
-      body: {'device_id': await deviceId(), 'fcm_token': token},
+      body: {
+        'device_id': await deviceId(),
+        'fcm_token': token,
+        'language': language(),
+      },
     );
   }
 }

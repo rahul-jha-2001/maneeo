@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -45,6 +46,7 @@ void main() {
       apiClient: api,
       source: source,
       deviceId: () async => 'd1',
+      language: () => 'hi',
     );
   }
 
@@ -59,6 +61,19 @@ void main() {
     expect(jsonDecode(requests.single.body), {
       'device_id': 'd1',
       'fcm_token': 't1',
+      'language': 'hi',
+    });
+  });
+
+  group('pushLanguageFor', () {
+    test('uses the chosen language', () {
+      expect(pushLanguageFor(const Locale('hi'), const Locale('en')), 'hi');
+    });
+    test('follows the device language when none is chosen', () {
+      expect(pushLanguageFor(null, const Locale('or', 'IN')), 'or');
+    });
+    test('falls back to English for a language the app does not ship', () {
+      expect(pushLanguageFor(null, const Locale('ta')), 'en');
     });
   });
 

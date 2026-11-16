@@ -736,8 +736,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get billingShortOnStock => 'Short on stock';
 
   @override
-  String get ordersReservedWarning =>
-      'Is saman ka kuch hissa order ke liye rakha hai';
+  String get ordersReservedWarning => 'Some of this stock is held for orders';
 
   @override
   String billingStockShortage(String required, String available) {
@@ -2958,7 +2957,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get ordersHomeTitle => 'Orders';
 
   @override
-  String get ordersHomeDescription => 'Customer orders to pack and hand over';
+  String get ordersHomeDescription => 'Pack and hand over';
 
   @override
   String get ordersTabWaiting => 'Waiting';
@@ -2967,10 +2966,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get ordersTabDone => 'Done';
 
   @override
-  String get ordersEmptyWaiting => 'Abhi koi order nahi';
+  String get ordersEmptyWaiting => 'No orders right now';
 
   @override
-  String get ordersEmptyDone => 'Koi purana order nahi';
+  String get ordersEmptyDone => 'No past orders';
 
   @override
   String get ordersLoadFailed => 'Could not load orders';
@@ -3014,14 +3013,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get ordersFulfilmentDelivery => 'Delivery';
 
   @override
-  String get ordersAgeNow => 'Abhi';
+  String get ordersAgeNow => 'Just now';
 
   @override
   String ordersAgeMinutes(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count min',
+      other: '$count min ago',
     );
     return '$_temp0';
   }
@@ -3031,7 +3030,8 @@ class AppLocalizationsEn extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count ghante',
+      other: '$count hrs ago',
+      one: '1 hr ago',
     );
     return '$_temp0';
   }
@@ -3041,17 +3041,18 @@ class AppLocalizationsEn extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count din',
+      other: '$count days ago',
+      one: '1 day ago',
     );
     return '$_temp0';
   }
 
   @override
-  String get ordersChangedReload => 'Order badal gaya, dobara dekhiye';
+  String get ordersChangedReload => 'This order changed. Check it again.';
 
   @override
   String get ordersAcceptShortConfirm =>
-      'Kuch saman kam hai. Phir bhi accept karein?';
+      'Some items are short on stock. Accept anyway?';
 
   @override
   String get ordersActionAccept => 'Accept';
@@ -3144,7 +3145,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get ordersPackUnavailable => 'Not available';
 
   @override
-  String get ordersPackNoMatch => 'Ye saman is order mein nahi hai';
+  String get ordersPackNoMatch => 'This item is not in this order';
 
   @override
   String get ordersPackDone => 'Packed';
@@ -3208,9 +3209,42 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String ordersNewOrderSnack(String number) {
-    return 'Naya order #$number';
+    return 'New order #$number';
   }
 
   @override
   String get ordersNewOrderOpen => 'Open';
+
+  @override
+  String ordersWaitingCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count waiting',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String ordersWaitingMany(int count) {
+    return '$count+ waiting';
+  }
+
+  @override
+  String ordersNewCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count new',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String ordersTabWaitingCount(String count) {
+    return 'Waiting ($count)';
+  }
+
+  @override
+  String get ordersEmptyWaitingHint => 'New WhatsApp orders show up here.';
 }

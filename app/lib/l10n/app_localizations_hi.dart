@@ -2954,7 +2954,7 @@ class AppLocalizationsHi extends AppLocalizations {
   String get ordersHomeTitle => 'ऑर्डर';
 
   @override
-  String get ordersHomeDescription => 'पैक और हैंडओवर के लिए ग्राहक ऑर्डर';
+  String get ordersHomeDescription => 'पैक करें और सौंपें';
 
   @override
   String get ordersTabWaiting => 'इंतज़ार में';
@@ -3017,7 +3017,7 @@ class AppLocalizationsHi extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count मिनट',
+      other: '$count मिनट पहले',
     );
     return '$_temp0';
   }
@@ -3027,7 +3027,7 @@ class AppLocalizationsHi extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count घंटे',
+      other: '$count घंटे पहले',
     );
     return '$_temp0';
   }
@@ -3037,7 +3037,7 @@ class AppLocalizationsHi extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count दिन',
+      other: '$count दिन पहले',
     );
     return '$_temp0';
   }
@@ -3209,4 +3209,37 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get ordersNewOrderOpen => 'खोलें';
+
+  @override
+  String ordersWaitingCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count इंतज़ार में',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String ordersWaitingMany(int count) {
+    return '$count+ इंतज़ार में';
+  }
+
+  @override
+  String ordersNewCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count नए',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String ordersTabWaitingCount(String count) {
+    return 'इंतज़ार में ($count)';
+  }
+
+  @override
+  String get ordersEmptyWaitingHint => 'WhatsApp से आए नए ऑर्डर यहाँ दिखेंगे।';
 }

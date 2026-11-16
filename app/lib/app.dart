@@ -22,6 +22,7 @@ import 'package:maneeo/features/billing/presentation/history/bills_page.dart';
 import 'package:maneeo/features/customers/presentation/customers_page.dart';
 import 'package:maneeo/features/home/presentation/home_page.dart';
 import 'package:maneeo/features/orders/application/order_list_controller.dart';
+import 'package:maneeo/features/orders/application/waiting_orders_count.dart';
 import 'package:maneeo/features/orders/presentation/order_detail_page.dart';
 import 'package:maneeo/features/orders/presentation/orders_page.dart';
 import 'package:maneeo/features/push/push_messages.dart';
@@ -126,6 +127,9 @@ class _AppRoot extends ConsumerWidget {
           child: HomePage(
             user: user,
             selectedStore: selectedStore,
+            ordersWaiting: selectedStore.can('orders.read')
+                ? ref.watch(waitingOrdersCountProvider).value
+                : null,
             onOpenBilling: () => _openWorkspace(
               context,
               title: context.l10n.appBillingTitle,
@@ -134,13 +138,17 @@ class _AppRoot extends ConsumerWidget {
               storeId: selectedStore.storeId,
               immersive: true,
             ),
-            onOpenOrders: () => _openWorkspace(
-              context,
-              title: context.l10n.ordersTitle,
-              workspace: const OrdersPage(),
-              permission: 'orders.read',
-              storeId: selectedStore.storeId,
-            ),
+            onOpenOrders: () async {
+              await _openWorkspace(
+                context,
+                title: context.l10n.ordersTitle,
+                workspace: const OrdersPage(),
+                permission: 'orders.read',
+                storeId: selectedStore.storeId,
+              );
+              // Actions inside Orders change what is waiting.
+              ref.invalidate(waitingOrdersCountProvider);
+            },
             onOpenBills: () => _openWorkspace(
               context,
               title: context.l10n.appBillsTitle,
@@ -225,7 +233,7 @@ class _AppRoot extends ConsumerWidget {
     };
   }
 
-  void _openWorkspace(
+  Future<void> _openWorkspace(
     BuildContext context, {
     required String title,
     required Widget workspace,
@@ -233,7 +241,7 @@ class _AppRoot extends ConsumerWidget {
     required String storeId,
     bool immersive = false,
   }) {
-    Navigator.of(context).push(
+    return Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => _WorkspacePermissionGuard(
           permission: permission,
@@ -357,6 +365,7 @@ class _SyncLifecycleState extends ConsumerState<_SyncLifecycle>
     final orderId = orderIdFromPush(data);
     if (orderId == null || !mounted) return;
     ref.read(orderListControllerProvider.notifier).refresh();
+    ref.invalidate(waitingOrdersCountProvider);
     final l10n = context.l10n;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -387,6 +396,11 @@ class _SyncLifecycleState extends ConsumerState<_SyncLifecycle>
     ref
         .read(syncControllerProvider.notifier)
         .checkAndRefresh(reason: SyncReason.appResume);
+    // Orders may have arrived while the app was in the background.
+    final session = ref.read(sessionControllerProvider);
+    if (session is SessionReady && session.selectedStore.can('orders.read')) {
+      ref.invalidate(waitingOrdersCountProvider);
+    }
   }
 
   @override
@@ -396,6 +410,12 @@ class _SyncLifecycleState extends ConsumerState<_SyncLifecycle>
       if (previous is SessionReady &&
           next is SessionReady &&
           previous.selectedStore.storeId != next.selectedStore.storeId) {
+        unawaited(ref.read(pushTokenRegistrarProvider).register());
+      }
+    });
+    // Push text is written in the app's language: tell the backend when it changes.
+    ref.listen<Locale?>(localeControllerProvider, (previous, next) {
+      if (previous != next && _registrar != null) {
         unawaited(ref.read(pushTokenRegistrarProvider).register());
       }
     });

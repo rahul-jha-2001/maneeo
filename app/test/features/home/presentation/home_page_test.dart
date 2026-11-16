@@ -14,6 +14,7 @@ import 'package:maneeo/features/billing/presentation/history/bills_page.dart';
 import 'package:maneeo/features/customers/domain/customer_summary.dart';
 import 'package:maneeo/features/customers/presentation/customers_page.dart';
 import 'package:maneeo/features/home/presentation/home_page.dart';
+import 'package:maneeo/features/orders/application/waiting_orders_count.dart';
 import 'package:maneeo/features/legal/presentation/account_deletion_page.dart';
 import 'package:maneeo/features/legal/presentation/legal_document_page.dart';
 
@@ -43,6 +44,63 @@ void main() {
       startsWith('Bills. Past bills and payments'),
     );
     handle.dispose();
+  });
+
+  testWidgets('the Orders card shows new and waiting counts', (tester) async {
+    final handle = tester.ensureSemantics();
+    await tester.pumpWidget(
+      homeApp(
+        store: _store(permissions: {'orders.read'}),
+        ordersWaiting: const WaitingOrdersCount(
+          count: 5,
+          newCount: 2,
+          more: false,
+        ),
+      ),
+    );
+
+    expect(find.text('2 new'), findsOneWidget);
+    expect(find.text('5 waiting'), findsOneWidget);
+    expect(
+      tester.getSemantics(find.byKey(homeOrdersCardKey)).label,
+      'Orders. Pack and hand over. 2 new. 5 waiting',
+    );
+    handle.dispose();
+  });
+
+  testWidgets('the Orders card says only "new" when every order is new', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      homeApp(
+        store: _store(permissions: {'orders.read'}),
+        ordersWaiting: const WaitingOrdersCount(
+          count: 3,
+          newCount: 3,
+          more: false,
+        ),
+      ),
+    );
+
+    expect(find.text('3 new'), findsOneWidget);
+    expect(find.text('3 waiting'), findsNothing);
+  });
+
+  testWidgets('the Orders card shows no badge when nothing waits', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      homeApp(
+        store: _store(permissions: {'orders.read'}),
+        ordersWaiting: const WaitingOrdersCount(
+          count: 0,
+          newCount: 0,
+          more: false,
+        ),
+      ),
+    );
+
+    expect(find.byKey(homeOrdersBadgeKey), findsNothing);
   });
 
   testWidgets('hides the Bills card without billing.read', (tester) async {
@@ -378,6 +436,7 @@ Widget homeApp({
   VoidCallback? onOpenBills,
   VoidCallback? onOpenCustomers,
   VoidCallback? onOpenOrders,
+  WaitingOrdersCount? ordersWaiting,
 }) {
   return ProviderScope(
     overrides: [
@@ -396,6 +455,7 @@ Widget homeApp({
         onOpenInventory: () {},
         onOpenStaff: () {},
         onOpenProfile: () {},
+        ordersWaiting: ordersWaiting,
       ),
     ),
   );

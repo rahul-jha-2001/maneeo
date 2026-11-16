@@ -103,7 +103,10 @@ void main() {
     await tester.tap(find.byKey(orderActionKey(OrderAction.accept)));
     await tester.pumpAndSettle();
 
-    expect(find.text('Kuch saman kam hai. Phir bhi accept karein?'), findsOne);
+    expect(
+      find.text('Some items are short on stock. Accept anyway?'),
+      findsOne,
+    );
     expect(repo.keys, isEmpty);
 
     await tester.tap(find.byKey(orderConfirmYesKey));
@@ -161,7 +164,10 @@ void main() {
     await tester.tap(find.byKey(orderActionKey(OrderAction.accept)));
     await tester.pumpAndSettle();
 
-    expect(find.text('Kuch saman kam hai. Phir bhi accept karein?'), findsOne);
+    expect(
+      find.text('Some items are short on stock. Accept anyway?'),
+      findsOne,
+    );
     expect(repo.keys, isEmpty);
   });
 

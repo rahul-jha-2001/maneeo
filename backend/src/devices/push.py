@@ -65,6 +65,8 @@ class FirebasePushSender:
             if result.success:
                 continue
             failed += 1
+            # The error type only: messages can carry the token.
+            logger.warning("push.send_failed error=%s", type(result.exception).__name__)
             if isinstance(
                 result.exception,
                 messaging.UnregisteredError
@@ -88,6 +90,23 @@ def get_push_sender() -> PushSender:
 def _money(paise: int) -> str:
     rupees, rest = divmod(paise, 100)
     return f"₹{rupees}" if rest == 0 else f"₹{rupees}.{rest:02d}"
+
+
+# New-order push text per app language: (title with {number}, pickup, delivery).
+# Matches the app's own strings. Odia is English until its translation ships.
+_NEW_ORDER_TEXT: dict[str, tuple[str, str, str]] = {
+    "en": ("New order #{number}", "Pickup", "Delivery"),
+    "hi": ("नया ऑर्डर #{number}", "दुकान से लेना", "डिलीवरी"),
+}
+
+
+def new_order_text(
+    language: str, *, number: int, total_paise: int, fulfilment: str
+) -> tuple[str, str]:
+    """Title and body of the new-order push in ``language`` (English if unknown)."""
+    title, pickup, delivery = _NEW_ORDER_TEXT.get(language, _NEW_ORDER_TEXT["en"])
+    kind = delivery if fulfilment == "delivery" else pickup
+    return title.format(number=number), f"{_money(total_paise)} · {kind}"
 
 
 def _can_manage_orders(membership: StoreMembership) -> bool:
@@ -116,30 +135,33 @@ async def notify_new_order(order_id: uuid.UUID, sender: PushSender) -> None:
             user_ids = [m.user_id for m in memberships if _can_manage_orders(m)]
             if not user_ids:
                 return
-            tokens = (
-                await db.scalars(
-                    select(DevicePushToken.fcm_token)
-                    .distinct()
-                    .where(
+            rows = (
+                await db.execute(
+                    select(DevicePushToken.fcm_token, DevicePushToken.language).where(
                         DevicePushToken.store_id == order.store_id,
                         DevicePushToken.user_id.in_(user_ids),
                     )
                 )
             ).all()
-            if not tokens:
+            # One message per token, even if a token somehow sits on two rows.
+            languages = dict(rows)
+            if not languages:
                 return
 
-            title = f"Naya order #{order.number}"
-            body = (
-                f"{_money(order.placed_total_paise)} · "
-                f"{'Delivery' if order.fulfilment == 'delivery' else 'Pickup'}"
-            )
             data = {
                 "type": "order_placed",
                 "order_id": str(order.id),
                 "number": str(order.number),
             }
-            messages = [PushMessage(token=t, title=title, body=body, data=data) for t in tokens]
+            messages = []
+            for token, language in languages.items():
+                title, body = new_order_text(
+                    language,
+                    number=order.number,
+                    total_paise=order.placed_total_paise,
+                    fulfilment=order.fulfilment,
+                )
+                messages.append(PushMessage(token=token, title=title, body=body, data=data))
 
             result = await asyncio.to_thread(sender.send, messages)
             pruned = 0

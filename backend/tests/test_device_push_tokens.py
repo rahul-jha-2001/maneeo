@@ -133,3 +133,21 @@ async def test_a_token_registered_by_a_second_user_moves_to_them() -> None:
         rows = [r for r in await _rows() if r.fcm_token == "tok-shared"]
         assert len(rows) == 1
         assert rows[0].device_id == d2
+
+
+async def test_language_defaults_to_english_and_is_updated() -> None:
+    async with api() as c:
+        _, owner = await store(c)
+        d = uuid.uuid4()
+        assert (await c.put(URL, headers=owner, json=_body(d))).status_code == 204
+        assert (await _rows())[0].language == "en"
+        res = await c.put(URL, headers=owner, json={**_body(d), "language": "hi"})
+        assert res.status_code == 204, res.text
+        assert (await _rows())[0].language == "hi"
+
+
+async def test_unknown_language_is_422() -> None:
+    async with api() as c:
+        _, owner = await store(c)
+        res = await c.put(URL, headers=owner, json={**_body(uuid.uuid4()), "language": "xx"})
+        assert res.status_code == 422, res.text

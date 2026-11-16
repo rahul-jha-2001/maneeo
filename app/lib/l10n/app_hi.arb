@@ -814,7 +814,7 @@
   "storesScanQrPurpose": "भुगतान QR कोड स्कैन करना",
   "ordersTitle": "ऑर्डर",
   "ordersHomeTitle": "ऑर्डर",
-  "ordersHomeDescription": "पैक और हैंडओवर के लिए ग्राहक ऑर्डर",
+  "ordersHomeDescription": "पैक करें और सौंपें",
   "ordersTabWaiting": "इंतज़ार में",
   "ordersTabDone": "पूरे",
   "ordersEmptyWaiting": "अभी कोई ऑर्डर नहीं",
@@ -833,9 +833,9 @@
   "ordersFulfilmentPickup": "दुकान से लेना",
   "ordersFulfilmentDelivery": "डिलीवरी",
   "ordersAgeNow": "अभी",
-  "ordersAgeMinutes": "{count, plural, other{{count} मिनट}}",
-  "ordersAgeHours": "{count, plural, other{{count} घंटे}}",
-  "ordersAgeDays": "{count, plural, other{{count} दिन}}",
+  "ordersAgeMinutes": "{count, plural, other{{count} मिनट पहले}}",
+  "ordersAgeHours": "{count, plural, other{{count} घंटे पहले}}",
+  "ordersAgeDays": "{count, plural, other{{count} दिन पहले}}",
   "ordersChangedReload": "ऑर्डर बदल गया, दोबारा देखिए",
   "ordersAcceptShortConfirm": "कुछ सामान कम है। फिर भी स्वीकार करें?",
   "ordersActionAccept": "स्वीकार करें",
@@ -885,5 +885,10 @@
   "ordersPayReference": "UPI संदर्भ",
   "ordersPayChange": "वापस करें: {amount}",
   "ordersNewOrderSnack": "नया ऑर्डर #{number}",
-  "ordersNewOrderOpen": "खोलें"
+  "ordersNewOrderOpen": "खोलें",
+  "ordersWaitingCount": "{count, plural, other{{count} इंतज़ार में}}",
+  "ordersWaitingMany": "{count}+ इंतज़ार में",
+  "ordersNewCount": "{count, plural, other{{count} नए}}",
+  "ordersTabWaitingCount": "इंतज़ार में ({count})",
+  "ordersEmptyWaitingHint": "WhatsApp से आए नए ऑर्डर यहाँ दिखेंगे।"
 }

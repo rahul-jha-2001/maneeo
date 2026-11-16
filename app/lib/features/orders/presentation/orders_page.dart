@@ -5,7 +5,9 @@ import 'package:maneeo/core/models/money.dart';
 import 'package:maneeo/core/providers/repository_providers.dart';
 import 'package:maneeo/core/theme/app_colors.dart';
 import 'package:maneeo/features/orders/application/order_list_controller.dart';
+import 'package:maneeo/features/orders/application/waiting_orders_count.dart';
 import 'package:maneeo/features/orders/domain/order.dart';
+import 'package:maneeo/features/orders/presentation/order_chips.dart';
 import 'package:maneeo/features/orders/presentation/order_detail_page.dart';
 import 'package:maneeo/features/orders/presentation/order_labels.dart';
 
@@ -14,6 +16,9 @@ const ordersTabDoneKey = ValueKey('orders-tab-done');
 const ordersEmptyKey = ValueKey('orders-empty');
 const ordersErrorKey = ValueKey('orders-error');
 const ordersRetryKey = ValueKey('orders-retry');
+
+/// Matches the home page, so a tablet shows a readable column, not a banner.
+const _ordersMaxWidth = 720.0;
 
 ValueKey<String> orderRowKey(String id) => ValueKey('order-row-$id');
 
@@ -41,7 +46,7 @@ class _OrdersPageState extends ConsumerState<OrdersPage> {
     super.initState();
     _scrollController.addListener(_onScroll);
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) ref.read(orderListControllerProvider.notifier).load();
+      if (mounted) _reload();
     });
   }
 
@@ -49,6 +54,12 @@ class _OrdersPageState extends ConsumerState<OrdersPage> {
   void dispose() {
     _scrollController.dispose();
     super.dispose();
+  }
+
+  /// Reloads the list and the Waiting count together, so they agree.
+  Future<void> _reload() {
+    ref.invalidate(waitingOrdersCountProvider);
+    return ref.read(orderListControllerProvider.notifier).load();
   }
 
   void _onScroll() {
@@ -64,41 +75,56 @@ class _OrdersPageState extends ConsumerState<OrdersPage> {
     final controller = ref.read(orderListControllerProvider.notifier);
     // A store switch rebuilds the controller to empty; load for the new store.
     ref.listen(selectedStoreIdProvider, (previous, next) {
-      if (previous != next) controller.load();
+      if (previous != next) _reload();
     });
+    final waiting = ref.watch(waitingOrdersCountProvider).value;
     final l10n = context.l10n;
     final now = DateTime.now();
 
-    return Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-          child: SegmentedButton<OrdersTab>(
-            segments: [
-              ButtonSegment(
-                value: OrdersTab.waiting,
-                label: Text(l10n.ordersTabWaiting, key: ordersTabWaitingKey),
+    final waitingLabel = waiting == null
+        ? l10n.ordersTabWaiting
+        : l10n.ordersTabWaitingCount(
+            waiting.more ? '${waiting.count}+' : '${waiting.count}',
+          );
+
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: _ordersMaxWidth),
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+              child: SizedBox(
+                width: double.infinity,
+                child: SegmentedButton<OrdersTab>(
+                  segments: [
+                    ButtonSegment(
+                      value: OrdersTab.waiting,
+                      label: Text(waitingLabel, key: ordersTabWaitingKey),
+                    ),
+                    ButtonSegment(
+                      value: OrdersTab.done,
+                      label: Text(l10n.ordersTabDone, key: ordersTabDoneKey),
+                    ),
+                  ],
+                  selected: {state.tab},
+                  showSelectedIcon: false,
+                  onSelectionChanged: (selection) {
+                    controller.selectTab(selection.single);
+                    _reload();
+                  },
+                ),
               ),
-              ButtonSegment(
-                value: OrdersTab.done,
-                label: Text(l10n.ordersTabDone, key: ordersTabDoneKey),
+            ),
+            Expanded(
+              child: RefreshIndicator(
+                onRefresh: _reload,
+                child: _body(context, state, now),
               ),
-            ],
-            selected: {state.tab},
-            showSelectedIcon: false,
-            onSelectionChanged: (selection) {
-              controller.selectTab(selection.single);
-              controller.load();
-            },
-          ),
+            ),
+          ],
         ),
-        Expanded(
-          child: RefreshIndicator(
-            onRefresh: controller.refresh,
-            child: _body(context, state, now),
-          ),
-        ),
-      ],
+      ),
     );
   }
 
@@ -117,23 +143,23 @@ class _OrdersPageState extends ConsumerState<OrdersPage> {
             const SizedBox(height: 12),
             FilledButton(
               key: ordersRetryKey,
-              onPressed: ref.read(orderListControllerProvider.notifier).load,
+              onPressed: _reload,
               child: Text(l10n.appRetry),
             ),
           ],
         );
       } else {
-        message = Text(
-          key: ordersEmptyKey,
-          state.tab == OrdersTab.waiting
-              ? l10n.ordersEmptyWaiting
-              : l10n.ordersEmptyDone,
-        );
+        message = _EmptyOrders(tab: state.tab);
       }
       return ListView(
         physics: const AlwaysScrollableScrollPhysics(),
         controller: _scrollController,
-        children: [SizedBox(height: 240, child: Center(child: message))],
+        children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 72),
+            child: Center(child: message),
+          ),
+        ],
       );
     }
     return ListView.separated(
@@ -141,7 +167,7 @@ class _OrdersPageState extends ConsumerState<OrdersPage> {
       physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
       itemCount: state.items.length + (state.nextCursor != null ? 1 : 0),
-      separatorBuilder: (_, _) => const SizedBox(height: 8),
+      separatorBuilder: (_, _) => const SizedBox(height: 10),
       itemBuilder: (context, index) {
         if (index >= state.items.length) {
           return const Padding(
@@ -156,6 +182,49 @@ class _OrdersPageState extends ConsumerState<OrdersPage> {
   }
 }
 
+class _EmptyOrders extends StatelessWidget {
+  const _EmptyOrders({required this.tab});
+
+  final OrdersTab tab;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final l10n = context.l10n;
+    final waiting = tab == OrdersTab.waiting;
+    return Column(
+      key: ordersEmptyKey,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(
+          waiting ? Icons.inbox_outlined : Icons.history,
+          size: 48,
+          color: AppColors.faintInk,
+        ),
+        const SizedBox(height: 16),
+        Text(
+          waiting ? l10n.ordersEmptyWaiting : l10n.ordersEmptyDone,
+          textAlign: TextAlign.center,
+          style: theme.textTheme.titleMedium?.copyWith(
+            color: AppColors.ink,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        if (waiting) ...[
+          const SizedBox(height: 6),
+          Text(
+            l10n.ordersEmptyWaitingHint,
+            textAlign: TextAlign.center,
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: AppColors.mutedInk,
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
 class _OrderRow extends StatelessWidget {
   const _OrderRow({required this.order, required this.now});
 
@@ -166,58 +235,55 @@ class _OrderRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final l10n = context.l10n;
+    final strong = theme.textTheme.titleMedium?.copyWith(
+      fontWeight: FontWeight.w800,
+      color: AppColors.ink,
+    );
+    final quiet = theme.textTheme.bodySmall?.copyWith(
+      color: AppColors.mutedInk,
+    );
     return Material(
-      color: Colors.white,
+      color: AppColors.surface,
       borderRadius: BorderRadius.circular(12),
       child: InkWell(
         key: orderRowKey(order.id),
         borderRadius: BorderRadius.circular(12),
         onTap: () => openOrder(context, order),
         child: Padding(
-          padding: const EdgeInsets.all(14),
-          child: Row(
+          padding: const EdgeInsetsDirectional.fromSTEB(16, 14, 16, 14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      l10n.ordersNumber(order.number),
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w800,
-                        color: AppColors.ink,
-                      ),
-                    ),
-                    Text(
-                      order.customerName,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    Text(
-                      fulfilmentLabel(context, order.fulfilment),
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: AppColors.mutedInk,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
+                  Text(l10n.ordersNumber(order.number), style: strong),
+                  const SizedBox(width: 10),
+                  Flexible(child: FulfilmentTag(fulfilment: order.fulfilment)),
+                  const Spacer(),
+                  const SizedBox(width: 12),
                   Text(
                     Money.fromPaise(order.shownTotalPaise).format(),
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w800,
-                    ),
+                    style: strong,
                   ),
-                  Text(orderStatusLabel(context, order.status)),
-                  Text(
-                    orderAge(l10n, order.createdAt, now),
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: AppColors.mutedInk,
-                    ),
-                  ),
+                ],
+              ),
+              const SizedBox(height: 4),
+              Text(
+                orderCustomerLabel(order),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.bodyLarge?.copyWith(
+                  color: AppColors.ink,
+                ),
+              ),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Flexible(child: OrderStatusChip(status: order.status)),
+                  const Spacer(),
+                  const SizedBox(width: 12),
+                  Text(orderAge(l10n, order.createdAt, now), style: quiet),
                 ],
               ),
             ],

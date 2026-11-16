@@ -1351,7 +1351,7 @@ abstract class AppLocalizations {
   /// Warning on a bill line when billing it would use stock that is reserved for accepted orders. Never blocks the sale. The Odia text is an English-script placeholder until translated.
   ///
   /// In en, this message translates to:
-  /// **'Is saman ka kuch hissa order ke liye rakha hai'**
+  /// **'Some of this stock is held for orders'**
   String get ordersReservedWarning;
 
   /// Banner shown when checkout is refused for lack of stock; the values are quantities with units.
@@ -4996,7 +4996,7 @@ abstract class AppLocalizations {
   /// Subtitle of the Orders card on the home screen.
   ///
   /// In en, this message translates to:
-  /// **'Customer orders to pack and hand over'**
+  /// **'Pack and hand over'**
   String get ordersHomeDescription;
 
   /// Tab listing orders that still need action.
@@ -5014,13 +5014,13 @@ abstract class AppLocalizations {
   /// Shown when no order is waiting.
   ///
   /// In en, this message translates to:
-  /// **'Abhi koi order nahi'**
+  /// **'No orders right now'**
   String get ordersEmptyWaiting;
 
   /// Shown when there are no finished orders.
   ///
   /// In en, this message translates to:
-  /// **'Koi purana order nahi'**
+  /// **'No past orders'**
   String get ordersEmptyDone;
 
   /// Shown when the orders list fails to load.
@@ -5104,37 +5104,37 @@ abstract class AppLocalizations {
   /// Age of an order placed less than a minute ago.
   ///
   /// In en, this message translates to:
-  /// **'Abhi'**
+  /// **'Just now'**
   String get ordersAgeNow;
 
   /// Age of an order in minutes.
   ///
   /// In en, this message translates to:
-  /// **'{count, plural, other{{count} min}}'**
+  /// **'{count, plural, other{{count} min ago}}'**
   String ordersAgeMinutes(int count);
 
   /// Age of an order in hours.
   ///
   /// In en, this message translates to:
-  /// **'{count, plural, other{{count} ghante}}'**
+  /// **'{count, plural, =1{1 hr ago} other{{count} hrs ago}}'**
   String ordersAgeHours(int count);
 
   /// Age of an order in days.
   ///
   /// In en, this message translates to:
-  /// **'{count, plural, other{{count} din}}'**
+  /// **'{count, plural, =1{1 day ago} other{{count} days ago}}'**
   String ordersAgeDays(int count);
 
   /// Shown after an order changed elsewhere and was reloaded.
   ///
   /// In en, this message translates to:
-  /// **'Order badal gaya, dobara dekhiye'**
+  /// **'This order changed. Check it again.'**
   String get ordersChangedReload;
 
   /// Asked before accepting an order that has stock shortages.
   ///
   /// In en, this message translates to:
-  /// **'Kuch saman kam hai. Phir bhi accept karein?'**
+  /// **'Some items are short on stock. Accept anyway?'**
   String get ordersAcceptShortConfirm;
 
   /// Button: accept the order.
@@ -5308,7 +5308,7 @@ abstract class AppLocalizations {
   /// Shown when a scanned or photographed item matches no pending line.
   ///
   /// In en, this message translates to:
-  /// **'Ye saman is order mein nahi hai'**
+  /// **'This item is not in this order'**
   String get ordersPackNoMatch;
 
   /// Button: finish packing and submit.
@@ -5416,7 +5416,7 @@ abstract class AppLocalizations {
   /// Snackbar shown when a new order arrives while the app is open.
   ///
   /// In en, this message translates to:
-  /// **'Naya order #{number}'**
+  /// **'New order #{number}'**
   String ordersNewOrderSnack(String number);
 
   /// Snackbar action that opens the new order.
@@ -5424,6 +5424,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Open'**
   String get ordersNewOrderOpen;
+
+  /// Badge on the home Orders card: orders still being worked on.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, other{{count} waiting}}'**
+  String ordersWaitingCount(int count);
+
+  /// Badge when there are more waiting orders than one page holds.
+  ///
+  /// In en, this message translates to:
+  /// **'{count}+ waiting'**
+  String ordersWaitingMany(int count);
+
+  /// Badge on the home Orders card: placed orders not yet accepted.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, other{{count} new}}'**
+  String ordersNewCount(int count);
+
+  /// Waiting tab label with its order count.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting ({count})'**
+  String ordersTabWaitingCount(String count);
+
+  /// Second line of the empty Waiting tab.
+  ///
+  /// In en, this message translates to:
+  /// **'New WhatsApp orders show up here.'**
+  String get ordersEmptyWaitingHint;
 }
 
 class _AppLocalizationsDelegate

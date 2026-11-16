@@ -26,7 +26,7 @@ String fulfilmentLabel(BuildContext context, String fulfilment) {
       : l10n.ordersFulfilmentPickup;
 }
 
-/// How long ago an order was placed: "Abhi", "12 min", "3 ghante", "2 din".
+/// How long ago an order was placed, e.g. "Just now", "12 min", "3 hrs", "2 days".
 ///
 /// Takes [AppLocalizations] rather than a [BuildContext] so it stays a pure
 /// function of its inputs.
@@ -51,3 +51,18 @@ String orderActionErrorText(AppLocalizations l10n, Object error) {
   }
   return l10n.ordersActionFailed;
 }
+
+/// An Indian mobile number as people read it aloud: "+919800000123" becomes
+/// "98000 00123". Anything else is shown as it came.
+String displayPhone(String phone) {
+  final match = RegExp(r'^\+91([6-9]\d{9})$').firstMatch(phone.trim());
+  if (match == null) return phone;
+  final digits = match.group(1)!;
+  return '${digits.substring(0, 5)} ${digits.substring(5)}';
+}
+
+/// The customer's name, or their formatted number when the shop has no name.
+String orderCustomerLabel(OrderSummary order) =>
+    order.customerName == order.customerPhone
+    ? displayPhone(order.customerPhone)
+    : order.customerName;

@@ -25,6 +25,8 @@ class DevicePushToken(Base, UUIDPrimaryKeyMixin):
     )
     device_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
     fcm_token: Mapped[str] = mapped_column(String(4096), nullable=False)
+    # The app's language when it registered; push text is written in it.
+    language: Mapped[str] = mapped_column(String(8), nullable=False, server_default="en")
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utc_now, onupdate=utc_now, nullable=False
     )

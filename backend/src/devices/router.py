@@ -36,6 +36,7 @@ async def register_push_token(
         user_id=tenant.user_id,
         device_id=body.device_id,
         fcm_token=body.fcm_token,
+        language=body.language,
         updated_at=now,
     )
     stmt = stmt.on_conflict_do_update(
@@ -43,6 +44,7 @@ async def register_push_token(
         set_={
             "store_id": stmt.excluded.store_id,
             "fcm_token": stmt.excluded.fcm_token,
+            "language": stmt.excluded.language,
             "updated_at": stmt.excluded.updated_at,
         },
     )

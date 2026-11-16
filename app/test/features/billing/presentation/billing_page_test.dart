@@ -1083,7 +1083,7 @@ void main() {
         await tester.openCart();
 
         expect(
-          find.text('Is saman ka kuch hissa order ke liye rakha hai'),
+          find.text('Some of this stock is held for orders'),
           findsOneWidget,
         );
 

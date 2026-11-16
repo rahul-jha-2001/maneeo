@@ -38,8 +38,9 @@ user_id → users CASCADE, device_id uuid, fcm_token varchar(4096), updated_at;
 unique (user_id, device_id). One row per user and device; the store is the one in
 `X-Store-ID` when the token was registered, and is updated when the user switches store.
 
-- `PUT /api/v1/devices/push-token`, any active member: body `{device_id, fcm_token}`
-  (token 1–4096 characters). Upsert on (user_id, device_id), setting store_id and
+- `PUT /api/v1/devices/push-token`, any active member: body `{device_id, fcm_token,
+  language}` (token 1–4096 characters; language `en`, `hi` or `or`, default `en`). The
+  app sends its current language and registers again when the user changes it. Upsert on (user_id, device_id), setting store_id and
   fcm_token. 204.
 - `DELETE /api/v1/devices/push-token/{device_id}`: deletes the caller's row. 204, also
   when there was no row.
@@ -48,8 +49,10 @@ unique (user_id, device_id). One row per user and device; the store is the one i
 After `POST /api/v1/bot/orders` commits a new order (not on an idempotent replay), send
 one FCM message to every token of active members of that store who have `orders.manage`
 (owners included):
-- notification title `Naya order #{number}`, body `{money} · {Pickup|Delivery}`, where
-  money is `₹{rupees}` or `₹{rupees}.{paise:02}` of `placed_total_paise`.
+- notification text in the language the phone registered with (`language`: `en`, `hi`
+  or `or`; Odia uses English until translated): English title `New order #{number}`,
+  body `{money} · {Pickup|Delivery}`; Hindi `नया ऑर्डर #{number}`, `{money} · {दुकान से
+  लेना|डिलीवरी}`. Money is `₹{rupees}` or `₹{rupees}.{paise:02}` of `placed_total_paise`.
 - data `{type: "order_placed", order_id, number}` (all strings), Android priority high.
 - Sent after the response is committed, in the background. A failure never fails the
   order; it is logged with the order id, never the token.

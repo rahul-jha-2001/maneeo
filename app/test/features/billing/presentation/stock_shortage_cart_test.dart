@@ -157,7 +157,7 @@ void main() {
   });
 
   group('reserved for orders', () {
-    const reserved = 'Is saman ka kuch hissa order ke liye rakha hai';
+    const reserved = 'Some of this stock is held for orders';
 
     testWidgets('every line of a product billed into reserved stock warns', (
       tester,
