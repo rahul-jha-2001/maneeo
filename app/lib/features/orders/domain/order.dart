@@ -143,6 +143,7 @@ class OrderEvent {
     required this.toStatus,
     required this.action,
     required this.actorUserId,
+    this.actorName,
     required this.remark,
     required this.createdAt,
   });
@@ -152,6 +153,7 @@ class OrderEvent {
     toStatus: json['to_status'] as String,
     action: json['action'] as String,
     actorUserId: json['actor_user_id'] as String?,
+    actorName: json['actor_name'] as String?,
     remark: json['remark'] as String?,
     createdAt: DateTime.parse(json['created_at'] as String),
   );
@@ -160,6 +162,7 @@ class OrderEvent {
   final String toStatus;
   final String action;
   final String? actorUserId;
+  final String? actorName;
   final String? remark;
   final DateTime createdAt;
 }
@@ -307,5 +310,8 @@ class UpiPayment extends Payment {
 
 /// Records the entire order total against the order's existing customer.
 class CreditPayment extends Payment {
-  const CreditPayment();
+  const CreditPayment({this.dueDate, this.note});
+
+  final DateTime? dueDate;
+  final String? note;
 }

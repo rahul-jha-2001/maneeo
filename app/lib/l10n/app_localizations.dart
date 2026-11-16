@@ -1756,6 +1756,12 @@ abstract class AppLocalizations {
   /// **'Ask owner to set up'**
   String get billingPayUpiAskOwner;
 
+  /// Shown in red when UPI is not configured for this store.
+  ///
+  /// In en, this message translates to:
+  /// **'UPI has not been added'**
+  String get billingPayUpiNotAdded;
+
   /// Payment method card title in checkout: the customer pays later and the amount is recorded against them (udhaar).
   ///
   /// In en, this message translates to:
@@ -5413,11 +5419,29 @@ abstract class AppLocalizations {
   /// **'Pay in full'**
   String get ordersPayInFull;
 
-  /// Confirm that the full cash or UPI payment was received for an order.
+  /// Confirm that the full UPI payment was received for an order.
   ///
   /// In en, this message translates to:
   /// **'Record payment'**
   String get ordersRecordPayment;
+
+  /// Confirm receipt of the full order amount in cash.
+  ///
+  /// In en, this message translates to:
+  /// **'Received {amount}'**
+  String ordersCashReceived(String amount);
+
+  /// Instruction before recording an order's cash payment.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm cash has been received.'**
+  String get ordersCashConfirmHint;
+
+  /// Open the cashier credit form for this order.
+  ///
+  /// In en, this message translates to:
+  /// **'Save as credit'**
+  String get ordersPayCreditAction;
 
   /// Payment method: cash.
   ///
@@ -5431,23 +5455,11 @@ abstract class AppLocalizations {
   /// **'UPI'**
   String get ordersPayUpi;
 
-  /// Field: cash handed over by the customer, in rupees.
-  ///
-  /// In en, this message translates to:
-  /// **'Amount received'**
-  String get ordersPayTendered;
-
   /// Field: UPI transaction reference.
   ///
   /// In en, this message translates to:
   /// **'UPI reference'**
   String get ordersPayReference;
-
-  /// Change owed back to the customer.
-  ///
-  /// In en, this message translates to:
-  /// **'Change to return: {amount}'**
-  String ordersPayChange(String amount);
 
   /// Snackbar shown when a new order arrives while the app is open.
   ///

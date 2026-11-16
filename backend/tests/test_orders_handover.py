@@ -77,7 +77,13 @@ async def test_credit_records_full_order_total_as_customer_debt() -> None:
         sid, h = await store(c)
         order_id, _ = await _ready(c, h, sid)
 
-        r = await act(c, h, order_id, "pay", {"method": "credit"})
+        r = await act(
+            c,
+            h,
+            order_id,
+            "pay",
+            {"method": "credit", "credit_due_date": "2030-01-01", "note": "Next week"},
+        )
 
         assert r.status_code == 200, r.text
         body = r.json()
@@ -91,6 +97,8 @@ async def test_credit_records_full_order_total_as_customer_debt() -> None:
         assert settlement["amount_due_paise"] == 22800
         assert settlement["amount_tendered_paise"] == 0
         assert settlement["customer_id"] == body["customer"]["id"]
+        assert settlement["credit_due_date"] == "2030-01-01"
+        assert settlement["note"] == "Next week"
         listed = await c.get("/api/v1/orders", headers=h, params={"status": "completed"})
         assert listed.status_code == 200, listed.text
         summary = next(item for item in listed.json()["items"] if item["id"] == str(order_id))

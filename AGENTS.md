@@ -10,3 +10,7 @@ Rules:
 - If graphify-out/wiki/index.md exists, use it for broad navigation instead of raw source browsing.
 - Read graphify-out/GRAPH_REPORT.md only for broad architecture review or when query/path/explain do not surface enough context.
 - After modifying code, run `graphify update .` to keep the graph current (AST-only, no API cost).
+
+## Resource-aware work
+
+Before an intensive task such as a Flutter/Gradle build, full test run, or large graph update, check available memory and disk space. If headroom is low, reduce concurrency or wait rather than putting the system under pressure. Do not run multiple intensive tasks in parallel.

@@ -60,14 +60,14 @@ void main() {
     expect(find.text('Outstanding'), findsOneWidget);
   });
 
-  testWidgets('placed order shows Accept, Decline and Cancel for a manager', (
+  testWidgets('placed order shows Accept and Decline for a manager', (
     tester,
   ) async {
     await pumpApp(tester);
 
     expect(find.byKey(orderActionKey(OrderAction.accept)), findsOneWidget);
     expect(find.byKey(orderActionKey(OrderAction.decline)), findsOneWidget);
-    expect(find.byKey(orderActionKey(OrderAction.cancel)), findsOneWidget);
+    expect(find.byKey(orderActionKey(OrderAction.cancel)), findsNothing);
   });
 
   testWidgets('no action buttons without orders.manage', (tester) async {
@@ -204,6 +204,27 @@ void main() {
 
     expect(tester.takeException(), isNull);
     expect(find.textContaining('on_the_moon'), findsOneWidget);
+  });
+
+  testWidgets('history shows the acting user with the event time', (
+    tester,
+  ) async {
+    repo.order = makeOrder(
+      events: [
+        OrderEvent(
+          fromStatus: 'placed',
+          toStatus: 'accepted',
+          action: 'accept',
+          actorUserId: 'u1',
+          actorName: 'Test Owner',
+          remark: null,
+          createdAt: DateTime.utc(2026, 11, 1, 10),
+        ),
+      ],
+    );
+    await pumpApp(tester);
+
+    expect(find.textContaining('Accepted · Test Owner ·'), findsOneWidget);
   });
 
   testWidgets('a negative available shows as 0', (tester) async {

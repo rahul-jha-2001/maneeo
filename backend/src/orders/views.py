@@ -24,6 +24,7 @@ def to_order_response(
     bill_total_paise: int | None,
     settlement_method: str | None = None,
     settlement_status: str | None = None,
+    actor_names: dict[uuid.UUID, str] | None = None,
 ) -> OrderResponse:
     lines = [
         OrderLineResponse(
@@ -51,6 +52,7 @@ def to_order_response(
             to_status=event.to_status,
             action=event.action,
             actor_user_id=event.actor_user_id,
+            actor_name=(actor_names or {}).get(event.actor_user_id),
             remark=event.remark,
             created_at=event.created_at,
         )

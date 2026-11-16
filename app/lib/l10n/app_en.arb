@@ -1512,6 +1512,10 @@
   "@billingPayUpiAskOwner": {
     "description": "Text on the UPI payment card for users who are not the owner."
   },
+  "billingPayUpiNotAdded": "UPI has not been added",
+  "@billingPayUpiNotAdded": {
+    "description": "Shown in red when UPI is not configured for this store."
+  },
   "billingPayCredit": "Credit (Udhar)",
   "@billingPayCredit": {
     "description": "Payment method card title in checkout: the customer pays later and the amount is recorded against them (udhaar)."
@@ -4556,17 +4560,19 @@
   "ordersPayInFull": "Pay in full",
   "@ordersPayInFull": {"description": "Choose to collect the full order total now, instead of recording credit."},
   "ordersRecordPayment": "Record payment",
-  "@ordersRecordPayment": {"description": "Confirm that the full cash or UPI payment was received for an order."},
+  "@ordersRecordPayment": {"description": "Confirm that the full UPI payment was received for an order."},
+  "ordersCashReceived": "Received {amount}",
+  "@ordersCashReceived": {"description": "Confirm receipt of the full order amount in cash.", "placeholders": {"amount": {"type": "String"}}},
+  "ordersCashConfirmHint": "Confirm cash has been received.",
+  "@ordersCashConfirmHint": {"description": "Instruction before recording an order's cash payment."},
+  "ordersPayCreditAction": "Save as credit",
+  "@ordersPayCreditAction": {"description": "Open the cashier credit form for this order."},
   "ordersPayCash": "Cash",
   "@ordersPayCash": {"description": "Payment method: cash."},
   "ordersPayUpi": "UPI",
   "@ordersPayUpi": {"description": "Payment method: UPI."},
-  "ordersPayTendered": "Amount received",
-  "@ordersPayTendered": {"description": "Field: cash handed over by the customer, in rupees."},
   "ordersPayReference": "UPI reference",
   "@ordersPayReference": {"description": "Field: UPI transaction reference."},
-  "ordersPayChange": "Change to return: {amount}",
-  "@ordersPayChange": {"description": "Change owed back to the customer.", "placeholders": {"amount": {"type": "String"}}},
   "ordersNewOrderSnack": "New order #{number}",
   "@ordersNewOrderSnack": {"description": "Snackbar shown when a new order arrives while the app is open.", "placeholders": {"number": {"type": "String"}}},
   "ordersNewOrderOpen": "Open",

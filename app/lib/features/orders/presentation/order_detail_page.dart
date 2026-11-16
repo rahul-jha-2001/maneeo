@@ -27,7 +27,6 @@ const _availableActions = {
   OrderAction.pack,
   OrderAction.accept,
   OrderAction.decline,
-  OrderAction.cancel,
   OrderAction.handOver,
   OrderAction.pay,
   OrderAction.returnOrder,
@@ -89,6 +88,8 @@ class _OrderDetailPageState extends ConsumerState<OrderDetailPage> {
       case OrderAction.pay:
         final payment = await showPaymentSheet(
           context,
+          orderNumber: order.number,
+          customerId: order.customerId,
           totalPaise: order.billTotalPaise ?? order.placedTotalPaise,
           customerName: order.customerName,
           customerPhone: order.customerPhone,
@@ -322,9 +323,11 @@ class _Detail extends StatelessWidget {
                       children: [
                         Text(
                           '${_eventStatusText(context, event.toStatus)}'
+                          '${event.actorName == null ? '' : ' · ${event.actorName}'}'
                           ' · ${DateFormat('d MMM, h:mm a').format(event.createdAt.toLocal())}',
                         ),
-                        if (event.remark != null) Text(event.remark!, style: muted),
+                        if (event.remark != null)
+                          Text(event.remark!, style: muted),
                       ],
                     ),
                   ),

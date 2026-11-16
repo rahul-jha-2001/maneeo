@@ -23,6 +23,7 @@ abstract final class AppColors {
   static const outlineSoft = Color(0xFFD8D2C6);
   static const action = maneeoGreen;
   static const actionContainer = paleGreen;
+  static const ordersContainer = paleGreen;
   static const copper = turmeric;
   static const copperContainer = Color(0xFFF8E5C7);
   static const success = maneeoGreen;

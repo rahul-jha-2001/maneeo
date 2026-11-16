@@ -636,6 +636,8 @@ class OrderService:
                         phone_number=order.customer.phone_number,
                         display_name=order.customer.display_name,
                     ),
+                    credit_due_date=request.credit_due_date,
+                    note=request.note,
                 )
             await validate_settlement(
                 db,

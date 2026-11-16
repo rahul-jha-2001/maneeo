@@ -18,6 +18,9 @@ class CreditCheckoutView extends StatefulWidget {
     required this.onUpdateDueDate,
     required this.onUpdateNote,
     required this.onSubmit,
+    this.totalPaiseOverride,
+    this.customerReadOnly = false,
+    this.showAmountSummary = true,
     super.key,
   });
 
@@ -27,6 +30,9 @@ class CreditCheckoutView extends StatefulWidget {
   final ValueChanged<DateTime?> onUpdateDueDate;
   final ValueChanged<String> onUpdateNote;
   final VoidCallback onSubmit;
+  final int? totalPaiseOverride;
+  final bool customerReadOnly;
+  final bool showAmountSummary;
 
   @override
   State<CreditCheckoutView> createState() => _CreditCheckoutViewState();
@@ -88,9 +94,13 @@ class _CreditCheckoutViewState extends State<CreditCheckoutView> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final bill = widget.state.bill;
-    if (bill == null) return const SizedBox.shrink();
+    if (bill == null && widget.totalPaiseOverride == null) {
+      return const SizedBox.shrink();
+    }
 
-    final totalStr = Money.fromPaise(bill.totalPaise).format();
+    final totalStr = Money.fromPaise(
+      widget.totalPaiseOverride ?? bill!.totalPaise,
+    ).format();
     final matched = widget.state.matchedCustomer;
     final isLookingUp = widget.state.isCustomerLookupInProgress;
 
@@ -99,38 +109,40 @@ class _CreditCheckoutViewState extends State<CreditCheckoutView> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Total Reference
-          Container(
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: theme.colorScheme.surfaceContainerHighest,
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Wrap(
-              alignment: WrapAlignment.spaceBetween,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                Text(
-                  context.l10n.billingCreditAmount,
-                  style: theme.textTheme.titleMedium,
-                ),
-                Text(
-                  totalStr,
-                  style: theme.textTheme.titleLarge?.copyWith(
-                    fontWeight: FontWeight.bold,
-                    color: theme.colorScheme.error,
+          if (widget.showAmountSummary) ...[
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: theme.colorScheme.surfaceContainerHighest,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Text(
+                    context.l10n.billingCreditAmount,
+                    style: theme.textTheme.titleMedium,
                   ),
-                ),
-              ],
+                  Text(
+                    totalStr,
+                    style: theme.textTheme.titleLarge?.copyWith(
+                      fontWeight: FontWeight.bold,
+                      color: theme.colorScheme.error,
+                    ),
+                  ),
+                ],
+              ),
             ),
-          ),
-          const SizedBox(height: 16),
+            const SizedBox(height: 16),
+          ],
 
           // Phone Field (First)
           TextField(
             key: creditPhoneInputKey,
             controller: _phoneController,
-            autofocus: true,
+            autofocus: !widget.customerReadOnly,
+            readOnly: widget.customerReadOnly,
             keyboardType: TextInputType.phone,
             onChanged: widget.onUpdatePhone,
             decoration: InputDecoration(
@@ -182,6 +194,7 @@ class _CreditCheckoutViewState extends State<CreditCheckoutView> {
           TextField(
             key: creditNameInputKey,
             controller: _nameController,
+            readOnly: widget.customerReadOnly,
             onChanged: widget.onUpdateName,
             decoration: InputDecoration(
               labelText: context.l10n.billingCreditNameLabel,

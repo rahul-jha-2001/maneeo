@@ -238,3 +238,7 @@ async def test_action_response_includes_its_own_event() -> None:
         assert r.status_code == 200, r.text
         body = r.json()
         assert [e["to_status"] for e in body["events"]] == ["placed", "declined"]
+        assert body["events"][0]["actor_name"] is None
+        assert body["events"][1]["actor_name"] == "Test Owner"
+        detail = await client.get(f"/api/v1/orders/{order_id}", headers=headers)
+        assert detail.json()["events"][1]["actor_name"] == "Test Owner"

@@ -1002,6 +1002,9 @@ class AppLocalizationsHi extends AppLocalizations {
   String get billingPayUpiAskOwner => 'मालिक से सेट करने को कहें';
 
   @override
+  String get billingPayUpiNotAdded => 'UPI जोड़ा नहीं गया है';
+
+  @override
   String get billingPayCredit => 'उधार';
 
   @override
@@ -3206,21 +3209,24 @@ class AppLocalizationsHi extends AppLocalizations {
   String get ordersRecordPayment => 'भुगतान दर्ज करें';
 
   @override
+  String ordersCashReceived(String amount) {
+    return '$amount मिल गए';
+  }
+
+  @override
+  String get ordersCashConfirmHint => 'नकद मिलने की पुष्टि करें।';
+
+  @override
+  String get ordersPayCreditAction => 'उधार में सेव करें';
+
+  @override
   String get ordersPayCash => 'नकद';
 
   @override
   String get ordersPayUpi => 'UPI';
 
   @override
-  String get ordersPayTendered => 'प्राप्त राशि';
-
-  @override
   String get ordersPayReference => 'UPI संदर्भ';
-
-  @override
-  String ordersPayChange(String amount) {
-    return 'वापस करें: $amount';
-  }
 
   @override
   String ordersNewOrderSnack(String number) {

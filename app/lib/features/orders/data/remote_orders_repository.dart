@@ -100,7 +100,13 @@ class RemoteOrdersRepository implements OrdersRepository {
       'method': 'upi',
       'upi_reference': reference,
     },
-    CreditPayment() => {'method': 'credit'},
+    CreditPayment(:final dueDate, :final note) => {
+      'method': 'credit',
+      if (dueDate != null)
+        'credit_due_date':
+            '${dueDate.year.toString().padLeft(4, '0')}-${dueDate.month.toString().padLeft(2, '0')}-${dueDate.day.toString().padLeft(2, '0')}',
+      if (note != null && note.trim().isNotEmpty) 'note': note.trim(),
+    },
   });
 
   @override

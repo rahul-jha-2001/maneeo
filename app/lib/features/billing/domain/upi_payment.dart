@@ -2,9 +2,13 @@ import 'dart:math';
 
 const _crockfordAlphabet = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
 
-String generateUpiReference(int billNumber, {String? randomSuffix}) {
+String generateUpiReference(
+  int billNumber, {
+  String? randomSuffix,
+  String prefix = 'BILL',
+}) {
   final suffix = randomSuffix ?? _generateRandomCrockford(6);
-  return 'BILL-$billNumber-$suffix';
+  return '$prefix-$billNumber-$suffix';
 }
 
 String _generateRandomCrockford(int length) {
@@ -22,6 +26,7 @@ String buildUpiPayload({
   required int amountPaise,
   required String reference,
   required int billNumber,
+  String? transactionNote,
 }) {
   final rupees = amountPaise ~/ 100;
   final paise = amountPaise % 100;
@@ -36,7 +41,7 @@ String buildUpiPayload({
       'am': amountStr,
       'cu': 'INR',
       'tr': reference,
-      'tn': 'Bill $billNumber',
+      'tn': transactionNote ?? 'Bill $billNumber',
     },
   ).toString();
 }

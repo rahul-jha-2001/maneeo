@@ -1,5 +1,5 @@
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, PositiveInt, field_validator
@@ -49,6 +49,7 @@ class OrderEventResponse(BaseModel):
     to_status: str
     action: str
     actor_user_id: uuid.UUID | None = None
+    actor_name: str | None = None
     remark: str | None = None
     created_at: datetime
 
@@ -150,6 +151,8 @@ class PayOrderRequestUpi(BaseModel):
 class PayOrderRequestCredit(BaseModel):
     model_config = ConfigDict(extra="forbid")
     method: Literal["credit"]
+    credit_due_date: date | None = None
+    note: str | None = Field(default=None, max_length=500)
 
 
 PayOrderRequest = Annotated[

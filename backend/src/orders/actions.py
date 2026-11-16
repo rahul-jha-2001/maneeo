@@ -16,6 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import raiseload, selectinload
 
 from src.billing.models import Bill, BillSettlement
+from src.identity.models import User
 from src.orders import committed, notifications, states
 from src.orders.models import Order, OrderEvent
 from src.orders.schemas import OrderResponse, Shortage
@@ -70,7 +71,16 @@ async def load_response(
         ).one_or_none()
         if row is not None:
             bill_total, settlement_method, settlement_status = row
-    return to_order_response(order, available, bill_total, settlement_method, settlement_status)
+    actor_ids = {event.actor_user_id for event in order.events if event.actor_user_id}
+    actor_names = {}
+    if actor_ids:
+        actor_rows = await db.execute(
+            select(User.id, User.display_name).where(User.id.in_(actor_ids))
+        )
+        actor_names = dict(actor_rows.all())
+    return to_order_response(
+        order, available, bill_total, settlement_method, settlement_status, actor_names
+    )
 
 
 async def run_action(

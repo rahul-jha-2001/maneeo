@@ -1,20 +1,26 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:qr_flutter/qr_flutter.dart';
 import 'package:maneeo/core/l10n/l10n_context.dart';
 import 'package:maneeo/core/models/money.dart';
+import 'package:maneeo/core/providers/repository_providers.dart';
+import 'package:maneeo/features/billing/application/checkout_state.dart';
+import 'package:maneeo/features/billing/domain/bill.dart';
+import 'package:maneeo/features/billing/domain/payment_profile.dart';
+import 'package:maneeo/features/billing/domain/upi_payment.dart';
+import 'package:maneeo/features/billing/presentation/checkout/credit_checkout_view.dart';
 import 'package:maneeo/features/orders/domain/order.dart';
 
 const paymentCashTabKey = ValueKey('payment-cash-tab');
 const paymentUpiTabKey = ValueKey('payment-upi-tab');
 const paymentCreditTabKey = ValueKey('payment-credit-tab');
-const paymentCashFieldKey = ValueKey('payment-cash-field');
-const paymentExactCashKey = ValueKey('payment-exact-cash');
-const paymentChangeKey = ValueKey('payment-change');
-const paymentUpiFieldKey = ValueKey('payment-upi-field');
+const paymentQrKey = ValueKey('payment-qr');
 const paymentConfirmKey = ValueKey('payment-confirm');
 
-/// Asks how the customer paid; pops the chosen [Payment], or null if dismissed.
 Future<Payment?> showPaymentSheet(
   BuildContext context, {
+  required int orderNumber,
+  required String customerId,
   required int totalPaise,
   required String customerName,
   required String customerPhone,
@@ -24,208 +30,254 @@ Future<Payment?> showPaymentSheet(
   showDragHandle: true,
   useSafeArea: true,
   builder: (_) => PaymentSheet(
+    orderNumber: orderNumber,
+    customerId: customerId,
     totalPaise: totalPaise,
     customerName: customerName,
     customerPhone: customerPhone,
   ),
 );
 
-/// Rupees typed by the cashier to paise; null when empty or not a number.
-int? parseRupeesToPaise(String input) {
-  final value = double.tryParse(input.trim());
-  if (value == null || value < 0 || !value.isFinite) return null;
-  return (value * 100).round();
-}
-
-class PaymentSheet extends StatefulWidget {
+class PaymentSheet extends ConsumerStatefulWidget {
   const PaymentSheet({
     super.key,
+    required this.orderNumber,
+    required this.customerId,
     required this.totalPaise,
     required this.customerName,
     required this.customerPhone,
   });
 
+  final int orderNumber;
+  final String customerId;
   final int totalPaise;
   final String customerName;
   final String customerPhone;
 
   @override
-  State<PaymentSheet> createState() => _PaymentSheetState();
+  ConsumerState<PaymentSheet> createState() => _PaymentSheetState();
 }
 
-class _PaymentSheetState extends State<PaymentSheet> {
-  final _cash = TextEditingController();
-  final _upi = TextEditingController();
-  var _isCash = true;
-  var _isCredit = false;
+class _PaymentSheetState extends ConsumerState<PaymentSheet> {
+  late final String _upiReference = generateUpiReference(
+    widget.orderNumber,
+    prefix: 'ORDER',
+  );
+  StorePaymentProfile? _profile;
+  bool _loadingProfile = true;
+  bool _isCash = true;
+  bool _showCredit = false;
+  DateTime? _creditDueDate;
+  String _creditNote = '';
+
+  String get _creditPhoneDisplay {
+    final digits = widget.customerPhone.replaceAll(RegExp(r'\D'), '');
+    return digits.length == 12 && digits.startsWith('91')
+        ? digits.substring(2)
+        : widget.customerPhone;
+  }
 
   @override
-  void dispose() {
-    _cash.dispose();
-    _upi.dispose();
-    super.dispose();
+  void initState() {
+    super.initState();
+    _loadProfile();
   }
 
-  int? get _tendered => parseRupeesToPaise(_cash.text);
-
-  void _useExactCash() {
-    final total = widget.totalPaise;
-    _cash.text = total % 100 == 0
-        ? '${total ~/ 100}'
-        : (total / 100).toStringAsFixed(2);
-    setState(() {});
-  }
-
-  Payment? get _payment {
-    if (_isCredit) return const CreditPayment();
-    if (_isCash) {
-      final tendered = _tendered;
-      if (tendered == null || tendered < widget.totalPaise) return null;
-      return CashPayment(amountTenderedPaise: tendered);
+  Future<void> _loadProfile() async {
+    try {
+      final profile = await ref
+          .read(paymentProfileRepositoryProvider)
+          .getProfile();
+      if (mounted) setState(() => _profile = profile);
+    } catch (_) {
+      // Cash and credit remain available if the payment profile cannot load.
+    } finally {
+      if (mounted) setState(() => _loadingProfile = false);
     }
-    final reference = _upi.text.trim();
-    if (reference.isEmpty || reference.length > 100) return null;
-    return UpiPayment(reference: reference);
   }
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final theme = Theme.of(context);
-    final tendered = _tendered;
-    final payment = _payment;
+    final amount = Money.fromPaise(widget.totalPaise).format();
+    final profile = _profile;
+    final upiReady = profile?.isConfigured ?? false;
+    final creditState = CheckoutState(
+      status: CheckoutStatus.creditEditing,
+      creditPhone: _creditPhoneDisplay,
+      creditName: widget.customerName,
+      creditDueDate: _creditDueDate,
+      creditNote: _creditNote,
+      matchedCustomer: Customer(
+        id: widget.customerId,
+        phoneNumber: widget.customerPhone,
+        displayName: widget.customerName,
+      ),
+    );
+
     return Padding(
       padding: EdgeInsets.fromLTRB(
-        16,
+        20,
         0,
-        16,
-        16 + MediaQuery.of(context).viewInsets.bottom,
+        20,
+        16 +
+            MediaQuery.paddingOf(context).bottom +
+            MediaQuery.viewInsetsOf(context).bottom,
       ),
-      child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
+      child: Center(
+        heightFactor: 1,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 520),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Expanded(
-                  child: Text(
-                    l10n.ordersPayTitle,
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w800,
+                Row(
+                  children: [
+                    if (_showCredit)
+                      IconButton(
+                        onPressed: () => setState(() => _showCredit = false),
+                        icon: const Icon(Icons.arrow_back),
+                        tooltip: MaterialLocalizations.of(context)
+                            .backButtonTooltip,
+                      ),
+                    Expanded(
+                      child: Text(
+                        _showCredit
+                            ? l10n.billingPayCredit
+                            : l10n.ordersPayTitle,
+                        style: theme.textTheme.titleLarge?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
                     ),
-                  ),
+                  ],
                 ),
                 Text(
-                  Money.fromPaise(widget.totalPaise).format(),
-                  style: theme.textTheme.titleLarge?.copyWith(
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            SegmentedButton<bool>(
-              segments: [
-                ButtonSegment(value: false, label: Text(l10n.ordersPayInFull)),
-                ButtonSegment(
-                  value: true,
-                  label: Text(l10n.billingPayCredit, key: paymentCreditTabKey),
-                ),
-              ],
-              selected: {_isCredit},
-              showSelectedIcon: false,
-              onSelectionChanged: (s) => setState(() => _isCredit = s.first),
-            ),
-            const SizedBox(height: 12),
-            if (_isCredit) ...[
-              Text(
-                l10n.billingPayCreditHint,
-                style: theme.textTheme.bodyMedium,
-              ),
-              const SizedBox(height: 8),
-              Text(widget.customerName, style: theme.textTheme.titleMedium),
-              Text(widget.customerPhone, style: theme.textTheme.bodySmall),
-            ] else ...[
-              SegmentedButton<bool>(
-                segments: [
-                  ButtonSegment(
-                    value: true,
-                    label: Text(l10n.ordersPayCash, key: paymentCashTabKey),
-                  ),
-                  ButtonSegment(
-                    value: false,
-                    label: Text(l10n.ordersPayUpi, key: paymentUpiTabKey),
-                  ),
-                ],
-                selected: {_isCash},
-                onSelectionChanged: (s) => setState(() => _isCash = s.first),
-              ),
-              const SizedBox(height: 12),
-              if (_isCash) ...[
-                Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  child: OutlinedButton.icon(
-                    key: paymentExactCashKey,
-                    onPressed: _useExactCash,
-                    icon: const Icon(Icons.check_circle_outline),
-                    label: Text(
-                      l10n.billingCashExact(
-                        Money.fromPaise(widget.totalPaise).format(),
-                      ),
-                    ),
-                  ),
+                  l10n.ordersNumber(widget.orderNumber),
+                  style: theme.textTheme.bodyMedium,
                 ),
                 const SizedBox(height: 8),
-                TextField(
-                  key: paymentCashFieldKey,
-                  controller: _cash,
-                  keyboardType: const TextInputType.numberWithOptions(
-                    decimal: true,
+                Text(
+                  amount,
+                  style: theme.textTheme.headlineMedium?.copyWith(
+                    color: theme.colorScheme.primary,
+                    fontWeight: FontWeight.w700,
                   ),
-                  decoration: InputDecoration(
-                    labelText: l10n.ordersPayTendered,
-                    prefixText: '₹ ',
-                  ),
-                  onChanged: (_) => setState(() {}),
                 ),
-                if (tendered != null && tendered >= widget.totalPaise)
-                  Padding(
-                    key: paymentChangeKey,
-                    padding: const EdgeInsets.only(top: 8),
-                    child: Text(
-                      l10n.ordersPayChange(
-                        Money.fromPaise(tendered - widget.totalPaise).format(),
+                const SizedBox(height: 18),
+                if (_showCredit)
+                  CreditCheckoutView(
+                    state: creditState,
+                    totalPaiseOverride: widget.totalPaise,
+                    customerReadOnly: true,
+                    showAmountSummary: false,
+                    onUpdatePhone: (_) {},
+                    onUpdateName: (_) {},
+                    onUpdateDueDate: (date) =>
+                        setState(() => _creditDueDate = date),
+                    onUpdateNote: (note) => setState(() => _creditNote = note),
+                    onSubmit: () => Navigator.of(context).pop(
+                      CreditPayment(
+                        dueDate: _creditDueDate,
+                        note: _creditNote.trim(),
                       ),
-                      style: theme.textTheme.titleSmall,
+                    ),
+                  )
+                else ...[
+                  SegmentedButton<bool>(
+                    segments: [
+                      ButtonSegment(
+                        value: true,
+                        label: Text(l10n.ordersPayCash, key: paymentCashTabKey),
+                      ),
+                      ButtonSegment(
+                        value: false,
+                        label: Text(l10n.ordersPayUpi, key: paymentUpiTabKey),
+                      ),
+                    ],
+                    selected: {_isCash},
+                    showSelectedIcon: false,
+                    onSelectionChanged: (selection) =>
+                        setState(() => _isCash = selection.first),
+                  ),
+                  const SizedBox(height: 16),
+                  if (_isCash)
+                    Text(
+                      l10n.ordersCashConfirmHint,
+                      style: theme.textTheme.bodyMedium,
+                    )
+                  else if (_loadingProfile)
+                    const Center(child: CircularProgressIndicator())
+                  else if (!upiReady)
+                    Text(
+                      l10n.billingPayUpiNotAdded,
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: theme.colorScheme.error,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ) else ...[
+                    Center(
+                      child: Semantics(
+                        label: l10n.billingUpiQrSemantic,
+                        child: Container(
+                          padding: const EdgeInsets.all(12),
+                          color: Colors.white,
+                          child: QrImageView(
+                            key: paymentQrKey,
+                            data: buildUpiPayload(
+                              upiId: profile!.upiVpa!,
+                              payeeName: profile.upiPayeeName!,
+                              amountPaise: widget.totalPaise,
+                              reference: _upiReference,
+                              billNumber: widget.orderNumber,
+                              transactionNote: 'Order ${widget.orderNumber}',
+                            ),
+                            version: QrVersions.auto,
+                            size: 190,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(profile.upiPayeeName!, textAlign: TextAlign.center),
+                    Text(profile.upiVpa!, textAlign: TextAlign.center),
+                    const SizedBox(height: 12),
+                    Text(
+                      l10n.billingUpiVerify,
+                      style: theme.textTheme.bodySmall,
+                    ),
+                  ],
+                  const SizedBox(height: 20),
+                  FilledButton(
+                    key: paymentConfirmKey,
+                    onPressed: _isCash || upiReady
+                        ? () => Navigator.of(context).pop(
+                            _isCash
+                                ? CashPayment(
+                                    amountTenderedPaise: widget.totalPaise,
+                                  )
+                                : UpiPayment(reference: _upiReference),
+                          )
+                        : null,
+                    child: Text(
+                      _isCash
+                          ? l10n.ordersCashReceived(amount)
+                          : l10n.billingUpiReceived(amount),
                     ),
                   ),
-              ] else
-                TextField(
-                  key: paymentUpiFieldKey,
-                  controller: _upi,
-                  maxLength: 100,
-                  decoration: InputDecoration(
-                    labelText: l10n.ordersPayReference,
+                  const SizedBox(height: 8),
+                  OutlinedButton(
+                    key: paymentCreditTabKey,
+                    onPressed: () => setState(() => _showCredit = true),
+                    child: Text(l10n.ordersPayCreditAction),
                   ),
-                  onChanged: (_) => setState(() {}),
-                ),
-            ],
-            const SizedBox(height: 12),
-            FilledButton(
-              key: paymentConfirmKey,
-              onPressed: payment == null
-                  ? null
-                  : () => Navigator.of(context).pop(payment),
-              child: Text(
-                _isCredit
-                    ? l10n.billingSaveAsCredit(
-                        Money.fromPaise(widget.totalPaise).format(),
-                      )
-                    : l10n.ordersRecordPayment,
-              ),
+                ],
+              ],
             ),
-          ],
+          ),
         ),
       ),
     );

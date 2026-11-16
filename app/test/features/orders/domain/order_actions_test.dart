@@ -9,16 +9,12 @@ void main() {
   List<OrderAction> allowed(OrderStatus s, [bool Function(String)? can]) =>
       allowedActions(makeOrder(status: s), can ?? all);
 
-  test('allowed actions per status follow the transition table', () {
+  test('allowed actions per status omit cancel', () {
     expect(allowed(OrderStatus.placed), [
       OrderAction.accept,
       OrderAction.decline,
-      OrderAction.cancel,
     ]);
-    expect(allowed(OrderStatus.accepted), [
-      OrderAction.pack,
-      OrderAction.cancel,
-    ]);
+    expect(allowed(OrderStatus.accepted), [OrderAction.pack]);
     expect(allowed(OrderStatus.packed), [
       OrderAction.handOver,
       OrderAction.returnOrder,
@@ -36,9 +32,9 @@ void main() {
     }
   });
 
-  test('a cashier without orders.pack has no pack, keeps the rest', () {
+  test('a cashier without orders.pack has no accepted-order action', () {
     bool can(String p) => p == 'orders.manage';
-    expect(allowed(OrderStatus.accepted, can), [OrderAction.cancel]);
+    expect(allowed(OrderStatus.accepted, can), isEmpty);
   });
 
   test('a packer without orders.manage can only pack', () {
