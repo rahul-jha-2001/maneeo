@@ -63,11 +63,38 @@ async def test_cash_payment_completes_order_and_bill_with_change() -> None:
         assert r.status_code == 200, r.text
         body = r.json()
         assert body["status"] == "completed"
+        assert body["settlement_method"] == "cash"
+        assert body["settlement_status"] == "paid"
         bill = await get_bill(c, h, body["bill_id"])
         assert bill["status"] == "completed"
         assert bill["settlement"]["method"] == "cash"
         assert bill["settlement"]["change_due_paise"] == 2200
         assert bill["settlement"]["customer_id"] == body["customer"]["id"]
+
+
+async def test_credit_records_full_order_total_as_customer_debt() -> None:
+    async with api() as c:
+        sid, h = await store(c)
+        order_id, _ = await _ready(c, h, sid)
+
+        r = await act(c, h, order_id, "pay", {"method": "credit"})
+
+        assert r.status_code == 200, r.text
+        body = r.json()
+        assert body["status"] == "completed"
+        assert body["settlement_method"] == "credit"
+        assert body["settlement_status"] == "outstanding"
+        bill = await get_bill(c, h, body["bill_id"])
+        settlement = bill["settlement"]
+        assert settlement["method"] == "credit"
+        assert settlement["status"] == "outstanding"
+        assert settlement["amount_due_paise"] == 22800
+        assert settlement["amount_tendered_paise"] == 0
+        assert settlement["customer_id"] == body["customer"]["id"]
+        listed = await c.get("/api/v1/orders", headers=h, params={"status": "completed"})
+        assert listed.status_code == 200, listed.text
+        summary = next(item for item in listed.json()["items"] if item["id"] == str(order_id))
+        assert summary["settlement_status"] == "outstanding"
 
 
 async def test_cash_below_total_is_refused() -> None:

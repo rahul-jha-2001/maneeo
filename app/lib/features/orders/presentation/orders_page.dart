@@ -286,6 +286,24 @@ class _OrderRow extends StatelessWidget {
                   Text(orderAge(l10n, order.createdAt, now), style: quiet),
                 ],
               ),
+              if (order.hasOutstandingCredit) ...[
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    const Icon(Icons.account_balance_wallet_outlined, size: 16),
+                    const SizedBox(width: 6),
+                    Flexible(
+                      child: Text(
+                        l10n.billingSettlementOutstanding,
+                        style: theme.textTheme.labelLarge?.copyWith(
+                          color: AppColors.ink,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
             ],
           ),
         ),

@@ -147,6 +147,15 @@ class PackingController extends Notifier<List<PackLineState>> {
     ),
   );
 
+  void resetLine(String lineId) => _update(
+    lineId,
+    (s) => s._copy(
+      check: LineCheck.pending,
+      packedBaseQuantity: 0,
+      clearConfirmedBy: true,
+    ),
+  );
+
   bool get _allChecked => state.every((s) => s.check != LineCheck.pending);
 
   /// Every line is checked and none has anything packed: the server refuses
@@ -156,7 +165,7 @@ class PackingController extends Notifier<List<PackLineState>> {
       _allChecked &&
       state.every((s) => s.packedBaseQuantity == 0);
 
-  bool get canSubmit => _allChecked && !allMissed;
+  bool get canSubmit => state.isNotEmpty && _allChecked && !allMissed;
 
   List<PackLineInput> toInputs() => [
     for (final s in state)

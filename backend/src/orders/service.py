@@ -8,13 +8,19 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from src.billing.models import Bill, BillLine
+from src.billing.models import Bill, BillLine, BillSettlement
 from src.billing.numbers import next_bill_number
 from src.billing.payment_step import record_settlement, validate_settlement
-from src.billing.schemas import CashCheckoutRequest, CheckoutRequest, UpiCheckoutRequest
+from src.billing.schemas import (
+    CashCheckoutRequest,
+    CheckoutRequest,
+    CreditCheckoutRequest,
+    UpiCheckoutRequest,
+)
 from src.billing.stock_step import deduct_stock_for_bill
 from src.catalog.models import Product, SellingOption
 from src.customers.models import Customer
+from src.customers.schemas import CustomerInput
 from src.customers.service import CustomerService
 from src.inventory.models import InventoryLedgerEntry
 from src.orders import committed, models, notifications
@@ -25,6 +31,7 @@ from src.orders.schemas import (
     OrderSummary,
     PackRequest,
     PayOrderRequestCash,
+    PayOrderRequestCredit,
     PayOrderRequestUpi,
     PlaceOrderRequest,
     Shortage,
@@ -288,12 +295,16 @@ class OrderService:
         rows = (await db.scalars(stmt)).all()
         page = rows[:limit]
         bill_ids = [order.bill_id for order in page if order.bill_id is not None]
-        bill_totals: dict[uuid.UUID, int] = {}
+        bill_details: dict[uuid.UUID, tuple[int, str | None, str | None]] = {}
         if bill_ids:
-            totals = await db.execute(
-                select(Bill.id, Bill.total_paise).where(Bill.id.in_(bill_ids))
+            details = await db.execute(
+                select(Bill.id, Bill.total_paise, BillSettlement.method, BillSettlement.status)
+                .outerjoin(BillSettlement, BillSettlement.bill_id == Bill.id)
+                .where(Bill.id.in_(bill_ids), Bill.store_id == tenant.store_id)
             )
-            bill_totals = dict(totals.all())
+            bill_details = {
+                bill_id: (total, method, status) for bill_id, total, method, status in details.all()
+            }
         items = [
             OrderSummary(
                 id=order.id,
@@ -305,7 +316,15 @@ class OrderService:
                 customer=customer_view(order),
                 placed_total_paise=order.placed_total_paise,
                 bill_id=order.bill_id,
-                bill_total_paise=bill_totals.get(order.bill_id) if order.bill_id else None,
+                bill_total_paise=bill_details[order.bill_id][0]
+                if order.bill_id in bill_details
+                else None,
+                settlement_method=bill_details[order.bill_id][1]
+                if order.bill_id in bill_details
+                else None,
+                settlement_status=bill_details[order.bill_id][2]
+                if order.bill_id in bill_details
+                else None,
                 status_reason=order.status_reason,
                 version=order.version,
                 created_at=order.created_at,
@@ -597,7 +616,7 @@ class OrderService:
         order_id: uuid.UUID,
         expected_version: int,
         idempotency_key: uuid.UUID,
-        request: PayOrderRequestCash | PayOrderRequestUpi,
+        request: PayOrderRequestCash | PayOrderRequestUpi | PayOrderRequestCredit,
     ) -> OrderResponse:
         async def apply(order: models.Order) -> ActionResult:
             bill = await _order_bill(db, tenant.store_id, order)
@@ -606,9 +625,17 @@ class OrderService:
                 checkout = CashCheckoutRequest(
                     method="cash", amount_tendered_paise=request.amount_tendered_paise
                 )
-            else:
+            elif isinstance(request, PayOrderRequestUpi):
                 checkout = UpiCheckoutRequest(
                     method="upi", upi_confirmation="manual", upi_reference=request.upi_reference
+                )
+            else:
+                checkout = CreditCheckoutRequest(
+                    method="credit",
+                    customer=CustomerInput(
+                        phone_number=order.customer.phone_number,
+                        display_name=order.customer.display_name,
+                    ),
                 )
             await validate_settlement(
                 db,

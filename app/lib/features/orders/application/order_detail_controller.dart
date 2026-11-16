@@ -141,6 +141,7 @@ class OrderDetailController extends Notifier<OrderDetailState> {
     final paymentSig = switch (payment) {
       CashPayment(:final amountTenderedPaise) => 'cash/$amountTenderedPaise',
       UpiPayment(:final reference) => 'upi/$reference',
+      CreditPayment() => 'credit',
       null => null,
     };
     return '${remark ?? ''}|${lineSig ?? ''}|${paymentSig ?? ''}';

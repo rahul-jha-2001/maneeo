@@ -109,4 +109,16 @@ void main() {
     (json['customer'] as Map<String, dynamic>)['display_name'] = 'Ramesh';
     expect(Order.fromJson(json).customerName, 'Ramesh');
   });
+
+  test('completed orders keep outstanding credit visible', () {
+    final json = orderJson()
+      ..['status'] = 'completed'
+      ..['settlement_method'] = 'credit'
+      ..['settlement_status'] = 'outstanding';
+    expect(Order.fromJson(json).hasOutstandingCredit, isTrue);
+    expect(
+      OrderSummary.fromJson({...json, 'line_count': 1}).hasOutstandingCredit,
+      isTrue,
+    );
+  });
 }

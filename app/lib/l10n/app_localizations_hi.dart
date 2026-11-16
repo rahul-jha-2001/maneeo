@@ -3143,7 +3143,18 @@ class AppLocalizationsHi extends AppLocalizations {
   String get ordersPackNoMatch => 'यह सामान इस ऑर्डर में नहीं है';
 
   @override
-  String get ordersPackDone => 'पैक हो गया';
+  String get ordersPackDone => 'पैक पूरा करें';
+
+  @override
+  String ordersPackProgress(int checked, int total) {
+    return 'कुल $total में से $checked जाँचे';
+  }
+
+  @override
+  String get ordersPackChecked => 'जाँचा गया';
+
+  @override
+  String get ordersPackChange => 'बदलें';
 
   @override
   String get ordersPackPending => 'पैक करना है';
@@ -3184,6 +3195,12 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get ordersPayTitle => 'भुगतान लें';
+
+  @override
+  String get ordersPayInFull => 'पूरा भुगतान';
+
+  @override
+  String get ordersRecordPayment => 'भुगतान दर्ज करें';
 
   @override
   String get ordersPayCash => 'नकद';

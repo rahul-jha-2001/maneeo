@@ -64,6 +64,8 @@ class OrderResponse(BaseModel):
     placed_total_paise: int
     bill_id: uuid.UUID | None = None
     bill_total_paise: int | None = None
+    settlement_method: str | None = None
+    settlement_status: str | None = None
     status_reason: str | None = None
     version: int
     created_at: datetime
@@ -84,6 +86,8 @@ class OrderSummary(BaseModel):
     placed_total_paise: int
     bill_id: uuid.UUID | None = None
     bill_total_paise: int | None = None
+    settlement_method: str | None = None
+    settlement_status: str | None = None
     status_reason: str | None = None
     version: int
     created_at: datetime
@@ -143,7 +147,15 @@ class PayOrderRequestUpi(BaseModel):
         return v
 
 
-PayOrderRequest = Annotated[PayOrderRequestCash | PayOrderRequestUpi, Field(discriminator="method")]
+class PayOrderRequestCredit(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    method: Literal["credit"]
+
+
+PayOrderRequest = Annotated[
+    PayOrderRequestCash | PayOrderRequestUpi | PayOrderRequestCredit,
+    Field(discriminator="method"),
+]
 
 
 class PackRequest(BaseModel):

@@ -54,6 +54,22 @@ void main() {
     expect(paidButton(tester).onPressed, isNull);
   });
 
+  testWidgets('exact cash fills the full amount without typing', (tester) async {
+    await openSheet(tester);
+
+    await tester.tap(find.byKey(paymentExactCashKey));
+    await tester.pump();
+
+    expect(paidButton(tester).onPressed, isNotNull);
+    expect(
+      tester.widget<TextField>(find.byKey(paymentCashFieldKey)).controller!.text,
+      '180',
+    );
+    await tester.tap(find.byKey(paymentConfirmKey));
+    await tester.pumpAndSettle();
+    expect((repo.paid! as CashPayment).amountTenderedPaise, 18000);
+  });
+
   testWidgets('cash shows the change', (tester) async {
     await openSheet(tester);
 
@@ -109,5 +125,21 @@ void main() {
     await tester.pumpAndSettle();
 
     expect((repo.paid! as UpiPayment).reference, 'REF123');
+  });
+
+  testWidgets('credit records the whole order against its customer', (
+    tester,
+  ) async {
+    await openSheet(tester);
+    await tester.tap(find.byKey(paymentCreditTabKey));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Anita'), findsWidgets);
+    expect(find.byKey(paymentCashFieldKey), findsNothing);
+    expect(paidButton(tester).onPressed, isNotNull);
+
+    await tester.tap(find.byKey(paymentConfirmKey));
+    await tester.pumpAndSettle();
+    expect(repo.paid, isA<CreditPayment>());
   });
 }

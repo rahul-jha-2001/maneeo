@@ -109,7 +109,7 @@ void main() {
     expect(body['lines'][1]['confirmed_by'], isNull);
   });
 
-  test('pay sends cash and upi bodies', () async {
+  test('pay sends cash, upi and full-credit bodies', () async {
     final repo = build(ok);
     await repo.pay(
       order,
@@ -121,6 +121,7 @@ void main() {
       const UpiPayment(reference: 'UTR1'),
       idempotencyKey: 'k2',
     );
+    await repo.pay(order, const CreditPayment(), idempotencyKey: 'k3');
     expect(requests[0].url.path, '/api/v1/orders/o1/pay');
     expect(jsonDecode(requests[0].body), {
       'method': 'cash',
@@ -130,6 +131,7 @@ void main() {
       'method': 'upi',
       'upi_reference': 'UTR1',
     });
+    expect(jsonDecode(requests[2].body), {'method': 'credit'});
   });
 
   test('get reads one order', () async {

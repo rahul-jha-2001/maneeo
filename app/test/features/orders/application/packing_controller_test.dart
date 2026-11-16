@@ -137,6 +137,22 @@ void main() {
     expect(controller().canSubmit, isFalse);
   });
 
+  test('changing an unavailable line restores it to the checklist', () async {
+    await setUpOrder([line('l1', 'p1'), line('l2', 'p2')]);
+    controller().confirmManual('l1');
+    controller().markUnavailable('l2');
+    expect(controller().canSubmit, isTrue);
+
+    controller().resetLine('l2');
+    expect(state()[1].check, LineCheck.pending);
+    expect(state()[1].packedBaseQuantity, 0);
+    expect(state()[1].confirmedBy, isNull);
+    expect(controller().canSubmit, isFalse);
+
+    controller().confirmManual('l2');
+    expect(controller().canSubmit, isTrue);
+  });
+
   test('canSubmit is false while any line is pending', () async {
     await setUpOrder([line('l1', 'p1'), line('l2', 'p2')]);
     controller().confirmManual('l1');

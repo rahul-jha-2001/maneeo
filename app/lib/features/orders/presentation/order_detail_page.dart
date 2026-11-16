@@ -10,6 +10,7 @@ import 'package:maneeo/features/auth/application/session_controller.dart';
 import 'package:maneeo/features/orders/application/order_detail_controller.dart';
 import 'package:maneeo/features/orders/domain/order.dart';
 import 'package:maneeo/features/orders/domain/order_actions.dart';
+import 'package:maneeo/features/orders/presentation/order_chips.dart';
 import 'package:maneeo/features/orders/presentation/order_labels.dart';
 import 'package:maneeo/features/orders/presentation/packing_page.dart';
 import 'package:maneeo/features/orders/presentation/payment_sheet.dart';
@@ -89,6 +90,8 @@ class _OrderDetailPageState extends ConsumerState<OrderDetailPage> {
         final payment = await showPaymentSheet(
           context,
           totalPaise: order.billTotalPaise ?? order.placedTotalPaise,
+          customerName: order.customerName,
+          customerPhone: order.customerPhone,
         );
         if (payment == null) return;
         await controller.run(action, payment: payment);
@@ -200,89 +203,170 @@ class _Detail extends StatelessWidget {
     final events = order.events.reversed.toList();
     final shortages = placedShortages(order);
 
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+    return Column(
       children: [
-        Row(
-          children: [
-            Expanded(
-              child: Text(
-                orderStatusLabel(context, order.status),
-                style: theme.textTheme.titleLarge?.copyWith(
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-            ),
-            Text(orderAge(l10n, order.createdAt, DateTime.now()), style: muted),
-          ],
-        ),
-        if (order.statusReason != null) Text(order.statusReason!),
-        const SizedBox(height: 16),
-        Text(l10n.ordersCustomer, style: heading),
-        Text(order.customerName),
-        Text(order.customerPhone),
-        Text(fulfilmentLabel(context, order.fulfilment), style: muted),
-        if (order.deliveryAddress != null) ...[
-          const SizedBox(height: 4),
-          Text(order.deliveryAddress!),
-        ],
-        const SizedBox(height: 16),
-        Text(l10n.ordersItems, style: heading),
-        for (final line in order.lines) _LineRow(line: line),
-        const Divider(height: 24),
-        Row(
-          children: [
-            Expanded(child: Text(l10n.ordersTotal, style: heading)),
-            Text(
-              Money.fromPaise(order.shownTotalPaise).format(),
-              style: theme.textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-          ],
-        ),
-        if (shortages.isNotEmpty) ...[
-          const SizedBox(height: 16),
-          Text(l10n.ordersShortages, style: heading),
-          for (final s in shortages)
-            Text(
-              _shortageText(l10n, order, s),
-              style: theme.textTheme.bodyMedium,
-            ),
-        ],
-        if (actions.isNotEmpty) ...[
-          const SizedBox(height: 16),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
+        Expanded(
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
             children: [
-              for (final action in actions)
-                FilledButton(
-                  key: orderActionKey(action),
-                  onPressed: busy ? null : () => onAction(action),
-                  child: Text(_actionLabel(l10n, action)),
+              Row(
+                children: [
+                  Expanded(
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: OrderStatusChip(status: order.status),
+                    ),
+                  ),
+                  Text(
+                    orderAge(l10n, order.createdAt, DateTime.now()),
+                    style: muted,
+                  ),
+                ],
+              ),
+              if (order.statusReason != null) Text(order.statusReason!),
+              const SizedBox(height: 16),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: AppColors.surface,
+                  borderRadius: BorderRadius.circular(16),
                 ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(l10n.ordersCustomer, style: heading),
+                    const SizedBox(height: 6),
+                    Text(
+                      order.customerName,
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    Text(order.customerPhone, style: muted),
+                    const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 12),
+                      child: Divider(height: 1),
+                    ),
+                    FulfilmentTag(fulfilment: order.fulfilment),
+                    if (order.deliveryAddress != null) ...[
+                      const SizedBox(height: 8),
+                      Text(order.deliveryAddress!),
+                    ],
+                  ],
+                ),
+              ),
+              const SizedBox(height: 16),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: AppColors.surface,
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(l10n.ordersItems, style: heading),
+                    const SizedBox(height: 4),
+                    for (final line in order.lines) _LineRow(line: line),
+                    const Divider(height: 24),
+                    Row(
+                      children: [
+                        Expanded(child: Text(l10n.ordersTotal, style: heading)),
+                        Text(
+                          Money.fromPaise(order.shownTotalPaise).format(),
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              if (order.hasOutstandingCredit) ...[
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    const Icon(Icons.account_balance_wallet_outlined, size: 18),
+                    const SizedBox(width: 8),
+                    Flexible(
+                      child: Text(
+                        l10n.billingSettlementOutstanding,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+              if (shortages.isNotEmpty) ...[
+                const SizedBox(height: 16),
+                Text(l10n.ordersShortages, style: heading),
+                for (final s in shortages)
+                  Text(
+                    _shortageText(l10n, order, s),
+                    style: theme.textTheme.bodyMedium,
+                  ),
+              ],
+              if (events.isNotEmpty) ...[
+                const SizedBox(height: 16),
+                Text(l10n.ordersHistory, style: heading),
+                for (final event in events)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          '${_eventStatusText(context, event.toStatus)}'
+                          ' · ${DateFormat('d MMM, h:mm a').format(event.createdAt.toLocal())}',
+                        ),
+                        if (event.remark != null) Text(event.remark!, style: muted),
+                      ],
+                    ),
+                  ),
+              ],
             ],
           ),
-        ],
-        if (events.isNotEmpty) ...[
-          const SizedBox(height: 16),
-          Text(l10n.ordersHistory, style: heading),
-          for (final event in events)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 4),
+        ),
+        if (actions.isNotEmpty)
+          SafeArea(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
               child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text(
-                    '${_eventStatusText(context, event.toStatus)}'
-                    ' · ${DateFormat('d MMM, h:mm a').format(event.createdAt.toLocal())}',
+                  if (busy) const LinearProgressIndicator(),
+                  SizedBox(
+                    height: 48,
+                    child: FilledButton(
+                      key: orderActionKey(actions.first),
+                      onPressed: busy ? null : () => onAction(actions.first),
+                      child: Text(_actionLabel(l10n, actions.first)),
+                    ),
                   ),
-                  if (event.remark != null) Text(event.remark!, style: muted),
+                  if (actions.length > 1)
+                    Wrap(
+                      alignment: WrapAlignment.center,
+                      spacing: 8,
+                      children: [
+                        for (final action in actions.skip(1))
+                          TextButton(
+                            key: orderActionKey(action),
+                            onPressed: busy ? null : () => onAction(action),
+                            child: Text(_actionLabel(l10n, action)),
+                          ),
+                      ],
+                    ),
                 ],
               ),
             ),
-        ],
+          ),
       ],
     );
   }
@@ -305,7 +389,7 @@ class _Detail extends StatelessWidget {
           order.fulfilment == 'delivery'
               ? l10n.ordersOutForDelivery
               : l10n.ordersReadyForPickup,
-        OrderAction.pay => l10n.ordersActionPay,
+        OrderAction.pay => l10n.ordersPayTitle,
         OrderAction.returnOrder => l10n.ordersActionReturned,
       };
 

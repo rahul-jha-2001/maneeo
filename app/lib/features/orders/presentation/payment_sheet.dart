@@ -5,7 +5,9 @@ import 'package:maneeo/features/orders/domain/order.dart';
 
 const paymentCashTabKey = ValueKey('payment-cash-tab');
 const paymentUpiTabKey = ValueKey('payment-upi-tab');
+const paymentCreditTabKey = ValueKey('payment-credit-tab');
 const paymentCashFieldKey = ValueKey('payment-cash-field');
+const paymentExactCashKey = ValueKey('payment-exact-cash');
 const paymentChangeKey = ValueKey('payment-change');
 const paymentUpiFieldKey = ValueKey('payment-upi-field');
 const paymentConfirmKey = ValueKey('payment-confirm');
@@ -14,11 +16,17 @@ const paymentConfirmKey = ValueKey('payment-confirm');
 Future<Payment?> showPaymentSheet(
   BuildContext context, {
   required int totalPaise,
+  required String customerName,
+  required String customerPhone,
 }) => showModalBottomSheet<Payment>(
   context: context,
   isScrollControlled: true,
   showDragHandle: true,
-  builder: (_) => PaymentSheet(totalPaise: totalPaise),
+  builder: (_) => PaymentSheet(
+    totalPaise: totalPaise,
+    customerName: customerName,
+    customerPhone: customerPhone,
+  ),
 );
 
 /// Rupees typed by the cashier to paise; null when empty or not a number.
@@ -29,9 +37,16 @@ int? parseRupeesToPaise(String input) {
 }
 
 class PaymentSheet extends StatefulWidget {
-  const PaymentSheet({super.key, required this.totalPaise});
+  const PaymentSheet({
+    super.key,
+    required this.totalPaise,
+    required this.customerName,
+    required this.customerPhone,
+  });
 
   final int totalPaise;
+  final String customerName;
+  final String customerPhone;
 
   @override
   State<PaymentSheet> createState() => _PaymentSheetState();
@@ -41,6 +56,7 @@ class _PaymentSheetState extends State<PaymentSheet> {
   final _cash = TextEditingController();
   final _upi = TextEditingController();
   var _isCash = true;
+  var _isCredit = false;
 
   @override
   void dispose() {
@@ -51,7 +67,16 @@ class _PaymentSheetState extends State<PaymentSheet> {
 
   int? get _tendered => parseRupeesToPaise(_cash.text);
 
+  void _useExactCash() {
+    final total = widget.totalPaise;
+    _cash.text = total % 100 == 0
+        ? '${total ~/ 100}'
+        : (total / 100).toStringAsFixed(2);
+    setState(() {});
+  }
+
   Payment? get _payment {
+    if (_isCredit) return const CreditPayment();
     if (_isCash) {
       final tendered = _tendered;
       if (tendered == null || tendered < widget.totalPaise) return null;
@@ -101,58 +126,107 @@ class _PaymentSheetState extends State<PaymentSheet> {
             const SizedBox(height: 12),
             SegmentedButton<bool>(
               segments: [
+                ButtonSegment(value: false, label: Text(l10n.ordersPayInFull)),
                 ButtonSegment(
                   value: true,
-                  label: Text(l10n.ordersPayCash, key: paymentCashTabKey),
-                ),
-                ButtonSegment(
-                  value: false,
-                  label: Text(l10n.ordersPayUpi, key: paymentUpiTabKey),
+                  label: Text(l10n.billingPayCredit, key: paymentCreditTabKey),
                 ),
               ],
-              selected: {_isCash},
-              onSelectionChanged: (s) => setState(() => _isCash = s.first),
+              selected: {_isCredit},
+              showSelectedIcon: false,
+              onSelectionChanged: (s) => setState(() => _isCredit = s.first),
             ),
             const SizedBox(height: 12),
-            if (_isCash) ...[
-              TextField(
-                key: paymentCashFieldKey,
-                controller: _cash,
-                keyboardType: const TextInputType.numberWithOptions(
-                  decimal: true,
-                ),
-                decoration: InputDecoration(
-                  labelText: l10n.ordersPayTendered,
-                  prefixText: '₹ ',
-                ),
-                onChanged: (_) => setState(() {}),
+            if (_isCredit) ...[
+              Text(
+                l10n.billingPayCreditHint,
+                style: theme.textTheme.bodyMedium,
               ),
-              if (tendered != null && tendered >= widget.totalPaise)
-                Padding(
-                  key: paymentChangeKey,
-                  padding: const EdgeInsets.only(top: 8),
-                  child: Text(
-                    l10n.ordersPayChange(
-                      Money.fromPaise(tendered - widget.totalPaise).format(),
+              const SizedBox(height: 8),
+              Text(
+                widget.customerName,
+                style: theme.textTheme.titleMedium,
+              ),
+              Text(
+                widget.customerPhone,
+                style: theme.textTheme.bodySmall,
+              ),
+            ] else ...[
+              SegmentedButton<bool>(
+                segments: [
+                  ButtonSegment(
+                    value: true,
+                    label: Text(l10n.ordersPayCash, key: paymentCashTabKey),
+                  ),
+                  ButtonSegment(
+                    value: false,
+                    label: Text(l10n.ordersPayUpi, key: paymentUpiTabKey),
+                  ),
+                ],
+                selected: {_isCash},
+                onSelectionChanged: (s) => setState(() => _isCash = s.first),
+              ),
+              const SizedBox(height: 12),
+              if (_isCash) ...[
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: OutlinedButton.icon(
+                    key: paymentExactCashKey,
+                    onPressed: _useExactCash,
+                    icon: const Icon(Icons.check_circle_outline),
+                    label: Text(
+                      l10n.billingCashExact(
+                        Money.fromPaise(widget.totalPaise).format(),
+                      ),
                     ),
-                    style: theme.textTheme.titleSmall,
                   ),
                 ),
-            ] else
-              TextField(
-                key: paymentUpiFieldKey,
-                controller: _upi,
-                maxLength: 100,
-                decoration: InputDecoration(labelText: l10n.ordersPayReference),
-                onChanged: (_) => setState(() {}),
-              ),
+                const SizedBox(height: 8),
+                TextField(
+                  key: paymentCashFieldKey,
+                  controller: _cash,
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  decoration: InputDecoration(
+                    labelText: l10n.ordersPayTendered,
+                    prefixText: '₹ ',
+                  ),
+                  onChanged: (_) => setState(() {}),
+                ),
+                if (tendered != null && tendered >= widget.totalPaise)
+                  Padding(
+                    key: paymentChangeKey,
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Text(
+                      l10n.ordersPayChange(
+                        Money.fromPaise(tendered - widget.totalPaise).format(),
+                      ),
+                      style: theme.textTheme.titleSmall,
+                    ),
+                  ),
+              ] else
+                TextField(
+                  key: paymentUpiFieldKey,
+                  controller: _upi,
+                  maxLength: 100,
+                  decoration: InputDecoration(labelText: l10n.ordersPayReference),
+                  onChanged: (_) => setState(() {}),
+                ),
+            ],
             const SizedBox(height: 12),
             FilledButton(
               key: paymentConfirmKey,
               onPressed: payment == null
                   ? null
                   : () => Navigator.of(context).pop(payment),
-              child: Text(l10n.ordersActionPay),
+              child: Text(
+                _isCredit
+                    ? l10n.billingSaveAsCredit(
+                        Money.fromPaise(widget.totalPaise).format(),
+                      )
+                    : l10n.ordersRecordPayment,
+              ),
             ),
           ],
         ),

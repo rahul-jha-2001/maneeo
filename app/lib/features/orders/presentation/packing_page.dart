@@ -24,6 +24,8 @@ const packPhotoKey = ValueKey('pack-photo');
 const packSubmitKey = ValueKey('pack-submit');
 const packWeightFieldKey = ValueKey('pack-weight-field');
 const packWeightSaveKey = ValueKey('pack-weight-save');
+const packProgressKey = ValueKey('pack-progress');
+ValueKey<String> packChangeKey(String lineId) => ValueKey('pack-change-$lineId');
 
 /// Check an accepted order's lines off by scan, photo or hand, then submit.
 class PackingPage extends ConsumerStatefulWidget {
@@ -69,7 +71,7 @@ class _PackingPageState extends ConsumerState<PackingPage> {
       if (before.contains(s.line.id) &&
           s.check == LineCheck.confirmed &&
           s.line.isMeasured) {
-        await _askWeight(s);
+        await _askWeight(s, resetOnCancel: true);
       }
     }
   }
@@ -103,17 +105,27 @@ class _PackingPageState extends ConsumerState<PackingPage> {
 
   Future<void> _confirmManual(PackLineState s) async {
     _packing.confirmManual(s.line.id);
-    if (s.line.isMeasured) await _askWeight(s);
+    if (s.line.isMeasured) await _askWeight(s, resetOnCancel: true);
   }
 
-  Future<void> _askWeight(PackLineState s) async {
+  Future<void> _askWeight(PackLineState s, {bool resetOnCancel = false}) async {
     final line = s.line;
     final entered = await showModalBottomSheet<int>(
       context: context,
       isScrollControlled: true,
-      builder: (_) => _WeightSheet(line: line),
+      builder: (_) => _WeightSheet(
+        line: line,
+        initialBaseQuantity: s.check == LineCheck.confirmed
+            ? s.packedBaseQuantity
+            : line.baseQuantity,
+      ),
     );
-    if (entered != null) _packing.setPackedQuantity(line.id, entered);
+    if (!mounted) return;
+    if (entered != null) {
+      _packing.setPackedQuantity(line.id, entered);
+    } else if (resetOnCancel) {
+      _packing.resetLine(line.id);
+    }
   }
 
   Future<void> _submit() async {
@@ -166,43 +178,77 @@ class _PackingPageState extends ConsumerState<PackingPage> {
       orderDetailControllerProvider(widget.orderId).select((s) => s.busy),
     );
     final canSubmit = _packing.canSubmit && !busy;
+    final checked = lines.where((s) => s.check != LineCheck.pending).length;
+    final order = ref.watch(
+      orderDetailControllerProvider(widget.orderId).select((s) => s.order),
+    );
     return Scaffold(
       appBar: AppBar(title: Text(l10n.ordersPackTitle)),
       body: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-            child: Row(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Expanded(
-                  child: OutlinedButton.icon(
-                    key: packScanKey,
-                    onPressed: _scan,
-                    icon: const Icon(Icons.qr_code_scanner),
-                    label: Text(l10n.ordersPackScan),
+                if (order != null)
+                  Text(
+                    l10n.ordersNumber(order.number),
+                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                const SizedBox(height: 12),
+                Text(
+                  l10n.ordersPackProgress(checked, lines.length),
+                  key: packProgressKey,
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: OutlinedButton.icon(
-                    key: packPhotoKey,
-                    onPressed: _photo,
-                    icon: const Icon(Icons.photo_camera_outlined),
-                    label: Text(l10n.ordersPackPhoto),
+                const SizedBox(height: 8),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(4),
+                  child: LinearProgressIndicator(
+                    value: lines.isEmpty ? 0 : checked / lines.length,
+                    minHeight: 6,
                   ),
+                ),
+                const SizedBox(height: 20),
+                Row(
+                  children: [
+                    Expanded(
+                      child: FilledButton.icon(
+                        key: packScanKey,
+                        onPressed: busy ? null : _scan,
+                        icon: const Icon(Icons.qr_code_scanner),
+                        label: Text(l10n.ordersPackScan),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        key: packPhotoKey,
+                        onPressed: busy ? null : _photo,
+                        icon: const Icon(Icons.photo_camera_outlined),
+                        label: Text(l10n.ordersPackPhoto),
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),
           ),
           Expanded(
             child: ListView(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
               children: [
                 for (final s in lines)
                   _PackLineCard(
                     state: s,
                     onConfirm: () => _confirmManual(s),
                     onUnavailable: () => _packing.markUnavailable(s.line.id),
+                    onChange: () => _packing.resetLine(s.line.id),
                     onEditWeight: () => _askWeight(s),
                     onQuantity: (q) => _packing.setPackedQuantity(s.line.id, q),
                   ),
@@ -241,6 +287,7 @@ class _PackLineCard extends StatelessWidget {
     required this.state,
     required this.onConfirm,
     required this.onUnavailable,
+    required this.onChange,
     required this.onEditWeight,
     required this.onQuantity,
   });
@@ -248,6 +295,7 @@ class _PackLineCard extends StatelessWidget {
   final PackLineState state;
   final VoidCallback onConfirm;
   final VoidCallback onUnavailable;
+  final VoidCallback onChange;
   final VoidCallback onEditWeight;
   final ValueChanged<int> onQuantity;
 
@@ -270,6 +318,7 @@ class _PackLineCard extends StatelessWidget {
     final Widget footer = switch (state.check) {
       LineCheck.pending => Wrap(
         spacing: 8,
+        runSpacing: 4,
         children: [
           FilledButton.tonal(
             key: packConfirmKey(line.id),
@@ -283,10 +332,13 @@ class _PackLineCard extends StatelessWidget {
           ),
         ],
       ),
-      LineCheck.unavailable => Text(
-        l10n.ordersPackUnavailableChip,
-        style: theme.textTheme.labelLarge?.copyWith(
-          color: theme.colorScheme.error,
+      LineCheck.unavailable => Align(
+        alignment: Alignment.centerLeft,
+        child: TextButton.icon(
+          key: packChangeKey(line.id),
+          onPressed: onChange,
+          icon: const Icon(Icons.undo, size: 18),
+          label: Text(l10n.ordersPackChange),
         ),
       ),
       LineCheck.confirmed when line.isMeasured => Row(
@@ -320,29 +372,96 @@ class _PackLineCard extends StatelessWidget {
       ),
     };
 
-    return Card(
+    final checked = state.check == LineCheck.confirmed;
+    final unavailable = state.check == LineCheck.unavailable;
+    final statusColor = checked
+        ? AppColors.action
+        : unavailable
+        ? AppColors.warning
+        : AppColors.mutedInk;
+    final statusBackground = checked
+        ? AppColors.actionContainer
+        : unavailable
+        ? AppColors.warningContainer
+        : AppColors.raised;
+    final statusText = checked
+        ? l10n.ordersPackChecked
+        : unavailable
+        ? l10n.ordersPackUnavailableChip
+        : l10n.ordersPackPending;
+
+    return Container(
       margin: const EdgeInsets.only(bottom: 12),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.outlineSoft),
+      ),
       child: Padding(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              line.productName,
-              style: theme.textTheme.titleSmall?.copyWith(
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-            Text(
-              l10n.ordersPackOrdered(
-                l10n.ordersLineQuantity(
-                  qty(line.baseQuantity),
-                  line.sellingOptionLabel,
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  width: 36,
+                  height: 36,
+                  decoration: BoxDecoration(
+                    color: statusBackground,
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(
+                    checked
+                        ? Icons.check
+                        : unavailable
+                        ? Icons.remove
+                        : Icons.circle_outlined,
+                    color: statusColor,
+                    size: 21,
+                  ),
                 ),
-              ),
-              style: muted,
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        line.productName,
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        l10n.ordersPackOrdered(
+                          l10n.ordersLineQuantity(
+                            qty(line.baseQuantity),
+                            line.sellingOptionLabel,
+                          ),
+                        ),
+                        style: muted,
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  statusText,
+                  style: theme.textTheme.labelMedium?.copyWith(
+                    color: statusColor,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(height: 8),
+            if (state.check != LineCheck.unavailable) ...[
+              const SizedBox(height: 12),
+              const Divider(height: 1),
+              const SizedBox(height: 8),
+            ] else
+              const SizedBox(height: 4),
             footer,
           ],
         ),
@@ -353,9 +472,10 @@ class _PackLineCard extends StatelessWidget {
 
 /// Asks the packed amount of a measured line, prefilled with the ordered one.
 class _WeightSheet extends StatefulWidget {
-  const _WeightSheet({required this.line});
+  const _WeightSheet({required this.line, required this.initialBaseQuantity});
 
   final OrderLine line;
+  final int initialBaseQuantity;
 
   @override
   State<_WeightSheet> createState() => _WeightSheetState();
@@ -369,7 +489,7 @@ class _WeightSheetState extends State<_WeightSheet> {
     super.initState();
     _controller = TextEditingController(
       text: formatQuantity(
-        baseQuantity: widget.line.baseQuantity,
+        baseQuantity: widget.initialBaseQuantity,
         baseUnitsPerInputUnit: widget.line.baseUnitsPerInputUnit,
       ),
     );
@@ -415,7 +535,19 @@ class _WeightSheetState extends State<_WeightSheet> {
               '${l10n.ordersPackWeightTitle} · ${widget.line.productName}',
               style: Theme.of(context).textTheme.titleMedium,
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 8),
+            Text(
+              l10n.ordersPackOrdered(
+                formatQuantity(
+                  baseQuantity: widget.line.baseQuantity,
+                  baseUnitsPerInputUnit: widget.line.baseUnitsPerInputUnit,
+                ),
+              ),
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                color: AppColors.mutedInk,
+              ),
+            ),
+            const SizedBox(height: 16),
             TextField(
               key: packWeightFieldKey,
               controller: _controller,
@@ -432,12 +564,25 @@ class _WeightSheetState extends State<_WeightSheet> {
               onChanged: (_) => setState(() {}),
             ),
             const SizedBox(height: 16),
-            FilledButton(
-              key: packWeightSaveKey,
-              onPressed: value == null
-                  ? null
-                  : () => Navigator.of(context).pop(value),
-              child: Text(l10n.ordersPackWeightSave),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: () => Navigator.of(context).pop(),
+                    child: Text(l10n.ordersDialogCancel),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: FilledButton(
+                    key: packWeightSaveKey,
+                    onPressed: value == null
+                        ? null
+                        : () => Navigator.of(context).pop(value),
+                    child: Text(l10n.ordersPackWeightSave),
+                  ),
+                ),
+              ],
             ),
           ],
         ),

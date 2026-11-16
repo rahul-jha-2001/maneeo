@@ -3145,7 +3145,18 @@ class AppLocalizationsOr extends AppLocalizations {
   String get ordersPackNoMatch => 'This item is not in this order';
 
   @override
-  String get ordersPackDone => 'Packed';
+  String get ordersPackDone => 'Mark as packed';
+
+  @override
+  String ordersPackProgress(int checked, int total) {
+    return '$checked of $total checked';
+  }
+
+  @override
+  String get ordersPackChecked => 'Checked';
+
+  @override
+  String get ordersPackChange => 'Change';
 
   @override
   String get ordersPackPending => 'To pack';
@@ -3186,6 +3197,12 @@ class AppLocalizationsOr extends AppLocalizations {
 
   @override
   String get ordersPayTitle => 'Take payment';
+
+  @override
+  String get ordersPayInFull => 'Pay in full';
+
+  @override
+  String get ordersRecordPayment => 'Record payment';
 
   @override
   String get ordersPayCash => 'Cash';

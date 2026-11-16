@@ -19,7 +19,11 @@ def customer_view(order: Order) -> OrderLineCustomer:
 
 
 def to_order_response(
-    order: Order, available: dict[uuid.UUID, int], bill_total_paise: int | None
+    order: Order,
+    available: dict[uuid.UUID, int],
+    bill_total_paise: int | None,
+    settlement_method: str | None = None,
+    settlement_status: str | None = None,
 ) -> OrderResponse:
     lines = [
         OrderLineResponse(
@@ -63,6 +67,8 @@ def to_order_response(
         placed_total_paise=order.placed_total_paise,
         bill_id=order.bill_id,
         bill_total_paise=bill_total_paise,
+        settlement_method=settlement_method,
+        settlement_status=settlement_status,
         status_reason=order.status_reason,
         version=order.version,
         created_at=order.created_at,

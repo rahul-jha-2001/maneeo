@@ -36,6 +36,8 @@ class OrderSummary {
     required this.customerPhone,
     required this.placedTotalPaise,
     required this.billTotalPaise,
+    this.settlementMethod,
+    this.settlementStatus,
     required this.version,
     required this.createdAt,
     required this.lineCount,
@@ -52,6 +54,8 @@ class OrderSummary {
       customerPhone: customer['phone_number'] as String,
       placedTotalPaise: json['placed_total_paise'] as int,
       billTotalPaise: json['bill_total_paise'] as int?,
+      settlementMethod: json['settlement_method'] as String?,
+      settlementStatus: json['settlement_status'] as String?,
       version: json['version'] as int,
       createdAt: DateTime.parse(json['created_at'] as String),
       lineCount: (json['line_count'] as int?) ?? 0,
@@ -66,11 +70,15 @@ class OrderSummary {
   final String customerPhone;
   final int placedTotalPaise;
   final int? billTotalPaise;
+  final String? settlementMethod;
+  final String? settlementStatus;
   final int version;
   final DateTime createdAt;
   final int lineCount;
 
   int get shownTotalPaise => billTotalPaise ?? placedTotalPaise;
+  bool get hasOutstandingCredit =>
+      settlementMethod == 'credit' && settlementStatus == 'outstanding';
 }
 
 class OrderLine {
@@ -191,6 +199,8 @@ class Order {
     required this.placedTotalPaise,
     required this.billId,
     required this.billTotalPaise,
+    this.settlementMethod,
+    this.settlementStatus,
     required this.statusReason,
     required this.version,
     required this.createdAt,
@@ -219,6 +229,8 @@ class Order {
       placedTotalPaise: json['placed_total_paise'] as int,
       billId: json['bill_id'] as String?,
       billTotalPaise: json['bill_total_paise'] as int?,
+      settlementMethod: json['settlement_method'] as String?,
+      settlementStatus: json['settlement_status'] as String?,
       statusReason: json['status_reason'] as String?,
       version: json['version'] as int,
       createdAt: DateTime.parse(json['created_at'] as String),
@@ -241,6 +253,8 @@ class Order {
   final int placedTotalPaise;
   final String? billId;
   final int? billTotalPaise;
+  final String? settlementMethod;
+  final String? settlementStatus;
   final String? statusReason;
   final int version;
   final DateTime createdAt;
@@ -250,6 +264,8 @@ class Order {
   final List<Shortage> shortages;
 
   int get shownTotalPaise => billTotalPaise ?? placedTotalPaise;
+  bool get hasOutstandingCredit =>
+      settlementMethod == 'credit' && settlementStatus == 'outstanding';
 }
 
 class OrderPage {
@@ -287,4 +303,9 @@ class UpiPayment extends Payment {
   const UpiPayment({required this.reference});
 
   final String reference;
+}
+
+/// Records the entire order total against the order's existing customer.
+class CreditPayment extends Payment {
+  const CreditPayment();
 }

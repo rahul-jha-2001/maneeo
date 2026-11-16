@@ -100,6 +100,7 @@ class RemoteOrdersRepository implements OrdersRepository {
       'method': 'upi',
       'upi_reference': reference,
     },
+    CreditPayment() => {'method': 'credit'},
   });
 
   @override

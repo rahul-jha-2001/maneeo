@@ -46,6 +46,20 @@ void main() {
     expect(find.text('₹50.00'), findsWidgets);
   });
 
+  testWidgets('completed credit order still shows its unpaid balance', (
+    tester,
+  ) async {
+    repo.order = makeOrder(
+      status: OrderStatus.completed,
+      billTotalPaise: 5000,
+      settlementMethod: 'credit',
+      settlementStatus: 'outstanding',
+    );
+    await pumpApp(tester);
+
+    expect(find.text('Outstanding'), findsOneWidget);
+  });
+
   testWidgets('placed order shows Accept, Decline and Cancel for a manager', (
     tester,
   ) async {

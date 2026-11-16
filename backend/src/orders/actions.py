@@ -15,7 +15,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import raiseload, selectinload
 
-from src.billing.models import Bill
+from src.billing.models import Bill, BillSettlement
 from src.orders import committed, notifications, states
 from src.orders.models import Order, OrderEvent
 from src.orders.schemas import OrderResponse, Shortage
@@ -58,9 +58,19 @@ async def load_response(
         db, store_id=store_id, product_ids=[line.product_id for line in order.lines]
     )
     bill_total = None
+    settlement_method = None
+    settlement_status = None
     if order.bill_id is not None:
-        bill_total = await db.scalar(select(Bill.total_paise).where(Bill.id == order.bill_id))
-    return to_order_response(order, available, bill_total)
+        row = (
+            await db.execute(
+                select(Bill.total_paise, BillSettlement.method, BillSettlement.status)
+                .outerjoin(BillSettlement, BillSettlement.bill_id == Bill.id)
+                .where(Bill.id == order.bill_id, Bill.store_id == store_id)
+            )
+        ).one_or_none()
+        if row is not None:
+            bill_total, settlement_method, settlement_status = row
+    return to_order_response(order, available, bill_total, settlement_method, settlement_status)
 
 
 async def run_action(

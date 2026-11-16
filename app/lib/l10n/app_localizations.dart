@@ -5314,8 +5314,26 @@ abstract class AppLocalizations {
   /// Button: finish packing and submit.
   ///
   /// In en, this message translates to:
-  /// **'Packed'**
+  /// **'Mark as packed'**
   String get ordersPackDone;
+
+  /// Packing checklist progress.
+  ///
+  /// In en, this message translates to:
+  /// **'{checked} of {total} checked'**
+  String ordersPackProgress(int checked, int total);
+
+  /// Status of a confirmed packing line.
+  ///
+  /// In en, this message translates to:
+  /// **'Checked'**
+  String get ordersPackChecked;
+
+  /// Reset an unavailable packing line so it can be checked again.
+  ///
+  /// In en, this message translates to:
+  /// **'Change'**
+  String get ordersPackChange;
 
   /// Status chip of a line not yet checked.
   ///
@@ -5382,6 +5400,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Take payment'**
   String get ordersPayTitle;
+
+  /// Choose to collect the full order total now, instead of recording credit.
+  ///
+  /// In en, this message translates to:
+  /// **'Pay in full'**
+  String get ordersPayInFull;
+
+  /// Confirm that the full cash or UPI payment was received for an order.
+  ///
+  /// In en, this message translates to:
+  /// **'Record payment'**
+  String get ordersRecordPayment;
 
   /// Payment method: cash.
   ///

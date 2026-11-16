@@ -11,13 +11,13 @@ import 'package:maneeo/features/orders/presentation/packing_page.dart';
 
 import '../order_fixtures.dart';
 
-OrderLine _line(String id, String productId) => OrderLine(
+OrderLine _line(String id, String productId, {String kind = 'fixed'}) => OrderLine(
   id: id,
   productId: productId,
   productName: 'Item $productId',
   sellingOptionId: 'so-$id',
-  sellingOptionLabel: '1 kg',
-  sellingOptionKind: 'fixed',
+  sellingOptionLabel: kind == 'measured' ? 'kg' : '1 kg',
+  sellingOptionKind: kind,
   productBaseUnit: 'g',
   baseUnitsPerInputUnit: 1000,
   baseQuantity: 2000,
@@ -59,11 +59,26 @@ void main() {
         tester.widget<FilledButton>(find.byKey(packSubmitKey)).onPressed !=
         null;
     expect(enabled(), isFalse);
+    expect(find.text('0 of 2 checked'), findsOneWidget);
 
     await tester.tap(find.byKey(packConfirmKey('l1')));
     await tester.pumpAndSettle();
     expect(enabled(), isFalse);
+    expect(find.text('1 of 2 checked'), findsOneWidget);
 
+    await tester.ensureVisible(find.byKey(packUnavailableKey('l2')));
+    await tester.tap(find.byKey(packUnavailableKey('l2')));
+    await tester.pumpAndSettle();
+    expect(enabled(), isTrue);
+    expect(find.text('2 of 2 checked'), findsOneWidget);
+
+    await tester.ensureVisible(find.byKey(packChangeKey('l2')));
+    await tester.tap(find.byKey(packChangeKey('l2')));
+    await tester.pumpAndSettle();
+    expect(enabled(), isFalse);
+    expect(find.text('1 of 2 checked'), findsOneWidget);
+
+    await tester.ensureVisible(find.byKey(packUnavailableKey('l2')));
     await tester.tap(find.byKey(packUnavailableKey('l2')));
     await tester.pumpAndSettle();
     expect(enabled(), isTrue);
@@ -123,6 +138,43 @@ void main() {
 
     expect(find.text('Could not complete. Try again.'), findsOneWidget);
     expect(find.byType(PackingPage), findsOneWidget);
+  });
+
+  testWidgets('closing a new weight sheet leaves the item unchecked', (
+    tester,
+  ) async {
+    final repo = DetailFakeRepository()
+      ..order = makeOrder(
+        status: OrderStatus.accepted,
+        lines: [_line('l1', 'p1', kind: 'measured')],
+      );
+    final container = ProviderContainer(
+      overrides: [ordersRepositoryProvider.overrideWithValue(repo)],
+    );
+    addTearDown(container.dispose);
+    await container.read(orderDetailControllerProvider('o1').notifier).load();
+
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(
+          theme: AppTheme.light(),
+          home: const PackingPage(orderId: 'o1'),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(packConfirmKey('l1')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(packWeightFieldKey), findsOneWidget);
+
+    await tester.tap(find.text('Back'));
+    await tester.pumpAndSettle();
+    expect(find.text('0 of 1 checked'), findsOneWidget);
+    expect(
+      tester.widget<FilledButton>(find.byKey(packSubmitKey)).onPressed,
+      isNull,
+    );
   });
 
   testWidgets('a refusal that moved the order on leaves the page', (

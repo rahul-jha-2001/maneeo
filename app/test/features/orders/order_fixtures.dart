@@ -13,6 +13,8 @@ Order makeOrder({
   List<OrderEvent> events = const [],
   List<OrderLine>? lines,
   int? billTotalPaise,
+  String? settlementMethod,
+  String? settlementStatus,
 }) => Order(
   id: id,
   number: number,
@@ -26,6 +28,8 @@ Order makeOrder({
   placedTotalPaise: 5000,
   billId: null,
   billTotalPaise: billTotalPaise,
+  settlementMethod: settlementMethod,
+  settlementStatus: settlementStatus,
   statusReason: null,
   version: version,
   createdAt: DateTime.utc(2026, 11, 1),
