@@ -3157,6 +3157,9 @@ class AppLocalizationsHi extends AppLocalizations {
   String get ordersPackChange => 'बदलें';
 
   @override
+  String get ordersPackChangeWeight => 'पैक किया वज़न बदलें';
+
+  @override
   String get ordersPackPending => 'पैक करना है';
 
   @override

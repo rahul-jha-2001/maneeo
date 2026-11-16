@@ -3162,6 +3162,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get ordersPackChange => 'Change';
 
   @override
+  String get ordersPackChangeWeight => 'Change packed weight';
+
+  @override
   String get ordersPackPending => 'To pack';
 
   @override

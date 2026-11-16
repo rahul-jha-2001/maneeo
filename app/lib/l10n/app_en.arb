@@ -4529,6 +4529,8 @@
   "@ordersPackChecked": {"description": "Status of a confirmed packing line."},
   "ordersPackChange": "Change",
   "@ordersPackChange": {"description": "Reset an unavailable packing line so it can be checked again."},
+  "ordersPackChangeWeight": "Change packed weight",
+  "@ordersPackChangeWeight": {"description": "Accessibility label for editing the packed weight of a measured item."},
   "ordersPackPending": "To pack",
   "@ordersPackPending": {"description": "Status chip of a line not yet checked."},
   "ordersPackUnavailableChip": "Not available",

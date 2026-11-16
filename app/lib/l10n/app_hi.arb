@@ -871,6 +871,7 @@
   "ordersPackProgress": "कुल {total} में से {checked} जाँचे",
   "ordersPackChecked": "जाँचा गया",
   "ordersPackChange": "बदलें",
+  "ordersPackChangeWeight": "पैक किया वज़न बदलें",
   "ordersPackPending": "पैक करना है",
   "ordersPackUnavailableChip": "उपलब्ध नहीं",
   "ordersPackOrdered": "ऑर्डर: {quantity}",

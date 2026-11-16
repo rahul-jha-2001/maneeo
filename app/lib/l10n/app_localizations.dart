@@ -5335,6 +5335,12 @@ abstract class AppLocalizations {
   /// **'Change'**
   String get ordersPackChange;
 
+  /// Accessibility label for editing the packed weight of a measured item.
+  ///
+  /// In en, this message translates to:
+  /// **'Change packed weight'**
+  String get ordersPackChangeWeight;
+
   /// Status chip of a line not yet checked.
   ///
   /// In en, this message translates to:

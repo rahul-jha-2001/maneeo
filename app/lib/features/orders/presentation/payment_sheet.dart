@@ -22,6 +22,7 @@ Future<Payment?> showPaymentSheet(
   context: context,
   isScrollControlled: true,
   showDragHandle: true,
+  useSafeArea: true,
   builder: (_) => PaymentSheet(
     totalPaise: totalPaise,
     customerName: customerName,
@@ -143,14 +144,8 @@ class _PaymentSheetState extends State<PaymentSheet> {
                 style: theme.textTheme.bodyMedium,
               ),
               const SizedBox(height: 8),
-              Text(
-                widget.customerName,
-                style: theme.textTheme.titleMedium,
-              ),
-              Text(
-                widget.customerPhone,
-                style: theme.textTheme.bodySmall,
-              ),
+              Text(widget.customerName, style: theme.textTheme.titleMedium),
+              Text(widget.customerPhone, style: theme.textTheme.bodySmall),
             ] else ...[
               SegmentedButton<bool>(
                 segments: [
@@ -210,7 +205,9 @@ class _PaymentSheetState extends State<PaymentSheet> {
                   key: paymentUpiFieldKey,
                   controller: _upi,
                   maxLength: 100,
-                  decoration: InputDecoration(labelText: l10n.ordersPayReference),
+                  decoration: InputDecoration(
+                    labelText: l10n.ordersPayReference,
+                  ),
                   onChanged: (_) => setState(() {}),
                 ),
             ],

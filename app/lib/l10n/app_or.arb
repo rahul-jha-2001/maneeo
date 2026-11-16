@@ -930,6 +930,8 @@
   "@ordersPackChecked": {"description": "Odia translation pending; English text used."},
   "ordersPackChange": "Change",
   "@ordersPackChange": {"description": "Odia translation pending; English text used."},
+  "ordersPackChangeWeight": "Change packed weight",
+  "@ordersPackChangeWeight": {"description": "Odia translation pending; English text used."},
   "ordersPackPending": "To pack",
   "@ordersPackPending": {"description": "Odia translation pending; English text used."},
   "ordersPackUnavailableChip": "Not available",

@@ -25,7 +25,9 @@ const packSubmitKey = ValueKey('pack-submit');
 const packWeightFieldKey = ValueKey('pack-weight-field');
 const packWeightSaveKey = ValueKey('pack-weight-save');
 const packProgressKey = ValueKey('pack-progress');
-ValueKey<String> packChangeKey(String lineId) => ValueKey('pack-change-$lineId');
+ValueKey<String> packChangeKey(String lineId) =>
+    ValueKey('pack-change-$lineId');
+const _packingMaxWidth = 720.0;
 
 /// Check an accepted order's lines off by scan, photo or hand, then submit.
 class PackingPage extends ConsumerStatefulWidget {
@@ -184,99 +186,104 @@ class _PackingPageState extends ConsumerState<PackingPage> {
     );
     return Scaffold(
       appBar: AppBar(title: Text(l10n.ordersPackTitle)),
-      body: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (order != null)
-                  Text(
-                    l10n.ordersNumber(order.number),
-                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                const SizedBox(height: 12),
-                Text(
-                  l10n.ordersPackProgress(checked, lines.length),
-                  key: packProgressKey,
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(4),
-                  child: LinearProgressIndicator(
-                    value: lines.isEmpty ? 0 : checked / lines.length,
-                    minHeight: 6,
-                  ),
-                ),
-                const SizedBox(height: 20),
-                Row(
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: _packingMaxWidth),
+          child: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Expanded(
-                      child: FilledButton.icon(
-                        key: packScanKey,
-                        onPressed: busy ? null : _scan,
-                        icon: const Icon(Icons.qr_code_scanner),
-                        label: Text(l10n.ordersPackScan),
+                    if (order != null)
+                      Text(
+                        l10n.ordersNumber(order.number),
+                        style: Theme.of(context).textTheme.titleLarge
+                            ?.copyWith(fontWeight: FontWeight.w800),
+                      ),
+                    const SizedBox(height: 12),
+                    Text(
+                      l10n.ordersPackProgress(checked, lines.length),
+                      key: packProgressKey,
+                      style: Theme.of(context).textTheme.titleMedium
+                          ?.copyWith(fontWeight: FontWeight.w700),
+                    ),
+                    const SizedBox(height: 8),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(4),
+                      child: LinearProgressIndicator(
+                        value: lines.isEmpty ? 0 : checked / lines.length,
+                        minHeight: 6,
                       ),
                     ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        key: packPhotoKey,
-                        onPressed: busy ? null : _photo,
-                        icon: const Icon(Icons.photo_camera_outlined),
-                        label: Text(l10n.ordersPackPhoto),
-                      ),
+                    const SizedBox(height: 20),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: FilledButton.icon(
+                            key: packScanKey,
+                            onPressed: busy ? null : _scan,
+                            icon: const Icon(Icons.qr_code_scanner),
+                            label: Text(l10n.ordersPackScan),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            key: packPhotoKey,
+                            onPressed: busy ? null : _photo,
+                            icon: const Icon(Icons.photo_camera_outlined),
+                            label: Text(l10n.ordersPackPhoto),
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),
-              ],
-            ),
-          ),
-          Expanded(
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-              children: [
-                for (final s in lines)
-                  _PackLineCard(
-                    state: s,
-                    onConfirm: () => _confirmManual(s),
-                    onUnavailable: () => _packing.markUnavailable(s.line.id),
-                    onChange: () => _packing.resetLine(s.line.id),
-                    onEditWeight: () => _askWeight(s),
-                    onQuantity: (q) => _packing.setPackedQuantity(s.line.id, q),
-                  ),
-              ],
-            ),
-          ),
-          if (_packing.allMissed)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-              child: Text(
-                l10n.ordersPackNothingToPack,
-                style: Theme.of(context).textTheme.bodyMedium,
               ),
-            ),
-          SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-              child: SizedBox(
-                width: double.infinity,
-                child: FilledButton(
-                  key: packSubmitKey,
-                  onPressed: canSubmit ? _submit : null,
-                  child: Text(l10n.ordersPackDone),
+              Expanded(
+                child: ListView(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+                  children: [
+                    for (final s in lines)
+                      _PackLineCard(
+                        state: s,
+                        onConfirm: () => _confirmManual(s),
+                        onUnavailable: () =>
+                            _packing.markUnavailable(s.line.id),
+                        onChange: () => _packing.resetLine(s.line.id),
+                        onEditWeight: () => _askWeight(s),
+                        onQuantity: (q) =>
+                            _packing.setPackedQuantity(s.line.id, q),
+                      ),
+                  ],
                 ),
               ),
-            ),
+              if (_packing.allMissed)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                  child: Text(
+                    l10n.ordersPackNothingToPack,
+                    style: Theme.of(context).textTheme.bodyMedium,
+                  ),
+                ),
+              SafeArea(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+                  child: SizedBox(
+                    width: double.infinity,
+                    child: FilledButton(
+                      key: packSubmitKey,
+                      onPressed: canSubmit ? _submit : null,
+                      child: Text(l10n.ordersPackDone),
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
@@ -347,6 +354,7 @@ class _PackLineCard extends StatelessWidget {
           IconButton(
             key: packWeightEditKey(line.id),
             icon: const Icon(Icons.edit_outlined),
+            tooltip: l10n.ordersPackChangeWeight,
             onPressed: onEditWeight,
           ),
         ],
@@ -356,6 +364,7 @@ class _PackLineCard extends StatelessWidget {
           IconButton(
             key: packLessKey(line.id),
             icon: const Icon(Icons.remove_circle_outline),
+            tooltip: '${l10n.inventoryDecrease} · ${line.productName}',
             onPressed: state.packedBaseQuantity > 0
                 ? () => onQuantity(state.packedBaseQuantity - pack)
                 : null,
@@ -364,6 +373,7 @@ class _PackLineCard extends StatelessWidget {
           IconButton(
             key: packMoreKey(line.id),
             icon: const Icon(Icons.add_circle_outline),
+            tooltip: '${l10n.inventoryIncrease} · ${line.productName}',
             onPressed: state.packedBaseQuantity + pack <= line.baseQuantity
                 ? () => onQuantity(state.packedBaseQuantity + pack)
                 : null,
@@ -543,9 +553,8 @@ class _WeightSheetState extends State<_WeightSheet> {
                   baseUnitsPerInputUnit: widget.line.baseUnitsPerInputUnit,
                 ),
               ),
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                color: AppColors.mutedInk,
-              ),
+              style: Theme.of(context).textTheme.bodyMedium
+                  ?.copyWith(color: AppColors.mutedInk),
             ),
             const SizedBox(height: 16),
             TextField(
@@ -556,6 +565,7 @@ class _WeightSheetState extends State<_WeightSheet> {
                 decimal: true,
               ),
               decoration: InputDecoration(
+                labelText: l10n.ordersPackWeightTitle,
                 hintText: l10n.ordersPackWeightHint(
                   widget.line.sellingOptionLabel,
                 ),
