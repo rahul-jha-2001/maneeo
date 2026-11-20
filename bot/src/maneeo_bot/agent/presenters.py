@@ -202,6 +202,7 @@ def order_summary(
     changed: dict[str, int],
     fulfilment: str,
     address: str | None,
+    customer_name: str,
 ) -> Buttons:
     """The last look before placing: lines, changed prices, total, how it is handed over."""
     rows = []
@@ -214,7 +215,7 @@ def order_summary(
     where = f"Delivery: {address}" if fulfilment == "delivery" else "Pickup"
     body = "Order summary:\n" + "\n".join(rows)
     payment = "Cash on delivery" if fulfilment == "delivery" else "Payment: shop par cash/UPI"
-    body += f"\n\nTotal: {money(total)}\n{where}\n{payment}"
+    body += f"\n\nName: {customer_name}\nTotal: {money(total)}\n{where}\n{payment}"
     return Buttons(body, (Button("confirm", "Confirm"), Button("change", "Change")))
 
 

@@ -14,6 +14,7 @@ _FRESH: dict[str, Any] = {
     "prompt": "",
     "fulfilment": "",
     "address": None,
+    "order_name": None,
     "place_key": "",
     "changed": {},
     "pending_reply": "",

@@ -29,6 +29,40 @@ BOT_POLL_SECONDS=5
 `GET /api/v1/bot/store` to learn its store. A bot key is created by the store owner
 with `POST /api/v1/bot-keys`. Never commit `.env` or print a key.
 
+## Test with Meta WhatsApp Cloud API
+
+The bot exposes `GET` and `POST /whatsapp/webhook`. The GET route verifies Meta's
+callback challenge. The POST route checks `X-Hub-Signature-256` against the app
+secret, queues the bot's reply, and the WhatsApp sender delivers pending messages.
+The Meta access token and app secret are never returned by the API.
+
+Add these values to `bot/.env` (do not commit this file):
+
+```dotenv
+WHATSAPP_NUMBERS=YOUR_META_PHONE_NUMBER_ID:YOUR_STORE_UUID
+WHATSAPP_ACCESS_TOKEN=YOUR_META_ACCESS_TOKEN
+WHATSAPP_APP_SECRET=YOUR_META_APP_SECRET
+WHATSAPP_VERIFY_TOKEN=YOUR_RANDOM_VERIFY_TOKEN
+WHATSAPP_GRAPH_VERSION=v23.0
+```
+
+The store UUID must belong to a store covered by `MANEEO_BOT_KEYS`. Create the
+bot key through the backend as the store owner. Start the backend, Postgres and
+bot, then expose local port `8090` through a public HTTPS tunnel, for example
+`ngrok http 8090`. In the Meta app's WhatsApp webhook settings, set the callback
+URL to `https://YOUR_TUNNEL_HOST/whatsapp/webhook` and enter the exact
+`WHATSAPP_VERIFY_TOKEN` from `.env`. Subscribe to the `messages` field. Add a
+test recipient in Meta, then send `hi` to the Meta test number from that phone.
+The tunnel URL changes when a free tunnel restarts; update Meta's callback URL
+when that happens.
+
+This first gateway supports inbound text and interactive button/list replies.
+Other inbound message types are ignored. The sender retries temporary Cloud API
+failures on its next tick. Messages outside Meta's 24-hour customer service
+window are marked failed without sending. An approved template is needed to
+deliver those status updates; that is not wired yet. Test replies within a live
+conversation first. Run a single bot instance for this test setup.
+
 ## Run
 
 ```bash

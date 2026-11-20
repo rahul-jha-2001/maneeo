@@ -91,6 +91,7 @@ class AgentState(TypedDict, total=False):
     pending_text: str  # the customer's latest item message, read once by read_items
     fulfilment: str  # "pickup" | "delivery"
     address: str | None
+    order_name: str | None
     place_key: str  # idempotency key, made in summary so it survives confirm re-running
     expected_total: int  # paise the customer was shown
     changed: dict[str, int]  # cart line -> the total it had before re-pricing
@@ -738,7 +739,7 @@ def fulfilment(state: AgentState, runtime: Rt) -> Command[Any]:
         reply = _ask([], msg)
     if reply.id == "pickup":
         update: AgentState = {"out": [], "fulfilment": "pickup", "address": None}
-        return Command(update=update, goto="summary")
+        return Command(update=update, goto="name")
     return Command(update={"out": [], "fulfilment": "delivery"}, goto="address")
 
 
@@ -748,11 +749,24 @@ def address(state: AgentState, runtime: Rt) -> Command[Any]:
     reply = _ask(state.get("out", []), msg)
     while True:
         if reply.kind == "reply" and reply.id == "same_address" and last:
-            return Command(update={"out": [], "address": last}, goto="summary")
+            return Command(update={"out": [], "address": last}, goto="name")
         text = reply.text.strip() if reply.kind == "text" else ""
         if 1 <= len(text) <= 500:
-            return Command(update={"out": [], "address": text}, goto="summary")
+            return Command(update={"out": [], "address": text}, goto="name")
         reply = _ask([], msg)
+
+
+def ask_name(state: AgentState, runtime: Rt) -> Command[Any]:
+    known = state.get("order_name") or runtime.context.customer_name
+    if known:
+        return Command(update={"out": [], "order_name": known}, goto="summary")
+    prompt = Text("Order kis naam se rakhna hai? Apna naam bhejiye.")
+    reply = _ask(state.get("out", []), prompt)
+    while True:
+        value = " ".join(reply.text.split()) if reply.kind == "text" else ""
+        if 1 <= len(value) <= 120 and any(char.isalpha() for char in value):
+            return Command(update={"out": [], "order_name": value}, goto="summary")
+        reply = _ask([], Text("Apna naam bhejiye (sirf number nahi, 120 letters tak)."))
 
 
 def summary(state: AgentState, runtime: Rt) -> Command[Any]:
@@ -793,7 +807,13 @@ def summary(state: AgentState, runtime: Rt) -> Command[Any]:
 async def confirm(state: AgentState, runtime: Rt) -> Command[Any]:
     ctx = runtime.context
     cart = _cart(state)
-    msg = order_summary(cart, state.get("changed", {}), state["fulfilment"], state.get("address"))
+    msg = order_summary(
+        cart,
+        state.get("changed", {}),
+        state["fulfilment"],
+        state.get("address"),
+        state.get("order_name") or ctx.customer_name or "",
+    )
     reply = _ask(state.get("out", []), msg)
     while reply.id not in ("confirm", "change"):
         if reply.kind == "text" and reply.text.strip():
@@ -804,7 +824,7 @@ async def confirm(state: AgentState, runtime: Rt) -> Command[Any]:
     assert ctx.orders is not None
     order = PlaceOrder(
         customer_phone=ctx.phone,
-        customer_name=ctx.customer_name,
+        customer_name=state.get("order_name") or ctx.customer_name,
         fulfilment="delivery" if state["fulfilment"] == "delivery" else "pickup",
         delivery_address=state.get("address"),
         conversation_id=ctx.conversation_id,
@@ -881,6 +901,7 @@ def build_graph(checkpointer: Any) -> Any:
         ("cart_view", show_cart),
         ("fulfilment", fulfilment),
         ("address", address),
+        ("name", ask_name),
         ("summary", summary),
         ("confirm", confirm),
         ("placed", placed),

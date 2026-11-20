@@ -65,6 +65,64 @@ async def test_pickup_order_is_placed_after_confirm() -> None:
     assert order.customer_phone == "+919800000001" and order.customer_name == "Asha"
 
 
+async def test_new_customer_is_asked_for_name_before_confirmation() -> None:
+    api = FakeOrderApi()
+    chat = Chat(api)
+    chat.context = dataclasses.replace(chat.context, customer_name=None)
+    await chat.to_fulfilment()
+
+    out = await chat.tap("pickup")
+    assert "naam" in bodies(out).lower()
+    assert "Order summary" not in bodies(out)
+    assert api.calls == []
+
+    out = await chat.say("9977636633")
+    assert "naam" in bodies(out).lower()
+    assert api.calls == []
+
+    out = await chat.say("  Rahul Jha  ")
+    assert "Rahul Jha" in bodies(out)
+    assert "Order summary" in bodies(out)
+    assert api.calls == []
+
+    out = await chat.tap("confirm")
+    assert "Order #1 placed" in bodies(out)
+    assert api.calls[0][0].customer_name == "Rahul Jha"
+
+
+async def test_delivery_asks_for_new_customer_name_after_address() -> None:
+    chat = Chat(FakeOrderApi())
+    chat.context = dataclasses.replace(chat.context, customer_name=None)
+    await chat.to_fulfilment()
+    await chat.tap("delivery")
+
+    out = await chat.say("B-12, Sector 5")
+    assert "naam" in bodies(out).lower()
+    assert "Order summary" not in bodies(out)
+
+    out = await chat.say("Asha")
+    assert "Order summary" in bodies(out)
+    assert "B-12, Sector 5" in bodies(out)
+    await chat.tap("confirm")
+    assert chat.api.calls[0][0].customer_name == "Asha"
+    assert chat.api.calls[0][0].delivery_address == "B-12, Sector 5"
+
+
+async def test_name_is_kept_when_new_customer_changes_cart_before_confirming() -> None:
+    chat = Chat(FakeOrderApi())
+    chat.context = dataclasses.replace(chat.context, customer_name=None)
+    await chat.to_fulfilment()
+    await chat.tap("pickup")
+    await chat.say("Asha")
+    await chat.tap("change")
+    await chat.tap("place_order")
+
+    out = await chat.tap("pickup")
+    assert "Order summary" in bodies(out)
+    assert "Name: Asha" in bodies(out)
+    assert "naam" not in bodies(out).lower()
+
+
 async def test_delivery_offers_the_last_address() -> None:
     chat = Chat(FakeOrderApi(), last_address="Flat 2")
     await chat.to_fulfilment()

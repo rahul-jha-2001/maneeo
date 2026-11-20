@@ -28,6 +28,12 @@ class BotSettings(BaseSettings):
     AGENT_LLM_MAX_QUEUE_WAIT_SECONDS: float = Field(default=5.0, gt=0)
     SARVAM_API_KEY: SecretStr | None = Field(default=None)
     ANTHROPIC_API_KEY: SecretStr | None = Field(default=None)
+    WHATSAPP_NUMBERS: str = Field(default="")  # phone_number_id:store_uuid,...
+    WHATSAPP_ACCESS_TOKEN: SecretStr | None = Field(default=None)
+    WHATSAPP_APP_SECRET: SecretStr | None = Field(default=None)
+    WHATSAPP_VERIFY_TOKEN: SecretStr | None = Field(default=None)
+    WHATSAPP_GRAPH_VERSION: str = Field(default="v23.0")
+    WHATSAPP_SEND_SECONDS: float = Field(default=2.0, gt=0)
 
 
 @lru_cache

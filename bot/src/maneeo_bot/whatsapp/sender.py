@@ -1,0 +1,90 @@
+"""Send queued replies and status messages in each conversation's order."""
+
+import asyncio
+import logging
+from datetime import UTC, datetime, timedelta
+
+from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+from maneeo_bot.agent.messages import Text, decode
+from maneeo_bot.models import ChatMessage, Conversation
+from maneeo_bot.whatsapp.client import CloudApiClient, CloudApiError, to_cloud_payload
+from maneeo_bot.whatsapp.gateway import WhatsAppNumbers
+
+logger = logging.getLogger(__name__)
+
+
+class WhatsAppSender:
+    def __init__(
+        self,
+        sessionmaker: async_sessionmaker[AsyncSession],
+        client: CloudApiClient,
+        numbers: WhatsAppNumbers,
+        interval: float = 2.0,
+    ) -> None:
+        self._sessionmaker = sessionmaker
+        self._client = client
+        self._numbers = numbers
+        self._interval = interval
+
+    async def run_once(self) -> int:
+        if not self._numbers.by_number:
+            return 0
+        sent = 0
+        async with self._sessionmaker() as db, db.begin():
+            rows = (
+                await db.execute(
+                    select(ChatMessage, Conversation.customer_phone)
+                    .join(Conversation, Conversation.id == ChatMessage.conversation_id)
+                    .where(
+                        ChatMessage.direction == "out",
+                        ChatMessage.send_status == "pending",
+                        ChatMessage.store_id.in_(list(self._numbers.by_number.values())),
+                    )
+                    .order_by(ChatMessage.created_at, ChatMessage.id)
+                    .limit(50)
+                    .with_for_update(of=ChatMessage, skip_locked=True)
+                )
+            ).all()
+            held_back: set[object] = set()
+            last_inbound: dict[object, datetime | None] = {}
+            for row, phone in rows:
+                if row.conversation_id in held_back:
+                    continue
+                number = self._numbers.number_for(row.store_id)
+                if number is None:
+                    continue
+                if row.conversation_id not in last_inbound:
+                    last_inbound[row.conversation_id] = await db.scalar(
+                        select(func.max(ChatMessage.created_at)).where(
+                            ChatMessage.conversation_id == row.conversation_id,
+                            ChatMessage.direction == "in",
+                        )
+                    )
+                last_message = last_inbound[row.conversation_id]
+                if last_message is None or datetime.now(UTC) - last_message >= timedelta(hours=24):
+                    row.send_status = "failed"
+                    logger.warning("WhatsApp window closed for message %s", row.id)
+                    continue
+                message = decode(row.payload) if row.payload else Text(row.body)
+                try:
+                    wamid = await self._client.send(number, to_cloud_payload(phone, message))
+                except CloudApiError as exc:
+                    logger.warning("WhatsApp send failed for message %s: %s", row.id, exc)
+                    if not exc.retryable:
+                        row.send_status = "failed"
+                    held_back.add(row.conversation_id)
+                    continue
+                row.whatsapp_message_id = wamid
+                row.send_status = "sent"
+                sent += 1
+        return sent
+
+    async def run_forever(self) -> None:
+        while True:
+            await asyncio.sleep(self._interval)
+            try:
+                await self.run_once()
+            except Exception:
+                logger.exception("WhatsApp sender tick failed")

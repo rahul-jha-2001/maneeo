@@ -120,7 +120,9 @@ class BotService:
 
         return understand
 
-    async def handle(self, store_id: uuid.UUID, phone: str, msg: Incoming) -> list[Outgoing]:
+    async def handle(
+        self, store_id: uuid.UUID, phone: str, msg: Incoming, *, queue: bool = False
+    ) -> list[Outgoing]:
         client = self._registry.client(store_id)  # raises UnknownStore before any write
         async with self._sessionmaker() as db, db.begin():
             conv = await touch(db, store_id=store_id, phone=phone, now=self._clock())
@@ -134,7 +136,7 @@ class BotService:
             except (BackendUnavailable, BotApiError) as exc:
                 logger.warning("backend unavailable for store %s: %s", store_id, type(exc).__name__)
                 replies: list[Outgoing] = [Text(BACKEND_DOWN)]
-                await record_out(db, conv, replies, status="sent")
+                await record_out(db, conv, replies, status="pending" if queue else "sent")
                 return replies
             views = to_product_views(catalogue)
             parses: list[dict[str, Any]] = []
@@ -152,5 +154,5 @@ class BotService:
             conv.seed_cart = None  # used: the thread now carries the cart itself
             if parses:
                 incoming.parse = parses
-            await record_out(db, conv, replies, status="sent")
+            await record_out(db, conv, replies, status="pending" if queue else "sent")
             return replies

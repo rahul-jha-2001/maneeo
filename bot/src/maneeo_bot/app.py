@@ -23,6 +23,9 @@ from maneeo_bot.db import make_engine, make_session_factory
 from maneeo_bot.phones import InvalidPhone, normalize
 from maneeo_bot.poller import Poller
 from maneeo_bot.service import BotService, StoreRegistry, UnknownStore
+from maneeo_bot.whatsapp.client import CloudApiClient
+from maneeo_bot.whatsapp.gateway import WhatsAppNumbers, whatsapp_router
+from maneeo_bot.whatsapp.sender import WhatsAppSender
 
 logger = logging.getLogger(__name__)
 
@@ -50,6 +53,7 @@ def create_app(
     settings: BotSettings | None = None,
     *,
     transport: httpx.AsyncBaseTransport | None = None,
+    whatsapp_transport: httpx.AsyncBaseTransport | None = None,
     checkpointer: Any = None,
 ) -> FastAPI:
     """`transport` and `checkpointer` are test seams: a fake backend and InMemorySaver."""
@@ -72,17 +76,36 @@ def create_app(
         app.state.service = BotService(registry, runner, sessionmaker, understand)
         poller = Poller(registry, sessionmaker, runner, cfg.BOT_POLL_SECONDS)
         task = asyncio.create_task(poller.run_forever())
+        sender_task = None
+        cloud_client = None
+        if numbers.by_number and cfg.WHATSAPP_ACCESS_TOKEN:
+            cloud_client = CloudApiClient(
+                cfg.WHATSAPP_ACCESS_TOKEN.get_secret_value(),
+                cfg.WHATSAPP_GRAPH_VERSION,
+                transport=whatsapp_transport,
+            )
+            app.state.whatsapp_sender = WhatsAppSender(
+                sessionmaker, cloud_client, numbers, cfg.WHATSAPP_SEND_SECONDS
+            )
+            sender_task = asyncio.create_task(app.state.whatsapp_sender.run_forever())
         try:
             yield
         finally:
             task.cancel()
             await asyncio.gather(task, return_exceptions=True)
+            if sender_task is not None:
+                sender_task.cancel()
+                await asyncio.gather(sender_task, return_exceptions=True)
+            if cloud_client is not None:
+                await cloud_client.aclose()
             if saver_cm is not None:
                 await saver_cm.__aexit__(None, None, None)
             await registry.aclose()
             await engine.dispose()
 
+    numbers = WhatsAppNumbers.parse(cfg.WHATSAPP_NUMBERS)
     app = FastAPI(title="Maneeo bot", lifespan=lifespan)
+    app.include_router(whatsapp_router(cfg, numbers))
 
     def require_token(authorization: str | None = Header(default=None)) -> None:
         token = cfg.BOT_INBOUND_TOKEN.get_secret_value() if cfg.BOT_INBOUND_TOKEN else ""
