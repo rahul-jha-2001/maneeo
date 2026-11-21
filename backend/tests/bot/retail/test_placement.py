@@ -5,11 +5,12 @@ import pytest
 from sqlalchemy import func, select
 
 from src.bot.retail.placement import Placed, place_bot_order
+from src.bot.retail.port import RetailRefused
 from src.bot.retail.schemas import BotPlaceOrderRequest
 from src.orders.models import Order
 from src.shared.database import async_session_factory
 from src.shared.errors import AppException, OrderTotalChangedException
-from tests.bot.retail.helpers import place_body
+from tests.bot.retail.helpers import local_retail, place_body
 from tests.orders_flow import api, store, sugar
 
 
@@ -69,3 +70,30 @@ async def test_same_key_different_body_conflicts() -> None:
     with pytest.raises(AppException) as error:
         await place(target, key, quantity=1000)
     assert error.value.code == "idempotency_conflict"
+
+
+async def test_null_name_uses_the_phone_placeholder() -> None:
+    store_id, product, option = await seed()
+    retail = local_retail(str(store_id))
+    phone = "+919811100007"
+    for name in (None, "Ravi"):
+        await retail.place_order(
+            BotPlaceOrderRequest.model_validate(
+                place_body(product, option, name=name, phone=phone)
+            ),
+            uuid.uuid4(),
+        )
+        await retail.drain()
+        assert (await retail.customer(phone)).name == name
+
+
+async def test_place_errors_pass_through() -> None:
+    store_id, product, option = await seed()
+    retail = local_retail(str(store_id))
+    for body, code in (
+        (place_body(product, option, fulfilment="delivery"), "delivery_address_required"),
+        (place_body(product, option, lines=[]), "empty_order"),
+    ):
+        with pytest.raises(RetailRefused) as error:
+            await retail.place_order(BotPlaceOrderRequest.model_validate(body), uuid.uuid4())
+        assert error.value.code == code

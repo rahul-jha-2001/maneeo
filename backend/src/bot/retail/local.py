@@ -105,6 +105,8 @@ class LocalRetailAdapter:
             return await load_customer(db, self.store_id, phone)
 
     async def customer_orders(self, phone: str, state: Literal["open", "past"]) -> list[BotOrder]:
+        if state not in ("open", "past"):
+            raise RetailRefused(code="invalid_status", details={"state": state})
         async with self._session() as db:
             load_orders = (
                 OrderService.open_orders_for

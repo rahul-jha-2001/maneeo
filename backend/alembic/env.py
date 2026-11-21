@@ -12,7 +12,6 @@ import src.billing.draft_sync_models  # noqa: F401
 import src.billing.models  # noqa: F401
 import src.bot.models  # noqa: F401
 import src.bot.retail.models  # noqa: F401
-import src.bot_api.models  # noqa: F401
 import src.catalog.image_models  # noqa: F401
 import src.catalog.models  # noqa: F401
 import src.customers.models  # noqa: F401

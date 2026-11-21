@@ -1,6 +1,11 @@
 import uuid
 from typing import Any
 
+from src.bot.retail.local import LocalRetailAdapter
+from src.devices.push import PushSender
+from src.shared.database import async_session_factory
+from tests.conftest import FakePushSender
+
 
 def place_body(
     product_id: uuid.UUID,
@@ -31,3 +36,11 @@ def place_body(
             }
         ],
     }
+
+
+def local_retail(store_id: str, sender: PushSender | None = None) -> LocalRetailAdapter:
+    return LocalRetailAdapter(
+        uuid.UUID(store_id),
+        async_session_factory,
+        sender if sender is not None else FakePushSender(),
+    )

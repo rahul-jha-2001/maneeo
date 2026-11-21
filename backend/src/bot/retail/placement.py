@@ -20,8 +20,6 @@ class Placed:
     order: BotOrder
     order_id: uuid.UUID
     created_now: bool
-    response_code: int | None = None
-    response_body: str | None = None
 
 
 async def place_bot_order(
@@ -41,6 +39,7 @@ async def place_bot_order(
         scope_type="bot_order",
         scope_id=str(store_id),
         http_method="POST",
+        # Keep the retired route name so previously placed orders still replay.
         route_template="/api/v1/bot/orders",
         idempotency_key=idempotency_key,
         request_hash=canonical_request_hash(path_params={}, body=body),
@@ -51,7 +50,7 @@ async def place_bot_order(
         if claim.response_body is None:
             raise RuntimeError("Completed bot order claim has no response")
         order_view = BotOrder.model_validate_json(claim.response_body)
-        return Placed(order_view, order_view.id, False, claim.response_code, claim.response_body)
+        return Placed(order_view, order_view.id, False)
 
     order = await OrderService.place(
         db,

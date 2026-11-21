@@ -14,9 +14,7 @@ from starlette.middleware.gzip import GZipMiddleware
 import src.catalog.image_models  # noqa: F401
 from src.barcodes.router import barcodes_router
 from src.billing.router import billing_router
-from src.bot.routes import bot_router as bot_inbound_router
-from src.bot_api.keys_router import bot_keys_router
-from src.bot_api.router import bot_router
+from src.bot.routes import bot_router
 from src.catalog.image_router import image_router
 from src.catalog.router import catalog_router
 from src.customers.router import customers_router
@@ -176,9 +174,7 @@ async def health_ready() -> JSONResponse:
 
 app.include_router(auth_router)
 app.include_router(stores_router)
-app.include_router(bot_keys_router)
-app.include_router(bot_router)
-app.include_router(bot_inbound_router(settings))
+app.include_router(bot_router(settings))
 app.include_router(store_access_requests_router)
 app.include_router(catalog_router)
 app.include_router(image_router)
