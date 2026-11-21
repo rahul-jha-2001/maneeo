@@ -1,10 +1,10 @@
-import asyncio
+import socket
 import uuid
+from collections.abc import AsyncIterator, Callable
 
 import pytest
-from sqlalchemy import event
 from sqlalchemy.exc import OperationalError
-from sqlalchemy.ext.asyncio import async_sessionmaker
+from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from src.bot.retail.local import LocalRetailAdapter
 from src.bot.retail.port import OrderTotalChanged, RetailRefused, RetailUnavailable
@@ -13,11 +13,21 @@ from src.devices.push import PushSender
 from src.shared.database import async_session_factory
 from tests.bot.retail.helpers import place_body
 from tests.conftest import FakePushSender
-from tests.orders_flow import act, api, deactivate, store, sugar
+from tests.orders_flow import act, api, deactivate, packed, store, sugar
 
 
-def adapter(store_id: str) -> LocalRetailAdapter:
-    return LocalRetailAdapter(uuid.UUID(store_id), async_session_factory, FakePushSender())
+@pytest.fixture
+async def adapter() -> AsyncIterator[Callable[[str], LocalRetailAdapter]]:
+    adapters: list[LocalRetailAdapter] = []
+
+    def make(store_id: str) -> LocalRetailAdapter:
+        local = LocalRetailAdapter(uuid.UUID(store_id), async_session_factory, FakePushSender())
+        adapters.append(local)
+        return local
+
+    yield make
+    for local in adapters:
+        await local.drain()
 
 
 def payload(product: uuid.UUID, option: uuid.UUID, *, total: int = 22500) -> BotPlaceOrderRequest:
@@ -26,7 +36,9 @@ def payload(product: uuid.UUID, option: uuid.UUID, *, total: int = 22500) -> Bot
     )
 
 
-async def test_catalogue_cached_until_revision_moves() -> None:
+async def test_catalogue_cached_until_revision_moves(
+    adapter: Callable[[str], LocalRetailAdapter],
+) -> None:
     async with api() as client:
         store_id, headers = await store(client)
         product, option = await sugar(client, headers)
@@ -43,7 +55,9 @@ async def test_catalogue_cached_until_revision_moves() -> None:
     assert second.products[0].available_base_quantity == 98500
 
 
-async def test_place_order_once_and_replay_pushes_once(monkeypatch: pytest.MonkeyPatch) -> None:
+async def test_place_order_once_and_replay_pushes_once(
+    monkeypatch: pytest.MonkeyPatch, adapter: Callable[[str], LocalRetailAdapter]
+) -> None:
     pushed: list[uuid.UUID] = []
 
     async def notify(order_id: uuid.UUID, sender: PushSender) -> None:
@@ -58,11 +72,13 @@ async def test_place_order_once_and_replay_pushes_once(monkeypatch: pytest.Monke
     first = await local.place_order(payload(product, option), key)
     replay = await local.place_order(payload(product, option), key)
     assert replay == first
-    await asyncio.gather(*local._tasks)
+    await local.drain()
     assert pushed == [first.id]
 
 
-async def test_total_changed_maps_and_key_reusable() -> None:
+async def test_total_changed_maps_and_key_reusable(
+    adapter: Callable[[str], LocalRetailAdapter],
+) -> None:
     async with api() as client:
         store_id, headers = await store(client)
         product, option = await sugar(client, headers)
@@ -75,7 +91,7 @@ async def test_total_changed_maps_and_key_reusable() -> None:
     assert (await local.place_order(payload(product, option), key)).number == 1
 
 
-async def test_refusal_maps_to_retail_refused() -> None:
+async def test_refusal_maps_to_retail_refused(adapter: Callable[[str], LocalRetailAdapter]) -> None:
     async with api() as client:
         store_id, headers = await store(client)
         product, option = await sugar(client, headers)
@@ -85,7 +101,9 @@ async def test_refusal_maps_to_retail_refused() -> None:
     assert error.value.code == "product_inactive"
 
 
-async def test_customer_and_orders_scoped_to_store() -> None:
+async def test_customer_and_orders_scoped_to_store(
+    adapter: Callable[[str], LocalRetailAdapter],
+) -> None:
     async with api() as client:
         first_id, headers = await store(client)
         other_id, _ = await store(client, uid="other-owner", phone="+919800000098")
@@ -101,7 +119,7 @@ async def test_customer_and_orders_scoped_to_store() -> None:
     assert (await other.customer(request.customer_phone)).name is None
 
 
-async def test_outbox_and_ack() -> None:
+async def test_outbox_and_ack(adapter: Callable[[str], LocalRetailAdapter]) -> None:
     async with api() as client:
         first_id, headers = await store(client)
         other_id, _ = await store(client, uid="other-owner", phone="+919800000098")
@@ -119,20 +137,69 @@ async def test_outbox_and_ack() -> None:
     assert await first.outbox() == []
 
 
-async def test_operational_error_becomes_unavailable() -> None:
-    sessions = async_sessionmaker()
-    attempts = 0
+@pytest.mark.parametrize("limit", [-1, 0, 101])
+async def test_outbox_refuses_invalid_limit(
+    adapter: Callable[[str], LocalRetailAdapter], limit: int
+) -> None:
+    with pytest.raises(RetailRefused) as error:
+        await adapter(str(uuid.uuid4())).outbox(limit)
+    assert error.value.code == "invalid_limit"
 
-    @event.listens_for(sessions.class_.sync_session_class, "do_orm_execute")
-    def fail(*args: object) -> None:
-        nonlocal attempts
-        attempts += 1
-        raise OperationalError("select", {}, Exception("database unavailable"))
 
-    try:
-        with pytest.raises(RetailUnavailable) as error:
-            await LocalRetailAdapter(uuid.uuid4(), sessions, FakePushSender()).catalogue()
-        assert isinstance(error.value.__cause__, OperationalError)
-        assert attempts == 1
-    finally:
-        event.remove(sessions.class_.sync_session_class, "do_orm_execute", fail)
+async def test_operational_error_becomes_unavailable(caplog: pytest.LogCaptureFixture) -> None:
+    with socket.socket() as closed_port:
+        closed_port.bind(("127.0.0.1", 0))
+        port = closed_port.getsockname()[1]
+        engine = create_async_engine(
+            f"postgresql+psycopg://postgres@127.0.0.1:{port}/unused",
+            connect_args={"connect_timeout": 2},
+        )
+        store_id = uuid.uuid4()
+        local = LocalRetailAdapter(store_id, async_sessionmaker(engine), FakePushSender())
+        try:
+            with pytest.raises(RetailUnavailable) as error:
+                await local.catalogue()
+            assert isinstance(error.value.__cause__, OperationalError)
+            assert sum(str(store_id) in record.message for record in caplog.records) == 1
+        finally:
+            await engine.dispose()
+
+
+async def test_catalogue_refreshes_on_catalog_revision(
+    adapter: Callable[[str], LocalRetailAdapter],
+) -> None:
+    async with api() as client:
+        store_id, headers = await store(client)
+        await sugar(client, headers)
+        local = adapter(store_id)
+        first = await local.catalogue()
+        await sugar(client, headers, name="Brown sugar")
+    second = await local.catalogue()
+    assert second.catalog_revision > first.catalog_revision
+    assert {product.name for product in second.products} == {"Sugar", "Brown sugar"}
+
+
+async def test_past_orders_include_completed_orders_only(
+    adapter: Callable[[str], LocalRetailAdapter],
+) -> None:
+    async with api() as client:
+        store_id, headers = await store(client)
+        product, option = await sugar(client, headers)
+        local = adapter(store_id)
+        request = payload(product, option)
+        completed = await local.place_order(request, uuid.uuid4())
+        await local.place_order(request, uuid.uuid4())
+        await packed(client, headers, completed.id, [1500])
+        handover = await act(client, headers, completed.id, "hand-over")
+        assert handover.status_code == 200, handover.text
+        paid = await act(
+            client,
+            headers,
+            completed.id,
+            "pay",
+            {"method": "cash", "amount_tendered_paise": 22500},
+        )
+        assert paid.status_code == 200, paid.text
+    assert [order.id for order in await local.customer_orders(request.customer_phone, "past")] == [
+        completed.id
+    ]

@@ -1,6 +1,7 @@
 """In-process retail access with a separate database session per call."""
 
 import asyncio
+import logging
 import uuid
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -26,6 +27,8 @@ from src.devices.push import PushSender, notify_new_order
 from src.orders.service import OrderService
 from src.shared.errors import AppException, OrderTotalChangedException, StoreNotFoundException
 from src.stores.models import Store
+
+logger = logging.getLogger(__name__)
 
 
 class LocalRetailAdapter:
@@ -54,6 +57,12 @@ class LocalRetailAdapter:
         except AppException as exc:
             raise RetailRefused(code=exc.code, details=exc.details) from exc
         except (DBAPIError, DatabaseTimeout, TimeoutError) as exc:
+            logger.error(
+                "Retail database failure for store %s (%s, SQLSTATE %s)",
+                self.store_id,
+                type(exc).__name__,
+                getattr(getattr(exc, "orig", None), "sqlstate", None),
+            )
             raise RetailUnavailable("Retail database unavailable") from exc
 
     async def store_name(self) -> str:
@@ -99,12 +108,20 @@ class LocalRetailAdapter:
                 db, store_id=self.store_id, payload=order, idempotency_key=idempotency_key
             )
         if placed.created_now:
+            # The shared push helper opens a backend session after placement commits.
             task = asyncio.create_task(notify_new_order(placed.order_id, self._push_sender))
             self._tasks.add(task)
             task.add_done_callback(self._tasks.discard)
         return placed.order
 
+    async def drain(self) -> None:
+        """Wait for outstanding pushes after callers have stopped placing orders."""
+        if self._tasks:
+            await asyncio.gather(*self._tasks)
+
     async def outbox(self, limit: int = 50) -> list[BotOutboxItem]:
+        if not 1 <= limit <= 100:
+            raise RetailRefused(code="invalid_limit", details={"limit": limit})
         async with self._session() as db:
             events = await pending_events(db, self.store_id, limit)
             return [BotOutboxItem.model_validate(item) for item in events]
