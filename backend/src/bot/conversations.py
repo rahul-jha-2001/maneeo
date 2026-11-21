@@ -8,34 +8,34 @@ from sqlalchemy import select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from maneeo_bot.agent.messages import Outgoing, Text, decode, encode
-from maneeo_bot.agent.types import Incoming
-from maneeo_bot.models import ChatMessage, Conversation
-from maneeo_bot.phones import normalize
+from src.bot.agent.messages import Outgoing, Text, decode, encode
+from src.bot.agent.types import Incoming
+from src.bot.models import BotChatMessage, BotConversation
+from src.shared.security import normalize_phone_number
 
 IDLE_RESET = timedelta(hours=24)
 
 
-def thread_id(conv: Conversation) -> str:
+def thread_id(conv: BotConversation) -> str:
     return f"{conv.store_id}:{conv.customer_phone}:{conv.thread_seq}"
 
 
 async def touch(
     db: AsyncSession, *, store_id: uuid.UUID, phone: str, now: datetime
-) -> Conversation:
+) -> BotConversation:
     """Insert the conversation, or lock the existing row FOR UPDATE.
 
     A conversation idle for more than IDLE_RESET starts a fresh thread. Always
     stamps last_message_at = now.
     """
-    normalized = normalize(phone)
+    normalized = normalize_phone_number(phone)
     row = await db.scalar(
-        select(Conversation)
-        .where(Conversation.store_id == store_id, Conversation.customer_phone == normalized)
+        select(BotConversation)
+        .where(BotConversation.store_id == store_id, BotConversation.customer_phone == normalized)
         .with_for_update()
     )
     if row is None:
-        row = Conversation(store_id=store_id, customer_phone=normalized, last_message_at=now)
+        row = BotConversation(store_id=store_id, customer_phone=normalized, last_message_at=now)
         db.add(row)
         await db.flush()
         return row
@@ -47,7 +47,7 @@ async def touch(
     return row
 
 
-async def start_new_thread(db: AsyncSession, conv: Conversation) -> None:
+async def start_new_thread(db: AsyncSession, conv: BotConversation) -> None:
     conv.thread_seq += 1
     await db.flush()
 
@@ -57,15 +57,15 @@ async def already_seen(db: AsyncSession, store_id: uuid.UUID, message_id: str | 
     if not message_id:
         return False
     found = await db.scalar(
-        select(ChatMessage.id).where(
-            ChatMessage.store_id == store_id, ChatMessage.whatsapp_message_id == message_id
+        select(BotChatMessage.id).where(
+            BotChatMessage.store_id == store_id, BotChatMessage.whatsapp_message_id == message_id
         )
     )
     return found is not None
 
 
-async def record_in(db: AsyncSession, conv: Conversation, msg: Incoming) -> ChatMessage:
-    row = ChatMessage(
+async def record_in(db: AsyncSession, conv: BotConversation, msg: Incoming) -> BotChatMessage:
+    row = BotChatMessage(
         store_id=conv.store_id,
         conversation_id=conv.id,
         direction="in",
@@ -83,7 +83,7 @@ async def record_in(db: AsyncSession, conv: Conversation, msg: Incoming) -> Chat
 
 async def record_out(
     db: AsyncSession,
-    conv: Conversation,
+    conv: BotConversation,
     msgs: list[Outgoing],
     *,
     status: Literal["pending", "sent"],
@@ -110,15 +110,15 @@ async def record_out(
         )
     if not values:
         return True
-    stmt = pg_insert(ChatMessage).values(values)
+    stmt = pg_insert(BotChatMessage).values(values)
     if outbox_event_id is not None:
         stmt = stmt.on_conflict_do_nothing(
             index_elements=["store_id", "outbox_event_id"],
-            index_where=ChatMessage.outbox_event_id.is_not(None),
+            index_where=BotChatMessage.outbox_event_id.is_not(None),
         )
     else:
         stmt = stmt.on_conflict_do_nothing()
-    result = await db.execute(stmt.returning(ChatMessage.id))
+    result = await db.execute(stmt.returning(BotChatMessage.id))
     inserted = len(result.all())
     return inserted > 0
 
@@ -126,28 +126,28 @@ async def record_out(
 async def take_pending(db: AsyncSession, *, store_id: uuid.UUID, phone: str) -> list[Outgoing]:
     """Pending outgoing messages for the conversation, in order; marks them sent."""
     conv = await db.scalar(
-        select(Conversation).where(
-            Conversation.store_id == store_id,
-            Conversation.customer_phone == normalize(phone),
+        select(BotConversation).where(
+            BotConversation.store_id == store_id,
+            BotConversation.customer_phone == normalize_phone_number(phone),
         )
     )
     if conv is None:
         return []
     rows = (
         await db.scalars(
-            select(ChatMessage)
+            select(BotChatMessage)
             .where(
-                ChatMessage.conversation_id == conv.id,
-                ChatMessage.direction == "out",
-                ChatMessage.send_status == "pending",
+                BotChatMessage.conversation_id == conv.id,
+                BotChatMessage.direction == "out",
+                BotChatMessage.send_status == "pending",
             )
-            .order_by(ChatMessage.created_at.asc(), ChatMessage.id.asc())
+            .order_by(BotChatMessage.created_at.asc(), BotChatMessage.id.asc())
         )
     ).all()
     if rows:
         await db.execute(
-            update(ChatMessage)
-            .where(ChatMessage.id.in_([row.id for row in rows]))
+            update(BotChatMessage)
+            .where(BotChatMessage.id.in_([row.id for row in rows]))
             .values(send_status="sent")
         )
     return [decode(row.payload) if row.payload else Text(row.body) for row in rows]

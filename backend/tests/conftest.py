@@ -34,9 +34,27 @@ async def clean_database() -> None:
     async with async_session_factory() as session:
         await session.execute(
             text(
-                "TRUNCATE TABLE store_memberships, idempotency_records, stores, users, "
+                "TRUNCATE TABLE bot_chat_messages, bot_conversations, store_memberships, "
+                "idempotency_records, stores, users, "
                 "shared_barcode_catalog_entries, shared_barcode_catalog_sources CASCADE"
             )
+        )
+        # LangGraph creates these only when configured. Keep its migration history intact.
+        await session.execute(
+            text("""
+                DO $$
+                BEGIN
+                    IF to_regclass('public.checkpoints') IS NOT NULL THEN
+                        TRUNCATE TABLE public.checkpoints;
+                    END IF;
+                    IF to_regclass('public.checkpoint_blobs') IS NOT NULL THEN
+                        TRUNCATE TABLE public.checkpoint_blobs;
+                    END IF;
+                    IF to_regclass('public.checkpoint_writes') IS NOT NULL THEN
+                        TRUNCATE TABLE public.checkpoint_writes;
+                    END IF;
+                END $$;
+            """)
         )
         await session.commit()
 

@@ -1,4 +1,4 @@
-"""Bot database models: conversations and chat messages (spec §7)."""
+"""Bot database models: bot_conversations and chat messages (spec §7)."""
 
 import uuid
 from datetime import datetime
@@ -18,35 +18,21 @@ from sqlalchemy import (
     text,
 )
 from sqlalchemy.dialects.postgresql import JSONB, UUID
-from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column
+
+from src.shared.models import Base, utc_now
 
 
-class Base(DeclarativeBase):
-    pass
-
-
-def send_status_is_pending() -> Any:
-    return text("send_status = 'pending'")
-
-
-def not_null(column: str) -> Any:
-    return text(f"{column} IS NOT NULL")
-
-
-def utc_now() -> datetime:
-    from datetime import UTC
-
-    return datetime.now(UTC)
-
-
-class Conversation(Base):
-    __tablename__ = "conversations"
+class BotConversation(Base):
+    __tablename__ = "bot_conversations"
     __table_args__ = (
-        UniqueConstraint("store_id", "customer_phone", name="uq_conversations_store_phone"),
+        UniqueConstraint("store_id", "customer_phone", name="uq_bot_conversations_store_phone"),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    store_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False, index=True)
+    store_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("stores.id", ondelete="CASCADE"), nullable=False, index=True
+    )
     customer_phone: Mapped[str] = mapped_column(String(16), nullable=False)
     thread_seq: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
     last_message_at: Mapped[datetime] = mapped_column(
@@ -60,40 +46,40 @@ class Conversation(Base):
     )
 
 
-class ChatMessage(Base):
-    __tablename__ = "chat_messages"
+class BotChatMessage(Base):
+    __tablename__ = "bot_chat_messages"
     __table_args__ = (
         CheckConstraint(
             "direction IN ('in', 'out')",
-            name="ck_chat_messages_direction",
+            name="ck_bot_chat_messages_direction",
         ),
         CheckConstraint(
             "send_status IS NULL OR send_status IN ('pending', 'sent', 'failed')",
-            name="ck_chat_messages_send_status",
+            name="ck_bot_chat_messages_send_status",
         ),
         Index(
-            "ix_chat_messages_conversation_created",
+            "ix_bot_chat_messages_conversation_created",
             "conversation_id",
             "created_at",
         ),
         Index(
-            "ix_chat_messages_pending",
+            "ix_bot_chat_messages_pending",
             "store_id",
-            postgresql_where=send_status_is_pending(),
+            postgresql_where=text("send_status = 'pending'"),
         ),
         Index(
-            "uq_chat_messages_outbox_event",
+            "uq_bot_chat_messages_outbox_event",
             "store_id",
             "outbox_event_id",
             unique=True,
-            postgresql_where=not_null("outbox_event_id"),
+            postgresql_where=text("outbox_event_id IS NOT NULL"),
         ),
         Index(
-            "uq_chat_messages_whatsapp_id",
+            "uq_bot_chat_messages_whatsapp_id",
             "store_id",
             "whatsapp_message_id",
             unique=True,
-            postgresql_where=not_null("whatsapp_message_id"),
+            postgresql_where=text("whatsapp_message_id IS NOT NULL"),
         ),
     )
 
@@ -101,7 +87,7 @@ class ChatMessage(Base):
     store_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
     conversation_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True),
-        ForeignKey("conversations.id", ondelete="CASCADE"),
+        ForeignKey("bot_conversations.id", ondelete="CASCADE"),
         nullable=False,
     )
     direction: Mapped[str] = mapped_column(String(8), nullable=False)

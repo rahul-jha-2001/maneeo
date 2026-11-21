@@ -1,14 +1,16 @@
 import asyncio
 from logging.config import fileConfig
 
-from sqlalchemy import pool
+from sqlalchemy import Table, pool
 from sqlalchemy.engine import Connection
 from sqlalchemy.ext.asyncio import async_engine_from_config
+from sqlalchemy.schema import SchemaItem
 
 import src.barcodes.catalog_models  # noqa: F401
 import src.barcodes.models  # noqa: F401
 import src.billing.draft_sync_models  # noqa: F401
 import src.billing.models  # noqa: F401
+import src.bot.models  # noqa: F401
 import src.bot.retail.models  # noqa: F401
 import src.bot_api.models  # noqa: F401
 import src.catalog.image_models  # noqa: F401
@@ -38,11 +40,31 @@ config.set_main_option("sqlalchemy.url", settings.DATABASE_URL.replace("%", "%%"
 target_metadata = Base.metadata
 
 
+CHECKPOINT_TABLES = {
+    "checkpoints",
+    "checkpoint_blobs",
+    "checkpoint_writes",
+    "checkpoint_migrations",
+}
+
+
+def include_object(
+    obj: SchemaItem, name: str | None, type_: str, reflected: bool, compare_to: SchemaItem | None
+) -> bool:
+    return not (
+        type_ == "table"
+        and isinstance(obj, Table)
+        and obj.schema in (None, "public")
+        and name in CHECKPOINT_TABLES
+    )
+
+
 def run_migrations_offline() -> None:
     url = config.get_main_option("sqlalchemy.url")
     context.configure(
         url=url,
         target_metadata=target_metadata,
+        include_object=include_object,
         literal_binds=True,
         dialect_opts={"paramstyle": "named"},
     )
@@ -52,7 +74,9 @@ def run_migrations_offline() -> None:
 
 
 def do_run_migrations(connection: Connection) -> None:
-    context.configure(connection=connection, target_metadata=target_metadata)
+    context.configure(
+        connection=connection, target_metadata=target_metadata, include_object=include_object
+    )
 
     with context.begin_transaction():
         context.run_migrations()
