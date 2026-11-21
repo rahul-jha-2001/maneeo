@@ -1,6 +1,6 @@
 """Send review-flagged examples back to Sarvam with their review notes for correction.
 
-Run from backend/:  PYTHONPATH=. .venv/bin/python -m scripts.agent_datagen.fix_flagged
+Run from backend/:  PYTHONPATH=. .venv/bin/python -m scripts.bot.agent_datagen.fix_flagged
 
 Corrected labels go through the generator's checks again. Passing rows stay in
 accepted.jsonl with a "fix" record; failing rows move to rejected.jsonl.
@@ -12,8 +12,8 @@ import json
 from langchain_sarvam import ChatSarvam
 from pydantic import BaseModel, Field
 
-from maneeo_bot.config import get_settings
-from scripts.agent_datagen import generate as gen
+from scripts.bot.agent_datagen import generate as gen
+from src.shared.config import get_settings
 
 
 class Fix(BaseModel):

@@ -447,6 +447,83 @@ Run the full verification gate (migrations, formatting, linting, type checks, an
 ./scripts/run_tests.sh
 ```
 
+## WhatsApp bot
+
+The WhatsApp ordering bot runs inside this backend (`src/bot/`). It is off unless
+`BOT_ENABLED=true`. When it is on, startup also starts the outbox poller (order status
+messages to customers) and, if a Meta access token is set, the WhatsApp sender. The
+agent reaches retail data only through `src/bot/retail/port.py` (`RetailPort`), so it
+can move back out into its own service later behind an HTTP adapter.
+
+Routes (all return 503 while the bot is off):
+
+- `GET` and `POST /whatsapp/webhook`: Meta's callback challenge and inbound messages.
+  The POST checks `X-Hub-Signature-256` against the app secret.
+- `POST /bot/messages` and `GET /bot/pending`: dev routes for chatting with the bot
+  without WhatsApp, behind `Authorization: Bearer $BOT_INBOUND_TOKEN`.
+
+### Environment (`backend/.env`, never commit it)
+
+```dotenv
+BOT_ENABLED=true
+BOT_INBOUND_TOKEN=YOUR_RANDOM_DEV_TOKEN
+BOT_POLL_SECONDS=5
+BOT_MAX_CONCURRENT_TURNS=4      # each turn holds 2 DB connections; keep 2x below the pool
+WHATSAPP_NUMBERS=YOUR_META_PHONE_NUMBER_ID:YOUR_STORE_UUID   # comma-separated pairs
+WHATSAPP_ACCESS_TOKEN=YOUR_META_ACCESS_TOKEN
+WHATSAPP_APP_SECRET=YOUR_META_APP_SECRET
+WHATSAPP_VERIFY_TOKEN=YOUR_RANDOM_VERIFY_TOKEN
+WHATSAPP_GRAPH_VERSION=v23.0
+AGENT_LLM_PROVIDER=sarvam       # or anthropic
+SARVAM_API_KEY=...              # or ANTHROPIC_API_KEY; without a key the plain parser is used
+```
+
+Every store in `WHATSAPP_NUMBERS` must exist, or startup fails naming the missing
+store. Blank secrets count as unset. Conversation memory (LangGraph checkpoints) lives
+in the same database; its tables are created on startup and are not managed by Alembic.
+
+### Try it without WhatsApp
+
+```bash
+.venv/bin/uvicorn src.main:app --port 8000
+curl -H "Authorization: Bearer $BOT_INBOUND_TOKEN" -H 'content-type: application/json' \
+  -d '{"store_id":"<store uuid>","phone":"+919811100001","kind":"text","text":"hi"}' \
+  localhost:8000/bot/messages
+```
+
+Or use the browser playground (dev only, http://127.0.0.1:8077):
+
+```bash
+# Offline: real graph, scripts/bot/agent_playground/catalogue.json, fake orders
+env -u PYTHONPATH .venv/bin/python -m scripts.bot.agent_playground
+# Live: proxies to /bot/messages on the running backend and polls /bot/pending
+BOT_INBOUND_TOKEN=... env -u PYTHONPATH .venv/bin/python -m scripts.bot.agent_playground \
+  --live --store-id <store uuid>        # BOT_URL defaults to http://127.0.0.1:8000
+```
+
+### Test with Meta WhatsApp Cloud API
+
+Start Postgres and the backend with the environment above, then expose port `8000`
+through a public HTTPS tunnel, for example `ngrok http 8000`. In the Meta app's
+WhatsApp webhook settings, set the callback URL to
+`https://YOUR_TUNNEL_HOST/whatsapp/webhook` and enter the exact
+`WHATSAPP_VERIFY_TOKEN`. Subscribe to the `messages` field. Add a test recipient in
+Meta, then send `hi` to the Meta test number from that phone. A free tunnel's URL
+changes when it restarts; update Meta's callback URL when that happens.
+
+The gateway supports inbound text and interactive button/list replies; other message
+types are ignored. The sender retries temporary Cloud API failures on its next tick.
+Messages outside Meta's 24-hour customer service window are marked failed without
+sending: delivering those status updates needs an approved template, which is not
+wired yet.
+
+### Tests
+
+Bot tests live in `tests/bot/` and run with the rest of the suite. They never call
+Sarvam or Anthropic (a suite-wide fixture forces the plain parser). The real-model
+tests in `tests/bot/test_agent_llm_understand.py` make paid calls and run only with
+`RUN_LLM_TESTS=1` and the provider key set.
+
 ## Trace a request
 
 Every request gets a `request_id` (the app sends `X-Request-ID`; the backend

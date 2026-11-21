@@ -92,7 +92,7 @@ async def test_empty_model_answer_means_nothing_understood() -> None:
     assert await LlmUnderstander(FakeModel(LlmOrder(items=[])))("how are you") == []
 
 
-# Paid calls to the real model: run only on request, even when a key is in bot/.env.
+# Paid calls to the real model: run only on request, even when a key is in backend/.env.
 @pytest.mark.skipif(
     not (llm_configured() and os.environ.get("RUN_LLM_TESTS") == "1"),
     reason="calls the real LLM: set RUN_LLM_TESTS=1 and the provider key",

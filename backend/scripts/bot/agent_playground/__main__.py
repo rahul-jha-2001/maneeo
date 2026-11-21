@@ -1,16 +1,18 @@
 """Local playground for the WhatsApp ordering agent. Dev only: not mounted in the API.
 
-    cd bot && uv run python -m scripts.agent_playground     # http://127.0.0.1:8077
+    cd backend && env -u PYTHONPATH .venv/bin/python -m scripts.bot.agent_playground
+    # http://127.0.0.1:8077
 
 Offline (default): the real agent graph and, when a key is configured, the real LLM
 parser. The catalogue is read from catalogue.json on every message, so edits apply
 immediately. Conversations live in memory; orders go to an in-memory fake.
 
-    uv run python -m scripts.agent_playground --live --store-id <uuid>
+    ... -m scripts.bot.agent_playground --live --store-id <uuid>
 
-Live: every message is proxied to the running bot service (BOT_URL, default
-http://127.0.0.1:8090, with BOT_INBOUND_TOKEN), so orders really reach the store, and
-/pending is polled every 3 s to show status messages.
+Live: every message is proxied to the backend's bot dev routes (BOT_URL, default
+http://127.0.0.1:8000, with BOT_INBOUND_TOKEN; the backend needs BOT_ENABLED=true and
+the store in WHATSAPP_NUMBERS), so orders really reach the store, and /bot/pending is
+polled every 3 s to show status messages.
 """
 
 import argparse
@@ -28,14 +30,14 @@ from fastapi.responses import HTMLResponse
 from langgraph.checkpoint.memory import InMemorySaver
 from pydantic import BaseModel
 
-from maneeo_bot.agent.catalog_view import OptionView, ProductView
-from maneeo_bot.agent.graph import AgentContext
-from maneeo_bot.agent.llm_understand import LlmUnderstander, build_understander, llm_configured
-from maneeo_bot.agent.matcher import match_product
-from maneeo_bot.agent.messages import encode
-from maneeo_bot.agent.parser import ParsedItem, parse_order_text
-from maneeo_bot.agent.runner import AgentRunner
-from maneeo_bot.agent.types import Incoming
+from src.bot.agent.catalog_view import OptionView, ProductView
+from src.bot.agent.graph import AgentContext
+from src.bot.agent.llm_understand import LlmUnderstander, build_understander, llm_configured
+from src.bot.agent.matcher import match_product
+from src.bot.agent.messages import encode
+from src.bot.agent.parser import ParsedItem, parse_order_text
+from src.bot.agent.runner import AgentRunner
+from src.bot.agent.types import Incoming
 
 from .fake_orders import OfflineOrders
 
@@ -133,7 +135,7 @@ async def _live_chat(body: ChatIn) -> dict[str, Any]:
         "id": body.id,
     }
     async with httpx.AsyncClient(base_url=live["bot_url"], timeout=30) as client:
-        response = await client.post("/messages", json=payload, headers=_auth())
+        response = await client.post("/bot/messages", json=payload, headers=_auth())
     if response.is_error:
         raise HTTPException(response.status_code, response.text[:200])
     return {"replies": response.json()["replies"], "parse": []}
@@ -150,7 +152,7 @@ async def pending(thread: str) -> dict[str, Any]:
         return {"messages": []}
     params = {"store_id": live["store_id"], "phone": _phone(thread)}
     async with httpx.AsyncClient(base_url=live["bot_url"], timeout=10) as client:
-        response = await client.get("/pending", params=params, headers=_auth())
+        response = await client.get("/bot/pending", params=params, headers=_auth())
     if response.is_error:
         raise HTTPException(response.status_code, response.text[:200])
     return response.json()
@@ -197,15 +199,17 @@ async def page() -> str:
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("--live", action="store_true", help="talk to the running bot service")
-    parser.add_argument("--store-id", help="the store the bot key belongs to (with --live)")
+    parser.add_argument(
+        "--live", action="store_true", help="talk to the running backend's bot routes"
+    )
+    parser.add_argument("--store-id", help="a store listed in WHATSAPP_NUMBERS (with --live)")
     args = parser.parse_args()
     if args.live:
         token = os.environ.get("BOT_INBOUND_TOKEN", "")
         if not args.store_id or not token:
             parser.error("--live needs --store-id and BOT_INBOUND_TOKEN in the environment")
         live.update(
-            bot_url=os.environ.get("BOT_URL", "http://127.0.0.1:8090"),
+            bot_url=os.environ.get("BOT_URL", "http://127.0.0.1:8000"),
             token=token,
             store_id=args.store_id,
         )

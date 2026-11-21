@@ -1,11 +1,11 @@
 """Round-based generation of labelled order-parsing examples with Sarvam.
 
 Run from backend/:
-    PYTHONPATH=. .venv/bin/python -m scripts.agent_datagen.generate --round 12 --batches 10
+    PYTHONPATH=. .venv/bin/python -m scripts.bot.agent_datagen.generate --round 12 --batches 10
 
-The output in tests/agent_eval/generated/ is model-written and only machine-checked: treat it
+The output in tests/bot/agent_eval/generated/ is model-written and only machine-checked: treat it
 as draft data (regression checks, training material), not as ground truth. The reviewed,
-trusted subset is tests/agent_eval/gold_cases.py (built by build_gold.py).
+trusted subset is tests/bot/agent_eval/gold_cases.py (built by build_gold.py).
 
 Accepted examples append to accepted.jsonl, rejected ones (with reasons) to rejected.jsonl,
 and real token usage accumulates in spend.json so the run stops at the budget.
@@ -22,11 +22,11 @@ from typing import Literal
 from langchain_sarvam import ChatSarvam
 from pydantic import BaseModel, Field
 
-from maneeo_bot.agent.grounding import ground, tokens
-from maneeo_bot.config import get_settings
-from tests.agent_eval.cases import CASES
+from src.bot.agent.grounding import ground, tokens
+from src.shared.config import get_settings
+from tests.bot.agent_eval.cases import CASES
 
-HERE = Path(__file__).resolve().parents[2] / "tests" / "agent_eval" / "generated"
+HERE = Path(__file__).resolve().parents[3] / "tests" / "bot" / "agent_eval" / "generated"
 ACCEPTED, REJECTED, SPEND = HERE / "accepted.jsonl", HERE / "rejected.jsonl", HERE / "spend.json"
 BUDGET_INR = 30.0
 TARGET_ACCEPTED = 1000

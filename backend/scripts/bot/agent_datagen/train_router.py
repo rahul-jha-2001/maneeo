@@ -19,8 +19,8 @@ import sys
 import time
 from pathlib import Path
 
-BACKEND = Path(__file__).resolve().parents[2]
-DATA = BACKEND / "tests" / "agent_eval" / "generated"
+BACKEND = Path(__file__).resolve().parents[3]
+DATA = BACKEND / "tests" / "bot" / "agent_eval" / "generated"
 WORK = Path.home() / ".cache" / "maneeo" / "laya-router"
 TRAIN, VALID, MODEL = WORK / "train.jsonl", WORK / "valid.jsonl", WORK / "model"
 BASE = "convaiinnovations/laya"  # subfolder "multilingual"
@@ -34,7 +34,7 @@ def base_dir() -> Path:
 
 
 sys.path.insert(0, str(BACKEND))
-from scripts.agent_datagen.intents import INTENTS  # noqa: E402
+from scripts.bot.agent_datagen.intents import INTENTS  # noqa: E402
 
 QUESTION = {
     "type": "choice",
@@ -100,8 +100,8 @@ def train() -> None:
 def evaluate() -> None:
     import laya
 
-    from tests.agent_eval.cases import CASES
-    from tests.agent_eval.gold_cases import GOLD
+    from tests.bot.agent_eval.cases import CASES
+    from tests.bot.agent_eval.gold_cases import GOLD
 
     def scores(agent, messages: list[str]) -> list[dict[str, float]]:  # type: ignore[no-untyped-def]
         out = agent.predict_batch(messages, {"route": QUESTION}, batch_size=16)

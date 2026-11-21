@@ -12,6 +12,10 @@
 
 # Machine-local credentials and configuration
 /.aws/
+.env
+
+# Leftovers of the retired standalone bot project (local .env, .venv, caches)
+/bot/
 
 # git worktrees created by tooling; never commit them
 .worktrees/

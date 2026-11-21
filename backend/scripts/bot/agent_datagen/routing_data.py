@@ -1,7 +1,7 @@
 """Generate intent-labelled messages for training a routing gate, with Sarvam as teacher.
 
 Run from backend/:
-    PYTHONPATH=. .venv/bin/python -m scripts.agent_datagen.routing_data --batches 120
+    PYTHONPATH=. .venv/bin/python -m scripts.bot.agent_datagen.routing_data --batches 120
 
 Two calls per batch: one writes 20 messages for a target intent, a second labels them
 blind (without seeing the target). Only messages where both agree are kept, which
@@ -18,13 +18,13 @@ from typing import Literal
 from langchain_sarvam import ChatSarvam
 from pydantic import BaseModel
 
-from maneeo_bot.agent.grounding import tokens
-from maneeo_bot.config import get_settings
-from scripts.agent_datagen.intents import INTENTS
-from tests.agent_eval.cases import CASES
-from tests.agent_eval.gold_cases import GOLD
+from scripts.bot.agent_datagen.intents import INTENTS
+from src.bot.agent.grounding import tokens
+from src.shared.config import get_settings
+from tests.bot.agent_eval.cases import CASES
+from tests.bot.agent_eval.gold_cases import GOLD
 
-DATA = Path(__file__).resolve().parents[2] / "tests" / "agent_eval" / "generated"
+DATA = Path(__file__).resolve().parents[3] / "tests" / "bot" / "agent_eval" / "generated"
 OUT, SPEND = DATA / "routing.jsonl", DATA / "routing_spend.json"
 BUDGET_INR = 12.0
 INR_PER_INPUT_TOKEN, INR_PER_OUTPUT_TOKEN = 15 / 1e6, 60 / 1e6

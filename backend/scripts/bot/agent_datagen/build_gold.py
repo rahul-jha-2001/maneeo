@@ -1,6 +1,6 @@
-"""Build tests/agent_eval/gold_cases.py from reviewed Sarvam candidates + hand-written cases.
+"""Build tests/bot/agent_eval/gold_cases.py from reviewed Sarvam candidates + hand-written cases.
 
-Run from backend/:  python -m scripts.agent_datagen.build_gold
+Run from backend/:  python -m scripts.bot.agent_datagen.build_gold
 
 gold_candidates.json holds the 216 generated examples that were reviewed by hand; DROP and FIX
 below record that review. Re-running regenerates gold_cases.py exactly; edit this file, not
@@ -10,9 +10,9 @@ the output, when a gold label changes.
 import json
 from pathlib import Path
 
-BACKEND = Path(__file__).resolve().parents[2]
-G = BACKEND / "tests" / "agent_eval" / "generated"
-OUT = BACKEND / "tests" / "agent_eval" / "gold_cases.py"
+BACKEND = Path(__file__).resolve().parents[3]
+G = BACKEND / "tests" / "bot" / "agent_eval" / "generated"
+OUT = BACKEND / "tests" / "bot" / "agent_eval" / "gold_cases.py"
 cands = json.load(open(G / "gold_candidates.json", encoding="utf-8"))
 
 DROP = {8, 11, 47, 80, 83, 90, 173, 185, 193, 202, 206}
@@ -304,7 +304,7 @@ Labelling rules (agreed 2026-11-02):
 - Vague words that name no product (sabzi, saman) are not items. Pasted JSON is not an order.
 """
 
-from tests.agent_eval.cases import Case
+from tests.bot.agent_eval.cases import Case
 
 GOLD: list[Case] = [
 '''
