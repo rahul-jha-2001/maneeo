@@ -29,16 +29,24 @@ async def touch(
     stamps last_message_at = now.
     """
     normalized = normalize_phone_number(phone)
-    row = await db.scalar(
+    lock_conversation = (
         select(BotConversation)
         .where(BotConversation.store_id == store_id, BotConversation.customer_phone == normalized)
         .with_for_update()
     )
+    row = await db.scalar(lock_conversation)
     if row is None:
-        row = BotConversation(store_id=store_id, customer_phone=normalized, last_message_at=now)
-        db.add(row)
-        await db.flush()
-        return row
+        # Two workers may see a new phone before either has a row to lock.
+        insert = (
+            pg_insert(BotConversation)
+            .values(store_id=store_id, customer_phone=normalized, last_message_at=now)
+            .on_conflict_do_nothing(constraint="uq_bot_conversations_store_phone")
+            .returning(BotConversation)
+        )
+        row = await db.scalar(insert)
+        if row is not None:
+            return row
+        row = (await db.execute(lock_conversation)).scalar_one()
     if now - row.last_message_at > IDLE_RESET:
         row.thread_seq += 1
         row.seed_cart = None  # a returned order's cart does not outlive the silence

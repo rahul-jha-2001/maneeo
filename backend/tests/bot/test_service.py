@@ -1,0 +1,133 @@
+import uuid
+from datetime import UTC, datetime, timedelta
+
+import pytest
+from langgraph.checkpoint.memory import InMemorySaver
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from src.bot.agent.messages import Buttons, Text
+from src.bot.agent.runner import AgentRunner
+from src.bot.agent.types import Incoming
+from src.bot.models import BotChatMessage, BotConversation
+from src.bot.service import BACKEND_DOWN, BotService, StoreRegistry, UnknownStore
+from src.shared.database import async_session_factory
+from tests.bot.fake_retail import FakeRetail
+from tests.conftest import FakePushSender
+from tests.orders_flow import api, store
+
+PHONE = "+919800000001"
+
+
+class Clock:
+    def __init__(self) -> None:
+        self.now = datetime(2026, 11, 4, 10, tzinfo=UTC)
+
+    def __call__(self) -> datetime:
+        return self.now
+
+
+def make(backend: FakeRetail, clock: Clock) -> BotService:
+    registry = StoreRegistry({backend.store_id: (backend.name, backend)})
+    return BotService(
+        registry,
+        AgentRunner(InMemorySaver()),
+        async_session_factory,
+        clock=clock,
+    )
+
+
+async def test_message_is_answered_and_both_directions_are_stored(
+    db: AsyncSession, store_id: uuid.UUID
+) -> None:
+    backend = FakeRetail(store_id)
+    service = make(backend, Clock())
+    out = await service.handle(store_id, PHONE, Incoming("text", "hi"))
+    assert isinstance(out[0], Buttons)
+    rows = (await db.scalars(select(BotChatMessage).order_by(BotChatMessage.created_at))).all()
+    assert [(r.direction, r.send_status) for r in rows] == [("in", None), ("out", "sent")]
+
+
+async def test_backend_down_reply_is_recorded(db: AsyncSession, store_id: uuid.UUID) -> None:
+    backend = FakeRetail(store_id)
+    service = make(backend, Clock())
+    backend.down = True
+    out = await service.handle(store_id, PHONE, Incoming("text", "hi"))
+    assert out == [Text(BACKEND_DOWN)]
+    rows = (await db.scalars(select(BotChatMessage).order_by(BotChatMessage.created_at))).all()
+    assert [(row.direction, row.body) for row in rows] == [("in", "hi"), ("out", BACKEND_DOWN)]
+
+
+async def test_after_24h_the_conversation_starts_fresh(
+    db: AsyncSession, store_id: uuid.UUID
+) -> None:
+    backend = FakeRetail(store_id)
+    backend.add_product("Tata Salt", 2800)
+    clock = Clock()
+    service = make(backend, clock)
+    await service.handle(store_id, PHONE, Incoming("text", "hi"))
+    await service.handle(store_id, PHONE, Incoming("reply", id="order"))
+    out = await service.handle(store_id, PHONE, Incoming("text", "1 tata salt"))
+    assert "Aapka cart" in out[-1].body
+    clock.now += timedelta(hours=25)
+    out = await service.handle(store_id, PHONE, Incoming("text", "hi"))
+    assert isinstance(out[0], Buttons) and "Aapka cart" not in out[0].body
+    conv = (await db.scalars(select(BotConversation))).one()
+    assert conv.thread_seq == 2
+
+
+async def test_unknown_store_raises(store_id: uuid.UUID) -> None:
+    service = make(FakeRetail(store_id), Clock())
+    with pytest.raises(UnknownStore):
+        await service.handle(uuid.uuid4(), PHONE, Incoming("text", "hi"))
+
+
+async def test_each_parse_is_stored_with_its_message(db: AsyncSession, store_id: uuid.UUID) -> None:
+    backend = FakeRetail(store_id)
+    backend.add_product("Tata Salt", 2800)
+    service = make(backend, Clock())
+    await service.handle(store_id, PHONE, Incoming("text", "hi"))
+    await service.handle(store_id, PHONE, Incoming("reply", id="order"))
+    await service.handle(store_id, PHONE, Incoming("text", "1 tata salt"))
+    rows = (
+        await db.scalars(
+            select(BotChatMessage)
+            .where(BotChatMessage.direction == "in")
+            .order_by(BotChatMessage.created_at)
+        )
+    ).all()
+    tap, typed = rows[1], rows[2]
+    assert tap.parse is None  # a tap is never parsed
+    assert typed.parse is not None
+    [parse] = typed.parse
+    assert parse["source"] == "plain" and parse["text"] == "1 tata salt"
+    assert parse["items"] == [
+        {
+            "text": "tata salt",
+            "quantity": "1",
+            "unit": None,
+            "action": "add",
+            "line": None,
+            "product_id": None,
+            "option_id": None,
+            "matches": [],
+        }
+    ]
+    assert isinstance(parse["ms"], int)
+
+
+async def test_registry_rejects_unknown_store() -> None:
+    missing = uuid.uuid4()
+    with pytest.raises(UnknownStore, match=str(missing)):
+        await StoreRegistry.from_numbers([missing], async_session_factory, FakePushSender())
+
+
+async def test_registry_loads_store_names() -> None:
+    async with api() as client:
+        raw, _ = await store(client)
+    store_id = uuid.UUID(raw)
+    registry = await StoreRegistry.from_numbers(
+        [store_id, store_id], async_session_factory, FakePushSender()
+    )
+    assert registry.store_ids() == [store_id]
+    assert registry.store_name(store_id) == await registry.port(store_id).store_name()

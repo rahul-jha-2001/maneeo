@@ -6,17 +6,18 @@ import uuid
 
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from maneeo_bot.agent.amounts import Fit
-from maneeo_bot.agent.cart import CartLine, add_line
-from maneeo_bot.agent.messages import Buttons, Outgoing, Text
-from maneeo_bot.agent.presenters import cart_view
-from maneeo_bot.agent.runner import AgentRunner
-from maneeo_bot.api_types import BotCatalogue, BotOrder, OutboxEvent
-from maneeo_bot.catalogue import to_product_views
-from maneeo_bot.client import ManeeoClient
-from maneeo_bot.conversations import record_out, start_new_thread, touch
-from maneeo_bot.service import StoreRegistry, utc_now
-from maneeo_bot.status_messages import render
+from src.bot.agent.amounts import Fit
+from src.bot.agent.cart import CartLine, add_line
+from src.bot.agent.messages import Buttons, Outgoing, Text
+from src.bot.agent.presenters import cart_view
+from src.bot.agent.runner import AgentRunner
+from src.bot.catalogue import to_product_views
+from src.bot.conversations import record_out, start_new_thread, touch
+from src.bot.retail.port import RetailPort
+from src.bot.retail.schemas import BotCatalogue, BotOrder, BotOutboxItem
+from src.bot.service import StoreRegistry
+from src.bot.status_messages import render
+from src.shared.models import utc_now
 
 logger = logging.getLogger(__name__)
 
@@ -58,12 +59,12 @@ class Poller:
         self._runner = runner
         self._interval = interval
 
-    async def _handle(self, store_id: uuid.UUID, client: ManeeoClient, event: OutboxEvent) -> None:
+    async def _handle(self, store_id: uuid.UUID, port: RetailPort, event: BotOutboxItem) -> None:
         status = event.payload["event"]["to_status"]
         order = BotOrder.model_validate(event.payload["order"])
         catalogue: BotCatalogue | None = None
         if status in ("returned", "packed"):
-            catalogue = await client.catalogue()
+            catalogue = await port.catalogue()
         async with self._sessionmaker() as db, db.begin():
             conv = await touch(db, store_id=store_id, phone=event.customer_phone, now=utc_now())
             seed: list[CartLine] = []
@@ -82,16 +83,16 @@ class Poller:
                 conv.seed_cart = [line.to_dict() for line in seed] or None
 
     async def _run_store(self, store_id: uuid.UUID) -> int:
-        client = self._registry.client(store_id)
-        events = await client.outbox()
+        port = self._registry.port(store_id)
+        events = await port.outbox()
         done: list[int] = []
         try:
             for event in events:
-                await self._handle(store_id, client, event)
+                await self._handle(store_id, port, event)
                 done.append(event.id)
         finally:
             if done:
-                await client.ack(done)
+                await port.ack(done)
         return len(done)
 
     async def run_once(self) -> int:

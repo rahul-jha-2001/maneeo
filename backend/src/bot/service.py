@@ -3,23 +3,27 @@
 import logging
 import time
 import uuid
-from collections.abc import Awaitable, Callable
-from datetime import UTC, datetime
+from collections.abc import Awaitable, Callable, Iterable
+from datetime import datetime
 from typing import Any
 
-import httpx
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from maneeo_bot.agent.catalog_view import ProductView
-from maneeo_bot.agent.graph import AgentContext, item_dict
-from maneeo_bot.agent.llm_understand import LlmUnderstander
-from maneeo_bot.agent.messages import Outgoing, Text
-from maneeo_bot.agent.parser import ParsedItem, parse_order_text
-from maneeo_bot.agent.runner import AgentRunner
-from maneeo_bot.agent.types import Incoming
-from maneeo_bot.catalogue import to_product_views
-from maneeo_bot.client import BackendUnavailable, BotApiError, ManeeoClient
-from maneeo_bot.conversations import already_seen, record_in, record_out, thread_id, touch
+from src.bot.agent.catalog_view import ProductView
+from src.bot.agent.graph import AgentContext, item_dict
+from src.bot.agent.llm_understand import LlmUnderstander
+from src.bot.agent.messages import Outgoing, Text
+from src.bot.agent.parser import ParsedItem, parse_order_text
+from src.bot.agent.runner import AgentRunner
+from src.bot.agent.types import Incoming
+from src.bot.catalogue import to_product_views
+from src.bot.conversations import already_seen, record_in, record_out, thread_id, touch
+from src.bot.retail.local import LocalRetailAdapter
+from src.bot.retail.port import RetailPort, RetailRefused, RetailUnavailable
+from src.devices.push import PushSender
+from src.shared.models import utc_now
+from src.stores.models import Store
 
 logger = logging.getLogger(__name__)
 
@@ -27,35 +31,40 @@ BACKEND_DOWN = "Abhi system mein dikkat hai, thodi der baad try karein"
 Understand = Callable[[str, list[dict[str, Any]]], Awaitable[list[ParsedItem]]]
 
 
-def utc_now() -> datetime:
-    return datetime.now(UTC)
-
-
 class UnknownStore(Exception):
     pass
 
 
 class StoreRegistry:
-    """The stores this bot serves: one backend client per bot key."""
+    """The stores this bot serves: one retail port per store."""
 
-    def __init__(self, stores: dict[uuid.UUID, tuple[str, ManeeoClient]]) -> None:
+    def __init__(self, stores: dict[uuid.UUID, tuple[str, RetailPort]]) -> None:
         self._stores = stores
 
     @classmethod
-    async def from_keys(
+    async def from_numbers(
         cls,
-        keys: list[str],
-        base_url: str,
-        transport: httpx.AsyncBaseTransport | None = None,
+        store_ids: Iterable[uuid.UUID],
+        session_factory: async_sessionmaker[AsyncSession],
+        push_sender: PushSender,
     ) -> "StoreRegistry":
-        stores: dict[uuid.UUID, tuple[str, ManeeoClient]] = {}
-        for key in keys:
-            client = ManeeoClient(base_url, key, transport=transport)
-            info = await client.store()
-            stores[info.store_id] = (info.name, client)
+        ids = dict.fromkeys(store_ids)
+        if not ids:
+            return cls({})
+        async with session_factory() as db:
+            rows = await db.execute(select(Store.id, Store.name).where(Store.id.in_(list(ids))))
+            names = {row.id: row.name for row in rows}
+        stores: dict[uuid.UUID, tuple[str, RetailPort]] = {}
+        for store_id in ids:
+            if store_id not in names:
+                raise UnknownStore(f"WHATSAPP_NUMBERS maps unknown store {store_id}")
+            stores[store_id] = (
+                names[store_id],
+                LocalRetailAdapter(store_id, session_factory, push_sender),
+            )
         return cls(stores)
 
-    def client(self, store_id: uuid.UUID) -> ManeeoClient:
+    def port(self, store_id: uuid.UUID) -> RetailPort:
         try:
             return self._stores[store_id][1]
         except KeyError:
@@ -71,8 +80,7 @@ class StoreRegistry:
         return list(self._stores)
 
     async def aclose(self) -> None:
-        for _, client in self._stores.values():
-            await client.aclose()
+        """Local retail ports hold no open clients."""
 
 
 class BotService:
@@ -123,7 +131,7 @@ class BotService:
     async def handle(
         self, store_id: uuid.UUID, phone: str, msg: Incoming, *, queue: bool = False
     ) -> list[Outgoing]:
-        client = self._registry.client(store_id)  # raises UnknownStore before any write
+        port = self._registry.port(store_id)  # raises UnknownStore before any write
         async with self._sessionmaker() as db, db.begin():
             conv = await touch(db, store_id=store_id, phone=phone, now=self._clock())
             # The conversation row is locked, so concurrent redeliveries queue here.
@@ -131,9 +139,9 @@ class BotService:
                 return []
             incoming = await record_in(db, conv, msg)
             try:
-                catalogue = await client.catalogue()
-                customer = await client.customer(conv.customer_phone)
-            except (BackendUnavailable, BotApiError) as exc:
+                catalogue = await port.catalogue()
+                customer = await port.customer(conv.customer_phone)
+            except (RetailUnavailable, RetailRefused) as exc:
                 logger.warning("backend unavailable for store %s: %s", store_id, type(exc).__name__)
                 replies: list[Outgoing] = [Text(BACKEND_DOWN)]
                 await record_out(db, conv, replies, status="pending" if queue else "sent")
@@ -146,7 +154,7 @@ class BotService:
                 catalogue=views,
                 understand=self._recording_understand(views, parses),
                 phone=conv.customer_phone,
-                orders=client,
+                orders=port,
                 last_delivery_address=customer.last_delivery_address,
                 conversation_id=conv.id,
             )
