@@ -239,3 +239,17 @@ def test_failure_reason_keeps_row_data_out_of_logs() -> None:
 def test_failure_reason_for_pool_timeout() -> None:
     reason = failure_reason(DatabaseTimeout("QueuePool limit of size 5 overflow 10 reached"))
     assert reason == "TimeoutError: QueuePool limit of size 5 overflow 10 reached"
+
+
+async def test_drain_gives_up_on_a_hung_push_and_ignores_finished_ones() -> None:
+    import asyncio
+
+    local = LocalRetailAdapter(uuid.uuid4(), async_session_factory, FakePushSender())
+    hung = asyncio.create_task(asyncio.sleep(3600))
+    finished = asyncio.create_task(asyncio.sleep(0))
+    local._tasks.update({hung, finished})
+
+    await asyncio.wait_for(local.drain(timeout=0.05), timeout=2)
+
+    assert hung.cancelled()
+    assert finished.done() and not finished.cancelled()

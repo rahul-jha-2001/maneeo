@@ -32,3 +32,17 @@ def test_importing_the_agent_loads_no_retail_code() -> None:
         [sys.executable, "-c", probe], cwd=root, capture_output=True, text=True, check=True
     )
     assert result.stdout.split() == []
+
+
+def test_backend_without_the_bot_loads_no_langgraph() -> None:
+    """BOT_ENABLED=false (and the migration job) should not pay for the agent stack."""
+    probe = (
+        "import sys, src.main\n"
+        "print('\\n'.join(sorted(m for m in sys.modules "
+        "if m.split('.')[0] in ('langgraph', 'langchain_core', 'langchain_anthropic'))))\n"
+    )
+    root = Path(__file__).parents[2]
+    result = subprocess.run(
+        [sys.executable, "-c", probe], cwd=root, capture_output=True, text=True, check=True
+    )
+    assert result.stdout.split() == []

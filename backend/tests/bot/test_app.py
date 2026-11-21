@@ -162,3 +162,28 @@ async def test_the_button_id_is_never_stored_as_a_message_id(
         )
     ).all()
     assert stored == [None]
+
+
+async def test_checkpointer_reconnects_after_its_connection_is_killed() -> None:
+    """Cloud SQL restarts drop connections; the next turn must not fail for good."""
+    from contextlib import AsyncExitStack
+
+    from langchain_core.runnables import RunnableConfig
+    from psycopg_pool import AsyncConnectionPool
+    from sqlalchemy import text
+
+    from src.bot.lifespan import open_checkpointer
+    from src.shared.database import async_session_factory
+
+    async with AsyncExitStack() as resources:
+        saver = await open_checkpointer(resources, get_settings().DATABASE_URL, 2)
+        pool = saver.conn
+        assert isinstance(pool, AsyncConnectionPool)
+        async with pool.connection() as conn:
+            pid = conn.info.backend_pid
+        async with async_session_factory() as db:
+            assert await db.scalar(text("SELECT pg_terminate_backend(:pid)"), {"pid": pid})
+        config: RunnableConfig = {
+            "configurable": {"thread_id": "reconnect-test", "checkpoint_ns": ""}
+        }
+        assert await saver.aget_tuple(config) is None  # a fresh connection answered

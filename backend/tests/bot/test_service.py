@@ -1,18 +1,22 @@
+import asyncio
 import uuid
 from datetime import UTC, datetime, timedelta
 
 import pytest
 from langgraph.checkpoint.memory import InMemorySaver
 from sqlalchemy import select, update
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
 from src.bot.agent.messages import Buttons, Text
 from src.bot.agent.runner import AgentRunner
 from src.bot.agent.types import Incoming
+from src.bot.errors import UnknownStore
 from src.bot.models import BotChatMessage, BotConversation
+from src.bot.retail.local import LocalRetailAdapter
 from src.bot.retail.port import RetailRefused
 from src.bot.retail.schemas import BotCustomer
-from src.bot.service import BACKEND_DOWN, BotService, StoreRegistry, UnknownStore
+from src.bot.service import BACKEND_DOWN, BotService, StoreRegistry
+from src.shared.config import get_settings
 from src.shared.database import async_session_factory
 from src.stores.models import Store
 from tests.bot.fake_retail import FakeRetail
@@ -181,3 +185,40 @@ async def test_registry_aclose_drains_every_port() -> None:
     registry = StoreRegistry({first.store_id: ("A", first), second.store_id: ("B", second)})
     await registry.aclose()
     assert sorted(drained) == sorted([first.store_id, second.store_id])
+
+
+@pytest.mark.parametrize(("max_turns", "starved"), [(1, False), (3, True)])
+async def test_concurrent_turns_wait_instead_of_starving_the_pool(
+    store_id: uuid.UUID, max_turns: int, starved: bool
+) -> None:
+    """A turn holds one connection and takes a second for each retail call.
+
+    On a two-connection pool, unbounded turns each hold one and time out waiting for
+    the other (the customer gets BACKEND_DOWN); capped turns queue and all succeed.
+    """
+    engine = create_async_engine(
+        get_settings().DATABASE_URL, pool_size=1, max_overflow=1, pool_timeout=1
+    )
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    try:
+        port = LocalRetailAdapter(store_id, sessions, FakePushSender())
+        service = BotService(
+            StoreRegistry({store_id: ("Shop", port)}),
+            AgentRunner(InMemorySaver()),
+            sessions,
+            clock=Clock(),
+            max_turns=max_turns,
+        )
+        phones = [f"+91980000010{n}" for n in range(3)]
+        replies = await asyncio.gather(
+            *(service.handle(store_id, phone, Incoming("text", "hi")) for phone in phones),
+            return_exceptions=True,
+        )
+    finally:
+        await engine.dispose()
+    # Starved: a turn timed out on its retail call (BACKEND_DOWN) or on its own
+    # connection (the pool timeout escapes, and the webhook drops the message).
+    failed = [r for r in replies if isinstance(r, BaseException) or r == [Text(BACKEND_DOWN)]]
+    assert bool(failed) is starved
+    if not starved:
+        assert all(isinstance(reply, list) and isinstance(reply[0], Buttons) for reply in replies)

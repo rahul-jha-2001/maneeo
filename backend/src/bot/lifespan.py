@@ -8,6 +8,8 @@ from typing import Any
 import httpx
 from fastapi import FastAPI
 from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
+from psycopg.rows import dict_row
+from psycopg_pool import AsyncConnectionPool
 
 from src.bot.agent.llm_understand import build_understander, llm_configured
 from src.bot.agent.runner import AgentRunner
@@ -19,6 +21,30 @@ from src.bot.whatsapp.sender import WhatsAppSender
 from src.devices.push import get_push_sender
 from src.shared.config import Settings
 from src.shared.database import async_session_factory
+
+
+async def open_checkpointer(
+    resources: AsyncExitStack, database_url: str, max_size: int
+) -> AsyncPostgresSaver:
+    """A checkpointer on a small pool that checks each connection before handing it out.
+
+    A single long-lived connection (from_conn_string) stays broken after Cloud SQL
+    restarts or drops it, and every later turn fails until the instance is recycled.
+    """
+    url = database_url.replace("postgresql+psycopg://", "postgresql://", 1)
+    pool: AsyncConnectionPool[Any] = AsyncConnectionPool(
+        url,
+        min_size=1,
+        max_size=max_size,
+        kwargs={"autocommit": True, "prepare_threshold": 0, "row_factory": dict_row},
+        check=AsyncConnectionPool.check_connection,
+        open=False,
+    )
+    await pool.open(wait=True)
+    resources.push_async_callback(pool.close)
+    checkpointer = AsyncPostgresSaver(pool)
+    await checkpointer.setup()
+    return checkpointer
 
 
 @asynccontextmanager
@@ -39,19 +65,24 @@ async def start_bot(
         resources.push_async_callback(registry.aclose)
 
         if checkpointer is None:
-            url = settings.DATABASE_URL.replace("postgresql+psycopg://", "postgresql://", 1)
-            checkpointer = await resources.enter_async_context(
-                AsyncPostgresSaver.from_conn_string(url)
+            # One connection per concurrent turn, plus one for the poller.
+            checkpointer = await open_checkpointer(
+                resources, settings.DATABASE_URL, settings.BOT_MAX_CONCURRENT_TURNS + 1
             )
-            await checkpointer.setup()
 
         runner = AgentRunner(checkpointer)
         understand = build_understander() if llm_configured() else None
-        service = BotService(registry, runner, async_session_factory, understand)
+        service = BotService(
+            registry,
+            runner,
+            async_session_factory,
+            understand,
+            max_turns=settings.BOT_MAX_CONCURRENT_TURNS,
+        )
         poller = Poller(registry, async_session_factory, runner, settings.BOT_POLL_SECONDS)
         sender = None
         token = settings.WHATSAPP_ACCESS_TOKEN
-        if numbers.by_number and token is not None and token.get_secret_value().strip():
+        if numbers.by_number and token is not None:
             client = CloudApiClient(
                 token.get_secret_value(),
                 settings.WHATSAPP_GRAPH_VERSION,

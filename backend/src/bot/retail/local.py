@@ -30,6 +30,8 @@ from src.stores.models import Store
 
 logger = logging.getLogger(__name__)
 
+DRAIN_SECONDS = 5.0
+
 
 def failure_reason(exc: BaseException) -> str:
     """A loggable reason for a database failure, without row data.
@@ -130,10 +132,24 @@ class LocalRetailAdapter:
             task.add_done_callback(self._tasks.discard)
         return placed.order
 
-    async def drain(self) -> None:
-        """Wait for outstanding pushes after callers have stopped placing orders."""
-        if self._tasks:
-            await asyncio.gather(*self._tasks)
+    async def drain(self, timeout: float = DRAIN_SECONDS) -> None:
+        """Wait for outstanding pushes after callers have stopped placing orders.
+
+        Bounded, so one hung push cannot hold shutdown past Cloud Run's grace period.
+        notify_new_order never raises; a push still running at the deadline is cancelled.
+        """
+        if not self._tasks:
+            return
+        _, late = await asyncio.wait(list(self._tasks), timeout=timeout)
+        if late:
+            logger.warning(
+                "Cancelled %d new-order pushes still running at shutdown for store %s",
+                len(late),
+                self.store_id,
+            )
+            for task in late:
+                task.cancel()
+            await asyncio.gather(*late, return_exceptions=True)
 
     async def outbox(self, limit: int = 50) -> list[BotOutboxItem]:
         if not 1 <= limit <= 100:

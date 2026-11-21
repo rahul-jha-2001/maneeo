@@ -2,7 +2,7 @@
 
 import secrets
 import uuid
-from typing import Annotated, Any, Literal
+from typing import TYPE_CHECKING, Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request
 from pydantic import BaseModel, Field
@@ -10,11 +10,16 @@ from pydantic import BaseModel, Field
 from src.bot.agent.messages import encode
 from src.bot.agent.types import Incoming
 from src.bot.conversations import take_pending
-from src.bot.service import BotService, UnknownStore
+from src.bot.errors import UnknownStore
 from src.bot.whatsapp.gateway import WhatsAppNumbers, whatsapp_router
 from src.shared.config import Settings
 from src.shared.errors import ValidationException
 from src.shared.security import normalize_phone_number
+
+if TYPE_CHECKING:
+    # Not imported at runtime: the service loads LangGraph, which a backend running
+    # with BOT_ENABLED=false should not pay for.
+    from src.bot.service import BotService
 
 
 class InboundMessage(BaseModel):
@@ -44,7 +49,7 @@ def bot_router(settings: Settings) -> APIRouter:
 
     def service_for_request(
         request: Request, authorization: str | None = Header(default=None)
-    ) -> BotService:
+    ) -> "BotService":
         service: BotService | None = getattr(request.app.state, "bot_service", None)
         if service is None:
             raise HTTPException(status_code=503, detail="bot disabled")
@@ -56,7 +61,8 @@ def bot_router(settings: Settings) -> APIRouter:
 
     @router.post("/bot/messages")
     async def messages(
-        body: InboundMessage, service: Annotated[BotService, Depends(service_for_request)]
+        body: InboundMessage,
+        service: Annotated[Any, Depends(service_for_request)],  # a BotService
     ) -> dict[str, Any]:
         phone = normalize_inbound_phone(body.phone)
         try:

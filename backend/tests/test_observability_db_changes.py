@@ -296,3 +296,69 @@ async def test_failure_after_flush_logs_rolled_back_with_attempted_changes(
     rolled_back = _db_events(log_events, "rolled_back")[0]
     tables = {c["table"] for c in rolled_back["changes"]}
     assert {"products", "bills", "inventory_ledger_entries"} <= tables
+
+
+async def test_bot_rows_never_log_phones_chat_text_or_orders() -> None:
+    from src.bot.models import BotChatMessage, BotConversation
+    from src.bot.retail.models import BotOutboxEvent
+
+    store_id = uuid.uuid4()
+    async with async_session_factory() as session:
+        conv = BotConversation(
+            id=uuid.uuid4(),
+            store_id=store_id,
+            customer_phone="+919833333333",
+            seed_cart=[{"name": "atta"}],
+        )
+        session.add_all(
+            [
+                conv,
+                BotChatMessage(
+                    store_id=store_id,
+                    conversation_id=conv.id,
+                    direction="in",
+                    kind="text",
+                    body="2 kilo atta, flat 4 Shanti Nagar",
+                    payload={"kind": "text", "text": "2 kilo atta"},
+                    parse=[{"text": "2 kilo atta"}],
+                    whatsapp_message_id="wamid.secret",
+                ),
+                BotOutboxEvent(
+                    store_id=store_id,
+                    order_id=uuid.uuid4(),
+                    customer_phone="+919833333333",
+                    kind="order_ready",
+                    payload={"delivery_address": "flat 4 Shanti Nagar"},
+                ),
+            ]
+        )
+        changes, _ = db_changes.collect_changes(session.sync_session)
+
+    logged = repr(changes)
+    for secret in ("9833333333", "atta", "Shanti Nagar", "wamid.secret"):
+        assert secret not in logged
+    by_table = {change["table"]: change["columns"] for change in changes}
+    assert by_table["bot_conversations"]["customer_phone"] == "***"
+    assert by_table["bot_outbox"]["customer_phone"] == "***"
+    assert "payload" not in by_table["bot_outbox"]
+    assert {"body", "payload", "parse", "whatsapp_message_id"}.isdisjoint(
+        by_table["bot_chat_messages"]
+    )
+
+
+async def test_bot_conversation_update_never_logs_the_seed_cart(log_events: Events) -> None:
+    from src.bot.models import BotConversation
+
+    store_id = await _store_id()
+    async with async_session_factory() as session:
+        conv = BotConversation(store_id=store_id, customer_phone="+919844444444")
+        session.add(conv)
+        await session.commit()
+        log_events.clear()
+        conv.seed_cart = [{"name": "basmati rice"}]
+        conv.thread_seq = 2
+        await session.commit()
+
+    [update] = _db_events(log_events, "committed")[0]["changes"]
+    assert update["columns"] == {"thread_seq": [1, 2]}
+    assert "basmati" not in repr(log_events)

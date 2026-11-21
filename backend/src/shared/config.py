@@ -1,7 +1,7 @@
 from functools import lru_cache
 from typing import Any, Literal
 
-from pydantic import Field, SecretStr, model_validator
+from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -29,6 +29,9 @@ class Settings(BaseSettings):
     ANTHROPIC_API_KEY: SecretStr | None = Field(default=None)
     BOT_ENABLED: bool = Field(default=False)
     BOT_INBOUND_TOKEN: SecretStr | None = Field(default=None)
+    # Bot turns handled at once. A turn holds two pooled connections (the conversation
+    # lock plus one retail call), so 2 x this must stay well under the pool size.
+    BOT_MAX_CONCURRENT_TURNS: int = Field(default=4, gt=0)
     BOT_POLL_SECONDS: float = Field(default=5.0, gt=0)
     AGENT_LLM_PROVIDER: Literal["sarvam", "anthropic"] = Field(default="sarvam")
     AGENT_PARSE_MODEL: str | None = Field(default=None)  # None: the provider's default
@@ -54,6 +57,28 @@ class Settings(BaseSettings):
     DEMO_STORE_SEEDING_ENABLED: bool = Field(default=False)
     DEMO_STORE_ALLOWED_FIREBASE_UIDS: list[str] = Field(default_factory=list)
 
+    @field_validator(
+        "ANTHROPIC_API_KEY",
+        "BOT_INBOUND_TOKEN",
+        "SARVAM_API_KEY",
+        "WHATSAPP_ACCESS_TOKEN",
+        "WHATSAPP_APP_SECRET",
+        "WHATSAPP_VERIFY_TOKEN",
+        mode="before",
+    )
+    @classmethod
+    def blank_secret_is_unset(cls, value: Any) -> Any:
+        """A blank or whitespace-only secret counts as unset, and padding is dropped.
+
+        An empty `KEY=` line in .env or a secret with a trailing newline must not
+        become a usable credential (an HMAC key of spaces) or a half-configured feature.
+        """
+        if isinstance(value, SecretStr):
+            value = value.get_secret_value()
+        if isinstance(value, str):
+            return value.strip() or None
+        return value
+
     @model_validator(mode="before")
     @classmethod
     def apply_environment_defaults(cls, data: Any) -> Any:
@@ -73,6 +98,17 @@ class Settings(BaseSettings):
             if name not in keys:
                 data[name.upper()] = value
         return data
+
+    @model_validator(mode="after")
+    def bot_turns_fit_the_pool(self) -> "Settings":
+        if self.BOT_ENABLED and 2 * self.BOT_MAX_CONCURRENT_TURNS >= (
+            self.DB_POOL_SIZE + self.DB_MAX_OVERFLOW
+        ):
+            raise ValueError(
+                "BOT_MAX_CONCURRENT_TURNS must leave pool room: each turn holds two "
+                "connections, so 2 x turns must be below DB_POOL_SIZE + DB_MAX_OVERFLOW"
+            )
+        return self
 
     @model_validator(mode="after")
     def validate_production_safety(self) -> "Settings":

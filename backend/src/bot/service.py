@@ -1,5 +1,6 @@
 """One inbound customer message, end to end."""
 
+import asyncio
 import logging
 import time
 import uuid
@@ -19,6 +20,7 @@ from src.bot.agent.runner import AgentRunner
 from src.bot.agent.types import Incoming
 from src.bot.catalogue import to_product_views
 from src.bot.conversations import already_seen, record_in, record_out, thread_id, touch
+from src.bot.errors import UnknownStore
 from src.bot.retail.local import LocalRetailAdapter
 from src.bot.retail.port import RetailPort, RetailRefused, RetailUnavailable
 from src.devices.push import PushSender
@@ -29,10 +31,6 @@ logger = logging.getLogger(__name__)
 
 BACKEND_DOWN = "Abhi system mein dikkat hai, thodi der baad try karein"
 Understand = Callable[[str, list[dict[str, Any]]], Awaitable[list[ParsedItem]]]
-
-
-class UnknownStore(Exception):
-    pass
 
 
 class StoreRegistry:
@@ -93,8 +91,15 @@ class BotService:
         sessionmaker: async_sessionmaker[AsyncSession],
         understand: Understand | None = None,
         clock: Callable[[], datetime] = utc_now,
+        max_turns: int = 4,
     ) -> None:
         self._registry = registry
+        # A turn holds one pooled connection for its whole length (the conversation lock,
+        # across the LLM call) and takes a second from the same pool for each retail
+        # call. Unbounded turns (a webhook burst) could each hold one and wait forever
+        # for another, stalling retail requests too; this cap keeps 2 x turns under the
+        # pool size.
+        self._turns = asyncio.Semaphore(max_turns)
         self._runner = runner
         self._sessionmaker = sessionmaker
         self._understand = understand
@@ -134,6 +139,12 @@ class BotService:
         self, store_id: uuid.UUID, phone: str, msg: Incoming, *, queue: bool = False
     ) -> list[Outgoing]:
         port = self._registry.port(store_id)  # raises UnknownStore before any write
+        async with self._turns:
+            return await self._turn(port, store_id, phone, msg, queue)
+
+    async def _turn(
+        self, port: RetailPort, store_id: uuid.UUID, phone: str, msg: Incoming, queue: bool
+    ) -> list[Outgoing]:
         async with self._sessionmaker() as db, db.begin():
             conv = await touch(db, store_id=store_id, phone=phone, now=self._clock())
             # The conversation row is locked, so concurrent redeliveries queue here.

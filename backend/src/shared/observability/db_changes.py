@@ -26,6 +26,8 @@ OMITTED_COLUMNS: frozenset[str] = frozenset({"content", "thumbnail", "embedding"
 BOT_OMITTED_COLUMNS = {
     "bot_conversations": frozenset({"seed_cart"}),
     "bot_chat_messages": frozenset({"body", "payload", "parse", "whatsapp_message_id"}),
+    # The order as the bot sees it: customer name, phone and delivery address.
+    "bot_outbox": frozenset({"payload"}),
 }
 MASK = "***"
 MAX_CHANGES = 200

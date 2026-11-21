@@ -1,7 +1,7 @@
 from pathlib import Path
 
 import pytest
-from pydantic import ValidationError
+from pydantic import SecretStr, ValidationError
 
 from src.shared.config import Settings
 
@@ -105,6 +105,7 @@ DEFAULTED = (
     "WHATSAPP_GRAPH_VERSION",
     "DB_POOL_SIZE",
     "DB_MAX_OVERFLOW",
+    "BOT_MAX_CONCURRENT_TURNS",
 )
 
 
@@ -155,3 +156,38 @@ def test_engine_uses_the_pool_settings() -> None:
 
     assert engine.pool.size() == get_settings().DB_POOL_SIZE  # type: ignore[attr-defined]
     assert engine.pool._max_overflow == get_settings().DB_MAX_OVERFLOW  # type: ignore[attr-defined]
+
+
+def test_bot_turn_limit_defaults_to_four(monkeypatch: pytest.MonkeyPatch) -> None:
+    assert defaults_only(monkeypatch).BOT_MAX_CONCURRENT_TURNS == 4
+
+
+def test_bot_turns_must_leave_room_in_the_pool() -> None:
+    sizes = {"DB_POOL_SIZE": 5, "DB_MAX_OVERFLOW": 3}
+    with pytest.raises(ValidationError, match="BOT_MAX_CONCURRENT_TURNS"):
+        Settings(_env_file=None, BOT_ENABLED=True, BOT_MAX_CONCURRENT_TURNS=4, **sizes)  # type: ignore[call-arg, arg-type]
+    Settings(_env_file=None, BOT_ENABLED=True, BOT_MAX_CONCURRENT_TURNS=3, **sizes)  # type: ignore[call-arg, arg-type]
+    Settings(_env_file=None, BOT_ENABLED=False, BOT_MAX_CONCURRENT_TURNS=4, **sizes)  # type: ignore[call-arg, arg-type]
+
+
+SECRETS = (
+    "ANTHROPIC_API_KEY",
+    "BOT_INBOUND_TOKEN",
+    "SARVAM_API_KEY",
+    "WHATSAPP_ACCESS_TOKEN",
+    "WHATSAPP_APP_SECRET",
+    "WHATSAPP_VERIFY_TOKEN",
+)
+
+
+@pytest.mark.parametrize("field", SECRETS)
+@pytest.mark.parametrize("blank", ["", "   ", "\n"])
+def test_blank_secrets_are_unset(field: str, blank: str) -> None:
+    assert getattr(Settings(_env_file=None, **{field: blank}), field) is None  # type: ignore[call-arg, arg-type]
+
+
+@pytest.mark.parametrize("field", SECRETS)
+def test_secret_padding_is_dropped(field: str) -> None:
+    for given in (" s3cret\n", SecretStr(" s3cret\n")):
+        value = getattr(Settings(_env_file=None, **{field: given}), field)  # type: ignore[call-arg, arg-type]
+        assert value.get_secret_value() == "s3cret"

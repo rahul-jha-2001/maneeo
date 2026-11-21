@@ -14,7 +14,6 @@ from starlette.middleware.gzip import GZipMiddleware
 import src.catalog.image_models  # noqa: F401
 from src.barcodes.router import barcodes_router
 from src.billing.router import billing_router
-from src.bot.lifespan import start_bot
 from src.bot.routes import bot_router as bot_inbound_router
 from src.bot_api.keys_router import bot_keys_router
 from src.bot_api.router import bot_router
@@ -47,6 +46,10 @@ events = get_logger(__name__)
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
     if settings.BOT_ENABLED:
+        # Imported here: the bot loads LangGraph and LangChain, which a backend running
+        # without the bot (and the migration job) should not load.
+        from src.bot.lifespan import start_bot
+
         async with start_bot(app, settings):
             yield
     else:

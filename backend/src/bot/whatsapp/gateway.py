@@ -11,7 +11,7 @@ from fastapi import APIRouter, BackgroundTasks, HTTPException, Request
 from fastapi.responses import PlainTextResponse
 
 from src.bot.agent.types import Incoming
-from src.bot.service import UnknownStore
+from src.bot.errors import UnknownStore
 from src.shared.config import Settings
 from src.shared.errors import ValidationException
 from src.shared.security import normalize_phone_number
@@ -150,7 +150,7 @@ def whatsapp_router(settings: Settings, numbers: WhatsAppNumbers) -> APIRouter:
         if not signature_ok(raw, request.headers.get("X-Hub-Signature-256"), secret):
             raise HTTPException(status_code=401, detail="invalid signature")
         token = settings.WHATSAPP_ACCESS_TOKEN
-        if not numbers.by_number or token is None or not token.get_secret_value().strip():
+        if not numbers.by_number or token is None:
             raise HTTPException(status_code=503, detail="WhatsApp sender not configured")
         try:
             body = await request.json()
