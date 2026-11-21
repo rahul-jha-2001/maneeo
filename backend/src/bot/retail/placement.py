@@ -31,6 +31,10 @@ async def place_bot_order(
     payload: BotPlaceOrderRequest,
     idempotency_key: uuid.UUID,
 ) -> Placed:
+    """Commit a new order and its claim, or return a stored replay.
+
+    On error, the caller must roll back before reusing the session.
+    """
     body = payload.model_dump(mode="json")
     claim = await ScopedIdempotency.claim(
         db,

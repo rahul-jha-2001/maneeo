@@ -8,12 +8,12 @@ from sqlalchemy import select, update
 
 from src.devices.models import DevicePushToken
 from src.shared.database import async_session_factory
+from tests.bot.retail.helpers import place_body
 from tests.bot_flow import bot_headers, create_bot_key
 from tests.conftest import FakePushSender
 from tests.draft_sync_helpers import create_product
 from tests.orders_flow import api, store, sugar
 from tests.orders_helpers import register_member
-from tests.test_bot_place import place_body
 
 pytestmark = pytest.mark.asyncio
 

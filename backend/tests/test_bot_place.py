@@ -1,38 +1,8 @@
 import uuid
 
+from tests.bot.retail.helpers import place_body
 from tests.bot_flow import bot_headers, create_bot_key
 from tests.orders_flow import api, store, sugar
-
-
-def place_body(
-    product_id,
-    selling_option_id,
-    *,
-    quantity: int = 1500,
-    expected_total_paise: int = 22500,
-    phone: str = "+919811100001",
-    name: str | None = "Asha",
-    fulfilment: str = "pickup",
-    address: str | None = None,
-    lines: list[dict] | None = None,
-) -> dict:
-    return {
-        "customer_phone": phone,
-        "customer_name": name,
-        "fulfilment": fulfilment,
-        "delivery_address": address,
-        "conversation_id": None,
-        "expected_total_paise": expected_total_paise,
-        "lines": lines
-        if lines is not None
-        else [
-            {
-                "product_id": str(product_id),
-                "selling_option_id": str(selling_option_id),
-                "base_quantity": quantity,
-            }
-        ],
-    }
 
 
 async def test_place_creates_a_placed_order_and_replay_returns_it() -> None:

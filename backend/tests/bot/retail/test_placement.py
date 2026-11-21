@@ -9,8 +9,8 @@ from src.bot.retail.schemas import BotPlaceOrderRequest
 from src.orders.models import Order
 from src.shared.database import async_session_factory
 from src.shared.errors import AppException, OrderTotalChangedException
+from tests.bot.retail.helpers import place_body
 from tests.orders_flow import api, store, sugar
-from tests.test_bot_place import place_body
 
 
 async def seed() -> tuple[uuid.UUID, uuid.UUID, uuid.UUID]:
@@ -48,6 +48,7 @@ async def test_place_creates_order_then_replay_returns_it() -> None:
     replay = await place(target, key)
     assert not replay.created_now
     assert replay.order_id == first.order_id
+    assert replay.order == first.order
     assert await order_count(target[0]) == 1
 
 
