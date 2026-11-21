@@ -4,7 +4,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, NonNegativeInt, field_validator
 
-from src.orders.schemas import PlaceOrderLine
+from src.orders.schemas import PlaceOrderLine as PlaceOrderLine
 
 
 class CreateBotKeyRequest(BaseModel):

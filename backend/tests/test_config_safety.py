@@ -94,3 +94,10 @@ def test_production_enables_tracing_only_with_an_explicit_endpoint() -> None:
     )
 
     assert settings.OTEL_ENABLED is True
+
+
+def test_bot_settings_defaults() -> None:
+    settings = Settings()
+    assert settings.BOT_ENABLED is False
+    assert settings.BOT_POLL_SECONDS == 5.0
+    assert settings.WHATSAPP_GRAPH_VERSION == "v23.0"

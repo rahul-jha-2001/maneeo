@@ -22,6 +22,23 @@ class Settings(BaseSettings):
     DB_TIMEOUT_SECONDS: float = Field(default=10.0)
     EMBEDDING_MODEL_PATH: str | None = Field(default=None)
     ANTHROPIC_API_KEY: SecretStr | None = Field(default=None)
+    BOT_ENABLED: bool = Field(default=False)
+    BOT_INBOUND_TOKEN: SecretStr | None = Field(default=None)
+    BOT_POLL_SECONDS: float = Field(default=5.0, gt=0)
+    AGENT_LLM_PROVIDER: Literal["sarvam", "anthropic"] = Field(default="sarvam")
+    AGENT_PARSE_MODEL: str | None = Field(default=None)  # None: the provider's default
+    AGENT_LLM_TIMEOUT_SECONDS: float = Field(default=10.0, gt=0)
+    # Sarvam's real quota is not documented where we looked; tune these to the plan.
+    AGENT_LLM_REQUESTS_PER_MINUTE: int = Field(default=30, gt=0)
+    AGENT_LLM_MAX_CONCURRENT: int = Field(default=2, gt=0)
+    AGENT_LLM_MAX_QUEUE_WAIT_SECONDS: float = Field(default=5.0, gt=0)
+    SARVAM_API_KEY: SecretStr | None = Field(default=None)
+    WHATSAPP_NUMBERS: str = Field(default="")  # phone_number_id:store_uuid,...
+    WHATSAPP_ACCESS_TOKEN: SecretStr | None = Field(default=None)
+    WHATSAPP_APP_SECRET: SecretStr | None = Field(default=None)
+    WHATSAPP_VERIFY_TOKEN: SecretStr | None = Field(default=None)
+    WHATSAPP_GRAPH_VERSION: str = Field(default="v23.0")
+    WHATSAPP_SEND_SECONDS: float = Field(default=2.0, gt=0)
     MATCH_MIN_SCORE: float = Field(default=0.5, ge=-1.0, le=1.0)
     LOG_LEVEL: str = Field(default="INFO")
     LOG_FORMAT: Literal["console", "json"] = Field(default="console")
