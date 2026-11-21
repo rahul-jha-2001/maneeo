@@ -1,6 +1,6 @@
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.bot_api.outbox import write_status_event
+from src.bot.retail.outbox import write_status_event
 from src.orders.models import Order, OrderEvent
 
 

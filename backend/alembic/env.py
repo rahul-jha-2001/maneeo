@@ -9,6 +9,7 @@ import src.barcodes.catalog_models  # noqa: F401
 import src.barcodes.models  # noqa: F401
 import src.billing.draft_sync_models  # noqa: F401
 import src.billing.models  # noqa: F401
+import src.bot.retail.models  # noqa: F401
 import src.bot_api.models  # noqa: F401
 import src.catalog.image_models  # noqa: F401
 import src.catalog.models  # noqa: F401

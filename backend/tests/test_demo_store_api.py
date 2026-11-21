@@ -6,7 +6,7 @@ import pytest
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import func, select
 
-from src.bot_api.catalogue import load_revisions
+from src.bot.retail.catalogue import load_revisions
 from src.catalog.image_models import ProductImage
 from src.catalog.models import Product
 from src.demo_store import service as demo_service

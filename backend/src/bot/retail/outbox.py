@@ -7,8 +7,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from src.billing.models import Bill
-from src.bot_api.models import BotOutboxEvent
-from src.bot_api.views import to_bot_order
+from src.bot.retail.models import BotOutboxEvent
+from src.bot.retail.views import to_bot_order
 from src.orders.models import Order, OrderEvent
 from src.shared.models import utc_now
 

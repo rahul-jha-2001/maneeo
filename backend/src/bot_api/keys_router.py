@@ -3,13 +3,13 @@ import uuid
 from fastapi import APIRouter, Depends, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.bot_api import keys
-from src.bot_api.schemas import (
+from src.bot.retail.schemas import (
     BotKeyInfo,
     BotKeyList,
     CreateBotKeyRequest,
     CreatedBotKey,
 )
+from src.bot_api import keys
 from src.shared.database import get_db_session
 from src.stores.dependencies import TenantContext, require_store_owner
 

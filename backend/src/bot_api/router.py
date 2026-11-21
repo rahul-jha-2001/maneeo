@@ -6,10 +6,9 @@ from fastapi import APIRouter, BackgroundTasks, Depends, Query, Request, Respons
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.bot_api.catalogue import load_bot_catalogue, load_revisions
-from src.bot_api.dependencies import BotCaller, get_bot_caller
-from src.bot_api.outbox import ack_events, pending_events
-from src.bot_api.schemas import (
+from src.bot.retail.catalogue import load_bot_catalogue, load_revisions
+from src.bot.retail.outbox import ack_events, pending_events
+from src.bot.retail.schemas import (
     BotCatalogue,
     BotCustomer,
     BotOrder,
@@ -21,7 +20,8 @@ from src.bot_api.schemas import (
     BotPlaceOrderRequest,
     BotStore,
 )
-from src.bot_api.views import bill_totals, load_customer, to_bot_order
+from src.bot.retail.views import bill_totals, load_customer, to_bot_order
+from src.bot_api.dependencies import BotCaller, get_bot_caller
 from src.devices.push import PushSender, get_push_sender, notify_new_order
 from src.orders.models import Order
 from src.orders.schemas import PlaceOrderRequest

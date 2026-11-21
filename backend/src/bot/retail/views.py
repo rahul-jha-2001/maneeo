@@ -7,7 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.billing.models import Bill
-from src.bot_api.schemas import BotCustomer, BotOrder, BotOrderLine
+from src.bot.retail.schemas import BotCustomer, BotOrder, BotOrderLine
 from src.customers.models import Customer
 from src.orders.models import Order
 from src.shared.security import normalize_phone_number

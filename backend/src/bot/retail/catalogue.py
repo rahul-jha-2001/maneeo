@@ -6,7 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from src.bot_api.schemas import BotCatalogue, BotOption, BotProduct
+from src.bot.retail.schemas import BotCatalogue, BotOption, BotProduct
 from src.catalog.models import Product, SellingOption
 from src.orders.committed import available_by_product
 from src.sync.models import StoreSyncState
