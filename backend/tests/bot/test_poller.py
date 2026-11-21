@@ -119,3 +119,22 @@ async def test_same_event_twice_materialises_once(db: AsyncSession, store_id: uu
     conversation = await db.get(BotConversation, rows[0].conversation_id)
     assert conversation is not None
     assert conversation.thread_seq == 2
+
+
+async def test_returned_event_redelivered_after_commit_resets_the_thread_once(
+    db: AsyncSession, store_id: uuid.UUID
+) -> None:
+    """A lost ack: the first delivery committed, then the same event comes back."""
+    backend = FakeRetail(store_id)
+    backend.events = [event_dict(42, "returned", number=6)]
+    (event,) = [BotOutboxItem.model_validate(item) for item in backend.events]
+    poller, _ = setup(backend)
+    await poller._handle(store_id, backend, event)
+    await poller._handle(store_id, backend, event)
+    rows = (
+        await db.scalars(select(BotChatMessage).where(BotChatMessage.outbox_event_id == 42))
+    ).all()
+    assert len(rows) == 1
+    conversation = await db.get(BotConversation, rows[0].conversation_id)
+    assert conversation is not None
+    assert conversation.thread_seq == 2

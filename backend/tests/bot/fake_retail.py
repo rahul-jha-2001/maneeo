@@ -133,3 +133,6 @@ class FakeRetail:
         previous_count = len(self.events)
         self.events = [event for event in self.events if event["id"] not in ids]
         return previous_count - len(self.events)
+
+    async def drain(self) -> None:
+        return None

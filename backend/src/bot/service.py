@@ -80,7 +80,9 @@ class StoreRegistry:
         return list(self._stores)
 
     async def aclose(self) -> None:
-        """Local retail ports hold no open clients."""
+        """Wait for each port's background work (new-order pushes) before shutdown."""
+        for _, port in self._stores.values():
+            await port.drain()
 
 
 class BotService:
@@ -142,7 +144,14 @@ class BotService:
                 catalogue = await port.catalogue()
                 customer = await port.customer(conv.customer_phone)
             except (RetailUnavailable, RetailRefused) as exc:
-                logger.warning("backend unavailable for store %s: %s", store_id, type(exc).__name__)
+                # The adapter already logged an unavailable cause; a refusal is logged by
+                # its code (never the customer's phone or message).
+                logger.warning(
+                    "retail read failed for store %s: %s %s",
+                    store_id,
+                    type(exc).__name__,
+                    getattr(exc, "code", ""),
+                )
                 replies: list[Outgoing] = [Text(BACKEND_DOWN)]
                 await record_out(db, conv, replies, status="pending" if queue else "sent")
                 return replies

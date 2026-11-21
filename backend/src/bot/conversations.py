@@ -45,6 +45,9 @@ async def touch(
         )
         row = await db.scalar(insert)
         if row is not None:
+            # Safe to return without SELECT ... FOR UPDATE: until this transaction
+            # commits, the new row is invisible to others and a competing insert waits
+            # on it, so turns for this customer stay serialised. Do not "simplify" away.
             return row
         row = (await db.execute(lock_conversation)).scalar_one()
     if now - row.last_message_at > IDLE_RESET:

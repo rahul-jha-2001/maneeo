@@ -3,15 +3,18 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 from langgraph.checkpoint.memory import InMemorySaver
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.bot.agent.messages import Buttons, Text
 from src.bot.agent.runner import AgentRunner
 from src.bot.agent.types import Incoming
 from src.bot.models import BotChatMessage, BotConversation
+from src.bot.retail.port import RetailRefused
+from src.bot.retail.schemas import BotCustomer
 from src.bot.service import BACKEND_DOWN, BotService, StoreRegistry, UnknownStore
 from src.shared.database import async_session_factory
+from src.stores.models import Store
 from tests.bot.fake_retail import FakeRetail
 from tests.conftest import FakePushSender
 from tests.orders_flow import api, store
@@ -131,3 +134,50 @@ async def test_registry_loads_store_names() -> None:
     )
     assert registry.store_ids() == [store_id]
     assert registry.store_name(store_id) == await registry.port(store_id).store_name()
+
+
+async def test_registry_keys_each_name_to_its_own_store() -> None:
+    async with api() as client:
+        first_raw, _ = await store(client)
+        second_raw, _ = await store(client)
+    first, second = uuid.UUID(first_raw), uuid.UUID(second_raw)
+    async with async_session_factory() as db:
+        await db.execute(update(Store).where(Store.id == first).values(name="Asha Kirana"))
+        await db.execute(update(Store).where(Store.id == second).values(name="Ravi General"))
+        await db.commit()
+    registry = await StoreRegistry.from_numbers(
+        [second, first], async_session_factory, FakePushSender()
+    )
+    assert registry.store_name(first) == "Asha Kirana"
+    assert registry.store_name(second) == "Ravi General"
+    assert registry.port(first).store_id == first
+    assert registry.port(second).store_id == second
+
+
+async def test_refused_retail_read_logs_its_code_not_the_customer(
+    store_id: uuid.UUID, caplog: pytest.LogCaptureFixture
+) -> None:
+    backend = FakeRetail(store_id)
+
+    async def refuse(phone: str) -> BotCustomer:
+        raise RetailRefused(code="store_not_found", details={"store_id": str(store_id)})
+
+    backend.customer = refuse  # type: ignore[method-assign]
+    out = await make(backend, Clock()).handle(store_id, PHONE, Incoming("text", "hi"))
+    assert out == [Text(BACKEND_DOWN)]
+    logged = " ".join(record.getMessage() for record in caplog.records)
+    assert "store_not_found" in logged
+    assert PHONE not in logged
+
+
+async def test_registry_aclose_drains_every_port() -> None:
+    drained: list[uuid.UUID] = []
+
+    class Port(FakeRetail):
+        async def drain(self) -> None:
+            drained.append(self.store_id)
+
+    first, second = Port(uuid.uuid4()), Port(uuid.uuid4())
+    registry = StoreRegistry({first.store_id: ("A", first), second.store_id: ("B", second)})
+    await registry.aclose()
+    assert sorted(drained) == sorted([first.store_id, second.store_id])
