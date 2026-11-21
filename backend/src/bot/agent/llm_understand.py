@@ -311,7 +311,7 @@ def llm_configured() -> bool:
         if settings.AGENT_LLM_PROVIDER == "sarvam"
         else settings.ANTHROPIC_API_KEY
     )
-    return key is not None
+    return key is not None and bool(key.get_secret_value().strip())
 
 
 _limiter: AsyncRateLimiter | None = None

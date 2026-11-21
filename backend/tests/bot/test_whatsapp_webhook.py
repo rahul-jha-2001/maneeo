@@ -10,39 +10,34 @@ import pytest
 from langgraph.checkpoint.memory import InMemorySaver
 from pydantic import SecretStr
 from sqlalchemy import select
-from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+from sqlalchemy.ext.asyncio import AsyncSession
 
-from maneeo_bot.app import create_app
-from maneeo_bot.config import BotSettings
-from maneeo_bot.models import ChatMessage, Conversation
-from maneeo_bot.whatsapp.client import CloudApiClient, CloudApiError
-from maneeo_bot.whatsapp.gateway import WhatsAppNumbers
-from maneeo_bot.whatsapp.sender import WhatsAppSender
-from tests.conftest import TEST_URL
-from tests.fake_backend import FakeBackend
+from src.bot.models import BotChatMessage, BotConversation
+from src.bot.whatsapp.client import CloudApiClient, CloudApiError
+from src.bot.whatsapp.gateway import WhatsAppNumbers
+from src.bot.whatsapp.sender import WhatsAppSender
+from src.shared.config import Settings
+from src.shared.database import async_session_factory
+from tests.bot.app_helpers import create_bot_test_app
+from tests.bot.fake_retail import FakeRetail
 
-
-STORE = uuid.uuid4()
 PHONE_ID = "123456789"
 APP_SECRET = "test-app-secret"
 VERIFY_TOKEN = "test-verify-token"
 
 
 @pytest.fixture
-async def client(db) -> AsyncIterator[httpx.AsyncClient]:  # type: ignore[no-untyped-def]
-    settings = BotSettings(
-        BOT_DATABASE_URL=TEST_URL,
-        MANEEO_BOT_KEYS=SecretStr("k1"),
+async def client(store_id: uuid.UUID) -> AsyncIterator[httpx.AsyncClient]:
+    settings = Settings(
+        BOT_ENABLED=True,
         BOT_POLL_SECONDS=3600,
-        WHATSAPP_NUMBERS=f"{PHONE_ID}:{STORE}",
+        WHATSAPP_NUMBERS=f"{PHONE_ID}:{store_id}",
         WHATSAPP_APP_SECRET=SecretStr(APP_SECRET),
         WHATSAPP_VERIFY_TOKEN=SecretStr(VERIFY_TOKEN),
         WHATSAPP_ACCESS_TOKEN=SecretStr("test-access-token"),
         WHATSAPP_SEND_SECONDS=3600,
     )
-    app = create_app(
-        settings, transport=FakeBackend(STORE).transport(), checkpointer=InMemorySaver()
-    )
+    app = create_bot_test_app(settings, FakeRetail(store_id), checkpointer=InMemorySaver())
     async with app.router.lifespan_context(app):
         async with httpx.AsyncClient(
             transport=httpx.ASGITransport(app=app), base_url="http://bot"
@@ -96,7 +91,9 @@ async def test_verify_echoes_challenge_only_with_correct_token(client: httpx.Asy
     assert bad.status_code == 403
 
 
-async def test_post_rejects_bad_signature_without_storing(client: httpx.AsyncClient, db) -> None:  # type: ignore[no-untyped-def]
+async def test_post_rejects_bad_signature_without_storing(
+    client: httpx.AsyncClient, db: AsyncSession
+) -> None:
     raw, _ = signed(
         event({"from": "919800000001", "id": "wamid.1", "type": "text", "text": {"body": "hi"}})
     )
@@ -104,10 +101,12 @@ async def test_post_rejects_bad_signature_without_storing(client: httpx.AsyncCli
         "/whatsapp/webhook", content=raw, headers={"X-Hub-Signature-256": "sha256=bad"}
     )
     assert response.status_code == 401
-    assert (await db.scalars(select(ChatMessage))).all() == []
+    assert (await db.scalars(select(BotChatMessage))).all() == []
 
 
-async def test_text_event_is_queued_once_on_redelivery(client: httpx.AsyncClient, db) -> None:  # type: ignore[no-untyped-def]
+async def test_text_event_is_queued_once_on_redelivery(
+    client: httpx.AsyncClient, db: AsyncSession
+) -> None:
     raw, headers = signed(
         event(
             {
@@ -122,13 +121,13 @@ async def test_text_event_is_queued_once_on_redelivery(client: httpx.AsyncClient
     second = await client.post("/whatsapp/webhook", content=raw, headers=headers)
     assert first.status_code == second.status_code == 200
     assert first.json() == {"ok": True}
-    rows = (await db.scalars(select(ChatMessage).order_by(ChatMessage.created_at))).all()
+    rows = (await db.scalars(select(BotChatMessage).order_by(BotChatMessage.created_at))).all()
     assert [row.direction for row in rows] == ["in", "out"]
     assert rows[0].whatsapp_message_id == "wamid.1"
     assert rows[1].send_status == "pending"
 
 
-async def test_button_reply_uses_button_id(client: httpx.AsyncClient, db) -> None:  # type: ignore[no-untyped-def]
+async def test_button_reply_uses_button_id(client: httpx.AsyncClient, db: AsyncSession) -> None:
     raw, headers = signed(
         event(
             {
@@ -144,11 +143,11 @@ async def test_button_reply_uses_button_id(client: httpx.AsyncClient, db) -> Non
     )
     response = await client.post("/whatsapp/webhook", content=raw, headers=headers)
     assert response.status_code == 200
-    incoming = await db.scalar(select(ChatMessage).where(ChatMessage.direction == "in"))
+    incoming = await db.scalar(select(BotChatMessage).where(BotChatMessage.direction == "in"))
     assert incoming is not None and incoming.payload == {"kind": "reply", "id": "order"}
 
 
-async def test_unknown_number_is_ignored(client: httpx.AsyncClient, db) -> None:  # type: ignore[no-untyped-def]
+async def test_unknown_number_is_ignored(client: httpx.AsyncClient, db: AsyncSession) -> None:
     raw, headers = signed(
         event(
             {
@@ -161,29 +160,28 @@ async def test_unknown_number_is_ignored(client: httpx.AsyncClient, db) -> None:
         )
     )
     assert (await client.post("/whatsapp/webhook", content=raw, headers=headers)).status_code == 200
-    assert (await db.scalars(select(ChatMessage))).all() == []
+    assert (await db.scalars(select(BotChatMessage))).all() == []
 
 
-async def test_queued_greeting_is_sent_to_whatsapp(db) -> None:  # type: ignore[no-untyped-def]
+async def test_queued_greeting_is_sent_to_whatsapp(db: AsyncSession, store_id: uuid.UUID) -> None:
     sent: list[httpx.Request] = []
 
     def meta(request: httpx.Request) -> httpx.Response:
         sent.append(request)
         return httpx.Response(200, json={"messages": [{"id": "wamid.out.1"}]})
 
-    settings = BotSettings(
-        BOT_DATABASE_URL=TEST_URL,
-        MANEEO_BOT_KEYS=SecretStr("k1"),
+    settings = Settings(
+        BOT_ENABLED=True,
         BOT_POLL_SECONDS=3600,
-        WHATSAPP_NUMBERS=f"{PHONE_ID}:{STORE}",
+        WHATSAPP_NUMBERS=f"{PHONE_ID}:{store_id}",
         WHATSAPP_APP_SECRET=SecretStr(APP_SECRET),
         WHATSAPP_VERIFY_TOKEN=SecretStr(VERIFY_TOKEN),
         WHATSAPP_ACCESS_TOKEN=SecretStr("test-access-token"),
         WHATSAPP_SEND_SECONDS=3600,
     )
-    app = create_app(
+    app = create_bot_test_app(
         settings,
-        transport=FakeBackend(STORE).transport(),
+        FakeRetail(store_id),
         whatsapp_transport=httpx.MockTransport(meta),
         checkpointer=InMemorySaver(),
     )
@@ -213,19 +211,21 @@ async def test_queued_greeting_is_sent_to_whatsapp(db) -> None:  # type: ignore[
     assert payload["to"] == "919800000001"
     assert payload["type"] == "interactive"
     assert payload["interactive"]["type"] == "button"
-    outgoing = await db.scalar(select(ChatMessage).where(ChatMessage.direction == "out"))
+    outgoing = await db.scalar(select(BotChatMessage).where(BotChatMessage.direction == "out"))
     assert outgoing is not None and outgoing.send_status == "sent"
     assert outgoing.whatsapp_message_id == "wamid.out.1"
 
 
-async def test_sender_does_not_send_outside_customer_service_window(db) -> None:  # type: ignore[no-untyped-def]
+async def test_sender_does_not_send_outside_customer_service_window(
+    db: AsyncSession, store_id: uuid.UUID
+) -> None:
     old = datetime.now(UTC) - timedelta(hours=25)
-    conv = Conversation(store_id=STORE, customer_phone="+919800000001", last_message_at=old)
+    conv = BotConversation(store_id=store_id, customer_phone="+919800000001", last_message_at=old)
     db.add(conv)
     await db.flush()
     db.add(
-        ChatMessage(
-            store_id=STORE,
+        BotChatMessage(
+            store_id=store_id,
             conversation_id=conv.id,
             direction="in",
             kind="text",
@@ -234,8 +234,8 @@ async def test_sender_does_not_send_outside_customer_service_window(db) -> None:
             created_at=old,
         )
     )
-    outgoing = ChatMessage(
-        store_id=STORE,
+    outgoing = BotChatMessage(
+        store_id=store_id,
         conversation_id=conv.id,
         direction="out",
         kind="Text",
@@ -253,12 +253,11 @@ async def test_sender_does_not_send_outside_customer_service_window(db) -> None:
         requests.append(request)
         return httpx.Response(200, json={"messages": [{"id": "wamid.out"}]})
 
-    engine = create_async_engine(TEST_URL)
     client = CloudApiClient("test-token", "v23.0", transport=httpx.MockTransport(meta))
     sender = WhatsAppSender(
-        async_sessionmaker(engine, expire_on_commit=False),
+        async_session_factory,
         client,
-        WhatsAppNumbers.parse(f"{PHONE_ID}:{STORE}"),
+        WhatsAppNumbers.parse(f"{PHONE_ID}:{store_id}"),
     )
     try:
         assert await sender.run_once() == 0
@@ -267,7 +266,6 @@ async def test_sender_does_not_send_outside_customer_service_window(db) -> None:
         assert requests == []
     finally:
         await client.aclose()
-        await engine.dispose()
 
 
 async def test_meta_error_details_are_available_without_token_or_phone() -> None:
@@ -307,15 +305,17 @@ async def test_meta_error_details_are_available_without_token_or_phone() -> None
         await client.aclose()
 
 
-async def test_sender_logs_sanitized_meta_error(db, caplog) -> None:  # type: ignore[no-untyped-def]
-    conv = Conversation(
-        store_id=STORE, customer_phone="+919800000001", last_message_at=datetime.now(UTC)
+async def test_sender_logs_sanitized_meta_error(
+    db: AsyncSession, store_id: uuid.UUID, caplog: pytest.LogCaptureFixture
+) -> None:
+    conv = BotConversation(
+        store_id=store_id, customer_phone="+919800000001", last_message_at=datetime.now(UTC)
     )
     db.add(conv)
     await db.flush()
     db.add(
-        ChatMessage(
-            store_id=STORE,
+        BotChatMessage(
+            store_id=store_id,
             conversation_id=conv.id,
             direction="in",
             kind="text",
@@ -324,8 +324,8 @@ async def test_sender_logs_sanitized_meta_error(db, caplog) -> None:  # type: ig
             created_at=datetime.now(UTC),
         )
     )
-    outgoing = ChatMessage(
-        store_id=STORE,
+    outgoing = BotChatMessage(
+        store_id=store_id,
         conversation_id=conv.id,
         direction="out",
         kind="Text",
@@ -349,12 +349,11 @@ async def test_sender_logs_sanitized_meta_error(db, caplog) -> None:  # type: ig
             },
         )
 
-    engine = create_async_engine(TEST_URL)
     client = CloudApiClient("secret-access-token", "v23.0", transport=httpx.MockTransport(meta))
     sender = WhatsAppSender(
-        async_sessionmaker(engine, expire_on_commit=False),
+        async_session_factory,
         client,
-        WhatsAppNumbers.parse(f"{PHONE_ID}:{STORE}"),
+        WhatsAppNumbers.parse(f"{PHONE_ID}:{store_id}"),
     )
     try:
         assert await sender.run_once() == 0
@@ -366,4 +365,33 @@ async def test_sender_logs_sanitized_meta_error(db, caplog) -> None:  # type: ig
         assert "secret-access-token" not in caplog.text
     finally:
         await client.aclose()
-        await engine.dispose()
+
+
+async def test_webhook_skips_invalid_phone(client: httpx.AsyncClient, db: AsyncSession) -> None:
+    raw, headers = signed(
+        event({"from": "12", "id": "wamid.bad", "type": "text", "text": {"body": "hi"}})
+    )
+    response = await client.post("/whatsapp/webhook", content=raw, headers=headers)
+    assert response.status_code == 200
+    assert (await db.scalars(select(BotConversation))).all() == []
+
+
+async def test_bot_disabled_webhook_is_503(monkeypatch: pytest.MonkeyPatch) -> None:
+    from src.main import app, settings
+
+    monkeypatch.setattr(settings, "BOT_ENABLED", False)
+    monkeypatch.setattr(settings, "WHATSAPP_APP_SECRET", SecretStr(APP_SECRET))
+    monkeypatch.setattr(settings, "BOT_INBOUND_TOKEN", SecretStr("test-token"))
+    async with app.router.lifespan_context(app):
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://backend"
+        ) as http:
+            raw, headers = signed({})
+            response = await http.post("/whatsapp/webhook", content=raw, headers=headers)
+            assert response.status_code == 503
+            auth = {"Authorization": "Bearer test-token"}
+            data = {"store_id": str(uuid.uuid4()), "phone": "+919800000001"}
+            response = await http.post("/bot/messages", json={**data, "kind": "text"}, headers=auth)
+            assert response.status_code == 503
+            response = await http.get("/bot/pending", params=data, headers=auth)
+            assert response.status_code == 503

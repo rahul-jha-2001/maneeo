@@ -5,7 +5,7 @@ from typing import Any
 
 import httpx
 
-from maneeo_bot.agent.messages import Buttons, ListMessage, Outgoing, Text
+from src.bot.agent.messages import Buttons, ListMessage, Outgoing, Text
 
 
 def _cut(value: str, limit: int) -> str:

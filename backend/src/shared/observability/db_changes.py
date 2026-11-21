@@ -14,6 +14,7 @@ from src.shared.observability.tracing import add_span_event
 MASKED_COLUMNS: frozenset[str] = frozenset(
     {
         "phone_number",
+        "customer_phone",
         "firebase_uid",
         "join_code",
         "upi_vpa",
@@ -22,6 +23,10 @@ MASKED_COLUMNS: frozenset[str] = frozenset(
     }
 )
 OMITTED_COLUMNS: frozenset[str] = frozenset({"content", "thumbnail", "embedding"})
+BOT_OMITTED_COLUMNS = {
+    "bot_conversations": frozenset({"seed_cart"}),
+    "bot_chat_messages": frozenset({"body", "payload", "parse", "whatsapp_message_id"}),
+}
 MASK = "***"
 MAX_CHANGES = 200
 _MAX_VALUE_CHARS = 500
@@ -69,8 +74,11 @@ def collect_changes(session: Session, room: int = MAX_CHANGES) -> tuple[list[dic
             continue
         state = inspect(obj)
         columns = {}
+        omitted = OMITTED_COLUMNS | BOT_OMITTED_COLUMNS.get(
+            state.mapper.local_table.name, frozenset()
+        )
         for attr in state.mapper.column_attrs:
-            if attr.key in OMITTED_COLUMNS:
+            if attr.key in omitted:
                 continue
             value = state.dict.get(attr.key)
             if value is not None:
@@ -90,8 +98,11 @@ def collect_changes(session: Session, room: int = MAX_CHANGES) -> tuple[list[dic
             continue
         state = inspect(obj)
         columns = {}
+        omitted = OMITTED_COLUMNS | BOT_OMITTED_COLUMNS.get(
+            state.mapper.local_table.name, frozenset()
+        )
         for attr in state.mapper.column_attrs:
-            if attr.key in OMITTED_COLUMNS:
+            if attr.key in omitted:
                 continue
             history = state.attrs[attr.key].history
             if not history.has_changes():

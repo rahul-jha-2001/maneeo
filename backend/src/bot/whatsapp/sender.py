@@ -7,10 +7,10 @@ from datetime import UTC, datetime, timedelta
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from maneeo_bot.agent.messages import Text, decode
-from maneeo_bot.models import ChatMessage, Conversation
-from maneeo_bot.whatsapp.client import CloudApiClient, CloudApiError, to_cloud_payload
-from maneeo_bot.whatsapp.gateway import WhatsAppNumbers
+from src.bot.agent.messages import Text, decode
+from src.bot.models import BotChatMessage, BotConversation
+from src.bot.whatsapp.client import CloudApiClient, CloudApiError, to_cloud_payload
+from src.bot.whatsapp.gateway import WhatsAppNumbers
 
 logger = logging.getLogger(__name__)
 
@@ -35,16 +35,16 @@ class WhatsAppSender:
         async with self._sessionmaker() as db, db.begin():
             rows = (
                 await db.execute(
-                    select(ChatMessage, Conversation.customer_phone)
-                    .join(Conversation, Conversation.id == ChatMessage.conversation_id)
+                    select(BotChatMessage, BotConversation.customer_phone)
+                    .join(BotConversation, BotConversation.id == BotChatMessage.conversation_id)
                     .where(
-                        ChatMessage.direction == "out",
-                        ChatMessage.send_status == "pending",
-                        ChatMessage.store_id.in_(list(self._numbers.by_number.values())),
+                        BotChatMessage.direction == "out",
+                        BotChatMessage.send_status == "pending",
+                        BotChatMessage.store_id.in_(list(self._numbers.by_number.values())),
                     )
-                    .order_by(ChatMessage.created_at, ChatMessage.id)
+                    .order_by(BotChatMessage.created_at, BotChatMessage.id)
                     .limit(50)
-                    .with_for_update(of=ChatMessage, skip_locked=True)
+                    .with_for_update(of=BotChatMessage, skip_locked=True)
                 )
             ).all()
             held_back: set[object] = set()
@@ -57,9 +57,9 @@ class WhatsAppSender:
                     continue
                 if row.conversation_id not in last_inbound:
                     last_inbound[row.conversation_id] = await db.scalar(
-                        select(func.max(ChatMessage.created_at)).where(
-                            ChatMessage.conversation_id == row.conversation_id,
-                            ChatMessage.direction == "in",
+                        select(func.max(BotChatMessage.created_at)).where(
+                            BotChatMessage.conversation_id == row.conversation_id,
+                            BotChatMessage.direction == "in",
                         )
                     )
                 last_message = last_inbound[row.conversation_id]

@@ -14,6 +14,8 @@ from starlette.middleware.gzip import GZipMiddleware
 import src.catalog.image_models  # noqa: F401
 from src.barcodes.router import barcodes_router
 from src.billing.router import billing_router
+from src.bot.lifespan import start_bot
+from src.bot.routes import bot_router as bot_inbound_router
 from src.bot_api.keys_router import bot_keys_router
 from src.bot_api.router import bot_router
 from src.catalog.image_router import image_router
@@ -44,7 +46,11 @@ events = get_logger(__name__)
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
-    yield
+    if settings.BOT_ENABLED:
+        async with start_bot(app, settings):
+            yield
+    else:
+        yield
 
 
 app = FastAPI(
@@ -169,6 +175,7 @@ app.include_router(auth_router)
 app.include_router(stores_router)
 app.include_router(bot_keys_router)
 app.include_router(bot_router)
+app.include_router(bot_inbound_router(settings))
 app.include_router(store_access_requests_router)
 app.include_router(catalog_router)
 app.include_router(image_router)

@@ -10,10 +10,11 @@ from typing import Any
 from fastapi import APIRouter, BackgroundTasks, HTTPException, Request
 from fastapi.responses import PlainTextResponse
 
-from maneeo_bot.agent.types import Incoming
-from maneeo_bot.config import BotSettings
-from maneeo_bot.phones import InvalidPhone, normalize
-from maneeo_bot.service import UnknownStore
+from src.bot.agent.types import Incoming
+from src.bot.service import UnknownStore
+from src.shared.config import Settings
+from src.shared.errors import ValidationException
+from src.shared.security import normalize_phone_number
 
 logger = logging.getLogger(__name__)
 
@@ -77,8 +78,8 @@ def parse_webhook(body: dict[str, Any]) -> list[WebhookMessage]:
                 if not isinstance(raw_phone, str) or not isinstance(wamid, str):
                     continue
                 try:
-                    phone = normalize("+" + raw_phone.lstrip("+"))
-                except InvalidPhone:
+                    phone = normalize_phone_number("+" + raw_phone.lstrip("+"))
+                except ValidationException:
                     continue
                 kind = message.get("type")
                 if kind == "text":
@@ -103,7 +104,7 @@ def parse_webhook(body: dict[str, Any]) -> list[WebhookMessage]:
     return result
 
 
-def whatsapp_router(settings: BotSettings, numbers: WhatsAppNumbers) -> APIRouter:
+def whatsapp_router(settings: Settings, numbers: WhatsAppNumbers) -> APIRouter:
     router = APIRouter()
 
     @router.get("/whatsapp/webhook")
@@ -130,23 +131,26 @@ def whatsapp_router(settings: BotSettings, numbers: WhatsAppNumbers) -> APIRoute
             logger.warning("unknown WhatsApp phone number id %s", message.phone_number_id)
             return
         try:
-            await request.app.state.service.handle(
+            await request.app.state.bot_service.handle(
                 store, message.from_phone, message.incoming, queue=True
             )
         except UnknownStore:
-            logger.warning("WhatsApp number has no bot key for store %s", store)
+            logger.warning("WhatsApp number maps to an unregistered store %s", store)
         except Exception:
             logger.exception("WhatsApp inbound processing failed")
 
     @router.post("/whatsapp/webhook")
     async def receive(request: Request, background: BackgroundTasks) -> dict[str, bool]:
+        if getattr(request.app.state, "bot_service", None) is None:
+            raise HTTPException(status_code=503, detail="bot disabled")
         raw = await request.body()
         secret = (
             settings.WHATSAPP_APP_SECRET.get_secret_value() if settings.WHATSAPP_APP_SECRET else ""
         )
         if not signature_ok(raw, request.headers.get("X-Hub-Signature-256"), secret):
             raise HTTPException(status_code=401, detail="invalid signature")
-        if not numbers.by_number or not settings.WHATSAPP_ACCESS_TOKEN:
+        token = settings.WHATSAPP_ACCESS_TOKEN
+        if not numbers.by_number or token is None or not token.get_secret_value().strip():
             raise HTTPException(status_code=503, detail="WhatsApp sender not configured")
         try:
             body = await request.json()
