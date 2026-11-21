@@ -20,6 +20,11 @@ class Settings(BaseSettings):
     FIREBASE_CREDENTIALS_PATH: str | None = Field(default=None)
     CORS_ORIGINS: list[str] = Field(default=["*"])
     DB_TIMEOUT_SECONDS: float = Field(default=10.0)
+    # Each bot turn holds one connection (the conversation lock) for the whole turn,
+    # including the LLM call, and opens another per retail call; HTTP requests share
+    # the same pool. SQLAlchemy's default (5 + 10) is below Cloud Run's concurrency=16.
+    DB_POOL_SIZE: int = Field(default=10, gt=0)
+    DB_MAX_OVERFLOW: int = Field(default=10, ge=0)
     EMBEDDING_MODEL_PATH: str | None = Field(default=None)
     ANTHROPIC_API_KEY: SecretStr | None = Field(default=None)
     BOT_ENABLED: bool = Field(default=False)

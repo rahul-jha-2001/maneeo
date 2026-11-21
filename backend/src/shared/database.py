@@ -16,6 +16,8 @@ engine = create_async_engine(
     echo=False,
     future=True,
     pool_pre_ping=True,
+    pool_size=settings.DB_POOL_SIZE,
+    max_overflow=settings.DB_MAX_OVERFLOW,
     hide_parameters=True,
     connect_args={"connect_timeout": int(settings.DB_TIMEOUT_SECONDS)},
 )

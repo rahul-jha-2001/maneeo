@@ -1,5 +1,7 @@
+import os
 import uuid
 from collections.abc import Iterator
+from importlib import import_module
 from typing import Any
 
 import pytest
@@ -7,6 +9,7 @@ import pytest_asyncio
 from httpx import AsyncClient
 from sqlalchemy import text
 
+from src.bot.agent import llm_understand
 from src.devices.push import PushMessage, SendResult, get_push_sender
 from src.identity.firebase import (
     FakeFirebaseTokenVerifier,
@@ -27,6 +30,26 @@ try:
     assert_test_database(get_settings().DATABASE_URL)
 except UnsafeTestDatabaseError as error:
     pytest.exit(str(error), returncode=2)
+
+
+@pytest.fixture(autouse=True)
+def _no_paid_llm(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A key in backend/.env must not make tests call the real LLM (paid, flaky).
+
+    The bot turns its LLM parser on when a key is configured. Every test sees it as
+    unconfigured, both where it is defined and where the bot lifespan imports it,
+    unless RUN_LLM_TESTS=1 opts in to the paid tests.
+    """
+    if os.environ.get("RUN_LLM_TESTS") == "1":
+        return
+    monkeypatch.setattr(llm_understand, "llm_configured", lambda: False)
+    try:
+        lifespan = import_module("src.bot.lifespan")
+    except ModuleNotFoundError as exc:
+        if exc.name != "src.bot.lifespan":
+            raise
+    else:
+        monkeypatch.setattr(lifespan, "llm_configured", lambda: False)
 
 
 @pytest_asyncio.fixture(autouse=True)

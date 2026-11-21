@@ -9,7 +9,12 @@ dependencies = [
     "fastapi>=0.115.0",
     "firebase-admin>=7.7.0",
     "httpx>=0.28.0",
+    # langchain-core and anthropic sit under the LLM order-parsing path, which unit
+    # tests fake. Pinned to the versions it was last validated on (bot/uv.lock); lift
+    # only after a RUN_LLM_TESTS=1 run passes on the newer versions.
+    "anthropic==2.5.0",
     "langchain-anthropic==1.7.10",
+    "langchain-core==1.7.6",
     "langchain-sarvam==0.1.2",
     "langgraph==1.2.20",
     "langgraph-checkpoint-postgres==3.2.0",

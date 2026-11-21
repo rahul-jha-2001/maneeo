@@ -1,4 +1,7 @@
+from pathlib import Path
+
 import pytest
+from pydantic import ValidationError
 
 from src.shared.config import Settings
 
@@ -96,8 +99,59 @@ def test_production_enables_tracing_only_with_an_explicit_endpoint() -> None:
     assert settings.OTEL_ENABLED is True
 
 
-def test_bot_settings_defaults() -> None:
-    settings = Settings()
+DEFAULTED = (
+    "BOT_ENABLED",
+    "BOT_POLL_SECONDS",
+    "WHATSAPP_GRAPH_VERSION",
+    "DB_POOL_SIZE",
+    "DB_MAX_OVERFLOW",
+)
+
+
+def defaults_only(monkeypatch: pytest.MonkeyPatch) -> Settings:
+    """Settings as the code defines them: no backend/.env, no shell overrides.
+
+    A developer's .env (e.g. BOT_ENABLED=true for the local bot smoke test) must not
+    change what these tests see.
+    """
+    for name in DEFAULTED:
+        monkeypatch.delenv(name, raising=False)
+    return Settings(_env_file=None)  # type: ignore[call-arg]
+
+
+def test_bot_settings_defaults(monkeypatch: pytest.MonkeyPatch) -> None:
+    settings = defaults_only(monkeypatch)
     assert settings.BOT_ENABLED is False
     assert settings.BOT_POLL_SECONDS == 5.0
     assert settings.WHATSAPP_GRAPH_VERSION == "v23.0"
+
+
+def test_bot_settings_ignore_the_developer_env_file(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    env_file = tmp_path / ".env"
+    env_file.write_text("BOT_ENABLED=true\n")
+    for name in DEFAULTED:
+        monkeypatch.delenv(name, raising=False)
+    assert Settings(_env_file=env_file).BOT_ENABLED is True  # type: ignore[call-arg]
+    assert defaults_only(monkeypatch).BOT_ENABLED is False
+
+
+@pytest.mark.parametrize("field", ["BOT_POLL_SECONDS", "WHATSAPP_SEND_SECONDS"])
+def test_bot_intervals_must_be_positive(field: str) -> None:
+    with pytest.raises(ValidationError, match=field):
+        Settings(_env_file=None, **{field: 0})  # type: ignore[call-arg, arg-type]
+
+
+def test_pool_settings_defaults(monkeypatch: pytest.MonkeyPatch) -> None:
+    settings = defaults_only(monkeypatch)
+    assert settings.DB_POOL_SIZE == 10
+    assert settings.DB_MAX_OVERFLOW == 10
+
+
+def test_engine_uses_the_pool_settings() -> None:
+    from src.shared.config import get_settings
+    from src.shared.database import engine
+
+    assert engine.pool.size() == get_settings().DB_POOL_SIZE  # type: ignore[attr-defined]
+    assert engine.pool._max_overflow == get_settings().DB_MAX_OVERFLOW  # type: ignore[attr-defined]
