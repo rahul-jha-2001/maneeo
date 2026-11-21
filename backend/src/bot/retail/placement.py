@@ -8,7 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.bot.retail.schemas import BotOrder, BotPlaceOrderRequest
 from src.bot.retail.views import to_bot_order
-from src.orders.schemas import PlaceOrderRequest
+from src.orders.schemas import PlaceOrderLine, PlaceOrderRequest
 from src.orders.service import OrderService
 from src.shared.errors import OrderTotalChangedException
 from src.shared.idempotency import ScopedIdempotency
@@ -62,7 +62,7 @@ async def place_bot_order(
             fulfilment=payload.fulfilment,
             delivery_address=payload.delivery_address,
             conversation_id=payload.conversation_id,
-            lines=payload.lines,
+            lines=[PlaceOrderLine(**line.model_dump()) for line in payload.lines],
         ),
     )
     await db.refresh(order, attribute_names=["lines"])

@@ -3,10 +3,11 @@ import uuid
 from collections.abc import AsyncIterator, Callable
 
 import pytest
-from sqlalchemy.exc import OperationalError
+from sqlalchemy.exc import IntegrityError, OperationalError
+from sqlalchemy.exc import TimeoutError as DatabaseTimeout
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
-from src.bot.retail.local import LocalRetailAdapter
+from src.bot.retail.local import LocalRetailAdapter, failure_reason
 from src.bot.retail.port import OrderTotalChanged, RetailRefused, RetailUnavailable
 from src.bot.retail.schemas import BotPlaceOrderRequest
 from src.devices.push import PushSender
@@ -138,12 +139,12 @@ async def test_outbox_and_ack(adapter: Callable[[str], LocalRetailAdapter]) -> N
 
 
 @pytest.mark.parametrize("limit", [-1, 0, 101])
-async def test_outbox_refuses_invalid_limit(
+async def test_outbox_rejects_invalid_limit(
     adapter: Callable[[str], LocalRetailAdapter], limit: int
 ) -> None:
-    with pytest.raises(RetailRefused) as error:
+    # A bad limit is a caller bug, not a business refusal the poller should act on.
+    with pytest.raises(ValueError, match="limit"):
         await adapter(str(uuid.uuid4())).outbox(limit)
-    assert error.value.code == "invalid_limit"
 
 
 async def test_operational_error_becomes_unavailable(caplog: pytest.LogCaptureFixture) -> None:
@@ -160,7 +161,12 @@ async def test_operational_error_becomes_unavailable(caplog: pytest.LogCaptureFi
             with pytest.raises(RetailUnavailable) as error:
                 await local.catalogue()
             assert isinstance(error.value.__cause__, OperationalError)
-            assert sum(str(store_id) in record.message for record in caplog.records) == 1
+            logged = [
+                record.message for record in caplog.records if str(store_id) in record.message
+            ]
+            assert len(logged) == 1
+            # A connection failure has no SQLSTATE: the driver's reason is what makes it fixable.
+            assert "Connection refused" in logged[0]
         finally:
             await engine.dispose()
 
@@ -203,3 +209,33 @@ async def test_past_orders_include_completed_orders_only(
     assert [order.id for order in await local.customer_orders(request.customer_phone, "past")] == [
         completed.id
     ]
+
+
+class _Diag:
+    message_primary = 'duplicate key value violates unique constraint "uq_customers_phone"'
+
+
+class _ServerError(Exception):
+    sqlstate = "23505"
+    diag = _Diag()
+
+    def __str__(self) -> str:
+        return (
+            'duplicate key value violates unique constraint "uq_customers_phone"\n'
+            "DETAIL:  Key (phone_number)=(+919811100001) already exists."
+        )
+
+
+def test_failure_reason_keeps_row_data_out_of_logs() -> None:
+    error = IntegrityError("INSERT ...", {"phone": "+919811100001"}, _ServerError())
+    reason = failure_reason(error)
+    assert reason == (
+        "IntegrityError SQLSTATE 23505: duplicate key value violates unique constraint "
+        '"uq_customers_phone"'
+    )
+    assert "+91981" not in reason
+
+
+def test_failure_reason_for_pool_timeout() -> None:
+    reason = failure_reason(DatabaseTimeout("QueuePool limit of size 5 overflow 10 reached"))
+    assert reason == "TimeoutError: QueuePool limit of size 5 overflow 10 reached"

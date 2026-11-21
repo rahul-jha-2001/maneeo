@@ -31,6 +31,25 @@ from src.stores.models import Store
 logger = logging.getLogger(__name__)
 
 
+def failure_reason(exc: BaseException) -> str:
+    """A loggable reason for a database failure, without row data.
+
+    Not exc_info and not str(exc): SQLAlchemy's message includes the statement's
+    parameters, and a server error's DETAIL line can quote row values such as a
+    customer's phone number. A server-side error is logged by SQLSTATE and its primary
+    message only. A client-side connection failure (refused, auth, too many clients)
+    has no SQLSTATE; its driver message carries no row data and is the useful part.
+    """
+    orig = getattr(exc, "orig", None)
+    name = type(exc).__name__
+    sqlstate = getattr(orig, "sqlstate", None)
+    if sqlstate:
+        primary = getattr(getattr(orig, "diag", None), "message_primary", None)
+        return f"{name} SQLSTATE {sqlstate}: {primary or 'no message'}"
+    message = str(orig if orig is not None else exc).strip()
+    return f"{name}: {message}" if message else name
+
+
 class LocalRetailAdapter:
     def __init__(
         self,
@@ -58,10 +77,7 @@ class LocalRetailAdapter:
             raise RetailRefused(code=exc.code, details=exc.details) from exc
         except (DBAPIError, DatabaseTimeout, TimeoutError) as exc:
             logger.error(
-                "Retail database failure for store %s (%s, SQLSTATE %s)",
-                self.store_id,
-                type(exc).__name__,
-                getattr(getattr(exc, "orig", None), "sqlstate", None),
+                "Retail database failure for store %s: %s", self.store_id, failure_reason(exc)
             )
             raise RetailUnavailable("Retail database unavailable") from exc
 
@@ -121,7 +137,7 @@ class LocalRetailAdapter:
 
     async def outbox(self, limit: int = 50) -> list[BotOutboxItem]:
         if not 1 <= limit <= 100:
-            raise RetailRefused(code="invalid_limit", details={"limit": limit})
+            raise ValueError(f"outbox limit must be between 1 and 100, got {limit}")
         async with self._session() as db:
             events = await pending_events(db, self.store_id, limit)
             return [BotOutboxItem.model_validate(item) for item in events]

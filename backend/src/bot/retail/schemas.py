@@ -2,9 +2,7 @@ import uuid
 from datetime import datetime
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, NonNegativeInt, field_validator
-
-from src.orders.schemas import PlaceOrderLine as PlaceOrderLine
+from pydantic import BaseModel, ConfigDict, Field, NonNegativeInt, PositiveInt, field_validator
 
 
 class CreateBotKeyRequest(BaseModel):
@@ -100,6 +98,18 @@ class BotOrderList(BaseModel):
     orders: list[BotOrder]
 
 
+class BotPlaceOrderLine(BaseModel):
+    """One order line as the bot sends it.
+
+    Same fields as src.orders.schemas.PlaceOrderLine, defined here so the bot contract
+    (and the agent, which imports it) never loads the orders package.
+    """
+
+    product_id: uuid.UUID
+    selling_option_id: uuid.UUID
+    base_quantity: PositiveInt
+
+
 class BotPlaceOrderRequest(BaseModel):
     customer_phone: str
     customer_name: str | None = None
@@ -107,7 +117,7 @@ class BotPlaceOrderRequest(BaseModel):
     delivery_address: str | None = Field(None, max_length=500)
     conversation_id: uuid.UUID | None = None
     expected_total_paise: NonNegativeInt
-    lines: list[PlaceOrderLine]
+    lines: list[BotPlaceOrderLine]
 
 
 class BotOutboxItem(BaseModel):

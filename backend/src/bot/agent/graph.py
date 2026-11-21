@@ -46,7 +46,7 @@ from src.bot.agent.presenters import (
 )
 from src.bot.agent.types import Incoming
 from src.bot.retail.port import OrderTotalChanged, RetailPort, RetailRefused, RetailUnavailable
-from src.bot.retail.schemas import BotPlaceOrderRequest, PlaceOrderLine
+from src.bot.retail.schemas import BotPlaceOrderLine, BotPlaceOrderRequest
 
 _DEFAULT_PROMPT = "What would you like to order? Send items one by one or all at once."
 _RETRY_PROMPT = "Please tell me what you'd like, for example “2 kg rice, 1 litre oil”."
@@ -830,7 +830,7 @@ async def confirm(state: AgentState, runtime: Rt) -> Command[Any]:
         conversation_id=ctx.conversation_id,
         expected_total_paise=state["expected_total"],
         lines=[
-            PlaceOrderLine(
+            BotPlaceOrderLine(
                 product_id=uuid.UUID(line.product_id),
                 selling_option_id=uuid.UUID(line.option_id),
                 base_quantity=line.base_quantity,
