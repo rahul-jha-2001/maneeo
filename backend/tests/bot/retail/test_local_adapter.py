@@ -130,6 +130,7 @@ async def test_outbox_and_ack(adapter: Callable[[str], LocalRetailAdapter]) -> N
         response = await act(client, headers, order.id, "accept")
         assert response.status_code == 200, response.text
 
+    assert await other.outbox() == []  # one store never sees another's events
     (item,) = await first.outbox()
     assert item.kind == "order_status"
     assert item.payload["event"]["to_status"] == "accepted"
@@ -145,6 +146,13 @@ async def test_outbox_rejects_invalid_limit(
     # A bad limit is a caller bug, not a business refusal the poller should act on.
     with pytest.raises(ValueError, match="limit"):
         await adapter(str(uuid.uuid4())).outbox(limit)
+
+
+async def test_ack_rejects_an_oversized_batch(
+    adapter: Callable[[str], LocalRetailAdapter],
+) -> None:
+    with pytest.raises(ValueError, match="ack"):
+        await adapter(str(uuid.uuid4())).ack(list(range(1, 102)))
 
 
 async def test_operational_error_becomes_unavailable(caplog: pytest.LogCaptureFixture) -> None:

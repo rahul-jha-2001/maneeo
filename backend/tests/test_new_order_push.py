@@ -64,8 +64,7 @@ async def test_new_order_pushes_to_owner_and_cashier_not_inventory(
     async with api() as c:
         sid, owner = await _team(c)
         pid, oid = await sugar(c, owner)
-        res = await _place(sid, fake_push_sender, place_body(pid, oid))
-        order = res
+        order = await _place(sid, fake_push_sender, place_body(pid, oid))
 
     msgs = fake_push_sender.sent
     assert sorted(m.token for m in msgs) == ["tok-cashier", "tok-owner"]

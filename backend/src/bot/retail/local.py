@@ -161,6 +161,9 @@ class LocalRetailAdapter:
             return [BotOutboxItem.model_validate(item) for item in events]
 
     async def ack(self, ids: list[int]) -> int:
+        # The HTTP API capped a batch at 100 (BotOutboxAck); outbox() never returns more.
+        if len(ids) > 100:
+            raise ValueError(f"ack takes at most 100 ids, got {len(ids)}")
         async with self._session() as db:
             count = await ack_events(db, self.store_id, ids)
             await db.commit()
