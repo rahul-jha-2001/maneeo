@@ -9,6 +9,7 @@ from sqlalchemy import (
     CheckConstraint,
     DateTime,
     ForeignKey,
+    ForeignKeyConstraint,
     Index,
     Integer,
     String,
@@ -27,6 +28,8 @@ class BotConversation(Base):
     __tablename__ = "bot_conversations"
     __table_args__ = (
         UniqueConstraint("store_id", "customer_phone", name="uq_bot_conversations_store_phone"),
+        # Target of the messages' composite FK: a message's store is its conversation's store.
+        UniqueConstraint("id", "store_id", name="uq_bot_conversations_id_store"),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
@@ -49,6 +52,14 @@ class BotConversation(Base):
 class BotChatMessage(Base):
     __tablename__ = "bot_chat_messages"
     __table_args__ = (
+        # already_seen and the pending and unique indexes are scoped by store_id, so a
+        # message must never carry a store other than its conversation's.
+        ForeignKeyConstraint(
+            ["conversation_id", "store_id"],
+            ["bot_conversations.id", "bot_conversations.store_id"],
+            ondelete="CASCADE",
+            name="fk_bot_chat_messages_conversation_store",
+        ),
         CheckConstraint(
             "direction IN ('in', 'out')",
             name="ck_bot_chat_messages_direction",
@@ -85,11 +96,7 @@ class BotChatMessage(Base):
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     store_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
-    conversation_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True),
-        ForeignKey("bot_conversations.id", ondelete="CASCADE"),
-        nullable=False,
-    )
+    conversation_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
     direction: Mapped[str] = mapped_column(String(8), nullable=False)
     kind: Mapped[str] = mapped_column(String(20), nullable=False)
     body: Mapped[str] = mapped_column(Text, nullable=False)
