@@ -7,4 +7,4 @@
 /// copies disagree.
 library;
 
-const legalGrievanceEmail = 'privacy@example.com';
+const legalGrievanceEmail = 'rahul23082001jha@gmail.com';
