@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Maneeo · Run your whole kirana from one phone</title>
+<meta name="description" content="Maneeo is a store management app for kirana shops: billing, stock, udhaar, staff and WhatsApp orders on one Android phone. Free during early access. A product of Rasoi.">
+<meta name="theme-color" content="#F7F3E9">
+<link rel="canonical" href="{{SITE_URL}}/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Maneeo">
+<meta property="og:title" content="Maneeo · Run your whole kirana from one phone">
+<meta property="og:description" content="Billing, stock, udhaar, staff and WhatsApp orders in one app for kirana shops. Free during early access.">
+<meta property="og:url" content="{{SITE_URL}}/">
+<meta property="og:image" content="{{SITE_URL}}/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="preload" href="/fonts/baloo2-500-800-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/fonts/fonts.css">
+<link rel="stylesheet" href="/css/site.css">
+<script src="/js/site.js" defer></script>
+</head>
+<body data-wa-number="{{WHATSAPP_NUMBER}}" data-contact-email="{{CONTACT_EMAIL}}">
+<a class="skip" href="#main" data-i18n="skip">Skip to content</a>
+
+<header class="site-header">
+  <div class="wrap header-row">
+    <a class="brand" href="/" aria-label="Maneeo home">
+      <img src="/brand/maneeo-lockup.svg" alt="Maneeo" width="132" height="44">
+    </a>
+    <nav class="header-actions" aria-label="Site">
+      <div class="lang" role="group" aria-label="Language" data-i18n-attr="aria-label:langGroup">
+        <button type="button" data-lang="en" aria-pressed="true">EN</button>
+        <button type="button" data-lang="hi" aria-pressed="false" lang="hi">हिंदी</button>
+      </div>
+      <a class="btn btn-small wa-link" href="#contact" data-i18n="navCta">Message us</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+
+<!-- The app's home header, at page scale -->
+<section class="home-head wrap" aria-labelledby="hero-title">
+  <div class="head-copy">
+    <h1 id="hero-title" data-i18n="heroTitle">Run your whole kirana from one phone.</h1>
+    <span class="pill" data-i18n="heroPill">Free during early access</span>
+    <p class="lede" data-i18n="heroLede">Billing, stock, udhaar, staff and orders, including orders that come in on WhatsApp, in one simple Android app made for the counter.</p>
+    <div class="cta-row">
+      <a class="btn btn-primary wa-link" href="#contact">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 18.6V6.8A2.8 2.8 0 0 1 7.3 4h9.4a2.8 2.8 0 0 1 2.8 2.8v6.4a2.8 2.8 0 0 1-2.8 2.8H8.9z"/><path d="M8.5 9.2h7M8.5 12.2h4.5"/></svg>
+        <span data-i18n="ctaWhatsApp">Message us on WhatsApp</span>
+      </a>
+      <a class="text-link" href="#billing">
+        <span data-i18n="heroSecondary">See what’s inside</span>
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v13M6.5 12.5 12 18l5.5-5.5"/></svg>
+      </a>
+    </div>
+    <p class="fine" data-i18n="heroNote">Android app, coming soon to Google Play. Works in English, Hindi and Odia.</p>
+  </div>
+  <div class="avatar-block" aria-hidden="true">
+    <img src="/img/cta_shopkeeper-480.webp" srcset="/img/cta_shopkeeper-480.webp 480w, /img/cta_shopkeeper-800.webp 800w" sizes="(max-width: 860px) 160px, 300px" width="1024" height="1024" alt="" fetchpriority="high">
+  </div>
+</section>
+
+<!-- Module cards, in the order the app's home screen shows them -->
+<div class="cards wrap">
+
+  <section class="card card-billing" id="billing" aria-labelledby="billing-title">
+    <div class="card-copy">
+      <h2 id="billing-title" class="card-title" data-i18n="billingTitle">Billing</h2>
+      <p class="card-sub" data-i18n="billingSub">Scan items and create a bill</p>
+      <p class="card-body" data-i18n="billingBody">Point the phone camera at a barcode and the item is on the bill. Sell loose aata or oil by the gram or millilitre, keep several bills open for a busy counter, and take UPI or cash.</p>
+      <img class="card-art" src="/img/home_billing-480.webp" srcset="/img/home_billing-480.webp 480w, /img/home_billing-800.webp 800w" sizes="(max-width: 860px) 60vw, 26vw" width="1536" height="1024" alt="" loading="lazy">
+    </div>
+
+    <div class="phone" data-play role="img" aria-label="Example: four items are scanned onto bill 24, the total reaches 491 rupees and it is paid by UPI." data-i18n-attr="aria-label:billingPhone">
+      <div class="screen" aria-hidden="true">
+        <div class="bm-bar">
+          <svg class="icon" viewBox="0 0 24 24"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>
+          <div class="bm-title"><b data-i18n="bmTitle">BILLING MODE</b><small data-i18n="bmSub">Bill #24 · Example</small></div>
+          <span class="online"><i></i><span data-i18n="online">Online</span></span>
+        </div>
+        <div class="viewfinder">
+          <span class="frame"></span><span class="scanline"></span>
+          <span class="toast swap" data-at="600" data-off-at="1700"><svg class="tick" viewBox="0 0 16 16"><path d="M3 8.5 6.3 11.8 13 4.5"/></svg><span data-i18n="toast1">Added Aata · 5 kg</span></span>
+          <span class="toast swap" data-at="1700" data-off-at="2800"><svg class="tick" viewBox="0 0 16 16"><path d="M3 8.5 6.3 11.8 13 4.5"/></svg><span data-i18n="toast2">Added Toor dal · 1 kg</span></span>
+          <span class="toast swap" data-at="2800" data-off-at="3900"><svg class="tick" viewBox="0 0 16 16"><path d="M3 8.5 6.3 11.8 13 4.5"/></svg><span data-i18n="toast3">Added Chini · 750 g</span></span>
+          <span class="toast swap" data-at="3900" data-off-at="5200"><svg class="tick" viewBox="0 0 16 16"><path d="M3 8.5 6.3 11.8 13 4.5"/></svg><span data-i18n="toast4">Added Sabun · 2</span></span>
+        </div>
+        <div class="bill-tabs"><span class="tab on">#24</span><span class="tab">#25 ₹180</span><span class="tab">+</span></div>
+        <ul class="rows">
+          <li class="row" data-at="600"><span class="thumb t1">A</span><span class="row-name" data-i18n="item1">Aata · 5 kg</span><span class="row-amt">₹240</span><span class="stepper">− 1 +</span></li>
+          <li class="row" data-at="1700"><span class="thumb t2">D</span><span class="row-name" data-i18n="item2">Toor dal · 1 kg</span><span class="row-amt">₹148</span><span class="stepper">− 1 +</span></li>
+          <li class="row" data-at="2800"><span class="thumb t3">C</span><span class="row-name" data-i18n="item3">Chini · 750 g</span><span class="row-amt">₹33</span><span class="stepper loose">750 g</span></li>
+          <li class="row" data-at="3900"><span class="thumb t4">S</span><span class="row-name" data-i18n="item4">Sabun · 2</span><span class="row-amt">₹70</span><span class="stepper">− 2 +</span></li>
+        </ul>
+        <div class="paybar">
+          <div class="pay-total">
+            <small class="swap" data-at="0" data-off-at="600" data-i18n="items0">0 items</small>
+            <small class="swap" data-at="600" data-off-at="1700" data-i18n="items1">1 item</small>
+            <small class="swap" data-at="1700" data-off-at="2800" data-i18n="items2">2 items</small>
+            <small class="swap" data-at="2800" data-off-at="3900" data-i18n="items3">3 items</small>
+            <small class="swap" data-at="3900" data-i18n="items4">4 items</small>
+            <b class="swap" data-at="0" data-off-at="600">₹0.00</b>
+            <b class="swap" data-at="600" data-off-at="1700">₹240.00</b>
+            <b class="swap" data-at="1700" data-off-at="2800">₹388.00</b>
+            <b class="swap" data-at="2800" data-off-at="3900">₹421.00</b>
+            <b class="swap" data-at="3900">₹491.00</b>
+          </div>
+          <span class="pay-btn" data-press-at="5200"><span data-i18n="pay">Pay</span> ₹491 →</span>
+        </div>
+        <div class="paid" data-at="5900"><svg class="tick" viewBox="0 0 16 16"><path d="M3 8.5 6.3 11.8 13 4.5"/></svg><b>₹491</b><span data-i18n="paid">Paid · UPI</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="card card-orders" aria-labelledby="orders-title">
+    <div class="card-top">
+      <div>
+        <h2 id="orders-title" class="card-title" data-i18n="ordersTitle">Orders</h2>
+        <p class="card-sub" data-i18n="ordersSub">Pack and hand over</p>
+      </div>
+      <img class="card-art small" src="/img/home_orders_green-480.webp" width="1312" height="1199" alt="" loading="lazy">
+    </div>
+    <p class="card-body" data-i18n="ordersBody">Customers can order on your shop’s WhatsApp in their own words. Maneeo replies with the items and your prices, they tap Confirm, and the order appears here ready to pack.</p>
+    <div class="strip" data-play aria-hidden="true">
+      <p class="bubble out" data-at="300">bhaiya 2 kilo aata aur 6 ande bhej do</p>
+      <div class="order-row" data-at="1400">
+        <div><b data-i18n="orderNew">New order · Example</b><small data-i18n="orderItems">2 items · ₹158 · confirmed on WhatsApp</small></div>
+        <span class="chip-btn" data-press-at="2600" data-i18n="accept">Accept</span>
+      </div>
+      <p class="status swap" data-at="3000"><svg class="tick" viewBox="0 0 16 16"><path d="M3 8.5 6.3 11.8 13 4.5"/></svg><span data-i18n="packing">Accepted. Customer told on WhatsApp.</span></p>
+    </div>
+  </section>
+
+  <section class="card card-customers" aria-labelledby="customers-title">
+    <div class="card-top">
+      <div>
+        <h2 id="customers-title" class="card-title" data-i18n="customersTitle">Customers</h2>
+        <p class="card-sub" data-i18n="customersSub">Credit balances and history</p>
+      </div>
+      <img class="card-art small" src="/img/home_customers-480.webp" width="1302" height="1208" alt="" loading="lazy">
+    </div>
+    <p class="card-body" data-i18n="customersBody">Udhaar without the notebook. See who owes what, since when, and when they said they would pay. Record a payment in two taps.</p>
+    <ul class="strip list" data-play aria-hidden="true">
+      <li><span class="who" data-i18n="nMeena">Meena ji</span><span class="amt">₹1,240</span><span class="chip warn" data-i18n="due">Due 28 Nov</span></li>
+      <li>
+        <span class="who" data-i18n="nRamesh">Ramesh</span>
+        <span class="amt swap" data-at="0" data-off-at="1800">₹380</span>
+        <span class="amt swap" data-at="1800">₹0</span>
+        <span class="chip swap" data-at="0" data-off-at="1800" data-i18n="due2">Due today</span>
+        <span class="chip ok swap" data-at="1800" data-i18n="settled">Settled</span>
+      </li>
+      <li><span class="who" data-i18n="nSunita">Sunita</span><span class="amt">₹95</span><span class="chip" data-i18n="due3">Due 2 Dec</span></li>
+      <li class="note" data-at="1800"><span data-i18n="payNote">Ramesh paid ₹380 by UPI · Example</span></li>
+    </ul>
+  </section>
+
+  <section class="card card-inventory" aria-labelledby="inventory-title">
+    <div class="card-top">
+      <div>
+        <h2 id="inventory-title" class="card-title" data-i18n="inventoryTitle">Inventory</h2>
+        <p class="card-sub" data-i18n="inventorySub">Products and stock</p>
+      </div>
+      <img class="card-art small" src="/img/home_inventory-480.webp" width="1422" height="1106" alt="" loading="lazy">
+    </div>
+    <p class="card-body" data-i18n="inventoryBody">Stock goes down with every bill, packaged or loose, so you can see what is running low and reorder before the shelf is empty.</p>
+    <ul class="strip list" data-play aria-hidden="true">
+      <li>
+        <span class="who" data-i18n="stock1">Sarson tel · 1 L</span>
+        <span class="amt swap" data-at="0" data-off-at="1600" data-i18n="left4">4 left</span>
+        <span class="amt swap" data-at="1600" data-i18n="left3">3 left</span>
+        <span class="chip warn" data-at="1600" data-i18n="low">Low</span>
+      </li>
+      <li><span class="who" data-i18n="stock2">Aata · 5 kg</span><span class="amt" data-i18n="left18">18 bags</span><span class="chip ok" data-i18n="fine">In stock</span></li>
+      <li><span class="who" data-i18n="stock3">Chini (loose)</span><span class="amt" data-i18n="left125">12.5 kg</span><span class="chip ok" data-i18n="fine">In stock</span></li>
+      <li class="note" data-at="1600"><span data-i18n="soldNote">1 sold on bill #24 · Example</span></li>
+    </ul>
+  </section>
+
+  <section class="card card-staff" aria-labelledby="staff-title">
+    <div class="card-top">
+      <div>
+        <h2 id="staff-title" class="card-title" data-i18n="staffTitle">Staff</h2>
+        <p class="card-sub" data-i18n="staffSub">Manage store access</p>
+      </div>
+      <img class="card-art small" src="/img/home_staff-480.webp" width="1254" height="1254" alt="" loading="lazy">
+    </div>
+    <p class="card-body" data-i18n="staffBody">Give each helper their own login. They can bill at the counter while you decide who sees money, stock and settings.</p>
+    <ul class="strip list" aria-hidden="true">
+      <li><span class="who" data-i18n="staff1">You</span><span class="chip ok" data-i18n="role1">Owner · everything</span></li>
+      <li><span class="who" data-i18n="nRaju">Raju</span><span class="chip" data-i18n="role2">Billing</span></li>
+      <li><span class="who" data-i18n="nPooja">Pooja</span><span class="chip" data-i18n="role3">Billing · Inventory</span></li>
+    </ul>
+  </section>
+
+</div>
+
+<section class="promises" aria-labelledby="promises-title">
+  <div class="wrap">
+    <h2 id="promises-title" class="visually-hidden" data-i18n="promisesTitle">What you can count on</h2>
+    <ul class="promise-list">
+      <li><b data-i18n="p1Title">Free during early access.</b> <span data-i18n="p1Body">Try Maneeo in your shop at no cost while we build it with shop owners.</span></li>
+      <li><b data-i18n="p2Title">Your language.</b> <span data-i18n="p2Body">The app works in English, Hindi and Odia, and WhatsApp orders can be in any mix.</span></li>
+      <li><b data-i18n="p3Title">Your data stays yours.</b> <span data-i18n="p3Body">Each shop sees only its own records. We don’t sell data and we don’t show ads.</span></li>
+    </ul>
+  </div>
+</section>
+
+<section class="closing" id="contact" aria-labelledby="closing-title">
+  <div class="wrap closing-grid">
+    <img class="closing-art" src="/img/home_store_background-800.webp" srcset="/img/home_store_background-800.webp 800w, /img/home_store_background-1200.webp 1200w" sizes="(max-width: 860px) 90vw, 40vw" width="1536" height="1024" alt="" loading="lazy">
+    <div class="closing-copy">
+      <h2 id="closing-title" data-i18n="closeTitle">See Maneeo run your shop.</h2>
+      <p data-i18n="closeBody">Message us on WhatsApp and we’ll set Maneeo up with you, step by step, in Hindi or English. Free during early access.</p>
+      <a class="btn btn-light wa-link wa-close" href="mailto:{{CONTACT_EMAIL}}?subject=Maneeo%20for%20my%20shop">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 18.6V6.8A2.8 2.8 0 0 1 7.3 4h9.4a2.8 2.8 0 0 1 2.8 2.8v6.4a2.8 2.8 0 0 1-2.8 2.8H8.9z"/><path d="M8.5 9.2h7M8.5 12.2h4.5"/></svg>
+        <span data-i18n="ctaWhatsApp">Message us on WhatsApp</span>
+      </a>
+      <p class="fine"><span data-i18n="closeNote">Prefer email?</span> <a href="mailto:{{CONTACT_EMAIL}}">{{CONTACT_EMAIL}}</a></p>
+    </div>
+  </div>
+</section>
+
+</main>
+
+{{FOOTER}}
+</body>
+</html>

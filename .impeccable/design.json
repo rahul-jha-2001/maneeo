@@ -1,0 +1,526 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-11-22T00:00:00Z",
+  "title": "Design System: Maneeo",
+  "extensions": {
+    "colorMeta": {
+      "ivory": {
+        "role": "neutral",
+        "displayName": "Warm Ivory",
+        "canonical": "#F7F3E9",
+        "purpose": "Page ground, header, footer. App origin: warmIvory/canvas.",
+        "tonalRamp": [
+          "oklch(15.0% 0.014 88.7)",
+          "oklch(26.0% 0.014 88.7)",
+          "oklch(37.0% 0.014 88.7)",
+          "oklch(48.0% 0.014 88.7)",
+          "oklch(59.0% 0.014 88.7)",
+          "oklch(70.0% 0.014 88.7)",
+          "oklch(82.0% 0.014 88.7)",
+          "oklch(95.0% 0.014 88.7)"
+        ]
+      },
+      "paper": {
+        "role": "neutral",
+        "displayName": "Paper",
+        "canonical": "#FCF9F2",
+        "purpose": "Promises band, avatar ring. App origin: surfaceLow.",
+        "tonalRamp": [
+          "oklch(15.0% 0.010 87.5)",
+          "oklch(26.0% 0.010 87.5)",
+          "oklch(37.0% 0.010 87.5)",
+          "oklch(48.0% 0.010 87.5)",
+          "oklch(59.0% 0.010 87.5)",
+          "oklch(70.0% 0.010 87.5)",
+          "oklch(82.0% 0.010 87.5)",
+          "oklch(95.0% 0.010 87.5)"
+        ]
+      },
+      "raised": {
+        "role": "neutral",
+        "displayName": "Raised",
+        "canonical": "#F0EADF",
+        "purpose": "Language toggle track, neutral chips. App origin: raised.",
+        "tonalRamp": [
+          "oklch(15.0% 0.016 82.8)",
+          "oklch(26.0% 0.016 82.8)",
+          "oklch(37.0% 0.016 82.8)",
+          "oklch(48.0% 0.016 82.8)",
+          "oklch(59.0% 0.016 82.8)",
+          "oklch(70.0% 0.016 82.8)",
+          "oklch(82.0% 0.016 82.8)",
+          "oklch(95.0% 0.016 82.8)"
+        ]
+      },
+      "line": {
+        "role": "neutral",
+        "displayName": "Soft Line",
+        "canonical": "#D8D2C6",
+        "purpose": "Hairlines. App origin: outlineSoft.",
+        "tonalRamp": [
+          "oklch(15.0% 0.018 84.6)",
+          "oklch(26.0% 0.018 84.6)",
+          "oklch(37.0% 0.018 84.6)",
+          "oklch(48.0% 0.018 84.6)",
+          "oklch(59.0% 0.018 84.6)",
+          "oklch(70.0% 0.018 84.6)",
+          "oklch(82.0% 0.018 84.6)",
+          "oklch(95.0% 0.018 84.6)"
+        ]
+      },
+      "green": {
+        "role": "primary",
+        "displayName": "Maneeo Green",
+        "canonical": "#246B45",
+        "purpose": "Action colour. App origin: maneeoGreen/action.",
+        "tonalRamp": [
+          "oklch(15.0% 0.094 156.3)",
+          "oklch(26.0% 0.094 156.3)",
+          "oklch(37.0% 0.094 156.3)",
+          "oklch(48.0% 0.094 156.3)",
+          "oklch(59.0% 0.094 156.3)",
+          "oklch(70.0% 0.094 156.3)",
+          "oklch(82.0% 0.094 156.3)",
+          "oklch(95.0% 0.094 156.3)"
+        ]
+      },
+      "green-deep": {
+        "role": "primary",
+        "displayName": "Pressed Green",
+        "canonical": "#1A5134",
+        "purpose": "Hover state for green controls. Website-only.",
+        "tonalRamp": [
+          "oklch(15.0% 0.076 156.8)",
+          "oklch(26.0% 0.076 156.8)",
+          "oklch(37.0% 0.076 156.8)",
+          "oklch(48.0% 0.076 156.8)",
+          "oklch(59.0% 0.076 156.8)",
+          "oklch(70.0% 0.076 156.8)",
+          "oklch(82.0% 0.076 156.8)",
+          "oklch(95.0% 0.076 156.8)"
+        ]
+      },
+      "green-night": {
+        "role": "primary",
+        "displayName": "Night Green",
+        "canonical": "#143D28",
+        "purpose": "Display headlines, closing band. Website-only.",
+        "tonalRamp": [
+          "oklch(15.0% 0.060 158.0)",
+          "oklch(26.0% 0.060 158.0)",
+          "oklch(37.0% 0.060 158.0)",
+          "oklch(48.0% 0.060 158.0)",
+          "oklch(59.0% 0.060 158.0)",
+          "oklch(70.0% 0.060 158.0)",
+          "oklch(82.0% 0.060 158.0)",
+          "oklch(95.0% 0.060 158.0)"
+        ]
+      },
+      "sage": {
+        "role": "tertiary",
+        "displayName": "Pale Sage",
+        "canonical": "#DCEBDF",
+        "purpose": "Billing/Orders/Staff cards, pill, ok chips. App origin: paleGreen/actionContainer.",
+        "tonalRamp": [
+          "oklch(15.0% 0.023 151.6)",
+          "oklch(26.0% 0.023 151.6)",
+          "oklch(37.0% 0.023 151.6)",
+          "oklch(48.0% 0.023 151.6)",
+          "oklch(59.0% 0.023 151.6)",
+          "oklch(70.0% 0.023 151.6)",
+          "oklch(82.0% 0.023 151.6)",
+          "oklch(95.0% 0.023 151.6)"
+        ]
+      },
+      "sage-deep": {
+        "role": "tertiary",
+        "displayName": "Deep Sage",
+        "canonical": "#C3D9C6",
+        "purpose": "Scrollbar, loose stepper border. Website-only.",
+        "tonalRamp": [
+          "oklch(15.0% 0.035 149.3)",
+          "oklch(26.0% 0.035 149.3)",
+          "oklch(37.0% 0.035 149.3)",
+          "oklch(48.0% 0.035 149.3)",
+          "oklch(59.0% 0.035 149.3)",
+          "oklch(70.0% 0.035 149.3)",
+          "oklch(82.0% 0.035 149.3)",
+          "oklch(95.0% 0.035 149.3)"
+        ]
+      },
+      "turmeric": {
+        "role": "secondary",
+        "displayName": "Turmeric",
+        "canonical": "#D8892B",
+        "purpose": "Warning chips. App origin: turmeric/copper.",
+        "tonalRamp": [
+          "oklch(15.0% 0.141 65.4)",
+          "oklch(26.0% 0.141 65.4)",
+          "oklch(37.0% 0.141 65.4)",
+          "oklch(48.0% 0.141 65.4)",
+          "oklch(59.0% 0.141 65.4)",
+          "oklch(70.0% 0.141 65.4)",
+          "oklch(82.0% 0.141 65.4)",
+          "oklch(95.0% 0.120 65.4)"
+        ]
+      },
+      "turmeric-soft": {
+        "role": "secondary",
+        "displayName": "Turmeric Soft",
+        "canonical": "#F8E5C7",
+        "purpose": "Customers/Inventory cards, selection. App origin: copperContainer.",
+        "tonalRamp": [
+          "oklch(15.0% 0.045 79.3)",
+          "oklch(26.0% 0.045 79.3)",
+          "oklch(37.0% 0.045 79.3)",
+          "oklch(48.0% 0.045 79.3)",
+          "oklch(59.0% 0.045 79.3)",
+          "oklch(70.0% 0.045 79.3)",
+          "oklch(82.0% 0.045 79.3)",
+          "oklch(95.0% 0.045 79.3)"
+        ]
+      },
+      "turmeric-ink": {
+        "role": "secondary",
+        "displayName": "Turmeric Ink",
+        "canonical": "#5B4526",
+        "purpose": "Secondary text on turmeric-soft cards. Website-only.",
+        "tonalRamp": [
+          "oklch(15.0% 0.055 74.7)",
+          "oklch(26.0% 0.055 74.7)",
+          "oklch(37.0% 0.055 74.7)",
+          "oklch(48.0% 0.055 74.7)",
+          "oklch(59.0% 0.055 74.7)",
+          "oklch(70.0% 0.055 74.7)",
+          "oklch(82.0% 0.055 74.7)",
+          "oklch(95.0% 0.055 74.7)"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Charcoal Ink",
+        "canonical": "#242722",
+        "purpose": "Primary text. App origin: charcoal.",
+        "tonalRamp": [
+          "oklch(15.0% 0.010 132.6)",
+          "oklch(26.0% 0.010 132.6)",
+          "oklch(37.0% 0.010 132.6)",
+          "oklch(48.0% 0.010 132.6)",
+          "oklch(59.0% 0.010 132.6)",
+          "oklch(70.0% 0.010 132.6)",
+          "oklch(82.0% 0.010 132.6)",
+          "oklch(95.0% 0.010 132.6)"
+        ]
+      },
+      "card-ink": {
+        "role": "neutral",
+        "displayName": "Card Ink",
+        "canonical": "#3D4239",
+        "purpose": "Body text inside sage cards. Website-only.",
+        "tonalRamp": [
+          "oklch(15.0% 0.016 131.1)",
+          "oklch(26.0% 0.016 131.1)",
+          "oklch(37.0% 0.016 131.1)",
+          "oklch(48.0% 0.016 131.1)",
+          "oklch(59.0% 0.016 131.1)",
+          "oklch(70.0% 0.016 131.1)",
+          "oklch(82.0% 0.016 131.1)",
+          "oklch(95.0% 0.016 131.1)"
+        ]
+      },
+      "muted": {
+        "role": "neutral",
+        "displayName": "Muted Ink",
+        "canonical": "#4C524A",
+        "purpose": "Secondary text. Darker than the app mutedInk #51574F.",
+        "tonalRamp": [
+          "oklch(15.0% 0.015 137.8)",
+          "oklch(26.0% 0.015 137.8)",
+          "oklch(37.0% 0.015 137.8)",
+          "oklch(48.0% 0.015 137.8)",
+          "oklch(59.0% 0.015 137.8)",
+          "oklch(70.0% 0.015 137.8)",
+          "oklch(82.0% 0.015 137.8)",
+          "oklch(95.0% 0.015 137.8)"
+        ]
+      },
+      "white": {
+        "role": "neutral",
+        "displayName": "White",
+        "canonical": "#FFFFFF",
+        "purpose": "Button text on green, active toggle segment.",
+        "tonalRamp": [
+          "oklch(15.0% 0.000 89.9)",
+          "oklch(26.0% 0.000 89.9)",
+          "oklch(37.0% 0.000 89.9)",
+          "oklch(48.0% 0.000 89.9)",
+          "oklch(59.0% 0.000 89.9)",
+          "oklch(70.0% 0.000 89.9)",
+          "oklch(82.0% 0.000 89.9)",
+          "oklch(95.0% 0.000 89.9)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Hero headline only, night green. Hindi: clamp(2.3rem, 5.2vw, 4.4rem), line-height 1.6, letter-spacing 0."
+      },
+      "headline": {
+        "displayName": "Card Title",
+        "purpose": "Module card titles in charcoal. Hindi: line-height 1.38, letter-spacing 0."
+      },
+      "headline-billing": {
+        "displayName": "Lead Card Title",
+        "purpose": "The Billing card title only."
+      },
+      "section": {
+        "displayName": "Section",
+        "purpose": "Closing band headline; legal titles at clamp(2.2rem, 4.5vw, 3.2rem)."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Promise statements; legal h2 at 1.6rem."
+      },
+      "subtitle": {
+        "displayName": "Subtitle",
+        "purpose": "The app subtitle under each card title."
+      },
+      "lede": {
+        "displayName": "Lede",
+        "purpose": "Hero supporting paragraph, max 44ch, muted."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Running text. Hindi line-height 1.7. Legal max 70ch."
+      },
+      "fine": {
+        "displayName": "Fine",
+        "purpose": "Availability notes, footer."
+      },
+      "button": {
+        "displayName": "Button",
+        "purpose": "Button labels."
+      },
+      "label": {
+        "displayName": "Pill Label",
+        "purpose": "Pill tag only. Hindi: 0.95rem, letter-spacing 0."
+      }
+    },
+    "shadows": [
+      {
+        "name": "green-lift",
+        "value": "0 10px 22px -10px rgb(36 107 69 / .7), inset 0 -3px 0 rgb(0 0 0 / .14)",
+        "purpose": "Primary button at rest."
+      },
+      {
+        "name": "green-lift-hover",
+        "value": "0 14px 26px -10px rgb(36 107 69 / .75), inset 0 -3px 0 rgb(0 0 0 / .14)",
+        "purpose": "Primary button on hover."
+      },
+      {
+        "name": "pressable-lip",
+        "value": "inset 0 -3px 0 rgb(0 0 0 / .1)",
+        "purpose": "Light button on the green band."
+      },
+      {
+        "name": "device-drop",
+        "value": "inset 0 0 0 2px rgb(255 255 255 / .12), 0 30px 50px -24px rgb(20 61 40 / .6), 0 8px 16px rgb(36 39 34 / .16)",
+        "purpose": "The drawn phone."
+      },
+      {
+        "name": "strip-float",
+        "value": "0 1px 0 rgb(255 255 255 / .8) inset, 0 10px 24px -18px rgb(36 39 34 / .4)",
+        "purpose": "Screen strips inside cards."
+      },
+      {
+        "name": "avatar-ring",
+        "value": "inset 0 0 0 10px #FCF9F2, 0 20px 40px -22px rgb(36 39 34 / .45)",
+        "purpose": "Hero avatar disc."
+      },
+      {
+        "name": "clay-drop",
+        "value": "drop-shadow(0 16px 18px rgb(36 39 34 / .18))",
+        "purpose": "filter on clay illustrations on cards."
+      },
+      {
+        "name": "clay-drop-dark",
+        "value": "drop-shadow(0 24px 30px rgb(0 0 0 / .35))",
+        "purpose": "filter on the closing illustration over night green."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease-out",
+        "value": "cubic-bezier(.16, 1, .3, 1)",
+        "purpose": "All state and reveal transitions."
+      },
+      {
+        "name": "button-lift",
+        "value": "transform .25s, box-shadow .25s; translateY(-2px) on hover",
+        "purpose": "Button hover lift."
+      },
+      {
+        "name": "reveal",
+        "value": "opacity .45s, translate .55s (from 8px), filter .45s (from blur 2px)",
+        "purpose": "In-card screen steps appearing as a loop plays."
+      },
+      {
+        "name": "scanline",
+        "value": "2.2s ease-in-out infinite alternate",
+        "purpose": "The phone viewfinder scan line."
+      },
+      {
+        "name": "reduced-motion",
+        "value": "durations to .01ms, final state shown",
+        "purpose": "prefers-reduced-motion and no-JS show the settled state."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "phone",
+        "value": "560px"
+      },
+      {
+        "name": "tablet",
+        "value": "860px"
+      },
+      {
+        "name": "billing-stack",
+        "value": "960px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The main call to action: green, fully round, pressable lip and green lift.",
+      "html": "<a class=\"ds-btn-primary\" href=\"#\"><svg viewBox=\"0 0 24 24\" width=\"20\" height=\"20\" aria-hidden=\"true\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M4.5 18.6V6.8A2.8 2.8 0 0 1 7.3 4h9.4a2.8 2.8 0 0 1 2.8 2.8v6.4a2.8 2.8 0 0 1-2.8 2.8H8.9z\"/><path d=\"M8.5 9.2h7M8.5 12.2h4.5\"/></svg><span>Message us on WhatsApp</span></a>",
+      "css": ":host{--ivory:#F7F3E9;--paper:#FCF9F2;--raised:#F0EADF;--line:#D8D2C6;--green:#246B45;--green-deep:#1A5134;--green-night:#143D28;--sage:#DCEBDF;--sage-deep:#C3D9C6;--turmeric:#D8892B;--turmeric-soft:#F8E5C7;--ink:#242722;--muted:#4C524A;--ease-out:cubic-bezier(.16,1,.3,1);--display:'Baloo 2','Mukta',system-ui,sans-serif;--body:'Mukta',system-ui,sans-serif}.ds-btn-primary{display:inline-flex;align-items:center;gap:.6em;font:700 1.0625rem/1 var(--body);padding:.95em 1.35em;border-radius:999px;text-decoration:none;background:var(--green);color:#fff;box-shadow:0 10px 22px -10px rgb(36 107 69 / .7),inset 0 -3px 0 rgb(0 0 0 / .14);transition:transform .25s var(--ease-out),box-shadow .25s var(--ease-out),background-color .2s}.ds-btn-primary:hover{background:var(--green-deep);transform:translateY(-2px);box-shadow:0 14px 26px -10px rgb(36 107 69 / .75),inset 0 -3px 0 rgb(0 0 0 / .14)}.ds-btn-primary:active{transform:translateY(0)}.ds-btn-primary:focus-visible{outline:3px solid var(--green-night);outline-offset:3px}"
+    },
+    {
+      "name": "Light Button",
+      "kind": "button",
+      "refersTo": "button-light",
+      "description": "Call to action on the night-green closing band.",
+      "html": "<div class=\"ds-band\"><a class=\"ds-btn-light\" href=\"#\"><svg viewBox=\"0 0 24 24\" width=\"20\" height=\"20\" aria-hidden=\"true\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M4.5 18.6V6.8A2.8 2.8 0 0 1 7.3 4h9.4a2.8 2.8 0 0 1 2.8 2.8v6.4a2.8 2.8 0 0 1-2.8 2.8H8.9z\"/><path d=\"M8.5 9.2h7M8.5 12.2h4.5\"/></svg><span>Message us on WhatsApp</span></a></div>",
+      "css": ":host{--ivory:#F7F3E9;--paper:#FCF9F2;--raised:#F0EADF;--line:#D8D2C6;--green:#246B45;--green-deep:#1A5134;--green-night:#143D28;--sage:#DCEBDF;--sage-deep:#C3D9C6;--turmeric:#D8892B;--turmeric-soft:#F8E5C7;--ink:#242722;--muted:#4C524A;--ease-out:cubic-bezier(.16,1,.3,1);--display:'Baloo 2','Mukta',system-ui,sans-serif;--body:'Mukta',system-ui,sans-serif}.ds-band{background:var(--green-night);padding:24px;border-radius:16px}.ds-btn-light{display:inline-flex;align-items:center;gap:.6em;font:700 1.0625rem/1 var(--body);padding:.95em 1.35em;border-radius:999px;text-decoration:none;background:var(--ivory);color:var(--green-night);box-shadow:inset 0 -3px 0 rgb(0 0 0 / .1);transition:transform .25s var(--ease-out),background-color .2s}.ds-btn-light:hover{background:#fff;transform:translateY(-2px)}.ds-btn-light:focus-visible{outline:3px solid var(--ivory);outline-offset:3px}"
+    },
+    {
+      "name": "Text Link",
+      "kind": "button",
+      "description": "Secondary action beside a primary button, with a trailing stroke arrow.",
+      "html": "<a class=\"ds-text-link\" href=\"#\"><span>See what’s inside</span><svg viewBox=\"0 0 24 24\" width=\"20\" height=\"20\" aria-hidden=\"true\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M12 5v13M6.5 12.5 12 18l5.5-5.5\"/></svg></a>",
+      "css": ":host{--ivory:#F7F3E9;--paper:#FCF9F2;--raised:#F0EADF;--line:#D8D2C6;--green:#246B45;--green-deep:#1A5134;--green-night:#143D28;--sage:#DCEBDF;--sage-deep:#C3D9C6;--turmeric:#D8892B;--turmeric-soft:#F8E5C7;--ink:#242722;--muted:#4C524A;--ease-out:cubic-bezier(.16,1,.3,1);--display:'Baloo 2','Mukta',system-ui,sans-serif;--body:'Mukta',system-ui,sans-serif}.ds-text-link{display:inline-flex;align-items:center;gap:.35em;font:600 1.0625rem/1.6 var(--body);color:var(--green);text-decoration:none}.ds-text-link:hover{color:var(--green-deep)}.ds-text-link:hover span{text-decoration:underline;text-underline-offset:.22em}.ds-text-link:focus-visible{outline:3px solid var(--green-night);outline-offset:3px;border-radius:6px}"
+    },
+    {
+      "name": "Pill Tag",
+      "kind": "chip",
+      "refersTo": "pill-tag",
+      "description": "The app's uppercase status pill; carries one real product status beneath the headline it qualifies.",
+      "html": "<span class=\"ds-pill\">Free during early access</span>",
+      "css": ":host{--ivory:#F7F3E9;--paper:#FCF9F2;--raised:#F0EADF;--line:#D8D2C6;--green:#246B45;--green-deep:#1A5134;--green-night:#143D28;--sage:#DCEBDF;--sage-deep:#C3D9C6;--turmeric:#D8892B;--turmeric-soft:#F8E5C7;--ink:#242722;--muted:#4C524A;--ease-out:cubic-bezier(.16,1,.3,1);--display:'Baloo 2','Mukta',system-ui,sans-serif;--body:'Mukta',system-ui,sans-serif}.ds-pill{display:inline-block;padding:.45em .9em;border-radius:999px;background:var(--sage);color:var(--green);font:800 .85rem/1 var(--body);letter-spacing:.1em;text-transform:uppercase}"
+    },
+    {
+      "name": "Status Chips",
+      "kind": "chip",
+      "refersTo": "chip",
+      "description": "Neutral, warn and ok chips from the app; each always carries a word.",
+      "html": "<div class=\"ds-chips\"><span class=\"ds-chip\">Due 2 Dec</span><span class=\"ds-chip ds-warn\">Low</span><span class=\"ds-chip ds-ok\">In stock</span></div>",
+      "css": ":host{--ivory:#F7F3E9;--paper:#FCF9F2;--raised:#F0EADF;--line:#D8D2C6;--green:#246B45;--green-deep:#1A5134;--green-night:#143D28;--sage:#DCEBDF;--sage-deep:#C3D9C6;--turmeric:#D8892B;--turmeric-soft:#F8E5C7;--ink:#242722;--muted:#4C524A;--ease-out:cubic-bezier(.16,1,.3,1);--display:'Baloo 2','Mukta',system-ui,sans-serif;--body:'Mukta',system-ui,sans-serif}.ds-chips{display:flex;gap:8px;font-family:var(--body)}.ds-chip{padding:.25em .7em;border-radius:999px;background:var(--raised);color:var(--muted);font-weight:700;font-size:.85rem;white-space:nowrap}.ds-warn{background:var(--turmeric);color:var(--ink)}.ds-ok{background:var(--sage);color:var(--green)}"
+    },
+    {
+      "name": "Language Toggle",
+      "kind": "nav",
+      "refersTo": "lang-toggle",
+      "description": "Segmented EN / Hindi toggle in the header.",
+      "html": "<div class=\"ds-lang\" role=\"group\" aria-label=\"Language\"><button type=\"button\" aria-pressed=\"true\">EN</button><button type=\"button\" aria-pressed=\"false\" lang=\"hi\">हिंदी</button></div>",
+      "css": ":host{--ivory:#F7F3E9;--paper:#FCF9F2;--raised:#F0EADF;--line:#D8D2C6;--green:#246B45;--green-deep:#1A5134;--green-night:#143D28;--sage:#DCEBDF;--sage-deep:#C3D9C6;--turmeric:#D8892B;--turmeric-soft:#F8E5C7;--ink:#242722;--muted:#4C524A;--ease-out:cubic-bezier(.16,1,.3,1);--display:'Baloo 2','Mukta',system-ui,sans-serif;--body:'Mukta',system-ui,sans-serif}.ds-lang{display:inline-flex;padding:3px;border-radius:999px;background:var(--raised)}.ds-lang button{font:600 .9rem/1 var(--body);color:var(--muted);background:none;border:0;border-radius:999px;padding:.55em .8em;min-height:36px;cursor:pointer}.ds-lang button:hover{color:var(--ink)}.ds-lang button[aria-pressed=true]{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgb(36 39 34 / .15)}.ds-lang button:focus-visible{outline:3px solid var(--green-night);outline-offset:3px}"
+    },
+    {
+      "name": "Module Card (sage)",
+      "kind": "card",
+      "refersTo": "card-sage",
+      "description": "A module card in the app's actionContainer colour with title, app subtitle, body and a screen strip.",
+      "html": "<section class=\"ds-card\"><h3 class=\"ds-card-title\">Staff</h3><p class=\"ds-card-sub\">Manage store access</p><p class=\"ds-card-body\">Give each helper their own login.</p><ul class=\"ds-strip\"><li><b>You</b><span class=\"ds-c ds-ok\">Owner · everything</span></li><li><b>Raju</b><span class=\"ds-c\">Billing</span></li></ul></section>",
+      "css": ":host{--ivory:#F7F3E9;--paper:#FCF9F2;--raised:#F0EADF;--line:#D8D2C6;--green:#246B45;--green-deep:#1A5134;--green-night:#143D28;--sage:#DCEBDF;--sage-deep:#C3D9C6;--turmeric:#D8892B;--turmeric-soft:#F8E5C7;--ink:#242722;--muted:#4C524A;--ease-out:cubic-bezier(.16,1,.3,1);--display:'Baloo 2','Mukta',system-ui,sans-serif;--body:'Mukta',system-ui,sans-serif}.ds-card{display:grid;gap:14px;border-radius:28px;padding:clamp(24px,3.4vw,44px);background:var(--sage);color:var(--ink);font:400 1.0625rem/1.6 var(--body)}.ds-card-title{margin:0;font:800 clamp(2.4rem,4.6vw,4rem)/1 var(--display);letter-spacing:-.025em}.ds-card-sub{margin:0;font-size:1.25rem;color:var(--muted)}.ds-card-body{margin:0;color:#3D4239;max-width:46ch}.ds-strip{list-style:none;margin:6px 0 0;padding:14px;border-radius:20px;background:rgb(255 255 255 / .72);display:grid;gap:10px;font-size:1rem;line-height:1.35;box-shadow:0 1px 0 rgb(255 255 255 / .8) inset,0 10px 24px -18px rgb(36 39 34 / .4)}.ds-strip li{display:flex;justify-content:space-between;align-items:center;padding:6px 4px;border-bottom:1px solid rgb(36 39 34 / .08)}.ds-strip li:last-child{border-bottom:0}.ds-c{padding:.25em .7em;border-radius:999px;background:var(--raised);color:var(--muted);font-weight:700;font-size:.85rem}.ds-ok{background:var(--sage);color:var(--green)}"
+    },
+    {
+      "name": "Module Card (turmeric)",
+      "kind": "card",
+      "refersTo": "card-turmeric",
+      "description": "A module card in the app's copperContainer colour; secondary text switches to turmeric ink.",
+      "html": "<section class=\"ds-card-t\"><h3 class=\"ds-card-title\">Customers</h3><p class=\"ds-card-sub\">Credit balances and history</p><ul class=\"ds-strip\"><li><b>Meena ji</b><span>₹1,240 <span class=\"ds-warn\">Due 28 Nov</span></span></li></ul></section>",
+      "css": ":host{--ivory:#F7F3E9;--paper:#FCF9F2;--raised:#F0EADF;--line:#D8D2C6;--green:#246B45;--green-deep:#1A5134;--green-night:#143D28;--sage:#DCEBDF;--sage-deep:#C3D9C6;--turmeric:#D8892B;--turmeric-soft:#F8E5C7;--ink:#242722;--muted:#4C524A;--ease-out:cubic-bezier(.16,1,.3,1);--display:'Baloo 2','Mukta',system-ui,sans-serif;--body:'Mukta',system-ui,sans-serif}.ds-card-t{display:grid;gap:14px;border-radius:28px;padding:clamp(24px,3.4vw,44px);background:var(--turmeric-soft);color:var(--ink);font:400 1.0625rem/1.6 var(--body)}.ds-card-title{margin:0;font:800 clamp(2.4rem,4.6vw,4rem)/1 var(--display);letter-spacing:-.025em}.ds-card-sub{margin:0;font-size:1.25rem;color:#5B4526}.ds-strip{list-style:none;margin:6px 0 0;padding:14px;border-radius:20px;background:rgb(255 255 255 / .72);line-height:1.35;box-shadow:0 1px 0 rgb(255 255 255 / .8) inset,0 10px 24px -18px rgb(36 39 34 / .4)}.ds-strip li{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:6px 4px;font-variant-numeric:tabular-nums}.ds-warn{padding:.25em .7em;border-radius:999px;background:var(--turmeric);color:var(--ink);font-weight:700;font-size:.85rem}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The App's Home Screen at Page Scale",
+    "overview": "The Maneeo website is not a marketing layer laid over the product. It is the product's own home screen enlarged: the app's header row becomes the hero, and the app's module cards (Billing, Orders, Customers, Inventory, Staff) become the page's sections, each opened to show a slice of its real screen at work. The palette, the card colours, the clay illustrations and the small chrome (pill tag, Pay button, qty steppers, status chips) all originate in the Maneeo Android app (`app/lib/core/theme/app_colors.dart` and `app/assets/illustrations/home/`); the website extends them to page scale and adds only the deeper greens it needs for large type and a closing band.\n\nThe feel is warm, rounded and counter-ready: an ivory ground, big soft cards in pale green and turmeric-soft, chunky Baloo 2 headlines, and plain Mukta body text sized for bright light on small screens. Density is low at page level and high inside the drawn app screens, which use the app's own compact rhythm. Motion is reserved for the in-card screens: each plays its loop once when scrolled into view and settles to a final state, and the final state is what reduced-motion and no-JS visitors see.\n\nThe page rejects the generic SaaS layout (hero, three icon cards, testimonial strip, pricing table). Trust comes from the product's screens being shown working, not from decoration.",
+    "keyCharacteristics": [
+      "Ivory page, module cards in the app's two container colours (pale green and turmeric-soft).",
+      "Baloo 2 display at heavy weights, Mukta body; Hindi gets more line height and no negative tracking.",
+      "Very round geometry: fully round controls, 28px cards, a 44px phone.",
+      "App screens drawn in code with example data, labelled \"Example\".",
+      "Clay illustrations from the app carry the imagery; no photographs, no stock art.",
+      "Bilingual (English and Hindi) with a segmented language toggle."
+    ],
+    "rules": [
+      {
+        "name": "The Two Containers Rule",
+        "body": "Module cards use only the app's two container colours: pale sage for Billing, Orders and Staff; turmeric-soft for Customers and Inventory. A new module card takes one of these two, never a third tint.",
+        "section": "colors"
+      },
+      {
+        "name": "The Warm Text On Warm Ground Rule",
+        "body": "Secondary text on turmeric-soft is turmeric ink, not the grey-green muted ink.",
+        "section": "colors"
+      },
+      {
+        "name": "The Brand Primitives Come From The App Rule",
+        "body": "Ivory, green, pale green, turmeric and charcoal are the app's approved primitives. The website may add deeper shades for scale, but never re-tint the primitives.",
+        "section": "colors"
+      },
+      {
+        "name": "The Hindi Breathing Rule",
+        "body": "Under `lang=\"hi\"`, body line height rises to 1.7, headings to at least 1.3 (the hero to 1.6), and every negative or positive letter-spacing resets to 0. Uppercase tracking never applies to Devanagari.",
+        "section": "typography"
+      },
+      {
+        "name": "The Heavy Headline Rule",
+        "body": "Headlines are Baloo 2 at 700 or 800. Body copy is never Baloo 2; it is Mukta.",
+        "section": "typography"
+      },
+      {
+        "name": "The Tinted Shadow Rule",
+        "body": "Shadows are tinted with charcoal or green and use negative spread so they pool under the object. No neutral grey or black hard-edged shadows.",
+        "section": "elevation"
+      },
+      {
+        "name": "The Flat Card Rule",
+        "body": "Module cards are flat colour. Lift belongs to the objects on them.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "**Do** take every brand primitive from the app's `app_colors.dart`; add only deeper shades the page needs for scale.",
+      "**Do** give each module card one of the two container colours and a clay illustration from `app/assets/illustrations/home/`.",
+      "**Do** show the product by drawing its screens in code with example data labelled \"Example\".",
+      "**Do** set headlines in Baloo 2 at 700 to 800 and body in Mukta, and reset letter-spacing to 0 for Hindi.",
+      "**Do** keep controls fully round and cards at 28px.",
+      "**Do** let in-card loops play once and settle, with the final state shown under reduced motion.",
+      "**Do** pair every status colour with a word."
+    ],
+    "donts": [
+      "**Don't** fall back to the hero, three-icon-cards, testimonial strip and pricing layout.",
+      "**Don't** introduce a third card tint or re-tint the app's primitives.",
+      "**Don't** use turmeric as a large fill; it is for warning chips.",
+      "**Don't** put grey-green muted text on turmeric-soft cards; use turmeric ink.",
+      "**Don't** use photographs, stock imagery or brand names on goods; the clay illustrations are the imagery.",
+      "**Don't** give module cards drop shadows.",
+      "**Don't** apply uppercase tracking to Devanagari."
+    ]
+  }
+}
