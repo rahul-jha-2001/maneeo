@@ -2,7 +2,7 @@
 
 Last updated: 22 November 2026
 
-This page explains how to ask Maneeo to delete your personal data, what is deleted, and what is kept. Maneeo is a product of Rasoi. Read it together with our Privacy Policy.
+This page explains how to ask Maneeo to delete your personal data, what is deleted, and what is kept. Maneeo is a product of Rahul Enterprise. Read it together with our Privacy Policy.
 
 ## If you use the Maneeo app
 

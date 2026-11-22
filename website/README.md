@@ -1,6 +1,6 @@
 # Maneeo website
 
-This is the public website for Maneeo (a product of Rasoi). It has:
+This is the public website for Maneeo (a product of Rahul Enterprise). It has:
 - a landing page in English and Hindi, with "Message us on WhatsApp" as the main action;
 - `/privacy` and `/data-deletion`, the two pages the Meta and Google Play reviewers need.
 

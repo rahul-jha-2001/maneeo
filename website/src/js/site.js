@@ -97,7 +97,7 @@
     closeTitle: 'देखें Maneeo आपकी दुकान कैसे चलाता है।',
     closeBody: 'हमें WhatsApp पर मैसेज करें, हम आपके साथ कदम-दर-कदम, हिंदी या अंग्रेज़ी में Maneeo सेट करेंगे। अर्ली ऐक्सेस में मुफ़्त।',
     closeNote: 'ईमेल पसंद है?',
-    footerBy: 'Maneeo, Rasoi का प्रोडक्ट है।',
+    footerBy: 'Maneeo, Rahul Enterprise का प्रोडक्ट है।',
     footerNav: 'कानूनी जानकारी और संपर्क',
     footerPrivacy: 'प्राइवेसी पॉलिसी',
     footerDeletion: 'डेटा डिलीट करना'

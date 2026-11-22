@@ -4,11 +4,11 @@ Last updated: 22 November 2026
 
 This policy explains what personal data Maneeo collects, why we collect it, who we share it with, and the choices you have. It covers the Maneeo mobile app, the Maneeo website, and Maneeo's WhatsApp ordering service, which lets a shop's customers order from that shop on WhatsApp.
 
-Maneeo is a product of Rasoi.
+Maneeo is a product of Rahul Enterprise.
 
 ## Who is responsible
 
-Rasoi ("we", "us") is the Data Fiduciary for the personal data of people who use the Maneeo app, under India's Digital Personal Data Protection Act, 2023 (the DPDP Act).
+Rahul Enterprise ("we", "us") is the Data Fiduciary for the personal data of people who use the Maneeo app, under India's Digital Personal Data Protection Act, 2023 (the DPDP Act).
 
 Each shop decides what it records about its own customers and how it uses those records. For that data, the shop is responsible to its customers, and we process the data on the shop's behalf and on its instructions. This includes customer details shop staff enter in the app and the orders and messages a shop receives through Maneeo's WhatsApp ordering service.
 

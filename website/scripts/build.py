@@ -52,7 +52,7 @@ LEGAL_PAGES = [
         "path": "/privacy",
         "out": "privacy/index.html",
         "title": "Privacy Policy",
-        "description": "How Maneeo, a product of Rasoi, collects, uses and protects personal data.",
+        "description": "How Maneeo, a product of Rahul Enterprise, collects, uses and protects personal data.",
         "other": '<a href="/data-deletion">How to delete your data</a>',
         "links": {"Data Deletion Policy": "/data-deletion"},
     },

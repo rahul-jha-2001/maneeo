@@ -13,7 +13,7 @@ related_targets: []
 
 **Audience:**
 - Kirana owners in India using Android phones. They should come away believing that their whole shop fits in their phone, then message the team on WhatsApp.
-- Meta and Google Play reviewers, who need to find the product, "a product of Rasoi" and the policies within seconds.
+- Meta and Google Play reviewers, who need to find the product, "a product of Rahul Enterprise" and the policies within seconds.
 
 **Constraints:**
 - English and Hindi, with a toggle.

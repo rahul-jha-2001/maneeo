@@ -47,7 +47,7 @@ The website's job is to explain Maneeo as a store management app to shop owners,
 - **Early access is free** (confirmed by the user on 2026-11-22). Do not state any other pricing.
 - The app is **not yet on Google Play**. The website's main action is "message us on WhatsApp". A Play Store link is added at launch.
 - The team's contact WhatsApp number for the website is still to be provided.
-- Legal entity: **Rasoi**. Maneeo is presented as "a product of Rasoi".
+- Legal entity: **Rahul Enterprise**, the "Name of Enterprise" on the Udyam certificate, which is also the verified Meta business. Maneeo is presented as "a product of Rahul Enterprise". (An earlier draft wrongly said "Rasoi".)
 - Privacy contact (temporary): rahul23082001jha@gmail.com
 - Legal pages:
   - Canonical text lives in `app/assets/legal/privacy_policy.md` and `app/assets/legal/data_deletion.md`.
