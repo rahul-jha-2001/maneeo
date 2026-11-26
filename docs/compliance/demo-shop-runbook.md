@@ -1,74 +1,73 @@
 # Demo Shop operator runbook
 
 > Companion to [TODO-COMPLIANCE.md](TODO-COMPLIANCE.md) §2.3. The Demo Shop is
-> **not protected** against deletion: it is recreated on demand with the seed
-> API. This is the procedure.
+> **not protected** against deletion; it can be recreated whenever needed. This
+> page describes how.
 
-## What the endpoint does
+There are two ways to seed. Both run the same code (`DemoStoreService.seed`) and
+create the same shop:
 
-`POST /api/v1/demo-store/seed`
+- **Admin command (use this one).** Run it on the API server:
+  `python -m src.admin seed-demo <uid>`. It needs no token and no allow-list,
+  because shell access to the server is the authorization.
+- **HTTP endpoint.** `POST /api/v1/demo-store/seed`, called with the user's own
+  Firebase ID token. See [the HTTP endpoint](#http-endpoint) below.
 
-- Authenticates the caller with a Firebase ID token; the shop is keyed to that
-  user's Firebase UID, so seeding is only meaningful for the reviewer's account.
-- Requires an `Idempotency-Key` header (any UUID).
-- Refuses with `403 demo_store_unavailable` unless seeding is enabled **and** the
-  caller's UID is allowlisted.
-- `201` on first seed, `200 action: "existing"` when the shop is already intact.
-- Creates `Maneeo Demo Shop` with 32 products, 27 product images, stock states and
-  4 bills, and returns exact counts.
+What gets created: `Maneeo Demo Shop` with 38 products, 27 product images, 54
+stock entries and 5 bills (16 bill lines). The store id is `uuid5` of the
+Firebase UID, so seeding the same user again reports `existing` and changes
+nothing.
 
 ## Why deletion is not a problem
 
 Deleting the account deletes the Firebase user. Signing in again with the same
-phone number mints a **new Firebase UID**, which maps to a **new deterministic
-store id** — so the reviewer lands in an empty shop and a normal seed produces a
-populated one. No protection or cleanup is needed; only the allowlist has to be
-updated to the new UID.
+phone number creates a **new Firebase UID**, which maps to a **new store id**.
+The reviewer then lands in an empty shop, and seeding the new UID gives a
+populated one. No protection or cleanup is needed.
 
 ## Before the review
 
-1. **Sign in once** with the reviewer's test number (operator or reviewer,
-   internal-testing build), then read the UID from Firebase Console →
-   Authentication → Users → the `+91…` entry. This works because the test number
-   bypasses SMS with the fixed code.
-2. **Enable and allowlist** on the API deployment:
-   ```env
-   DEMO_STORE_SEEDING_ENABLED=true
-   DEMO_STORE_ALLOWED_FIREBASE_UIDS=["<uid>"]
-   ```
-   Restart the API. The config refuses to boot if seeding is enabled with an
-   empty list.
-3. **Mint an ID token for that UID.** The endpoint authorizes the *caller*, so the
-   request has to be made as the reviewer's user. From `backend/`, with the
-   service-account JSON and the project's Web API key:
-   ```python
-   import firebase_admin
-   from firebase_admin import auth, credentials
-   import httpx
-
-   firebase_admin.initialize_app(
-       credentials.Certificate("service-account.json"),
-       {"projectId": "maneeo-848b2"},
-   )
-   custom = auth.create_custom_token("<uid>").decode()
-   token = httpx.post(
-       "https://identitytoolkit.googleapis.com/v1/accounts:signInWithCustomToken",
-       params={"key": "<web-api-key>"},
-       json={"token": custom, "returnSecureToken": True},
-   ).json()["idToken"]
-   ```
-4. **Seed:**
+1. **Add the reviewer's test number** in Firebase Console → Authentication →
+   Sign-in method → Phone numbers for testing. Use a fictional `+91` number with
+   a 6-digit code; no SMS is sent.
+2. **Sign in once** with that number on a build that points at the production
+   API. This creates the Firebase user, and the app's bootstrap call creates the
+   matching user in the database.
+3. **Read the UID** in Firebase Console → Authentication → Users → the `+91…`
+   entry.
+4. **Seed it on the server:**
    ```bash
-   curl -sS -X POST "$API_BASE_URL/api/v1/demo-store/seed" \
-     -H "Authorization: Bearer $token" \
-     -H "Idempotency-Key: $(uuidgen)" \
-     -H "Content-Type: application/json"
+   cd /opt/maneeo/backend/deploy/vm
+   docker compose exec api python -m src.admin seed-demo <uid>
    ```
-5. **Verify the counts** in the response — `products_count: 32`, `images_count: 27`,
-   `bills_count: 4` — then open the app as the reviewer and confirm the shop is
-   populated and a bill can be rung up.
-6. **Disable seeding again** (`DEMO_STORE_SEEDING_ENABLED=false`, restart). Leave
-   the allowlist in place so the next reseed is one env change away.
+   Locally, from `backend/` with `DATABASE_URL` set, run
+   `python -m src.admin seed-demo <uid>`.
+5. **Check the counts** the command prints: `products_count: 38`,
+   `images_count: 27`, `bills_count: 5`. Then open the app as the reviewer, and
+   check that the shop is populated and that a bill can be rung up.
+6. **Enter the number and code in Play Console** → App content → Sign-in
+   details. Note the one-time-password login in "Any other instructions".
+
+If the command prints `error: No user with Firebase UID …`, step 2 hasn't
+happened against this database.
+
+## HTTP endpoint
+
+`POST /api/v1/demo-store/seed`:
+- needs an `Authorization: Bearer <Firebase ID token>` header for the user
+  being seeded. The shop belongs to the caller;
+- needs an `Idempotency-Key` header (any UUID);
+- refuses with `403 demo_store_unavailable` unless both
+  `DEMO_STORE_SEEDING_ENABLED=true` and the caller's UID is in
+  `DEMO_STORE_ALLOWED_FIREBASE_UIDS` (restart after changing them);
+- returns `201` on the first seed, and `200` with `action: "existing"` when the
+  shop is already intact.
+
+**Getting the token is the hard part.** The app doesn't call this endpoint and
+doesn't show the user's token. Creating a token from outside means signing a
+Firebase custom token for that UID with the admin service account, then
+exchanging it with `accounts:signInWithCustomToken`. That acts as the user, so
+prefer the admin command.
 
 ## Responses and what to do
 

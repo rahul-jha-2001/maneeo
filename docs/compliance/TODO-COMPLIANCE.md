@@ -67,8 +67,8 @@ These gate everything else; two of them cannot be undone after the first product
 
 - [x] Protected `POST /api/v1/demo-store/seed` endpoint creates a deterministic Demo Shop only for an explicitly allowlisted Firebase UID; disabled by default
 - [x] Seed the reviewer as the Demo Shop owner without changing the database schema
-- [x] Make seeding re-runnable for the same intact Demo Shop; the fixture contains 32 products, 27 product images, inventory states, and 4 sample bills
-- [x] Production operator runbook: enable seeding temporarily, allowlist the reviewer UID, mint a token for that UID, call the endpoint, verify the counts, then disable seeding — [`demo-shop-runbook.md`](./demo-shop-runbook.md)
+- [x] Make seeding re-runnable for the same intact Demo Shop; the fixture contains 38 products, 27 product images, inventory states, and 5 sample bills
+- [x] Production operator runbook: sign the reviewer in once, then run `python -m src.admin seed-demo <uid>` on the API server and check the counts (the HTTP seed endpoint remains as an alternative) — [`demo-shop-runbook.md`](./demo-shop-runbook.md)
 - [x] Note the constraints the app already imposes on a test number: **`+91` + exactly 10 digits**, **6-digit code**, no real SMS sent (§4) — pinned by three regression tests and written up in [`reviewer-access.md`](./reviewer-access.md)
 
 ### 2.4 Android backup and device transfer

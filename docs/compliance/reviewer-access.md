@@ -48,7 +48,7 @@ Do this with the artifact that will be uploaded, not a debug build:
 - [ ] Enter the test number — keyboard shows digits, the field stops at 10
 - [ ] "Send code" advances to the code screen without a reCAPTCHA/web fallback
 - [ ] Enter the 6-digit code — it submits on the sixth digit, no button needed
-- [ ] Land in the Demo Shop with products, stock and 4 sample bills visible
+- [ ] Land in the Demo Shop with products, stock and 5 sample bills visible
 - [ ] Ring up one bill end to end
 - [ ] Profile → Delete account shows the confirmation and the privacy contact
 - [ ] Re-seed if the demo account was deleted — there is no protection; follow
