@@ -38,3 +38,42 @@ the device stops storing both the compressed asset and the extracted copy.
   Android-only plumbing that is awkward to exercise locally).
 - Whether the download is Wi-Fi-only or allowed on any connection.
 - Prompt, progress, cancel and retry UX for a 78 MB download.
+
+## Features
+
+### Promo codes: campaign reach and trade referral commissions
+
+**Status:** Deferred, design not started. Captured 2026-11-24.
+
+**Idea.** Stores hand out codes and record which code each bill or WhatsApp
+order used. The codes serve two purposes:
+
+- **Campaign reach.** One code per marketing effort (a pamphlet, a WhatsApp
+  status, a festival offer). The shop sees how many customers, bills and how
+  much in sales each campaign brought in.
+- **Trade referrals.** A personal code for each electrician, plumber, mason or
+  other trades worker who sends customers. The shop sees what each one brought
+  in and the commission it owes them (for example a percentage of the bill).
+- **Master switch.** A per-store on/off setting for the whole code programme.
+  When it is off, no code entry shows at billing or in the bot.
+
+**Today.** Nothing exists yet: there are no codes in the backend, the app or
+the bot. Bills have a single `total_paise` and no discount line. Stores have
+no settings table, so the master switch would be the first per-store setting.
+
+**Where a code is entered.** The cashier enters it at billing, and the
+customer enters it in the WhatsApp bot order flow. Either way it is stored on
+the bill or order.
+
+**Decisions still open.**
+
+- Tracking only, or tracking plus a customer discount. Tracking only leaves
+  billing totals untouched. A discount would be the first price reduction in
+  billing, affecting totals, offline bill sync and the printed bill. A
+  possible path is to ship tracking first and add discounts later.
+- Commission rules: a percentage or a fixed amount; on the whole bill or on
+  some categories; whether returns and cancelled orders reverse the
+  commission; how payouts are marked as settled.
+- Which store types this is for. Trade referrals fit hardware or electrical
+  shops better than kirana stores.
+- Whether a code can belong to one customer, or limit uses or dates.
