@@ -43,6 +43,24 @@ def _add_trace_ids(logger: Any, method_name: str, event_dict: EventDict) -> Even
     return event_dict
 
 
+def _add_cloud_logging_fields(logger: Any, method_name: str, event_dict: EventDict) -> EventDict:
+    """Add the fields Google Cloud Logging reads from a JSON log line.
+
+    `severity` gives the entry its level, `message` its summary line, and the trace
+    fields link it to its trace in Cloud Trace. The original fields stay, so local
+    tooling and existing queries keep working.
+    https://cloud.google.com/logging/docs/structured-logging#special-payload-fields
+    """
+    event_dict["severity"] = str(event_dict.get("level", "info")).upper()
+    event_dict["message"] = event_dict.get("event", "")
+    project_id = get_settings().FIREBASE_PROJECT_ID
+    trace_id = event_dict.get("trace_id")
+    if project_id and trace_id:
+        event_dict["logging.googleapis.com/trace"] = f"projects/{project_id}/traces/{trace_id}"
+        event_dict["logging.googleapis.com/spanId"] = event_dict["span_id"]
+    return event_dict
+
+
 def _sink_processor(sink: Callable[[dict[str, Any]], None]) -> structlog.typing.Processor:
     def process(logger: Any, method_name: str, event_dict: EventDict) -> str:
         sink(dict(event_dict))
@@ -74,13 +92,13 @@ def configure_logging(
         structlog.processors.format_exc_info,
         redaction_processor,
     ]
-    renderer: structlog.typing.Processor
+    renderers: list[structlog.typing.Processor]
     if sink is not None:
-        renderer = _sink_processor(sink)
+        renderers = [_sink_processor(sink)]
     elif log_format == "json":
-        renderer = structlog.processors.JSONRenderer()
+        renderers = [_add_cloud_logging_fields, structlog.processors.JSONRenderer()]
     else:
-        renderer = structlog.dev.ConsoleRenderer()
+        renderers = [structlog.dev.ConsoleRenderer()]
 
     structlog.configure(
         processors=[*shared, structlog.stdlib.ProcessorFormatter.wrap_for_formatter],
@@ -95,7 +113,7 @@ def configure_logging(
     handler.setFormatter(
         structlog.stdlib.ProcessorFormatter(
             foreign_pre_chain=shared,
-            processors=[structlog.stdlib.ProcessorFormatter.remove_processors_meta, renderer],
+            processors=[structlog.stdlib.ProcessorFormatter.remove_processors_meta, *renderers],
         )
     )
     root = logging.getLogger()
