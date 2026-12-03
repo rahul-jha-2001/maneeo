@@ -62,7 +62,7 @@ jobs:
           host: ${{ secrets.EC2_HOST }}
           username: ubuntu
           key: ${{ secrets.EC2_SSH_KEY }}
-          fingerprint: ${{ vars.EC2_HOST_FINGERPRINT }}
+          fingerprint: ${{ secrets.EC2_HOST_FINGERPRINT }}
           command_timeout: 10m
           envs: DEPLOY_SHA,MANEEO_IMAGE
           script: |
