@@ -165,33 +165,30 @@ Play reviewer procedure.
 
 ## GitHub deployment to Sydney
 
-The Deploy Sydney development API workflow builds the backend on GitHub, publishes
-`ghcr.io/rahul-jha-2001/maneeo-api:<commit>`, then uses SSH to pull and run that
-image on the development VM. It runs for backend changes on main or manually
-from Actions on main.
+**Deploy to EC2** runs on pushes affecting the backend or workflow on main, and
+can be started manually on main. Buildx publishes the amd64 backend to
+`ghcr.io/rahul-jha-2001/maneeo-api` with both `latest` and commit tags. The SSH
+job checks out the matching commit and runs Compose with the commit-tagged image.
+Compose runs Alembic before starting the API. The job checks database readiness.
 
-One-time setup:
+Before the first deployment:
 
-1. On the VM, create `~/maneeo/backend/deploy/vm/.env` from this directory's
-   `.env.example`. Set the Supabase URL, API hostname and Firebase settings.
-   Run `chmod 600 .env` in that directory. The deploy user needs passwordless
-   sudo for Docker. The workflow copies the Compose files and leaves the env file on the VM.
-2. Authorize a dedicated SSH public key for `ubuntu` on the VM. In repository
-   Settings → Secrets and variables → Actions, set the private key as secret
-   `SYDNEY_SSH_KEY`. From a trusted VM shell, run
-   `cut -d' ' -f1,2 /etc/ssh/ssh_host_ed25519_key.pub` and set that output as
-   repository variable `SYDNEY_SSH_HOST_KEY`.
-3. Allow the **deploy runner** to reach TCP 22. A laptop-only inbound rule
-   blocks standard GitHub-hosted runners. To keep IP-restricted SSH, use a
-   runner with a known outbound IP, allow that IP in the EC2 security group,
-   and set `SYDNEY_DEPLOY_RUNNER` to its Actions runner label. The build still
-   runs on GitHub. The deploy runner needs Bash, Git, OpenSSH and network access
-   to the VM. The VM needs outbound HTTPS to GHCR.
-4. For public HTTPS, follow the first-certificate procedure above and start
-   Nginx and Certbot after the first successful API deployment with
-   `sudo docker compose up -d --no-deps nginx certbot`.
-   Each deployment checks database readiness inside the API container.
-
-The repository workflow token handles GHCR push and pull. If the package
-already exists, grant this repository Actions access to the package. Application
-or database credentials belong in the VM runtime configuration.
+1. Give the VM a read-only repository deploy key and clone the repository as
+   `ubuntu`: `git clone git@github.com:rahul-jha-2001/maneeo.git ~/maneeo`.
+   Verify that `git fetch origin main` works in that directory.
+2. Give `ubuntu` Docker access (`sudo usermod -aG docker ubuntu`, then sign in
+   again). For a private image, run `docker login ghcr.io -u YOUR_GITHUB_LOGIN`
+   as `ubuntu` and enter a classic token with `read:packages` and access to
+   the package at the password prompt.
+3. In `~/maneeo/backend/deploy/vm`, configure the VM's private `.env` from
+   `.env.example`, set the API hostname and Supabase URL, and issue the first
+   HTTPS certificate using the Certbot command above. On AWS, configure Firebase
+   Admin credentials accessible inside the API container for authenticated requests.
+4. Under GitHub repository Settings → Secrets and variables → Actions, add
+   secrets `EC2_HOST` (the VM address) and `EC2_SSH_KEY` (a dedicated private
+   key whose public key is authorized for `ubuntu`). Set the variable
+   `EC2_HOST_FINGERPRINT` to the SHA256 fingerprint from the trusted VM shell:
+   `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub -E sha256`.
+5. Allow the deploy runner to reach SSH port 22. The laptop-only inbound rule
+   blocks standard hosted runners. If using a runner with a fixed outbound IP,
+   allow that IP and set `SYDNEY_DEPLOY_RUNNER` to its runner label.
