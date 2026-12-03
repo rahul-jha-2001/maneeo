@@ -10,14 +10,14 @@ services:
   # Runs migrations once, then exits. The API starts only if this succeeds.
   migrate:
     build: ../..
-    image: maneeo-api
+    image: ${MANEEO_IMAGE:-maneeo-api}
     env_file: .env
     command: ["alembic", "upgrade", "head"]
     restart: "no"
 
   api:
     build: ../..   # same image as migrate; the second build is a cache hit
-    image: maneeo-api
+    image: ${MANEEO_IMAGE:-maneeo-api}
     env_file: .env
     environment:
       PORT: "8080"

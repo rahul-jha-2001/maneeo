@@ -163,13 +163,35 @@ Play reviewer procedure.
   - `.env.example` keeps the app at 14: a pool of 6, overflow of 4, and 3 bot
     turns plus 1 for bot memory.
 
-## Later: CI/CD
+## GitHub deployment to Sydney
 
-The manual `git pull` step can become a GitHub Actions workflow. On each push to
-`main`:
-1. run the tests;
-2. build the image and push it to a registry (Artifact Registry or GHCR);
-3. SSH to the VM, or use a Workload Identity-scoped deploy step, and run
-   `docker compose pull && docker compose up -d`.
+The Deploy Sydney development API workflow builds the backend on GitHub, publishes
+`ghcr.io/rahul-jha-2001/maneeo-api:<commit>`, then uses SSH to pull and run that
+image on the development VM. It runs for backend changes on main or manually
+from Actions on main.
 
-Then the VM never builds images and needs no clone of the repository.
+One-time setup:
+
+1. On the VM, create `~/maneeo/backend/deploy/vm/.env` from this directory's
+   `.env.example`. Set the Supabase URL, API hostname and Firebase settings.
+   Run `chmod 600 .env` in that directory. The deploy user needs passwordless
+   sudo for Docker. The workflow copies the Compose files and leaves the env file on the VM.
+2. Authorize a dedicated SSH public key for `ubuntu` on the VM. In repository
+   Settings → Secrets and variables → Actions, set the private key as secret
+   `SYDNEY_SSH_KEY`. From a trusted VM shell, run
+   `cut -d' ' -f1,2 /etc/ssh/ssh_host_ed25519_key.pub` and set that output as
+   repository variable `SYDNEY_SSH_HOST_KEY`.
+3. Allow the **deploy runner** to reach TCP 22. A laptop-only inbound rule
+   blocks standard GitHub-hosted runners. To keep IP-restricted SSH, use a
+   runner with a known outbound IP, allow that IP in the EC2 security group,
+   and set `SYDNEY_DEPLOY_RUNNER` to its Actions runner label. The build still
+   runs on GitHub. The deploy runner needs Bash, Git, OpenSSH and network access
+   to the VM. The VM needs outbound HTTPS to GHCR.
+4. For public HTTPS, follow the first-certificate procedure above and start
+   Nginx and Certbot after the first successful API deployment with
+   `sudo docker compose up -d --no-deps nginx certbot`.
+   Each deployment checks database readiness inside the API container.
+
+The repository workflow token handles GHCR push and pull. If the package
+already exists, grant this repository Actions access to the package. Application
+or database credentials belong in the VM runtime configuration.
