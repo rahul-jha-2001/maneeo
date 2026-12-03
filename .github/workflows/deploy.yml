@@ -1,11 +1,11 @@
-name: Deploy to EC2
+name: deploy
 
 on:
   push:
     branches: [main]
     paths:
       - 'backend/**'
-      - '.github/workflows/deploy-sydney.yml'
+      - '.github/workflows/deploy.yml'
   workflow_dispatch:
 
 concurrency:

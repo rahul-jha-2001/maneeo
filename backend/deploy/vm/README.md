@@ -165,7 +165,7 @@ Play reviewer procedure.
 
 ## GitHub deployment to Sydney
 
-**Deploy to EC2** runs on pushes affecting the backend or workflow on main, and
+**deploy** runs on pushes affecting the backend or workflow on main, and
 can be started manually on main. Buildx publishes the amd64 backend to
 `ghcr.io/rahul-jha-2001/maneeo-api` with both `latest` and commit tags. The SSH
 job checks out the matching commit and runs Compose with the commit-tagged image.
