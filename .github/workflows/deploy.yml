@@ -54,24 +54,29 @@ jobs:
     permissions: {}
     steps:
       - name: Pull and restart on EC2
-        uses: appleboy/ssh-action@v1.2.0
         env:
-          DEPLOY_SHA: ${{ github.sha }}
+          EC2_HOST: ${{ secrets.EC2_HOST }}
+          EC2_HOST_PUBLIC_KEY: ${{ vars.EC2_HOST_PUBLIC_KEY }}
+          EC2_SSH_KEY: ${{ secrets.EC2_SSH_KEY }}
           MANEEO_IMAGE: ${{ env.IMAGE }}:${{ github.sha }}
-        with:
-          host: ${{ secrets.EC2_HOST }}
-          username: ubuntu
-          key: ${{ secrets.EC2_SSH_KEY }}
-          fingerprint: ${{ secrets.EC2_HOST_FINGERPRINT }}
-          command_timeout: 10m
-          envs: DEPLOY_SHA,MANEEO_IMAGE
-          script: |
-            set -eu
-            cd ~/maneeo
-            git fetch origin main
-            git checkout --detach "$DEPLOY_SHA"
-            cd backend/deploy/vm
-            docker compose pull
-            docker compose up -d --no-build --wait --wait-timeout 120
-            docker compose exec -T nginx nginx -s reload
-            docker compose exec -T api python -c "from urllib.request import urlopen; urlopen('http://localhost:8080/health/ready', timeout=5)"
+        run: |
+          set -euo pipefail
+          umask 077
+          ssh_dir=$(mktemp -d)
+          trap 'rm -rf "$ssh_dir"' EXIT
+          printf '%s\n' "$EC2_SSH_KEY" > "$ssh_dir/key"
+          printf '%s %s\n' "$EC2_HOST" "${EC2_HOST_PUBLIC_KEY:?Set EC2_HOST_PUBLIC_KEY}" > "$ssh_dir/known_hosts"
+          ssh -i "$ssh_dir/key" -o BatchMode=yes -o IdentitiesOnly=yes \
+            -o StrictHostKeyChecking=yes -o "UserKnownHostsFile=$ssh_dir/known_hosts" \
+            -o HostKeyAlgorithms=ssh-ed25519 -o ConnectTimeout=15 \
+            "ubuntu@$EC2_HOST" "DEPLOY_SHA=$GITHUB_SHA MANEEO_IMAGE=$MANEEO_IMAGE bash -s" <<'DEPLOY'
+          set -eu
+          cd ~/maneeo
+          git fetch origin main
+          git checkout --detach "$DEPLOY_SHA"
+          cd backend/deploy/vm
+          docker compose pull
+          docker compose up -d --no-build --wait --wait-timeout 120
+          docker compose exec -T nginx nginx -s reload
+          docker compose exec -T api python -c "from urllib.request import urlopen; urlopen('http://localhost:8080/health/ready', timeout=5)"
+          DEPLOY

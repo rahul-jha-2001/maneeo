@@ -186,9 +186,9 @@ Before the first deployment:
    Admin credentials accessible inside the API container for authenticated requests.
 4. Under GitHub repository Settings → Secrets and variables → Actions, add
    secrets `EC2_HOST` (the VM address) and `EC2_SSH_KEY` (a dedicated private
-   key whose public key is authorized for `ubuntu`). Set the secret
-   `EC2_HOST_FINGERPRINT` to the SHA256 fingerprint from the trusted VM shell:
-   `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub -E sha256`.
+   key whose public key is authorized for `ubuntu`). Set the variable
+   `EC2_HOST_PUBLIC_KEY` to the key from a trusted VM shell:
+   `cut -d " " -f1,2 /etc/ssh/ssh_host_ed25519_key.pub`.
 5. Allow the deploy runner to reach SSH port 22. The laptop-only inbound rule
    blocks standard hosted runners. If using a runner with a fixed outbound IP,
    allow that IP and set `SYDNEY_DEPLOY_RUNNER` to its runner label.
