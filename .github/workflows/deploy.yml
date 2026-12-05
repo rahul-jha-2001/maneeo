@@ -74,7 +74,8 @@ jobs:
           cd ~/maneeo
           git fetch origin main
           git checkout --detach "$DEPLOY_SHA"
-          cd backend/deploy/vm
+          cd backend
+          export MANEEO_ENV_FILE="$PWD/.env"
           docker compose pull
           docker compose up -d --no-build --wait --wait-timeout 120
           docker compose exec -T nginx nginx -s reload

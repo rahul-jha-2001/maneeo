@@ -1,0 +1,107 @@
+# Deploy a prebuilt GHCR image. Set MANEEO_IMAGE to the release tag or digest.
+# Pass the runtime environment file with --env-file and set MANEEO_ENV_FILE to its path.
+name: maneeo
+
+services:
+  # Runs migrations once, then exits. The API starts only if this succeeds.
+  migrate:
+    image: ${MANEEO_IMAGE:?Set MANEEO_IMAGE to the GHCR release image}
+    env_file: ${MANEEO_ENV_FILE:?Set MANEEO_ENV_FILE to the runtime file path}
+    environment:
+      OTEL_ENABLED: "false"
+    command: ["alembic", "upgrade", "head"]
+    restart: "no"
+
+  api:
+    image: ${MANEEO_IMAGE:?Set MANEEO_IMAGE to the GHCR release image}
+    env_file: ${MANEEO_ENV_FILE:?Set MANEEO_ENV_FILE to the runtime file path}
+    environment:
+      PORT: "8080"
+      OTEL_ENABLED: "false"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health/live', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    logging: &logs
+      driver: json-file
+      options: { max-size: "10m", max-file: "5" }
+
+  nginx:
+    image: nginx:1.27-alpine
+    environment:
+      API_HOST: ${API_HOST:?Set API_HOST in the runtime environment}
+    ports: ["80:80", "443:443"]
+    volumes:
+      - certs:/etc/letsencrypt:ro
+      - acme:/var/www/certbot:ro
+    configs:
+      - source: nginx_template
+        target: /etc/nginx/templates/default.conf.template
+    depends_on: [api]
+    # Reload every 6 hours so a renewed certificate is picked up.
+    command: ["/bin/sh", "-c", "while :; do sleep 6h; nginx -s reload; done & exec /docker-entrypoint.sh nginx -g 'daemon off;'"]
+    restart: unless-stopped
+    logging: *logs
+
+  certbot:
+    image: certbot/certbot:v3.1.0
+    volumes:
+      - certs:/etc/letsencrypt
+      - acme:/var/www/certbot
+    # Tries renewal twice a day; certbot only renews within 30 days of expiry.
+    entrypoint: ["/bin/sh", "-c", "trap exit TERM; while :; do certbot renew -q --webroot -w /var/www/certbot; sleep 12h & wait $${!}; done"]
+    restart: unless-stopped
+    logging: *logs
+
+volumes:
+  certs:
+  acme:
+
+configs:
+  nginx_template:
+    content: |
+      # Nginx fills $${API_HOST} from the environment when the container starts.
+      # Other $$variables are left for Nginx itself.
+      server {
+          listen 80;
+          server_name $${API_HOST};
+
+          # Certbot's renewal challenge.
+          location /.well-known/acme-challenge/ {
+              root /var/www/certbot;
+          }
+
+          location / {
+              return 301 https://$$host$$request_uri;
+          }
+      }
+
+      server {
+          listen 443 ssl;
+          http2 on;
+          server_name $${API_HOST};
+
+          ssl_certificate     /etc/letsencrypt/live/$${API_HOST}/fullchain.pem;
+          ssl_certificate_key /etc/letsencrypt/live/$${API_HOST}/privkey.pem;
+          ssl_protocols TLSv1.2 TLSv1.3;
+          ssl_session_cache shared:SSL:10m;
+
+          # Product photos are up to 5 MB before the app shrinks them.
+          client_max_body_size 6m;
+
+          location / {
+              proxy_pass http://api:8080;
+              proxy_http_version 1.1;
+              proxy_set_header Host $$host;
+              proxy_set_header X-Real-IP $$remote_addr;
+              proxy_set_header X-Forwarded-For $$proxy_add_x_forwarded_for;
+              proxy_set_header X-Forwarded-Proto $$scheme;
+              proxy_read_timeout 60s;
+          }
+      }

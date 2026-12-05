@@ -25,9 +25,8 @@ COPY --from=build /app/.venv /app/.venv
 COPY src ./src
 COPY alembic ./alembic
 COPY alembic.ini ./alembic.ini
-COPY deploy/start.sh ./start.sh
-RUN chmod +x /app/start.sh && chown -R app:app /app
+RUN chown -R app:app /app
 
 USER app
 EXPOSE 8080
-CMD ["/app/start.sh"]
+CMD ["sh", "-c", "exec uvicorn src.main:app --host 0.0.0.0 --port \"${PORT:-8080}\" --workers 1"]

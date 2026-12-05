@@ -2,7 +2,7 @@
 
 FastAPI & PostgreSQL backend service for retail store inventory management, billing workspace, customer lookup, and settlement checkout.
 
-Canonical specification: [docs/billing/specs/2026-10-10-billing-backend-implementation-spec.md](../../docs/billing/specs/2026-10-10-billing-backend-implementation-spec.md)  
+Canonical specification: [docs/billing/specs/2026-10-10-billing-backend-implementation-spec.md](../../docs/billing/specs/2026-10-10-billing-backend-implementation-spec.md)
 Implementation plan: [docs/billing/plans/2026-10-10-billing-backend-implementation-plan.md](../../docs/billing/plans/2026-10-10-billing-backend-implementation-plan.md)
 
 ---
@@ -531,7 +531,7 @@ generates one when it is missing or invalid, and echoes it on the response). The
 same id is on every log line and on the request's trace.
 
 ```bash
-docker compose up -d postgres jaeger       # Jaeger UI: http://localhost:16686
+docker compose -f compose-testing.yml up -d postgres jaeger       # Jaeger UI: http://localhost:16686
 ENVIRONMENT=development .venv/bin/uvicorn src.main:app --reload
 ```
 
@@ -600,3 +600,23 @@ DATABASE_URL=postgresql+psycopg://postgres:postgres@localhost:5434/retail_db_tes
 
 Tests never load the real model (a suite-wide fixture disables it); the one
 real-model test runs only when `EMBEDDING_MODEL_PATH` is set.
+
+## Deployment
+
+Use `compose.yml` on the VM with a prebuilt GHCR release. Set
+`MANEEO_IMAGE` to the image tag or digest and `MANEEO_ENV_FILE` to an
+absolute path to the runtime environment file. Pass the same file to Compose
+with `--env-file "$MANEEO_ENV_FILE"` so it can read `API_HOST`. The runtime
+settings for a public deployment include `ENVIRONMENT=production`,
+`DATABASE_URL`, `FIREBASE_PROJECT_ID`, and `CORS_ORIGINS=[]` for Android-only use.
+
+After pointing DNS at the VM, obtain the first certificate before starting Nginx:
+
+```sh
+docker compose --env-file "$MANEEO_ENV_FILE" run --rm --no-deps -p 80:80 \
+  --entrypoint certbot certbot certonly --standalone -d YOUR_API_HOST
+docker compose --env-file "$MANEEO_ENV_FILE" pull
+docker compose --env-file "$MANEEO_ENV_FILE" up -d
+```
+
+Use `compose-testing.yml` for local PostgreSQL and Jaeger.
