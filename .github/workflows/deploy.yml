@@ -1,15 +1,10 @@
 name: deploy
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'backend/**'
-      - '.github/workflows/deploy.yml'
   workflow_dispatch:
 
 concurrency:
-  group: deploy-sydney
+  group: deploy-production
   cancel-in-progress: false
 
 env:
@@ -50,34 +45,124 @@ jobs:
 
   deploy:
     needs: build-and-push
-    runs-on: ${{ vars.SYDNEY_DEPLOY_RUNNER || 'ubuntu-latest' }}
-    permissions: {}
+    runs-on: ubuntu-latest
+    environment: production
+    permissions:
+      contents: read
+      packages: read
     steps:
-      - name: Pull and restart on EC2
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Send runtime configuration and deploy over SSH
         env:
-          EC2_HOST: ${{ secrets.EC2_HOST }}
-          EC2_HOST_PUBLIC_KEY: ${{ vars.EC2_HOST_PUBLIC_KEY }}
-          EC2_SSH_KEY: ${{ secrets.EC2_SSH_KEY }}
-          MANEEO_IMAGE: ${{ env.IMAGE }}:${{ github.sha }}
+          VPS_HOST: ${{ vars.VPS_HOST }}
+          VPS_USER: ${{ vars.VPS_USER }}
+          VPS_HOST_PUBLIC_KEY: ${{ vars.VPS_HOST_PUBLIC_KEY }}
+          API_HOST: ${{ vars.API_HOST }}
+          FIREBASE_PROJECT_ID: ${{ vars.FIREBASE_PROJECT_ID }}
+          BOT_ENABLED: ${{ vars.BOT_ENABLED || 'false' }}
+          WHATSAPP_NUMBERS: ${{ vars.WHATSAPP_NUMBERS }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          FIREBASE_ADMIN_JSON: ${{ secrets.FIREBASE_ADMIN_JSON }}
+          WHATSAPP_ACCESS_TOKEN: ${{ secrets.WHATSAPP_ACCESS_TOKEN }}
+          WHATSAPP_APP_SECRET: ${{ secrets.WHATSAPP_APP_SECRET }}
+          WHATSAPP_VERIFY_TOKEN: ${{ secrets.WHATSAPP_VERIFY_TOKEN }}
+          BOT_INBOUND_TOKEN: ${{ secrets.BOT_INBOUND_TOKEN }}
+          SARVAM_API_KEY: ${{ secrets.SARVAM_API_KEY }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
           umask 077
-          ssh_dir=$(mktemp -d)
-          trap 'rm -rf "$ssh_dir"' EXIT
-          printf '%s\n' "$EC2_SSH_KEY" > "$ssh_dir/key"
-          printf '%s %s\n' "$EC2_HOST" "${EC2_HOST_PUBLIC_KEY:?Set EC2_HOST_PUBLIC_KEY}" > "$ssh_dir/known_hosts"
-          ssh -i "$ssh_dir/key" -o BatchMode=yes -o IdentitiesOnly=yes \
-            -o StrictHostKeyChecking=yes -o "UserKnownHostsFile=$ssh_dir/known_hosts" \
-            -o HostKeyAlgorithms=ssh-ed25519 -o ConnectTimeout=15 \
-            "ubuntu@$EC2_HOST" "DEPLOY_SHA=$GITHUB_SHA MANEEO_IMAGE=$MANEEO_IMAGE bash -s" <<'DEPLOY'
-          set -eu
-          cd ~/maneeo
-          git fetch origin main
-          git checkout --detach "$DEPLOY_SHA"
-          cd backend
-          export MANEEO_ENV_FILE="$PWD/.env"
-          docker compose pull
-          docker compose up -d --no-build --wait --wait-timeout 120
-          docker compose exec -T nginx nginx -s reload
-          docker compose exec -T api python -c "from urllib.request import urlopen; urlopen('http://localhost:8080/health/ready', timeout=5)"
+          tmp=$(mktemp -d)
+          trap 'rm -rf "$tmp"' EXIT
+          export BUNDLE="$tmp/bundle"
+          mkdir "$BUNDLE"
+          python3 - <<'PY'
+          import json
+          import os
+          import re
+          from pathlib import Path
+
+          for name in ("VPS_HOST", "VPS_USER", "VPS_HOST_PUBLIC_KEY", "VPS_SSH_KEY",
+                       "API_HOST", "FIREBASE_PROJECT_ID", "DATABASE_URL"):
+              if not os.environ.get(name):
+                  raise SystemExit(f"Set production configuration: {name}")
+          if not re.fullmatch(r"[A-Za-z0-9.-]+", os.environ["API_HOST"]):
+              raise SystemExit("API_HOST must be a hostname")
+          if not re.fullmatch(r"[A-Za-z0-9.-]+", os.environ["VPS_HOST"]):
+              raise SystemExit("VPS_HOST must be a hostname or IPv4 address")
+          if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_-]*", os.environ["VPS_USER"]):
+              raise SystemExit("VPS_USER must be a Linux username")
+
+          bundle = Path(os.environ["BUNDLE"])
+          runtime = {"ENVIRONMENT": "production", "CORS_ORIGINS": "[]"}
+          for name in ("DATABASE_URL", "FIREBASE_PROJECT_ID", "BOT_ENABLED",
+                       "WHATSAPP_NUMBERS", "WHATSAPP_ACCESS_TOKEN", "WHATSAPP_APP_SECRET",
+                       "WHATSAPP_VERIFY_TOKEN", "BOT_INBOUND_TOKEN", "SARVAM_API_KEY"):
+              value = os.environ.get(name, "")
+              if any(char in value for char in ("\r", "\n", "\0")):
+                  raise SystemExit(f"{name} must fit on one line")
+              if value:
+                  runtime[name] = value
+
+          firebase = os.environ.get("FIREBASE_ADMIN_JSON")
+          override = {"services": {name: {"env_file": [{"path": "./backend.env", "format": "raw"}]}
+                                   for name in ("api", "migrate")}}
+          if firebase:
+              try:
+                  credential = json.loads(firebase)
+              except json.JSONDecodeError:
+                  raise SystemExit("FIREBASE_ADMIN_JSON is invalid JSON") from None
+              if not isinstance(credential, dict) or credential.get("type") != "service_account":
+                  raise SystemExit("FIREBASE_ADMIN_JSON must be a service-account key")
+              credential_path = "/run/secrets/firebase-admin.json"
+              override["services"]["api"]["environment"] = {"FIREBASE_CREDENTIALS_PATH": credential_path}
+              override["services"]["api"]["volumes"] = [f"./firebase-admin.json:{credential_path}:ro"]
+              (bundle / "firebase-admin.json").write_text(firebase, encoding="utf-8")
+
+          (bundle / "backend.env").write_text(
+              "".join(f"{key}={value}\n" for key, value in runtime.items()), encoding="utf-8"
+          )
+          (bundle / "compose.override.json").write_text(json.dumps(override), encoding="utf-8")
+          (bundle / "compose.env").write_text(f"API_HOST={os.environ['API_HOST']}\n", encoding="utf-8")
+          PY
+          cp backend/compose.yml "$BUNDLE/compose.yml"
+
+          printf '%s\n' "$VPS_SSH_KEY" > "$tmp/key"
+          printf '%s %s\n' "$VPS_HOST" "$VPS_HOST_PUBLIC_KEY" > "$tmp/known_hosts"
+          ssh_opts=(-i "$tmp/key" -o BatchMode=yes -o IdentitiesOnly=yes
+                    -o StrictHostKeyChecking=yes -o "UserKnownHostsFile=$tmp/known_hosts"
+                    -o HostKeyAlgorithms=ssh-ed25519 -o ConnectTimeout=15)
+          target="$VPS_USER@$VPS_HOST"
+
+          cat > "$BUNDLE/rollout.sh" <<'DEPLOY'
+          set -euo pipefail
+          umask 077
+          cd "$(dirname "$0")"
+          export MANEEO_IMAGE="$1"
+          export MANEEO_ENV_FILE="$PWD/compose.env"
+          export DOCKER_CONFIG="$(mktemp -d)"
+          trap 'rm -rf "$DOCKER_CONFIG"' EXIT
+          if [[ -f firebase-admin.json ]]; then
+            # The release directory is private. The container runs as UID 10001.
+            chmod 0444 firebase-admin.json
+          fi
+          compose=(docker compose -p maneeo --env-file compose.env -f compose.yml -f compose.override.json)
+          docker login ghcr.io -u "$2" --password-stdin
+          "${compose[@]}" pull
+          "${compose[@]}" up -d --no-build --wait --wait-timeout 120
+          "${compose[@]}" exec -T nginx nginx -s reload
+          "${compose[@]}" exec -T api python -c "from urllib.request import urlopen; urlopen('http://localhost:8080/health/ready', timeout=5)"
           DEPLOY
+
+          ssh "${ssh_opts[@]}" "$target" \
+            'umask 077; mkdir -p ~/maneeo-deploy && chmod 700 ~/maneeo-deploy'
+          release=$(tar -C "$BUNDLE" -cf - . | ssh "${ssh_opts[@]}" "$target" \
+            'set -eu; umask 077; dir=$(mktemp -d ~/maneeo-deploy/release.XXXXXXXX); tar -xf - -C "$dir"; basename "$dir"')
+          [[ "$release" =~ ^release\.[A-Za-z0-9]+$ ]]
+          printf '%s\n' "$GHCR_TOKEN" |
+            ssh "${ssh_opts[@]}" "$target" \
+              "bash ~/maneeo-deploy/$release/rollout.sh '$IMAGE:$GITHUB_SHA' '$GITHUB_ACTOR'"
