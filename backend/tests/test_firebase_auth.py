@@ -3,9 +3,12 @@ from httpx import ASGITransport, AsyncClient
 
 from src.identity.firebase import (
     AdminSdkTokenVerifier,
+    AdminSdkUserAdmin,
     DecodedFirebaseToken,
     FakeFirebaseTokenVerifier,
+    VerifiedTokenCache,
     get_token_verifier,
+    set_token_verifier,
 )
 from src.main import app
 from src.shared.config import get_settings
@@ -241,3 +244,121 @@ def test_check_revoked_is_false_in_development_without_credentials(
     assert decoded.uid == "uid-dev"
     assert called_kwargs.get("check_revoked") is False
     get_settings.cache_clear()
+
+
+class _Clock:
+    def __init__(self, now: float = 1_000_000.0) -> None:
+        self.now = now
+
+    def __call__(self) -> float:
+        return self.now
+
+
+def _counting_firebase(monkeypatch: pytest.MonkeyPatch, exp: float) -> list[str]:
+    """Stub Firebase verification; returns the list of tokens it was asked about."""
+    import firebase_admin.auth
+
+    calls: list[str] = []
+
+    def verify(token: str, **_kwargs: object) -> dict[str, object]:
+        calls.append(token)
+        if token == "bad":
+            raise firebase_admin.auth.InvalidIdTokenError("bad token")
+        uid = token.split(":")[0]
+        return {"uid": uid, "phone_number": "+919876543210", "exp": exp}
+
+    monkeypatch.setattr(firebase_admin.auth, "verify_id_token", verify)
+    return calls
+
+
+def _cached_verifier(clock: _Clock, ttl: float = 300) -> AdminSdkTokenVerifier:
+    verifier = AdminSdkTokenVerifier(cache=VerifiedTokenCache(ttl, clock=clock))
+    verifier._initialized = True
+    return verifier
+
+
+def test_verified_token_is_reused_without_asking_firebase(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    clock = _Clock()
+    calls = _counting_firebase(monkeypatch, exp=clock.now + 3600)
+    verifier = _cached_verifier(clock)
+
+    first = verifier.verify_token("uid-1:a")
+    second = verifier.verify_token("uid-1:a")
+
+    assert first == second
+    assert calls == ["uid-1:a"]
+
+
+def test_cached_token_is_verified_again_after_ttl(monkeypatch: pytest.MonkeyPatch) -> None:
+    clock = _Clock()
+    calls = _counting_firebase(monkeypatch, exp=clock.now + 3600)
+    verifier = _cached_verifier(clock, ttl=300)
+
+    verifier.verify_token("uid-1:a")
+    clock.now += 299
+    verifier.verify_token("uid-1:a")
+    clock.now += 2
+    verifier.verify_token("uid-1:a")
+
+    assert calls == ["uid-1:a", "uid-1:a"]
+
+
+def test_cache_never_outlives_the_token(monkeypatch: pytest.MonkeyPatch) -> None:
+    clock = _Clock()
+    calls = _counting_firebase(monkeypatch, exp=clock.now + 60)
+    verifier = _cached_verifier(clock, ttl=300)
+
+    verifier.verify_token("uid-1:a")
+    clock.now += 61
+    verifier.verify_token("uid-1:a")
+
+    assert len(calls) == 2
+
+
+def test_rejected_tokens_are_not_cached(monkeypatch: pytest.MonkeyPatch) -> None:
+    clock = _Clock()
+    calls = _counting_firebase(monkeypatch, exp=clock.now + 3600)
+    verifier = _cached_verifier(clock)
+
+    for _ in range(2):
+        with pytest.raises(InvalidAuthTokenException):
+            verifier.verify_token("bad")
+
+    assert calls == ["bad", "bad"]
+
+
+def test_cache_can_be_turned_off(monkeypatch: pytest.MonkeyPatch) -> None:
+    clock = _Clock()
+    calls = _counting_firebase(monkeypatch, exp=clock.now + 3600)
+    verifier = _cached_verifier(clock, ttl=0)
+
+    verifier.verify_token("uid-1:a")
+    verifier.verify_token("uid-1:a")
+
+    assert len(calls) == 2
+
+
+def test_deleting_the_firebase_account_forgets_its_tokens(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import firebase_admin.auth
+
+    clock = _Clock()
+    calls = _counting_firebase(monkeypatch, exp=clock.now + 3600)
+    verifier = _cached_verifier(clock)
+    set_token_verifier(verifier)
+    try:
+        verifier.verify_token("uid-1:a")
+        verifier.verify_token("uid-2:b")
+        monkeypatch.setattr(firebase_admin.auth, "delete_user", lambda _uid: None)
+        monkeypatch.setattr("src.identity.firebase.ensure_firebase_app", lambda: None)
+
+        assert AdminSdkUserAdmin().delete_user("uid-1") is True
+        verifier.verify_token("uid-1:a")
+        verifier.verify_token("uid-2:b")
+    finally:
+        set_token_verifier(None)
+
+    assert calls == ["uid-1:a", "uid-2:b", "uid-1:a"]

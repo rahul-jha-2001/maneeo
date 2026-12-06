@@ -1,5 +1,10 @@
+import hashlib
 import logging
 import os
+import threading
+import time
+from collections import OrderedDict
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any, Protocol
 
@@ -40,6 +45,70 @@ class FirebaseUserAdmin(Protocol):
         ...
 
 
+class VerifiedTokenCache:
+    """Remembers recently verified ID tokens so each request does not call Google.
+
+    With revocation checks on, verifying a token is a network call to Firebase. A
+    token verified less than `ttl_seconds` ago is accepted again without one, so a
+    revoked token keeps working for at most that long. Entries never outlive the
+    token's own expiry. Only successes are cached; tokens are kept as hashes.
+    """
+
+    def __init__(
+        self,
+        ttl_seconds: float,
+        max_entries: int = 10_000,
+        clock: Callable[[], float] = time.time,
+    ) -> None:
+        self._ttl = ttl_seconds
+        self._max_entries = max_entries
+        self._clock = clock
+        # Request handlers run this in a thread pool, so access is locked.
+        self._lock = threading.Lock()
+        self._entries: OrderedDict[bytes, tuple[float, DecodedFirebaseToken]] = OrderedDict()
+
+    @staticmethod
+    def _key(token: str) -> bytes:
+        return hashlib.sha256(token.encode()).digest()
+
+    def get(self, token: str) -> DecodedFirebaseToken | None:
+        if self._ttl <= 0:
+            return None
+        key = self._key(token)
+        with self._lock:
+            entry = self._entries.get(key)
+            if entry is None:
+                return None
+            expires_at, decoded = entry
+            if self._clock() >= expires_at:
+                del self._entries[key]
+                return None
+            self._entries.move_to_end(key)
+            return decoded
+
+    def put(self, token: str, decoded: DecodedFirebaseToken) -> None:
+        if self._ttl <= 0:
+            return
+        now = self._clock()
+        expires_at = now + self._ttl
+        token_exp = decoded.claims.get("exp")
+        if isinstance(token_exp, int | float):
+            expires_at = min(expires_at, float(token_exp))
+        if expires_at <= now:
+            return
+        with self._lock:
+            self._entries[self._key(token)] = (expires_at, decoded)
+            self._entries.move_to_end(self._key(token))
+            while len(self._entries) > self._max_entries:
+                self._entries.popitem(last=False)
+
+    def forget_uid(self, uid: str) -> None:
+        """Drop every cached token of `uid`, so its next request is verified again."""
+        with self._lock:
+            for key in [k for k, (_, d) in self._entries.items() if d.uid == uid]:
+                del self._entries[key]
+
+
 _firebase_app_initialized = False
 
 
@@ -67,8 +136,9 @@ def ensure_firebase_app() -> None:
 
 
 class AdminSdkTokenVerifier:
-    def __init__(self) -> None:
+    def __init__(self, cache: VerifiedTokenCache | None = None) -> None:
         self._initialized = False
+        self.cache = cache or VerifiedTokenCache(get_settings().FIREBASE_TOKEN_CACHE_SECONDS)
 
     def _ensure_firebase_initialized(self) -> None:
         if self._initialized:
@@ -77,6 +147,14 @@ class AdminSdkTokenVerifier:
         self._initialized = True
 
     def verify_token(self, token: str) -> DecodedFirebaseToken:
+        cached = self.cache.get(token)
+        if cached is not None:
+            return cached
+        decoded = self._verify_with_firebase(token)
+        self.cache.put(token, decoded)
+        return decoded
+
+    def _verify_with_firebase(self, token: str) -> DecodedFirebaseToken:
         try:
             self._ensure_firebase_initialized()
         except Exception as err:
@@ -156,12 +234,14 @@ class AdminSdkUserAdmin:
             auth.delete_user(uid)
         except auth.UserNotFoundError:
             # Already gone: deletion is idempotent.
+            forget_cached_tokens(uid)
             return False
         except FirebaseError as err:
             logger.error("Could not delete Firebase account: %s", type(err))
             raise IdentityProviderUnavailableException(
                 message="Identity provider is temporarily unavailable"
             ) from None
+        forget_cached_tokens(uid)
         return True
 
 
@@ -216,6 +296,12 @@ def get_token_verifier() -> FirebaseTokenVerifier:
 def set_token_verifier(verifier: FirebaseTokenVerifier | None) -> None:
     global _default_verifier
     _default_verifier = verifier
+
+
+def forget_cached_tokens(uid: str) -> None:
+    """Stop accepting cached tokens of a deleted account."""
+    if isinstance(_default_verifier, AdminSdkTokenVerifier):
+        _default_verifier.cache.forget_uid(uid)
 
 
 class FakeFirebaseUserAdmin:
