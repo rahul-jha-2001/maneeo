@@ -15,12 +15,15 @@ if [ ! -d "${VENV_DIR}" ]; then
   exit 1
 fi
 
+# compose.yml is the production stack (no database); the test Postgres lives here.
+COMPOSE=(docker compose -f "${BACKEND_DIR}/compose-testing.yml")
+
 echo "==> Ensuring PostgreSQL container is running and healthy..."
-docker compose up -d --wait postgres
+"${COMPOSE[@]}" up -d --wait postgres
 
 echo "==> Ensuring retail_db_test database exists..."
-docker compose exec -T postgres psql -U postgres -d postgres -tc "SELECT 1 FROM pg_database WHERE datname = 'retail_db_test'" | grep -q 1 || \
-  docker compose exec -T postgres psql -U postgres -d postgres -c "CREATE DATABASE retail_db_test;"
+"${COMPOSE[@]}" exec -T postgres psql -U postgres -d postgres -tc "SELECT 1 FROM pg_database WHERE datname = 'retail_db_test'" | grep -q 1 || \
+  "${COMPOSE[@]}" exec -T postgres psql -U postgres -d postgres -c "CREATE DATABASE retail_db_test;"
 
 TEST_DB_URL="postgresql+psycopg://postgres:postgres@localhost:5434/retail_db_test"
 
