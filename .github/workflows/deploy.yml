@@ -46,7 +46,7 @@ jobs:
   deploy:
     needs: build-and-push
     runs-on: ubuntu-latest
-    environment: production
+    environment: prod
     permissions:
       contents: read
       packages: read
@@ -89,7 +89,7 @@ jobs:
           for name in ("VPS_HOST", "VPS_USER", "VPS_HOST_PUBLIC_KEY", "VPS_SSH_KEY",
                        "API_HOST", "FIREBASE_PROJECT_ID", "DATABASE_URL"):
               if not os.environ.get(name):
-                  raise SystemExit(f"Set production configuration: {name}")
+                  raise SystemExit(f"Set prod configuration: {name}")
           if not re.fullmatch(r"[A-Za-z0-9.-]+", os.environ["API_HOST"]):
               raise SystemExit("API_HOST must be a hostname")
           if not re.fullmatch(r"[A-Za-z0-9.-]+", os.environ["VPS_HOST"]):
