@@ -187,6 +187,10 @@ class AppLocalizationsOr extends AppLocalizations {
   String get authSelectStoreTitle => 'ଦୋକାନ ବାଛନ୍ତୁ';
 
   @override
+  String get authSwitchStoreFailed =>
+      'ଦୋକାନ ବଦଳାଯାଇପାରିଲା ନାହିଁ। ପୁଣି ଚେଷ୍ଟା କରନ୍ତୁ।';
+
+  @override
   String authRoleLine(String role) {
     return 'ଭୂମିକା: $role';
   }

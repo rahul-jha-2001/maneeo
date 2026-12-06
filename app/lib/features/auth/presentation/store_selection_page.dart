@@ -59,13 +59,23 @@ class StoreSelectionPage extends ConsumerWidget {
                       ),
                     ),
                     trailing: const Icon(Icons.chevron_right),
-                    onTap: () {
-                      ref
-                          .read(sessionControllerProvider.notifier)
-                          .selectStore(store.storeId);
-                      if (Navigator.of(context).canPop()) {
-                        Navigator.of(context).pop();
+                    onTap: () async {
+                      final messenger = ScaffoldMessenger.of(context);
+                      final navigator = Navigator.of(context);
+                      final failedMessage = context.l10n.authSwitchStoreFailed;
+                      try {
+                        await ref
+                            .read(sessionControllerProvider.notifier)
+                            .selectStore(store.storeId);
+                      } catch (_) {
+                        messenger.showSnackBar(
+                          SnackBar(content: Text(failedMessage)),
+                        );
+                        return;
                       }
+                      // Pages opened before the switch (profile, store details)
+                      // still show the old store, so return to the home screen.
+                      navigator.popUntil((route) => route.isFirst);
                     },
                   ),
                 );

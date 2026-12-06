@@ -436,6 +436,12 @@ abstract class AppLocalizations {
   /// **'Select Store'**
   String get authSelectStoreTitle;
 
+  /// Snackbar shown when switching to another store fails.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t switch store. Try again.'**
+  String get authSwitchStoreFailed;
+
   /// Subtitle under a store name on the store selection screen. {role} is a role name such as Owner or Cashier.
   ///
   /// In en, this message translates to:
