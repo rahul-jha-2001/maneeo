@@ -17,7 +17,8 @@ services:
     env_file: ${MANEEO_ENV_FILE:?Set MANEEO_ENV_FILE to the runtime file path}
     environment:
       PORT: "8080"
-      OTEL_ENABLED: "false"
+      OTEL_ENABLED: "true"
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4317
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -56,6 +57,23 @@ services:
       - acme:/var/www/certbot
     # Tries renewal twice a day; certbot only renews within 30 days of expiry.
     entrypoint: ["/bin/sh", "-c", "trap exit TERM; while :; do certbot renew -q --webroot -w /var/www/certbot; sleep 12h & wait $${!}; done"]
+    restart: unless-stopped
+    logging: *logs
+
+  dozzle:
+    image: amir20/dozzle:v10.9.2
+    ports:
+      - "127.0.0.1:9999:8080"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    restart: unless-stopped
+    logging: *logs
+
+  jaeger:
+    # All-in-one uses in-memory trace storage.
+    image: cr.jaegertracing.io/jaegertracing/jaeger:2.23.0
+    ports:
+      - "127.0.0.1:16686:16686"
     restart: unless-stopped
     logging: *logs
 
