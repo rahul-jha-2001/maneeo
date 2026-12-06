@@ -19,7 +19,15 @@ engine = create_async_engine(
     pool_size=settings.DB_POOL_SIZE,
     max_overflow=settings.DB_MAX_OVERFLOW,
     hide_parameters=True,
-    connect_args={"connect_timeout": int(settings.DB_TIMEOUT_SECONDS)},
+    connect_args={
+        "connect_timeout": int(settings.DB_TIMEOUT_SECONDS),
+        # Probe idle pooled connections so the path to the database keeps them open;
+        # every reconnect costs a DNS lookup and a TLS handshake.
+        "keepalives": 1,
+        "keepalives_idle": 30,
+        "keepalives_interval": 10,
+        "keepalives_count": 3,
+    },
 )
 
 async_session_factory = async_sessionmaker(

@@ -11,6 +11,10 @@ services:
       OTEL_ENABLED: "false"
     command: ["alembic", "upgrade", "head"]
     restart: "no"
+    # Parallel A and AAAA lookups through Docker's DNS sometimes lose a packet
+    # (a conntrack race) and stall ~4 s; send them from separate sockets and
+    # retry after 1 s instead of waiting out the default timeout.
+    dns_opt: &dns_opt ["single-request-reopen", "timeout:1", "attempts:3"]
 
   api:
     image: ${MANEEO_IMAGE:?Set MANEEO_IMAGE to the GHCR release image}
@@ -23,6 +27,7 @@ services:
       migrate:
         condition: service_completed_successfully
     restart: unless-stopped
+    dns_opt: *dns_opt
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health/live', timeout=3)"]
       interval: 30s
