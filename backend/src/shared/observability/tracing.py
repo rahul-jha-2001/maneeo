@@ -9,6 +9,7 @@ from fastapi import FastAPI
 from opentelemetry import trace
 from opentelemetry.exporter.otlp.proto.grpc.trace_exporter import OTLPSpanExporter
 from opentelemetry.instrumentation.fastapi import FastAPIInstrumentor
+from opentelemetry.instrumentation.requests import RequestsInstrumentor
 from opentelemetry.sdk.resources import Resource
 from opentelemetry.sdk.trace import TracerProvider
 from opentelemetry.sdk.trace.export import BatchSpanProcessor, SimpleSpanProcessor, SpanExporter
@@ -55,6 +56,29 @@ def _after_cursor_execute(
     span = getattr(context, "_observability_span", None)
     if span is not None:
         span.end()
+
+
+def _do_connect(dialect: Any, conn_rec: Any, cargs: Any, cparams: Any) -> Any:
+    """Open a new database connection inside a span.
+
+    Opening one costs a DNS lookup, TCP and TLS, none of which shows up in the
+    statement spans; a slow request with a gap before its first query shows it here.
+    """
+    tracer = _tracer()
+    if tracer is None:
+        return None  # SQLAlchemy connects as usual
+    with tracer.start_as_current_span(
+        "db.connect",
+        kind=trace.SpanKind.CLIENT,
+        record_exception=False,
+        set_status_on_exception=False,
+    ) as span:
+        span.set_attribute("db.system", "postgresql")
+        try:
+            return dialect.connect(*cargs, **cparams)
+        except Exception as exc:
+            _mark_error(span, exc)
+            raise
 
 
 def _handle_error(exception_context: Any) -> None:
@@ -120,6 +144,9 @@ def configure_tracing(
     event.listen(_instrumented_engine, "before_cursor_execute", _before_cursor_execute)
     event.listen(_instrumented_engine, "after_cursor_execute", _after_cursor_execute)
     event.listen(_instrumented_engine, "handle_error", _handle_error)
+    event.listen(_instrumented_engine, "do_connect", _do_connect)
+    # Outgoing HTTP made with `requests`: Firebase Admin's calls to Google.
+    RequestsInstrumentor().instrument(tracer_provider=provider)
 
 
 def shutdown_tracing() -> None:
@@ -135,7 +162,9 @@ def shutdown_tracing() -> None:
         event.remove(_instrumented_engine, "before_cursor_execute", _before_cursor_execute)
         event.remove(_instrumented_engine, "after_cursor_execute", _after_cursor_execute)
         event.remove(_instrumented_engine, "handle_error", _handle_error)
+        event.remove(_instrumented_engine, "do_connect", _do_connect)
         _instrumented_engine = None
+    RequestsInstrumentor().uninstrument()
     _provider.shutdown()
     _provider = None
     global _cached_tracer

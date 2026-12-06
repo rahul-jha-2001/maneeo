@@ -8,11 +8,14 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any, Protocol
 
+from opentelemetry import trace
+
 from src.shared.config import get_settings
 from src.shared.errors import (
     IdentityProviderUnavailableException,
     InvalidAuthTokenException,
 )
+from src.shared.observability.tracing import traced
 
 logger = logging.getLogger(__name__)
 
@@ -146,14 +149,17 @@ class AdminSdkTokenVerifier:
         ensure_firebase_app()
         self._initialized = True
 
+    @traced("auth.verify_token")
     def verify_token(self, token: str) -> DecodedFirebaseToken:
         cached = self.cache.get(token)
+        trace.get_current_span().set_attribute("auth.token_cache.hit", cached is not None)
         if cached is not None:
             return cached
         decoded = self._verify_with_firebase(token)
         self.cache.put(token, decoded)
         return decoded
 
+    @traced("firebase.verify_id_token")
     def _verify_with_firebase(self, token: str) -> DecodedFirebaseToken:
         try:
             self._ensure_firebase_initialized()
