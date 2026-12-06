@@ -56,6 +56,7 @@
   "authStoreTypeSheetTitle": "यह किस तरह की दुकान है?",
   "authStoreTypeSheetBody": "इससे हमें आगे की डिफ़ॉल्ट सेटिंग बेहतर बनाने में मदद मिलती है। इससे आप जो बेच सकते हैं उस पर कोई रोक नहीं लगेगी।",
   "authSelectStoreTitle": "दुकान चुनें",
+  "authSwitchStoreFailed": "दुकान नहीं बदल सकी। फिर से कोशिश करें।",
   "authRoleLine": "भूमिका: {role}",
   "authJoinTitle": "अपनी दुकान का कोड डालें",
   "authJoinBody": "दुकान के मालिक से उनका छह अक्षर का कोड माँगें।",

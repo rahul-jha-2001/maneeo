@@ -186,6 +186,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get authSelectStoreTitle => 'Select Store';
 
   @override
+  String get authSwitchStoreFailed => 'Couldn\'t switch store. Try again.';
+
+  @override
   String authRoleLine(String role) {
     return 'Role: $role';
   }

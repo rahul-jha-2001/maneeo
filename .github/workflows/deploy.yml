@@ -156,6 +156,11 @@ jobs:
           "${compose[@]}" up -d --no-build --wait --wait-timeout 120
           "${compose[@]}" exec -T nginx nginx -s reload
           "${compose[@]}" exec -T api python -c "from urllib.request import urlopen; urlopen('http://localhost:8080/health/ready', timeout=5)"
+          # Each release folder holds a copy of the secrets. Once this one is healthy,
+          # keep it and the two before it, and delete the rest.
+          find .. -mindepth 1 -maxdepth 1 -type d -name 'release.*' -printf '%T@ %f\n' |
+            sort -rn | tail -n +4 | cut -d' ' -f2 |
+            while read -r old; do rm -rf -- "../$old"; done
           DEPLOY
 
           ssh "${ssh_opts[@]}" "$target" \

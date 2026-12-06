@@ -56,6 +56,7 @@
   "authStoreTypeSheetTitle": "ଏହା କେଉଁ ପ୍ରକାରର ଦୋକାନ?",
   "authStoreTypeSheetBody": "ଏହା ଆମକୁ ଭବିଷ୍ୟତରେ ଆପ୍‌କୁ ଆହୁରି ଭଲ କରିବାରେ ସାହାଯ୍ୟ କରେ। ଆପଣ କ’ଣ ବିକ୍ରି କରିପାରିବେ ତାହା ଏଥିରେ ସୀମିତ ହେବ ନାହିଁ।",
   "authSelectStoreTitle": "ଦୋକାନ ବାଛନ୍ତୁ",
+  "authSwitchStoreFailed": "ଦୋକାନ ବଦଳାଯାଇପାରିଲା ନାହିଁ। ପୁଣି ଚେଷ୍ଟା କରନ୍ତୁ।",
   "authRoleLine": "ଭୂମିକା: {role}",
   "authJoinTitle": "ଆପଣଙ୍କ ଦୋକାନ କୋଡ୍ ଲେଖନ୍ତୁ",
   "authJoinBody": "ଦୋକାନ ମାଲିକଙ୍କଠାରୁ ଛଅ ଅକ୍ଷରର କୋଡ୍ ମାଗନ୍ତୁ।",

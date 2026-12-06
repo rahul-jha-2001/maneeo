@@ -115,6 +115,10 @@ android {
 
     buildTypes {
         release {
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro",
+            )
             // Play requires an artifact signed with a real upload key tied to
             // Play App Signing. Debug signing is a local-development fallback only.
             signingConfig = if (hasReleaseSigning) {

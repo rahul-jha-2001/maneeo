@@ -186,6 +186,9 @@ class AppLocalizationsHi extends AppLocalizations {
   String get authSelectStoreTitle => 'दुकान चुनें';
 
   @override
+  String get authSwitchStoreFailed => 'दुकान नहीं बदल सकी। फिर से कोशिश करें।';
+
+  @override
   String authRoleLine(String role) {
     return 'भूमिका: $role';
   }

@@ -230,6 +230,10 @@
   "@authSelectStoreTitle": {
     "description": "App bar title of the screen where a user with several stores picks one."
   },
+  "authSwitchStoreFailed": "Couldn't switch store. Try again.",
+  "@authSwitchStoreFailed": {
+    "description": "Snackbar shown when switching to another store fails."
+  },
   "authRoleLine": "Role: {role}",
   "@authRoleLine": {
     "description": "Subtitle under a store name on the store selection screen. {role} is a role name such as Owner or Cashier.",
