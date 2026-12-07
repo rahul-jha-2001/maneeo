@@ -321,6 +321,13 @@ class DraftOutboxStore {
     );
   }
 
+  /// Whether the server has confirmed [billId]: it has its server number and
+  /// its projection is synced. A server acknowledgement sets both.
+  Future<bool> isServerConfirmed(String billId) async {
+    final row = await _billRow(billId);
+    return row != null && row.number != null && row.syncState == _syncedState;
+  }
+
   /// The distinct bills that still hold a pending, sending, or blocked
   /// operation. Their local projection must not be overwritten by a pull.
   Future<Set<String>> billIdsWithOutstandingOperations() async {

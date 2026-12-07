@@ -1654,6 +1654,9 @@ class _BillingPageState extends ConsumerState<BillingPage>
     final workspaceController = ref.read(
       billingWorkspaceControllerProvider.notifier,
     );
+    // Push changes still waiting out their pause now, while the cashier is
+    // busy in checkout, instead of after Pay.
+    ref.read(draftSyncControllerProvider.notifier).sendWaitingChangesNow();
     var stockRefused = false;
     await _runPausedRoute<void>(
       reason: ScannerPauseReason.checkoutOpen,

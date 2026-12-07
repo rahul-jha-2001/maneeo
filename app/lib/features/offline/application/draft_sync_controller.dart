@@ -150,6 +150,7 @@ final draftSyncQuietPeriodProvider = Provider<Duration>(
 class DraftSyncController extends Notifier<DraftSyncStatus> {
   Future<DraftSyncRunResult>? _inFlight;
   Timer? _quietTimer;
+  String? _quietBillId;
   bool _followUpRequested = false;
   DraftSyncReason? _followUpReason;
   String? _followUpBillId;
@@ -176,14 +177,31 @@ class DraftSyncController extends Notifier<DraftSyncStatus> {
   /// [draftSyncQuietPeriodProvider]; every further change restarts the wait.
   void scheduleAfterLocalChange(String billId) {
     _quietTimer?.cancel();
-    _quietTimer = Timer(ref.read(draftSyncQuietPeriodProvider), () {
-      _quietTimer = null;
-      // Advisory: the change is already committed locally.
-      synchronize(
-        reason: DraftSyncReason.localMutation,
-        billId: billId,
-      ).then<void>((_) {}, onError: (Object _, StackTrace _) {});
-    });
+    _quietBillId = billId;
+    _quietTimer = Timer(
+      ref.read(draftSyncQuietPeriodProvider),
+      _sendQuietChanges,
+    );
+  }
+
+  /// Sends changes still inside their quiet period at once. Called when the
+  /// cashier opens checkout, so the push overlaps cash entry instead of
+  /// adding to the wait after Pay. Does nothing when no change is waiting.
+  void sendWaitingChangesNow() {
+    if (_quietTimer == null) return;
+    _sendQuietChanges();
+  }
+
+  void _sendQuietChanges() {
+    _quietTimer?.cancel();
+    _quietTimer = null;
+    final billId = _quietBillId;
+    _quietBillId = null;
+    // Advisory: the change is already committed locally.
+    synchronize(
+      reason: DraftSyncReason.localMutation,
+      billId: billId,
+    ).then<void>((_) {}, onError: (Object _, StackTrace _) {});
   }
 
   /// Runs one coalesced draft synchronization.
@@ -371,10 +389,16 @@ class DraftSyncController extends Notifier<DraftSyncStatus> {
 
     if (await _billHasOutstanding(billId)) return false;
 
-    // No catalogue check here: the server checks stock at checkout, and a
-    // completed checkout invalidates stock itself. Waiting on a manifest only
-    // lengthened the checkout spinner.
-    await _pullServerDrafts(storeId: storeId);
+    // The server's acknowledgements already carry the bill's number and
+    // version, so a confirmed bill needs no bill-list pull before payment.
+    // Only a bill this device never had confirmed (say, one it only knows
+    // from an earlier pull that left it unsynced) is refreshed first. No
+    // catalogue check either: the server checks stock at checkout, and a
+    // completed checkout invalidates stock itself.
+    final outbox = ref.read(draftOutboxStoreProvider);
+    if (!await outbox.isServerConfirmed(billId)) {
+      await _pullServerDrafts(storeId: storeId);
+    }
     return true;
   }
 

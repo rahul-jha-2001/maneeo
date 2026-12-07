@@ -596,6 +596,27 @@ void main() {
     expect(log.where((event) => event == 'authorize'), hasLength(1));
   });
 
+  test('opening checkout sends waiting changes without the pause', () async {
+    final container = createContainer(
+      extraOverrides: [
+        draftSyncQuietPeriodProvider.overrideWithValue(
+          const Duration(minutes: 1),
+        ),
+      ],
+    );
+    addTearDown(container.dispose);
+    final notifier = container.read(draftSyncControllerProvider.notifier);
+
+    notifier.sendWaitingChangesNow();
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    expect(log, isEmpty, reason: 'nothing waiting, nothing sent');
+
+    notifier.scheduleAfterLocalChange('bill-1');
+    notifier.sendWaitingChangesNow();
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    expect(log.where((event) => event == 'authorize'), hasLength(1));
+  });
+
   test(
     'local mutation pushes and pulls drafts without refreshing reference data',
     () async {
@@ -787,6 +808,39 @@ void main() {
       expect(log, containsAllInOrder(['push', 'push', 'pull']));
       // The checkout drain no longer waits on a catalogue check.
       expect(log.where((event) => event.startsWith('snapshot:')), isEmpty);
+    });
+
+    test('a bill the server confirmed is paid without a bill-list pull', () async {
+      final container = createContainer();
+      addTearDown(container.dispose);
+      await createDraft(container, 'bill-target');
+      // The acknowledgement carries the bill's number, as the server sends it.
+      pushHandler = (call, request) async {
+        final body = jsonDecode(request.body) as Map<String, dynamic>;
+        final sent = (body['operations'] as List).cast<Map<String, dynamic>>();
+        return http.Response(
+          jsonEncode({
+            'results': [
+              for (final op in sent)
+                {
+                  'operation_id': op['operation_id'],
+                  'status': 'applied',
+                  'bill_id': op['bill_id'],
+                  'server_version': 1,
+                  'number': 7,
+                },
+            ],
+          }),
+          200,
+        );
+      };
+
+      final ok = await container
+          .read(draftSyncControllerProvider.notifier)
+          .synchronizeForCheckout('bill-target');
+
+      expect(ok, isTrue);
+      expect(log, ['authorize', 'push']);
     });
 
     test(
