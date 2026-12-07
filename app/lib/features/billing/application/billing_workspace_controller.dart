@@ -92,11 +92,49 @@ class BillingWorkspaceController extends Notifier<BillingWorkspaceState> {
     final activeId = drafts.any((bill) => bill.id == currentActiveId)
         ? currentActiveId
         : drafts.firstOrNull?.id;
+    final previousActive = state.activeBill;
+    final nextActive = activeId == null
+        ? null
+        : drafts.where((bill) => bill.id == activeId).firstOrNull;
+    final keepShortages =
+        state.stockShortages.isNotEmpty &&
+        previousActive != null &&
+        nextActive != null &&
+        previousActive.id == nextActive.id &&
+        state.stockShortages.every((s) => s.billId == nextActive.id) &&
+        _sameBillLineQuantities(previousActive.lines, nextActive.lines);
     state = state.copyWith(
       drafts: drafts,
       activeBillId: () => activeId,
       nextCursor: () => null,
+      stockShortages: keepShortages ? () => state.stockShortages : null,
     );
+  }
+
+  static bool _sameBillLineQuantities(List<BillLine> a, List<BillLine> b) {
+    if (a.length != b.length) return false;
+    List<({String productId, int baseQuantity})> normalize(
+      List<BillLine> lines,
+    ) {
+      final keys = [
+        for (final line in lines)
+          (productId: line.productId, baseQuantity: line.baseQuantity),
+      ];
+      keys.sort((x, y) {
+        final byProduct = x.productId.compareTo(y.productId);
+        return byProduct != 0
+            ? byProduct
+            : x.baseQuantity.compareTo(y.baseQuantity);
+      });
+      return keys;
+    }
+
+    final left = normalize(a);
+    final right = normalize(b);
+    for (var i = 0; i < left.length; i++) {
+      if (left[i] != right[i]) return false;
+    }
+    return true;
   }
 
   ({int epoch, String? storeId}) _captureStoreOperation() =>

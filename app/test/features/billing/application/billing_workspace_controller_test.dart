@@ -1030,7 +1030,7 @@ void main() {
       expect(controller.state.stockShortage, isNull);
     });
 
-    test('localShortagesForBill reads local catalog without network and returns all short products', () async {
+    test('localShortagesForBill sums quantities per product, ignores unknown products, and returns all short products', () async {
       fakeProductRepo.products['b-1'] = _createPieceProduct(
         id: 'p-1',
         barcode: 'b-1',
@@ -1160,6 +1160,88 @@ void main() {
         expect(controller.state.stockShortages, isEmpty);
       },
     );
+
+    test('draft stream keeps shortage markers while active bill lines are unchanged and clears them when lines change', () async {
+      final line = _createLine(billId: 'bill-1');
+      final b1 = _createBill(
+        id: 'bill-1',
+        number: 1,
+        lines: [line],
+      ).copyWith(syncState: DraftSyncState.pending);
+      fakeBillingRepo.drafts = [b1];
+      await controller.loadInitial();
+
+      const second = StockShortage(
+        productId: 'p-2',
+        availableBaseQuantity: 0,
+        requiredBaseQuantity: 2,
+      );
+      controller.applyStockShortages('bill-1', const [shortage, second]);
+
+      // Simulate a draft-sync acknowledgement writing to the bills table:
+      // syncState, version, and line IDs can update while product + quantity
+      // stay the same.
+      fakeBillingRepo.emitDrafts([
+        b1.copyWith(
+          syncState: DraftSyncState.synced,
+          version: b1.version + 1,
+          lines: [
+            BillLine(
+              id: 'server-line-1',
+              billId: line.billId,
+              productId: line.productId,
+              productName: line.productName,
+              sellingOptionId: line.sellingOptionId,
+              sellingOptionLabel: line.sellingOptionLabel,
+              baseUnitsPerInputUnit: line.baseUnitsPerInputUnit,
+              baseQuantity: line.baseQuantity,
+              unitPricePaise: line.unitPricePaise,
+              pricedBaseQuantity: line.pricedBaseQuantity,
+              lineTotalPaise: line.lineTotalPaise,
+              createdAt: line.createdAt,
+              sellingOptionKind: line.sellingOptionKind,
+              productBaseUnit: line.productBaseUnit,
+            ),
+          ],
+        ),
+        _createBill(id: 'bill-2', number: 2),
+      ]);
+      await Future<void>.delayed(Duration.zero);
+
+      expect(controller.state.stockShortages.map((s) => s.shortage), [
+        shortage,
+        second,
+      ]);
+
+      // Once the active bill's lines change (quantity or product), markers clear.
+      fakeBillingRepo.emitDrafts([
+        b1.copyWith(
+          syncState: DraftSyncState.synced,
+          version: b1.version + 2,
+          lines: [
+            BillLine(
+              id: 'server-line-1',
+              billId: line.billId,
+              productId: line.productId,
+              productName: line.productName,
+              sellingOptionId: line.sellingOptionId,
+              sellingOptionLabel: line.sellingOptionLabel,
+              baseUnitsPerInputUnit: line.baseUnitsPerInputUnit,
+              baseQuantity: 2,
+              unitPricePaise: line.unitPricePaise,
+              pricedBaseQuantity: line.pricedBaseQuantity,
+              lineTotalPaise: 2000,
+              createdAt: line.createdAt,
+              sellingOptionKind: line.sellingOptionKind,
+              productBaseUnit: line.productBaseUnit,
+            ),
+          ],
+        ),
+      ]);
+      await Future<void>.delayed(Duration.zero);
+
+      expect(controller.state.stockShortages, isEmpty);
+    });
   });
 
   group('line updates', () {
