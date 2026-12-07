@@ -46,30 +46,49 @@ class BelowZeroProductsPage extends ConsumerWidget {
           ),
         ),
         data: (items) {
-          if (items.isEmpty) {
-            return Center(
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Text(
-                  context.l10n.belowZeroProductsEmpty,
-                  textAlign: TextAlign.center,
-                ),
-              ),
-            );
-          }
-          return ListView.builder(
-            padding: const EdgeInsets.all(16),
-            itemCount: items.length,
-            itemBuilder: (context, index) => _BelowZeroTile(
-              product: items[index],
-              onReceiveStock: canAdjustStock
-                  ? () => Navigator.of(context).push<Product>(
-                      MaterialPageRoute(
-                        builder: (_) => ReceiveStockPage(product: items[index]),
+          return RefreshIndicator(
+            onRefresh: () async {
+              ref.invalidate(belowZeroProductsProvider);
+              await ref
+                  .read(belowZeroProductsProvider.future)
+                  .then((_) {}, onError: (_) {});
+            },
+            child: items.isEmpty
+                ? LayoutBuilder(
+                    builder: (context, constraints) => SingleChildScrollView(
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(
+                          minHeight: constraints.maxHeight,
+                        ),
+                        child: Center(
+                          child: Padding(
+                            padding: const EdgeInsets.all(24),
+                            child: Text(
+                              context.l10n.belowZeroProductsEmpty,
+                              textAlign: TextAlign.center,
+                            ),
+                          ),
+                        ),
                       ),
-                    )
-                  : null,
-            ),
+                    ),
+                  )
+                : ListView.builder(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    padding: const EdgeInsets.all(16),
+                    itemCount: items.length,
+                    itemBuilder: (context, index) => _BelowZeroTile(
+                      product: items[index],
+                      onReceiveStock: canAdjustStock
+                          ? () => Navigator.of(context).push<Product>(
+                              MaterialPageRoute(
+                                builder: (_) =>
+                                    ReceiveStockPage(product: items[index]),
+                              ),
+                            )
+                          : null,
+                    ),
+                  ),
           );
         },
       ),

@@ -11,7 +11,6 @@ import 'package:maneeo/features/auth/data/auth_gateway.dart';
 import 'package:maneeo/features/auth/data/onboarding_preferences.dart';
 import 'package:maneeo/features/auth/data/store_users_repository.dart';
 import 'package:maneeo/features/auth/domain/auth_models.dart';
-import 'package:maneeo/features/stores/data/store_settings_repository.dart';
 import 'package:maneeo/features/billing/application/billing_controller.dart';
 import 'package:maneeo/features/billing/data/billing_catalog_reader.dart';
 import 'package:maneeo/features/billing/data/billing_repository.dart';
@@ -35,6 +34,7 @@ import 'package:maneeo/features/offline/data/draft_outbox_store.dart';
 import 'package:maneeo/features/offline/data/offline_session_store.dart';
 import 'package:maneeo/features/offline/application/offline_providers.dart';
 import 'package:maneeo/features/scanner/data/camera_disclosure_preferences.dart';
+import 'package:maneeo/features/stores/data/store_settings_repository.dart';
 import 'package:maneeo/features/sync/application/sync_providers.dart';
 import 'package:maneeo/features/sync/domain/sync_models.dart';
 
@@ -296,7 +296,9 @@ final inactiveProductsProvider = FutureProvider<List<Product>>((ref) async {
 });
 
 /// Active products whose recorded stock is below zero, most negative first.
-final belowZeroProductsProvider = FutureProvider<List<Product>>((ref) async {
+final belowZeroProductsProvider = FutureProvider.autoDispose<List<Product>>((
+  ref,
+) async {
   ref.watch(selectedStoreIdProvider);
   return ref
       .watch(productRepositoryProvider)

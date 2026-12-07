@@ -145,7 +145,7 @@ void main() {
       expect(find.text('Sugar'), findsNothing);
 
       final riceStockFinder = find.text('-2.3 kg');
-      final soapStockFinder = find.text('-1 items');
+      final soapStockFinder = find.text('-1 item');
       expect(riceStockFinder, findsOneWidget);
       expect(soapStockFinder, findsOneWidget);
 
@@ -274,6 +274,58 @@ void main() {
     expect(find.byType(BelowZeroProductsPage), findsOneWidget);
     expect(find.text('Bath Soap'), findsOneWidget);
     expect(find.text('-3 items'), findsOneWidget);
+  });
+
+  testWidgets('reopening the page refetches so a sale below zero appears', (
+    tester,
+  ) async {
+    final sugar = product(name: 'Sugar', baseUnit: BaseUnit.gram, stock: 500);
+    final repo = FakeProductRepository([sugar]);
+
+    await tester.pumpWidget(_app(repo, const Scaffold(body: InventoryPage())));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(belowZeroProductsButtonKey));
+    await tester.pumpAndSettle();
+    expect(find.text(l10n.belowZeroProductsEmpty), findsOneWidget);
+
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    // Simulate a checkout sale pushing Sugar below zero.
+    repo.products[0] = sugar.copyWith(stockBaseQuantity: -500);
+
+    await tester.tap(find.byKey(belowZeroProductsButtonKey));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Sugar'), findsOneWidget);
+    expect(find.text('-500 g'), findsOneWidget);
+  });
+
+  testWidgets('pull-to-refresh fetches newly below-zero products', (
+    tester,
+  ) async {
+    final rice = product(
+      name: 'Basmati Rice',
+      baseUnit: BaseUnit.gram,
+      stock: -1000,
+    );
+    final sugar = product(name: 'Sugar', baseUnit: BaseUnit.gram, stock: 500);
+    final repo = FakeProductRepository([rice, sugar]);
+
+    await tester.pumpWidget(_app(repo, const BelowZeroProductsPage()));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Basmati Rice'), findsOneWidget);
+    expect(find.text('Sugar'), findsNothing);
+
+    repo.products[1] = sugar.copyWith(stockBaseQuantity: -250);
+
+    await tester.fling(find.byType(ListView), const Offset(0, 300), 1000);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Sugar'), findsOneWidget);
+    expect(find.text('-250 g'), findsOneWidget);
   });
 
   testWidgets('fits 360 x 640 at 200% text', (tester) async {
