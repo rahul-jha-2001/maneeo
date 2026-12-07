@@ -1132,3 +1132,117 @@ async def test_checkout_guard_requires_exact_synchronized_sequence() -> None:
 
         stock = await client.get(f"/api/v1/products/{product_id}", headers=headers)
         assert stock.json()["stock_base_quantity"] == 99000
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("policy", ["allow", "warn"])
+async def test_checkout_allows_negative_stock_under_allow_and_warn(policy: str) -> None:
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        _, _, headers = await bootstrap_test_store(
+            client=client,
+            uid=f"neg-checkout-{policy}",
+            phone=f"+91970030000{1 if policy == 'allow' else 2}",
+            store_name=f"Policy {policy} Store",
+        )
+        policy_res = await client.put(
+            "/api/v1/stores/current/stock-policy",
+            headers={**headers, "Idempotency-Key": str(uuid.uuid4())},
+            json={"stock_policy": policy},
+        )
+        assert policy_res.status_code == 200, policy_res.text
+
+        product_id, option_id = await create_product(
+            client,
+            headers,
+            base_unit="piece",
+            units_per_input=1,
+            price_paise=1000,
+            kind="fixed",
+            opening_stock=0,
+        )
+
+        draft_res = await client.post(
+            "/api/v1/bills",
+            headers={**headers, "Idempotency-Key": str(uuid.uuid4())},
+        )
+        assert draft_res.status_code == 201, draft_res.text
+        bill_id = draft_res.json()["id"]
+
+        line_res = await client.post(
+            f"/api/v1/bills/{bill_id}/lines",
+            headers={**headers, "If-Match": '"1"', "Idempotency-Key": str(uuid.uuid4())},
+            json={"selling_option_id": str(option_id), "base_quantity": 1},
+        )
+        assert line_res.status_code == 200, line_res.text
+
+        chk_res = await client.post(
+            f"/api/v1/bills/{bill_id}/checkout",
+            headers={**headers, "If-Match": '"2"', "Idempotency-Key": str(uuid.uuid4())},
+            json={"method": "cash", "amount_tendered_paise": 1000},
+        )
+        assert chk_res.status_code == 200, chk_res.text
+        assert chk_res.json()["status"] == "completed"
+
+        prod_after = await client.get(f"/api/v1/products/{product_id}", headers=headers)
+        assert prod_after.status_code == 200
+        assert prod_after.json()["stock_base_quantity"] == -1
+
+        ledger_res = await client.get(f"/api/v1/products/{product_id}/ledger", headers=headers)
+        assert ledger_res.status_code == 200
+        assert any(
+            e["type"] == "sale" and e["delta_base_quantity"] == -1 and e["bill_id"] == bill_id
+            for e in ledger_res.json()
+        )
+
+
+@pytest.mark.asyncio
+async def test_checkout_blocks_negative_stock_under_block_policy() -> None:
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        _, _, headers = await bootstrap_test_store(
+            client=client,
+            uid="neg-checkout-block",
+            phone="+919700300003",
+            store_name="Policy block Store",
+        )
+        policy_res = await client.put(
+            "/api/v1/stores/current/stock-policy",
+            headers={**headers, "Idempotency-Key": str(uuid.uuid4())},
+            json={"stock_policy": "block"},
+        )
+        assert policy_res.status_code == 200, policy_res.text
+
+        product_id, option_id = await create_product(
+            client,
+            headers,
+            base_unit="piece",
+            units_per_input=1,
+            price_paise=1000,
+            kind="fixed",
+            opening_stock=0,
+        )
+
+        draft_res = await client.post(
+            "/api/v1/bills",
+            headers={**headers, "Idempotency-Key": str(uuid.uuid4())},
+        )
+        assert draft_res.status_code == 201, draft_res.text
+        bill_id = draft_res.json()["id"]
+
+        line_res = await client.post(
+            f"/api/v1/bills/{bill_id}/lines",
+            headers={**headers, "If-Match": '"1"', "Idempotency-Key": str(uuid.uuid4())},
+            json={"selling_option_id": str(option_id), "base_quantity": 1},
+        )
+        assert line_res.status_code == 200, line_res.text
+
+        chk_res = await client.post(
+            f"/api/v1/bills/{bill_id}/checkout",
+            headers={**headers, "If-Match": '"2"', "Idempotency-Key": str(uuid.uuid4())},
+            json={"method": "cash", "amount_tendered_paise": 1000},
+        )
+        assert chk_res.status_code == 409, chk_res.text
+        assert chk_res.json()["error"]["code"] == "insufficient_stock"
+
+        await _assert_rejected_checkout_is_inert(
+            client, headers, bill_id, str(product_id), opening_stock=0
+        )

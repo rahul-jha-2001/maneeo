@@ -124,6 +124,7 @@ async def test_deduct_stock_for_bill_deducts_and_writes_one_sale_entry_per_produ
             store_id=bill.store_id,
             actor_user_id=bill.creator_user_id,
             bill=bill,
+            allow_negative=False,
         )
         await session.commit()
 
@@ -203,6 +204,7 @@ async def test_deduct_stock_for_bill_writes_one_entry_per_product_across_options
             store_id=bill.store_id,
             actor_user_id=bill.creator_user_id,
             bill=bill,
+            allow_negative=False,
         )
         await session.commit()
 
@@ -240,6 +242,7 @@ async def test_deduct_stock_for_bill_refuses_short_stock_and_changes_nothing() -
                 store_id=bill.store_id,
                 actor_user_id=bill.creator_user_id,
                 bill=bill,
+                allow_negative=False,
             )
         await session.rollback()
 
@@ -286,6 +289,7 @@ async def test_deduct_stock_for_bill_does_not_commit() -> None:
             store_id=bill.store_id,
             actor_user_id=bill.creator_user_id,
             bill=bill,
+            allow_negative=False,
         )
         # The step must not have committed on its own.
         await session.rollback()
@@ -330,5 +334,48 @@ async def test_deduct_stock_for_an_empty_bill_raises() -> None:
     async with async_session_factory() as db:
         with pytest.raises(EmptyBillException):
             await deduct_stock_for_bill(
-                db, store_id=bill.store_id, actor_user_id=uuid.uuid4(), bill=bill
+                db,
+                store_id=bill.store_id,
+                actor_user_id=uuid.uuid4(),
+                bill=bill,
+                allow_negative=False,
             )
+
+
+async def test_deduct_stock_for_bill_allows_negative_when_allow_negative_is_true() -> None:
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        _, _, headers = await bootstrap_store(
+            client, uid="allow-neg-step-owner", phone="+919876500106"
+        )
+        product_id, selling_option_id = await create_product(
+            client,
+            headers,
+            base_unit="piece",
+            units_per_input=1,
+            price_paise=1000,
+            kind="fixed",
+            opening_stock=0,
+        )
+        bill_id = await _create_bill_with_line(
+            client,
+            headers,
+            selling_option_id=selling_option_id,
+            base_quantity=1,
+        )
+
+    async with async_session_factory() as session:
+        bill = await _load_bill(session, bill_id)
+        await deduct_stock_for_bill(
+            session,
+            store_id=bill.store_id,
+            actor_user_id=bill.creator_user_id,
+            bill=bill,
+            allow_negative=True,
+        )
+        await session.commit()
+
+    async with async_session_factory() as session:
+        stock, entry_shapes, _, _ = await _snapshot_after(session, product_id, bill_id)
+
+    assert stock == -1
+    assert entry_shapes == [("sale", -1, bill_id)]

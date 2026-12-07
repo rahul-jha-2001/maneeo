@@ -38,7 +38,6 @@ class Product(Base, UUIDPrimaryKeyMixin, TimestampMixin, VersionMixin):
             "default_selling_price_paise >= 0",
             name="chk_products_selling_price_paise_non_negative",
         ),
-        CheckConstraint("stock_base_quantity >= 0", name="chk_products_stock_non_negative"),
         CheckConstraint(
             "cost_basis_base_quantity IS NULL OR cost_basis_base_quantity > 0",
             name="chk_products_cost_basis_positive",

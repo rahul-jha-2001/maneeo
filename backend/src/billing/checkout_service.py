@@ -28,6 +28,7 @@ from src.shared.idempotency import ScopedIdempotency
 from src.shared.observability.tracing import traced
 from src.shared.request_hash import canonical_request_hash
 from src.stores.dependencies import TenantContext
+from src.stores.models import Store
 from src.sync.revisions import flush_sync_changes
 
 
@@ -136,11 +137,17 @@ class CheckoutService:
         )
 
         # 5. Deduct stock and record ledger entries
+        stock_policy = await db.scalar(
+            select(Store.stock_policy).where(Store.id == tenant.store_id)
+        )
+        if stock_policy is None:
+            raise NotFoundException("Store not found")
         await deduct_stock_for_bill(
             db,
             store_id=tenant.store_id,
             actor_user_id=tenant.user_id,
             bill=bill,
+            allow_negative=stock_policy != "block",
         )
 
         # 6. Create settlement and mark bill completed

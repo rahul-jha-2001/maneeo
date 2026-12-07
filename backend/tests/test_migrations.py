@@ -791,3 +791,65 @@ def test_store_stock_policy_migration_defaults_existing_stores_and_enforces_chec
         )
         == 0
     )
+
+
+def test_drop_product_non_negative_stock_constraint_migration(
+    migration_db: MigrationDatabase,
+) -> None:
+    assert migration_db.run_alembic("upgrade", "7b3e9a1c4d2f").returncode == 0
+
+    store_id = uuid.uuid4()
+    product_id = uuid.uuid4()
+    migration_db.execute(
+        "INSERT INTO stores (id, name, currency_code, join_code, store_type, "
+        "created_at, updated_at) VALUES (%s, %s, %s, %s, %s, now(), now())",
+        (store_id, "Negative Stock Mig Store", "INR", "7P3M2N", "kirana_grocery"),
+    )
+
+    with pytest.raises(psycopg.errors.CheckViolation):
+        migration_db.execute(
+            "INSERT INTO products (id, store_id, name, base_unit, cost_price_paise, "
+            "default_selling_price_paise, stock_base_quantity, version, created_at, updated_at) "
+            "VALUES (%s, %s, %s, %s, 0, 0, -1, 1, now(), now())",
+            (product_id, store_id, "Negative Item", "piece"),
+        )
+
+    upgrade = migration_db.run_alembic("upgrade", "head")
+    assert upgrade.returncode == 0, upgrade.stderr
+    assert (
+        migration_db.scalar(
+            "SELECT count(*) FROM pg_constraint WHERE conname = 'chk_products_stock_non_negative'"
+        )
+        == 0
+    )
+
+    migration_db.execute(
+        "INSERT INTO products (id, store_id, name, base_unit, cost_price_paise, "
+        "default_selling_price_paise, stock_base_quantity, version, created_at, updated_at) "
+        "VALUES (%s, %s, %s, %s, 0, 0, -1, 1, now(), now())",
+        (product_id, store_id, "Negative Item", "piece"),
+    )
+    assert (
+        migration_db.scalar(
+            "SELECT stock_base_quantity FROM products WHERE id = %s", (product_id,)
+        )
+        == -1
+    )
+
+    # Downgrade must fail while any product has negative stock.
+    failed_downgrade = migration_db.run_alembic("downgrade", "7b3e9a1c4d2f")
+    assert failed_downgrade.returncode != 0
+
+    # Once stock is brought back to >= 0, downgrade restores the constraint.
+    migration_db.execute(
+        "UPDATE products SET stock_base_quantity = 0 WHERE id = %s",
+        (product_id,),
+    )
+    ok_downgrade = migration_db.run_alembic("downgrade", "7b3e9a1c4d2f")
+    assert ok_downgrade.returncode == 0, ok_downgrade.stderr
+    assert (
+        migration_db.scalar(
+            "SELECT count(*) FROM pg_constraint WHERE conname = 'chk_products_stock_non_negative'"
+        )
+        == 1
+    )

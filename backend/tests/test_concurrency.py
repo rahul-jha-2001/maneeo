@@ -11,13 +11,19 @@ from tests.conftest import bootstrap_test_store
 @pytest.mark.asyncio
 async def test_concurrent_checkout_insufficient_stock_prevents_overselling() -> None:
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-        # 1. Bootstrap store
+        # 1. Bootstrap store and set stock_policy='block' to test oversell prevention
         token, store_id, headers = await bootstrap_test_store(
             client=client,
             uid="concurrency-owner",
             phone="+919876540001",
             store_name="Race Mart",
         )
+        policy_res = await client.put(
+            "/api/v1/stores/current/stock-policy",
+            headers={**headers, "Idempotency-Key": str(uuid.uuid4())},
+            json={"stock_policy": "block"},
+        )
+        assert policy_res.status_code == 200, policy_res.text
 
         # 2. Create product with EXACTLY 1 unit of stock
         prod_res = await client.post(
