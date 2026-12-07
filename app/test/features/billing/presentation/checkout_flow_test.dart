@@ -134,6 +134,9 @@ class _MockCustomerRepo implements CustomerRepository {
 
 class _MockProductRepo implements ProductRepository, BillingCatalogReader {
   @override
+  Future<Product?> getById(String id) async => null;
+
+  @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 

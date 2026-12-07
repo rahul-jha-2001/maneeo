@@ -5538,6 +5538,34 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'New WhatsApp orders show up here.'**
   String get ordersEmptyWaitingHint;
+
+  /// Title of the warning sheet shown when tapping Pay and one or more items on the bill exceed the phone's recorded stock.
+  ///
+  /// In en, this message translates to:
+  /// **'Some items are short on stock'**
+  String get billingPayShortageTitle;
+
+  /// One line in the pre-pay stock shortage warning sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'{product}: bill needs {required}, stock shows {available}'**
+  String billingPayShortageLine(
+    String product,
+    String required,
+    String available,
+  );
+
+  /// Button in the pre-pay stock shortage warning sheet that proceeds to checkout.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue anyway'**
+  String get billingPayShortageContinue;
+
+  /// Button in the pre-pay stock shortage warning sheet that closes the sheet and highlights the short bill lines.
+  ///
+  /// In en, this message translates to:
+  /// **'Fix bill'**
+  String get billingPayShortageFix;
 }
 
 class _AppLocalizationsDelegate

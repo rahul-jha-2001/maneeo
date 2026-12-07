@@ -4610,5 +4610,26 @@
   "ordersTabWaitingCount": "Waiting ({count})",
   "@ordersTabWaitingCount": {"description": "Waiting tab label with its order count.", "placeholders": {"count": {"type": "String"}}},
   "ordersEmptyWaitingHint": "New WhatsApp orders show up here.",
-  "@ordersEmptyWaitingHint": {"description": "Second line of the empty Waiting tab."}
+  "@ordersEmptyWaitingHint": {"description": "Second line of the empty Waiting tab."},
+  "billingPayShortageTitle": "Some items are short on stock",
+  "@billingPayShortageTitle": {
+    "description": "Title of the warning sheet shown when tapping Pay and one or more items on the bill exceed the phone's recorded stock."
+  },
+  "billingPayShortageLine": "{product}: bill needs {required}, stock shows {available}",
+  "@billingPayShortageLine": {
+    "description": "One line in the pre-pay stock shortage warning sheet.",
+    "placeholders": {
+      "product": {"type": "String"},
+      "required": {"type": "String"},
+      "available": {"type": "String"}
+    }
+  },
+  "billingPayShortageContinue": "Continue anyway",
+  "@billingPayShortageContinue": {
+    "description": "Button in the pre-pay stock shortage warning sheet that proceeds to checkout."
+  },
+  "billingPayShortageFix": "Fix bill",
+  "@billingPayShortageFix": {
+    "description": "Button in the pre-pay stock shortage warning sheet that closes the sheet and highlights the short bill lines."
+  }
 }

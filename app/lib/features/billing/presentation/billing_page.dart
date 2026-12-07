@@ -29,6 +29,7 @@ import 'package:maneeo/features/billing/presentation/workspace/billing_scanner_c
 import 'package:maneeo/features/billing/presentation/workspace/billing_scanner_panel.dart';
 import 'package:maneeo/features/billing/presentation/workspace/camera_first_billing_workspace.dart';
 import 'package:maneeo/features/billing/presentation/workspace/draft_sync_status.dart';
+import 'package:maneeo/features/billing/presentation/workspace/pay_shortage_sheet.dart';
 import 'package:maneeo/features/billing/presentation/workspace/product_search_sheet.dart';
 import 'package:maneeo/features/billing/presentation/workspace/suggestion_chips.dart';
 import 'package:maneeo/features/suggestions/application/suggestion_controller.dart';
@@ -71,6 +72,8 @@ export 'package:maneeo/features/billing/presentation/workspace/billing_header.da
     show billingOverflowMenuKey, cancelBillButtonKey;
 export 'package:maneeo/features/billing/presentation/workspace/recent_bill_bar.dart'
     show allBillsButtonKey, createDraftButtonKey;
+export 'package:maneeo/features/billing/presentation/workspace/pay_shortage_sheet.dart'
+    show payShortageContinueKey, payShortageFixKey, payShortageSheetKey;
 
 const billingProductSearchInputKey = ValueKey('billing-product-search-input');
 const billingCameraFailureKey = ValueKey('billing-camera-failure');
@@ -944,10 +947,11 @@ class _BillingPageState extends ConsumerState<BillingPage>
                           canEdit: canUpdate,
                           highlightedLineId: state.lastAddedLineId,
                           stockLevels: stockLevels,
-                          stockShortage:
-                              state.stockShortage?.billId == active.id
-                              ? state.stockShortage?.shortage
-                              : null,
+                          stockShortages: [
+                            for (final shortage in state.stockShortages)
+                              if (shortage.billId == active.id)
+                                shortage.shortage,
+                          ],
                           onIncrementLine: (line) => ref
                               .read(billingWorkspaceControllerProvider.notifier)
                               .updateActiveBillLineQuantity(
@@ -1657,6 +1661,36 @@ class _BillingPageState extends ConsumerState<BillingPage>
     // Push changes still waiting out their pause now, while the cashier is
     // busy in checkout, instead of after Pay.
     ref.read(draftSyncControllerProvider.notifier).sendWaitingChangesNow();
+    final stockPolicy = ref.read(currentStockPolicyProvider);
+    if (stockPolicy != StockPolicy.allow) {
+      final shortages = await workspaceController.localShortagesForBill(bill);
+      if (!mounted) return;
+      if (shortages.isNotEmpty) {
+        final action = await _runPausedRoute<PayShortageAction>(
+          reason: ScannerPauseReason.sheetOpen,
+          open: () => showModalBottomSheet<PayShortageAction>(
+            context: context,
+            isScrollControlled: true,
+            useSafeArea: true,
+            builder: (routeContext) => _trackTransientRoute(
+              routeContext,
+              PayShortageSheet(shortages: shortages),
+            ),
+          ),
+        );
+        if (!mounted) return;
+        if (action == PayShortageAction.fixBill) {
+          workspaceController.applyStockShortages(bill.id, [
+            for (final shortage in shortages) shortage.toStockShortage(),
+          ]);
+          workspaceController.beginBillReview();
+          return;
+        }
+        if (action != PayShortageAction.continueAnyway) {
+          return;
+        }
+      }
+    }
     var stockRefused = false;
     await _runPausedRoute<void>(
       reason: ScannerPauseReason.checkoutOpen,

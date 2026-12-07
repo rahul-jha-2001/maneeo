@@ -3289,4 +3289,22 @@ class AppLocalizationsOr extends AppLocalizations {
 
   @override
   String get ordersEmptyWaitingHint => 'New WhatsApp orders show up here.';
+
+  @override
+  String get billingPayShortageTitle => 'କିଛି ଆଇଟମ୍ ଷ୍ଟକ୍‌ରେ କମ୍ ଅଛି';
+
+  @override
+  String billingPayShortageLine(
+    String product,
+    String required,
+    String available,
+  ) {
+    return '$product: ବିଲ୍ ପାଇଁ $required ଦରକାର, ଷ୍ଟକ୍‌ରେ $available ଅଛି';
+  }
+
+  @override
+  String get billingPayShortageContinue => 'ତଥାପି ଆଗକୁ ବଢ଼ନ୍ତୁ';
+
+  @override
+  String get billingPayShortageFix => 'ବିଲ୍ ଠିକ୍ କରନ୍ତୁ';
 }

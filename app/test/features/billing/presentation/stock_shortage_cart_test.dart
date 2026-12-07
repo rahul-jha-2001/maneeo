@@ -49,6 +49,7 @@ Bill _bill(List<BillLine> lines) => Bill(
 Widget _cart(
   Bill bill, {
   StockShortage? shortage,
+  List<StockShortage> stockShortages = const [],
   bool canEdit = true,
   Map<String, ProductStockLevel> stockLevels = const {},
 }) => MaterialApp(
@@ -56,6 +57,7 @@ Widget _cart(
     body: BillCart(
       bill: bill,
       stockShortage: shortage,
+      stockShortages: stockShortages,
       stockLevels: stockLevels,
       canEdit: canEdit,
       onIncrementLine: (_) {},
@@ -155,6 +157,33 @@ void main() {
       findsWidgets,
     );
   });
+
+  testWidgets(
+    'marks lines for every short product when stockShortages has multiple items',
+    (tester) async {
+      await tester.pumpWidget(
+        _cart(
+          _bill(lines),
+          stockShortages: const [
+            _shortage,
+            StockShortage(
+              productId: 'salt',
+              availableBaseQuantity: 0,
+              requiredBaseQuantity: 1,
+            ),
+          ],
+        ),
+      );
+
+      expect(find.byKey(const ValueKey('shortage-line-l-1')), findsOneWidget);
+      expect(find.byKey(const ValueKey('shortage-line-l-2')), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('shortage-line-l-other')),
+        findsOneWidget,
+      );
+      expect(find.byKey(stockShortageBannerKey), findsOneWidget);
+    },
+  );
 
   group('reserved for orders', () {
     const reserved = 'Some of this stock is held for orders';

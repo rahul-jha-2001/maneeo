@@ -983,5 +983,9 @@
   "ordersWaitingMany": "{count}+ waiting",
   "ordersNewCount": "{count, plural, other{{count} new}}",
   "ordersTabWaitingCount": "Waiting ({count})",
-  "ordersEmptyWaitingHint": "New WhatsApp orders show up here."
+  "ordersEmptyWaitingHint": "New WhatsApp orders show up here.",
+  "billingPayShortageTitle": "କିଛି ଆଇଟମ୍ ଷ୍ଟକ୍‌ରେ କମ୍ ଅଛି",
+  "billingPayShortageLine": "{product}: ବିଲ୍ ପାଇଁ {required} ଦରକାର, ଷ୍ଟକ୍‌ରେ {available} ଅଛି",
+  "billingPayShortageContinue": "ତଥାପି ଆଗକୁ ବଢ଼ନ୍ତୁ",
+  "billingPayShortageFix": "ବିଲ୍ ଠିକ୍ କରନ୍ତୁ"
 }

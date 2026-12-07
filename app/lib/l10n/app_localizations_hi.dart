@@ -3286,4 +3286,22 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get ordersEmptyWaitingHint => 'WhatsApp से आए नए ऑर्डर यहाँ दिखेंगे।';
+
+  @override
+  String get billingPayShortageTitle => 'कुछ आइटम स्टॉक से कम हैं';
+
+  @override
+  String billingPayShortageLine(
+    String product,
+    String required,
+    String available,
+  ) {
+    return '$product: बिल में $required चाहिए, स्टॉक में $available है';
+  }
+
+  @override
+  String get billingPayShortageContinue => 'फिर भी आगे बढ़ें';
+
+  @override
+  String get billingPayShortageFix => 'बिल ठीक करें';
 }

@@ -3291,4 +3291,22 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get ordersEmptyWaitingHint => 'New WhatsApp orders show up here.';
+
+  @override
+  String get billingPayShortageTitle => 'Some items are short on stock';
+
+  @override
+  String billingPayShortageLine(
+    String product,
+    String required,
+    String available,
+  ) {
+    return '$product: bill needs $required, stock shows $available';
+  }
+
+  @override
+  String get billingPayShortageContinue => 'Continue anyway';
+
+  @override
+  String get billingPayShortageFix => 'Fix bill';
 }

@@ -127,7 +127,7 @@ final class BillingWorkspaceState {
     this.drawerState = BillingDrawerState.collapsed,
     this.errorMessage,
     this.scannerPauseReasons = const {},
-    this.stockShortage,
+    this.stockShortages = const [],
   });
 
   final List<Bill> drafts;
@@ -153,10 +153,13 @@ final class BillingWorkspaceState {
   final String? errorMessage;
   final Set<ScannerPauseReason> scannerPauseReasons;
 
-  /// Checkout shortage for the active bill. It describes the bill as it was
-  /// when checkout failed, so it is dropped whenever drafts or the active bill
-  /// change.
-  final BillStockShortage? stockShortage;
+  /// Checkout or pre-pay shortages for the active bill. They describe the bill
+  /// as it was when checked, so they are dropped whenever drafts or the active
+  /// bill change.
+  final List<BillStockShortage> stockShortages;
+
+  /// First shortage for callers expecting a single [BillStockShortage].
+  BillStockShortage? get stockShortage => stockShortages.firstOrNull;
 
   Bill? get activeBill {
     if (activeBillId == null) return drafts.firstOrNull;
@@ -190,7 +193,7 @@ final class BillingWorkspaceState {
     BillingDrawerState? drawerState,
     String? Function()? errorMessage,
     Set<ScannerPauseReason>? scannerPauseReasons,
-    BillStockShortage? Function()? stockShortage,
+    List<BillStockShortage> Function()? stockShortages,
   }) {
     return BillingWorkspaceState(
       drafts: drafts ?? this.drafts,
@@ -221,11 +224,11 @@ final class BillingWorkspaceState {
       drawerState: drawerState ?? this.drawerState,
       errorMessage: errorMessage != null ? errorMessage() : this.errorMessage,
       scannerPauseReasons: scannerPauseReasons ?? this.scannerPauseReasons,
-      stockShortage: stockShortage != null
-          ? stockShortage()
+      stockShortages: stockShortages != null
+          ? stockShortages()
           : (drafts != null || activeBillId != null)
-          ? null
-          : this.stockShortage,
+          ? const []
+          : this.stockShortages,
     );
   }
 }

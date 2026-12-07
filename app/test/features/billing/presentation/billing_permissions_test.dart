@@ -14,6 +14,7 @@ import 'package:maneeo/features/auth/application/session_controller.dart';
 import 'package:maneeo/features/auth/domain/auth_models.dart';
 import 'package:maneeo/features/billing/application/billing_workspace_controller.dart';
 import 'package:maneeo/features/billing/application/billing_workspace_state.dart';
+import 'package:maneeo/features/billing/data/billing_catalog_reader.dart';
 import 'package:maneeo/features/billing/data/billing_repository.dart';
 import 'package:maneeo/features/billing/data/customer_repository.dart';
 import 'package:maneeo/features/billing/data/payment_profile_repository.dart';
@@ -133,7 +134,18 @@ class _PermissionsCustomerRepo implements CustomerRepository {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
-class _PermissionsProductRepo implements ProductRepository {
+class _PermissionsProductRepo
+    implements ProductRepository, BillingCatalogReader {
+  @override
+  Future<Product?> getById(String id) async => null;
+
+  @override
+  Future<List<Product>> search(String query) async => const [];
+
+  @override
+  Future<BarcodeResolution> resolveBarcode(String code) async =>
+      const UnknownBarcodeResolution();
+
   @override
   Stream<List<Product>> watchProducts({String query = ''}) =>
       Stream.value(const []);
@@ -265,6 +277,7 @@ void main() {
         paymentProfileRepositoryProvider.overrideWithValue(profileRepo),
         customerRepositoryProvider.overrideWithValue(customerRepo),
         productRepositoryProvider.overrideWithValue(productRepo),
+        billingCatalogReaderProvider.overrideWithValue(productRepo),
         sessionControllerProvider.overrideWith(() => sessionController),
         billingScannerBuilderProvider.overrideWithValue(
           scannerBuilder ??

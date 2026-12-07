@@ -904,5 +904,9 @@
   "ordersWaitingMany": "{count}+ इंतज़ार में",
   "ordersNewCount": "{count, plural, other{{count} नए}}",
   "ordersTabWaitingCount": "इंतज़ार में ({count})",
-  "ordersEmptyWaitingHint": "WhatsApp से आए नए ऑर्डर यहाँ दिखेंगे।"
+  "ordersEmptyWaitingHint": "WhatsApp से आए नए ऑर्डर यहाँ दिखेंगे।",
+  "billingPayShortageTitle": "कुछ आइटम स्टॉक से कम हैं",
+  "billingPayShortageLine": "{product}: बिल में {required} चाहिए, स्टॉक में {available} है",
+  "billingPayShortageContinue": "फिर भी आगे बढ़ें",
+  "billingPayShortageFix": "बिल ठीक करें"
 }
