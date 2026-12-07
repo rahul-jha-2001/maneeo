@@ -4,7 +4,10 @@ import 'package:maneeo/core/providers/repository_providers.dart';
 import 'package:maneeo/features/auth/application/session_controller.dart';
 import 'package:maneeo/features/auth/domain/auth_models.dart';
 
-Map<String, dynamic> _membershipJson({Object? stockPolicy, bool includePolicy = true}) {
+Map<String, dynamic> _membershipJson({
+  Object? stockPolicy,
+  bool includePolicy = true,
+}) {
   return <String, dynamic>{
     'store_id': 'store-1',
     'store_name': 'Test Store',
@@ -31,15 +34,18 @@ void main() {
   group('StoreMembershipSummary stockPolicy parsing', () {
     test('parses present stock_policy values', () {
       expect(
-        StoreMembershipSummary.fromJson(_membershipJson(stockPolicy: 'allow')).stockPolicy,
+        StoreMembershipSummary.fromJson(_membershipJson(stockPolicy: 'allow'))
+            .stockPolicy,
         StockPolicy.allow,
       );
       expect(
-        StoreMembershipSummary.fromJson(_membershipJson(stockPolicy: 'warn')).stockPolicy,
+        StoreMembershipSummary.fromJson(_membershipJson(stockPolicy: 'warn'))
+            .stockPolicy,
         StockPolicy.warn,
       );
       expect(
-        StoreMembershipSummary.fromJson(_membershipJson(stockPolicy: 'block')).stockPolicy,
+        StoreMembershipSummary.fromJson(_membershipJson(stockPolicy: 'block'))
+            .stockPolicy,
         StockPolicy.block,
       );
     });

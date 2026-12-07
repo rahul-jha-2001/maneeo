@@ -265,35 +265,38 @@ void main() {
     expect(settingsRepo.events, ['update:block', 'bootstrap']);
   });
 
-  testWidgets('failure saving stock policy shows error snackbar and skips bootstrap', (
-    tester,
-  ) async {
-    final settingsRepo = FakeStoreSettingsRepo()
-      ..errorToThrow = const PermissionDeniedException('Owner only');
-    final sessionController = FakeSessionController(settingsRepo.events);
+  testWidgets(
+    'failure saving stock policy shows error snackbar and skips bootstrap',
+    (tester) async {
+      final settingsRepo = FakeStoreSettingsRepo()
+        ..errorToThrow = const PermissionDeniedException('Owner only');
+      final sessionController = FakeSessionController(settingsRepo.events);
 
-    await pumpPage(
-      tester,
-      settingsRepo: settingsRepo,
-      sessionController: sessionController,
-      store: _store(isOwner: true, stockPolicy: StockPolicy.warn),
-    );
+      await pumpPage(
+        tester,
+        settingsRepo: settingsRepo,
+        sessionController: sessionController,
+        store: _store(isOwner: true, stockPolicy: StockPolicy.warn),
+      );
 
-    await tester.ensureVisible(find.text('Sell without asking'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Sell without asking'));
-    await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Sell without asking'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Sell without asking'));
+      await tester.pumpAndSettle();
 
-    expect(sessionController.bootstrapCalls, 0);
-    final snackBar = tester.widget<SnackBar>(find.byType(SnackBar));
-    expect(snackBar.backgroundColor, AppColors.error);
-    expect(
-      tester
-          .widget<RadioGroup<StockPolicy>>(find.byType(RadioGroup<StockPolicy>))
-          .groupValue,
-      StockPolicy.warn,
-    );
-  });
+      expect(sessionController.bootstrapCalls, 0);
+      final snackBar = tester.widget<SnackBar>(find.byType(SnackBar));
+      expect(snackBar.backgroundColor, AppColors.error);
+      expect(
+        tester
+            .widget<RadioGroup<StockPolicy>>(
+              find.byType(RadioGroup<StockPolicy>),
+            )
+            .groupValue,
+        StockPolicy.warn,
+      );
+    },
+  );
 
   testWidgets('tapping already-selected stock policy is a no-op', (
     tester,

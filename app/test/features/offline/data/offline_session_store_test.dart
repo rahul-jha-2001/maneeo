@@ -79,7 +79,9 @@ void main() {
     expect(cached.validUntil.toUtc(), base.add(const Duration(hours: 24)));
 
     // Re-caching replaces the singleton rather than appending.
-    await store.cache(authorization(storeId: 'store-2', stockPolicy: StockPolicy.allow));
+    await store.cache(
+      authorization(storeId: 'store-2', stockPolicy: StockPolicy.allow),
+    );
     expect(await database.select(database.offlineSessions).get(), hasLength(1));
     final secondCached = await store.read();
     expect(secondCached!.storeId, 'store-2');
