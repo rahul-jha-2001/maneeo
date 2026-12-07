@@ -253,10 +253,20 @@ class ApiClient {
     return result;
   }
 
+  /// Prints one logcat line per request (method, path, status, time, request
+  /// id) so a phone run can be matched with server traces. Off unless built
+  /// with --dart-define=HTTP_TIMING_LOG=true. Paths only: query strings can
+  /// hold search text such as customer names.
+  static const bool _timingLog = bool.fromEnvironment('HTTP_TIMING_LOG');
+
   Future<http.Response> _sendRaw(http.BaseRequest request) async {
+    final watch = _timingLog ? (Stopwatch()..start()) : null;
+    var status = 'error';
     try {
       final streamed = await _httpClient.send(request).timeout(timeout);
-      return await http.Response.fromStream(streamed);
+      final response = await http.Response.fromStream(streamed);
+      status = '${response.statusCode}';
+      return response;
     } on SocketException {
       throw const NetworkUnavailableException();
     } on http.ClientException {
@@ -268,6 +278,15 @@ class ApiClient {
     } catch (e) {
       if (e is AppException) rethrow;
       throw NetworkUnavailableException(e.toString());
+    } finally {
+      if (watch != null) {
+        // ignore: avoid_print
+        print(
+          'HTTP_TIMING ${request.method} ${request.url.path} $status '
+          '${watch.elapsedMilliseconds}ms '
+          'rid=${request.headers['X-Request-ID'] ?? '-'}',
+        );
+      }
     }
   }
 
