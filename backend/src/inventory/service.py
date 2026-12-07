@@ -184,7 +184,7 @@ class InventoryService:
 
         previous_stock = product.stock_base_quantity
         new_stock = previous_stock + delta_base_quantity
-        if new_stock < 0:
+        if delta_base_quantity < 0 and new_stock < 0:
             raise ValidationException(
                 f"Adjustment of {delta_base_quantity} would result in negative stock "
                 f"({new_stock} < 0). Current available: {previous_stock}."

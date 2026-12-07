@@ -328,13 +328,19 @@ class CatalogService:
             stmt = stmt.where(Product.is_active.is_(True))
         elif status == "inactive":
             stmt = stmt.where(Product.is_active.is_(False))
+        elif status == "negative":
+            stmt = stmt.where(Product.is_active.is_(True), Product.stock_base_quantity < 0)
         if query and query.strip():
             term = f"%{query.strip()}%"
             stmt = stmt.where(or_(Product.name.ilike(term), Product.barcode == query.strip()))
 
-        stmt = (
-            stmt.order_by(Product.created_at.desc(), Product.id.desc()).offset(offset).limit(limit)
-        )
+        if status == "negative":
+            stmt = stmt.order_by(
+                Product.stock_base_quantity.asc(), Product.created_at.desc(), Product.id.desc()
+            )
+        else:
+            stmt = stmt.order_by(Product.created_at.desc(), Product.id.desc())
+        stmt = stmt.offset(offset).limit(limit)
         items = (await db.scalars(stmt)).all()
         next_cursor = str(offset + len(items)) if len(items) == limit else None
         responses = [_to_product_response(p) for p in items]
@@ -895,7 +901,7 @@ class CatalogService:
             )
 
         reasons: list[str] = []
-        if product.stock_base_quantity > 0:
+        if product.stock_base_quantity != 0:
             reasons.append("nonzero_stock")
 
         has_ledger = await db.scalar(
