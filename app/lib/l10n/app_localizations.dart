@@ -5590,6 +5590,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Couldn\'t load below-zero products. Check your connection and try again.'**
   String get belowZeroProductsLoadFailed;
+
+  /// Neutral hint in the quantity sheet when recorded stock is zero or below, telling the cashier the item can still be added.
+  ///
+  /// In en, this message translates to:
+  /// **'Stock shows {quantity}; you can still add it'**
+  String billingQtyStockShowsCanAdd(String quantity);
+
+  /// Shows the unfloored projected stock after adding the selected line when it exceeds recorded stock.
+  ///
+  /// In en, this message translates to:
+  /// **'Projected stock after this line: {projected}'**
+  String billingQtyProjectedAfterLine(String projected);
 }
 
 class _AppLocalizationsDelegate

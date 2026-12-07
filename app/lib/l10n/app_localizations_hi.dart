@@ -3318,4 +3318,14 @@ class AppLocalizationsHi extends AppLocalizations {
   @override
   String get belowZeroProductsLoadFailed =>
       'शून्य से नीचे के प्रोडक्ट लोड नहीं हो सके। अपना कनेक्शन जाँचें और फिर कोशिश करें।';
+
+  @override
+  String billingQtyStockShowsCanAdd(String quantity) {
+    return 'स्टॉक में $quantity दिख रहा है; आप फिर भी इसे जोड़ सकते हैं';
+  }
+
+  @override
+  String billingQtyProjectedAfterLine(String projected) {
+    return 'इस आइटम के बाद अनुमानित स्टॉक: $projected';
+  }
 }

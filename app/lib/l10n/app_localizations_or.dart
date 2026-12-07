@@ -3321,4 +3321,14 @@ class AppLocalizationsOr extends AppLocalizations {
   @override
   String get belowZeroProductsLoadFailed =>
       'ଶୂନ୍ୟରୁ କମ୍ ଥିବା ପ୍ରଡକ୍ଟ ଲୋଡ୍ ହେଲା ନାହିଁ। ଆପଣଙ୍କ ସଂଯୋଗ ଯାଞ୍ଚ କରନ୍ତୁ ଏବଂ ପୁଣି ଚେଷ୍ଟା କରନ୍ତୁ।';
+
+  @override
+  String billingQtyStockShowsCanAdd(String quantity) {
+    return 'ଷ୍ଟକ୍‌ରେ $quantity ଦେଖାଉଛି; ଆପଣ ତଥାପି ଏହାକୁ ଯୋଡ଼ିପାରିବେ';
+  }
+
+  @override
+  String billingQtyProjectedAfterLine(String projected) {
+    return 'ଏହି ଧାଡ଼ି ପରେ ଅନୁମାନିତ ଷ୍ଟକ୍: $projected';
+  }
 }

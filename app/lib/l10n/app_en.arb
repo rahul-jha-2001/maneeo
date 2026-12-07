@@ -4639,5 +4639,9 @@
   "belowZeroProductsEmpty": "No products below zero. Products sold below zero appear here so you can receive stock.",
   "@belowZeroProductsEmpty": {"description": "Empty-state message when no active products have negative stock."},
   "belowZeroProductsLoadFailed": "Couldn't load below-zero products. Check your connection and try again.",
-  "@belowZeroProductsLoadFailed": {"description": "Error message when the below-zero products list fails to load."}
+  "@belowZeroProductsLoadFailed": {"description": "Error message when the below-zero products list fails to load."},
+  "billingQtyStockShowsCanAdd": "Stock shows {quantity}; you can still add it",
+  "@billingQtyStockShowsCanAdd": {"description": "Neutral hint in the quantity sheet when recorded stock is zero or below, telling the cashier the item can still be added.", "placeholders": {"quantity": {"type": "String"}}},
+  "billingQtyProjectedAfterLine": "Projected stock after this line: {projected}",
+  "@billingQtyProjectedAfterLine": {"description": "Shows the unfloored projected stock after adding the selected line when it exceeds recorded stock.", "placeholders": {"projected": {"type": "String"}}}
 }

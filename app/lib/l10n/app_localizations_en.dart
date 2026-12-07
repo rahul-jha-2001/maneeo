@@ -3323,4 +3323,14 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get belowZeroProductsLoadFailed =>
       'Couldn\'t load below-zero products. Check your connection and try again.';
+
+  @override
+  String billingQtyStockShowsCanAdd(String quantity) {
+    return 'Stock shows $quantity; you can still add it';
+  }
+
+  @override
+  String billingQtyProjectedAfterLine(String projected) {
+    return 'Projected stock after this line: $projected';
+  }
 }
