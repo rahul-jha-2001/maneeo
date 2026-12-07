@@ -3,7 +3,11 @@ import uuid
 from fastapi import APIRouter, Depends, Query, Request, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.identity.dependencies import AuthenticatedUser, get_current_user
+from src.identity.dependencies import (
+    AuthenticatedUser,
+    get_current_user,
+    get_revocation_checked_firebase_token,
+)
 from src.shared.database import get_db_session
 from src.shared.dependencies import require_idempotency_key, require_if_match
 from src.stores.dependencies import TenantContext, require_permission
@@ -95,6 +99,8 @@ async def list_store_access_requests(
 @stores_router.post(
     "/current/access-requests/{request_id}/approve",
     response_model=StoreAccessRequestAdminResponse,
+    # Granting, refusing or changing access: confirm the session is not revoked.
+    dependencies=[Depends(get_revocation_checked_firebase_token)],
 )
 async def approve_store_access_request(
     request_id: uuid.UUID,
@@ -119,6 +125,8 @@ async def approve_store_access_request(
 @stores_router.post(
     "/current/access-requests/{request_id}/reject",
     response_model=StoreAccessRequestAdminResponse,
+    # Granting, refusing or changing access: confirm the session is not revoked.
+    dependencies=[Depends(get_revocation_checked_firebase_token)],
 )
 async def reject_store_access_request(
     request_id: uuid.UUID,
@@ -152,6 +160,8 @@ async def list_store_memberships(
 @stores_router.patch(
     "/current/memberships/{membership_id}",
     response_model=MembershipDetailResponse,
+    # Granting, refusing or changing access: confirm the session is not revoked.
+    dependencies=[Depends(get_revocation_checked_firebase_token)],
 )
 async def update_store_membership(
     membership_id: uuid.UUID,

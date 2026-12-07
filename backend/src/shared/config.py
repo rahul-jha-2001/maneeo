@@ -29,7 +29,6 @@ class Settings(BaseSettings):
     ANTHROPIC_API_KEY: SecretStr | None = Field(default=None)
     # How long a verified Firebase ID token is accepted again without asking Google
     # (each check is a network call when revocation is checked). 0 turns caching off.
-    FIREBASE_TOKEN_CACHE_SECONDS: float = Field(default=300.0, ge=0)
     BOT_ENABLED: bool = Field(default=False)
     BOT_INBOUND_TOKEN: SecretStr | None = Field(default=None)
     # Bot turns handled at once. A turn holds two pooled connections (the conversation

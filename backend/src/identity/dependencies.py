@@ -45,7 +45,22 @@ def get_verified_firebase_token(
     token: str = Depends(get_bearer_token),
     verifier: FirebaseTokenVerifier = Depends(get_token_verifier),
 ) -> DecodedFirebaseToken:
+    # Local check only: our own tables decide what the user may do on every
+    # request (is_active, membership, role), so a removed user is refused at
+    # once without asking Firebase.
     return verifier.verify_token(token)
+
+
+def get_revocation_checked_firebase_token(
+    token: str = Depends(get_bearer_token),
+    verifier: FirebaseTokenVerifier = Depends(get_token_verifier),
+) -> DecodedFirebaseToken:
+    """Also ask Firebase whether the account was disabled or signed out everywhere.
+
+    A network call, so it guards only sign-in and sensitive account actions:
+    elsewhere a revoked token works until it expires (at most an hour).
+    """
+    return verifier.verify_token(token, check_revoked=True)
 
 
 async def get_current_user(

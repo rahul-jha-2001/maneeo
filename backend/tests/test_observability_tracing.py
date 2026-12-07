@@ -273,14 +273,14 @@ async def test_token_check_is_traced_inside_the_request(
 
     import firebase_admin.auth
 
-    from src.identity.firebase import AdminSdkTokenVerifier, VerifiedTokenCache, get_token_verifier
+    from src.identity.firebase import AdminSdkTokenVerifier, get_token_verifier
 
     def verify(token: str, **_kwargs: object) -> dict[str, object]:
         _, uid, phone = token.split(":")
         return {"uid": uid, "phone_number": phone, "exp": time.time() + 3600}
 
     monkeypatch.setattr(firebase_admin.auth, "verify_id_token", verify)
-    verifier = AdminSdkTokenVerifier(cache=VerifiedTokenCache(300))
+    verifier = AdminSdkTokenVerifier()
     verifier._initialized = True
     app.dependency_overrides[get_token_verifier] = lambda: verifier
     try:
@@ -296,5 +296,5 @@ async def test_token_check_is_traced_inside_the_request(
     request = next(s for s in spans.get_finished_spans() if s.name == "GET /api/v1/auth/me")
     # Verification runs in a worker thread; it must still land in the request's trace.
     assert check.context.trace_id == request.context.trace_id
-    assert (check.attributes or {}).get("auth.token_cache.hit") is True
-    assert not _by_name(spans, "firebase.verify_id_token")  # served from the cache
+    # An ordinary request is checked locally, without asking Firebase.
+    assert (check.attributes or {}).get("auth.check_revoked") is False

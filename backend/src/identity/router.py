@@ -6,7 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.identity.dependencies import (
     AuthenticatedUser,
     get_current_user,
-    get_verified_firebase_token,
+    get_revocation_checked_firebase_token,
 )
 from src.identity.firebase import DecodedFirebaseToken, FirebaseUserAdmin, get_user_admin
 from src.identity.schemas import (
@@ -29,7 +29,8 @@ auth_router = APIRouter(prefix="/api/v1/auth", tags=["auth"])
 )
 async def bootstrap(
     payload: BootstrapRequest,
-    token_data: DecodedFirebaseToken = Depends(get_verified_firebase_token),
+    # Sign-in is where a disabled or signed-out account must be caught.
+    token_data: DecodedFirebaseToken = Depends(get_revocation_checked_firebase_token),
     idempotency_key: uuid.UUID = Depends(require_idempotency_key),
     db: AsyncSession = Depends(get_db_session),
 ) -> BootstrapResponse:
@@ -60,6 +61,7 @@ async def get_me(
     "/me",
     response_model=AccountDeletionResponse,
     status_code=status.HTTP_200_OK,
+    dependencies=[Depends(get_revocation_checked_firebase_token)],
 )
 async def delete_account(
     user: AuthenticatedUser = Depends(get_current_user),

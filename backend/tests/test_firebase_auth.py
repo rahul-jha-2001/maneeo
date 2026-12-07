@@ -1,14 +1,13 @@
+from typing import Any
+
 import pytest
 from httpx import ASGITransport, AsyncClient
 
 from src.identity.firebase import (
     AdminSdkTokenVerifier,
-    AdminSdkUserAdmin,
     DecodedFirebaseToken,
     FakeFirebaseTokenVerifier,
-    VerifiedTokenCache,
     get_token_verifier,
-    set_token_verifier,
 )
 from src.main import app
 from src.shared.config import get_settings
@@ -139,226 +138,108 @@ async def test_fake_token_rejected_when_no_dependency_override() -> None:
             app.dependency_overrides[get_token_verifier] = override
 
 
-def test_check_revoked_is_true_in_production(monkeypatch: pytest.MonkeyPatch) -> None:
+def _recording_firebase(monkeypatch: pytest.MonkeyPatch) -> dict[str, object]:
+    """Stub Firebase verification; returns the keyword arguments it was given."""
     import firebase_admin.auth
 
-    monkeypatch.setenv("ENVIRONMENT", "production")
-    monkeypatch.setenv("FIREBASE_PROJECT_ID", "prod-proj")
-    monkeypatch.setenv("DATABASE_URL", "postgresql+psycopg://user:pass@prod-host:5432/retail_db")
-    monkeypatch.setenv("CORS_ORIGINS", '["https://example.com"]')
+    called_kwargs: dict[str, object] = {}
+
+    def mock_verify(_token: str, **kwargs: object) -> dict[str, object]:
+        called_kwargs.update(kwargs)
+        return {"uid": "uid-1", "phone_number": "+919876543210"}
+
+    monkeypatch.setattr(firebase_admin.auth, "verify_id_token", mock_verify)
+    return called_kwargs
+
+
+def _use_environment(monkeypatch: pytest.MonkeyPatch, setup: str) -> None:
     monkeypatch.delenv("FIREBASE_CREDENTIALS_PATH", raising=False)
     monkeypatch.delenv("GOOGLE_APPLICATION_CREDENTIALS", raising=False)
-    get_settings.cache_clear()
-
-    verifier = AdminSdkTokenVerifier()
-    verifier._initialized = True
-
-    called_kwargs: dict[str, object] = {}
-
-    def mock_verify(_token: str, **kwargs: object) -> dict[str, object]:
-        called_kwargs.update(kwargs)
-        return {"uid": "uid-prod", "phone_number": "+919876543210"}
-
-    monkeypatch.setattr(firebase_admin.auth, "verify_id_token", mock_verify)
-
-    decoded = verifier.verify_token("test-token")
-    assert decoded.uid == "uid-prod"
-    assert called_kwargs.get("check_revoked") is True
+    if setup == "production":
+        monkeypatch.setenv("ENVIRONMENT", "production")
+        monkeypatch.setenv("FIREBASE_PROJECT_ID", "prod-proj")
+        monkeypatch.setenv(
+            "DATABASE_URL", "postgresql+psycopg://user:pass@prod-host:5432/retail_db"
+        )
+        monkeypatch.setenv("CORS_ORIGINS", '["https://example.com"]')
+    else:
+        monkeypatch.setenv("ENVIRONMENT", "development")
+        if setup == "adc":
+            monkeypatch.setenv("GOOGLE_APPLICATION_CREDENTIALS", "/etc/adc/credentials.json")
+        elif setup == "credentials_path":
+            monkeypatch.setenv("FIREBASE_CREDENTIALS_PATH", "/tmp/service-account.json")
     get_settings.cache_clear()
 
 
-def test_check_revoked_is_true_with_adc(monkeypatch: pytest.MonkeyPatch) -> None:
-    import firebase_admin.auth
-
-    monkeypatch.setenv("ENVIRONMENT", "development")
-    monkeypatch.setenv("GOOGLE_APPLICATION_CREDENTIALS", "/etc/adc/credentials.json")
-    monkeypatch.delenv("FIREBASE_CREDENTIALS_PATH", raising=False)
-    get_settings.cache_clear()
-
-    verifier = AdminSdkTokenVerifier()
-    verifier._initialized = True
-
-    called_kwargs: dict[str, object] = {}
-
-    def mock_verify(_token: str, **kwargs: object) -> dict[str, object]:
-        called_kwargs.update(kwargs)
-        return {"uid": "uid-adc", "phone_number": "+919876543210"}
-
-    monkeypatch.setattr(firebase_admin.auth, "verify_id_token", mock_verify)
-
-    decoded = verifier.verify_token("test-token")
-    assert decoded.uid == "uid-adc"
-    assert called_kwargs.get("check_revoked") is True
-    get_settings.cache_clear()
-
-
-def test_check_revoked_is_true_with_credentials_path(
-    monkeypatch: pytest.MonkeyPatch,
+@pytest.mark.parametrize("setup", ["production", "adc", "credentials_path", "bare_development"])
+def test_plain_check_never_asks_firebase_about_revocation(
+    monkeypatch: pytest.MonkeyPatch, setup: str
 ) -> None:
-    import firebase_admin.auth
-
-    monkeypatch.setenv("ENVIRONMENT", "development")
-    monkeypatch.setenv("FIREBASE_CREDENTIALS_PATH", "/tmp/service-account.json")
-    monkeypatch.delenv("GOOGLE_APPLICATION_CREDENTIALS", raising=False)
-    get_settings.cache_clear()
-
+    _use_environment(monkeypatch, setup)
+    called_kwargs = _recording_firebase(monkeypatch)
     verifier = AdminSdkTokenVerifier()
     verifier._initialized = True
 
-    called_kwargs: dict[str, object] = {}
-
-    def mock_verify(_token: str, **kwargs: object) -> dict[str, object]:
-        called_kwargs.update(kwargs)
-        return {"uid": "uid-path", "phone_number": "+919876543210"}
-
-    monkeypatch.setattr(firebase_admin.auth, "verify_id_token", mock_verify)
-
-    decoded = verifier.verify_token("test-token")
-    assert decoded.uid == "uid-path"
-    assert called_kwargs.get("check_revoked") is True
-    get_settings.cache_clear()
-
-
-def test_check_revoked_is_false_in_development_without_credentials(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    import firebase_admin.auth
-
-    monkeypatch.setenv("ENVIRONMENT", "development")
-    monkeypatch.delenv("FIREBASE_CREDENTIALS_PATH", raising=False)
-    monkeypatch.delenv("GOOGLE_APPLICATION_CREDENTIALS", raising=False)
-    get_settings.cache_clear()
-
-    verifier = AdminSdkTokenVerifier()
-    verifier._initialized = True
-
-    called_kwargs: dict[str, object] = {}
-
-    def mock_verify(_token: str, **kwargs: object) -> dict[str, object]:
-        called_kwargs.update(kwargs)
-        return {"uid": "uid-dev", "phone_number": "+919876543210"}
-
-    monkeypatch.setattr(firebase_admin.auth, "verify_id_token", mock_verify)
-
-    decoded = verifier.verify_token("test-token")
-    assert decoded.uid == "uid-dev"
+    assert verifier.verify_token("test-token").uid == "uid-1"
     assert called_kwargs.get("check_revoked") is False
     get_settings.cache_clear()
 
 
-class _Clock:
-    def __init__(self, now: float = 1_000_000.0) -> None:
-        self.now = now
-
-    def __call__(self) -> float:
-        return self.now
-
-
-def _counting_firebase(monkeypatch: pytest.MonkeyPatch, exp: float) -> list[str]:
-    """Stub Firebase verification; returns the list of tokens it was asked about."""
-    import firebase_admin.auth
-
-    calls: list[str] = []
-
-    def verify(token: str, **_kwargs: object) -> dict[str, object]:
-        calls.append(token)
-        if token == "bad":
-            raise firebase_admin.auth.InvalidIdTokenError("bad token")
-        uid = token.split(":")[0]
-        return {"uid": uid, "phone_number": "+919876543210", "exp": exp}
-
-    monkeypatch.setattr(firebase_admin.auth, "verify_id_token", verify)
-    return calls
-
-
-def _cached_verifier(clock: _Clock, ttl: float = 300) -> AdminSdkTokenVerifier:
-    verifier = AdminSdkTokenVerifier(cache=VerifiedTokenCache(ttl, clock=clock))
+@pytest.mark.parametrize(
+    ("setup", "expected"),
+    [
+        ("production", True),
+        ("adc", True),
+        ("credentials_path", True),
+        # Without credentials the revocation lookup cannot be made at all.
+        ("bare_development", False),
+    ],
+)
+def test_revocation_check_runs_where_credentials_allow(
+    monkeypatch: pytest.MonkeyPatch, setup: str, expected: bool
+) -> None:
+    _use_environment(monkeypatch, setup)
+    called_kwargs = _recording_firebase(monkeypatch)
+    verifier = AdminSdkTokenVerifier()
     verifier._initialized = True
-    return verifier
+
+    assert verifier.verify_token("test-token", check_revoked=True).uid == "uid-1"
+    assert called_kwargs.get("check_revoked") is expected
+    get_settings.cache_clear()
 
 
-def test_verified_token_is_reused_without_asking_firebase(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    clock = _Clock()
-    calls = _counting_firebase(monkeypatch, exp=clock.now + 3600)
-    verifier = _cached_verifier(clock)
+def _routes_depending_on(dependency: object) -> set[str]:
+    from fastapi.dependencies.models import Dependant
+    from fastapi.routing import APIRoute
 
-    first = verifier.verify_token("uid-1:a")
-    second = verifier.verify_token("uid-1:a")
+    def uses(dependant: Dependant) -> bool:
+        return any(d.call is dependency or uses(d) for d in dependant.dependencies)
 
-    assert first == second
-    assert calls == ["uid-1:a"]
+    def api_routes(routes: list[Any]) -> list[APIRoute]:
+        found: list[APIRoute] = []
+        for route in routes:
+            if isinstance(route, APIRoute):
+                found.append(route)
+            elif (nested := getattr(route, "original_router", None)) is not None:
+                # Included routers stay nested; their routes carry the full path.
+                found.extend(api_routes(nested.routes))
+        return found
 
-
-def test_cached_token_is_verified_again_after_ttl(monkeypatch: pytest.MonkeyPatch) -> None:
-    clock = _Clock()
-    calls = _counting_firebase(monkeypatch, exp=clock.now + 3600)
-    verifier = _cached_verifier(clock, ttl=300)
-
-    verifier.verify_token("uid-1:a")
-    clock.now += 299
-    verifier.verify_token("uid-1:a")
-    clock.now += 2
-    verifier.verify_token("uid-1:a")
-
-    assert calls == ["uid-1:a", "uid-1:a"]
+    return {
+        f"{method} {route.path}"
+        for route in api_routes(app.routes)
+        if uses(route.dependant)
+        for method in route.methods or ()
+    }
 
 
-def test_cache_never_outlives_the_token(monkeypatch: pytest.MonkeyPatch) -> None:
-    clock = _Clock()
-    calls = _counting_firebase(monkeypatch, exp=clock.now + 60)
-    verifier = _cached_verifier(clock, ttl=300)
+def test_only_sign_in_and_account_actions_ask_firebase_about_revocation() -> None:
+    from src.identity.dependencies import get_revocation_checked_firebase_token
 
-    verifier.verify_token("uid-1:a")
-    clock.now += 61
-    verifier.verify_token("uid-1:a")
-
-    assert len(calls) == 2
-
-
-def test_rejected_tokens_are_not_cached(monkeypatch: pytest.MonkeyPatch) -> None:
-    clock = _Clock()
-    calls = _counting_firebase(monkeypatch, exp=clock.now + 3600)
-    verifier = _cached_verifier(clock)
-
-    for _ in range(2):
-        with pytest.raises(InvalidAuthTokenException):
-            verifier.verify_token("bad")
-
-    assert calls == ["bad", "bad"]
-
-
-def test_cache_can_be_turned_off(monkeypatch: pytest.MonkeyPatch) -> None:
-    clock = _Clock()
-    calls = _counting_firebase(monkeypatch, exp=clock.now + 3600)
-    verifier = _cached_verifier(clock, ttl=0)
-
-    verifier.verify_token("uid-1:a")
-    verifier.verify_token("uid-1:a")
-
-    assert len(calls) == 2
-
-
-def test_deleting_the_firebase_account_forgets_its_tokens(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    import firebase_admin.auth
-
-    clock = _Clock()
-    calls = _counting_firebase(monkeypatch, exp=clock.now + 3600)
-    verifier = _cached_verifier(clock)
-    set_token_verifier(verifier)
-    try:
-        verifier.verify_token("uid-1:a")
-        verifier.verify_token("uid-2:b")
-        monkeypatch.setattr(firebase_admin.auth, "delete_user", lambda _uid: None)
-        monkeypatch.setattr("src.identity.firebase.ensure_firebase_app", lambda: None)
-
-        assert AdminSdkUserAdmin().delete_user("uid-1") is True
-        verifier.verify_token("uid-1:a")
-        verifier.verify_token("uid-2:b")
-    finally:
-        set_token_verifier(None)
-
-    assert calls == ["uid-1:a", "uid-2:b", "uid-1:a"]
+    assert _routes_depending_on(get_revocation_checked_firebase_token) == {
+        "POST /api/v1/auth/bootstrap",
+        "DELETE /api/v1/auth/me",
+        "POST /api/v1/stores/current/access-requests/{request_id}/approve",
+        "POST /api/v1/stores/current/access-requests/{request_id}/reject",
+        "PATCH /api/v1/stores/current/memberships/{membership_id}",
+    }
