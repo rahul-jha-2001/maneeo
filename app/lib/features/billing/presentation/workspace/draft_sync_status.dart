@@ -44,6 +44,13 @@ final class DraftSyncStatusDisplay {
 
   /// Whether a manual `Retry sync` action should be offered.
   final bool canRetry;
+
+  /// Whether the cashier needs to see this state at all.
+  ///
+  /// Saving, waiting and synced are routine background work and stay hidden;
+  /// only offline, an expired session and a refused bill are shown.
+  bool get isVisibleToCashier =>
+      tone == DraftSyncTone.offline || tone == DraftSyncTone.attention;
 }
 
 /// Resolves the one compact status shown for the workspace.
@@ -83,18 +90,18 @@ DraftSyncStatusDisplay resolveDraftSyncStatus({
       tone: DraftSyncTone.pending,
     );
   }
+  // Offline and pending work retry by themselves (reconnect, resume, the next
+  // change), so neither offers a manual retry.
   if (isOffline) {
     return DraftSyncStatusDisplay(
       label: strings.billingSyncOffline,
       tone: DraftSyncTone.offline,
-      canRetry: true,
     );
   }
   if (hasPendingLocalWork || isSynchronizing) {
     return DraftSyncStatusDisplay(
       label: strings.billingSyncWaiting,
       tone: DraftSyncTone.pending,
-      canRetry: true,
     );
   }
   return DraftSyncStatusDisplay(
@@ -246,6 +253,8 @@ class DraftSyncStatusStrip extends ConsumerWidget {
       authorizationExpired: authorizationExpired,
     );
 
+    if (!display.isVisibleToCashier) return const SizedBox.shrink();
+
     final bill =
         activeBill ?? workspace.activeBill ?? workspace.drafts.firstOrNull;
     final String? hint;
@@ -273,8 +282,8 @@ class DraftSyncStatusStrip extends ConsumerWidget {
 
 /// A compact per-draft marker for bill chips and draft cards.
 ///
-/// Renders nothing once a draft is synchronized, so ordinary clean work stays
-/// uncluttered.
+/// Renders nothing unless the server refused the draft, so ordinary work,
+/// synced or still waiting, stays uncluttered.
 class DraftSyncStatusMarker extends StatelessWidget {
   const DraftSyncStatusMarker({
     required this.bill,
@@ -295,11 +304,9 @@ class DraftSyncStatusMarker extends StatelessWidget {
         Icons.error_outline,
         colorScheme.error,
       ),
-      DraftSyncState.pending || DraftSyncState.local => (
-        l10n.billingSyncWaiting,
-        Icons.cloud_upload_outlined,
-        colorScheme.tertiary,
-      ),
+      // Waiting work syncs in the background; only a refused bill is marked.
+      DraftSyncState.pending ||
+      DraftSyncState.local ||
       DraftSyncState.synced => (null, null, null),
     };
 

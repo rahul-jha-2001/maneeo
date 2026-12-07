@@ -261,17 +261,26 @@ void main() {
       expect(resolve(isSavingLocally: true).label, 'Saving locally');
     });
 
-    test('offline is the persistent state and offers a retry', () {
+    test('offline is shown, and retries by itself on reconnect', () {
       final display = resolve(isOffline: true);
       expect(display.label, 'Offline');
       expect(display.tone, DraftSyncTone.offline);
-      expect(display.canRetry, isTrue);
+      expect(display.canRetry, isFalse);
+      expect(display.isVisibleToCashier, isTrue);
     });
 
-    test('pending work while online is Waiting to sync', () {
+    test('pending work while online is background work, hidden', () {
       final display = resolve(hasPendingLocalWork: true);
       expect(display.label, 'Waiting to sync');
-      expect(display.canRetry, isTrue);
+      expect(display.canRetry, isFalse);
+      expect(display.isVisibleToCashier, isFalse);
+    });
+
+    test('saving and synced are hidden; refusal and expiry are shown', () {
+      expect(resolve(isSavingLocally: true).isVisibleToCashier, isFalse);
+      expect(resolve().isVisibleToCashier, isFalse);
+      expect(resolve(needsAttention: true).isVisibleToCashier, isTrue);
+      expect(resolve(authorizationExpired: true).isVisibleToCashier, isTrue);
     });
 
     test('clean work while online is Synced with no retry', () {
@@ -351,9 +360,9 @@ void main() {
       );
     }
 
-    testWidgets('a pending draft shows Waiting to sync', (tester) async {
+    testWidgets('a pending draft renders no marker', (tester) async {
       await pumpMarker(tester, _draft(syncState: DraftSyncState.pending));
-      expect(find.text('Waiting to sync'), findsOneWidget);
+      expect(find.byKey(draftSyncMarkerKey('b-1')), findsNothing);
     });
 
     testWidgets('a conflicted draft shows Needs attention', (tester) async {
@@ -378,10 +387,12 @@ void main() {
 
       expect(find.text('Offline'), findsOneWidget);
       expect(find.text(draftSyncCheckoutHint), findsOneWidget);
-      expect(find.byKey(draftSyncRetryKey), findsOneWidget);
+      expect(find.byKey(draftSyncRetryKey), findsNothing);
     });
 
-    testWidgets('an online pending draft waits to sync', (tester) async {
+    testWidgets('an online pending draft syncs without telling the cashier', (
+      tester,
+    ) async {
       await tester.pumpWidget(
         _wrap(
           child: const BillingPage(),
@@ -391,10 +402,9 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('Waiting to sync'), findsOneWidget);
-      expect(find.text(draftSyncCheckoutHint), findsOneWidget);
-      // The per-draft chip carries its own marker too.
-      expect(find.byKey(draftSyncMarkerKey('b-1')), findsOneWidget);
+      expect(find.byKey(draftSyncStatusKey), findsNothing);
+      expect(find.text('Waiting to sync'), findsNothing);
+      expect(find.byKey(draftSyncMarkerKey('b-1')), findsNothing);
     });
 
     testWidgets('a conflicted draft needs attention', (tester) async {
@@ -424,23 +434,25 @@ void main() {
       expect(find.text(draftSyncReconnectHint), findsWidgets);
     });
 
-    testWidgets('clean online work reports Synced', (tester) async {
+    testWidgets('clean online work shows no sync strip', (tester) async {
       await tester.pumpWidget(
         _wrap(child: const BillingPage(), online: true, drafts: [_draft()]),
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('Synced'), findsOneWidget);
-      expect(find.byKey(draftSyncHintKey), findsNothing);
+      expect(find.byKey(draftSyncStatusKey), findsNothing);
+      expect(find.text('Synced'), findsNothing);
     });
 
-    testWidgets('Retry sync schedules a manual run', (tester) async {
+    testWidgets('Retry sync on a refused bill schedules a manual run', (
+      tester,
+    ) async {
       final syncController = _FakeDraftSyncController();
       await tester.pumpWidget(
         _wrap(
           child: const BillingPage(),
-          online: false,
-          drafts: [_draft()],
+          online: true,
+          drafts: [_draft(syncState: DraftSyncState.conflicted)],
           syncController: syncController,
         ),
       );
