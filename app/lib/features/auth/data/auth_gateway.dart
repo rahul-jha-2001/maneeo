@@ -46,7 +46,17 @@ class FirebaseAuthGateway implements AuthGateway {
   Future<String?> getIdToken({bool forceRefresh = false}) async {
     final user = _auth.currentUser;
     if (user == null) return null;
-    return user.getIdToken(forceRefresh);
+    try {
+      return await user.getIdToken(forceRefresh);
+    } on fb.FirebaseAuthException catch (e) {
+      // A phone without network (or asleep) cannot refresh the token. That is
+      // being offline, not a broken session, so callers can fall back to the
+      // cached session instead of showing an error.
+      if (e.code == 'network-request-failed') {
+        throw const NetworkUnavailableException();
+      }
+      rethrow;
+    }
   }
 
   @override

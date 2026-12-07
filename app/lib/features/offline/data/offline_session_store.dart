@@ -90,6 +90,11 @@ class OfflineSessionStore {
     return OfflineAccess.writable;
   }
 
+  /// The store the device's working data belongs to, or `null` when none is
+  /// stamped.
+  Future<String?> cachedStoreId() async =>
+      (await _syncCache.metadata())?.storeId;
+
   /// Erases the store-owned working data and the cached session, then stamps the
   /// new store, in one transaction. The installation identity is retained.
   Future<void> clearForStoreChange(String nextStoreId) =>

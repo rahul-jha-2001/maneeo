@@ -175,8 +175,28 @@ class SessionController extends Notifier<SessionState> {
     final sessionStore = ref.read(offlineSessionStoreProvider);
     if (nextStoreId == null) {
       await sessionStore.clearForSignOut();
-    } else {
+    } else if (await sessionStore.cachedStoreId() != nextStoreId) {
+      // Choosing the store the device already holds (every restart of a
+      // multi-store account) keeps its catalogue and its unsynced bill work.
       await sessionStore.clearForStoreChange(nextStoreId);
+    }
+  }
+
+  /// The store whose data this device holds, when it is one of [stores].
+  ///
+  /// Sign-out erases the cache, so a stamped store always belongs to the
+  /// signed-in user. A read failure means no remembered store.
+  Future<String?> _rememberedStoreId(
+    List<StoreMembershipSummary> stores,
+  ) async {
+    try {
+      final cached = await ref
+          .read(offlineSessionStoreProvider)
+          .cachedStoreId();
+      if (cached == null) return null;
+      return stores.any((s) => s.storeId == cached) ? cached : null;
+    } catch (_) {
+      return null;
     }
   }
 
@@ -214,7 +234,7 @@ class SessionController extends Notifier<SessionState> {
   /// Returns `false` unless the cache belongs to the same Firebase UID (and,
   /// when a store is already selected, the same store) and is still active. A
   /// first sign-in on a fresh device therefore never succeeds offline.
-  Future<bool> _restoreCachedSession() async {
+  Future<bool> _restoreCachedSession({bool requireWritable = false}) async {
     final uid = _authGateway.currentUid;
     if (uid == null) return false;
     try {
@@ -230,6 +250,7 @@ class SessionController extends Notifier<SessionState> {
         now: ref.read(syncNowProvider)(),
       );
       if (access == OfflineAccess.unavailable) return false;
+      if (requireWritable && access != OfflineAccess.writable) return false;
       _applySelectedStore(cached.storeId);
       state = SessionReady(
         user: cached.user,
@@ -273,7 +294,7 @@ class SessionController extends Notifier<SessionState> {
       final initialUid = _authGateway.currentUid;
       if (initialUid != null) {
         _lastBootstrappedUid = initialUid;
-        Future.microtask(() => bootstrap());
+        Future.microtask(_openThenBootstrap);
         return const SessionInitializing();
       } else {
         return const SessionSignedOut();
@@ -282,6 +303,17 @@ class SessionController extends Notifier<SessionState> {
       // In test environments where Firebase is not initialized
       return const SessionSignedOut();
     }
+  }
+
+  /// Opens at once from a still-writable cached session, then confirms it with
+  /// the server in the background. Without one, the app waits for bootstrap.
+  ///
+  /// The cached session only covers what the device already holds; the server
+  /// still authorizes every request, and a denial from the bootstrap replaces
+  /// the session as usual.
+  Future<void> _openThenBootstrap() async {
+    await _restoreCachedSession(requireWritable: true);
+    await bootstrap();
   }
 
   Future<void> bootstrap() async {
@@ -303,14 +335,23 @@ class SessionController extends Notifier<SessionState> {
     } on DisplayNameRequiredException {
       state = SessionNeedsProfile(phoneNumber: _authGateway.currentPhoneNumber);
     } on AppException catch (e) {
-      // Only a genuine network failure may fall back to the cached session; a
-      // server denial (forbidden, permission, validation) must never grant
-      // offline access.
-      if (e is NetworkUnavailableException && await _restoreCachedSession()) {
+      // Only an unreachable or unavailable server may fall back to the cached
+      // session; a server denial (forbidden, permission, validation) must never
+      // grant offline access.
+      // A server fault (5xx) is not a denial either.
+      final unreachable =
+          e is NetworkUnavailableException ||
+          e is ServerUnavailableException ||
+          e is UnexpectedServerException;
+      if (unreachable && await _restoreCachedSession()) {
         return;
       }
       state = SessionError(error: e);
     } catch (e) {
+      // Not a server answer at all (a platform or token failure): keep a
+      // usable cached session rather than replacing an open app with an
+      // error screen.
+      if (await _restoreCachedSession()) return;
       state = SessionError(error: UnexpectedServerException(e.toString()));
     } finally {
       _isBootstrapping = false;
@@ -528,12 +569,14 @@ class SessionController extends Notifier<SessionState> {
       return;
     }
 
-    if (_selectedStoreId != null) {
+    final rememberedId =
+        _selectedStoreId ?? await _rememberedStoreId(bootstrap.stores);
+    if (rememberedId != null) {
       final existing = bootstrap.stores
-          .where((s) => s.storeId == _selectedStoreId)
+          .where((s) => s.storeId == rememberedId)
           .firstOrNull;
       if (existing != null) {
-        _applySelectedStore(_selectedStoreId);
+        _applySelectedStore(rememberedId);
         state = SessionReady(
           user: bootstrap.user,
           selectedStore: existing,
@@ -558,9 +601,7 @@ class SessionController extends Notifier<SessionState> {
         orElse: () => throw const StoreAccessDeniedException(),
       );
       // Clear the previous store's cache before the new store is downloaded.
-      if (_selectedStoreId != selected.storeId) {
-        await _clearStoreCache(selected.storeId);
-      }
+      await _clearStoreCache(selected.storeId);
       _applySelectedStore(selected.storeId);
       state = SessionReady(
         user: current.user,
@@ -573,9 +614,7 @@ class SessionController extends Notifier<SessionState> {
         (s) => s.storeId == storeId,
         orElse: () => throw const StoreAccessDeniedException(),
       );
-      if (_selectedStoreId != selected.storeId) {
-        await _clearStoreCache(selected.storeId);
-      }
+      await _clearStoreCache(selected.storeId);
       _applySelectedStore(selected.storeId);
       state = SessionReady(
         user: current.user,

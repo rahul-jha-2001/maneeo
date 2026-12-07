@@ -242,6 +242,13 @@ OfflineAuthorization _cachedAuthorization({
   validUntil: validUntil,
 );
 
+/// Lets the controller read the cached session, then bootstrap.
+Future<void> _settle() async {
+  for (var i = 0; i < 20; i++) {
+    await Future<void>.delayed(Duration.zero);
+  }
+}
+
 void main() {
   late AppDatabase cacheDb;
 
@@ -275,6 +282,7 @@ void main() {
 
         final container = ProviderContainer(
           overrides: [
+            appDatabaseProvider.overrideWithValue(cacheDb),
             authGatewayProvider.overrideWithValue(authGateway),
             apiClientProvider.overrideWithValue(apiClient),
           ],
@@ -283,7 +291,7 @@ void main() {
 
         // Trigger initialization
         container.read(sessionControllerProvider);
-        await Future<void>.delayed(Duration.zero);
+        await _settle();
 
         final state = container.read(sessionControllerProvider);
         expect(state, isA<SessionNeedsProfile>());
@@ -328,6 +336,7 @@ void main() {
 
       final container = ProviderContainer(
         overrides: [
+          appDatabaseProvider.overrideWithValue(cacheDb),
           authGatewayProvider.overrideWithValue(authGateway),
           apiClientProvider.overrideWithValue(apiClient),
         ],
@@ -335,7 +344,7 @@ void main() {
       addTearDown(container.dispose);
 
       container.read(sessionControllerProvider);
-      await Future<void>.delayed(Duration.zero);
+      await _settle();
 
       expect(
         container.read(sessionControllerProvider),
@@ -421,6 +430,7 @@ void main() {
 
       final container = ProviderContainer(
         overrides: [
+          appDatabaseProvider.overrideWithValue(cacheDb),
           authGatewayProvider.overrideWithValue(authGateway),
           apiClientProvider.overrideWithValue(apiClient),
         ],
@@ -428,7 +438,7 @@ void main() {
       addTearDown(container.dispose);
 
       container.read(sessionControllerProvider);
-      await Future<void>.delayed(Duration.zero);
+      await _settle();
 
       expect(
         container.read(sessionControllerProvider),
@@ -482,6 +492,7 @@ void main() {
       );
       final container = ProviderContainer(
         overrides: [
+          appDatabaseProvider.overrideWithValue(cacheDb),
           authGatewayProvider.overrideWithValue(
             FakeAuthGateway(initialUid: 'uid-123'),
           ),
@@ -491,7 +502,7 @@ void main() {
       addTearDown(container.dispose);
 
       container.read(sessionControllerProvider);
-      await Future<void>.delayed(Duration.zero);
+      await _settle();
       final controller = container.read(sessionControllerProvider.notifier);
 
       await controller.createStore('  Rahul Store  ', StoreType.kiranaGrocery);
@@ -573,6 +584,7 @@ void main() {
 
       final container = ProviderContainer(
         overrides: [
+          appDatabaseProvider.overrideWithValue(cacheDb),
           authGatewayProvider.overrideWithValue(authGateway),
           apiClientProvider.overrideWithValue(apiClient),
         ],
@@ -580,7 +592,7 @@ void main() {
       addTearDown(container.dispose);
 
       container.read(sessionControllerProvider);
-      await Future<void>.delayed(Duration.zero);
+      await _settle();
 
       expect(
         container.read(sessionControllerProvider),
@@ -638,6 +650,7 @@ void main() {
 
         final container = ProviderContainer(
           overrides: [
+            appDatabaseProvider.overrideWithValue(cacheDb),
             authGatewayProvider.overrideWithValue(authGateway),
             apiClientProvider.overrideWithValue(apiClient),
           ],
@@ -645,7 +658,7 @@ void main() {
         addTearDown(container.dispose);
 
         container.read(sessionControllerProvider);
-        await Future<void>.delayed(Duration.zero);
+        await _settle();
 
         final state = container.read(sessionControllerProvider);
         expect(state, isA<SessionReady>());
@@ -712,7 +725,7 @@ void main() {
       addTearDown(container.dispose);
 
       container.read(sessionControllerProvider);
-      await Future<void>.delayed(Duration.zero);
+      await _settle();
 
       final state = container.read(sessionControllerProvider);
       expect(state, isA<SessionNeedsStoreSelection>());
@@ -797,11 +810,11 @@ void main() {
       addTearDown(container.dispose);
 
       final controller = container.read(sessionControllerProvider.notifier);
-      await Future<void>.delayed(Duration.zero);
-      expect(
-        container.read(sessionControllerProvider),
-        isA<SessionNeedsStoreSelection>(),
-      );
+      await _settle();
+      // The device holds store-1, so a restart reopens it without asking.
+      final reopened = container.read(sessionControllerProvider);
+      expect(reopened, isA<SessionReady>());
+      expect((reopened as SessionReady).selectedStore.storeId, 'store-1');
 
       await controller.selectStore('store-2');
 
@@ -824,6 +837,83 @@ void main() {
       final products = await cacheDb.select(cacheDb.products).get();
       expect(products.map((p) => p.id), contains('p-new'));
     });
+
+    test(
+      'a restart of a multi-store account keeps the store it holds',
+      () async {
+        final cache = SyncCache(cacheDb);
+        await cache.applyCatalog(
+          CatalogSnapshot(
+            storeId: 'store-2',
+            revision: 3,
+            products: [_catalogProduct('p-kept')],
+          ),
+          'store-2',
+        );
+
+        final container = ProviderContainer(
+          overrides: [
+            authGatewayProvider.overrideWithValue(
+              FakeAuthGateway(initialUid: 'uid-1'),
+            ),
+            apiClientProvider.overrideWithValue(
+              bootstrapWith(
+                stores: [store('store-1', 'One'), store('store-2', 'Two')],
+              ),
+            ),
+            appDatabaseProvider.overrideWithValue(cacheDb),
+          ],
+        );
+        addTearDown(container.dispose);
+
+        container.read(sessionControllerProvider);
+        await _settle();
+
+        final state = container.read(sessionControllerProvider);
+        expect(state, isA<SessionReady>());
+        expect((state as SessionReady).selectedStore.storeId, 'store-2');
+        expect((await cache.metadata())!.catalogRevision, 3);
+        final products = await cacheDb.select(cacheDb.products).get();
+        expect(products.map((p) => p.id), ['p-kept']);
+      },
+    );
+
+    test(
+      'choosing the store the device already holds keeps its data',
+      () async {
+        final cache = SyncCache(cacheDb);
+        await cache.applyCatalog(
+          CatalogSnapshot(
+            storeId: 'store-1',
+            revision: 3,
+            products: [_catalogProduct('p-kept')],
+          ),
+          'store-1',
+        );
+
+        final container = ProviderContainer(
+          overrides: [
+            authGatewayProvider.overrideWithValue(
+              FakeAuthGateway(initialUid: 'uid-1'),
+            ),
+            apiClientProvider.overrideWithValue(
+              bootstrapWith(
+                stores: [store('store-1', 'One'), store('store-2', 'Two')],
+              ),
+            ),
+            appDatabaseProvider.overrideWithValue(cacheDb),
+          ],
+        );
+        addTearDown(container.dispose);
+
+        final controller = container.read(sessionControllerProvider.notifier);
+        await _settle();
+        await controller.selectStore('store-1');
+
+        expect((await cache.metadata())!.catalogRevision, 3);
+        expect(await cacheDb.select(cacheDb.products).get(), hasLength(1));
+      },
+    );
 
     test(
       'sign-out clears every store-owned table and the sync metadata',
@@ -889,7 +979,7 @@ void main() {
         addTearDown(container.dispose);
 
         final controller = container.read(sessionControllerProvider.notifier);
-        await Future<void>.delayed(Duration.zero);
+        await _settle();
         expect(container.read(sessionControllerProvider), isA<SessionReady>());
 
         await controller.signOut();
@@ -1013,6 +1103,122 @@ void main() {
         expect(rows.single.offlineValidUntil.toUtc(), validUntil);
       },
     );
+
+    test(
+      'a writable cached session opens at once while bootstrap confirms it',
+      () async {
+        final validUntil = offlineBase.add(const Duration(hours: 24));
+        await cacheSession(validatedAt: offlineBase, validUntil: validUntil);
+        final answer = Completer<void>();
+        final confirming = successfulBootstrap(
+          uid: 'uid-1',
+          validatedAt: offlineBase,
+          validUntil: validUntil,
+        );
+        final container = ProviderContainer(
+          overrides: [
+            authGatewayProvider.overrideWithValue(
+              FakeAuthGateway(initialUid: 'uid-1'),
+            ),
+            apiClientProvider.overrideWithValue(
+              FakeApiClient(
+                postHandler: (path, body, key) async {
+                  await answer.future;
+                  return confirming.postHandler!(path, body, key);
+                },
+              ),
+            ),
+            appDatabaseProvider.overrideWithValue(cacheDb),
+            syncNowProvider.overrideWithValue(() => offlineBase),
+          ],
+        );
+        addTearDown(container.dispose);
+
+        container.read(sessionControllerProvider);
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+
+        // Ready before the server has answered.
+        final opened = container.read(sessionControllerProvider);
+        expect(opened, isA<SessionReady>());
+        expect((opened as SessionReady).offlineAccess, OfflineAccess.writable);
+
+        answer.complete();
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+        expect(container.read(sessionControllerProvider), isA<SessionReady>());
+      },
+    );
+
+    test('an expired cached session waits for the server', () async {
+      final validUntil = offlineBase.add(const Duration(hours: 24));
+      await cacheSession(validatedAt: offlineBase, validUntil: validUntil);
+      final answer = Completer<void>();
+      final container = ProviderContainer(
+        overrides: [
+          authGatewayProvider.overrideWithValue(
+            FakeAuthGateway(initialUid: 'uid-1'),
+          ),
+          apiClientProvider.overrideWithValue(
+            FakeApiClient(
+              postHandler: (path, body, key) async {
+                await answer.future;
+                throw const NetworkUnavailableException();
+              },
+            ),
+          ),
+          appDatabaseProvider.overrideWithValue(cacheDb),
+          syncNowProvider.overrideWithValue(() => validUntil),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      container.read(sessionControllerProvider);
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(
+        container.read(sessionControllerProvider),
+        isA<SessionInitializing>(),
+      );
+      answer.complete();
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      // Unreachable server: the expired window opens read-only.
+      expect(
+        (container.read(
+          sessionControllerProvider,
+        ) as SessionReady).offlineAccess,
+        OfflineAccess.readOnlyExpired,
+      );
+    });
+
+    for (final (name, failure) in <(String, Object)>[
+      ('a token that cannot refresh', StateError('token unavailable')),
+      ('a server fault', const UnexpectedServerException('boom')),
+    ]) {
+      test('$name keeps the cached session open', () async {
+        final validUntil = offlineBase.add(const Duration(hours: 24));
+        await cacheSession(validatedAt: offlineBase, validUntil: validUntil);
+        final container = ProviderContainer(
+          overrides: [
+            authGatewayProvider.overrideWithValue(
+              FakeAuthGateway(initialUid: 'uid-1'),
+            ),
+            apiClientProvider.overrideWithValue(
+              FakeApiClient(
+                postHandler: (path, body, key) async => throw failure,
+              ),
+            ),
+            appDatabaseProvider.overrideWithValue(cacheDb),
+            syncNowProvider.overrideWithValue(() => offlineBase),
+          ],
+        );
+        addTearDown(container.dispose);
+
+        container.read(sessionControllerProvider);
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+
+        final state = container.read(sessionControllerProvider);
+        expect(state, isA<SessionReady>());
+        expect((state as SessionReady).offlineAccess, OfflineAccess.writable);
+      });
+    }
 
     test('a network failure restores the cached editable session', () async {
       final validUntil = offlineBase.add(const Duration(hours: 24));
