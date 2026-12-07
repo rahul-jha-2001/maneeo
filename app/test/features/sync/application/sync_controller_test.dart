@@ -497,6 +497,36 @@ void main() {
       expect(repo.manifestCalls, 2, reason: 'past the stale interval');
     });
 
+    test(
+      'a follow-up check after a draft sync skips a fresh manifest',
+      () async {
+        var now = DateTime.utc(2026, 1, 1, 10);
+        final repo = _Repo()
+          ..manifest = manifest(catalog: 1, stock: 1, embedding: 1)
+          ..catalog = ((_) => catalogSnapshot(revision: 1))
+          ..stock = ((_) => stockSnapshot(revision: 1))
+          ..embeddings = ((_) => embeddingSnapshot(revision: 1));
+        final container = createContainer(
+          repo,
+          now: () => now,
+          staleInterval: const Duration(minutes: 5),
+        );
+        addTearDown(container.dispose);
+
+        final controller = container.read(syncControllerProvider.notifier);
+        await controller.checkAndRefresh(reason: SyncReason.billingEntry);
+        expect(repo.manifestCalls, 1);
+
+        now = now.add(const Duration(seconds: 10));
+        await controller.checkAndRefresh(reason: SyncReason.followUp);
+        expect(repo.manifestCalls, 1, reason: 'checked moments ago');
+
+        now = now.add(const Duration(minutes: 5));
+        await controller.checkAndRefresh(reason: SyncReason.followUp);
+        expect(repo.manifestCalls, 2, reason: 'past the stale interval');
+      },
+    );
+
     test('no selected store performs no request', () async {
       final repo = _Repo()..manifest = manifest();
       final container = createContainer(repo, storeId: null);

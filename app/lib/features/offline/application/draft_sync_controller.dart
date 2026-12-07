@@ -138,8 +138,18 @@ final class _PushBatchResult {
 /// reads Drift. Normal triggers coalesce into one in-flight run, while a normal
 /// run and a checkout drain share one FIFO exclusive lane so their pushes never
 /// interleave. Only a server acknowledgement marks work synchronized.
+/// How long the cashier must pause before local changes are pushed.
+///
+/// A run of scans becomes one push instead of one per scan. Nothing waits on
+/// it: checkout drains the bill's outbox itself, and the outbox is durable, so
+/// work still waiting when the app closes is pushed on the next start.
+final draftSyncQuietPeriodProvider = Provider<Duration>(
+  (ref) => const Duration(seconds: 4),
+);
+
 class DraftSyncController extends Notifier<DraftSyncStatus> {
   Future<DraftSyncRunResult>? _inFlight;
+  Timer? _quietTimer;
   bool _followUpRequested = false;
   DraftSyncReason? _followUpReason;
   String? _followUpBillId;
@@ -157,7 +167,24 @@ class DraftSyncController extends Notifier<DraftSyncStatus> {
   static const int maxCheckoutBatches = 50;
 
   @override
-  DraftSyncStatus build() => const DraftSyncStatus();
+  DraftSyncStatus build() {
+    ref.onDispose(() => _quietTimer?.cancel());
+    return const DraftSyncStatus();
+  }
+
+  /// Pushes local changes once the cashier has paused for
+  /// [draftSyncQuietPeriodProvider]; every further change restarts the wait.
+  void scheduleAfterLocalChange(String billId) {
+    _quietTimer?.cancel();
+    _quietTimer = Timer(ref.read(draftSyncQuietPeriodProvider), () {
+      _quietTimer = null;
+      // Advisory: the change is already committed locally.
+      synchronize(
+        reason: DraftSyncReason.localMutation,
+        billId: billId,
+      ).then<void>((_) {}, onError: (Object _, StackTrace _) {});
+    });
+  }
 
   /// Runs one coalesced draft synchronization.
   ///
@@ -344,14 +371,10 @@ class DraftSyncController extends Notifier<DraftSyncStatus> {
 
     if (await _billHasOutstanding(billId)) return false;
 
-    // The checkout trigger retains the reference-data refresh the coordinator
-    // applied before this drain existed.
-    final pulled = await _pullServerDrafts(storeId: storeId);
-    if (pulled >= 0) {
-      await ref
-          .read(syncControllerProvider.notifier)
-          .checkAndRefresh(reason: SyncReason.mutation);
-    }
+    // No catalogue check here: the server checks stock at checkout, and a
+    // completed checkout invalidates stock itself. Waiting on a manifest only
+    // lengthened the checkout spinner.
+    await _pullServerDrafts(storeId: storeId);
     return true;
   }
 
@@ -477,6 +500,6 @@ class DraftSyncController extends Notifier<DraftSyncStatus> {
     DraftSyncReason.launch => SyncReason.startup,
     DraftSyncReason.resume => SyncReason.appResume,
     DraftSyncReason.billingEntry => SyncReason.billingEntry,
-    _ => SyncReason.mutation,
+    _ => SyncReason.followUp,
   };
 }

@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:drift/drift.dart' hide isNotNull;
 import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -153,6 +154,7 @@ void main() {
 
   ProviderContainer createContainer({
     Future<OfflineAuthorization?> Function()? authorize,
+    List<Override> extraOverrides = const [],
   }) {
     final client = ApiClient(
       config: const AppConfig(apiBaseUrl: 'http://test-server:8000'),
@@ -205,6 +207,7 @@ void main() {
         syncControllerProvider.overrideWith(
           () => _RecordingSyncController(log),
         ),
+        ...extraOverrides,
       ],
     );
     container.read(selectedStoreIdProvider.notifier).setStoreId(storeId);
@@ -514,7 +517,7 @@ void main() {
       'authorize',
       'push',
       'pull',
-      'snapshot:mutation',
+      'snapshot:followUp',
     ]);
 
     final firstBody = pushBodies[0]['operations'] as List;
@@ -571,6 +574,28 @@ void main() {
     expect(log, containsAllInOrder(['push', 'pull']));
   });
 
+  test('a run of local changes is pushed once after a pause', () async {
+    final container = createContainer(
+      extraOverrides: [
+        draftSyncQuietPeriodProvider.overrideWithValue(
+          const Duration(milliseconds: 40),
+        ),
+      ],
+    );
+    addTearDown(container.dispose);
+    final notifier = container.read(draftSyncControllerProvider.notifier);
+
+    for (var i = 0; i < 5; i++) {
+      notifier.scheduleAfterLocalChange('bill-1');
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+    }
+    // Still inside the pause: nothing has been sent.
+    expect(log, isEmpty);
+
+    await Future<void>.delayed(const Duration(milliseconds: 120));
+    expect(log.where((event) => event == 'authorize'), hasLength(1));
+  });
+
   test(
     'local mutation pushes and pulls drafts without refreshing reference data',
     () async {
@@ -605,8 +630,8 @@ void main() {
     for (final (reason, snapshot) in [
       (DraftSyncReason.launch, 'snapshot:startup'),
       (DraftSyncReason.resume, 'snapshot:appResume'),
-      (DraftSyncReason.manualRetry, 'snapshot:mutation'),
-      (DraftSyncReason.checkout, 'snapshot:mutation'),
+      (DraftSyncReason.manualRetry, 'snapshot:followUp'),
+      (DraftSyncReason.checkout, 'snapshot:followUp'),
     ]) {
       log.clear();
       final container = createContainer();
@@ -760,7 +785,8 @@ void main() {
         isNot(contains('bill-target')),
       );
       expect(log, containsAllInOrder(['push', 'push', 'pull']));
-      expect(log, contains('snapshot:mutation'));
+      // The checkout drain no longer waits on a catalogue check.
+      expect(log.where((event) => event.startsWith('snapshot:')), isEmpty);
     });
 
     test(
@@ -955,11 +981,10 @@ void main() {
           'authorize',
           'push',
           'pull',
-          'snapshot:mutation',
           'authorize',
           'push',
           'pull',
-          'snapshot:mutation',
+          'snapshot:followUp',
         ]);
         final checkoutOps = (pushBodies[0]['operations'] as List)
             .cast<Map<String, dynamic>>();

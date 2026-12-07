@@ -13,7 +13,11 @@ import 'package:maneeo/features/sync/domain/sync_models.dart';
 /// The reason is informational (diagnostics) and controls the resume throttle:
 /// an [appResume] check inside the stale interval is dropped, while startup,
 /// Billing entry, and post-mutation checks always run.
-enum SyncReason { startup, billingEntry, appResume, mutation }
+/// Why a manifest check was requested.
+///
+/// [followUp] is an opportunistic check after a draft sync; like [appResume]
+/// it is skipped while the last manifest check is recent.
+enum SyncReason { startup, billingEntry, appResume, mutation, followUp }
 
 /// Lifecycle of one dataset's most recent refresh attempt.
 enum SyncActivity { idle, running, success, failure }
@@ -181,7 +185,9 @@ class SyncController extends Notifier<SyncState> {
   /// Repeated concurrent calls share the one stored in-flight refresh. An
   /// [SyncReason.appResume] call inside the stale interval does nothing.
   Future<void> checkAndRefresh({required SyncReason reason}) {
-    if (reason == SyncReason.appResume && !_isResumeStale()) {
+    final skippableWhenFresh =
+        reason == SyncReason.appResume || reason == SyncReason.followUp;
+    if (skippableWhenFresh && !_isResumeStale()) {
       return Future<void>.value();
     }
     final existing = _inFlight;

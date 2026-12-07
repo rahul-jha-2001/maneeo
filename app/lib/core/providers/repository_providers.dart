@@ -31,7 +31,6 @@ import 'package:maneeo/features/orders/data/orders_repository.dart';
 import 'package:maneeo/features/orders/data/remote_orders_repository.dart';
 import 'package:maneeo/features/offline/data/draft_outbox_store.dart';
 import 'package:maneeo/features/offline/data/offline_session_store.dart';
-import 'package:maneeo/features/offline/domain/offline_models.dart';
 import 'package:maneeo/features/offline/application/offline_providers.dart';
 import 'package:maneeo/features/scanner/data/camera_disclosure_preferences.dart';
 import 'package:maneeo/features/sync/application/sync_providers.dart';
@@ -214,12 +213,10 @@ final billingRepositoryProvider = Provider<BillingRepository>((ref) {
     onLocalMutationCommitted: (billId) {
       // The local commit already succeeded; draft sync and any transport
       // failure are advisory and must never surface as a mutation failure.
-      unawaited(
-        ref
-            .read(draftSyncControllerProvider.notifier)
-            .synchronize(reason: DraftSyncReason.localMutation, billId: billId)
-            .then<void>((_) {}, onError: (Object _, StackTrace _) {}),
-      );
+      // Pushed after a short pause, so a run of scans is one request.
+      ref
+          .read(draftSyncControllerProvider.notifier)
+          .scheduleAfterLocalChange(billId);
     },
   );
 });
