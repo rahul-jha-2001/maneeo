@@ -22,9 +22,8 @@ final class QuantityPreview {
   final int stockBaseQuantity;
   final bool exceedsStock;
 
-  /// Display-only projected stock after checkout. Floors at zero.
-  int get projectedBaseQuantity =>
-      exceedsStock ? 0 : stockBaseQuantity - baseQuantity;
+  /// Display-only projected stock after checkout.
+  int get projectedBaseQuantity => stockBaseQuantity - baseQuantity;
 }
 
 /// Compute an exact preview for a bill line.

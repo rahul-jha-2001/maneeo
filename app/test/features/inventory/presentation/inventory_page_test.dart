@@ -116,6 +116,29 @@ void main() {
     expect(find.text('Add your first product'), findsOneWidget);
   });
 
+  testWidgets('shows negative stock in error color and marks it low stock', (
+    tester,
+  ) async {
+    final repository = FakeProductRepository([
+      product(name: 'Rice', stock: -2300, baseUnit: BaseUnit.gram),
+      product(name: 'Sugar', stock: 500, baseUnit: BaseUnit.gram),
+    ]);
+    await tester.pumpInventory(repository);
+
+    final negFinder = find.text('-2.3 kg • ₹10.00');
+    expect(negFinder, findsOneWidget);
+    final negText = tester.widget<Text>(negFinder);
+    final errorColor = Theme.of(tester.element(negFinder)).colorScheme.error;
+    expect(negText.style?.color, errorColor);
+
+    final posFinder = find.text('500 g • ₹10.00');
+    expect(posFinder, findsOneWidget);
+    final posText = tester.widget<Text>(posFinder);
+    expect(posText.style?.color, isNot(errorColor));
+
+    expect(find.text('Low stock'), findsOneWidget);
+  });
+
   testWidgets('creates a whole-item product', (tester) async {
     final repository = FakeProductRepository();
     await tester.pumpForm(repository);

@@ -111,14 +111,24 @@ void main() {
       expect(preview.projectedBaseQuantity, 50000);
     });
 
-    test('over-stock projection floors at zero', () {
+    test('over-stock projection returns negative remaining stock', () {
       final preview = previewLine(
         option: measured(),
         baseQuantity: 60000,
         stockBaseQuantity: 50000,
       );
       expect(preview.exceedsStock, true);
-      expect(preview.projectedBaseQuantity, 0);
+      expect(preview.projectedBaseQuantity, -10000);
+    });
+
+    test('projection subtracts from negative stock without flooring', () {
+      final preview = previewLine(
+        option: measured(),
+        baseQuantity: 500,
+        stockBaseQuantity: -1000,
+      );
+      expect(preview.exceedsStock, true);
+      expect(preview.projectedBaseQuantity, -1500);
     });
 
     test('invalid fixed multiple throws ArgumentError', () {
@@ -179,14 +189,14 @@ void main() {
       },
     );
 
-    test('projectedBaseQuantity returns 0 when exceeds stock', () {
+    test('projectedBaseQuantity returns negative when exceeds stock', () {
       const preview = QuantityPreview(
         baseQuantity: 6000,
         totalPaise: 36000,
         stockBaseQuantity: 5000,
         exceedsStock: true,
       );
-      expect(preview.projectedBaseQuantity, 0);
+      expect(preview.projectedBaseQuantity, -1000);
     });
   });
 

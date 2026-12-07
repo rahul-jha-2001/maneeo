@@ -268,6 +268,7 @@ final class Product {
   ];
 
   bool get isLowStock {
+    if (stockBaseQuantity < 0) return true;
     final threshold = lowStockThresholdBaseQuantity;
     return threshold != null && stockBaseQuantity <= threshold;
   }

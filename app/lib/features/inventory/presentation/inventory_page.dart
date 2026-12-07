@@ -562,6 +562,9 @@ class _ProductTile extends StatelessWidget {
             Text(
               '${formatBaseQuantity(product.baseUnit, product.stockBaseQuantity, l10n: context.l10n)}'
               ' • ${Money.fromPaise(product.defaultSellingPricePaise).format()}',
+              style: product.stockBaseQuantity < 0
+                  ? TextStyle(color: Theme.of(context).colorScheme.error)
+                  : null,
             ),
             if (product.isLowStock)
               Padding(

@@ -272,10 +272,13 @@ void main() {
     });
 
     testWidgets(
-      'above-stock input stays visible, shows Only <available> available, and disables Add',
+      'above-stock input stays visible, shows Only <available> available hint, and allows Add',
       (tester) async {
         final product = createProduct(stockBaseQuantity: 2000); // 2 kg stock
-        await tester.pumpWidget(buildTestHost(product: product));
+        QuantitySelection? selection;
+        await tester.pumpWidget(
+          buildTestHost(product: product, onResult: (res) => selection = res),
+        );
         await tester.tap(find.text('Open Sheet'));
         await tester.pumpAndSettle();
 
@@ -292,7 +295,42 @@ void main() {
         final addButton = tester.widget<FilledButton>(
           find.byKey(addQuantityKey),
         );
-        expect(addButton.onPressed, isNull);
+        expect(addButton.onPressed, isNotNull);
+
+        await tester.tap(find.byKey(addQuantityKey));
+        await tester.pumpAndSettle();
+
+        expect(selection, isNotNull);
+        expect(selection!.baseQuantity, 5000);
+      },
+    );
+
+    testWidgets(
+      'negative-stock product shows negative available hint and still allows Add',
+      (tester) async {
+        final product = createProduct(stockBaseQuantity: -1000); // -1 kg stock
+        QuantitySelection? selection;
+        await tester.pumpWidget(
+          buildTestHost(product: product, onResult: (res) => selection = res),
+        );
+        await tester.tap(find.text('Open Sheet'));
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('1 kg'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Only -1 kg available'), findsOneWidget);
+
+        final addButton = tester.widget<FilledButton>(
+          find.byKey(addQuantityKey),
+        );
+        expect(addButton.onPressed, isNotNull);
+
+        await tester.tap(find.byKey(addQuantityKey));
+        await tester.pumpAndSettle();
+
+        expect(selection, isNotNull);
+        expect(selection!.baseQuantity, 1000);
       },
     );
 

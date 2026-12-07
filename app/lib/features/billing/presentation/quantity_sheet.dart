@@ -174,7 +174,6 @@ class _QuantitySheetState extends State<_QuantitySheet> {
 
     final canSubmit =
         preview != null &&
-        !preview.exceedsStock &&
         _inputError == null &&
         _baseQuantity != null &&
         _baseQuantity! > 0;
