@@ -156,7 +156,8 @@ void main() {
         expect(formatBaseQuantity(BaseUnit.millilitre, -1500), '-1.5 L');
         expect(formatBaseQuantity(BaseUnit.millilitre, -1200), '-1.2 L');
         expect(formatBaseQuantity(BaseUnit.millilitre, -500), '-500 ml');
-        expect(formatBaseQuantity(BaseUnit.piece, -1), '-1 items');
+        expect(formatBaseQuantity(BaseUnit.piece, -1), '-1 item');
+        expect(formatBaseQuantity(BaseUnit.piece, -2), '-2 items');
       },
     );
   });

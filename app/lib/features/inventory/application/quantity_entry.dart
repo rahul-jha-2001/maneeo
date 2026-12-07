@@ -124,8 +124,10 @@ String formatBaseQuantity(
 }) {
   switch (baseUnit) {
     case BaseUnit.piece:
-      if (l10n != null) return l10n.inventoryItemCount(baseQuantity);
-      return baseQuantity == 1 ? '1 item' : '$baseQuantity items';
+      final sign = baseQuantity < 0 ? '-' : '';
+      final absQty = baseQuantity.abs();
+      if (l10n != null) return '$sign${l10n.inventoryItemCount(absQty)}';
+      return absQty == 1 ? '${sign}1 item' : '$sign$absQty items';
     case BaseUnit.gram:
       return _formatQuotientRemainder(
         baseQuantity: baseQuantity,
