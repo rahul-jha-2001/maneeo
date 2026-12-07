@@ -368,11 +368,15 @@ class DraftOutboxStore {
 
       final billRow = await _billRow(operation.billId);
       if (billRow == null) return;
-      if (bill != null) {
+
+      // Changes still queued for this bill were projected on top of this one.
+      // Rewinding to the server's copy would show them undone and stamp the
+      // next change with a stale base version, which the server refuses as a
+      // conflict. The projection settles once the last of them is confirmed.
+      final outstanding = await _outstandingOperationCount(billRow.id);
+      if (bill != null && outstanding == 0) {
         await _replaceLines(billRow.id, bill.lines, storeId: billRow.storeId);
       }
-
-      final outstanding = await _outstandingOperationCount(billRow.id);
       final resolvedNumber = number ?? bill?.number;
       await (_database.update(
         _database.bills,
@@ -382,7 +386,9 @@ class DraftOutboxStore {
               ? Value(resolvedNumber)
               : const Value.absent(),
           serverVersion: Value(serverVersion),
-          projectedServerVersion: Value(serverVersion),
+          projectedServerVersion: outstanding == 0
+              ? Value(serverVersion)
+              : const Value.absent(),
           syncState: Value(outstanding == 0 ? _syncedState : _pendingState),
           syncErrorCode: const Value(null),
           lastDeviceSequence: Value(operation.deviceSequence),

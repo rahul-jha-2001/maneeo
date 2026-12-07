@@ -467,6 +467,59 @@ void main() {
     expect((await store.pendingBatch()).single.deviceSequence, 1);
   });
 
+  test(
+    'an acknowledgement does not rewind the version of changes still queued',
+    () async {
+      // Seen on a phone: the create was confirmed while the first scan was
+      // still queued, the projection fell back to 1, and the next scan's
+      // quantity change was sent with base 1 against server version 2.
+      final created = await createDraft();
+      const addLine = AddLineCommand(
+        billId: 'bill-1',
+        lineId: 'line-1',
+        productId: 'p-rice',
+        sellingOptionId: 'opt-standard',
+        baseQuantity: 1,
+      );
+      final added = await store.apply(addLine, authorization());
+      expect(added.baseVersion, 1);
+
+      final createRow = (await store.pendingBatch()).firstWhere(
+        (row) => row.operationId == created.operationId,
+      );
+      await store.applyAcknowledgement(
+        operation: createRow,
+        serverVersion: 1,
+        number: 11,
+        now: testNow,
+      );
+
+      final changed = await store.apply(
+        const ChangeQuantityCommand(
+          billId: 'bill-1',
+          lineId: 'line-1',
+          baseQuantity: 2,
+        ),
+        authorization(),
+      );
+      expect(changed.baseVersion, 2, reason: 'the queued add line makes it 2');
+      expect((await billRow('bill-1')).serverVersion, 1);
+
+      // Once nothing is queued, the server's version is taken as is.
+      for (final row in await store.pendingBatch()) {
+        await store.applyAcknowledgement(
+          operation: row,
+          serverVersion: row.baseVersion! + 1,
+          now: testNow,
+        );
+      }
+      final settled = await billRow('bill-1');
+      expect(settled.serverVersion, 3);
+      expect(settled.projectedServerVersion, 3);
+      expect(settled.syncState, 'synced');
+    },
+  );
+
   test('acknowledge, block and supersede transition the retry state', () async {
     await createDraft(billId: 'bill-1');
     await createDraft(billId: 'bill-2');
