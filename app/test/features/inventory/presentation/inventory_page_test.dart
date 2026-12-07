@@ -1048,6 +1048,8 @@ final class FakeProductRepository implements ProductRepository {
           (item) => switch (status) {
             ProductListStatus.active => item.isActive,
             ProductListStatus.inactive => !item.isActive,
+            ProductListStatus.negative =>
+              item.isActive && item.stockBaseQuantity < 0,
             ProductListStatus.all => true,
           },
         )

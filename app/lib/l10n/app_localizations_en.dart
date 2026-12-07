@@ -3309,4 +3309,18 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get billingPayShortageFix => 'Fix bill';
+
+  @override
+  String get inventoryBelowZeroTooltip => 'Below zero';
+
+  @override
+  String get inventoryBelowZeroTitle => 'Below zero';
+
+  @override
+  String get belowZeroProductsEmpty =>
+      'No products below zero. Products sold below zero appear here so you can receive stock.';
+
+  @override
+  String get belowZeroProductsLoadFailed =>
+      'Couldn\'t load below-zero products. Check your connection and try again.';
 }

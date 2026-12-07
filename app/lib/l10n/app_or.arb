@@ -987,5 +987,9 @@
   "billingPayShortageTitle": "କିଛି ଆଇଟମ୍ ଷ୍ଟକ୍‌ରେ କମ୍ ଅଛି",
   "billingPayShortageLine": "{product}: ବିଲ୍ ପାଇଁ {required} ଦରକାର, ଷ୍ଟକ୍‌ରେ {available} ଅଛି",
   "billingPayShortageContinue": "ତଥାପି ଆଗକୁ ବଢ଼ନ୍ତୁ",
-  "billingPayShortageFix": "ବିଲ୍ ଠିକ୍ କରନ୍ତୁ"
+  "billingPayShortageFix": "ବିଲ୍ ଠିକ୍ କରନ୍ତୁ",
+  "inventoryBelowZeroTooltip": "ଶୂନ୍ୟରୁ କମ୍",
+  "inventoryBelowZeroTitle": "ଶୂନ୍ୟରୁ କମ୍",
+  "belowZeroProductsEmpty": "କୌଣସି ପ୍ରଡକ୍ଟ ଶୂନ୍ୟରୁ କମ୍ ନାହିଁ। ଶୂନ୍ୟରୁ କମ୍ ଷ୍ଟକ୍ ଥିବା ପ୍ରଡକ୍ଟ ଏଠାରେ ଦେଖାଯିବ, ଯାହାଦ୍ୱାରା ଆପଣ ଷ୍ଟକ୍ ରେକର୍ଡ କରିପାରିବେ।",
+  "belowZeroProductsLoadFailed": "ଶୂନ୍ୟରୁ କମ୍ ଥିବା ପ୍ରଡକ୍ଟ ଲୋଡ୍ ହେଲା ନାହିଁ। ଆପଣଙ୍କ ସଂଯୋଗ ଯାଞ୍ଚ କରନ୍ତୁ ଏବଂ ପୁଣି ଚେଷ୍ଟା କରନ୍ତୁ।"
 }

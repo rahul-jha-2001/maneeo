@@ -4631,5 +4631,13 @@
   "billingPayShortageFix": "Fix bill",
   "@billingPayShortageFix": {
     "description": "Button in the pre-pay stock shortage warning sheet that closes the sheet and highlights the short bill lines."
-  }
+  },
+  "inventoryBelowZeroTooltip": "Below zero",
+  "@inventoryBelowZeroTooltip": {"description": "Tooltip of the icon button on the Inventory tab that opens the list of products with stock below zero."},
+  "inventoryBelowZeroTitle": "Below zero",
+  "@inventoryBelowZeroTitle": {"description": "App bar title of the screen showing active products whose stock is below zero."},
+  "belowZeroProductsEmpty": "No products below zero. Products sold below zero appear here so you can receive stock.",
+  "@belowZeroProductsEmpty": {"description": "Empty-state message when no active products have negative stock."},
+  "belowZeroProductsLoadFailed": "Couldn't load below-zero products. Check your connection and try again.",
+  "@belowZeroProductsLoadFailed": {"description": "Error message when the below-zero products list fails to load."}
 }

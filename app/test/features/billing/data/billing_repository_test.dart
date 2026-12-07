@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:maneeo/core/database/app_database.dart';
 import 'package:maneeo/core/errors/app_exception.dart';
 import 'package:maneeo/core/models/quantity.dart';
+import 'package:maneeo/features/auth/domain/auth_models.dart';
 import 'package:maneeo/features/billing/data/billing_repository.dart';
 import 'package:maneeo/features/billing/data/payment_profile_repository.dart';
 import 'package:maneeo/features/billing/domain/bill.dart';
@@ -409,8 +410,12 @@ void main() {
       idempotencyKey: 'k-2',
     );
 
+    final blockBills = DriftBillingRepository(
+      database,
+      stockPolicy: StockPolicy.block,
+    );
     try {
-      await bills.checkout(
+      await blockBills.checkout(
         billId: draft.id,
         billVersion: second.version,
         request: const CashCheckoutRequest(amountTenderedPaise: 200000),
@@ -425,10 +430,14 @@ void main() {
   });
 
   test('failed checkout rolls back stock, settlement, and bill', () async {
+    final blockBills = DriftBillingRepository(
+      database,
+      stockPolicy: StockPolicy.block,
+    );
     final soap = await products.createProduct(pieceDraft(stock: 1));
-    final draft = await bills.createDraft(idempotencyKey: 'idemp-create');
+    final draft = await blockBills.createDraft(idempotencyKey: 'idemp-create');
 
-    final withLine = await bills.addLine(
+    final withLine = await blockBills.addLine(
       AddBillLine(
         billId: draft.id,
         product: soap,
@@ -440,7 +449,7 @@ void main() {
     );
 
     expect(
-      () => bills.checkout(
+      () => blockBills.checkout(
         billId: draft.id,
         billVersion: withLine.version,
         request: const CashCheckoutRequest(amountTenderedPaise: 5000),
@@ -450,10 +459,74 @@ void main() {
     );
 
     expect((await products.getById(soap.id))!.stockBaseQuantity, 1);
-    final reload = await bills.getById(draft.id);
+    final reload = await blockBills.getById(draft.id);
     expect(reload!.status, BillStatus.draft);
     expect(reload.settlement, isNull);
   });
+
+  test('checkout allows selling below zero under allow policy', () async {
+    final allowBills = DriftBillingRepository(
+      database,
+      stockPolicy: StockPolicy.allow,
+    );
+    final soap = await products.createProduct(pieceDraft(stock: 0));
+    final draft = await allowBills.createDraft(
+      idempotencyKey: 'idemp-allow-create',
+    );
+    final withLine = await allowBills.addLine(
+      AddBillLine(
+        billId: draft.id,
+        product: soap,
+        sellingOption: soap.sellingOptions.single,
+        baseQuantity: 2,
+      ),
+      billVersion: draft.version,
+      idempotencyKey: 'idemp-allow-line',
+    );
+
+    final completed = await allowBills.checkout(
+      billId: draft.id,
+      billVersion: withLine.version,
+      request: const CashCheckoutRequest(amountTenderedPaise: 2000),
+      idempotencyKey: 'idemp-allow-pay',
+    );
+
+    expect(completed.status, BillStatus.completed);
+    expect((await products.getById(soap.id))!.stockBaseQuantity, -2);
+  });
+
+  test(
+    'checkout allows selling below zero under default warn policy',
+    () async {
+      final soap = await products.createProduct(pieceDraft(stock: 1));
+      final draft = await bills.createDraft(
+        idempotencyKey: 'idemp-warn-create',
+      );
+      final withLine = await bills.addLine(
+        AddBillLine(
+          billId: draft.id,
+          product: soap,
+          sellingOption: soap.sellingOptions.single,
+          baseQuantity: 3,
+        ),
+        billVersion: draft.version,
+        idempotencyKey: 'idemp-warn-line',
+      );
+
+      final completed = await bills.checkout(
+        billId: draft.id,
+        billVersion: withLine.version,
+        request: const CashCheckoutRequest(amountTenderedPaise: 3000),
+        idempotencyKey: 'idemp-warn-pay',
+      );
+
+      expect(completed.status, BillStatus.completed);
+      expect((await products.getById(soap.id))!.stockBaseQuantity, -2);
+      final txs = await products.listStockTransactions(soap.id);
+      expect(txs.last.type, StockTransactionType.sale);
+      expect(txs.last.deltaBaseQuantity, -3);
+    },
+  );
 
   test('cancelling a draft prevents edits and increments version', () async {
     final soap = await products.createProduct(pieceDraft(stock: 10));

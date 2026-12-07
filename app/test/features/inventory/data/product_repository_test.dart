@@ -1,3 +1,4 @@
+import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:maneeo/core/database/app_database.dart';
@@ -122,6 +123,47 @@ void main() {
       expect(inactive.map((p) => p.id), [dropped.id]);
       expect(all.map((p) => p.id).toSet(), {kept.id, dropped.id});
       expect((await repository.getById(dropped.id))!.isActive, isFalse);
+    });
+
+    test('negative status lists only active products below zero ascending by stock', () async {
+      final zero = await repository.createProduct(
+        pieceDraft(name: 'Zero', barcode: 'z-1', openingStock: 0),
+      );
+      final positive = await repository.createProduct(
+        pieceDraft(name: 'Positive', barcode: 'p-1', openingStock: 5),
+      );
+      final mild = await repository.createProduct(
+        pieceDraft(name: 'Mild', barcode: 'm-1', openingStock: 0),
+      );
+      final deep = await repository.createProduct(
+        pieceDraft(name: 'Deep', barcode: 'd-1', openingStock: 0),
+      );
+      final inactiveNeg = await repository.createProduct(
+        pieceDraft(name: 'Inactive Neg', barcode: 'in-1', openingStock: 0),
+      );
+      await repository.deactivateProduct(
+        inactiveNeg,
+        idempotencyKey: 'k-inact-neg',
+      );
+
+      for (final entry in [
+        (mild.id, -2),
+        (deep.id, -7),
+        (inactiveNeg.id, -9),
+      ]) {
+        await (database.update(database.products)
+              ..where((t) => t.id.equals(entry.$1)))
+            .write(ProductsCompanion(stockBaseQuantity: Value(entry.$2)));
+      }
+
+      final negative = await repository.listProducts(
+        status: ProductListStatus.negative,
+      );
+
+      expect(negative.map((p) => p.id), [deep.id, mild.id]);
+      expect(negative.map((p) => p.id), isNot(contains(zero.id)));
+      expect(negative.map((p) => p.id), isNot(contains(positive.id)));
+      expect(negative.map((p) => p.id), isNot(contains(inactiveNeg.id)));
     });
 
     test('restoring returns the same product active', () async {
@@ -364,6 +406,75 @@ void main() {
 
     expect((await repository.getById(product.id))!.stockBaseQuantity, 2);
     expect(await repository.listStockTransactions(product.id), hasLength(1));
+  });
+
+  test(
+    'allows receipt onto negative stock while refusing removal past zero',
+    () async {
+      final product = await repository.createProduct(
+        pieceDraft(name: 'Soap', openingStock: 0),
+      );
+      await (database.update(database.products)
+            ..where((t) => t.id.equals(product.id)))
+          .write(const ProductsCompanion(stockBaseQuantity: Value(-3)));
+
+      final partial = await repository.adjustStock(
+        StockAdjustment(
+          productId: product.id,
+          deltaBaseQuantity: 2,
+          type: StockTransactionType.addition,
+          reason: 'Partial delivery',
+        ),
+      );
+      expect(partial.stockBaseQuantity, -1);
+
+      await expectLater(
+        repository.adjustStock(
+          StockAdjustment(
+            productId: product.id,
+            deltaBaseQuantity: -1,
+            type: StockTransactionType.correction,
+            reason: 'Shrinkage',
+          ),
+        ),
+        throwsA(isA<InsufficientStockException>()),
+      );
+      expect((await repository.getById(product.id))!.stockBaseQuantity, -1);
+
+      final replenished = await repository.adjustStock(
+        StockAdjustment(
+          productId: product.id,
+          deltaBaseQuantity: 5,
+          type: StockTransactionType.addition,
+          reason: 'Restock',
+        ),
+      );
+      expect(replenished.stockBaseQuantity, 4);
+    },
+  );
+
+  test('blocks permanent deletion when stock is below zero', () async {
+    final product = await repository.createProduct(
+      pieceDraft(name: 'Negative Soap', openingStock: 0),
+    );
+    await (database.update(database.products)
+          ..where((t) => t.id.equals(product.id)))
+        .write(const ProductsCompanion(stockBaseQuantity: Value(-1)));
+
+    await expectLater(
+      repository.permanentlyDeleteUnusedProduct(
+        product,
+        idempotencyKey: 'del-neg',
+      ),
+      throwsA(
+        isA<ProductNotDeletableException>().having(
+          (e) => e.reasons,
+          'reasons',
+          contains('nonzero_stock'),
+        ),
+      ),
+    );
+    expect(await repository.getById(product.id), isNotNull);
   });
 
   test('updates product details and replaces selling options', () async {

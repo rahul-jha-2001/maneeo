@@ -13,6 +13,7 @@ import 'package:maneeo/features/inventory/application/quantity_entry.dart';
 import 'package:maneeo/features/inventory/domain/barcode_resolution.dart';
 import 'package:maneeo/features/inventory/domain/product.dart';
 import 'package:maneeo/features/inventory/presentation/barcode_capture_page.dart';
+import 'package:maneeo/features/inventory/presentation/below_zero_products_page.dart';
 import 'package:maneeo/features/inventory/presentation/inactive_products_page.dart';
 import 'package:maneeo/features/inventory/presentation/inventory_offline_guard.dart';
 import 'package:maneeo/features/inventory/presentation/product_form_page.dart';
@@ -31,6 +32,7 @@ export 'package:maneeo/features/inventory/presentation/barcode_capture_page.dart
 const inventorySearchKey = ValueKey('inventory-search');
 const addProductButtonKey = ValueKey('add-product');
 const inventoryScanButtonKey = ValueKey('scan-product');
+const belowZeroProductsButtonKey = ValueKey('below-zero-products');
 const inactiveProductsButtonKey = ValueKey('inactive-products');
 
 final searchDebounceDurationProvider = Provider<Duration>((ref) {
@@ -201,6 +203,17 @@ class _InventoryPageState extends ConsumerState<InventoryPage> {
                   tooltip: context.l10n.inventoryScanProduct,
                   onPressed: writesBlocked ? null : () => _openScanner(context),
                   icon: const Icon(Icons.qr_code_scanner),
+                ),
+                const SizedBox(width: 8),
+                IconButton.outlined(
+                  key: belowZeroProductsButtonKey,
+                  tooltip: context.l10n.inventoryBelowZeroTooltip,
+                  onPressed: () => Navigator.of(context).push<void>(
+                    MaterialPageRoute(
+                      builder: (_) => const BelowZeroProductsPage(),
+                    ),
+                  ),
+                  icon: const Icon(Icons.trending_down),
                 ),
                 const SizedBox(width: 8),
                 IconButton.outlined(

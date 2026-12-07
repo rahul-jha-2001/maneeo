@@ -3304,4 +3304,18 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get billingPayShortageFix => 'बिल ठीक करें';
+
+  @override
+  String get inventoryBelowZeroTooltip => 'शून्य से नीचे';
+
+  @override
+  String get inventoryBelowZeroTitle => 'शून्य से नीचे';
+
+  @override
+  String get belowZeroProductsEmpty =>
+      'कोई प्रोडक्ट शून्य से नीचे नहीं है। शून्य से कम स्टॉक वाले प्रोडक्ट यहाँ दिखेंगे ताकि आप स्टॉक दर्ज कर सकें।';
+
+  @override
+  String get belowZeroProductsLoadFailed =>
+      'शून्य से नीचे के प्रोडक्ट लोड नहीं हो सके। अपना कनेक्शन जाँचें और फिर कोशिश करें।';
 }

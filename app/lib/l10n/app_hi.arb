@@ -908,5 +908,9 @@
   "billingPayShortageTitle": "कुछ आइटम स्टॉक से कम हैं",
   "billingPayShortageLine": "{product}: बिल में {required} चाहिए, स्टॉक में {available} है",
   "billingPayShortageContinue": "फिर भी आगे बढ़ें",
-  "billingPayShortageFix": "बिल ठीक करें"
+  "billingPayShortageFix": "बिल ठीक करें",
+  "inventoryBelowZeroTooltip": "शून्य से नीचे",
+  "inventoryBelowZeroTitle": "शून्य से नीचे",
+  "belowZeroProductsEmpty": "कोई प्रोडक्ट शून्य से नीचे नहीं है। शून्य से कम स्टॉक वाले प्रोडक्ट यहाँ दिखेंगे ताकि आप स्टॉक दर्ज कर सकें।",
+  "belowZeroProductsLoadFailed": "शून्य से नीचे के प्रोडक्ट लोड नहीं हो सके। अपना कनेक्शन जाँचें और फिर कोशिश करें।"
 }

@@ -199,7 +199,7 @@ final class SellingOption {
 const _notProvided = Object();
 
 /// Which products a list request returns. The default is active only.
-enum ProductListStatus { active, inactive, all }
+enum ProductListStatus { active, inactive, negative, all }
 
 final class Product {
   const Product({

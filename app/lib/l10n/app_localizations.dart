@@ -5566,6 +5566,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Fix bill'**
   String get billingPayShortageFix;
+
+  /// Tooltip of the icon button on the Inventory tab that opens the list of products with stock below zero.
+  ///
+  /// In en, this message translates to:
+  /// **'Below zero'**
+  String get inventoryBelowZeroTooltip;
+
+  /// App bar title of the screen showing active products whose stock is below zero.
+  ///
+  /// In en, this message translates to:
+  /// **'Below zero'**
+  String get inventoryBelowZeroTitle;
+
+  /// Empty-state message when no active products have negative stock.
+  ///
+  /// In en, this message translates to:
+  /// **'No products below zero. Products sold below zero appear here so you can receive stock.'**
+  String get belowZeroProductsEmpty;
+
+  /// Error message when the below-zero products list fails to load.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load below-zero products. Check your connection and try again.'**
+  String get belowZeroProductsLoadFailed;
 }
 
 class _AppLocalizationsDelegate

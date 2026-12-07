@@ -3307,4 +3307,18 @@ class AppLocalizationsOr extends AppLocalizations {
 
   @override
   String get billingPayShortageFix => 'ବିଲ୍ ଠିକ୍ କରନ୍ତୁ';
+
+  @override
+  String get inventoryBelowZeroTooltip => 'ଶୂନ୍ୟରୁ କମ୍';
+
+  @override
+  String get inventoryBelowZeroTitle => 'ଶୂନ୍ୟରୁ କମ୍';
+
+  @override
+  String get belowZeroProductsEmpty =>
+      'କୌଣସି ପ୍ରଡକ୍ଟ ଶୂନ୍ୟରୁ କମ୍ ନାହିଁ। ଶୂନ୍ୟରୁ କମ୍ ଷ୍ଟକ୍ ଥିବା ପ୍ରଡକ୍ଟ ଏଠାରେ ଦେଖାଯିବ, ଯାହାଦ୍ୱାରା ଆପଣ ଷ୍ଟକ୍ ରେକର୍ଡ କରିପାରିବେ।';
+
+  @override
+  String get belowZeroProductsLoadFailed =>
+      'ଶୂନ୍ୟରୁ କମ୍ ଥିବା ପ୍ରଡକ୍ଟ ଲୋଡ୍ ହେଲା ନାହିଁ। ଆପଣଙ୍କ ସଂଯୋଗ ଯାଞ୍ଚ କରନ୍ତୁ ଏବଂ ପୁଣି ଚେଷ୍ଟା କରନ୍ତୁ।';
 }

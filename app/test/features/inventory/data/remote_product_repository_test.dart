@@ -276,24 +276,29 @@ void main() {
       expect(product!.isActive, isTrue);
     });
 
-    test('listProducts asks for inactive or all only when requested', () async {
-      final queries = <Map<String, String>?>[];
-      final client = _FakeApiClient(
-        getHandler: (path, params) async {
-          queries.add(params);
-          return {'items': <dynamic>[]};
-        },
-      );
-      final repo = RemoteProductRepository(apiClient: client);
+    test(
+      'listProducts asks for inactive, negative, or all only when requested',
+      () async {
+        final queries = <Map<String, String>?>[];
+        final client = _FakeApiClient(
+          getHandler: (path, params) async {
+            queries.add(params);
+            return {'items': <dynamic>[]};
+          },
+        );
+        final repo = RemoteProductRepository(apiClient: client);
 
-      await repo.listProducts();
-      await repo.listProducts(status: ProductListStatus.inactive);
-      await repo.listProducts(status: ProductListStatus.all);
+        await repo.listProducts();
+        await repo.listProducts(status: ProductListStatus.inactive);
+        await repo.listProducts(status: ProductListStatus.negative);
+        await repo.listProducts(status: ProductListStatus.all);
 
-      expect(queries[0]!.containsKey('status'), isFalse);
-      expect(queries[1]!['status'], 'inactive');
-      expect(queries[2]!['status'], 'all');
-    });
+        expect(queries[0]!.containsKey('status'), isFalse);
+        expect(queries[1]!['status'], 'inactive');
+        expect(queries[2]!['status'], 'negative');
+        expect(queries[3]!['status'], 'all');
+      },
+    );
 
     test(
       'deactivateProduct posts with version and key and maps the result',

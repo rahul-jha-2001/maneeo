@@ -88,7 +88,11 @@ final class DriftProductRepository implements ProductRepository {
   }) async {
     final normalized = query.trim().toLowerCase();
     final statement = _database.select(_database.products)
-      ..orderBy([(table) => OrderingTerm.asc(table.name)])
+      ..orderBy([
+        if (status == ProductListStatus.negative)
+          (table) => OrderingTerm.asc(table.stockBaseQuantity),
+        (table) => OrderingTerm.asc(table.name),
+      ])
       ..limit(limit, offset: offset);
     if (normalized.isNotEmpty) {
       statement.where((table) => table.name.lower().contains(normalized));
@@ -98,6 +102,12 @@ final class DriftProductRepository implements ProductRepository {
         statement.where((table) => table.isActive.equals(true));
       case ProductListStatus.inactive:
         statement.where((table) => table.isActive.equals(false));
+      case ProductListStatus.negative:
+        statement.where(
+          (table) =>
+              table.isActive.equals(true) &
+              table.stockBaseQuantity.isSmallerThanValue(0),
+        );
       case ProductListStatus.all:
         break;
     }
@@ -296,7 +306,7 @@ final class DriftProductRepository implements ProductRepository {
         throw const ProductInactiveException();
       }
       final updatedStock = row.stockBaseQuantity + adjustment.deltaBaseQuantity;
-      if (updatedStock < 0) {
+      if (adjustment.deltaBaseQuantity < 0 && updatedStock < 0) {
         throw InsufficientStockException(
           'Stock cannot be reduced below zero',
           shortage: StockShortage(
@@ -399,7 +409,7 @@ final class DriftProductRepository implements ProductRepository {
       throw const NotFoundException('Product not found');
     }
     final reasons = <String>[];
-    if (existing.stockBaseQuantity > 0) {
+    if (existing.stockBaseQuantity != 0) {
       reasons.add('nonzero_stock');
     }
     final txs = await listStockTransactions(product.id);

@@ -295,6 +295,14 @@ final inactiveProductsProvider = FutureProvider<List<Product>>((ref) async {
       .listProducts(status: ProductListStatus.inactive);
 });
 
+/// Active products whose recorded stock is below zero, most negative first.
+final belowZeroProductsProvider = FutureProvider<List<Product>>((ref) async {
+  ref.watch(selectedStoreIdProvider);
+  return ref
+      .watch(productRepositoryProvider)
+      .listProducts(status: ProductListStatus.negative);
+});
+
 final productLedgerProvider =
     FutureProvider.family<List<StockTransaction>, String>((
       ref,
@@ -313,6 +321,7 @@ final inventoryControllerProvider = Provider<InventoryController>((ref) {
     invalidateProducts: () {
       ref.invalidate(inventoryProductsProvider);
       ref.invalidate(inactiveProductsProvider);
+      ref.invalidate(belowZeroProductsProvider);
       ref.invalidate(productLedgerProvider);
     },
     invalidateDatasets: ref.watch(syncDatasetInvalidationProvider),

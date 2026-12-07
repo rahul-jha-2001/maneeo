@@ -764,7 +764,11 @@ void main() {
           baseQuantity: 1,
         ),
       );
-      await tester.pumpBilling(products, bills);
+      final blockBills = DriftBillingRepository(
+        database,
+        stockPolicy: StockPolicy.block,
+      );
+      await tester.pumpBilling(products, blockBills);
 
       await tester.tap(find.byKey(completeBillButtonKey));
       await tester.pumpAndSettle();
@@ -1198,8 +1202,12 @@ void main() {
     billingTestWidgets(
       'returns to the intact draft and marks every line of the short product',
       (tester) async {
+        final blockBills = DriftBillingRepository(
+          database,
+          stockPolicy: StockPolicy.block,
+        );
         final fx = await shortRiceBills();
-        await tester.pumpBilling(products, bills);
+        await tester.pumpBilling(products, blockBills);
 
         await payCash(tester);
         await tester.openCart();
@@ -1236,8 +1244,12 @@ void main() {
     billingTestWidgets('removing a matching line clears the marker', (
       tester,
     ) async {
+      final blockBills = DriftBillingRepository(
+        database,
+        stockPolicy: StockPolicy.block,
+      );
       final fx = await shortRiceBills();
-      await tester.pumpBilling(products, bills);
+      await tester.pumpBilling(products, blockBills);
       await payCash(tester);
       await tester.openCart();
       expect(message, findsOneWidget);
@@ -1268,8 +1280,12 @@ void main() {
     billingTestWidgets('switching the active bill clears the marker', (
       tester,
     ) async {
+      final blockBills = DriftBillingRepository(
+        database,
+        stockPolicy: StockPolicy.block,
+      );
       await shortRiceBills();
-      await tester.pumpBilling(products, bills);
+      await tester.pumpBilling(products, blockBills);
       await payCash(tester);
       await tester.openCart();
       expect(message, findsOneWidget);
@@ -2549,9 +2565,13 @@ void main() {
             baseQuantity: 1,
           ),
         );
+        final blockBills = DriftBillingRepository(
+          database,
+          stockPolicy: StockPolicy.block,
+        );
         await tester.pumpBilling(
           products,
-          bills,
+          blockBills,
           sessionState: sessionWithPolicy(StockPolicy.block),
         );
 
