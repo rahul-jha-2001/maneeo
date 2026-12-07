@@ -2623,6 +2623,93 @@ void main() {
         expect(find.byKey(checkoutSheetKey), findsOneWidget);
       },
     );
+
+    billingTestWidgets('double-tapping Pay opens only one shortage sheet', (
+      tester,
+    ) async {
+      final soap = await products.createProduct(pieceDraft(stock: 0));
+      final draft = await bills.createDraftAuto();
+      await bills.addLineAuto(
+        AddBillLine(
+          billId: draft.id,
+          product: soap,
+          sellingOption: soap.sellingOptions.single,
+          baseQuantity: 1,
+        ),
+      );
+      final gatedCatalog = _GatedCatalogReader(
+        DriftBillingCatalogReader(database),
+      );
+      await tester.pumpBilling(
+        products,
+        bills,
+        catalogReader: gatedCatalog,
+        sessionState: sessionWithPolicy(StockPolicy.warn),
+      );
+      gatedCatalog.arm();
+
+      await tester.tap(find.byKey(completeBillButtonKey));
+      await tester.pump();
+      await tester.tap(find.byKey(completeBillButtonKey));
+      await tester.pump();
+
+      expect(gatedCatalog.getByIdCalls, 1);
+
+      gatedCatalog.gate.complete();
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(payShortageSheetKey), findsOneWidget);
+
+      await tester.tap(find.byKey(payShortageFixKey));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(payShortageSheetKey), findsNothing);
+
+      // Guard resets after Pay finishes, so a subsequent Pay tap works.
+      await tester.tap(find.byKey(completeBillButtonKey));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(payShortageSheetKey), findsOneWidget);
+    });
+
+    billingTestWidgets('double-tapping Pay opens only one checkout sheet', (
+      tester,
+    ) async {
+      final soap = await products.createProduct(pieceDraft(stock: 5));
+      final draft = await bills.createDraftAuto();
+      await bills.addLineAuto(
+        AddBillLine(
+          billId: draft.id,
+          product: soap,
+          sellingOption: soap.sellingOptions.single,
+          baseQuantity: 1,
+        ),
+      );
+      final gatedProfiles = _GatedPaymentProfileRepository();
+      await tester.pumpBilling(
+        products,
+        bills,
+        paymentProfileRepository: gatedProfiles,
+        sessionState: sessionWithPolicy(StockPolicy.allow),
+      );
+
+      await tester.tap(find.byKey(completeBillButtonKey));
+      await tester.pump();
+      await tester.tap(find.byKey(completeBillButtonKey));
+      await tester.pump();
+
+      expect(gatedProfiles.calls, 1);
+
+      gatedProfiles.gate.complete();
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(checkoutSheetKey), findsOneWidget);
+
+      Navigator.of(tester.element(find.byKey(checkoutSheetKey))).pop();
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(checkoutSheetKey), findsNothing);
+    });
   });
 }
 
@@ -2806,6 +2893,7 @@ extension on WidgetTester {
     SessionState? sessionState,
     List<Override> extraOverrides = const [],
     BillingCatalogReader? catalogReader,
+    PaymentProfileRepository? paymentProfileRepository,
     BillingScannerBuilder? scannerBuilder,
     bool? singleCameraScannerEnabled = false,
   }) async {
@@ -2862,7 +2950,7 @@ extension on WidgetTester {
             _FakeCustomerRepository(),
           ),
           paymentProfileRepositoryProvider.overrideWithValue(
-            _FakePaymentProfileRepository(),
+            paymentProfileRepository ?? _FakePaymentProfileRepository(),
           ),
           sessionControllerProvider.overrideWith(
             () => _TestBillingSessionController(effectiveSession),
@@ -3215,6 +3303,68 @@ class _GetByIdFails implements ProductRepository, BillingCatalogReader {
   }) => _inner.permanentlyDeleteUnusedProduct(
     product,
     idempotencyKey: idempotencyKey,
+  );
+}
+
+class _GatedCatalogReader implements BillingCatalogReader {
+  _GatedCatalogReader(this._inner);
+
+  final BillingCatalogReader _inner;
+  final Completer<void> gate = Completer<void>();
+  bool _armed = false;
+  int getByIdCalls = 0;
+
+  void arm() {
+    _armed = true;
+    getByIdCalls = 0;
+  }
+
+  @override
+  Future<Product?> getById(String id) async {
+    if (_armed) {
+      getByIdCalls++;
+      if (!gate.isCompleted) {
+        await gate.future;
+      }
+    }
+    return _inner.getById(id);
+  }
+
+  @override
+  Future<BarcodeResolution> resolveBarcode(String code) =>
+      _inner.resolveBarcode(code);
+
+  @override
+  Future<List<Product>> search(String query) => _inner.search(query);
+}
+
+class _GatedPaymentProfileRepository implements PaymentProfileRepository {
+  final Completer<void> gate = Completer<void>();
+  int calls = 0;
+
+  @override
+  Future<StorePaymentProfile> getProfile() async {
+    calls++;
+    if (!gate.isCompleted) {
+      await gate.future;
+    }
+    return const StorePaymentProfile(
+      version: 1,
+      upiVpa: 'shop@upi',
+      upiPayeeName: 'Test Shop',
+    );
+  }
+
+  @override
+  Future<StorePaymentProfile> updateProfile({
+    required int expectedVersion,
+    required String? upiVpa,
+    required String? upiPayeeName,
+    required String idempotencyKey,
+  }) async => StorePaymentProfile(
+    version: expectedVersion + 1,
+    upiVpa: upiVpa,
+    upiPayeeName: upiPayeeName,
   );
 }
 
