@@ -17,6 +17,7 @@ import 'package:maneeo/features/billing/application/billing_workspace_state.dart
 import 'package:maneeo/features/billing/application/checkout_controller.dart';
 import 'package:maneeo/features/billing/application/checkout_state.dart';
 import 'package:maneeo/features/billing/domain/bill.dart';
+import 'package:maneeo/features/billing/domain/bill_shortage.dart';
 import 'package:maneeo/features/billing/domain/sale_decision.dart';
 import 'package:maneeo/features/billing/presentation/checkout/checkout_sheet.dart';
 import 'package:maneeo/features/billing/presentation/quantity_sheet.dart';
@@ -1663,7 +1664,15 @@ class _BillingPageState extends ConsumerState<BillingPage>
     ref.read(draftSyncControllerProvider.notifier).sendWaitingChangesNow();
     final stockPolicy = ref.read(currentStockPolicyProvider);
     if (stockPolicy != StockPolicy.allow) {
-      final shortages = await workspaceController.localShortagesForBill(bill);
+      List<BillLineShortage> shortages = const [];
+      try {
+        shortages = await workspaceController.localShortagesForBill(bill);
+      } catch (error, stackTrace) {
+        debugPrint(
+          'Local stock shortage check failed; continuing to checkout: '
+          '$error\n$stackTrace',
+        );
+      }
       if (!mounted) return;
       if (shortages.isNotEmpty) {
         final action = await _runPausedRoute<PayShortageAction>(

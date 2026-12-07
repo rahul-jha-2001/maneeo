@@ -2575,6 +2575,34 @@ void main() {
         );
       },
     );
+
+    billingTestWidgets(
+      'catalog read failure falls through to checkout instead of blocking Pay',
+      (tester) async {
+        final soap = await products.createProduct(pieceDraft(stock: 5));
+        final draft = await bills.createDraftAuto();
+        await bills.addLineAuto(
+          AddBillLine(
+            billId: draft.id,
+            product: soap,
+            sellingOption: soap.sellingOptions.single,
+            baseQuantity: 1,
+          ),
+        );
+        await tester.pumpBilling(
+          products,
+          bills,
+          catalogReader: _GetByIdFails(products),
+          sessionState: sessionWithPolicy(StockPolicy.warn),
+        );
+
+        await tester.tap(find.byKey(completeBillButtonKey));
+        await tester.pumpAndSettle();
+
+        expect(find.byKey(payShortageSheetKey), findsNothing);
+        expect(find.byKey(checkoutSheetKey), findsOneWidget);
+      },
+    );
   });
 }
 
