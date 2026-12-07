@@ -4419,6 +4419,26 @@
   "@storesScanQrPurpose": {
     "description": "Fragment completing the sentence in the camera permission explanation, for example \"Allow the camera to ...\" Describes why the camera is used here."
   },
+  "storesStockPolicyTitle": "When recorded stock runs out",
+  "@storesStockPolicyTitle": {
+    "description": "Section heading on the store detail screen for choosing what happens when recorded stock runs out."
+  },
+  "storesStockPolicyAllow": "Sell without asking",
+  "@storesStockPolicyAllow": {
+    "description": "Stock policy option that allows selling even when recorded stock runs out."
+  },
+  "storesStockPolicyWarn": "Warn the cashier",
+  "@storesStockPolicyWarn": {
+    "description": "Stock policy option that warns the cashier when recorded stock runs out."
+  },
+  "storesStockPolicyBlock": "Don't allow the sale",
+  "@storesStockPolicyBlock": {
+    "description": "Stock policy option that prevents selling when recorded stock runs out."
+  },
+  "storesStockPolicySaved": "Stock settings saved",
+  "@storesStockPolicySaved": {
+    "description": "Snackbar after the store stock policy was updated."
+  },
   "ordersTitle": "Orders",
   "@ordersTitle": {"description": "App bar title of the orders workspace."},
   "ordersHomeTitle": "Orders",

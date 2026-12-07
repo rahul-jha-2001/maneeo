@@ -2955,6 +2955,21 @@ class AppLocalizationsOr extends AppLocalizations {
   String get storesScanQrPurpose => 'ଦେୟ କ୍ୟୁଆର୍ କୋଡ୍ ସ୍କାନ୍ କରିବା';
 
   @override
+  String get storesStockPolicyTitle => 'ଯେତେବେଳେ ଲେଖାଥିବା ଷ୍ଟକ୍ ସରିଯାଏ';
+
+  @override
+  String get storesStockPolicyAllow => 'ନ ପଚାରି ବିକ୍ରି କରନ୍ତୁ';
+
+  @override
+  String get storesStockPolicyWarn => 'କ୍ୟାସିଅର୍‌ଙ୍କୁ ସତର୍କ କରନ୍ତୁ';
+
+  @override
+  String get storesStockPolicyBlock => 'ବିକ୍ରି ଅନୁମତି ଦିଅନ୍ତୁ ନାହିଁ';
+
+  @override
+  String get storesStockPolicySaved => 'ଷ୍ଟକ୍ ସେଟିଂସ୍ ସେଭ୍ ହେଲା';
+
+  @override
   String get ordersTitle => 'Orders';
 
   @override

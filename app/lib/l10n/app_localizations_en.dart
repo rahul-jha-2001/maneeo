@@ -2957,6 +2957,21 @@ class AppLocalizationsEn extends AppLocalizations {
   String get storesScanQrPurpose => 'scan a payment QR code';
 
   @override
+  String get storesStockPolicyTitle => 'When recorded stock runs out';
+
+  @override
+  String get storesStockPolicyAllow => 'Sell without asking';
+
+  @override
+  String get storesStockPolicyWarn => 'Warn the cashier';
+
+  @override
+  String get storesStockPolicyBlock => 'Don\'t allow the sale';
+
+  @override
+  String get storesStockPolicySaved => 'Stock settings saved';
+
+  @override
   String get ordersTitle => 'Orders';
 
   @override

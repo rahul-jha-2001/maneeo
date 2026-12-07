@@ -2954,6 +2954,21 @@ class AppLocalizationsHi extends AppLocalizations {
   String get storesScanQrPurpose => 'भुगतान QR कोड स्कैन करना';
 
   @override
+  String get storesStockPolicyTitle => 'जब दर्ज स्टॉक खत्म हो जाए';
+
+  @override
+  String get storesStockPolicyAllow => 'बिना पूछे बेचें';
+
+  @override
+  String get storesStockPolicyWarn => 'कैशियर को चेतावनी दें';
+
+  @override
+  String get storesStockPolicyBlock => 'बिक्री न होने दें';
+
+  @override
+  String get storesStockPolicySaved => 'स्टॉक सेटिंग्स सेव हो गईं';
+
+  @override
   String get ordersTitle => 'ऑर्डर';
 
   @override

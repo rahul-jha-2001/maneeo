@@ -4993,6 +4993,36 @@ abstract class AppLocalizations {
   /// **'scan a payment QR code'**
   String get storesScanQrPurpose;
 
+  /// Section heading on the store detail screen for choosing what happens when recorded stock runs out.
+  ///
+  /// In en, this message translates to:
+  /// **'When recorded stock runs out'**
+  String get storesStockPolicyTitle;
+
+  /// Stock policy option that allows selling even when recorded stock runs out.
+  ///
+  /// In en, this message translates to:
+  /// **'Sell without asking'**
+  String get storesStockPolicyAllow;
+
+  /// Stock policy option that warns the cashier when recorded stock runs out.
+  ///
+  /// In en, this message translates to:
+  /// **'Warn the cashier'**
+  String get storesStockPolicyWarn;
+
+  /// Stock policy option that prevents selling when recorded stock runs out.
+  ///
+  /// In en, this message translates to:
+  /// **'Don\'t allow the sale'**
+  String get storesStockPolicyBlock;
+
+  /// Snackbar after the store stock policy was updated.
+  ///
+  /// In en, this message translates to:
+  /// **'Stock settings saved'**
+  String get storesStockPolicySaved;
+
   /// App bar title of the orders workspace.
   ///
   /// In en, this message translates to:

@@ -10,6 +10,8 @@ import 'package:maneeo/features/auth/application/session_controller.dart';
 import 'package:maneeo/features/auth/data/auth_gateway.dart';
 import 'package:maneeo/features/auth/data/onboarding_preferences.dart';
 import 'package:maneeo/features/auth/data/store_users_repository.dart';
+import 'package:maneeo/features/auth/domain/auth_models.dart';
+import 'package:maneeo/features/stores/data/store_settings_repository.dart';
 import 'package:maneeo/features/billing/application/billing_controller.dart';
 import 'package:maneeo/features/billing/data/billing_catalog_reader.dart';
 import 'package:maneeo/features/billing/data/billing_repository.dart';
@@ -72,6 +74,15 @@ final selectedStoreIdProvider =
 final sessionControllerProvider =
     NotifierProvider<SessionController, SessionState>(SessionController.new);
 
+/// The current store's stock policy from the ready session, defaulting to
+/// [StockPolicy.warn] when no session is ready.
+final currentStockPolicyProvider = Provider<StockPolicy>((ref) {
+  final session = ref.watch(sessionControllerProvider);
+  return session is SessionReady
+      ? session.selectedStore.stockPolicy
+      : StockPolicy.warn;
+});
+
 /// The selected store's cached authorization window.
 ///
 /// The single boundary for caching, evaluating, and erasing local authorization
@@ -107,6 +118,12 @@ final apiClientProvider = Provider<ApiClient>((ref) {
 
 final storeUsersRepositoryProvider = Provider<StoreUsersRepository>((ref) {
   return RemoteStoreUsersRepository(apiClient: ref.watch(apiClientProvider));
+});
+
+final storeSettingsRepositoryProvider = Provider<StoreSettingsRepository>((
+  ref,
+) {
+  return RemoteStoreSettingsRepository(apiClient: ref.watch(apiClientProvider));
 });
 
 final productImageRepositoryProvider = Provider<ProductImageRepository>((ref) {
