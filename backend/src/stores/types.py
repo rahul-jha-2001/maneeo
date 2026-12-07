@@ -10,3 +10,9 @@ type StoreType = Literal[
     "food_beverage",
     "general_retail",
 ]
+
+type StockPolicy = Literal[
+    "allow",
+    "warn",
+    "block",
+]

@@ -4,7 +4,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from src.stores.types import StoreType
+from src.stores.types import StockPolicy, StoreType
 
 
 class StoreDetailResponse(BaseModel):
@@ -14,7 +14,12 @@ class StoreDetailResponse(BaseModel):
     name: str
     currency_code: str
     store_type: StoreType
+    stock_policy: StockPolicy
     created_at: datetime
+
+
+class UpdateStockPolicyRequest(BaseModel):
+    stock_policy: StockPolicy
 
 
 class StoreCreateRequest(BaseModel):

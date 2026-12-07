@@ -10,7 +10,7 @@ from src.identity.dependencies import (
 )
 from src.shared.database import get_db_session
 from src.shared.dependencies import require_idempotency_key, require_if_match
-from src.stores.dependencies import TenantContext, require_permission
+from src.stores.dependencies import TenantContext, require_permission, require_store_owner
 from src.stores.schemas import (
     ApproveAccessRequest,
     JoinCodeResponse,
@@ -23,6 +23,7 @@ from src.stores.schemas import (
     StoreCreateRequest,
     StoreCreateResponse,
     StoreDetailResponse,
+    UpdateStockPolicyRequest,
 )
 from src.stores.service import StoreService
 
@@ -69,7 +70,23 @@ async def get_current_store(
         name=tenant.store.name,
         currency_code=tenant.store.currency_code,
         store_type=tenant.store.store_type,
+        stock_policy=tenant.store.stock_policy,
         created_at=tenant.store.created_at,
+    )
+
+
+@stores_router.put("/current/stock-policy", response_model=StoreDetailResponse)
+async def update_store_stock_policy(
+    payload: UpdateStockPolicyRequest,
+    db: AsyncSession = Depends(get_db_session),
+    tenant: TenantContext = Depends(require_store_owner),
+    idempotency_key: uuid.UUID = Depends(require_idempotency_key),
+) -> StoreDetailResponse:
+    return await StoreService.update_stock_policy(
+        db=db,
+        tenant=tenant,
+        request=payload,
+        idempotency_key=idempotency_key,
     )
 
 

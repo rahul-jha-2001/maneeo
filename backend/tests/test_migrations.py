@@ -752,3 +752,42 @@ def test_orders_migration_downgrade_refuses_when_data_exists(
     assert downgrade.returncode != 0
     assert "orders contains data" in downgrade.stdout + downgrade.stderr
     assert migration_db.scalar("SELECT to_regclass('public.orders')") == "orders"
+
+
+def test_store_stock_policy_migration_defaults_existing_stores_and_enforces_check(
+    migration_db: MigrationDatabase,
+) -> None:
+    assert migration_db.run_alembic("upgrade", "a4b5c6d7e8f9").returncode == 0
+
+    store_id = uuid.uuid4()
+    migration_db.execute(
+        "INSERT INTO stores (id, name, currency_code, join_code, store_type, "
+        "created_at, updated_at) VALUES (%s, %s, %s, %s, %s, now(), now())",
+        (store_id, "Existing Store", "INR", "7P3M2K", "kirana_grocery"),
+    )
+
+    assert migration_db.run_alembic("upgrade", "head").returncode == 0
+    assert (
+        migration_db.scalar("SELECT stock_policy FROM stores WHERE id = %s", (store_id,)) == "warn"
+    )
+
+    with pytest.raises(psycopg.errors.CheckViolation):
+        migration_db.execute(
+            "UPDATE stores SET stock_policy = %s WHERE id = %s",
+            ("invalid", store_id),
+        )
+
+    assert migration_db.run_alembic("downgrade", "a4b5c6d7e8f9").returncode == 0
+    assert (
+        migration_db.scalar(
+            "SELECT count(*) FROM information_schema.columns "
+            "WHERE table_name = 'stores' AND column_name = 'stock_policy'"
+        )
+        == 0
+    )
+    assert (
+        migration_db.scalar(
+            "SELECT count(*) FROM pg_constraint WHERE conname = 'chk_stores_stock_policy'"
+        )
+        == 0
+    )
