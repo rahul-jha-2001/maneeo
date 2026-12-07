@@ -1,0 +1,52 @@
+start 2026-12-07 07:01:48 UTC, 40 rounds
+round 1/40 done
+round 2/40 done
+round 3/40 done
+round 4/40 done
+round 5/40 done
+round 6/40 done
+round 7/40 done
+round 8/40 done
+round 9/40 done
+round 10/40 done
+round 11/40 done
+round 12/40 done
+round 13/40 done
+round 14/40 done
+round 15/40 done
+round 16/40 done
+round 17/40 done
+round 18/40 done
+round 19/40 done
+round 20/40 done
+round 21/40 done
+round 22/40 done
+round 23/40 done
+round 24/40 done
+round 25/40 done
+round 26/40 done
+round 27/40 done
+round 28/40 done
+round 29/40 done
+round 30/40 done
+round 31/40 done
+round 32/40 done
+round 33/40 done
+round 34/40 done
+round 35/40 done
+round 36/40 done
+round 37/40 done
+round 38/40 done
+round 39/40 done
+round 40/40 done
+
+end 2026-12-07 07:04:08 UTC
+
+service           ok fail   median      p95      max  >1s   slowest call, by phase (ms)
+firebase-keys     40    0       28     1027     1446    2   dns=1006 tcp=1 tls=6 reply=433
+google-oauth2     40    0      106     1093     1104    2   dns=1006 tcp=2 tls=6 reply=91
+firebase-users    40    0      302     1293     1337    2   dns=3 tcp=1035 tls=9 reply=290
+fcm-push          40    0      133      432     1140    1   dns=4 tcp=1006 tls=11 reply=119
+whatsapp          40    0     1008     2024     2094   20   dns=1041 tcp=229 tls=250 reply=575
+sarvam            40    0      115     1144     1171    7   dns=4 tcp=1032 tls=81 reply=54
+database          40    0      242     1236     1270    4   dns=34 connect=1181 query=55
