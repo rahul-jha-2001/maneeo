@@ -1654,6 +1654,7 @@ class _BillingPageState extends ConsumerState<BillingPage>
     final workspaceController = ref.read(
       billingWorkspaceControllerProvider.notifier,
     );
+    var stockRefused = false;
     await _runPausedRoute<void>(
       reason: ScannerPauseReason.checkoutOpen,
       open: () async {
@@ -1667,6 +1668,7 @@ class _BillingPageState extends ConsumerState<BillingPage>
         if (shortage != null) {
           ref.read(checkoutControllerProvider.notifier).close();
           workspaceController.applyStockShortage(shortage);
+          stockRefused = true;
           return;
         }
         final checkoutState = ref.read(checkoutControllerProvider);
@@ -1681,6 +1683,10 @@ class _BillingPageState extends ConsumerState<BillingPage>
         }
       },
     );
+    // The shortage banner is in the bill drawer, and the paused route above
+    // restores the drawer to how checkout found it (usually collapsed). Open
+    // it afterwards, or a refused checkout looks like nothing happened.
+    if (stockRefused && mounted) workspaceController.beginBillReview();
   }
 
   void _showMessage(String message) {

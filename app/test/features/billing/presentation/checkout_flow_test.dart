@@ -25,6 +25,7 @@ import 'package:maneeo/features/billing/presentation/checkout/credit_checkout_vi
 import 'package:maneeo/features/billing/presentation/checkout/payment_selection_view.dart';
 import 'package:maneeo/features/billing/presentation/checkout/upi_checkout_view.dart';
 import 'package:maneeo/features/billing/presentation/checkout/upi_setup_sheet.dart';
+import 'package:maneeo/features/billing/presentation/workspace/bill_cart.dart';
 import 'package:maneeo/features/inventory/data/product_repository.dart';
 import 'package:maneeo/features/inventory/domain/product.dart';
 
@@ -575,6 +576,39 @@ void main() {
           billingRepo.checkoutIdempotencyKeys.last,
         );
         expect(find.text('Exact Cash Received'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'a stock refusal closes checkout and opens the bill at the shortage',
+      (tester) async {
+        billingRepo.checkoutError = const InsufficientStockException(
+          'Insufficient stock',
+          shortage: StockShortage(
+            productId: 'p-1',
+            availableBaseQuantity: 0,
+            requiredBaseQuantity: 1,
+          ),
+        );
+
+        final bill = _makeTestBill();
+        await tester.pumpWidget(buildTestApp(bill: bill));
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byKey(completeBillButtonKey));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(payByCashKey));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(confirmCashPaymentKey));
+        await tester.pumpAndSettle();
+
+        // Checkout is gone and the shortage is on screen, not hidden in a
+        // collapsed drawer.
+        expect(find.byKey(confirmCashPaymentKey), findsNothing);
+        expect(
+          find.byKey(stockShortageBannerKey).hitTestable(),
+          findsOneWidget,
+        );
       },
     );
 
