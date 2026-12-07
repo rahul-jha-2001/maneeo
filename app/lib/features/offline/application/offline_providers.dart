@@ -32,16 +32,53 @@ final draftSyncRepositoryProvider = Provider<DraftSyncRepository>((ref) {
 typedef DraftSyncAuthorizationRefresh =
     Future<OfflineAuthorization?> Function();
 
+/// How long a live bootstrap's authorization is reused for draft sync before
+/// another bootstrap is required.
+const draftSyncAuthorizationReuse = Duration(minutes: 10);
+
+/// Whether [cached] comes from a live bootstrap recent enough to push without
+/// another one.
+///
+/// Every push is still authorized by the server (membership and role are
+/// checked per request), and a refusal there triggers a fresh bootstrap, so
+/// reuse only skips a redundant round trip. A validation time in the future
+/// (device clock behind the server) is never trusted.
+bool canReuseDraftSyncAuthorization(
+  SessionState session,
+  OfflineAuthorization? cached,
+  DateTime now,
+) {
+  if (session is! SessionReady ||
+      session.offlineAccess != OfflineAccess.writable ||
+      cached == null ||
+      cached.firebaseUid != session.user.firebaseUid ||
+      cached.storeId != session.selectedStore.storeId ||
+      cached.hasFutureValidationAt(now) ||
+      cached.isExpiredAt(now)) {
+    return false;
+  }
+  return now.difference(cached.validatedAt) < draftSyncAuthorizationReuse;
+}
+
 /// The coordinator's online bootstrap boundary.
 ///
-/// A successful live bootstrap always yields a writable authorization; an
-/// offline bootstrap falls back to the cached, possibly read-only, window. When
-/// the cache cannot be used the push is refused rather than attempted with a
-/// stale or missing grant.
+/// Reuses a recent live bootstrap (see [canReuseDraftSyncAuthorization]);
+/// otherwise bootstraps first. A successful live bootstrap always yields a
+/// writable authorization; an offline bootstrap falls back to the cached,
+/// possibly read-only, window. When the cache cannot be used the push is
+/// refused rather than attempted with a stale or missing grant.
 final draftSyncAuthorizationProvider = Provider<DraftSyncAuthorizationRefresh>((
   ref,
 ) {
   return () async {
+    final recent = await ref.read(offlineSessionStoreProvider).read();
+    if (canReuseDraftSyncAuthorization(
+      ref.read(sessionControllerProvider),
+      recent,
+      DateTime.now().toUtc(),
+    )) {
+      return recent;
+    }
     await ref.read(sessionControllerProvider.notifier).bootstrap();
     final session = ref.read(sessionControllerProvider);
     if (session is! SessionReady ||
