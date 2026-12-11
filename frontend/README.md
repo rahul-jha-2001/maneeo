@@ -4,11 +4,11 @@ This is the public website for Maneeo (a product of Rahul Enterprise). It has:
 - a landing page in English and Hindi, with "Message us on WhatsApp" as the main action;
 - `/privacy` and `/data-deletion`, the two pages the Meta and Google Play reviewers need.
 
-The site is static HTML, CSS and a little JavaScript, hosted on Firebase Hosting in the `maneeo-848b2` project. There is no framework and no Node build step.
+The site uses plain HTML, CSS, and vanilla JavaScript. A Python build generates the static files. In production, Nginx serves them at `https://maneeo.shop` through the VPS deployment workflow. The Firebase Hosting commands are also available for previews.
 
 ## Commands
 
-You need [uv](https://docs.astral.sh/uv/) for the build. It fetches Pillow on its own. Run these from the `website/` folder:
+You need [uv](https://docs.astral.sh/uv/) for the local build. It fetches Pillow on its own. Run these from the `frontend/` folder:
 
 | Command | What it does |
 |---|---|
@@ -19,11 +19,18 @@ You need [uv](https://docs.astral.sh/uv/) for the build. It fetches Pillow on it
 
 Deploying needs a one-time Firebase login: `npx firebase-tools login`.
 
+To build and run the production image locally, run these commands from the repository root. The root build context lets the image build reuse the app's legal text and artwork.
+
+```sh
+docker build -f frontend/Dockerfile -t maneeo-frontend .
+docker run --rm -p 8080:80 maneeo-frontend
+```
+
 ## Settings: `site.config.json`
 
 | Key | Meaning |
 |---|---|
-| `siteUrl` | The public address. It is used for the sitemap, canonical links and the link preview. Change it when you add a custom domain. |
+| `siteUrl` | The canonical URL for local and Firebase builds. The Docker build defaults to `https://maneeo.shop` and accepts a `SITE_URL` build argument. |
 | `whatsappNumber` | The number the "Message us" buttons open, with the country code and digits only, e.g. `919876543210`. While it is a placeholder, the buttons scroll to the contact section instead. |
 | `contactEmail` | Shown in the footer and contact section. Keep it the same as the email in the privacy policy. |
 
@@ -34,8 +41,8 @@ Deploying needs a one-time Firebase login: `npx firebase-tools login`.
   - Edit them there, never in `dist/`.
   - The build stops if either file still contains a `[PLACEHOLDER]`.
 - **Images:**
-  - The page uses the app's own clay illustrations from `app/assets/illustrations/home/` (billing, orders, customers, inventory, staff and the storefront), plus `website/assets/illustrations/cta_shopkeeper.png` for the hero avatar.
-  - The link-preview image (`og.png`) is built from `website/assets/illustrations/hero_counter.png`.
+  - The page uses the app's own clay illustrations from `app/assets/illustrations/home/` (billing, orders, customers, inventory, staff and the storefront), plus `frontend/assets/illustrations/cta_shopkeeper.png` for the hero avatar.
+  - The link-preview image (`og.png`) is built from `frontend/assets/illustrations/hero_counter.png`.
   - Every website-only image has a `.prompt.md` file with its prompt. Images made from a prompt also have the prompt embedded in the PNG.
   - `screen_*.prompt.md` are optional prompts for app-screen pictures. The page currently draws those screens in code, because code-drawn screens can switch to Hindi and animate.
   - `step_*.png` are from the first version of the page and are unused for now.
@@ -52,7 +59,7 @@ Deploying needs a one-time Firebase login: `npx firebase-tools login`.
 ## Layout
 
 ```
-website/
+frontend/
   site.config.json      settings (see above)
   firebase.json         hosting config: clean URLs, security headers, caching
   src/                  the page source: index.html, 404.html, css/, js/, fonts/

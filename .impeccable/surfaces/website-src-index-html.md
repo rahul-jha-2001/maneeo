@@ -1,13 +1,13 @@
 ---
 version: 1
 slug: "website-src-index-html"
-primary_target: "website/src/index.html"
+primary_target: "frontend/src/index.html"
 related_targets: []
 ---
 
 # Surface brief: Maneeo public website
 
-**Scope:** the `website/` landing page plus `/privacy` and `/data-deletion`.
+**Scope:** the `frontend/` landing page plus `/privacy` and `/data-deletion`.
 
 **Mode:** Persuade for the landing page, Read for the legal pages.
 

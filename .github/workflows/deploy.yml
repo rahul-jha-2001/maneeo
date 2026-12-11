@@ -9,6 +9,7 @@ concurrency:
 
 env:
   IMAGE: ghcr.io/rahul-jha-2001/maneeo-api
+  FRONTEND_IMAGE: ghcr.io/rahul-jha-2001/maneeo-frontend
 
 jobs:
   build-and-push:
@@ -43,6 +44,20 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
+      - name: Build and push frontend
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: frontend/Dockerfile
+          platforms: linux/amd64
+          push: true
+          tags: |
+            ${{ env.FRONTEND_IMAGE }}:latest
+            ${{ env.FRONTEND_IMAGE }}:${{ github.sha }}
+          labels: org.opencontainers.image.source=https://github.com/${{ github.repository }}
+          cache-from: type=gha,scope=frontend
+          cache-to: type=gha,scope=frontend,mode=max
+
   deploy:
     needs: build-and-push
     runs-on: ubuntu-latest
@@ -60,7 +75,8 @@ jobs:
           VPS_HOST: ${{ vars.VPS_HOST }}
           VPS_USER: ${{ vars.VPS_USER }}
           VPS_HOST_PUBLIC_KEY: ${{ vars.VPS_HOST_PUBLIC_KEY }}
-          API_HOST: ${{ vars.API_HOST }}
+          API_HOST: api.maneeo.shop
+          FRONTEND_HOST: maneeo.shop
           FIREBASE_PROJECT_ID: ${{ vars.FIREBASE_PROJECT_ID }}
           BOT_ENABLED: ${{ vars.BOT_ENABLED || 'false' }}
           WHATSAPP_NUMBERS: ${{ vars.WHATSAPP_NUMBERS }}
@@ -87,11 +103,9 @@ jobs:
           from pathlib import Path
 
           for name in ("VPS_HOST", "VPS_USER", "VPS_HOST_PUBLIC_KEY", "VPS_SSH_KEY",
-                       "API_HOST", "FIREBASE_PROJECT_ID", "DATABASE_URL"):
+                       "FIREBASE_PROJECT_ID", "DATABASE_URL"):
               if not os.environ.get(name):
                   raise SystemExit(f"Set prod configuration: {name}")
-          if not re.fullmatch(r"[A-Za-z0-9.-]+", os.environ["API_HOST"]):
-              raise SystemExit("API_HOST must be a hostname")
           if not re.fullmatch(r"[A-Za-z0-9.-]+", os.environ["VPS_HOST"]):
               raise SystemExit("VPS_HOST must be a hostname or IPv4 address")
           if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_-]*", os.environ["VPS_USER"]):
@@ -127,7 +141,10 @@ jobs:
               "".join(f"{key}={value}\n" for key, value in runtime.items()), encoding="utf-8"
           )
           (bundle / "compose.override.json").write_text(json.dumps(override), encoding="utf-8")
-          (bundle / "compose.env").write_text(f"API_HOST={os.environ['API_HOST']}\n", encoding="utf-8")
+          (bundle / "compose.env").write_text(
+              "".join(f"{name}={os.environ[name]}\n" for name in ("API_HOST", "FRONTEND_HOST")),
+              encoding="utf-8",
+          )
           PY
           cp backend/compose.yml "$BUNDLE/compose.yml"
 
@@ -143,6 +160,7 @@ jobs:
           umask 077
           cd "$(dirname "$0")"
           export MANEEO_IMAGE="$1"
+          export MANEEO_FRONTEND_IMAGE="$2"
           export MANEEO_ENV_FILE="$PWD/compose.env"
           export DOCKER_CONFIG="$(mktemp -d)"
           trap 'rm -rf "$DOCKER_CONFIG"' EXIT
@@ -151,7 +169,7 @@ jobs:
             chmod 0444 firebase-admin.json
           fi
           compose=(docker compose -p maneeo --env-file compose.env -f compose.yml -f compose.override.json)
-          docker login ghcr.io -u "$2" --password-stdin
+          docker login ghcr.io -u "$3" --password-stdin
           "${compose[@]}" pull
           "${compose[@]}" up -d --no-build --wait --wait-timeout 120
           "${compose[@]}" exec -T nginx nginx -s reload
@@ -170,4 +188,4 @@ jobs:
           [[ "$release" =~ ^release\.[A-Za-z0-9]+$ ]]
           printf '%s\n' "$GHCR_TOKEN" |
             ssh "${ssh_opts[@]}" "$target" \
-              "bash ~/maneeo-deploy/$release/rollout.sh '$IMAGE:$GITHUB_SHA' '$GITHUB_ACTOR'"
+              "bash ~/maneeo-deploy/$release/rollout.sh '$IMAGE:$GITHUB_SHA' '$FRONTEND_IMAGE:$GITHUB_SHA' '$GITHUB_ACTOR'"

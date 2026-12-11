@@ -1,6 +1,6 @@
 # Website: Customers (udhaar) screen
 
-Target file: `website/assets/illustrations/screen_customers.png` — 1024×1536 (portrait), transparent PNG.
+Target file: `frontend/assets/illustrations/screen_customers.png` — 1024×1536 (portrait), transparent PNG.
 Attach as references: `docs/billing/assets/research-backed/workspace/02-item-added-v1.png` and `docs/mobile/assets/home/home-page-approved-v1.png`.
 
 ## Prompt
