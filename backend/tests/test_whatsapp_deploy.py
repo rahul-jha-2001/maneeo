@@ -27,6 +27,7 @@ def test_whatsapp_runtime_bundle(tmp_path: Path) -> None:
             "VPS_HOST_PUBLIC_KEY",
             "VPS_SSH_KEY",
             "API_HOST",
+            "FRONTEND_HOST",
             "FIREBASE_PROJECT_ID",
             "DATABASE_URL",
             "WHATSAPP_NUMBERS",
