@@ -71,3 +71,17 @@ async def connect(
     db.add(c)
     await db.commit()
     return c.id
+
+
+@pytest.fixture
+def signup_config(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Supply valid local credentials for tests that start the bot."""
+    import base64
+    import json
+
+    monkeypatch.setenv("META_APP_ID", "app")
+    monkeypatch.setenv("META_ES_CONFIG_ID", "config")
+    monkeypatch.setenv("WHATSAPP_KEK_CURRENT", "test")
+    monkeypatch.setenv(
+        "WHATSAPP_KEK_KEYS", json.dumps({"test": base64.b64encode(b"k" * 32).decode()})
+    )

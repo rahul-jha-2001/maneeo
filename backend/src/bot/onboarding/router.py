@@ -144,12 +144,7 @@ async def disconnect(cid: uuid.UUID, db: DB, owner: Owner, key: Key) -> Response
         raise sessions.fail("not_found", 404)
     await ScopedIdempotency.complete(db, record, 204, "")
     if c.status == "retired":
-        if await db.scalar(
-            select(Connection.id).where(
-                Connection.store_id == owner.store_id, Connection.status != "retired"
-            )
-        ):
-            raise sessions.fail("not_found", 404)
+        # The store-scoped lookup already proved ownership. Leave any replacement alone.
         await db.commit()
     else:
         await provisioning.disconnect(db, c, "owner_disconnect")

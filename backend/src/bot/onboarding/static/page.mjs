@@ -49,7 +49,10 @@ function show(result) {
     }
   } else if (["processing","completed"].includes(result.status)) {
     status.textContent = "Return to Maneeo to check your connection and test the first reply.";
-  } else failed({code:result.reason});
+  } else {
+    // Replayed sessions return the stored error code instead of a fresh reason.
+    failed({code:result.reason ?? result.error_code});
+  }
 }
 
 async function init() {

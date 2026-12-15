@@ -12,6 +12,8 @@ from src.shared.config import Settings, get_settings
 from tests.bot.app_helpers import create_bot_test_app
 from tests.bot.fake_retail import FakeRetail
 
+pytestmark = pytest.mark.usefixtures("signup_config")
+
 AUTH = {"Authorization": "Bearer secret-token"}
 
 

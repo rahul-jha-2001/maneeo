@@ -13,7 +13,7 @@ from psycopg_pool import AsyncConnectionPool
 
 from src.bot.agent.llm_understand import build_understander, llm_configured
 from src.bot.agent.runner import AgentRunner
-from src.bot.onboarding import provisioning
+from src.bot.onboarding import credentials, provisioning
 from src.bot.poller import Poller
 from src.bot.service import BotService, StoreRegistry
 from src.bot.whatsapp.client import CloudApiClient
@@ -56,6 +56,9 @@ async def start_bot(
     checkpointer: Any = None,
     whatsapp_transport: httpx.AsyncBaseTransport | None = None,
 ) -> AsyncIterator[None]:
+    # Fail startup before allocating database pools or starting any workers.
+    if settings.BOT_ENABLED:
+        credentials.validate_signup_config(settings)
     async with AsyncExitStack() as resources:
         registry = registry or StoreRegistry({})
         registry.enable_lookup(async_session_factory, get_push_sender())

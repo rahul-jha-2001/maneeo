@@ -22,7 +22,7 @@ from tests.bot.app_helpers import create_bot_test_app
 from tests.bot.conftest import connect, new_store
 from tests.bot.fake_retail import FakeRetail
 
-pytestmark = pytest.mark.usefixtures("wrapping_key")
+pytestmark = pytest.mark.usefixtures("wrapping_key", "signup_config")
 PHONE_ID = "123456789"
 APP_SECRET = "test-app-secret"
 VERIFY_TOKEN = "test-verify-token"

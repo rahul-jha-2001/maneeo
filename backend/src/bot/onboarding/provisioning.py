@@ -6,7 +6,7 @@ import uuid
 from datetime import timedelta
 from typing import Any
 
-from sqlalchemy import delete, func, or_, select, text, update
+from sqlalchemy import delete, func, select, text, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -146,7 +146,14 @@ async def verify(db: AsyncSession, s: Signup, number: str | None) -> dict[str, A
         eligible = [
             r
             for r in rows
-            if r.get("is_on_biz_app") is True and r.get("platform_type") == "CLOUD_API"
+            # Incomplete rows must not prevent selecting a valid sibling number.
+            if isinstance(r, dict)
+            and r.get("is_on_biz_app") is True
+            and r.get("platform_type") == "CLOUD_API"
+            and all(
+                isinstance(r.get(k), str) and r[k].strip() for k in ("id", "display_phone_number")
+            )
+            and (r.get("verified_name") is None or isinstance(r["verified_name"], str))
         ]
         held = set(
             await db.scalars(
@@ -215,19 +222,30 @@ async def sweep() -> None:
         stalled = (Connection.status == "provisioning") & (
             Connection.last_progress_at < func.now() - text("interval '15 minutes'")
         )
-        for c in await db.scalars(
-            select(Connection)
-            .where(Connection.status != "retired", or_(deadline, stalled))
-            .with_for_update(skip_locked=True)
-        ):
+        # Select candidates only. Disconnect commits the retirement before
+        # contacting Meta, so each route needs its own lock and transaction.
+        due = (Connection.status != "retired") & (deadline | stalled)
+        candidates = list(await db.scalars(select(Connection.id).where(due)))
+
+    for cid in candidates:
+        async with async_session_factory() as db:
+            # A retry may have advanced this route since the initial scan.
+            c = await db.scalar(
+                select(Connection)
+                .where(Connection.id == cid, due)
+                .with_for_update(skip_locked=True)
+            )
+            if not c:
+                continue
             if (
                 c.provisioning_step not in ("synced", "ready")
                 and c.provisioning_deadline <= utc_now()
             ):
-                await retire(db, c, "sync_deadline_missed")
+                await disconnect(db, c, "sync_deadline_missed")
             else:
                 c.status = "needs_attention"
                 c.last_error_code = "stalled"
+                await db.commit()
 
 
 async def run_forever() -> None:

@@ -52,7 +52,13 @@ async def claim(
 
 
 async def start(db: AsyncSession, tenant: TenantContext, key: uuid.UUID) -> dict[str, Any]:
-    base = get_settings().PUBLIC_BASE_URL.rstrip("/")
+    # Reject incomplete configuration before claiming a key or issuing a handoff.
+    settings = get_settings()
+    try:
+        credentials.validate_signup_config(settings)
+    except ValueError:
+        raise fail("not_configured", 503) from None
+    base = settings.PUBLIC_BASE_URL.rstrip("/")
     if not base.startswith("https://"):
         raise fail("not_configured", 503)
     record = await claim(db, tenant, key, "/api/v1/stores/current/whatsapp/signup-sessions")

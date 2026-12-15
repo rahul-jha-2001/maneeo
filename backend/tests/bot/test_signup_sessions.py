@@ -21,7 +21,9 @@ SITE = "https://shop.test"
 
 
 @pytest.fixture
-async def browser(monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[AsyncClient]:
+async def browser(
+    signup_config: None, monkeypatch: pytest.MonkeyPatch
+) -> AsyncIterator[AsyncClient]:
     monkeypatch.setenv("PUBLIC_BASE_URL", SITE)
     monkeypatch.setenv("BOT_ENABLED", "true")
     monkeypatch.setenv("WHATSAPP_APP_SECRET", "test-only")
@@ -130,3 +132,35 @@ async def test_join_once(
         assert await code() == 200
     row = await db.scalar(select(WhatsAppSignupSession))
     assert row and row.status == "processing" and row.processing_started_at and row.credential_id
+
+
+@pytest.mark.parametrize(
+    "field,value",
+    [
+        ("META_APP_ID", "  "),
+        ("META_ES_CONFIG_ID", ""),
+        ("WHATSAPP_KEK_CURRENT", "missing"),
+        ("WHATSAPP_KEK_KEYS", '{"test":"invalid!"}'),
+        ("WHATSAPP_KEK_KEYS", '{"test":"YQ=="}'),
+    ],
+)
+async def test_invalid_setup(
+    browser: AsyncClient, db: AsyncSession, monkeypatch: pytest.MonkeyPatch, field: str, value: str
+) -> None:
+    """Reject unusable configuration before workers start or a handoff is issued."""
+    from fastapi import FastAPI
+    from langgraph.checkpoint.memory import InMemorySaver
+
+    from src.bot.lifespan import start_bot
+
+    _, h = await store(browser)
+    monkeypatch.setenv(field, value)
+    get_settings.cache_clear()
+    h["Idempotency-Key"] = str(uuid.uuid4())
+    response = await browser.post(ROOT + "/signup-sessions", headers=h, json={})
+    assert response.status_code == 503
+    assert response.json()["error"]["code"] == "not_configured"
+    assert not await db.scalar(select(WhatsAppSignupSession))
+    with pytest.raises(ValueError, match="WhatsApp"):
+        async with start_bot(FastAPI(), get_settings(), checkpointer=InMemorySaver()):
+            pass

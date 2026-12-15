@@ -219,6 +219,7 @@ async def test_steps_retry_and_deadline(
         await sweep()
         await db.refresh(c)
         assert c.status == "retired" and c.credential_ref is None
+        assert not meta.subscribed
 
 
 @pytest.mark.parametrize("step", ["subscribed", "synced"])
@@ -270,3 +271,51 @@ async def test_disabled_signup(browser: httpx.AsyncClient, monkeypatch: pytest.M
     monkeypatch.setattr(get_settings(), "BOT_ENABLED", False)
     h["Idempotency-Key"] = str(uuid.uuid4())
     assert (await browser.post(ROOT + "/signup-sessions", headers=h, json={})).status_code == 503
+
+
+@pytest.mark.parametrize("field", ["id", "display_phone_number", "is_on_biz_app", "platform_type"])
+async def test_incomplete_number(
+    meta: Meta,
+    browser: httpx.AsyncClient,
+    db: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+    field: str,
+) -> None:
+    """A partial Graph response cannot create an unusable route."""
+
+    async def incomplete(waba: str, token: str) -> list[dict[str, object]]:
+        row: dict[str, object] = {
+            "id": "101",
+            "display_phone_number": "+91 101",
+            "is_on_biz_app": True,
+            "platform_type": "CLOUD_API",
+        }
+        del row[field]
+        return [row]
+
+    monkeypatch.setattr(meta_client, "numbers", incomplete)
+    _, h = await store(browser)
+    response = await signup(browser, h)
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "no_business_app_number"
+    assert not await db.scalar(select(Connection))
+    assert not await db.scalar(select(WhatsAppCredential))
+
+
+async def test_sweep_shared_waba(meta: Meta, browser: httpx.AsyncClient, db: AsyncSession) -> None:
+    """Retiring one expired number must preserve its sibling's subscription."""
+    from src.bot.onboarding.provisioning import sweep
+
+    _, h = await store(browser)
+    await signup(browser, h)
+    _, other = await store(browser)
+    meta.ids = ["102"]
+    meta.error = 999
+    await signup(browser, other)
+    route = await db.scalar(select(Connection).where(Connection.meta_phone_number_id == "102"))
+    assert route
+    route.provisioning_deadline = utc_now() - timedelta(seconds=1)
+    await db.commit()
+    await sweep()
+    await db.refresh(route)
+    assert route.status == "retired" and meta.subscribed

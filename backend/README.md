@@ -487,8 +487,7 @@ deployment environment, set the app and configuration IDs, public URL, current k
 version, Graph version and pause duration as variables. Store `WHATSAPP_KEK_KEYS`,
 `WHATSAPP_APP_SECRET` and `WHATSAPP_VERIFY_TOKEN` as secrets. The key map is
 single-line JSON. Generate each 32-byte wrapping key with a cryptographically secure
-generator and store it outside PostgreSQL. Keep old versions available until all
-credentials have been rewrapped. Never log the signup fragment or OAuth query.
+generator and store it outside PostgreSQL. Never log the signup fragment or OAuth query.
 
 The sender reads per-store credentials from PostgreSQL. No route import is needed.
 Run `python -m alembic upgrade head` before starting the new version. The revision

@@ -64,7 +64,7 @@ async def test_repeat_and_stale_disconnect(
     assert msg.send_status == "failed" and not meta.subscribed
     assert not await db.scalar(select(WhatsAppCredential))
     await signup(browser, h)
-    assert await disconnect(browser, h, c.id) == 404
+    assert await disconnect(browser, h, c.id) == 204
     assert meta.subscribed
 
 
