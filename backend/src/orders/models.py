@@ -5,6 +5,7 @@ from sqlalchemy import (
     CheckConstraint,
     DateTime,
     ForeignKey,
+    ForeignKeyConstraint,
     Index,
     Integer,
     String,
@@ -40,7 +41,13 @@ def _sql_in(column: str, values: tuple[str, ...]) -> str:
 
 class Order(Base, UUIDPrimaryKeyMixin, TimestampMixin, VersionMixin):
     __tablename__ = "orders"
+    whatsapp_connection_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
     __table_args__ = (
+        ForeignKeyConstraint(
+            ["whatsapp_connection_id", "store_id"],
+            ["store_whatsapp_connections.id", "store_whatsapp_connections.store_id"],
+            name="fk_orders_whatsapp_store",
+        ),
         Index("uq_orders_store_number", "store_id", "number", unique=True),
         Index("uq_orders_bill_id", "bill_id", unique=True),
         Index("ix_orders_store_status_created_at", "store_id", "status", "created_at"),

@@ -56,6 +56,7 @@ CREATE TABLE store_whatsapp_connections (
     provisioning_step text NOT NULL CHECK (provisioning_step IN
         ('verified','subscribed','synced','ready')),
     provisioning_deadline timestamptz NOT NULL,   -- onboarding time + 24h (Meta sync window)
+    last_progress_at timestamptz NOT NULL DEFAULT now(),
     last_error_code text,
     retired_reason text,
     created_at timestamptz NOT NULL DEFAULT now(),
@@ -155,7 +156,7 @@ Each of the four tables gets a composite FK from `(whatsapp_connection_id, store
 **Stuck setups.** The owner can call the retry endpoint, which resumes from the last durable step using the stored token.
 
 A background sweep runs every minute in the API process (started and stopped in `bot/lifespan.py`, like the sender and poller loops):
-- a connection in `provisioning` with no progress for 15 minutes moves to `needs_attention` with next action `retry`;
+- a connection with `status = 'provisioning' AND last_progress_at < now() - interval '15 minutes'` (reset on each step advance and retry) moves to `needs_attention` with next action `retry`;
 - a connection past its deadline before `synced` is retired with reason `sync_deadline_missed`;
 - open sessions past `expires_at` become `expired`, and their unlinked credentials are deleted.
 
