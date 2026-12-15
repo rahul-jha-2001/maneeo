@@ -108,6 +108,12 @@ async def test_join_once(
         )
 
     monkeypatch.setattr(sessions, "exchange", exchange)
+    from src.bot.onboarding import provisioning
+
+    async def defer(db: AsyncSession, s: WhatsAppSignupSession, number: str | None) -> None:
+        return None
+
+    monkeypatch.setattr(provisioning, "verify", defer)
 
     async def code() -> int:
         return (await browser.post(PAGE + "/code", json={"code": "opaque"})).status_code

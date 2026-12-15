@@ -8,6 +8,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.shared.config import get_settings
 from src.shared.database import get_db_session
 from src.shared.dependencies import require_idempotency_key
+from src.shared.idempotency import ScopedIdempotency
+from src.shared.models import utc_now
 from src.stores.dependencies import TenantContext, get_current_tenant, require_store_owner
 from src.stores.models import Store
 
@@ -91,3 +93,23 @@ async def error(body: schemas.SignupError, db: DB, s: Session) -> dict[str, str]
     await sessions.finish(db, s, "failed", str(body.error_code))
     await db.commit()
     return {"status": s.status}
+
+
+@router.post(ROOT + "/connections/{cid}/retry", status_code=202)
+async def retry(cid: uuid.UUID, db: DB, owner: Owner, key: Key) -> dict[str, str]:
+    from . import provisioning
+    from .models import StoreWhatsAppConnection
+
+    record = await sessions.claim(db, owner, key, f"{ROOT}/connections/{cid}/retry")
+    if record.is_owner:
+        c = await db.get(StoreWhatsAppConnection, cid, with_for_update=True)
+        if not c or c.store_id != owner.store_id:
+            raise sessions.fail("not_found", 404)
+        if c.status not in ("provisioning", "needs_attention"):
+            raise sessions.fail()
+        c.status = "provisioning"
+        c.last_progress_at = utc_now()
+        await ScopedIdempotency.complete(db, record, 202, "processing")
+        await db.commit()
+        await provisioning.provision(db, cid)
+    return {"status": "processing"}

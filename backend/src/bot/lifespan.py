@@ -13,6 +13,7 @@ from psycopg_pool import AsyncConnectionPool
 
 from src.bot.agent.llm_understand import build_understander, llm_configured
 from src.bot.agent.runner import AgentRunner
+from src.bot.onboarding import provisioning
 from src.bot.poller import Poller
 from src.bot.service import BotService, StoreRegistry
 from src.bot.whatsapp.client import CloudApiClient
@@ -95,7 +96,10 @@ async def start_bot(
 
         app.state.bot_sessionmaker = async_session_factory
         app.state.bot_service = service
-        tasks = [asyncio.create_task(poller.run_forever())]
+        tasks = [
+            asyncio.create_task(poller.run_forever()),
+            asyncio.create_task(provisioning.run_forever()),
+        ]
         if sender is not None:
             app.state.whatsapp_sender = sender
             tasks.append(asyncio.create_task(sender.run_forever()))

@@ -14,6 +14,7 @@ from src.shared.idempotency import IdempotencyClaim, ScopedIdempotency, canonica
 from src.shared.models import utc_now
 from src.stores.dependencies import TenantContext
 
+from . import credentials, meta_client
 from .models import StoreWhatsAppConnection as Connection
 from .models import WhatsAppCredential
 from .models import WhatsAppSignupSession as Signup
@@ -129,7 +130,7 @@ async def browser(db: AsyncSession, cookie: str, csrf: str) -> Signup:
 
 
 async def exchange(store_id: uuid.UUID, code: str) -> WhatsAppCredential:
-    raise fail("not_configured", 503)
+    return credentials.seal(store_id, await meta_client.exchange(code))
 
 
 async def join(
@@ -140,15 +141,24 @@ async def join(
     waba: str | None = None,
     number: str | None = None,
 ) -> tuple[int, dict[str, Any]]:
+    from . import provisioning
+
     if waba and s.meta_waba_id and waba != s.meta_waba_id:
         raise fail()
     if number:
         if s.status != "choosing_number" or number not in (s.candidate_phone_number_ids or []):
             raise fail()
+    elif s.status == "choosing_number" and waba:
+        return 200, await provisioning.verify(db, s, None) or {"status": "processing"}
     elif s.status != "open":
         return 200, {"status": s.status, "error_code": s.last_error_code}
     if code and not s.credential_id:
-        credential = await exchange(s.store_id, code)
+        try:
+            credential = await exchange(s.store_id, code)
+        except (ValueError, meta_client.MetaError):
+            await finish(db, s, "failed", "exchange_failed")
+            await db.commit()
+            raise fail("exchange_failed", 502) from None
         db.add(credential)
         await db.flush()
         s.credential_id = credential.id
@@ -157,6 +167,10 @@ async def join(
     if s.credential_id and s.meta_waba_id:
         s.status = "processing"
         s.processing_started_at = utc_now()
+        await db.flush()
+        picker = await provisioning.verify(db, s, number)
+        if picker and not code:
+            return 200, picker
     await db.commit()
     return (200, {"status": "code_received"}) if code else (202, {"status": "processing"})
 
@@ -174,5 +188,16 @@ async def status(db: AsyncSession, store_id: uuid.UUID) -> dict[str, Any]:
         "verified_name": c.verified_name if c else None,
         "first_reply_verified_at": c.first_reply_verified_at if c else None,
         "error_code": c.last_error_code if c else None,
-        "next_action": "connect" if not c else "retry" if c.status == "needs_attention" else None,
+        "next_action": "connect"
+        if not c
+        else next_action(c.last_error_code)
+        if c.status == "needs_attention"
+        else None,
     }
+
+
+def next_action(code: str | None) -> str:
+    action = meta_client.ACTIONS.get(int(code)) if code and code.isdecimal() else None
+    return (
+        action if action in ("reauthorize", "add_payment_method", "open_business_app") else "retry"
+    )

@@ -123,7 +123,7 @@ Each of the four tables gets a composite FK from `(whatsapp_connection_id, store
    - `extras: {setup: {}, featureType: "whatsapp_business_app_onboarding", sessionInfoVersion: "3"}`, as in Meta's Coexistence sample.
 
    Meta retired versions 2 and 3 of Embedded Signup on 2026-10-15, so every session runs on v4. The `sessionInfoVersion` value only sets the format of the event payload. On v5, Coexistence is on by default and `featureType` is not needed. Moving to v5 is a later change. The owner logs in, picks or creates the business portfolio, enters their Business app number, and confirms on their phone in the app.
-4. **Code first.** Meta's exchangeable code lives 5 minutes and is returned only when the owner clicks Finish. The page posts it to `/whatsapp/onboarding/code` as soon as `FB.login` returns it, and the backend exchanges it in that request: `GET /oauth/access_token` with `client_id`, `client_secret` and `code`, which returns the business token.
+4. **Code first.** Meta's exchangeable code lives 5 minutes and is returned only when the owner clicks Finish. The page posts it to `/whatsapp/onboarding/code` as soon as `FB.login` returns it, and the backend exchanges it in that request: `GET /oauth/access_token` with `client_id`, `client_secret` and `code`, which returns the business token. Send GET directly through the HTTP transport with URL logging suppressed. Never include the exchange URL, query string or Meta response text in logs or exceptions.
 
    The `message` events from Meta's popup are handled separately. The page accepts them only from a `facebook.com` origin (exact host or a subdomain, parsed with `URL`) with `type = WA_EMBEDDED_SIGNUP`:
 
