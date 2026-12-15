@@ -8,21 +8,18 @@ from typing import Any
 
 from fastapi import APIRouter, BackgroundTasks, HTTPException, Request
 from fastapi.responses import PlainTextResponse
-
-from src.bot.agent.types import Incoming
-from src.shared.config import Settings
-from src.shared.errors import ValidationException
-from src.shared.security import normalize_phone_number
-
-logger = logging.getLogger(__name__)
-
-
 from sqlalchemy import select, update
 
+from src.bot.agent.types import Incoming
 from src.bot.models import BotChatMessage
 from src.bot.onboarding.models import StoreWhatsAppConnection as Connection
 from src.bot.onboarding.provisioning import retire
+from src.shared.config import Settings
+from src.shared.errors import ValidationException
 from src.shared.models import utc_now
+from src.shared.security import normalize_phone_number
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)

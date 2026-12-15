@@ -49,13 +49,13 @@ class Meta:
                 200,
                 json={
                     "data": [
-                        dict(
-                            id=i,
-                            display_phone_number="+91 " + i,
-                            verified_name="Shop",
-                            is_on_biz_app=self.biz,
-                            platform_type="CLOUD_API",
-                        )
+                        {
+                            "id": i,
+                            "display_phone_number": "+91 " + i,
+                            "verified_name": "Shop",
+                            "is_on_biz_app": self.biz,
+                            "platform_type": "CLOUD_API",
+                        }
                         for i in self.ids
                     ]
                 },
