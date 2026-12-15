@@ -28,6 +28,7 @@ async def place_bot_order(
     store_id: uuid.UUID,
     payload: BotPlaceOrderRequest,
     idempotency_key: uuid.UUID,
+    whatsapp_connection_id: uuid.UUID | None = None,
 ) -> Placed:
     """Commit a new order and its claim, or return a stored replay.
 
@@ -55,6 +56,7 @@ async def place_bot_order(
     order = await OrderService.place(
         db,
         store_id=store_id,
+        whatsapp_connection_id=whatsapp_connection_id,
         request=PlaceOrderRequest(
             customer_phone=payload.customer_phone,
             customer_name=payload.customer_name or "",

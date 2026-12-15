@@ -97,3 +97,45 @@ async def test_place_errors_pass_through() -> None:
         with pytest.raises(RetailRefused) as error:
             await retail.place_order(BotPlaceOrderRequest.model_validate(body), uuid.uuid4())
         assert error.value.code == code
+
+
+@pytest.mark.parametrize("whatsapp", [True, False])
+async def test_trusted_route_survives_replay_and_status(whatsapp: bool, wrapping_key: None) -> None:
+    from langgraph.checkpoint.memory import InMemorySaver
+
+    from src.bot.agent.runner import AgentRunner
+    from src.bot.models import BotChatMessage
+    from src.bot.poller import Poller
+    from src.bot.service import StoreRegistry
+    from tests.bot.conftest import connect
+    from tests.orders_flow import accepted
+
+    async with api() as client, async_session_factory() as db:
+        sid, h = await store(client)
+        pid, oid = await sugar(client, h)
+        store_id = uuid.UUID(sid)
+        route = await connect(db, store_id, "123")
+        cid = route if whatsapp else None
+        port = local_retail(sid)
+        key = uuid.uuid4()
+        payload = BotPlaceOrderRequest.model_validate(place_body(pid, oid))
+        assert "whatsapp_connection_id" not in payload.model_dump()
+        first = await port.place_order(payload, key, whatsapp_connection_id=cid)
+        replay = await port.place_order(
+            payload, key, whatsapp_connection_id=None if whatsapp else route
+        )
+        await port.drain()
+        assert first.id == replay.id
+        order = await db.get(Order, first.id)
+        assert order and order.whatsapp_connection_id == cid
+        await accepted(client, h, first.id)
+        assert (await port.outbox())[0].whatsapp_connection_id == cid
+        poller = Poller(
+            StoreRegistry({store_id: ("Shop", port)}),
+            async_session_factory,
+            AgentRunner(InMemorySaver()),
+            2,
+        )
+        assert await poller.run_once() == 1
+        message = await db.scalar(select(BotChatMessage))
+        assert message and message.whatsapp_connection_id == cid

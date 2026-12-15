@@ -38,6 +38,7 @@ async def write_status_event(db: AsyncSession, *, order: Order, event: OrderEven
         BotOutboxEvent(
             store_id=order.store_id,
             order_id=order.id,
+            whatsapp_connection_id=order.whatsapp_connection_id,
             customer_phone=order.customer.phone_number,
             kind="order_status",
             payload={

@@ -40,7 +40,11 @@ class FakeRetail:
         self._changed = (total_paise, lines)
 
     async def place_order(
-        self, order: BotPlaceOrderRequest, idempotency_key: uuid.UUID
+        self,
+        order: BotPlaceOrderRequest,
+        idempotency_key: uuid.UUID,
+        *,
+        whatsapp_connection_id: uuid.UUID | None = None,
     ) -> BotOrder:
         if self.down:
             raise RetailUnavailable("down")

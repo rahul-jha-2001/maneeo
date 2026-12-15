@@ -197,6 +197,7 @@ class BotService:
                 orders=port,
                 last_delivery_address=customer.last_delivery_address,
                 conversation_id=conv.id,
+                whatsapp_connection_id=connection_id,
             )
             replies = await self._runner.handle(thread_id(conv), msg, context, conv.seed_cart)
             conv.seed_cart = None  # used: the thread now carries the cart itself

@@ -77,7 +77,14 @@ class Poller:
                 msgs = render(event, units)
             if not msgs:
                 return
-            fresh = await record_out(db, conv, msgs, status="pending", outbox_event_id=event.id)
+            fresh = await record_out(
+                db,
+                conv,
+                msgs,
+                status="pending",
+                outbox_event_id=event.id,
+                connection_id=event.whatsapp_connection_id,
+            )
             if fresh and status == "returned":
                 await start_new_thread(db, conv)
                 conv.seed_cart = [line.to_dict() for line in seed] or None
