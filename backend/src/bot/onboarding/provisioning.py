@@ -231,3 +231,32 @@ async def run_forever() -> None:
         except Exception:
             logging.getLogger(__name__).warning("WhatsApp expiry sweep failed")
         await asyncio.sleep(60)
+
+
+async def disconnect(db: AsyncSession, c: Connection, reason: str) -> None:
+    waba = c.meta_waba_id
+    try:
+        secret = await token(db, c.credential_ref, c.store_id)
+    except ValueError:
+        secret = None
+    await retire(db, c, reason)
+    await db.commit()
+    if not secret:
+        return
+    # The local decision is final even if Meta has already revoked the token.
+    async with db.begin():
+        await lock_waba(db, waba)
+        other = await db.scalar(
+            select(Connection.id)
+            .where(
+                Connection.meta_waba_id == waba, Connection.status.in_(["active", "provisioning"])
+            )
+            .limit(1)
+        )
+        if not other:
+            try:
+                await meta.request("DELETE", f"{waba}/subscribed_apps", secret)
+            except meta.MetaError:
+                logging.getLogger(__name__).warning(
+                    "WhatsApp unsubscribe failed for route %s", c.id
+                )

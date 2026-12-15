@@ -113,3 +113,34 @@ async def retry(cid: uuid.UUID, db: DB, owner: Owner, key: Key) -> dict[str, str
         await db.commit()
         await provisioning.provision(db, cid)
     return {"status": "processing"}
+
+
+@router.delete(ROOT + "/connections/{cid}", status_code=204)
+async def disconnect(cid: uuid.UUID, db: DB, owner: Owner, key: Key) -> Response:
+    from sqlalchemy import select
+
+    from . import provisioning
+    from .models import StoreWhatsAppConnection as Connection
+
+    record = await sessions.claim(db, owner, key, f"{ROOT}/connections/{cid}", "DELETE")
+    if not record.is_owner:
+        return Response(status_code=204)
+    c = await db.scalar(
+        select(Connection)
+        .where(Connection.id == cid, Connection.store_id == owner.store_id)
+        .with_for_update()
+    )
+    if not c:
+        raise sessions.fail("not_found", 404)
+    await ScopedIdempotency.complete(db, record, 204, "")
+    if c.status == "retired":
+        if await db.scalar(
+            select(Connection.id).where(
+                Connection.store_id == owner.store_id, Connection.status != "retired"
+            )
+        ):
+            raise sessions.fail("not_found", 404)
+        await db.commit()
+    else:
+        await provisioning.disconnect(db, c, "owner_disconnect")
+    return Response(status_code=204)
