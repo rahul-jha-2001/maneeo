@@ -226,3 +226,28 @@ async def test_concurrent_turns_wait_instead_of_starving_the_pool(
     assert bool(failed) is starved
     if not starved:
         assert all(isinstance(reply, list) and isinstance(reply[0], Buttons) for reply in replies)
+
+
+async def test_playground_preserves_live_seed_and_thread(
+    db: AsyncSession, store_id: uuid.UUID, wrapping_key: None
+) -> None:
+    from tests.bot.conftest import connect
+
+    cid = await connect(db, store_id, "live")
+    clock = Clock()
+    service = make(FakeRetail(store_id), clock)
+    chat = BotConversation(
+        store_id=store_id,
+        customer_phone=PHONE,
+        whatsapp_connection_id=cid,
+        last_message_at=clock.now,
+        thread_seq=3,
+        seed_cart=[{"label": "live"}],
+    )
+    db.add(chat)
+    await db.commit()
+    clock.now += timedelta(days=2)
+    await service.handle(store_id, PHONE, Incoming("text", "hi"))
+    await db.refresh(chat)
+    assert chat.thread_seq == 3 and chat.seed_cart == [{"label": "live"}]
+    assert chat.whatsapp_connection_id == cid

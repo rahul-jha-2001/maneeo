@@ -28,7 +28,12 @@ Owner = Annotated[TenantContext, Depends(require_store_owner)]
 Key = Annotated[uuid.UUID, Depends(require_idempotency_key)]
 
 
-@router.post(ROOT + "/signup-sessions", status_code=201)
+def require_bot() -> None:
+    if not get_settings().BOT_ENABLED:
+        raise sessions.fail("bot_disabled", 503)
+
+
+@router.post(ROOT + "/signup-sessions", status_code=201, dependencies=[Depends(require_bot)])
 async def start(body: schemas.Empty, db: DB, owner: Owner, key: Key) -> dict[str, Any]:
     return await sessions.start(db, owner, key)
 
@@ -44,7 +49,7 @@ def origin(request: Request) -> None:
         raise sessions.fail("origin", 403)
 
 
-@router.post(PAGE + "/handoff", dependencies=[Depends(origin)])
+@router.post(PAGE + "/handoff", dependencies=[Depends(origin), Depends(require_bot)])
 async def handoff(body: schemas.Handoff, db: DB, response: Response) -> dict[str, str]:
     s, cookie = await sessions.handoff(db, body.session_id, body.handoff_secret.get_secret_value())
     response.set_cookie(COOKIE, cookie, path=PAGE, secure=True, httponly=True, samesite="strict")
@@ -62,19 +67,19 @@ async def browser(request: Request, db: DB, _: None = Depends(origin)) -> WhatsA
 Session = Annotated[WhatsAppSignupSession, Depends(browser)]
 
 
-@router.post(PAGE + "/code")
+@router.post(PAGE + "/code", dependencies=[Depends(require_bot)])
 async def code(body: schemas.Code, db: DB, s: Session) -> Response:
     status, data = await sessions.join(db, s, code=body.code.get_secret_value())
     return JSONResponse(data, status)
 
 
-@router.post(PAGE + "/complete")
+@router.post(PAGE + "/complete", dependencies=[Depends(require_bot)])
 async def complete(body: schemas.Complete, db: DB, s: Session) -> Response:
     status, data = await sessions.join(db, s, waba=body.waba_id)
     return JSONResponse(data, status)
 
 
-@router.post(PAGE + "/select")
+@router.post(PAGE + "/select", dependencies=[Depends(require_bot)])
 async def choose(body: schemas.Selection, db: DB, s: Session) -> Response:
     status, data = await sessions.join(db, s, number=body.phone_number_id)
     return JSONResponse(data, status)
@@ -98,7 +103,9 @@ async def error(body: schemas.SignupError, db: DB, s: Session) -> dict[str, str]
     return {"status": s.status, "reason": ACTIONS.get(body.error_code, "unknown")}
 
 
-@router.post(ROOT + "/connections/{cid}/retry", status_code=202)
+@router.post(
+    ROOT + "/connections/{cid}/retry", status_code=202, dependencies=[Depends(require_bot)]
+)
 async def retry(cid: uuid.UUID, db: DB, owner: Owner, key: Key) -> dict[str, str]:
     from . import provisioning
     from .models import StoreWhatsAppConnection

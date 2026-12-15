@@ -573,3 +573,37 @@ async def test_echo_pauses_only_that_chat(client: httpx.AsyncClient, db: AsyncSe
     assert list(
         await db.scalars(select(BotChatMessage.author).order_by(BotChatMessage.created_at))
     ) == ["owner", "customer", "owner", "customer", "bot"]
+
+
+async def test_revocation_fails_rows_beyond_batch(db: AsyncSession, store_id: uuid.UUID) -> None:
+    cid = await connect(db, store_id, "live")
+    conv = BotConversation(
+        store_id=store_id, customer_phone="+919800000001", whatsapp_connection_id=cid
+    )
+    db.add(conv)
+    await db.flush()
+    for i in range(56):
+        db.add(
+            BotChatMessage(
+                store_id=store_id,
+                conversation_id=conv.id,
+                whatsapp_connection_id=cid,
+                direction="out" if i else "in",
+                kind="text",
+                body="hi",
+                send_status="pending" if i else None,
+            )
+        )
+    await db.commit()
+
+    def revoked(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(401, json={"error": {"code": 190}})
+
+    cloud = CloudApiClient("v23.0", transport=httpx.MockTransport(revoked))
+    try:
+        assert await WhatsAppSender(async_session_factory, cloud).run_once() == 0
+    finally:
+        await cloud.aclose()
+    assert not await db.scalar(
+        select(BotChatMessage.id).where(BotChatMessage.send_status == "pending")
+    )

@@ -70,6 +70,8 @@ async def touch(
             # on it, so turns for this customer stay serialised. Do not "simplify" away.
             return row
         row = (await db.execute(lock_conversation)).scalar_one()
+    if not event and connection_id is None and row.whatsapp_connection_id:
+        return row
     if event and row.whatsapp_connection_id != event_connection_id:
         return row
     if connection_id and connection_id != row.whatsapp_connection_id:

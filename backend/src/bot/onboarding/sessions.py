@@ -162,6 +162,12 @@ async def join(
         db.add(credential)
         await db.flush()
         s.credential_id = credential.id
+        # The code is single-use. Persist its grant before any network lookup.
+        await db.commit()
+        await db.refresh(s, with_for_update=True)
+        await check_expiry(db, s)
+        if s.status != "open":
+            return 200, {"status": s.status, "error_code": s.last_error_code}
     if waba:
         s.meta_waba_id = waba
     if s.credential_id and s.meta_waba_id:

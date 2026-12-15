@@ -23,6 +23,7 @@ SITE = "https://shop.test"
 @pytest.fixture
 async def browser(monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[AsyncClient]:
     monkeypatch.setenv("PUBLIC_BASE_URL", SITE)
+    monkeypatch.setenv("BOT_ENABLED", "true")
     monkeypatch.setenv("WHATSAPP_APP_SECRET", "test-only")
     get_settings.cache_clear()
     async with AsyncClient(transport=ASGITransport(app=app), base_url=SITE) as client:

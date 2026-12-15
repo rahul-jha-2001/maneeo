@@ -237,8 +237,13 @@ class BotService:
                 conversation_id=conv.id,
                 whatsapp_connection_id=connection_id,
             )
-            replies = await self._runner.handle(thread_id(conv), msg, context, conv.seed_cart)
-            conv.seed_cart = None  # used: the thread now carries the cart itself
+            if connection_id is None and conv.whatsapp_connection_id:
+                replies = await self._runner.handle(
+                    f"{thread_id(conv)}:playground", msg, context, None
+                )
+            else:
+                replies = await self._runner.handle(thread_id(conv), msg, context, conv.seed_cart)
+                conv.seed_cart = None
             if parses:
                 incoming.parse = parses
             await record_out(

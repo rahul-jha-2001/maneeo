@@ -5,14 +5,14 @@ import logging
 import uuid
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import func, literal, select, update
+from sqlalchemy import func, literal, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from src.bot.agent.messages import Text, decode
 from src.bot.models import BotChatMessage, BotConversation
 from src.bot.onboarding.meta_client import ACTIONS
 from src.bot.onboarding.models import StoreWhatsAppConnection as Connection
-from src.bot.onboarding.provisioning import token
+from src.bot.onboarding.provisioning import fail_pending, token
 from src.bot.whatsapp.client import CloudApiClient, CloudApiError, to_cloud_payload
 
 logger = logging.getLogger(__name__)
@@ -74,6 +74,13 @@ class WhatsAppSender:
         # The batch is a list of candidates. Claim each only after locking its route.
         msg = BotChatMessage
         async with self._sessionmaker() as db, db.begin():
+            # Only one sender may need to upgrade its shared route lock after
+            # a rejection. Other workers skip this route instead of deadlocking.
+            if not await db.scalar(
+                text("SELECT pg_try_advisory_xact_lock(hashtextextended(:route, 1))"),
+                {"route": str(cid)},
+            ):
+                return None
             route = await db.get(Connection, cid, with_for_update={"read": True})
             if not route:
                 return None
@@ -130,6 +137,9 @@ class WhatsAppSender:
                 row.send_status = "sent"
                 return True
             row.send_status = "failed"
+            if route.status != "active":
+                await db.flush()
+                await fail_pending(db, route)
             return False
 
     async def run_forever(self) -> None:

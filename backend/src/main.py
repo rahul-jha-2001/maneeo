@@ -1,3 +1,4 @@
+import asyncio
 import logging
 import uuid
 from collections.abc import AsyncGenerator
@@ -52,7 +53,15 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
         async with start_bot(app, settings):
             yield
     else:
-        yield
+        # Expire existing grants even when chat handling is switched off.
+        from src.bot.onboarding.provisioning import run_forever
+
+        cleanup = asyncio.create_task(run_forever())
+        try:
+            yield
+        finally:
+            cleanup.cancel()
+            await asyncio.gather(cleanup, return_exceptions=True)
 
 
 app = FastAPI(

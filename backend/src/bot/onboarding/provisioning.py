@@ -34,6 +34,16 @@ async def token(db: AsyncSession, ref: uuid.UUID | None, store: uuid.UUID) -> st
     return credentials.open_token(c)
 
 
+async def fail_pending(db: AsyncSession, c: Connection) -> None:
+    await db.execute(
+        update(BotChatMessage)
+        .where(
+            BotChatMessage.whatsapp_connection_id == c.id, BotChatMessage.send_status == "pending"
+        )
+        .values(send_status="failed", failure_reason="connection_" + c.status)
+    )
+
+
 async def retire(db: AsyncSession, c: Connection, reason: str) -> None:
     ref = c.credential_ref
     c.status = "retired"
@@ -41,13 +51,7 @@ async def retire(db: AsyncSession, c: Connection, reason: str) -> None:
     c.retired_reason = reason
     c.disconnected_at = utc_now()
     await db.flush()
-    await db.execute(
-        update(BotChatMessage)
-        .where(
-            BotChatMessage.whatsapp_connection_id == c.id, BotChatMessage.send_status == "pending"
-        )
-        .values(send_status="failed", failure_reason="connection_retired")
-    )
+    await fail_pending(db, c)
     if ref:
         await db.execute(delete(WhatsAppCredential).where(WhatsAppCredential.id == ref))
 
@@ -123,6 +127,8 @@ async def reserve(db: AsyncSession, s: Signup, item: dict[str, Any]) -> uuid.UUI
     c.last_error_code = None
     c.credential_ref = s.credential_id
     await db.flush()
+    if old:
+        await fail_pending(db, c)
     s.credential_id = None
     s.connection_id = c.id
     s.status = "completed"

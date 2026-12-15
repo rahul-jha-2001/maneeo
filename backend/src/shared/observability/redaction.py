@@ -7,6 +7,7 @@ SENSITIVE_KEYS: frozenset[str] = frozenset(
         "authorization",
         "token",
         "id_token",
+        "verify_token",
         "password",
         "phone_number",
         "upi_vpa",

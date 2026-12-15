@@ -9,7 +9,7 @@ import pytest
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.bot import onboarding
+from src.bot.onboarding import meta_client
 from src.bot.onboarding.models import StoreWhatsAppConnection as Connection
 from src.bot.onboarding.models import WhatsAppCredential, WhatsAppSignupSession
 from src.shared.config import get_settings
@@ -89,8 +89,7 @@ def meta(browser: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch) -> Meta:
     monkeypatch.setenv("WHATSAPP_KEK_CURRENT", "a")
     get_settings.cache_clear()
     fake = Meta()
-    if hasattr(onboarding, "meta_client"):
-        monkeypatch.setattr(onboarding.meta_client, "transport", lambda: httpx.MockTransport(fake))
+    monkeypatch.setattr(meta_client, "transport", lambda: httpx.MockTransport(fake))
     return fake
 
 
@@ -241,3 +240,33 @@ async def test_restart(meta: Meta, browser: httpx.AsyncClient, db: AsyncSession,
     await db.refresh(route)
     assert route.status == "active" and route.last_progress_at > before
     assert meta.syncs == (["smb_app_state_sync", "history"] if step == "subscribed" else [])
+
+
+async def test_waba_first_crash_during_listing(
+    meta: Meta, browser: httpx.AsyncClient, db: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _, h = await store(browser)
+    await redeem(browser, await start(browser, h))
+    assert (await browser.post(PAGE + "/complete", json={"waba_id": "123"})).status_code == 202
+
+    class Interrupted(Exception):
+        pass
+
+    async def interrupt(waba: str, token: str) -> None:
+        raise Interrupted()
+
+    with monkeypatch.context() as scoped:
+        scoped.setattr(meta_client, "numbers", interrupt)
+        with pytest.raises(Interrupted):
+            await browser.post(PAGE + "/code", json={"code": "private-code"})
+    assert await db.scalar(select(WhatsAppSignupSession.credential_id)) is not None
+    assert (await browser.post(PAGE + "/code", json={"code": "private-code"})).status_code == 200
+    assert meta.exchanges == 1
+    assert await db.scalar(select(Connection.status)) == "active"
+
+
+async def test_disabled_signup(browser: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    _, h = await store(browser)
+    monkeypatch.setattr(get_settings(), "BOT_ENABLED", False)
+    h["Idempotency-Key"] = str(uuid.uuid4())
+    assert (await browser.post(ROOT + "/signup-sessions", headers=h, json={})).status_code == 503
