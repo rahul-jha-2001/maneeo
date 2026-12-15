@@ -644,10 +644,10 @@ The manual GitHub Actions deployment on `main` publishes the API and frontend to
 
 For a manual VM rollout, set `MANEEO_IMAGE` and `MANEEO_FRONTEND_IMAGE` to the release images and `MANEEO_ENV_FILE` to the absolute path of the runtime file. Pass that file with `--env-file "$MANEEO_ENV_FILE"`. The API runtime settings include `ENVIRONMENT=production`, `DATABASE_URL`, `FIREBASE_PROJECT_ID`, and `CORS_ORIGINS=[]`.
 
-Point both hostnames at the VPS and obtain a certificate for each before starting the updated proxy. On a fresh VM, run the following from the directory containing `compose.yml` after setting the release variables:
+Point `api.maneeo.shop`, `maneeo.shop` and `www.maneeo.shop` at the VPS and obtain a certificate for each before starting the updated proxy. `www.maneeo.shop` only redirects to `https://maneeo.shop`. On a fresh VM, run the following from the directory containing `compose.yml` after setting the release variables:
 
 ```sh
-for host in api.maneeo.shop maneeo.shop; do
+for host in api.maneeo.shop maneeo.shop www.maneeo.shop; do
   docker compose --env-file "$MANEEO_ENV_FILE" run --rm --no-deps -p 80:80 \
     --entrypoint certbot certbot certonly --standalone --cert-name "$host" -d "$host"
 done
@@ -662,5 +662,7 @@ docker compose --env-file "$MANEEO_ENV_FILE" run --rm --no-deps \
   --entrypoint certbot certbot certonly --webroot -w /var/www/certbot \
   --cert-name maneeo.shop -d maneeo.shop
 ```
+
+Repeat it with `--cert-name www.maneeo.shop -d www.maneeo.shop` for the redirect host.
 
 Use `compose-testing.yml` for local PostgreSQL and Jaeger.
