@@ -541,3 +541,35 @@ async def test_inactive_batch_and_send_errors(
         assert msg.failure_reason == "outside_24h_window"
     elif code is not None:
         assert current.last_error_code == str(code)
+
+
+async def test_echo_pauses_only_that_chat(client: httpx.AsyncClient, db: AsyncSession) -> None:
+    echo = {"to": "919800000001", "id": "echo", "type": "text", "text": {"body": "Owner"}}
+
+    async def send_echo(**changes: str) -> None:
+        await post_change(client, "smb_message_echoes", {"message_echoes": [{**echo, **changes}]})
+
+    await post_change(client, "smb_message_echoes", {"message_echoes": [echo]}, "unknown")
+    assert not await db.scalar(select(BotConversation))
+    await send_echo()
+    chat = await db.scalar(select(BotConversation))
+    assert chat and chat.bot_paused_until
+    first = chat.bot_paused_until
+    await send_echo()
+    await db.refresh(chat)
+    assert chat.bot_paused_until == first
+    await post_change(client, "messages", greeting("during"))
+    await send_echo(id="second")
+    await db.refresh(chat)
+    assert chat.bot_paused_until and chat.bot_paused_until > first
+    await send_echo(id="edit", type="edit")
+    await send_echo(id="revoke", type="revoke")
+    assert list(
+        await db.scalars(select(BotChatMessage.author).order_by(BotChatMessage.created_at))
+    ) == ["owner", "customer", "owner"]
+    chat.bot_paused_until = datetime.now(UTC) - timedelta(seconds=1)
+    await db.commit()
+    await post_change(client, "messages", greeting("after"))
+    assert list(
+        await db.scalars(select(BotChatMessage.author).order_by(BotChatMessage.created_at))
+    ) == ["owner", "customer", "owner", "customer", "bot"]

@@ -181,6 +181,26 @@ def whatsapp_router(settings: Settings) -> APIRouter:
                             .values(first_reply_verified_at=utc_now())
                         )
                 service = request.app.state.bot_service
+                if field == "smb_message_echoes":
+                    for echo in value.get("message_echoes", []):
+                        to = echo.get("to")
+                        mid = echo.get("id")
+                        if not isinstance(to, str) or not isinstance(mid, str) or not mid:
+                            continue
+                        try:
+                            customer = normalize_phone_number("+" + to.lstrip("+"))
+                        except ValidationException:
+                            continue
+                        await service.owner_echo(
+                            route.store_id,
+                            route.id,
+                            customer,
+                            mid,
+                            echo.get("text", {}).get("body", ""),
+                            echo.get("type", "unknown"),
+                            settings.WHATSAPP_OWNER_PAUSE_MINUTES,
+                        )
+                    continue
                 for message in parse_webhook(
                     {"object": body["object"], "entry": [{"changes": [change]}]}
                 ):

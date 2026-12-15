@@ -5,7 +5,7 @@ import logging
 import time
 import uuid
 from collections.abc import Awaitable, Callable
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any
 
 from sqlalchemy import select
@@ -21,6 +21,7 @@ from src.bot.agent.types import Incoming
 from src.bot.catalogue import to_product_views
 from src.bot.conversations import already_seen, record_in, record_out, thread_id, touch
 from src.bot.errors import UnknownStore
+from src.bot.models import BotChatMessage
 from src.bot.onboarding.models import StoreWhatsAppConnection as Connection
 from src.bot.retail.local import LocalRetailAdapter
 from src.bot.retail.port import RetailPort, RetailRefused, RetailUnavailable
@@ -131,6 +132,41 @@ class BotService:
 
         return understand
 
+    async def owner_echo(
+        self,
+        store_id: uuid.UUID,
+        cid: uuid.UUID,
+        phone: str,
+        wamid: str,
+        body: str,
+        kind: str,
+        minutes: int,
+    ) -> None:
+        async with self._sessionmaker() as db, db.begin():
+            route = await db.get(Connection, cid, with_for_update={"read": True})
+            if not route or route.status != "active" or route.store_id != store_id:
+                return
+            now = self._clock()
+            conv = await touch(db, store_id=store_id, phone=phone, now=now, connection_id=cid)
+            refresh_only = kind in ("edit", "revoke", "edited", "revoked")
+            if not refresh_only and await already_seen(db, store_id, wamid):
+                return
+            conv.bot_paused_until = now + timedelta(minutes=minutes)
+            if not refresh_only:
+                db.add(
+                    BotChatMessage(
+                        store_id=store_id,
+                        conversation_id=conv.id,
+                        whatsapp_connection_id=cid,
+                        author="owner",
+                        direction="out",
+                        kind=kind[:20],
+                        body=body,
+                        whatsapp_message_id=wamid,
+                        send_status="sent",
+                    )
+                )
+
     async def handle(
         self,
         store_id: uuid.UUID,
@@ -165,6 +201,8 @@ class BotService:
             if await already_seen(db, store_id, msg.message_id):
                 return []
             incoming = await record_in(db, conv, msg, connection_id)
+            if connection_id and conv.bot_paused_until and conv.bot_paused_until > self._clock():
+                return []
             try:
                 catalogue = await port.catalogue()
                 customer = await port.customer(conv.customer_phone)
