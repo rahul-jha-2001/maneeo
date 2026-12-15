@@ -49,11 +49,11 @@ class WhatsAppSender:
             ).all()
             held_back: set[object] = set()
             last_inbound: dict[object, datetime | None] = {}
-            for row, phone in rows:
+            for row, customer_phone in rows:
                 if row.conversation_id in held_back:
                     continue
-                number = self._numbers.number_for(row.store_id)
-                if number is None:
+                store_phone_number_id = self._numbers.number_for(row.store_id)
+                if store_phone_number_id is None:
                     continue
                 if row.conversation_id not in last_inbound:
                     last_inbound[row.conversation_id] = await db.scalar(
@@ -69,7 +69,9 @@ class WhatsAppSender:
                     continue
                 message = decode(row.payload) if row.payload else Text(row.body)
                 try:
-                    wamid = await self._client.send(number, to_cloud_payload(phone, message))
+                    wamid = await self._client.send(
+                        store_phone_number_id, to_cloud_payload(customer_phone, message)
+                    )
                 except CloudApiError as exc:
                     logger.warning("WhatsApp send failed for message %s: %s", row.id, exc)
                     if not exc.retryable:

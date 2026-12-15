@@ -50,9 +50,10 @@ class WhatsAppNumbers:
 
 @dataclass(frozen=True)
 class WebhookMessage:
-    phone_number_id: str
-    from_phone: str
+    store_phone_number_id: str
+    customer_phone: str
     incoming: Incoming
+    store_display_phone: str | None = None
 
 
 def signature_ok(raw: bytes, header: str | None, secret: str) -> bool:
@@ -69,8 +70,10 @@ def parse_webhook(body: dict[str, Any]) -> list[WebhookMessage]:
     for entry in body.get("entry", []):
         for change in entry.get("changes", []):
             value = change.get("value", {})
-            phone_id = value.get("metadata", {}).get("phone_number_id")
-            if not isinstance(phone_id, str):
+            metadata = value.get("metadata", {})
+            store_phone_number_id = metadata.get("phone_number_id")
+            store_display_phone = metadata.get("display_phone_number")
+            if not isinstance(store_phone_number_id, str):
                 continue
             for message in value.get("messages", []):
                 raw_phone = message.get("from")
@@ -78,7 +81,7 @@ def parse_webhook(body: dict[str, Any]) -> list[WebhookMessage]:
                 if not isinstance(raw_phone, str) or not isinstance(wamid, str):
                     continue
                 try:
-                    phone = normalize_phone_number("+" + raw_phone.lstrip("+"))
+                    customer_phone = normalize_phone_number("+" + raw_phone.lstrip("+"))
                 except ValidationException:
                     continue
                 kind = message.get("type")
@@ -100,7 +103,16 @@ def parse_webhook(body: dict[str, Any]) -> list[WebhookMessage]:
                 else:
                     logger.info("ignoring unsupported WhatsApp message type %s", kind)
                     continue
-                result.append(WebhookMessage(phone_id, phone, incoming))
+                result.append(
+                    WebhookMessage(
+                        store_phone_number_id=store_phone_number_id,
+                        customer_phone=customer_phone,
+                        incoming=incoming,
+                        store_display_phone=store_display_phone
+                        if isinstance(store_display_phone, str)
+                        else None,
+                    )
+                )
     return result
 
 
@@ -126,13 +138,13 @@ def whatsapp_router(settings: Settings, numbers: WhatsAppNumbers) -> APIRouter:
         return PlainTextResponse(params["hub.challenge"])
 
     async def process(request: Request, message: WebhookMessage) -> None:
-        store = numbers.store_for(message.phone_number_id)
+        store = numbers.store_for(message.store_phone_number_id)
         if store is None:
-            logger.warning("unknown WhatsApp phone number id %s", message.phone_number_id)
+            logger.warning("unknown WhatsApp phone number id %s", message.store_phone_number_id)
             return
         try:
             await request.app.state.bot_service.handle(
-                store, message.from_phone, message.incoming, queue=True
+                store, message.customer_phone, message.incoming, queue=True
             )
         except UnknownStore:
             logger.warning("WhatsApp number maps to an unregistered store %s", store)
