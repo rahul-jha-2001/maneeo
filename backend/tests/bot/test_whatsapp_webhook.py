@@ -473,3 +473,71 @@ async def test_delivery_only_once_and_sync_discard(
             verified = stamp
         else:
             assert verified == stamp
+
+
+async def test_playground_never_claims_whatsapp(
+    client: httpx.AsyncClient, db: AsyncSession, store_id: uuid.UUID
+) -> None:
+    from src.bot.conversations import take_pending
+
+    await post_change(client, "messages", greeting("new"))
+    assert await take_pending(db, store_id=store_id, phone="+919800000001") == []
+
+
+@pytest.mark.parametrize("code", [0, 190, 131042, 133010, 131047, None])
+async def test_inactive_batch_and_send_errors(
+    client: httpx.AsyncClient, db: AsyncSession, store_id: uuid.UUID, code: int | None
+) -> None:
+    route = await db.scalar(select(Connection))
+    assert route
+    route.status = "retired"
+    conv = BotConversation(
+        store_id=store_id, customer_phone="+919800000001", whatsapp_connection_id=route.id
+    )
+    db.add(conv)
+    await db.flush()
+    for _ in range(60):
+        db.add(
+            BotChatMessage(
+                store_id=store_id,
+                conversation_id=conv.id,
+                direction="out",
+                send_status="pending",
+                body="old",
+                kind="Text",
+                whatsapp_connection_id=route.id,
+            )
+        )
+    await db.commit()
+    cid = await connect(db, store_id, "new", "new-token")
+    await post_change(client, "messages", greeting("new"), "new")
+
+    def meta(r: httpx.Request) -> httpx.Response:
+        assert (
+            r.url.path.endswith("/new/messages")
+            and r.headers["authorization"] == "Bearer new-token"
+        )
+        if code is not None:
+            return httpx.Response(400, json={"error": {"code": code}})
+        return httpx.Response(200, json={"messages": [{"id": "wamid.success"}]})
+
+    cloud = CloudApiClient("v23.0", transport=httpx.MockTransport(meta))
+    try:
+        assert await WhatsAppSender(async_session_factory, cloud).run_once() == int(code is None)
+    finally:
+        await cloud.aclose()
+    assert set(
+        await db.scalars(select(BotChatMessage.failure_reason).where(BotChatMessage.body == "old"))
+    ) == {"connection_retired"}
+    current = await db.get(Connection, cid)
+    assert current and current.status == ("active" if code in (None, 131047) else "needs_attention")
+    msg = await db.scalar(
+        select(BotChatMessage).where(
+            BotChatMessage.whatsapp_connection_id == cid, BotChatMessage.direction == "out"
+        )
+    )
+    assert msg and msg.send_status == ("sent" if code is None else "failed")
+    if code == 131047:
+        assert msg.failure_reason == "outside_24h_window"
+    elif code is not None:
+        assert current.last_error_code == str(code)

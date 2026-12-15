@@ -4,6 +4,7 @@ import asyncio
 import logging
 import uuid
 
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from src.bot.agent.amounts import Fit
@@ -13,6 +14,8 @@ from src.bot.agent.presenters import cart_view
 from src.bot.agent.runner import AgentRunner
 from src.bot.catalogue import to_product_views
 from src.bot.conversations import record_out, start_new_thread, touch
+from src.bot.onboarding.models import StoreWhatsAppConnection as Connection
+from src.bot.retail.models import BotOutboxEvent
 from src.bot.retail.port import RetailPort
 from src.bot.retail.schemas import BotCatalogue, BotOrder, BotOutboxItem
 from src.bot.service import StoreRegistry
@@ -66,7 +69,20 @@ class Poller:
         if status in ("returned", "packed"):
             catalogue = await port.catalogue()
         async with self._sessionmaker() as db, db.begin():
-            conv = await touch(db, store_id=store_id, phone=event.customer_phone, now=utc_now())
+            cid = event.whatsapp_connection_id
+            reason = None
+            if cid:
+                route = await db.get(Connection, cid, with_for_update={"read": True})
+                if route and route.status != "active":
+                    reason = "connection_" + route.status
+            conv = await touch(
+                db,
+                store_id=store_id,
+                phone=event.customer_phone,
+                now=utc_now(),
+                event=True,
+                event_connection_id=cid,
+            )
             seed: list[CartLine] = []
             if status == "returned":
                 assert catalogue is not None
@@ -81,16 +97,17 @@ class Poller:
                 db,
                 conv,
                 msgs,
-                status="pending",
+                status="failed" if reason else "pending",
+                failure_reason=reason,
                 outbox_event_id=event.id,
                 connection_id=event.whatsapp_connection_id,
             )
-            if fresh and status == "returned":
+            if fresh and not reason and status == "returned" and conv.whatsapp_connection_id == cid:
                 await start_new_thread(db, conv)
                 conv.seed_cart = [line.to_dict() for line in seed] or None
 
     async def _run_store(self, store_id: uuid.UUID) -> int:
-        port = self._registry.port(store_id)
+        port = await self._registry.ensure(store_id)
         events = await port.outbox()
         done: list[int] = []
         try:
@@ -104,7 +121,14 @@ class Poller:
 
     async def run_once(self) -> int:
         handled = 0
-        for store_id in self._registry.store_ids():
+        # A cold process has no adapters yet, even for stores with undelivered events.
+        async with self._sessionmaker() as db:
+            pending = await db.scalars(
+                select(BotOutboxEvent.store_id)
+                .where(BotOutboxEvent.delivered_at.is_(None))
+                .distinct()
+            )
+        for store_id in dict.fromkeys([*self._registry.store_ids(), *pending]):
             try:
                 handled += await self._run_store(store_id)
             except Exception:

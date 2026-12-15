@@ -138,3 +138,30 @@ async def test_returned_event_redelivered_after_commit_resets_the_thread_once(
     conversation = await db.get(BotConversation, rows[0].conversation_id)
     assert conversation is not None
     assert conversation.thread_seq == 2
+
+
+async def test_old_route_does_not_reset_new_thread(
+    db: AsyncSession, store_id: uuid.UUID, wrapping_key: None
+) -> None:
+    from src.bot.onboarding.models import StoreWhatsAppConnection
+    from tests.bot.conftest import connect
+
+    old = await connect(db, store_id, "old")
+    route = await db.get(StoreWhatsAppConnection, old)
+    assert route
+    route.status = "retired"
+    await db.commit()
+    new = await connect(db, store_id, "new")
+    conv = BotConversation(
+        store_id=store_id, customer_phone=PHONE, whatsapp_connection_id=new, thread_seq=5
+    )
+    db.add(conv)
+    await db.commit()
+    backend = FakeRetail(store_id)
+    backend.events = [{**event_dict(8, "returned"), "whatsapp_connection_id": str(old)}]
+    poller, _ = setup(backend)
+    assert await poller.run_once() == 1
+    await db.refresh(conv)
+    assert conv.thread_seq == 5 and conv.whatsapp_connection_id == new
+    row = await db.scalar(select(BotChatMessage))
+    assert row and row.send_status == "failed" and row.failure_reason == "connection_retired"

@@ -35,6 +35,8 @@ async def touch(
     phone: str,
     now: datetime,
     connection_id: uuid.UUID | None = None,
+    event: bool = False,
+    event_connection_id: uuid.UUID | None = None,
 ) -> BotConversation:
     """Insert the conversation, or lock the existing row FOR UPDATE.
 
@@ -68,6 +70,8 @@ async def touch(
             # on it, so turns for this customer stay serialised. Do not "simplify" away.
             return row
         row = (await db.execute(lock_conversation)).scalar_one()
+    if event and row.whatsapp_connection_id != event_connection_id:
+        return row
     if connection_id and connection_id != row.whatsapp_connection_id:
         bind_thread(row, connection_id)
     elif now - row.last_message_at > IDLE_RESET:
@@ -121,7 +125,8 @@ async def record_out(
     conv: BotConversation,
     msgs: list[Outgoing],
     *,
-    status: Literal["pending", "sent"],
+    status: Literal["pending", "sent", "failed"],
+    failure_reason: str | None = None,
     outbox_event_id: int | None = None,
     connection_id: uuid.UUID | None = None,
 ) -> bool:
@@ -143,6 +148,7 @@ async def record_out(
                 "payload": encode(msg),
                 "outbox_event_id": outbox_event_id,
                 "send_status": status,
+                "failure_reason": failure_reason,
             }
         )
     if not values:
@@ -177,6 +183,7 @@ async def take_pending(db: AsyncSession, *, store_id: uuid.UUID, phone: str) -> 
                 BotChatMessage.conversation_id == conv.id,
                 BotChatMessage.direction == "out",
                 BotChatMessage.send_status == "pending",
+                BotChatMessage.whatsapp_connection_id.is_(None),
             )
             .order_by(BotChatMessage.created_at.asc(), BotChatMessage.id.asc())
         )
