@@ -150,7 +150,11 @@ async def _order_bill(db: AsyncSession, store_id: uuid.UUID, order: models.Order
 class OrderService:
     @staticmethod
     async def place(
-        db: AsyncSession, *, store_id: uuid.UUID, request: PlaceOrderRequest
+        db: AsyncSession,
+        *,
+        store_id: uuid.UUID,
+        request: PlaceOrderRequest,
+        whatsapp_connection_id: uuid.UUID | None = None,
     ) -> models.Order:
         """Create a placed order (flushes, does not commit). Prices are today's."""
         if not request.lines:
@@ -216,6 +220,7 @@ class OrderService:
             number=number,
             customer_id=customer.id,
             conversation_id=request.conversation_id,
+            whatsapp_connection_id=whatsapp_connection_id,
             status="placed",
             fulfilment=request.fulfilment,
             delivery_address=address if request.fulfilment == "delivery" else None,

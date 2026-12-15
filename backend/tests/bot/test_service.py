@@ -126,16 +126,19 @@ async def test_each_parse_is_stored_with_its_message(db: AsyncSession, store_id:
 async def test_registry_rejects_unknown_store() -> None:
     missing = uuid.uuid4()
     with pytest.raises(UnknownStore, match=str(missing)):
-        await StoreRegistry.from_numbers([missing], async_session_factory, FakePushSender())
+        registry = StoreRegistry({})
+        registry.enable_lookup(async_session_factory, FakePushSender())
+        await registry.ensure(missing)
 
 
 async def test_registry_loads_store_names() -> None:
     async with api() as client:
         raw, _ = await store(client)
     store_id = uuid.UUID(raw)
-    registry = await StoreRegistry.from_numbers(
-        [store_id, store_id], async_session_factory, FakePushSender()
-    )
+    registry = StoreRegistry({})
+    registry.enable_lookup(async_session_factory, FakePushSender())
+    for sid in [store_id, store_id]:
+        await registry.ensure(sid)
     assert registry.store_ids() == [store_id]
     assert registry.store_name(store_id) == await registry.port(store_id).store_name()
 
@@ -149,9 +152,10 @@ async def test_registry_keys_each_name_to_its_own_store() -> None:
         await db.execute(update(Store).where(Store.id == first).values(name="Asha Kirana"))
         await db.execute(update(Store).where(Store.id == second).values(name="Ravi General"))
         await db.commit()
-    registry = await StoreRegistry.from_numbers(
-        [second, first], async_session_factory, FakePushSender()
-    )
+    registry = StoreRegistry({})
+    registry.enable_lookup(async_session_factory, FakePushSender())
+    for sid in [second, first]:
+        await registry.ensure(sid)
     assert registry.store_name(first) == "Asha Kirana"
     assert registry.store_name(second) == "Ravi General"
     assert registry.port(first).store_id == first
@@ -222,3 +226,28 @@ async def test_concurrent_turns_wait_instead_of_starving_the_pool(
     assert bool(failed) is starved
     if not starved:
         assert all(isinstance(reply, list) and isinstance(reply[0], Buttons) for reply in replies)
+
+
+async def test_playground_preserves_live_seed_and_thread(
+    db: AsyncSession, store_id: uuid.UUID, wrapping_key: None
+) -> None:
+    from tests.bot.conftest import connect
+
+    cid = await connect(db, store_id, "live")
+    clock = Clock()
+    service = make(FakeRetail(store_id), clock)
+    chat = BotConversation(
+        store_id=store_id,
+        customer_phone=PHONE,
+        whatsapp_connection_id=cid,
+        last_message_at=clock.now,
+        thread_seq=3,
+        seed_cart=[{"label": "live"}],
+    )
+    db.add(chat)
+    await db.commit()
+    clock.now += timedelta(days=2)
+    await service.handle(store_id, PHONE, Incoming("text", "hi"))
+    await db.refresh(chat)
+    assert chat.thread_seq == 3 and chat.seed_cart == [{"label": "live"}]
+    assert chat.whatsapp_connection_id == cid

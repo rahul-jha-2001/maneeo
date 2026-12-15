@@ -4,8 +4,8 @@ import asyncio
 import logging
 import time
 import uuid
-from collections.abc import Awaitable, Callable, Iterable
-from datetime import datetime
+from collections.abc import Awaitable, Callable
+from datetime import datetime, timedelta
 from typing import Any
 
 from sqlalchemy import select
@@ -21,6 +21,8 @@ from src.bot.agent.types import Incoming
 from src.bot.catalogue import to_product_views
 from src.bot.conversations import already_seen, record_in, record_out, thread_id, touch
 from src.bot.errors import UnknownStore
+from src.bot.models import BotChatMessage
+from src.bot.onboarding.models import StoreWhatsAppConnection as Connection
 from src.bot.retail.local import LocalRetailAdapter
 from src.bot.retail.port import RetailPort, RetailRefused, RetailUnavailable
 from src.devices.push import PushSender
@@ -39,28 +41,23 @@ class StoreRegistry:
     def __init__(self, stores: dict[uuid.UUID, tuple[str, RetailPort]]) -> None:
         self._stores = stores
 
-    @classmethod
-    async def from_numbers(
-        cls,
-        store_ids: Iterable[uuid.UUID],
-        session_factory: async_sessionmaker[AsyncSession],
-        push_sender: PushSender,
-    ) -> "StoreRegistry":
-        ids = dict.fromkeys(store_ids)
-        if not ids:
-            return cls({})
-        async with session_factory() as db:
-            rows = await db.execute(select(Store.id, Store.name).where(Store.id.in_(list(ids))))
-            names = {row.id: row.name for row in rows}
-        stores: dict[uuid.UUID, tuple[str, RetailPort]] = {}
-        for store_id in ids:
-            if store_id not in names:
-                raise UnknownStore(f"WHATSAPP_NUMBERS maps unknown store {store_id}")
-            stores[store_id] = (
-                names[store_id],
-                LocalRetailAdapter(store_id, session_factory, push_sender),
-            )
-        return cls(stores)
+        self._factory: async_sessionmaker[AsyncSession] | None = None
+        self._push: PushSender | None = None
+
+    def enable_lookup(self, factory: async_sessionmaker[AsyncSession], push: PushSender) -> None:
+        self._factory = factory
+        self._push = push
+
+    async def ensure(self, store_id: uuid.UUID) -> RetailPort:
+        if store_id not in self._stores and self._factory and self._push:
+            async with self._factory() as db:
+                name = await db.scalar(select(Store.name).where(Store.id == store_id))
+            if name is not None and store_id not in self._stores:
+                self._stores[store_id] = (
+                    name,
+                    LocalRetailAdapter(store_id, self._factory, self._push),
+                )
+        return self.port(store_id)
 
     def port(self, store_id: uuid.UUID) -> RetailPort:
         try:
@@ -135,22 +132,77 @@ class BotService:
 
         return understand
 
+    async def owner_echo(
+        self,
+        store_id: uuid.UUID,
+        cid: uuid.UUID,
+        phone: str,
+        wamid: str,
+        body: str,
+        kind: str,
+        minutes: int,
+    ) -> None:
+        async with self._sessionmaker() as db, db.begin():
+            route = await db.get(Connection, cid, with_for_update={"read": True})
+            if not route or route.status != "active" or route.store_id != store_id:
+                return
+            now = self._clock()
+            conv = await touch(db, store_id=store_id, phone=phone, now=now, connection_id=cid)
+            refresh_only = kind in ("edit", "revoke", "edited", "revoked")
+            if not refresh_only and await already_seen(db, store_id, wamid):
+                return
+            conv.bot_paused_until = now + timedelta(minutes=minutes)
+            if not refresh_only:
+                db.add(
+                    BotChatMessage(
+                        store_id=store_id,
+                        conversation_id=conv.id,
+                        whatsapp_connection_id=cid,
+                        author="owner",
+                        direction="out",
+                        kind=kind[:20],
+                        body=body,
+                        whatsapp_message_id=wamid,
+                        send_status="sent",
+                    )
+                )
+
     async def handle(
-        self, store_id: uuid.UUID, phone: str, msg: Incoming, *, queue: bool = False
+        self,
+        store_id: uuid.UUID,
+        phone: str,
+        msg: Incoming,
+        *,
+        queue: bool = False,
+        connection_id: uuid.UUID | None = None,
     ) -> list[Outgoing]:
-        port = self._registry.port(store_id)  # raises UnknownStore before any write
+        port = await self._registry.ensure(store_id)  # raises UnknownStore before any write
         async with self._turns:
-            return await self._turn(port, store_id, phone, msg, queue)
+            return await self._turn(port, store_id, phone, msg, queue, connection_id)
 
     async def _turn(
-        self, port: RetailPort, store_id: uuid.UUID, phone: str, msg: Incoming, queue: bool
+        self,
+        port: RetailPort,
+        store_id: uuid.UUID,
+        phone: str,
+        msg: Incoming,
+        queue: bool,
+        connection_id: uuid.UUID | None,
     ) -> list[Outgoing]:
         async with self._sessionmaker() as db, db.begin():
-            conv = await touch(db, store_id=store_id, phone=phone, now=self._clock())
+            if connection_id:
+                route = await db.get(Connection, connection_id, with_for_update={"read": True})
+                if not route or route.status != "active" or route.store_id != store_id:
+                    return []
+            conv = await touch(
+                db, store_id=store_id, phone=phone, now=self._clock(), connection_id=connection_id
+            )
             # The conversation row is locked, so concurrent redeliveries queue here.
             if await already_seen(db, store_id, msg.message_id):
                 return []
-            incoming = await record_in(db, conv, msg)
+            incoming = await record_in(db, conv, msg, connection_id)
+            if connection_id and conv.bot_paused_until and conv.bot_paused_until > self._clock():
+                return []
             try:
                 catalogue = await port.catalogue()
                 customer = await port.customer(conv.customer_phone)
@@ -164,7 +216,13 @@ class BotService:
                     getattr(exc, "code", ""),
                 )
                 replies: list[Outgoing] = [Text(BACKEND_DOWN)]
-                await record_out(db, conv, replies, status="pending" if queue else "sent")
+                await record_out(
+                    db,
+                    conv,
+                    replies,
+                    connection_id=connection_id,
+                    status="pending" if queue else "sent",
+                )
                 return replies
             views = to_product_views(catalogue)
             parses: list[dict[str, Any]] = []
@@ -177,10 +235,22 @@ class BotService:
                 orders=port,
                 last_delivery_address=customer.last_delivery_address,
                 conversation_id=conv.id,
+                whatsapp_connection_id=connection_id,
             )
-            replies = await self._runner.handle(thread_id(conv), msg, context, conv.seed_cart)
-            conv.seed_cart = None  # used: the thread now carries the cart itself
+            if connection_id is None and conv.whatsapp_connection_id:
+                replies = await self._runner.handle(
+                    f"{thread_id(conv)}:playground", msg, context, None
+                )
+            else:
+                replies = await self._runner.handle(thread_id(conv), msg, context, conv.seed_cart)
+                conv.seed_cart = None
             if parses:
                 incoming.parse = parses
-            await record_out(db, conv, replies, status="pending" if queue else "sent")
+            await record_out(
+                db,
+                conv,
+                replies,
+                connection_id=connection_id,
+                status="pending" if queue else "sent",
+            )
             return replies

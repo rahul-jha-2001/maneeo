@@ -80,6 +80,7 @@ class BotPlaceOrderRequest(BaseModel):
 
 
 class BotOutboxItem(BaseModel):
+    whatsapp_connection_id: uuid.UUID | None = None
     model_config = ConfigDict(from_attributes=True)
 
     id: int

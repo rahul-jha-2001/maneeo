@@ -58,7 +58,7 @@ async def clean_database() -> None:
         await session.execute(
             text(
                 "TRUNCATE TABLE bot_chat_messages, bot_conversations, store_memberships, "
-                "idempotency_records, stores, users, "
+                "idempotency_records, whatsapp_credentials, stores, users, "
                 "shared_barcode_catalog_entries, shared_barcode_catalog_sources CASCADE"
             )
         )

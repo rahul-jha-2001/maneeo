@@ -13,10 +13,10 @@ from psycopg_pool import AsyncConnectionPool
 
 from src.bot.agent.llm_understand import build_understander, llm_configured
 from src.bot.agent.runner import AgentRunner
+from src.bot.onboarding import credentials, provisioning
 from src.bot.poller import Poller
 from src.bot.service import BotService, StoreRegistry
 from src.bot.whatsapp.client import CloudApiClient
-from src.bot.whatsapp.gateway import WhatsAppNumbers
 from src.bot.whatsapp.sender import WhatsAppSender
 from src.devices.push import get_push_sender
 from src.shared.config import Settings
@@ -56,12 +56,12 @@ async def start_bot(
     checkpointer: Any = None,
     whatsapp_transport: httpx.AsyncBaseTransport | None = None,
 ) -> AsyncIterator[None]:
-    numbers = WhatsAppNumbers.parse(settings.WHATSAPP_NUMBERS)
+    # Fail startup before allocating database pools or starting any workers.
+    if settings.BOT_ENABLED:
+        credentials.validate_signup_config(settings)
     async with AsyncExitStack() as resources:
-        if registry is None:
-            registry = await StoreRegistry.from_numbers(
-                numbers.by_number.values(), async_session_factory, get_push_sender()
-            )
+        registry = registry or StoreRegistry({})
+        registry.enable_lookup(async_session_factory, get_push_sender())
         resources.push_async_callback(registry.aclose)
 
         if checkpointer is None:
@@ -80,22 +80,16 @@ async def start_bot(
             max_turns=settings.BOT_MAX_CONCURRENT_TURNS,
         )
         poller = Poller(registry, async_session_factory, runner, settings.BOT_POLL_SECONDS)
-        sender = None
-        token = settings.WHATSAPP_ACCESS_TOKEN
-        if numbers.by_number and token is not None:
-            client = CloudApiClient(
-                token.get_secret_value(),
-                settings.WHATSAPP_GRAPH_VERSION,
-                transport=whatsapp_transport,
-            )
-            resources.push_async_callback(client.aclose)
-            sender = WhatsAppSender(
-                async_session_factory, client, numbers, settings.WHATSAPP_SEND_SECONDS
-            )
+        client = CloudApiClient(settings.WHATSAPP_GRAPH_VERSION, transport=whatsapp_transport)
+        resources.push_async_callback(client.aclose)
+        sender = WhatsAppSender(async_session_factory, client, settings.WHATSAPP_SEND_SECONDS)
 
         app.state.bot_sessionmaker = async_session_factory
         app.state.bot_service = service
-        tasks = [asyncio.create_task(poller.run_forever())]
+        tasks = [
+            asyncio.create_task(poller.run_forever()),
+            asyncio.create_task(provisioning.run_forever()),
+        ]
         if sender is not None:
             app.state.whatsapp_sender = sender
             tasks.append(asyncio.create_task(sender.run_forever()))

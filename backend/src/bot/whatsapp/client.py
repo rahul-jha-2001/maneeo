@@ -6,6 +6,7 @@ from typing import Any
 import httpx
 
 from src.bot.agent.messages import Buttons, ListMessage, Outgoing, Text
+from src.bot.onboarding import meta_client
 
 
 def _cut(value: str, limit: int) -> str:
@@ -100,23 +101,16 @@ def _safe_error_text(value: Any, token: str, recipient: str) -> str:
 
 
 class CloudApiClient:
-    def __init__(
-        self, token: str, version: str, *, transport: httpx.AsyncBaseTransport | None = None
-    ) -> None:
-        self._token = token
+    def __init__(self, version: str, *, transport: httpx.AsyncBaseTransport | None = None) -> None:
         self._version = version
-        self._http = httpx.AsyncClient(
-            base_url="https://graph.facebook.com", transport=transport, timeout=10.0
-        )
+        self._http = transport or meta_client.transport()
 
-    async def send(self, phone_number_id: str, payload: dict[str, Any]) -> str:
+    async def send(self, phone_number_id: str, payload: dict[str, Any], *, token: str) -> str:
         try:
-            response = await self._http.post(
-                f"/{self._version}/{phone_number_id}/messages",
-                headers={"Authorization": f"Bearer {self._token}"},
-                json=payload,
+            response = await meta_client.send_message(
+                self._http, self._version, phone_number_id, token, payload
             )
-        except httpx.RequestError:
+        except (httpx.HTTPError, OSError):
             raise CloudApiError(0, True) from None
         if not response.is_success:
             try:
@@ -137,9 +131,9 @@ class CloudApiClient:
                 response.status_code == 429 or response.status_code >= 500,
                 code=code if type(code) is int else None,
                 subcode=subcode if type(subcode) is int else None,
-                kind=_safe_error_text(meta.get("type"), self._token, recipient),
-                message=_safe_error_text(meta.get("message"), self._token, recipient),
-                details=_safe_error_text(details, self._token, recipient),
+                kind=_safe_error_text(meta.get("type"), token, recipient),
+                message=_safe_error_text(meta.get("message"), token, recipient),
+                details=_safe_error_text(details, token, recipient),
             )
         try:
             wamid = response.json()["messages"][0]["id"]

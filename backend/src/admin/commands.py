@@ -42,3 +42,31 @@ async def seed_demo_store(
         }
     )
     return await DemoStoreService.seed(db, auth_user, scoped, uuid.uuid4())
+
+
+async def whatsapp_retire(db: AsyncSession, cid: uuid.UUID, reason: str) -> None:
+    from src.bot.onboarding.models import StoreWhatsAppConnection
+    from src.bot.onboarding.provisioning import disconnect
+
+    if not reason.strip():
+        raise AdminCommandError("A retirement reason is required.")
+    c = await db.get(StoreWhatsAppConnection, cid, with_for_update=True)
+    if not c:
+        raise AdminCommandError("Unknown WhatsApp connection.")
+    if c.status != "retired":
+        await disconnect(db, c, reason.strip())
+
+
+async def whatsapp_list(db: AsyncSession) -> list[str]:
+    from src.bot.onboarding.models import StoreWhatsAppConnection as Connection
+
+    rows = await db.execute(
+        select(
+            Connection.id,
+            Connection.store_id,
+            Connection.display_phone_number,
+            Connection.status,
+            Connection.provisioning_step,
+        ).order_by(Connection.created_at)
+    )
+    return ["\t".join(map(str, row)) for row in rows]

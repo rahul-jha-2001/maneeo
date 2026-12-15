@@ -21,12 +21,20 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
+import src.bot.onboarding.models  # noqa: F401
 from src.shared.models import Base, utc_now
 
 
 class BotConversation(Base):
     __tablename__ = "bot_conversations"
+    whatsapp_connection_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    bot_paused_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     __table_args__ = (
+        ForeignKeyConstraint(
+            ["whatsapp_connection_id", "store_id"],
+            ["store_whatsapp_connections.id", "store_whatsapp_connections.store_id"],
+            name="fk_bot_conversations_whatsapp_store",
+        ),
         UniqueConstraint("store_id", "customer_phone", name="uq_bot_conversations_store_phone"),
         # Target of the messages' composite FK: a message's store is its conversation's store.
         UniqueConstraint("id", "store_id", name="uq_bot_conversations_id_store"),
@@ -51,7 +59,16 @@ class BotConversation(Base):
 
 class BotChatMessage(Base):
     __tablename__ = "bot_chat_messages"
+    whatsapp_connection_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    failure_reason: Mapped[str | None] = mapped_column(Text)
+    author: Mapped[str] = mapped_column(Text, server_default="bot")
     __table_args__ = (
+        ForeignKeyConstraint(
+            ["whatsapp_connection_id", "store_id"],
+            ["store_whatsapp_connections.id", "store_whatsapp_connections.store_id"],
+            name="fk_bot_chat_messages_whatsapp_store",
+        ),
+        CheckConstraint("author IN ('customer','bot','owner')", name="ck_bot_chat_messages_author"),
         # already_seen and the pending and unique indexes are scoped by store_id, so a
         # message must never carry a store other than its conversation's.
         ForeignKeyConstraint(

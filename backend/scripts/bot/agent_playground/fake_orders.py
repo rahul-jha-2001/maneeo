@@ -35,7 +35,11 @@ class OfflineOrders:
         return BotCustomer(phone=phone, name=None, last_delivery_address=None)
 
     async def place_order(
-        self, order: BotPlaceOrderRequest, idempotency_key: uuid.UUID
+        self,
+        order: BotPlaceOrderRequest,
+        idempotency_key: uuid.UUID,
+        *,
+        whatsapp_connection_id: uuid.UUID | None = None,
     ) -> BotOrder:
         if idempotency_key in self._by_key:
             return self._by_key[idempotency_key]

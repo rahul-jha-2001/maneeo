@@ -298,3 +298,10 @@ async def test_token_check_is_traced_inside_the_request(
     assert check.context.trace_id == request.context.trace_id
     # An ordinary request is checked locally, without asking Firebase.
     assert (check.attributes or {}).get("auth.check_revoked") is False
+
+
+async def test_webhook_verification_token_is_masked(spans: InMemorySpanExporter) -> None:
+    async with _client() as client:
+        await client.get("/whatsapp/webhook?hub.verify_token=sensitive-marker&hub.mode=subscribe")
+    assert [s for s in spans.get_finished_spans() if s.kind == SpanKind.SERVER]
+    assert "sensitive-marker" not in _all_span_text(spans)

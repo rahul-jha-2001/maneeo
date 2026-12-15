@@ -11,7 +11,7 @@ immediately. Conversations live in memory; orders go to an in-memory fake.
 
 Live: every message is proxied to the backend's bot dev routes (BOT_URL, default
 http://127.0.0.1:8000, with BOT_INBOUND_TOKEN; the backend needs BOT_ENABLED=true and
-the store in WHATSAPP_NUMBERS), so orders really reach the store, and /bot/pending is
+an existing store UUID), so orders really reach the store, and /bot/pending is
 polled every 3 s to show status messages.
 """
 
@@ -202,7 +202,7 @@ if __name__ == "__main__":
     parser.add_argument(
         "--live", action="store_true", help="talk to the running backend's bot routes"
     )
-    parser.add_argument("--store-id", help="a store listed in WHATSAPP_NUMBERS (with --live)")
+    parser.add_argument("--store-id", help="an existing Maneeo store UUID (with --live)")
     args = parser.parse_args()
     if args.live:
         token = os.environ.get("BOT_INBOUND_TOKEN", "")

@@ -100,6 +100,102 @@ abstract class AppLocalizations {
     Locale('or'),
   ];
 
+  /// No description provided for @waTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'WhatsApp Business'**
+  String get waTitle;
+
+  /// No description provided for @waConnect.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect'**
+  String get waConnect;
+
+  /// No description provided for @waReconnect.
+  ///
+  /// In en, this message translates to:
+  /// **'Reconnect'**
+  String get waReconnect;
+
+  /// No description provided for @waRefresh.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh WhatsApp status'**
+  String get waRefresh;
+
+  /// No description provided for @waDisconnect.
+  ///
+  /// In en, this message translates to:
+  /// **'Disconnect'**
+  String get waDisconnect;
+
+  /// No description provided for @waDisconnected.
+  ///
+  /// In en, this message translates to:
+  /// **'Not connected'**
+  String get waDisconnected;
+
+  /// No description provided for @waActive.
+  ///
+  /// In en, this message translates to:
+  /// **'Connected'**
+  String get waActive;
+
+  /// No description provided for @waConnecting.
+  ///
+  /// In en, this message translates to:
+  /// **'Connecting'**
+  String get waConnecting;
+
+  /// No description provided for @waAttention.
+  ///
+  /// In en, this message translates to:
+  /// **'Needs attention'**
+  String get waAttention;
+
+  /// No description provided for @waConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Disconnect WhatsApp?'**
+  String get waConfirm;
+
+  /// No description provided for @waHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Also disconnect in the WhatsApp Business app under Settings > Account > Business Platform > Disconnect.'**
+  String get waHint;
+
+  /// No description provided for @waError.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t update WhatsApp. Refresh and try again.'**
+  String get waError;
+
+  /// No description provided for @waPayment.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a payment method in Meta, then retry.'**
+  String get waPayment;
+
+  /// No description provided for @waOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Open WhatsApp Business on your phone, then retry.'**
+  String get waOpen;
+
+  /// No description provided for @waDelivered.
+  ///
+  /// In en, this message translates to:
+  /// **'First reply delivered'**
+  String get waDelivered;
+
+  /// No description provided for @waTest.
+  ///
+  /// In en, this message translates to:
+  /// **'Send a message from another phone to test the first reply.'**
+  String get waTest;
+
   /// Text under the progress spinner on the first screen while the app signs in and loads the store.
   ///
   /// In en, this message translates to:

@@ -451,7 +451,7 @@ Run the full verification gate (migrations, formatting, linting, type checks, an
 
 The WhatsApp ordering bot runs inside this backend (`src/bot/`). It is off unless
 `BOT_ENABLED=true`. When it is on, startup also starts the outbox poller (order status
-messages to customers) and, if a Meta access token is set, the WhatsApp sender. The
+messages to customers), the WhatsApp sender and a one-minute signup expiry sweep. The
 agent reaches retail data only through `src/bot/retail/port.py` (`RetailPort`), so it
 can move back out into its own service later behind an HTTP adapter.
 
@@ -469,8 +469,12 @@ BOT_ENABLED=true
 BOT_INBOUND_TOKEN=YOUR_RANDOM_DEV_TOKEN
 BOT_POLL_SECONDS=5
 BOT_MAX_CONCURRENT_TURNS=4      # each turn holds 2 DB connections; keep 2x below the pool
-WHATSAPP_NUMBERS=YOUR_META_PHONE_NUMBER_ID:YOUR_STORE_UUID   # comma-separated pairs
-WHATSAPP_ACCESS_TOKEN=YOUR_META_ACCESS_TOKEN
+PUBLIC_BASE_URL=https://api.example.com
+META_APP_ID=YOUR_META_APP_ID
+META_ES_CONFIG_ID=YOUR_EMBEDDED_SIGNUP_V4_CONFIGURATION_ID
+WHATSAPP_KEK_KEYS={"v1":"BASE64_ENCODED_32_BYTE_KEY"}
+WHATSAPP_KEK_CURRENT=v1
+WHATSAPP_OWNER_PAUSE_MINUTES=30
 WHATSAPP_APP_SECRET=YOUR_META_APP_SECRET
 WHATSAPP_VERIFY_TOKEN=YOUR_RANDOM_VERIFY_TOKEN
 WHATSAPP_GRAPH_VERSION=v23.0
@@ -478,9 +482,18 @@ AGENT_LLM_PROVIDER=sarvam       # or anthropic
 SARVAM_API_KEY=...              # or ANTHROPIC_API_KEY; without a key the plain parser is used
 ```
 
-Every store in `WHATSAPP_NUMBERS` must exist, or startup fails naming the missing
-store. Blank secrets count as unset. Conversation memory (LangGraph checkpoints) lives
-in the same database; its tables are created on startup and are not managed by Alembic.
+Use the HTTPS API origin for `PUBLIC_BASE_URL` and the Android API base URL. In the
+deployment environment, set the app and configuration IDs, public URL, current key
+version, Graph version and pause duration as variables. Store `WHATSAPP_KEK_KEYS`,
+`WHATSAPP_APP_SECRET` and `WHATSAPP_VERIFY_TOKEN` as secrets. The key map is
+single-line JSON. Generate each 32-byte wrapping key with a cryptographically secure
+generator and store it outside PostgreSQL. Never log the signup fragment or OAuth query.
+
+The sender reads per-store credentials from PostgreSQL. No route import is needed.
+Run `python -m alembic upgrade head` before starting the new version. The revision
+fails legacy pending outbound rows with `legacy_route_removed`. Downgrading leaves
+those failures terminal. Conversation memory (LangGraph checkpoints) lives
+in the same database. Its tables are created on startup outside Alembic.
 
 ### Try it without WhatsApp
 
@@ -501,21 +514,45 @@ BOT_INBOUND_TOKEN=... env -u PYTHONPATH .venv/bin/python -m scripts.bot.agent_pl
   --live --store-id <store uuid>        # BOT_URL defaults to http://127.0.0.1:8000
 ```
 
-### Test with Meta WhatsApp Cloud API
+### Connect and verify a WhatsApp Business app number
 
-Start Postgres and the backend with the environment above, then expose port `8000`
-through a public HTTPS tunnel, for example `ngrok http 8000`. In the Meta app's
-WhatsApp webhook settings, set the callback URL to
-`https://YOUR_TUNNEL_HOST/whatsapp/webhook` and enter the exact
-`WHATSAPP_VERIFY_TOKEN`. Subscribe to the `messages` field. Add a test recipient in
-Meta, then send `hi` to the Meta test number from that phone. A free tunnel's URL
-changes when it restarts; update Meta's callback URL when that happens.
+1. Configure Meta Embedded Signup v4 for Coexistence with the public API origin.
+   Set the default callback to `<PUBLIC_BASE_URL>/whatsapp/webhook` with the matching
+   verify token. Subscribe to `messages`, `smb_message_echoes`, `history`,
+   `smb_app_state_sync` and `account_update`. The two mandatory sync requests run
+   within 24 hours. Maneeo discards the contacts and history callbacks.
+2. In a clean test environment, sign in once, then run
+   `python -m src.admin seed-demo <firebase-uid>` to recreate the demo store.
+   This command tops up an existing demo store. Use a fresh test account for a
+   new store. No environment-variable numbers are imported.
+3. In Android store settings, choose **WhatsApp Business → Connect**. Complete the
+   browser flow, select the existing number if prompted and confirm on the phone
+   in WhatsApp Business 2.24.17 or later. Return to Maneeo. Check the verified
+   name and number. Retry interrupted setup from settings. A missed sync deadline
+   requires a new signup.
+4. From a different phone, send a message. Confirm **First reply delivered**
+   appears after Meta reports delivery. Place an order with the bot, check the
+   merchant notification, then accept it and confirm the shopper receives the update.
+5. Reply as the owner in the Business app. Check the bot remains silent in that
+   chat for the configured pause. Send a new message after the pause and check
+   that only the new message gets a reply.
+6. Disconnect in Maneeo. Pending sends fail. Also open **Settings → Account →
+   Business Platform → Disconnect** in WhatsApp Business. To verify app-initiated
+   removal separately, reconnect, disconnect from the Business app first and
+   confirm the store shows disconnected. Record the live results separately
+   from the mocked suite. This check requires a real test number and Meta setup.
 
-The gateway supports inbound text and interactive button/list replies; other message
-types are ignored. The sender retries temporary Cloud API failures on its next tick.
-Messages outside Meta's 24-hour customer service window are marked failed without
-sending: delivering those status updates needs an approved template, which is not
-wired yet.
+Operator commands run in the backend environment.
+
+```bash
+python -m src.admin whatsapp-list
+python -m src.admin whatsapp-retire <connection-uuid> --reason wrong_claim
+```
+
+Retirement deletes the stored credential and releases the number. The sender
+never moves an old order to a replacement number. Messages outside the 24-hour
+customer service window fail. The live playground needs only a store UUID and
+its own bearer token and collects exclusively playground messages.
 
 ### Tests
 

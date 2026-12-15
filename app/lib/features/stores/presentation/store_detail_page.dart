@@ -9,6 +9,7 @@ import 'package:maneeo/features/auth/domain/auth_models.dart';
 import 'package:maneeo/features/billing/domain/payment_profile.dart';
 import 'package:maneeo/features/scanner/presentation/barcode_scanner_view.dart';
 import 'package:maneeo/features/scanner/presentation/camera_disclosure_gate.dart';
+import 'package:maneeo/features/stores/presentation/whatsapp_section.dart';
 import 'package:uuid/uuid.dart';
 
 const storeDetailUpiVpaKey = ValueKey('store-detail-upi-vpa');
@@ -263,6 +264,11 @@ class _StoreDetailPageState extends ConsumerState<StoreDetailPage> {
                       ),
                     ),
                   ],
+                ),
+                const SizedBox(height: 28),
+                WhatsAppSection(
+                  key: ValueKey(widget.selectedStore.storeId),
+                  isOwner: widget.selectedStore.isOwner,
                 ),
               ],
             ),

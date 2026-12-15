@@ -79,6 +79,7 @@ class AgentContext:
     orders: RetailPort | None = None
     last_delivery_address: str | None = None
     conversation_id: uuid.UUID | None = None
+    whatsapp_connection_id: uuid.UUID | None = None
 
 
 class AgentState(TypedDict, total=False):
@@ -839,7 +840,9 @@ async def confirm(state: AgentState, runtime: Rt) -> Command[Any]:
         ],
     )
     try:
-        placed = await ctx.orders.place_order(order, uuid.UUID(state["place_key"]))
+        placed = await ctx.orders.place_order(
+            order, uuid.UUID(state["place_key"]), whatsapp_connection_id=ctx.whatsapp_connection_id
+        )
     except OrderTotalChanged as err:
         # Back through the node (not a loop here) so the new prices are checkpointed
         # and a resume never replays the call that already answered 409.

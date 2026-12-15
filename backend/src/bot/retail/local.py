@@ -121,11 +121,19 @@ class LocalRetailAdapter:
             ]
 
     async def place_order(
-        self, order: BotPlaceOrderRequest, idempotency_key: uuid.UUID
+        self,
+        order: BotPlaceOrderRequest,
+        idempotency_key: uuid.UUID,
+        *,
+        whatsapp_connection_id: uuid.UUID | None = None,
     ) -> BotOrder:
         async with self._session() as db:
             placed = await place_bot_order(
-                db, store_id=self.store_id, payload=order, idempotency_key=idempotency_key
+                db,
+                store_id=self.store_id,
+                payload=order,
+                idempotency_key=idempotency_key,
+                whatsapp_connection_id=whatsapp_connection_id,
             )
         if placed.created_now:
             # The shared push helper opens a backend session after placement commits.

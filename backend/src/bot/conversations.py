@@ -20,8 +20,23 @@ def thread_id(conv: BotConversation) -> str:
     return f"{conv.store_id}:{conv.customer_phone}:{conv.thread_seq}"
 
 
+def bind_thread(conv: BotConversation, connection_id: uuid.UUID) -> None:
+    if conv.whatsapp_connection_id != connection_id:
+        conv.thread_seq += 1
+        conv.seed_cart = None
+        conv.bot_paused_until = None
+        conv.whatsapp_connection_id = connection_id
+
+
 async def touch(
-    db: AsyncSession, *, store_id: uuid.UUID, phone: str, now: datetime
+    db: AsyncSession,
+    *,
+    store_id: uuid.UUID,
+    phone: str,
+    now: datetime,
+    connection_id: uuid.UUID | None = None,
+    event: bool = False,
+    event_connection_id: uuid.UUID | None = None,
 ) -> BotConversation:
     """Insert the conversation, or lock the existing row FOR UPDATE.
 
@@ -39,7 +54,12 @@ async def touch(
         # Two workers may see a new phone before either has a row to lock.
         insert = (
             pg_insert(BotConversation)
-            .values(store_id=store_id, customer_phone=normalized, last_message_at=now)
+            .values(
+                store_id=store_id,
+                customer_phone=normalized,
+                last_message_at=now,
+                whatsapp_connection_id=connection_id,
+            )
             .on_conflict_do_nothing(constraint="uq_bot_conversations_store_phone")
             .returning(BotConversation)
         )
@@ -50,7 +70,13 @@ async def touch(
             # on it, so turns for this customer stay serialised. Do not "simplify" away.
             return row
         row = (await db.execute(lock_conversation)).scalar_one()
-    if now - row.last_message_at > IDLE_RESET:
+    if not event and connection_id is None and row.whatsapp_connection_id:
+        return row
+    if event and row.whatsapp_connection_id != event_connection_id:
+        return row
+    if connection_id and connection_id != row.whatsapp_connection_id:
+        bind_thread(row, connection_id)
+    elif now - row.last_message_at > IDLE_RESET:
         row.thread_seq += 1
         row.seed_cart = None  # a returned order's cart does not outlive the silence
     row.last_message_at = now
@@ -75,11 +101,15 @@ async def already_seen(db: AsyncSession, store_id: uuid.UUID, message_id: str | 
     return found is not None
 
 
-async def record_in(db: AsyncSession, conv: BotConversation, msg: Incoming) -> BotChatMessage:
+async def record_in(
+    db: AsyncSession, conv: BotConversation, msg: Incoming, connection_id: uuid.UUID | None = None
+) -> BotChatMessage:
     row = BotChatMessage(
         store_id=conv.store_id,
         conversation_id=conv.id,
         direction="in",
+        author="customer",
+        whatsapp_connection_id=connection_id,
         kind=msg.kind,
         body=msg.text,
         # a tap keeps which button it was (the body of a tap is empty)
@@ -97,8 +127,10 @@ async def record_out(
     conv: BotConversation,
     msgs: list[Outgoing],
     *,
-    status: Literal["pending", "sent"],
+    status: Literal["pending", "sent", "failed"],
+    failure_reason: str | None = None,
     outbox_event_id: int | None = None,
+    connection_id: uuid.UUID | None = None,
 ) -> bool:
     """Store replies. Returns False when the outbox id already exists."""
     values = []
@@ -112,11 +144,13 @@ async def record_out(
                 "store_id": conv.store_id,
                 "conversation_id": conv.id,
                 "direction": "out",
+                "whatsapp_connection_id": connection_id,
                 "kind": type(msg).__name__,
                 "body": getattr(msg, "body", ""),
                 "payload": encode(msg),
                 "outbox_event_id": outbox_event_id,
                 "send_status": status,
+                "failure_reason": failure_reason,
             }
         )
     if not values:
@@ -151,6 +185,7 @@ async def take_pending(db: AsyncSession, *, store_id: uuid.UUID, phone: str) -> 
                 BotChatMessage.conversation_id == conv.id,
                 BotChatMessage.direction == "out",
                 BotChatMessage.send_status == "pending",
+                BotChatMessage.whatsapp_connection_id.is_(None),
             )
             .order_by(BotChatMessage.created_at.asc(), BotChatMessage.id.asc())
         )
