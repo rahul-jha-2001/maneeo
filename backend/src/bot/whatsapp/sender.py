@@ -9,8 +9,9 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from src.bot.agent.messages import Text, decode
 from src.bot.models import BotChatMessage, BotConversation
+from src.bot.onboarding.models import StoreWhatsAppConnection as Connection
+from src.bot.onboarding.provisioning import token
 from src.bot.whatsapp.client import CloudApiClient, CloudApiError, to_cloud_payload
-from src.bot.whatsapp.gateway import WhatsAppNumbers
 
 logger = logging.getLogger(__name__)
 
@@ -20,17 +21,15 @@ class WhatsAppSender:
         self,
         sessionmaker: async_sessionmaker[AsyncSession],
         client: CloudApiClient,
-        numbers: WhatsAppNumbers,
         interval: float = 2.0,
     ) -> None:
         self._sessionmaker = sessionmaker
         self._client = client
-        self._numbers = numbers
+
         self._interval = interval
 
     async def run_once(self) -> int:
-        if not self._numbers.by_number:
-            return 0
+
         sent = 0
         async with self._sessionmaker() as db, db.begin():
             rows = (
@@ -40,7 +39,7 @@ class WhatsAppSender:
                     .where(
                         BotChatMessage.direction == "out",
                         BotChatMessage.send_status == "pending",
-                        BotChatMessage.store_id.in_(list(self._numbers.by_number.values())),
+                        BotChatMessage.whatsapp_connection_id.is_not(None),
                     )
                     .order_by(BotChatMessage.created_at, BotChatMessage.id)
                     .limit(50)
@@ -52,8 +51,8 @@ class WhatsAppSender:
             for row, customer_phone in rows:
                 if row.conversation_id in held_back:
                     continue
-                store_phone_number_id = self._numbers.number_for(row.store_id)
-                if store_phone_number_id is None:
+                route = await db.get(Connection, row.whatsapp_connection_id)
+                if not route or route.status != "active":
                     continue
                 if row.conversation_id not in last_inbound:
                     last_inbound[row.conversation_id] = await db.scalar(
@@ -70,7 +69,9 @@ class WhatsAppSender:
                 message = decode(row.payload) if row.payload else Text(row.body)
                 try:
                     wamid = await self._client.send(
-                        store_phone_number_id, to_cloud_payload(customer_phone, message)
+                        route.meta_phone_number_id,
+                        to_cloud_payload(customer_phone, message),
+                        token=await token(db, route.credential_ref, route.store_id),
                     )
                 except CloudApiError as exc:
                     logger.warning("WhatsApp send failed for message %s: %s", row.id, exc)

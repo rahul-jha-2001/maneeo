@@ -43,8 +43,6 @@ class Settings(BaseSettings):
     AGENT_LLM_MAX_CONCURRENT: int = Field(default=2, gt=0)
     AGENT_LLM_MAX_QUEUE_WAIT_SECONDS: float = Field(default=5.0, gt=0)
     SARVAM_API_KEY: SecretStr | None = Field(default=None)
-    WHATSAPP_NUMBERS: str = Field(default="")  # phone_number_id:store_uuid,...
-    WHATSAPP_ACCESS_TOKEN: SecretStr | None = Field(default=None)
     PUBLIC_BASE_URL: str = ""
     META_APP_ID: str = ""
     META_ES_CONFIG_ID: str = ""
@@ -53,6 +51,7 @@ class Settings(BaseSettings):
     WHATSAPP_APP_SECRET: SecretStr | None = Field(default=None)
     WHATSAPP_VERIFY_TOKEN: SecretStr | None = Field(default=None)
     WHATSAPP_GRAPH_VERSION: str = Field(default="v23.0")
+    WHATSAPP_OWNER_PAUSE_MINUTES: int = Field(default=30, gt=0)
     WHATSAPP_SEND_SECONDS: float = Field(default=2.0, gt=0)
     MATCH_MIN_SCORE: float = Field(default=0.5, ge=-1.0, le=1.0)
     LOG_LEVEL: str = Field(default="INFO")
@@ -68,7 +67,6 @@ class Settings(BaseSettings):
         "ANTHROPIC_API_KEY",
         "BOT_INBOUND_TOKEN",
         "SARVAM_API_KEY",
-        "WHATSAPP_ACCESS_TOKEN",
         "WHATSAPP_APP_SECRET",
         "WHATSAPP_VERIFY_TOKEN",
         mode="before",

@@ -148,3 +148,21 @@ async def sync(phone: str, token: str) -> None:
         except MetaError as exc:
             if exc.code != 2593107:
                 raise
+
+
+async def send_message(
+    http: httpx.AsyncBaseTransport, version: str, number: str, token: str, payload: dict[str, Any]
+) -> httpx.Response:
+    req = httpx.Request(
+        "POST",
+        f"https://graph.facebook.com/{version}/{number}/messages",
+        headers={"Authorization": "Bearer " + token},
+        json=payload,
+        extensions={"timeout": httpx.Timeout(10).as_dict()},
+    )
+    response = await http.handle_async_request(req)
+    try:
+        await response.aread()
+        return response
+    finally:
+        await response.aclose()

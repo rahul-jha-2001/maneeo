@@ -11,7 +11,7 @@ from src.bot.agent.messages import encode
 from src.bot.agent.types import Incoming
 from src.bot.conversations import take_pending
 from src.bot.errors import UnknownStore
-from src.bot.whatsapp.gateway import WhatsAppNumbers, whatsapp_router
+from src.bot.whatsapp.gateway import whatsapp_router
 from src.shared.config import Settings
 from src.shared.errors import ValidationException
 from src.shared.security import normalize_phone_number
@@ -40,12 +40,7 @@ def normalize_inbound_phone(phone: str) -> str:
 
 def bot_router(settings: Settings) -> APIRouter:
     router = APIRouter()
-    numbers = (
-        WhatsAppNumbers.parse(settings.WHATSAPP_NUMBERS)
-        if settings.BOT_ENABLED
-        else WhatsAppNumbers({})
-    )
-    router.include_router(whatsapp_router(settings, numbers))
+    router.include_router(whatsapp_router(settings))
 
     def service_for_request(
         request: Request, authorization: str | None = Header(default=None)

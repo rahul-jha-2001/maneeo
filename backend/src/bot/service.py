@@ -4,7 +4,7 @@ import asyncio
 import logging
 import time
 import uuid
-from collections.abc import Awaitable, Callable, Iterable
+from collections.abc import Awaitable, Callable
 from datetime import datetime
 from typing import Any
 
@@ -21,6 +21,7 @@ from src.bot.agent.types import Incoming
 from src.bot.catalogue import to_product_views
 from src.bot.conversations import already_seen, record_in, record_out, thread_id, touch
 from src.bot.errors import UnknownStore
+from src.bot.onboarding.models import StoreWhatsAppConnection as Connection
 from src.bot.retail.local import LocalRetailAdapter
 from src.bot.retail.port import RetailPort, RetailRefused, RetailUnavailable
 from src.devices.push import PushSender
@@ -39,28 +40,23 @@ class StoreRegistry:
     def __init__(self, stores: dict[uuid.UUID, tuple[str, RetailPort]]) -> None:
         self._stores = stores
 
-    @classmethod
-    async def from_numbers(
-        cls,
-        store_ids: Iterable[uuid.UUID],
-        session_factory: async_sessionmaker[AsyncSession],
-        push_sender: PushSender,
-    ) -> "StoreRegistry":
-        ids = dict.fromkeys(store_ids)
-        if not ids:
-            return cls({})
-        async with session_factory() as db:
-            rows = await db.execute(select(Store.id, Store.name).where(Store.id.in_(list(ids))))
-            names = {row.id: row.name for row in rows}
-        stores: dict[uuid.UUID, tuple[str, RetailPort]] = {}
-        for store_id in ids:
-            if store_id not in names:
-                raise UnknownStore(f"WHATSAPP_NUMBERS maps unknown store {store_id}")
-            stores[store_id] = (
-                names[store_id],
-                LocalRetailAdapter(store_id, session_factory, push_sender),
-            )
-        return cls(stores)
+        self._factory: async_sessionmaker[AsyncSession] | None = None
+        self._push: PushSender | None = None
+
+    def enable_lookup(self, factory: async_sessionmaker[AsyncSession], push: PushSender) -> None:
+        self._factory = factory
+        self._push = push
+
+    async def ensure(self, store_id: uuid.UUID) -> RetailPort:
+        if store_id not in self._stores and self._factory and self._push:
+            async with self._factory() as db:
+                name = await db.scalar(select(Store.name).where(Store.id == store_id))
+            if name is not None and store_id not in self._stores:
+                self._stores[store_id] = (
+                    name,
+                    LocalRetailAdapter(store_id, self._factory, self._push),
+                )
+        return self.port(store_id)
 
     def port(self, store_id: uuid.UUID) -> RetailPort:
         try:
@@ -136,21 +132,39 @@ class BotService:
         return understand
 
     async def handle(
-        self, store_id: uuid.UUID, phone: str, msg: Incoming, *, queue: bool = False
+        self,
+        store_id: uuid.UUID,
+        phone: str,
+        msg: Incoming,
+        *,
+        queue: bool = False,
+        connection_id: uuid.UUID | None = None,
     ) -> list[Outgoing]:
-        port = self._registry.port(store_id)  # raises UnknownStore before any write
+        port = await self._registry.ensure(store_id)  # raises UnknownStore before any write
         async with self._turns:
-            return await self._turn(port, store_id, phone, msg, queue)
+            return await self._turn(port, store_id, phone, msg, queue, connection_id)
 
     async def _turn(
-        self, port: RetailPort, store_id: uuid.UUID, phone: str, msg: Incoming, queue: bool
+        self,
+        port: RetailPort,
+        store_id: uuid.UUID,
+        phone: str,
+        msg: Incoming,
+        queue: bool,
+        connection_id: uuid.UUID | None,
     ) -> list[Outgoing]:
         async with self._sessionmaker() as db, db.begin():
-            conv = await touch(db, store_id=store_id, phone=phone, now=self._clock())
+            if connection_id:
+                route = await db.get(Connection, connection_id, with_for_update={"read": True})
+                if not route or route.status != "active" or route.store_id != store_id:
+                    return []
+            conv = await touch(
+                db, store_id=store_id, phone=phone, now=self._clock(), connection_id=connection_id
+            )
             # The conversation row is locked, so concurrent redeliveries queue here.
             if await already_seen(db, store_id, msg.message_id):
                 return []
-            incoming = await record_in(db, conv, msg)
+            incoming = await record_in(db, conv, msg, connection_id)
             try:
                 catalogue = await port.catalogue()
                 customer = await port.customer(conv.customer_phone)
@@ -164,7 +178,13 @@ class BotService:
                     getattr(exc, "code", ""),
                 )
                 replies: list[Outgoing] = [Text(BACKEND_DOWN)]
-                await record_out(db, conv, replies, status="pending" if queue else "sent")
+                await record_out(
+                    db,
+                    conv,
+                    replies,
+                    connection_id=connection_id,
+                    status="pending" if queue else "sent",
+                )
                 return replies
             views = to_product_views(catalogue)
             parses: list[dict[str, Any]] = []
@@ -182,5 +202,11 @@ class BotService:
             conv.seed_cart = None  # used: the thread now carries the cart itself
             if parses:
                 incoming.parse = parses
-            await record_out(db, conv, replies, status="pending" if queue else "sent")
+            await record_out(
+                db,
+                conv,
+                replies,
+                connection_id=connection_id,
+                status="pending" if queue else "sent",
+            )
             return replies

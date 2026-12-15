@@ -3,7 +3,6 @@
 import hashlib
 import hmac
 import logging
-import uuid
 from dataclasses import dataclass
 from typing import Any
 
@@ -11,7 +10,6 @@ from fastapi import APIRouter, BackgroundTasks, HTTPException, Request
 from fastapi.responses import PlainTextResponse
 
 from src.bot.agent.types import Incoming
-from src.bot.errors import UnknownStore
 from src.shared.config import Settings
 from src.shared.errors import ValidationException
 from src.shared.security import normalize_phone_number
@@ -19,33 +17,12 @@ from src.shared.security import normalize_phone_number
 logger = logging.getLogger(__name__)
 
 
-@dataclass(frozen=True)
-class WhatsAppNumbers:
-    by_number: dict[str, uuid.UUID]
+from sqlalchemy import select, update
 
-    @classmethod
-    def parse(cls, raw: str) -> "WhatsAppNumbers":
-        numbers: dict[str, uuid.UUID] = {}
-        stores: set[uuid.UUID] = set()
-        for entry in filter(None, (part.strip() for part in raw.split(","))):
-            number, sep, store_raw = entry.partition(":")
-            if not sep or not number.isdecimal() or not store_raw:
-                raise ValueError("invalid WhatsApp number mapping")
-            try:
-                store = uuid.UUID(store_raw)
-            except ValueError:
-                raise ValueError("invalid WhatsApp store id") from None
-            if number in numbers or store in stores:
-                raise ValueError("duplicate WhatsApp number or store")
-            numbers[number] = store
-            stores.add(store)
-        return cls(numbers)
-
-    def store_for(self, phone_number_id: str) -> uuid.UUID | None:
-        return self.by_number.get(phone_number_id)
-
-    def number_for(self, store_id: uuid.UUID) -> str | None:
-        return next((number for number, store in self.by_number.items() if store == store_id), None)
+from src.bot.models import BotChatMessage
+from src.bot.onboarding.models import StoreWhatsAppConnection as Connection
+from src.bot.onboarding.provisioning import retire
+from src.shared.models import utc_now
 
 
 @dataclass(frozen=True)
@@ -69,6 +46,8 @@ def parse_webhook(body: dict[str, Any]) -> list[WebhookMessage]:
     result: list[WebhookMessage] = []
     for entry in body.get("entry", []):
         for change in entry.get("changes", []):
+            if change.get("field", "messages") != "messages":
+                continue
             value = change.get("value", {})
             metadata = value.get("metadata", {})
             store_phone_number_id = metadata.get("phone_number_id")
@@ -116,7 +95,7 @@ def parse_webhook(body: dict[str, Any]) -> list[WebhookMessage]:
     return result
 
 
-def whatsapp_router(settings: Settings, numbers: WhatsAppNumbers) -> APIRouter:
+def whatsapp_router(settings: Settings) -> APIRouter:
     router = APIRouter()
 
     @router.get("/whatsapp/webhook")
@@ -137,19 +116,81 @@ def whatsapp_router(settings: Settings, numbers: WhatsAppNumbers) -> APIRouter:
             raise HTTPException(status_code=403, detail="verification failed")
         return PlainTextResponse(params["hub.challenge"])
 
-    async def process(request: Request, message: WebhookMessage) -> None:
-        store = numbers.store_for(message.store_phone_number_id)
-        if store is None:
-            logger.warning("unknown WhatsApp phone number id %s", message.store_phone_number_id)
+    async def process(request: Request, body: dict[str, Any]) -> None:
+        factory = request.app.state.bot_sessionmaker
+        if body.get("object") != "whatsapp_business_account":
             return
-        try:
-            await request.app.state.bot_service.handle(
-                store, message.customer_phone, message.incoming, queue=True
-            )
-        except UnknownStore:
-            logger.warning("WhatsApp number maps to an unregistered store %s", store)
-        except Exception:
-            logger.exception("WhatsApp inbound processing failed")
+        for entry in body.get("entry", []):
+            for change in entry.get("changes", []):
+                field = change.get("field", "messages")
+                value = change.get("value", {})
+                if field == "account_update":
+                    if value.get("event") in ("PARTNER_REMOVED", "ACCOUNT_OFFBOARDED"):
+                        reason = (
+                            value.get("reason")
+                            or value.get("ban_info", {}).get("waba_ban_state")
+                            or value["event"]
+                        )
+                        async with factory() as db, db.begin():
+                            for route in await db.scalars(
+                                select(Connection)
+                                .where(
+                                    Connection.meta_waba_id == entry.get("id"),
+                                    Connection.status != "retired",
+                                )
+                                .order_by(Connection.id)
+                                .with_for_update()
+                            ):
+                                await retire(db, route, str(reason))
+                    continue
+                if field not in ("messages", "smb_message_echoes"):
+                    continue
+                phone_id = value.get("metadata", {}).get("phone_number_id")
+                if not isinstance(phone_id, str):
+                    continue
+                async with factory() as db, db.begin():
+                    route = await db.scalar(
+                        select(Connection).where(
+                            Connection.meta_phone_number_id == phone_id,
+                            Connection.status == "active",
+                        )
+                    )
+                    if not route:
+                        continue
+                    delivered = [
+                        r["id"]
+                        for r in value.get("statuses", [])
+                        if r.get("status") == "delivered" and r.get("id")
+                    ]
+                    if delivered:
+                        await db.execute(
+                            update(Connection)
+                            .where(
+                                Connection.id == route.id,
+                                Connection.first_reply_verified_at.is_(None),
+                                select(BotChatMessage.id)
+                                .where(
+                                    BotChatMessage.whatsapp_connection_id == route.id,
+                                    BotChatMessage.author == "bot",
+                                    BotChatMessage.direction == "out",
+                                    BotChatMessage.outbox_event_id.is_(None),
+                                    BotChatMessage.whatsapp_message_id.in_(delivered),
+                                )
+                                .exists(),
+                            )
+                            .values(first_reply_verified_at=utc_now())
+                        )
+                service = request.app.state.bot_service
+                for message in parse_webhook(
+                    {"object": body["object"], "entry": [{"changes": [change]}]}
+                ):
+                    await service.handle(
+                        route.store_id,
+                        message.customer_phone,
+                        message.incoming,
+                        queue=True,
+                        connection_id=route.id,
+                    )
 
     @router.post("/whatsapp/webhook")
     async def receive(request: Request, background: BackgroundTasks) -> dict[str, bool]:
@@ -161,17 +202,13 @@ def whatsapp_router(settings: Settings, numbers: WhatsAppNumbers) -> APIRouter:
         )
         if not signature_ok(raw, request.headers.get("X-Hub-Signature-256"), secret):
             raise HTTPException(status_code=401, detail="invalid signature")
-        token = settings.WHATSAPP_ACCESS_TOKEN
-        if not numbers.by_number or token is None:
-            raise HTTPException(status_code=503, detail="WhatsApp sender not configured")
         try:
             body = await request.json()
         except ValueError:
             raise HTTPException(status_code=400, detail="invalid JSON") from None
         if not isinstance(body, dict):
             raise HTTPException(status_code=400, detail="invalid payload")
-        for message in parse_webhook(body):
-            background.add_task(process, request, message)
+        background.add_task(process, request, body)
         return {"ok": True}
 
     return router
