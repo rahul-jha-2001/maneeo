@@ -549,6 +549,17 @@ python -m src.admin whatsapp-list
 python -m src.admin whatsapp-retire <connection-uuid> --reason wrong_claim
 ```
 
+For testing, `whatsapp-import` links a Cloud API number from your own WhatsApp
+account to a store without Embedded Signup. It reads the access token from a hidden
+prompt or standard input, never from the command line. Use a system user token with
+`whatsapp_business_messaging` and `whatsapp_business_management`. The command checks
+the number with Meta, subscribes the app to the account and stores the token
+encrypted. Shops still connect through Embedded Signup.
+
+```bash
+docker compose exec api python -m src.admin whatsapp-import <store-uuid> <waba-id> <phone-number-id>
+```
+
 Retirement deletes the stored credential and releases the number. The sender
 never moves an old order to a replacement number. Messages outside the 24-hour
 customer service window fail. The live playground needs only a store UUID and
