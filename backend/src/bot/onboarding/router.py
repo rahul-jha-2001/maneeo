@@ -1,0 +1,93 @@
+import uuid
+from typing import Annotated, Any
+
+from fastapi import APIRouter, Depends, Request, Response
+from fastapi.responses import JSONResponse
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from src.shared.config import get_settings
+from src.shared.database import get_db_session
+from src.shared.dependencies import require_idempotency_key
+from src.stores.dependencies import TenantContext, get_current_tenant, require_store_owner
+from src.stores.models import Store
+
+from . import schemas, sessions
+from .models import WhatsAppSignupSession
+
+ROOT = "/api/v1/stores/current/whatsapp"
+PAGE = "/whatsapp/onboarding"
+COOKIE = "maneeo_wa"
+router = APIRouter()
+DB = Annotated[AsyncSession, Depends(get_db_session)]
+Owner = Annotated[TenantContext, Depends(require_store_owner)]
+Key = Annotated[uuid.UUID, Depends(require_idempotency_key)]
+
+
+@router.post(ROOT + "/signup-sessions", status_code=201)
+async def start(body: schemas.Empty, db: DB, owner: Owner, key: Key) -> dict[str, Any]:
+    return await sessions.start(db, owner, key)
+
+
+@router.get(ROOT)
+async def status(db: DB, tenant: TenantContext = Depends(get_current_tenant)) -> dict[str, Any]:
+    return await sessions.status(db, tenant.store_id)
+
+
+def origin(request: Request) -> None:
+    expected = get_settings().PUBLIC_BASE_URL.rstrip("/")
+    if not expected or request.headers.get("origin") != expected:
+        raise sessions.fail("origin", 403)
+
+
+@router.post(PAGE + "/handoff", dependencies=[Depends(origin)])
+async def handoff(body: schemas.Handoff, db: DB, response: Response) -> dict[str, str]:
+    s, cookie = await sessions.handoff(db, body.session_id, body.handoff_secret.get_secret_value())
+    response.set_cookie(COOKIE, cookie, path=PAGE, secure=True, httponly=True, samesite="strict")
+    store = await db.get(Store, s.store_id)
+    assert store
+    return {"store_name": store.name, "csrf_token": sessions.sign("csrf:" + cookie)}
+
+
+async def browser(request: Request, db: DB, _: None = Depends(origin)) -> WhatsAppSignupSession:
+    return await sessions.browser(
+        db, request.cookies.get(COOKIE, ""), request.headers.get("X-CSRF-Token", "")
+    )
+
+
+Session = Annotated[WhatsAppSignupSession, Depends(browser)]
+
+
+@router.post(PAGE + "/code")
+async def code(body: schemas.Code, db: DB, s: Session) -> Response:
+    status, data = await sessions.join(db, s, code=body.code.get_secret_value())
+    return JSONResponse(data, status)
+
+
+@router.post(PAGE + "/complete")
+async def complete(body: schemas.Complete, db: DB, s: Session) -> Response:
+    status, data = await sessions.join(db, s, waba=body.waba_id)
+    return JSONResponse(data, status)
+
+
+@router.post(PAGE + "/select")
+async def choose(body: schemas.Selection, db: DB, s: Session) -> Response:
+    status, data = await sessions.join(db, s, number=body.phone_number_id)
+    return JSONResponse(data, status)
+
+
+@router.post(PAGE + "/cancel")
+async def cancel(body: schemas.Empty, db: DB, s: Session) -> dict[str, str]:
+    if s.status not in ("open", "choosing_number"):
+        raise sessions.fail()
+    await sessions.finish(db, s, "cancelled")
+    await db.commit()
+    return {"status": s.status}
+
+
+@router.post(PAGE + "/error")
+async def error(body: schemas.SignupError, db: DB, s: Session) -> dict[str, str]:
+    if s.status not in ("open", "choosing_number"):
+        raise sessions.fail()
+    await sessions.finish(db, s, "failed", str(body.error_code))
+    await db.commit()
+    return {"status": s.status}

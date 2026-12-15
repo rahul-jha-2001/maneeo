@@ -45,6 +45,7 @@ class Settings(BaseSettings):
     SARVAM_API_KEY: SecretStr | None = Field(default=None)
     WHATSAPP_NUMBERS: str = Field(default="")  # phone_number_id:store_uuid,...
     WHATSAPP_ACCESS_TOKEN: SecretStr | None = Field(default=None)
+    PUBLIC_BASE_URL: str = ""
     WHATSAPP_APP_SECRET: SecretStr | None = Field(default=None)
     WHATSAPP_VERIFY_TOKEN: SecretStr | None = Field(default=None)
     WHATSAPP_GRAPH_VERSION: str = Field(default="v23.0")

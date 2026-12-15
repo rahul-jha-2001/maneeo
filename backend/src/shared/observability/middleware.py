@@ -67,6 +67,7 @@ class RequestContextMiddleware:
         recorded_body: bytes | None = None
         if (
             scope["method"] in _MUTATING_METHODS
+            and not scope["path"].startswith("/whatsapp/")
             and content_type.split(";")[0].strip().lower() == "application/json"
             and size is not None
             and size <= MAX_RECORDED_BODY_BYTES
@@ -88,6 +89,12 @@ class RequestContextMiddleware:
                 ]
                 response_headers.append((b"x-request-id", request_id.encode("latin-1")))
                 message = {**message, "headers": response_headers}
+            if message["type"] == "http.response.start" and scope["path"].startswith(
+                ("/whatsapp/onboarding", "/api/v1/stores/current/whatsapp")
+            ):
+                message["headers"] = [
+                    (k, v) for k, v in message["headers"] if k.lower() != b"cache-control"
+                ] + [(b"cache-control", b"no-store")]
             await send(message)
 
         try:
@@ -104,6 +111,7 @@ class RequestContextMiddleware:
                 "request_content_type": content_type or None,
                 "request_size": size,
             }
+
             if recorded_body is not None:
                 parsed = _parse_json_body(recorded_body)
                 if parsed is not None:
