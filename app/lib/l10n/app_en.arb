@@ -1,5 +1,21 @@
 {
   "@@locale": "en",
+  "waTitle": "WhatsApp Business",
+  "waConnect": "Connect",
+  "waReconnect": "Reconnect",
+  "waRefresh": "Refresh WhatsApp status",
+  "waDisconnect": "Disconnect",
+  "waDisconnected": "Not connected",
+  "waActive": "Connected",
+  "waConnecting": "Connecting",
+  "waAttention": "Needs attention",
+  "waConfirm": "Disconnect WhatsApp?",
+  "waHint": "Also disconnect in the WhatsApp Business app under Settings > Account > Business Platform > Disconnect.",
+  "waError": "Couldn’t update WhatsApp. Refresh and try again.",
+  "waPayment": "Add a payment method in Meta, then retry.",
+  "waOpen": "Open WhatsApp Business on your phone, then retry.",
+  "waDelivered": "First reply delivered",
+  "waTest": "Send a message from another phone to test the first reply.",
   "appConnecting": "Connecting to store...",
   "@appConnecting": {
     "description": "Text under the progress spinner on the first screen while the app signs in and loads the store."

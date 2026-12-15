@@ -10,6 +10,56 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
+  String get waTitle => 'WhatsApp Business';
+
+  @override
+  String get waConnect => 'Connect';
+
+  @override
+  String get waReconnect => 'Reconnect';
+
+  @override
+  String get waRefresh => 'Refresh WhatsApp status';
+
+  @override
+  String get waDisconnect => 'Disconnect';
+
+  @override
+  String get waDisconnected => 'Not connected';
+
+  @override
+  String get waActive => 'Connected';
+
+  @override
+  String get waConnecting => 'Connecting';
+
+  @override
+  String get waAttention => 'Needs attention';
+
+  @override
+  String get waConfirm => 'Disconnect WhatsApp?';
+
+  @override
+  String get waHint =>
+      'Also disconnect in the WhatsApp Business app under Settings > Account > Business Platform > Disconnect.';
+
+  @override
+  String get waError => 'Couldn’t update WhatsApp. Refresh and try again.';
+
+  @override
+  String get waPayment => 'Add a payment method in Meta, then retry.';
+
+  @override
+  String get waOpen => 'Open WhatsApp Business on your phone, then retry.';
+
+  @override
+  String get waDelivered => 'First reply delivered';
+
+  @override
+  String get waTest =>
+      'Send a message from another phone to test the first reply.';
+
+  @override
   String get appConnecting => 'Connecting to store...';
 
   @override

@@ -1,8 +1,10 @@
 import uuid
+from html import escape
+from pathlib import Path
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Request, Response
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.shared.config import get_settings
@@ -14,6 +16,7 @@ from src.stores.dependencies import TenantContext, get_current_tenant, require_s
 from src.stores.models import Store
 
 from . import schemas, sessions
+from .meta_client import ACTIONS
 from .models import WhatsAppSignupSession
 
 ROOT = "/api/v1/stores/current/whatsapp"
@@ -92,7 +95,7 @@ async def error(body: schemas.SignupError, db: DB, s: Session) -> dict[str, str]
         raise sessions.fail()
     await sessions.finish(db, s, "failed", str(body.error_code))
     await db.commit()
-    return {"status": s.status}
+    return {"status": s.status, "reason": ACTIONS.get(body.error_code, "unknown")}
 
 
 @router.post(ROOT + "/connections/{cid}/retry", status_code=202)
@@ -144,3 +147,28 @@ async def disconnect(cid: uuid.UUID, db: DB, owner: Owner, key: Key) -> Response
     else:
         await provisioning.disconnect(db, c, "owner_disconnect")
     return Response(status_code=204)
+
+
+STATIC = Path(__file__).with_name("static")
+
+
+@router.get(PAGE, response_class=HTMLResponse)
+async def page() -> str:
+    settings = get_settings()
+    return (
+        (STATIC / "index.html")
+        .read_text()
+        .replace("APP_ID", escape(settings.META_APP_ID))
+        .replace("CONFIG_ID", escape(settings.META_ES_CONFIG_ID))
+        .replace("GRAPH_VERSION", escape(settings.WHATSAPP_GRAPH_VERSION))
+    )
+
+
+@router.get(PAGE + "/events.mjs")
+async def events_js() -> FileResponse:
+    return FileResponse(STATIC / "events.mjs", media_type="text/javascript")
+
+
+@router.get(PAGE + "/page.mjs")
+async def page_js() -> FileResponse:
+    return FileResponse(STATIC / "page.mjs", media_type="text/javascript")
