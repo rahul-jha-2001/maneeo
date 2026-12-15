@@ -354,3 +354,27 @@ async def test_same_key_retry_after_short_stock_succeeds_once_stock_is_fixed() -
         assert retry.json()["bill_total_paise"] == 22500 and retry.json()["version"] == 3
         assert replay.json() == retry.json()
         assert await ledger(pid, "sale") == [("sale", -1500)]
+
+
+async def test_pack_rejects_short_stock_even_when_store_policy_is_allow() -> None:
+    async with api() as c:
+        sid, h = await store(c)
+        policy_res = await c.put(
+            "/api/v1/stores/current/stock-policy",
+            headers={**h, "Idempotency-Key": str(uuid.uuid4())},
+            json={"stock_policy": "allow"},
+        )
+        assert policy_res.status_code == 200, policy_res.text
+
+        pid, oid = await sugar(c, h)
+        order_id = await place(sid, [(pid, oid, 1500)])
+        order = await accepted(c, h, order_id)
+        await set_stock(pid, 1000)
+
+        r = await act(c, h, order_id, "pack", pack_body(order, [1500]))
+
+        assert r.status_code == 409 and error_code(r) == "insufficient_stock"
+        after = (await get_order(c, h, order_id)).json()
+        assert after["status"] == "accepted" and after["bill_id"] is None
+        assert await stock_of(pid) == 1000
+        assert await ledger(pid, "sale") == []

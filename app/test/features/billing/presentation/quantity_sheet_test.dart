@@ -272,10 +272,13 @@ void main() {
     });
 
     testWidgets(
-      'above-stock input stays visible, shows Only <available> available, and disables Add',
+      'above-stock input stays visible, shows Only <available> available hint, and allows Add',
       (tester) async {
         final product = createProduct(stockBaseQuantity: 2000); // 2 kg stock
-        await tester.pumpWidget(buildTestHost(product: product));
+        QuantitySelection? selection;
+        await tester.pumpWidget(
+          buildTestHost(product: product, onResult: (res) => selection = res),
+        );
         await tester.tap(find.text('Open Sheet'));
         await tester.pumpAndSettle();
 
@@ -288,11 +291,105 @@ void main() {
         // Stays visible, not clamped to 2
         expect(find.text('5'), findsOneWidget);
         expect(find.text('Only 2 kg available'), findsOneWidget);
+        expect(
+          find.text('Projected stock after this line: -3 kg'),
+          findsOneWidget,
+        );
 
         final addButton = tester.widget<FilledButton>(
           find.byKey(addQuantityKey),
         );
-        expect(addButton.onPressed, isNull);
+        expect(addButton.onPressed, isNotNull);
+
+        await tester.tap(find.byKey(addQuantityKey));
+        await tester.pumpAndSettle();
+
+        expect(selection, isNotNull);
+        expect(selection!.baseQuantity, 5000);
+      },
+    );
+
+    testWidgets(
+      'negative-stock product shows neutral hint with projected stock and still allows Add',
+      (tester) async {
+        final product = createProduct(stockBaseQuantity: -1000); // -1 kg stock
+        QuantitySelection? selection;
+        await tester.pumpWidget(
+          buildTestHost(product: product, onResult: (res) => selection = res),
+        );
+        await tester.tap(find.text('Open Sheet'));
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('1 kg'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Only -1 kg available'), findsNothing);
+        expect(
+          find.text('Stock shows -1 kg; you can still add it'),
+          findsOneWidget,
+        );
+        expect(
+          find.text('Projected stock after this line: -2 kg'),
+          findsOneWidget,
+        );
+
+        final addButton = tester.widget<FilledButton>(
+          find.byKey(addQuantityKey),
+        );
+        expect(addButton.onPressed, isNotNull);
+
+        await tester.tap(find.byKey(addQuantityKey));
+        await tester.pumpAndSettle();
+
+        expect(selection, isNotNull);
+        expect(selection!.baseQuantity, 1000);
+      },
+    );
+
+    testWidgets(
+      'zero-stock piece product shows neutral hint with singular -1 item projection and allows Add',
+      (tester) async {
+        final product = createProduct(
+          id: 'prod-soap',
+          name: 'Bath Soap',
+          baseUnit: BaseUnit.piece,
+          stockBaseQuantity: 0,
+          sellingOptions: [
+            SellingOption(
+              id: 'opt-piece',
+              productId: 'prod-soap',
+              label: 'Piece',
+              baseUnitsPerInputUnit: 1,
+              pricePaise: 2500,
+              pricedBaseQuantity: 1,
+              sortOrder: 0,
+              kind: SellingOptionKind.fixed,
+              isActive: true,
+            ),
+          ],
+        );
+        QuantitySelection? selection;
+        await tester.pumpWidget(
+          buildTestHost(product: product, onResult: (res) => selection = res),
+        );
+        await tester.tap(find.text('Open Sheet'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Only 0 items available'), findsNothing);
+        expect(
+          find.text('Stock shows 0 items; you can still add it'),
+          findsOneWidget,
+        );
+        expect(
+          find.text('Projected stock after this line: -1 item'),
+          findsOneWidget,
+        );
+
+        await tester.tap(find.byKey(addQuantityKey));
+        await tester.pumpAndSettle();
+
+        expect(selection, isNotNull);
+        expect(selection!.baseQuantity, 1);
       },
     );
 

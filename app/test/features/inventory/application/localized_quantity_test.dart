@@ -14,7 +14,9 @@ void main() {
   group('formatBaseQuantity with localizations', () {
     test('English keeps the existing singular and plural wording', () {
       expect(formatBaseQuantity(BaseUnit.piece, 1, l10n: en), '1 item');
+      expect(formatBaseQuantity(BaseUnit.piece, -1, l10n: en), '-1 item');
       expect(formatBaseQuantity(BaseUnit.piece, 5, l10n: en), '5 items');
+      expect(formatBaseQuantity(BaseUnit.piece, -5, l10n: en), '-5 items');
       expect(
         formatBaseQuantity(BaseUnit.piece, 5, l10n: en),
         formatBaseQuantity(BaseUnit.piece, 5),
@@ -23,7 +25,9 @@ void main() {
 
     test('Hindi and Odia translate the item word and keep the number', () {
       expect(formatBaseQuantity(BaseUnit.piece, 5, l10n: hi), '5 आइटम');
+      expect(formatBaseQuantity(BaseUnit.piece, -1, l10n: hi), '-1 आइटम');
       expect(formatBaseQuantity(BaseUnit.piece, 1, l10n: or), '1 ଆଇଟମ୍');
+      expect(formatBaseQuantity(BaseUnit.piece, -1, l10n: or), '-1 ଆଇଟମ୍');
     });
 
     test('metric units stay as symbols in every language', () {

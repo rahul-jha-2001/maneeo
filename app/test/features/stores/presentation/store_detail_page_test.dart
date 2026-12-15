@@ -1,13 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:maneeo/core/errors/app_exception.dart';
 import 'package:maneeo/core/providers/repository_providers.dart';
+import 'package:maneeo/core/theme/app_colors.dart';
+import 'package:maneeo/features/auth/application/session_controller.dart';
 import 'package:maneeo/features/auth/domain/auth_models.dart';
 import 'package:maneeo/features/billing/data/payment_profile_repository.dart';
 import 'package:maneeo/features/billing/domain/payment_profile.dart';
 import 'package:maneeo/features/scanner/data/camera_disclosure_preferences.dart';
 import 'package:maneeo/features/scanner/presentation/barcode_scanner_view.dart';
 import 'package:maneeo/features/scanner/presentation/camera_disclosure_gate.dart';
+import 'package:maneeo/features/stores/data/store_settings_repository.dart';
 import 'package:maneeo/features/stores/presentation/store_detail_page.dart';
 
 class _MemoryCameraDisclosurePreferences
@@ -54,31 +58,91 @@ class FakePaymentProfileRepo implements PaymentProfileRepository {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
-StoreMembershipSummary _store() => StoreMembershipSummary(
+class FakeStoreSettingsRepo implements StoreSettingsRepository {
+  final List<String> events = [];
+  final List<(StockPolicy, String)> calls = [];
+  Exception? errorToThrow;
+
+  @override
+  Future<void> updateStockPolicy({
+    required StockPolicy stockPolicy,
+    required String idempotencyKey,
+  }) async {
+    events.add('update:${stockPolicy.apiValue}');
+    calls.add((stockPolicy, idempotencyKey));
+    if (errorToThrow != null) {
+      throw errorToThrow!;
+    }
+  }
+}
+
+class FakeSessionController extends SessionController {
+  FakeSessionController(this._events, {StoreMembershipSummary? store})
+    : _selectedStore = store ?? _store();
+
+  final List<String> _events;
+  final StoreMembershipSummary _selectedStore;
+  int bootstrapCalls = 0;
+
+  @override
+  SessionState build() => SessionReady(
+    user: UserProfile(
+      id: 'user-1',
+      firebaseUid: 'uid-1',
+      phoneNumber: '+919999999999',
+      displayName: 'Owner',
+      isActive: true,
+      createdAt: DateTime(2026),
+      updatedAt: DateTime(2026),
+    ),
+    selectedStore: _selectedStore,
+    allStores: [_selectedStore],
+  );
+
+  @override
+  Future<void> bootstrap() async {
+    bootstrapCalls++;
+    _events.add('bootstrap');
+  }
+}
+
+StoreMembershipSummary _store({
+  bool isOwner = true,
+  StockPolicy stockPolicy = StockPolicy.warn,
+}) => StoreMembershipSummary(
   storeId: 'store-1',
   storeName: 'Test Store',
-  isOwner: true,
-  roles: {'owner'},
+  isOwner: isOwner,
+  roles: isOwner ? {'owner'} : {'cashier'},
   permissions: {},
   membershipStatus: 'active',
   membershipVersion: 1,
   createdAt: DateTime(2026),
+  stockPolicy: stockPolicy,
 );
 
 Future<void> pumpPage(
   WidgetTester tester, {
   FakePaymentProfileRepo? repo,
+  FakeStoreSettingsRepo? settingsRepo,
+  FakeSessionController? sessionController,
+  StoreMembershipSummary? store,
   CameraDisclosurePreferences? preferences,
 }) async {
   final r = repo ?? FakePaymentProfileRepo();
+  final sr = settingsRepo ?? FakeStoreSettingsRepo();
+  final selectedStore = store ?? _store();
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
         paymentProfileRepositoryProvider.overrideWithValue(r),
+        storeSettingsRepositoryProvider.overrideWithValue(sr),
+        if (sessionController != null)
+          sessionControllerProvider.overrideWith(() => sessionController),
         if (preferences != null)
           cameraDisclosurePreferencesProvider.overrideWithValue(preferences),
       ],
-      child: MaterialApp(home: StoreDetailPage(selectedStore: _store())),
+      child: MaterialApp(home: StoreDetailPage(selectedStore: selectedStore)),
     ),
   );
   await tester.pumpAndSettle();
@@ -154,5 +218,135 @@ void main() {
 
     expect(find.byType(BarcodeScannerView), findsOneWidget);
     expect(find.text(cameraDisclosureCopy), findsNothing);
+  });
+
+  testWidgets('owner sees stock policy control with all three options', (
+    tester,
+  ) async {
+    await pumpPage(tester, store: _store(isOwner: true));
+
+    expect(find.text('When recorded stock runs out'), findsOneWidget);
+    expect(find.text('Sell without asking'), findsOneWidget);
+    expect(find.text('Warn the cashier'), findsOneWidget);
+    expect(find.text("Don't allow the sale"), findsOneWidget);
+  });
+
+  testWidgets('non-owner does not see stock policy control', (tester) async {
+    await pumpPage(tester, store: _store(isOwner: false));
+
+    expect(find.text('When recorded stock runs out'), findsNothing);
+    expect(find.text('Sell without asking'), findsNothing);
+    expect(find.text('Warn the cashier'), findsNothing);
+    expect(find.text("Don't allow the sale"), findsNothing);
+  });
+
+  testWidgets('saving stock policy calls PUT API then session bootstrap', (
+    tester,
+  ) async {
+    final settingsRepo = FakeStoreSettingsRepo();
+    final sessionController = FakeSessionController(settingsRepo.events);
+
+    await pumpPage(
+      tester,
+      settingsRepo: settingsRepo,
+      sessionController: sessionController,
+      store: _store(isOwner: true, stockPolicy: StockPolicy.warn),
+    );
+
+    await tester.ensureVisible(find.text("Don't allow the sale"));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text("Don't allow the sale"));
+    await tester.pumpAndSettle();
+
+    expect(settingsRepo.calls, hasLength(1));
+    expect(settingsRepo.calls.single.$1, StockPolicy.block);
+    expect(settingsRepo.calls.single.$2, isNotEmpty);
+    expect(sessionController.bootstrapCalls, 1);
+    expect(settingsRepo.events, ['update:block', 'bootstrap']);
+  });
+
+  testWidgets(
+    'failure saving stock policy shows error snackbar and skips bootstrap',
+    (tester) async {
+      final settingsRepo = FakeStoreSettingsRepo()
+        ..errorToThrow = const PermissionDeniedException('Owner only');
+      final sessionController = FakeSessionController(settingsRepo.events);
+
+      await pumpPage(
+        tester,
+        settingsRepo: settingsRepo,
+        sessionController: sessionController,
+        store: _store(isOwner: true, stockPolicy: StockPolicy.warn),
+      );
+
+      await tester.ensureVisible(find.text('Sell without asking'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Sell without asking'));
+      await tester.pumpAndSettle();
+
+      expect(sessionController.bootstrapCalls, 0);
+      final snackBar = tester.widget<SnackBar>(find.byType(SnackBar));
+      expect(snackBar.backgroundColor, AppColors.error);
+      expect(
+        tester
+            .widget<RadioGroup<StockPolicy>>(
+              find.byType(RadioGroup<StockPolicy>),
+            )
+            .groupValue,
+        StockPolicy.warn,
+      );
+    },
+  );
+
+  testWidgets('tapping already-selected stock policy is a no-op', (
+    tester,
+  ) async {
+    final settingsRepo = FakeStoreSettingsRepo();
+    final sessionController = FakeSessionController(settingsRepo.events);
+
+    await pumpPage(
+      tester,
+      settingsRepo: settingsRepo,
+      sessionController: sessionController,
+      store: _store(isOwner: true, stockPolicy: StockPolicy.warn),
+    );
+
+    await tester.ensureVisible(find.text('Warn the cashier'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Warn the cashier'));
+    await tester.pumpAndSettle();
+
+    expect(settingsRepo.calls, isEmpty);
+    expect(sessionController.bootstrapCalls, 0);
+  });
+
+  testWidgets('retrying failed stock policy save reuses idempotency key', (
+    tester,
+  ) async {
+    final settingsRepo = FakeStoreSettingsRepo()
+      ..errorToThrow = const NetworkUnavailableException();
+    final sessionController = FakeSessionController(settingsRepo.events);
+
+    await pumpPage(
+      tester,
+      settingsRepo: settingsRepo,
+      sessionController: sessionController,
+      store: _store(isOwner: true, stockPolicy: StockPolicy.warn),
+    );
+
+    await tester.ensureVisible(find.text("Don't allow the sale"));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text("Don't allow the sale"));
+    await tester.pumpAndSettle();
+
+    settingsRepo.errorToThrow = null;
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text("Don't allow the sale"));
+    await tester.pumpAndSettle();
+
+    expect(settingsRepo.calls, hasLength(2));
+    expect(settingsRepo.calls[0].$2, settingsRepo.calls[1].$2);
+    expect(sessionController.bootstrapCalls, 1);
   });
 }

@@ -640,20 +640,27 @@ real-model test runs only when `EMBEDDING_MODEL_PATH` is set.
 
 ## Deployment
 
-Use `compose.yml` on the VM with a prebuilt GHCR release. Set
-`MANEEO_IMAGE` to the image tag or digest and `MANEEO_ENV_FILE` to an
-absolute path to the runtime environment file. Pass the same file to Compose
-with `--env-file "$MANEEO_ENV_FILE"` so it can read `API_HOST`. The runtime
-settings for a public deployment include `ENVIRONMENT=production`,
-`DATABASE_URL`, `FIREBASE_PROJECT_ID`, and `CORS_ORIGINS=[]` for Android-only use.
+The manual GitHub Actions deployment on `main` publishes the API and frontend to GHCR and deploys both images from the same commit. Nginx serves the API at `https://api.maneeo.shop` and the public site at `https://maneeo.shop`. Use `--dart-define=API_BASE_URL=https://api.maneeo.shop` when building the Android app for production.
 
-After pointing DNS at the VM, obtain the first certificate before starting Nginx:
+For a manual VM rollout, set `MANEEO_IMAGE` and `MANEEO_FRONTEND_IMAGE` to the release images and `MANEEO_ENV_FILE` to the absolute path of the runtime file. Pass that file with `--env-file "$MANEEO_ENV_FILE"`. The API runtime settings include `ENVIRONMENT=production`, `DATABASE_URL`, `FIREBASE_PROJECT_ID`, and `CORS_ORIGINS=[]`.
+
+Point both hostnames at the VPS and obtain a certificate for each before starting the updated proxy. On a fresh VM, run the following from the directory containing `compose.yml` after setting the release variables:
 
 ```sh
-docker compose --env-file "$MANEEO_ENV_FILE" run --rm --no-deps -p 80:80 \
-  --entrypoint certbot certbot certonly --standalone -d YOUR_API_HOST
+for host in api.maneeo.shop maneeo.shop; do
+  docker compose --env-file "$MANEEO_ENV_FILE" run --rm --no-deps -p 80:80 \
+    --entrypoint certbot certbot certonly --standalone --cert-name "$host" -d "$host"
+done
 docker compose --env-file "$MANEEO_ENV_FILE" pull
 docker compose --env-file "$MANEEO_ENV_FILE" up -d
+```
+
+If the existing Maneeo proxy already serves the API, its HTTP listener can serve the challenge for the new hostname. Use the same Compose project and its existing Certbot volumes:
+
+```sh
+docker compose --env-file "$MANEEO_ENV_FILE" run --rm --no-deps \
+  --entrypoint certbot certbot certonly --webroot -w /var/www/certbot \
+  --cert-name maneeo.shop -d maneeo.shop
 ```
 
 Use `compose-testing.yml` for local PostgreSQL and Jaeger.

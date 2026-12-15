@@ -814,6 +814,11 @@
   "storesScanQrTitle": "भुगतान QR स्कैन करें",
   "storesCloseTooltip": "बंद करें",
   "storesScanQrPurpose": "भुगतान QR कोड स्कैन करना",
+  "storesStockPolicyTitle": "जब दर्ज स्टॉक खत्म हो जाए",
+  "storesStockPolicyAllow": "बिना पूछे बेचें",
+  "storesStockPolicyWarn": "कैशियर को चेतावनी दें",
+  "storesStockPolicyBlock": "बिक्री न होने दें",
+  "storesStockPolicySaved": "स्टॉक सेटिंग्स सेव हो गईं",
   "ordersTitle": "ऑर्डर",
   "ordersHomeTitle": "ऑर्डर",
   "ordersHomeDescription": "पैक करें और सौंपें",
@@ -899,5 +904,15 @@
   "ordersWaitingMany": "{count}+ इंतज़ार में",
   "ordersNewCount": "{count, plural, other{{count} नए}}",
   "ordersTabWaitingCount": "इंतज़ार में ({count})",
-  "ordersEmptyWaitingHint": "WhatsApp से आए नए ऑर्डर यहाँ दिखेंगे।"
+  "ordersEmptyWaitingHint": "WhatsApp से आए नए ऑर्डर यहाँ दिखेंगे।",
+  "billingPayShortageTitle": "कुछ आइटम स्टॉक से कम हैं",
+  "billingPayShortageLine": "{product}: बिल में {required} चाहिए, स्टॉक में {available} है",
+  "billingPayShortageContinue": "फिर भी आगे बढ़ें",
+  "billingPayShortageFix": "बिल ठीक करें",
+  "inventoryBelowZeroTooltip": "शून्य से नीचे",
+  "inventoryBelowZeroTitle": "शून्य से नीचे",
+  "belowZeroProductsEmpty": "कोई प्रोडक्ट शून्य से नीचे नहीं है। शून्य से कम स्टॉक वाले प्रोडक्ट यहाँ दिखेंगे ताकि आप स्टॉक दर्ज कर सकें।",
+  "belowZeroProductsLoadFailed": "शून्य से नीचे के प्रोडक्ट लोड नहीं हो सके। अपना कनेक्शन जाँचें और फिर कोशिश करें।",
+  "billingQtyStockShowsCanAdd": "स्टॉक में {quantity} दिख रहा है; आप फिर भी इसे जोड़ सकते हैं",
+  "billingQtyProjectedAfterLine": "इस आइटम के बाद अनुमानित स्टॉक: {projected}"
 }

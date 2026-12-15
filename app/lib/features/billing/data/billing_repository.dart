@@ -2,6 +2,7 @@ import 'package:drift/drift.dart';
 import 'package:maneeo/core/database/app_database.dart';
 import 'package:maneeo/core/errors/app_exception.dart';
 import 'package:maneeo/core/models/quantity.dart';
+import 'package:maneeo/features/auth/domain/auth_models.dart';
 import 'package:maneeo/features/billing/data/customer_repository.dart';
 import 'package:maneeo/features/billing/domain/bill.dart';
 import 'package:maneeo/features/billing/domain/checkout.dart';
@@ -109,6 +110,7 @@ final class DriftBillingRepository implements BillingRepository {
     Uuid? uuid,
     DateTime Function()? now,
     this.storeId = '',
+    this.stockPolicy = StockPolicy.warn,
   }) : _uuid = uuid ?? const Uuid(),
        _now = now ?? (() => DateTime.now().toUtc());
 
@@ -119,6 +121,9 @@ final class DriftBillingRepository implements BillingRepository {
   /// The store every row this repository writes is stamped with. Empty for the
   /// legacy remote-mirror tests that predate store scoping.
   final String storeId;
+
+  /// Store policy applied to local checkout stock checks.
+  final StockPolicy stockPolicy;
 
   @override
   Future<BillPage> listDrafts({int limit = 50, String? cursor}) async {
@@ -730,7 +735,8 @@ final class DriftBillingRepository implements BillingRepository {
         if (product == null) {
           throw const NotFoundException('A billed product no longer exists');
         }
-        if (product.stockBaseQuantity < entry.value) {
+        if (stockPolicy == StockPolicy.block &&
+            product.stockBaseQuantity < entry.value) {
           throw InsufficientStockException(
             'Insufficient stock for ${product.name}',
             shortage: StockShortage(

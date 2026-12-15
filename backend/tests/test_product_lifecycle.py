@@ -312,3 +312,76 @@ async def test_option_replacement_is_refused_for_inactive_product() -> None:
         current = (await client.get(f"/api/v1/bills/{bill['id']}", headers=headers)).json()
         assert current["lines"][0]["selling_option_id"] == loose_id
         assert current["version"] == 2
+
+
+@pytest.mark.asyncio
+async def test_negative_status_filter_lists_only_active_negative_stock_ascending() -> None:
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        headers = await _store(client, "life-owner-neg", "+919811224499")
+
+        async def _create_zero_piece(name: str, opening: int = 0) -> dict[str, Any]:
+            res = await client.post(
+                "/api/v1/products",
+                headers={**headers, **_key()},
+                json={
+                    "name": name,
+                    "barcode": f"neg-{uuid.uuid4().hex[:12]}",
+                    "base_unit": "piece",
+                    "cost_price_paise": 1000,
+                    "default_selling_price_paise": 1500,
+                    "opening_stock_base_quantity": opening,
+                    "selling_options": [
+                        {
+                            "label": "1 pc",
+                            "base_units_per_input_unit": 1,
+                            "price_paise": 1500,
+                            "priced_base_quantity": 1,
+                            "kind": "fixed",
+                        }
+                    ],
+                },
+            )
+            assert res.status_code == 201, res.text
+            return cast(dict[str, Any], res.json())
+
+        async def _sell(product: dict[str, Any], qty: int) -> None:
+            bill = (await client.post("/api/v1/bills", headers={**headers, **_key()})).json()
+            opt_id = product["selling_options"][0]["id"]
+            added = await client.post(
+                f"/api/v1/bills/{bill['id']}/lines",
+                headers={**headers, "If-Match": '"1"', **_key()},
+                json={"selling_option_id": opt_id, "base_quantity": qty},
+            )
+            assert added.status_code == 200, added.text
+            paid = await client.post(
+                f"/api/v1/bills/{bill['id']}/checkout",
+                headers={**headers, "If-Match": '"2"', **_key()},
+                json={"method": "cash", "amount_tendered_paise": qty * 1500},
+            )
+            assert paid.status_code == 200, paid.text
+
+        p_minus_1 = await _create_zero_piece("Minus One")
+        await _sell(p_minus_1, 1)
+
+        p_minus_5 = await _create_zero_piece("Minus Five")
+        await _sell(p_minus_5, 5)
+
+        await _create_zero_piece("Zero Stock", opening=0)
+        await _create_zero_piece("Positive Stock", opening=10)
+
+        p_inactive_minus_3 = await _create_zero_piece("Inactive Minus Three")
+        await _sell(p_inactive_minus_3, 3)
+        refreshed = (
+            await client.get(f"/api/v1/products/{p_inactive_minus_3['id']}", headers=headers)
+        ).json()
+        assert (await _deactivate(client, headers, refreshed)).status_code == 200
+
+        res = await client.get(
+            "/api/v1/products",
+            headers=headers,
+            params={"status": "negative"},
+        )
+        assert res.status_code == 200, res.text
+        items = res.json()["items"]
+        assert [p["id"] for p in items] == [p_minus_5["id"], p_minus_1["id"]]
+        assert [p["stock_base_quantity"] for p in items] == [-5, -1]

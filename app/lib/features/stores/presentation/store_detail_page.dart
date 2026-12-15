@@ -5,6 +5,7 @@ import 'package:maneeo/core/errors/error_messages.dart';
 import 'package:maneeo/core/l10n/l10n_context.dart';
 import 'package:maneeo/core/providers/repository_providers.dart';
 import 'package:maneeo/core/theme/app_colors.dart';
+import 'package:maneeo/features/auth/application/session_controller.dart';
 import 'package:maneeo/features/auth/domain/auth_models.dart';
 import 'package:maneeo/features/billing/domain/payment_profile.dart';
 import 'package:maneeo/features/scanner/presentation/barcode_scanner_view.dart';
@@ -16,6 +17,15 @@ const storeDetailUpiVpaKey = ValueKey('store-detail-upi-vpa');
 const storeDetailUpiNameKey = ValueKey('store-detail-upi-name');
 const storeDetailSaveUpiKey = ValueKey('store-detail-save-upi');
 const storeDetailScanQrKey = ValueKey('store-detail-scan-qr');
+const storeDetailStockPolicyAllowKey = ValueKey(
+  'store-detail-stock-policy-allow',
+);
+const storeDetailStockPolicyWarnKey = ValueKey(
+  'store-detail-stock-policy-warn',
+);
+const storeDetailStockPolicyBlockKey = ValueKey(
+  'store-detail-stock-policy-block',
+);
 
 /// Store detail surface. For now: basic store info + UPI payment profile
 /// management, including scanning a merchant QR to pre-fill UPI details.
@@ -36,12 +46,22 @@ class _StoreDetailPageState extends ConsumerState<StoreDetailPage> {
   bool _saving = false;
   StorePaymentProfile? _profile;
   String? _idempotencyKey;
+  late StockPolicy _stockPolicy;
+  bool _savingPolicy = false;
+  StockPolicy? _pendingPolicyKeyTarget;
+  String? _policyIdempotencyKey;
 
   @override
   void initState() {
     super.initState();
     _vpaController = TextEditingController();
     _nameController = TextEditingController();
+    final session = ref.read(sessionControllerProvider);
+    _stockPolicy =
+        session is SessionReady &&
+            session.selectedStore.storeId == widget.selectedStore.storeId
+        ? session.selectedStore.stockPolicy
+        : widget.selectedStore.stockPolicy;
     _loadProfile();
   }
 
@@ -176,9 +196,63 @@ class _StoreDetailPageState extends ConsumerState<StoreDetailPage> {
     });
   }
 
+  Future<void> _selectStockPolicy(StockPolicy nextPolicy) async {
+    if (_savingPolicy || nextPolicy == _stockPolicy) return;
+    final previousPolicy = _stockPolicy;
+    if (_pendingPolicyKeyTarget != nextPolicy) {
+      _pendingPolicyKeyTarget = nextPolicy;
+      _policyIdempotencyKey = const Uuid().v4();
+    }
+    final idempotencyKey = _policyIdempotencyKey!;
+
+    setState(() {
+      _stockPolicy = nextPolicy;
+      _savingPolicy = true;
+    });
+
+    try {
+      await ref
+          .read(storeSettingsRepositoryProvider)
+          .updateStockPolicy(
+            stockPolicy: nextPolicy,
+            idempotencyKey: idempotencyKey,
+          );
+      _policyIdempotencyKey = null;
+      _pendingPolicyKeyTarget = null;
+      await ref.read(sessionControllerProvider.notifier).bootstrap();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(content: Text(context.l10n.storesStockPolicySaved)),
+        );
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _stockPolicy = previousPolicy);
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(userMessageForError(context.l10n, e)),
+            backgroundColor: AppColors.error,
+          ),
+        );
+    } finally {
+      if (mounted) setState(() => _savingPolicy = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    ref.listen<SessionState>(sessionControllerProvider, (_, next) {
+      if (!_savingPolicy &&
+          next is SessionReady &&
+          next.selectedStore.storeId == widget.selectedStore.storeId &&
+          next.selectedStore.stockPolicy != _stockPolicy) {
+        setState(() => _stockPolicy = next.selectedStore.stockPolicy);
+      }
+    });
 
     return Scaffold(
       backgroundColor: AppColors.canvas,
@@ -265,6 +339,72 @@ class _StoreDetailPageState extends ConsumerState<StoreDetailPage> {
                     ),
                   ],
                 ),
+                if (widget.selectedStore.isOwner) ...[
+                  const SizedBox(height: 28),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _SectionTitle(
+                          context.l10n.storesStockPolicyTitle,
+                        ),
+                      ),
+                      if (_savingPolicy)
+                        const SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  Material(
+                    color: AppColors.surface,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                      side: const BorderSide(color: AppColors.outlineSoft),
+                    ),
+                    clipBehavior: Clip.antiAlias,
+                    child: RadioGroup<StockPolicy>(
+                      groupValue: _stockPolicy,
+                      onChanged: (val) {
+                        if (val != null) _selectStockPolicy(val);
+                      },
+                      child: Column(
+                        children: [
+                          for (final (index, option) in [
+                            (
+                              StockPolicy.allow,
+                              storeDetailStockPolicyAllowKey,
+                              context.l10n.storesStockPolicyAllow,
+                            ),
+                            (
+                              StockPolicy.warn,
+                              storeDetailStockPolicyWarnKey,
+                              context.l10n.storesStockPolicyWarn,
+                            ),
+                            (
+                              StockPolicy.block,
+                              storeDetailStockPolicyBlockKey,
+                              context.l10n.storesStockPolicyBlock,
+                            ),
+                          ].indexed) ...[
+                            if (index > 0)
+                              const Divider(
+                                height: 1,
+                                color: AppColors.outlineSoft,
+                              ),
+                            RadioListTile<StockPolicy>(
+                              key: option.$2,
+                              value: option.$1,
+                              title: Text(option.$3),
+                              enabled: !_savingPolicy,
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
                 const SizedBox(height: 28),
                 WhatsAppSection(
                   key: ValueKey(widget.selectedStore.storeId),

@@ -17,7 +17,7 @@ from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from src.shared.models import Base, TimestampMixin, UUIDPrimaryKeyMixin
-from src.stores.types import StoreType
+from src.stores.types import StockPolicy, StoreType
 
 if TYPE_CHECKING:
     from src.identity.models import User
@@ -30,6 +30,10 @@ class Store(Base, UUIDPrimaryKeyMixin, TimestampMixin):
             "store_type IN ('kirana_grocery', 'pharmacy', 'stationery', 'hardware', "
             "'clothing', 'electronics_mobile', 'food_beverage', 'general_retail')",
             name="chk_stores_store_type",
+        ),
+        CheckConstraint(
+            "stock_policy IN ('allow', 'warn', 'block')",
+            name="chk_stores_stock_policy",
         ),
     )
 
@@ -44,6 +48,12 @@ class Store(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     )
     store_type: Mapped[StoreType] = mapped_column(
         String(40),
+        nullable=False,
+    )
+    stock_policy: Mapped[StockPolicy] = mapped_column(
+        String(10),
+        default="warn",
+        server_default="warn",
         nullable=False,
     )
     join_code: Mapped[str] = mapped_column(

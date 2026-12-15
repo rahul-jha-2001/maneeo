@@ -815,6 +815,11 @@
   "storesScanQrTitle": "ଦେୟ କ୍ୟୁଆର୍ ସ୍କାନ୍ କରନ୍ତୁ",
   "storesCloseTooltip": "ବନ୍ଦ କରନ୍ତୁ",
   "storesScanQrPurpose": "ଦେୟ କ୍ୟୁଆର୍ କୋଡ୍ ସ୍କାନ୍ କରିବା",
+  "storesStockPolicyTitle": "ଯେତେବେଳେ ଲେଖାଥିବା ଷ୍ଟକ୍ ସରିଯାଏ",
+  "storesStockPolicyAllow": "ନ ପଚାରି ବିକ୍ରି କରନ୍ତୁ",
+  "storesStockPolicyWarn": "କ୍ୟାସିଅର୍‌ଙ୍କୁ ସତର୍କ କରନ୍ତୁ",
+  "storesStockPolicyBlock": "ବିକ୍ରି ଅନୁମତି ଦିଅନ୍ତୁ ନାହିଁ",
+  "storesStockPolicySaved": "ଷ୍ଟକ୍ ସେଟିଂସ୍ ସେଭ୍ ହେଲା",
   "ordersTitle": "Orders",
   "@ordersTitle": {"description": "Odia translation pending; English text used."},
   "ordersHomeTitle": "Orders",
@@ -978,5 +983,15 @@
   "ordersWaitingMany": "{count}+ waiting",
   "ordersNewCount": "{count, plural, other{{count} new}}",
   "ordersTabWaitingCount": "Waiting ({count})",
-  "ordersEmptyWaitingHint": "New WhatsApp orders show up here."
+  "ordersEmptyWaitingHint": "New WhatsApp orders show up here.",
+  "billingPayShortageTitle": "କିଛି ଆଇଟମ୍ ଷ୍ଟକ୍‌ରେ କମ୍ ଅଛି",
+  "billingPayShortageLine": "{product}: ବିଲ୍ ପାଇଁ {required} ଦରକାର, ଷ୍ଟକ୍‌ରେ {available} ଅଛି",
+  "billingPayShortageContinue": "ତଥାପି ଆଗକୁ ବଢ଼ନ୍ତୁ",
+  "billingPayShortageFix": "ବିଲ୍ ଠିକ୍ କରନ୍ତୁ",
+  "inventoryBelowZeroTooltip": "ଶୂନ୍ୟରୁ କମ୍",
+  "inventoryBelowZeroTitle": "ଶୂନ୍ୟରୁ କମ୍",
+  "belowZeroProductsEmpty": "କୌଣସି ପ୍ରଡକ୍ଟ ଶୂନ୍ୟରୁ କମ୍ ନାହିଁ। ଶୂନ୍ୟରୁ କମ୍ ଷ୍ଟକ୍ ଥିବା ପ୍ରଡକ୍ଟ ଏଠାରେ ଦେଖାଯିବ, ଯାହାଦ୍ୱାରା ଆପଣ ଷ୍ଟକ୍ ରେକର୍ଡ କରିପାରିବେ।",
+  "belowZeroProductsLoadFailed": "ଶୂନ୍ୟରୁ କମ୍ ଥିବା ପ୍ରଡକ୍ଟ ଲୋଡ୍ ହେଲା ନାହିଁ। ଆପଣଙ୍କ ସଂଯୋଗ ଯାଞ୍ଚ କରନ୍ତୁ ଏବଂ ପୁଣି ଚେଷ୍ଟା କରନ୍ତୁ।",
+  "billingQtyStockShowsCanAdd": "ଷ୍ଟକ୍‌ରେ {quantity} ଦେଖାଉଛି; ଆପଣ ତଥାପି ଏହାକୁ ଯୋଡ଼ିପାରିବେ",
+  "billingQtyProjectedAfterLine": "ଏହି ଧାଡ଼ି ପରେ ଅନୁମାନିତ ଷ୍ଟକ୍: {projected}"
 }

@@ -14,6 +14,7 @@ OfflineAuthorization authorization({
   String storeId = 'store-1',
   String firebaseUid = 'uid-1',
   String membershipStatus = 'active',
+  StockPolicy stockPolicy = StockPolicy.warn,
   DateTime? validatedAt,
   DateTime? validUntil,
 }) {
@@ -36,6 +37,7 @@ OfflineAuthorization authorization({
       membershipStatus: membershipStatus,
       membershipVersion: 1,
       createdAt: base,
+      stockPolicy: stockPolicy,
     ),
     validatedAt: validatedAt ?? base,
     validUntil: validUntil ?? base.add(const Duration(hours: 24)),
@@ -59,6 +61,7 @@ void main() {
   test('cache round-trips the selected authorization', () async {
     await store.cache(
       authorization(
+        stockPolicy: StockPolicy.block,
         validatedAt: base,
         validUntil: base.add(const Duration(hours: 24)),
       ),
@@ -70,14 +73,19 @@ void main() {
     expect(cached.userId, 'user-1');
     expect(cached.storeId, 'store-1');
     expect(cached.membership.membershipStatus, 'active');
+    expect(cached.membership.stockPolicy, StockPolicy.block);
     expect(cached.membership.permissions, {'billing.create', 'billing.update'});
     expect(cached.validatedAt.toUtc(), base);
     expect(cached.validUntil.toUtc(), base.add(const Duration(hours: 24)));
 
     // Re-caching replaces the singleton rather than appending.
-    await store.cache(authorization(storeId: 'store-2'));
+    await store.cache(
+      authorization(storeId: 'store-2', stockPolicy: StockPolicy.allow),
+    );
     expect(await database.select(database.offlineSessions).get(), hasLength(1));
-    expect((await store.read())!.storeId, 'store-2');
+    final secondCached = await store.read();
+    expect(secondCached!.storeId, 'store-2');
+    expect(secondCached.membership.stockPolicy, StockPolicy.allow);
   });
 
   test(

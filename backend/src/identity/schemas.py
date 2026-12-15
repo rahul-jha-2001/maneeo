@@ -3,7 +3,7 @@ from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from src.stores.types import StoreType
+from src.stores.types import StockPolicy, StoreType
 
 
 class StoreMembershipSummary(BaseModel):
@@ -12,6 +12,7 @@ class StoreMembershipSummary(BaseModel):
     store_id: uuid.UUID
     store_name: str
     store_type: StoreType
+    stock_policy: StockPolicy
     is_owner: bool
     roles: list[str]
     permissions: list[str]

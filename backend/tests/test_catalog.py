@@ -699,6 +699,76 @@ async def test_nonzero_stock_product_cannot_be_permanently_deleted() -> None:
 
 
 @pytest.mark.asyncio
+async def test_negative_stock_product_cannot_be_permanently_deleted() -> None:
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        _, _, headers = await bootstrap_test_store(
+            client=client,
+            uid="neg-stock-delete-owner",
+            phone="+919811227799",
+            store_name="Negative Stock Delete Store",
+        )
+        created = await client.post(
+            "/api/v1/products",
+            headers={**headers, "Idempotency-Key": str(uuid.uuid4())},
+            json={
+                "name": "Oversold Item",
+                "barcode": "890999900099",
+                "base_unit": "piece",
+                "cost_price_paise": 100,
+                "default_selling_price_paise": 200,
+                "opening_stock_base_quantity": 0,
+                "selling_options": [
+                    {
+                        "label": "1 pc",
+                        "base_units_per_input_unit": 1,
+                        "price_paise": 200,
+                        "priced_base_quantity": 1,
+                        "kind": "fixed",
+                    }
+                ],
+            },
+        )
+        assert created.status_code == 201
+        product = created.json()
+        option_id = product["selling_options"][0]["id"]
+
+        bill = (
+            await client.post(
+                "/api/v1/bills",
+                headers={**headers, "Idempotency-Key": str(uuid.uuid4())},
+            )
+        ).json()
+        line_res = await client.post(
+            f"/api/v1/bills/{bill['id']}/lines",
+            headers={**headers, "If-Match": '"1"', "Idempotency-Key": str(uuid.uuid4())},
+            json={"selling_option_id": option_id, "base_quantity": 1},
+        )
+        assert line_res.status_code == 200
+        chk_res = await client.post(
+            f"/api/v1/bills/{bill['id']}/checkout",
+            headers={**headers, "If-Match": '"2"', "Idempotency-Key": str(uuid.uuid4())},
+            json={"method": "cash", "amount_tendered_paise": 200},
+        )
+        assert chk_res.status_code == 200
+
+        current = (await client.get(f"/api/v1/products/{product['id']}", headers=headers)).json()
+        assert current["stock_base_quantity"] == -1
+
+        del_res = await client.delete(
+            f"/api/v1/products/{product['id']}",
+            headers={
+                **headers,
+                "If-Match": f'"{current["version"]}"',
+                "Idempotency-Key": str(uuid.uuid4()),
+            },
+        )
+        assert del_res.status_code == 409
+        err = del_res.json()["error"]
+        assert err["code"] == "product_not_deletable"
+        assert "nonzero_stock" in err["details"]["reasons"]
+
+
+@pytest.mark.asyncio
 async def test_product_with_ledger_cannot_be_permanently_deleted() -> None:
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
         _, _, headers = await bootstrap_test_store(

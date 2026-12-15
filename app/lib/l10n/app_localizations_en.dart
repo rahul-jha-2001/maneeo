@@ -3007,6 +3007,21 @@ class AppLocalizationsEn extends AppLocalizations {
   String get storesScanQrPurpose => 'scan a payment QR code';
 
   @override
+  String get storesStockPolicyTitle => 'When recorded stock runs out';
+
+  @override
+  String get storesStockPolicyAllow => 'Sell without asking';
+
+  @override
+  String get storesStockPolicyWarn => 'Warn the cashier';
+
+  @override
+  String get storesStockPolicyBlock => 'Don\'t allow the sale';
+
+  @override
+  String get storesStockPolicySaved => 'Stock settings saved';
+
+  @override
   String get ordersTitle => 'Orders';
 
   @override
@@ -3326,4 +3341,46 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get ordersEmptyWaitingHint => 'New WhatsApp orders show up here.';
+
+  @override
+  String get billingPayShortageTitle => 'Some items are short on stock';
+
+  @override
+  String billingPayShortageLine(
+    String product,
+    String required,
+    String available,
+  ) {
+    return '$product: bill needs $required, stock shows $available';
+  }
+
+  @override
+  String get billingPayShortageContinue => 'Continue anyway';
+
+  @override
+  String get billingPayShortageFix => 'Fix bill';
+
+  @override
+  String get inventoryBelowZeroTooltip => 'Below zero';
+
+  @override
+  String get inventoryBelowZeroTitle => 'Below zero';
+
+  @override
+  String get belowZeroProductsEmpty =>
+      'No products below zero. Products sold below zero appear here so you can receive stock.';
+
+  @override
+  String get belowZeroProductsLoadFailed =>
+      'Couldn\'t load below-zero products. Check your connection and try again.';
+
+  @override
+  String billingQtyStockShowsCanAdd(String quantity) {
+    return 'Stock shows $quantity; you can still add it';
+  }
+
+  @override
+  String billingQtyProjectedAfterLine(String projected) {
+    return 'Projected stock after this line: $projected';
+  }
 }

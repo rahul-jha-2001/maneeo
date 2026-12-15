@@ -3005,6 +3005,21 @@ class AppLocalizationsOr extends AppLocalizations {
   String get storesScanQrPurpose => 'ଦେୟ କ୍ୟୁଆର୍ କୋଡ୍ ସ୍କାନ୍ କରିବା';
 
   @override
+  String get storesStockPolicyTitle => 'ଯେତେବେଳେ ଲେଖାଥିବା ଷ୍ଟକ୍ ସରିଯାଏ';
+
+  @override
+  String get storesStockPolicyAllow => 'ନ ପଚାରି ବିକ୍ରି କରନ୍ତୁ';
+
+  @override
+  String get storesStockPolicyWarn => 'କ୍ୟାସିଅର୍‌ଙ୍କୁ ସତର୍କ କରନ୍ତୁ';
+
+  @override
+  String get storesStockPolicyBlock => 'ବିକ୍ରି ଅନୁମତି ଦିଅନ୍ତୁ ନାହିଁ';
+
+  @override
+  String get storesStockPolicySaved => 'ଷ୍ଟକ୍ ସେଟିଂସ୍ ସେଭ୍ ହେଲା';
+
+  @override
   String get ordersTitle => 'Orders';
 
   @override
@@ -3324,4 +3339,46 @@ class AppLocalizationsOr extends AppLocalizations {
 
   @override
   String get ordersEmptyWaitingHint => 'New WhatsApp orders show up here.';
+
+  @override
+  String get billingPayShortageTitle => 'କିଛି ଆଇଟମ୍ ଷ୍ଟକ୍‌ରେ କମ୍ ଅଛି';
+
+  @override
+  String billingPayShortageLine(
+    String product,
+    String required,
+    String available,
+  ) {
+    return '$product: ବିଲ୍ ପାଇଁ $required ଦରକାର, ଷ୍ଟକ୍‌ରେ $available ଅଛି';
+  }
+
+  @override
+  String get billingPayShortageContinue => 'ତଥାପି ଆଗକୁ ବଢ଼ନ୍ତୁ';
+
+  @override
+  String get billingPayShortageFix => 'ବିଲ୍ ଠିକ୍ କରନ୍ତୁ';
+
+  @override
+  String get inventoryBelowZeroTooltip => 'ଶୂନ୍ୟରୁ କମ୍';
+
+  @override
+  String get inventoryBelowZeroTitle => 'ଶୂନ୍ୟରୁ କମ୍';
+
+  @override
+  String get belowZeroProductsEmpty =>
+      'କୌଣସି ପ୍ରଡକ୍ଟ ଶୂନ୍ୟରୁ କମ୍ ନାହିଁ। ଶୂନ୍ୟରୁ କମ୍ ଷ୍ଟକ୍ ଥିବା ପ୍ରଡକ୍ଟ ଏଠାରେ ଦେଖାଯିବ, ଯାହାଦ୍ୱାରା ଆପଣ ଷ୍ଟକ୍ ରେକର୍ଡ କରିପାରିବେ।';
+
+  @override
+  String get belowZeroProductsLoadFailed =>
+      'ଶୂନ୍ୟରୁ କମ୍ ଥିବା ପ୍ରଡକ୍ଟ ଲୋଡ୍ ହେଲା ନାହିଁ। ଆପଣଙ୍କ ସଂଯୋଗ ଯାଞ୍ଚ କରନ୍ତୁ ଏବଂ ପୁଣି ଚେଷ୍ଟା କରନ୍ତୁ।';
+
+  @override
+  String billingQtyStockShowsCanAdd(String quantity) {
+    return 'ଷ୍ଟକ୍‌ରେ $quantity ଦେଖାଉଛି; ଆପଣ ତଥାପି ଏହାକୁ ଯୋଡ଼ିପାରିବେ';
+  }
+
+  @override
+  String billingQtyProjectedAfterLine(String projected) {
+    return 'ଏହି ଧାଡ଼ି ପରେ ଅନୁମାନିତ ଷ୍ଟକ୍: $projected';
+  }
 }

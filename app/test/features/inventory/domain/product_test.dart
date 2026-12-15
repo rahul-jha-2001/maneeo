@@ -107,4 +107,30 @@ void main() {
       expect(cleared.costBasisBaseQuantity, isNull);
     });
   });
+
+  group('Product.isLowStock', () {
+    Product makeProduct({required int stock, int? threshold}) => Product(
+      id: 'prod-1',
+      name: 'Sugar',
+      costPricePaise: 1000,
+      defaultSellingPricePaise: 2000,
+      baseUnit: BaseUnit.piece,
+      stockBaseQuantity: stock,
+      lowStockThresholdBaseQuantity: threshold,
+      sellingOptions: const [],
+      createdAt: DateTime.utc(2026, 1, 1),
+      updatedAt: DateTime.utc(2026, 1, 1),
+    );
+
+    test('returns true below zero even without a threshold', () {
+      expect(makeProduct(stock: -1).isLowStock, isTrue);
+      expect(makeProduct(stock: 0).isLowStock, isFalse);
+    });
+
+    test('checks threshold when non-negative and stays true below zero', () {
+      expect(makeProduct(stock: -1, threshold: 5).isLowStock, isTrue);
+      expect(makeProduct(stock: 5, threshold: 5).isLowStock, isTrue);
+      expect(makeProduct(stock: 6, threshold: 5).isLowStock, isFalse);
+    });
+  });
 }

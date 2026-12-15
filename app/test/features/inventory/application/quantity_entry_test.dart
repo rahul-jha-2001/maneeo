@@ -145,5 +145,20 @@ void main() {
         expect(formatBaseQuantity(BaseUnit.piece, 0), '0 items');
       },
     );
+
+    test(
+      'formatBaseQuantity formats negative quantities with leading minus',
+      () {
+        expect(formatBaseQuantity(BaseUnit.gram, -2300), '-2.3 kg');
+        expect(formatBaseQuantity(BaseUnit.gram, -2000), '-2 kg');
+        expect(formatBaseQuantity(BaseUnit.gram, -2050), '-2.05 kg');
+        expect(formatBaseQuantity(BaseUnit.gram, -500), '-500 g');
+        expect(formatBaseQuantity(BaseUnit.millilitre, -1500), '-1.5 L');
+        expect(formatBaseQuantity(BaseUnit.millilitre, -1200), '-1.2 L');
+        expect(formatBaseQuantity(BaseUnit.millilitre, -500), '-500 ml');
+        expect(formatBaseQuantity(BaseUnit.piece, -1), '-1 item');
+        expect(formatBaseQuantity(BaseUnit.piece, -2), '-2 items');
+      },
+    );
   });
 }

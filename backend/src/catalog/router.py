@@ -48,7 +48,7 @@ async def list_products(
     limit: int = Query(default=50, ge=1, le=100),
     offset: int = Query(default=0, ge=0),
     cursor: str | None = None,
-    status: Literal["active", "inactive", "all"] = "active",
+    status: Literal["active", "inactive", "negative", "all"] = "active",
     tenant: TenantContext = Depends(require_permission("catalog.read")),
     db: AsyncSession = Depends(get_db_session),
 ) -> ProductListResponse:

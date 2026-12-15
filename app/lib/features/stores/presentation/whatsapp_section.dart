@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:maneeo/core/l10n/l10n_context.dart';
-import 'package:maneeo/features/stores/data/store_settings_repository.dart';
+import 'package:maneeo/features/stores/data/whatsapp_repository.dart';
 
 class WhatsAppSection extends ConsumerStatefulWidget {
   const WhatsAppSection({super.key, required this.isOwner});
@@ -38,7 +38,7 @@ class _WhatsAppSectionState extends ConsumerState<WhatsAppSection>
   Future<void> _refresh() async {
     final generation = ++_generation;
     try {
-      final route = await ref.read(storeSettingsRepositoryProvider).status();
+      final route = await ref.read(whatsappRepositoryProvider).status();
       if (mounted && generation == _generation) {
         setState(() {
           _route = route;
@@ -52,7 +52,7 @@ class _WhatsAppSectionState extends ConsumerState<WhatsAppSection>
 
   Future<void> _act(String action) async {
     if (_busy || !widget.isOwner) return;
-    final repo = ref.read(storeSettingsRepositoryProvider);
+    final repo = ref.read(whatsappRepositoryProvider);
     final route = _route!;
     final l = context.l10n;
     if (action == 'disconnect') {

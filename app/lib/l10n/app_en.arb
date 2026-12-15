@@ -4435,6 +4435,26 @@
   "@storesScanQrPurpose": {
     "description": "Fragment completing the sentence in the camera permission explanation, for example \"Allow the camera to ...\" Describes why the camera is used here."
   },
+  "storesStockPolicyTitle": "When recorded stock runs out",
+  "@storesStockPolicyTitle": {
+    "description": "Section heading on the store detail screen for choosing what happens when recorded stock runs out."
+  },
+  "storesStockPolicyAllow": "Sell without asking",
+  "@storesStockPolicyAllow": {
+    "description": "Stock policy option that allows selling even when recorded stock runs out."
+  },
+  "storesStockPolicyWarn": "Warn the cashier",
+  "@storesStockPolicyWarn": {
+    "description": "Stock policy option that warns the cashier when recorded stock runs out."
+  },
+  "storesStockPolicyBlock": "Don't allow the sale",
+  "@storesStockPolicyBlock": {
+    "description": "Stock policy option that prevents selling when recorded stock runs out."
+  },
+  "storesStockPolicySaved": "Stock settings saved",
+  "@storesStockPolicySaved": {
+    "description": "Snackbar after the store stock policy was updated."
+  },
   "ordersTitle": "Orders",
   "@ordersTitle": {"description": "App bar title of the orders workspace."},
   "ordersHomeTitle": "Orders",
@@ -4606,5 +4626,38 @@
   "ordersTabWaitingCount": "Waiting ({count})",
   "@ordersTabWaitingCount": {"description": "Waiting tab label with its order count.", "placeholders": {"count": {"type": "String"}}},
   "ordersEmptyWaitingHint": "New WhatsApp orders show up here.",
-  "@ordersEmptyWaitingHint": {"description": "Second line of the empty Waiting tab."}
+  "@ordersEmptyWaitingHint": {"description": "Second line of the empty Waiting tab."},
+  "billingPayShortageTitle": "Some items are short on stock",
+  "@billingPayShortageTitle": {
+    "description": "Title of the warning sheet shown when tapping Pay and one or more items on the bill exceed the phone's recorded stock."
+  },
+  "billingPayShortageLine": "{product}: bill needs {required}, stock shows {available}",
+  "@billingPayShortageLine": {
+    "description": "One line in the pre-pay stock shortage warning sheet.",
+    "placeholders": {
+      "product": {"type": "String"},
+      "required": {"type": "String"},
+      "available": {"type": "String"}
+    }
+  },
+  "billingPayShortageContinue": "Continue anyway",
+  "@billingPayShortageContinue": {
+    "description": "Button in the pre-pay stock shortage warning sheet that proceeds to checkout."
+  },
+  "billingPayShortageFix": "Fix bill",
+  "@billingPayShortageFix": {
+    "description": "Button in the pre-pay stock shortage warning sheet that closes the sheet and highlights the short bill lines."
+  },
+  "inventoryBelowZeroTooltip": "Below zero",
+  "@inventoryBelowZeroTooltip": {"description": "Tooltip of the icon button on the Inventory tab that opens the list of products with stock below zero."},
+  "inventoryBelowZeroTitle": "Below zero",
+  "@inventoryBelowZeroTitle": {"description": "App bar title of the screen showing active products whose stock is below zero."},
+  "belowZeroProductsEmpty": "No products below zero. Products sold below zero appear here so you can receive stock.",
+  "@belowZeroProductsEmpty": {"description": "Empty-state message when no active products have negative stock."},
+  "belowZeroProductsLoadFailed": "Couldn't load below-zero products. Check your connection and try again.",
+  "@belowZeroProductsLoadFailed": {"description": "Error message when the below-zero products list fails to load."},
+  "billingQtyStockShowsCanAdd": "Stock shows {quantity}; you can still add it",
+  "@billingQtyStockShowsCanAdd": {"description": "Neutral hint in the quantity sheet when recorded stock is zero or below, telling the cashier the item can still be added.", "placeholders": {"quantity": {"type": "String"}}},
+  "billingQtyProjectedAfterLine": "Projected stock after this line: {projected}",
+  "@billingQtyProjectedAfterLine": {"description": "Shows the unfloored projected stock after adding the selected line when it exceeds recorded stock.", "placeholders": {"projected": {"type": "String"}}}
 }

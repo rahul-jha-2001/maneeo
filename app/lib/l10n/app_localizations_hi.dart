@@ -3004,6 +3004,21 @@ class AppLocalizationsHi extends AppLocalizations {
   String get storesScanQrPurpose => 'भुगतान QR कोड स्कैन करना';
 
   @override
+  String get storesStockPolicyTitle => 'जब दर्ज स्टॉक खत्म हो जाए';
+
+  @override
+  String get storesStockPolicyAllow => 'बिना पूछे बेचें';
+
+  @override
+  String get storesStockPolicyWarn => 'कैशियर को चेतावनी दें';
+
+  @override
+  String get storesStockPolicyBlock => 'बिक्री न होने दें';
+
+  @override
+  String get storesStockPolicySaved => 'स्टॉक सेटिंग्स सेव हो गईं';
+
+  @override
   String get ordersTitle => 'ऑर्डर';
 
   @override
@@ -3321,4 +3336,46 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get ordersEmptyWaitingHint => 'WhatsApp से आए नए ऑर्डर यहाँ दिखेंगे।';
+
+  @override
+  String get billingPayShortageTitle => 'कुछ आइटम स्टॉक से कम हैं';
+
+  @override
+  String billingPayShortageLine(
+    String product,
+    String required,
+    String available,
+  ) {
+    return '$product: बिल में $required चाहिए, स्टॉक में $available है';
+  }
+
+  @override
+  String get billingPayShortageContinue => 'फिर भी आगे बढ़ें';
+
+  @override
+  String get billingPayShortageFix => 'बिल ठीक करें';
+
+  @override
+  String get inventoryBelowZeroTooltip => 'शून्य से नीचे';
+
+  @override
+  String get inventoryBelowZeroTitle => 'शून्य से नीचे';
+
+  @override
+  String get belowZeroProductsEmpty =>
+      'कोई प्रोडक्ट शून्य से नीचे नहीं है। शून्य से कम स्टॉक वाले प्रोडक्ट यहाँ दिखेंगे ताकि आप स्टॉक दर्ज कर सकें।';
+
+  @override
+  String get belowZeroProductsLoadFailed =>
+      'शून्य से नीचे के प्रोडक्ट लोड नहीं हो सके। अपना कनेक्शन जाँचें और फिर कोशिश करें।';
+
+  @override
+  String billingQtyStockShowsCanAdd(String quantity) {
+    return 'स्टॉक में $quantity दिख रहा है; आप फिर भी इसे जोड़ सकते हैं';
+  }
+
+  @override
+  String billingQtyProjectedAfterLine(String projected) {
+    return 'इस आइटम के बाद अनुमानित स्टॉक: $projected';
+  }
 }

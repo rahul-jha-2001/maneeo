@@ -10,6 +10,7 @@ import 'package:maneeo/features/auth/application/session_controller.dart';
 import 'package:maneeo/features/auth/data/auth_gateway.dart';
 import 'package:maneeo/features/auth/data/onboarding_preferences.dart';
 import 'package:maneeo/features/auth/data/store_users_repository.dart';
+import 'package:maneeo/features/auth/domain/auth_models.dart';
 import 'package:maneeo/features/billing/application/billing_controller.dart';
 import 'package:maneeo/features/billing/data/billing_catalog_reader.dart';
 import 'package:maneeo/features/billing/data/billing_repository.dart';
@@ -33,6 +34,7 @@ import 'package:maneeo/features/offline/data/draft_outbox_store.dart';
 import 'package:maneeo/features/offline/data/offline_session_store.dart';
 import 'package:maneeo/features/offline/application/offline_providers.dart';
 import 'package:maneeo/features/scanner/data/camera_disclosure_preferences.dart';
+import 'package:maneeo/features/stores/data/store_settings_repository.dart';
 import 'package:maneeo/features/sync/application/sync_providers.dart';
 import 'package:maneeo/features/sync/domain/sync_models.dart';
 
@@ -72,6 +74,15 @@ final selectedStoreIdProvider =
 final sessionControllerProvider =
     NotifierProvider<SessionController, SessionState>(SessionController.new);
 
+/// The current store's stock policy from the ready session, defaulting to
+/// [StockPolicy.warn] when no session is ready.
+final currentStockPolicyProvider = Provider<StockPolicy>((ref) {
+  final session = ref.watch(sessionControllerProvider);
+  return session is SessionReady
+      ? session.selectedStore.stockPolicy
+      : StockPolicy.warn;
+});
+
 /// The selected store's cached authorization window.
 ///
 /// The single boundary for caching, evaluating, and erasing local authorization
@@ -107,6 +118,12 @@ final apiClientProvider = Provider<ApiClient>((ref) {
 
 final storeUsersRepositoryProvider = Provider<StoreUsersRepository>((ref) {
   return RemoteStoreUsersRepository(apiClient: ref.watch(apiClientProvider));
+});
+
+final storeSettingsRepositoryProvider = Provider<StoreSettingsRepository>((
+  ref,
+) {
+  return RemoteStoreSettingsRepository(apiClient: ref.watch(apiClientProvider));
 });
 
 final productImageRepositoryProvider = Provider<ProductImageRepository>((ref) {
@@ -278,6 +295,16 @@ final inactiveProductsProvider = FutureProvider<List<Product>>((ref) async {
       .listProducts(status: ProductListStatus.inactive);
 });
 
+/// Active products whose recorded stock is below zero, most negative first.
+final belowZeroProductsProvider = FutureProvider.autoDispose<List<Product>>((
+  ref,
+) async {
+  ref.watch(selectedStoreIdProvider);
+  return ref
+      .watch(productRepositoryProvider)
+      .listProducts(status: ProductListStatus.negative);
+});
+
 final productLedgerProvider =
     FutureProvider.family<List<StockTransaction>, String>((
       ref,
@@ -296,6 +323,7 @@ final inventoryControllerProvider = Provider<InventoryController>((ref) {
     invalidateProducts: () {
       ref.invalidate(inventoryProductsProvider);
       ref.invalidate(inactiveProductsProvider);
+      ref.invalidate(belowZeroProductsProvider);
       ref.invalidate(productLedgerProvider);
     },
     invalidateDatasets: ref.watch(syncDatasetInvalidationProvider),

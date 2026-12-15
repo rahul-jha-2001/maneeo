@@ -10,7 +10,7 @@ import 'package:maneeo/core/network/api_client.dart';
 import 'package:maneeo/core/providers/repository_providers.dart';
 import 'package:maneeo/features/auth/domain/auth_models.dart';
 import 'package:maneeo/features/stores/presentation/store_detail_page.dart';
-import 'package:maneeo/features/stores/data/store_settings_repository.dart';
+import 'package:maneeo/features/stores/data/whatsapp_repository.dart';
 
 import 'store_detail_page_test.dart' show FakePaymentProfileRepo;
 

@@ -1,4 +1,5 @@
 import uuid
+from typing import Any, cast
 
 import pytest
 from httpx import ASGITransport, AsyncClient
@@ -934,3 +935,127 @@ async def test_receipt_updates_cost_basis_and_correction_keeps_latest_prices() -
         assert corrected["cost_basis_base_quantity"] == 10000
         assert corrected["default_selling_price_paise"] == 60000
         assert corrected["selling_options"][0]["price_paise"] == 60000
+
+
+@pytest.mark.asyncio
+async def test_receipt_onto_negative_stock_and_removal_refusal() -> None:
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        _, _, headers = await bootstrap_test_store(
+            client=client,
+            uid="inv-neg-owner",
+            phone="+919777777799",
+            store_name="Negative Stock Inventory Store",
+        )
+
+        async def _create_zero_piece(name: str) -> dict[str, Any]:
+            res = await client.post(
+                "/api/v1/products",
+                headers={**headers, "Idempotency-Key": str(uuid.uuid4())},
+                json={
+                    "name": name,
+                    "base_unit": "piece",
+                    "cost_price_paise": 500,
+                    "default_selling_price_paise": 1000,
+                    "opening_stock_base_quantity": 0,
+                    "selling_options": [
+                        {
+                            "label": "1 piece",
+                            "kind": "fixed",
+                            "base_units_per_input_unit": 1,
+                            "price_paise": 1000,
+                            "priced_base_quantity": 1,
+                        }
+                    ],
+                },
+            )
+            assert res.status_code == 201, res.text
+            return cast(dict[str, Any], res.json())
+
+        async def _sell(option_id: str, qty: int) -> None:
+            bill = (
+                await client.post(
+                    "/api/v1/bills",
+                    headers={**headers, "Idempotency-Key": str(uuid.uuid4())},
+                )
+            ).json()
+            line_res = await client.post(
+                f"/api/v1/bills/{bill['id']}/lines",
+                headers={**headers, "If-Match": '"1"', "Idempotency-Key": str(uuid.uuid4())},
+                json={"selling_option_id": option_id, "base_quantity": qty},
+            )
+            assert line_res.status_code == 200, line_res.text
+            chk_res = await client.post(
+                f"/api/v1/bills/{bill['id']}/checkout",
+                headers={**headers, "If-Match": '"2"', "Idempotency-Key": str(uuid.uuid4())},
+                json={"method": "cash", "amount_tendered_paise": qty * 1000},
+            )
+            assert chk_res.status_code == 200, chk_res.text
+
+        prod_a = await _create_zero_piece("Soap A")
+        prod_b = await _create_zero_piece("Soap B")
+        await _sell(prod_a["selling_options"][0]["id"], 3)
+        await _sell(prod_b["selling_options"][0]["id"], 5)
+
+        # Removal starting below zero is refused
+        refused_neg = await client.post(
+            f"/api/v1/products/{prod_a['id']}/stock-adjustments",
+            headers={**headers, "Idempotency-Key": str(uuid.uuid4())},
+            json={
+                "type": "correction",
+                "delta_base_quantity": -1,
+                "reason": "Damaged unit",
+            },
+        )
+        assert refused_neg.status_code == 422
+        assert "negative stock" in refused_neg.json()["error"]["message"]
+
+        # Receipt of 10 onto -3 gives 7
+        receipt_positive = await client.post(
+            f"/api/v1/products/{prod_a['id']}/stock-adjustments",
+            headers={**headers, "Idempotency-Key": str(uuid.uuid4())},
+            json={
+                "type": "addition",
+                "receipt": {
+                    "kind": "custom",
+                    "input_quantity": "10",
+                    "input_unit": "piece",
+                    "total_cost_paise": 8000,
+                    "selling_price_paise": 1000,
+                },
+            },
+        )
+        assert receipt_positive.status_code == 200, receipt_positive.text
+        assert receipt_positive.json()["previous_stock_base_quantity"] == -3
+        assert receipt_positive.json()["new_stock_base_quantity"] == 7
+
+        # Removal past zero from positive stock (7 - 10) is still refused
+        refused_past_zero = await client.post(
+            f"/api/v1/products/{prod_a['id']}/stock-adjustments",
+            headers={**headers, "Idempotency-Key": str(uuid.uuid4())},
+            json={
+                "type": "correction",
+                "delta_base_quantity": -10,
+                "reason": "Count mismatch",
+            },
+        )
+        assert refused_past_zero.status_code == 422
+        assert "negative stock" in refused_past_zero.json()["error"]["message"]
+
+        # Receipt that leaves stock still negative (-5 + 2 = -3) also succeeds
+        receipt_still_neg = await client.post(
+            f"/api/v1/products/{prod_b['id']}/stock-adjustments",
+            headers={**headers, "Idempotency-Key": str(uuid.uuid4())},
+            json={
+                "type": "addition",
+                "receipt": {
+                    "kind": "custom",
+                    "input_quantity": "2",
+                    "input_unit": "piece",
+                    "total_cost_paise": 1600,
+                    "selling_price_paise": 1000,
+                },
+            },
+        )
+        assert receipt_still_neg.status_code == 200, receipt_still_neg.text
+        assert receipt_still_neg.json()["previous_stock_base_quantity"] == -5
+        assert receipt_still_neg.json()["new_stock_base_quantity"] == -3

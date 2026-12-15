@@ -764,9 +764,16 @@ void main() {
           baseQuantity: 1,
         ),
       );
-      await tester.pumpBilling(products, bills);
+      final blockBills = DriftBillingRepository(
+        database,
+        stockPolicy: StockPolicy.block,
+      );
+      await tester.pumpBilling(products, blockBills);
 
       await tester.tap(find.byKey(completeBillButtonKey));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(payShortageContinueKey));
       await tester.pumpAndSettle();
 
       await tester.tap(find.byKey(payByCashKey));
@@ -1180,6 +1187,8 @@ void main() {
     Future<void> payCash(WidgetTester tester) async {
       await tester.tap(find.byKey(completeBillButtonKey));
       await tester.pumpAndSettle();
+      await tester.tap(find.byKey(payShortageContinueKey));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(payByCashKey));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(confirmCashPaymentKey));
@@ -1193,8 +1202,12 @@ void main() {
     billingTestWidgets(
       'returns to the intact draft and marks every line of the short product',
       (tester) async {
+        final blockBills = DriftBillingRepository(
+          database,
+          stockPolicy: StockPolicy.block,
+        );
         final fx = await shortRiceBills();
-        await tester.pumpBilling(products, bills);
+        await tester.pumpBilling(products, blockBills);
 
         await payCash(tester);
         await tester.openCart();
@@ -1231,8 +1244,12 @@ void main() {
     billingTestWidgets('removing a matching line clears the marker', (
       tester,
     ) async {
+      final blockBills = DriftBillingRepository(
+        database,
+        stockPolicy: StockPolicy.block,
+      );
       final fx = await shortRiceBills();
-      await tester.pumpBilling(products, bills);
+      await tester.pumpBilling(products, blockBills);
       await payCash(tester);
       await tester.openCart();
       expect(message, findsOneWidget);
@@ -1263,8 +1280,12 @@ void main() {
     billingTestWidgets('switching the active bill clears the marker', (
       tester,
     ) async {
+      final blockBills = DriftBillingRepository(
+        database,
+        stockPolicy: StockPolicy.block,
+      );
       await shortRiceBills();
-      await tester.pumpBilling(products, bills);
+      await tester.pumpBilling(products, blockBills);
       await payCash(tester);
       await tester.openCart();
       expect(message, findsOneWidget);
@@ -2277,6 +2298,419 @@ void main() {
       );
     });
   });
+
+  group('pay stock shortage warning', () {
+    SessionState sessionWithPolicy(StockPolicy policy) => SessionReady(
+      user: UserProfile(
+        id: 'u-owner',
+        firebaseUid: 'fb-owner',
+        phoneNumber: '+919800000000',
+        displayName: 'Owner User',
+        isActive: true,
+        createdAt: DateTime.now(),
+        updatedAt: DateTime.now(),
+      ),
+      selectedStore: StoreMembershipSummary(
+        storeId: 's-test',
+        storeName: 'Test Store',
+        isOwner: true,
+        roles: const {},
+        permissions: const {
+          'store.read',
+          'catalog.read',
+          'catalog.write',
+          'inventory.read',
+          'inventory.adjust',
+          'billing.read',
+          'billing.create',
+          'billing.update',
+          'billing.complete',
+          'billing.cancel',
+          'store.users.manage',
+        },
+        membershipStatus: 'active',
+        membershipVersion: 1,
+        stockPolicy: policy,
+        createdAt: DateTime.now(),
+      ),
+      allStores: const [],
+    );
+
+    billingTestWidgets(
+      'allow policy skips local warning and opens checkout directly',
+      (tester) async {
+        final soap = await products.createProduct(pieceDraft(stock: 0));
+        final draft = await bills.createDraftAuto();
+        await bills.addLineAuto(
+          AddBillLine(
+            billId: draft.id,
+            product: soap,
+            sellingOption: soap.sellingOptions.single,
+            baseQuantity: 2,
+          ),
+        );
+        await tester.pumpBilling(
+          products,
+          bills,
+          sessionState: sessionWithPolicy(StockPolicy.allow),
+        );
+
+        await tester.tap(find.byKey(completeBillButtonKey));
+        await tester.pumpAndSettle();
+
+        expect(find.byKey(payShortageSheetKey), findsNothing);
+        expect(find.byKey(checkoutSheetKey), findsOneWidget);
+      },
+    );
+
+    billingTestWidgets('warn policy with no shortage opens checkout directly', (
+      tester,
+    ) async {
+      final soap = await products.createProduct(pieceDraft(stock: 5));
+      final draft = await bills.createDraftAuto();
+      await bills.addLineAuto(
+        AddBillLine(
+          billId: draft.id,
+          product: soap,
+          sellingOption: soap.sellingOptions.single,
+          baseQuantity: 2,
+        ),
+      );
+      await tester.pumpBilling(
+        products,
+        bills,
+        sessionState: sessionWithPolicy(StockPolicy.warn),
+      );
+
+      await tester.tap(find.byKey(completeBillButtonKey));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(payShortageSheetKey), findsNothing);
+      expect(find.byKey(checkoutSheetKey), findsOneWidget);
+    });
+
+    billingTestWidgets(
+      'warn policy shows every short item and Continue anyway opens checkout',
+      (tester) async {
+        final sanitizer = await products.createProduct(
+          pieceDraft(name: 'Apollo Hand Sanitizer', barcode: 'san-1', stock: 0),
+        );
+        final sugar = await products.createProduct(
+          const ProductDraft(
+            barcode: 'sugar-1',
+            name: 'Sugar',
+            costPricePaise: 3000,
+            defaultSellingPricePaise: 4500,
+            baseUnit: BaseUnit.gram,
+            openingStockBaseQuantity: 0,
+            sellingOptions: [
+              SellingOptionDraft(
+                label: 'Loose',
+                baseUnitsPerInputUnit: 1000,
+                pricePaise: 4500,
+                pricedBaseQuantity: 1000,
+                kind: SellingOptionKind.measured,
+              ),
+            ],
+          ),
+        );
+        await (database.update(database.products)
+              ..where((t) => t.id.equals(sugar.id)))
+            .write(const ProductsCompanion(stockBaseQuantity: Value(-500)));
+        final draft = await bills.createDraftAuto();
+        await bills.addLineAuto(
+          AddBillLine(
+            billId: draft.id,
+            product: sanitizer,
+            sellingOption: sanitizer.sellingOptions.single,
+            baseQuantity: 4,
+          ),
+        );
+        await bills.addLineAuto(
+          AddBillLine(
+            billId: draft.id,
+            product: sugar,
+            sellingOption: sugar.sellingOptions.single,
+            baseQuantity: 1000,
+          ),
+        );
+        await tester.pumpBilling(
+          products,
+          bills,
+          sessionState: sessionWithPolicy(StockPolicy.warn),
+        );
+
+        await tester.tap(find.byKey(completeBillButtonKey));
+        await tester.pumpAndSettle();
+
+        expect(find.byKey(payShortageSheetKey), findsOneWidget);
+        expect(find.byKey(checkoutSheetKey), findsNothing);
+        expect(
+          find.text(
+            'Apollo Hand Sanitizer: bill needs 4 items, stock shows 0 items',
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.text('Sugar: bill needs 1 kg, stock shows -500 g'),
+          findsOneWidget,
+        );
+
+        await tester.tap(find.byKey(payShortageContinueKey));
+        await tester.pumpAndSettle();
+
+        expect(find.byKey(payShortageSheetKey), findsNothing);
+        expect(find.byKey(checkoutSheetKey), findsOneWidget);
+      },
+    );
+
+    billingTestWidgets(
+      'Fix bill closes the sheet, opens the bill, and marks every short line',
+      (tester) async {
+        final sanitizer = await products.createProduct(
+          pieceDraft(name: 'Apollo Hand Sanitizer', barcode: 'san-1', stock: 1),
+        );
+        final sugar = await products.createProduct(
+          const ProductDraft(
+            barcode: 'sugar-1',
+            name: 'Sugar',
+            costPricePaise: 3000,
+            defaultSellingPricePaise: 4500,
+            baseUnit: BaseUnit.gram,
+            openingStockBaseQuantity: 500,
+            sellingOptions: [
+              SellingOptionDraft(
+                label: 'Loose',
+                baseUnitsPerInputUnit: 1000,
+                pricePaise: 4500,
+                pricedBaseQuantity: 1000,
+                kind: SellingOptionKind.measured,
+              ),
+            ],
+          ),
+        );
+        final okSoap = await products.createProduct(
+          pieceDraft(name: 'Lux Soap', barcode: 'lux-1', stock: 10),
+        );
+        final draft = await bills.createDraftAuto();
+        final withSan = await bills.addLineAuto(
+          AddBillLine(
+            billId: draft.id,
+            product: sanitizer,
+            sellingOption: sanitizer.sellingOptions.single,
+            baseQuantity: 4,
+          ),
+        );
+        final withSugar = await bills.addLineAuto(
+          AddBillLine(
+            billId: draft.id,
+            product: sugar,
+            sellingOption: sugar.sellingOptions.single,
+            baseQuantity: 1000,
+          ),
+        );
+        final full = await bills.addLineAuto(
+          AddBillLine(
+            billId: draft.id,
+            product: okSoap,
+            sellingOption: okSoap.sellingOptions.single,
+            baseQuantity: 2,
+          ),
+        );
+        final sanLineId = withSan.lines.single.id;
+        final sugarLineId = withSugar.lines
+            .firstWhere((l) => l.productId == sugar.id)
+            .id;
+        final okLineId = full.lines
+            .firstWhere((l) => l.productId == okSoap.id)
+            .id;
+
+        await tester.pumpBilling(
+          products,
+          bills,
+          sessionState: sessionWithPolicy(StockPolicy.warn),
+        );
+
+        await tester.tap(find.byKey(completeBillButtonKey));
+        await tester.pumpAndSettle();
+
+        expect(find.byKey(payShortageSheetKey), findsOneWidget);
+        await tester.tap(find.byKey(payShortageFixKey));
+        await tester.pumpAndSettle();
+
+        expect(find.byKey(payShortageSheetKey), findsNothing);
+        expect(find.byKey(checkoutSheetKey), findsNothing);
+        expect(
+          find.byKey(ValueKey('shortage-line-$sanLineId')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(ValueKey('shortage-line-$sugarLineId')),
+          findsOneWidget,
+        );
+        expect(find.byKey(ValueKey('shortage-line-$okLineId')), findsNothing);
+      },
+    );
+
+    billingTestWidgets(
+      'block policy warns locally when short and Continue anyway lets server 409 handle it',
+      (tester) async {
+        final soap = await products.createProduct(pieceDraft(stock: 0));
+        final draft = await bills.createDraftAuto();
+        final withSoap = await bills.addLineAuto(
+          AddBillLine(
+            billId: draft.id,
+            product: soap,
+            sellingOption: soap.sellingOptions.single,
+            baseQuantity: 1,
+          ),
+        );
+        final blockBills = DriftBillingRepository(
+          database,
+          stockPolicy: StockPolicy.block,
+        );
+        await tester.pumpBilling(
+          products,
+          blockBills,
+          sessionState: sessionWithPolicy(StockPolicy.block),
+        );
+
+        await tester.tap(find.byKey(completeBillButtonKey));
+        await tester.pumpAndSettle();
+
+        expect(find.byKey(payShortageSheetKey), findsOneWidget);
+        await tester.tap(find.byKey(payShortageContinueKey));
+        await tester.pumpAndSettle();
+
+        expect(find.byKey(checkoutSheetKey), findsOneWidget);
+        await tester.tap(find.byKey(payByCashKey));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(confirmCashPaymentKey));
+        await tester.pumpAndSettle();
+
+        expect(find.byKey(checkoutSheetKey), findsNothing);
+        expect(
+          find.byKey(ValueKey('shortage-line-${withSoap.lines.single.id}')),
+          findsOneWidget,
+        );
+      },
+    );
+
+    billingTestWidgets(
+      'catalog read failure falls through to checkout instead of blocking Pay',
+      (tester) async {
+        final soap = await products.createProduct(pieceDraft(stock: 5));
+        final draft = await bills.createDraftAuto();
+        await bills.addLineAuto(
+          AddBillLine(
+            billId: draft.id,
+            product: soap,
+            sellingOption: soap.sellingOptions.single,
+            baseQuantity: 1,
+          ),
+        );
+        await tester.pumpBilling(
+          products,
+          bills,
+          catalogReader: _GetByIdFails(products),
+          sessionState: sessionWithPolicy(StockPolicy.warn),
+        );
+
+        await tester.tap(find.byKey(completeBillButtonKey));
+        await tester.pumpAndSettle();
+
+        expect(find.byKey(payShortageSheetKey), findsNothing);
+        expect(find.byKey(checkoutSheetKey), findsOneWidget);
+      },
+    );
+
+    billingTestWidgets('double-tapping Pay opens only one shortage sheet', (
+      tester,
+    ) async {
+      final soap = await products.createProduct(pieceDraft(stock: 0));
+      final draft = await bills.createDraftAuto();
+      await bills.addLineAuto(
+        AddBillLine(
+          billId: draft.id,
+          product: soap,
+          sellingOption: soap.sellingOptions.single,
+          baseQuantity: 1,
+        ),
+      );
+      final gatedCatalog = _GatedCatalogReader(
+        DriftBillingCatalogReader(database),
+      );
+      await tester.pumpBilling(
+        products,
+        bills,
+        catalogReader: gatedCatalog,
+        sessionState: sessionWithPolicy(StockPolicy.warn),
+      );
+      gatedCatalog.arm();
+
+      await tester.tap(find.byKey(completeBillButtonKey));
+      await tester.pump();
+      await tester.tap(find.byKey(completeBillButtonKey));
+      await tester.pump();
+
+      expect(gatedCatalog.getByIdCalls, 1);
+
+      gatedCatalog.gate.complete();
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(payShortageSheetKey), findsOneWidget);
+
+      await tester.tap(find.byKey(payShortageFixKey));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(payShortageSheetKey), findsNothing);
+
+      // Guard resets after Pay finishes, so a subsequent Pay tap works.
+      await tester.tap(find.byKey(completeBillButtonKey));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(payShortageSheetKey), findsOneWidget);
+    });
+
+    billingTestWidgets('double-tapping Pay opens only one checkout sheet', (
+      tester,
+    ) async {
+      final soap = await products.createProduct(pieceDraft(stock: 5));
+      final draft = await bills.createDraftAuto();
+      await bills.addLineAuto(
+        AddBillLine(
+          billId: draft.id,
+          product: soap,
+          sellingOption: soap.sellingOptions.single,
+          baseQuantity: 1,
+        ),
+      );
+      final gatedProfiles = _GatedPaymentProfileRepository();
+      await tester.pumpBilling(
+        products,
+        bills,
+        paymentProfileRepository: gatedProfiles,
+        sessionState: sessionWithPolicy(StockPolicy.allow),
+      );
+
+      await tester.tap(find.byKey(completeBillButtonKey));
+      await tester.pump();
+      await tester.tap(find.byKey(completeBillButtonKey));
+      await tester.pump();
+
+      expect(gatedProfiles.calls, 1);
+
+      gatedProfiles.gate.complete();
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(checkoutSheetKey), findsOneWidget);
+
+      Navigator.of(tester.element(find.byKey(checkoutSheetKey))).pop();
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(checkoutSheetKey), findsNothing);
+    });
+  });
 }
 
 final class _TrackingBillingRepository
@@ -2459,6 +2893,7 @@ extension on WidgetTester {
     SessionState? sessionState,
     List<Override> extraOverrides = const [],
     BillingCatalogReader? catalogReader,
+    PaymentProfileRepository? paymentProfileRepository,
     BillingScannerBuilder? scannerBuilder,
     bool? singleCameraScannerEnabled = false,
   }) async {
@@ -2515,7 +2950,7 @@ extension on WidgetTester {
             _FakeCustomerRepository(),
           ),
           paymentProfileRepositoryProvider.overrideWithValue(
-            _FakePaymentProfileRepository(),
+            paymentProfileRepository ?? _FakePaymentProfileRepository(),
           ),
           sessionControllerProvider.overrideWith(
             () => _TestBillingSessionController(effectiveSession),
@@ -2868,6 +3303,68 @@ class _GetByIdFails implements ProductRepository, BillingCatalogReader {
   }) => _inner.permanentlyDeleteUnusedProduct(
     product,
     idempotencyKey: idempotencyKey,
+  );
+}
+
+class _GatedCatalogReader implements BillingCatalogReader {
+  _GatedCatalogReader(this._inner);
+
+  final BillingCatalogReader _inner;
+  final Completer<void> gate = Completer<void>();
+  bool _armed = false;
+  int getByIdCalls = 0;
+
+  void arm() {
+    _armed = true;
+    getByIdCalls = 0;
+  }
+
+  @override
+  Future<Product?> getById(String id) async {
+    if (_armed) {
+      getByIdCalls++;
+      if (!gate.isCompleted) {
+        await gate.future;
+      }
+    }
+    return _inner.getById(id);
+  }
+
+  @override
+  Future<BarcodeResolution> resolveBarcode(String code) =>
+      _inner.resolveBarcode(code);
+
+  @override
+  Future<List<Product>> search(String query) => _inner.search(query);
+}
+
+class _GatedPaymentProfileRepository implements PaymentProfileRepository {
+  final Completer<void> gate = Completer<void>();
+  int calls = 0;
+
+  @override
+  Future<StorePaymentProfile> getProfile() async {
+    calls++;
+    if (!gate.isCompleted) {
+      await gate.future;
+    }
+    return const StorePaymentProfile(
+      version: 1,
+      upiVpa: 'shop@upi',
+      upiPayeeName: 'Test Shop',
+    );
+  }
+
+  @override
+  Future<StorePaymentProfile> updateProfile({
+    required int expectedVersion,
+    required String? upiVpa,
+    required String? upiPayeeName,
+    required String idempotencyKey,
+  }) async => StorePaymentProfile(
+    version: expectedVersion + 1,
+    upiVpa: upiVpa,
+    upiPayeeName: upiPayeeName,
   );
 }
 

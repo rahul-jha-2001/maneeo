@@ -12,6 +12,7 @@ import 'package:maneeo/features/billing/application/checkout_state.dart'
 import 'package:maneeo/features/billing/data/billing_catalog_reader.dart';
 import 'package:maneeo/features/billing/data/billing_repository.dart';
 import 'package:maneeo/features/billing/domain/bill.dart';
+import 'package:maneeo/features/billing/domain/bill_shortage.dart';
 import 'package:maneeo/features/billing/domain/checkout.dart';
 import 'package:maneeo/features/billing/domain/quantity_preview.dart';
 import 'package:maneeo/features/billing/domain/sale_decision.dart';
@@ -91,11 +92,49 @@ class BillingWorkspaceController extends Notifier<BillingWorkspaceState> {
     final activeId = drafts.any((bill) => bill.id == currentActiveId)
         ? currentActiveId
         : drafts.firstOrNull?.id;
+    final previousActive = state.activeBill;
+    final nextActive = activeId == null
+        ? null
+        : drafts.where((bill) => bill.id == activeId).firstOrNull;
+    final keepShortages =
+        state.stockShortages.isNotEmpty &&
+        previousActive != null &&
+        nextActive != null &&
+        previousActive.id == nextActive.id &&
+        state.stockShortages.every((s) => s.billId == nextActive.id) &&
+        _sameBillLineQuantities(previousActive.lines, nextActive.lines);
     state = state.copyWith(
       drafts: drafts,
       activeBillId: () => activeId,
       nextCursor: () => null,
+      stockShortages: keepShortages ? () => state.stockShortages : null,
     );
+  }
+
+  static bool _sameBillLineQuantities(List<BillLine> a, List<BillLine> b) {
+    if (a.length != b.length) return false;
+    List<({String productId, int baseQuantity})> normalize(
+      List<BillLine> lines,
+    ) {
+      final keys = [
+        for (final line in lines)
+          (productId: line.productId, baseQuantity: line.baseQuantity),
+      ];
+      keys.sort((x, y) {
+        final byProduct = x.productId.compareTo(y.productId);
+        return byProduct != 0
+            ? byProduct
+            : x.baseQuantity.compareTo(y.baseQuantity);
+      });
+      return keys;
+    }
+
+    final left = normalize(a);
+    final right = normalize(b);
+    for (var i = 0; i < left.length; i++) {
+      if (left[i] != right[i]) return false;
+    }
+    return true;
   }
 
   ({int epoch, String? storeId}) _captureStoreOperation() =>
@@ -878,9 +917,36 @@ class BillingWorkspaceController extends Notifier<BillingWorkspaceState> {
   /// bill (switched away, completed, refreshed out of the list) is dropped so
   /// the marker never lands on a different draft.
   void applyStockShortage(BillStockShortage result) {
+    applyStockShortages(result.billId, [result.shortage]);
+  }
+
+  /// Marks every short product on the active bill. Shortages for any other
+  /// bill are dropped so markers never land on a different draft.
+  void applyStockShortages(String billId, List<StockShortage> shortages) {
     final active = state.activeBill;
-    if (active == null || active.id != result.billId) return;
-    state = state.copyWith(stockShortage: () => result);
+    if (active == null || active.id != billId || shortages.isEmpty) return;
+    state = state.copyWith(
+      stockShortages: () => [
+        for (final shortage in shortages)
+          BillStockShortage(billId: billId, shortage: shortage),
+      ],
+    );
+  }
+
+  /// Computes stock shortages for [bill] (defaulting to the active bill) using
+  /// only the local Drift catalogue cache, with no network call.
+  Future<List<BillLineShortage>> localShortagesForBill([Bill? bill]) async {
+    final target = bill ?? state.activeBill;
+    if (target == null || target.lines.isEmpty) return const [];
+    final productIds = {for (final line in target.lines) line.productId};
+    final stockByProductId = <String, int>{};
+    for (final id in productIds) {
+      final product = await _catalogReader.getById(id);
+      if (product != null) {
+        stockByProductId[id] = product.stockBaseQuantity;
+      }
+    }
+    return findBillShortages(target.lines, stockByProductId);
   }
 
   ScannerStatus _resolveScannerStatus({

@@ -1,5 +1,5 @@
 #!/usr/bin/env sh
-# Build, then serve website/dist at http://127.0.0.1:${PORT:-8080}
+# Build, then serve frontend/dist at http://127.0.0.1:${PORT:-8080}
 set -eu
 cd "$(dirname "$0")/.."
 sh scripts/build.sh

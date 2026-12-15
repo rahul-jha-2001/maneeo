@@ -576,7 +576,11 @@ class OrderService:
 
             # 6. stock leaves the shelf, exactly once
             await deduct_stock_for_bill(
-                db, store_id=tenant.store_id, actor_user_id=tenant.user_id, bill=bill
+                db,
+                store_id=tenant.store_id,
+                actor_user_id=tenant.user_id,
+                bill=bill,
+                allow_negative=False,
             )
             order.bill_id = bill.id
             return ActionResult(stock_changed=True)

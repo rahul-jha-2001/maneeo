@@ -1,6 +1,21 @@
 import 'package:maneeo/features/auth/domain/store_type.dart';
 import 'package:maneeo/l10n/app_localizations.dart';
 
+enum StockPolicy {
+  allow,
+  warn,
+  block;
+
+  String get apiValue => name;
+
+  static StockPolicy fromApi(String? value) => switch (value) {
+    'allow' => StockPolicy.allow,
+    'warn' => StockPolicy.warn,
+    'block' => StockPolicy.block,
+    _ => StockPolicy.warn,
+  };
+}
+
 class StoreMembershipSummary {
   const StoreMembershipSummary({
     required this.storeId,
@@ -12,6 +27,7 @@ class StoreMembershipSummary {
     required this.membershipStatus,
     required this.membershipVersion,
     required this.createdAt,
+    this.stockPolicy = StockPolicy.warn,
   });
 
   final String storeId;
@@ -23,6 +39,7 @@ class StoreMembershipSummary {
   final String membershipStatus;
   final int membershipVersion;
   final DateTime createdAt;
+  final StockPolicy stockPolicy;
 
   bool can(String permission) => isOwner || permissions.contains(permission);
 
@@ -54,6 +71,7 @@ class StoreMembershipSummary {
   factory StoreMembershipSummary.fromJson(Map<String, dynamic> json) {
     final rawRoles = json['roles'] as List<dynamic>? ?? [];
     final rawPerms = json['permissions'] as List<dynamic>? ?? [];
+    final rawStockPolicy = json['stock_policy'];
 
     return StoreMembershipSummary(
       storeId: json['store_id'] as String,
@@ -67,6 +85,9 @@ class StoreMembershipSummary {
       membershipStatus: json['membership_status'] as String? ?? 'active',
       membershipVersion: json['membership_version'] as int? ?? 1,
       createdAt: DateTime.parse(json['created_at'] as String),
+      stockPolicy: StockPolicy.fromApi(
+        rawStockPolicy is String ? rawStockPolicy : null,
+      ),
     );
   }
 
@@ -80,6 +101,7 @@ class StoreMembershipSummary {
     'membership_status': membershipStatus,
     'membership_version': membershipVersion,
     'created_at': createdAt.toIso8601String(),
+    'stock_policy': stockPolicy.apiValue,
   };
 }
 

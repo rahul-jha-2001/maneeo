@@ -1,6 +1,6 @@
 # Website Step 1: Customer Sends a Message
 
-Target file: `website/assets/illustrations/step_message.png` — 1024×1024, transparent PNG.
+Target file: `frontend/assets/illustrations/step_message.png` — 1024×1024, transparent PNG.
 Attach as style reference: `app/assets/illustrations/home/home_orders_green.png`.
 
 ## Prompt

@@ -24,6 +24,7 @@ async def deduct_stock_for_bill(
     store_id: uuid.UUID,
     actor_user_id: uuid.UUID,
     bill: Bill,
+    allow_negative: bool,
 ) -> None:
     lines = bill.lines  # callers pass the bill with its lines loaded (or just built)
     if not lines:
@@ -47,18 +48,19 @@ async def deduct_stock_for_bill(
     if len(prod_map) != len(sorted_product_ids):
         raise NotFoundException("One or more products on the bill were not found")
 
-    for product_id in sorted_product_ids:
-        product = prod_map[product_id]
-        required_qty = required_by_product[product_id]
-        if product.stock_base_quantity < required_qty:
-            raise InsufficientStockException(
-                message=f"Insufficient stock for {product.name}",
-                details={
-                    "product_id": str(product.id),
-                    "available": product.stock_base_quantity,
-                    "required": required_qty,
-                },
-            )
+    if not allow_negative:
+        for product_id in sorted_product_ids:
+            product = prod_map[product_id]
+            required_qty = required_by_product[product_id]
+            if product.stock_base_quantity < required_qty:
+                raise InsufficientStockException(
+                    message=f"Insufficient stock for {product.name}",
+                    details={
+                        "product_id": str(product.id),
+                        "available": product.stock_base_quantity,
+                        "required": required_qty,
+                    },
+                )
 
     # Snapshot product cost.
     for line in lines:

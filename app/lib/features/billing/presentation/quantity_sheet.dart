@@ -174,7 +174,6 @@ class _QuantitySheetState extends State<_QuantitySheet> {
 
     final canSubmit =
         preview != null &&
-        !preview.exceedsStock &&
         _inputError == null &&
         _baseQuantity != null &&
         _baseQuantity! > 0;
@@ -301,17 +300,50 @@ class _QuantitySheetState extends State<_QuantitySheet> {
                 if (preview.exceedsStock)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 8),
-                    child: Text(
-                      l10n.billingQtyOnlyAvailable(
-                        formatBaseQuantity(
-                          widget.product.baseUnit,
-                          widget.product.stockBaseQuantity,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (widget.product.stockBaseQuantity <= 0)
+                          Text(
+                            l10n.billingQtyStockShowsCanAdd(
+                              formatBaseQuantity(
+                                widget.product.baseUnit,
+                                widget.product.stockBaseQuantity,
+                                l10n: l10n,
+                              ),
+                            ),
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                          )
+                        else
+                          Text(
+                            l10n.billingQtyOnlyAvailable(
+                              formatBaseQuantity(
+                                widget.product.baseUnit,
+                                widget.product.stockBaseQuantity,
+                                l10n: l10n,
+                              ),
+                            ),
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              color: theme.colorScheme.error,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        const SizedBox(height: 2),
+                        Text(
+                          l10n.billingQtyProjectedAfterLine(
+                            formatBaseQuantity(
+                              widget.product.baseUnit,
+                              preview.projectedBaseQuantity,
+                              l10n: l10n,
+                            ),
+                          ),
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
                         ),
-                      ),
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: theme.colorScheme.error,
-                        fontWeight: FontWeight.w600,
-                      ),
+                      ],
                     ),
                   )
                 else
@@ -322,10 +354,12 @@ class _QuantitySheetState extends State<_QuantitySheet> {
                         formatBaseQuantity(
                           widget.product.baseUnit,
                           preview.baseQuantity,
+                          l10n: l10n,
                         ),
                         formatBaseQuantity(
                           widget.product.baseUnit,
                           preview.projectedBaseQuantity,
+                          l10n: l10n,
                         ),
                       ),
                       style: theme.textTheme.bodySmall?.copyWith(

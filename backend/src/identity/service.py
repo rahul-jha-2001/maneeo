@@ -361,6 +361,7 @@ class IdentityService:
                     store_id=store.id,
                     store_name=store.name,
                     store_type=store.store_type,
+                    stock_policy=store.stock_policy,
                     is_owner=is_owner,
                     roles=roles,
                     permissions=permissions,

@@ -12,6 +12,7 @@ import 'package:maneeo/features/billing/application/billing_workspace_state.dart
 import 'package:maneeo/features/billing/data/billing_catalog_reader.dart';
 import 'package:maneeo/features/billing/data/billing_repository.dart';
 import 'package:maneeo/features/billing/domain/bill.dart';
+import 'package:maneeo/features/billing/domain/bill_shortage.dart';
 import 'package:maneeo/features/billing/domain/checkout.dart';
 import 'package:maneeo/features/inventory/domain/barcode_resolution.dart';
 import 'package:maneeo/features/inventory/domain/product.dart';
@@ -1027,6 +1028,219 @@ void main() {
       await controller.updateActiveBillLineQuantity('l-1', 1000);
 
       expect(controller.state.stockShortage, isNull);
+    });
+
+    test('localShortagesForBill sums quantities per product, ignores unknown products, and returns all short products', () async {
+      fakeProductRepo.products['b-1'] = _createPieceProduct(
+        id: 'p-1',
+        barcode: 'b-1',
+        name: 'Apollo Hand Sanitizer',
+      ).copyWith(stockBaseQuantity: 0);
+      fakeProductRepo.products['b-2'] = _createPieceProduct(
+        id: 'p-2',
+        barcode: 'b-2',
+        name: 'Sugar',
+      ).copyWith(baseUnit: BaseUnit.gram, stockBaseQuantity: 500);
+      fakeProductRepo.products['b-ok'] = _createPieceProduct(
+        id: 'p-ok',
+        barcode: 'b-ok',
+        name: 'Soap',
+      ).copyWith(stockBaseQuantity: 10);
+
+      final bill = _createBill(
+        id: 'bill-1',
+        number: 1,
+        lines: [
+          _createLine(billId: 'bill-1'),
+          BillLine(
+            id: 'l-2',
+            billId: 'bill-1',
+            productId: 'p-1',
+            productName: 'Soap',
+            sellingOptionId: 'opt-1',
+            sellingOptionLabel: 'piece',
+            baseUnitsPerInputUnit: 1,
+            baseQuantity: 3,
+            unitPricePaise: 1000,
+            pricedBaseQuantity: 1,
+            lineTotalPaise: 3000,
+            createdAt: DateTime.utc(2026, 10, 1),
+            sellingOptionKind: SellingOptionKind.fixed,
+            productBaseUnit: BaseUnit.piece,
+          ),
+          BillLine(
+            id: 'l-3',
+            billId: 'bill-1',
+            productId: 'p-2',
+            productName: 'Sugar',
+            sellingOptionId: 'opt-kg',
+            sellingOptionLabel: 'kg',
+            baseUnitsPerInputUnit: 1000,
+            baseQuantity: 1000,
+            unitPricePaise: 5000,
+            pricedBaseQuantity: 1000,
+            lineTotalPaise: 5000,
+            createdAt: DateTime.utc(2026, 10, 1),
+            sellingOptionKind: SellingOptionKind.measured,
+            productBaseUnit: BaseUnit.gram,
+          ),
+          BillLine(
+            id: 'l-4',
+            billId: 'bill-1',
+            productId: 'p-ok',
+            productName: 'Soap',
+            sellingOptionId: 'opt-ok',
+            sellingOptionLabel: 'piece',
+            baseUnitsPerInputUnit: 1,
+            baseQuantity: 2,
+            unitPricePaise: 1000,
+            pricedBaseQuantity: 1,
+            lineTotalPaise: 2000,
+            createdAt: DateTime.utc(2026, 10, 1),
+            sellingOptionKind: SellingOptionKind.fixed,
+            productBaseUnit: BaseUnit.piece,
+          ),
+          BillLine(
+            id: 'l-5',
+            billId: 'bill-1',
+            productId: 'p-unknown',
+            productName: 'Unknown',
+            sellingOptionId: 'opt-u',
+            sellingOptionLabel: 'piece',
+            baseUnitsPerInputUnit: 1,
+            baseQuantity: 5,
+            unitPricePaise: 1000,
+            pricedBaseQuantity: 1,
+            lineTotalPaise: 5000,
+            createdAt: DateTime.utc(2026, 10, 1),
+            sellingOptionKind: SellingOptionKind.fixed,
+            productBaseUnit: BaseUnit.piece,
+          ),
+        ],
+      );
+
+      final shortages = await controller.localShortagesForBill(bill);
+      expect(shortages, [
+        const BillLineShortage(
+          productId: 'p-1',
+          productName: 'Soap',
+          baseUnit: BaseUnit.piece,
+          requiredBaseQuantity: 4,
+          availableBaseQuantity: 0,
+        ),
+        const BillLineShortage(
+          productId: 'p-2',
+          productName: 'Sugar',
+          baseUnit: BaseUnit.gram,
+          requiredBaseQuantity: 1000,
+          availableBaseQuantity: 500,
+        ),
+      ]);
+    });
+
+    test(
+      'applyStockShortages marks multiple shortages on the active bill',
+      () async {
+        final b1 = _createBill(id: 'bill-1', number: 1);
+        fakeBillingRepo.drafts = [b1];
+        await controller.loadInitial();
+
+        const second = StockShortage(
+          productId: 'p-2',
+          availableBaseQuantity: 0,
+          requiredBaseQuantity: 2,
+        );
+        controller.applyStockShortages('bill-1', const [shortage, second]);
+        expect(controller.state.stockShortages.map((s) => s.shortage), [
+          shortage,
+          second,
+        ]);
+
+        await controller.updateActiveBillLineQuantity('l-1', 1000);
+        expect(controller.state.stockShortages, isEmpty);
+      },
+    );
+
+    test('draft stream keeps shortage markers while active bill lines are unchanged and clears them when lines change', () async {
+      final line = _createLine(billId: 'bill-1');
+      final b1 = _createBill(
+        id: 'bill-1',
+        number: 1,
+        lines: [line],
+      ).copyWith(syncState: DraftSyncState.pending);
+      fakeBillingRepo.drafts = [b1];
+      await controller.loadInitial();
+
+      const second = StockShortage(
+        productId: 'p-2',
+        availableBaseQuantity: 0,
+        requiredBaseQuantity: 2,
+      );
+      controller.applyStockShortages('bill-1', const [shortage, second]);
+
+      // Simulate a draft-sync acknowledgement writing to the bills table:
+      // syncState, version, and line IDs can update while product + quantity
+      // stay the same.
+      fakeBillingRepo.emitDrafts([
+        b1.copyWith(
+          syncState: DraftSyncState.synced,
+          version: b1.version + 1,
+          lines: [
+            BillLine(
+              id: 'server-line-1',
+              billId: line.billId,
+              productId: line.productId,
+              productName: line.productName,
+              sellingOptionId: line.sellingOptionId,
+              sellingOptionLabel: line.sellingOptionLabel,
+              baseUnitsPerInputUnit: line.baseUnitsPerInputUnit,
+              baseQuantity: line.baseQuantity,
+              unitPricePaise: line.unitPricePaise,
+              pricedBaseQuantity: line.pricedBaseQuantity,
+              lineTotalPaise: line.lineTotalPaise,
+              createdAt: line.createdAt,
+              sellingOptionKind: line.sellingOptionKind,
+              productBaseUnit: line.productBaseUnit,
+            ),
+          ],
+        ),
+        _createBill(id: 'bill-2', number: 2),
+      ]);
+      await Future<void>.delayed(Duration.zero);
+
+      expect(controller.state.stockShortages.map((s) => s.shortage), [
+        shortage,
+        second,
+      ]);
+
+      // Once the active bill's lines change (quantity or product), markers clear.
+      fakeBillingRepo.emitDrafts([
+        b1.copyWith(
+          syncState: DraftSyncState.synced,
+          version: b1.version + 2,
+          lines: [
+            BillLine(
+              id: 'server-line-1',
+              billId: line.billId,
+              productId: line.productId,
+              productName: line.productName,
+              sellingOptionId: line.sellingOptionId,
+              sellingOptionLabel: line.sellingOptionLabel,
+              baseUnitsPerInputUnit: line.baseUnitsPerInputUnit,
+              baseQuantity: 2,
+              unitPricePaise: line.unitPricePaise,
+              pricedBaseQuantity: line.pricedBaseQuantity,
+              lineTotalPaise: 2000,
+              createdAt: line.createdAt,
+              sellingOptionKind: line.sellingOptionKind,
+              productBaseUnit: line.productBaseUnit,
+            ),
+          ],
+        ),
+      ]);
+      await Future<void>.delayed(Duration.zero);
+
+      expect(controller.state.stockShortages, isEmpty);
     });
   });
 

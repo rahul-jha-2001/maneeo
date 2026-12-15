@@ -5089,6 +5089,36 @@ abstract class AppLocalizations {
   /// **'scan a payment QR code'**
   String get storesScanQrPurpose;
 
+  /// Section heading on the store detail screen for choosing what happens when recorded stock runs out.
+  ///
+  /// In en, this message translates to:
+  /// **'When recorded stock runs out'**
+  String get storesStockPolicyTitle;
+
+  /// Stock policy option that allows selling even when recorded stock runs out.
+  ///
+  /// In en, this message translates to:
+  /// **'Sell without asking'**
+  String get storesStockPolicyAllow;
+
+  /// Stock policy option that warns the cashier when recorded stock runs out.
+  ///
+  /// In en, this message translates to:
+  /// **'Warn the cashier'**
+  String get storesStockPolicyWarn;
+
+  /// Stock policy option that prevents selling when recorded stock runs out.
+  ///
+  /// In en, this message translates to:
+  /// **'Don\'t allow the sale'**
+  String get storesStockPolicyBlock;
+
+  /// Snackbar after the store stock policy was updated.
+  ///
+  /// In en, this message translates to:
+  /// **'Stock settings saved'**
+  String get storesStockPolicySaved;
+
   /// App bar title of the orders workspace.
   ///
   /// In en, this message translates to:
@@ -5604,6 +5634,70 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'New WhatsApp orders show up here.'**
   String get ordersEmptyWaitingHint;
+
+  /// Title of the warning sheet shown when tapping Pay and one or more items on the bill exceed the phone's recorded stock.
+  ///
+  /// In en, this message translates to:
+  /// **'Some items are short on stock'**
+  String get billingPayShortageTitle;
+
+  /// One line in the pre-pay stock shortage warning sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'{product}: bill needs {required}, stock shows {available}'**
+  String billingPayShortageLine(
+    String product,
+    String required,
+    String available,
+  );
+
+  /// Button in the pre-pay stock shortage warning sheet that proceeds to checkout.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue anyway'**
+  String get billingPayShortageContinue;
+
+  /// Button in the pre-pay stock shortage warning sheet that closes the sheet and highlights the short bill lines.
+  ///
+  /// In en, this message translates to:
+  /// **'Fix bill'**
+  String get billingPayShortageFix;
+
+  /// Tooltip of the icon button on the Inventory tab that opens the list of products with stock below zero.
+  ///
+  /// In en, this message translates to:
+  /// **'Below zero'**
+  String get inventoryBelowZeroTooltip;
+
+  /// App bar title of the screen showing active products whose stock is below zero.
+  ///
+  /// In en, this message translates to:
+  /// **'Below zero'**
+  String get inventoryBelowZeroTitle;
+
+  /// Empty-state message when no active products have negative stock.
+  ///
+  /// In en, this message translates to:
+  /// **'No products below zero. Products sold below zero appear here so you can receive stock.'**
+  String get belowZeroProductsEmpty;
+
+  /// Error message when the below-zero products list fails to load.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load below-zero products. Check your connection and try again.'**
+  String get belowZeroProductsLoadFailed;
+
+  /// Neutral hint in the quantity sheet when recorded stock is zero or below, telling the cashier the item can still be added.
+  ///
+  /// In en, this message translates to:
+  /// **'Stock shows {quantity}; you can still add it'**
+  String billingQtyStockShowsCanAdd(String quantity);
+
+  /// Shows the unfloored projected stock after adding the selected line when it exceeds recorded stock.
+  ///
+  /// In en, this message translates to:
+  /// **'Projected stock after this line: {projected}'**
+  String billingQtyProjectedAfterLine(String projected);
 }
 
 class _AppLocalizationsDelegate

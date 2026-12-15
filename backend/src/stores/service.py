@@ -16,10 +16,12 @@ from src.shared.errors import (
     NotFoundException,
     OwnerMembershipImmutableException,
     RoleRequiredException,
+    StoreNotFoundException,
     ValidationException,
     VersionConflictException,
 )
 from src.shared.idempotency import ScopedIdempotency
+from src.shared.models import utc_now
 from src.shared.observability.tracing import traced
 from src.shared.request_hash import canonical_request_hash
 from src.stores.dependencies import ALL_PERMISSIONS, TenantContext
@@ -43,6 +45,8 @@ from src.stores.schemas import (
     StoreAccessRequestResponse,
     StoreCreateRequest,
     StoreCreateResponse,
+    StoreDetailResponse,
+    UpdateStockPolicyRequest,
 )
 
 PREDEFINED_STAFF_ROLES = frozenset({"inventory", "cashier"})
@@ -732,6 +736,65 @@ class StoreService:
             response_body=resp.model_dump_json(),
             user_id=tenant.user_id,
             store_id=tenant.store_id,
+        )
+        await db.commit()
+        return resp
+
+    @staticmethod
+    @traced("StoreService.update_stock_policy")
+    async def update_stock_policy(
+        db: AsyncSession,
+        tenant: TenantContext,
+        request: UpdateStockPolicyRequest,
+        idempotency_key: uuid.UUID,
+    ) -> StoreDetailResponse:
+        request_hash = canonical_request_hash(
+            path_params={},
+            body=request.model_dump(mode="json"),
+        )
+
+        claim = await ScopedIdempotency.claim(
+            db=db,
+            scope_type="store_user",
+            scope_id=f"{tenant.store_id}:{tenant.user_id}",
+            http_method="PUT",
+            route_template="/api/v1/stores/current/stock-policy",
+            idempotency_key=idempotency_key,
+            request_hash=request_hash,
+            user_id=tenant.user_id,
+            store_id=tenant.store_id,
+        )
+        if not claim.is_owner:
+            assert claim.response_body is not None
+            return StoreDetailResponse.model_validate_json(claim.response_body)
+
+        store = await db.scalar(
+            select(Store)
+            .where(Store.id == tenant.store_id)
+            .with_for_update(key_share=True)
+            .execution_options(populate_existing=True)
+        )
+        if store is None:
+            raise StoreNotFoundException("Store not found")
+
+        store.stock_policy = request.stock_policy
+        store.updated_at = utc_now()
+        await db.flush()
+
+        resp = StoreDetailResponse(
+            id=store.id,
+            name=store.name,
+            currency_code=store.currency_code,
+            store_type=store.store_type,
+            stock_policy=store.stock_policy,
+            created_at=store.created_at,
+        )
+
+        await ScopedIdempotency.complete(
+            db=db,
+            claim=claim,
+            response_code=200,
+            response_body=resp.model_dump_json(),
         )
         await db.commit()
         return resp

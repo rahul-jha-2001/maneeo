@@ -1,4 +1,4 @@
-"""Build the Maneeo website into website/dist.
+"""Build the Maneeo website into frontend/dist.
 
 Run through scripts/build.sh, which supplies Pillow. Steps:
   * copy src/ (minus _partials and _templates) into dist/
@@ -187,7 +187,7 @@ def build_icons_and_preview() -> None:
         card.save(DIST / "og.png", optimize=True)
 
 
-def build(release: bool) -> None:
+def build(release: bool, site_url: str | None = None) -> None:
     """Build into a staging folder, then swap it in, so an interrupted build
     never leaves a half-written dist/ behind."""
     global DIST
@@ -197,7 +197,7 @@ def build(release: bool) -> None:
         shutil.rmtree(staging)
     DIST = staging
     try:
-        _build(release)
+        _build(release, site_url)
     finally:
         DIST = final
     if final.exists():
@@ -207,8 +207,10 @@ def build(release: bool) -> None:
     print(f"built {final.relative_to(REPO)} ({size / 1024:.0f} KB)")
 
 
-def _build(release: bool) -> None:
+def _build(release: bool, site_url: str | None) -> None:
     config = load_config(release)
+    if site_url:
+        config["siteUrl"] = site_url.rstrip("/")
     shutil.copytree(SRC, DIST, ignore=shutil.ignore_patterns("_partials", "_templates"))
 
     tokens = {
@@ -261,9 +263,10 @@ def _build(release: bool) -> None:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--release", action="store_true", help="refuse placeholder config values")
+    parser.add_argument("--site-url", help="override the canonical site URL")
     args = parser.parse_args()
     try:
-        build(args.release)
+        build(args.release, args.site_url)
     except BuildError as error:
         print(f"build failed: {error}", file=sys.stderr)
         return 1

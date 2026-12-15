@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:maneeo/core/l10n/l10n_context.dart';
 import 'package:maneeo/core/errors/app_exception.dart';
@@ -20,6 +21,7 @@ class BillCart extends StatefulWidget {
     required this.onDeleteLine,
     this.highlightedLineId,
     this.stockShortage,
+    this.stockShortages = const [],
     this.stockLevels = const {},
     this.isBusy = false,
     this.canEdit = true,
@@ -38,6 +40,9 @@ class BillCart extends StatefulWidget {
   /// product is marked: the backend aggregates the requirement per product.
   final StockShortage? stockShortage;
 
+  /// Multiple short products for the bill (e.g. from the pre-pay check).
+  final List<StockShortage> stockShortages;
+
   /// Stock and committed stock by product id, to warn about billing into
   /// stock reserved for orders. Absent products never warn.
   final Map<String, ProductStockLevel> stockLevels;
@@ -52,17 +57,21 @@ class BillCart extends StatefulWidget {
 class _BillCartState extends State<BillCart> {
   final FocusNode _shortageFocus = FocusNode(debugLabel: 'shortage-quantity');
 
+  bool get _hasShortages =>
+      widget.stockShortage != null || widget.stockShortages.isNotEmpty;
+
   @override
   void initState() {
     super.initState();
-    if (widget.stockShortage != null) _focusAfterFrame();
+    if (_hasShortages) _focusAfterFrame();
   }
 
   @override
   void didUpdateWidget(BillCart oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.stockShortage != null &&
-        widget.stockShortage != oldWidget.stockShortage) {
+    if (_hasShortages &&
+        (widget.stockShortage != oldWidget.stockShortage ||
+            !listEquals(widget.stockShortages, oldWidget.stockShortages))) {
       _focusAfterFrame();
     }
   }
@@ -91,7 +100,12 @@ class _BillCartState extends State<BillCart> {
     final highlightedLineId = widget.highlightedLineId;
     final isBusy = widget.isBusy;
     final canEdit = widget.canEdit;
-    final shortage = widget.stockShortage;
+    final shortagesByProduct = <String, StockShortage>{
+      if (widget.stockShortage != null)
+        widget.stockShortage!.productId: widget.stockShortage!,
+      for (final shortage in widget.stockShortages)
+        shortage.productId: shortage,
+    };
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final lines = bill?.lines ?? const [];
@@ -137,12 +151,21 @@ class _BillCartState extends State<BillCart> {
       );
     }
 
-    final firstShort = shortage == null
+    final firstShortByProduct = <String, int>{};
+    if (shortagesByProduct.isNotEmpty) {
+      for (var i = 0; i < lines.length; i++) {
+        final productId = lines[i].productId;
+        if (shortagesByProduct.containsKey(productId)) {
+          firstShortByProduct.putIfAbsent(productId, () => i);
+        }
+      }
+    }
+    final firstShortOverall = firstShortByProduct.isEmpty
         ? -1
-        : lines.indexWhere((line) => line.productId == shortage.productId);
-    final firstEditableShort = (shortage == null || isBusy || !canEdit)
+        : firstShortByProduct.values.reduce((a, b) => a < b ? a : b);
+    final firstEditableShort = (firstShortOverall < 0 || isBusy || !canEdit)
         ? -1
-        : firstShort;
+        : firstShortOverall;
 
     return ListView.separated(
       controller: widget.scrollController,
@@ -168,8 +191,8 @@ class _BillCartState extends State<BillCart> {
               level.committed,
               billed[line.productId] ?? 0,
             );
-        final isShort =
-            shortage != null && line.productId == shortage.productId;
+        final lineShortage = shortagesByProduct[line.productId];
+        final isShort = lineShortage != null;
 
         final row = AnimatedContainer(
           duration: const Duration(milliseconds: 300),
@@ -326,11 +349,14 @@ class _BillCartState extends State<BillCart> {
           ),
         );
 
-        if (shortage == null || index != firstShort) return row;
+        if (lineShortage == null ||
+            firstShortByProduct[line.productId] != index) {
+          return row;
+        }
         final unit = line.productBaseUnit;
         final message = context.l10n.billingStockShortage(
-          formatBaseQuantity(unit, shortage.requiredBaseQuantity),
-          formatBaseQuantity(unit, shortage.availableBaseQuantity),
+          formatBaseQuantity(unit, lineShortage.requiredBaseQuantity),
+          formatBaseQuantity(unit, lineShortage.availableBaseQuantity),
         );
         return Column(
           mainAxisSize: MainAxisSize.min,
@@ -342,7 +368,11 @@ class _BillCartState extends State<BillCart> {
               label: message,
               child: ExcludeSemantics(
                 child: Container(
-                  key: stockShortageBannerKey,
+                  key: index == firstShortOverall
+                      ? stockShortageBannerKey
+                      : ValueKey(
+                          'stock-shortage-banner-${lineShortage.productId}',
+                        ),
                   margin: const EdgeInsets.fromLTRB(16, 0, 16, 8),
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(

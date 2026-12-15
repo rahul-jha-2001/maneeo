@@ -17,6 +17,7 @@ import 'package:maneeo/features/billing/application/billing_workspace_state.dart
 import 'package:maneeo/features/billing/application/checkout_controller.dart';
 import 'package:maneeo/features/billing/application/checkout_state.dart';
 import 'package:maneeo/features/billing/domain/bill.dart';
+import 'package:maneeo/features/billing/domain/bill_shortage.dart';
 import 'package:maneeo/features/billing/domain/sale_decision.dart';
 import 'package:maneeo/features/billing/presentation/checkout/checkout_sheet.dart';
 import 'package:maneeo/features/billing/presentation/quantity_sheet.dart';
@@ -29,6 +30,7 @@ import 'package:maneeo/features/billing/presentation/workspace/billing_scanner_c
 import 'package:maneeo/features/billing/presentation/workspace/billing_scanner_panel.dart';
 import 'package:maneeo/features/billing/presentation/workspace/camera_first_billing_workspace.dart';
 import 'package:maneeo/features/billing/presentation/workspace/draft_sync_status.dart';
+import 'package:maneeo/features/billing/presentation/workspace/pay_shortage_sheet.dart';
 import 'package:maneeo/features/billing/presentation/workspace/product_search_sheet.dart';
 import 'package:maneeo/features/billing/presentation/workspace/suggestion_chips.dart';
 import 'package:maneeo/features/suggestions/application/suggestion_controller.dart';
@@ -71,6 +73,8 @@ export 'package:maneeo/features/billing/presentation/workspace/billing_header.da
     show billingOverflowMenuKey, cancelBillButtonKey;
 export 'package:maneeo/features/billing/presentation/workspace/recent_bill_bar.dart'
     show allBillsButtonKey, createDraftButtonKey;
+export 'package:maneeo/features/billing/presentation/workspace/pay_shortage_sheet.dart'
+    show payShortageContinueKey, payShortageFixKey, payShortageSheetKey;
 
 const billingProductSearchInputKey = ValueKey('billing-product-search-input');
 const billingCameraFailureKey = ValueKey('billing-camera-failure');
@@ -219,6 +223,7 @@ class _BillingPageState extends ConsumerState<BillingPage>
   );
   var _searching = false;
   var _promptingQuantity = false;
+  var _payInFlight = false;
   String? _suggestionBillId;
   ScannerPauseLease? _backgroundPauseLease;
   final Set<Route<dynamic>> _transientRoutes = {};
@@ -944,10 +949,11 @@ class _BillingPageState extends ConsumerState<BillingPage>
                           canEdit: canUpdate,
                           highlightedLineId: state.lastAddedLineId,
                           stockLevels: stockLevels,
-                          stockShortage:
-                              state.stockShortage?.billId == active.id
-                              ? state.stockShortage?.shortage
-                              : null,
+                          stockShortages: [
+                            for (final shortage in state.stockShortages)
+                              if (shortage.billId == active.id)
+                                shortage.shortage,
+                          ],
                           onIncrementLine: (line) => ref
                               .read(billingWorkspaceControllerProvider.notifier)
                               .updateActiveBillLineQuantity(
@@ -1034,6 +1040,7 @@ class _BillingPageState extends ConsumerState<BillingPage>
     ref.read(checkoutControllerProvider.notifier).close();
     _searching = false;
     _promptingQuantity = false;
+    _payInFlight = false;
     final controller = ref.read(billingWorkspaceControllerProvider.notifier);
     controller.clearPauseReason(ScannerPauseReason.sheetOpen);
     controller.clearPauseReason(ScannerPauseReason.checkoutOpen);
@@ -1647,49 +1654,93 @@ class _BillingPageState extends ConsumerState<BillingPage>
   }
 
   Future<void> _handlePay(Bill bill) async {
+    if (_payInFlight) return;
     if (widget.onPay != null) {
       widget.onPay!();
       return;
     }
-    final workspaceController = ref.read(
-      billingWorkspaceControllerProvider.notifier,
-    );
-    // Push changes still waiting out their pause now, while the cashier is
-    // busy in checkout, instead of after Pay.
-    ref.read(draftSyncControllerProvider.notifier).sendWaitingChangesNow();
-    var stockRefused = false;
-    await _runPausedRoute<void>(
-      reason: ScannerPauseReason.checkoutOpen,
-      open: () async {
-        await ref.read(checkoutControllerProvider.notifier).open(bill);
+    _payInFlight = true;
+    try {
+      final workspaceController = ref.read(
+        billingWorkspaceControllerProvider.notifier,
+      );
+      // Push changes still waiting out their pause now, while the cashier is
+      // busy in checkout, instead of after Pay.
+      ref.read(draftSyncControllerProvider.notifier).sendWaitingChangesNow();
+      final stockPolicy = ref.read(currentStockPolicyProvider);
+      if (stockPolicy != StockPolicy.allow) {
+        List<BillLineShortage> shortages = const [];
+        try {
+          shortages = await workspaceController.localShortagesForBill(bill);
+        } catch (error, stackTrace) {
+          debugPrint(
+            'Local stock shortage check failed; continuing to checkout: '
+            '$error\n$stackTrace',
+          );
+        }
         if (!mounted) return;
-        final shortage = await showCheckoutSheet(
-          context: context,
-          onRouteBuilt: _trackTransientRouteContext,
-        );
-        if (!mounted) return;
-        if (shortage != null) {
-          ref.read(checkoutControllerProvider.notifier).close();
-          workspaceController.applyStockShortage(shortage);
-          stockRefused = true;
-          return;
+        if (shortages.isNotEmpty) {
+          final action = await _runPausedRoute<PayShortageAction>(
+            reason: ScannerPauseReason.sheetOpen,
+            open: () => showModalBottomSheet<PayShortageAction>(
+              context: context,
+              isScrollControlled: true,
+              useSafeArea: true,
+              builder: (routeContext) => _trackTransientRoute(
+                routeContext,
+                PayShortageSheet(shortages: shortages),
+              ),
+            ),
+          );
+          if (!mounted) return;
+          if (action == PayShortageAction.fixBill) {
+            workspaceController.applyStockShortages(bill.id, [
+              for (final shortage in shortages) shortage.toStockShortage(),
+            ]);
+            workspaceController.beginBillReview();
+            return;
+          }
+          if (action != PayShortageAction.continueAnyway) {
+            return;
+          }
         }
-        final checkoutState = ref.read(checkoutControllerProvider);
-        if (checkoutState.status == CheckoutStatus.closed &&
-            checkoutState.errorMessage != null) {
-          _showMessage(checkoutState.errorMessage!);
-          await workspaceController.refresh();
-        }
-        final wsState = ref.read(billingWorkspaceControllerProvider);
-        if (wsState.activeBill == null && wsState.drafts.isEmpty) {
-          await workspaceController.createOrReuseEmptyDraft();
-        }
-      },
-    );
-    // The shortage banner is in the bill drawer, and the paused route above
-    // restores the drawer to how checkout found it (usually collapsed). Open
-    // it afterwards, or a refused checkout looks like nothing happened.
-    if (stockRefused && mounted) workspaceController.beginBillReview();
+      }
+      var stockRefused = false;
+      await _runPausedRoute<void>(
+        reason: ScannerPauseReason.checkoutOpen,
+        open: () async {
+          await ref.read(checkoutControllerProvider.notifier).open(bill);
+          if (!mounted) return;
+          final shortage = await showCheckoutSheet(
+            context: context,
+            onRouteBuilt: _trackTransientRouteContext,
+          );
+          if (!mounted) return;
+          if (shortage != null) {
+            ref.read(checkoutControllerProvider.notifier).close();
+            workspaceController.applyStockShortage(shortage);
+            stockRefused = true;
+            return;
+          }
+          final checkoutState = ref.read(checkoutControllerProvider);
+          if (checkoutState.status == CheckoutStatus.closed &&
+              checkoutState.errorMessage != null) {
+            _showMessage(checkoutState.errorMessage!);
+            await workspaceController.refresh();
+          }
+          final wsState = ref.read(billingWorkspaceControllerProvider);
+          if (wsState.activeBill == null && wsState.drafts.isEmpty) {
+            await workspaceController.createOrReuseEmptyDraft();
+          }
+        },
+      );
+      // The shortage banner is in the bill drawer, and the paused route above
+      // restores the drawer to how checkout found it (usually collapsed). Open
+      // it afterwards, or a refused checkout looks like nothing happened.
+      if (stockRefused && mounted) workspaceController.beginBillReview();
+    } finally {
+      _payInFlight = false;
+    }
   }
 
   void _showMessage(String message) {

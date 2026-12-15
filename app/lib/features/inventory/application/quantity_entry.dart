@@ -124,8 +124,10 @@ String formatBaseQuantity(
 }) {
   switch (baseUnit) {
     case BaseUnit.piece:
-      if (l10n != null) return l10n.inventoryItemCount(baseQuantity);
-      return baseQuantity == 1 ? '1 item' : '$baseQuantity items';
+      final sign = baseQuantity < 0 ? '-' : '';
+      final absQty = baseQuantity.abs();
+      if (l10n != null) return '$sign${l10n.inventoryItemCount(absQty)}';
+      return absQty == 1 ? '${sign}1 item' : '$sign$absQty items';
     case BaseUnit.gram:
       return _formatQuotientRemainder(
         baseQuantity: baseQuantity,
@@ -149,17 +151,19 @@ String _formatQuotientRemainder({
   required String largeUnit,
   required String smallUnit,
 }) {
-  if (baseQuantity.abs() >= divisor) {
-    final quotient = baseQuantity ~/ divisor;
-    final remainder = (baseQuantity % divisor).abs();
+  final sign = baseQuantity < 0 ? '-' : '';
+  final absQty = baseQuantity.abs();
+  if (absQty >= divisor) {
+    final quotient = absQty ~/ divisor;
+    final remainder = absQty % divisor;
     if (remainder == 0) {
-      return '$quotient $largeUnit';
+      return '$sign$quotient $largeUnit';
     }
     final remainderStr = remainder
         .toString()
         .padLeft(3, '0')
         .replaceFirst(RegExp(r'0+$'), '');
-    return '$quotient.$remainderStr $largeUnit';
+    return '$sign$quotient.$remainderStr $largeUnit';
   }
-  return '$baseQuantity $smallUnit';
+  return '$sign$absQty $smallUnit';
 }

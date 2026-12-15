@@ -4,11 +4,11 @@
 
 ## Platform
 
-web (this record covers the public website in `website/`; the Maneeo app itself is a native Android app in `app/`)
+web (this record covers the public website in `frontend/`; the Maneeo app itself is a native Android app in `app/`)
 
 ## Stack
 
-Website: static HTML/CSS with a small amount of vanilla JS, hosted on Firebase Hosting in the existing `maneeo-848b2` project. Chosen by the user on 2026-11-22.
+Website: static HTML/CSS with a small amount of vanilla JavaScript and a Python build. The production Compose stack serves the site through Nginx at `maneeo.shop`. Firebase Hosting is also available for previews.
 
 ## Users
 
