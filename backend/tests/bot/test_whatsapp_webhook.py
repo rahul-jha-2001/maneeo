@@ -16,6 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.bot.models import BotChatMessage, BotConversation
 from src.bot.onboarding.models import StoreWhatsAppConnection as Connection
+from src.bot.onboarding.provisioning import token as real_token
 from src.bot.whatsapp import sender as sender_module
 from src.bot.whatsapp.client import CloudApiClient, CloudApiError
 from src.bot.whatsapp.sender import WhatsAppSender
@@ -690,8 +691,6 @@ async def test_replies_to_one_chat_read_its_token_once(
     def meta(request: httpx.Request) -> httpx.Response:
         sent.append(json.loads(request.content))
         return httpx.Response(200, json={"messages": [{"id": f"wamid.out.{len(sent)}"}]})
-
-    real_token = sender_module.token
 
     async def counting_token(*args: object, **kwargs: object) -> str:
         reads.append("token")

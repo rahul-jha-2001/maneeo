@@ -8,7 +8,9 @@ from tests.draft_sync_helpers import create_product
 from tests.orders_helpers import place_test_order, register_member
 
 
-async def _place_and_accept(client, headers, store_id):
+async def _place_and_accept(
+    client: AsyncClient, headers: dict[str, str], store_id: str | uuid.UUID
+) -> tuple[uuid.UUID, str, dict[str, str]]:
     pid, oid = await create_product(
         client,
         headers,

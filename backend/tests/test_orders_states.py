@@ -17,7 +17,7 @@ from src.shared.errors import OrderInvalidTransitionException
         ("out_for_delivery", "delivery", "return", "returned"),
     ],
 )
-def test_allowed_transitions(status, fulfilment, action, to):
+def test_allowed_transitions(status: str, fulfilment: str, action: str, to: str) -> None:
     assert next_status(status, fulfilment, action) == to
 
 
@@ -32,7 +32,7 @@ def test_allowed_transitions(status, fulfilment, action, to):
         ("declined", "accept"),
     ],
 )
-def test_other_transitions_are_rejected(status, action):
+def test_other_transitions_are_rejected(status: str, action: str) -> None:
     with pytest.raises(OrderInvalidTransitionException) as err:
         next_status(status, "pickup", action)
     assert err.value.details == {"status": status, "action": action}

@@ -52,7 +52,9 @@ def to_order_response(
             to_status=event.to_status,
             action=event.action,
             actor_user_id=event.actor_user_id,
-            actor_name=(actor_names or {}).get(event.actor_user_id),
+            actor_name=(actor_names or {}).get(event.actor_user_id)
+            if event.actor_user_id
+            else None,
             remark=event.remark,
             created_at=event.created_at,
         )

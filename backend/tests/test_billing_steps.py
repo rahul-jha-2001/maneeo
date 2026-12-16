@@ -79,7 +79,7 @@ async def _load_bill(session: AsyncSession, bill_id: uuid.UUID) -> Bill:
 
 async def _snapshot_after(
     session: AsyncSession, product_id: uuid.UUID, bill_id: uuid.UUID
-) -> tuple[int, list[tuple[str, int, uuid.UUID]], str, int | None]:
+) -> tuple[int, list[tuple[str, int, uuid.UUID | None]], str, int | None]:
     product = await session.get(Product, product_id)
     assert product is not None
     stock_base_quantity = product.stock_base_quantity

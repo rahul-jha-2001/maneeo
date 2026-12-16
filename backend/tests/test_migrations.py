@@ -830,9 +830,7 @@ def test_drop_product_non_negative_stock_constraint_migration(
         (product_id, store_id, "Negative Item", "piece"),
     )
     assert (
-        migration_db.scalar(
-            "SELECT stock_base_quantity FROM products WHERE id = %s", (product_id,)
-        )
+        migration_db.scalar("SELECT stock_base_quantity FROM products WHERE id = %s", (product_id,))
         == -1
     )
 

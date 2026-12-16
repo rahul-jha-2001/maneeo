@@ -5,6 +5,7 @@ import uuid
 import pytest
 from sqlalchemy import select
 
+from src.devices.models import DevicePushToken
 from src.shared.database import async_session_factory
 from tests.conftest import bootstrap_test_store
 from tests.orders_flow import api, store
@@ -15,8 +16,7 @@ pytestmark = pytest.mark.asyncio
 URL = "/api/v1/devices/push-token"
 
 
-async def _rows() -> list:
-    from src.devices.models import DevicePushToken
+async def _rows() -> list[DevicePushToken]:
 
     async with async_session_factory() as s:
         return list((await s.execute(select(DevicePushToken))).scalars())
