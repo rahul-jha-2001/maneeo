@@ -8,13 +8,16 @@ class AppConfig {
 
   final String apiBaseUrl;
 
-  /// Compile-time feature flag. Defaults to false until the physical-device
-  /// checklist is approved.
+  /// Whether billing drafts are local-first and synced with a device sequence.
+  /// The constructor defaults to false so tests pick the mode explicitly.
   final bool offlineDraftsEnabled;
 
+  /// Builds default to offline drafts: a draft a phone has claimed can only be
+  /// checked out from that mode, so an online-only build blocks its payment.
+  /// Pass --dart-define=OFFLINE_DRAFTS_ENABLED=false for online-only billing.
   static const bool offlineDraftsEnabledDefault = bool.fromEnvironment(
     'OFFLINE_DRAFTS_ENABLED',
-    defaultValue: false,
+    defaultValue: true,
   );
 
   /// Default configuration loaded from compile-time environment variables
