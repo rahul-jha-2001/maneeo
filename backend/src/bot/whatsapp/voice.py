@@ -1,5 +1,6 @@
 """Voice notes: fetch the audio from Meta and turn it into text with Sarvam."""
 
+import logging
 from collections.abc import Awaitable, Callable
 
 import httpx
@@ -19,6 +20,8 @@ SARVAM_MODE = "codemix"
 
 Transcribe = Callable[[bytes, str], Awaitable[str]]
 
+logger = logging.getLogger(__name__)
+
 
 class VoiceNoteFailed(Exception):
     """The note could not be turned into text. ``reason`` is safe to log."""
@@ -29,7 +32,8 @@ class VoiceNoteFailed(Exception):
 
 
 class VoiceNotes:
-    """Downloads a voice note with the store's token and transcribes it."""
+    """Downloads a voice note with the store's token and transcribes it, and shows the
+    customer that a reply is coming while that runs."""
 
     def __init__(
         self,
@@ -55,6 +59,28 @@ class VoiceNotes:
         if not text:
             raise VoiceNoteFailed("empty_transcript")
         return text
+
+    async def typing(self, phone_number_id: str, message_id: str, token: str) -> None:
+        """Mark the note read and show "typing..." in the customer's chat.
+
+        Meta hides the indicator at the first reply or after 25 s. Only a nicety: a
+        failure is logged and never stops the note being answered.
+        """
+        payload = {
+            "messaging_product": "whatsapp",
+            "status": "read",
+            "message_id": message_id,
+            "typing_indicator": {"type": "text"},
+        }
+        try:
+            response = await meta_client.send_message(
+                self._http, self._version, phone_number_id, token, payload
+            )
+        except (httpx.HTTPError, OSError) as exc:
+            logger.warning("whatsapp.typing_failed error=%s", type(exc).__name__)
+            return
+        if not response.is_success:
+            logger.warning("whatsapp.typing_failed status=%s", response.status_code)
 
     async def aclose(self) -> None:
         await self._http.aclose()

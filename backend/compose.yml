@@ -32,6 +32,12 @@ services:
     # (a conntrack race) and stall ~4 s; send them from separate sockets and
     # retry after 1 s instead of waiting out the default timeout.
     dns_opt: &dns_opt ["single-request-reopen", "timeout:1", "attempts:3"]
+    # Look names up through the caching resolver below; 8.8.8.8 only if it is down.
+    dns: &dns ["172.31.53.53", "8.8.8.8"]
+    networks: &resolver_nets [default, resolver]
+    depends_on:
+      resolver:
+        condition: service_started
 
   api:
     image: ${MANEEO_IMAGE:?Set MANEEO_IMAGE to the GHCR release image}
@@ -43,8 +49,12 @@ services:
     depends_on:
       migrate:
         condition: service_completed_successfully
+      resolver:
+        condition: service_started
     restart: unless-stopped
     dns_opt: *dns_opt
+    dns: *dns
+    networks: *resolver_nets
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health/live', timeout=3)"]
       interval: 30s
@@ -54,6 +64,22 @@ services:
     logging: &logs
       driver: json-file
       options: { max-size: "10m", max-file: "5" }
+
+  # Caching DNS for the API. Lookups of the Supabase pooler failed in bursts on
+  # 2026-12-16 ("Temporary failure in name resolution"), dropping database
+  # connections; with serve_stale a name already looked up keeps resolving to its
+  # last address while the upstream resolvers are unreachable.
+  resolver:
+    image: coredns/coredns:1.12.1
+    command: ["-conf", "/etc/coredns/Corefile"]
+    configs:
+      - source: corefile
+        target: /etc/coredns/Corefile
+    networks:
+      resolver:
+        ipv4_address: 172.31.53.53
+    restart: unless-stopped
+    logging: *logs
 
   frontend:
     image: ${MANEEO_FRONTEND_IMAGE:?Set MANEEO_FRONTEND_IMAGE to the GHCR release image}
@@ -118,7 +144,23 @@ volumes:
   certs:
   acme:
 
+networks:
+  # A fixed address for the resolver, which Docker's `dns` option needs.
+  resolver:
+    ipam:
+      config:
+        - subnet: 172.31.53.0/24
+
 configs:
+  corefile:
+    content: |
+      .:53 {
+          errors
+          cache 300 {
+              serve_stale 24h
+          }
+          forward . 1.1.1.1 8.8.8.8 9.9.9.9
+      }
   nginx_template:
     content: |
       # Nginx fills the hostnames from the environment when the container starts.

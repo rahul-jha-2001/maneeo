@@ -38,12 +38,19 @@ AUDIO = b"OggS-fake-opus"
 class FakeMeta:
     """Meta's media lookup and download, recording what was asked."""
 
-    def __init__(self, *, size: int | None = None, lookup_status: int = 200) -> None:
+    def __init__(
+        self, *, size: int | None = None, lookup_status: int = 200, typing_status: int = 200
+    ) -> None:
         self.size = size if size is not None else len(AUDIO)
         self.lookup_status = lookup_status
+        self.typing_status = typing_status
         self.requests: list[httpx.Request] = []
+        self.typing: list[dict[str, object]] = []
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
+        if request.method == "POST" and request.url.path.endswith(f"/{PHONE_ID}/messages"):
+            self.typing.append(json.loads(request.content))
+            return httpx.Response(self.typing_status, json={"success": True})
         self.requests.append(request)
         if request.url.host == "graph.facebook.com":
             if self.lookup_status != 200:
@@ -164,6 +171,14 @@ async def test_voice_note_is_transcribed_and_answered(
         await post(http, voice_note())  # Meta redelivers: transcribed (and paid for) once
 
     assert transcriber.calls == [(AUDIO, "audio/ogg; codecs=opus")]
+    assert meta.typing == [  # "typing..." while it is transcribed; once, like the transcript
+        {
+            "messaging_product": "whatsapp",
+            "status": "read",
+            "message_id": "wamid.v1",
+            "typing_indicator": {"type": "text"},
+        }
+    ]
     lookup, download = meta.requests
     assert lookup.url.path.endswith(f"/{MEDIA_ID}")
     assert download.url.host == "lookaside.fbsbx.com"
@@ -225,7 +240,19 @@ async def test_paused_chat_is_not_transcribed(store_id: uuid.UUID, db: AsyncSess
         await db.commit()
         await post(http, voice_note("wamid.v2"))
 
-    assert transcriber.calls == [] and meta.requests == []
+    assert transcriber.calls == [] and meta.requests == [] and meta.typing == []
+
+
+async def test_a_failed_typing_indicator_does_not_stop_the_reply(
+    store_id: uuid.UUID, db: AsyncSession
+) -> None:
+    meta, transcriber = FakeMeta(typing_status=500), FakeTranscriber("hi")
+    async for http in start(store_id, db, meta, transcriber):
+        await post(http, voice_note())
+
+    assert len(meta.typing) == 1
+    replies = [r for r in await chat(db) if r.direction == "out"]
+    assert replies[0].body == '🎤 Aapne kaha: "hi"'
 
 
 async def test_media_download_errors_never_carry_the_token() -> None:

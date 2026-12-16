@@ -113,6 +113,7 @@ class BotService:
         self._sessionmaker = sessionmaker
         self._understand = understand
         self._clock = clock
+        self._background: set[asyncio.Task[None]] = set()  # held so they are not collected
 
     def _recording_understand(
         self, catalogue: list[ProductView], parses: list[dict[str, Any]]
@@ -239,6 +240,13 @@ class BotService:
             except ValueError:
                 logger.warning("voice note skipped for store %s: credential_error", store_id)
                 return VOICE_FAILED
+        if msg.message_id:
+            # Speech-to-text takes seconds: show "typing..." now, alongside it.
+            task = asyncio.create_task(
+                self._voice.typing(route.meta_phone_number_id, msg.message_id, secret)
+            )
+            self._background.add(task)
+            task.add_done_callback(self._background.discard)
         try:
             text = await self._voice.text(msg.media_id, secret)
         except VoiceNoteFailed as exc:
