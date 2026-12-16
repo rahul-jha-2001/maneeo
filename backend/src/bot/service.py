@@ -37,6 +37,8 @@ logger = logging.getLogger(__name__)
 BACKEND_DOWN = "Abhi system mein dikkat hai, thodi der baad try karein"
 # Shown before the bot's answer, so the customer can see what was understood.
 VOICE_HEARD = '🎤 Aapne kaha: "{text}"'
+# WhatsApp cuts a text or interactive body at 1024 characters (see client.py).
+MAX_BODY = 1024
 VOICE_FAILED = (
     "Voice note samajh nahi aaya. Apna order likh kar bhejein, "
     "ya 30 second se chhota voice note bhejein."
@@ -90,6 +92,20 @@ class StoreRegistry:
             await port.drain()
 
 
+def with_heard(text: str, replies: list[Outgoing]) -> list[Outgoing]:
+    """Put what a voice note said at the top of the first reply.
+
+    One message instead of two: each costs the customer about a second of sending.
+    It stays separate when there is no reply or the two would not fit in one body.
+    """
+    heard = VOICE_HEARD.format(text=text)
+    if replies:
+        body = f"{heard}\n\n{replies[0].body}"
+        if len(body) <= MAX_BODY:
+            return [dataclasses.replace(replies[0], body=body), *replies[1:]]
+    return [Text(heard), *replies]
+
+
 class BotService:
     def __init__(
         self,
@@ -114,6 +130,9 @@ class BotService:
         self._understand = understand
         self._clock = clock
         self._background: set[asyncio.Task[None]] = set()  # held so they are not collected
+        # Called once queued replies are committed, so the sender sends them now
+        # instead of at its next poll. Set by start_bot.
+        self.wake_sender: Callable[[], None] | None = None
 
     def _recording_understand(
         self, catalogue: list[ProductView], parses: list[dict[str, Any]]
@@ -203,7 +222,10 @@ class BotService:
             else:
                 notice = heard
         async with self._turns:
-            return await self._turn(port, store_id, phone, msg, queue, connection_id, notice)
+            replies = await self._turn(port, store_id, phone, msg, queue, connection_id, notice)
+        if queue and replies and self.wake_sender is not None:
+            self.wake_sender()  # the turn's transaction has committed: the rows are visible
+        return replies
 
     async def _hear(
         self,
@@ -330,7 +352,7 @@ class BotService:
                 replies = await self._runner.handle(thread_id(conv), msg, context, conv.seed_cart)
                 conv.seed_cart = None
             if msg.voice:
-                replies = [Text(VOICE_HEARD.format(text=msg.text)), *replies]
+                replies = with_heard(msg.text, replies)
             if parses:
                 incoming.parse = parses
             await record_out(

@@ -110,6 +110,7 @@ async def start_bot(
         ]
         if sender is not None:
             app.state.whatsapp_sender = sender
+            service.wake_sender = sender.wake
             tasks.append(asyncio.create_task(sender.run_forever()))
         try:
             yield

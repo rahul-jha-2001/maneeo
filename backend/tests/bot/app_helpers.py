@@ -20,7 +20,11 @@ def create_bot_test_app(
     whatsapp_transport: httpx.AsyncBaseTransport | None = None,
     voice: Any = None,
     understand: Any = plain_understand,
+    wake_sender: bool = False,
 ) -> FastAPI:
+    """``wake_sender`` off keeps queued replies pending until a test runs the sender
+    itself, instead of racing a send it started in the background."""
+
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         registry = StoreRegistry({retail.store_id: (retail.name, retail)})
@@ -33,6 +37,8 @@ def create_bot_test_app(
             voice=voice,
             understand=understand,
         ):
+            if not wake_sender:
+                app.state.bot_service.wake_sender = None
             yield
 
     app = FastAPI(lifespan=lifespan)

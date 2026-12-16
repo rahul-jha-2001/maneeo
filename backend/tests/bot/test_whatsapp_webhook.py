@@ -1,3 +1,5 @@
+import asyncio
+import contextlib
 import hashlib
 import hmac
 import json
@@ -14,6 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.bot.models import BotChatMessage, BotConversation
 from src.bot.onboarding.models import StoreWhatsAppConnection as Connection
+from src.bot.whatsapp import sender as sender_module
 from src.bot.whatsapp.client import CloudApiClient, CloudApiError
 from src.bot.whatsapp.sender import WhatsAppSender
 from src.shared.config import Settings
@@ -607,3 +610,107 @@ async def test_revocation_fails_rows_beyond_batch(db: AsyncSession, store_id: uu
     assert not await db.scalar(
         select(BotChatMessage.id).where(BotChatMessage.send_status == "pending")
     )
+
+
+def hi(wamid: str, body: str = "hi") -> dict[str, object]:
+    return {"from": "919800000001", "id": wamid, "type": "text", "text": {"body": body}}
+
+
+def send_settings() -> Settings:
+    return Settings(
+        BOT_ENABLED=True,
+        BOT_POLL_SECONDS=3600,
+        WHATSAPP_APP_SECRET=SecretStr(APP_SECRET),
+        WHATSAPP_VERIFY_TOKEN=SecretStr(VERIFY_TOKEN),
+        WHATSAPP_SEND_SECONDS=3600,  # only a wake can send within the test
+    )
+
+
+async def test_a_reply_is_sent_as_soon_as_it_is_queued(
+    db: AsyncSession, store_id: uuid.UUID
+) -> None:
+    await connect(db, store_id, PHONE_ID)
+    sent: list[httpx.Request] = []
+
+    def meta(request: httpx.Request) -> httpx.Response:
+        sent.append(request)
+        return httpx.Response(200, json={"messages": [{"id": f"wamid.out.{len(sent)}"}]})
+
+    app = create_bot_test_app(
+        send_settings(),
+        FakeRetail(store_id),
+        whatsapp_transport=httpx.MockTransport(meta),
+        checkpointer=InMemorySaver(),
+        wake_sender=True,
+    )
+    async with app.router.lifespan_context(app):
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://bot"
+        ) as http:
+            raw, headers = signed(event(hi("wamid.w1")))
+            assert (
+                await http.post("/whatsapp/webhook", content=raw, headers=headers)
+            ).status_code == 200
+            for _ in range(100):  # the poll is an hour away: only the wake can send it
+                if sent:
+                    break
+                await asyncio.sleep(0.02)
+    assert len(sent) == 1
+    db.expire_all()
+    outgoing = await db.scalar(select(BotChatMessage).where(BotChatMessage.direction == "out"))
+    assert outgoing is not None and outgoing.send_status == "sent"
+
+
+async def test_the_sender_runs_a_pass_when_woken(monkeypatch: pytest.MonkeyPatch) -> None:
+    sender = WhatsAppSender(async_session_factory, CloudApiClient("v23.0"), interval=3600)
+    ran = asyncio.Event()
+
+    async def run_once() -> int:
+        ran.set()
+        return 0
+
+    monkeypatch.setattr(sender, "run_once", run_once)
+    loop = asyncio.create_task(sender.run_forever())
+    try:
+        sender.wake()
+        await asyncio.wait_for(ran.wait(), 2)
+    finally:
+        loop.cancel()
+        with contextlib.suppress(asyncio.CancelledError):
+            await loop
+
+
+async def test_replies_to_one_chat_read_its_token_once(
+    db: AsyncSession, store_id: uuid.UUID, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await connect(db, store_id, PHONE_ID)
+    sent: list[dict[str, object]] = []
+    reads: list[str] = []
+
+    def meta(request: httpx.Request) -> httpx.Response:
+        sent.append(json.loads(request.content))
+        return httpx.Response(200, json={"messages": [{"id": f"wamid.out.{len(sent)}"}]})
+
+    real_token = sender_module.token
+
+    async def counting_token(*args: object, **kwargs: object) -> str:
+        reads.append("token")
+        return await real_token(*args, **kwargs)  # type: ignore[arg-type]
+
+    monkeypatch.setattr(sender_module, "token", counting_token)
+    app = create_bot_test_app(
+        send_settings(),
+        FakeRetail(store_id),
+        whatsapp_transport=httpx.MockTransport(meta),
+        checkpointer=InMemorySaver(),
+    )
+    async with app.router.lifespan_context(app):
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://bot"
+        ) as http:
+            for wamid in ("wamid.c1", "wamid.c2"):
+                raw, headers = signed(event(hi(wamid)))
+                await http.post("/whatsapp/webhook", content=raw, headers=headers)
+            assert await app.state.whatsapp_sender.run_once() == 2
+    assert reads == ["token"]  # the second reply reused the first one's
+    assert [m["to"] for m in sent] == ["919800000001", "919800000001"]

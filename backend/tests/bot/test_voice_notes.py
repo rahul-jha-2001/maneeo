@@ -14,10 +14,11 @@ from pydantic import SecretStr
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.bot.agent.messages import Button, Buttons, Text
 from src.bot.agent.types import Incoming
 from src.bot.models import BotChatMessage, BotConversation
 from src.bot.onboarding import meta_client
-from src.bot.service import UNSUPPORTED, VOICE_FAILED
+from src.bot.service import MAX_BODY, UNSUPPORTED, VOICE_FAILED, with_heard
 from src.bot.whatsapp.gateway import parse_webhook
 from src.bot.whatsapp.voice import VoiceNoteFailed, VoiceNotes
 from src.shared.config import Settings
@@ -189,8 +190,9 @@ async def test_voice_note_is_transcribed_and_answered(
     assert [(r.kind, r.body) for r in incoming] == [("voice", "hi")]
     assert incoming[0].payload == {"kind": "voice", "media_id": MEDIA_ID}
     replies = [r for r in rows if r.direction == "out"]
-    assert replies[0].body == '🎤 Aapne kaha: "hi"'
-    assert len(replies) >= 2  # the bot's own answer follows what it heard
+    # What it heard heads the bot's own answer: one message, not two.
+    assert replies[0].body.startswith('🎤 Aapne kaha: "hi"\n\n')
+    assert len(replies[0].body) > len('🎤 Aapne kaha: "hi"\n\n')
     assert all(r.send_status == "pending" for r in replies)
 
 
@@ -252,7 +254,7 @@ async def test_a_failed_typing_indicator_does_not_stop_the_reply(
 
     assert len(meta.typing) == 1
     replies = [r for r in await chat(db) if r.direction == "out"]
-    assert replies[0].body == '🎤 Aapne kaha: "hi"'
+    assert replies[0].body.startswith('🎤 Aapne kaha: "hi"')
 
 
 async def test_media_download_errors_never_carry_the_token() -> None:
@@ -264,3 +266,14 @@ async def test_media_download_errors_never_carry_the_token() -> None:
             httpx.MockTransport(refuse), "v21.0", MEDIA_ID, TOKEN, 1000
         )
     assert TOKEN not in str(caught.value) and TOKEN not in repr(caught.value)
+
+
+def test_what_was_heard_heads_the_first_reply() -> None:
+    menu = Buttons("Kya chahiye?", (Button("a", "A"),))
+    assert with_heard("2 Parle G", [menu, Text("next")]) == [
+        Buttons('🎤 Aapne kaha: "2 Parle G"\n\nKya chahiye?', menu.buttons),
+        Text("next"),
+    ]
+    assert with_heard("hi", []) == [Text('🎤 Aapne kaha: "hi"')]
+    long = Text("x" * (MAX_BODY - 10))  # together they would be cut by WhatsApp
+    assert with_heard("hi", [long]) == [Text('🎤 Aapne kaha: "hi"'), long]

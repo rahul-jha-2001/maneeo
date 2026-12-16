@@ -1,8 +1,10 @@
 """Send queued replies and status messages in each conversation's order."""
 
 import asyncio
+import contextlib
 import logging
 import uuid
+from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import func, literal, select, text, update
@@ -18,6 +20,16 @@ from src.bot.whatsapp.client import CloudApiClient, CloudApiError, to_cloud_payl
 logger = logging.getLogger(__name__)
 
 
+@dataclass
+class _Chat:
+    """What every reply of one conversation shares, read once per batch: each lookup
+    is a database round trip, about 50 ms from the VPS."""
+
+    phone: str
+    last_in: datetime | None
+    secret: str | None = None
+
+
 class WhatsAppSender:
     def __init__(
         self,
@@ -29,6 +41,11 @@ class WhatsAppSender:
         self._client = client
 
         self._interval = interval
+        self._wake = asyncio.Event()
+
+    def wake(self) -> None:
+        """Run a pass now rather than at the next poll (replies were just queued)."""
+        self._wake.set()
 
     async def run_once(self) -> int:
         msg = BotChatMessage
@@ -60,17 +77,20 @@ class WhatsAppSender:
             ).all()
         sent = 0
         blocked = set()
+        chats: dict[tuple[uuid.UUID, uuid.UUID], _Chat] = {}
         for mid, cid, chat in batch:
             if chat in blocked:
                 continue
-            result = await self._send(mid, cid)
+            result = await self._send(mid, cid, chats)
             if result is None:
                 blocked.add(chat)
             elif result:
                 sent += 1
         return sent
 
-    async def _send(self, mid: uuid.UUID, cid: uuid.UUID) -> bool | None:
+    async def _send(
+        self, mid: uuid.UUID, cid: uuid.UUID, chats: dict[tuple[uuid.UUID, uuid.UUID], _Chat]
+    ) -> bool | None:
         # The batch is a list of candidates. Claim each only after locking its route.
         msg = BotChatMessage
         async with self._sessionmaker() as db, db.begin():
@@ -97,26 +117,34 @@ class WhatsAppSender:
                 row.send_status = "failed"
                 row.failure_reason = "connection_" + route.status
                 return False
-            last = await db.scalar(
-                select(func.max(msg.created_at)).where(
-                    msg.conversation_id == row.conversation_id,
-                    msg.whatsapp_connection_id == cid,
-                    msg.direction == "in",
+            # Later replies of the same chat and number in this pass reuse these.
+            key = (row.conversation_id, cid)
+            chat = chats.get(key)
+            if chat is None:
+                last = await db.scalar(
+                    select(func.max(msg.created_at)).where(
+                        msg.conversation_id == row.conversation_id,
+                        msg.whatsapp_connection_id == cid,
+                        msg.direction == "in",
+                    )
                 )
-            )
-            if not last or datetime.now(UTC) - last >= timedelta(hours=24):
+                phone = await db.scalar(
+                    select(BotConversation.customer_phone).where(
+                        BotConversation.id == row.conversation_id
+                    )
+                )
+                assert phone
+                chat = chats[key] = _Chat(phone, last)
+            if not chat.last_in or datetime.now(UTC) - chat.last_in >= timedelta(hours=24):
                 row.send_status = "failed"
                 row.failure_reason = "outside_24h_window"
                 return False
-            phone = await db.scalar(
-                select(BotConversation.customer_phone).where(
-                    BotConversation.id == row.conversation_id
-                )
-            )
-            assert phone
+            phone = chat.phone
             message = decode(row.payload) if row.payload else Text(row.body)
             try:
-                secret = await token(db, route.credential_ref, route.store_id)
+                if chat.secret is None:
+                    chat.secret = await token(db, route.credential_ref, route.store_id)
+                secret = chat.secret
                 row.whatsapp_message_id = await self._client.send(
                     route.meta_phone_number_id, to_cloud_payload(phone, message), token=secret
                 )
@@ -144,7 +172,10 @@ class WhatsAppSender:
 
     async def run_forever(self) -> None:
         while True:
-            await asyncio.sleep(self._interval)
+            # A wake that lands during a pass is kept, so its replies get the next one.
+            with contextlib.suppress(TimeoutError):
+                await asyncio.wait_for(self._wake.wait(), self._interval)
+            self._wake.clear()
             try:
                 await self.run_once()
             except Exception:
