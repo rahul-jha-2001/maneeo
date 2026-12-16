@@ -635,14 +635,14 @@ def _demo_shop() -> list[ProductView]:
         return ProductView(_uuid.uuid4(), name, True, options, unit)  # type: ignore[arg-type]
 
     return [
-        piece("Parle-G Biscuits 45 g — 45 g"),
-        piece("Jim Jam Biscuits 57 g — 57 g"),
-        piece("Original Oreo 41.75 g — 41.75 g"),
-        piece("Good Day Cashew Cookies 52.5 g — 52.5 g"),
-        piece("Thums Up 250 ml — 250 ml"),
-        piece("Dairy Milk Chocolate 11 g — 11 g"),
-        piece("Farali Chivda 22 g — 22 g"),
-        piece("Kurkure 78 g — 78 g"),
+        piece("Parle-G Biscuits 45 g"),
+        piece("Jim Jam Biscuits 57 g"),
+        piece("Original Oreo 41.75 g"),
+        piece("Good Day Cashew Cookies 52.5 g"),
+        piece("Thums Up 250 ml"),
+        piece("Dairy Milk Chocolate 11 g"),
+        piece("Farali Chivda 22 g"),
+        piece("Kurkure 78 g"),
         sizes("Toor Dal", "gram", "500 g", "1 kg"),
         sizes("Amul Taaza Milk", "millilitre", "500 ml", "1 L"),
         sizes("Gold Flake Kings Cigarette", "piece", "1 cigarette", "Pack of 10"),

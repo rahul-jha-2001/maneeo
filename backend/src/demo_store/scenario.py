@@ -164,7 +164,9 @@ def build_demo_snapshot(
         products.append(
             SnapshotProduct(
                 id=product_id,
-                name=f"{source_product.name} — {source_product.pack}",
+                # The fixture name already carries the pack size ("Parle-G Biscuits
+                # 45 g"); appending the pack again printed it twice.
+                name=source_product.name,
                 barcode=source_product.barcode,
                 category=source_product.category,
                 cost_price_paise=cost,
