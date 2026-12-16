@@ -99,6 +99,28 @@ def _fit_money(rupees: Decimal, product: ProductView, option: OptionView | None)
     return FitChoice("no_pack", tuple(Fit(cheapest, n * size) for n in (lower, lower + 1) if n > 0))
 
 
+# A weight or volume this many times the biggest pack is not what the product is for:
+# "1 kg" of a 22 g snack pack means the model picked the wrong product ("aloo" -> Aloo Sev).
+_DOUBTFUL_PACKS = 5
+
+
+def doubtful_pick(product: ProductView, amount: Amount) -> bool:
+    """The amount suggests the customer meant some other product than this one.
+
+    True when a weight or volume is asked of a product sold only by count, or one that
+    needs more than _DOUBTFUL_PACKS of its biggest pack. A count ("4 Marie Gold") or
+    money is never doubtful, and nor is a product sold loose."""
+    if amount.unit not in _TO_BASE:
+        return False
+    needs, factor = _TO_BASE[amount.unit]
+    if product.base_unit != needs:
+        return True
+    if any(o.kind == "measured" for o in product.options):
+        return False
+    biggest = max((o.base_units_per_input_unit for o in product.options), default=0)
+    return biggest > 0 and amount.value * factor > biggest * _DOUBTFUL_PACKS
+
+
 def fit_amount(
     product: ProductView, amount: Amount, option: OptionView | None = None
 ) -> Fit | FitChoice | None:

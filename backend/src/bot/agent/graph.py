@@ -8,7 +8,7 @@ from langgraph.graph import END, START, StateGraph
 from langgraph.runtime import Runtime
 from langgraph.types import Command, interrupt
 
-from src.bot.agent.amounts import Amount, Fit, FitChoice, fit_amount, read_amount
+from src.bot.agent.amounts import Amount, Fit, FitChoice, doubtful_pick, fit_amount, read_amount
 from src.bot.agent.cart import (
     CartLine,
     add_line,
@@ -31,6 +31,7 @@ from src.bot.agent.presenters import (
     browse_list,
     capped,
     cart_view,
+    confirm_pick,
     duplicate_add,
     fit_choice,
     fulfilment_question,
@@ -575,7 +576,19 @@ def _add(
         if not known.in_stock:
             return cart, None, [*pre, encode(Text(out_of_stock(known.name)))]
         option = next((o for o in known.options if str(o.id) == item.get("option_id")), None)
-        return _add_product(list(pre), known, _amount(item), cart, catalogue, option)
+        amount = _amount(item)
+        out = list(pre)
+        if option is None and amount is not None and doubtful_pick(known, amount):
+            # "1 kg aloo" read as Aloo Sev 22 g: ask before adding the wrong thing
+            msg = confirm_pick(item["text"], known)
+            reply = _ask(out, msg)
+            while reply.id not in ("pick:yes", "pick:no"):
+                _typed(reply)
+                reply = _ask([], msg)
+            if reply.id == "pick:no":
+                return cart, None, [encode(Text(not_sold(item["text"])))]
+            out = []
+        return _add_product(out, known, amount, cart, catalogue, option)
     first: MatchResult | None = None
     if item.get("checked"):  # the model read it against the catalogue: trust its answer
         picked = (_by_id(i, catalogue) for i in item.get("matches", []))

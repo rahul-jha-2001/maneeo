@@ -57,6 +57,15 @@ def not_sold(query: str) -> str:
     return f"“{query}” is dukaan mein nahi mila."
 
 
+def confirm_pick(query: str, product: ProductView) -> Buttons:
+    """The model's product does not suit the amount: let the customer say if it is right."""
+    sizes = ", ".join(o.label for o in product.options[:3])
+    return Buttons(
+        f"“{query}” ke liye humare paas {product.name} ({sizes}) hai. Yahi chahiye?",
+        (Button("pick:yes", "Haan, yahi"), Button("pick:no", "Nahi")),
+    )
+
+
 def not_found(query: str, suggestions: tuple[ProductView, ...]) -> ListMessage | Buttons:
     """Ask the customer to retype an item we could not find, offering close matches."""
     if suggestions:

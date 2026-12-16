@@ -176,3 +176,76 @@ async def test_a_single_match_is_used_directly() -> None:
     await chat.start()
     out = await chat.say("1 marie")
     assert "Marie Gold Biscuits: 1 × piece = ₹10" in bodies(out)
+
+
+# --- the model's product does not suit the amount: ask before adding it ----------------
+
+from src.bot.agent.amounts import Amount, doubtful_pick  # noqa: E402
+from src.bot.agent.messages import Buttons  # noqa: E402
+
+SEV_PACK = OptionView(uuid.uuid4(), "22 g", 1000, "fixed", 22, 22)
+ALOO_SEV = ProductView(uuid.uuid4(), "Aloo Sev 22 g", True, (SEV_PACK,), "gram")
+LOOSE = OptionView(uuid.uuid4(), "per kg", 4000, "measured", 1, 1000)
+LOOSE_RICE = ProductView(uuid.uuid4(), "Chawal (Rice)", True, (LOOSE,), "gram")
+
+
+def test_a_weight_far_beyond_the_biggest_pack_is_doubtful() -> None:
+    kilo = Amount(Decimal(1), "kg")
+    assert doubtful_pick(ALOO_SEV, kilo)  # 1 kg of a 22 g snack pack
+    assert doubtful_pick(PARLE, kilo)  # a weight for something sold by count
+    ketchup = ProductView(
+        uuid.uuid4(), "Fresh Tomato Ketchup 90 g", True,
+        (OptionView(uuid.uuid4(), "90 g", 1500, "fixed", 90, 90),), "gram",
+    )  # fmt: skip
+    assert doubtful_pick(ketchup, Amount(Decimal(500), "g"))  # "500 g tamatar": 6 packs
+    assert not doubtful_pick(ketchup, Amount(Decimal(180), "g"))  # two packs
+    assert not doubtful_pick(DAL, Amount(Decimal(2), "kg"))  # 2 x 1 kg packs
+    assert not doubtful_pick(DAL, Amount(Decimal(5), "kg"))  # still a sensible order
+    assert not doubtful_pick(LOOSE_RICE, Amount(Decimal(25), "kg"))  # sold loose
+    assert not doubtful_pick(ALOO_SEV, Amount(Decimal(4), None))  # a count of packs
+    assert not doubtful_pick(ALOO_SEV, Amount(Decimal(20), "rs"))  # money
+
+
+SEV_SCRIPT: dict[str, list[ParsedItem]] = {
+    "hi": [],
+    "1 kg aloo": [item("potato", 1, "kg", product_id=str(ALOO_SEV.id), checked=True)],
+    "2 aloo sev": [item("aloo sev", 2, product_id=str(ALOO_SEV.id), checked=True)],
+}
+
+
+class SevChat(Chat):
+    def __init__(self) -> None:
+        super().__init__()
+
+        async def understand(text: str, cart: list[dict[str, Any]]) -> list[ParsedItem]:
+            return SEV_SCRIPT[text]
+
+        self.context = AgentContext("Sharma Store", None, [*CATALOGUE, ALOO_SEV], understand)
+
+
+async def test_a_doubtful_pick_is_asked_and_no_means_not_sold() -> None:
+    chat = SevChat()
+    await chat.start()
+    out = await chat.say("1 kg aloo")
+    assert isinstance(out[-1], Buttons)
+    assert "“potato” ke liye humare paas Aloo Sev 22 g (22 g) hai. Yahi chahiye?" in out[-1].body
+    out = await chat.tap("pick:no")
+    assert "“potato” is dukaan mein nahi mila." in bodies(out)
+    assert "Aloo Sev" not in bodies(out)
+
+
+async def test_a_doubtful_pick_confirmed_goes_on_to_the_amount() -> None:
+    chat = SevChat()
+    await chat.start()
+    await chat.say("1 kg aloo")
+    out = await chat.tap("pick:yes")
+    assert "Aloo Sev 22 g" in bodies(out)  # on to fitting 1 kg to its packs
+    assert "Yahi chahiye" not in bodies(out)
+
+
+async def test_a_count_of_the_right_product_is_not_questioned() -> None:
+    chat = SevChat()
+    await chat.start()
+    out = await chat.say("2 aloo sev")
+    assert "Yahi chahiye" not in bodies(out)
+    assert "Aloo Sev 22 g: 2 × 22 g" in bodies(out)
