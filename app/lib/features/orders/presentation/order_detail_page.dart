@@ -66,7 +66,10 @@ class _OrderDetailPageState extends ConsumerState<OrderDetailPage> {
     switch (action) {
       case OrderAction.accept:
         if (placedShortages(order).isNotEmpty) {
-          final ok = await _confirm(l10n.ordersAcceptShortConfirm);
+          final ok = await _confirm(
+            l10n.ordersAcceptShortConfirm,
+            confirmLabel: l10n.ordersActionAccept,
+          );
           if (ok != true) return;
         }
         await controller.run(action);
@@ -99,23 +102,24 @@ class _OrderDetailPageState extends ConsumerState<OrderDetailPage> {
     }
   }
 
-  Future<bool?> _confirm(String message) => showDialog<bool>(
-    context: context,
-    builder: (context) => AlertDialog(
-      content: Text(message),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(false),
-          child: Text(context.l10n.ordersDialogCancel),
+  Future<bool?> _confirm(String message, {String? confirmLabel}) =>
+      showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          content: Text(message),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              child: Text(context.l10n.ordersDialogCancel),
+            ),
+            TextButton(
+              key: orderConfirmYesKey,
+              onPressed: () => Navigator.of(context).pop(true),
+              child: Text(confirmLabel ?? context.l10n.ordersConfirmYes),
+            ),
+          ],
         ),
-        TextButton(
-          key: orderConfirmYesKey,
-          onPressed: () => Navigator.of(context).pop(true),
-          child: Text(context.l10n.ordersConfirmYes),
-        ),
-      ],
-    ),
-  );
+      );
 
   @override
   Widget build(BuildContext context) {

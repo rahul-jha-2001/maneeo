@@ -1688,7 +1688,7 @@ class _BillingPageState extends ConsumerState<BillingPage>
               useSafeArea: true,
               builder: (routeContext) => _trackTransientRoute(
                 routeContext,
-                PayShortageSheet(shortages: shortages),
+                PayShortageSheet(shortages: shortages, policy: stockPolicy),
               ),
             ),
           );

@@ -3118,7 +3118,7 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get ordersAcceptShortConfirm =>
-      'कुछ सामान कम है। फिर भी स्वीकार करें?';
+      'स्टॉक की गिनती इस ऑर्डर से कम है। आप फिर भी इसे स्वीकार कर सकते हैं; पैक करने पर गिनती शून्य से नीचे जाएगी।';
 
   @override
   String get ordersActionAccept => 'स्वीकार करें';
@@ -3338,7 +3338,7 @@ class AppLocalizationsHi extends AppLocalizations {
   String get ordersEmptyWaitingHint => 'WhatsApp से आए नए ऑर्डर यहाँ दिखेंगे।';
 
   @override
-  String get billingPayShortageTitle => 'कुछ आइटम स्टॉक से कम हैं';
+  String get billingPayShortageTitle => 'स्टॉक की गिनती इस बिल से कम है';
 
   @override
   String billingPayShortageLine(
@@ -3346,14 +3346,25 @@ class AppLocalizationsHi extends AppLocalizations {
     String required,
     String available,
   ) {
-    return '$product: बिल में $required चाहिए, स्टॉक में $available है';
+    return '$product: बेच रहे $required, गिनती में $available';
   }
 
   @override
-  String get billingPayShortageContinue => 'फिर भी आगे बढ़ें';
+  String get billingPayShortageContinue => 'बेचें और पैसे लें';
 
   @override
-  String get billingPayShortageFix => 'बिल ठीक करें';
+  String get billingPayShortageFix => 'मात्रा बदलें';
+
+  @override
+  String get billingPayShortageContinueBlock => 'स्टॉक जाँचें और पैसे लें';
+
+  @override
+  String get billingPayShortageNoteBlock =>
+      'यह दुकान शून्य से नीचे नहीं बेचती। पैसे तभी लिए जाएँगे जब ताज़ा स्टॉक गिनती इस बिल के लिए काफ़ी हो।';
+
+  @override
+  String get billingPayShortageNoteWarn =>
+      'बेचने से गिनती शून्य से नीचे जाएगी। इसे बाद में इन्वेंटरी → शून्य से नीचे में ठीक कर सकते हैं।';
 
   @override
   String get inventoryBelowZeroTooltip => 'शून्य से नीचे';

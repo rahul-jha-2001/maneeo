@@ -3123,7 +3123,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get ordersAcceptShortConfirm =>
-      'Some items are short on stock. Accept anyway?';
+      'Stock count is lower than this order. You can still accept it; packing will take the count below zero.';
 
   @override
   String get ordersActionAccept => 'Accept';
@@ -3343,7 +3343,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get ordersEmptyWaitingHint => 'New WhatsApp orders show up here.';
 
   @override
-  String get billingPayShortageTitle => 'Some items are short on stock';
+  String get billingPayShortageTitle => 'Stock count is lower than this bill';
 
   @override
   String billingPayShortageLine(
@@ -3351,14 +3351,25 @@ class AppLocalizationsEn extends AppLocalizations {
     String required,
     String available,
   ) {
-    return '$product: bill needs $required, stock shows $available';
+    return '$product: selling $required, count says $available';
   }
 
   @override
-  String get billingPayShortageContinue => 'Continue anyway';
+  String get billingPayShortageContinue => 'Sell and take payment';
 
   @override
-  String get billingPayShortageFix => 'Fix bill';
+  String get billingPayShortageFix => 'Change quantity';
+
+  @override
+  String get billingPayShortageContinueBlock => 'Check stock and pay';
+
+  @override
+  String get billingPayShortageNoteBlock =>
+      'This shop doesn\'t sell below zero. Payment goes through only if the latest stock count covers this bill.';
+
+  @override
+  String get billingPayShortageNoteWarn =>
+      'Selling takes the count below zero. You can correct it later in Inventory → Below zero.';
 
   @override
   String get inventoryBelowZeroTooltip => 'Below zero';

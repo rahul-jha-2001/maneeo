@@ -2390,7 +2390,7 @@ void main() {
     });
 
     billingTestWidgets(
-      'warn policy shows every short item and Continue anyway opens checkout',
+      'warn policy shows every short item and Sell and take payment opens checkout',
       (tester) async {
         final sanitizer = await products.createProduct(
           pieceDraft(name: 'Apollo Hand Sanitizer', barcode: 'san-1', stock: 0),
@@ -2447,14 +2447,23 @@ void main() {
         expect(find.byKey(checkoutSheetKey), findsNothing);
         expect(
           find.text(
-            'Apollo Hand Sanitizer: bill needs 4 items, stock shows 0 items',
+            'Apollo Hand Sanitizer: selling 4 items, count says 0 items',
           ),
           findsOneWidget,
         );
         expect(
-          find.text('Sugar: bill needs 1 kg, stock shows -500 g'),
+          find.text('Sugar: selling 1 kg, count says -500 g'),
           findsOneWidget,
         );
+        expect(
+          find.text(
+            'Selling takes the count below zero. '
+            'You can correct it later in Inventory → Below zero.',
+          ),
+          findsOneWidget,
+        );
+        expect(find.text('Sell and take payment'), findsOneWidget);
+        expect(find.text('Change quantity'), findsOneWidget);
 
         await tester.tap(find.byKey(payShortageContinueKey));
         await tester.pumpAndSettle();
@@ -2465,7 +2474,7 @@ void main() {
     );
 
     billingTestWidgets(
-      'Fix bill closes the sheet, opens the bill, and marks every short line',
+      'Change quantity closes the sheet, opens the bill, and marks every short line',
       (tester) async {
         final sanitizer = await products.createProduct(
           pieceDraft(name: 'Apollo Hand Sanitizer', barcode: 'san-1', stock: 1),
@@ -2553,7 +2562,7 @@ void main() {
     );
 
     billingTestWidgets(
-      'block policy warns locally when short and Continue anyway lets server 409 handle it',
+      'block policy warns locally when short and Check stock and pay lets server 409 handle it',
       (tester) async {
         final soap = await products.createProduct(pieceDraft(stock: 0));
         final draft = await bills.createDraftAuto();
@@ -2579,6 +2588,8 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.byKey(payShortageSheetKey), findsOneWidget);
+        expect(find.text('Check stock and pay'), findsOneWidget);
+        expect(find.text('Sell and take payment'), findsNothing);
         await tester.tap(find.byKey(payShortageContinueKey));
         await tester.pumpAndSettle();
 

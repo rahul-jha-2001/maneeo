@@ -4505,7 +4505,7 @@
   "@ordersAgeDays": {"description": "Age of an order in days.", "placeholders": {"count": {"type": "int"}}},
   "ordersChangedReload": "This order changed. Check it again.",
   "@ordersChangedReload": {"description": "Shown after an order changed elsewhere and was reloaded."},
-  "ordersAcceptShortConfirm": "Some items are short on stock. Accept anyway?",
+  "ordersAcceptShortConfirm": "Stock count is lower than this order. You can still accept it; packing will take the count below zero.",
   "@ordersAcceptShortConfirm": {"description": "Asked before accepting an order that has stock shortages."},
   "ordersActionAccept": "Accept",
   "@ordersActionAccept": {"description": "Button: accept the order."},
@@ -4627,11 +4627,11 @@
   "@ordersTabWaitingCount": {"description": "Waiting tab label with its order count.", "placeholders": {"count": {"type": "String"}}},
   "ordersEmptyWaitingHint": "New WhatsApp orders show up here.",
   "@ordersEmptyWaitingHint": {"description": "Second line of the empty Waiting tab."},
-  "billingPayShortageTitle": "Some items are short on stock",
+  "billingPayShortageTitle": "Stock count is lower than this bill",
   "@billingPayShortageTitle": {
     "description": "Title of the warning sheet shown when tapping Pay and one or more items on the bill exceed the phone's recorded stock."
   },
-  "billingPayShortageLine": "{product}: bill needs {required}, stock shows {available}",
+  "billingPayShortageLine": "{product}: selling {required}, count says {available}",
   "@billingPayShortageLine": {
     "description": "One line in the pre-pay stock shortage warning sheet.",
     "placeholders": {
@@ -4640,13 +4640,25 @@
       "available": {"type": "String"}
     }
   },
-  "billingPayShortageContinue": "Continue anyway",
+  "billingPayShortageContinue": "Sell and take payment",
   "@billingPayShortageContinue": {
     "description": "Button in the pre-pay stock shortage warning sheet that proceeds to checkout."
   },
-  "billingPayShortageFix": "Fix bill",
+  "billingPayShortageFix": "Change quantity",
   "@billingPayShortageFix": {
     "description": "Button in the pre-pay stock shortage warning sheet that closes the sheet and highlights the short bill lines."
+  },
+  "billingPayShortageContinueBlock": "Check stock and pay",
+  "@billingPayShortageContinueBlock": {
+    "description": "Primary button under the block stock policy: proceeds to checkout, where the server checks the latest stock."
+  },
+  "billingPayShortageNoteBlock": "This shop doesn't sell below zero. Payment goes through only if the latest stock count covers this bill.",
+  "@billingPayShortageNoteBlock": {
+    "description": "Under the block stock policy: the server re-checks the latest stock at payment and refuses if it is still short."
+  },
+  "billingPayShortageNoteWarn": "Selling takes the count below zero. You can correct it later in Inventory → Below zero.",
+  "@billingPayShortageNoteWarn": {
+    "description": "Under the warn stock policy: what selling does to the count and where to correct it. Keep the screen names Inventory and Below zero as they appear in the app."
   },
   "inventoryBelowZeroTooltip": "Below zero",
   "@inventoryBelowZeroTooltip": {"description": "Tooltip of the icon button on the Inventory tab that opens the list of products with stock below zero."},

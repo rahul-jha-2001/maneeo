@@ -3121,7 +3121,7 @@ class AppLocalizationsOr extends AppLocalizations {
 
   @override
   String get ordersAcceptShortConfirm =>
-      'Some items are short on stock. Accept anyway?';
+      'ଷ୍ଟକ୍ ଗଣତି ଏହି ଅର୍ଡରଠାରୁ କମ୍ ଅଛି। ଆପଣ ତଥାପି ଏହାକୁ ଗ୍ରହଣ କରିପାରିବେ; ପ୍ୟାକ୍ କଲେ ଗଣତି ଶୂନ୍ୟରୁ କମ୍ ହେବ।';
 
   @override
   String get ordersActionAccept => 'Accept';
@@ -3341,7 +3341,7 @@ class AppLocalizationsOr extends AppLocalizations {
   String get ordersEmptyWaitingHint => 'New WhatsApp orders show up here.';
 
   @override
-  String get billingPayShortageTitle => 'କିଛି ଆଇଟମ୍ ଷ୍ଟକ୍‌ରେ କମ୍ ଅଛି';
+  String get billingPayShortageTitle => 'ଷ୍ଟକ୍ ଗଣତି ଏହି ବିଲ୍‌ଠାରୁ କମ୍ ଅଛି';
 
   @override
   String billingPayShortageLine(
@@ -3349,14 +3349,25 @@ class AppLocalizationsOr extends AppLocalizations {
     String required,
     String available,
   ) {
-    return '$product: ବିଲ୍ ପାଇଁ $required ଦରକାର, ଷ୍ଟକ୍‌ରେ $available ଅଛି';
+    return '$product: ବିକ୍ରି $required, ଗଣତିରେ $available';
   }
 
   @override
-  String get billingPayShortageContinue => 'ତଥାପି ଆଗକୁ ବଢ଼ନ୍ତୁ';
+  String get billingPayShortageContinue => 'ବିକ୍ରି କରି ଟଙ୍କା ନିଅନ୍ତୁ';
 
   @override
-  String get billingPayShortageFix => 'ବିଲ୍ ଠିକ୍ କରନ୍ତୁ';
+  String get billingPayShortageFix => 'ପରିମାଣ ବଦଳାନ୍ତୁ';
+
+  @override
+  String get billingPayShortageContinueBlock => 'ଷ୍ଟକ୍ ଯାଞ୍ଚ କରି ଟଙ୍କା ନିଅନ୍ତୁ';
+
+  @override
+  String get billingPayShortageNoteBlock =>
+      'ଏହି ଦୋକାନ ଶୂନ୍ୟରୁ କମ୍‌ରେ ବିକ୍ରି କରେ ନାହିଁ। ସର୍ବଶେଷ ଷ୍ଟକ୍ ଗଣତି ଏହି ବିଲ୍ ପାଇଁ ଯଥେଷ୍ଟ ହେଲେ ହିଁ ଟଙ୍କା ନିଆଯିବ।';
+
+  @override
+  String get billingPayShortageNoteWarn =>
+      'ବିକ୍ରି କଲେ ଗଣତି ଶୂନ୍ୟରୁ କମ୍ ହେବ। ପରେ ଇନଭେଣ୍ଟୋରୀ → ଶୂନ୍ୟରୁ କମ୍‌ରେ ଏହାକୁ ଠିକ୍ କରିପାରିବେ।';
 
   @override
   String get inventoryBelowZeroTooltip => 'ଶୂନ୍ୟରୁ କମ୍';

@@ -5272,7 +5272,7 @@ abstract class AppLocalizations {
   /// Asked before accepting an order that has stock shortages.
   ///
   /// In en, this message translates to:
-  /// **'Some items are short on stock. Accept anyway?'**
+  /// **'Stock count is lower than this order. You can still accept it; packing will take the count below zero.'**
   String get ordersAcceptShortConfirm;
 
   /// Button: accept the order.
@@ -5638,13 +5638,13 @@ abstract class AppLocalizations {
   /// Title of the warning sheet shown when tapping Pay and one or more items on the bill exceed the phone's recorded stock.
   ///
   /// In en, this message translates to:
-  /// **'Some items are short on stock'**
+  /// **'Stock count is lower than this bill'**
   String get billingPayShortageTitle;
 
   /// One line in the pre-pay stock shortage warning sheet.
   ///
   /// In en, this message translates to:
-  /// **'{product}: bill needs {required}, stock shows {available}'**
+  /// **'{product}: selling {required}, count says {available}'**
   String billingPayShortageLine(
     String product,
     String required,
@@ -5654,14 +5654,32 @@ abstract class AppLocalizations {
   /// Button in the pre-pay stock shortage warning sheet that proceeds to checkout.
   ///
   /// In en, this message translates to:
-  /// **'Continue anyway'**
+  /// **'Sell and take payment'**
   String get billingPayShortageContinue;
 
   /// Button in the pre-pay stock shortage warning sheet that closes the sheet and highlights the short bill lines.
   ///
   /// In en, this message translates to:
-  /// **'Fix bill'**
+  /// **'Change quantity'**
   String get billingPayShortageFix;
+
+  /// Primary button under the block stock policy: proceeds to checkout, where the server checks the latest stock.
+  ///
+  /// In en, this message translates to:
+  /// **'Check stock and pay'**
+  String get billingPayShortageContinueBlock;
+
+  /// Under the block stock policy: the server re-checks the latest stock at payment and refuses if it is still short.
+  ///
+  /// In en, this message translates to:
+  /// **'This shop doesn\'t sell below zero. Payment goes through only if the latest stock count covers this bill.'**
+  String get billingPayShortageNoteBlock;
+
+  /// Under the warn stock policy: what selling does to the count and where to correct it. Keep the screen names Inventory and Below zero as they appear in the app.
+  ///
+  /// In en, this message translates to:
+  /// **'Selling takes the count below zero. You can correct it later in Inventory → Below zero.'**
+  String get billingPayShortageNoteWarn;
 
   /// Tooltip of the icon button on the Inventory tab that opens the list of products with stock below zero.
   ///

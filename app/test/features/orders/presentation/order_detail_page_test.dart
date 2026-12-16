@@ -118,7 +118,10 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(
-      find.text('Some items are short on stock. Accept anyway?'),
+      find.text(
+        'Stock count is lower than this order. You can still accept it; '
+        'packing will take the count below zero.',
+      ),
       findsOne,
     );
     expect(repo.keys, isEmpty);
@@ -179,7 +182,10 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(
-      find.text('Some items are short on stock. Accept anyway?'),
+      find.text(
+        'Stock count is lower than this order. You can still accept it; '
+        'packing will take the count below zero.',
+      ),
       findsOne,
     );
     expect(repo.keys, isEmpty);
