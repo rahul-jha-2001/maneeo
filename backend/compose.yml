@@ -9,7 +9,24 @@ services:
     env_file: ${MANEEO_ENV_FILE:?Set MANEEO_ENV_FILE to the runtime file path}
     environment:
       OTEL_ENABLED: "false"
-    command: ["alembic", "upgrade", "head"]
+      # Fail a dead database connection in 10 s instead of hanging on TCP
+      # retries; psycopg reads this for each pooler address it tries.
+      PGCONNECT_TIMEOUT: "10"
+    # A brief Supabase pooler outage failed the 2026-12-16 deploy and left the
+    # API stopped behind this job. Retry with backoff; each failed attempt
+    # rolls back (transactional DDL), so a retry starts clean.
+    command:
+      - sh
+      - -c
+      - |
+        for wait in 5 10 20 30 0; do
+          alembic upgrade head && exit 0
+          [ "$$wait" -eq 0 ] && break
+          echo "migrate: attempt failed, retrying in $${wait}s" >&2
+          sleep "$$wait"
+        done
+        echo "migrate: giving up after 5 attempts" >&2
+        exit 1
     restart: "no"
     # Parallel A and AAAA lookups through Docker's DNS sometimes lose a packet
     # (a conntrack race) and stall ~4 s; send them from separate sockets and

@@ -178,7 +178,7 @@ jobs:
           compose=(docker compose -p maneeo --env-file compose.env -f compose.yml -f compose.override.json)
           docker login ghcr.io -u "$3" --password-stdin
           "${compose[@]}" pull
-          "${compose[@]}" up -d --no-build --wait --wait-timeout 120
+          "${compose[@]}" up -d --no-build --wait --wait-timeout 300
           # Compose keeps nginx when only its inline config changes, and a reload
           # reuses the config rendered at start. Recreate it to apply this release.
           "${compose[@]}" up -d --no-build --no-deps --force-recreate --wait --wait-timeout 60 nginx
