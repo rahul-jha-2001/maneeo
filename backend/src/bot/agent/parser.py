@@ -32,7 +32,12 @@ class ParsedItem:
     # From a catalogue-grounded parse (ids are checked against the catalogue):
     product_id: str | None = None  # the catalogue product the customer means
     option_id: str | None = None  # the size, only when the customer named it
-    matches: tuple[str, ...] = ()  # for an ask: the catalogue products that answer it
+    # for an ask: the catalogue products that answer it; for an add with no product_id:
+    # the products the model could not choose between
+    matches: tuple[str, ...] = ()
+    # The model read this item against the catalogue, so no product_id and no matches
+    # means the shop does not sell it. False only for the plain parser (tests).
+    checked: bool = False
 
 
 def _parse_one(chunk: str) -> ParsedItem | None:

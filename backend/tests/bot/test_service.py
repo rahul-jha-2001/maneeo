@@ -19,7 +19,7 @@ from src.bot.service import BACKEND_DOWN, BotService, StoreRegistry
 from src.shared.config import get_settings
 from src.shared.database import async_session_factory
 from src.stores.models import Store
-from tests.bot.fake_retail import FakeRetail
+from tests.bot.fake_retail import FakeRetail, plain_understand
 from tests.conftest import FakePushSender
 from tests.orders_flow import api, store
 
@@ -40,6 +40,7 @@ def make(backend: FakeRetail, clock: Clock) -> BotService:
         registry,
         AgentRunner(InMemorySaver()),
         async_session_factory,
+        plain_understand,
         clock=clock,
     )
 
@@ -107,7 +108,7 @@ async def test_each_parse_is_stored_with_its_message(db: AsyncSession, store_id:
     assert tap.parse is None  # a tap is never parsed
     assert typed.parse is not None
     [parse] = typed.parse
-    assert parse["source"] == "plain" and parse["text"] == "1 tata salt"
+    assert parse["source"] == "custom" and parse["text"] == "1 tata salt"
     assert parse["items"] == [
         {
             "text": "tata salt",
@@ -118,6 +119,7 @@ async def test_each_parse_is_stored_with_its_message(db: AsyncSession, store_id:
             "product_id": None,
             "option_id": None,
             "matches": [],
+            "checked": False,
         }
     ]
     assert isinstance(parse["ms"], int)
@@ -210,6 +212,7 @@ async def test_concurrent_turns_wait_instead_of_starving_the_pool(
             StoreRegistry({store_id: ("Shop", port)}),
             AgentRunner(InMemorySaver()),
             sessions,
+            plain_understand,
             clock=Clock(),
             max_turns=max_turns,
         )

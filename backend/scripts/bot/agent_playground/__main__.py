@@ -46,7 +46,7 @@ app = FastAPI(title="Agent playground")
 runner = AgentRunner(InMemorySaver())
 orders = OfflineOrders()
 live: dict[str, str] = {}  # set by --live: bot_url, token, store_id
-llm: LlmUnderstander | None = build_understander(fallback=False) if llm_configured() else None
+llm: LlmUnderstander | None = build_understander() if llm_configured() else None
 
 
 def load_catalogue() -> list[ProductView]:

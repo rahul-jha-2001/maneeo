@@ -8,7 +8,7 @@ from pydantic import BaseModel, Field
 
 from src.bot.agent.catalog_view import ProductView
 from src.bot.agent.grounding import ground, names_size, tokens
-from src.bot.agent.parser import ParsedItem, parse_order_text
+from src.bot.agent.parser import ParsedItem
 from src.bot.agent.pasted import without_pasted_data
 from src.bot.agent.prompts import ORDER_PARSE_SYSTEM
 from src.bot.agent.rate_limit import AsyncRateLimiter
@@ -28,14 +28,6 @@ _REMOVE_WORDS = {
     "without", "rehne", "bina", "wapas", "vapas",
     "हटा", "हटाओ", "हटाना", "निकाल", "निकालो", "नहीं", "मत", "बिना", "वापस",
 }  # fmt: skip
-
-# Words that mean the message changes what is already in the cart. When the model fails on
-# such a message, the plain parser (adds only) would do the wrong thing, so nothing changes.
-_CHANGE_WORDS = _REMOVE_WORDS | {
-    "kam", "set", "kar", "karo", "kardo", "ghata", "ghatao", "ghatado", "badha", "badhao",
-    "badhado", "कम", "कर", "करो", "घटा", "घटाओ", "बढ़ा", "बढ़ाओ",
-}  # fmt: skip
-
 
 # Names the model sometimes lists that are never products.
 _NOT_PRODUCTS = {
@@ -97,8 +89,10 @@ def _says_remove(message: str, said: str) -> bool:
     return bool(said_words & _REMOVE_WORDS)
 
 
-class NotUnderstood(Exception):
-    """The model failed on a message that changes the cart; the cart must stay as it is."""
+class AiUnavailable(Exception):
+    """The model could not read the message (down, slow, rate limited, bad output, or not
+    configured). The bot takes no orders without it: there is no word-matching fallback,
+    because guessing products from spelling sends the wrong thing ("potato" -> ketchup)."""
 
 
 _PLACEHOLDERS = {
@@ -182,18 +176,16 @@ class StructuredModel(Protocol):
 
 
 class LlmUnderstander:
-    """Turns a customer message into order items, falling back to the plain parser."""
+    """Turns a customer message into order items; raises AiUnavailable when it cannot."""
 
     def __init__(
         self,
         model: StructuredModel,
         timeout_seconds: float = 10.0,
-        fallback: bool = True,
         limiter: AsyncRateLimiter | None = None,
     ) -> None:
         self._model = model
         self._timeout = timeout_seconds
-        self._fallback = fallback  # False lets errors surface, for evaluation
         self._limiter = limiter
 
     async def _invoke(
@@ -229,19 +221,15 @@ class LlmUnderstander:
                 async with self._limiter.slot():
                     raw_order = await self._invoke(text, cart or [], shop)
             order = LlmOrder.model_validate(raw_order)
-        except Exception as exc:  # network, timeout, bad output: never block the customer
-            trace["source"] = "fallback"
+        except Exception as exc:  # network, timeout, rate limit, bad output
+            trace["source"] = "unavailable"
             trace["error"] = type(exc).__name__
-            if not self._fallback:
-                raise
-            logger.warning(
+            logger.error(
                 "agent.llm_understand_failed error=%s detail=%s",
                 type(exc).__name__,
                 str(exc)[-200:],
             )
-            if set(tokens(text)) & _CHANGE_WORDS:
-                raise NotUnderstood(text) from exc
-            return parse_order_text(text)
+            raise AiUnavailable(type(exc).__name__) from exc
         trace["source"] = "llm"
         trace["raw"] = [raw.model_dump() for raw in order.items]
         items: list[ParsedItem] = []
@@ -274,7 +262,19 @@ class LlmUnderstander:
             if not cart and action in ("set", "increase"):
                 action, line = "add", None  # nothing to change yet: it can only be an add
             quantity, unit = (None, None) if action == "remove" else trusted
-            items.append(ParsedItem(name, quantity, unit, action, line, product_id, option_id))
+            items.append(
+                ParsedItem(
+                    name,
+                    quantity,
+                    unit,
+                    action,
+                    line,
+                    product_id,
+                    option_id,
+                    matches=matches if action == "add" and product_id is None else (),
+                    checked=shop is not None,
+                )
+            )
         return _clean(items)
 
 
@@ -331,11 +331,10 @@ def _shared_limiter() -> AsyncRateLimiter:
     return _limiter
 
 
-def build_understander(fallback: bool = True, rate_limited: bool = True) -> LlmUnderstander:
+def build_understander(rate_limited: bool = True) -> LlmUnderstander:
     chat = _build_chat_model()
     return LlmUnderstander(
         chat.with_structured_output(LlmOrder),
         get_settings().AGENT_LLM_TIMEOUT_SECONDS,
-        fallback=fallback,
         limiter=_shared_limiter() if rate_limited else None,
     )

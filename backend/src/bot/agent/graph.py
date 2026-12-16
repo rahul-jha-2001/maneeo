@@ -21,8 +21,8 @@ from src.bot.agent.cart import (
 )
 from src.bot.agent.catalog_view import OptionView, ProductView
 from src.bot.agent.grounding import is_amount_word, tokens
-from src.bot.agent.llm_understand import NotUnderstood, is_question
-from src.bot.agent.matcher import MAX_CANDIDATES, match_product, search, suggest
+from src.bot.agent.llm_understand import AiUnavailable, is_question
+from src.bot.agent.matcher import MAX_CANDIDATES, MatchResult, match_product, search, suggest
 from src.bot.agent.messages import Outgoing, Text, encode
 from src.bot.agent.parser import ParsedItem, parse_order_text
 from src.bot.agent.presenters import (
@@ -53,7 +53,8 @@ _RETRY_PROMPT = "Please tell me what you'd like, for example “2 kg rice, 1 lit
 _EMPTY_PROMPT = "Aapka cart khali hai. Kya chahiye?"
 _MORE_PROMPT = "Aur kya chahiye?"
 _NOT_READ = "Samajh nahi aaya. Item ka naam aur amount bhejiye, jaise “2 kg chawal”."
-_NOT_UNDERSTOOD = "Samajh nahi aaya, phir se bhejiye."
+# The model is down: no order is guessed from spelling, the customer is told plainly.
+AI_DOWN = "WhatsApp par order abhi band hai. Thodi der baad phir try karein."
 _BACKEND_DOWN = "Abhi system mein dikkat hai, thodi der baad try karein"
 _ORDER_REFUSED = "Ye order abhi place nahi ho saka, cart dobara dekhiye."
 _WHAT_LOOKING_FOR = "Kya dhoondh rahe hain? Naam likhiye, jaise biscuit, dal ya tel."
@@ -123,6 +124,7 @@ def item_dict(item: ParsedItem) -> dict[str, Any]:
         "product_id": item.product_id,
         "option_id": item.option_id,
         "matches": list(item.matches),
+        "checked": item.checked,
     }
 
 
@@ -167,11 +169,15 @@ async def start(state: AgentState, runtime: Rt) -> Command[Any]:
     if text.strip():
         try:
             items = await ctx.understand(text, [])
-        except NotUnderstood:
-            sorry = [encode(Text(_NOT_UNDERSTOOD))]
+        except AiUnavailable:
+            sorry = [encode(Text(AI_DOWN))]
             return Command(update={"opening": None, "out": sorry}, goto="greet")
         asks = any(i.action == "ask" for i in items)  # "ande hai?" gets an answer, sold or not
-        if asks or any(match_product(i.text, ctx.catalogue).kind != "none" for i in items):
+        # An item the model checked against the catalogue is answered even when the shop
+        # does not sell it ("1 kg aloo" -> not sold), rather than showing the menu.
+        if asks or any(
+            i.checked or match_product(i.text, ctx.catalogue).kind != "none" for i in items
+        ):
             hello = (
                 [encode(Text(f"Hello {ctx.customer_name}! Let me check your list."))]
                 if ctx.customer_name
@@ -203,8 +209,8 @@ async def read_items(state: AgentState, runtime: Rt) -> Command[Any]:
     cart = for_parser(_cart(state), state.get("last_line"))
     try:
         items = await runtime.context.understand(state.get("pending_text", ""), cart)
-    except NotUnderstood:  # a cart change the model could not read: change nothing
-        sorry = [encode(Text(_NOT_UNDERSTOOD))]
+    except AiUnavailable:  # the model could not read it: change nothing
+        sorry = [encode(Text(AI_DOWN))]
         if state.get("queue"):  # a question was interrupted: ask it again
             return Command(update={"pending_text": "", "out": sorry}, goto="resolve")
         if state.get("cart"):
@@ -311,19 +317,24 @@ def _names_other_product(text: str, catalogue: list[ProductView], asked: Product
 
 
 def _pick_product(
-    pre: list[dict[str, Any]], query: str, catalogue: list[ProductView]
+    pre: list[dict[str, Any]],
+    query: str,
+    catalogue: list[ProductView],
+    first: MatchResult | None = None,
 ) -> tuple[ProductView | None, list[dict[str, Any]], Amount | None]:
     """Find the product the customer means, asking them to pick or retype when unsure.
 
     Returns the product (``None`` if skipped), any replies still to be sent, and an
     amount typed with a retype ("basmati 1 kg"). Deterministic, so it is safe to replay
     when the node resumes. A typed reply that is a new request (another product, or an
-    amount without one of the offered products) raises _NewMessage.
+    amount without one of the offered products) raises _NewMessage. ``first`` is the
+    model's answer for the customer's own words; a typed retype is matched by name.
     """
     out = list(pre)
     text, retypes, typed_amount = query, 0, None
     while True:
-        result = match_product(text, catalogue)
+        result = first if first is not None else match_product(text, catalogue)
+        first = None
         available = [p for p in result.candidates if p.in_stock]
         if result.kind != "none" and not available:
             out.append(encode(Text(out_of_stock(result.candidates[0].name))))
@@ -565,7 +576,14 @@ def _add(
             return cart, None, [*pre, encode(Text(out_of_stock(known.name)))]
         option = next((o for o in known.options if str(o.id) == item.get("option_id")), None)
         return _add_product(list(pre), known, _amount(item), cart, catalogue, option)
-    product, out, typed_amount = _pick_product(pre, item["text"], catalogue)
+    first: MatchResult | None = None
+    if item.get("checked"):  # the model read it against the catalogue: trust its answer
+        picked = (_by_id(i, catalogue) for i in item.get("matches", []))
+        candidates = tuple(p for p in picked if p)[:MAX_CANDIDATES]  # a WhatsApp list's rows
+        if not candidates:  # it is not sold here; never guess from spelling
+            return cart, None, [*pre, encode(Text(not_sold(item["text"])))]
+        first = MatchResult("direct" if len(candidates) == 1 else "ambiguous", candidates)
+    product, out, typed_amount = _pick_product(pre, item["text"], catalogue, first)
     if product is None:
         return cart, None, out
     return _add_product(out, product, typed_amount or _amount(item), cart, catalogue)

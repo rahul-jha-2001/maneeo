@@ -15,7 +15,7 @@ from src.bot.poller import Poller
 from src.bot.retail.schemas import BotOutboxItem
 from src.bot.service import BotService, StoreRegistry
 from src.shared.database import async_session_factory
-from tests.bot.fake_retail import FakeRetail
+from tests.bot.fake_retail import FakeRetail, plain_understand
 from tests.bot.test_status_messages import make_event
 from tests.orders_flow import api, store
 
@@ -26,7 +26,9 @@ def setup(backend: FakeRetail) -> tuple[Poller, BotService]:
     registry = StoreRegistry({backend.store_id: (backend.name, backend)})
     sessionmaker = async_session_factory
     runner = AgentRunner(InMemorySaver())
-    return Poller(registry, sessionmaker, runner, 5), BotService(registry, runner, sessionmaker)
+    return Poller(registry, sessionmaker, runner, 5), BotService(
+        registry, runner, sessionmaker, plain_understand
+    )
 
 
 def event_dict(event_id: int, status: str, **kw: Any) -> dict[str, Any]:

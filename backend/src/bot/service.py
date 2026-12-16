@@ -14,9 +14,9 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from src.bot.agent.catalog_view import ProductView
 from src.bot.agent.graph import AgentContext, item_dict
-from src.bot.agent.llm_understand import LlmUnderstander
+from src.bot.agent.llm_understand import AiUnavailable, LlmUnderstander
 from src.bot.agent.messages import Outgoing, Text
-from src.bot.agent.parser import ParsedItem, parse_order_text
+from src.bot.agent.parser import ParsedItem
 from src.bot.agent.runner import AgentRunner
 from src.bot.agent.types import Incoming
 from src.bot.catalogue import to_product_views
@@ -131,9 +131,10 @@ class BotService:
                 elif base is not None:
                     trace["source"] = "custom"
                     items = await base(text, cart)
-                else:
-                    trace["source"] = "plain"
-                    items = parse_order_text(text)
+                else:  # no model configured: no orders, never a spelling guess
+                    trace["source"] = "unavailable"
+                    logger.error("agent.llm_not_configured")
+                    raise AiUnavailable("not_configured")
             except Exception as exc:
                 trace["error"] = type(exc).__name__
                 raise

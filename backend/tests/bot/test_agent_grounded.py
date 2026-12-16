@@ -1,5 +1,6 @@
 """Items that carry catalogue ids (a catalogue-grounded parse): the bot uses the product
-and size the model picked, and falls back to name matching when an id is unknown."""
+and size the model picked. An item the model checked with no product is not sold, or is
+one of the model's matches; only unchecked items (the test parser) are matched by name."""
 
 import uuid
 from decimal import Decimal
@@ -120,3 +121,58 @@ async def test_a_change_by_product_id_finds_its_line() -> None:
     await chat.say("1 kilo wali dal")
     out = await chat.say("woh dal 1 aur")
     assert "Toor Dal: 2 × 1 kg = ₹310" in bodies(out)
+
+
+# --- the model checked the item against the catalogue: its answer is final -------------
+
+KETCHUP = _piece("Fresh Tomato Ketchup 90 g", 3000)
+WITH_KETCHUP = [*CATALOGUE, KETCHUP]
+CHECKED: dict[str, list[ParsedItem]] = {
+    "hi": [],
+    "1 kg aloo": [item("potato", 1, "kg", checked=True)],
+    "2 biscuit": [
+        item("biscuit", 2, matches=(str(PARLE.id), str(OREO.id)), checked=True),
+    ],
+    "1 marie": [item("marie", 1, matches=(str(MARIE.id),), checked=True)],
+}
+
+
+class CheckedChat(Chat):
+    def __init__(self) -> None:
+        super().__init__()
+
+        async def understand(text: str, cart: list[dict[str, Any]]) -> list[ParsedItem]:
+            return CHECKED[text]
+
+        self.context = AgentContext("Sharma Store", None, WITH_KETCHUP, understand)
+
+
+async def test_an_item_the_shop_does_not_sell_is_never_matched_by_spelling() -> None:
+    chat = CheckedChat()
+    await chat.start()
+    out = await chat.say("1 kg aloo")
+    text = bodies(out)
+    assert "“potato” is dukaan mein nahi mila." in text
+    assert "Ketchup" not in text
+    assert not any(isinstance(m, ListMessage) for m in out)
+
+
+async def test_a_first_message_the_shop_cannot_fill_is_answered_not_the_menu() -> None:
+    out = await CheckedChat().say("1 kg aloo")
+    assert "“potato” is dukaan mein nahi mila." in bodies(out)
+
+
+async def test_the_which_one_list_shows_only_the_models_matches() -> None:
+    chat = CheckedChat()
+    await chat.start()
+    out = await chat.say("2 biscuit")
+    assert isinstance(out[-1], ListMessage)
+    # the model's two, not what the name "biscuit" finds (Parle-G and Marie Gold)
+    assert [r.title for r in out[-1].rows] == ["Parle-G Biscuits", "Original Oreo", "None of these"]
+
+
+async def test_a_single_match_is_used_directly() -> None:
+    chat = CheckedChat()
+    await chat.start()
+    out = await chat.say("1 marie")
+    assert "Marie Gold Biscuits: 1 × piece = ₹10" in bodies(out)

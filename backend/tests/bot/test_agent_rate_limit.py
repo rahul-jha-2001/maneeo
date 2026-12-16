@@ -1,12 +1,10 @@
 import asyncio
 import time
-from decimal import Decimal
 from typing import Any
 
 import pytest
 
-from src.bot.agent.llm_understand import LlmOrder, LlmUnderstander
-from src.bot.agent.parser import ParsedItem
+from src.bot.agent.llm_understand import AiUnavailable, LlmOrder, LlmUnderstander
 from src.bot.agent.rate_limit import AsyncRateLimiter, RateLimited
 
 
@@ -76,20 +74,21 @@ class _Model:
 
 
 @pytest.mark.asyncio
-async def test_understander_falls_back_without_calling_the_model_when_rate_limited() -> None:
+async def test_understander_raises_without_calling_the_model_when_rate_limited() -> None:
     limiter = AsyncRateLimiter(max_requests=1, per_seconds=5.0, max_concurrent=1, max_wait=0.05)
     model = _Model()
     understand = LlmUnderstander(model, limiter=limiter)
     await understand("hi")  # uses the only slot
-    items = await understand("2 kg rice")
+    with pytest.raises(AiUnavailable):
+        await understand("2 kg rice")
     assert model.calls == 1
-    assert items == [ParsedItem("rice", Decimal(2), "kg")]
 
 
 @pytest.mark.asyncio
-async def test_strict_understander_surfaces_rate_limiting() -> None:
+async def test_rate_limiting_is_the_cause_of_the_failure() -> None:
     limiter = AsyncRateLimiter(max_requests=1, per_seconds=5.0, max_concurrent=1, max_wait=0.05)
-    understand = LlmUnderstander(_Model(), limiter=limiter, fallback=False)
+    understand = LlmUnderstander(_Model(), limiter=limiter)
     await understand("hi")
-    with pytest.raises(RateLimited):
+    with pytest.raises(AiUnavailable) as failure:
         await understand("again")
+    assert isinstance(failure.value.__cause__, RateLimited)

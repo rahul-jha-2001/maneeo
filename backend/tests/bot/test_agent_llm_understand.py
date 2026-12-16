@@ -1,4 +1,5 @@
 import asyncio
+import logging
 import os
 from decimal import Decimal
 from typing import Any, cast
@@ -6,10 +7,10 @@ from typing import Any, cast
 import pytest
 
 from src.bot.agent.llm_understand import (
+    AiUnavailable,
     LlmItem,
     LlmOrder,
     LlmUnderstander,
-    NotUnderstood,
     llm_configured,
 )
 from src.bot.agent.parser import ParsedItem
@@ -56,20 +57,20 @@ async def test_message_is_sent_to_the_model() -> None:
 
 
 @pytest.mark.asyncio
-async def test_model_failure_falls_back_to_the_plain_parser() -> None:
-    items = await LlmUnderstander(FakeModel(TimeoutError("slow")))("2 kg rice")
-    assert items == [ParsedItem("rice", Decimal(2), "kg")]
+async def test_model_failure_raises_and_never_guesses() -> None:
+    with pytest.raises(AiUnavailable):
+        await LlmUnderstander(FakeModel(TimeoutError("slow")))("2 kg rice")
 
 
 @pytest.mark.asyncio
-async def test_slow_model_times_out_and_falls_back() -> None:
+async def test_slow_model_times_out_and_raises() -> None:
     class Slow:
         async def ainvoke(self, input: Any, /) -> LlmOrder:
             await asyncio.sleep(5)
             return LlmOrder(items=[])
 
-    items = await LlmUnderstander(Slow(), timeout_seconds=0.05)("2 kg rice")
-    assert items == [ParsedItem("rice", Decimal(2), "kg")]
+    with pytest.raises(AiUnavailable):
+        await LlmUnderstander(Slow(), timeout_seconds=0.05)("2 kg rice")
 
 
 @pytest.mark.asyncio
@@ -298,15 +299,9 @@ async def test_cart_is_sent_but_only_the_message_is_grounded() -> None:
 
 
 @pytest.mark.asyncio
-async def test_failure_on_a_change_message_raises_not_understood() -> None:
-    with pytest.raises(NotUnderstood):
+async def test_failure_on_a_change_message_raises() -> None:
+    with pytest.raises(AiUnavailable):
         await LlmUnderstander(FakeModel(TimeoutError()))("maggi hata do", CART)
-
-
-@pytest.mark.asyncio
-async def test_failure_on_a_plain_add_still_falls_back() -> None:
-    items = await LlmUnderstander(FakeModel(TimeoutError()))("2 kg rice", CART)
-    assert [(i.text, i.action) for i in items] == [("rice", "add")]
 
 
 @pytest.mark.asyncio
@@ -417,8 +412,8 @@ async def test_an_item_in_a_question_clause_without_an_order_word_is_a_question(
     ],
 )
 @pytest.mark.asyncio
-async def test_failure_on_any_change_word_raises_not_understood(message: str) -> None:
-    with pytest.raises(NotUnderstood):
+async def test_failure_on_any_change_word_raises(message: str) -> None:
+    with pytest.raises(AiUnavailable):
         await LlmUnderstander(FakeModel(TimeoutError()))(message, CART)
 
 
@@ -605,6 +600,25 @@ async def test_a_question_keeps_the_products_that_answer_it() -> None:
 
 
 @pytest.mark.asyncio
+async def test_an_add_the_model_could_not_pin_keeps_its_matches_and_is_checked() -> None:
+    model = FakeModel(
+        LlmOrder(items=[LlmItem(said="2 biscuit", name="biscuit", quantity=2,
+                                matches=["p1", "p3"])])
+    )  # fmt: skip
+    [item] = await LlmUnderstander(model)("2 biscuit", [], catalogue=_SHOP)
+    assert item.product_id is None and item.checked
+    assert item.matches == (str(_PARLE.id), str(_OREO.id))
+
+
+@pytest.mark.asyncio
+async def test_an_add_the_shop_does_not_sell_has_no_product_and_no_matches() -> None:
+    model = FakeModel(LlmOrder(items=[LlmItem(said="1 kg aloo", name="potato", quantity=1,
+                                              unit="kg")]))  # fmt: skip
+    [item] = await LlmUnderstander(model)("1 kg aloo", [], catalogue=_SHOP)
+    assert (item.text, item.product_id, item.matches, item.checked) == ("potato", None, (), True)
+
+
+@pytest.mark.asyncio
 async def test_the_trace_records_what_the_model_said() -> None:
     model = FakeModel(
         LlmOrder(items=[LlmItem(said="2 parle G", name="parle-g", quantity=2, unit="g",
@@ -620,10 +634,21 @@ async def test_the_trace_records_what_the_model_said() -> None:
 
 
 @pytest.mark.asyncio
-async def test_the_trace_records_a_fallback() -> None:
+async def test_the_trace_records_a_failure() -> None:
     trace: dict[str, Any] = {}
-    await LlmUnderstander(FakeModel(TimeoutError("slow")))("2 kg rice", [], trace=trace)
-    assert trace["source"] == "fallback" and trace["error"] == "TimeoutError"
+    with pytest.raises(AiUnavailable):
+        await LlmUnderstander(FakeModel(TimeoutError("slow")))("2 kg rice", [], trace=trace)
+    assert trace["source"] == "unavailable" and trace["error"] == "TimeoutError"
+
+
+@pytest.mark.asyncio
+async def test_a_failure_is_logged_as_an_error(caplog: pytest.LogCaptureFixture) -> None:
+    with caplog.at_level(logging.ERROR), pytest.raises(AiUnavailable):
+        await LlmUnderstander(FakeModel(TimeoutError("slow")))("2 kg rice")
+    assert any(
+        r.levelno == logging.ERROR and "llm_understand_failed" in r.getMessage()
+        for r in caplog.records
+    )
 
 
 def _demo_shop() -> list[ProductView]:

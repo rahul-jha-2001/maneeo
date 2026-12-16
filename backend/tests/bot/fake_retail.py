@@ -4,6 +4,7 @@ import uuid
 from datetime import UTC, datetime
 from typing import Any, Literal
 
+from src.bot.agent.parser import ParsedItem, parse_order_text
 from src.bot.retail.port import OrderTotalChanged, RetailRefused, RetailUnavailable
 from src.bot.retail.schemas import (
     BotCatalogue,
@@ -140,3 +141,9 @@ class FakeRetail:
 
     async def drain(self) -> None:
         return None
+
+
+async def plain_understand(text: str, cart: list[dict[str, Any]]) -> list[ParsedItem]:
+    """Stands in for the model in tests: the plain word parser, with no catalogue check,
+    so items are found by name. Production has no such fallback."""
+    return parse_order_text(text)

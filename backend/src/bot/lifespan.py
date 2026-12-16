@@ -1,6 +1,7 @@
 """Backend lifespan for bot workers and the checkpoint connection."""
 
 import asyncio
+import logging
 from collections.abc import AsyncIterator
 from contextlib import AsyncExitStack, asynccontextmanager
 from typing import Any
@@ -15,13 +16,15 @@ from src.bot.agent.llm_understand import build_understander, llm_configured
 from src.bot.agent.runner import AgentRunner
 from src.bot.onboarding import credentials, provisioning
 from src.bot.poller import Poller
-from src.bot.service import BotService, StoreRegistry
+from src.bot.service import BotService, StoreRegistry, Understand
 from src.bot.whatsapp.client import CloudApiClient
 from src.bot.whatsapp.sender import WhatsAppSender
 from src.bot.whatsapp.voice import VoiceNotes, sarvam_transcriber
 from src.devices.push import get_push_sender
 from src.shared.config import Settings
 from src.shared.database import async_session_factory
+
+logger = logging.getLogger(__name__)
 
 
 async def open_checkpointer(
@@ -57,6 +60,7 @@ async def start_bot(
     checkpointer: Any = None,
     whatsapp_transport: httpx.AsyncBaseTransport | None = None,
     voice: VoiceNotes | None = None,
+    understand: Understand | None = None,
 ) -> AsyncIterator[None]:
     # Fail startup before allocating database pools or starting any workers.
     if settings.BOT_ENABLED:
@@ -73,7 +77,11 @@ async def start_bot(
             )
 
         runner = AgentRunner(checkpointer)
-        understand = build_understander() if llm_configured() else None
+        if understand is None and llm_configured():
+            understand = build_understander()
+        if settings.BOT_ENABLED and understand is None:
+            # Without the model the bot takes no orders; customers are told it is down.
+            logger.error("bot.llm_not_configured provider=%s", settings.AGENT_LLM_PROVIDER)
         if voice is None and settings.SARVAM_API_KEY is not None:
             voice = VoiceNotes(
                 sarvam_transcriber(settings.SARVAM_API_KEY.get_secret_value()),

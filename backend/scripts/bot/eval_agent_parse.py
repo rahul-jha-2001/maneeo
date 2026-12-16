@@ -186,7 +186,7 @@ async def main() -> int:
     if opts.set == "cart":
         flat = [(c, m, w, cart) for c, cart, m, w in CART_CASES]
     cases = [c for c in flat if not opts.categories or c[0] in opts.categories]
-    understand = build_understander(fallback=False, rate_limited=False)
+    understand = build_understander(rate_limited=False)
 
     # keyed by case number: the same message can appear with different carts
     passes: dict[int, int] = defaultdict(int)
