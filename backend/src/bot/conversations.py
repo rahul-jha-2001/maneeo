@@ -104,16 +104,24 @@ async def already_seen(db: AsyncSession, store_id: uuid.UUID, message_id: str | 
 async def record_in(
     db: AsyncSession, conv: BotConversation, msg: Incoming, connection_id: uuid.UUID | None = None
 ) -> BotChatMessage:
+    # A voice note is stored as its transcript, so the chat history reads like text.
+    kind = "voice" if msg.voice else msg.kind
+    payload: dict[str, str] = {"kind": kind}
+    if msg.kind == "reply":
+        payload["id"] = msg.id  # a tap keeps which button it was (its body is empty)
+    if msg.media_id:
+        payload["media_id"] = msg.media_id
+    if msg.media_type:
+        payload["media_type"] = msg.media_type
     row = BotChatMessage(
         store_id=conv.store_id,
         conversation_id=conv.id,
         direction="in",
         author="customer",
         whatsapp_connection_id=connection_id,
-        kind=msg.kind,
+        kind=kind,
         body=msg.text,
-        # a tap keeps which button it was (the body of a tap is empty)
-        payload={"kind": msg.kind, "id": msg.id} if msg.kind == "reply" else {"kind": msg.kind},
+        payload=payload,
         whatsapp_message_id=msg.message_id or None,
         send_status=None,
     )

@@ -21,6 +21,9 @@ from src.shared.security import normalize_phone_number
 
 logger = logging.getLogger(__name__)
 
+# Message types a customer sends on purpose that the bot cannot read yet.
+UNSUPPORTED_KINDS = frozenset({"image", "video", "document", "sticker", "location", "contacts"})
+
 
 @dataclass(frozen=True)
 class WebhookMessage:
@@ -76,8 +79,17 @@ def parse_webhook(body: dict[str, Any]) -> list[WebhookMessage]:
                     ):
                         continue
                     incoming = Incoming("reply", id=reply_id, message_id=wamid)
+                elif kind == "audio":
+                    media_id = message.get("audio", {}).get("id")
+                    if not isinstance(media_id, str) or not media_id:
+                        continue
+                    incoming = Incoming("audio", message_id=wamid, media_id=media_id)
+                elif kind in UNSUPPORTED_KINDS:
+                    # Answer instead of going silent: the customer is told to type.
+                    incoming = Incoming("unsupported", message_id=wamid, media_type=kind)
                 else:
-                    logger.info("ignoring unsupported WhatsApp message type %s", kind)
+                    # Reactions, system notices and unknown types need no answer.
+                    logger.info("ignoring WhatsApp message type %s", kind)
                     continue
                 result.append(
                     WebhookMessage(

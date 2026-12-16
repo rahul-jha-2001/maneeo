@@ -25,6 +25,7 @@ dependencies = [
     "pydantic>=2.9.0",
     "pydantic-settings>=2.6.0",
     "pyjwt[crypto]>=2.9.0",
+    "sarvamai==0.1.48",
     "python-multipart>=0.0.20",
     "sqlalchemy[asyncio]>=2.0.36",
     "structlog>=26.1.0",

@@ -166,3 +166,48 @@ async def send_message(
         return response
     finally:
         await response.aclose()
+
+
+class MediaTooLarge(Exception):
+    """The media is bigger than the caller will accept."""
+
+
+async def download_media(
+    http: httpx.AsyncBaseTransport, version: str, media_id: str, token: str, max_bytes: int
+) -> tuple[bytes, str]:
+    """Fetch an inbound media file: look up its short-lived URL, then download it.
+
+    Returns ``(bytes, mime_type)``. Raises ``MetaError`` when Meta refuses or the download
+    fails, and ``MediaTooLarge`` past ``max_bytes``. The URL expires after 5 minutes, so it
+    is used at once and never stored or logged.
+    """
+    info = await request("GET", media_id, token, client=http, version=version)
+    url = info.get("url")
+    if not isinstance(url, str) or not url.startswith("https://"):
+        raise MetaError()
+    size = info.get("file_size")
+    if size is not None and str(size).isdigit() and int(size) > max_bytes:
+        raise MediaTooLarge()
+    mime = info.get("mime_type") if isinstance(info.get("mime_type"), str) else ""
+    try:
+        req = httpx.Request(
+            "GET",
+            url,
+            headers={"Authorization": "Bearer " + token},
+            extensions={"timeout": httpx.Timeout(15).as_dict()},
+        )
+        response = await http.handle_async_request(req)
+        try:
+            body = bytearray()
+            async for chunk in response.stream:  # type: ignore[union-attr]
+                body.extend(chunk)
+                if len(body) > max_bytes:
+                    raise MediaTooLarge()
+            status = response.status_code
+        finally:
+            await response.aclose()
+    except (httpx.HTTPError, OSError):
+        raise MetaError() from None
+    if not 200 <= status < 300 or not body:
+        raise MetaError(status=status)
+    return bytes(body), str(mime) or response.headers.get("content-type", "")

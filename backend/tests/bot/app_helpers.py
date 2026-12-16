@@ -18,6 +18,7 @@ def create_bot_test_app(
     *,
     checkpointer: Any = None,
     whatsapp_transport: httpx.AsyncBaseTransport | None = None,
+    voice: Any = None,
 ) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
@@ -28,6 +29,7 @@ def create_bot_test_app(
             registry=registry,
             checkpointer=checkpointer,
             whatsapp_transport=whatsapp_transport,
+            voice=voice,
         ):
             yield
 

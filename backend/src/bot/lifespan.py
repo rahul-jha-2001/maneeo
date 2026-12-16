@@ -18,6 +18,7 @@ from src.bot.poller import Poller
 from src.bot.service import BotService, StoreRegistry
 from src.bot.whatsapp.client import CloudApiClient
 from src.bot.whatsapp.sender import WhatsAppSender
+from src.bot.whatsapp.voice import VoiceNotes, sarvam_transcriber
 from src.devices.push import get_push_sender
 from src.shared.config import Settings
 from src.shared.database import async_session_factory
@@ -55,6 +56,7 @@ async def start_bot(
     registry: StoreRegistry | None = None,
     checkpointer: Any = None,
     whatsapp_transport: httpx.AsyncBaseTransport | None = None,
+    voice: VoiceNotes | None = None,
 ) -> AsyncIterator[None]:
     # Fail startup before allocating database pools or starting any workers.
     if settings.BOT_ENABLED:
@@ -72,12 +74,20 @@ async def start_bot(
 
         runner = AgentRunner(checkpointer)
         understand = build_understander() if llm_configured() else None
+        if voice is None and settings.SARVAM_API_KEY is not None:
+            voice = VoiceNotes(
+                sarvam_transcriber(settings.SARVAM_API_KEY.get_secret_value()),
+                settings.WHATSAPP_GRAPH_VERSION,
+            )
+        if voice is not None:
+            resources.push_async_callback(voice.aclose)
         service = BotService(
             registry,
             runner,
             async_session_factory,
             understand,
             max_turns=settings.BOT_MAX_CONCURRENT_TURNS,
+            voice=voice,
         )
         poller = Poller(registry, async_session_factory, runner, settings.BOT_POLL_SECONDS)
         client = CloudApiClient(settings.WHATSAPP_GRAPH_VERSION, transport=whatsapp_transport)

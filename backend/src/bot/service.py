@@ -1,6 +1,7 @@
 """One inbound customer message, end to end."""
 
 import asyncio
+import dataclasses
 import logging
 import time
 import uuid
@@ -21,10 +22,12 @@ from src.bot.agent.types import Incoming
 from src.bot.catalogue import to_product_views
 from src.bot.conversations import already_seen, record_in, record_out, thread_id, touch
 from src.bot.errors import UnknownStore
-from src.bot.models import BotChatMessage
+from src.bot.models import BotChatMessage, BotConversation
 from src.bot.onboarding.models import StoreWhatsAppConnection as Connection
+from src.bot.onboarding.provisioning import token
 from src.bot.retail.local import LocalRetailAdapter
 from src.bot.retail.port import RetailPort, RetailRefused, RetailUnavailable
+from src.bot.whatsapp.voice import VoiceNoteFailed, VoiceNotes
 from src.devices.push import PushSender
 from src.shared.models import utc_now
 from src.stores.models import Store
@@ -32,6 +35,13 @@ from src.stores.models import Store
 logger = logging.getLogger(__name__)
 
 BACKEND_DOWN = "Abhi system mein dikkat hai, thodi der baad try karein"
+# Shown before the bot's answer, so the customer can see what was understood.
+VOICE_HEARD = '🎤 Aapne kaha: "{text}"'
+VOICE_FAILED = (
+    "Voice note samajh nahi aaya. Apna order likh kar bhejein, "
+    "ya 30 second se chhota voice note bhejein."
+)
+UNSUPPORTED = "Yeh message abhi samajh nahi aata. Apna order likh kar ya voice note mein bhejein."
 Understand = Callable[[str, list[dict[str, Any]]], Awaitable[list[ParsedItem]]]
 
 
@@ -89,8 +99,10 @@ class BotService:
         understand: Understand | None = None,
         clock: Callable[[], datetime] = utc_now,
         max_turns: int = 4,
+        voice: VoiceNotes | None = None,
     ) -> None:
         self._registry = registry
+        self._voice = voice
         # A turn holds one pooled connection for its whole length (the conversation lock,
         # across the LLM call) and takes a second from the same pool for each retail
         # call. Unbounded turns (a webhook burst) could each hold one and wait forever
@@ -177,8 +189,61 @@ class BotService:
         connection_id: uuid.UUID | None = None,
     ) -> list[Outgoing]:
         port = await self._registry.ensure(store_id)  # raises UnknownStore before any write
+        notice: str | None = None
+        if msg.kind == "unsupported":
+            notice = UNSUPPORTED
+        elif msg.kind == "audio":
+            heard = await self._hear(store_id, phone, msg, connection_id)
+            if heard is None:
+                return []
+            if isinstance(heard, Incoming):
+                msg = heard
+            else:
+                notice = heard
         async with self._turns:
-            return await self._turn(port, store_id, phone, msg, queue, connection_id)
+            return await self._turn(port, store_id, phone, msg, queue, connection_id, notice)
+
+    async def _hear(
+        self,
+        store_id: uuid.UUID,
+        phone: str,
+        msg: Incoming,
+        connection_id: uuid.UUID | None,
+    ) -> Incoming | str | None:
+        """Transcribe a voice note before the turn takes the conversation lock.
+
+        Returns the note as voice-marked text, a notice to send instead when it cannot be
+        understood, or ``None`` when no answer is due (a redelivery, a stopped route, or a
+        chat the owner has paused). Those cases are checked first so a note is not sent
+        for transcription, and paid for, twice.
+        """
+        if self._voice is None or connection_id is None:
+            return VOICE_FAILED
+        async with self._sessionmaker() as db:
+            route = await db.get(Connection, connection_id)
+            if not route or route.status != "active" or route.store_id != store_id:
+                return None
+            if await already_seen(db, store_id, msg.message_id):
+                return None
+            paused = await db.scalar(
+                select(BotConversation.bot_paused_until).where(
+                    BotConversation.store_id == store_id,
+                    BotConversation.customer_phone == phone,
+                )
+            )
+            if paused and paused > self._clock():
+                return None
+            try:
+                secret = await token(db, route.credential_ref, route.store_id)
+            except ValueError:
+                logger.warning("voice note skipped for store %s: credential_error", store_id)
+                return VOICE_FAILED
+        try:
+            text = await self._voice.text(msg.media_id, secret)
+        except VoiceNoteFailed as exc:
+            logger.warning("voice note failed for store %s: %s", store_id, exc.reason)
+            return VOICE_FAILED
+        return dataclasses.replace(msg, kind="text", text=text, voice=True)
 
     async def _turn(
         self,
@@ -188,6 +253,7 @@ class BotService:
         msg: Incoming,
         queue: bool,
         connection_id: uuid.UUID | None,
+        notice: str | None = None,
     ) -> list[Outgoing]:
         async with self._sessionmaker() as db, db.begin():
             if connection_id:
@@ -203,6 +269,16 @@ class BotService:
             incoming = await record_in(db, conv, msg, connection_id)
             if connection_id and conv.bot_paused_until and conv.bot_paused_until > self._clock():
                 return []
+            if notice is not None:
+                replies: list[Outgoing] = [Text(notice)]
+                await record_out(
+                    db,
+                    conv,
+                    replies,
+                    connection_id=connection_id,
+                    status="pending" if queue else "sent",
+                )
+                return replies
             try:
                 catalogue = await port.catalogue()
                 customer = await port.customer(conv.customer_phone)
@@ -215,7 +291,7 @@ class BotService:
                     type(exc).__name__,
                     getattr(exc, "code", ""),
                 )
-                replies: list[Outgoing] = [Text(BACKEND_DOWN)]
+                replies = [Text(BACKEND_DOWN)]
                 await record_out(
                     db,
                     conv,
@@ -244,6 +320,8 @@ class BotService:
             else:
                 replies = await self._runner.handle(thread_id(conv), msg, context, conv.seed_cart)
                 conv.seed_cart = None
+            if msg.voice:
+                replies = [Text(VOICE_HEARD.format(text=msg.text)), *replies]
             if parses:
                 incoming.parse = parses
             await record_out(
