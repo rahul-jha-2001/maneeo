@@ -41,7 +41,8 @@ jobs:
           POSTGRES_PASSWORD: postgres
           # The fixtures refuse a database without "test" in its name.
           POSTGRES_DB: retail_db_test
-        ports: ["5432:5432"]
+        # 5434, as in compose-testing.yml: the migration tests connect to it directly.
+        ports: ["5434:5432"]
         options: >-
           --health-cmd "pg_isready -U postgres -d retail_db_test"
           --health-interval 3s --health-timeout 3s --health-retries 10
@@ -49,7 +50,7 @@ jobs:
       run:
         working-directory: backend
     env:
-      DATABASE_URL: postgresql+psycopg://postgres:postgres@localhost:5432/retail_db_test
+      DATABASE_URL: postgresql+psycopg://postgres:postgres@localhost:5434/retail_db_test
     steps:
       - uses: actions/checkout@v4
         with:
