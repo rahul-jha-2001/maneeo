@@ -552,7 +552,7 @@ async def test_audit_written_for_premises_create(db): one audit_events row actio
 - [ ] **Step 3: Add the services to `compose.yml`.**
   - **`pharma-migrate`:** a copy of `migrate` with `image: ${MANEEO_PHARMA_IMAGE:?...}` and the same retry loop.
   - **`pharma-api`:** depends on `pharma-migrate` (completed successfully) and `resolver`. Use the same dns, logging and healthcheck as `api`, with `restart: unless-stopped` and `OTEL_ENABLED` unset.
-  - Add `pharma-api: condition: service_healthy` to nginx's `depends_on`.
+  - Do **not** add `pharma-api` to nginx's `depends_on`. A broken pharmacy service must never stop nginx, which would take `maneeo.shop` and the shop API down with it.
 - [ ] **Step 4: Phase 1 of nginx (safe without a certificate).**
   - Add `PHARMA_HOST: ${PHARMA_HOST:-pharma.maneeo.shop}` to nginx's environment.
   - Add `$${PHARMA_HOST}` to the `server_name` of the port-80 redirect block, so certbot's webroot challenge works for it.
@@ -582,6 +582,7 @@ async def test_audit_written_for_premises_create(db): one audit_events row actio
   - At the top of the nginx template, add:
     - `proxy_cache_path /var/cache/nginx/pharma levels=1:2 keys_zone=pharma_public:10m max_size=200m inactive=7d use_temp_path=off;`
     - `limit_req_zone $binary_remote_addr zone=pharma_api:10m rate=10r/s;`
+  - In that server block, resolve the upstream at request time, so nginx still starts while `pharma-api` is down. Use Docker's resolver, `resolver 127.0.0.11 valid=10s;`, and `set $$pharma_upstream http://pharma-api:8080;`, then use `proxy_pass $$pharma_upstream;` everywhere below in place of a literal host.
   - Add a 443 `server` block for `$${PHARMA_HOST}` with the certificate at `/etc/letsencrypt/live/$${PHARMA_HOST}/` and `client_max_body_size 6m`. Its locations:
     - **`location /api/public/`:** `proxy_pass http://pharma-api:8080`, `proxy_cache pharma_public`, `proxy_cache_valid 404 410 1m`, `proxy_cache_use_stale error timeout updating http_500 http_502 http_503 http_504`, `proxy_cache_lock on`, `add_header X-Cache-Status $$upstream_cache_status`, and `limit_req zone=pharma_api burst=20 nodelay`
     - **`location /api/`:** the same `proxy_pass` with `limit_req`, and no cache

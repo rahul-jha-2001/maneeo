@@ -154,8 +154,8 @@ services:
     depends_on:
       api:
         condition: service_healthy
-      pharma-api:
-        condition: service_healthy
+      # No dependency on pharma-api: a broken pharmacy service must not keep nginx,
+      # and with it maneeo.shop and the shop API, from starting.
       frontend:
         condition: service_healthy
     # Reload every 6 hours so a renewed certificate is picked up.
