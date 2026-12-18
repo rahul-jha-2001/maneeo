@@ -9,6 +9,7 @@ from sqlalchemy import text
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.gzip import GZipMiddleware
 
+from src.credentials.router import licences_router, pharmacists_router
 from src.files.router import files_router
 from src.identity.router import auth_router
 from src.premises.members_router import members_router
@@ -161,3 +162,5 @@ app.include_router(auth_router)
 app.include_router(premises_router)
 app.include_router(members_router)
 app.include_router(files_router)
+app.include_router(licences_router)
+app.include_router(pharmacists_router)
