@@ -621,10 +621,10 @@ Each item below is pinned by a named test or check in the task that owns it.
   - sign out
 
 **Steps:**
-- [ ] **Step 1: Write the failing test.** `qrSvg('https://pharma.maneeo.shop/p/x')` returns a string starting with `<svg` and containing `<rect` or `<path`. The same input gives the same output.
-- [ ] **Step 2: Run** `node --test`. Expected: FAIL.
-- [ ] **Step 3: Implement** the screens and the print CSS.
-- [ ] **Step 4: Check against the dev stack.**
+- [x] **Step 1: Write the failing test.** `qrSvg('https://pharma.maneeo.shop/p/x')` returns a string starting with `<svg` and containing `<rect` or `<path`. The same input gives the same output.
+- [x] **Step 2: Run** `node --test`. Expected: FAIL.
+- [x] **Step 3: Implement** the screens and the print CSS.
+- [x] **Step 4: Check against the dev stack.**
   - Unpublish, then re-publish.
   - Print the A4 sign to PDF:
     ```
@@ -632,7 +632,7 @@ Each item below is pinned by a named test or check in the task that owns it.
     ```
     If the sign route needs auth, render the sign markup with a test page under `/tmp` instead. Check that it is one page.
   - Download the PNG. Check that a phone QR scanner, or `zbarimg` if it is installed, decodes it back to the public URL.
-- [ ] **Step 5: Commit** with the message "Add publishing, the counter sign, staff and settings".
+- [x] **Step 5: Commit** with the message "Add publishing, the counter sign, staff and settings".
 
 ### Task 9: Outer nginx phase 2 in the backend plan, README steps, and the visual pass
 

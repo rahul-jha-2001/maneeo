@@ -1,0 +1,229 @@
+/* Printable counter QR sign (screen preview + A4 / A5 black-on-white print layout). */
+
+.sign-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.sign-controls__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.sign-stage {
+  display: grid;
+  justify-items: center;
+}
+
+.sign-sheet {
+  background: #ffffff;
+  color: #000000;
+  border: 6px solid #000000;
+  border-radius: 16px;
+  padding: 28px 24px 22px;
+  width: min(100%, 540px);
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  gap: 18px;
+}
+
+.sign-sheet--a5 {
+  width: min(100%, 400px);
+  padding: 22px 18px 18px;
+  gap: 14px;
+}
+
+.sign-sheet__name {
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: clamp(1.8rem, 4vw, 2.6rem);
+  line-height: 1.14;
+  color: #000000;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.sign-sheet--a5 .sign-sheet__name {
+  font-size: clamp(1.45rem, 3.2vw, 2rem);
+}
+
+.sign-sheet__qr {
+  width: 280px;
+  height: 280px;
+  padding: 8px;
+  background: #ffffff;
+  border: 2px solid #000000;
+  border-radius: 8px;
+}
+
+.sign-sheet--a5 .sign-sheet__qr {
+  width: 220px;
+  height: 220px;
+}
+
+.sign-sheet__qr svg {
+  width: 100%;
+  height: 100%;
+}
+
+.sign-sheet__url {
+  font-family: var(--body);
+  font-weight: 700;
+  font-size: 1.05rem;
+  color: #000000;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.sign-sheet__copy {
+  display: grid;
+  gap: 6px;
+  max-width: 42ch;
+}
+
+.sign-sheet__en {
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: #000000;
+  line-height: 1.35;
+}
+
+.sign-sheet__hi {
+  font-size: 1.05rem;
+  font-weight: 600;
+  color: #000000;
+  line-height: 1.5;
+}
+
+.sign-sheet__credit {
+  margin-top: 4px;
+  padding-top: 10px;
+  border-top: 1.5px solid #000000;
+  width: 100%;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: #000000;
+}
+
+@page {
+  size: A4 portrait;
+  margin: 12mm;
+}
+
+@page sign-a4 {
+  size: A4 portrait;
+  margin: 12mm;
+}
+
+@page sign-a5 {
+  size: A5 portrait;
+  margin: 10mm;
+}
+
+@media print {
+  html,
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .skip-link,
+  .app-rail,
+  .app-bottom-bar,
+  .sign-no-print {
+    display: none !important;
+  }
+
+  .app-layout {
+    display: block !important;
+    min-height: 0 !important;
+  }
+
+  .app-main {
+    padding: 0 !important;
+    margin: 0 !important;
+    max-width: none !important;
+  }
+
+  .sign-stage {
+    display: block !important;
+  }
+
+  html.sign-page-a4 .sign-sheet {
+    page: sign-a4;
+  }
+
+  html.sign-page-a5 .sign-sheet {
+    page: sign-a5;
+  }
+
+  .sign-sheet {
+    width: 100% !important;
+    max-width: none !important;
+    border: 4pt solid #000000 !important;
+    border-radius: 6pt !important;
+    padding: 14mm 12mm 10mm !important;
+    box-shadow: none !important;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .sign-sheet__name {
+    font-size: 28pt !important;
+  }
+
+  .sign-sheet__qr {
+    width: 98mm !important;
+    height: 98mm !important;
+    padding: 3mm !important;
+  }
+
+  .sign-sheet__url {
+    font-size: 13pt !important;
+  }
+
+  .sign-sheet__en {
+    font-size: 14pt !important;
+  }
+
+  .sign-sheet__hi {
+    font-size: 13pt !important;
+  }
+
+  html.sign-page-a5 .sign-sheet {
+    padding: 8mm 8mm 7mm !important;
+    gap: 6mm !important;
+  }
+
+  html.sign-page-a5 .sign-sheet__name {
+    font-size: 20pt !important;
+  }
+
+  html.sign-page-a5 .sign-sheet__qr {
+    width: 68mm !important;
+    height: 68mm !important;
+    padding: 2mm !important;
+  }
+
+  html.sign-page-a5 .sign-sheet__url {
+    font-size: 10pt !important;
+  }
+
+  html.sign-page-a5 .sign-sheet__en {
+    font-size: 11pt !important;
+  }
+
+  html.sign-page-a5 .sign-sheet__hi {
+    font-size: 10.5pt !important;
+  }
+}
