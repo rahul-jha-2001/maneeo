@@ -1,22 +1,7 @@
 import { el, oncePending } from '../../dom.js';
 import { getLang, setLang, t } from '../../i18n.js';
 import { clearRecaptcha, confirmCode, isAuthConfigured, sendCode } from '../auth.js';
-
-function normalizeIndianPhone(raw) {
-  const digits = String(raw || '').replace(/\D/g, '');
-  if (digits.length === 10 && /^[6-9]/.test(digits)) {
-    return { digits, e164: `+91${digits}` };
-  }
-  if (digits.length === 12 && digits.startsWith('91') && /^[6-9]/.test(digits.slice(2))) {
-    const ten = digits.slice(2);
-    return { digits: ten, e164: `+91${ten}` };
-  }
-  if (digits.length === 11 && digits.startsWith('0') && /^[6-9]/.test(digits.slice(1))) {
-    const ten = digits.slice(1);
-    return { digits: ten, e164: `+91${ten}` };
-  }
-  return null;
-}
+import { normalizeIndianPhone, tenDigitPhone } from '../phone.js';
 
 function buildLangToggle(lang) {
   return el(
@@ -111,12 +96,18 @@ export async function render(root, { onSignedIn } = {}) {
     id: 'signin-phone',
     name: 'phone',
     type: 'tel',
-    inputmode: 'tel',
+    inputmode: 'numeric',
     autocomplete: 'tel-national',
-    maxlength: '14',
+    pattern: '[0-9]{10}',
     class: 'input phone-input__field',
     placeholder: t('signin.phonePlaceholder', {}, lang),
     required: true,
+  });
+  // No maxlength: the browser would cut a pasted "+91 98765 43210" before
+  // tenDigitPhone could drop the +91. The input handler caps it at ten.
+  phoneInput.addEventListener('input', () => {
+    const clean = tenDigitPhone(phoneInput.value);
+    if (clean !== phoneInput.value) phoneInput.value = clean;
   });
 
   const sendBtn = el(
