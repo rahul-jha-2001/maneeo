@@ -94,3 +94,10 @@ async def test_member_of_a_cannot_access_b_licences_and_pharmacists(
     assert (
         await client.delete(f"/api/premises/{pb}/pharmacists/{pharm_id}", headers=owner_a)
     ).status_code == 404
+    assert (await client.get(f"/api/premises/{pb}/readiness", headers=owner_a)).status_code == 404
+    assert (
+        await client.get(f"/api/premises/{pb}/publication/preview", headers=owner_a)
+    ).status_code == 404
+    assert (
+        await client.get(f"/api/premises/{pb}/publications", headers=owner_a)
+    ).status_code == 404
