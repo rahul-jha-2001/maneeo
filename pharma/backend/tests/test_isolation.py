@@ -101,3 +101,64 @@ async def test_member_of_a_cannot_access_b_licences_and_pharmacists(
     assert (
         await client.get(f"/api/premises/{pb}/publications", headers=owner_a)
     ).status_code == 404
+
+
+async def test_owner_of_a_cannot_reach_b_stock_imports_or_publications(
+    client: AsyncClient,
+) -> None:
+    owner_a = await auth_headers(client, "+919876510021")
+    pa = (await create_premises(client, owner_a, name="Iso Stock A"))["id"]
+    owner_b = await auth_headers(client, "+919876510022")
+    pb = (await create_premises(client, owner_b, name="Iso Stock B"))["id"]
+
+    med = await client.post(
+        f"/api/premises/{pb}/medicines", headers=owner_b, json={"brand_name": "B Only Med"}
+    )
+    assert med.status_code == 201
+    mid = med.json()["id"]
+    mv = await client.post(
+        f"/api/premises/{pb}/stock-movements",
+        headers=owner_b,
+        json={"medicine_id": mid, "kind": "opening", "quantity": 5},
+    )
+    assert mv.status_code == 201, mv.text
+    imp = await client.post(
+        f"/api/premises/{pb}/imports",
+        headers=owner_b,
+        files={"file": ("s.csv", b"Item Name,Qty\nB Med,3\n", "text/csv")},
+        data={"mode": "incremental"},
+    )
+    assert imp.status_code == 201, imp.text
+    job = imp.json()["job_id"]
+
+    # Through B's own routes: A is not a member, so everything is 404.
+    for method, url in [
+        ("GET", f"/api/premises/{pb}/medicines"),
+        ("GET", f"/api/premises/{pb}/medicines/{mid}"),
+        ("GET", f"/api/premises/{pb}/stock-movements"),
+        ("GET", f"/api/premises/{pb}/imports/{job}"),
+        ("GET", f"/api/premises/{pb}/readiness"),
+        ("GET", f"/api/premises/{pb}/publications"),
+        ("POST", f"/api/premises/{pb}/stock/confirm"),
+    ]:
+        r = await client.request(method, url, headers=owner_a)
+        assert r.status_code == 404, (url, r.status_code)
+
+    # Through A's routes with B's ids: still not found, and nothing changes.
+    for method, url, body in [
+        ("GET", f"/api/premises/{pa}/medicines/{mid}", None),
+        ("PATCH", f"/api/premises/{pa}/medicines/{mid}", {"brand_name": "Hijack"}),
+        (
+            "POST",
+            f"/api/premises/{pa}/stock-movements",
+            {"medicine_id": mid, "kind": "receipt", "quantity": 1},
+        ),
+        ("GET", f"/api/premises/{pa}/imports/{job}", None),
+        ("POST", f"/api/premises/{pa}/imports/{job}/confirm", {}),
+    ]:
+        r = await client.request(method, url, headers=owner_a, json=body)
+        assert r.status_code == 404, (url, r.status_code, r.text)
+
+    after = await client.get(f"/api/premises/{pb}/medicines/{mid}", headers=owner_b)
+    assert after.json()["brand_name"] == "B Only Med"
+    assert after.json()["on_hand"] == 5
