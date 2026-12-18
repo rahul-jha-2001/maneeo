@@ -132,4 +132,5 @@ async def test_cache_control_header(client: AsyncClient) -> None:
 
     page = await client.get("/api/public/p/cached-shop")
     assert page.status_code == 200
-    assert page.headers.get("cache-control") == "public, max-age=300"
+    # Phones keep it a minute; nginx keeps it five, so a publish shows within ~6.
+    assert page.headers.get("cache-control") == "public, max-age=60, s-maxage=300"

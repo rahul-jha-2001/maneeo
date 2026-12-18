@@ -18,7 +18,10 @@ from src.shared.models import utc_now
 
 public_router = APIRouter(prefix="/api/public", tags=["public"])
 
-PUBLIC_CACHE_HEADER = "public, max-age=300"
+# Phones keep a public page or file for a minute; shared caches (the nginx
+# in front) keep it for five. After a publish, visitors see the new version
+# within about six minutes at worst.
+PUBLIC_CACHE_HEADER = "public, max-age=60, s-maxage=300"
 
 
 class PublicPageResponse(BaseModel):

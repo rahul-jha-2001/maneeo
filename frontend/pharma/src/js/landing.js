@@ -79,8 +79,11 @@ function loadQrLibAndRender(targetUrl) {
     });
 }
 
+// Only the example shop's QR shows a /p/ address; a typed name's code is
+// not known yet, so its QR opens this site instead of an address that
+// does not exist.
 function previewQrUrl(model) {
-  return model.slugHint ? `${baseUrl}/p/${model.slugHint}` : `${baseUrl}/`;
+  return model.isExample ? `${baseUrl}/p/${model.addressHint}` : `${baseUrl}/`;
 }
 
 function updatePreview(fromUser = false) {
@@ -108,9 +111,10 @@ function updatePreview(fromUser = false) {
     updatedTextEl.textContent = t(pending ? 'landing.stockUpdatedWeekly' : 'landing.stockUpdatedToday', {}, lang);
   }
 
-  // Show an address only when it is the one the shop will really get.
+  // The shop's real address is its name part plus a code made at sign-up;
+  // the preview shows the code as dots.
   const fullUrl = previewQrUrl(model);
-  if (signUrlEl) signUrlEl.textContent = model.slugHint ? `${displayHost}/p/${model.slugHint}` : `${displayHost}/p/…`;
+  if (signUrlEl) signUrlEl.textContent = `${displayHost}/p/${model.addressHint}`;
 
   if (phoneExampleTag) {
     phoneExampleTag.hidden = !model.isExample;

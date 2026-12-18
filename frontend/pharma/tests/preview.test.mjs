@@ -23,11 +23,17 @@ test('previewModel normalizes spaces and generates ASCII slugHint', () => {
   assert.equal(m.slugHint, 'gupta-medicos');
 });
 
-test('previewModel returns empty slugHint for pure Devanagari names', () => {
+test('previewModel falls back to "pharmacy" for pure Devanagari names', () => {
   const m = previewModel('शर्मा मेडिकल', '', 'hi');
   assert.equal(m.name, 'शर्मा मेडिकल');
   assert.equal(m.isExample, false);
-  assert.equal(m.slugHint, '');
+  assert.equal(m.slugHint, 'pharmacy');
+});
+
+test('addressHint shows the unknown code as dots for a typed name', () => {
+  assert.equal(previewModel('Gupta Medicos', '').addressHint, 'gupta-medicos-••••••');
+  // The example shop shows a whole address, shaped like a real one.
+  assert.equal(previewModel('', '').addressHint, 'sharma-medical-store-k3x9q2');
 });
 
 test('signupHref encodes name and district and returns /app/ when empty', () => {
@@ -42,9 +48,11 @@ test('slugHint matches the backend make_slug rule', () => {
   assert.equal(previewModel("Shiv's Pharmacy", '').slugHint, 'shiv-s-pharmacy');
   assert.equal(previewModel('<b>& Co</b>', '').slugHint, 'b-co-b');
   assert.equal(previewModel('Café Médical', '').slugHint, 'cafe-medical');
-  // Too short or reserved: the backend picks a random slug, so no hint.
-  assert.equal(previewModel('AB', '').slugHint, '');
-  assert.equal(previewModel('App', '').slugHint, '');
+  // Too short or reserved: the backend uses "pharmacy" before the code.
+  assert.equal(previewModel('AB', '').slugHint, 'pharmacy');
+  assert.equal(previewModel('App', '').slugHint, 'pharmacy');
+  // The name part leaves room for "-" and the six-character code.
+  assert.equal(previewModel('a'.repeat(80), '').slugHint, 'a'.repeat(53));
 });
 
 test('typed name without a district does not borrow the example district', () => {

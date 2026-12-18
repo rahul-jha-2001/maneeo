@@ -7,11 +7,14 @@ function cleanSpaces(value) {
     .replace(/\s+/g, ' ');
 }
 
-// Mirrors make_slug in pharma/backend/src/premises/slugs.py, so the preview
-// shows the address the shop will really get. When the backend would fall
-// back to a random slug, there is no hint ('').
+// Mirrors make_slug in pharma/backend/src/premises/slugs.py: the readable
+// part of the shop's address. The backend adds "-" and a random six-character
+// code (new_slug), which the preview can't know, so it shows dots for it.
 const RESERVED_SLUGS = new Set(['app', 'api', 'p', 'admin', 'www', 'static', 'assets', 'health']);
 const SLUG_PATTERN = /^[a-z0-9](?:[a-z0-9-]{1,58}[a-z0-9])$/;
+const NAME_PART_MAX = 53; // 60 - "-" - six-character code
+const CODE_PLACEHOLDER = '••••••';
+const EXAMPLE_ADDRESS = 'sharma-medical-store-k3x9q2';
 
 export function slugFor(name) {
   const ascii = String(name ?? '')
@@ -21,9 +24,9 @@ export function slugFor(name) {
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '')
-    .slice(0, 60)
+    .slice(0, NAME_PART_MAX)
     .replace(/-+$/, '');
-  if (slug.length < 3 || RESERVED_SLUGS.has(slug) || !SLUG_PATTERN.test(slug)) return '';
+  if (slug.length < 3 || RESERVED_SLUGS.has(slug) || !SLUG_PATTERN.test(slug)) return 'pharmacy';
   return slug;
 }
 
@@ -40,6 +43,7 @@ export function previewModel(name, district, _lang = 'en') {
       district: cleanDistrict || EXAMPLE_DISTRICT,
       isExample: true,
       slugHint: 'sharma-medical-store',
+      addressHint: EXAMPLE_ADDRESS,
     };
   }
 
@@ -48,6 +52,7 @@ export function previewModel(name, district, _lang = 'en') {
     district: cleanDistrict,
     isExample: false,
     slugHint: slugFor(cleanName),
+    addressHint: `${slugFor(cleanName)}-${CODE_PLACEHOLDER}`,
   };
 }
 

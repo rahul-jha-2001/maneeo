@@ -1,7 +1,10 @@
+from collections.abc import Callable
+from functools import partial
 from typing import Any
 
 from fastapi import APIRouter, Depends, status
 from sqlalchemy import select, text
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.audit.service import record_audit
@@ -15,7 +18,7 @@ from src.premises.schemas import (
     PremisesResponse,
     PremisesUpdate,
 )
-from src.premises.slugs import make_slug, suffixed_slug, validate_slug
+from src.premises.slugs import new_slug, validate_slug
 from src.shared.database import get_db_session
 from src.shared.errors import Conflict, Forbidden, Unprocessable
 from src.shared.models import utc_now
@@ -26,6 +29,31 @@ premises_router = APIRouter(prefix="/api/premises", tags=["premises"])
 async def _slug_exists(db: AsyncSession, slug: str) -> bool:
     result = await db.execute(select(Premises.id).where(Premises.slug == slug))
     return result.scalar_one_or_none() is not None
+
+
+NEW_SLUG_ATTEMPTS = 5
+
+
+def _is_slug_clash(err: IntegrityError) -> bool:
+    diag = getattr(err.orig, "diag", None)
+    return getattr(diag, "constraint_name", None) == "uq_premises_slug"
+
+
+async def _save_slug(db: AsyncSession, apply: Callable[[], None]) -> bool:
+    """Run apply (which adds or changes a shop's link) and flush, inside a
+    savepoint. False if another shop took the same link between the
+    existence check and this save; other errors propagate. apply must run
+    inside the savepoint: starting one flushes pending changes first, so a
+    change made before it would fail outside the savepoint."""
+    try:
+        async with db.begin_nested():
+            apply()
+            await db.flush()
+    except IntegrityError as err:
+        if not _is_slug_clash(err):
+            raise
+        return False
+    return True
 
 
 async def _has_any_publication(db: AsyncSession, premises: Premises) -> bool:
@@ -65,33 +93,35 @@ async def create_premises(
     user: AuthenticatedUser = Depends(get_current_user),
     db: AsyncSession = Depends(get_db_session),
 ) -> Premises:
-    if body.slug is not None:
-        slug = validate_slug(body.slug)
-        if await _slug_exists(db, slug):
-            raise Conflict("slug_taken", "Slug is already in use")
-    else:
-        base = make_slug(body.name)
-        slug = base
-        counter = 2
-        while await _slug_exists(db, slug):
-            slug = suffixed_slug(base, counter)
-            counter += 1
-
-    premises = Premises(
-        slug=slug,
-        name=body.name.strip(),
-        address_line1=body.address_line1,
-        address_line2=body.address_line2,
-        city=body.city,
-        pincode=body.pincode,
-        district=body.district,
-        jurisdiction=body.jurisdiction,
-        pharmacy_type=body.pharmacy_type,
-        contact_phone=body.contact_phone,
-        contact_email=body.contact_email,
+    chosen = validate_slug(body.slug) if body.slug is not None else None
+    candidates = (
+        [chosen] if chosen is not None else (new_slug(body.name) for _ in range(NEW_SLUG_ATTEMPTS))
     )
-    db.add(premises)
-    await db.flush()
+
+    premises: Premises | None = None
+    for slug in candidates:
+        if await _slug_exists(db, slug):
+            continue
+        candidate = Premises(
+            slug=slug,
+            name=body.name.strip(),
+            address_line1=body.address_line1,
+            address_line2=body.address_line2,
+            city=body.city,
+            pincode=body.pincode,
+            district=body.district,
+            jurisdiction=body.jurisdiction,
+            pharmacy_type=body.pharmacy_type,
+            contact_phone=body.contact_phone,
+            contact_email=body.contact_email,
+        )
+        if await _save_slug(db, partial(db.add, candidate)):
+            premises = candidate
+            break
+    if premises is None:
+        # A chosen link is taken; five random codes all taken is next to
+        # impossible (31^6 codes per name), but say so rather than loop.
+        raise Conflict("slug_taken", "Slug is already in use")
 
     membership = Membership(
         premises_id=premises.id,
@@ -135,12 +165,13 @@ async def update_premises(
     if "slug" in updates and updates["slug"] is not None and updates["slug"] != premises.slug:
         if ctx.role != "owner":
             raise Forbidden("owner_only", "Only the premises owner can change the slug")
-        new_slug = validate_slug(updates["slug"])
+        chosen_slug = validate_slug(updates["slug"])
         if await _has_any_publication(db, premises):
             raise Conflict("slug_locked", "Slug cannot be changed after publishing")
-        if await _slug_exists(db, new_slug):
+        if await _slug_exists(db, chosen_slug):
             raise Conflict("slug_taken", "Slug is already in use")
-        premises.slug = new_slug
+        if not await _save_slug(db, lambda: setattr(premises, "slug", chosen_slug)):
+            raise Conflict("slug_taken", "Slug is already in use")
     updates.pop("slug", None)
 
     for field, value in updates.items():
