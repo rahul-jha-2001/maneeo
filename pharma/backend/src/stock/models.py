@@ -1,10 +1,11 @@
 import uuid
-from datetime import date
+from datetime import date, datetime
 
 from sqlalchemy import (
     BigInteger,
     Boolean,
     Date,
+    DateTime,
     ForeignKey,
     Index,
     Integer,
@@ -16,7 +17,7 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
-from src.shared.models import Base, TimestampMixin, UUIDPrimaryKeyMixin
+from src.shared.models import Base, TimestampMixin, UUIDPrimaryKeyMixin, utc_now
 
 
 class Medicine(Base, UUIDPrimaryKeyMixin, TimestampMixin):
@@ -56,3 +57,40 @@ class Medicine(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     price_effective_from: Mapped[date | None] = mapped_column(Date, nullable=True)
     price_source: Mapped[str | None] = mapped_column(String(64), nullable=True)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+
+
+class StockMovement(Base, UUIDPrimaryKeyMixin):
+    __tablename__ = "stock_movements"
+    __table_args__ = (
+        Index("ix_stock_movements_premises_occurred", "premises_id", "occurred_at"),
+        Index(
+            "ix_stock_movements_premises_med_occurred",
+            "premises_id",
+            "medicine_id",
+            "occurred_at",
+        ),
+    )
+
+    premises_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("pharma.premises.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    medicine_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("pharma.medicines.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    kind: Mapped[str] = mapped_column(String(24), nullable=False)
+    delta: Mapped[int] = mapped_column(Integer, nullable=False)
+    resulting_on_hand: Mapped[int] = mapped_column(Integer, nullable=False)
+    batch_no: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    expiry_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    import_job_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)
+    actor: Mapped[str] = mapped_column(String(128), nullable=False)
+    reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+    occurred_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        default=utc_now,
+        nullable=False,
+    )
