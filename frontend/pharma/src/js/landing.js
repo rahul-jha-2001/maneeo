@@ -1,0 +1,162 @@
+import { UP_DISTRICTS } from './districts.js';
+import { getLang, onLangChange, setLang, t } from './i18n.js';
+import { previewModel, signupHref } from './preview.js';
+
+const baseUrl = (document.body.dataset.pharmaUrl || 'https://pharma.maneeo.shop').replace(/\/$/, '');
+const displayHost = baseUrl.replace(/^https?:\/\//, '');
+
+const nameInput = document.getElementById('shop-name-input');
+const districtSelect = document.getElementById('shop-district-select');
+const primaryCta = document.getElementById('hero-cta');
+const closeCta = document.getElementById('close-cta');
+
+const phoneNameEl = document.getElementById('preview-phone-name');
+const phoneDistrictEl = document.getElementById('preview-phone-district');
+const phoneExampleTag = document.getElementById('preview-example-tag');
+const signNameEl = document.getElementById('preview-sign-name');
+const signUrlEl = document.getElementById('preview-sign-url');
+const signQrBox = document.getElementById('preview-sign-qr');
+
+let qrcodeFactory = null;
+let qrLoading = false;
+let lastQrTarget = '';
+
+function populateDistricts(lang) {
+  if (!districtSelect) return;
+  const previous = districtSelect.value;
+  districtSelect.textContent = '';
+
+  const placeholder = document.createElement('option');
+  placeholder.value = '';
+  placeholder.textContent = t('landing.districtPlaceholder', {}, lang);
+  districtSelect.appendChild(placeholder);
+
+  for (const d of UP_DISTRICTS) {
+    const opt = document.createElement('option');
+    opt.value = d.en;
+    opt.textContent = lang === 'hi' ? `${d.hi} (${d.en})` : d.en;
+    districtSelect.appendChild(opt);
+  }
+  if (previous) {
+    districtSelect.value = previous;
+  }
+}
+
+function renderQr(url) {
+  if (!qrcodeFactory || !signQrBox || url === lastQrTarget) return;
+  try {
+    const qr = qrcodeFactory(0, 'M');
+    qr.addData(url);
+    qr.make();
+    // Output is generated strictly by the vendored QR library, never raw user HTML.
+    signQrBox.innerHTML = qr.createSvgTag({ cellSize: 2, margin: 2, scalable: true });
+    lastQrTarget = url;
+  } catch {
+    // Keep previous QR if encoding fails
+  }
+}
+
+function loadQrLibAndRender(targetUrl) {
+  if (qrcodeFactory) {
+    renderQr(targetUrl);
+    return;
+  }
+  if (qrLoading) return;
+  qrLoading = true;
+  import('../vendor/qrcode.mjs')
+    .then((mod) => {
+      qrcodeFactory = mod.default || mod.qrcode;
+      const model = previewModel(nameInput?.value || '', districtSelect?.value || '', getLang());
+      const slug = model.slugHint || 'your-shop';
+      renderQr(`${baseUrl}/p/${slug}`);
+    })
+    .catch(() => {
+      qrLoading = false;
+    });
+}
+
+function updatePreview(fromUser = false) {
+  const lang = getLang();
+  const rawName = nameInput?.value || '';
+  const rawDistrict = districtSelect?.value || '';
+  const model = previewModel(rawName, rawDistrict, lang);
+
+  if (phoneNameEl) phoneNameEl.textContent = model.name;
+  if (phoneDistrictEl) phoneDistrictEl.textContent = `${model.district}, Uttar Pradesh`;
+  if (signNameEl) signNameEl.textContent = model.name;
+
+  const slug = model.slugHint || 'your-shop';
+  const fullUrl = `${baseUrl}/p/${slug}`;
+  if (signUrlEl) signUrlEl.textContent = `${displayHost}/p/${slug}`;
+
+  if (phoneExampleTag) {
+    phoneExampleTag.hidden = !model.isExample;
+  }
+
+  const href = signupHref(rawName, rawDistrict);
+  if (primaryCta) primaryCta.setAttribute('href', href);
+  if (closeCta) closeCta.setAttribute('href', href);
+
+  if (fromUser) {
+    loadQrLibAndRender(fullUrl);
+  } else if (qrcodeFactory) {
+    renderQr(fullUrl);
+  }
+}
+
+function wireWhatsappLinks() {
+  const waHref = (document.body.dataset.whatsapp || '').trim();
+  for (const link of document.querySelectorAll('[data-whatsapp-link]')) {
+    if (waHref) {
+      link.setAttribute('href', waHref);
+      link.hidden = false;
+    } else {
+      link.hidden = true;
+    }
+  }
+}
+
+function wireLangToggles() {
+  for (const btn of document.querySelectorAll('[data-lang-btn]')) {
+    btn.addEventListener('click', () => {
+      const next = btn.getAttribute('data-lang-btn');
+      if (next) setLang(next);
+    });
+  }
+}
+
+function init() {
+  wireWhatsappLinks();
+  wireLangToggles();
+
+  const initialLang = getLang();
+  populateDistricts(initialLang);
+  setLang(initialLang);
+  updatePreview(false);
+
+  onLangChange((nextLang) => {
+    populateDistricts(nextLang);
+    updatePreview(false);
+  });
+
+  if (nameInput) {
+    nameInput.addEventListener('input', () => updatePreview(true));
+  }
+  if (districtSelect) {
+    districtSelect.addEventListener('change', () => updatePreview(true));
+  }
+
+  // Lazy-load the QR library on idle if the user hasn't typed yet.
+  const idleLoad = () => {
+    const model = previewModel(nameInput?.value || '', districtSelect?.value || '', getLang());
+    const slug = model.slugHint || 'your-shop';
+    loadQrLibAndRender(`${baseUrl}/p/${slug}`);
+  };
+  if (typeof window.requestIdleCallback === 'function') {
+    window.requestIdleCallback(idleLoad, { timeout: 2500 });
+  } else {
+    window.setTimeout(idleLoad, 1500);
+  }
+}
+
+init();

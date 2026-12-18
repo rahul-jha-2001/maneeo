@@ -4,35 +4,373 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Maneeo Pharmacy — Your medical store's website, free</title>
-  <meta name="description" content="Set up your pharmacy website with drug licence, pharmacist details, weekly stock and a printable counter QR sign. Free.">
+  <meta name="description" content="Set up your pharmacy website in one minute. Show your drug licence, pharmacist details, weekly medicine stock and printable counter QR sign. Free.">
   <link rel="canonical" href="{{PHARMA_URL}}/">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Maneeo Pharmacy — Your medical store's website, free">
+  <meta property="og:description" content="Drug licence, pharmacist details, weekly medicine stock and counter QR sign on one simple page. Free.">
+  <meta property="og:url" content="{{PHARMA_URL}}/">
   <link rel="icon" href="/icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/css/pharma.css">
+  <link rel="stylesheet" href="/css/landing.css">
 </head>
-<body>
+<body data-pharma-url="{{PHARMA_URL}}" data-whatsapp="{{WHATSAPP_HREF}}" data-year="{{YEAR}}">
   <a class="skip-link" href="#main">Skip to content</a>
-  <header class="pharma-header">
-    <div class="wrap pharma-header__row">
-      <a class="pharma-brand" href="/">
-        <img class="pharma-brand__mark" src="/icon.svg" alt="" width="30" height="30">
-        <span>Maneeo Pharmacy</span>
-      </a>
-      <a class="btn btn-primary btn-sm" href="/app/">Sign in</a>
+
+  <div class="hero-shell">
+    <header class="landing-header">
+      <div class="wrap landing-header__row">
+        <a class="landing-brand" href="/">
+          <img class="landing-brand__mark" src="/icon.svg" alt="" width="30" height="30">
+          <span data-i18n="brand.name">Maneeo Pharmacy</span>
+        </a>
+        <div class="landing-header__actions">
+          <div class="lang-toggle lang-toggle--on-green" role="group" aria-label="Language">
+            <button type="button" data-lang-btn="en" aria-pressed="true">EN</button>
+            <button type="button" data-lang-btn="hi" aria-pressed="false">हिं</button>
+          </div>
+          <a class="btn btn-header-signin" href="/app/" data-i18n="common.signIn">Sign in</a>
+        </div>
+      </div>
+    </header>
+
+    <section class="hero-main" aria-labelledby="hero-heading">
+      <div class="wrap hero-grid">
+        <div class="hero-copy">
+          <h1 id="hero-heading" class="hero-headline" data-i18n="landing.headline">Your medical store's website, in one minute. Free.</h1>
+          <p class="hero-subhead" data-i18n="landing.subhead">Show your drug licence, pharmacist details, weekly medicine stock and a counter QR sign on one simple page.</p>
+
+          <form class="hero-form" action="/app/" method="get">
+            <div class="hero-inputs">
+              <div class="field">
+                <label for="shop-name-input" data-i18n="landing.shopNameLabel">Your shop's name</label>
+                <input
+                  id="shop-name-input"
+                  name="name"
+                  type="text"
+                  class="input"
+                  maxlength="120"
+                  autocomplete="organization"
+                  placeholder="e.g. Sharma Medical Store"
+                  data-i18n-attr="placeholder:landing.shopNamePlaceholder"
+                >
+              </div>
+              <div class="field">
+                <label for="shop-district-select" data-i18n="landing.districtLabel">District (Uttar Pradesh)</label>
+                <select id="shop-district-select" name="district" class="select">
+                  <option value="">Lucknow</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="hero-cta-row">
+              <a id="hero-cta" class="btn btn-light hero-cta" href="/app/" data-i18n="landing.ctaPrimary">Make this page — free</a>
+            </div>
+          </form>
+        </div>
+
+        <div class="hero-stage" aria-label="Live preview of your pharmacy page and counter sign">
+          <div class="preview-phone">
+            <div class="preview-phone__screen">
+              <div class="preview-phone__bar">
+                <span data-i18n="brand.name">Maneeo Pharmacy</span>
+                <span id="preview-example-tag" class="preview-phone__example" data-i18n="common.example">Example</span>
+              </div>
+              <div class="preview-phone__head">
+                <div id="preview-phone-name" class="preview-phone__name">Sharma Medical Store</div>
+                <div id="preview-phone-district" class="preview-phone__district">Lucknow, Uttar Pradesh</div>
+                <div class="preview-phone__updated">
+                  <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
+                  <span data-i18n="landing.stockUpdatedToday">Stock updated today</span>
+                </div>
+              </div>
+              <div class="preview-phone__body">
+                <div class="preview-phone__mini-row">
+                  <span class="preview-phone__mini-label" data-i18n="public.sectionLicence">Drug licence</span>
+                  <span class="preview-phone__mini-val">Form 20 · UP-LKO-20B-1042</span>
+                </div>
+                <div class="preview-phone__mini-row">
+                  <span class="preview-phone__mini-label" data-i18n="public.sectionPharmacist">Pharmacist</span>
+                  <span class="preview-phone__mini-val">R. K. Verma · UPPC</span>
+                </div>
+                <div class="preview-phone__mini-row">
+                  <span class="preview-phone__mini-label">Paracetamol 500mg</span>
+                  <span class="preview-phone__mini-val">140</span>
+                </div>
+                <div class="preview-phone__mini-row">
+                  <span class="preview-phone__mini-label">Amoxicillin 500mg</span>
+                  <span class="preview-phone__mini-val">65</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <aside class="sign-card" aria-label="Counter QR sign preview">
+            <div id="preview-sign-name" class="sign-card__name">Sharma Medical Store</div>
+            <div id="preview-sign-qr" class="sign-card__qr">
+              <img src="/img/qr-default.svg" alt="Counter QR code" width="112" height="112">
+            </div>
+            <div id="preview-sign-url" class="sign-card__url">pharma.maneeo.shop/p/sharma-medical-store</div>
+            <div class="sign-card__caption" data-i18n="landing.signScanEn">Scan to see our drug licence, pharmacist and medicine stock</div>
+          </aside>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <section class="hero-checklist-band" aria-label="Four-item readiness checklist">
+    <div class="wrap">
+      <ol class="checklist-strip">
+        <li class="checklist-strip__item">
+          <span class="checklist-strip__icon checklist-strip__icon--pending" aria-hidden="true">
+            <svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v5"/><path d="M12 16h.01"/></svg>
+          </span>
+          <span>
+            <span class="checklist-strip__title" data-i18n="checklist.licence">Drug licence</span>
+            <span class="checklist-strip__status" data-i18n="checklist.addAfterSignup">Add after sign up</span>
+          </span>
+        </li>
+        <li class="checklist-strip__item">
+          <span class="checklist-strip__icon checklist-strip__icon--pending" aria-hidden="true">
+            <svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v5"/><path d="M12 16h.01"/></svg>
+          </span>
+          <span>
+            <span class="checklist-strip__title" data-i18n="checklist.pharmacist">Pharmacist</span>
+            <span class="checklist-strip__status" data-i18n="checklist.addAfterSignup">Add after sign up</span>
+          </span>
+        </li>
+        <li class="checklist-strip__item">
+          <span class="checklist-strip__icon checklist-strip__icon--pending" aria-hidden="true">
+            <svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v5"/><path d="M12 16h.01"/></svg>
+          </span>
+          <span>
+            <span class="checklist-strip__title" data-i18n="checklist.stock">Weekly stock</span>
+            <span class="checklist-strip__status" data-i18n="checklist.addAfterSignup">Add after sign up</span>
+          </span>
+        </li>
+        <li class="checklist-strip__item">
+          <span class="checklist-strip__icon checklist-strip__icon--qr" aria-hidden="true">
+            <svg class="icon" viewBox="0 0 24 24"><rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><path d="M14 14h2v2h-2zM18 18h2v2h-2zM18 14h2M14 18h2"/></svg>
+          </span>
+          <span>
+            <span class="checklist-strip__title" data-i18n="checklist.qr">Counter QR sign</span>
+            <span class="checklist-strip__status" data-i18n="checklist.readyWhenPublished">Ready when you publish</span>
+          </span>
+        </li>
+      </ol>
     </div>
-  </header>
-  <main id="main" class="wrap not-found-page">
-    <h1>Your medical store's website, in one minute. Free.</h1>
-    <p>Publish your drug licence, pharmacist details, weekly medicine stock and counter QR sign.</p>
-    <p><a class="btn btn-primary" href="/app/">Make this page — free</a></p>
+  </section>
+
+  <main id="main">
+    <section class="landing-section" aria-labelledby="example-heading">
+      <div class="wrap">
+        <h2 id="example-heading" class="section-heading" data-i18n="landing.previewSectionTitle">What customers and drug inspectors see on your page</h2>
+        <p class="section-lede" data-i18n="landing.previewSectionDesc">Four things, in order: your shop header, drug licence, pharmacist and searchable stock.</p>
+
+        <div class="example-sheet">
+          <div class="example-sheet__top">
+            <strong class="tabular">Sharma Medical Store · Lucknow</strong>
+            <span class="status-chip status-chip--neutral" data-i18n="common.example">Example</span>
+          </div>
+
+          <div class="example-sheet__grid">
+            <div class="example-block">
+              <h3 data-i18n="public.sectionLicence">Drug licence</h3>
+              <p><strong>Form 20</strong> · UP-LKO-20B-1042</p>
+              <p>Holder: Rajesh Sharma · Valid until 31 Mar 2029</p>
+            </div>
+            <div class="example-block">
+              <h3 data-i18n="public.sectionPharmacist">Pharmacist</h3>
+              <div class="example-pharmacist">
+                <div class="example-avatar" aria-hidden="true">RV</div>
+                <div>
+                  <p><strong>Rakesh Kumar Verma</strong></p>
+                  <p>Reg. No. UPPC-54821 · UP Pharmacy Council</p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="example-table-wrap">
+            <table class="pharma-table">
+              <thead>
+                <tr>
+                  <th scope="col" data-i18n="public.colMedicine">Medicine</th>
+                  <th scope="col" data-i18n="public.colStrength">Strength</th>
+                  <th scope="col" data-i18n="public.colForm">Form</th>
+                  <th scope="col" data-i18n="public.colMaker">Maker</th>
+                  <th scope="col" class="num" data-i18n="public.colQty">Qty</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>Paracetamol</td>
+                  <td>500mg</td>
+                  <td>Tablet</td>
+                  <td>Cipla</td>
+                  <td class="num">140</td>
+                </tr>
+                <tr>
+                  <td>Amoxicillin</td>
+                  <td>500mg</td>
+                  <td>Capsule</td>
+                  <td>Alkem</td>
+                  <td class="num">65</td>
+                </tr>
+                <tr>
+                  <td>Metformin</td>
+                  <td>500mg</td>
+                  <td>Tablet</td>
+                  <td>USV</td>
+                  <td class="num">210</td>
+                </tr>
+                <tr>
+                  <td>Omeprazole</td>
+                  <td>20mg</td>
+                  <td>Capsule</td>
+                  <td>Dr. Reddy's</td>
+                  <td class="num">90</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="landing-section landing-section--paper" aria-labelledby="stock-heading">
+      <div class="wrap split-grid">
+        <div>
+          <h2 id="stock-heading" class="section-heading" data-i18n="landing.stockSectionTitle">Free, and it keeps your stock</h2>
+          <p class="section-lede" data-i18n="landing.stockSectionBody">Keep a clean medicine ledger right on your phone or shop PC. Import weekly stock files from Marg, Vyapar or Excel, or tap "Confirm stock weekly" when nothing changed.</p>
+          <ul class="plain-list">
+            <li>
+              <svg class="icon plain-list__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
+              <span data-i18n="landing.stockPoint1">Import CSV or Excel exports from Marg, Vyapar and other billing tools</span>
+            </li>
+            <li>
+              <svg class="icon plain-list__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
+              <span data-i18n="landing.stockPoint2">Record receipts, issues and counts in a simple ledger</span>
+            </li>
+            <li>
+              <svg class="icon plain-list__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
+              <span data-i18n="landing.stockPoint3">Confirm stock weekly in one tap so your page stays fresh</span>
+            </li>
+          </ul>
+        </div>
+
+        <div class="ledger-panel" aria-label="Example weekly stock update controls">
+          <div class="ledger-panel__head">
+            <div>
+              <strong data-i18n="checklist.stock">Weekly stock</strong>
+              <div class="field-hint" data-i18n="common.example">Example</div>
+            </div>
+            <span class="status-chip status-chip--ready" data-i18n="home.verifiedToday">Verified today</span>
+          </div>
+          <div class="ledger-panel__actions">
+            <span class="ledger-pill">Marg CSV / XLSX</span>
+            <span class="ledger-pill">Vyapar Excel</span>
+            <span class="ledger-pill" data-i18n="home.confirmStock">Stock is correct</span>
+          </div>
+          <table class="pharma-table">
+            <thead>
+              <tr>
+                <th scope="col" data-i18n="public.colMedicine">Medicine</th>
+                <th scope="col" class="num" data-i18n="public.colQty">Qty</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Dolo 650 · Tablet</td>
+                <td class="num">180</td>
+              </tr>
+              <tr>
+                <td>Augmentin 625 Duo · Tablet</td>
+                <td class="num">42</td>
+              </tr>
+              <tr>
+                <td>Pan 40 · Tablet</td>
+                <td class="num">95</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section class="landing-section" aria-labelledby="hospital-heading">
+      <div class="wrap hospital-box">
+        <div>
+          <h2 id="hospital-heading" class="section-heading" data-i18n="landing.hospitalTitle">For hospital pharmacies too</h2>
+          <p class="section-lede" data-i18n="landing.hospitalBody">Hospital pharmacy pages include PTR (Price to Retailer) and PTC (Price to Consumer) per medicine alongside quantity and manufacturer price lists.</p>
+        </div>
+
+        <div class="example-table-wrap">
+          <table class="pharma-table">
+            <thead>
+              <tr>
+                <th scope="col" data-i18n="public.colMedicine">Medicine</th>
+                <th scope="col" class="num" data-i18n="public.colQty">Qty</th>
+                <th scope="col" class="num" data-i18n="public.colPtr">PTR</th>
+                <th scope="col" class="num" data-i18n="public.colPtc">PTC</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Ceftriaxone 1g Injection</td>
+                <td class="num">45</td>
+                <td class="num">₹42.50</td>
+                <td class="num">₹58.00</td>
+              </tr>
+              <tr>
+                <td>Ondansetron 4mg Injection</td>
+                <td class="num">120</td>
+                <td class="num">₹11.20</td>
+                <td class="num">₹15.50</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section class="note-band" aria-label="Regulatory reference">
+      <div class="wrap">
+        <div class="regulatory-note">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><path d="M12 8h.01"/></svg>
+          <p data-i18n="brand.regulatoryNote">Based on UP FSDA circular FSDA/OC/2026-27/3208 as reported. Confirm details with your drug inspector.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="close-band" aria-labelledby="close-heading">
+      <div class="wrap close-band__inner">
+        <div>
+          <h2 id="close-heading" data-i18n="landing.closeTitle">Set up your pharmacy page today</h2>
+          <p data-i18n="landing.closeBody">Sign up with your phone number. Free.</p>
+        </div>
+        <div class="close-band__actions">
+          <a id="close-cta" class="btn btn-light" href="/app/" data-i18n="landing.ctaPrimary">Make this page — free</a>
+          <a class="btn btn-whatsapp-outline" data-whatsapp-link href="{{WHATSAPP_HREF}}" hidden data-i18n="common.whatsapp">Message us on WhatsApp</a>
+        </div>
+      </div>
+    </section>
   </main>
-  <footer class="pharma-footer" data-whatsapp="{{WHATSAPP_HREF}}">
+
+  <footer class="pharma-footer">
     <div class="wrap pharma-footer__row">
-      <span>A product of Rahul Enterprise · {{YEAR}}</span>
+      <span><span data-i18n="brand.entity">A product of Rahul Enterprise</span> · {{YEAR}}</span>
       <div class="pharma-footer__links">
-        <a href="https://maneeo.shop/privacy">Privacy</a>
-        <a href="https://maneeo.shop/data-deletion">Data deletion</a>
+        <a href="https://maneeo.shop/privacy" data-i18n="common.privacy">Privacy</a>
+        <a href="https://maneeo.shop/data-deletion" data-i18n="common.dataDeletion">Data deletion</a>
+        <div class="lang-toggle" role="group" aria-label="Language">
+          <button type="button" data-lang-btn="en" aria-pressed="true">EN</button>
+          <button type="button" data-lang-btn="hi" aria-pressed="false">हिं</button>
+        </div>
       </div>
     </div>
   </footer>
+
+  <script type="module" src="/js/landing.js"></script>
 </body>
 </html>

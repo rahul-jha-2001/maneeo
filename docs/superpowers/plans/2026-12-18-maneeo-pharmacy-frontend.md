@@ -324,19 +324,19 @@ Each item below is pinned by a named test or check in the task that owns it.
 - **Meta:** `<title>`, meta description, `og:` tags and the canonical `{{PHARMA_URL}}/`.
 
 **Steps:**
-- [ ] **Step 1: Write the failing tests** in `preview.test.mjs`:
+- [x] **Step 1: Write the failing tests** in `preview.test.mjs`:
   - `previewModel('', '')` is the example, with `isExample` true
   - `previewModel('  Gupta  Medicos ', 'Kanpur Nagar')` gives the name `Gupta Medicos`, with `slugHint` `gupta-medicos`
   - `previewModel('शर्मा मेडिकल', '')` gives `slugHint` `''`
   - `signupHref('A&B', 'Agra')` is `/app/?name=A%26B&district=Agra`
-- [ ] **Step 2: Run** `node --test frontend/pharma/tests/`. Expected: FAIL.
-- [ ] **Step 3: Implement** `preview.js`, `landing.js`, the HTML and the CSS. Read craft-floor.md and the frontend-design skill first.
-- [ ] **Step 4: Run the tests and rebuild.** Run `node --test frontend/pharma/tests/` and `build.py --only pharma`, then serve with `serve_pharma.py`. Take headless screenshots at 1440×900 and 390×844 into `/tmp/pharma-shots/landing-*.png`:
+- [x] **Step 2: Run** `node --test frontend/pharma/tests/`. Expected: FAIL.
+- [x] **Step 3: Implement** `preview.js`, `landing.js`, the HTML and the CSS. Read craft-floor.md and the frontend-design skill first.
+- [x] **Step 4: Run the tests and rebuild.** Run `node --test frontend/pharma/tests/` and `build.py --only pharma`, then serve with `serve_pharma.py`. Take headless screenshots at 1440×900 and 390×844 into `/tmp/pharma-shots/landing-*.png`:
   ```
   google-chrome --headless=new --disable-gpu --hide-scrollbars --window-size=W,H --screenshot=FILE URL
   ```
   Look at them once and fix what is wrong in one batch.
-- [ ] **Step 5: Commit** with the message "Add the pharmacy landing page with the live shop-name preview".
+- [x] **Step 5: Commit** with the message "Add the pharmacy landing page with the live shop-name preview".
 
 ### Task 4: Public pharmacy page
 
