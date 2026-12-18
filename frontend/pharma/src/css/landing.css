@@ -223,14 +223,30 @@ html:lang(hi) .hero-headline {
   display: none;
 }
 
-.preview-phone__mini-val.is-pending {
-  padding: 2px 9px;
+/* Placeholders for the visitor's own details: muted, shaped like the real
+   values, never a prompt. */
+.preview-phone__mini-val.is-placeholder {
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.ph-bar {
+  display: block;
+  height: 10px;
   border-radius: var(--radius-pill);
-  background: var(--turmeric-soft);
-  color: var(--turmeric-ink);
-  font-size: 0.75rem;
-  font-weight: 700;
-  white-space: nowrap;
+  background: var(--line);
+}
+
+.ph-bar--long {
+  width: 62%;
+}
+
+.ph-bar--short {
+  width: 44%;
+}
+
+.ph-bar--qty {
+  width: 28px;
 }
 
 .preview-phone__bar {

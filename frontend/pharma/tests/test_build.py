@@ -141,3 +141,39 @@ class PharmaFontsTest(unittest.TestCase):
     def test_shop_site_fonts_are_untouched(self) -> None:
         shop = (FRONTEND / "src" / "fonts" / "fonts.css").read_text(encoding="utf-8")
         self.assertIn("U+20B9", shop)
+
+
+class _BalanceParser(HTMLParser):
+    VOID = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr"}
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.stack: list[tuple[str, int]] = []
+        self.errors: list[str] = []
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        if tag not in self.VOID:
+            self.stack.append((tag, self.getpos()[0]))
+
+    def handle_startendtag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        pass
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag in self.VOID:
+            return
+        if not self.stack or self.stack[-1][0] != tag:
+            opened = self.stack[-1] if self.stack else None
+            self.errors.append(f"line {self.getpos()[0]}: </{tag}> closes {opened}")
+            return
+        self.stack.pop()
+
+
+class PharmaHtmlBalanceTest(unittest.TestCase):
+    """A stray closing tag silently reflows the page; catch it at build time."""
+
+    def test_source_pages_have_balanced_tags(self) -> None:
+        for page in sorted((FRONTEND / "pharma" / "src").rglob("*.html")):
+            parser = _BalanceParser()
+            parser.feed(page.read_text(encoding="utf-8"))
+            self.assertEqual(parser.errors, [], page.name)
+            self.assertEqual(parser.stack, [], f"{page.name}: unclosed {parser.stack}")

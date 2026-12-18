@@ -15,8 +15,8 @@ const phoneDistrictEl = document.getElementById('preview-phone-district');
 const phoneExampleTag = document.getElementById('preview-example-tag');
 const signNameEl = document.getElementById('preview-sign-name');
 const signUrlEl = document.getElementById('preview-sign-url');
-const updatedEl = document.getElementById('preview-updated');
-const stockPendingEl = document.getElementById('preview-stock-pending');
+const updatedTextEl = document.getElementById('preview-updated-text');
+const placeholderStockRows = [...document.querySelectorAll('[data-placeholder-stock]')];
 const sampleVals = [...document.querySelectorAll('[data-sample-val]')];
 const sampleStockRows = [...document.querySelectorAll('[data-sample-stock]')];
 for (const v of sampleVals) v.dataset.sample = v.textContent;
@@ -89,8 +89,9 @@ function updatePreview(fromUser = false) {
   const rawDistrict = districtSelect?.value || '';
   const model = previewModel(rawName, rawDistrict, lang);
 
-  // A typed name is the visitor's own shop: never show the sample licence,
-  // pharmacist or stock as theirs. Those are what they add after sign up.
+  // A typed name is the visitor's own shop: show placeholders shaped like
+  // their licence, pharmacist and stock, never another pharmacy's real-looking
+  // details under their name.
   const pending = !model.isExample;
   if (phoneNameEl) phoneNameEl.textContent = model.name;
   if (phoneDistrictEl) {
@@ -98,12 +99,14 @@ function updatePreview(fromUser = false) {
   }
   if (signNameEl) signNameEl.textContent = model.name;
   for (const v of sampleVals) {
-    v.textContent = pending ? t('checklist.addAfterSignup', {}, lang) : v.dataset.sample;
-    v.classList.toggle('is-pending', pending);
+    v.textContent = pending ? t(v.dataset.placeholder, {}, lang) : v.dataset.sample;
+    v.classList.toggle('is-placeholder', pending);
   }
   for (const row of sampleStockRows) row.hidden = pending;
-  if (stockPendingEl) stockPendingEl.hidden = !pending;
-  if (updatedEl) updatedEl.hidden = pending;
+  for (const row of placeholderStockRows) row.hidden = !pending;
+  if (updatedTextEl) {
+    updatedTextEl.textContent = t(pending ? 'landing.stockUpdatedWeekly' : 'landing.stockUpdatedToday', {}, lang);
+  }
 
   // Show an address only when it is the one the shop will really get.
   const fullUrl = previewQrUrl(model);

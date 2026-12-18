@@ -66,7 +66,10 @@ export const STRINGS = {
     'landing.stockUpdatedToday': 'Stock updated today',
     'landing.signScanEn': 'Scan to see our drug licence, pharmacist and medicine stock',
     'landing.signScanHi': 'दवा लाइसेंस, फार्मासिस्ट और स्टॉक देखने के लिए स्कैन करें',
-    'landing.previewStock': 'Medicine stock',
+    'landing.phLicence': 'Form 20 · UP-•••-•••',
+    'landing.phPharmacist': 'Your pharmacist',
+    'landing.phStock': 'Your medicines',
+    'landing.stockUpdatedWeekly': 'Stock updated weekly',
     'landing.signCredit': 'Maneeo Pharmacy',
     'landing.previewSectionTitle': 'What customers and drug inspectors see on your page',
     'landing.previewSectionDesc':
@@ -420,7 +423,10 @@ export const STRINGS = {
     'landing.stockUpdatedToday': 'स्टॉक आज अपडेट किया गया',
     'landing.signScanEn': 'Scan to see our drug licence, pharmacist and medicine stock',
     'landing.signScanHi': 'दवा लाइसेंस, फ़ार्मासिस्ट और स्टॉक देखने के लिए स्कैन करें',
-    'landing.previewStock': 'दवाओं का स्टॉक',
+    'landing.phLicence': 'फ़ॉर्म 20 · UP-•••-•••',
+    'landing.phPharmacist': 'आपके फ़ार्मासिस्ट',
+    'landing.phStock': 'आपकी दवाएँ',
+    'landing.stockUpdatedWeekly': 'स्टॉक हर हफ़्ते अपडेट',
     'landing.signCredit': 'Maneeo Pharmacy',
     'landing.previewSectionTitle': 'ग्राहक और ड्रग इंस्पेक्टर आपके पेज पर क्या देखते हैं',
     'landing.previewSectionDesc':
