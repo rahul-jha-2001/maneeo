@@ -36,3 +36,17 @@ test('signupHref encodes name and district and returns /app/ when empty', () => 
   assert.equal(signupHref('  ', ''), '/app/');
   assert.equal(signupHref('Gupta Medicos', ''), '/app/?name=Gupta+Medicos');
 });
+
+test('slugHint matches the backend make_slug rule', () => {
+  assert.equal(previewModel('R.K. Medicos', '').slugHint, 'r-k-medicos');
+  assert.equal(previewModel("Shiv's Pharmacy", '').slugHint, 'shiv-s-pharmacy');
+  assert.equal(previewModel('<b>& Co</b>', '').slugHint, 'b-co-b');
+  assert.equal(previewModel('Café Médical', '').slugHint, 'cafe-medical');
+  // Too short or reserved: the backend picks a random slug, so no hint.
+  assert.equal(previewModel('AB', '').slugHint, '');
+  assert.equal(previewModel('App', '').slugHint, '');
+});
+
+test('typed name without a district does not borrow the example district', () => {
+  assert.equal(previewModel('Gupta Medicos', '').district, '');
+});

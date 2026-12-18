@@ -125,7 +125,9 @@ a {
   text-decoration-thickness: 1.5px;
 }
 
-a:hover {
+/* Buttons and the skip link set their own colours; a bare a:hover would
+   override them and drop their text contrast. */
+a:where(:not(.btn, .skip-link)):hover {
   color: var(--green-deep);
 }
 

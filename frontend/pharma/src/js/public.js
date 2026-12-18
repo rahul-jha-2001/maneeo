@@ -72,7 +72,10 @@ export function renderPublicView(root, model, options = {}) {
   const headerTop = el('div', { class: 'pub-header__top' });
   const nameBlock = el('div', { class: 'pub-header__identity' });
   nameBlock.appendChild(el('h1', { class: 'pub-header__name' }, model.header.name));
-  const locParts = [model.header.address, model.header.district].filter(Boolean);
+  const { address, district } = model.header;
+  // Most addresses already name the district; don't print it twice.
+  const showDistrict = district && !(address || '').toLowerCase().includes(district.toLowerCase());
+  const locParts = [address, showDistrict ? district : null].filter(Boolean);
   if (locParts.length) nameBlock.appendChild(el('p', { class: 'pub-header__address' }, locParts.join(' · ')));
 
   const metaRow = el('div', { class: 'pub-header__meta' });

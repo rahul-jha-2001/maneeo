@@ -66,6 +66,8 @@ export const STRINGS = {
     'landing.stockUpdatedToday': 'Stock updated today',
     'landing.signScanEn': 'Scan to see our drug licence, pharmacist and medicine stock',
     'landing.signScanHi': 'दवा लाइसेंस, फार्मासिस्ट और स्टॉक देखने के लिए स्कैन करें',
+    'landing.previewStock': 'Medicine stock',
+    'landing.signCredit': 'Maneeo Pharmacy',
     'landing.previewSectionTitle': 'What customers and drug inspectors see on your page',
     'landing.previewSectionDesc':
       'Four things, in order: your shop header, drug licence, pharmacist and searchable stock.',
@@ -418,6 +420,8 @@ export const STRINGS = {
     'landing.stockUpdatedToday': 'स्टॉक आज अपडेट किया गया',
     'landing.signScanEn': 'Scan to see our drug licence, pharmacist and medicine stock',
     'landing.signScanHi': 'दवा लाइसेंस, फ़ार्मासिस्ट और स्टॉक देखने के लिए स्कैन करें',
+    'landing.previewStock': 'दवाओं का स्टॉक',
+    'landing.signCredit': 'Maneeo Pharmacy',
     'landing.previewSectionTitle': 'ग्राहक और ड्रग इंस्पेक्टर आपके पेज पर क्या देखते हैं',
     'landing.previewSectionDesc':
       'क्रम से चार जानकारी: दुकान का नाम, दवा लाइसेंस, फ़ार्मासिस्ट और खोजने योग्य स्टॉक।',

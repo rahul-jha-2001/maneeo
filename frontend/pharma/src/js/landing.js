@@ -15,6 +15,11 @@ const phoneDistrictEl = document.getElementById('preview-phone-district');
 const phoneExampleTag = document.getElementById('preview-example-tag');
 const signNameEl = document.getElementById('preview-sign-name');
 const signUrlEl = document.getElementById('preview-sign-url');
+const updatedEl = document.getElementById('preview-updated');
+const stockPendingEl = document.getElementById('preview-stock-pending');
+const sampleVals = [...document.querySelectorAll('[data-sample-val]')];
+const sampleStockRows = [...document.querySelectorAll('[data-sample-stock]')];
+for (const v of sampleVals) v.dataset.sample = v.textContent;
 const signQrBox = document.getElementById('preview-sign-qr');
 
 let qrcodeFactory = null;
@@ -67,12 +72,15 @@ function loadQrLibAndRender(targetUrl) {
     .then((mod) => {
       qrcodeFactory = mod.default || mod.qrcode;
       const model = previewModel(nameInput?.value || '', districtSelect?.value || '', getLang());
-      const slug = model.slugHint || 'your-shop';
-      renderQr(`${baseUrl}/p/${slug}`);
+      renderQr(previewQrUrl(model));
     })
     .catch(() => {
       qrLoading = false;
     });
+}
+
+function previewQrUrl(model) {
+  return model.slugHint ? `${baseUrl}/p/${model.slugHint}` : `${baseUrl}/`;
 }
 
 function updatePreview(fromUser = false) {
@@ -81,13 +89,25 @@ function updatePreview(fromUser = false) {
   const rawDistrict = districtSelect?.value || '';
   const model = previewModel(rawName, rawDistrict, lang);
 
+  // A typed name is the visitor's own shop: never show the sample licence,
+  // pharmacist or stock as theirs. Those are what they add after sign up.
+  const pending = !model.isExample;
   if (phoneNameEl) phoneNameEl.textContent = model.name;
-  if (phoneDistrictEl) phoneDistrictEl.textContent = `${model.district}, Uttar Pradesh`;
+  if (phoneDistrictEl) {
+    phoneDistrictEl.textContent = model.district ? `${model.district}, Uttar Pradesh` : 'Uttar Pradesh';
+  }
   if (signNameEl) signNameEl.textContent = model.name;
+  for (const v of sampleVals) {
+    v.textContent = pending ? t('checklist.addAfterSignup', {}, lang) : v.dataset.sample;
+    v.classList.toggle('is-pending', pending);
+  }
+  for (const row of sampleStockRows) row.hidden = pending;
+  if (stockPendingEl) stockPendingEl.hidden = !pending;
+  if (updatedEl) updatedEl.hidden = pending;
 
-  const slug = model.slugHint || 'your-shop';
-  const fullUrl = `${baseUrl}/p/${slug}`;
-  if (signUrlEl) signUrlEl.textContent = `${displayHost}/p/${slug}`;
+  // Show an address only when it is the one the shop will really get.
+  const fullUrl = previewQrUrl(model);
+  if (signUrlEl) signUrlEl.textContent = model.slugHint ? `${displayHost}/p/${model.slugHint}` : `${displayHost}/p/…`;
 
   if (phoneExampleTag) {
     phoneExampleTag.hidden = !model.isExample;
@@ -149,8 +169,7 @@ function init() {
   // Lazy-load the QR library on idle if the user hasn't typed yet.
   const idleLoad = () => {
     const model = previewModel(nameInput?.value || '', districtSelect?.value || '', getLang());
-    const slug = model.slugHint || 'your-shop';
-    loadQrLibAndRender(`${baseUrl}/p/${slug}`);
+    loadQrLibAndRender(previewQrUrl(model));
   };
   if (typeof window.requestIdleCallback === 'function') {
     window.requestIdleCallback(idleLoad, { timeout: 2500 });

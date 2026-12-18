@@ -58,7 +58,7 @@
               <div class="field">
                 <label for="shop-district-select" data-i18n="landing.districtLabel">District (Uttar Pradesh)</label>
                 <select id="shop-district-select" name="district" class="select">
-                  <option value="">Lucknow</option>
+                  <option value="" data-i18n="landing.districtPlaceholder">Choose district</option>
                 </select>
               </div>
             </div>
@@ -72,6 +72,10 @@
         <div class="hero-stage" aria-label="Live preview of your pharmacy page and counter sign">
           <div class="preview-phone">
             <div class="preview-phone__screen">
+              <div class="preview-phone__status" aria-hidden="true">
+                <span>9:41</span>
+                <span class="preview-phone__battery"></span>
+              </div>
               <div class="preview-phone__bar">
                 <span data-i18n="brand.name">Maneeo Pharmacy</span>
                 <span id="preview-example-tag" class="preview-phone__example" data-i18n="common.example">Example</span>
@@ -79,7 +83,7 @@
               <div class="preview-phone__head">
                 <div id="preview-phone-name" class="preview-phone__name">Sharma Medical Store</div>
                 <div id="preview-phone-district" class="preview-phone__district">Lucknow, Uttar Pradesh</div>
-                <div class="preview-phone__updated">
+                <div id="preview-updated" class="preview-phone__updated">
                   <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
                   <span data-i18n="landing.stockUpdatedToday">Stock updated today</span>
                 </div>
@@ -87,19 +91,31 @@
               <div class="preview-phone__body">
                 <div class="preview-phone__mini-row">
                   <span class="preview-phone__mini-label" data-i18n="public.sectionLicence">Drug licence</span>
-                  <span class="preview-phone__mini-val">Form 20 · UP-LKO-20B-1042</span>
+                  <span class="preview-phone__mini-val" data-sample-val>Form 20 · UP-LKO-20B-1042</span>
                 </div>
                 <div class="preview-phone__mini-row">
                   <span class="preview-phone__mini-label" data-i18n="public.sectionPharmacist">Pharmacist</span>
-                  <span class="preview-phone__mini-val">R. K. Verma · UPPC</span>
+                  <span class="preview-phone__mini-val" data-sample-val>R. K. Verma · UPPC</span>
                 </div>
-                <div class="preview-phone__mini-row">
+                <div class="preview-phone__mini-row" data-sample-stock>
                   <span class="preview-phone__mini-label">Paracetamol 500mg</span>
                   <span class="preview-phone__mini-val">140</span>
                 </div>
-                <div class="preview-phone__mini-row">
+                <div class="preview-phone__mini-row" data-sample-stock>
                   <span class="preview-phone__mini-label">Amoxicillin 500mg</span>
                   <span class="preview-phone__mini-val">65</span>
+                </div>
+                <div class="preview-phone__mini-row" data-sample-stock>
+                  <span class="preview-phone__mini-label">Cetirizine 10mg</span>
+                  <span class="preview-phone__mini-val">48</span>
+                </div>
+                <div class="preview-phone__mini-row" data-sample-stock>
+                  <span class="preview-phone__mini-label">ORS sachet</span>
+                  <span class="preview-phone__mini-val">210</span>
+                </div>
+                <div id="preview-stock-pending" class="preview-phone__mini-row" hidden>
+                  <span class="preview-phone__mini-label" data-i18n="landing.previewStock">Medicine stock</span>
+                  <span class="preview-phone__mini-val is-pending" data-i18n="checklist.addAfterSignup">Add after sign up</span>
                 </div>
               </div>
             </div>
@@ -112,6 +128,8 @@
             </div>
             <div id="preview-sign-url" class="sign-card__url">pharma.maneeo.shop/p/sharma-medical-store</div>
             <div class="sign-card__caption" data-i18n="landing.signScanEn">Scan to see our drug licence, pharmacist and medicine stock</div>
+            <div class="sign-card__caption sign-card__caption--hi" lang="hi" data-i18n="landing.signScanHi">दवा लाइसेंस, फ़ार्मासिस्ट और स्टॉक देखने के लिए स्कैन करें</div>
+            <div class="sign-card__credit" data-i18n="landing.signCredit">Maneeo Pharmacy</div>
           </aside>
         </div>
       </div>
@@ -306,6 +324,7 @@
         </div>
 
         <div class="example-table-wrap">
+          <span class="status-chip status-chip--neutral example-table-tag" data-i18n="common.example">Example</span>
           <table class="pharma-table">
             <thead>
               <tr>

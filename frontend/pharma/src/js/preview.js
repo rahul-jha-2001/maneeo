@@ -7,6 +7,26 @@ function cleanSpaces(value) {
     .replace(/\s+/g, ' ');
 }
 
+// Mirrors make_slug in pharma/backend/src/premises/slugs.py, so the preview
+// shows the address the shop will really get. When the backend would fall
+// back to a random slug, there is no hint ('').
+const RESERVED_SLUGS = new Set(['app', 'api', 'p', 'admin', 'www', 'static', 'assets', 'health']);
+const SLUG_PATTERN = /^[a-z0-9](?:[a-z0-9-]{1,58}[a-z0-9])$/;
+
+export function slugFor(name) {
+  const ascii = String(name ?? '')
+    .normalize('NFKD')
+    .replace(/[^\x00-\x7F]/g, '');
+  const slug = ascii
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 60)
+    .replace(/-+$/, '');
+  if (slug.length < 3 || RESERVED_SLUGS.has(slug) || !SLUG_PATTERN.test(slug)) return '';
+  return slug;
+}
+
 /**
  * Pure preview model for the landing page's live shop-name preview.
  */
@@ -23,19 +43,11 @@ export function previewModel(name, district, _lang = 'en') {
     };
   }
 
-  const slugHint = cleanName
-    .toLowerCase()
-    .replace(/\s+/g, '-')
-    .replace(/[^a-z0-9-]/g, '')
-    .replace(/-+/g, '-')
-    .replace(/^-|-$/g, '')
-    .slice(0, 64);
-
   return {
     name: cleanName,
-    district: cleanDistrict || EXAMPLE_DISTRICT,
+    district: cleanDistrict,
     isExample: false,
-    slugHint,
+    slugHint: slugFor(cleanName),
   };
 }
 
