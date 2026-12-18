@@ -188,16 +188,16 @@ Each item below is pinned by a named test or check in the task that owns it.
 - It uses only the Python stdlib.
 
 **Steps:**
-- [ ] **Step 1: Write the failing build test.** Create `frontend/pharma/tests/test_build.py` (unittest). It runs `build.py --only pharma` into a temp copy, or the real dist, and asserts:
+- [x] **Step 1: Write the failing build test.** Create `frontend/pharma/tests/test_build.py` (unittest). It runs `build.py --only pharma` into a temp copy, or the real dist, and asserts:
   - `test_outputs_exist`: `dist-pharma/index.html`, `app/index.html`, `p/index.html`, `404.html`, `fonts/fonts.css` and both vendored Firebase files exist.
   - `test_no_tokens_left`: no `{{` remains in any `.html`.
   - `test_landing_and_public_do_not_load_firebase`: `index.html` and `p/index.html` contain no `firebase`.
   - `test_no_inline_script_or_style`: no `<script>` without `src` other than `type="application/json"`, and no `style="` in any html.
-- [ ] **Step 2: Run it.** `uv run --no-project --with 'pillow>=11,<13' python -I -m unittest discover -s frontend/pharma/tests`. Expected: FAIL, because `--only` is not known.
-- [ ] **Step 3: Write the vendoring script.** Write `vendor_pharma.py`, run it once, and commit its output and the lock file.
-- [ ] **Step 4: Implement the build.** Implement `build_pharma`, the `--only` flag and the config. Add placeholder shells containing only the header, the strings and links, `pharma.css` with the tokens, and `@import` of the fonts.
-- [ ] **Step 5: Run the tests.** Run the unittest again, then `python -I frontend/scripts/build.py --release`. Expected: PASS. Both `dist/` and `dist-pharma/` are built, with the empty-Firebase warning printed.
-- [ ] **Step 6: Write nginx, the Dockerfile, CI and the dev server.**
+- [x] **Step 2: Run it.** `uv run --no-project --with 'pillow>=11,<13' python -I -m unittest discover -s frontend/pharma/tests`. Expected: FAIL, because `--only` is not known.
+- [x] **Step 3: Write the vendoring script.** Write `vendor_pharma.py`, run it once, and commit its output and the lock file.
+- [x] **Step 4: Implement the build.** Implement `build_pharma`, the `--only` flag and the config. Add placeholder shells containing only the header, the strings and links, `pharma.css` with the tokens, and `@import` of the fonts.
+- [x] **Step 5: Run the tests.** Run the unittest again, then `python -I frontend/scripts/build.py --release`. Expected: PASS. Both `dist/` and `dist-pharma/` are built, with the empty-Firebase warning printed.
+- [x] **Step 6: Write nginx, the Dockerfile, CI and the dev server.**
   - Validate nginx: `docker run --rm -v $PWD/frontend/nginx.conf:/etc/nginx/conf.d/default.conf:ro nginx:1.27-alpine nginx -t`. Expected: `syntax is ok`.
   - Then `docker build -f frontend/Dockerfile -t maneeo-frontend:pharma-test .`. Run it on port 8097, then check:
     - `curl -s -H 'Host: pharma.localhost' localhost:8097/app/stock` returns the app shell
@@ -205,7 +205,7 @@ Each item below is pinned by a named test or check in the task that owns it.
     - `curl -s localhost:8097/` still returns the shop site
   - Stop and remove the container afterwards.
   - Validate the workflow YAML with `python -c "import yaml; yaml.safe_load(open('.github/workflows/deploy.yml'))"`.
-- [ ] **Step 7: Commit** with the message "Build and serve the pharmacy site from the frontend image".
+- [x] **Step 7: Commit** with the message "Build and serve the pharmacy site from the frontend image".
 
 ### Task 2: Shared JS core (strings, formatting, districts, readiness, search, errors)
 

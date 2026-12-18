@@ -17,17 +17,18 @@ import argparse
 import datetime as dt
 import html
 import json
+import os
 import re
 import shutil
 import sys
 from pathlib import Path
 
-from PIL import Image
-
 SITE = Path(__file__).resolve().parents[1]
 REPO = SITE.parent
 SRC = SITE / "src"
 DIST = SITE / "dist"
+PHARMA_SRC = SITE / "pharma" / "src"
+DIST_PHARMA = SITE / "dist-pharma"
 LEGAL = REPO / "app" / "assets" / "legal"
 APP_ART = REPO / "app" / "assets" / "illustrations" / "home"
 SITE_ART = SITE / "assets" / "illustrations"
@@ -150,6 +151,8 @@ def fill(template: str, tokens: dict[str, str]) -> str:
 
 
 def build_images() -> None:
+    from PIL import Image
+
     out = DIST / "img"
     out.mkdir(parents=True, exist_ok=True)
     for source, name, widths in IMAGES:
@@ -166,6 +169,8 @@ def build_images() -> None:
 
 
 def build_icons_and_preview() -> None:
+    from PIL import Image
+
     shutil.copyfile(BRAND / "exact" / "maneeo-mark-exact.svg", DIST / "icon.svg")
     (DIST / "brand").mkdir(exist_ok=True)
     shutil.copyfile(BRAND / "exact" / "maneeo-lockup-exact.svg", DIST / "brand" / "maneeo-lockup.svg")
@@ -260,13 +265,119 @@ def _build(release: bool, site_url: str | None) -> None:
     )
 
 
+def load_pharma_config(release: bool) -> dict[str, object]:
+    raw = json.loads((SITE / "site.config.json").read_text(encoding="utf-8"))
+    pharma = raw.get("pharma")
+    if not isinstance(pharma, dict):
+        raise BuildError("site.config.json: missing pharma object")
+
+    site_url = str(pharma.get("siteUrl", "")).strip().rstrip("/")
+    if not site_url:
+        raise BuildError("site.config.json: pharma.siteUrl is empty")
+
+    wa_raw = str(pharma.get("whatsappNumber", "")).strip()
+    wa_digits = re.sub(r"\D", "", wa_raw)
+    if wa_raw and (PLACEHOLDER.search(wa_raw) or not 10 <= len(wa_digits) <= 15):
+        if release:
+            raise BuildError(
+                "site.config.json: pharma.whatsappNumber is invalid; leave it empty or set 10-15 digits"
+            )
+        wa_digits = ""
+    wa_href = f"https://wa.me/{wa_digits}" if wa_digits else ""
+
+    if os.environ.get("PHARMA_DEV") == "1":
+        fb_config: dict[str, str] = {
+            "emulator": "http://127.0.0.1:9099",
+            "projectId": "demo-maneeo-pharma",
+            "apiKey": "demo-key",
+        }
+    else:
+        fb_raw = pharma.get("firebase")
+        if not isinstance(fb_raw, dict):
+            fb_raw = {}
+        fb_config = {
+            "apiKey": str(fb_raw.get("apiKey", "")).strip(),
+            "authDomain": str(fb_raw.get("authDomain", "")).strip(),
+            "projectId": str(fb_raw.get("projectId", "")).strip(),
+            "appId": str(fb_raw.get("appId", "")).strip(),
+        }
+        if not fb_config["apiKey"]:
+            print("warning: pharma Firebase web config is empty; sign-in will show the not-ready message")
+
+    return {
+        "siteUrl": site_url,
+        "whatsappHref": wa_href,
+        "firebase": fb_config,
+    }
+
+
+def build_pharma(release: bool) -> None:
+    """Build the Maneeo Pharmacy site into frontend/dist-pharma via staging-then-swap."""
+    final = DIST_PHARMA
+    staging = SITE / ".dist-pharma-staging"
+    if staging.exists():
+        shutil.rmtree(staging)
+    try:
+        _build_pharma(staging, release)
+    except Exception:
+        if staging.exists():
+            shutil.rmtree(staging)
+        raise
+    if final.exists():
+        shutil.rmtree(final)
+    staging.rename(final)
+    size = sum(p.stat().st_size for p in final.rglob("*") if p.is_file())
+    print(f"built {final.relative_to(REPO)} ({size / 1024:.0f} KB)")
+
+
+def _build_pharma(out: Path, release: bool) -> None:
+    config = load_pharma_config(release)
+    shutil.copytree(PHARMA_SRC, out)
+
+    fonts_src = SRC / "fonts"
+    if not fonts_src.is_dir():
+        raise BuildError(f"missing fonts directory: {fonts_src.relative_to(REPO)}")
+    shutil.copytree(fonts_src, out / "fonts", dirs_exist_ok=True)
+
+    mark_svg = BRAND / "exact" / "maneeo-mark-exact.svg"
+    if mark_svg.is_file():
+        shutil.copyfile(mark_svg, out / "icon.svg")
+    lockup_svg = BRAND / "exact" / "maneeo-lockup-exact.svg"
+    if lockup_svg.is_file():
+        (out / "brand").mkdir(exist_ok=True)
+        shutil.copyfile(lockup_svg, out / "brand" / "maneeo-lockup.svg")
+
+    base_tokens = {
+        "PHARMA_URL": str(config["siteUrl"]),
+        "WHATSAPP_HREF": str(config["whatsappHref"]),
+        "YEAR": str(dt.date.today().year),
+    }
+    firebase_json = json.dumps(config["firebase"], separators=(",", ":")).replace("<", "\\u003c")
+
+    for html_file in sorted(out.rglob("*.html")):
+        rel = html_file.relative_to(out).as_posix()
+        tokens = dict(base_tokens)
+        if rel == "app/index.html":
+            tokens["FIREBASE_CONFIG_JSON"] = firebase_json
+        text = html_file.read_text(encoding="utf-8")
+        html_file.write_text(fill(text, tokens), encoding="utf-8")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--release", action="store_true", help="refuse placeholder config values")
     parser.add_argument("--site-url", help="override the canonical site URL")
+    parser.add_argument(
+        "--only",
+        choices=("site", "pharma"),
+        help="build only the shop site or only the pharmacy site",
+    )
     args = parser.parse_args()
     try:
-        build(args.release, args.site_url)
+        if args.only in (None, "site"):
+            build(args.release, args.site_url)
+        if args.only in (None, "pharma"):
+            build_pharma(args.release)
     except BuildError as error:
         print(f"build failed: {error}", file=sys.stderr)
         return 1

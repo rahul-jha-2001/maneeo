@@ -139,9 +139,44 @@ jobs:
           PYTEST_DISABLE_PLUGIN_AUTOLOAD: "1"
         run: uv run --no-sync pytest -q -p asyncio -p anyio
 
+  test-frontend:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Verify vendored pharma libraries
+        run: python -I frontend/scripts/vendor_pharma.py --check
+
+      - name: Build sites
+        run: |
+          pip install 'pillow>=11,<13'
+          python -I frontend/scripts/build.py --release
+
+      - name: Run build tests
+        run: python -I -m unittest discover -s frontend/pharma/tests -p 'test_*.py'
+
+      - name: Run JS unit tests
+        run: node --test frontend/pharma/tests/
+
   build-and-push:
     if: github.ref == 'refs/heads/main'
-    needs: [test, test-pharma]
+    needs: [test, test-pharma, test-frontend]
     runs-on: ubuntu-latest
     permissions:
       contents: read

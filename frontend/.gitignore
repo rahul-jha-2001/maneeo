@@ -1,4 +1,6 @@
 dist/
+dist-pharma/
 .firebase/
 firebase-debug.log
 .dist-staging/
+.dist-pharma-staging/

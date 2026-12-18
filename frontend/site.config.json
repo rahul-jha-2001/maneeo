@@ -1,5 +1,15 @@
 {
   "siteUrl": "https://maneeo-848b2.web.app",
   "whatsappNumber": "919977636633",
-  "contactEmail": "rahul23082001jha@gmail.com"
+  "contactEmail": "rahul23082001jha@gmail.com",
+  "pharma": {
+    "siteUrl": "https://pharma.maneeo.shop",
+    "whatsappNumber": "",
+    "firebase": {
+      "apiKey": "",
+      "authDomain": "maneeo-848b2.firebaseapp.com",
+      "projectId": "maneeo-848b2",
+      "appId": ""
+    }
+  }
 }

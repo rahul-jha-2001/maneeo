@@ -5,6 +5,9 @@
 !frontend/site.config.json
 !frontend/src/
 !frontend/src/**
+!frontend/pharma/
+!frontend/pharma/src/
+!frontend/pharma/src/**
 !frontend/assets/
 !frontend/assets/illustrations/
 !frontend/assets/illustrations/*.png
