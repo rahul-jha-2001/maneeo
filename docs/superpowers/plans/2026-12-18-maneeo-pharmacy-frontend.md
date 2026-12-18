@@ -532,11 +532,11 @@ Each item below is pinned by a named test or check in the task that owns it.
   - The publish blocker for a missing consent links here.
 
 **Steps:**
-- [ ] **Step 1: Write the failing test.** For `checkFile`: 6 MB gives `too_large`, `image/gif` gives `bad_type` when the types are `['image/jpeg','image/png','application/pdf']`, and a 1 MB PNG gives null.
-- [ ] **Step 2: Run** `node --test`. Expected: FAIL.
-- [ ] **Step 3: Implement** the screens.
-- [ ] **Step 4: Run the tests and check by hand.** Run `node --test 'frontend/pharma/tests/*.test.mjs'` and expect PASS. With the dev stack up, add a second licence and a pharmacist through the API client in the browser, or with curl and the seed's token. Check that the public page shows them after a re-publish.
-- [ ] **Step 5: Commit** with the message "Add licence and pharmacist screens".
+- [x] **Step 1: Write the failing test.** For `checkFile`: 6 MB gives `too_large`, `image/gif` gives `bad_type` when the types are `['image/jpeg','image/png','application/pdf']`, and a 1 MB PNG gives null.
+- [x] **Step 2: Run** `node --test`. Expected: FAIL.
+- [x] **Step 3: Implement** the screens.
+- [x] **Step 4: Run the tests and check by hand.** Run `node --test 'frontend/pharma/tests/*.test.mjs'` and expect PASS. With the dev stack up, add a second licence and a pharmacist through the API client in the browser, or with curl and the seed's token. Check that the public page shows them after a re-publish.
+- [x] **Step 5: Commit** with the message "Add licence and pharmacist screens".
 
 ### Task 7: Stock list, medicine detail with movements, and import
 
