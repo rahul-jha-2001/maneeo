@@ -1,7 +1,7 @@
 import { el, oncePending } from '../../dom.js';
 import { getLang, setLang, t } from '../../i18n.js';
 import { clearRecaptcha, confirmCode, isAuthConfigured, sendCode } from '../auth.js';
-import { normalizeIndianPhone, tenDigitPhone } from '../phone.js';
+import { limitToTenDigits, normalizeIndianPhone } from '../phone.js';
 
 function buildLangToggle(lang) {
   return el(
@@ -103,12 +103,7 @@ export async function render(root, { onSignedIn } = {}) {
     placeholder: t('signin.phonePlaceholder', {}, lang),
     required: true,
   });
-  // No maxlength: the browser would cut a pasted "+91 98765 43210" before
-  // tenDigitPhone could drop the +91. The input handler caps it at ten.
-  phoneInput.addEventListener('input', () => {
-    const clean = tenDigitPhone(phoneInput.value);
-    if (clean !== phoneInput.value) phoneInput.value = clean;
-  });
+  limitToTenDigits(phoneInput);
 
   const sendBtn = el(
     'button',

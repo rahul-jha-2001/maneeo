@@ -2,6 +2,7 @@ import { UP_DISTRICTS } from '../../districts.js';
 import { el, oncePending } from '../../dom.js';
 import { errorMessage } from '../../errors.js';
 import { getLang, t } from '../../i18n.js';
+import { contactPhoneValue, limitToTenDigits, tenDigitPhone } from '../phone.js';
 
 const PREFILL_KEY = 'maneeo-pharma-prefill';
 
@@ -184,11 +185,14 @@ export async function render(root, ctx) {
     id: 'shop-phone',
     name: 'contact_phone',
     type: 'tel',
-    inputmode: 'tel',
-    class: 'input',
-    maxlength: '32',
-    value: initial.contact_phone,
+    inputmode: 'numeric',
+    autocomplete: 'tel-national',
+    pattern: '[0-9]{10}',
+    class: 'input phone-input__field',
+    placeholder: t('signin.phonePlaceholder', {}, lang),
+    value: tenDigitPhone(initial.contact_phone),
   });
+  limitToTenDigits(phoneInput);
 
   const emailInput = el('input', {
     id: 'shop-email',
@@ -233,7 +237,14 @@ export async function render(root, ctx) {
     el(
       'div',
       { class: 'form-row' },
-      el('div', { class: 'field' }, el('label', { for: 'shop-phone' }, t('shop.phoneLabel', {}, lang)), phoneInput),
+      el('div', { class: 'field' }, el('label', { for: 'shop-phone' }, t('shop.phoneLabel', {}, lang)),
+        el(
+          'div',
+          { class: 'phone-input' },
+          el('span', { class: 'phone-input__prefix', 'aria-hidden': 'true' }, '+91'),
+          phoneInput
+        )
+      ),
       el('div', { class: 'field' }, el('label', { for: 'shop-email' }, t('shop.emailLabel', {}, lang)), emailInput)
     ),
     !isCreate
@@ -266,6 +277,13 @@ export async function render(root, ctx) {
       return;
     }
 
+    const phone = contactPhoneValue(phoneInput.value);
+    if (!phone.ok) {
+      statusSlot.appendChild(el('div', { class: 'banner banner--error', role: 'alert' }, t('signin.invalidPhone', {}, lang)));
+      phoneInput.focus();
+      return;
+    }
+
     const pharmacyType = hospitalRadio.checked ? 'hospital' : 'retail';
     const payload = {
       name: trimmedName,
@@ -275,7 +293,7 @@ export async function render(root, ctx) {
       city: optValue(cityInput.value),
       district: optValue(districtSelect.value),
       pincode: optValue(pincodeInput.value),
-      contact_phone: optValue(phoneInput.value),
+      contact_phone: phone.value,
       contact_email: optValue(emailInput.value),
     };
 
