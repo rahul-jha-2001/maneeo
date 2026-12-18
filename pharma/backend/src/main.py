@@ -19,6 +19,7 @@ from src.shared.database import async_session_factory
 from src.shared.errors import AppException
 from src.shared.logging import configure_logging, get_logger
 from src.shared.middleware import RequestContextMiddleware
+from src.stock.router import medicines_router
 
 settings = get_settings()
 configure_logging(log_format=settings.LOG_FORMAT, level=settings.LOG_LEVEL)
@@ -164,3 +165,4 @@ app.include_router(members_router)
 app.include_router(files_router)
 app.include_router(licences_router)
 app.include_router(pharmacists_router)
+app.include_router(medicines_router)
