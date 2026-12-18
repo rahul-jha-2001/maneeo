@@ -6,10 +6,10 @@
     "siteUrl": "https://pharma.maneeo.shop",
     "whatsappNumber": "",
     "firebase": {
-      "apiKey": "",
+      "apiKey": "AIzaSyBtO9MkWc3hb94t0UkbYPGjlod6IsVikRs",
       "authDomain": "maneeo-848b2.firebaseapp.com",
       "projectId": "maneeo-848b2",
-      "appId": ""
+      "appId": "1:860224627639:web:d7bef9371c66e5a30d7e32"
     }
   }
 }
