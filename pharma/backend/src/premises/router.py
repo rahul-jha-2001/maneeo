@@ -6,12 +6,19 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.audit.service import record_audit
 from src.identity.dependencies import AuthenticatedUser, get_current_user
-from src.premises.dependencies import PremisesContext, get_premises_context
+from src.premises.dependencies import PremisesContext, get_premises_context, require_owner
 from src.premises.models import Membership, Premises
-from src.premises.schemas import PremisesCreate, PremisesResponse, PremisesUpdate
+from src.premises.schemas import (
+    ClosePremisesRequest,
+    ClosePremisesResponse,
+    PremisesCreate,
+    PremisesResponse,
+    PremisesUpdate,
+)
 from src.premises.slugs import make_slug, suffixed_slug, validate_slug
 from src.shared.database import get_db_session
-from src.shared.errors import Conflict, Forbidden
+from src.shared.errors import Conflict, Forbidden, Unprocessable
+from src.shared.models import utc_now
 
 premises_router = APIRouter(prefix="/api/premises", tags=["premises"])
 
@@ -154,3 +161,32 @@ async def update_premises(
     await db.commit()
     await db.refresh(premises)
     return premises
+
+
+@premises_router.post("/{premises_id}/close", response_model=ClosePremisesResponse)
+async def close_premises(
+    body: ClosePremisesRequest,
+    ctx: PremisesContext = Depends(require_owner),
+    db: AsyncSession = Depends(get_db_session),
+) -> ClosePremisesResponse:
+    if body.confirm_slug != ctx.premises.slug:
+        raise Unprocessable(
+            "slug_mismatch",
+            "Confirmation slug does not match this premises",
+        )
+    now = utc_now()
+    prev_pub = ctx.premises.current_publication_id
+    ctx.premises.closed_at = now
+    ctx.premises.current_publication_id = None
+    record_audit(
+        db,
+        premises_id=ctx.premises.id,
+        actor=ctx.actor,
+        action="premises.closed",
+        entity_type="premises",
+        entity_id=ctx.premises.id,
+        before={"current_publication_id": str(prev_pub) if prev_pub else None},
+        after={"closed_at": now.isoformat(), "current_publication_id": None},
+    )
+    await db.commit()
+    return ClosePremisesResponse(closed_at=now)

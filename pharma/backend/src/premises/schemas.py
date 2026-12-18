@@ -80,3 +80,11 @@ class MemberResponse(BaseModel):
 class MemberListResponse(BaseModel):
     items: list[MemberResponse]
     total: int
+
+
+class ClosePremisesRequest(BaseModel):
+    confirm_slug: str = Field(min_length=1, max_length=64)
+
+
+class ClosePremisesResponse(BaseModel):
+    closed_at: datetime

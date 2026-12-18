@@ -10,6 +10,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.gzip import GZipMiddleware
 
 from src.credentials.router import licences_router, pharmacists_router
+from src.exports.router import exports_router
 from src.files.router import files_router
 from src.identity.router import auth_router
 from src.imports.router import imports_router
@@ -176,3 +177,4 @@ app.include_router(imports_router)
 app.include_router(price_lists_router)
 app.include_router(publishing_router)
 app.include_router(public_router)
+app.include_router(exports_router)
