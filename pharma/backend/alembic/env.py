@@ -7,6 +7,9 @@ from sqlalchemy.engine import Connection
 from sqlalchemy.ext.asyncio import async_engine_from_config
 from sqlalchemy.schema import SchemaItem
 
+import src.audit.models  # noqa: F401
+import src.identity.models  # noqa: F401
+import src.premises.models  # noqa: F401
 from alembic import context
 from src.shared.config import get_settings
 from src.shared.models import Base

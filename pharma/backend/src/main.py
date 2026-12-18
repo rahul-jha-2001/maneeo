@@ -9,6 +9,9 @@ from sqlalchemy import text
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.gzip import GZipMiddleware
 
+from src.identity.router import auth_router
+from src.premises.members_router import members_router
+from src.premises.router import premises_router
 from src.shared.config import get_settings
 from src.shared.database import async_session_factory
 from src.shared.errors import AppException
@@ -151,3 +154,8 @@ async def health_ready() -> JSONResponse:
                 "reason": "Database readiness check failed",
             },
         )
+
+
+app.include_router(auth_router)
+app.include_router(premises_router)
+app.include_router(members_router)

@@ -1,0 +1,82 @@
+from datetime import datetime
+from typing import Literal
+from uuid import UUID
+
+from pydantic import BaseModel, ConfigDict, Field
+
+Jurisdiction = Literal["IN-UP"]
+PharmacyType = Literal["retail", "hospital"]
+MemberRole = Literal["owner", "staff"]
+MemberStatus = Literal["invited", "active", "revoked"]
+
+
+class PremisesCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=255)
+    slug: str | None = Field(default=None, max_length=64)
+    address_line1: str | None = Field(default=None, max_length=255)
+    address_line2: str | None = Field(default=None, max_length=255)
+    city: str | None = Field(default=None, max_length=128)
+    pincode: str | None = Field(default=None, max_length=16)
+    district: str | None = Field(default=None, max_length=128)
+    jurisdiction: Jurisdiction = "IN-UP"
+    pharmacy_type: PharmacyType = "retail"
+    contact_phone: str | None = Field(default=None, max_length=32)
+    contact_email: str | None = Field(default=None, max_length=255)
+
+
+class PremisesUpdate(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=255)
+    slug: str | None = Field(default=None, max_length=64)
+    address_line1: str | None = Field(default=None, max_length=255)
+    address_line2: str | None = Field(default=None, max_length=255)
+    city: str | None = Field(default=None, max_length=128)
+    pincode: str | None = Field(default=None, max_length=16)
+    district: str | None = Field(default=None, max_length=128)
+    pharmacy_type: PharmacyType | None = None
+    contact_phone: str | None = Field(default=None, max_length=32)
+    contact_email: str | None = Field(default=None, max_length=255)
+
+
+class PremisesResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    slug: str
+    name: str
+    address_line1: str | None
+    address_line2: str | None
+    city: str | None
+    pincode: str | None
+    district: str | None
+    jurisdiction: str
+    pharmacy_type: str
+    contact_phone: str | None
+    contact_email: str | None
+    current_publication_id: UUID | None
+    stock_verified_at: datetime | None
+    last_publish_error: str | None
+    suspended_at: datetime | None
+    suspended_reason: str | None
+    closed_at: datetime | None
+    created_at: datetime
+    updated_at: datetime
+
+
+class MemberInviteRequest(BaseModel):
+    phone: str = Field(min_length=1, max_length=32)
+    role: Literal["staff"] = "staff"
+
+
+class MemberResponse(BaseModel):
+    id: UUID
+    user_id: UUID | None
+    phone_number: str | None
+    invited_phone: str | None
+    role: str
+    status: str
+    created_at: datetime
+
+
+class MemberListResponse(BaseModel):
+    items: list[MemberResponse]
+    total: int
