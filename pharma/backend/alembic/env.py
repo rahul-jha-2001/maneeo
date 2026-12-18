@@ -11,6 +11,7 @@ import src.audit.models  # noqa: F401
 import src.credentials.models  # noqa: F401
 import src.files.models  # noqa: F401
 import src.identity.models  # noqa: F401
+import src.imports.models  # noqa: F401
 import src.premises.models  # noqa: F401
 import src.stock.models  # noqa: F401
 from alembic import context
