@@ -583,7 +583,9 @@ async def test_audit_written_for_premises_create(db): one audit_events row actio
     - `proxy_cache_path /var/cache/nginx/pharma levels=1:2 keys_zone=pharma_public:10m max_size=200m inactive=7d use_temp_path=off;`
     - `limit_req_zone $binary_remote_addr zone=pharma_api:10m rate=10r/s;`
   - In that server block, resolve the upstream at request time, so nginx still starts while `pharma-api` is down. Use Docker's resolver, `resolver 127.0.0.11 valid=10s;`, and `set $$pharma_upstream http://pharma-api:8080;`, then use `proxy_pass $$pharma_upstream;` everywhere below in place of a literal host.
-  - Add a 443 `server` block for `$${PHARMA_HOST}` with the certificate at `/etc/letsencrypt/live/$${PHARMA_HOST}/` and `client_max_body_size 6m`. Its locations:
+  - Add a 443 `server` block for `$${PHARMA_HOST}` with the certificate at `/etc/letsencrypt/live/$${PHARMA_HOST}/` and `client_max_body_size 6m`.
+  - In that block, compress the API's JSON: the public page downloads the shop's whole published stock in one response (about 480 KB raw for 2,000 medicines). Add `gzip on; gzip_vary on; gzip_proxied any; gzip_min_length 1024; gzip_comp_level 5; gzip_types application/json;`. The static files are already compressed by the frontend container's nginx.
+  - Its locations:
     - **`location /api/public/`:** `proxy_pass http://pharma-api:8080`, `proxy_cache pharma_public`, `proxy_cache_valid 404 410 1m`, `proxy_cache_use_stale error timeout updating http_500 http_502 http_503 http_504`, `proxy_cache_lock on`, `add_header X-Cache-Status $$upstream_cache_status`, and `limit_req zone=pharma_api burst=20 nodelay`
     - **`location /api/`:** the same `proxy_pass` with `limit_req`, and no cache
     - **`location = /health/ready`:** `proxy_pass` to pharma-api
