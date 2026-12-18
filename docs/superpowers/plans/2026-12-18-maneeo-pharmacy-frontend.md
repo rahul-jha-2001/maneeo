@@ -367,16 +367,16 @@ Each item below is pinned by a named test or check in the task that owns it.
 - **Load:** no QR library and no Firebase on this page. Total JS for the page stays at or under 30 KB unminified, not counting strings.
 
 **Steps:**
-- [ ] **Step 1: Write the failing tests:**
+- [x] **Step 1: Write the failing tests:**
   - `slugFromPath` cases as above
   - `viewModel` uses a fixture snapshot built by running the backend test helpers, or copied from a backend test's expected publish output (cite which in a comment). It checks:
     - stale is `{is: true, days: 9}` for a snapshot whose `stock_verified_at` is 9 days before `now`
     - `isHospital` adds PTR and PTC
     - medicines keep their quantity as integers, and null stays null
-- [ ] **Step 2: Run** `node --test`. Expected: FAIL.
-- [ ] **Step 3: Implement** the page.
-- [ ] **Step 4: Run the tests.** Run `node --test` and expect PASS. The visual check of this page with real data happens in Task 5 Step 6, once the seed exists.
-- [ ] **Step 5: Commit** with the message "Add the public pharmacy page".
+- [x] **Step 2: Run** `node --test`. Expected: FAIL.
+- [x] **Step 3: Implement** the page.
+- [x] **Step 4: Run the tests.** Run `node --test` and expect PASS. The visual check of this page with real data happens in Task 5 Step 6, once the seed exists.
+- [x] **Step 5: Commit** with the message "Add the public pharmacy page".
 
 ### Task 5: Sign-in, API client, app shell, home checklist and shop details, plus the local dev stack
 

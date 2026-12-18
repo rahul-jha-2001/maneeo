@@ -1,0 +1,339 @@
+/* Public pharmacy page (/p/<slug>) and shared preview styling.
+ * The page belongs to the pharmacy: crisp white paper, clinical clarity,
+ * fast to scan on low-end phones.
+ */
+
+.pub-main {
+  padding-block: clamp(16px, 3vw, 32px) clamp(40px, 6vw, 64px);
+}
+
+.pub-page {
+  display: grid;
+  gap: 24px;
+  max-width: 960px;
+  margin-inline: auto;
+}
+
+.pub-header {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  padding: clamp(18px, 3vw, 28px);
+}
+
+.pub-header__top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.pub-header__identity {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  flex: 1 1 280px;
+}
+
+.pub-header__name {
+  font-size: clamp(1.65rem, 3.8vw, 2.5rem);
+  color: var(--green-night);
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.pub-header__address {
+  color: var(--muted);
+  font-size: 1rem;
+  overflow-wrap: anywhere;
+}
+
+.pub-header__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  margin-top: 6px;
+}
+
+.pub-phone-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0.35em 0.9em;
+  border-radius: var(--radius-pill);
+  background: var(--sage-soft);
+  color: var(--green-night);
+  font-weight: 700;
+  text-decoration: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.pub-phone-link:hover {
+  background: var(--sage);
+  color: var(--green-night);
+}
+
+.pub-banner .icon {
+  margin-top: 2px;
+}
+
+.pub-section {
+  display: grid;
+  gap: 14px;
+}
+
+.pub-section__title {
+  font-size: clamp(1.3rem, 2.5vw, 1.65rem);
+  color: var(--green-night);
+}
+
+.pub-card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 14px;
+}
+
+.pub-info-card {
+  display: grid;
+  gap: 6px;
+  align-content: start;
+}
+
+.pub-info-card__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.pub-info-card__num {
+  font-size: 1.05rem;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.pub-info-card__line {
+  color: var(--muted);
+  font-size: 0.95rem;
+}
+
+.pub-pharmacist-card {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.pub-pharmacist-card__photo {
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 2px solid var(--sage);
+  flex: none;
+  background: var(--raised);
+}
+
+.pub-pharmacist-card__fallback {
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  background: var(--sage);
+  color: var(--green-night);
+  display: grid;
+  place-items: center;
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: 1.35rem;
+  flex: none;
+}
+
+.pub-pharmacist-card__info {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.pub-pharmacist-card__name {
+  font-size: 1.1rem;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.pub-search {
+  max-width: 520px;
+}
+
+.pub-results-count {
+  font-size: 0.92rem;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.pub-table-wrap {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  overflow-x: auto;
+}
+
+.pub-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.96rem;
+}
+
+.pub-table th,
+.pub-table td {
+  padding: 11px 14px;
+  text-align: left;
+  border-bottom: 1px solid var(--line);
+  vertical-align: top;
+}
+
+.pub-table th {
+  font-weight: 700;
+  font-size: 0.875rem;
+  color: var(--muted);
+  background: var(--paper-warm);
+  white-space: nowrap;
+}
+
+.pub-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.pub-table th.num,
+.pub-table td.num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.pub-med-name {
+  font-weight: 700;
+  color: var(--ink);
+  min-width: 150px;
+}
+
+.pub-med-generic {
+  display: block;
+  font-weight: 400;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.pub-more-btn {
+  justify-self: start;
+}
+
+.pub-empty {
+  color: var(--muted);
+  padding: 12px 0;
+}
+
+.pub-price-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+
+.pub-price-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.pub-price-item__meta {
+  display: grid;
+  gap: 2px;
+}
+
+.pub-footer {
+  margin-top: 12px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.pub-footer__left {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 18px;
+}
+
+.pub-state {
+  max-width: 560px;
+  margin: 40px auto;
+  display: grid;
+  gap: 14px;
+  justify-items: start;
+}
+
+.pub-state h1 {
+  font-size: clamp(1.7rem, 3.5vw, 2.3rem);
+  color: var(--green-night);
+}
+
+.pub-state__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-top: 6px;
+}
+
+/* Loading skeleton */
+.pub-skeleton {
+  max-width: 960px;
+  margin-inline: auto;
+  display: grid;
+  gap: 16px;
+}
+
+.skel-line,
+.skel-card {
+  background: var(--raised);
+  border-radius: var(--radius-card);
+  animation: pub-pulse 1.3s ease-in-out infinite alternate;
+}
+
+.skel-line--title {
+  height: 36px;
+  width: min(360px, 80%);
+}
+
+.skel-line--sub {
+  height: 20px;
+  width: min(240px, 60%);
+}
+
+.skel-card {
+  height: 110px;
+}
+
+@keyframes pub-pulse {
+  from {
+    opacity: 0.55;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@media (max-width: 640px) {
+  .pub-table th,
+  .pub-table td {
+    padding: 9px 10px;
+    font-size: 0.9rem;
+  }
+}
