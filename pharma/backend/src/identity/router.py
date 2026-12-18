@@ -30,10 +30,20 @@ async def create_session(
         await db.execute(select(User).where(User.firebase_uid == decoded.uid))
     ).scalar_one_or_none()
     if user is None:
-        user = User(firebase_uid=decoded.uid, phone_number=phone, is_active=True)
-        db.add(user)
+        # The phone number is the identity: invites go to phones, and Firebase
+        # has just verified this one. A known phone arriving with a new Firebase
+        # uid (account deleted and recreated) is the same user, so re-link it
+        # instead of inserting a duplicate that the unique phone index rejects.
+        user = (
+            await db.execute(select(User).where(User.phone_number == phone).with_for_update())
+        ).scalar_one_or_none()
+        if user is not None:
+            user.firebase_uid = decoded.uid
+        else:
+            user = User(firebase_uid=decoded.uid, phone_number=phone, is_active=True)
+            db.add(user)
         await db.flush()
-    elif not user.is_active:
+    if not user.is_active:
         raise Forbidden("user_disabled", "User account is disabled")
 
     pending_invites = (
