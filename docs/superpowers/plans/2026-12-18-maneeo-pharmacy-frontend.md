@@ -570,14 +570,14 @@ Each item below is pinned by a named test or check in the task that owns it.
   - A duplicate-file response shows a plain message (see the sha256 duplicate detection in the backend).
 
 **Steps:**
-- [ ] **Step 1: Write the failing tests** for `importActions`, using fixture jobs built from the backend import schema:
+- [x] **Step 1: Write the failing tests** for `importActions`, using fixture jobs built from the backend import schema:
   - errors → `canConfirm` false
   - a clean `full_replace` with 3 unlisted → `needsSecondConfirm` true
   - a clean merge → `needsSecondConfirm` false
-- [ ] **Step 2: Run** `node --test`. Expected: FAIL.
-- [ ] **Step 3: Implement** the screens.
-- [ ] **Step 4: Check by hand.** Against the dev stack, import a CSV with one bad row and confirm that Confirm is blocked and `errors.csv` downloads. Then import a clean full_replace with fewer rows and confirm that two confirmations are needed.
-- [ ] **Step 5: Commit** with the message "Add stock, movements and import screens".
+- [x] **Step 2: Run** `node --test`. Expected: FAIL.
+- [x] **Step 3: Implement** the screens.
+- [x] **Step 4: Check by hand.** Against the dev stack, import a CSV with one bad row and confirm that Confirm is blocked and `errors.csv` downloads. Then import a clean full_replace with fewer rows and confirm that two confirmations are needed.
+- [x] **Step 5: Commit** with the message "Add stock, movements and import screens".
 
 ### Task 8: Price lists, preview and publish, counter sign, staff and settings
 
