@@ -489,26 +489,26 @@ Each item below is pinned by a named test or check in the task that owns it.
 - It doubles as the end-to-end smoke test, so it exits non-zero on any unexpected status.
 
 **Steps:**
-- [ ] **Step 1: Write the failing tests:**
+- [x] **Step 1: Write the failing tests:**
   - `api retries once after refreshing the token`: a fake fetch returns 401 and then 200. `getToken` is called with `force=true` once, and the result is the 200 body.
   - The double-401 case calls `onSignedOut` and throws an `ApiError` with status 401.
   - A network error becomes status 0.
   - The router matches every route listed above, and `/app/stock/abc` gives `{name: 'medicine', params: {medicineId: 'abc'}}`.
-- [ ] **Step 2: Run** `node --test`. Expected: FAIL.
-- [ ] **Step 3: Implement** auth, the API client, the router, the shell, sign-in, home and shop.
+- [x] **Step 2: Run** `node --test`. Expected: FAIL.
+- [x] **Step 3: Implement** auth, the API client, the router, the shell, sign-in, home and shop.
   - Sign-in: the phone input has a +91 prefix and `inputmode="tel"`, then a 6-digit `one-time-code` input, a resend with a 30-second timer, and a wrong-code message.
-- [ ] **Step 4: Run the tests.** Run `node --test 'frontend/pharma/tests/*.test.mjs'`. Expected: PASS.
-- [ ] **Step 5: Bring up the dev stack.**
+- [x] **Step 4: Run the tests.** Run `node --test 'frontend/pharma/tests/*.test.mjs'`. Expected: PASS.
+- [x] **Step 5: Bring up the dev stack.**
   - Start the emulator, the API and the dev server as background processes, and record their PIDs.
   - Run the seed. Expected: it exits 0 and prints `http://127.0.0.1:8095/p/<slug>`.
   - `curl -s localhost:8095/api/public/p/<slug>` returns JSON with the pharmacy name.
-- [ ] **Step 6: Write the dev screenshot script.** Write `frontend/pharma/dev/shoot.mjs`, a node 22 script using the global `WebSocket` and the Chrome DevTools protocol against `google-chrome --headless=new --remote-debugging-port=9222`. No npm packages.
+- [x] **Step 6: Write the dev screenshot script.** Write `frontend/pharma/dev/shoot.mjs`, a node 22 script using the global `WebSocket` and the Chrome DevTools protocol against `google-chrome --headless=new --remote-debugging-port=9222`. No npm packages.
   - It takes a list of `{url, width, height, file, typeInto?: {selector, text}, signIn?: phone}` steps.
   - `signIn` drives the real `/app/signin` screen, reading the code from the emulator's `verificationCodes` endpoint.
   - It closes Chrome when done.
   - Use it to shoot `/p/<slug>`, `/p/nope`, `/app/` (signed in) and `/` at 1440×900 and 390×844 into `/tmp/pharma-shots/`.
   - Do not add any token back door to the app. If driving sign-in fails after a reasonable try, shoot only the public surfaces and report it.
-- [ ] **Step 7: Stop the processes you started.** Then commit with the message "Add sign-in, the dashboard shell, the readiness home and shop details".
+- [x] **Step 7: Stop the processes you started.** Then commit with the message "Add sign-in, the dashboard shell, the readiness home and shop details".
 
 ### Task 6: Licences and pharmacists
 

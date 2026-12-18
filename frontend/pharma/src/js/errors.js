@@ -24,6 +24,7 @@ const CODE_TO_KEY = {
   duplicate_import: 'errors.duplicateImport',
   import_has_errors: 'errors.importHasErrors',
   confirm_slug_mismatch: 'errors.confirmSlugMismatch',
+  slug_mismatch: 'errors.confirmSlugMismatch',
   user_disabled: 'errors.userDisabled',
   authentication_required: 'errors.authRequired',
   service_unavailable: 'errors.serviceUnavailable',

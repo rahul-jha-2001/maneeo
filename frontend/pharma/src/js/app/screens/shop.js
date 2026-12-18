@@ -1,0 +1,315 @@
+import { UP_DISTRICTS } from '../../districts.js';
+import { el, oncePending } from '../../dom.js';
+import { errorMessage } from '../../errors.js';
+import { getLang, t } from '../../i18n.js';
+
+const PREFILL_KEY = 'maneeo-pharma-prefill';
+
+function readPrefill() {
+  try {
+    const raw = sessionStorage.getItem(PREFILL_KEY);
+    if (!raw) return { name: '', district: '' };
+    const parsed = JSON.parse(raw);
+    return {
+      name: typeof parsed?.name === 'string' ? parsed.name : '',
+      district: typeof parsed?.district === 'string' ? parsed.district : '',
+    };
+  } catch {
+    return { name: '', district: '' };
+  }
+}
+
+function clearPrefill() {
+  try {
+    sessionStorage.removeItem(PREFILL_KEY);
+  } catch {
+    // ignore
+  }
+}
+
+function optValue(val) {
+  const s = String(val || '').trim();
+  return s ? s : null;
+}
+
+export async function render(root, ctx) {
+  const lang = getLang();
+  const { api, premises, createMode, isOwner, navigate, refreshSession, setPremises } = ctx;
+  const isCreate = Boolean(createMode || !premises);
+  const prefill = isCreate ? readPrefill() : { name: '', district: '' };
+
+  const title = isCreate ? t('shop.createTitle', {}, lang) : t('shop.editTitle', {}, lang);
+  document.title = `${title} — ${t('brand.name', {}, lang)}`;
+
+  root.textContent = '';
+  const screen = el('section', { class: 'app-screen' });
+
+  const head = el(
+    'div',
+    { class: 'screen-head' },
+    el('h1', {}, title),
+    isCreate ? el('p', { class: 'screen-sub' }, t('shop.createSubtitle', {}, lang)) : null
+  );
+  screen.appendChild(head);
+
+  const statusSlot = el('div', { 'aria-live': 'polite' });
+  screen.appendChild(statusSlot);
+
+  const initial = isCreate
+    ? {
+        name: prefill.name,
+        pharmacy_type: 'retail',
+        slug: '',
+        address_line1: '',
+        address_line2: '',
+        city: prefill.district || '',
+        district: prefill.district || '',
+        pincode: '',
+        contact_phone: ctx.session?.phone_number || '',
+        contact_email: '',
+      }
+    : {
+        name: premises.name || '',
+        pharmacy_type: premises.pharmacy_type || 'retail',
+        slug: premises.slug || '',
+        address_line1: premises.address_line1 || '',
+        address_line2: premises.address_line2 || '',
+        city: premises.city || '',
+        district: premises.district || '',
+        pincode: premises.pincode || '',
+        contact_phone: premises.contact_phone || '',
+        contact_email: premises.contact_email || '',
+      };
+
+  const nameInput = el('input', {
+    id: 'shop-name',
+    name: 'name',
+    type: 'text',
+    class: 'input',
+    maxlength: '255',
+    required: true,
+    value: initial.name,
+  });
+
+  const retailRadio = el('input', {
+    type: 'radio',
+    name: 'pharmacy_type',
+    value: 'retail',
+    checked: initial.pharmacy_type !== 'hospital',
+  });
+  const hospitalRadio = el('input', {
+    type: 'radio',
+    name: 'pharmacy_type',
+    value: 'hospital',
+    checked: initial.pharmacy_type === 'hospital',
+  });
+
+  const typeFieldset = el(
+    'fieldset',
+    { class: 'radio-cards' },
+    el('legend', { class: 'field-legend' }, t('shop.typeLabel', {}, lang)),
+    el(
+      'div',
+      { class: 'radio-cards__grid' },
+      el(
+        'label',
+        { class: 'radio-card' },
+        retailRadio,
+        el(
+          'span',
+          { class: 'radio-card__body' },
+          el('strong', {}, t('common.retail', {}, lang)),
+          el('span', { class: 'field-hint' }, t('shop.typeRetailDesc', {}, lang))
+        )
+      ),
+      el(
+        'label',
+        { class: 'radio-card' },
+        hospitalRadio,
+        el(
+          'span',
+          { class: 'radio-card__body' },
+          el('strong', {}, t('common.hospital', {}, lang)),
+          el('span', { class: 'field-hint' }, t('shop.typeHospitalDesc', {}, lang))
+        )
+      )
+    )
+  );
+
+  const addr1Input = el('input', {
+    id: 'shop-addr1',
+    name: 'address_line1',
+    type: 'text',
+    class: 'input',
+    maxlength: '255',
+    value: initial.address_line1,
+  });
+  const addr2Input = el('input', {
+    id: 'shop-addr2',
+    name: 'address_line2',
+    type: 'text',
+    class: 'input',
+    maxlength: '255',
+    value: initial.address_line2,
+  });
+  const cityInput = el('input', {
+    id: 'shop-city',
+    name: 'city',
+    type: 'text',
+    class: 'input',
+    maxlength: '128',
+    value: initial.city,
+  });
+
+  const districtSelect = el('select', { id: 'shop-district', name: 'district', class: 'select' });
+  districtSelect.appendChild(el('option', { value: '' }, t('landing.districtPlaceholder', {}, lang)));
+  for (const d of UP_DISTRICTS) {
+    const label = lang === 'hi' ? `${d.hi} (${d.en})` : d.en;
+    districtSelect.appendChild(
+      el('option', { value: d.en, selected: d.en === initial.district }, label)
+    );
+  }
+
+  const pincodeInput = el('input', {
+    id: 'shop-pincode',
+    name: 'pincode',
+    type: 'text',
+    inputmode: 'numeric',
+    class: 'input tabular',
+    maxlength: '16',
+    value: initial.pincode,
+  });
+
+  const phoneInput = el('input', {
+    id: 'shop-phone',
+    name: 'contact_phone',
+    type: 'tel',
+    inputmode: 'tel',
+    class: 'input',
+    maxlength: '32',
+    value: initial.contact_phone,
+  });
+
+  const emailInput = el('input', {
+    id: 'shop-email',
+    name: 'contact_email',
+    type: 'email',
+    class: 'input',
+    maxlength: '255',
+    value: initial.contact_email,
+  });
+
+  const slugLocked = !isCreate && (Boolean(premises.current_publication_id) || !isOwner());
+  const slugInput = el('input', {
+    id: 'shop-slug',
+    name: 'slug',
+    type: 'text',
+    class: 'input',
+    maxlength: '64',
+    value: initial.slug,
+    disabled: slugLocked,
+  });
+
+  const submitBtn = el(
+    'button',
+    { type: 'submit', class: 'btn btn-primary' },
+    isCreate ? t('shop.createSubmit', {}, lang) : t('shop.saveSubmit', {}, lang)
+  );
+
+  const form = el(
+    'form',
+    { class: 'card app-form', novalidate: '' },
+    el('div', { class: 'field' }, el('label', { for: 'shop-name' }, t('shop.nameLabel', {}, lang)), nameInput),
+    typeFieldset,
+    el('div', { class: 'field' }, el('label', { for: 'shop-addr1' }, t('shop.address1Label', {}, lang)), addr1Input),
+    el('div', { class: 'field' }, el('label', { for: 'shop-addr2' }, t('shop.address2Label', {}, lang)), addr2Input),
+    el(
+      'div',
+      { class: 'form-row-3' },
+      el('div', { class: 'field' }, el('label', { for: 'shop-city' }, t('shop.cityLabel', {}, lang)), cityInput),
+      el('div', { class: 'field' }, el('label', { for: 'shop-district' }, t('shop.districtLabel', {}, lang)), districtSelect),
+      el('div', { class: 'field' }, el('label', { for: 'shop-pincode' }, t('shop.pincodeLabel', {}, lang)), pincodeInput)
+    ),
+    el(
+      'div',
+      { class: 'form-row' },
+      el('div', { class: 'field' }, el('label', { for: 'shop-phone' }, t('shop.phoneLabel', {}, lang)), phoneInput),
+      el('div', { class: 'field' }, el('label', { for: 'shop-email' }, t('shop.emailLabel', {}, lang)), emailInput)
+    ),
+    !isCreate
+      ? el(
+          'div',
+          { class: 'field' },
+          el('label', { for: 'shop-slug' }, t('shop.slugLabel', {}, lang)),
+          slugInput,
+          el('span', { class: 'field-hint' }, t('shop.slugHint', {}, lang))
+        )
+      : null,
+    el(
+      'div',
+      { class: 'form-actions' },
+      submitBtn,
+      !isCreate
+        ? el('a', { class: 'btn btn-ghost', href: '/app/', 'data-link': '' }, t('common.back', {}, lang))
+        : null
+    )
+  );
+
+  const doSave = oncePending(submitBtn, async () => {
+    statusSlot.textContent = '';
+    const trimmedName = nameInput.value.trim();
+    if (!trimmedName) {
+      statusSlot.appendChild(
+        el('div', { class: 'banner banner--error', role: 'alert' }, `${t('shop.nameLabel', {}, lang)} is required.`)
+      );
+      nameInput.focus();
+      return;
+    }
+
+    const pharmacyType = hospitalRadio.checked ? 'hospital' : 'retail';
+    const payload = {
+      name: trimmedName,
+      pharmacy_type: pharmacyType,
+      address_line1: optValue(addr1Input.value),
+      address_line2: optValue(addr2Input.value),
+      city: optValue(cityInput.value),
+      district: optValue(districtSelect.value),
+      pincode: optValue(pincodeInput.value),
+      contact_phone: optValue(phoneInput.value),
+      contact_email: optValue(emailInput.value),
+    };
+
+    try {
+      if (isCreate) {
+        payload.jurisdiction = 'IN-UP';
+        const created = await api.post('/api/premises', payload);
+        clearPrefill();
+        await refreshSession(created.id);
+        navigate('/app/', { replace: true });
+      } else {
+        const nextSlug = slugInput.value.trim();
+        if (!slugLocked && nextSlug && nextSlug !== premises.slug) {
+          payload.slug = nextSlug;
+        }
+        const updated = await api.patch(`/api/premises/${premises.id}`, payload);
+        setPremises(updated);
+        if (updated.name !== premises.name || updated.slug !== premises.slug) {
+          await refreshSession(updated.id);
+        }
+        statusSlot.appendChild(el('div', { class: 'banner banner--ok', role: 'status' }, t('shop.saved', {}, lang)));
+      }
+    } catch (err) {
+      statusSlot.appendChild(
+        el('div', { class: 'banner banner--error', role: 'alert' }, errorMessage(err, lang))
+      );
+    }
+  });
+
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    doSave();
+  });
+
+  screen.appendChild(form);
+  root.appendChild(screen);
+}
