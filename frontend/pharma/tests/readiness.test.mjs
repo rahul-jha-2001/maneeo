@@ -1,0 +1,63 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { toChecklist, readyCount } from '../src/js/readiness.js';
+
+// Fixture matching GET /api/premises/{id}/readiness (pharma/backend/src/publishing/router.py)
+const PARTIAL_READINESS = {
+  rule_id: 'in-up-retail-v1',
+  findings: [
+    {
+      code: 'pharmacist_photo',
+      blocking: true,
+      message: 'Every publishable pharmacist must have a photo uploaded',
+      details: { count: 1, pharmacist_ids: ['11111111-1111-1111-1111-111111111111'] },
+    },
+    {
+      code: 'stock_fresh',
+      blocking: false,
+      message: 'Stock has not been verified within the last 7 days',
+      details: { stale_after_days: 7 },
+    },
+  ],
+  can_publish: false,
+  last_publish_error: null,
+};
+
+const READY_READINESS = {
+  rule_id: 'in-up-retail-v1',
+  findings: [],
+  can_publish: true,
+  last_publish_error: null,
+};
+
+test('toChecklist returns four items in licence, pharmacist, stock, qr order', () => {
+  const list = toChecklist(PARTIAL_READINESS, { isPublished: false });
+  assert.deepEqual(
+    list.map((item) => item.key),
+    ['licence', 'pharmacist', 'stock', 'qr']
+  );
+  assert.equal(list[0].done, true);
+  assert.equal(list[0].href, '/app/licences');
+
+  assert.equal(list[1].done, false);
+  assert.match(list[1].detail, /photo/i);
+  assert.equal(list[1].href, '/app/pharmacists');
+
+  assert.equal(list[2].done, true);
+  assert.match(list[2].detail, /7 days/i);
+  assert.equal(list[2].href, '/app/stock');
+
+  assert.equal(list[3].done, false);
+  assert.equal(readyCount(list), 2);
+});
+
+test('toChecklist marks QR done only when a publication exists', () => {
+  const unpublished = toChecklist(READY_READINESS, { isPublished: false });
+  assert.equal(readyCount(unpublished), 3);
+  assert.equal(unpublished[3].done, false);
+
+  const published = toChecklist(READY_READINESS, { isPublished: true });
+  assert.equal(readyCount(published), 4);
+  assert.equal(published[3].done, true);
+  assert.equal(published[3].href, '/app/sign');
+});

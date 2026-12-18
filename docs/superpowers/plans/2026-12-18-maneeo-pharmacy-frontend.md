@@ -272,7 +272,7 @@ Each item below is pinned by a named test or check in the task that owns it.
 - For node tests, `dom.js` takes the document as a parameter (`el.call({document})`), or the test supplies a minimal fake document. Pick one and keep it consistent.
 
 **Steps:**
-- [ ] **Step 1: Write the failing tests.** Exact cases:
+- [x] **Step 1: Write the failing tests.** Exact cases:
   - `formatPaise(123450) === '₹1,234.50'`, `formatPaise(10000000) === '₹1,00,000.00'`, `formatPaise(null) === '—'`
   - `formatQty(0) === '0'`, `formatQty(null) === '—'`
   - `isStale('2026-12-10T00:00:00Z', new Date('2026-12-18T00:00:01Z')) === true`, `isStale('2026-12-12T00:00:00Z', new Date('2026-12-18T00:00:00Z')) === false`, `isStale(null) === true`
@@ -283,10 +283,10 @@ Each item below is pinned by a named test or check in the task that owns it.
   - `test_render_escapes_markup`: `el('p', {}, '<script>x</script> & Co')` has `textContent` equal to the input, and no child elements
   - `toChecklist` gives order and done flags for a fixture copied from a real readiness response (from the backend tests or schema)
   - `STRINGS.en` and `STRINGS.hi` have identical keys
-- [ ] **Step 2: Run** `node --test frontend/pharma/tests/`. Expected: FAIL, because the modules are missing.
-- [ ] **Step 3: Implement the modules.**
-- [ ] **Step 4: Run the tests.** Run `node --test frontend/pharma/tests/`. Expected: PASS.
-- [ ] **Step 5: Commit** with the message "Add the pharmacy site's strings, formatting and search helpers".
+- [x] **Step 2: Run** `node --test frontend/pharma/tests/`. Expected: FAIL, because the modules are missing.
+- [x] **Step 3: Implement the modules.**
+- [x] **Step 4: Run the tests.** Run `node --test frontend/pharma/tests/`. Expected: PASS.
+- [x] **Step 5: Commit** with the message "Add the pharmacy site's strings, formatting and search helpers".
 
 ### Task 3: Landing page with the live preview
 
