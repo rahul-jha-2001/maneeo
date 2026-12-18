@@ -15,6 +15,7 @@ from src.identity.router import auth_router
 from src.imports.router import imports_router
 from src.premises.members_router import members_router
 from src.premises.router import premises_router
+from src.pricing.router import price_lists_router
 from src.shared.config import get_settings
 from src.shared.database import async_session_factory
 from src.shared.errors import AppException
@@ -170,3 +171,4 @@ app.include_router(pharmacists_router)
 app.include_router(medicines_router)
 app.include_router(movements_router)
 app.include_router(imports_router)
+app.include_router(price_lists_router)

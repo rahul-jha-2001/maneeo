@@ -13,6 +13,7 @@ import src.files.models  # noqa: F401
 import src.identity.models  # noqa: F401
 import src.imports.models  # noqa: F401
 import src.premises.models  # noqa: F401
+import src.pricing.models  # noqa: F401
 import src.stock.models  # noqa: F401
 from alembic import context
 from src.shared.config import get_settings
