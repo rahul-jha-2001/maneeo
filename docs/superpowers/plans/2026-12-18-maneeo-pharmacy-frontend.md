@@ -178,7 +178,7 @@ Each item below is pinned by a named test or check in the task that owns it.
 - `python -I frontend/scripts/vendor_pharma.py --check`
 - `pip install 'pillow>=11,<13' && python -I frontend/scripts/build.py --release`
 - `python -I -m unittest discover -s frontend/pharma/tests -p 'test_*.py'`
-- `node --test frontend/pharma/tests/`
+- `node --test 'frontend/pharma/tests/*.test.mjs'`
 
 `build-and-push` needs it.
 
@@ -283,9 +283,9 @@ Each item below is pinned by a named test or check in the task that owns it.
   - `test_render_escapes_markup`: `el('p', {}, '<script>x</script> & Co')` has `textContent` equal to the input, and no child elements
   - `toChecklist` gives order and done flags for a fixture copied from a real readiness response (from the backend tests or schema)
   - `STRINGS.en` and `STRINGS.hi` have identical keys
-- [x] **Step 2: Run** `node --test frontend/pharma/tests/`. Expected: FAIL, because the modules are missing.
+- [x] **Step 2: Run** `node --test 'frontend/pharma/tests/*.test.mjs'`. Expected: FAIL, because the modules are missing.
 - [x] **Step 3: Implement the modules.**
-- [x] **Step 4: Run the tests.** Run `node --test frontend/pharma/tests/`. Expected: PASS.
+- [x] **Step 4: Run the tests.** Run `node --test 'frontend/pharma/tests/*.test.mjs'`. Expected: PASS.
 - [x] **Step 5: Commit** with the message "Add the pharmacy site's strings, formatting and search helpers".
 
 ### Task 3: Landing page with the live preview
@@ -329,9 +329,9 @@ Each item below is pinned by a named test or check in the task that owns it.
   - `previewModel('  Gupta  Medicos ', 'Kanpur Nagar')` gives the name `Gupta Medicos`, with `slugHint` `gupta-medicos`
   - `previewModel('शर्मा मेडिकल', '')` gives `slugHint` `''`
   - `signupHref('A&B', 'Agra')` is `/app/?name=A%26B&district=Agra`
-- [x] **Step 2: Run** `node --test frontend/pharma/tests/`. Expected: FAIL.
+- [x] **Step 2: Run** `node --test 'frontend/pharma/tests/*.test.mjs'`. Expected: FAIL.
 - [x] **Step 3: Implement** `preview.js`, `landing.js`, the HTML and the CSS. Read craft-floor.md and the frontend-design skill first.
-- [x] **Step 4: Run the tests and rebuild.** Run `node --test frontend/pharma/tests/` and `build.py --only pharma`, then serve with `serve_pharma.py`. Take headless screenshots at 1440×900 and 390×844 into `/tmp/pharma-shots/landing-*.png`:
+- [x] **Step 4: Run the tests and rebuild.** Run `node --test 'frontend/pharma/tests/*.test.mjs'` and `build.py --only pharma`, then serve with `serve_pharma.py`. Take headless screenshots at 1440×900 and 390×844 into `/tmp/pharma-shots/landing-*.png`:
   ```
   google-chrome --headless=new --disable-gpu --hide-scrollbars --window-size=W,H --screenshot=FILE URL
   ```
@@ -375,7 +375,7 @@ Each item below is pinned by a named test or check in the task that owns it.
     - medicines keep their quantity as integers, and null stays null
 - [x] **Step 2: Run** `node --test`. Expected: FAIL.
 - [x] **Step 3: Implement** the page.
-- [x] **Step 4: Run the tests.** Run `node --test` and expect PASS. The visual check of this page with real data happens in Task 5 Step 6, once the seed exists.
+- [x] **Step 4: Run the tests.** Run `node --test 'frontend/pharma/tests/*.test.mjs'` and expect PASS. The visual check of this page with real data happens in Task 5 Step 6, once the seed exists.
 - [x] **Step 5: Commit** with the message "Add the public pharmacy page".
 
 ### Task 5: Sign-in, API client, app shell, home checklist and shop details, plus the local dev stack
@@ -497,7 +497,7 @@ Each item below is pinned by a named test or check in the task that owns it.
 - [ ] **Step 2: Run** `node --test`. Expected: FAIL.
 - [ ] **Step 3: Implement** auth, the API client, the router, the shell, sign-in, home and shop.
   - Sign-in: the phone input has a +91 prefix and `inputmode="tel"`, then a 6-digit `one-time-code` input, a resend with a 30-second timer, and a wrong-code message.
-- [ ] **Step 4: Run the tests.** Run `node --test`. Expected: PASS.
+- [ ] **Step 4: Run the tests.** Run `node --test 'frontend/pharma/tests/*.test.mjs'`. Expected: PASS.
 - [ ] **Step 5: Bring up the dev stack.**
   - Start the emulator, the API and the dev server as background processes, and record their PIDs.
   - Run the seed. Expected: it exits 0 and prints `http://127.0.0.1:8095/p/<slug>`.
@@ -535,7 +535,7 @@ Each item below is pinned by a named test or check in the task that owns it.
 - [ ] **Step 1: Write the failing test.** For `checkFile`: 6 MB gives `too_large`, `image/gif` gives `bad_type` when the types are `['image/jpeg','image/png','application/pdf']`, and a 1 MB PNG gives null.
 - [ ] **Step 2: Run** `node --test`. Expected: FAIL.
 - [ ] **Step 3: Implement** the screens.
-- [ ] **Step 4: Run the tests and check by hand.** Run `node --test` and expect PASS. With the dev stack up, add a second licence and a pharmacist through the API client in the browser, or with curl and the seed's token. Check that the public page shows them after a re-publish.
+- [ ] **Step 4: Run the tests and check by hand.** Run `node --test 'frontend/pharma/tests/*.test.mjs'` and expect PASS. With the dev stack up, add a second licence and a pharmacist through the API client in the browser, or with curl and the seed's token. Check that the public page shows them after a re-publish.
 - [ ] **Step 5: Commit** with the message "Add licence and pharmacist screens".
 
 ### Task 7: Stock list, medicine detail with movements, and import
@@ -664,7 +664,7 @@ Each item below is pinned by a named test or check in the task that owns it.
   - Test a shop name of `श्री राम मेडिकल एंड जनरल स्टोर <b>& Co</b>` in the seed (re-run with `--name`). It must show as literal text and wrap.
   - Fix everything seen in one batch, then re-shoot once. Stop there.
 - [ ] **Step 4: Run every check:**
-  - `node --test frontend/pharma/tests/`
+  - `node --test 'frontend/pharma/tests/*.test.mjs'`
   - the unittest build tests
   - `python -I frontend/scripts/vendor_pharma.py --check`
   - `python -I frontend/scripts/build.py --release`
