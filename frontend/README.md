@@ -68,4 +68,17 @@ frontend/
   assets/illustrations/ website-only illustrations and their prompts
   scripts/              build.sh, build.py, serve.sh, deploy.sh
   dist/                 build output (not committed)
+  pharma/               Maneeo Pharmacy site (pharma.maneeo.shop)
+  dist-pharma/          pharmacy build output (not committed)
 ```
+
+## Maneeo Pharmacy (`pharma.maneeo.shop`)
+
+The same `frontend/` image also serves the pharmacy site from `frontend/dist-pharma/` under a dedicated `server_name pharma.maneeo.shop` block in `frontend/nginx.conf`. It includes the landing page with a live shop-name preview (`/`), the public pharmacy disclosure page (`/p/<slug>`), the owner dashboard (`/app/*`), and the printable counter QR sign (`/app/sign`).
+
+- **Build:** `python -I frontend/scripts/build.py` builds both `dist/` and `dist-pharma/`. Pass `--only pharma` (or `--only site`) to build one, and `PHARMA_DEV=1` to point `/app/` at the local Firebase Auth emulator.
+- **Vendored libraries:** Firebase JS SDK and `qrcode-generator` live in `frontend/pharma/src/vendor/` with sha256 checksums in `frontend/pharma/VENDOR.lock.json`. Verify them with `python -I frontend/scripts/vendor_pharma.py --check`.
+- **Tests:**
+  - `python -I -m unittest discover -s frontend/pharma/tests -p 'test_*.py'`
+  - `node --test 'frontend/pharma/tests/*.test.mjs'`
+- **Local dev stack:** see `frontend/pharma/dev/README.md` for running the local Auth emulator, API, `serve_pharma.py`, and `pharma_dev_seed.py`.

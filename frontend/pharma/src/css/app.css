@@ -89,6 +89,7 @@
   padding: clamp(18px, 3.2vw, 36px);
   max-width: 1040px;
   width: 100%;
+  min-width: 0;
 }
 
 .app-solo {
@@ -99,6 +100,11 @@
 .app-screen {
   display: grid;
   gap: 20px;
+  min-width: 0;
+}
+
+.app-screen > * {
+  min-width: 0;
 }
 
 .screen-head {
@@ -625,7 +631,7 @@
 
 @media (max-width: 899px) {
   .app-layout {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .app-rail {

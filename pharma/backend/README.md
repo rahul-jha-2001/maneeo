@@ -56,5 +56,8 @@ Before enabling the Phase 2 HTTPS nginx block for `pharma.maneeo.shop`:
    ```bash
    docker compose -p maneeo run --rm certbot certonly --webroot -w /var/www/certbot -d pharma.maneeo.shop
    ```
-5. In the Firebase console, register a web app and add `pharma.maneeo.shop` to the authorized domains.
-6. Enable Phase 2 of nginx (443 server block, 5-minute public cache, and rate limiting).
+5. In the Firebase console, register a web app for project `maneeo-848b2`, and put its `apiKey` and `appId` into `frontend/site.config.json` → `pharma.firebase`.
+6. In Firebase Auth, add `pharma.maneeo.shop` to the authorized domains, and enable the Phone sign-in provider if it is not already on.
+7. Set `pharma.whatsappNumber` in `frontend/site.config.json` once the pharmacy support number is chosen (leaving it empty hides WhatsApp buttons).
+8. Publish a privacy policy that covers pharmacist and pharmacy data before onboarding real pharmacies (the existing `/privacy` covers only the shop app).
+9. Enable Phase 2 of nginx (443 server block, 5-minute public cache, rate limiting, and `location /` proxying to `http://frontend:80`).

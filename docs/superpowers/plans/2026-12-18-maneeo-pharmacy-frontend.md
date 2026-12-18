@@ -643,17 +643,17 @@ Each item below is pinned by a named test or check in the task that owns it.
   - `frontend/README.md`, a short section on the pharma site
 
 **Steps:**
-- [ ] **Step 1: Update the backend plan's phase 2.** Replace the phase-2 "coming soon" bullet with this `location /`:
+- [x] **Step 1: Update the backend plan's phase 2.** Replace the phase-2 "coming soon" bullet with this `location /`:
   ```
   proxy_pass http://frontend:80; proxy_http_version 1.1; proxy_set_header Host $$host; proxy_set_header X-Forwarded-Proto $$scheme;
   ```
   No cache is needed, since the frontend sets its own Cache-Control. Do not edit `backend/compose.yml` for this: phase 2 is applied by the user after the certificate exists.
-- [ ] **Step 2: Add the manual steps to `pharma/backend/README.md`:**
+- [x] **Step 2: Add the manual steps to `pharma/backend/README.md`:**
   - In Firebase, register a web app for project `maneeo-848b2`, and put its `apiKey` and `appId` into `frontend/site.config.json` → `pharma.firebase`.
   - Add `pharma.maneeo.shop` to Auth's authorized domains, and enable the Phone provider if it is not already on.
   - Set `pharma.whatsappNumber` once the number is chosen.
   - A privacy policy covering pharmacist data is needed before real onboarding.
-- [ ] **Step 3: Do the visual pass**, in one bounded round.
+- [x] **Step 3: Do the visual pass**, in one bounded round.
   - With the dev stack and the seed, screenshot at 1440×900 and 390×844, into `/tmp/pharma-shots/`:
     - `/`
     - `/` with the name typed (via `shoot.mjs` `typeInto`)
@@ -663,7 +663,7 @@ Each item below is pinned by a named test or check in the task that owns it.
     - the dashboard screens reachable after sign-in: home, stock, import job, publish and sign
   - Test a shop name of `श्री राम मेडिकल एंड जनरल स्टोर <b>& Co</b>` in the seed (re-run with `--name`). It must show as literal text and wrap.
   - Fix everything seen in one batch, then re-shoot once. Stop there.
-- [ ] **Step 4: Run every check:**
+- [x] **Step 4: Run every check:**
   - `node --test 'frontend/pharma/tests/*.test.mjs'`
   - the unittest build tests
   - `python -I frontend/scripts/vendor_pharma.py --check`
@@ -671,9 +671,9 @@ Each item below is pinned by a named test or check in the task that owns it.
   - the nginx `-t` check from Task 1
 
   All must pass.
-- [ ] **Step 5: Run** `graphify update .` from the repo root, if `graphify` is on PATH.
-- [ ] **Step 6: Commit** with the message "Route pharma.maneeo.shop to the frontend and document the manual steps".
-- [ ] **Step 7: Stop everything you started** (the emulator, the API and the dev server). Then write the final report:
+- [x] **Step 5: Run** `graphify update .` from the repo root, if `graphify` is on PATH.
+- [x] **Step 6: Commit** with the message "Route pharma.maneeo.shop to the frontend and document the manual steps".
+- [x] **Step 7: Stop everything you started** (the emulator, the API and the dev server). Then write the final report:
   - what was built
   - which checks passed, with their output tails
   - the screenshots' paths

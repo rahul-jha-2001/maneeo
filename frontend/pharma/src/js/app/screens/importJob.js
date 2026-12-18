@@ -131,14 +131,16 @@ export async function render(root, ctx) {
       );
     }
 
-    // Summary counts
-    const summaryBits = [`Rows: ${currentJob.row_count}`];
+    // Summary counts (only when breakdown details exist beyond total row count)
+    const summaryBits = [];
     if (typeof currentJob.new_medicines === 'number') summaryBits.push(`New: ${currentJob.new_medicines}`);
     if (typeof currentJob.updated_medicines === 'number') summaryBits.push(`Updated: ${currentJob.updated_medicines}`);
-    if (currentJob.mode === 'full_replace' && typeof currentJob.unlisted_count === 'number') {
+    if (currentJob.mode === 'full_replace' && Number(currentJob.unlisted_count || 0) > 0) {
       summaryBits.push(`Unlisted to zero: ${currentJob.unlisted_count}`);
     }
-    screen.appendChild(el('div', { class: 'card tabular' }, el('p', {}, summaryBits.join('  ·  '))));
+    if (summaryBits.length > 0) {
+      screen.appendChild(el('div', { class: 'card tabular' }, el('p', {}, summaryBits.join('  ·  '))));
+    }
 
     // Detected column mapping
     const mappingEntries = Object.entries(currentJob.mapping || {});
@@ -203,7 +205,6 @@ export async function render(root, ctx) {
             el('strong', {}, t('import.rowErrors', { count: currentJob.error_count }, lang)),
             dlBtn
           ),
-          el('p', { class: 'screen-sub' }, t('import.blockedErrors', {}, lang)),
           el(
             'div',
             { class: 'app-table-wrap' },

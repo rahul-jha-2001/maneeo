@@ -587,7 +587,7 @@ async def test_audit_written_for_premises_create(db): one audit_events row actio
     - **`location /api/public/`:** `proxy_pass http://pharma-api:8080`, `proxy_cache pharma_public`, `proxy_cache_valid 404 410 1m`, `proxy_cache_use_stale error timeout updating http_500 http_502 http_503 http_504`, `proxy_cache_lock on`, `add_header X-Cache-Status $$upstream_cache_status`, and `limit_req zone=pharma_api burst=20 nodelay`
     - **`location /api/`:** the same `proxy_pass` with `limit_req`, and no cache
     - **`location = /health/ready`:** `proxy_pass` to pharma-api
-    - **`location /`:** `default_type text/plain; return 200 "Maneeo Pharmacy is coming soon.\n";`. The frontend plan replaces this.
+    - **`location /`:** `proxy_pass http://frontend:80; proxy_http_version 1.1; proxy_set_header Host $$host; proxy_set_header X-Forwarded-Proto $$scheme;`. No cache is needed, since the frontend sets its own `Cache-Control`.
   - Commit with the message "Serve the pharmacy API at pharma.maneeo.shop", deploy, then check:
     - `curl -sI https://pharma.maneeo.shop/api/public/p/nope` shows `404` and `X-Cache-Status`
     - `curl -s https://pharma.maneeo.shop/health/ready` shows `{"status":"ready"}`
