@@ -1,3 +1,4 @@
+import { formatPaise, formatQty } from '../format.js';
 /**
  * Pure import-job action rules and integer-only money parsing.
  * No DOM dependency so node --test can import directly.
@@ -69,50 +70,19 @@ export function paiseToInputStr(paise) {
   return `${rupees}.${String(rem).padStart(2, '0')}`;
 }
 
-/**
- * Lightweight RFC-4180 CSV parser for showing the first N preview rows locally.
- */
-export function parseCsvPreview(text, maxRows = 12) {
-  const rows = [];
-  let row = [];
-  let field = '';
-  let inQuotes = false;
-  const src = String(text || '').replace(/^\uFEFF/, '');
 
-  for (let i = 0; i < src.length; i += 1) {
-    const ch = src[i];
-    if (inQuotes) {
-      if (ch === '"') {
-        if (src[i + 1] === '"') {
-          field += '"';
-          i += 1;
-        } else {
-          inQuotes = false;
-        }
-      } else {
-        field += ch;
-      }
-    } else if (ch === '"') {
-      inQuotes = true;
-    } else if (ch === ',') {
-      row.push(field.trim());
-      field = '';
-    } else if (ch === '\r' || ch === '\n') {
-      if (ch === '\r' && src[i + 1] === '\n') i += 1;
-      row.push(field.trim());
-      if (row.some((cell) => cell !== '')) {
-        rows.push(row);
-        if (rows.length >= maxRows) return rows;
-      }
-      row = [];
-      field = '';
-    } else {
-      field += ch;
-    }
-  }
-  row.push(field.trim());
-  if (row.some((cell) => cell !== '')) {
-    rows.push(row);
-  }
-  return rows;
+/**
+ * One parsed import row (from the API's sample_rows) as table cells:
+ * medicine, strength, form, maker, quantity, MRP.
+ */
+export function sampleCells(row) {
+  const text = (v) => (v === null || v === undefined || v === '' ? '—' : String(v));
+  return [
+    text(row.brand_name),
+    text(row.strength),
+    text(row.dosage_form),
+    text(row.manufacturer),
+    formatQty(row.quantity),
+    formatPaise(row.mrp_paise ?? null),
+  ];
 }

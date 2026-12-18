@@ -1,12 +1,11 @@
 import { el, oncePending } from '../../dom.js';
 import { errorMessage } from '../../errors.js';
 import { getLang, t } from '../../i18n.js';
-import { parseCsvPreview } from '../importflow.js';
 import { MAX_UPLOAD_BYTES, SPREADSHEET_TYPES, checkFile } from '../upload.js';
 
 export async function render(root, ctx) {
   const lang = getLang();
-  const { api, premises, navigate, importPreviewCache } = ctx;
+  const { api, premises, navigate } = ctx;
   document.title = `${t('import.title', {}, lang)} — ${t('brand.name', {}, lang)}`;
 
   root.textContent = '';
@@ -129,28 +128,10 @@ export async function render(root, ctx) {
     uploadBtn.textContent = t('import.uploading', {}, lang);
     try {
       const mode = replaceRadio.checked ? 'full_replace' : 'incremental';
-      let sampleRows = null;
-      if (selectedFile.name.toLowerCase().endsWith('.csv') || selectedFile.type === 'text/csv') {
-        try {
-          const text = await selectedFile.text();
-          sampleRows = parseCsvPreview(text, 11);
-        } catch {
-          sampleRows = null;
-        }
-      }
       const fd = new FormData();
       fd.append('mode', mode);
       fd.append('file', selectedFile);
       const preview = await api.upload(`/api/premises/${premises.id}/imports`, fd);
-      if (importPreviewCache) {
-        importPreviewCache.set(preview.job_id, {
-          ...preview,
-          id: preview.job_id,
-          status: 'previewed',
-          filename: selectedFile.name,
-          sampleRows,
-        });
-      }
       navigate(`/app/import/${preview.job_id}`);
     } catch (err) {
       showErr(errorMessage(err, lang));

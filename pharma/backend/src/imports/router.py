@@ -1,6 +1,7 @@
 import csv
 import io
 import json
+from dataclasses import dataclass
 from datetime import datetime
 from typing import Any, Literal
 from uuid import UUID
@@ -45,6 +46,7 @@ class ImportPreviewResponse(BaseModel):
     mapping: dict[str, int]
     duplicate_of_job_id: UUID | None
     unlisted_count: int
+    sample_rows: list[dict[str, Any]]
 
 
 class ImportJobResponse(BaseModel):
@@ -59,6 +61,12 @@ class ImportJobResponse(BaseModel):
     result: dict[str, int] | None
     applied_at: datetime | None
     created_at: datetime
+    # Present while the job awaits confirmation, counted against current stock.
+    # None once applied: then `result` is the record of what happened.
+    new_medicines: int | None
+    updated_medicines: int | None
+    unlisted_count: int | None
+    sample_rows: list[dict[str, Any]]
 
 
 class ImportConfirmRequest(BaseModel):
@@ -89,6 +97,45 @@ def _parse_mapping_override(raw: str | None) -> dict[str, int] | None:
             raise Unprocessable("invalid_mapping", f"Invalid mapping entry: {k!r}: {v!r}")
         out[k] = v
     return out
+
+
+SAMPLE_ROW_COUNT = 10
+
+
+@dataclass(frozen=True)
+class PreviewCounts:
+    new_medicines: int
+    updated_medicines: int
+    unlisted_count: int
+
+
+async def _preview_counts(
+    db: AsyncSession, premises_id: UUID, mode: str, imported_keys: set[str]
+) -> PreviewCounts:
+    existing_meds = (
+        (await db.execute(select(Medicine).where(Medicine.premises_id == premises_id)))
+        .scalars()
+        .all()
+    )
+    existing_keys = {m.name_key for m in existing_meds}
+    unlisted = 0
+    if mode == "full_replace":
+        unlisted = sum(
+            1
+            for m in existing_meds
+            if m.is_active and m.on_hand is not None and m.name_key not in imported_keys
+        )
+    return PreviewCounts(
+        new_medicines=sum(1 for k in imported_keys if k not in existing_keys),
+        updated_medicines=sum(1 for k in imported_keys if k in existing_keys),
+        unlisted_count=unlisted,
+    )
+
+
+def _sample_rows(parsed_rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    return [
+        {k: v for k, v in row.items() if k != "name_key"} for row in parsed_rows[:SAMPLE_ROW_COUNT]
+    ]
 
 
 @imports_router.post("", response_model=ImportPreviewResponse, status_code=status.HTTP_201_CREATED)
@@ -133,24 +180,8 @@ async def create_import(
             f"File exceeds the maximum of {settings.IMPORT_MAX_ROWS} rows",
         )
 
-    existing_meds = (
-        (await db.execute(select(Medicine).where(Medicine.premises_id == ctx.premises.id)))
-        .scalars()
-        .all()
-    )
-    existing_keys = {m.name_key for m in existing_meds}
     imported_keys = {item.name_key for item in validation.items}
-
-    new_medicines = sum(1 for k in imported_keys if k not in existing_keys)
-    updated_medicines = sum(1 for k in imported_keys if k in existing_keys)
-
-    unlisted_count = 0
-    if mode == "full_replace":
-        unlisted_count = sum(
-            1
-            for m in existing_meds
-            if m.is_active and m.on_hand is not None and m.name_key not in imported_keys
-        )
+    counts = await _preview_counts(db, ctx.premises.id, mode, imported_keys)
 
     dup_job_id = (
         await db.execute(
@@ -206,13 +237,14 @@ async def create_import(
         job_id=job.id,
         mode=job.mode,
         row_count=job.row_count,
-        new_medicines=new_medicines,
-        updated_medicines=updated_medicines,
+        new_medicines=counts.new_medicines,
+        updated_medicines=counts.updated_medicines,
         error_count=len(error_dicts),
         errors=[ImportErrorItem(**e) for e in error_dicts[:50]],
         mapping=col_mapping,
         duplicate_of_job_id=dup_job_id,
-        unlisted_count=unlisted_count,
+        unlisted_count=counts.unlisted_count,
+        sample_rows=_sample_rows(parsed_dicts),
     )
 
 
@@ -237,6 +269,10 @@ async def get_import_job(
     db: AsyncSession = Depends(get_db_session),
 ) -> ImportJobResponse:
     job = await _load_job(db, ctx.premises.id, job_id)
+    counts: PreviewCounts | None = None
+    if job.status == "previewed":
+        imported_keys = {str(row["name_key"]) for row in job.parsed_rows}
+        counts = await _preview_counts(db, ctx.premises.id, job.mode, imported_keys)
     return ImportJobResponse(
         id=job.id,
         mode=job.mode,
@@ -249,6 +285,10 @@ async def get_import_job(
         result=job.result,
         applied_at=job.applied_at,
         created_at=job.created_at,
+        new_medicines=counts.new_medicines if counts else None,
+        updated_medicines=counts.updated_medicines if counts else None,
+        unlisted_count=counts.unlisted_count if counts else None,
+        sample_rows=_sample_rows(job.parsed_rows),
     )
 
 

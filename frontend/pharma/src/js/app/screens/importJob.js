@@ -1,7 +1,7 @@
 import { el, oncePending } from '../../dom.js';
 import { errorMessage } from '../../errors.js';
 import { getLang, t } from '../../i18n.js';
-import { importActions } from '../importflow.js';
+import { importActions, sampleCells } from '../importflow.js';
 
 export { importActions };
 
@@ -55,7 +55,7 @@ function showFullReplaceDialog(root, unlistedCount, lang) {
 
 export async function render(root, ctx) {
   const lang = getLang();
-  const { api, premises, params, importPreviewCache, refreshPremises } = ctx;
+  const { api, premises, params, refreshPremises } = ctx;
   const jobId = params?.jobId;
   document.title = `${t('import.jobTitle', {}, lang)} — ${t('brand.name', {}, lang)}`;
 
@@ -64,16 +64,9 @@ export async function render(root, ctx) {
   screen.appendChild(el('p', { class: 'screen-sub' }, t('common.loading', {}, lang)));
   root.appendChild(screen);
 
-  const cached = importPreviewCache?.get(jobId) || null;
-  const fetched = await api.get(`/api/premises/${premises.id}/imports/${jobId}`);
-  const job = {
-    ...(cached || {}),
-    ...fetched,
-    unlisted_count: cached?.unlisted_count ?? 0,
-    new_medicines: cached?.new_medicines,
-    updated_medicines: cached?.updated_medicines,
-    sampleRows: cached?.sampleRows || null,
-  };
+  // The job carries its own preview (counts, sample rows), so a reload shows
+  // exactly what the upload did.
+  const job = await api.get(`/api/premises/${premises.id}/imports/${jobId}`);
 
   function draw(currentJob, confirmResult = null, errMsg = null) {
     screen.textContent = '';
@@ -154,14 +147,16 @@ export async function render(root, ctx) {
       );
     }
 
-    // Local preview of first rows (when available from CSV upload)
-    if (Array.isArray(currentJob.sampleRows) && currentJob.sampleRows.length > 1) {
-      const [hdr, ...dataRows] = currentJob.sampleRows;
-      const thead = el('thead', {}, el('tr', {}, ...hdr.map((h) => el('th', { scope: 'col' }, h))));
+    // First rows as the server parsed them (CSV or XLSX alike)
+    if (Array.isArray(currentJob.sample_rows) && currentJob.sample_rows.length > 0) {
+      const cols = ['public.colMedicine', 'public.colStrength', 'public.colForm', 'public.colMaker', 'public.colQty', 'stock.mrpLabel'];
+      const thead = el('thead', {}, el('tr', {}, ...cols.map((k, i) => el('th', { scope: 'col', class: i >= 4 ? 'num' : '' }, t(k, {}, lang)))));
       const tbody = el(
         'tbody',
         {},
-        ...dataRows.slice(0, 10).map((r) => el('tr', {}, ...hdr.map((_, idx) => el('td', {}, r[idx] || '—'))))
+        ...currentJob.sample_rows.map((r) =>
+          el('tr', {}, ...sampleCells(r).map((cell, i) => el('td', { class: i >= 4 ? 'num' : '' }, cell)))
+        )
       );
       screen.appendChild(
         el(

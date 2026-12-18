@@ -17,7 +17,6 @@ const state = {
   role: 'staff',
   returnTo: null,
   moreOpen: false,
-  importPreviewCache: new Map(),
 };
 
 function captureLandingPrefill() {
@@ -462,7 +461,6 @@ async function renderCurrentRoute() {
     },
     refreshSession: loadSession,
     refreshPremises,
-    importPreviewCache: state.importPreviewCache,
     createMode: !state.premises,
     signOut: async () => {
       await signOut();

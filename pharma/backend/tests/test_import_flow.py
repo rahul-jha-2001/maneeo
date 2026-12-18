@@ -300,3 +300,56 @@ async def test_10001_rows_rejected(client: AsyncClient) -> None:
     )
     assert up.status_code == 422
     assert up.json()["error"]["code"] == "too_many_rows"
+
+
+async def test_get_job_returns_the_preview_until_applied(client: AsyncClient) -> None:
+    # Reloading the review screen must show the same preview the upload did,
+    # including how many items a full replace would zero.
+    headers = await auth_headers(client, "+919876560099")
+    premises = await create_premises(client, headers)
+    pid = premises["id"]
+    m = await client.post(
+        f"/api/premises/{pid}/medicines", headers=headers, json={"brand_name": "Unlisted Syrup"}
+    )
+    await client.post(
+        f"/api/premises/{pid}/stock-movements",
+        headers=headers,
+        json={"medicine_id": m.json()["id"], "kind": "opening", "quantity": 15},
+    )
+
+    up = await client.post(
+        f"/api/premises/{pid}/imports",
+        headers=headers,
+        data={"mode": "full_replace"},
+        files={"file": ("simple.csv", (FIXTURES / "simple.csv").read_bytes(), "text/csv")},
+    )
+    assert up.status_code == 201
+    preview = up.json()
+    assert len(preview["sample_rows"]) == 2
+    assert preview["sample_rows"][0]["brand_name"]
+    assert "name_key" not in preview["sample_rows"][0]
+
+    job = (
+        await client.get(f"/api/premises/{pid}/imports/{preview['job_id']}", headers=headers)
+    ).json()
+    assert job["status"] == "previewed"
+    assert job["new_medicines"] == preview["new_medicines"] == 2
+    assert job["updated_medicines"] == preview["updated_medicines"] == 0
+    assert job["unlisted_count"] == preview["unlisted_count"] == 1
+    assert job["sample_rows"] == preview["sample_rows"]
+
+    conf = await client.post(
+        f"/api/premises/{pid}/imports/{preview['job_id']}/confirm",
+        headers=headers,
+        json={"zero_unlisted": False},
+    )
+    assert conf.status_code == 200
+
+    applied = (
+        await client.get(f"/api/premises/{pid}/imports/{preview['job_id']}", headers=headers)
+    ).json()
+    assert applied["status"] == "applied"
+    # Once applied, counts against today's stock would mislead; result is the record.
+    assert applied["new_medicines"] is None
+    assert applied["unlisted_count"] is None
+    assert applied["result"]["created"] == 2

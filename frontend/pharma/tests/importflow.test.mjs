@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { importActions, parseRupeesToPaise } from '../src/js/app/importflow.js';
+import { importActions, parseRupeesToPaise, sampleCells } from '../src/js/app/importflow.js';
 
 // Fixture shapes match pharma/backend/src/imports/router.py
 // (ImportPreviewResponse & ImportJobResponse)
@@ -89,4 +89,20 @@ test('parseRupeesToPaise parses integer and decimal strings without floats', () 
   assert.equal(parseRupeesToPaise('0.05'), 5);
   assert.equal(parseRupeesToPaise('42.5'), 4250);
   assert.equal(parseRupeesToPaise('19.99'), 1999);
+});
+
+test('sampleCells shows the parsed row as the server understood it', () => {
+  assert.deepEqual(
+    sampleCells({
+      brand_name: 'Dolo 650',
+      generic_name: 'Paracetamol',
+      strength: null,
+      dosage_form: 'Tablet',
+      manufacturer: null,
+      quantity: 20,
+      mrp_paise: 3000,
+    }),
+    ['Dolo 650', '—', 'Tablet', '—', '20', '₹30.00']
+  );
+  assert.equal(sampleCells({ brand_name: 'X', quantity: 0, mrp_paise: null })[5], '—');
 });
