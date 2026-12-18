@@ -36,7 +36,7 @@ function buildLangToggle(lang) {
       {
         type: 'button',
         'aria-pressed': lang === 'hi' ? 'true' : 'false',
-        onClick: () => setLang('hi'),
+        lang: 'hi', onClick: () => setLang('hi'),
       },
       'हिं'
     )

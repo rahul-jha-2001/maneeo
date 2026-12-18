@@ -798,8 +798,20 @@ html:lang(hi) .hero-headline {
   }
 
   .lang-toggle--on-green button {
-    min-width: 38px;
     padding: 0.3em 0.6em;
     font-size: 0.85rem;
+  }
+}
+
+/* Narrow phones, or 360px phones with a larger display size: the wordmark
+   gives way so Sign in stays whole. The name stays for screen readers. */
+@media (max-width: 359px) {
+  .landing-brand span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 }

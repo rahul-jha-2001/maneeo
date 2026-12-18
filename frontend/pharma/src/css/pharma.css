@@ -119,6 +119,12 @@ p {
   text-wrap: pretty;
 }
 
+/* The hidden attribute must beat component display rules (.banner is flex,
+   .app-form is grid), or hidden error boxes and form steps stay on screen. */
+[hidden] {
+  display: none !important;
+}
+
 a {
   color: var(--green);
   text-underline-offset: 0.22em;
@@ -366,7 +372,7 @@ a:where(:not(.btn, .skip-link)):hover {
 }
 
 .lang-toggle button {
-  min-height: 38px;
+  min-height: 44px;
   min-width: 44px;
   padding: 0.35em 0.8em;
   border: 0;
@@ -375,6 +381,15 @@ a:where(:not(.btn, .skip-link)):hover {
   color: var(--muted);
   font: 700 0.9rem / 1 var(--body);
   cursor: pointer;
+}
+
+/* On an English page the only Devanagari is this label (and the landing
+   sign's Hindi line). Setting it in the phone's own Devanagari font keeps the
+   100+ KB Hindi web fonts from downloading for two characters. Hindi pages,
+   and Hindi pharmacy names, still get Mukta. */
+html:not([lang="hi"]) .lang-toggle [lang="hi"],
+html:not([lang="hi"]) .sign-card__caption--hi {
+  font-family: system-ui, sans-serif;
 }
 
 .lang-toggle button[aria-pressed="true"] {
@@ -495,7 +510,15 @@ a:where(:not(.btn, .skip-link)):hover {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 16px;
+  gap: 4px 16px;
+}
+
+/* Footer links are small text but full-size targets. */
+.pharma-footer__links a,
+.pub-footer a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
 }
 
 .not-found-page {
@@ -523,5 +546,128 @@ a:where(:not(.btn, .skip-link)):hover {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+  }
+}
+
+/* Medicine tables: a table on wide screens; on phones each row becomes a card
+   with the name and quantity on top, so quantity never sits off-screen. */
+.stack-table tbody tr {
+  position: relative;
+}
+
+/* Stretch a row's name link over the whole row, so the row is the target. */
+.row-link::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
+.row-link:focus-visible {
+  outline: none;
+}
+
+.stack-table tbody tr:has(.row-link:focus-visible) {
+  outline: 3px solid var(--green-night);
+  outline-offset: -3px;
+}
+
+@media (max-width: 639px) {
+  table.stack-table,
+  table.stack-table tbody {
+    display: block;
+    width: 100%;
+  }
+
+  table.stack-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  table.stack-table tr {
+    display: block;
+    padding: 12px 16px;
+    padding-right: 104px;
+    min-height: 64px;
+    border-bottom: 1px solid var(--line);
+  }
+
+  table.stack-table tbody tr:last-child {
+    border-bottom: 0;
+  }
+
+  table.stack-table td {
+    display: inline;
+    padding: 0;
+    border: 0;
+    white-space: normal;
+  }
+
+  table.stack-table .cell-name {
+    display: block;
+    font-weight: 700;
+    font-size: 1rem;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+  }
+
+  table.stack-table .cell-name .pub-med-generic {
+    display: block;
+    font-weight: 400;
+  }
+
+  table.stack-table .cell-meta {
+    font-size: 0.875rem;
+    color: var(--muted);
+  }
+
+  table.stack-table .cell-meta.is-empty {
+    display: none;
+  }
+
+  table.stack-table .cell-meta:not(.is-empty) ~ .cell-meta:not(.is-empty)::before {
+    content: " · ";
+  }
+
+  table.stack-table .cell-qty {
+    position: absolute;
+    top: 12px;
+    right: 16px;
+    width: 80px;
+    text-align: right;
+    font-size: 1.125rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+
+  table.stack-table .cell-qty::before,
+  table.stack-table .cell-price::before {
+    content: attr(data-label);
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--muted);
+  }
+
+  table.stack-table .cell-qty::before {
+    display: block;
+  }
+
+  table.stack-table .cell-price {
+    display: inline-block;
+    margin: 4px 14px 0 0;
+    font-size: 0.875rem;
+    font-variant-numeric: tabular-nums;
+  }
+
+  table.stack-table .cell-price::before {
+    margin-right: 4px;
+  }
+
+  .pub-table-wrap,
+  .app-table-wrap {
+    overflow-x: visible;
   }
 }

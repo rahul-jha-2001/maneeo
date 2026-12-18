@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { el, oncePending } from '../src/js/dom.js';
+import { el, metaCell, oncePending } from '../src/js/dom.js';
 
 function createFakeDocument() {
   class FakeTextNode {
@@ -88,4 +88,16 @@ test('oncePending sends once', async () => {
   assert.equal(runs, 1);
   assert.equal(button.disabled, false);
   assert.equal(button.getAttribute('aria-busy'), null);
+});
+
+test('metaCell marks missing detail as empty but still shows a dash', () => {
+  const ctx = { document: createFakeDocument() };
+  const missing = metaCell.call(ctx, null);
+  assert.equal(missing.textContent, '—');
+  assert.match(missing.className, /is-empty/);
+  const blank = metaCell.call(ctx, '  ');
+  assert.match(blank.className, /is-empty/);
+  const present = metaCell.call(ctx, '5mg');
+  assert.equal(present.textContent, '5mg');
+  assert.doesNotMatch(present.className, /is-empty/);
 });

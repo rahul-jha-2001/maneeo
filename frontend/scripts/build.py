@@ -338,6 +338,15 @@ def _build_pharma(out: Path, release: bool) -> None:
     if not fonts_src.is_dir():
         raise BuildError(f"missing fonts directory: {fonts_src.relative_to(REPO)}")
     shutil.copytree(fonts_src, out / "fonts", dirs_exist_ok=True)
+    # The Devanagari subsets also claim the rupee sign (U+20B9), so any price
+    # on an English pharmacy page downloaded a ~100 KB Hindi font for one
+    # glyph. Drop it from those ranges in the pharmacy copy only; the phone's
+    # own font draws the sign. The shop site's fonts.css is left as it is.
+    fonts_css = out / "fonts" / "fonts.css"
+    fonts_css.write_text(
+        re.sub(r",\s*U\+20B9(?=[,;}\s])", "", fonts_css.read_text(encoding="utf-8")),
+        encoding="utf-8",
+    )
 
     mark_svg = BRAND / "exact" / "maneeo-mark-exact.svg"
     if mark_svg.is_file():

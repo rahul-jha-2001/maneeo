@@ -187,7 +187,7 @@ function buildMoreMenu(lang, closeFn) {
         {
           type: 'button',
           'aria-pressed': lang === 'hi' ? 'true' : 'false',
-          onClick: () => setLang('hi'),
+          lang: 'hi', onClick: () => setLang('hi'),
         },
         'हिं'
       )
@@ -309,7 +309,7 @@ function buildShellLayout(activeRoute, lang) {
       'div',
       { class: 'lang-toggle', role: 'group', 'aria-label': 'Language' },
       el('button', { type: 'button', 'aria-pressed': lang === 'en' ? 'true' : 'false', onClick: () => setLang('en') }, 'EN'),
-      el('button', { type: 'button', 'aria-pressed': lang === 'hi' ? 'true' : 'false', onClick: () => setLang('hi') }, 'हिं')
+      el('button', { type: 'button', 'aria-pressed': lang === 'hi' ? 'true' : 'false', lang: 'hi', onClick: () => setLang('hi') }, 'हिं')
     ),
     el(
       'button',

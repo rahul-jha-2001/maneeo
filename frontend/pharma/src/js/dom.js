@@ -94,3 +94,13 @@ export function oncePending(button, asyncFn) {
     }
   };
 }
+
+/**
+ * A table cell for secondary detail (strength, form, maker). A missing value
+ * shows "—" in the table and is marked .is-empty, so the phone layout, which
+ * joins these cells into one line, can leave it out.
+ */
+export function metaCell(value) {
+  const empty = value === null || value === undefined || String(value).trim() === '';
+  return el.call(this, 'td', { class: empty ? 'cell-meta is-empty' : 'cell-meta' }, empty ? '—' : String(value));
+}

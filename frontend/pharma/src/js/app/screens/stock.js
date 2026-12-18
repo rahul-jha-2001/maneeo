@@ -1,4 +1,4 @@
-import { el, oncePending } from '../../dom.js';
+import { el, metaCell, oncePending } from '../../dom.js';
 import { errorMessage } from '../../errors.js';
 import { daysSince, formatPaise, formatQty, isStale } from '../../format.js';
 import { getLang, t } from '../../i18n.js';
@@ -315,8 +315,10 @@ export async function render(root, ctx) {
 
     const tbody = el('tbody');
     for (const m of allLoaded) {
-      const nameLink = el('a', { href: `/app/stock/${m.id}`, 'data-link': '' }, m.brand_name);
-      const nameCell = el('td', {}, el('strong', {}, nameLink));
+      // The name link stretches over the whole row (.row-link), so tapping
+      // anywhere on a medicine opens it.
+      const nameLink = el('a', { class: 'row-link', href: `/app/stock/${m.id}`, 'data-link': '' }, m.brand_name);
+      const nameCell = el('td', { class: 'cell-name' }, el('strong', {}, nameLink));
       if (m.generic_name) {
         nameCell.appendChild(el('span', { class: 'pub-med-generic' }, m.generic_name));
       }
@@ -325,21 +327,21 @@ export async function render(root, ctx) {
           'tr',
           {},
           nameCell,
-          el('td', {}, m.strength || '—'),
-          el('td', {}, m.dosage_form || '—'),
-          el('td', {}, m.manufacturer || '—'),
-          el('td', { class: 'num' }, formatQty(m.on_hand)),
+          metaCell(m.strength),
+          metaCell(m.dosage_form),
+          metaCell(m.manufacturer),
+          el('td', { class: 'num cell-qty', 'data-label': t('public.colQty', {}, lang) }, formatQty(m.on_hand)),
           ...(isHospital
             ? [
-                el('td', { class: 'num' }, formatPaise(m.ptr_paise)),
-                el('td', { class: 'num' }, formatPaise(m.ptc_paise)),
+                el('td', { class: 'num cell-price', 'data-label': t('public.colPtr', {}, lang) }, formatPaise(m.ptr_paise)),
+                el('td', { class: 'num cell-price', 'data-label': t('public.colPtc', {}, lang) }, formatPaise(m.ptc_paise)),
               ]
             : [])
         )
       );
     }
 
-    listSlot.appendChild(el('div', { class: 'app-table-wrap' }, el('table', { class: 'app-table' }, thead, tbody)));
+    listSlot.appendChild(el('div', { class: 'app-table-wrap' }, el('table', { class: 'app-table stack-table' }, thead, tbody)));
   }
 
   async function loadPage(reset) {

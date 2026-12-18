@@ -1,4 +1,4 @@
-import { el } from './dom.js';
+import { el, metaCell } from './dom.js';
 import { formatDate, formatPaise, formatQty } from './format.js';
 import { getLang, onLangChange, setLang, t } from './i18n.js';
 import { debounce, filterMedicines, paginate } from './search.js';
@@ -42,6 +42,7 @@ function buildLangToggle(lang) {
       {
         type: 'button',
         'data-lang-btn': code,
+        ...(code === 'hi' ? { lang: 'hi' } : {}),
         'aria-pressed': code === lang ? 'true' : 'false',
         onClick: () => setLang(code),
       },
@@ -184,7 +185,7 @@ export function renderPublicView(root, model, options = {}) {
     ...(model.isHospital ? [el('th', { scope: 'col', class: 'num' }, t('public.colPtr', {}, lang)), el('th', { scope: 'col', class: 'num' }, t('public.colPtc', {}, lang))] : [])
   );
   const tbody = el('tbody');
-  const tableWrap = el('div', { class: 'pub-table-wrap' }, el('table', { class: 'pub-table' }, el('thead', {}, headRow), tbody));
+  const tableWrap = el('div', { class: 'pub-table-wrap' }, el('table', { class: 'pub-table stack-table' }, el('thead', {}, headRow), tbody));
   stockSection.appendChild(tableWrap);
 
   const emptyState = el('p', { class: 'pub-empty', hidden: true });
@@ -198,15 +199,20 @@ export function renderPublicView(root, model, options = {}) {
   function appendRows(rows) {
     const frag = document.createDocumentFragment();
     for (const med of rows) {
-      const nameCell = el('td', { class: 'pub-med-name' }, med.brand_name);
+      const nameCell = el('td', { class: 'pub-med-name cell-name' }, med.brand_name);
       if (med.generic_name) nameCell.appendChild(el('span', { class: 'pub-med-generic' }, med.generic_name));
       const tr = el('tr', {},
         nameCell,
-        el('td', {}, med.strength || '—'),
-        el('td', {}, med.dosage_form || '—'),
-        el('td', {}, med.manufacturer || '—'),
-        el('td', { class: 'num' }, formatQty(med.quantity)),
-        ...(model.isHospital ? [el('td', { class: 'num' }, formatPaise(med.ptr)), el('td', { class: 'num' }, formatPaise(med.ptc))] : [])
+        metaCell(med.strength),
+        metaCell(med.dosage_form),
+        metaCell(med.manufacturer),
+        el('td', { class: 'num cell-qty', 'data-label': t('public.colQty', {}, lang) }, formatQty(med.quantity)),
+        ...(model.isHospital
+          ? [
+              el('td', { class: 'num cell-price', 'data-label': t('public.colPtr', {}, lang) }, formatPaise(med.ptr)),
+              el('td', { class: 'num cell-price', 'data-label': t('public.colPtc', {}, lang) }, formatPaise(med.ptc)),
+            ]
+          : [])
       );
       frag.appendChild(tr);
     }

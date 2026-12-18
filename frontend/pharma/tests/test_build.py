@@ -116,3 +116,28 @@ class PharmaBuildTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class PharmaFontsTest(unittest.TestCase):
+    """The rupee sign must not pull a ~100 KB Devanagari font onto English pages."""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        subprocess.run(
+            [sys.executable, "-I", str(FRONTEND / "scripts" / "build.py"), "--only", "pharma"],
+            check=True,
+            capture_output=True,
+        )
+
+    def test_rupee_sign_is_not_in_the_devanagari_subset(self) -> None:
+        css = (DIST_PHARMA / "fonts" / "fonts.css").read_text(encoding="utf-8")
+        faces = re.findall(r"@font-face\{[^}]*\}", css)
+        devanagari = [f for f in faces if "devanagari" in f]
+        self.assertTrue(devanagari)
+        for face in devanagari:
+            self.assertNotIn("U+20B9", face)
+            self.assertIn("U+0900-097F", face)
+
+    def test_shop_site_fonts_are_untouched(self) -> None:
+        shop = (FRONTEND / "src" / "fonts" / "fonts.css").read_text(encoding="utf-8")
+        self.assertIn("U+20B9", shop)

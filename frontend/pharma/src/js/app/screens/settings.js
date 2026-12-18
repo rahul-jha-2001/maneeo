@@ -24,7 +24,7 @@ export async function render(root, ctx) {
         'div',
         { class: 'lang-toggle', role: 'group', 'aria-label': t('settings.language', {}, lang) },
         el('button', { type: 'button', 'aria-pressed': lang === 'en' ? 'true' : 'false', onClick: () => setLang('en') }, 'EN'),
-        el('button', { type: 'button', 'aria-pressed': lang === 'hi' ? 'true' : 'false', onClick: () => setLang('hi') }, 'हिं')
+        el('button', { type: 'button', 'aria-pressed': lang === 'hi' ? 'true' : 'false', lang: 'hi', onClick: () => setLang('hi') }, 'हिं')
       )
     )
   );
