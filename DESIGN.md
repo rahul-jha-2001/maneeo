@@ -164,6 +164,8 @@ components:
 
 # Design System: Maneeo
 
+<!-- Sibling world: Maneeo Pharmacy (pharma.maneeo.shop, frontend/pharma/src) is documented in frontend/pharma/DESIGN.md with its sidecar frontend/pharma/.impeccable/design.json. This file stays authoritative for the shop app and maneeo.shop. -->
+
 ## Overview
 
 **Creative North Star: "The App's Home Screen at Page Scale"**

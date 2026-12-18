@@ -1,0 +1,678 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-18T00:00:00Z",
+  "title": "Design System: Maneeo Pharmacy",
+  "extensions": {
+    "colorMeta": {
+      "green": {
+        "role": "primary",
+        "displayName": "Green-Cross Green",
+        "canonical": "#246B45",
+        "purpose": "Landing hero field, primary buttons, links, focus border.",
+        "tonalRamp": [
+          "oklch(15.0% 0.094 156.3)",
+          "oklch(26.0% 0.094 156.3)",
+          "oklch(37.0% 0.094 156.3)",
+          "oklch(48.0% 0.094 156.3)",
+          "oklch(59.0% 0.094 156.3)",
+          "oklch(70.0% 0.094 156.3)",
+          "oklch(82.0% 0.094 156.3)",
+          "oklch(95.0% 0.094 156.3)"
+        ]
+      },
+      "green-deep": {
+        "role": "primary",
+        "displayName": "Pressed Green",
+        "canonical": "#1A5134",
+        "purpose": "Hover for primary buttons and links.",
+        "tonalRamp": [
+          "oklch(15.0% 0.076 156.8)",
+          "oklch(26.0% 0.076 156.8)",
+          "oklch(37.0% 0.076 156.8)",
+          "oklch(48.0% 0.076 156.8)",
+          "oklch(59.0% 0.076 156.8)",
+          "oklch(70.0% 0.076 156.8)",
+          "oklch(82.0% 0.076 156.8)",
+          "oklch(95.0% 0.076 156.8)"
+        ]
+      },
+      "green-night": {
+        "role": "primary",
+        "displayName": "Night Green",
+        "canonical": "#143D28",
+        "purpose": "Headings on paper, phone body, sign card border, closing band, focus outline.",
+        "tonalRamp": [
+          "oklch(15.0% 0.060 158.0)",
+          "oklch(26.0% 0.060 158.0)",
+          "oklch(37.0% 0.060 158.0)",
+          "oklch(48.0% 0.060 158.0)",
+          "oklch(59.0% 0.060 158.0)",
+          "oklch(70.0% 0.060 158.0)",
+          "oklch(82.0% 0.060 158.0)",
+          "oklch(95.0% 0.060 158.0)"
+        ]
+      },
+      "sage": {
+        "role": "secondary",
+        "displayName": "Sage",
+        "canonical": "#DCEBDF",
+        "purpose": "Ready state: chips, done dots, active rail link.",
+        "tonalRamp": [
+          "oklch(15.0% 0.023 151.6)",
+          "oklch(26.0% 0.023 151.6)",
+          "oklch(37.0% 0.023 151.6)",
+          "oklch(48.0% 0.023 151.6)",
+          "oklch(59.0% 0.023 151.6)",
+          "oklch(70.0% 0.023 151.6)",
+          "oklch(82.0% 0.023 151.6)",
+          "oklch(95.0% 0.023 151.6)"
+        ]
+      },
+      "sage-soft": {
+        "role": "secondary",
+        "displayName": "Sage Soft",
+        "canonical": "#EDF5EF",
+        "purpose": "Hover fills, active bottom tab, published card, phone bars.",
+        "tonalRamp": [
+          "oklch(15.0% 0.012 153.7)",
+          "oklch(26.0% 0.012 153.7)",
+          "oklch(37.0% 0.012 153.7)",
+          "oklch(48.0% 0.012 153.7)",
+          "oklch(59.0% 0.012 153.7)",
+          "oklch(70.0% 0.012 153.7)",
+          "oklch(82.0% 0.012 153.7)",
+          "oklch(95.0% 0.012 153.7)"
+        ]
+      },
+      "sage-deep": {
+        "role": "secondary",
+        "displayName": "Sage Deep",
+        "canonical": "#C3D9C6",
+        "purpose": "Published card and ok banner border, scrollbar thumb.",
+        "tonalRamp": [
+          "oklch(15.0% 0.035 149.3)",
+          "oklch(26.0% 0.035 149.3)",
+          "oklch(37.0% 0.035 149.3)",
+          "oklch(48.0% 0.035 149.3)",
+          "oklch(59.0% 0.035 149.3)",
+          "oklch(70.0% 0.035 149.3)",
+          "oklch(82.0% 0.035 149.3)",
+          "oklch(95.0% 0.035 149.3)"
+        ]
+      },
+      "turmeric": {
+        "role": "tertiary",
+        "displayName": "Turmeric",
+        "canonical": "#D8892B",
+        "purpose": "Stale and warning banner border only.",
+        "tonalRamp": [
+          "oklch(15.0% 0.120 65.4)",
+          "oklch(26.0% 0.120 65.4)",
+          "oklch(37.0% 0.120 65.4)",
+          "oklch(48.0% 0.120 65.4)",
+          "oklch(59.0% 0.120 65.4)",
+          "oklch(70.0% 0.120 65.4)",
+          "oklch(82.0% 0.120 65.4)",
+          "oklch(95.0% 0.120 65.4)"
+        ]
+      },
+      "turmeric-soft": {
+        "role": "tertiary",
+        "displayName": "Turmeric Soft",
+        "canonical": "#F8E5C7",
+        "purpose": "Missing and stale fills; focus on green fields; selection.",
+        "tonalRamp": [
+          "oklch(15.0% 0.045 79.3)",
+          "oklch(26.0% 0.045 79.3)",
+          "oklch(37.0% 0.045 79.3)",
+          "oklch(48.0% 0.045 79.3)",
+          "oklch(59.0% 0.045 79.3)",
+          "oklch(70.0% 0.045 79.3)",
+          "oklch(82.0% 0.045 79.3)",
+          "oklch(95.0% 0.045 79.3)"
+        ]
+      },
+      "turmeric-ink": {
+        "role": "tertiary",
+        "displayName": "Turmeric Ink",
+        "canonical": "#5B4526",
+        "purpose": "Text on turmeric-soft.",
+        "tonalRamp": [
+          "oklch(15.0% 0.055 74.7)",
+          "oklch(26.0% 0.055 74.7)",
+          "oklch(37.0% 0.055 74.7)",
+          "oklch(48.0% 0.055 74.7)",
+          "oklch(59.0% 0.055 74.7)",
+          "oklch(70.0% 0.055 74.7)",
+          "oklch(82.0% 0.055 74.7)",
+          "oklch(95.0% 0.055 74.7)"
+        ]
+      },
+      "danger": {
+        "role": "tertiary",
+        "displayName": "Danger",
+        "canonical": "#A62B2B",
+        "purpose": "Destructive buttons, error and danger-zone borders.",
+        "tonalRamp": [
+          "oklch(15.0% 0.120 25.5)",
+          "oklch(26.0% 0.120 25.5)",
+          "oklch(37.0% 0.120 25.5)",
+          "oklch(48.0% 0.120 25.5)",
+          "oklch(59.0% 0.120 25.5)",
+          "oklch(70.0% 0.120 25.5)",
+          "oklch(82.0% 0.120 25.5)",
+          "oklch(95.0% 0.120 25.5)"
+        ]
+      },
+      "danger-soft": {
+        "role": "tertiary",
+        "displayName": "Danger Soft",
+        "canonical": "#FBE9E9",
+        "purpose": "Error banner and danger zone fill.",
+        "tonalRamp": [
+          "oklch(15.0% 0.020 17.5)",
+          "oklch(26.0% 0.020 17.5)",
+          "oklch(37.0% 0.020 17.5)",
+          "oklch(48.0% 0.020 17.5)",
+          "oklch(59.0% 0.020 17.5)",
+          "oklch(70.0% 0.020 17.5)",
+          "oklch(82.0% 0.020 17.5)",
+          "oklch(95.0% 0.020 17.5)"
+        ]
+      },
+      "danger-deep": {
+        "role": "tertiary",
+        "displayName": "Danger Deep",
+        "canonical": "#821F1F",
+        "purpose": "Danger text and hover.",
+        "tonalRamp": [
+          "oklch(15.0% 0.120 25.6)",
+          "oklch(26.0% 0.120 25.6)",
+          "oklch(37.0% 0.120 25.6)",
+          "oklch(48.0% 0.120 25.6)",
+          "oklch(59.0% 0.120 25.6)",
+          "oklch(70.0% 0.120 25.6)",
+          "oklch(82.0% 0.120 25.6)",
+          "oklch(95.0% 0.120 25.6)"
+        ]
+      },
+      "ivory": {
+        "role": "neutral",
+        "displayName": "Warm Ivory",
+        "canonical": "#F7F3E9",
+        "purpose": "Page ground below the hero.",
+        "tonalRamp": [
+          "oklch(15.0% 0.014 88.7)",
+          "oklch(26.0% 0.014 88.7)",
+          "oklch(37.0% 0.014 88.7)",
+          "oklch(48.0% 0.014 88.7)",
+          "oklch(59.0% 0.014 88.7)",
+          "oklch(70.0% 0.014 88.7)",
+          "oklch(82.0% 0.014 88.7)",
+          "oklch(95.0% 0.014 88.7)"
+        ]
+      },
+      "paper": {
+        "role": "neutral",
+        "displayName": "White Paper",
+        "canonical": "#FFFFFF",
+        "purpose": "Every reading surface.",
+        "tonalRamp": [
+          "oklch(15.0% 0.000 89.9)",
+          "oklch(26.0% 0.000 89.9)",
+          "oklch(37.0% 0.000 89.9)",
+          "oklch(48.0% 0.000 89.9)",
+          "oklch(59.0% 0.000 89.9)",
+          "oklch(70.0% 0.000 89.9)",
+          "oklch(82.0% 0.000 89.9)",
+          "oklch(95.0% 0.000 89.9)"
+        ]
+      },
+      "paper-warm": {
+        "role": "neutral",
+        "displayName": "Warm Paper",
+        "canonical": "#FCF9F2",
+        "purpose": "Table headers, radio cards, checklist tiles, example blocks.",
+        "tonalRamp": [
+          "oklch(15.0% 0.010 87.5)",
+          "oklch(26.0% 0.010 87.5)",
+          "oklch(37.0% 0.010 87.5)",
+          "oklch(48.0% 0.010 87.5)",
+          "oklch(59.0% 0.010 87.5)",
+          "oklch(70.0% 0.010 87.5)",
+          "oklch(82.0% 0.010 87.5)",
+          "oklch(95.0% 0.010 87.5)"
+        ]
+      },
+      "raised": {
+        "role": "neutral",
+        "displayName": "Raised",
+        "canonical": "#F0EADF",
+        "purpose": "Toggle tracks, neutral chips, skeletons.",
+        "tonalRamp": [
+          "oklch(15.0% 0.016 82.8)",
+          "oklch(26.0% 0.016 82.8)",
+          "oklch(37.0% 0.016 82.8)",
+          "oklch(48.0% 0.016 82.8)",
+          "oklch(59.0% 0.016 82.8)",
+          "oklch(70.0% 0.016 82.8)",
+          "oklch(82.0% 0.016 82.8)",
+          "oklch(95.0% 0.016 82.8)"
+        ]
+      },
+      "line": {
+        "role": "neutral",
+        "displayName": "Hairline",
+        "canonical": "#D8D2C6",
+        "purpose": "1px dividers and card borders.",
+        "tonalRamp": [
+          "oklch(15.0% 0.018 84.6)",
+          "oklch(26.0% 0.018 84.6)",
+          "oklch(37.0% 0.018 84.6)",
+          "oklch(48.0% 0.018 84.6)",
+          "oklch(59.0% 0.018 84.6)",
+          "oklch(70.0% 0.018 84.6)",
+          "oklch(82.0% 0.018 84.6)",
+          "oklch(95.0% 0.018 84.6)"
+        ]
+      },
+      "line-strong": {
+        "role": "neutral",
+        "displayName": "Strong Hairline",
+        "canonical": "#C6BEB0",
+        "purpose": "Input and secondary button strokes, dashed example borders.",
+        "tonalRamp": [
+          "oklch(15.0% 0.021 81.8)",
+          "oklch(26.0% 0.021 81.8)",
+          "oklch(37.0% 0.021 81.8)",
+          "oklch(48.0% 0.021 81.8)",
+          "oklch(59.0% 0.021 81.8)",
+          "oklch(70.0% 0.021 81.8)",
+          "oklch(82.0% 0.021 81.8)",
+          "oklch(95.0% 0.021 81.8)"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Ink",
+        "canonical": "#242722",
+        "purpose": "Primary text.",
+        "tonalRamp": [
+          "oklch(15.0% 0.010 132.6)",
+          "oklch(26.0% 0.010 132.6)",
+          "oklch(37.0% 0.010 132.6)",
+          "oklch(48.0% 0.010 132.6)",
+          "oklch(59.0% 0.010 132.6)",
+          "oklch(70.0% 0.010 132.6)",
+          "oklch(82.0% 0.010 132.6)",
+          "oklch(95.0% 0.010 132.6)"
+        ]
+      },
+      "ink-soft": {
+        "role": "neutral",
+        "displayName": "Ink Soft",
+        "canonical": "#3D4239",
+        "purpose": "Secondary body text on paper.",
+        "tonalRamp": [
+          "oklch(15.0% 0.016 131.1)",
+          "oklch(26.0% 0.016 131.1)",
+          "oklch(37.0% 0.016 131.1)",
+          "oklch(48.0% 0.016 131.1)",
+          "oklch(59.0% 0.016 131.1)",
+          "oklch(70.0% 0.016 131.1)",
+          "oklch(82.0% 0.016 131.1)",
+          "oklch(95.0% 0.016 131.1)"
+        ]
+      },
+      "muted": {
+        "role": "neutral",
+        "displayName": "Muted",
+        "canonical": "#4C524A",
+        "purpose": "Hints, sub-lines, table headers.",
+        "tonalRamp": [
+          "oklch(15.0% 0.015 137.8)",
+          "oklch(26.0% 0.015 137.8)",
+          "oklch(37.0% 0.015 137.8)",
+          "oklch(48.0% 0.015 137.8)",
+          "oklch(59.0% 0.015 137.8)",
+          "oklch(70.0% 0.015 137.8)",
+          "oklch(82.0% 0.015 137.8)",
+          "oklch(95.0% 0.015 137.8)"
+        ]
+      },
+      "placeholder": {
+        "role": "neutral",
+        "displayName": "Placeholder",
+        "canonical": "#676D64",
+        "purpose": "Input placeholder text.",
+        "tonalRamp": [
+          "oklch(15.0% 0.016 135.0)",
+          "oklch(26.0% 0.016 135.0)",
+          "oklch(37.0% 0.016 135.0)",
+          "oklch(48.0% 0.016 135.0)",
+          "oklch(59.0% 0.016 135.0)",
+          "oklch(70.0% 0.016 135.0)",
+          "oklch(82.0% 0.016 135.0)",
+          "oklch(95.0% 0.016 135.0)"
+        ]
+      },
+      "on-green-muted": {
+        "role": "neutral",
+        "displayName": "On Green Muted",
+        "canonical": "#DCEBDF",
+        "purpose": "Secondary text on green fields.",
+        "tonalRamp": [
+          "oklch(15.0% 0.023 151.6)",
+          "oklch(26.0% 0.023 151.6)",
+          "oklch(37.0% 0.023 151.6)",
+          "oklch(48.0% 0.023 151.6)",
+          "oklch(59.0% 0.023 151.6)",
+          "oklch(70.0% 0.023 151.6)",
+          "oklch(82.0% 0.023 151.6)",
+          "oklch(95.0% 0.023 151.6)"
+        ]
+      },
+      "print-black": {
+        "role": "neutral",
+        "displayName": "Print Black",
+        "canonical": "#000000",
+        "purpose": "The printed counter sign.",
+        "tonalRamp": [
+          "oklch(15.0% 0.000 0.0)",
+          "oklch(26.0% 0.000 0.0)",
+          "oklch(37.0% 0.000 0.0)",
+          "oklch(48.0% 0.000 0.0)",
+          "oklch(59.0% 0.000 0.0)",
+          "oklch(70.0% 0.000 0.0)",
+          "oklch(82.0% 0.000 0.0)",
+          "oklch(95.0% 0.000 0.0)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Landing hero headline only, white on green."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Landing section headings."
+      },
+      "screen-title": {
+        "displayName": "Screen Title",
+        "purpose": "Dashboard screen h1."
+      },
+      "pharmacy-name": {
+        "displayName": "Pharmacy Name",
+        "purpose": "Public page header."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Public section and card titles."
+      },
+      "lede": {
+        "displayName": "Lede",
+        "purpose": "Hero subhead."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Running text."
+      },
+      "table": {
+        "displayName": "Table",
+        "purpose": "Stock and price tables; tabular figures in numeric columns."
+      },
+      "button": {
+        "displayName": "Button",
+        "purpose": "All buttons."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Field labels."
+      },
+      "chip": {
+        "displayName": "Chip",
+        "purpose": "Status chips."
+      },
+      "tab": {
+        "displayName": "Tab",
+        "purpose": "Bottom bar labels."
+      }
+    },
+    "shadows": [
+      {
+        "name": "button-lift-lip",
+        "value": "0 10px 22px -12px rgb(20 61 40 / 0.55), inset 0 -2px 0 rgb(0 0 0 / 0.14)",
+        "purpose": "Primary buttons: soft lift plus pressable lip."
+      },
+      {
+        "name": "light-lip",
+        "value": "0 8px 20px -12px rgb(10 34 22 / 0.45), inset 0 -2px 0 rgb(20 61 40 / 0.12)",
+        "purpose": "Light button on green fields."
+      },
+      {
+        "name": "phone-drop",
+        "value": "0 24px 48px -24px rgb(12 36 24 / 0.52), 0 6px 16px rgb(12 36 24 / 0.14)",
+        "purpose": "The drawn portrait phone."
+      },
+      {
+        "name": "sign-drop",
+        "value": "0 18px 34px -20px rgb(10 34 22 / 0.55)",
+        "purpose": "The landing sign card propped on the phone."
+      },
+      {
+        "name": "dialog-drop",
+        "value": "0 24px 48px -20px rgb(20 61 40 / 0.45)",
+        "purpose": "Native dialogs; backdrop rgb(20 61 40 / 0.42)."
+      },
+      {
+        "name": "focus-glow",
+        "value": "0 0 0 3px rgb(36 107 69 / 0.18)",
+        "purpose": "Input focus on paper; turmeric-soft 3px ring on green."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease-out",
+        "value": "cubic-bezier(0.16, 1, 0.3, 1)",
+        "purpose": "All state transitions (0.16s to 0.18s)."
+      },
+      {
+        "name": "skeleton-pulse",
+        "value": "opacity 0.55 to 1, 1.3s ease-in-out infinite alternate",
+        "purpose": "Public page loading skeleton only."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "landing-stack",
+        "value": "960px"
+      },
+      {
+        "name": "dashboard-rail",
+        "value": "900px"
+      },
+      {
+        "name": "phone",
+        "value": "640px"
+      }
+    ],
+    "print": {
+      "pages": [
+        {
+          "name": "sign-a4",
+          "size": "A4 portrait",
+          "margin": "12mm",
+          "qr": "98mm",
+          "name-size": "28pt"
+        },
+        {
+          "name": "sign-a5",
+          "size": "A5 portrait",
+          "margin": "10mm",
+          "qr": "68mm",
+          "name-size": "20pt"
+        }
+      ],
+      "border": "4pt solid #000000",
+      "radius": "6pt"
+    },
+    "provenance": "No shipping raster images. QR codes are generated at runtime by vendored qrcode-generator 2.0.4; the no-JS fallback is a static SVG QR. Fonts (Baloo 2, Mukta) and the brand mark and lockup SVGs are reused self-hosted assets copied in by frontend/scripts/build.py."
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Green, fully round, with the pressable lip and a 1px hover lift.",
+      "html": "<button class=\"ds-btn ds-btn-primary\">Publish</button>",
+      "css": ":host{--ivory:#F7F3E9;--paper:#FFFFFF;--paper-warm:#FCF9F2;--raised:#F0EADF;--line:#D8D2C6;--line-strong:#C6BEB0;--green:#246B45;--green-deep:#1A5134;--green-night:#143D28;--sage:#DCEBDF;--sage-soft:#EDF5EF;--turmeric:#D8892B;--turmeric-soft:#F8E5C7;--turmeric-ink:#5B4526;--ink:#242722;--ink-soft:#3D4239;--muted:#4C524A;--ease-out:cubic-bezier(.16,1,.3,1);--display:'Baloo 2','Mukta',system-ui,sans-serif;--body:'Mukta',system-ui,sans-serif;font-family:var(--body);color:var(--ink)}.ds-btn{display:inline-flex;align-items:center;justify-content:center;gap:.55em;min-height:44px;padding:.72em 1.35em;border:1.5px solid transparent;border-radius:999px;font:700 1rem/1.15 var(--body);text-decoration:none;cursor:pointer;transition:background-color .18s var(--ease-out),border-color .18s var(--ease-out),transform .18s var(--ease-out)}.ds-btn:focus-visible{outline:3px solid var(--green-night);outline-offset:3px}.ds-btn-primary{background:var(--green);color:#fff;box-shadow:0 10px 22px -12px rgb(20 61 40/.55),inset 0 -2px 0 rgb(0 0 0/.14)}.ds-btn-primary:hover{background:var(--green-deep);transform:translateY(-1px)}.ds-btn-primary:active{transform:translateY(0)}"
+    },
+    {
+      "name": "Light Button on Green",
+      "kind": "button",
+      "refersTo": "button-light",
+      "description": "The primary action on the green hero: white paper with night-green text and a lip.",
+      "html": "<div class=\"ds-field-green\"><a class=\"ds-btn ds-btn-light\" href=\"#\">Make this page — free</a></div>",
+      "css": ":host{--ivory:#F7F3E9;--paper:#FFFFFF;--paper-warm:#FCF9F2;--raised:#F0EADF;--line:#D8D2C6;--line-strong:#C6BEB0;--green:#246B45;--green-deep:#1A5134;--green-night:#143D28;--sage:#DCEBDF;--sage-soft:#EDF5EF;--turmeric:#D8892B;--turmeric-soft:#F8E5C7;--turmeric-ink:#5B4526;--ink:#242722;--ink-soft:#3D4239;--muted:#4C524A;--ease-out:cubic-bezier(.16,1,.3,1);--display:'Baloo 2','Mukta',system-ui,sans-serif;--body:'Mukta',system-ui,sans-serif;font-family:var(--body);color:var(--ink)}.ds-btn{display:inline-flex;align-items:center;justify-content:center;gap:.55em;min-height:44px;padding:.72em 1.35em;border:1.5px solid transparent;border-radius:999px;font:700 1rem/1.15 var(--body);text-decoration:none;cursor:pointer;transition:background-color .18s var(--ease-out),border-color .18s var(--ease-out),transform .18s var(--ease-out)}.ds-btn:focus-visible{outline:3px solid var(--green-night);outline-offset:3px}.ds-field-green{background:var(--green);padding:24px;border-radius:20px}.ds-btn-light{background:var(--paper);color:var(--green-night);padding:.85em 1.65em;font-size:1.0625rem;box-shadow:0 8px 20px -12px rgb(10 34 22/.45),inset 0 -2px 0 rgb(20 61 40/.12)}.ds-btn-light:hover{background:var(--ivory);transform:translateY(-1px)}.ds-field-green .ds-btn-light:focus-visible{outline-color:var(--turmeric-soft)}"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Flat white with a strong hairline; sage-soft on hover.",
+      "html": "<button class=\"ds-btn ds-btn-secondary\">Preview</button>",
+      "css": ":host{--ivory:#F7F3E9;--paper:#FFFFFF;--paper-warm:#FCF9F2;--raised:#F0EADF;--line:#D8D2C6;--line-strong:#C6BEB0;--green:#246B45;--green-deep:#1A5134;--green-night:#143D28;--sage:#DCEBDF;--sage-soft:#EDF5EF;--turmeric:#D8892B;--turmeric-soft:#F8E5C7;--turmeric-ink:#5B4526;--ink:#242722;--ink-soft:#3D4239;--muted:#4C524A;--ease-out:cubic-bezier(.16,1,.3,1);--display:'Baloo 2','Mukta',system-ui,sans-serif;--body:'Mukta',system-ui,sans-serif;font-family:var(--body);color:var(--ink)}.ds-btn{display:inline-flex;align-items:center;justify-content:center;gap:.55em;min-height:44px;padding:.72em 1.35em;border:1.5px solid transparent;border-radius:999px;font:700 1rem/1.15 var(--body);text-decoration:none;cursor:pointer;transition:background-color .18s var(--ease-out),border-color .18s var(--ease-out),transform .18s var(--ease-out)}.ds-btn:focus-visible{outline:3px solid var(--green-night);outline-offset:3px}.ds-btn-secondary{background:var(--paper);color:var(--green-night);border-color:var(--line-strong)}.ds-btn-secondary:hover{background:var(--sage-soft);border-color:var(--green)}"
+    },
+    {
+      "name": "Text Input",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Fully round 46px field with a label above; green border and glow on focus.",
+      "html": "<label class=\"ds-field\"><span class=\"ds-label\">Your shop's name</span><input class=\"ds-input\" placeholder=\"e.g. Sharma Medical Store\"></label>",
+      "css": ":host{--ivory:#F7F3E9;--paper:#FFFFFF;--paper-warm:#FCF9F2;--raised:#F0EADF;--line:#D8D2C6;--line-strong:#C6BEB0;--green:#246B45;--green-deep:#1A5134;--green-night:#143D28;--sage:#DCEBDF;--sage-soft:#EDF5EF;--turmeric:#D8892B;--turmeric-soft:#F8E5C7;--turmeric-ink:#5B4526;--ink:#242722;--ink-soft:#3D4239;--muted:#4C524A;--ease-out:cubic-bezier(.16,1,.3,1);--display:'Baloo 2','Mukta',system-ui,sans-serif;--body:'Mukta',system-ui,sans-serif;font-family:var(--body);color:var(--ink)}.ds-field{display:grid;gap:6px;max-width:360px}.ds-label{font:700 .95rem/1.3 var(--body)}.ds-input{min-height:46px;padding:.65em 1.15em;border:1.5px solid var(--line-strong);border-radius:999px;background:var(--paper);color:var(--ink);font:400 1rem/1.35 var(--body);transition:border-color .16s var(--ease-out),box-shadow .16s var(--ease-out)}.ds-input::placeholder{color:#676D64}.ds-input:focus{outline:none;border-color:var(--green);box-shadow:0 0 0 3px rgb(36 107 69/.18)}"
+    },
+    {
+      "name": "Status Chips",
+      "kind": "chip",
+      "refersTo": "status-chip-ready",
+      "description": "Ready in sage, missing or stale in turmeric-soft; always a word.",
+      "html": "<div class=\"ds-row\"><span class=\"ds-chip ds-chip-ready\">Ready</span><span class=\"ds-chip ds-chip-missing\">Your page: 3 of 4 ready</span><span class=\"ds-chip ds-chip-missing\">Expired</span></div>",
+      "css": ":host{--ivory:#F7F3E9;--paper:#FFFFFF;--paper-warm:#FCF9F2;--raised:#F0EADF;--line:#D8D2C6;--line-strong:#C6BEB0;--green:#246B45;--green-deep:#1A5134;--green-night:#143D28;--sage:#DCEBDF;--sage-soft:#EDF5EF;--turmeric:#D8892B;--turmeric-soft:#F8E5C7;--turmeric-ink:#5B4526;--ink:#242722;--ink-soft:#3D4239;--muted:#4C524A;--ease-out:cubic-bezier(.16,1,.3,1);--display:'Baloo 2','Mukta',system-ui,sans-serif;--body:'Mukta',system-ui,sans-serif;font-family:var(--body);color:var(--ink)}.ds-row{display:flex;flex-wrap:wrap;gap:8px}.ds-chip{display:inline-flex;align-items:center;padding:.3em .8em;border-radius:999px;font:700 .875rem/1.2 var(--body);white-space:nowrap}.ds-chip-ready{background:var(--sage);color:var(--green-night)}.ds-chip-missing{background:var(--turmeric-soft);color:var(--turmeric-ink)}"
+    },
+    {
+      "name": "Stale Banner",
+      "kind": "custom",
+      "refersTo": "banner-stale",
+      "description": "Turmeric-soft banner with an icon and the plain stale message.",
+      "html": "<div class=\"ds-banner\" role=\"status\"><svg viewBox=\"0 0 24 24\" width=\"18\" height=\"18\" aria-hidden=\"true\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.85\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M12 8v5\"/><path d=\"M12 16h.01\"/></svg><p>Stock may be out of date (last updated 9 days ago)</p></div>",
+      "css": ":host{--ivory:#F7F3E9;--paper:#FFFFFF;--paper-warm:#FCF9F2;--raised:#F0EADF;--line:#D8D2C6;--line-strong:#C6BEB0;--green:#246B45;--green-deep:#1A5134;--green-night:#143D28;--sage:#DCEBDF;--sage-soft:#EDF5EF;--turmeric:#D8892B;--turmeric-soft:#F8E5C7;--turmeric-ink:#5B4526;--ink:#242722;--ink-soft:#3D4239;--muted:#4C524A;--ease-out:cubic-bezier(.16,1,.3,1);--display:'Baloo 2','Mukta',system-ui,sans-serif;--body:'Mukta',system-ui,sans-serif;font-family:var(--body);color:var(--ink)}.ds-banner{display:flex;align-items:flex-start;gap:12px;padding:14px 18px;border-radius:20px;border:1px solid var(--turmeric);background:var(--turmeric-soft);color:var(--turmeric-ink);font-size:.975rem}.ds-banner p{margin:0}.ds-banner svg{flex:none;margin-top:2px}"
+    },
+    {
+      "name": "Readiness Checklist Row",
+      "kind": "card",
+      "refersTo": "card",
+      "description": "Dashboard home: a white 20px card, one hairline-divided row per item with dot, word chip and next action.",
+      "html": "<div class=\"ds-card\"><div class=\"ds-row\"><span class=\"ds-dot ds-dot-done\"><svg viewBox=\"0 0 24 24\" width=\"18\" height=\"18\" aria-hidden=\"true\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.85\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M20 6 9 17l-5-5\"/></svg></span><strong>Drug licence</strong><span class=\"ds-chip ds-ok\">Ready</span></div><div class=\"ds-row\"><span class=\"ds-dot ds-dot-missing\"><svg viewBox=\"0 0 24 24\" width=\"18\" height=\"18\" aria-hidden=\"true\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.85\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M12 8v5\"/><path d=\"M12 16h.01\"/></svg></span><strong>Pharmacist</strong><span class=\"ds-chip ds-miss\">Missing</span><button class=\"ds-act\">Add pharmacist</button></div></div>",
+      "css": ":host{--ivory:#F7F3E9;--paper:#FFFFFF;--paper-warm:#FCF9F2;--raised:#F0EADF;--line:#D8D2C6;--line-strong:#C6BEB0;--green:#246B45;--green-deep:#1A5134;--green-night:#143D28;--sage:#DCEBDF;--sage-soft:#EDF5EF;--turmeric:#D8892B;--turmeric-soft:#F8E5C7;--turmeric-ink:#5B4526;--ink:#242722;--ink-soft:#3D4239;--muted:#4C524A;--ease-out:cubic-bezier(.16,1,.3,1);--display:'Baloo 2','Mukta',system-ui,sans-serif;--body:'Mukta',system-ui,sans-serif;font-family:var(--body);color:var(--ink)}.ds-card{background:var(--paper);border:1px solid var(--line);border-radius:20px;padding:22px;max-width:520px}.ds-row{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding-block:14px;border-top:1px solid var(--line)}.ds-row:first-child{border-top:0}.ds-dot{width:26px;height:26px;border-radius:50%;display:grid;place-items:center}.ds-dot-done{background:var(--sage);color:var(--green-night)}.ds-dot-missing{background:var(--turmeric-soft);color:var(--turmeric-ink)}.ds-chip{padding:.3em .8em;border-radius:999px;font:700 .875rem/1.2 var(--body)}.ds-ok{background:var(--sage);color:var(--green-night)}.ds-miss{background:var(--turmeric-soft);color:var(--turmeric-ink)}.ds-act{margin-left:auto;min-height:44px;padding:.55em 1.05em;border:1.5px solid var(--line-strong);border-radius:999px;background:var(--paper);color:var(--green-night);font:700 .9375rem/1.15 var(--body);cursor:pointer}.ds-act:hover{background:var(--sage-soft);border-color:var(--green)}.ds-act:focus-visible{outline:3px solid var(--green-night);outline-offset:3px}"
+    },
+    {
+      "name": "Bottom Bar",
+      "kind": "nav",
+      "refersTo": "bottom-tab-active",
+      "description": "Phone navigation: four tabs, Home, Stock, Page, More; active tab sage-soft.",
+      "html": "<nav class=\"ds-bar\"><a class=\"ds-tab is-active\" href=\"#\">Home</a><a class=\"ds-tab\" href=\"#\">Stock</a><a class=\"ds-tab\" href=\"#\">Page</a><button class=\"ds-tab\">More</button></nav>",
+      "css": ":host{--ivory:#F7F3E9;--paper:#FFFFFF;--paper-warm:#FCF9F2;--raised:#F0EADF;--line:#D8D2C6;--line-strong:#C6BEB0;--green:#246B45;--green-deep:#1A5134;--green-night:#143D28;--sage:#DCEBDF;--sage-soft:#EDF5EF;--turmeric:#D8892B;--turmeric-soft:#F8E5C7;--turmeric-ink:#5B4526;--ink:#242722;--ink-soft:#3D4239;--muted:#4C524A;--ease-out:cubic-bezier(.16,1,.3,1);--display:'Baloo 2','Mukta',system-ui,sans-serif;--body:'Mukta',system-ui,sans-serif;font-family:var(--body);color:var(--ink)}.ds-bar{display:grid;grid-template-columns:repeat(4,1fr);padding:6px;background:var(--paper);border-top:1px solid var(--line);max-width:420px}.ds-tab{display:flex;align-items:center;justify-content:center;min-height:50px;border:0;border-radius:12px;background:transparent;color:var(--muted);text-decoration:none;font:700 .78rem/1.1 var(--body);cursor:pointer}.ds-tab:hover{color:var(--green-night)}.ds-tab.is-active{background:var(--sage-soft);color:var(--green-night)}.ds-tab:focus-visible{outline:3px solid var(--green-night);outline-offset:3px}"
+    },
+    {
+      "name": "Counter Sign",
+      "kind": "custom",
+      "refersTo": "sign-sheet",
+      "description": "The printed placard: black on white, thick border, name, large QR, full URL, English and Hindi copy, credit.",
+      "html": "<div class=\"ds-sign\"><div class=\"ds-name\">Sharma Medical Store</div><div class=\"ds-qr\"><svg viewBox=\"0 0 7 7\" aria-hidden=\"true\"><path d=\"M0 0h3v3H0zM4 0h3v3H4zM0 4h3v3H0zM4 4h1v1H4zM6 6h1v1H6zM5 5h1v1H5z\" fill=\"#000\"/></svg></div><div class=\"ds-url\">pharma.maneeo.shop/p/sharma-medical-store</div><div class=\"ds-en\">Scan to see our drug licence, pharmacist and medicine stock</div><div class=\"ds-hi\" lang=\"hi\">दवा लाइसेंस, फ़ार्मासिस्ट और स्टॉक देखने के लिए स्कैन करें</div><div class=\"ds-credit\">Maneeo Pharmacy</div></div>",
+      "css": ":host{--ivory:#F7F3E9;--paper:#FFFFFF;--paper-warm:#FCF9F2;--raised:#F0EADF;--line:#D8D2C6;--line-strong:#C6BEB0;--green:#246B45;--green-deep:#1A5134;--green-night:#143D28;--sage:#DCEBDF;--sage-soft:#EDF5EF;--turmeric:#D8892B;--turmeric-soft:#F8E5C7;--turmeric-ink:#5B4526;--ink:#242722;--ink-soft:#3D4239;--muted:#4C524A;--ease-out:cubic-bezier(.16,1,.3,1);--display:'Baloo 2','Mukta',system-ui,sans-serif;--body:'Mukta',system-ui,sans-serif;font-family:var(--body);color:var(--ink)}.ds-sign{background:#fff;color:#000;border:6px solid #000;border-radius:16px;padding:28px 24px 22px;width:min(100%,400px);display:grid;justify-items:center;text-align:center;gap:14px}.ds-name{font:800 1.8rem/1.14 var(--display)}.ds-qr{width:200px;aspect-ratio:1;padding:8px;border:2px solid #000;border-radius:8px}.ds-qr svg{width:100%;height:100%}.ds-url{font:700 1.05rem/1.3 var(--body);overflow-wrap:anywhere}.ds-en{font:700 1.1rem/1.35 var(--body)}.ds-hi{font:600 1.05rem/1.5 var(--body)}.ds-credit{width:100%;padding-top:10px;border-top:1.5px solid #000;font:600 .9rem var(--body)}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Chemist's Green Cross, On White Paper",
+    "overview": "Maneeo Pharmacy belongs to the Maneeo family: the same green, the same round geometry, the same Baloo 2 and Mukta pairing. Its tone is calmer and more exact, because the product handles medicine and regulation. Maneeo green appears once as a full field, the hero, which carries the colour of an Indian chemist's green cross. Below it the ground goes to ivory, and everything a customer or inspector reads sits on white paper with warm hairlines. The playful material of the parent world is left out on purpose: there are no clay illustrations, no tinted module cards and no animated in-card loops. White space, sharp tables and plain status words do that work instead.\n\nThe four surfaces share one thread, the four-item readiness checklist: **licence, pharmacist, weekly stock, counter QR**, always in that order. On the landing page it shows what is left after you type the shop name. On the dashboard it is the home screen. On the public page the sections follow the same order. The counter sign is the last item ticked. Status is always called readiness.\n\nTwo objects are drawn in code, not photographed: a portrait phone showing the visitor's own public page, and the counter sign as a printed placard. The page belongs to the pharmacy, so on the public page the pharmacy's name, licence and pharmacist lead, and Maneeo appears only as a footer credit.",
+    "keyCharacteristics": [
+      "One committed green field (the landing hero), then ivory ground with white paper surfaces and #D8D2C6 hairlines.",
+      "Turmeric only for missing and stale states, always paired with a word or an icon.",
+      "Baloo 2 800 for headlines; Mukta for everything else; tabular figures for quantities, money, phone numbers and registration numbers.",
+      "Fully round controls (999px) and 20px cards; flat cards with one soft shadow only on objects.",
+      "A pressable lip on filled buttons.",
+      "No shipping raster images: the QR codes are generated at runtime, and the fonts and brand mark are reused self-hosted assets."
+    ],
+    "rules": [
+      {
+        "name": "The One Green Field Rule",
+        "body": "Solid green as a ground appears once per surface: the landing hero (#246B45), plus the night-green closing band on the landing page. The dashboard and public page have no green field; there, green is for actions and headings only.",
+        "section": "colors"
+      },
+      {
+        "name": "The White Paper Rule",
+        "body": "Anything a customer, inspector or owner reads closely (the public page, tables, the phone screen, the sign) sits on pure white #FFFFFF, not the parent's cream. Ivory is the ground around paper, never the paper itself.",
+        "section": "colors"
+      },
+      {
+        "name": "The Turmeric Means Attention Rule",
+        "body": "Turmeric is for things that are missing or stale (and close relatives: an expired licence, an offline copy, a duplicate import). It always comes with a word (\"Add after sign up\", \"Stock may be out of date…\", \"Expired\") and, on banners and the landing checklist, an icon. Colour never carries the state alone.",
+        "section": "colors"
+      },
+      {
+        "name": "The Focus On Green Exception",
+        "body": "On green and night-green fields the focus ring and input focus glow use turmeric-soft (5.2:1 against green), because night green on green is only 1.9:1. This is the only reason turmeric-soft appears outside a state.",
+        "section": "colors"
+      },
+      {
+        "name": "The One Weight Headline Rule",
+        "body": "Baloo 2 appears only at 800, and only on headings and on the names that act as headings: the brand wordmark, the shop name in the phone preview and on the sign, and the initials in pharmacist and example avatar discs. Body, labels, buttons, chips, tables and the sign's URL and copy are Mukta.",
+        "section": "typography"
+      },
+      {
+        "name": "The Tabular Figures Rule",
+        "body": "Quantities, money, phone numbers, licence and registration numbers, result counts and the phone status bar set `font-variant-numeric: tabular-nums`, and numeric table columns align right.",
+        "section": "typography"
+      },
+      {
+        "name": "The No Uppercase Rule",
+        "body": "No uppercase labels, eyebrows or tracked caps anywhere. The only positive tracking is the OTP input (0.25em), which spaces digits.",
+        "section": "typography"
+      },
+      {
+        "name": "The Pressable Lip Rule",
+        "body": "Filled buttons (primary and light) carry a 2px inset bottom lip and a soft tinted lift. Hover raises them 1px and active returns them to rest (0.18s, `cubic-bezier(0.16, 1, 0.3, 1)`). Secondary, ghost and danger buttons stay flat.",
+        "section": "elevation"
+      },
+      {
+        "name": "The Flat Paper Rule",
+        "body": "Cards, tables, banners and the public header are flat white with a hairline. Shadows belong to objects, not containers.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do keep the four-item checklist (licence, pharmacist, weekly stock, counter QR) in that order on every surface, and call its status \"readiness\" (\"Your page: 3 of 4 ready\").",
+      "Do put reading surfaces on white #FFFFFF with #D8D2C6 hairlines over the ivory ground.",
+      "Do keep solid green as a field only on the landing hero and the closing band.",
+      "Do pair every turmeric state with words, plus an icon on banners and checklist icons.",
+      "Do set headings in Baloo 2 800 and everything else in Mukta, with tabular figures for quantities, money and registration numbers.",
+      "Do keep controls fully round (999px), cards at 20px and touch targets at least 44px.",
+      "Do give filled buttons the 2px pressable lip and a 1px hover lift.",
+      "Do show unknown data as \"—\" and money as ₹ from integer paise.",
+      "Do label sample content \"Example\" and draw it in code.",
+      "Do keep the printed sign black on white, with the full URL and English and Hindi copy."
+    ],
+    "donts": [
+      "Don't use \"compliant\", \"certified\", \"approved\" or \"FSDA approved\" for status; it is readiness.",
+      "Don't use fear marketing about licence suspension, invented counts of pharmacies, testimonials, competitor names or AI vendor names. Billing tools appear only as import formats (\"Marg CSV / XLSX\", \"Vyapar Excel\").",
+      "Don't use any pricing word but \"Free\"; there are no prices, plans or pricing tables.",
+      "Don't use turmeric as a decorative fill, for text, or as the only signal of a state.",
+      "Don't bring in the parent world's clay illustrations, tinted module cards or in-card loops.",
+      "Don't put drop shadows on cards, tables or banners.",
+      "Don't use uppercase eyebrows, kickers or tracked labels.",
+      "Don't show 0 for unknown stock, or format money through floating-point rupees.",
+      "Don't ship raster images; generate QRs at runtime and keep imagery drawn in code."
+    ]
+  }
+}
