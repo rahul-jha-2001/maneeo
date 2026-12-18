@@ -9,6 +9,7 @@ on:
     branches: [main]
     paths:
       - "backend/**"
+      - "pharma/**"
       - "frontend/**"
       - "app/assets/legal/**"
       - "app/assets/illustrations/home/**"
@@ -21,6 +22,7 @@ concurrency:
 
 env:
   IMAGE: ghcr.io/rahul-jha-2001/maneeo-api
+  PHARMA_IMAGE: ghcr.io/rahul-jha-2001/maneeo-pharma-api
   FRONTEND_IMAGE: ghcr.io/rahul-jha-2001/maneeo-frontend
 
 jobs:
@@ -83,9 +85,63 @@ jobs:
           PYTEST_DISABLE_PLUGIN_AUTOLOAD: "1"
         run: uv run --no-sync pytest -q -p asyncio -p anyio
 
+  test-pharma:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: pharma_db_test
+        ports: ["5434:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres -d pharma_db_test"
+          --health-interval 3s --health-timeout 3s --health-retries 10
+    defaults:
+      run:
+        working-directory: pharma/backend
+    env:
+      DATABASE_URL: postgresql+psycopg://postgres:postgres@localhost:5434/pharma_db_test
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Set up uv and Python
+        uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.9.8"
+          python-version: "3.13"
+          enable-cache: true
+          cache-dependency-glob: pharma/backend/uv.lock
+
+      - name: Install dependencies
+        run: uv sync --locked
+
+      - name: Migrate and check for missing migrations
+        run: |
+          uv run --no-sync alembic upgrade head
+          uv run --no-sync alembic check
+
+      - name: Formatting, lint and types
+        run: |
+          uv run --no-sync ruff format --check src tests
+          uv run --no-sync ruff check src tests
+          uv run --no-sync mypy src tests
+
+      - name: Tests
+        env:
+          PYTEST_DISABLE_PLUGIN_AUTOLOAD: "1"
+        run: uv run --no-sync pytest -q -p asyncio -p anyio
+
   build-and-push:
     if: github.ref == 'refs/heads/main'
-    needs: test
+    needs: [test, test-pharma]
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -115,6 +171,19 @@ jobs:
           labels: org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+      - name: Build and push pharma backend
+        uses: docker/build-push-action@v6
+        with:
+          context: ./pharma/backend
+          platforms: linux/amd64
+          push: true
+          tags: |
+            ${{ env.PHARMA_IMAGE }}:latest
+            ${{ env.PHARMA_IMAGE }}:${{ github.sha }}
+          labels: org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+          cache-from: type=gha,scope=pharma
+          cache-to: type=gha,scope=pharma,mode=max
 
       - name: Build and push frontend
         uses: docker/build-push-action@v6
@@ -149,6 +218,7 @@ jobs:
           VPS_HOST_PUBLIC_KEY: ${{ vars.VPS_HOST_PUBLIC_KEY }}
           API_HOST: api.maneeo.shop
           FRONTEND_HOST: maneeo.shop
+          PHARMA_HOST: pharma.maneeo.shop
           FIREBASE_PROJECT_ID: ${{ vars.FIREBASE_PROJECT_ID }}
           BOT_ENABLED: ${{ vars.BOT_ENABLED || 'false' }}
           PUBLIC_BASE_URL: ${{ vars.PUBLIC_BASE_URL }}
@@ -203,7 +273,7 @@ jobs:
 
           firebase = os.environ.get("FIREBASE_ADMIN_JSON")
           override = {"services": {name: {"env_file": [{"path": "./backend.env", "format": "raw"}]}
-                                   for name in ("api", "migrate")}}
+                                   for name in ("api", "migrate", "pharma-api", "pharma-migrate")}}
           if firebase:
               try:
                   credential = json.loads(firebase)
@@ -212,16 +282,22 @@ jobs:
               if not isinstance(credential, dict) or credential.get("type") != "service_account":
                   raise SystemExit("FIREBASE_ADMIN_JSON must be a service-account key")
               credential_path = "/run/secrets/firebase-admin.json"
-              override["services"]["api"]["environment"] = {"FIREBASE_CREDENTIALS_PATH": credential_path}
-              override["services"]["api"]["volumes"] = [f"./firebase-admin.json:{credential_path}:ro"]
+              for svc in ("api", "pharma-api"):
+                  override["services"][svc]["environment"] = {"FIREBASE_CREDENTIALS_PATH": credential_path}
+                  override["services"][svc]["volumes"] = [f"./firebase-admin.json:{credential_path}:ro"]
               (bundle / "firebase-admin.json").write_text(firebase, encoding="utf-8")
 
           (bundle / "backend.env").write_text(
               "".join(f"{key}={value}\n" for key, value in runtime.items()), encoding="utf-8"
           )
           (bundle / "compose.override.json").write_text(json.dumps(override), encoding="utf-8")
+          compose_hosts = {
+              "API_HOST": os.environ["API_HOST"],
+              "FRONTEND_HOST": os.environ["FRONTEND_HOST"],
+              "PHARMA_HOST": os.environ.get("PHARMA_HOST", "pharma.maneeo.shop"),
+          }
           (bundle / "compose.env").write_text(
-              "".join(f"{name}={os.environ[name]}\n" for name in ("API_HOST", "FRONTEND_HOST")),
+              "".join(f"{name}={value}\n" for name, value in compose_hosts.items()),
               encoding="utf-8",
           )
           PY
@@ -240,6 +316,7 @@ jobs:
           cd "$(dirname "$0")"
           export MANEEO_IMAGE="$1"
           export MANEEO_FRONTEND_IMAGE="$2"
+          export MANEEO_PHARMA_IMAGE="$4"
           export MANEEO_ENV_FILE="$PWD/compose.env"
           export DOCKER_CONFIG="$(mktemp -d)"
           trap 'rm -rf "$DOCKER_CONFIG"' EXIT
@@ -255,6 +332,7 @@ jobs:
           # reuses the config rendered at start. Recreate it to apply this release.
           "${compose[@]}" up -d --no-build --no-deps --force-recreate --wait --wait-timeout 60 nginx
           "${compose[@]}" exec -T api python -c "from urllib.request import urlopen; urlopen('http://localhost:8080/health/ready', timeout=5)"
+          "${compose[@]}" exec -T pharma-api python -c "from urllib.request import urlopen; urlopen('http://localhost:8080/health/ready', timeout=5)"
           # Each release folder holds a copy of the secrets. Once this one is healthy,
           # keep it and the two before it, and delete the rest.
           find .. -mindepth 1 -maxdepth 1 -type d -name 'release.*' -printf '%T@ %f\n' |
@@ -269,4 +347,4 @@ jobs:
           [[ "$release" =~ ^release\.[A-Za-z0-9]+$ ]]
           printf '%s\n' "$GHCR_TOKEN" |
             ssh "${ssh_opts[@]}" "$target" \
-              "bash ~/maneeo-deploy/$release/rollout.sh '$IMAGE:$GITHUB_SHA' '$FRONTEND_IMAGE:$GITHUB_SHA' '$GITHUB_ACTOR'"
+              "bash ~/maneeo-deploy/$release/rollout.sh '$IMAGE:$GITHUB_SHA' '$FRONTEND_IMAGE:$GITHUB_SHA' '$GITHUB_ACTOR' '$PHARMA_IMAGE:$GITHUB_SHA'"

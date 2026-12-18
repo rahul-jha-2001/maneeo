@@ -1,4 +1,4 @@
-# Deploy prebuilt GHCR images. Set MANEEO_IMAGE and MANEEO_FRONTEND_IMAGE to the release tags or digests.
+# Deploy prebuilt GHCR images. Set MANEEO_IMAGE, MANEEO_PHARMA_IMAGE and MANEEO_FRONTEND_IMAGE to the release tags or digests.
 # Pass the runtime environment file with --env-file and set MANEEO_ENV_FILE to its path.
 name: maneeo
 
@@ -65,6 +65,53 @@ services:
       driver: json-file
       options: { max-size: "10m", max-file: "5" }
 
+  pharma-migrate:
+    image: ${MANEEO_PHARMA_IMAGE:?Set MANEEO_PHARMA_IMAGE to the GHCR release image}
+    env_file: ${MANEEO_ENV_FILE:?Set MANEEO_ENV_FILE to the runtime file path}
+    environment:
+      PGCONNECT_TIMEOUT: "10"
+    command:
+      - sh
+      - -c
+      - |
+        for wait in 5 10 20 30 0; do
+          alembic upgrade head && exit 0
+          [ "$$wait" -eq 0 ] && break
+          echo "pharma-migrate: attempt failed, retrying in $${wait}s" >&2
+          sleep "$$wait"
+        done
+        echo "pharma-migrate: giving up after 5 attempts" >&2
+        exit 1
+    restart: "no"
+    dns_opt: *dns_opt
+    dns: *dns
+    networks: *resolver_nets
+    depends_on:
+      resolver:
+        condition: service_started
+
+  pharma-api:
+    image: ${MANEEO_PHARMA_IMAGE:?Set MANEEO_PHARMA_IMAGE to the GHCR release image}
+    env_file: ${MANEEO_ENV_FILE:?Set MANEEO_ENV_FILE to the runtime file path}
+    environment:
+      PORT: "8080"
+    depends_on:
+      pharma-migrate:
+        condition: service_completed_successfully
+      resolver:
+        condition: service_started
+    restart: unless-stopped
+    dns_opt: *dns_opt
+    dns: *dns
+    networks: *resolver_nets
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health/live', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    logging: *logs
+
   # Caching DNS for the API. Lookups of the Supabase pooler failed in bursts on
   # 2026-12-16 ("Temporary failure in name resolution"), dropping database
   # connections; with serve_stale a name already looked up keeps resolving to its
@@ -96,6 +143,7 @@ services:
     environment:
       API_HOST: ${API_HOST:-api.maneeo.shop}
       FRONTEND_HOST: ${FRONTEND_HOST:-maneeo.shop}
+      PHARMA_HOST: ${PHARMA_HOST:-pharma.maneeo.shop}
     ports: ["80:80", "443:443"]
     volumes:
       - certs:/etc/letsencrypt:ro
@@ -105,6 +153,8 @@ services:
         target: /etc/nginx/templates/default.conf.template
     depends_on:
       api:
+        condition: service_healthy
+      pharma-api:
         condition: service_healthy
       frontend:
         condition: service_healthy
@@ -167,7 +217,7 @@ configs:
       # Other $$variables are left for Nginx itself.
       server {
           listen 80;
-          server_name $${API_HOST} $${FRONTEND_HOST};
+          server_name $${API_HOST} $${FRONTEND_HOST} $${PHARMA_HOST};
 
           # Certbot's renewal challenge.
           location /.well-known/acme-challenge/ {
