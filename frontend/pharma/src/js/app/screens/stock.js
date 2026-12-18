@@ -2,10 +2,8 @@ import { el, metaCell, oncePending } from '../../dom.js';
 import { errorMessage } from '../../errors.js';
 import { daysSince, formatPaise, formatQty, isStale } from '../../format.js';
 import { getLang, t } from '../../i18n.js';
-import { debounce } from '../../search.js';
+import { debounce, latestOnly, MEDICINE_PAGE_SIZE } from '../../search.js';
 import { parseRupeesToPaise } from '../importflow.js';
-
-const PAGE_SIZE = 50;
 
 function verifiedLabel(iso, lang) {
   if (!iso) return t('home.neverVerified', {}, lang);
@@ -344,16 +342,18 @@ export async function render(root, ctx) {
     listSlot.appendChild(el('div', { class: 'app-table-wrap' }, el('table', { class: 'app-table stack-table' }, thead, tbody)));
   }
 
+  // Search and Show more share one loader, so a reply that comes back
+  // after a newer search (or a page of an older query) is dropped.
+  const fetchMedicines = latestOnly((params) => api.get(`/api/premises/${premises.id}/medicines?${params.toString()}`));
+
   async function loadPage(reset) {
-    if (reset) {
-      offset = 0;
-      allLoaded = [];
-    }
-    const params = new URLSearchParams({ limit: String(PAGE_SIZE), offset: String(offset) });
+    const params = new URLSearchParams({ limit: String(MEDICINE_PAGE_SIZE), offset: String(reset ? 0 : offset) });
     if (currentQuery) {
       params.set('q', currentQuery);
     }
-    const res = await api.get(`/api/premises/${premises.id}/medicines?${params.toString()}`);
+    const reply = await fetchMedicines(params);
+    if (!reply.current) return;
+    const res = reply.value;
     total = Number(res.total || 0);
     const items = Array.isArray(res.items) ? res.items : [];
     allLoaded = reset ? items : allLoaded.concat(items);
@@ -366,14 +366,28 @@ export async function render(root, ctx) {
     'input',
     debounce(async () => {
       currentQuery = searchInput.value.trim();
-      await loadPage(true);
+      try {
+        await loadPage(true);
+        if (notice?.kind === 'error') {
+          notice = null;
+          renderNotice();
+        }
+      } catch (err) {
+        notice = { kind: 'error', text: errorMessage(err, lang) };
+        renderNotice();
+      }
     }, 180)
   );
 
   showMoreBtn.addEventListener(
     'click',
     oncePending(showMoreBtn, async () => {
-      await loadPage(false);
+      try {
+        await loadPage(false);
+      } catch (err) {
+        notice = { kind: 'error', text: errorMessage(err, lang) };
+        renderNotice();
+      }
     })
   );
 

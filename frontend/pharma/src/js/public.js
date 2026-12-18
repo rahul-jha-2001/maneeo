@@ -159,7 +159,7 @@ export function renderPublicView(root, model, options = {}) {
   }
   page.appendChild(phSection);
 
-  // 4. Stock (search first, debounced 150ms, 50 at a time + Show more)
+  // 4. Stock (search first, debounced 150ms, MEDICINE_PAGE_SIZE at a time + Show more)
   const stockSection = el('section', { class: 'pub-section', 'aria-labelledby': 'pub-stock-h' },
     el('h2', { id: 'pub-stock-h', class: 'pub-section__title' }, t('public.sectionStock', {}, lang))
   );
@@ -224,7 +224,7 @@ export function renderPublicView(root, model, options = {}) {
       currentPage = 0;
       tbody.textContent = '';
     }
-    const { rows, hasMore } = paginate(filtered, currentPage, 50);
+    const { rows, hasMore } = paginate(filtered, currentPage);
     appendRows(rows);
     const shownCount = tbody.children.length;
 
