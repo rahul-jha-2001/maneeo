@@ -215,6 +215,12 @@ configs:
     content: |
       # Nginx fills the hostnames from the environment when the container starts.
       # Other $$variables are left for Nginx itself.
+
+      # Published pharmacy pages and their photos. pharma-api sends
+      # s-maxage=300, so a page is fetched from it at most every 5 minutes.
+      proxy_cache_path /var/cache/nginx/pharma levels=1:2 keys_zone=pharma_public:10m max_size=200m inactive=7d use_temp_path=off;
+      limit_req_zone $$binary_remote_addr zone=pharma_api:10m rate=10r/s;
+
       server {
           listen 80;
           server_name $${API_HOST} $${FRONTEND_HOST} $${PHARMA_HOST};
@@ -295,5 +301,63 @@ configs:
               proxy_set_header X-Forwarded-For $$proxy_add_x_forwarded_for;
               proxy_set_header X-Forwarded-Proto $$scheme;
               proxy_read_timeout 60s;
+          }
+      }
+
+      server {
+          listen 443 ssl;
+          http2 on;
+          server_name $${PHARMA_HOST};
+
+          ssl_certificate     /etc/letsencrypt/live/$${PHARMA_HOST}/fullchain.pem;
+          ssl_certificate_key /etc/letsencrypt/live/$${PHARMA_HOST}/privkey.pem;
+          ssl_protocols TLSv1.2 TLSv1.3;
+          ssl_session_cache shared:SSL:10m;
+
+          # Licence scans and photos are up to 5 MB.
+          client_max_body_size 6m;
+
+          # The public page downloads the shop's whole published stock in one
+          # response; the site's own files are compressed by the frontend container.
+          gzip on;
+          gzip_vary on;
+          gzip_proxied any;
+          gzip_min_length 1024;
+          gzip_comp_level 5;
+          gzip_types application/json;
+
+          # Look pharma-api up per request, so nginx (and with it maneeo.shop and
+          # the shop API) still starts while the pharmacy service is down.
+          resolver 127.0.0.11 valid=10s;
+          set $$pharma_upstream http://pharma-api:8080;
+
+          proxy_http_version 1.1;
+          proxy_set_header Host $$host;
+          proxy_set_header X-Real-IP $$remote_addr;
+          proxy_set_header X-Forwarded-For $$proxy_add_x_forwarded_for;
+          proxy_set_header X-Forwarded-Proto $$scheme;
+
+          location /api/public/ {
+              proxy_pass $$pharma_upstream;
+              proxy_cache pharma_public;
+              proxy_cache_valid 404 410 1m;
+              proxy_cache_use_stale error timeout updating http_500 http_502 http_503 http_504;
+              proxy_cache_lock on;
+              add_header X-Cache-Status $$upstream_cache_status always;
+              limit_req zone=pharma_api burst=20 nodelay;
+          }
+
+          location /api/ {
+              proxy_pass $$pharma_upstream;
+              proxy_read_timeout 60s;
+              limit_req zone=pharma_api burst=20 nodelay;
+          }
+
+          location = /health/ready {
+              proxy_pass $$pharma_upstream;
+          }
+
+          location / {
+              proxy_pass http://frontend:80;
           }
       }
