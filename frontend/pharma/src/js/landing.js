@@ -86,6 +86,14 @@ function previewQrUrl(model) {
   return model.isExample ? `${baseUrl}/p/${model.addressHint}` : `${baseUrl}/`;
 }
 
+// "Lucknow, Uttar Pradesh", or in Hindi "लखनऊ, उत्तर प्रदेश".
+function districtLine(district, lang) {
+  const state = lang === 'hi' ? 'उत्तर प्रदेश' : 'Uttar Pradesh';
+  if (!district) return state;
+  const match = lang === 'hi' ? UP_DISTRICTS.find((d) => d.en === district) : null;
+  return `${match ? match.hi : district}, ${state}`;
+}
+
 function updatePreview(fromUser = false) {
   const lang = getLang();
   const rawName = nameInput?.value || '';
@@ -98,7 +106,7 @@ function updatePreview(fromUser = false) {
   const pending = !model.isExample;
   if (phoneNameEl) phoneNameEl.textContent = model.name;
   if (phoneDistrictEl) {
-    phoneDistrictEl.textContent = model.district ? `${model.district}, Uttar Pradesh` : 'Uttar Pradesh';
+    phoneDistrictEl.textContent = districtLine(model.district, lang);
   }
   if (signNameEl) signNameEl.textContent = model.name;
   for (const v of sampleVals) {

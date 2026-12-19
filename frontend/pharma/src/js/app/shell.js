@@ -172,7 +172,7 @@ function buildMoreMenu(lang, closeFn) {
     { class: 'more-footer' },
     el(
       'div',
-      { class: 'lang-toggle', role: 'group', 'aria-label': 'Language' },
+      { class: 'lang-toggle', role: 'group', 'aria-label': t('a11y.language', {}, lang) },
       el(
         'button',
         {
@@ -214,7 +214,7 @@ function buildMoreMenu(lang, closeFn) {
 
 function buildShellLayout(activeRoute, lang) {
   const layout = el('div', { class: 'app-layout' });
-  const sidebar = el('aside', { class: 'app-rail', 'aria-label': 'Primary navigation' });
+  const sidebar = el('aside', { class: 'app-rail', 'aria-label': t('a11y.primaryNav', {}, lang) });
 
   sidebar.appendChild(
     el(
@@ -228,7 +228,7 @@ function buildShellLayout(activeRoute, lang) {
   if (state.session?.premises?.length > 1 && state.premises) {
     const switcher = el('select', {
       class: 'select app-switcher',
-      'aria-label': 'Select pharmacy',
+      'aria-label': t('a11y.selectPharmacy', {}, lang),
       onChange: async (e) => {
         const nextId = e.target.value;
         await loadSession(nextId);
@@ -307,7 +307,7 @@ function buildShellLayout(activeRoute, lang) {
     { class: 'app-rail__foot' },
     el(
       'div',
-      { class: 'lang-toggle', role: 'group', 'aria-label': 'Language' },
+      { class: 'lang-toggle', role: 'group', 'aria-label': t('a11y.language', {}, lang) },
       el('button', { type: 'button', 'aria-pressed': lang === 'en' ? 'true' : 'false', onClick: () => setLang('en') }, 'EN'),
       el('button', { type: 'button', 'aria-pressed': lang === 'hi' ? 'true' : 'false', lang: 'hi', onClick: () => setLang('hi') }, 'हिं')
     ),
@@ -345,7 +345,7 @@ function buildShellLayout(activeRoute, lang) {
   );
   moreDialog.appendChild(buildMoreMenu(lang, closeMore));
 
-  const bottomNav = el('nav', { class: 'app-bottom-bar', 'aria-label': 'Primary navigation' });
+  const bottomNav = el('nav', { class: 'app-bottom-bar', 'aria-label': t('a11y.primaryNav', {}, lang) });
   for (const item of primaryItems) {
     bottomNav.appendChild(
       el(
@@ -486,7 +486,7 @@ async function renderCurrentRoute() {
       el(
         'div',
         { class: 'app-screen card' },
-        el('h1', {}, 'Page not found'),
+        el('h1', {}, t('nav.notFound', {}, lang)),
         el('a', { class: 'btn btn-primary', href: '/app/', 'data-link': '' }, t('nav.home', {}, lang))
       )
     );
@@ -499,7 +499,7 @@ async function renderCurrentRoute() {
     if (mod && typeof mod.render === 'function') {
       await mod.render(main, ctx);
     } else {
-      main.appendChild(el('div', { class: 'card' }, 'Screen not available.'));
+      main.appendChild(el('div', { class: 'card' }, t('nav.screenUnavailable', {}, lang)));
     }
   } catch (err) {
     if (seq !== renderSeq) return;

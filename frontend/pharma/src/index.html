@@ -1,35 +1,35 @@
 <!doctype html>
-<html lang="en">
+<html lang="hi">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Maneeo Pharmacy — Your medical store's website, free</title>
-  <meta name="description" content="Set up your pharmacy website in one minute. Show your drug licence, pharmacist details, weekly medicine stock and printable counter QR sign. Free.">
+  <title data-i18n="landing.title">मनीओ फ़ार्मेसी — आपके मेडिकल स्टोर की वेबसाइट, मुफ़्त</title>
+  <meta name="description" content="एक मिनट में अपने मेडिकल स्टोर की मुफ़्त वेबसाइट बनाएँ: ड्रग लाइसेंस, फ़ार्मासिस्ट, हर हफ़्ते का दवा स्टॉक और काउंटर पर लगाने के लिए QR साइन।" data-i18n-attr="content:landing.metaDescription">
   <link rel="canonical" href="{{PHARMA_URL}}/">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="Maneeo Pharmacy — Your medical store's website, free">
-  <meta property="og:description" content="Drug licence, pharmacist details, weekly medicine stock and counter QR sign on one simple page. Free.">
+  <meta property="og:title" content="मनीओ फ़ार्मेसी — आपके मेडिकल स्टोर की वेबसाइट, मुफ़्त" data-i18n-attr="content:landing.title">
+  <meta property="og:description" content="एक मिनट में अपने मेडिकल स्टोर की मुफ़्त वेबसाइट बनाएँ: ड्रग लाइसेंस, फ़ार्मासिस्ट, हर हफ़्ते का दवा स्टॉक और काउंटर पर लगाने के लिए QR साइन।" data-i18n-attr="content:landing.metaDescription">
   <meta property="og:url" content="{{PHARMA_URL}}/">
   <link rel="icon" href="/icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/css/pharma.css">
   <link rel="stylesheet" href="/css/landing.css">
 </head>
 <body data-pharma-url="{{PHARMA_URL}}" data-whatsapp="{{WHATSAPP_HREF}}" data-year="{{YEAR}}">
-  <a class="skip-link" href="#main">Skip to content</a>
+  <a class="skip-link" href="#main" data-i18n="common.skipToContent">सीधे मुख्य हिस्से पर जाएँ</a>
 
   <div class="hero-shell">
     <header class="landing-header">
       <div class="wrap landing-header__row">
         <a class="landing-brand" href="/">
           <img class="landing-brand__mark" src="/icon.svg" alt="" width="30" height="30">
-          <span data-i18n="brand.name">Maneeo Pharmacy</span>
+          <span data-i18n="brand.name">मनीओ फ़ार्मेसी</span>
         </a>
         <div class="landing-header__actions">
-          <div class="lang-toggle lang-toggle--on-green" role="group" aria-label="Language">
-            <button type="button" data-lang-btn="en" aria-pressed="true">EN</button>
-            <button type="button" data-lang-btn="hi" lang="hi" aria-pressed="false">हिं</button>
+          <div class="lang-toggle lang-toggle--on-green" role="group" aria-label="भाषा" data-i18n-attr="aria-label:a11y.language">
+            <button type="button" data-lang-btn="en" aria-pressed="false">EN</button>
+            <button type="button" data-lang-btn="hi" lang="hi" aria-pressed="true">हिं</button>
           </div>
-          <a class="btn btn-header-signin" href="/app/" data-i18n="common.signIn">Sign in</a>
+          <a class="btn btn-header-signin" href="/app/" data-i18n="common.signIn">साइन इन</a>
         </div>
       </div>
     </header>
@@ -37,13 +37,13 @@
     <section class="hero-main" aria-labelledby="hero-heading">
       <div class="wrap hero-grid">
         <div class="hero-copy">
-          <h1 id="hero-heading" class="hero-headline" data-i18n="landing.headline">Your medical store's website, in one minute. Free.</h1>
-          <p class="hero-subhead" data-i18n="landing.subhead">Show your drug licence, pharmacist details, weekly medicine stock and a counter QR sign on one simple page.</p>
+          <h1 id="hero-heading" class="hero-headline" data-i18n="landing.headline">आपके मेडिकल स्टोर की वेबसाइट, एक मिनट में। मुफ़्त।</h1>
+          <p class="hero-subhead" data-i18n="landing.subhead">ड्रग लाइसेंस, फ़ार्मासिस्ट, हर हफ़्ते का दवा स्टॉक और काउंटर का QR साइन — सब एक आसान पेज पर।</p>
 
           <form class="hero-form" action="/app/" method="get">
             <div class="hero-inputs">
               <div class="field">
-                <label for="shop-name-input" data-i18n="landing.shopNameLabel">Your shop's name</label>
+                <label for="shop-name-input" data-i18n="landing.shopNameLabel">दुकान का नाम</label>
                 <input
                   id="shop-name-input"
                   name="name"
@@ -51,25 +51,25 @@
                   class="input"
                   maxlength="120"
                   autocomplete="organization"
-                  placeholder="e.g. Sharma Medical Store"
+                  placeholder="जैसे: Sharma Medical Store"
                   data-i18n-attr="placeholder:landing.shopNamePlaceholder"
                 >
               </div>
               <div class="field">
-                <label for="shop-district-select" data-i18n="landing.districtLabel">District (Uttar Pradesh)</label>
+                <label for="shop-district-select" data-i18n="landing.districtLabel">ज़िला (उत्तर प्रदेश)</label>
                 <select id="shop-district-select" name="district" class="select">
-                  <option value="" data-i18n="landing.districtPlaceholder">Choose district</option>
+                  <option value="" data-i18n="landing.districtPlaceholder">ज़िला चुनें</option>
                 </select>
               </div>
             </div>
 
             <div class="hero-cta-row">
-              <a id="hero-cta" class="btn btn-light hero-cta" href="/app/" data-i18n="landing.ctaPrimary">Make this page — free</a>
+              <a id="hero-cta" class="btn btn-light hero-cta" href="/app/" data-i18n="landing.ctaPrimary">मेरा पेज बनाएँ — मुफ़्त</a>
             </div>
           </form>
         </div>
 
-        <div class="hero-stage" aria-label="Live preview of your pharmacy page and counter sign">
+        <div class="hero-stage" aria-label="आपके फ़ार्मेसी पेज और काउंटर साइन की झलक" data-i18n-attr="aria-label:a11y.heroPreview">
           <div class="preview-phone">
             <div class="preview-phone__screen">
               <div class="preview-phone__status" aria-hidden="true">
@@ -77,8 +77,8 @@
                 <span class="preview-phone__battery"></span>
               </div>
               <div class="preview-phone__bar">
-                <span data-i18n="brand.name">Maneeo Pharmacy</span>
-                <span id="preview-example-tag" class="preview-phone__example" data-i18n="common.example">Example</span>
+                <span data-i18n="brand.name">मनीओ फ़ार्मेसी</span>
+                <span id="preview-example-tag" class="preview-phone__example" data-i18n="common.example">उदाहरण</span>
               </div>
               <div class="preview-phone__head">
                 <div id="preview-phone-name" class="preview-phone__name">Sharma Medical Store</div>
@@ -90,11 +90,11 @@
               </div>
               <div class="preview-phone__body">
                 <div class="preview-phone__mini-row">
-                  <span class="preview-phone__mini-label" data-i18n="public.sectionLicence">Drug licence</span>
+                  <span class="preview-phone__mini-label" data-i18n="public.sectionLicence">ड्रग लाइसेंस</span>
                   <span class="preview-phone__mini-val" data-sample-val data-placeholder="landing.phLicence">Form 20 · UP-LKO-20B-1042</span>
                 </div>
                 <div class="preview-phone__mini-row">
-                  <span class="preview-phone__mini-label" data-i18n="public.sectionPharmacist">Pharmacist</span>
+                  <span class="preview-phone__mini-label" data-i18n="public.sectionPharmacist">फ़ार्मासिस्ट</span>
                   <span class="preview-phone__mini-val" data-sample-val data-placeholder="landing.phPharmacist">R. K. Verma · UPPC</span>
                 </div>
                 <div class="preview-phone__mini-row" data-sample-stock>
@@ -114,7 +114,7 @@
                   <span class="preview-phone__mini-val">210</span>
                 </div>
                 <div class="preview-phone__mini-row" data-placeholder-stock hidden>
-                  <span class="preview-phone__mini-label" data-i18n="landing.phStock">Your medicines</span>
+                  <span class="preview-phone__mini-label" data-i18n="landing.phStock">आपकी दवाएँ</span>
                   <span class="preview-phone__mini-val is-placeholder">—</span>
                 </div>
                 <div class="preview-phone__mini-row" data-placeholder-stock hidden aria-hidden="true">
@@ -129,14 +129,14 @@
             </div>
           </div>
 
-          <aside class="sign-card" aria-label="Counter QR sign preview">
+          <aside class="sign-card" aria-label="काउंटर QR साइन" data-i18n-attr="aria-label:nav.sign">
             <div id="preview-sign-name" class="sign-card__name">Sharma Medical Store</div>
             <div id="preview-sign-qr" class="sign-card__qr">
               <img src="/img/qr-default.svg" alt="Counter QR code" width="112" height="112">
             </div>
             <div id="preview-sign-url" class="sign-card__url">pharma.maneeo.shop/p/sharma-medical-store</div>
             <div class="sign-card__caption" data-i18n="landing.signScanEn">Scan to see our drug licence, pharmacist and medicine stock</div>
-            <div class="sign-card__caption sign-card__caption--hi" lang="hi" data-i18n="landing.signScanHi">दवा लाइसेंस, फ़ार्मासिस्ट और स्टॉक देखने के लिए स्कैन करें</div>
+            <div class="sign-card__caption sign-card__caption--hi" lang="hi" data-i18n="landing.signScanHi">ड्रग लाइसेंस, फ़ार्मासिस्ट और दवा स्टॉक देखने के लिए स्कैन करें</div>
             <div class="sign-card__credit" data-i18n="landing.signCredit">Maneeo Pharmacy</div>
           </aside>
         </div>
@@ -144,7 +144,7 @@
     </section>
   </div>
 
-  <section class="hero-checklist-band" aria-label="Four-item readiness checklist">
+  <section class="hero-checklist-band" aria-label="आपके पेज पर क्या-क्या चाहिए" data-i18n-attr="aria-label:a11y.checklist">
     <div class="wrap">
       <ol class="checklist-strip">
         <li class="checklist-strip__item">
@@ -152,8 +152,8 @@
             <svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v5"/><path d="M12 16h.01"/></svg>
           </span>
           <span>
-            <span class="checklist-strip__title" data-i18n="checklist.licence">Drug licence</span>
-            <span class="checklist-strip__status" data-i18n="checklist.addAfterSignup">Add after sign up</span>
+            <span class="checklist-strip__title" data-i18n="checklist.licence">ड्रग लाइसेंस</span>
+            <span class="checklist-strip__status" data-i18n="checklist.addAfterSignup">साइन अप के बाद जोड़ें</span>
           </span>
         </li>
         <li class="checklist-strip__item">
@@ -161,8 +161,8 @@
             <svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v5"/><path d="M12 16h.01"/></svg>
           </span>
           <span>
-            <span class="checklist-strip__title" data-i18n="checklist.pharmacist">Pharmacist</span>
-            <span class="checklist-strip__status" data-i18n="checklist.addAfterSignup">Add after sign up</span>
+            <span class="checklist-strip__title" data-i18n="checklist.pharmacist">फ़ार्मासिस्ट</span>
+            <span class="checklist-strip__status" data-i18n="checklist.addAfterSignup">साइन अप के बाद जोड़ें</span>
           </span>
         </li>
         <li class="checklist-strip__item">
@@ -170,8 +170,8 @@
             <svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v5"/><path d="M12 16h.01"/></svg>
           </span>
           <span>
-            <span class="checklist-strip__title" data-i18n="checklist.stock">Weekly stock</span>
-            <span class="checklist-strip__status" data-i18n="checklist.addAfterSignup">Add after sign up</span>
+            <span class="checklist-strip__title" data-i18n="checklist.stock">हर हफ़्ते का स्टॉक</span>
+            <span class="checklist-strip__status" data-i18n="checklist.addAfterSignup">साइन अप के बाद जोड़ें</span>
           </span>
         </li>
         <li class="checklist-strip__item">
@@ -179,8 +179,8 @@
             <svg class="icon" viewBox="0 0 24 24"><rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><path d="M14 14h2v2h-2zM18 18h2v2h-2zM18 14h2M14 18h2"/></svg>
           </span>
           <span>
-            <span class="checklist-strip__title" data-i18n="checklist.qr">Counter QR sign</span>
-            <span class="checklist-strip__status" data-i18n="checklist.readyWhenPublished">Ready when you publish</span>
+            <span class="checklist-strip__title" data-i18n="checklist.qr">काउंटर QR साइन</span>
+            <span class="checklist-strip__status" data-i18n="checklist.readyWhenPublished">पेज पब्लिश होते ही तैयार</span>
           </span>
         </li>
       </ol>
@@ -190,28 +190,28 @@
   <main id="main">
     <section class="landing-section" aria-labelledby="example-heading">
       <div class="wrap">
-        <h2 id="example-heading" class="section-heading" data-i18n="landing.previewSectionTitle">What customers and drug inspectors see on your page</h2>
-        <p class="section-lede" data-i18n="landing.previewSectionDesc">Four things, in order: your shop header, drug licence, pharmacist and searchable stock.</p>
+        <h2 id="example-heading" class="section-heading" data-i18n="landing.previewSectionTitle">ग्राहक और ड्रग इंस्पेक्टर क्या देखते हैं</h2>
+        <p class="section-lede" data-i18n="landing.previewSectionDesc">चार चीज़ें, इसी क्रम में: आपकी दुकान, ड्रग लाइसेंस, फ़ार्मासिस्ट और दवा स्टॉक, जिसमें वे दवा खोज सकते हैं।</p>
 
         <div class="example-sheet">
           <div class="example-sheet__top">
-            <strong class="tabular">Sharma Medical Store · Lucknow</strong>
-            <span class="status-chip status-chip--neutral" data-i18n="common.example">Example</span>
+            <strong class="tabular" data-i18n="landing.exampleShop">शर्मा मेडिकल स्टोर · लखनऊ</strong>
+            <span class="status-chip status-chip--neutral" data-i18n="common.example">उदाहरण</span>
           </div>
 
           <div class="example-sheet__grid">
             <div class="example-block">
-              <h3 data-i18n="public.sectionLicence">Drug licence</h3>
+              <h3 data-i18n="public.sectionLicence">ड्रग लाइसेंस</h3>
               <p><strong>Form 20</strong> · UP-LKO-20B-1042</p>
-              <p>Holder: Rajesh Sharma · Valid until 31 Mar 2029</p>
+              <p data-i18n="landing.exampleHolder">लाइसेंस धारक: राजेश शर्मा · 31 मार्च 2029 तक वैध</p>
             </div>
             <div class="example-block">
-              <h3 data-i18n="public.sectionPharmacist">Pharmacist</h3>
+              <h3 data-i18n="public.sectionPharmacist">फ़ार्मासिस्ट</h3>
               <div class="example-pharmacist">
                 <div class="example-avatar" aria-hidden="true">RV</div>
                 <div>
                   <p><strong>Rakesh Kumar Verma</strong></p>
-                  <p>Reg. No. UPPC-54821 · UP Pharmacy Council</p>
+                  <p data-i18n="landing.exampleReg">रजि. नं. UPPC-54821 · यूपी फ़ार्मेसी काउंसिल</p>
                 </div>
               </div>
             </div>
@@ -221,11 +221,11 @@
             <table class="pharma-table">
               <thead>
                 <tr>
-                  <th scope="col" data-i18n="public.colMedicine">Medicine</th>
-                  <th scope="col" data-i18n="public.colStrength">Strength</th>
-                  <th scope="col" data-i18n="public.colForm">Form</th>
-                  <th scope="col" data-i18n="public.colMaker">Maker</th>
-                  <th scope="col" class="num" data-i18n="public.colQty">Qty</th>
+                  <th scope="col" data-i18n="public.colMedicine">दवा</th>
+                  <th scope="col" data-i18n="public.colStrength">स्ट्रेंथ</th>
+                  <th scope="col" data-i18n="public.colForm">रूप</th>
+                  <th scope="col" data-i18n="public.colMaker">कंपनी</th>
+                  <th scope="col" class="num" data-i18n="public.colQty">मात्रा</th>
                 </tr>
               </thead>
               <tbody>
@@ -267,42 +267,42 @@
     <section class="landing-section landing-section--paper" aria-labelledby="stock-heading">
       <div class="wrap split-grid">
         <div>
-          <h2 id="stock-heading" class="section-heading" data-i18n="landing.stockSectionTitle">Free, and it keeps your stock</h2>
-          <p class="section-lede" data-i18n="landing.stockSectionBody">Keep a clean medicine ledger right on your phone or shop PC. Import weekly stock files from Marg, Vyapar or Excel, or tap "Confirm stock weekly" when nothing changed.</p>
+          <h2 id="stock-heading" class="section-heading" data-i18n="landing.stockSectionTitle">मुफ़्त, और स्टॉक का हिसाब भी</h2>
+          <p class="section-lede" data-i18n="landing.stockSectionBody">दवा स्टॉक का हिसाब अपने फ़ोन या दुकान के कंप्यूटर पर रखें। हर हफ़्ते Marg, Vyapar या Excel से स्टॉक फ़ाइल अपलोड करें। कुछ नहीं बदला, तो बस "स्टॉक सही है" दबाएँ।</p>
           <ul class="plain-list">
             <li>
               <svg class="icon plain-list__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
-              <span data-i18n="landing.stockPoint1">Import CSV or Excel exports from Marg, Vyapar and other billing tools</span>
+              <span data-i18n="landing.stockPoint1">Marg, Vyapar या किसी भी बिलिंग सॉफ़्टवेयर की CSV या Excel फ़ाइल अपलोड करें</span>
             </li>
             <li>
               <svg class="icon plain-list__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
-              <span data-i18n="landing.stockPoint2">Record receipts, issues and counts in a simple ledger</span>
+              <span data-i18n="landing.stockPoint2">माल आया, माल गया और गिनती — सब एक आसान रजिस्टर में</span>
             </li>
             <li>
               <svg class="icon plain-list__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
-              <span data-i18n="landing.stockPoint3">Confirm stock weekly in one tap so your page stays fresh</span>
+              <span data-i18n="landing.stockPoint3">हफ़्ते में एक टैप, और आपका पेज अपडेट रहता है</span>
             </li>
           </ul>
         </div>
 
-        <div class="ledger-panel" aria-label="Example weekly stock update controls">
+        <div class="ledger-panel" aria-label="हफ़्ते के स्टॉक अपडेट का उदाहरण" data-i18n-attr="aria-label:a11y.ledgerExample">
           <div class="ledger-panel__head">
             <div>
-              <strong data-i18n="checklist.stock">Weekly stock</strong>
-              <div class="field-hint" data-i18n="common.example">Example</div>
+              <strong data-i18n="checklist.stock">हर हफ़्ते का स्टॉक</strong>
+              <div class="field-hint" data-i18n="common.example">उदाहरण</div>
             </div>
-            <span class="status-chip status-chip--ready" data-i18n="home.verifiedToday">Verified today</span>
+            <span class="status-chip status-chip--ready" data-i18n="home.verifiedToday">आज चेक हुआ</span>
           </div>
           <div class="ledger-panel__actions">
             <span class="ledger-pill">Marg CSV / XLSX</span>
             <span class="ledger-pill">Vyapar Excel</span>
-            <span class="ledger-pill" data-i18n="home.confirmStock">Stock is correct</span>
+            <span class="ledger-pill" data-i18n="home.confirmStock">स्टॉक सही है</span>
           </div>
           <table class="pharma-table">
             <thead>
               <tr>
-                <th scope="col" data-i18n="public.colMedicine">Medicine</th>
-                <th scope="col" class="num" data-i18n="public.colQty">Qty</th>
+                <th scope="col" data-i18n="public.colMedicine">दवा</th>
+                <th scope="col" class="num" data-i18n="public.colQty">मात्रा</th>
               </tr>
             </thead>
             <tbody>
@@ -327,17 +327,17 @@
     <section class="landing-section" aria-labelledby="hospital-heading">
       <div class="wrap hospital-box">
         <div>
-          <h2 id="hospital-heading" class="section-heading" data-i18n="landing.hospitalTitle">For hospital pharmacies too</h2>
-          <p class="section-lede" data-i18n="landing.hospitalBody">Hospital pharmacy pages include PTR (Price to Retailer) and PTC (Price to Consumer) per medicine alongside quantity and manufacturer price lists.</p>
+          <h2 id="hospital-heading" class="section-heading" data-i18n="landing.hospitalTitle">अस्पताल फ़ार्मेसी के लिए भी</h2>
+          <p class="section-lede" data-i18n="landing.hospitalBody">अस्पताल फ़ार्मेसी के पेज पर हर दवा की मात्रा के साथ PTR (रिटेलर का रेट) और PTC (ग्राहक का रेट), और कंपनियों की रेट लिस्ट भी दिखती है।</p>
         </div>
 
         <div class="example-table-wrap">
-          <span class="status-chip status-chip--neutral example-table-tag" data-i18n="common.example">Example</span>
+          <span class="status-chip status-chip--neutral example-table-tag" data-i18n="common.example">उदाहरण</span>
           <table class="pharma-table">
             <thead>
               <tr>
-                <th scope="col" data-i18n="public.colMedicine">Medicine</th>
-                <th scope="col" class="num" data-i18n="public.colQty">Qty</th>
+                <th scope="col" data-i18n="public.colMedicine">दवा</th>
+                <th scope="col" class="num" data-i18n="public.colQty">मात्रा</th>
                 <th scope="col" class="num" data-i18n="public.colPtr">PTR</th>
                 <th scope="col" class="num" data-i18n="public.colPtc">PTC</th>
               </tr>
@@ -361,11 +361,11 @@
       </div>
     </section>
 
-    <section class="note-band" aria-label="Regulatory reference">
+    <section class="note-band" aria-label="यह पेज किस नियम पर बना है" data-i18n-attr="aria-label:a11y.regulatory">
       <div class="wrap">
         <div class="regulatory-note">
           <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><path d="M12 8h.01"/></svg>
-          <p data-i18n="brand.regulatoryNote">Based on UP FSDA circular FSDA/OC/2026-27/3208 as reported. Confirm details with your drug inspector.</p>
+          <p data-i18n="brand.regulatoryNote">यूपी FSDA सर्कुलर FSDA/OC/2026-27/3208 की ख़बरों के आधार पर। पूरी जानकारी अपने ड्रग इंस्पेक्टर से पक्की कर लें।</p>
         </div>
       </div>
     </section>
@@ -373,12 +373,12 @@
     <section class="close-band" aria-labelledby="close-heading">
       <div class="wrap close-band__inner">
         <div>
-          <h2 id="close-heading" data-i18n="landing.closeTitle">Set up your pharmacy page today</h2>
-          <p data-i18n="landing.closeBody">Sign up with your phone number. Free.</p>
+          <h2 id="close-heading" data-i18n="landing.closeTitle">आज ही अपनी फ़ार्मेसी का पेज बनाएँ</h2>
+          <p data-i18n="landing.closeBody">अपने मोबाइल नंबर से साइन अप करें। बिल्कुल मुफ़्त।</p>
         </div>
         <div class="close-band__actions">
-          <a id="close-cta" class="btn btn-light" href="/app/" data-i18n="landing.ctaPrimary">Make this page — free</a>
-          <a class="btn btn-whatsapp-outline" data-whatsapp-link href="{{WHATSAPP_HREF}}" hidden data-i18n="common.whatsapp">Message us on WhatsApp</a>
+          <a id="close-cta" class="btn btn-light" href="/app/" data-i18n="landing.ctaPrimary">मेरा पेज बनाएँ — मुफ़्त</a>
+          <a class="btn btn-whatsapp-outline" data-whatsapp-link href="{{WHATSAPP_HREF}}" hidden data-i18n="common.whatsapp">हमें व्हाट्सऐप करें</a>
         </div>
       </div>
     </section>
@@ -386,13 +386,13 @@
 
   <footer class="pharma-footer">
     <div class="wrap pharma-footer__row">
-      <span><span data-i18n="brand.entity">A product of Rahul Enterprise</span> · {{YEAR}}</span>
+      <span><span data-i18n="brand.entity">राहुल एंटरप्राइज़ का प्रोडक्ट</span> · {{YEAR}}</span>
       <div class="pharma-footer__links">
-        <a href="https://maneeo.shop/privacy" data-i18n="common.privacy">Privacy</a>
-        <a href="https://maneeo.shop/data-deletion" data-i18n="common.dataDeletion">Data deletion</a>
-        <div class="lang-toggle" role="group" aria-label="Language">
-          <button type="button" data-lang-btn="en" aria-pressed="true">EN</button>
-          <button type="button" data-lang-btn="hi" lang="hi" aria-pressed="false">हिं</button>
+        <a href="https://maneeo.shop/privacy" data-i18n="common.privacy">प्राइवेसी</a>
+        <a href="https://maneeo.shop/data-deletion" data-i18n="common.dataDeletion">अपना डेटा हटाएँ</a>
+        <div class="lang-toggle" role="group" aria-label="भाषा" data-i18n-attr="aria-label:a11y.language">
+          <button type="button" data-lang-btn="en" aria-pressed="false">EN</button>
+          <button type="button" data-lang-btn="hi" lang="hi" aria-pressed="true">हिं</button>
         </div>
       </div>
     </div>

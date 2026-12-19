@@ -263,7 +263,7 @@ export async function render(root, ctx) {
           'label',
           { class: 'checkbox-row', for: 'allow-dup-check' },
           allowDupCheck,
-          el('span', {}, 'Import this duplicate file anyway')
+          el('span', {}, t('import.duplicateAnyway', {}, lang))
         )
       );
     }

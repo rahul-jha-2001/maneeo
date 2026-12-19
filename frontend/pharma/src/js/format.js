@@ -51,7 +51,8 @@ export function formatDate(iso, lang = 'en') {
   const locale = lang === 'hi' ? 'hi-IN' : 'en-GB';
   return new Intl.DateTimeFormat(locale, {
     day: 'numeric',
-    month: 'short',
+    // Hindi short months are clipped ("दिस॰"); its full names are short anyway.
+    month: lang === 'hi' ? 'long' : 'short',
     year: 'numeric',
     timeZone: 'Asia/Kolkata',
   }).format(date);

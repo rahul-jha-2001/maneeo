@@ -1,34 +1,34 @@
 <!doctype html>
-<html lang="en">
+<html lang="hi">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Page not found — Maneeo Pharmacy</title>
+  <title data-i18n="notFound.pageTitle">पेज नहीं मिला — मनीओ फ़ार्मेसी</title>
   <meta name="robots" content="noindex">
   <link rel="icon" href="/icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/css/pharma.css">
 </head>
 <body>
-  <a class="skip-link" href="#main">Skip to content</a>
+  <a class="skip-link" href="#main" data-i18n="common.skipToContent">सीधे मुख्य हिस्से पर जाएँ</a>
   <header class="pharma-header">
     <div class="wrap pharma-header__row">
       <a class="pharma-brand" href="/">
         <img class="pharma-brand__mark" src="/icon.svg" alt="" width="30" height="30">
-        <span>Maneeo Pharmacy</span>
+        <span data-i18n="brand.name">मनीओ फ़ार्मेसी</span>
       </a>
     </div>
   </header>
   <main id="main" class="wrap not-found-page">
-    <h1>This page isn't here.</h1>
-    <p>Check the link and try again, or go back to Maneeo Pharmacy.</p>
-    <p><a class="btn btn-primary" href="{{PHARMA_URL}}/">Go to Maneeo Pharmacy</a></p>
+    <h1 data-i18n="notFound.title">यह पेज यहाँ नहीं है।</h1>
+    <p data-i18n="notFound.body">लिंक दोबारा देखें, या मनीओ फ़ार्मेसी के होम पेज पर जाएँ।</p>
+    <p><a class="btn btn-primary" href="{{PHARMA_URL}}/" data-i18n="public.goHome">मनीओ फ़ार्मेसी पर जाएँ</a></p>
   </main>
   <footer class="pharma-footer" data-whatsapp="{{WHATSAPP_HREF}}">
     <div class="wrap pharma-footer__row">
-      <span>A product of Rahul Enterprise · {{YEAR}}</span>
+      <span><span data-i18n="brand.entity">राहुल एंटरप्राइज़ का प्रोडक्ट</span> · {{YEAR}}</span>
       <div class="pharma-footer__links">
-        <a href="https://maneeo.shop/privacy">Privacy</a>
-        <a href="https://maneeo.shop/data-deletion">Data deletion</a>
+        <a href="https://maneeo.shop/privacy" data-i18n="common.privacy">प्राइवेसी</a>
+        <a href="https://maneeo.shop/data-deletion" data-i18n="common.dataDeletion">अपना डेटा हटाएँ</a>
       </div>
     </div>
   </footer>

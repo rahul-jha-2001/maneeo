@@ -115,7 +115,7 @@ export async function render(root, ctx) {
     el(
       'div',
       { class: 'card sign-controls sign-no-print' },
-      el('div', { class: 'segmented', role: 'group', 'aria-label': 'Paper size' }, a4Btn, a5Btn),
+      el('div', { class: 'segmented', role: 'group', 'aria-label': t('a11y.paperSize', {}, lang) }, a4Btn, a5Btn),
       el('div', { class: 'sign-controls__actions' }, dlPngBtn, printBtn)
     )
   );

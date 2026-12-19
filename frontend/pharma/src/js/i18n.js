@@ -1,6 +1,7 @@
 import { STRINGS } from './strings.js';
 
 const STORAGE_KEY = 'maneeo-pharma-lang';
+export const DEFAULT_LANG = 'hi';
 const listeners = new Set();
 
 export function getLang() {
@@ -14,16 +15,13 @@ export function getLang() {
   } catch {
     // Ignore storage access errors in restricted browsers
   }
-  if (typeof globalThis.navigator !== 'undefined' && typeof globalThis.navigator.language === 'string') {
-    if (globalThis.navigator.language.toLowerCase().startsWith('hi')) {
-      return 'hi';
-    }
-  }
-  return 'en';
+  // Hindi unless the visitor picked English. The phone's language is not a
+  // signal: nearly every Indian phone reports English.
+  return DEFAULT_LANG;
 }
 
 export function t(key, vars = {}, lang = getLang()) {
-  const table = STRINGS[lang] || STRINGS.en;
+  const table = STRINGS[lang] || STRINGS[DEFAULT_LANG];
   let text = table[key];
   if (text === undefined) {
     text = STRINGS.en[key];
@@ -73,7 +71,7 @@ export function applyTranslations(root = globalThis.document, lang = getLang()) 
 }
 
 export function setLang(lang) {
-  const next = lang === 'hi' ? 'hi' : 'en';
+  const next = lang === 'en' ? 'en' : 'hi';
   try {
     if (typeof globalThis.localStorage !== 'undefined') {
       globalThis.localStorage.setItem(STORAGE_KEY, next);

@@ -32,3 +32,27 @@ test('UP_DISTRICTS lists all 75 districts sorted by English name', () => {
     assert.ok(d.en && d.hi, `district missing en/hi: ${JSON.stringify(d)}`);
   }
 });
+
+test('Hindi is the default language', async () => {
+  const { DEFAULT_LANG, getLang } = await import('../src/js/i18n.js');
+  assert.equal(DEFAULT_LANG, 'hi');
+  // No saved choice (node has no localStorage): Hindi, whatever the phone says.
+  assert.equal(getLang(), 'hi');
+});
+
+test('the pages ship with the default language text already in their HTML', async () => {
+  const { readFileSync } = await import('node:fs');
+  const { render } = await import('../../scripts/render_pharma_html.mjs');
+  for (const page of ['index.html', 'app/index.html', 'p/index.html', '404.html']) {
+    const html = readFileSync(new URL(`../src/${page}`, import.meta.url), 'utf8');
+    assert.equal(render(html, page), html, `${page} is stale: run node frontend/scripts/render_pharma_html.mjs`);
+    assert.match(html, /<html lang="hi"/);
+  }
+});
+
+test('Hindi copy uses the agreed everyday words, not formal ones', () => {
+  const formal = /सत्यापित|प्रकाशित|परिसर|पूर्णांक|निष्क्रिय|प्राधिकरण|आमंत्रण|सहेज/;
+  for (const [key, val] of Object.entries(STRINGS.hi)) {
+    assert.equal(formal.test(val), false, `formal word in hi.${key}: ${val}`);
+  }
+});

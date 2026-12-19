@@ -300,6 +300,8 @@ export async function render(root, ctx) {
     try {
       if (isCreate) {
         payload.jurisdiction = 'IN-UP';
+        const chosenSlug = slugInput.value.trim();
+        if (chosenSlug) payload.slug = chosenSlug;
         const created = await api.post('/api/premises', payload);
         clearPrefill();
         await refreshSession(created.id);

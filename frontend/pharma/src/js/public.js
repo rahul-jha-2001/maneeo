@@ -35,7 +35,7 @@ function phoneIcon() {
 }
 
 function buildLangToggle(lang) {
-  const wrap = el('div', { class: 'lang-toggle', role: 'group', 'aria-label': 'Language' });
+  const wrap = el('div', { class: 'lang-toggle', role: 'group', 'aria-label': t('a11y.language', {}, lang) });
   for (const code of ['en', 'hi']) {
     const btn = el(
       'button',

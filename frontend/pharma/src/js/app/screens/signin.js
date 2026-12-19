@@ -6,7 +6,7 @@ import { limitToTenDigits, normalizeIndianPhone } from '../phone.js';
 function buildLangToggle(lang) {
   return el(
     'div',
-    { class: 'lang-toggle', role: 'group', 'aria-label': 'Language' },
+    { class: 'lang-toggle', role: 'group', 'aria-label': t('a11y.language', {}, lang) },
     el(
       'button',
       {

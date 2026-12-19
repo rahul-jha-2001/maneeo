@@ -334,6 +334,8 @@ html:lang(hi) .hero-headline {
 .preview-phone__mini-label {
   color: var(--muted);
   font-weight: 600;
+  /* "ड्रग लाइसेंस" must not split; the value beside it wraps instead. */
+  white-space: nowrap;
 }
 
 .preview-phone__mini-val {

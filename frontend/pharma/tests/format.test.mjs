@@ -42,5 +42,6 @@ test('formatDate formats English and Hindi dates', () => {
   const hi = formatDate('2026-12-18T10:00:00Z', 'hi');
   assert.match(hi, /18/);
   assert.match(hi, /2026/);
+  assert.match(hi, /दिसंबर/);
   assert.equal(formatDate(null, 'en'), '—');
 });
