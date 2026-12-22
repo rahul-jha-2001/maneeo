@@ -6,6 +6,7 @@ import 'package:maneeo/core/errors/app_exception.dart';
 import 'package:maneeo/core/models/money.dart';
 import 'package:maneeo/core/models/quantity.dart';
 import 'package:maneeo/core/providers/repository_providers.dart';
+import 'package:maneeo/features/auth/application/session_controller.dart';
 import 'package:maneeo/features/billing/application/billing_workspace_state.dart';
 import 'package:maneeo/features/billing/application/checkout_state.dart'
     show BillStockShortage;
@@ -49,6 +50,19 @@ class ScannerPauseLease {
   }
 }
 
+/// Returns only open drafts visible to [currentUserId].
+///
+/// Drafts created by [currentUserId] and drafts with no recorded creator are
+/// kept; drafts created by any other user are hidden.
+List<Bill> filterDraftsForUser(List<Bill> drafts, String? currentUserId) {
+  return drafts
+      .where(
+        (bill) =>
+            bill.creatorUserId == null || bill.creatorUserId == currentUserId,
+      )
+      .toList();
+}
+
 class BillingWorkspaceController extends Notifier<BillingWorkspaceState> {
   BillingWorkspaceController({
     BillingRepository? billingRepository,
@@ -71,9 +85,22 @@ class BillingWorkspaceController extends Notifier<BillingWorkspaceState> {
   BillingCatalogReader get _catalogReader =>
       _injectedCatalogReader ?? ref.read(billingCatalogReaderProvider);
 
+  String? _currentUserId() {
+    final session = ref.read(sessionControllerProvider);
+    return session is SessionReady ? session.user.id : null;
+  }
+
+  List<Bill> _visibleDrafts(List<Bill> drafts) =>
+      filterDraftsForUser(drafts, _currentUserId());
+
   @override
   BillingWorkspaceState build() {
     final storeId = ref.watch(selectedStoreIdProvider);
+    ref.watch(
+      sessionControllerProvider.select(
+        (session) => session is SessionReady ? session.user.id : null,
+      ),
+    );
     _storeEpoch++;
     _mutationKeys.clear();
     _pauseLeaseIds.clear();
@@ -84,10 +111,11 @@ class BillingWorkspaceController extends Notifier<BillingWorkspaceState> {
     return BillingWorkspaceState(isLoading: true, storeId: storeId);
   }
 
-  void _applyPersistedDrafts(List<Bill> drafts) {
+  void _applyPersistedDrafts(List<Bill> rawDrafts) {
     final storeId = ref.read(selectedStoreIdProvider);
     if (state.storeId != storeId) return;
 
+    final drafts = _visibleDrafts(rawDrafts);
     final currentActiveId = state.activeBillId;
     final activeId = drafts.any((bill) => bill.id == currentActiveId)
         ? currentActiveId
@@ -159,7 +187,7 @@ class BillingWorkspaceController extends Notifier<BillingWorkspaceState> {
       // Guard: discard if the store changed while we were loading
       if (!_isCurrentStoreOperation(operation)) return;
 
-      List<Bill> drafts = List.of(page.items);
+      final drafts = _visibleDrafts(page.items);
       String? activeId = state.activeBillId;
 
       if (drafts.isEmpty) {
@@ -199,7 +227,9 @@ class BillingWorkspaceController extends Notifier<BillingWorkspaceState> {
       final page = await _billingRepo.listDrafts(limit: 50, cursor: cursor);
       if (!_isCurrentStoreOperation(operation)) return;
       final existingIds = state.drafts.map((b) => b.id).toSet();
-      final newItems = page.items.where((b) => !existingIds.contains(b.id));
+      final newItems = _visibleDrafts(
+        page.items,
+      ).where((b) => !existingIds.contains(b.id));
 
       state = state.copyWith(
         drafts: [...state.drafts, ...newItems],
@@ -224,17 +254,18 @@ class BillingWorkspaceController extends Notifier<BillingWorkspaceState> {
       // Guard: discard if the store changed while we were refreshing
       if (!_isCurrentStoreOperation(operation)) return false;
 
+      final drafts = _visibleDrafts(page.items);
       final currentActiveId = state.activeBillId;
       var activeId = currentActiveId;
 
-      if (page.items.isEmpty) {
+      if (drafts.isEmpty) {
         activeId = null;
-      } else if (!page.items.any((b) => b.id == activeId)) {
-        activeId = page.items.first.id;
+      } else if (!drafts.any((b) => b.id == activeId)) {
+        activeId = drafts.first.id;
       }
 
       state = state.copyWith(
-        drafts: page.items,
+        drafts: drafts,
         activeBillId: () => activeId,
         nextCursor: () => page.nextCursor,
         isRefreshing: false,

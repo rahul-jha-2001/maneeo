@@ -5,6 +5,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:maneeo/core/errors/app_exception.dart';
 import 'package:maneeo/core/models/quantity.dart';
 import 'package:maneeo/core/providers/repository_providers.dart';
+import 'package:maneeo/features/auth/application/session_controller.dart';
+import 'package:maneeo/features/auth/domain/auth_models.dart';
 import 'package:maneeo/features/billing/application/billing_workspace_controller.dart';
 import 'package:maneeo/features/billing/application/checkout_state.dart'
     show BillStockShortage;
@@ -1583,6 +1585,123 @@ void main() {
       expect(controller.state.scannerStatus, ScannerStatus.ready);
     });
   });
+
+  group('open draft filtering by creator user', () {
+    late _FakeBillingRepository repo;
+    late _FakeProductRepository catalog;
+    late ProviderContainer userContainer;
+    late BillingWorkspaceController userController;
+
+    setUp(() {
+      repo = _FakeBillingRepository();
+      catalog = _FakeProductRepository();
+      userContainer = ProviderContainer(
+        overrides: [
+          sessionControllerProvider.overrideWith(
+            () => _FakeSessionController(userId: 'user-1'),
+          ),
+          billingWorkspaceControllerProvider.overrideWith(
+            () => BillingWorkspaceController(
+              billingRepository: repo,
+              catalogReader: catalog,
+            ),
+          ),
+        ],
+      );
+      userController = userContainer.read(
+        billingWorkspaceControllerProvider.notifier,
+      );
+    });
+
+    tearDown(() async {
+      userContainer.dispose();
+      await repo.close();
+    });
+
+    test('watchDrafts shows only current user and null-creator drafts', () async {
+      final mine = _createBill(id: 'mine', number: 1, creatorUserId: 'user-1');
+      final other = _createBill(id: 'other', number: 2, creatorUserId: 'user-2');
+      final unknown = _createBill(id: 'unknown', number: 3);
+
+      repo.emitDrafts([other, mine, unknown]);
+      await Future<void>.delayed(Duration.zero);
+
+      expect(userController.state.drafts, [mine, unknown]);
+      expect(userController.state.activeBillId, mine.id);
+    });
+
+    test('listDrafts paths show only current user and null-creator drafts', () async {
+      final mine = _createBill(id: 'mine', number: 1, creatorUserId: 'user-1');
+      final other = _createBill(id: 'other', number: 2, creatorUserId: 'user-2');
+      final unknown = _createBill(id: 'unknown', number: 3);
+      repo.drafts = [other, mine, unknown];
+
+      await userController.loadInitial();
+      expect(userController.state.drafts, [mine, unknown]);
+      expect(userController.state.activeBillId, mine.id);
+
+      await userController.refresh();
+      expect(userController.state.drafts, [mine, unknown]);
+      expect(userController.state.activeBillId, mine.id);
+    });
+
+    test('active bill falls back when hidden by the filter', () async {
+      final other = _createBill(id: 'other', number: 1, creatorUserId: 'user-2');
+      final mine = _createBill(id: 'mine', number: 2, creatorUserId: 'user-1');
+
+      // Seed active bill as 'other' (as if previously selected before ownership
+      // was known or after a reload).
+      repo.emitDrafts([_createBill(id: 'other', number: 1), mine]);
+      await Future<void>.delayed(Duration.zero);
+      expect(userController.state.activeBillId, other.id);
+
+      // Stream emits 'other' as belonging to user-2 -> falls back to 'mine'.
+      repo.emitDrafts([other, mine]);
+      await Future<void>.delayed(Duration.zero);
+      expect(userController.state.drafts, [mine]);
+      expect(userController.state.activeBillId, mine.id);
+
+      // Refresh with only another user's draft -> falls back to null.
+      repo.drafts = [other];
+      await userController.refresh();
+      expect(userController.state.drafts, isEmpty);
+      expect(userController.state.activeBillId, isNull);
+    });
+
+    test('loadMoreDrafts keeps cursor from unfiltered page', () async {
+      final other1 = _createBill(id: 'o-1', number: 1, creatorUserId: 'user-2');
+      final other2 = _createBill(id: 'o-2', number: 2, creatorUserId: 'user-2');
+      final other3 = _createBill(id: 'o-3', number: 3, creatorUserId: 'user-2');
+      final mine = _createBill(id: 'm-1', number: 4, creatorUserId: 'user-1');
+      final unknown = _createBill(id: 'u-1', number: 5);
+      final seenCursors = <String?>[];
+
+      repo.customList = (limit, cursor) async {
+        seenCursors.add(cursor);
+        if (cursor == null) {
+          return BillPage(items: [other1, other2], nextCursor: 'page-2');
+        }
+        if (cursor == 'page-2') {
+          return BillPage(items: [other3, mine], nextCursor: 'page-3');
+        }
+        return BillPage(items: [unknown], nextCursor: null);
+      };
+
+      await userController.loadInitial();
+      expect(userController.state.drafts, isEmpty);
+      expect(userController.state.activeBillId, isNull);
+      expect(userController.state.nextCursor, 'page-2');
+
+      await userController.loadMoreDrafts();
+      expect(userController.state.drafts, [mine]);
+      expect(userController.state.nextCursor, 'page-3');
+
+      await userController.loadMoreDrafts();
+      expect(userController.state.drafts, [mine, unknown]);
+      expect(userController.state.nextCursor, isNull);
+      expect(seenCursors, [null, 'page-2', 'page-3']);
+    });
+  });
 }
 
 Bill _createBill({
@@ -1590,6 +1709,7 @@ Bill _createBill({
   required int number,
   int version = 1,
   List<BillLine> lines = const [],
+  String? creatorUserId,
 }) {
   return Bill(
     id: id,
@@ -1599,7 +1719,40 @@ Bill _createBill({
     createdAt: DateTime.utc(2026, 10, 1),
     updatedAt: DateTime.utc(2026, 10, 1),
     version: version,
+    creatorUserId: creatorUserId,
   );
+}
+
+class _FakeSessionController extends SessionController {
+  _FakeSessionController({required this.userId});
+
+  final String userId;
+
+  @override
+  SessionState build() {
+    return SessionReady(
+      user: UserProfile(
+        id: userId,
+        firebaseUid: 'uid-$userId',
+        phoneNumber: '+919876543210',
+        displayName: 'Cashier',
+        isActive: true,
+        createdAt: DateTime.utc(2026, 1, 1),
+        updatedAt: DateTime.utc(2026, 1, 1),
+      ),
+      selectedStore: StoreMembershipSummary(
+        storeId: 'store-1',
+        storeName: 'Kirana Store',
+        isOwner: false,
+        roles: const {'cashier'},
+        permissions: const {'billing.read', 'billing.create', 'billing.update'},
+        membershipStatus: 'active',
+        membershipVersion: 1,
+        createdAt: DateTime.utc(2026, 1, 1),
+      ),
+      allStores: const [],
+    );
+  }
 }
 
 Product _createPieceProduct({
