@@ -19,6 +19,7 @@ DEPLOY_CI_DIR = REPO_ROOT / "deploy" / "ci"
 DEPLOY_GCP_DIR = REPO_ROOT / "deploy" / "gcp"
 DEPLOY_GCP_POLICIES_DIR = DEPLOY_GCP_DIR / "policies"
 CLOUDBUILD_PATH = REPO_ROOT / "cloudbuild.yaml"
+CLOUDBUILD_PR_PATH = REPO_ROOT / "cloudbuild-pr.yaml"
 WORKFLOWS_DIR = REPO_ROOT / ".github" / "workflows"
 ROBOTS_HEADER_LINE = 'add_header X-Robots-Tag "$${ROBOTS_TAG}" always;'
 
@@ -434,11 +435,15 @@ def test_test_override_adds_private_postgres() -> None:
         assert depends["postgres"] == {"condition": "service_healthy"}
 
 
-def _load_cloudbuild() -> tuple[str, dict[Any, Any]]:
-    raw = CLOUDBUILD_PATH.read_text(encoding="utf-8")
+def _load_cloudbuild(path: Path = CLOUDBUILD_PATH) -> tuple[str, dict[Any, Any]]:
+    raw = path.read_text(encoding="utf-8")
     data = yaml.safe_load(raw)
     assert isinstance(data, dict)
     return raw, data
+
+
+def _load_cloudbuild_pr() -> tuple[str, dict[Any, Any]]:
+    return _load_cloudbuild(CLOUDBUILD_PR_PATH)
 
 
 def test_cloudbuild_checks_gate_push() -> None:
@@ -510,6 +515,59 @@ def test_cloudbuild_rollout_installs_ssh_client() -> None:
     assert install_match.start() < scp_match.start(), (
         "openssh-client install must come before the first gcloud compute scp"
     )
+
+
+_PR_CLOUDBUILD_STEP_IDS = [
+    "checks-backend",
+    "checks-pharma",
+    "checks-frontend",
+    "checks-frontend-js",
+    "build-api",
+    "build-pharma",
+    "build-frontend",
+]
+
+
+def test_pr_cloudbuild_steps_match_prod() -> None:
+    _, prod = _load_cloudbuild()
+    _, pr = _load_cloudbuild_pr()
+
+    prod_steps = {step["id"]: step for step in prod["steps"]}
+    pr_steps = pr["steps"]
+
+    assert [step["id"] for step in pr_steps] == _PR_CLOUDBUILD_STEP_IDS
+    for step in pr_steps:
+        assert step == prod_steps[step["id"]], f"PR step {step['id']} differs from cloudbuild.yaml"
+
+
+def test_pr_cloudbuild_never_pushes_or_deploys() -> None:
+    raw, pr = _load_cloudbuild_pr()
+
+    step_ids = {step["id"] for step in pr["steps"]}
+    assert "push-images" not in step_ids
+    assert "rollout" not in step_ids
+    assert "images" not in pr
+    assert "availableSecrets" not in pr
+
+    for forbidden in (
+        "docker push",
+        "gcloud compute",
+        "ssh",
+        "scp",
+        "secretmanager",
+        "secrets versions",
+        "maneeo-build@",
+    ):
+        assert forbidden not in raw, f"cloudbuild-pr.yaml must not contain {forbidden!r}"
+
+
+def test_pr_cloudbuild_uses_log_only_account() -> None:
+    _, pr = _load_cloudbuild_pr()
+
+    assert pr["serviceAccount"].endswith("/maneeo-pr-checks@maneeo-848b2.iam.gserviceaccount.com")
+    options = pr.get("options", {})
+    assert "machineType" not in options
+    assert options.get("logging") == "CLOUD_LOGGING_ONLY"
 
 
 def test_backend_checks_match_github() -> None:
