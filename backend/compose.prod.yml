@@ -2,12 +2,30 @@
 # On the VM, the release folder holds compose.yml, compose.prod.yml, and
 # deploy/prod/* side by side, so ./otel-collector.yaml resolves locally.
 services:
+  migrate:
+    env_file:
+      - path: ${MANEEO_ENV_FILE:?Set MANEEO_ENV_FILE to the runtime file path}
+        format: raw
+
   api:
+    env_file:
+      - path: ${MANEEO_ENV_FILE:?Set MANEEO_ENV_FILE to the runtime file path}
+        format: raw
     environment:
       OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4317
     depends_on:
       otel-collector:
         condition: service_started
+
+  pharma-migrate:
+    env_file:
+      - path: ${MANEEO_ENV_FILE:?Set MANEEO_ENV_FILE to the runtime file path}
+        format: raw
+
+  pharma-api:
+    env_file:
+      - path: ${MANEEO_ENV_FILE:?Set MANEEO_ENV_FILE to the runtime file path}
+        format: raw
 
   otel-collector:
     image: otel/opentelemetry-collector-contrib:0.167.0

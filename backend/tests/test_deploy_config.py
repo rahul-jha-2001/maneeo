@@ -128,6 +128,20 @@ def test_prod_override_mounts_www_template() -> None:
     )
 
 
+def test_prod_reads_env_file_raw() -> None:
+    compose = load_compose("compose.yml", "compose.prod.yml")
+    expected_path = "${MANEEO_ENV_FILE:?Set MANEEO_ENV_FILE to the runtime file path}"
+    for service_name in ("api", "migrate", "pharma-api", "pharma-migrate"):
+        env_file = compose["services"][service_name]["env_file"]
+        assert isinstance(env_file, list) and env_file, (
+            f"{service_name} env_file should be a non-empty list of raw entries"
+        )
+        for entry in env_file:
+            assert isinstance(entry, dict)
+            assert entry["format"] == "raw"
+            assert entry["path"] == expected_path
+
+
 def test_robots_header_defaults_off() -> None:
     compose = load_compose("compose.yml")
     assert compose["services"]["nginx"]["environment"]["ROBOTS_TAG"] == "${ROBOTS_TAG:-}"
