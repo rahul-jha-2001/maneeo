@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import copy
 import re
+import subprocess
 from pathlib import Path
 from typing import Any
 
@@ -12,6 +13,7 @@ import yaml
 BACKEND_DIR = Path(__file__).resolve().parents[1]
 REPO_ROOT = BACKEND_DIR.parent
 DEPLOY_PROD_DIR = REPO_ROOT / "deploy" / "prod"
+WORKFLOWS_DIR = REPO_ROOT / ".github" / "workflows"
 ROBOTS_HEADER_LINE = 'add_header X-Robots-Tag "$${ROBOTS_TAG}" always;'
 
 
@@ -280,3 +282,133 @@ def test_ops_agent_reads_docker_json_logs() -> None:
         == "jsonPayload.severity"
         for p in pipeline_processors
     )
+
+
+def _load_workflow(name: str) -> dict[Any, Any]:
+    data = yaml.safe_load((WORKFLOWS_DIR / name).read_text(encoding="utf-8"))
+    assert isinstance(data, dict)
+    return data
+
+
+def test_workflow_deploys_test_only_when_ready() -> None:
+    workflow = _load_workflow("deploy.yml")
+    assert workflow["concurrency"]["group"] == "deploy-test"
+
+    build_steps = workflow["jobs"]["build-and-push"]["steps"]
+    frontend_step = next(s for s in build_steps if s.get("name") == "Build and push frontend")
+    build_args = frontend_step["with"]["build-args"]
+    assert "SITE_URL=https://test.maneeo.shop" in build_args
+    assert "PHARMA_SITE_URL=https://pharma.test.maneeo.shop" in build_args
+
+    for step_name in (
+        "Build and push backend",
+        "Build and push pharma backend",
+        "Build and push frontend",
+    ):
+        step = next(s for s in build_steps if s.get("name") == step_name)
+        tags = step["with"]["tags"]
+        assert ":test" in tags
+        assert ":latest" not in tags
+        assert ":${{ github.sha }}" in tags
+
+    deploy = workflow["jobs"]["deploy"]
+    assert deploy["needs"] == "build-and-push"
+    assert deploy["if"] == "vars.TEST_ENV_READY == 'true'"
+    assert deploy["environment"] == "test"
+
+    deploy_step = next(
+        s
+        for s in deploy["steps"]
+        if s.get("name") == "Send runtime configuration and deploy over SSH"
+    )
+    step_env = deploy_step["env"]
+    assert step_env["API_HOST"] == "api.test.maneeo.shop"
+    assert step_env["FRONTEND_HOST"] == "test.maneeo.shop"
+    assert step_env["PHARMA_HOST"] == "pharma.test.maneeo.shop"
+    assert "DATABASE_URL" not in step_env
+    assert "BOT_ENABLED" not in step_env
+    assert step_env["TEST_POSTGRES_PASSWORD"] == "${{ secrets.TEST_POSTGRES_PASSWORD }}"
+
+    run_script = deploy_step["run"]
+    assert 'cp backend/compose.test.yml "$BUNDLE/compose.test.yml"' in run_script
+    assert "-f compose.yml -f compose.test.yml -f compose.override.json" in run_script
+
+
+def test_workflow_deploys_from_test_branch() -> None:
+    workflow = _load_workflow("deploy.yml")
+    triggers = workflow[True]
+    assert triggers["push"]["branches"] == ["test"]
+    push_paths = triggers["push"]["paths"]
+    for required in ("backend/**", "pharma/**", "frontend/**"):
+        assert required in push_paths
+    assert "workflow_dispatch" in triggers
+
+    jobs = workflow["jobs"]
+    for job_name, job in jobs.items():
+        job_if = job.get("if", "")
+        assert "refs/heads/main" not in job_if, f"{job_name} still references refs/heads/main"
+    for job_name in ("test", "test-pharma", "test-frontend", "build-and-push"):
+        assert jobs[job_name]["if"] == "github.ref == 'refs/heads/test'"
+
+
+def test_main_only_accepts_test() -> None:
+    workflow = _load_workflow("main-from-test.yml")
+    triggers = workflow[True]
+    assert triggers["pull_request"]["branches"] == ["main"]
+
+    job = workflow["jobs"]["source-is-test"]
+    assert job["permissions"] == {"contents": "read"}
+    step = job["steps"][0]
+    step_env = step["env"]
+    assert step_env["HEAD_REF"] == "${{ github.head_ref }}"
+    assert step_env["HEAD_REPO"] == "${{ github.event.pull_request.head.repo.full_name }}"
+    assert step_env["REPO"] == "${{ github.repository }}"
+    assert "${{" not in step["run"]
+
+    ok = subprocess.run(
+        ["bash", "-euo", "pipefail", "-c", step["run"]],
+        env={"HEAD_REF": "test", "HEAD_REPO": "org/repo", "REPO": "org/repo"},
+        capture_output=True,
+        text=True,
+    )
+    assert ok.returncode == 0
+
+    wrong_branch = subprocess.run(
+        ["bash", "-euo", "pipefail", "-c", step["run"]],
+        env={"HEAD_REF": "feature", "HEAD_REPO": "org/repo", "REPO": "org/repo"},
+        capture_output=True,
+        text=True,
+    )
+    assert wrong_branch.returncode != 0
+
+    wrong_repo = subprocess.run(
+        ["bash", "-euo", "pipefail", "-c", step["run"]],
+        env={"HEAD_REF": "test", "HEAD_REPO": "fork/repo", "REPO": "org/repo"},
+        capture_output=True,
+        text=True,
+    )
+    assert wrong_repo.returncode != 0
+
+
+def test_test_override_adds_private_postgres() -> None:
+    compose = load_compose("compose.yml", "compose.test.yml")
+    services = compose["services"]
+    pg = services["postgres"]
+    assert pg["image"] == "postgres:17-alpine"
+    assert not pg.get("ports")
+    assert pg["restart"] == "unless-stopped"
+    assert pg["logging"] == services["api"]["logging"]
+    assert pg["environment"]["POSTGRES_USER"] == "maneeo"
+    assert pg["environment"]["POSTGRES_DB"] == "maneeo_test"
+    assert pg["environment"]["POSTGRES_PASSWORD"] == (
+        "${TEST_POSTGRES_PASSWORD:?Set TEST_POSTGRES_PASSWORD}"
+    )
+    assert "pgdata:/var/lib/postgresql/data" in pg["volumes"]
+    assert "pgdata" in compose["volumes"]
+    health_cmd = pg["healthcheck"]["test"]
+    assert "pg_isready" in (health_cmd if isinstance(health_cmd, str) else " ".join(health_cmd))
+
+    for service_name in ("migrate", "pharma-migrate"):
+        depends = services[service_name]["depends_on"]
+        assert depends["resolver"] == {"condition": "service_started"}
+        assert depends["postgres"] == {"condition": "service_healthy"}

@@ -1,0 +1,22 @@
+name: main-from-test
+
+on:
+  pull_request:
+    branches: [main]
+
+jobs:
+  source-is-test:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Require pull request from test branch in this repository
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          REPO: ${{ github.repository }}
+        run: |
+          if [ "$HEAD_REF" != "test" ] || [ "$HEAD_REPO" != "$REPO" ]; then
+            echo "Pull requests into main must come from the 'test' branch in $REPO (got '$HEAD_REF' from '$HEAD_REPO')." >&2
+            exit 1
+          fi

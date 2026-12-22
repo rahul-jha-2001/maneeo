@@ -2,11 +2,11 @@ name: deploy
 
 on:
   workflow_dispatch:
-  # Deploy every push to main that changes what ships: the backend image, the site
+  # Deploy every push to test that changes what ships: the backend image, the site
   # image (it also copies the app/assets folders below), or this workflow.
   # Flutter-only changes do not deploy.
   push:
-    branches: [main]
+    branches: [test]
     paths:
       - "backend/**"
       - "pharma/**"
@@ -17,7 +17,7 @@ on:
       - ".github/workflows/deploy.yml"
 
 concurrency:
-  group: deploy-production
+  group: deploy-test
   cancel-in-progress: false
 
 env:
@@ -30,7 +30,7 @@ jobs:
   # they pass. The tests use a throwaway Postgres and fakes for Meta, Sarvam and the
   # LLM, so this job needs no secrets.
   test:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/test'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -86,7 +86,7 @@ jobs:
         run: uv run --no-sync pytest -q -p asyncio -p anyio
 
   test-pharma:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/test'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -140,7 +140,7 @@ jobs:
         run: uv run --no-sync pytest -q -p asyncio -p anyio
 
   test-frontend:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/test'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -175,7 +175,7 @@ jobs:
         run: node --test 'frontend/pharma/tests/*.test.mjs'
 
   build-and-push:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/test'
     needs: [test, test-pharma, test-frontend]
     runs-on: ubuntu-latest
     permissions:
@@ -201,7 +201,7 @@ jobs:
           platforms: linux/amd64
           push: true
           tags: |
-            ${{ env.IMAGE }}:latest
+            ${{ env.IMAGE }}:test
             ${{ env.IMAGE }}:${{ github.sha }}
           labels: org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
           cache-from: type=gha
@@ -214,7 +214,7 @@ jobs:
           platforms: linux/amd64
           push: true
           tags: |
-            ${{ env.PHARMA_IMAGE }}:latest
+            ${{ env.PHARMA_IMAGE }}:test
             ${{ env.PHARMA_IMAGE }}:${{ github.sha }}
           labels: org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
           cache-from: type=gha,scope=pharma
@@ -228,16 +228,20 @@ jobs:
           platforms: linux/amd64
           push: true
           tags: |
-            ${{ env.FRONTEND_IMAGE }}:latest
+            ${{ env.FRONTEND_IMAGE }}:test
             ${{ env.FRONTEND_IMAGE }}:${{ github.sha }}
+          build-args: |
+            SITE_URL=https://test.maneeo.shop
+            PHARMA_SITE_URL=https://pharma.test.maneeo.shop
           labels: org.opencontainers.image.source=https://github.com/${{ github.repository }}
           cache-from: type=gha,scope=frontend
           cache-to: type=gha,scope=frontend,mode=max
 
   deploy:
     needs: build-and-push
+    if: vars.TEST_ENV_READY == 'true'
     runs-on: ubuntu-latest
-    environment: prod
+    environment: test
     permissions:
       contents: read
       packages: read
@@ -251,11 +255,10 @@ jobs:
           VPS_HOST: ${{ vars.VPS_HOST }}
           VPS_USER: ${{ vars.VPS_USER }}
           VPS_HOST_PUBLIC_KEY: ${{ vars.VPS_HOST_PUBLIC_KEY }}
-          API_HOST: api.maneeo.shop
-          FRONTEND_HOST: maneeo.shop
-          PHARMA_HOST: pharma.maneeo.shop
+          API_HOST: api.test.maneeo.shop
+          FRONTEND_HOST: test.maneeo.shop
+          PHARMA_HOST: pharma.test.maneeo.shop
           FIREBASE_PROJECT_ID: ${{ vars.FIREBASE_PROJECT_ID }}
-          BOT_ENABLED: ${{ vars.BOT_ENABLED || 'false' }}
           PUBLIC_BASE_URL: ${{ vars.PUBLIC_BASE_URL }}
           META_APP_ID: ${{ vars.META_APP_ID }}
           META_ES_CONFIG_ID: ${{ vars.META_ES_CONFIG_ID }}
@@ -263,7 +266,7 @@ jobs:
           WHATSAPP_OWNER_PAUSE_MINUTES: ${{ vars.WHATSAPP_OWNER_PAUSE_MINUTES }}
           WHATSAPP_GRAPH_VERSION: ${{ vars.WHATSAPP_GRAPH_VERSION }}
           VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
-          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          TEST_POSTGRES_PASSWORD: ${{ secrets.TEST_POSTGRES_PASSWORD }}
           FIREBASE_ADMIN_JSON: ${{ secrets.FIREBASE_ADMIN_JSON }}
           WHATSAPP_KEK_KEYS: ${{ secrets.WHATSAPP_KEK_KEYS }}
           WHATSAPP_APP_SECRET: ${{ secrets.WHATSAPP_APP_SECRET }}
@@ -285,17 +288,27 @@ jobs:
           from pathlib import Path
 
           for name in ("VPS_HOST", "VPS_USER", "VPS_HOST_PUBLIC_KEY", "VPS_SSH_KEY",
-                       "FIREBASE_PROJECT_ID", "DATABASE_URL"):
+                       "FIREBASE_PROJECT_ID", "TEST_POSTGRES_PASSWORD"):
               if not os.environ.get(name):
-                  raise SystemExit(f"Set prod configuration: {name}")
+                  raise SystemExit(f"Set test configuration: {name}")
           if not re.fullmatch(r"[A-Za-z0-9.-]+", os.environ["VPS_HOST"]):
               raise SystemExit("VPS_HOST must be a hostname or IPv4 address")
           if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_-]*", os.environ["VPS_USER"]):
               raise SystemExit("VPS_USER must be a Linux username")
+          test_pg_password = os.environ["TEST_POSTGRES_PASSWORD"]
+          if not re.fullmatch(r"[A-Za-z0-9_-]{16,}", test_pg_password):
+              raise SystemExit(
+                  "TEST_POSTGRES_PASSWORD must be at least 16 characters of [A-Za-z0-9_-]"
+              )
 
           bundle = Path(os.environ["BUNDLE"])
-          runtime = {"ENVIRONMENT": "production", "CORS_ORIGINS": "[]"}
-          for name in ("DATABASE_URL", "FIREBASE_PROJECT_ID", "BOT_ENABLED",
+          runtime = {
+              "ENVIRONMENT": "test",
+              "CORS_ORIGINS": "[]",
+              "DATABASE_URL": f"postgresql+psycopg://maneeo:{test_pg_password}@postgres:5432/maneeo_test",
+              "BOT_ENABLED": "false",
+          }
+          for name in ("FIREBASE_PROJECT_ID",
                        "PUBLIC_BASE_URL", "META_APP_ID", "META_ES_CONFIG_ID",
                        "WHATSAPP_OWNER_PAUSE_MINUTES", "WHATSAPP_GRAPH_VERSION",
                        "WHATSAPP_KEK_CURRENT", "WHATSAPP_KEK_KEYS", "WHATSAPP_APP_SECRET",
@@ -326,17 +339,21 @@ jobs:
               "".join(f"{key}={value}\n" for key, value in runtime.items()), encoding="utf-8"
           )
           (bundle / "compose.override.json").write_text(json.dumps(override), encoding="utf-8")
-          compose_hosts = {
+          compose_env = {
               "API_HOST": os.environ["API_HOST"],
               "FRONTEND_HOST": os.environ["FRONTEND_HOST"],
-              "PHARMA_HOST": os.environ.get("PHARMA_HOST", "pharma.maneeo.shop"),
+              "PHARMA_HOST": os.environ.get("PHARMA_HOST", "pharma.test.maneeo.shop"),
+              "TEST_POSTGRES_PASSWORD": test_pg_password,
+              "ROBOTS_TAG": "noindex, nofollow",
+              "COMPOSE_PROFILES": "debug",
           }
           (bundle / "compose.env").write_text(
-              "".join(f"{name}={value}\n" for name, value in compose_hosts.items()),
+              "".join(f"{name}={value}\n" for name, value in compose_env.items()),
               encoding="utf-8",
           )
           PY
           cp backend/compose.yml "$BUNDLE/compose.yml"
+          cp backend/compose.test.yml "$BUNDLE/compose.test.yml"
 
           printf '%s\n' "$VPS_SSH_KEY" > "$tmp/key"
           printf '%s %s\n' "$VPS_HOST" "$VPS_HOST_PUBLIC_KEY" > "$tmp/known_hosts"
@@ -359,7 +376,7 @@ jobs:
             # The release directory is private. The container runs as UID 10001.
             chmod 0444 firebase-admin.json
           fi
-          compose=(docker compose -p maneeo --env-file compose.env -f compose.yml -f compose.override.json)
+          compose=(docker compose -p maneeo --env-file compose.env -f compose.yml -f compose.test.yml -f compose.override.json)
           docker login ghcr.io -u "$3" --password-stdin
           "${compose[@]}" pull
           "${compose[@]}" up -d --no-build --wait --wait-timeout 300
