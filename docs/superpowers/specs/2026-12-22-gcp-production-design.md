@@ -4,7 +4,7 @@ Date: 2026-12-22. Status: draft for approval.
 
 ## Why
 
-Production runs today on one Hostinger VPS (187.55.162.155), deployed by GitHub Actions on every push to `main`. On 19 Dec 2026 Hostinger cut the VPS's network mid-deploy and the sites were down until a panel restart. The owner wants production on Google Cloud for reliability, Cloud Build for production deploys, and Google's monitoring (Cloud Logging, Cloud Trace, Cloud Monitoring), while keeping the VPS as a separate test environment.
+Production runs today on one VPS (187.55.162.155; not hosted by Hostinger, which only holds the domain and its DNS), deployed by GitHub Actions on every push to `main`. On 19 Dec 2026 the VPS lost its network mid-deploy and the sites were down until a panel restart. The owner wants production on Google Cloud for reliability, Cloud Build for production deploys, and Google's monitoring (Cloud Logging, Cloud Trace, Cloud Monitoring), while keeping the VPS as a separate test environment.
 
 Success: production serves maneeo.shop, api.maneeo.shop and pharma.maneeo.shop from Google Cloud in Mumbai; every change lands on the test VPS first (via the `test` branch) and reaches production only when `test` is merged into `main`; logs and traces of production are visible in the Google Cloud console.
 
