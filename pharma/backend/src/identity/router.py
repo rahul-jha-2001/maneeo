@@ -1,6 +1,8 @@
 from typing import Literal, cast
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Request, Response, status
+from fastapi.exceptions import RequestValidationError
+from pydantic import ValidationError
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -9,12 +11,21 @@ from src.identity.dependencies import extract_bearer_token
 from src.identity.firebase import FirebaseTokenVerifier, get_token_verifier
 from src.identity.models import User
 from src.identity.phone import normalize_in_phone
-from src.identity.schemas import SessionPremisesItem, SessionResponse
+from src.identity.schemas import (
+    ClientAuthErrorRequest,
+    SessionPremisesItem,
+    SessionResponse,
+)
 from src.premises.models import Membership, Premises
 from src.shared.database import get_db_session
-from src.shared.errors import Forbidden
+from src.shared.errors import Forbidden, PayloadTooLarge
+from src.shared.logging import get_logger
 
+MAX_CLIENT_ERROR_BODY_BYTES = 1024
+
+logger = get_logger(__name__)
 auth_router = APIRouter(prefix="/api/auth", tags=["auth"])
+client_errors_router = APIRouter(prefix="/api/v1/auth", tags=["auth"])
 
 
 @auth_router.post("/session", response_model=SessionResponse)
@@ -114,3 +125,41 @@ async def create_session(
         phone_number=user.phone_number,
         premises=premises_items,
     )
+
+
+@client_errors_router.post("/client-errors", status_code=status.HTTP_204_NO_CONTENT)
+async def report_client_auth_error(request: Request) -> Response:
+    content_length = request.headers.get("content-length")
+    if content_length is not None:
+        try:
+            if int(content_length) > MAX_CLIENT_ERROR_BODY_BYTES:
+                raise PayloadTooLarge(
+                    "payload_too_large",
+                    "Request body exceeds 1 KB limit",
+                )
+        except ValueError:
+            pass
+
+    chunks: list[bytes] = []
+    total = 0
+    async for chunk in request.stream():
+        total += len(chunk)
+        if total > MAX_CLIENT_ERROR_BODY_BYTES:
+            raise PayloadTooLarge(
+                "payload_too_large",
+                "Request body exceeds 1 KB limit",
+            )
+        chunks.append(chunk)
+
+    try:
+        payload = ClientAuthErrorRequest.model_validate_json(b"".join(chunks))
+    except ValidationError as exc:
+        body_errors = [{**err, "loc": ("body", *err["loc"])} for err in exc.errors()]
+        raise RequestValidationError(body_errors) from None
+
+    logger.warning(
+        "auth.client_error",
+        stage=payload.stage,
+        code=payload.code,
+    )
+    return Response(status_code=status.HTTP_204_NO_CONTENT)

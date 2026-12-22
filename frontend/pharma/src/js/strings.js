@@ -183,6 +183,10 @@ export const STRINGS = {
     'signin.invalidPhone': 'Enter a 10-digit mobile number.',
     'signin.wrongCode': 'That code is wrong. Check the SMS and try again.',
     'signin.sendFailed': 'The code could not be sent. Check the number and try again.',
+    'signin.tooManyRequests': 'Too many attempts. Wait about an hour and try again.',
+    'signin.captchaFailed': 'The security check failed. Reload the page and try again.',
+    'signin.noConnection': 'No internet connection. Check it and try again.',
+    'signin.codeExpired': 'This code has expired. Send a new one.',
 
     'home.preview': 'See page',
     'home.publish': 'Publish',
@@ -567,6 +571,10 @@ export const STRINGS = {
     'signin.invalidPhone': '10 अंकों का मोबाइल नंबर डालें।',
     'signin.wrongCode': 'कोड ग़लत है। SMS देखकर फिर से डालें।',
     'signin.sendFailed': 'कोड नहीं भेज पाए। नंबर चेक करके फिर कोशिश करें।',
+    'signin.tooManyRequests': 'बहुत बार कोशिश हो गई। क़रीब एक घंटे बाद फिर कोशिश करें।',
+    'signin.captchaFailed': 'सिक्योरिटी चेक पूरा नहीं हुआ। पेज रीलोड करके फिर कोशिश करें।',
+    'signin.noConnection': 'इंटरनेट नहीं है। नेट चेक करके फिर कोशिश करें।',
+    'signin.codeExpired': 'यह कोड एक्सपायर हो गया। नया कोड भेजें।',
 
     'home.preview': 'पेज देखें',
     'home.publish': 'पब्लिश करें',

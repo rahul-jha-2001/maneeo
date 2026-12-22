@@ -1,7 +1,24 @@
 import { el, oncePending } from '../../dom.js';
 import { getLang, setLang, t } from '../../i18n.js';
 import { clearRecaptcha, confirmCode, isAuthConfigured, sendCode } from '../auth.js';
+import { authErrorCode, authErrorKey } from '../authErrors.js';
 import { limitToTenDigits, normalizeIndianPhone } from '../phone.js';
+
+function reportAuthError(stage, code) {
+  try {
+    const req = fetch('/api/v1/auth/client-errors', {
+      method: 'POST',
+      keepalive: true,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ stage, code }),
+    });
+    if (req && typeof req.catch === 'function') {
+      req.catch(() => {});
+    }
+  } catch {
+    // Reporting failures must never break sign-in.
+  }
+}
 
 function buildLangToggle(lang) {
   return el(
@@ -77,6 +94,12 @@ export async function render(root, { onSignedIn } = {}) {
   const clearError = () => {
     errorBox.textContent = '';
     errorBox.hidden = true;
+  };
+  const handleAuthError = (stage, err) => {
+    const code = authErrorCode(err);
+    console.warn(`[signin] ${stage} failed: ${code}`);
+    reportAuthError(stage, code);
+    showError(t(authErrorKey(code, stage), {}, lang));
   };
 
   let confirmation = null;
@@ -215,8 +238,8 @@ export async function render(root, { onSignedIn } = {}) {
       otpHint.textContent = t('signin.otpHint', { phone: parsed.digits }, lang);
       startResendCountdown();
       otpInput.focus();
-    } catch {
-      showError(t('signin.sendFailed', {}, lang));
+    } catch (err) {
+      handleAuthError('send', err);
     } finally {
       sendBtn.textContent = t('signin.sendCode', {}, lang);
     }
@@ -234,8 +257,8 @@ export async function render(root, { onSignedIn } = {}) {
       confirmation = await sendCode(activePhone.e164, resendBtn);
       startResendCountdown();
       otpInput.focus();
-    } catch {
-      showError(t('signin.sendFailed', {}, lang));
+    } catch (err) {
+      handleAuthError('resend', err);
     }
   });
 
@@ -270,8 +293,8 @@ export async function render(root, { onSignedIn } = {}) {
       if (typeof onSignedIn === 'function') {
         await onSignedIn();
       }
-    } catch {
-      showError(t('signin.wrongCode', {}, lang));
+    } catch (err) {
+      handleAuthError('verify', err);
       otpInput.focus();
     } finally {
       verifyBtn.textContent = t('signin.verify', {}, lang);
