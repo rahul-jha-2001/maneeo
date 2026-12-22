@@ -6,7 +6,7 @@ import { limitToTenDigits, normalizeIndianPhone } from '../phone.js';
 
 function reportAuthError(stage, code) {
   try {
-    const req = fetch('/api/v1/auth/client-errors', {
+    const req = fetch('/api/auth/client-errors', {
       method: 'POST',
       keepalive: true,
       headers: { 'Content-Type': 'application/json' },

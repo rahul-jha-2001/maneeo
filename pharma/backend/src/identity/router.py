@@ -25,7 +25,6 @@ MAX_CLIENT_ERROR_BODY_BYTES = 1024
 
 logger = get_logger(__name__)
 auth_router = APIRouter(prefix="/api/auth", tags=["auth"])
-client_errors_router = APIRouter(prefix="/api/v1/auth", tags=["auth"])
 
 
 @auth_router.post("/session", response_model=SessionResponse)
@@ -127,7 +126,7 @@ async def create_session(
     )
 
 
-@client_errors_router.post("/client-errors", status_code=status.HTTP_204_NO_CONTENT)
+@auth_router.post("/client-errors", status_code=status.HTTP_204_NO_CONTENT)
 async def report_client_auth_error(request: Request) -> Response:
     content_length = request.headers.get("content-length")
     if content_length is not None:

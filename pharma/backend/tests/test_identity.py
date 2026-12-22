@@ -99,7 +99,7 @@ async def test_client_auth_error_logs_warning_and_writes_no_db_rows(
     configure_logging(log_format="json", level="INFO", sink=events.append)
     try:
         res = await client.post(
-            "/api/v1/auth/client-errors",
+            "/api/auth/client-errors",
             json={"stage": "send", "code": "auth/too-many-requests"},
         )
     finally:
@@ -125,7 +125,7 @@ async def test_client_auth_error_accepts_unknown_code(client: AsyncClient) -> No
     configure_logging(log_format="json", level="INFO", sink=events.append)
     try:
         res = await client.post(
-            "/api/v1/auth/client-errors",
+            "/api/auth/client-errors",
             json={"stage": "verify", "code": "unknown"},
         )
     finally:
@@ -152,14 +152,14 @@ async def test_client_auth_error_accepts_unknown_code(client: AsyncClient) -> No
 async def test_client_auth_error_rejects_invalid_payload(
     client: AsyncClient, payload: dict[str, Any]
 ) -> None:
-    res = await client.post("/api/v1/auth/client-errors", json=payload)
+    res = await client.post("/api/auth/client-errors", json=payload)
     assert res.status_code == 422
 
 
 async def test_client_auth_error_rejects_oversized_body(client: AsyncClient) -> None:
     big = b'{"stage":"send","code":"auth/' + (b"a" * 1024) + b'"}'
     res = await client.post(
-        "/api/v1/auth/client-errors",
+        "/api/auth/client-errors",
         content=big,
         headers={"Content-Type": "application/json"},
     )
