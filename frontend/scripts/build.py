@@ -265,15 +265,24 @@ def _build(release: bool, site_url: str | None) -> None:
     )
 
 
-def load_pharma_config(release: bool) -> dict[str, object]:
+def load_pharma_config(release: bool, site_url: str | None = None) -> dict[str, object]:
     raw = json.loads((SITE / "site.config.json").read_text(encoding="utf-8"))
     pharma = raw.get("pharma")
     if not isinstance(pharma, dict):
         raise BuildError("site.config.json: missing pharma object")
 
-    site_url = str(pharma.get("siteUrl", "")).strip().rstrip("/")
-    if not site_url:
-        raise BuildError("site.config.json: pharma.siteUrl is empty")
+    if site_url is not None:
+        resolved_site_url = site_url.strip().rstrip("/")
+        if not resolved_site_url:
+            raise BuildError("--pharma-site-url is empty")
+    else:
+        resolved_site_url = str(pharma.get("siteUrl", "")).strip().rstrip("/")
+        if not resolved_site_url:
+            raise BuildError("site.config.json: pharma.siteUrl is empty")
+    if release and not resolved_site_url.startswith("https://"):
+        raise BuildError(
+            f"pharma siteUrl must start with https:// in --release mode: {resolved_site_url}"
+        )
 
     wa_raw = str(pharma.get("whatsappNumber", "")).strip()
     wa_digits = re.sub(r"\D", "", wa_raw)
@@ -305,20 +314,20 @@ def load_pharma_config(release: bool) -> dict[str, object]:
             print("warning: pharma Firebase web config is empty; sign-in will show the not-ready message")
 
     return {
-        "siteUrl": site_url,
+        "siteUrl": resolved_site_url,
         "whatsappHref": wa_href,
         "firebase": fb_config,
     }
 
 
-def build_pharma(release: bool) -> None:
+def build_pharma(release: bool, site_url: str | None = None) -> None:
     """Build the Maneeo Pharmacy site into frontend/dist-pharma via staging-then-swap."""
     final = DIST_PHARMA
     staging = SITE / ".dist-pharma-staging"
     if staging.exists():
         shutil.rmtree(staging)
     try:
-        _build_pharma(staging, release)
+        _build_pharma(staging, release, site_url)
     except Exception:
         if staging.exists():
             shutil.rmtree(staging)
@@ -330,8 +339,8 @@ def build_pharma(release: bool) -> None:
     print(f"built {final.relative_to(REPO)} ({size / 1024:.0f} KB)")
 
 
-def _build_pharma(out: Path, release: bool) -> None:
-    config = load_pharma_config(release)
+def _build_pharma(out: Path, release: bool, site_url: str | None = None) -> None:
+    config = load_pharma_config(release, site_url)
     shutil.copytree(PHARMA_SRC, out)
 
     fonts_src = SRC / "fonts"
@@ -376,6 +385,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--release", action="store_true", help="refuse placeholder config values")
     parser.add_argument("--site-url", help="override the canonical site URL")
+    parser.add_argument("--pharma-site-url", help="override the canonical pharmacy site URL")
     parser.add_argument(
         "--only",
         choices=("site", "pharma"),
@@ -386,7 +396,7 @@ def main() -> int:
         if args.only in (None, "site"):
             build(args.release, args.site_url)
         if args.only in (None, "pharma"):
-            build_pharma(args.release)
+            build_pharma(args.release, args.pharma_site_url)
     except BuildError as error:
         print(f"build failed: {error}", file=sys.stderr)
         return 1

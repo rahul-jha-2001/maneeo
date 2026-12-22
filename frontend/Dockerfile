@@ -13,7 +13,8 @@ COPY app/assets/illustrations/home app/assets/illustrations/home
 COPY app/assets/brand/maneeo app/assets/brand/maneeo
 
 ARG SITE_URL=https://maneeo.shop
-RUN python -I frontend/scripts/build.py --release --site-url "$SITE_URL"
+ARG PHARMA_SITE_URL=https://pharma.maneeo.shop
+RUN python -I frontend/scripts/build.py --release --site-url "$SITE_URL" --pharma-site-url "$PHARMA_SITE_URL"
 
 FROM nginx:1.27-alpine
 COPY frontend/nginx.conf /etc/nginx/conf.d/default.conf

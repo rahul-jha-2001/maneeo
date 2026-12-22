@@ -177,3 +177,71 @@ class PharmaHtmlBalanceTest(unittest.TestCase):
             parser.feed(page.read_text(encoding="utf-8"))
             self.assertEqual(parser.errors, [], page.name)
             self.assertEqual(parser.stack, [], f"{page.name}: unclosed {parser.stack}")
+
+
+class PharmaSiteUrlTest(unittest.TestCase):
+    """Test builds must be able to override the pharmacy site URL safely."""
+
+    def test_pharma_site_url_override(self) -> None:
+        proc = subprocess.run(
+            [
+                sys.executable,
+                "-I",
+                str(BUILD_SCRIPT),
+                "--release",
+                "--only",
+                "pharma",
+                "--pharma-site-url",
+                "https://pharma.test.maneeo.shop/",
+            ],
+            cwd=str(REPO),
+            capture_output=True,
+            text=True,
+        )
+        try:
+            self.assertEqual(
+                proc.returncode,
+                0,
+                f"build.py failed:\nstdout:\n{proc.stdout}\nstderr:\n{proc.stderr}",
+            )
+            html_files = sorted(DIST_PHARMA.rglob("*.html"))
+            self.assertGreaterEqual(len(html_files), 4)
+            for path in html_files:
+                text = path.read_text(encoding="utf-8")
+                self.assertIn("https://pharma.test.maneeo.shop", text, path.name)
+                self.assertNotIn("https://pharma.test.maneeo.shop//", text, path.name)
+                self.assertNotIn("https://pharma.maneeo.shop", text, path.name)
+        finally:
+            if proc.returncode == 0:
+                subprocess.run(
+                    [sys.executable, "-I", str(BUILD_SCRIPT), "--only", "pharma"],
+                    cwd=str(REPO),
+                    check=True,
+                    capture_output=True,
+                )
+
+    def test_pharma_site_url_rejects_http_in_release(self) -> None:
+        proc = subprocess.run(
+            [
+                sys.executable,
+                "-I",
+                str(BUILD_SCRIPT),
+                "--release",
+                "--only",
+                "pharma",
+                "--pharma-site-url",
+                "http://x",
+            ],
+            cwd=str(REPO),
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(proc.returncode, 1, f"stdout:\n{proc.stdout}\nstderr:\n{proc.stderr}")
+        self.assertIn("build failed:", proc.stderr)
+
+    def test_site_nginx_serves_pharma_test_host(self) -> None:
+        nginx_conf = (FRONTEND / "nginx.conf").read_text(encoding="utf-8")
+        self.assertIn(
+            "server_name pharma.maneeo.shop pharma.test.maneeo.shop pharma.localhost;",
+            nginx_conf,
+        )
