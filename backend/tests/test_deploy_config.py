@@ -10,6 +10,8 @@ from typing import Any
 import yaml
 
 BACKEND_DIR = Path(__file__).resolve().parents[1]
+REPO_ROOT = BACKEND_DIR.parent
+DEPLOY_PROD_DIR = REPO_ROOT / "deploy" / "prod"
 ROBOTS_HEADER_LINE = 'add_header X-Robots-Tag "$${ROBOTS_TAG}" always;'
 
 
@@ -183,3 +185,98 @@ def test_http_redirect_block_has_no_www() -> None:
         line for line in _direct_lines(http_blocks[0]) if line.startswith("server_name ")
     ]
     assert server_name_lines == ["server_name $${API_HOST} $${FRONTEND_HOST} $${PHARMA_HOST};"]
+
+
+def test_prod_points_traces_at_collector() -> None:
+    compose = load_compose("compose.yml", "compose.prod.yml")
+    services = compose["services"]
+    api = services["api"]
+    assert api["environment"]["OTEL_EXPORTER_OTLP_ENDPOINT"] == "http://otel-collector:4317"
+    assert api["depends_on"]["otel-collector"] == {"condition": "service_started"}
+    assert "OTEL_EXPORTER_OTLP_ENDPOINT" not in services["pharma-api"].get("environment", {})
+
+    collector = services["otel-collector"]
+    assert re.fullmatch(r"otel/opentelemetry-collector-contrib:0\.\d+\.\d+", collector["image"])
+    assert collector["restart"] == "unless-stopped"
+    assert not collector.get("ports")
+    assert collector["logging"] == api["logging"]
+    assert collector["mem_limit"] == "256m"
+    assert "./otel-collector.yaml:/etc/otelcol-contrib/config.yaml:ro" in collector["volumes"]
+
+
+def test_prod_has_no_debug_services_by_default() -> None:
+    compose = load_compose("compose.yml", "compose.prod.yml")
+    assert compose["services"]["dozzle"]["profiles"] == ["debug"]
+    assert compose["services"]["jaeger"]["profiles"] == ["debug"]
+
+
+def test_prod_mounts_no_firebase_key() -> None:
+    compose = load_compose("compose.yml", "compose.prod.yml")
+    for name, service in compose["services"].items():
+        for volume in service.get("volumes", []):
+            volume_text = volume if isinstance(volume, str) else yaml.safe_dump(volume)
+            assert "firebase-admin.json" not in volume_text, f"{name} mounts firebase-admin.json"
+        env = service.get("environment", {})
+        if isinstance(env, dict):
+            assert "FIREBASE_CREDENTIALS_PATH" not in env, f"{name} sets FIREBASE_CREDENTIALS_PATH"
+        else:
+            assert all("FIREBASE_CREDENTIALS_PATH" not in item for item in env), (
+                f"{name} sets FIREBASE_CREDENTIALS_PATH"
+            )
+
+
+def test_collector_config_exports_to_google() -> None:
+    config = yaml.safe_load((DEPLOY_PROD_DIR / "otel-collector.yaml").read_text(encoding="utf-8"))
+    assert config["receivers"]["otlp"]["protocols"]["grpc"]["endpoint"] == "0.0.0.0:4317"
+
+    processors = config["processors"]
+    assert "batch" in processors
+    assert processors["memory_limiter"]["limit_mib"] <= 200
+
+    traces_pipeline = config["service"]["pipelines"]["traces"]
+    assert traces_pipeline["exporters"] == ["googlecloud"]
+    assert "otlp" in traces_pipeline["receivers"]
+    assert "memory_limiter" in traces_pipeline["processors"]
+    assert "batch" in traces_pipeline["processors"]
+
+    gc_exporter = config["exporters"]["googlecloud"] or {}
+    assert "project" not in gc_exporter
+
+
+def test_ops_agent_reads_docker_json_logs() -> None:
+    config = yaml.safe_load((DEPLOY_PROD_DIR / "ops-agent.yaml").read_text(encoding="utf-8"))
+    logging_cfg = config["logging"]
+    receivers = logging_cfg["receivers"]
+    processors = logging_cfg["processors"]
+    pipelines = logging_cfg["service"]["pipelines"]
+
+    docker_receivers = [
+        name
+        for name, cfg in receivers.items()
+        if cfg.get("type") == "files"
+        and cfg.get("include_paths") == ["/var/lib/docker/containers/*/*-json.log"]
+    ]
+    assert docker_receivers, "expected a files receiver tailing Docker json-file logs"
+
+    json_processors = {name for name, cfg in processors.items() if cfg.get("type") == "parse_json"}
+    assert json_processors, "expected at least one parse_json processor"
+
+    matching_pipelines = [
+        pipeline
+        for pipeline in pipelines.values()
+        if any(r in docker_receivers for r in pipeline.get("receivers", []))
+        and any(p in json_processors for p in pipeline.get("processors", []))
+    ]
+    assert matching_pipelines, "expected a Cloud Logging pipeline linking receiver and parse_json"
+    # Second-stage parse reads the Docker envelope's `log` field; modify_fields promotes severity.
+    pipeline_processors = matching_pipelines[0]["processors"]
+    assert any(
+        processors[p].get("type") == "parse_json" and processors[p].get("field") == "log"
+        for p in pipeline_processors
+    )
+    assert any(
+        processors[p].get("type") == "modify_fields"
+        and processors[p].get("fields", {}).get("severity", {}).get("move_from")
+        == "jsonPayload.severity"
+        for p in pipeline_processors
+    )

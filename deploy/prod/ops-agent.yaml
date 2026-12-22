@@ -1,0 +1,55 @@
+# Google Cloud Ops Agent configuration for the production VM (/etc/google-cloud-ops-agent/config.yaml).
+#
+# Follows the Ops Agent logging configuration reference:
+#   https://cloud.google.com/logging/docs/agent/ops-agent/configuration
+# Sections used:
+#   - Logging receivers: `files` (include_paths)
+#   - Logging processors: `parse_json` (field, time_key, time_format)
+#   - Logging processors: `modify_fields` (move_from)
+#   - Logging service pipelines (pipelines implicitly export to Cloud Logging)
+#
+# Metrics are intentionally omitted so the Ops Agent keeps its default host metrics.
+#
+# Note on special fields emitted by backend/src/shared/observability/logging.py:
+#   - `logging.googleapis.com/trace` and `logging.googleapis.com/spanId` are recognized
+#     automatically by Ops Agent's parse_json special-fields handling.
+#   - `severity` is emitted without the `logging.googleapis.com/` prefix, so
+#     `promote_severity` moves `jsonPayload.severity` to the LogEntry `severity` field.
+#   - `message` stays in `jsonPayload.message`, which Cloud Logging displays as the summary line.
+logging:
+  receivers:
+    docker_containers:
+      type: files
+      include_paths:
+        - /var/lib/docker/containers/*/*-json.log
+
+  processors:
+    # Step 1: Parse Docker's json-file envelope ({log, stream, time}).
+    # Fluent Bit's %L specifier accepts fractional seconds up to nanoseconds.
+    parse_docker_json:
+      type: parse_json
+      time_key: time
+      time_format: "%Y-%m-%dT%H:%M:%S.%LZ"
+
+    # Step 2: Parse the app's own JSON line inside `log` when it is valid JSON.
+    # Non-JSON container output (e.g., nginx, certbot, coredns) keeps its `log` string.
+    parse_app_json:
+      type: parse_json
+      field: log
+
+    # Step 3: Promote the app's bare `severity` field to the top-level LogEntry severity.
+    promote_severity:
+      type: modify_fields
+      fields:
+        severity:
+          move_from: jsonPayload.severity
+
+  service:
+    pipelines:
+      docker_pipeline:
+        receivers:
+          - docker_containers
+        processors:
+          - parse_docker_json
+          - parse_app_json
+          - promote_severity

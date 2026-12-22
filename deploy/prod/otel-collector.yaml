@@ -1,0 +1,29 @@
+# OpenTelemetry Collector config for production on Compute Engine.
+# Only the main backend (api) exports OTLP/gRPC traces here; the collector
+# forwards them to Google Cloud Trace using the VM's attached service account.
+receivers:
+  otlp:
+    protocols:
+      grpc:
+        endpoint: 0.0.0.0:4317
+
+processors:
+  # Keep collector memory well under the compose mem_limit of 256m.
+  memory_limiter:
+    check_interval: 1s
+    limit_mib: 180
+    spike_limit_mib: 40
+  batch:
+    timeout: 5s
+    send_batch_size: 256
+
+exporters:
+  # Project ID and credentials come from the VM's metadata server.
+  googlecloud: {}
+
+service:
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [memory_limiter, batch]
+      exporters: [googlecloud]

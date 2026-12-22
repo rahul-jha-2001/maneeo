@@ -1,5 +1,25 @@
 # Production overrides layered on top of compose.yml.
+# On the VM, the release folder holds compose.yml, compose.prod.yml, and
+# deploy/prod/* side by side, so ./otel-collector.yaml resolves locally.
 services:
+  api:
+    environment:
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4317
+    depends_on:
+      otel-collector:
+        condition: service_started
+
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:0.167.0
+    command: ["--config=/etc/otelcol-contrib/config.yaml"]
+    volumes:
+      - ./otel-collector.yaml:/etc/otelcol-contrib/config.yaml:ro
+    mem_limit: 256m
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "5" }
+
   nginx:
     configs:
       - source: nginx_template
