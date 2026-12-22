@@ -15,10 +15,11 @@ Running [`bootstrap.sh`](./bootstrap.sh) idempotently provisions:
    - Narrow resource roles: `artifactregistry.writer` on repo `maneeo`, `iam.serviceAccountUser` on `maneeo-prod-vm`.
 4. **Artifact Registry repo `maneeo`:** Docker repo in `asia-south1` with a cleanup policy keeping the 10 most recent versions per image and deleting older versions after 1 day.
 5. **Secret `maneeo-prod-runtime`:** created empty (automatic replication); loaded manually from a local file.
-6. **Networking:** regional static IP `maneeo-prod-ip`, plus firewall rules on `default` targeting tag `maneeo-prod`:
-   - `maneeo-allow-web`: `tcp:80,tcp:443` from `0.0.0.0/0`.
-   - `maneeo-allow-iap-ssh`: `tcp:22` from `35.235.240.0/20` (IAP only).
-7. **VM `maneeo-prod`:** `e2-small`, Debian 12, 20 GB `pd-balanced`, zone `asia-south1-a`, Shielded VM enabled, OS Login enabled (`enable-oslogin=TRUE`), static IP `maneeo-prod-ip`, startup script [`vm-startup.sh`](./vm-startup.sh), and Ops Agent config [`../prod/ops-agent.yaml`](../prod/ops-agent.yaml).
+6. **Networking:** dedicated custom-mode VPC `maneeo-net` (subnet `maneeo-asia-south1`, `10.10.0.0/24` in `asia-south1`) and regional static IP `maneeo-prod-ip`. Google's `default` network is **not** used because it ships with `default-allow-ssh` (`tcp:22` from `0.0.0.0/0`), RDP, and ICMP rules. Firewall rules on `maneeo-net`:
+   - `maneeo-allow-web`: `tcp:80,tcp:443` from `0.0.0.0/0` (target tag `maneeo-prod`).
+   - `maneeo-allow-iap-ssh`: `tcp:22` from `35.235.240.0/20` (IAP only, target tag `maneeo-prod`).
+   - `maneeo-deny-all-ingress`: priority `65534`, denies `all` from `0.0.0.0/0`.
+7. **VM `maneeo-prod`:** `e2-small`, Debian 12, 20 GB `pd-balanced`, zone `asia-south1-a`, attached to `maneeo-net` / `maneeo-asia-south1`, Shielded VM enabled, OS Login enabled (`enable-oslogin=TRUE`), static IP `maneeo-prod-ip`, startup script [`vm-startup.sh`](./vm-startup.sh), and Ops Agent config [`../prod/ops-agent.yaml`](../prod/ops-agent.yaml).
    - `vm-startup.sh` installs Docker Engine + Compose plugin, creates a 1 GB `/swapfile` (persisted in `/etc/fstab`), installs the Ops Agent, syncs `/etc/google-cloud-ops-agent/config.yaml` from instance metadata (restarting on change), creates `/opt/maneeo/deploy` (`0700`), and enables `maneeo-db-dump.timer` once `rollout.sh` has installed it.
 8. **Dump bucket `maneeo-848b2-db-dumps`:** `asia-south1`, uniform bucket-level access, public access prevention enforced, lifecycle rule deleting objects older than 30 days.
 9. **Monitoring & alerts:**
@@ -34,6 +35,26 @@ Running [`bootstrap.sh`](./bootstrap.sh) idempotently provisions:
      - `dump-missing.json`: no `maneeo_db_dump_success` entry for 26 hours (uses a 25 h `alignmentPeriod` + 1 h `duration` with `EVALUATION_MISSING_DATA_ACTIVE` because Cloud Monitoring caps `conditionAbsent` at 23.5 h).
      - `memory-high.json`: `agent.googleapis.com/memory/percent_used` (`state="used"`) above 85% for 15 min.
 10. **Billing budget:** monthly budget on billing account `01CB05-6918CD-C3EECF`, scoped to project `maneeo-848b2`, alerting at 50%, 90%, and 100% of `BUDGET_INR` (default `2500` INR).
+
+## What exists after bootstrap
+
+| Resource | Name | Why |
+|---|---|---|
+| Service account | `maneeo-prod-vm` | VM identity for pulling images, reading secrets, writing logs/metrics/traces, Firebase Admin/FCM, and uploading DB dumps (no key file) |
+| Service account | `maneeo-build` | Cloud Build identity for pushing images, writing build logs, and rolling out via IAP + OS Login |
+| Artifact Registry repo | `maneeo` (`asia-south1`) | Stores production Docker images tagged by commit SHA (keeps 10 most recent versions per image) |
+| Secret Manager secret | `maneeo-prod-runtime` | Holds production runtime env JSON (read on the VM during rollout; never passes through Cloud Build) |
+| VPC network | `maneeo-net` (custom mode) | Isolates production from Google's `default` network (which allows SSH/RDP/ICMP from `0.0.0.0/0`) |
+| Subnet | `maneeo-asia-south1` (`10.10.0.0/24`) | Regional subnet in `asia-south1` for `maneeo-prod` |
+| Static external IP | `maneeo-prod-ip` | Stable IPv4 address for production DNS records |
+| Firewall rules | `maneeo-allow-web`, `maneeo-allow-iap-ssh`, `maneeo-deny-all-ingress` | Only `80`/`443` from the internet and `22` from IAP (`35.235.240.0/20`); explicit deny-all at priority `65534` |
+| Compute Engine VM | `maneeo-prod` (`e2-small`, `asia-south1-a`) | Runs the Docker Compose production stack, Ops Agent, 1 GB swap, and nightly dump timer |
+| Cloud Storage bucket | `maneeo-848b2-db-dumps` | Stores nightly `pg_dump` backups for 30 days (uniform access, public access prevented) |
+| Monitoring channel | `Maneeo production alerts` | Email destination for uptime, dump, memory, and budget alerts |
+| Uptime checks | `maneeo-shop`, `maneeo-api`, `maneeo-pharma` | HTTPS checks every 5 min from 3 regions |
+| Log-based metric | `maneeo_db_dump_success` | Counts successful `maneeo-db-dump` syslog entries for the 26 h absence alert |
+| Alert policies | `uptime-down`, `dump-failed`, `dump-missing`, `memory-high` | Emails owner on outage (+ recovery), dump failure, missing dump, or sustained high memory |
+| Billing budget | `Maneeo monthly budget` | Alerts at 50%, 90%, and 100% of `BUDGET_INR` (default `2500` INR) |
 
 ## Estimated monthly cost
 
@@ -80,7 +101,6 @@ Check your inbox and confirm the Cloud Monitoring email channel verification mes
    - Event: push to branch `^main$`
    - Configuration: `cloudbuild.yaml`
    - Service account: `maneeo-build@maneeo-848b2.iam.gserviceaccount.com`
-   - Substitution: `_BUCKET=maneeo-848b2-db-dumps`
 3. Load the runtime secret from a local file (see next section).
 4. In **Firebase Console → Authentication → Settings → Authorized domains**, add:
    - `test.maneeo.shop`

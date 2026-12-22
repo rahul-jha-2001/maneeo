@@ -205,9 +205,28 @@ gcloud secrets add-iam-policy-binding "$SECRET" \
   --quiet >/dev/null
 
 # ---------------------------------------------------------------------------
-# 6. Static external IP + firewall rules (80/443 public, 22 IAP only)
+# 6. Dedicated VPC network, static external IP + firewall rules
 # ---------------------------------------------------------------------------
-echo "==> Step 6: Static IP and firewall rules"
+echo "==> Step 6: Network maneeo-net, static IP, and firewall rules"
+if gcloud compute networks describe maneeo-net --project "$PROJECT" >/dev/null 2>&1; then
+  echo "exists: maneeo-net"
+else
+  gcloud compute networks create maneeo-net \
+    --project "$PROJECT" \
+    --subnet-mode=custom \
+    --description="Dedicated VPC for Maneeo production (default network is not used)"
+fi
+
+if gcloud compute networks subnets describe maneeo-asia-south1 --region="$REGION" --project "$PROJECT" >/dev/null 2>&1; then
+  echo "exists: maneeo-asia-south1"
+else
+  gcloud compute networks subnets create maneeo-asia-south1 \
+    --project "$PROJECT" \
+    --network=maneeo-net \
+    --region="$REGION" \
+    --range=10.10.0.0/24
+fi
+
 if gcloud compute addresses describe "$STATIC_IP" --region="$REGION" --project "$PROJECT" >/dev/null 2>&1; then
   echo "exists: $STATIC_IP"
 else
@@ -221,7 +240,7 @@ if gcloud compute firewall-rules describe maneeo-allow-web --project "$PROJECT" 
 else
   gcloud compute firewall-rules create maneeo-allow-web \
     --project "$PROJECT" \
-    --network=default \
+    --network=maneeo-net \
     --direction=INGRESS \
     --action=ALLOW \
     --rules=tcp:80,tcp:443 \
@@ -234,12 +253,25 @@ if gcloud compute firewall-rules describe maneeo-allow-iap-ssh --project "$PROJE
 else
   gcloud compute firewall-rules create maneeo-allow-iap-ssh \
     --project "$PROJECT" \
-    --network=default \
+    --network=maneeo-net \
     --direction=INGRESS \
     --action=ALLOW \
     --rules=tcp:22 \
     --source-ranges=35.235.240.0/20 \
     --target-tags="$NETWORK_TAG"
+fi
+
+if gcloud compute firewall-rules describe maneeo-deny-all-ingress --project "$PROJECT" >/dev/null 2>&1; then
+  echo "exists: maneeo-deny-all-ingress"
+else
+  gcloud compute firewall-rules create maneeo-deny-all-ingress \
+    --project "$PROJECT" \
+    --network=maneeo-net \
+    --direction=INGRESS \
+    --priority=65534 \
+    --action=DENY \
+    --rules=all \
+    --source-ranges=0.0.0.0/0
 fi
 
 # ---------------------------------------------------------------------------
@@ -257,6 +289,8 @@ else
     --image-project=debian-cloud \
     --boot-disk-size=20GB \
     --boot-disk-type=pd-balanced \
+    --network=maneeo-net \
+    --subnet=maneeo-asia-south1 \
     --address="$STATIC_IP" \
     --tags="$NETWORK_TAG" \
     --service-account="$VM_SA" \
@@ -453,7 +487,7 @@ cat <<EOF
 Bootstrap complete. Next manual steps (see deploy/gcp/README.md):
   1. Connect GitHub to Cloud Build (2nd gen, region $REGION) in the console.
   2. Create trigger 'maneeo-prod': push to ^main\$, config cloudbuild.yaml,
-     service account $BUILD_SA, substitution _BUCKET=$BUCKET.
+     service account $BUILD_SA.
   3. Load secret '$SECRET' from a local JSON file (never paste secrets in chat):
        gcloud secrets versions add $SECRET --project $PROJECT --data-file=secret.json
      Then delete secret.json.

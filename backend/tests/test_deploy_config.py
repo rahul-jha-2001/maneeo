@@ -542,6 +542,35 @@ def test_bootstrap_has_no_email() -> None:
             )
 
 
+def test_bootstrap_uses_dedicated_network() -> None:
+    script = (DEPLOY_GCP_DIR / "bootstrap.sh").read_text(encoding="utf-8")
+    assert "--network=default" not in script
+
+    network_creates = re.findall(
+        r"gcloud\s+compute\s+networks\s+create\b(?:[^\n\\]|\\\n)+",
+        script,
+    )
+    assert len(network_creates) == 1
+    assert "maneeo-net" in network_creates[0]
+    assert "--subnet-mode=custom" in network_creates[0]
+
+    subnet_creates = re.findall(
+        r"gcloud\s+compute\s+networks\s+subnets\s+create\b(?:[^\n\\]|\\\n)+",
+        script,
+    )
+    assert len(subnet_creates) == 1
+    assert "maneeo-asia-south1" in subnet_creates[0]
+    assert "--network=maneeo-net" in subnet_creates[0]
+
+    instance_creates = re.findall(
+        r"gcloud\s+compute\s+instances\s+create\b(?:[^\n\\]|\\\n)+",
+        script,
+    )
+    assert len(instance_creates) == 1
+    assert "--network=maneeo-net" in instance_creates[0]
+    assert "--subnet=maneeo-asia-south1" in instance_creates[0]
+
+
 def test_bootstrap_ssh_only_from_iap() -> None:
     script = (DEPLOY_GCP_DIR / "bootstrap.sh").read_text(encoding="utf-8")
     assert 'NETWORK_TAG="maneeo-prod"' in script
@@ -549,18 +578,27 @@ def test_bootstrap_ssh_only_from_iap() -> None:
         r"gcloud\s+compute\s+firewall-rules\s+create\b(?:[^\n\\]|\\\n)+",
         script,
     )
-    assert len(firewall_creates) == 2
+    assert len(firewall_creates) == 3
+
     ssh_rules = [cmd for cmd in firewall_creates if "tcp:22" in cmd or "ssh" in cmd]
     assert len(ssh_rules) == 1
-    assert "--source-ranges=35.235.240.0/20" in ssh_rules[0]
-    assert "0.0.0.0/0" not in ssh_rules[0]
-    assert (
-        "--target-tags=maneeo-prod" in ssh_rules[0]
-        or '--target-tags="$NETWORK_TAG"' in ssh_rules[0]
-    )
+    for ssh_rule in ssh_rules:
+        assert "--network=maneeo-net" in ssh_rule
+        assert "--source-ranges=35.235.240.0/20" in ssh_rule
+        assert "0.0.0.0/0" not in ssh_rule
+        assert "--target-tags=maneeo-prod" in ssh_rule or '--target-tags="$NETWORK_TAG"' in ssh_rule
 
-    web_rules = [cmd for cmd in firewall_creates if cmd not in ssh_rules]
+    deny_rules = [cmd for cmd in firewall_creates if "--action=DENY" in cmd]
+    assert len(deny_rules) == 1
+    assert "maneeo-deny-all-ingress" in deny_rules[0]
+    assert "--network=maneeo-net" in deny_rules[0]
+    assert "--priority=65534" in deny_rules[0]
+    assert "--rules=all" in deny_rules[0]
+    assert "--source-ranges=0.0.0.0/0" in deny_rules[0]
+
+    web_rules = [cmd for cmd in firewall_creates if cmd not in ssh_rules and cmd not in deny_rules]
     assert len(web_rules) == 1
+    assert "--network=maneeo-net" in web_rules[0]
     assert "tcp:80" in web_rules[0]
     assert "tcp:443" in web_rules[0]
     assert "tcp:22" not in web_rules[0]
@@ -568,6 +606,20 @@ def test_bootstrap_ssh_only_from_iap() -> None:
         "--target-tags=maneeo-prod" in web_rules[0]
         or '--target-tags="$NETWORK_TAG"' in web_rules[0]
     )
+
+
+def test_trigger_docs_have_no_unused_substitutions() -> None:
+    _, cloudbuild = _load_cloudbuild()
+    defined = set((cloudbuild.get("substitutions") or {}).keys())
+    pattern = re.compile(r"(?<![A-Za-z0-9_])(_[A-Z][A-Z0-9_]*)=")
+    for path in (DEPLOY_GCP_DIR / "README.md", DEPLOY_GCP_DIR / "bootstrap.sh"):
+        text = path.read_text(encoding="utf-8")
+        for match in pattern.finditer(text):
+            name = match.group(1)
+            assert name in defined, (
+                f"{path.relative_to(REPO_ROOT)} references undefined Cloud Build substitution "
+                f"{name} (defined: {sorted(defined)})"
+            )
 
 
 def test_bootstrap_requires_alert_email(tmp_path: Path) -> None:
