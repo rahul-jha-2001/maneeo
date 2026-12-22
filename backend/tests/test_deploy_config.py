@@ -465,6 +465,12 @@ def test_cloudbuild_has_no_secrets() -> None:
         assert forbidden not in raw, f"cloudbuild.yaml must not mention {forbidden}"
 
 
+def test_cloudbuild_uses_default_machine() -> None:
+    _, config = _load_cloudbuild()
+    assert "machineType" not in config.get("options", {})
+    assert "machineType" not in config
+
+
 def test_cloudbuild_uses_iap() -> None:
     _, config = _load_cloudbuild()
     found_calls = 0
