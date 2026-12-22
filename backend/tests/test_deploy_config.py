@@ -13,6 +13,8 @@ import yaml
 BACKEND_DIR = Path(__file__).resolve().parents[1]
 REPO_ROOT = BACKEND_DIR.parent
 DEPLOY_PROD_DIR = REPO_ROOT / "deploy" / "prod"
+DEPLOY_CI_DIR = REPO_ROOT / "deploy" / "ci"
+CLOUDBUILD_PATH = REPO_ROOT / "cloudbuild.yaml"
 WORKFLOWS_DIR = REPO_ROOT / ".github" / "workflows"
 ROBOTS_HEADER_LINE = 'add_header X-Robots-Tag "$${ROBOTS_TAG}" always;'
 
@@ -426,3 +428,83 @@ def test_test_override_adds_private_postgres() -> None:
         depends = services[service_name]["depends_on"]
         assert depends["resolver"] == {"condition": "service_started"}
         assert depends["postgres"] == {"condition": "service_healthy"}
+
+
+def _load_cloudbuild() -> tuple[str, dict[Any, Any]]:
+    raw = CLOUDBUILD_PATH.read_text(encoding="utf-8")
+    data = yaml.safe_load(raw)
+    assert isinstance(data, dict)
+    return raw, data
+
+
+def test_cloudbuild_checks_gate_push() -> None:
+    _, config = _load_cloudbuild()
+    steps = {step["id"]: step for step in config["steps"]}
+
+    check_ids = {"checks-backend", "checks-pharma", "checks-frontend", "checks-frontend-js"}
+    assert check_ids <= set(steps)
+    for check_id in ("checks-backend", "checks-pharma", "checks-frontend"):
+        assert steps[check_id]["waitFor"] == ["-"]
+    assert steps["checks-frontend-js"]["waitFor"] == ["checks-frontend"]
+
+    build_ids = {"build-api", "build-pharma", "build-frontend"}
+    assert build_ids <= set(steps)
+    for build_id in build_ids:
+        assert check_ids <= set(steps[build_id]["waitFor"]), (
+            f"{build_id} must wait for all check steps"
+        )
+
+    assert build_ids <= set(steps["push-images"]["waitFor"])
+    assert "push-images" in steps["rollout"]["waitFor"]
+    assert "images" not in config
+
+
+def test_cloudbuild_has_no_secrets() -> None:
+    raw, _ = _load_cloudbuild()
+    for forbidden in ("secretEnv", "availableSecrets", "DATABASE_URL", "SARVAM"):
+        assert forbidden not in raw, f"cloudbuild.yaml must not mention {forbidden}"
+
+
+def test_cloudbuild_uses_iap() -> None:
+    _, config = _load_cloudbuild()
+    found_calls = 0
+    for step in config["steps"]:
+        script = " ".join(str(arg) for arg in step.get("args", []))
+        for match in re.finditer(r"gcloud\s+compute\s+(?:ssh|scp)\b[^\n]*", script):
+            found_calls += 1
+            call = match.group(0)
+            assert "--tunnel-through-iap" in call, f"missing --tunnel-through-iap in: {call}"
+    assert found_calls >= 2, "expected both gcloud compute scp and gcloud compute ssh calls"
+
+
+def test_cloudbuild_image_refs_use_commit_sha() -> None:
+    raw, config = _load_cloudbuild()
+    assert "TAG_NAME" not in raw
+
+    rollout = next(step for step in config["steps"] if step["id"] == "rollout")
+    script = " ".join(str(arg) for arg in rollout["args"])
+    for image_name in ("maneeo-api", "maneeo-frontend", "maneeo-pharma-api"):
+        expected = f"${{_REGION}}-docker.pkg.dev/$PROJECT_ID/${{_REPO}}/{image_name}:$COMMIT_SHA"
+        assert expected in script, f"rollout must pass {expected}"
+
+
+def test_backend_checks_match_github() -> None:
+    workflow = _load_workflow("deploy.yml")
+    test_job = workflow["jobs"]["test"]
+    script = (DEPLOY_CI_DIR / "backend_checks.sh").read_text(encoding="utf-8")
+
+    commands: list[str] = []
+    for step in test_job["steps"]:
+        run = step.get("run")
+        if not run:
+            continue
+        for line in run.splitlines():
+            stripped = line.strip()
+            if stripped:
+                commands.append(stripped)
+
+    assert commands, "expected run commands in GitHub test job"
+    for cmd in commands:
+        assert cmd in script, f"backend_checks.sh is missing GitHub test command: {cmd}"
+    assert "PYTEST_DISABLE_PLUGIN_AUTOLOAD=1" in script
+    assert "UV_PROJECT_ENVIRONMENT=/opt/venv" in script
