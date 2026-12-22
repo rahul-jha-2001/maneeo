@@ -144,6 +144,7 @@ services:
       API_HOST: ${API_HOST:-api.maneeo.shop}
       FRONTEND_HOST: ${FRONTEND_HOST:-maneeo.shop}
       PHARMA_HOST: ${PHARMA_HOST:-pharma.maneeo.shop}
+      ROBOTS_TAG: ${ROBOTS_TAG:-}
     ports: ["80:80", "443:443"]
     volumes:
       - certs:/etc/letsencrypt:ro
@@ -175,6 +176,7 @@ services:
 
   dozzle:
     image: amir20/dozzle:v10.9.2
+    profiles: [debug]
     ports:
       - "127.0.0.1:9999:8080"
     volumes:
@@ -185,6 +187,7 @@ services:
   jaeger:
     # All-in-one uses in-memory trace storage.
     image: cr.jaegertracing.io/jaegertracing/jaeger:2.23.0
+    profiles: [debug]
     ports:
       - "127.0.0.1:16686:16686"
     restart: unless-stopped
@@ -235,33 +238,6 @@ configs:
           }
       }
 
-      # www.<site> only redirects to the bare site, in one hop.
-      server {
-          listen 80;
-          server_name www.$${FRONTEND_HOST};
-
-          location /.well-known/acme-challenge/ {
-              root /var/www/certbot;
-          }
-
-          location / {
-              return 301 https://$${FRONTEND_HOST}$$request_uri;
-          }
-      }
-
-      server {
-          listen 443 ssl;
-          http2 on;
-          server_name www.$${FRONTEND_HOST};
-
-          ssl_certificate     /etc/letsencrypt/live/www.$${FRONTEND_HOST}/fullchain.pem;
-          ssl_certificate_key /etc/letsencrypt/live/www.$${FRONTEND_HOST}/privkey.pem;
-          ssl_protocols TLSv1.2 TLSv1.3;
-          ssl_session_cache shared:SSL:10m;
-
-          return 301 https://$${FRONTEND_HOST}$$request_uri;
-      }
-
       server {
           listen 443 ssl;
           http2 on;
@@ -271,6 +247,7 @@ configs:
           ssl_certificate_key /etc/letsencrypt/live/$${FRONTEND_HOST}/privkey.pem;
           ssl_protocols TLSv1.2 TLSv1.3;
           ssl_session_cache shared:SSL:10m;
+          add_header X-Robots-Tag "$${ROBOTS_TAG}" always;
 
           location / {
               proxy_pass http://frontend:80;
@@ -289,6 +266,7 @@ configs:
           ssl_certificate_key /etc/letsencrypt/live/$${API_HOST}/privkey.pem;
           ssl_protocols TLSv1.2 TLSv1.3;
           ssl_session_cache shared:SSL:10m;
+          add_header X-Robots-Tag "$${ROBOTS_TAG}" always;
 
           # Product photos are up to 5 MB before the app shrinks them.
           client_max_body_size 6m;
@@ -313,6 +291,7 @@ configs:
           ssl_certificate_key /etc/letsencrypt/live/$${PHARMA_HOST}/privkey.pem;
           ssl_protocols TLSv1.2 TLSv1.3;
           ssl_session_cache shared:SSL:10m;
+          add_header X-Robots-Tag "$${ROBOTS_TAG}" always;
 
           # Licence scans and photos are up to 5 MB.
           client_max_body_size 6m;
@@ -344,6 +323,7 @@ configs:
               proxy_cache_use_stale error timeout updating http_500 http_502 http_503 http_504;
               proxy_cache_lock on;
               add_header X-Cache-Status $$upstream_cache_status always;
+              add_header X-Robots-Tag "$${ROBOTS_TAG}" always;
               limit_req zone=pharma_api burst=20 nodelay;
           }
 
@@ -360,4 +340,32 @@ configs:
           location / {
               proxy_pass http://frontend:80;
           }
+      }
+  nginx_www_template:
+    content: |
+      # www.<site> only redirects to the bare site, in one hop.
+      server {
+          listen 80;
+          server_name www.$${FRONTEND_HOST};
+
+          location /.well-known/acme-challenge/ {
+              root /var/www/certbot;
+          }
+
+          location / {
+              return 301 https://$${FRONTEND_HOST}$$request_uri;
+          }
+      }
+
+      server {
+          listen 443 ssl;
+          http2 on;
+          server_name www.$${FRONTEND_HOST};
+
+          ssl_certificate     /etc/letsencrypt/live/www.$${FRONTEND_HOST}/fullchain.pem;
+          ssl_certificate_key /etc/letsencrypt/live/www.$${FRONTEND_HOST}/privkey.pem;
+          ssl_protocols TLSv1.2 TLSv1.3;
+          ssl_session_cache shared:SSL:10m;
+
+          return 301 https://$${FRONTEND_HOST}$$request_uri;
       }

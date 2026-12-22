@@ -1,0 +1,8 @@
+# Production overrides layered on top of compose.yml.
+services:
+  nginx:
+    configs:
+      - source: nginx_template
+        target: /etc/nginx/templates/default.conf.template
+      - source: nginx_www_template
+        target: /etc/nginx/templates/www.conf.template
