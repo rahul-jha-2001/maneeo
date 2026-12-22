@@ -498,6 +498,20 @@ def test_cloudbuild_image_refs_use_commit_sha() -> None:
         assert expected in script, f"rollout must pass {expected}"
 
 
+def test_cloudbuild_rollout_installs_ssh_client() -> None:
+    _, config = _load_cloudbuild()
+    rollout = next(step for step in config["steps"] if step["id"] == "rollout")
+    assert rollout["args"][:3] == ["-euo", "pipefail", "-c"]
+    script = rollout["args"][3]
+    install_match = re.search(r"\bapt-get\s+install\b[^\n]*\bopenssh-client\b", script)
+    assert install_match is not None, "rollout step must install openssh-client"
+    scp_match = re.search(r"\bgcloud\s+compute\s+scp\b", script)
+    assert scp_match is not None, "rollout step must run gcloud compute scp"
+    assert install_match.start() < scp_match.start(), (
+        "openssh-client install must come before the first gcloud compute scp"
+    )
+
+
 def test_backend_checks_match_github() -> None:
     workflow = _load_workflow("deploy.yml")
     test_job = workflow["jobs"]["test"]
