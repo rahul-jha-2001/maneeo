@@ -1,0 +1,39 @@
+{
+  "displayName": "Maneeo VM memory high",
+  "combiner": "OR",
+  "enabled": true,
+  "documentation": {
+    "content": "Memory usage on maneeo-prod has stayed above 85% for 15 minutes. Consider resizing from e2-small to e2-medium if steady usage stays high.",
+    "mimeType": "text/markdown"
+  },
+  "conditions": [
+    {
+      "displayName": "GCE memory percent_used (state=used) > 85% for 15m",
+      "conditionThreshold": {
+        "filter": "resource.type=\"gce_instance\" AND metric.type=\"agent.googleapis.com/memory/percent_used\" AND metric.label.state=\"used\"",
+        "aggregations": [
+          {
+            "alignmentPeriod": "300s",
+            "perSeriesAligner": "ALIGN_MEAN"
+          }
+        ],
+        "comparison": "COMPARISON_GT",
+        "thresholdValue": 85,
+        "duration": "900s",
+        "trigger": {
+          "count": 1
+        }
+      }
+    }
+  ],
+  "alertStrategy": {
+    "autoClose": "604800s",
+    "notificationPrompts": [
+      "OPENED",
+      "CLOSED"
+    ]
+  },
+  "notificationChannels": [
+    "__NOTIFICATION_CHANNEL__"
+  ]
+}

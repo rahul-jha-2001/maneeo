@@ -1,0 +1,29 @@
+{
+  "displayName": "Maneeo nightly database dump failed",
+  "combiner": "OR",
+  "enabled": true,
+  "documentation": {
+    "content": "The nightly database dump job logged a failure via syslog (maneeo-db-dump). Inspect Cloud Logging for the stage field and check maneeo-db-dump.service on maneeo-prod.",
+    "mimeType": "text/markdown"
+  },
+  "conditions": [
+    {
+      "displayName": "maneeo-db-dump failure log entry",
+      "conditionMatchedLog": {
+        "filter": "logName=\"projects/__PROJECT__/logs/syslog\" AND textPayload:\"maneeo-db-dump\" AND textPayload:\"\\\"status\\\":\\\"failure\\\"\""
+      }
+    }
+  ],
+  "alertStrategy": {
+    "notificationRateLimit": {
+      "period": "300s"
+    },
+    "autoClose": "604800s",
+    "notificationPrompts": [
+      "OPENED"
+    ]
+  },
+  "notificationChannels": [
+    "__NOTIFICATION_CHANNEL__"
+  ]
+}

@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import copy
+import json
+import os
 import re
 import subprocess
 from pathlib import Path
@@ -14,6 +16,8 @@ BACKEND_DIR = Path(__file__).resolve().parents[1]
 REPO_ROOT = BACKEND_DIR.parent
 DEPLOY_PROD_DIR = REPO_ROOT / "deploy" / "prod"
 DEPLOY_CI_DIR = REPO_ROOT / "deploy" / "ci"
+DEPLOY_GCP_DIR = REPO_ROOT / "deploy" / "gcp"
+DEPLOY_GCP_POLICIES_DIR = DEPLOY_GCP_DIR / "policies"
 CLOUDBUILD_PATH = REPO_ROOT / "cloudbuild.yaml"
 WORKFLOWS_DIR = REPO_ROOT / ".github" / "workflows"
 ROBOTS_HEADER_LINE = 'add_header X-Robots-Tag "$${ROBOTS_TAG}" always;'
@@ -514,3 +518,107 @@ def test_backend_checks_match_github() -> None:
         assert cmd in script, f"backend_checks.sh is missing GitHub test command: {cmd}"
     assert "PYTEST_DISABLE_PLUGIN_AUTOLOAD=1" in script
     assert "UV_PROJECT_ENVIRONMENT=/opt/venv" in script
+
+
+_EMAIL_RE = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
+_EXPECTED_POLICY_FILES = (
+    "uptime-down.json",
+    "dump-failed.json",
+    "dump-missing.json",
+    "memory-high.json",
+)
+
+
+def test_bootstrap_has_no_email() -> None:
+    assert DEPLOY_GCP_DIR.is_dir(), "deploy/gcp directory must exist"
+    files = sorted(p for p in DEPLOY_GCP_DIR.rglob("*") if p.is_file())
+    assert files, "expected files under deploy/gcp"
+    for path in files:
+        text = path.read_text(encoding="utf-8")
+        for match in _EMAIL_RE.finditer(text):
+            email = match.group(0)
+            assert email.endswith(".iam.gserviceaccount.com"), (
+                f"unexpected email-like string in {path.relative_to(REPO_ROOT)}: {email}"
+            )
+
+
+def test_bootstrap_ssh_only_from_iap() -> None:
+    script = (DEPLOY_GCP_DIR / "bootstrap.sh").read_text(encoding="utf-8")
+    assert 'NETWORK_TAG="maneeo-prod"' in script
+    firewall_creates = re.findall(
+        r"gcloud\s+compute\s+firewall-rules\s+create\b(?:[^\n\\]|\\\n)+",
+        script,
+    )
+    assert len(firewall_creates) == 2
+    ssh_rules = [cmd for cmd in firewall_creates if "tcp:22" in cmd or "ssh" in cmd]
+    assert len(ssh_rules) == 1
+    assert "--source-ranges=35.235.240.0/20" in ssh_rules[0]
+    assert "0.0.0.0/0" not in ssh_rules[0]
+    assert (
+        "--target-tags=maneeo-prod" in ssh_rules[0]
+        or '--target-tags="$NETWORK_TAG"' in ssh_rules[0]
+    )
+
+    web_rules = [cmd for cmd in firewall_creates if cmd not in ssh_rules]
+    assert len(web_rules) == 1
+    assert "tcp:80" in web_rules[0]
+    assert "tcp:443" in web_rules[0]
+    assert "tcp:22" not in web_rules[0]
+    assert (
+        "--target-tags=maneeo-prod" in web_rules[0]
+        or '--target-tags="$NETWORK_TAG"' in web_rules[0]
+    )
+
+
+def test_bootstrap_requires_alert_email(tmp_path: Path) -> None:
+    script = DEPLOY_GCP_DIR / "bootstrap.sh"
+    assert script.is_file(), "deploy/gcp/bootstrap.sh must exist"
+    log_file = tmp_path / "gcloud.log"
+    fake_gcloud = tmp_path / "gcloud"
+    fake_gcloud.write_text(
+        f'#!/usr/bin/env bash\nprintf "%s\\n" "$*" >> "{log_file}"\nexit 0\n',
+        encoding="utf-8",
+    )
+    fake_gcloud.chmod(0o755)
+
+    env = os.environ.copy()
+    env.pop("ALERT_EMAIL", None)
+    env["PATH"] = f"{tmp_path}{os.pathsep}{env.get('PATH', '')}"
+
+    result = subprocess.run(
+        ["bash", str(script)],
+        env=env,
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode != 0
+    assert not log_file.exists(), f"gcloud should not be called: {log_file.read_text()}"
+
+
+def test_policies_are_valid_json() -> None:
+    for name in _EXPECTED_POLICY_FILES:
+        path = DEPLOY_GCP_POLICIES_DIR / name
+        data = json.loads(path.read_text(encoding="utf-8"))
+        assert isinstance(data, dict)
+        assert isinstance(data.get("displayName"), str) and data["displayName"].strip()
+        conditions = data.get("conditions")
+        assert isinstance(conditions, list) and conditions
+        channels = data.get("notificationChannels")
+        assert isinstance(channels, list) and "__NOTIFICATION_CHANNEL__" in channels
+
+
+def test_vm_startup_creates_swap_and_installs_agent() -> None:
+    script = (DEPLOY_GCP_DIR / "vm-startup.sh").read_text(encoding="utf-8")
+    assert "set -euo pipefail" in script
+    assert "/swapfile" in script
+    assert "/etc/fstab" in script
+    assert "mkswap" in script
+    assert "swapon" in script
+    assert "add-google-cloud-ops-agent-repo.sh" in script
+    assert "--also-install" in script
+    assert "ops-agent-config" in script
+    assert "/etc/google-cloud-ops-agent/config.yaml" in script
+    assert "docker-ce" in script
+    assert "docker-compose-plugin" in script
+    assert "/opt/maneeo/deploy" in script
+    assert "700" in script

@@ -1,0 +1,41 @@
+{
+  "displayName": "Maneeo nightly database dump missing",
+  "combiner": "OR",
+  "enabled": true,
+  "documentation": {
+    "content": "No successful maneeo-db-dump entry has been recorded in the last 26 hours (25h alignment window plus 1h duration). Check maneeo-db-dump.timer and maneeo-db-dump.service on maneeo-prod.",
+    "mimeType": "text/markdown"
+  },
+  "conditions": [
+    {
+      "displayName": "No dump success log metric in 26 hours",
+      "conditionThreshold": {
+        "filter": "metric.type=\"logging.googleapis.com/user/maneeo_db_dump_success\" AND resource.type=\"gce_instance\"",
+        "aggregations": [
+          {
+            "alignmentPeriod": "90000s",
+            "perSeriesAligner": "ALIGN_SUM",
+            "crossSeriesReducer": "REDUCE_SUM"
+          }
+        ],
+        "comparison": "COMPARISON_LT",
+        "thresholdValue": 1,
+        "duration": "3600s",
+        "evaluationMissingData": "EVALUATION_MISSING_DATA_ACTIVE",
+        "trigger": {
+          "count": 1
+        }
+      }
+    }
+  ],
+  "alertStrategy": {
+    "autoClose": "604800s",
+    "notificationPrompts": [
+      "OPENED",
+      "CLOSED"
+    ]
+  },
+  "notificationChannels": [
+    "__NOTIFICATION_CHANNEL__"
+  ]
+}
