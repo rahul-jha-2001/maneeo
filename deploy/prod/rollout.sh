@@ -53,6 +53,12 @@ compose=(docker compose -p maneeo --env-file compose.env -f compose.yml -f compo
 "${compose[@]}" exec -T api python -c "from urllib.request import urlopen; urlopen('http://localhost:8080/health/ready', timeout=5)"
 "${compose[@]}" exec -T pharma-api python -c "from urllib.request import urlopen; urlopen('http://localhost:8080/health/ready', timeout=5)"
 
+# Install or refresh the nightly database dump script and systemd timer.
+install -D -m 0755 db-dump.sh /opt/maneeo/db-dump.sh
+install -m 0644 maneeo-db-dump.service maneeo-db-dump.timer /etc/systemd/system/
+systemctl daemon-reload
+systemctl enable --now maneeo-db-dump.timer
+
 # Only the active release needs backend.env on disk. Once health checks pass,
 # remove backend.env from every other release folder.
 current_release="$(pwd -P)"

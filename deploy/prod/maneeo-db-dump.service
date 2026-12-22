@@ -1,0 +1,12 @@
+# Installed by rollout.sh, which copies db-dump.sh to /opt/maneeo/.
+[Unit]
+Description=Nightly Maneeo production database dump to Cloud Storage
+Wants=network-online.target
+After=network-online.target docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+User=root
+ExecStart=/usr/bin/bash /opt/maneeo/db-dump.sh maneeo-848b2-db-dumps
+TimeoutStartSec=30min
