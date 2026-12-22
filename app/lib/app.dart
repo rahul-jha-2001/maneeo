@@ -37,12 +37,27 @@ import 'package:maneeo/features/sync/application/sync_controller.dart';
 import 'package:maneeo/features/sync/application/sync_providers.dart';
 import 'package:maneeo/l10n/app_localizations.dart';
 
+/// The app's one navigator. Screens are pushed on top of [_AppRoot], which
+/// follows the session state; on sign-out those screens would otherwise stay
+/// on top of the signed-out root and hide it.
+final _rootNavigatorKey = GlobalKey<NavigatorState>();
+
 class ManeeoApp extends ConsumerWidget {
   const ManeeoApp({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // Every sign-out (the buttons, an expired session, account deletion) ends
+    // in SessionSignedOut, so closing pushed screens and dialogs here covers
+    // them all.
+    ref.listen<SessionState>(sessionControllerProvider, (previous, next) {
+      if (next is SessionSignedOut && previous is! SessionSignedOut) {
+        _rootNavigatorKey.currentState?.popUntil((route) => route.isFirst);
+      }
+    });
+
     return MaterialApp(
+      navigatorKey: _rootNavigatorKey,
       title: 'Maneeo',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light(),
