@@ -122,20 +122,58 @@ def test_firebase_initialization_failure_is_sanitized_as_503(
 
 
 @pytest.mark.asyncio
-async def test_fake_token_rejected_when_no_dependency_override() -> None:
-    # Temporarily remove dependency override if installed
-    override = app.dependency_overrides.pop(get_token_verifier, None)
-    try:
-        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-            res = await client.get(
-                "/api/v1/auth/me",
-                headers={"Authorization": "Bearer fake-token:uid-1:+919876543210"},
-            )
-            assert res.status_code == 401
-            assert res.json()["error"]["code"] == "invalid_auth_token"
-    finally:
-        if override is not None:
-            app.dependency_overrides[get_token_verifier] = override
+async def test_fake_token_rejected_when_no_dependency_override(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import firebase_admin
+    import google.auth
+    from google.auth.credentials import AnonymousCredentials
+
+    from src.identity import firebase as firebase_module
+
+    # Provide a fake project ID and anonymous ADC so firebase_admin's Auth client
+    # (which eagerly calls google.auth.default() even when check_revoked=False)
+    # initializes without local credentials or a metadata server.
+    with monkeypatch.context() as mp:
+        mp.delenv("FIREBASE_CREDENTIALS_PATH", raising=False)
+        mp.delenv("GOOGLE_APPLICATION_CREDENTIALS", raising=False)
+        mp.setenv("FIREBASE_PROJECT_ID", "demo-maneeo-test")
+        mp.setattr(
+            google.auth,
+            "default",
+            lambda *_args, **_kwargs: (
+                AnonymousCredentials(),  # type: ignore[no-untyped-call]
+                "demo-maneeo-test",
+            ),
+        )
+        get_settings.cache_clear()
+
+        prev_initialized = firebase_module._firebase_app_initialized
+        prev_apps = dict(firebase_admin._apps)
+        firebase_module._firebase_app_initialized = False
+        firebase_admin._apps.clear()
+        # Temporarily remove dependency override if installed
+        override = app.dependency_overrides.pop(get_token_verifier, None)
+        try:
+            async with AsyncClient(
+                transport=ASGITransport(app=app), base_url="http://test"
+            ) as client:
+                res = await client.get(
+                    "/api/v1/auth/me",
+                    headers={"Authorization": "Bearer fake-token:uid-1:+919876543210"},
+                )
+                assert res.status_code == 401
+                assert res.json()["error"]["code"] == "invalid_auth_token"
+        finally:
+            if override is not None:
+                app.dependency_overrides[get_token_verifier] = override
+            for name, created_app in list(firebase_admin._apps.items()):
+                if prev_apps.get(name) is not created_app:
+                    firebase_admin.delete_app(created_app)
+            firebase_admin._apps.clear()
+            firebase_admin._apps.update(prev_apps)
+            firebase_module._firebase_app_initialized = prev_initialized
+    get_settings.cache_clear()
 
 
 def _recording_firebase(monkeypatch: pytest.MonkeyPatch) -> dict[str, object]:
