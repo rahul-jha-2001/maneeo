@@ -1,0 +1,88 @@
+# Checks-only Cloud Build pipeline for pull requests into branch main.
+# Builds the images to catch Dockerfile breakage but never pushes or deploys.
+# Runs as the log-only service account maneeo-pr-checks.
+# Keep the check and build steps identical to cloudbuild.yaml (a test enforces this).
+
+substitutions:
+  _REGION: asia-south1
+  _REPO: maneeo
+
+options:
+  logging: CLOUD_LOGGING_ONLY
+  # Use the default machine (e2-standard-2), the only machine type covered by
+  # Cloud Build's free 2,500 build-minutes a month; a faster machine costs
+  # money per minute.
+  dynamicSubstitutions: true
+
+serviceAccount: projects/maneeo-848b2/serviceAccounts/maneeo-pr-checks@maneeo-848b2.iam.gserviceaccount.com
+timeout: 3600s
+
+steps:
+  - id: checks-backend
+    name: postgres:17-bookworm
+    waitFor: ['-']
+    args: ['bash', 'deploy/ci/backend_checks.sh', 'backend', 'retail_db_test']
+
+  - id: checks-pharma
+    name: postgres:17-bookworm
+    waitFor: ['-']
+    args: ['bash', 'deploy/ci/backend_checks.sh', 'pharma/backend', 'pharma_db_test']
+
+  - id: checks-frontend
+    name: python:3.12-slim
+    waitFor: ['-']
+    entrypoint: bash
+    args:
+      - -euo
+      - pipefail
+      - -c
+      - |
+        python -I frontend/scripts/vendor_pharma.py --check
+        pip install --no-cache-dir 'pillow>=11,<13'
+        python -I frontend/scripts/build.py --release
+        python -I -m unittest discover -s frontend/pharma/tests -p 'test_*.py'
+
+  - id: checks-frontend-js
+    name: node:22-slim
+    waitFor: ['checks-frontend']
+    entrypoint: bash
+    args:
+      - -euo
+      - pipefail
+      - -c
+      - node --test 'frontend/pharma/tests/*.test.mjs'
+
+  - id: build-api
+    name: gcr.io/cloud-builders/docker
+    waitFor: ['checks-backend', 'checks-pharma', 'checks-frontend', 'checks-frontend-js']
+    args:
+      - build
+      - --platform
+      - linux/amd64
+      - -t
+      - '${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO}/maneeo-api:$COMMIT_SHA'
+      - backend
+
+  - id: build-pharma
+    name: gcr.io/cloud-builders/docker
+    waitFor: ['checks-backend', 'checks-pharma', 'checks-frontend', 'checks-frontend-js']
+    args:
+      - build
+      - --platform
+      - linux/amd64
+      - -t
+      - '${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO}/maneeo-pharma-api:$COMMIT_SHA'
+      - pharma/backend
+
+  - id: build-frontend
+    name: gcr.io/cloud-builders/docker
+    waitFor: ['checks-backend', 'checks-pharma', 'checks-frontend', 'checks-frontend-js']
+    args:
+      - build
+      - --platform
+      - linux/amd64
+      - -f
+      - frontend/Dockerfile
+      - -t
+      - '${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO}/maneeo-frontend:$COMMIT_SHA'
+      - .
