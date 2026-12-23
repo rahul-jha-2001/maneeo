@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.audit.service import record_audit
 from src.files.service import get_private_file, make_public_copy
 from src.premises.dependencies import PremisesContext
+from src.premises.links import follow_published_name
 from src.premises.models import Premises
 from src.publishing import snapshot as snapshot_mod
 from src.publishing.data import load_premises_data
@@ -82,6 +83,9 @@ async def publish(
             )
         ).scalar_one()
         next_seq = int(max_seq) + 1
+
+        # A rename moves the page link only now, when the new name goes live.
+        await follow_published_name(db, locked_premises)
 
         now = utc_now()
         pub_id = uuid.uuid4()

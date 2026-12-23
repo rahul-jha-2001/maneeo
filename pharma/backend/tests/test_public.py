@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.premises.models import Premises
 from src.publishing.models import Publication
 from src.shared.models import utc_now
+from tests.conftest import rename_published
 from tests.test_publish import _setup_publishable_premises
 
 
@@ -147,15 +148,11 @@ async def test_alias_returns_200_with_current_slug(client: AsyncClient) -> None:
     )
     assert pub.status_code == 201
 
-    r1 = await client.patch(
-        f"/api/premises/{pid}", headers=headers, json={"name": "Second Name Shop"}
-    )
+    r1 = await rename_published(client, headers, pid, "Second Name Shop")
     assert r1.status_code == 200
     assert r1.json()["slug"] == "second-name-shop-k7m2qp"
 
-    r2 = await client.patch(
-        f"/api/premises/{pid}", headers=headers, json={"name": "Third Name Shop"}
-    )
+    r2 = await rename_published(client, headers, pid, "Third Name Shop")
     assert r2.status_code == 200
     assert r2.json()["slug"] == "third-name-shop-k7m2qp"
 
@@ -184,7 +181,7 @@ async def test_alias_matches_suspended_and_closed_status(
     )
     assert pub.status_code == 201
 
-    r = await client.patch(f"/api/premises/{pid}", headers=headers, json={"name": "Status New"})
+    r = await rename_published(client, headers, pid, "Status New")
     assert r.status_code == 200
     new_slug_val = r.json()["slug"]
     assert new_slug_val != "status-old-k7m2qp"
@@ -226,7 +223,7 @@ async def test_alias_of_unpublished_premises_is_404(client: AsyncClient) -> None
         headers={**headers, "Idempotency-Key": str(uuid.uuid4())},
     )
     assert pub.status_code == 201
-    r = await client.patch(f"/api/premises/{pid}", headers=headers, json={"name": "Unpub New"})
+    r = await rename_published(client, headers, pid, "Unpub New")
     assert r.status_code == 200
     new_slug_val = r.json()["slug"]
     assert new_slug_val != "unpub-old-k7m2qp"

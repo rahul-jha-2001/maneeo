@@ -63,7 +63,7 @@ export async function render(root, ctx) {
 
   screen.textContent = '';
 
-  // Persistent reminder after a published pharmacy's page link changes
+  // Persistent reminder after publishing a new name moved the page link
   if (shouldShowLinkNotice(premises)) {
     const dismissBtn = el(
       'button',
@@ -83,8 +83,7 @@ export async function render(root, ctx) {
         el(
           'div',
           { class: 'banner__actions' },
-          el('a', { class: 'btn btn-secondary btn-sm', href: '/app/publish', 'data-link': '' }, t('shop.publishAgain', {}, lang)),
-          el('a', { class: 'btn btn-secondary btn-sm', href: '/app/sign', 'data-link': '' }, t('shop.printQrSign', {}, lang)),
+          el('a', { class: 'btn btn-primary btn-sm', href: '/app/sign', 'data-link': '' }, t('shop.printQrSign', {}, lang)),
           dismissBtn
         )
       )

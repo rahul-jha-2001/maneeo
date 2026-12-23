@@ -9,10 +9,11 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.audit.models import AuditEvent
+from src.premises import links as premises_links_mod
 from src.premises import router as premises_router_mod
 from src.premises.models import PremisesSlugAlias
 from src.premises.slugs import SLUG_RE, make_slug, new_slug
-from tests.conftest import auth_headers, create_premises
+from tests.conftest import auth_headers, create_premises, rename_published
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
@@ -502,9 +503,7 @@ async def test_rename_published_premises_stores_old_slug_alias(
     pid = shop["id"]
     await _publish_premises(client, headers, pid)
 
-    r = await client.patch(
-        f"/api/premises/{pid}", headers=headers, json={"name": "Sharma Medical Store"}
-    )
+    r = await rename_published(client, headers, pid, "Sharma Medical Store")
     assert r.status_code == 200, r.text
     assert r.json()["slug"] == "sharma-medical-store-k7m2qp"
     assert await _alias_slugs(db, pid) == {"rahul-jha-pharmacy-k7m2qp"}
@@ -523,9 +522,7 @@ async def test_rename_previously_published_then_unpublished_stores_alias(
         await client.delete(f"/api/premises/{pid}/publication", headers=headers)
     ).status_code == 204
 
-    r = await client.patch(
-        f"/api/premises/{pid}", headers=headers, json={"name": "Second Name Shop"}
-    )
+    r = await rename_published(client, headers, pid, "Second Name Shop")
     assert r.status_code == 200, r.text
     assert r.json()["slug"] == "second-name-shop-k7m2qp"
     assert await _alias_slugs(db, pid) == {"first-name-shop-k7m2qp"}
@@ -558,16 +555,12 @@ async def test_rename_back_reuses_old_slug_and_removes_alias(
     pid = shop["id"]
     await _publish_premises(client, headers, pid)
 
-    r1 = await client.patch(
-        f"/api/premises/{pid}", headers=headers, json={"name": "Sharma Medical Store"}
-    )
+    r1 = await rename_published(client, headers, pid, "Sharma Medical Store")
     assert r1.status_code == 200
     assert r1.json()["slug"] == "sharma-medical-store-k7m2qp"
     assert await _alias_slugs(db, pid) == {"rahul-jha-pharmacy-k7m2qp"}
 
-    r2 = await client.patch(
-        f"/api/premises/{pid}", headers=headers, json={"name": "Rahul Jha Pharmacy"}
-    )
+    r2 = await rename_published(client, headers, pid, "Rahul Jha Pharmacy")
     assert r2.status_code == 200
     assert r2.json()["slug"] == "rahul-jha-pharmacy-k7m2qp"
     # Old alias is removed (now current), and the intermediate slug becomes an alias.
@@ -583,9 +576,7 @@ async def test_cannot_take_another_premises_alias(
         client, headers, name="Alpha Pharmacy", slug="alpha-pharmacy-k7m2qp"
     )
     await _publish_premises(client, headers, shop_a["id"])
-    r_rename = await client.patch(
-        f"/api/premises/{shop_a['id']}", headers=headers, json={"name": "Beta Pharmacy"}
-    )
+    r_rename = await rename_published(client, headers, shop_a["id"], "Beta Pharmacy")
     assert r_rename.status_code == 200
     assert await _alias_slugs(db, shop_a["id"]) == {"alpha-pharmacy-k7m2qp"}
 
@@ -627,7 +618,7 @@ async def test_cannot_take_another_premises_alias(
         client, headers, name="Delta Pharmacy", slug="delta-pharmacy-k7m2qp"
     )
     picks2 = _codes("alpha-pharmacy-k7m2qp", "alpha-pharmacy-w6v5u4")
-    monkeypatch.setattr(premises_router_mod, "new_slug", lambda _name: next(picks2))
+    monkeypatch.setattr(premises_links_mod, "new_slug", lambda _name: next(picks2))
     r_rename_d = await client.patch(
         f"/api/premises/{shop_d['id']}", headers=headers, json={"name": "Alpha Pharmacy"}
     )
@@ -657,8 +648,8 @@ async def test_staff_rename_moves_link_but_manual_slug_is_owner_only(
     assert r_manual.status_code == 403
     assert r_manual.json()["error"]["code"] == "owner_only"
 
-    r_rename = await client.patch(
-        f"/api/premises/{pid}", headers=staff_headers, json={"name": "Staff Renamed Shop"}
+    r_rename = await rename_published(
+        client, staff_headers, pid, "Staff Renamed Shop", publisher=owner_headers
     )
     assert r_rename.status_code == 200, r_rename.text
     assert r_rename.json()["slug"] == "staff-renamed-shop-k7m2qp"
@@ -677,9 +668,7 @@ async def test_rename_published_premises_sets_link_notice_pending(client: AsyncC
     pid = shop["id"]
     await _publish_premises(client, headers, pid)
 
-    r = await client.patch(
-        f"/api/premises/{pid}", headers=headers, json={"name": "Renamed Pharmacy"}
-    )
+    r = await rename_published(client, headers, pid, "Renamed Pharmacy")
     assert r.status_code == 200, r.text
     body = r.json()
     assert body["link_changed_at"] is not None
@@ -717,9 +706,7 @@ async def test_dismiss_link_notice_and_later_rename(client: AsyncClient, db: Asy
     pid = shop["id"]
     await _publish_premises(client, headers, pid)
 
-    renamed = await client.patch(
-        f"/api/premises/{pid}", headers=headers, json={"name": "Second Pharmacy"}
-    )
+    renamed = await rename_published(client, headers, pid, "Second Pharmacy")
     assert renamed.status_code == 200
     assert renamed.json()["link_notice_pending"] is True
     first_changed_at = renamed.json()["link_changed_at"]
@@ -738,9 +725,7 @@ async def test_dismiss_link_notice_and_later_rename(client: AsyncClient, db: Asy
     assert dismissed_again.json()["link_notice_dismissed_at"] is not None
 
     # A later rename sets link_changed_at past dismissed_at, making it pending again.
-    renamed_again = await client.patch(
-        f"/api/premises/{pid}", headers=headers, json={"name": "Third Pharmacy"}
-    )
+    renamed_again = await rename_published(client, headers, pid, "Third Pharmacy")
     assert renamed_again.status_code == 200
     assert renamed_again.json()["link_notice_pending"] is True
     assert renamed_again.json()["link_changed_at"] != first_changed_at
@@ -786,9 +771,7 @@ async def test_dismiss_link_notice_staff_allowed_non_member_denied(client: Async
     # Activate staff invite by signing in.
     staff_headers = await auth_headers(client, "+919876543264")
 
-    renamed = await client.patch(
-        f"/api/premises/{pid}", headers=owner_headers, json={"name": "Shared Renamed"}
-    )
+    renamed = await rename_published(client, owner_headers, pid, "Shared Renamed")
     assert renamed.status_code == 200
     assert renamed.json()["link_notice_pending"] is True
 
@@ -801,3 +784,70 @@ async def test_dismiss_link_notice_staff_allowed_non_member_denied(client: Async
     assert staff_r.status_code == 200, staff_r.text
     assert staff_r.json()["link_notice_pending"] is False
     assert staff_r.json()["link_notice_dismissed_at"] is not None
+
+
+async def test_published_rename_keeps_link_until_publish(
+    client: AsyncClient, db: AsyncSession
+) -> None:
+    headers = await auth_headers(client, "+919876543270")
+    shop = await create_premises(
+        client, headers, name="Old Name Pharmacy", slug="old-name-pharmacy-k7m2qp"
+    )
+    pid = shop["id"]
+    await _publish_premises(client, headers, pid)
+
+    saved = await client.patch(
+        f"/api/premises/{pid}", headers=headers, json={"name": "New Name Pharmacy"}
+    )
+    assert saved.status_code == 200, saved.text
+    assert saved.json()["name"] == "New Name Pharmacy"
+    assert saved.json()["slug"] == "old-name-pharmacy-k7m2qp"
+    assert saved.json()["link_notice_pending"] is False
+    assert await _alias_slugs(db, pid) == set()
+
+    # The link and the page it opens still agree: old link, old name.
+    page = await client.get("/api/public/p/old-name-pharmacy-k7m2qp")
+    assert page.status_code == 200
+    assert page.json()["snapshot"]["premises"]["name"] == "Old Name Pharmacy"
+    assert (await client.get("/api/public/p/new-name-pharmacy-k7m2qp")).status_code == 404
+
+    pub = await client.post(
+        f"/api/premises/{pid}/publication",
+        headers={**headers, "Idempotency-Key": str(uuid.uuid4())},
+    )
+    assert pub.status_code == 201, pub.text
+
+    after = (await client.get(f"/api/premises/{pid}", headers=headers)).json()
+    assert after["slug"] == "new-name-pharmacy-k7m2qp"
+    assert after["link_notice_pending"] is True
+    assert await _alias_slugs(db, pid) == {"old-name-pharmacy-k7m2qp"}
+    for slug in ("new-name-pharmacy-k7m2qp", "old-name-pharmacy-k7m2qp"):
+        page = await client.get(f"/api/public/p/{slug}")
+        assert page.status_code == 200, slug
+        assert page.json()["slug"] == "new-name-pharmacy-k7m2qp"
+        assert page.json()["snapshot"]["premises"]["name"] == "New Name Pharmacy"
+
+
+async def test_rename_and_back_before_publish_leaves_link_alone(
+    client: AsyncClient, db: AsyncSession
+) -> None:
+    headers = await auth_headers(client, "+919876543271")
+    shop = await create_premises(
+        client, headers, name="Steady Pharmacy", slug="steady-pharmacy-k7m2qp"
+    )
+    pid = shop["id"]
+    await _publish_premises(client, headers, pid)
+
+    for name in ("Wobbly Pharmacy", "Steady Pharmacy"):
+        r = await client.patch(f"/api/premises/{pid}", headers=headers, json={"name": name})
+        assert r.status_code == 200, r.text
+    pub = await client.post(
+        f"/api/premises/{pid}/publication",
+        headers={**headers, "Idempotency-Key": str(uuid.uuid4())},
+    )
+    assert pub.status_code == 201, pub.text
+
+    after = (await client.get(f"/api/premises/{pid}", headers=headers)).json()
+    assert after["slug"] == "steady-pharmacy-k7m2qp"
+    assert after["link_notice_pending"] is False
+    assert await _alias_slugs(db, pid) == set()

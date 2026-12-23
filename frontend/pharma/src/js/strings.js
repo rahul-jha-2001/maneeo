@@ -204,7 +204,7 @@ export const STRINGS = {
     'home.lastPublishError': 'Last publish failed: {error}',
     'home.linkChangedTitle': 'Your page link changed',
     'home.linkChangedBody':
-      'Old links and QR signs still open your page. Publish again to show the new name, then print the new counter QR sign so customers see the new link.',
+      'Your new name is live at this link. Old links and QR signs still open your page. Print the new counter QR sign so customers see the new link.',
     'home.linkChangedDismiss': "I've put up the new sign",
 
     'shop.createTitle': 'Set up your pharmacy',
@@ -217,8 +217,8 @@ export const STRINGS = {
     'shop.typeRetailDesc': 'Chemist or medical store',
     'shop.typeHospitalDesc': 'Shows PTR and PTC for each medicine',
     'shop.linkHint': 'Your page link: {url}',
-    'shop.linkChangedPublished':
-      'Your page link changed to {url}. Old links and QR signs still open your page. Publish again to show the new name, then print the new QR sign.',
+    'shop.renamePublishPending':
+      'New name saved. Publish again to show it on your page. Your page link will then change to match the new name, and Home will remind you to print a new counter QR sign.',
     'shop.publishAgain': 'Publish again',
     'shop.printQrSign': 'Print QR sign',
     'shop.linkChangedUnpublished': 'Your page link is now {url}.',
@@ -613,7 +613,7 @@ export const STRINGS = {
     'home.lastPublishError': 'पिछली बार पब्लिश नहीं हुआ: {error}',
     'home.linkChangedTitle': 'आपके पेज का लिंक बदल गया है',
     'home.linkChangedBody':
-      'पुराने लिंक और QR साइन से भी आपका पेज खुलेगा। नया नाम दिखाने के लिए फिर से पब्लिश करें, फिर काउंटर के लिए नया QR साइन प्रिंट करें ताकि ग्राहकों को नया लिंक दिखे।',
+      'आपका नया नाम इस लिंक पर दिख रहा है। पुराने लिंक और QR साइन से भी आपका पेज खुलेगा। काउंटर के लिए नया QR साइन प्रिंट करें ताकि ग्राहकों को नया लिंक दिखे।',
     'home.linkChangedDismiss': 'नया साइन लगा दिया',
 
     'shop.createTitle': 'अपनी फ़ार्मेसी जोड़ें',
@@ -626,8 +626,8 @@ export const STRINGS = {
     'shop.typeRetailDesc': 'केमिस्ट या मेडिकल स्टोर',
     'shop.typeHospitalDesc': 'हर दवा का PTR और PTC भी दिखता है',
     'shop.linkHint': 'आपके पेज का लिंक: {url}',
-    'shop.linkChangedPublished':
-      'आपके पेज का लिंक बदलकर {url} हो गया है। पुराने लिंक और QR साइन से भी आपका पेज खुलेगा। नया नाम दिखाने के लिए फिर से पब्लिश करें, फिर नया QR साइन प्रिंट करें।',
+    'shop.renamePublishPending':
+      'नया नाम सेव हो गया। इसे पेज पर दिखाने के लिए फिर से पब्लिश करें। तब आपके पेज का लिंक भी नए नाम के हिसाब से बदल जाएगा, और होम पर नया काउंटर QR साइन प्रिंट करने की याद दिलाई जाएगी।',
     'shop.publishAgain': 'फिर से पब्लिश करें',
     'shop.printQrSign': 'QR साइन प्रिंट करें',
     'shop.linkChangedUnpublished': 'आपके पेज का लिंक अब {url} है।',

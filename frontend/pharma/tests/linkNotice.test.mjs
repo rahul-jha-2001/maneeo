@@ -11,19 +11,24 @@ test('shouldShowLinkNotice reflects link_notice_pending', () => {
   assert.equal(shouldShowLinkNotice(undefined), false);
 });
 
-test('home link changed strings exist in EN and HI', () => {
-  assert.equal(STRINGS.en['home.linkChangedTitle'], 'Your page link changed');
-  assert.equal(STRINGS.hi['home.linkChangedTitle'], 'आपके पेज का लिंक बदल गया है');
-  assert.equal(
-    STRINGS.en['home.linkChangedBody'],
-    'Old links and QR signs still open your page. Publish again to show the new name, then print the new counter QR sign so customers see the new link.'
-  );
-  assert.equal(
-    STRINGS.hi['home.linkChangedBody'],
-    'पुराने लिंक और QR साइन से भी आपका पेज खुलेगा। नया नाम दिखाने के लिए फिर से पब्लिश करें, फिर काउंटर के लिए नया QR साइन प्रिंट करें ताकि ग्राहकों को नया लिंक दिखे।'
-  );
-  assert.equal(STRINGS.en['home.linkChangedDismiss'], "I've put up the new sign");
-  assert.equal(STRINGS.hi['home.linkChangedDismiss'], 'नया साइन लगा दिया');
-  assert.ok(STRINGS.en['shop.publishAgain'] && STRINGS.hi['shop.publishAgain']);
-  assert.ok(STRINGS.en['shop.printQrSign'] && STRINGS.hi['shop.printQrSign']);
+test('link change strings exist in EN and HI', () => {
+  for (const key of [
+    'home.linkChangedTitle',
+    'home.linkChangedBody',
+    'home.linkChangedDismiss',
+    'shop.renamePublishPending',
+    'shop.publishAgain',
+    'shop.printQrSign',
+  ]) {
+    assert.ok(STRINGS.en[key], `en ${key}`);
+    assert.ok(STRINGS.hi[key], `hi ${key}`);
+  }
+});
+
+test('the Home reminder comes after publishing, so it does not ask to publish again', () => {
+  // The link only moves when the new name is published (backend
+  // links.follow_published_name), so by the time Home shows this the
+  // page is already live under the new link.
+  assert.doesNotMatch(STRINGS.en['home.linkChangedBody'], /publish again/i);
+  assert.doesNotMatch(STRINGS.hi['home.linkChangedBody'], /फिर से पब्लिश/);
 });

@@ -367,8 +367,11 @@ export async function render(root, ctx) {
         if (updated.name !== prevName || slugChanged) {
           await refreshSession(updated.id);
         }
-        if (slugChanged && updated.current_publication_id) {
-          const nextUrl = publicUrlFor(updated.slug);
+        const renamedAfterPublish =
+          updated.name !== prevName && !slugChanged && Boolean(updated.current_publication_id);
+        if (renamedAfterPublish) {
+          // The link moves when the new name is published, never before,
+          // so the link and the page it opens always show the same name.
           statusSlot.appendChild(
             el(
               'div',
@@ -376,12 +379,11 @@ export async function render(root, ctx) {
               el(
                 'div',
                 { class: 'banner__body' },
-                el('p', {}, t('shop.linkChangedPublished', { url: nextUrl }, lang)),
+                el('p', {}, t('shop.renamePublishPending', {}, lang)),
                 el(
                   'div',
                   { class: 'banner__actions' },
-                  el('a', { class: 'btn btn-primary btn-sm', href: '/app/publish', 'data-link': '' }, t('shop.publishAgain', {}, lang)),
-                  el('a', { class: 'btn btn-secondary btn-sm', href: '/app/sign', 'data-link': '' }, t('shop.printQrSign', {}, lang))
+                  el('a', { class: 'btn btn-primary btn-sm', href: '/app/publish', 'data-link': '' }, t('shop.publishAgain', {}, lang))
                 )
               )
             )
