@@ -558,6 +558,78 @@
   flex: none;
 }
 
+/* Import: "What should my file look like?" */
+.import-sample {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--paper-warm);
+}
+
+.import-sample__summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 12px 18px;
+  font-weight: 700;
+  color: var(--green-night);
+  cursor: pointer;
+  list-style: none;
+  border-radius: var(--radius-card);
+}
+
+.import-sample__summary::-webkit-details-marker {
+  display: none;
+}
+
+.import-sample__summary::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(-45deg);
+  transition: transform 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+  flex: none;
+}
+
+.import-sample[open] > .import-sample__summary::before {
+  transform: rotate(45deg);
+}
+
+.import-sample__summary:hover {
+  background: var(--sage-soft);
+}
+
+.import-sample__summary:focus-visible {
+  outline: 3px solid var(--green-night);
+  outline-offset: 3px;
+}
+
+.import-sample__body {
+  display: grid;
+  gap: 12px;
+  padding: 0 18px 18px;
+  color: var(--ink-soft);
+}
+
+.import-sample__body p {
+  max-width: 68ch;
+}
+
+.import-sample__caption {
+  padding: 10px 14px;
+  text-align: left;
+  font-weight: 700;
+  font-size: 0.86rem;
+  color: var(--muted);
+  border-bottom: 1px solid var(--line);
+}
+
+.import-sample__table td {
+  white-space: nowrap;
+}
+
 .app-table-wrap {
   background: var(--paper);
   border: 1px solid var(--line);
