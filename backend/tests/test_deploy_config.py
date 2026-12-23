@@ -459,11 +459,9 @@ def test_cloudbuild_checks_gate_push() -> None:
     build_ids = {"build-api", "build-pharma", "build-frontend"}
     assert build_ids <= set(steps)
     for build_id in build_ids:
-        assert check_ids <= set(steps[build_id]["waitFor"]), (
-            f"{build_id} must wait for all check steps"
-        )
+        assert steps[build_id]["waitFor"] == ["-"], f"{build_id} must run alongside the checks"
 
-    assert build_ids <= set(steps["push-images"]["waitFor"])
+    assert (check_ids | build_ids) <= set(steps["push-images"]["waitFor"])
     assert "push-images" in steps["rollout"]["waitFor"]
     assert "images" not in config
 
@@ -568,6 +566,13 @@ def test_pr_cloudbuild_uses_log_only_account() -> None:
     options = pr.get("options", {})
     assert "machineType" not in options
     assert options.get("logging") == "CLOUD_LOGGING_ONLY"
+
+
+def test_pr_cloudbuild_builds_run_with_checks() -> None:
+    _, pr = _load_cloudbuild_pr()
+    steps = {step["id"]: step for step in pr["steps"]}
+    for build_id in ("build-api", "build-pharma", "build-frontend"):
+        assert steps[build_id]["waitFor"] == ["-"]
 
 
 def test_backend_checks_match_github() -> None:

@@ -54,7 +54,7 @@ steps:
 
   - id: build-api
     name: gcr.io/cloud-builders/docker
-    waitFor: ['checks-backend', 'checks-pharma', 'checks-frontend', 'checks-frontend-js']
+    waitFor: ['-']
     args:
       - build
       - --platform
@@ -65,7 +65,7 @@ steps:
 
   - id: build-pharma
     name: gcr.io/cloud-builders/docker
-    waitFor: ['checks-backend', 'checks-pharma', 'checks-frontend', 'checks-frontend-js']
+    waitFor: ['-']
     args:
       - build
       - --platform
@@ -76,7 +76,7 @@ steps:
 
   - id: build-frontend
     name: gcr.io/cloud-builders/docker
-    waitFor: ['checks-backend', 'checks-pharma', 'checks-frontend', 'checks-frontend-js']
+    waitFor: ['-']
     args:
       - build
       - --platform
