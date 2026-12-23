@@ -396,6 +396,7 @@ export const STRINGS = {
     'errors.stockUnknown': 'Set the starting stock or do a count first.',
     'errors.openingExists': 'Starting stock is already set for this medicine.',
     'errors.invalidQuantity': 'Enter a whole number.',
+    'errors.invalidDate': 'Enter the date as DD-MM-YYYY, for example 01-04-2024.',
     'errors.invalidSpreadsheet':
       'This file could not be read. Save it again as CSV or Excel (.xlsx) and upload it.',
     'errors.invalidMapping': 'The columns in this file could not be matched. Check the column names.',
@@ -789,6 +790,7 @@ export const STRINGS = {
     'errors.stockUnknown': 'पहले शुरुआती स्टॉक डालें या गिनती करें।',
     'errors.openingExists': 'इस दवा का शुरुआती स्टॉक पहले से डला है।',
     'errors.invalidQuantity': 'पूरी संख्या डालें।',
+    'errors.invalidDate': 'तारीख़ DD-MM-YYYY में डालें, जैसे 01-04-2024।',
     'errors.invalidSpreadsheet': 'यह फ़ाइल पढ़ी नहीं जा सकी। इसे CSV या Excel (.xlsx) में दोबारा सेव करके अपलोड करें।',
     'errors.invalidMapping': 'फ़ाइल के कॉलम पहचान में नहीं आए। कॉलम के नाम चेक करें।',
     'errors.duplicateImport': 'यही फ़ाइल आप पहले इम्पोर्ट कर चुके हैं।',

@@ -1,4 +1,5 @@
 import { el, oncePending } from '../../dom.js';
+import { dateInputAttrs, dateValue, limitToTypedDate } from '../dateInput.js';
 import { errorMessage } from '../../errors.js';
 import { formatDate } from '../../format.js';
 import { getLang, t } from '../../i18n.js';
@@ -280,18 +281,10 @@ export async function render(root, ctx) {
       required: true,
       value: current?.holder_name || '',
     });
-    const issuedInput = el('input', {
-      id: 'lic-issued',
-      type: 'date',
-      class: 'input',
-      value: current?.issued_on || '',
-    });
-    const validUntilInput = el('input', {
-      id: 'lic-valid-until',
-      type: 'date',
-      class: 'input',
-      value: current?.valid_until || '',
-    });
+    const issuedInput = el('input', dateInputAttrs('lic-issued', current?.issued_on));
+    const validUntilInput = el('input', dateInputAttrs('lic-valid-until', current?.valid_until));
+    limitToTypedDate(issuedInput);
+    limitToTypedDate(validUntilInput);
 
     const previewBox = el('div', { class: 'field' });
     if (current?.document_file_id) {
@@ -395,6 +388,13 @@ export async function render(root, ctx) {
         showErr(`${t('licences.numberLabel', {}, lang)} & ${t('licences.holderLabel', {}, lang)} required.`);
         return;
       }
+      const issuedOn = dateValue(issuedInput.value);
+      const validUntil = dateValue(validUntilInput.value);
+      if (!issuedOn.ok || !validUntil.ok) {
+        showErr(t('errors.invalidDate', {}, lang));
+        (issuedOn.ok ? validUntilInput : issuedInput).focus();
+        return;
+      }
       try {
         let documentFileId = current?.document_file_id || null;
         if (selectedFile) {
@@ -405,8 +405,8 @@ export async function render(root, ctx) {
           licence_type: selectedType,
           number: num,
           holder_name: holder,
-          issued_on: issuedInput.value || null,
-          valid_until: validUntilInput.value || null,
+          issued_on: issuedOn.value,
+          valid_until: validUntil.value,
           document_file_id: documentFileId,
         };
         if (current) {
