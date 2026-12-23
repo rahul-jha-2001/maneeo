@@ -363,6 +363,9 @@ export const STRINGS = {
     'sign.title': 'Counter QR sign',
     'sign.notPublished': 'Publish your pharmacy page first. Then you can print the QR sign.',
     'sign.goPublish': 'Go to publish',
+    'sign.republishTitle': 'Publish again before printing',
+    'sign.republishBody':
+      'You changed your pharmacy name, but your page still shows the old one. Publish again first: your page link will change to match the new name, and a sign printed now would carry the old link.',
     'sign.sizeA4': 'A4',
     'sign.sizeA5': 'A5',
     'sign.print': 'Print sign',
@@ -772,6 +775,9 @@ export const STRINGS = {
     'sign.title': 'काउंटर QR साइन',
     'sign.notPublished': 'पहले अपना फ़ार्मेसी पेज पब्लिश करें। फिर QR साइन प्रिंट कर सकेंगे।',
     'sign.goPublish': 'पब्लिश पर जाएँ',
+    'sign.republishTitle': 'प्रिंट करने से पहले फिर से पब्लिश करें',
+    'sign.republishBody':
+      'आपने फ़ार्मेसी का नाम बदला है, पर आपके पेज पर अभी पुराना नाम दिख रहा है। पहले फिर से पब्लिश करें: आपके पेज का लिंक नए नाम के हिसाब से बदल जाएगा, और अभी छापे गए साइन पर पुराना लिंक रहेगा।',
     'sign.sizeA4': 'A4',
     'sign.sizeA5': 'A5',
     'sign.print': 'साइन प्रिंट करें',

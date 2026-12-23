@@ -2,6 +2,12 @@ import { el, oncePending } from '../../dom.js';
 import { getLang, t } from '../../i18n.js';
 import { qrPngBlob, qrSvg } from '../../qr.js';
 
+/** A saved new name is not live yet: publish first, or the sign shows a name
+ * the page does not, and the link will move when that name is published. */
+export function signNeedsRepublish(premises) {
+  return Boolean(premises?.current_publication_id && premises?.name_publish_pending);
+}
+
 export async function render(root, ctx) {
   const lang = getLang();
   const { premises } = ctx;
@@ -82,7 +88,8 @@ export async function render(root, ctx) {
     {
       type: 'button',
       id: 'sign-print-btn',
-      class: 'btn btn-primary',
+      // Publishing comes first while a new name is not live yet.
+      class: signNeedsRepublish(premises) ? 'btn btn-secondary' : 'btn btn-primary',
       onClick: () => {
         applyPageClass();
         window.print();
@@ -110,6 +117,26 @@ export async function render(root, ctx) {
       setTimeout(() => URL.revokeObjectURL(url), 5000);
     })
   );
+
+  if (signNeedsRepublish(premises)) {
+    screen.appendChild(
+      el(
+        'div',
+        { class: 'banner banner--warn sign-no-print', role: 'status' },
+        el(
+          'div',
+          { class: 'banner__body' },
+          el('strong', {}, t('sign.republishTitle', {}, lang)),
+          el('p', {}, t('sign.republishBody', {}, lang)),
+          el(
+            'div',
+            { class: 'banner__actions' },
+            el('a', { class: 'btn btn-primary btn-sm', href: '/app/publish', 'data-link': '' }, t('shop.publishAgain', {}, lang))
+          )
+        )
+      )
+    );
+  }
 
   screen.appendChild(
     el(

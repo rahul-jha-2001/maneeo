@@ -131,6 +131,7 @@ async def publish(
         )
         db.add(pub)
         locked_premises.current_publication_id = pub_id
+        locked_premises.published_name = locked_premises.name
         locked_premises.last_publish_error = None
         await db.flush()
 

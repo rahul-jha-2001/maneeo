@@ -804,6 +804,7 @@ async def test_published_rename_keeps_link_until_publish(
     assert saved.json()["slug"] == "old-name-pharmacy-k7m2qp"
     assert saved.json()["link_notice_pending"] is False
     assert await _alias_slugs(db, pid) == set()
+    assert saved.json()["name_publish_pending"] is True
 
     # The link and the page it opens still agree: old link, old name.
     page = await client.get("/api/public/p/old-name-pharmacy-k7m2qp")
@@ -820,6 +821,7 @@ async def test_published_rename_keeps_link_until_publish(
     after = (await client.get(f"/api/premises/{pid}", headers=headers)).json()
     assert after["slug"] == "new-name-pharmacy-k7m2qp"
     assert after["link_notice_pending"] is True
+    assert after["name_publish_pending"] is False
     assert await _alias_slugs(db, pid) == {"old-name-pharmacy-k7m2qp"}
     for slug in ("new-name-pharmacy-k7m2qp", "old-name-pharmacy-k7m2qp"):
         page = await client.get(f"/api/public/p/{slug}")
@@ -851,3 +853,15 @@ async def test_rename_and_back_before_publish_leaves_link_alone(
     assert after["slug"] == "steady-pharmacy-k7m2qp"
     assert after["link_notice_pending"] is False
     assert await _alias_slugs(db, pid) == set()
+
+
+async def test_name_publish_pending_only_after_a_publish(client: AsyncClient) -> None:
+    headers = await auth_headers(client, "+919876543272")
+    shop = await create_premises(client, headers, name="Draft Store", slug="draft-store-k7m2qp")
+    assert shop["name_publish_pending"] is False
+    r = await client.patch(
+        f"/api/premises/{shop['id']}", headers=headers, json={"name": "Draft Store Two"}
+    )
+    assert r.status_code == 200, r.text
+    # Never published: there is no live name for the new one to differ from.
+    assert r.json()["name_publish_pending"] is False

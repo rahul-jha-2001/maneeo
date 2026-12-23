@@ -30,6 +30,8 @@ class Premises(Base, UUIDPrimaryKeyMixin, TimestampMixin):
         DateTime(timezone=True), nullable=True
     )
     last_publish_error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # The name in the last publish: a saved name that differs is not live yet.
+    published_name: Mapped[str | None] = mapped_column(Text, nullable=True)
     link_changed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     link_notice_dismissed_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
@@ -37,6 +39,10 @@ class Premises(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     suspended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     suspended_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
     closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+    @property
+    def name_publish_pending(self) -> bool:
+        return self.published_name is not None and self.published_name != self.name
 
     @property
     def link_notice_pending(self) -> bool:

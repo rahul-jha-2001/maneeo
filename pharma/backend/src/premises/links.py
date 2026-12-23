@@ -112,27 +112,10 @@ async def move_slug_to_name(db: AsyncSession, premises: Premises, name: str) -> 
     raise Conflict("slug_taken", "Slug is already in use")
 
 
-async def last_published_name(db: AsyncSession, premises_id: UUID) -> str | None:
-    """The name in the premises' most recent publication, or None if it has
-    never been published."""
-    snapshot = (
-        await db.execute(
-            text(
-                "SELECT snapshot FROM pharma.publications WHERE premises_id = :pid "
-                "ORDER BY sequence DESC LIMIT 1"
-            ),
-            {"pid": premises_id},
-        )
-    ).scalar_one_or_none()
-    if not isinstance(snapshot, dict):
-        return None
-    name = (snapshot.get("premises") or {}).get("name")
-    return name if isinstance(name, str) else None
-
-
 async def follow_published_name(db: AsyncSession, premises: Premises) -> None:
     """At publish time: if the name being published reads differently from
-    the last published one, move the link to the new name."""
-    published = await last_published_name(db, premises.id)
+    the last published one, move the link to the new name. The caller then
+    records premises.name as premises.published_name."""
+    published = premises.published_name
     if published is not None and make_slug(published) != make_slug(premises.name):
         await move_slug_to_name(db, premises, premises.name)
