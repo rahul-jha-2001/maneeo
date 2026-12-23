@@ -6,11 +6,17 @@ services:
     env_file:
       - path: ${MANEEO_ENV_FILE:?Set MANEEO_ENV_FILE to the runtime file path}
         format: raw
+    # Custom DNS cannot resolve Google's internal metadata name; without this
+    # entry google-auth retries for ~17 s.
+    extra_hosts:
+      - "metadata.google.internal:169.254.169.254"
 
   api:
     env_file:
       - path: ${MANEEO_ENV_FILE:?Set MANEEO_ENV_FILE to the runtime file path}
         format: raw
+    extra_hosts:
+      - "metadata.google.internal:169.254.169.254"
     environment:
       OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4317
     depends_on:
@@ -21,11 +27,15 @@ services:
     env_file:
       - path: ${MANEEO_ENV_FILE:?Set MANEEO_ENV_FILE to the runtime file path}
         format: raw
+    extra_hosts:
+      - "metadata.google.internal:169.254.169.254"
 
   pharma-api:
     env_file:
       - path: ${MANEEO_ENV_FILE:?Set MANEEO_ENV_FILE to the runtime file path}
         format: raw
+    extra_hosts:
+      - "metadata.google.internal:169.254.169.254"
 
   otel-collector:
     image: otel/opentelemetry-collector-contrib:0.167.0

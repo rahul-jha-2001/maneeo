@@ -248,6 +248,35 @@ def test_prod_mounts_no_firebase_key() -> None:
             )
 
 
+def test_prod_services_resolve_metadata_server() -> None:
+    compose = load_compose("compose.yml", "compose.prod.yml")
+    services = compose["services"]
+    expected = "metadata.google.internal:169.254.169.254"
+    for service_name in ("migrate", "api", "pharma-migrate", "pharma-api"):
+        assert expected in services[service_name].get("extra_hosts", []), (
+            f"{service_name} is missing {expected} in extra_hosts"
+        )
+    for service_name, service in services.items():
+        if service.get("dns"):
+            assert expected in service.get("extra_hosts", []), (
+                f"{service_name} sets dns without {expected} in extra_hosts"
+            )
+
+
+def test_base_compose_has_no_metadata_host() -> None:
+    compose = load_compose("compose.yml")
+    for service_name, service in compose["services"].items():
+        extra_hosts = service.get("extra_hosts", [])
+        entries = (
+            extra_hosts
+            if isinstance(extra_hosts, list)
+            else [f"{host}:{ip}" for host, ip in extra_hosts.items()]
+        )
+        assert all("metadata.google.internal" not in str(entry) for entry in entries), (
+            f"{service_name} in compose.yml must not define metadata.google.internal"
+        )
+
+
 def test_collector_config_exports_to_google() -> None:
     config = yaml.safe_load((DEPLOY_PROD_DIR / "otel-collector.yaml").read_text(encoding="utf-8"))
     assert config["receivers"]["otlp"]["protocols"]["grpc"]["endpoint"] == "0.0.0.0:4317"
