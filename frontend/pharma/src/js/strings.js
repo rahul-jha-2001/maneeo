@@ -294,7 +294,7 @@ export const STRINGS = {
     'stock.medicineSaved': 'Medicine saved.',
 
     'import.title': 'Upload stock file',
-    'import.subtitle': 'Upload the CSV or Excel (.xlsx) stock file from Marg, Vyapar or Excel.',
+    'import.subtitle': 'Upload your full stock list as CSV or Excel (.xlsx), exported from Marg, Vyapar or Excel.',
     'import.fileLabel': 'Stock file (.csv or .xlsx, up to 5 MB)',
     'import.sampleSummary': 'What should my file look like?',
     'import.sampleRequired': 'Only two columns are needed: the medicine name and the quantity. Everything else is optional, and columns can be in any order.',
@@ -698,7 +698,7 @@ export const STRINGS = {
     'stock.medicineSaved': 'दवा सेव हो गई।',
 
     'import.title': 'स्टॉक फ़ाइल अपलोड करें',
-    'import.subtitle': 'Marg, Vyapar या Excel की CSV या Excel (.xlsx) स्टॉक फ़ाइल अपलोड करें।',
+    'import.subtitle': 'Marg, Vyapar या Excel से निकाली पूरी स्टॉक लिस्ट CSV या Excel (.xlsx) में अपलोड करें।',
     'import.fileLabel': 'स्टॉक फ़ाइल (.csv या .xlsx, 5 MB तक)',
     'import.sampleSummary': 'फ़ाइल कैसी होनी चाहिए?',
     'import.sampleRequired': 'सिर्फ़ दो कॉलम ज़रूरी हैं: दवा का नाम और मात्रा। बाकी सब ज़रूरी नहीं, और कॉलम किसी भी क्रम में हो सकते हैं।',
