@@ -1,3 +1,4 @@
+import re
 from datetime import datetime
 from typing import Literal
 from uuid import UUID
@@ -8,6 +9,19 @@ Jurisdiction = Literal["IN-UP"]
 PharmacyType = Literal["retail", "hospital"]
 MemberRole = Literal["owner", "staff"]
 MemberStatus = Literal["invited", "active", "revoked"]
+
+PINCODE_RE = re.compile(r"[1-9][0-9]{5}")
+
+
+def _validate_pincode(value: object) -> object:
+    if value is None or not isinstance(value, str):
+        return value
+    trimmed = value.strip()
+    if not trimmed:
+        return None
+    if not PINCODE_RE.fullmatch(trimmed):
+        raise ValueError("PIN code must be 6 digits and cannot start with 0")
+    return trimmed
 
 
 class PremisesCreate(BaseModel):
@@ -31,6 +45,11 @@ class PremisesCreate(BaseModel):
             return value.strip()
         return value
 
+    @field_validator("pincode", mode="before")
+    @classmethod
+    def _validate_pincode(cls, value: object) -> object:
+        return _validate_pincode(value)
+
 
 class PremisesUpdate(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=255)
@@ -53,6 +72,11 @@ class PremisesUpdate(BaseModel):
         if isinstance(value, str):
             return value.strip()
         return value
+
+    @field_validator("pincode", mode="before")
+    @classmethod
+    def _validate_pincode(cls, value: object) -> object:
+        return _validate_pincode(value)
 
 
 class PremisesResponse(BaseModel):

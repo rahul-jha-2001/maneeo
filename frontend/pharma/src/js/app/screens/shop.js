@@ -3,6 +3,7 @@ import { el, oncePending } from '../../dom.js';
 import { errorMessage } from '../../errors.js';
 import { getLang, t } from '../../i18n.js';
 import { contactPhoneValue, limitToTenDigits, tenDigitPhone } from '../phone.js';
+import { limitToSixDigits, pincodeValue } from '../pincode.js';
 
 const PREFILL_KEY = 'maneeo-pharma-prefill';
 
@@ -209,10 +210,13 @@ export async function render(root, ctx) {
     name: 'pincode',
     type: 'text',
     inputmode: 'numeric',
+    autocomplete: 'postal-code',
+    pattern: '[1-9][0-9]{5}',
     class: 'input tabular',
-    maxlength: '16',
+    maxlength: '6',
     value: initial.pincode,
   });
+  limitToSixDigits(pincodeInput);
 
   const phoneInput = el('input', {
     id: 'shop-phone',
@@ -325,6 +329,15 @@ export async function render(root, ctx) {
       return;
     }
 
+    const pincode = pincodeValue(pincodeInput.value);
+    if (!pincode.ok) {
+      statusSlot.appendChild(
+        el('div', { class: 'banner banner--error', role: 'alert' }, t('shop.pincodeInvalid', {}, lang))
+      );
+      pincodeInput.focus();
+      return;
+    }
+
     const phone = contactPhoneValue(phoneInput.value);
     if (!phone.ok) {
       statusSlot.appendChild(el('div', { class: 'banner banner--error', role: 'alert' }, t('signin.invalidPhone', {}, lang)));
@@ -341,7 +354,7 @@ export async function render(root, ctx) {
       address_line2: optValue(addr2Input.value),
       city: optValue(cityInput.value),
       district: optValue(districtSelect.value),
-      pincode: optValue(pincodeInput.value),
+      pincode: pincode.value,
       contact_phone: phone.value,
       contact_email: optValue(emailInput.value),
     };

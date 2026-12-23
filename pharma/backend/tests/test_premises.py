@@ -254,3 +254,114 @@ async def test_update_owner_name_and_reject_blank(client: AsyncClient) -> None:
     )
     assert other.status_code == 200
     assert other.json()["owner_name"] == "Updated Proprietor"
+
+
+async def test_create_premises_valid_and_trimmed_pincode(client: AsyncClient) -> None:
+    headers = await auth_headers(client, "+919876543230")
+    r = await client.post(
+        "/api/premises",
+        headers=headers,
+        json={
+            "name": "Pin Valid Store",
+            "owner_name": "Rajesh Sharma",
+            "pincode": "  226001  ",
+            "jurisdiction": "IN-UP",
+            "pharmacy_type": "retail",
+        },
+    )
+    assert r.status_code == 201, r.text
+    assert r.json()["pincode"] == "226001"
+
+
+@pytest.mark.parametrize("bad_pin", ["22600", "2260011", "026001", "abc123", "226 001"])
+async def test_create_premises_invalid_pincode_422(client: AsyncClient, bad_pin: str) -> None:
+    headers = await auth_headers(client, "+919876543231")
+    r = await client.post(
+        "/api/premises",
+        headers=headers,
+        json={
+            "name": "Pin Bad Store",
+            "owner_name": "Rajesh Sharma",
+            "pincode": bad_pin,
+            "jurisdiction": "IN-UP",
+            "pharmacy_type": "retail",
+        },
+    )
+    assert r.status_code == 422, f"expected 422 for {bad_pin!r}, got {r.status_code}"
+
+
+async def test_create_premises_blank_pincode_stored_as_null(client: AsyncClient) -> None:
+    headers = await auth_headers(client, "+919876543232")
+    r = await client.post(
+        "/api/premises",
+        headers=headers,
+        json={
+            "name": "Pin Blank Store",
+            "owner_name": "Rajesh Sharma",
+            "pincode": "",
+            "jurisdiction": "IN-UP",
+            "pharmacy_type": "retail",
+        },
+    )
+    assert r.status_code == 201, r.text
+    assert r.json()["pincode"] is None
+
+    r_ws = await client.post(
+        "/api/premises",
+        headers=headers,
+        json={
+            "name": "Pin Spaces Store",
+            "owner_name": "Rajesh Sharma",
+            "pincode": "   ",
+            "jurisdiction": "IN-UP",
+            "pharmacy_type": "retail",
+        },
+    )
+    assert r_ws.status_code == 201, r_ws.text
+    assert r_ws.json()["pincode"] is None
+
+
+async def test_update_premises_pincode_validation_and_clear(client: AsyncClient) -> None:
+    headers = await auth_headers(client, "+919876543233")
+    shop = await create_premises(client, headers, pincode="226001")
+    pid = shop["id"]
+
+    updated = await client.patch(
+        f"/api/premises/{pid}",
+        headers=headers,
+        json={"pincode": " 221001 "},
+    )
+    assert updated.status_code == 200, updated.text
+    assert updated.json()["pincode"] == "221001"
+
+    for bad_pin in ("22600", "2260011", "026001", "abc123", "226 001"):
+        r = await client.patch(
+            f"/api/premises/{pid}",
+            headers=headers,
+            json={"pincode": bad_pin},
+        )
+        assert r.status_code == 422, f"expected 422 for {bad_pin!r}, got {r.status_code}"
+
+    cleared = await client.patch(
+        f"/api/premises/{pid}",
+        headers=headers,
+        json={"pincode": ""},
+    )
+    assert cleared.status_code == 200, cleared.text
+    assert cleared.json()["pincode"] is None
+
+    re_set = await client.patch(
+        f"/api/premises/{pid}",
+        headers=headers,
+        json={"pincode": "226001"},
+    )
+    assert re_set.status_code == 200
+    assert re_set.json()["pincode"] == "226001"
+
+    cleared_null = await client.patch(
+        f"/api/premises/{pid}",
+        headers=headers,
+        json={"pincode": None},
+    )
+    assert cleared_null.status_code == 200
+    assert cleared_null.json()["pincode"] is None
