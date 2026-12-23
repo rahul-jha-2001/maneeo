@@ -352,8 +352,6 @@ export const STRINGS = {
     'publish.unpublishConfirmTitle': 'Take your pharmacy page down?',
     'publish.unpublishConfirmBody':
       'People who open your link will not see your pharmacy until you publish again.',
-    'publish.historyTitle': 'Past publishes',
-    'publish.noHistory': 'Not published yet.',
 
     'sign.title': 'Counter QR sign',
     'sign.notPublished': 'Publish your pharmacy page first. Then you can print the QR sign.',
@@ -756,8 +754,6 @@ export const STRINGS = {
     'publish.unpublishConfirmTitle': 'अपनी फ़ार्मेसी का पेज बंद करें?',
     'publish.unpublishConfirmBody':
       'जब तक आप फिर से पब्लिश नहीं करते, लिंक खोलने वालों को आपकी फ़ार्मेसी नहीं दिखेगी।',
-    'publish.historyTitle': 'पिछली बार कब-कब पब्लिश हुआ',
-    'publish.noHistory': 'अभी पब्लिश नहीं हुआ।',
 
     'sign.title': 'काउंटर QR साइन',
     'sign.notPublished': 'पहले अपना फ़ार्मेसी पेज पब्लिश करें। फिर QR साइन प्रिंट कर सकेंगे।',
