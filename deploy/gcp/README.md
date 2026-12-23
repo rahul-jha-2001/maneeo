@@ -163,6 +163,7 @@ Follow these steps in order (from Plan Task 9):
 
 - [ ] **Step 1 (T-1 day, owner):** Lower the DNS TTL of `maneeo.shop`, `www.maneeo.shop`, `api.maneeo.shop`, and `pharma.maneeo.shop` to `300` seconds.
 - [ ] **Step 2 (owner's go):** Copy the VPS `certs` volume (including `www.maneeo.shop`) to the VM's `maneeo_certs` volume using `tar` over the two SSH sessions (IAP SSH for the VM).
+  - Note: Any copied certificate whose `/etc/letsencrypt/renewal/<name>.conf` says `authenticator = standalone` must be switched to `authenticator = webroot`, `webroot_path = /var/www/certbot`, and a `[[webroot_map]]` entry `<name> = /var/www/certbot`, because nginx holds port 80 on the VM; then check with `certbot renew --dry-run` inside the certbot container.
 - [ ] **Step 3 (owner's go):** Confirm `BOT_ENABLED` is `"false"` in `maneeo-prod-runtime` for the first deploy. Run the trigger manually:
   ```bash
   gcloud builds triggers run maneeo-prod --region asia-south1 --branch main --project maneeo-848b2

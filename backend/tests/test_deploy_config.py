@@ -248,6 +248,35 @@ def test_prod_mounts_no_firebase_key() -> None:
             )
 
 
+def test_prod_services_resolve_metadata_server() -> None:
+    compose = load_compose("compose.yml", "compose.prod.yml")
+    services = compose["services"]
+    expected = "metadata.google.internal:169.254.169.254"
+    for service_name in ("migrate", "api", "pharma-migrate", "pharma-api"):
+        assert expected in services[service_name].get("extra_hosts", []), (
+            f"{service_name} is missing {expected} in extra_hosts"
+        )
+    for service_name, service in services.items():
+        if service.get("dns"):
+            assert expected in service.get("extra_hosts", []), (
+                f"{service_name} sets dns without {expected} in extra_hosts"
+            )
+
+
+def test_base_compose_has_no_metadata_host() -> None:
+    compose = load_compose("compose.yml")
+    for service_name, service in compose["services"].items():
+        extra_hosts = service.get("extra_hosts", [])
+        entries = (
+            extra_hosts
+            if isinstance(extra_hosts, list)
+            else [f"{host}:{ip}" for host, ip in extra_hosts.items()]
+        )
+        assert all("metadata.google.internal" not in str(entry) for entry in entries), (
+            f"{service_name} in compose.yml must not define metadata.google.internal"
+        )
+
+
 def test_collector_config_exports_to_google() -> None:
     config = yaml.safe_load((DEPLOY_PROD_DIR / "otel-collector.yaml").read_text(encoding="utf-8"))
     assert config["receivers"]["otlp"]["protocols"]["grpc"]["endpoint"] == "0.0.0.0:4317"
@@ -459,11 +488,9 @@ def test_cloudbuild_checks_gate_push() -> None:
     build_ids = {"build-api", "build-pharma", "build-frontend"}
     assert build_ids <= set(steps)
     for build_id in build_ids:
-        assert check_ids <= set(steps[build_id]["waitFor"]), (
-            f"{build_id} must wait for all check steps"
-        )
+        assert steps[build_id]["waitFor"] == ["-"], f"{build_id} must run alongside the checks"
 
-    assert build_ids <= set(steps["push-images"]["waitFor"])
+    assert (check_ids | build_ids) <= set(steps["push-images"]["waitFor"])
     assert "push-images" in steps["rollout"]["waitFor"]
     assert "images" not in config
 
@@ -568,6 +595,13 @@ def test_pr_cloudbuild_uses_log_only_account() -> None:
     options = pr.get("options", {})
     assert "machineType" not in options
     assert options.get("logging") == "CLOUD_LOGGING_ONLY"
+
+
+def test_pr_cloudbuild_builds_run_with_checks() -> None:
+    _, pr = _load_cloudbuild_pr()
+    steps = {step["id"]: step for step in pr["steps"]}
+    for build_id in ("build-api", "build-pharma", "build-frontend"):
+        assert steps[build_id]["waitFor"] == ["-"]
 
 
 def test_backend_checks_match_github() -> None:
@@ -717,6 +751,27 @@ def test_bootstrap_requires_alert_email(tmp_path: Path) -> None:
     )
     assert result.returncode != 0
     assert not log_file.exists(), f"gcloud should not be called: {log_file.read_text()}"
+
+
+def test_bootstrap_vm_can_read_dump_bucket() -> None:
+    script = (DEPLOY_GCP_DIR / "bootstrap.sh").read_text(encoding="utf-8")
+    bindings = re.findall(
+        r"gcloud\s+storage\s+buckets\s+add-iam-policy-binding\b(?:[^\n\\]|\\\n)+",
+        script,
+    )
+    vm_bucket_bindings = [
+        cmd for cmd in bindings if '"gs://$BUCKET"' in cmd and "serviceAccount:$VM_SA" in cmd
+    ]
+    assert any("roles/storage.objectViewer" in cmd for cmd in vm_bucket_bindings)
+    assert any("roles/storage.objectCreator" in cmd for cmd in vm_bucket_bindings)
+    assert "roles/storage.objectAdmin" not in script
+    assert "roles/storage.admin" not in script
+
+
+def test_readme_cutover_switches_standalone_renewals() -> None:
+    readme = (DEPLOY_GCP_DIR / "README.md").read_text(encoding="utf-8")
+    assert "authenticator = webroot" in readme
+    assert "certbot renew --dry-run" in readme
 
 
 def test_policies_are_valid_json() -> None:
