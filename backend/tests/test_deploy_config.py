@@ -719,6 +719,27 @@ def test_bootstrap_requires_alert_email(tmp_path: Path) -> None:
     assert not log_file.exists(), f"gcloud should not be called: {log_file.read_text()}"
 
 
+def test_bootstrap_vm_can_read_dump_bucket() -> None:
+    script = (DEPLOY_GCP_DIR / "bootstrap.sh").read_text(encoding="utf-8")
+    bindings = re.findall(
+        r"gcloud\s+storage\s+buckets\s+add-iam-policy-binding\b(?:[^\n\\]|\\\n)+",
+        script,
+    )
+    vm_bucket_bindings = [
+        cmd for cmd in bindings if '"gs://$BUCKET"' in cmd and "serviceAccount:$VM_SA" in cmd
+    ]
+    assert any("roles/storage.objectViewer" in cmd for cmd in vm_bucket_bindings)
+    assert any("roles/storage.objectCreator" in cmd for cmd in vm_bucket_bindings)
+    assert "roles/storage.objectAdmin" not in script
+    assert "roles/storage.admin" not in script
+
+
+def test_readme_cutover_switches_standalone_renewals() -> None:
+    readme = (DEPLOY_GCP_DIR / "README.md").read_text(encoding="utf-8")
+    assert "authenticator = webroot" in readme
+    assert "certbot renew --dry-run" in readme
+
+
 def test_policies_are_valid_json() -> None:
     for name in _EXPECTED_POLICY_FILES:
         path = DEPLOY_GCP_POLICIES_DIR / name

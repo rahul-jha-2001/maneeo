@@ -341,6 +341,12 @@ gcloud storage buckets add-iam-policy-binding "gs://$BUCKET" \
   --member="serviceAccount:$VM_SA" \
   --role="roles/storage.objectCreator" \
   --quiet >/dev/null
+# gcloud storage cp needs storage.objects.get; viewer cannot delete, and the VM already holds the database credentials.
+gcloud storage buckets add-iam-policy-binding "gs://$BUCKET" \
+  --project "$PROJECT" \
+  --member="serviceAccount:$VM_SA" \
+  --role="roles/storage.objectViewer" \
+  --quiet >/dev/null
 
 # ---------------------------------------------------------------------------
 # 9. Monitoring: email channel, uptime checks, log metric, alert policies
