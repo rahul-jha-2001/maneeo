@@ -61,3 +61,32 @@ test('toChecklist marks QR done only when a publication exists', () => {
   assert.equal(published[3].done, true);
   assert.equal(published[3].href, '/app/sign');
 });
+
+test('once published, Home drops the QR row (the published panel has the sign button)', async () => {
+  const { pageChecklist } = await import('../src/js/readiness.js');
+  const list = toChecklist(READY_READINESS, { isPublished: true });
+  assert.deepEqual(pageChecklist(list, { isPublished: true }).map((i) => i.key), ['licence', 'pharmacist', 'stock']);
+  const draft = toChecklist(READY_READINESS, { isPublished: false });
+  assert.deepEqual(pageChecklist(draft, { isPublished: false }).map((i) => i.key), ['licence', 'pharmacist', 'stock', 'qr']);
+});
+
+test('with everything ready Home shows only the weekly stock row', async () => {
+  const { visibleChecklistRows } = await import('../src/js/readiness.js');
+  const list = toChecklist(READY_READINESS, { isPublished: true });
+  assert.deepEqual(visibleChecklistRows(list, { isPublished: true }).map((i) => i.key), ['stock']);
+});
+
+test('a ready row that still warns (licence expiring) stays visible', async () => {
+  const { visibleChecklistRows } = await import('../src/js/readiness.js');
+  const list = toChecklist(
+    { ...READY_READINESS, findings: [{ code: 'licence_expiring', blocking: false, message: 'Licence expires soon' }] },
+    { isPublished: true }
+  );
+  assert.deepEqual(visibleChecklistRows(list, { isPublished: true }).map((i) => i.key), ['licence', 'stock']);
+});
+
+test('while something is missing Home shows every row', async () => {
+  const { visibleChecklistRows } = await import('../src/js/readiness.js');
+  const list = toChecklist(PARTIAL_READINESS, { isPublished: false });
+  assert.equal(visibleChecklistRows(list, { isPublished: false }).length, 4);
+});

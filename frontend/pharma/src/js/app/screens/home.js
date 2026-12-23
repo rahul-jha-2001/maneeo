@@ -2,7 +2,7 @@ import { el, oncePending } from '../../dom.js';
 import { errorMessage } from '../../errors.js';
 import { daysSince, formatDate, isStale } from '../../format.js';
 import { getLang, t } from '../../i18n.js';
-import { readyCount, toChecklist } from '../../readiness.js';
+import { pageChecklist, readyCount, toChecklist, visibleChecklistRows } from '../../readiness.js';
 
 function svgIcon(kind) {
   const ns = 'http://www.w3.org/2000/svg';
@@ -56,7 +56,8 @@ export async function render(root, ctx) {
     : null;
   const isPublished = Boolean(premises.current_publication_id);
   const checklist = toChecklist(readiness, { isPublished });
-  const done = readyCount(checklist);
+  const pageItems = pageChecklist(checklist, { isPublished });
+  const done = readyCount(pageItems);
   const stale = isStale(premises.stock_verified_at);
   const pharmaUrl = (document.body?.dataset?.pharmaUrl || window.location.origin).replace(/\/$/, '');
   const publicUrl = `${pharmaUrl}/p/${premises.slug}`;
@@ -80,7 +81,6 @@ export async function render(root, ctx) {
       el(
         'div',
         { class: 'screen-head__actions' },
-        el('a', { class: 'btn btn-secondary', href: '/app/publish', 'data-link': '' }, t('home.preview', {}, lang)),
         el('a', { class: 'btn btn-primary', href: '/app/publish', 'data-link': '' }, t('home.publish', {}, lang))
       )
     );
@@ -198,17 +198,17 @@ export async function render(root, ctx) {
     el(
       'div',
       { class: 'checklist-card__head' },
-      el('h2', { id: 'readiness-heading' }, t('common.readyCount', { done, total: checklist.length }, lang)),
+      el('h2', { id: 'readiness-heading' }, t('common.readyCount', { done, total: pageItems.length }, lang)),
       el(
         'span',
-        { class: `status-chip ${done === checklist.length ? 'status-chip--ready' : 'status-chip--missing'}` },
-        done === checklist.length ? t('common.ready', {}, lang) : t('common.missing', {}, lang)
+        { class: `status-chip ${done === pageItems.length ? 'status-chip--ready' : 'status-chip--missing'}` },
+        done === pageItems.length ? t('common.ready', {}, lang) : t('common.missing', {}, lang)
       )
     )
   );
 
   const listEl = el('ul', { class: 'checklist-rows' });
-  for (const item of checklist) {
+  for (const item of visibleChecklistRows(checklist, { isPublished })) {
     const titleText = t(`checklist.${item.key}`, {}, lang);
     const chipText = item.done ? t('common.ready', {}, lang) : t('common.missing', {}, lang);
     const chipClass = item.done ? 'status-chip status-chip--ready' : 'status-chip status-chip--missing';
@@ -253,9 +253,6 @@ export async function render(root, ctx) {
         el('a', { class: 'btn btn-primary btn-sm', href: '/app/import', 'data-link': '' }, t('home.uploadStock', {}, lang))
       );
       actions.appendChild(confirmBtn);
-      actions.appendChild(
-        el('a', { class: 'btn btn-ghost btn-sm', href: '/app/stock', 'data-link': '' }, t('nav.stock', {}, lang))
-      );
     } else if (item.key === 'qr' && !item.done && !isOwner()) {
       actions.appendChild(el('span', { class: 'screen-sub' }, t('publish.ownerOnly', {}, lang)));
     } else {

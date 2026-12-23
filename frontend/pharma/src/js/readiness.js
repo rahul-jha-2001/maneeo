@@ -65,3 +65,21 @@ export function readyCount(list) {
   }
   return list.filter((item) => Boolean(item?.done)).length;
 }
+
+/** The checklist items still worth showing: once published, the QR sign
+ * has its own button in the published panel, so its row goes. */
+export function pageChecklist(list, { isPublished = false } = {}) {
+  const items = Array.isArray(list) ? list : [];
+  return isPublished ? items.filter((item) => item.key !== 'qr') : items;
+}
+
+/** Rows Home shows. While something is missing, every row (so the owner
+ * sees what is left). Once all is ready, only the weekly stock row and any
+ * ready row that still carries a warning, such as a licence expiring. */
+export function visibleChecklistRows(list, options = {}) {
+  const items = pageChecklist(list, options);
+  if (!items.every((item) => item.done)) {
+    return items;
+  }
+  return items.filter((item) => item.key === 'stock' || Boolean(item.detail));
+}

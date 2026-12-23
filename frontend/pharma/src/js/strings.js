@@ -188,7 +188,6 @@ export const STRINGS = {
     'signin.noConnection': 'No internet connection. Check it and try again.',
     'signin.codeExpired': 'This code has expired. Send a new one.',
 
-    'home.preview': 'See page',
     'home.publish': 'Publish',
     'home.publishedOn': 'Published on {date}',
     'home.notPublished': 'Not published yet',
@@ -601,7 +600,6 @@ export const STRINGS = {
     'signin.noConnection': 'इंटरनेट नहीं है। नेट चेक करके फिर कोशिश करें।',
     'signin.codeExpired': 'यह कोड एक्सपायर हो गया। नया कोड भेजें।',
 
-    'home.preview': 'पेज देखें',
     'home.publish': 'पब्लिश करें',
     'home.publishedOn': '{date} को पब्लिश हुआ',
     'home.notPublished': 'अभी पब्लिश नहीं हुआ',
