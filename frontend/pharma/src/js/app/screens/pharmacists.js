@@ -145,9 +145,15 @@ export async function render(root, ctx) {
             isInactive ? t('common.retired', {}, lang) : t('common.active', {}, lang)
           )
         ),
-        el('strong', {}, ph.name),
-        el('p', { class: 'screen-sub tabular' }, t('public.regNumber', { number: ph.registration_number }, lang)),
-        el('p', { class: 'screen-sub' }, ph.council),
+        el('h2', { class: 'item-card__title' }, ph.name),
+        el(
+          'dl',
+          { class: 'item-card__facts' },
+          el('dt', {}, t('pharmacists.regShort', {}, lang)),
+          el('dd', { class: 'tabular' }, ph.registration_number),
+          ph.council ? el('dt', {}, t('pharmacists.councilShort', {}, lang)) : null,
+          ph.council ? el('dd', {}, ph.council) : null
+        ),
         el(
           'span',
           { class: `status-chip ${hasConsent ? 'status-chip--ready' : 'status-chip--missing'}` },
@@ -155,7 +161,8 @@ export async function render(root, ctx) {
         )
       );
 
-      const actions = el('div', { class: 'item-card__actions' });
+      const actions = el('div', { class: 'item-card__footer-group' });
+      const removals = el('div', { class: 'item-card__footer-group' });
       actions.appendChild(
         el(
           'button',
@@ -196,10 +203,10 @@ export async function render(root, ctx) {
             }
           })
         );
-        actions.appendChild(retireBtn);
+        removals.appendChild(retireBtn);
       }
 
-      const delBtn = el('button', { type: 'button', class: 'btn btn-ghost btn-sm' }, t('common.delete', {}, lang));
+      const delBtn = el('button', { type: 'button', class: 'btn btn-ghost-danger btn-sm' }, t('common.delete', {}, lang));
       delBtn.addEventListener(
         'click',
         oncePending(delBtn, async () => {
@@ -221,9 +228,9 @@ export async function render(root, ctx) {
           }
         })
       );
-      actions.appendChild(delBtn);
+      removals.appendChild(delBtn);
 
-      card.appendChild(actions);
+      card.appendChild(el('div', { class: 'item-card__footer' }, actions, removals));
       grid.appendChild(card);
     }
 

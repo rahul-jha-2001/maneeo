@@ -444,9 +444,71 @@
 }
 
 .item-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* A lone button or chip in a card keeps its own width instead of stretching. */
+.item-card > .btn,
+.item-card > .status-chip {
+  align-self: flex-start;
+}
+
+.item-card__title {
+  margin: 0;
+  font: 700 1.2rem / 1.25 var(--body);
+  letter-spacing: 0;
+  color: var(--green-night);
+  overflow-wrap: anywhere;
+}
+
+.item-card__facts {
   display: grid;
-  gap: 10px;
-  align-content: start;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 6px 16px;
+  margin: 0;
+}
+
+.item-card__facts dt {
+  font: 600 0.875rem / 1.5 var(--body);
+  color: var(--muted);
+}
+
+.item-card__facts dd {
+  margin: 0;
+  line-height: 1.5;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.item-card__facts dd.is-warn {
+  font-weight: 700;
+  color: var(--turmeric-ink);
+}
+
+/* Actions sit under a hairline: everyday ones first, removal ones after. */
+.item-card__footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  margin-top: auto;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+
+/* Removal actions stay on the right, even when they wrap to their own row. */
+.item-card__footer-group + .item-card__footer-group {
+  margin-left: auto;
+}
+
+.item-card__footer-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
 }
 
 .item-card__head {

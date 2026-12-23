@@ -289,6 +289,17 @@ a:where(:not(.btn, .skip-link)):hover {
   color: #ffffff;
 }
 
+.btn-ghost-danger {
+  background: transparent;
+  color: var(--danger);
+  border-color: transparent;
+}
+
+.btn-ghost-danger:hover:not(:disabled) {
+  background: var(--danger-soft);
+  color: var(--danger-deep);
+}
+
 .btn-sm {
   min-height: 44px;
   padding: 0.55em 1.05em;

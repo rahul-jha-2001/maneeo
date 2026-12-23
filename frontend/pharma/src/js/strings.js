@@ -239,6 +239,7 @@ export const STRINGS = {
     'licences.authorityLabel': 'Issuing authority (optional)',
     'licences.validFromLabel': 'Valid from',
     'licences.validUntilLabel': 'Valid until',
+    'licences.holderShort': 'Holder',
     'licences.scanLabel': 'Photo or scan of the licence (JPG, PNG or PDF, up to 5 MB)',
     'licences.retire': 'Remove from page',
     'licences.retireConfirm': 'Remove this licence from your page? Its record stays here.',
@@ -251,6 +252,8 @@ export const STRINGS = {
     'pharmacists.nameLabel': 'Full name',
     'pharmacists.regLabel': 'UPPC registration number',
     'pharmacists.councilLabel': 'Pharmacy council',
+    'pharmacists.regShort': 'Reg. no.',
+    'pharmacists.councilShort': 'Council',
     'pharmacists.photoLabel': 'Pharmacist photo (JPG or PNG, up to 5 MB)',
     'pharmacists.consentText':
       'I agree that my name, registration number and photo are shown on this pharmacy\'s public page.',
@@ -633,6 +636,7 @@ export const STRINGS = {
     'licences.authorityLabel': 'जारी करने वाला दफ़्तर (ज़रूरी नहीं)',
     'licences.validFromLabel': 'कब से वैध',
     'licences.validUntilLabel': 'कब तक वैध',
+    'licences.holderShort': 'धारक',
     'licences.scanLabel': 'लाइसेंस की फ़ोटो या स्कैन (JPG, PNG या PDF, 5 MB तक)',
     'licences.retire': 'पेज से हटाएँ',
     'licences.retireConfirm': 'यह लाइसेंस पेज से हटाएँ? इसका रिकॉर्ड यहाँ रहेगा।',
@@ -645,6 +649,8 @@ export const STRINGS = {
     'pharmacists.nameLabel': 'पूरा नाम',
     'pharmacists.regLabel': 'UPPC रजिस्ट्रेशन नंबर',
     'pharmacists.councilLabel': 'फ़ार्मेसी काउंसिल',
+    'pharmacists.regShort': 'रजि. नं.',
+    'pharmacists.councilShort': 'काउंसिल',
     'pharmacists.photoLabel': 'फ़ार्मासिस्ट की फ़ोटो (JPG या PNG, 5 MB तक)',
     'pharmacists.consentText':
       'मैं सहमत हूँ कि मेरा नाम, रजिस्ट्रेशन नंबर और फ़ोटो इस फ़ार्मेसी के पेज पर सबको दिखे।',

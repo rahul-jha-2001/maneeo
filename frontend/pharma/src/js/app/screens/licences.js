@@ -141,36 +141,34 @@ export async function render(root, ctx) {
           ? el('span', { class: 'status-chip status-chip--stale' }, t('common.expired', {}, lang))
           : el('span', { class: 'status-chip status-chip--ready' }, t('common.active', {}, lang));
 
+      const facts = el(
+        'dl',
+        { class: 'item-card__facts' },
+        el('dt', {}, t('licences.holderShort', {}, lang)),
+        el('dd', {}, lic.holder_name)
+      );
+      if (lic.valid_until) {
+        facts.append(
+          el('dt', {}, t('licences.validUntilLabel', {}, lang)),
+          el('dd', { class: expired && !isInactive ? 'tabular is-warn' : 'tabular' }, formatDate(lic.valid_until, lang))
+        );
+      }
+
       const card = el(
         'article',
         { class: 'card item-card' },
         el(
           'div',
           { class: 'item-card__head' },
-          el('span', { class: 'status-chip status-chip--ready' }, licenceTypeLabel(lic.licence_type)),
+          el('span', { class: 'status-chip status-chip--neutral' }, licenceTypeLabel(lic.licence_type)),
           statusChip
         ),
-        el('strong', { class: 'tabular' }, lic.number),
-        el('p', { class: 'screen-sub' }, t('public.holder', { name: lic.holder_name }, lang)),
-        lic.valid_until
-          ? el('p', { class: 'screen-sub' }, t('public.validUntil', { date: formatDate(lic.valid_until, lang) }, lang))
-          : null
+        el('h2', { class: 'item-card__title tabular' }, lic.number),
+        facts
       );
 
-      if (lic.document_file_id) {
-        const dlBtn = el(
-          'button',
-          {
-            type: 'button',
-            class: 'btn btn-ghost btn-sm',
-            onClick: () => api.download(`/api/premises/${premises.id}/files/${lic.document_file_id}`, `licence-${lic.number}`),
-          },
-          t('common.download', {}, lang)
-        );
-        card.appendChild(dlBtn);
-      }
-
-      const actions = el('div', { class: 'item-card__actions' });
+      const actions = el('div', { class: 'item-card__footer-group' });
+      const removals = el('div', { class: 'item-card__footer-group' });
       actions.appendChild(
         el(
           'button',
@@ -187,6 +185,19 @@ export async function render(root, ctx) {
           t('common.edit', {}, lang)
         )
       );
+      if (lic.document_file_id) {
+        actions.appendChild(
+          el(
+            'button',
+            {
+              type: 'button',
+              class: 'btn btn-secondary btn-sm',
+              onClick: () => api.download(`/api/premises/${premises.id}/files/${lic.document_file_id}`, `licence-${lic.number}`),
+            },
+            t('common.download', {}, lang)
+          )
+        );
+      }
 
       if (!isInactive) {
         const retireBtn = el('button', { type: 'button', class: 'btn btn-ghost btn-sm' }, t('licences.retire', {}, lang));
@@ -211,10 +222,10 @@ export async function render(root, ctx) {
             }
           })
         );
-        actions.appendChild(retireBtn);
+        removals.appendChild(retireBtn);
       }
 
-      const delBtn = el('button', { type: 'button', class: 'btn btn-ghost btn-sm' }, t('common.delete', {}, lang));
+      const delBtn = el('button', { type: 'button', class: 'btn btn-ghost-danger btn-sm' }, t('common.delete', {}, lang));
       delBtn.addEventListener(
         'click',
         oncePending(delBtn, async () => {
@@ -236,9 +247,9 @@ export async function render(root, ctx) {
           }
         })
       );
-      actions.appendChild(delBtn);
+      removals.appendChild(delBtn);
 
-      card.appendChild(actions);
+      card.appendChild(el('div', { class: 'item-card__footer' }, actions, removals));
       grid.appendChild(card);
     }
 
