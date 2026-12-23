@@ -30,9 +30,20 @@ class Premises(Base, UUIDPrimaryKeyMixin, TimestampMixin):
         DateTime(timezone=True), nullable=True
     )
     last_publish_error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    link_changed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    link_notice_dismissed_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
     suspended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     suspended_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
     closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+    @property
+    def link_notice_pending(self) -> bool:
+        return self.link_changed_at is not None and (
+            self.link_notice_dismissed_at is None
+            or self.link_notice_dismissed_at < self.link_changed_at
+        )
 
 
 class Membership(Base, UUIDPrimaryKeyMixin, TimestampMixin):

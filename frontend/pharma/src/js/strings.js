@@ -202,6 +202,10 @@ export const STRINGS = {
     'home.staleWarning':
       'Stock was last checked more than 7 days ago. Upload this week\'s stock, or tap "Stock is correct".',
     'home.lastPublishError': 'Last publish failed: {error}',
+    'home.linkChangedTitle': 'Your page link changed',
+    'home.linkChangedBody':
+      'Old links and QR signs still open your page. Publish again to show the new name, then print the new counter QR sign so customers see the new link.',
+    'home.linkChangedDismiss': "I've put up the new sign",
 
     'shop.createTitle': 'Set up your pharmacy',
     'shop.editTitle': 'Shop details',
@@ -607,6 +611,10 @@ export const STRINGS = {
     'home.staleWarning':
       'स्टॉक 7 दिन से ज़्यादा पुराना है। इस हफ़्ते का स्टॉक अपलोड करें, या "स्टॉक सही है" दबाएँ।',
     'home.lastPublishError': 'पिछली बार पब्लिश नहीं हुआ: {error}',
+    'home.linkChangedTitle': 'आपके पेज का लिंक बदल गया है',
+    'home.linkChangedBody':
+      'पुराने लिंक और QR साइन से भी आपका पेज खुलेगा। नया नाम दिखाने के लिए फिर से पब्लिश करें, फिर काउंटर के लिए नया QR साइन प्रिंट करें ताकि ग्राहकों को नया लिंक दिखे।',
+    'home.linkChangedDismiss': 'नया साइन लगा दिया',
 
     'shop.createTitle': 'अपनी फ़ार्मेसी जोड़ें',
     'shop.editTitle': 'दुकान की जानकारी',

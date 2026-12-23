@@ -663,3 +663,141 @@ async def test_staff_rename_moves_link_but_manual_slug_is_owner_only(
     assert r_rename.status_code == 200, r_rename.text
     assert r_rename.json()["slug"] == "staff-renamed-shop-k7m2qp"
     assert await _alias_slugs(db, pid) == {"owner-shop-k7m2qp"}
+
+
+async def test_rename_published_premises_sets_link_notice_pending(client: AsyncClient) -> None:
+    headers = await auth_headers(client, "+919876543260")
+    shop = await create_premises(
+        client, headers, name="Original Pharmacy", slug="original-pharmacy-k7m2qp"
+    )
+    assert shop["link_changed_at"] is None
+    assert shop["link_notice_dismissed_at"] is None
+    assert shop["link_notice_pending"] is False
+
+    pid = shop["id"]
+    await _publish_premises(client, headers, pid)
+
+    r = await client.patch(
+        f"/api/premises/{pid}", headers=headers, json={"name": "Renamed Pharmacy"}
+    )
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["link_changed_at"] is not None
+    assert body["link_notice_dismissed_at"] is None
+    assert body["link_notice_pending"] is True
+
+    fetched = await client.get(f"/api/premises/{pid}", headers=headers)
+    assert fetched.status_code == 200
+    assert fetched.json()["link_notice_pending"] is True
+    assert fetched.json()["link_changed_at"] == body["link_changed_at"]
+
+
+async def test_rename_unpublished_premises_leaves_link_notice_false(client: AsyncClient) -> None:
+    headers = await auth_headers(client, "+919876543261")
+    shop = await create_premises(
+        client, headers, name="Draft Pharmacy", slug="draft-pharmacy-k7m2qp"
+    )
+    pid = shop["id"]
+
+    r = await client.patch(
+        f"/api/premises/{pid}", headers=headers, json={"name": "New Draft Pharmacy"}
+    )
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["link_changed_at"] is None
+    assert body["link_notice_dismissed_at"] is None
+    assert body["link_notice_pending"] is False
+
+
+async def test_dismiss_link_notice_and_later_rename(client: AsyncClient, db: AsyncSession) -> None:
+    headers = await auth_headers(client, "+919876543262")
+    shop = await create_premises(
+        client, headers, name="First Pharmacy", slug="first-pharmacy-k7m2qp"
+    )
+    pid = shop["id"]
+    await _publish_premises(client, headers, pid)
+
+    renamed = await client.patch(
+        f"/api/premises/{pid}", headers=headers, json={"name": "Second Pharmacy"}
+    )
+    assert renamed.status_code == 200
+    assert renamed.json()["link_notice_pending"] is True
+    first_changed_at = renamed.json()["link_changed_at"]
+
+    dismissed = await client.post(f"/api/premises/{pid}/link-notice/dismiss", headers=headers)
+    assert dismissed.status_code == 200, dismissed.text
+    d_body = dismissed.json()
+    assert d_body["link_changed_at"] == first_changed_at
+    assert d_body["link_notice_dismissed_at"] is not None
+    assert d_body["link_notice_pending"] is False
+
+    # Idempotent: calling again succeeds and keeps link_notice_pending False.
+    dismissed_again = await client.post(f"/api/premises/{pid}/link-notice/dismiss", headers=headers)
+    assert dismissed_again.status_code == 200, dismissed_again.text
+    assert dismissed_again.json()["link_notice_pending"] is False
+    assert dismissed_again.json()["link_notice_dismissed_at"] is not None
+
+    # A later rename sets link_changed_at past dismissed_at, making it pending again.
+    renamed_again = await client.patch(
+        f"/api/premises/{pid}", headers=headers, json={"name": "Third Pharmacy"}
+    )
+    assert renamed_again.status_code == 200
+    assert renamed_again.json()["link_notice_pending"] is True
+    assert renamed_again.json()["link_changed_at"] != first_changed_at
+
+    # Dismiss writes audit events.
+    events = (
+        (
+            await db.execute(
+                select(AuditEvent)
+                .where(
+                    AuditEvent.premises_id == uuid.UUID(pid),
+                    AuditEvent.action == "premises.link_notice_dismissed",
+                )
+                .order_by(AuditEvent.at.asc())
+            )
+        )
+        .scalars()
+        .all()
+    )
+    assert len(events) == 2
+    assert events[0].entity_type == "premises"
+    assert events[0].entity_id == uuid.UUID(pid)
+    assert events[0].before is not None and events[0].before["link_notice_dismissed_at"] is None
+    assert events[0].after is not None and events[0].after["link_notice_dismissed_at"] is not None
+
+
+async def test_dismiss_link_notice_staff_allowed_non_member_denied(client: AsyncClient) -> None:
+    owner_headers = await auth_headers(client, "+919876543263")
+    outsider_headers = await auth_headers(client, "+919876543265")
+
+    shop = await create_premises(
+        client, owner_headers, name="Shared Pharmacy", slug="shared-pharmacy-k7m2qp"
+    )
+    pid = shop["id"]
+    await _publish_premises(client, owner_headers, pid)
+
+    inv = await client.post(
+        f"/api/premises/{pid}/members",
+        headers=owner_headers,
+        json={"phone": "+919876543264", "role": "staff"},
+    )
+    assert inv.status_code == 201, inv.text
+    # Activate staff invite by signing in.
+    staff_headers = await auth_headers(client, "+919876543264")
+
+    renamed = await client.patch(
+        f"/api/premises/{pid}", headers=owner_headers, json={"name": "Shared Renamed"}
+    )
+    assert renamed.status_code == 200
+    assert renamed.json()["link_notice_pending"] is True
+
+    outsider_r = await client.post(
+        f"/api/premises/{pid}/link-notice/dismiss", headers=outsider_headers
+    )
+    assert outsider_r.status_code in (403, 404)
+
+    staff_r = await client.post(f"/api/premises/{pid}/link-notice/dismiss", headers=staff_headers)
+    assert staff_r.status_code == 200, staff_r.text
+    assert staff_r.json()["link_notice_pending"] is False
+    assert staff_r.json()["link_notice_dismissed_at"] is not None

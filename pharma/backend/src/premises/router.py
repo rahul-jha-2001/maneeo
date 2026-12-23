@@ -187,6 +187,7 @@ async def _change_slug(db: AsyncSession, premises: Premises, next_slug: str) -> 
     )
     if await _has_any_publication(db, premises) and old_slug != next_slug:
         db.add(PremisesSlugAlias(premises_id=premises.id, slug=old_slug))
+        premises.link_changed_at = utc_now()
     return True
 
 
@@ -244,6 +245,34 @@ async def update_premises(
         entity_id=premises.id,
         before=before,
         after=_premises_snapshot(premises),
+    )
+    await db.commit()
+    await db.refresh(premises)
+    return premises
+
+
+@premises_router.post("/{premises_id}/link-notice/dismiss", response_model=PremisesResponse)
+async def dismiss_link_notice(
+    ctx: PremisesContext = Depends(get_premises_context),
+    db: AsyncSession = Depends(get_db_session),
+) -> Premises:
+    premises = ctx.premises
+    before_dismissed = (
+        premises.link_notice_dismissed_at.isoformat()
+        if premises.link_notice_dismissed_at is not None
+        else None
+    )
+    now = utc_now()
+    premises.link_notice_dismissed_at = now
+    record_audit(
+        db,
+        premises_id=premises.id,
+        actor=ctx.actor,
+        action="premises.link_notice_dismissed",
+        entity_type="premises",
+        entity_id=premises.id,
+        before={"link_notice_dismissed_at": before_dismissed},
+        after={"link_notice_dismissed_at": now.isoformat()},
     )
     await db.commit()
     await db.refresh(premises)

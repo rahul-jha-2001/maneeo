@@ -98,6 +98,9 @@ class PremisesResponse(BaseModel):
     current_publication_id: UUID | None
     stock_verified_at: datetime | None
     last_publish_error: str | None
+    link_changed_at: datetime | None
+    link_notice_dismissed_at: datetime | None
+    link_notice_pending: bool
     suspended_at: datetime | None
     suspended_reason: str | None
     closed_at: datetime | None

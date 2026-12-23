@@ -31,9 +31,13 @@ function stockVerifiedText(iso, lang) {
   return t('home.verifiedAgo', { days }, lang);
 }
 
+export function shouldShowLinkNotice(premises) {
+  return Boolean(premises?.link_notice_pending);
+}
+
 export async function render(root, ctx) {
   const lang = getLang();
-  const { api, premises, isOwner, refreshPremises } = ctx;
+  const { api, premises, isOwner, refreshPremises, setPremises } = ctx;
   document.title = `${premises.name} — ${t('brand.name', {}, lang)}`;
 
   root.textContent = '';
@@ -58,6 +62,50 @@ export async function render(root, ctx) {
   const publicUrl = `${pharmaUrl}/p/${premises.slug}`;
 
   screen.textContent = '';
+
+  // Persistent reminder after a published pharmacy's page link changes
+  if (shouldShowLinkNotice(premises)) {
+    const dismissBtn = el(
+      'button',
+      { type: 'button', class: 'btn btn-ghost btn-sm' },
+      t('home.linkChangedDismiss', {}, lang)
+    );
+    const linkBanner = el(
+      'div',
+      { class: 'banner banner--warn', role: 'status' },
+      svgIcon('warn'),
+      el(
+        'div',
+        { class: 'banner__body' },
+        el('strong', {}, t('home.linkChangedTitle', {}, lang)),
+        el('p', { class: 'tabular' }, publicUrl),
+        el('p', {}, t('home.linkChangedBody', {}, lang)),
+        el(
+          'div',
+          { class: 'banner__actions' },
+          el('a', { class: 'btn btn-secondary btn-sm', href: '/app/publish', 'data-link': '' }, t('shop.publishAgain', {}, lang)),
+          el('a', { class: 'btn btn-secondary btn-sm', href: '/app/sign', 'data-link': '' }, t('shop.printQrSign', {}, lang)),
+          dismissBtn
+        )
+      )
+    );
+    dismissBtn.addEventListener(
+      'click',
+      oncePending(dismissBtn, async () => {
+        noticeSlot.textContent = '';
+        try {
+          const updated = await api.post(`/api/premises/${premises.id}/link-notice/dismiss`, {});
+          setPremises(updated);
+          linkBanner.remove();
+        } catch (err) {
+          noticeSlot.appendChild(
+            el('div', { class: 'banner banner--error', role: 'alert' }, errorMessage(err, lang))
+          );
+        }
+      })
+    );
+    screen.appendChild(linkBanner);
+  }
 
   // Header
   const typeLabel = premises.pharmacy_type === 'hospital' ? t('common.hospital', {}, lang) : t('common.retail', {}, lang);
