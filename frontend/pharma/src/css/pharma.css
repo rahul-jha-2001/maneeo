@@ -471,6 +471,22 @@ html:not([lang="hi"]) .sign-card__caption--hi {
   color: var(--green-night);
 }
 
+.banner__body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.banner__body p {
+  margin: 0;
+}
+
+.banner__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 /* Basic header & footer for standalone pages (404 etc.) */
 .pharma-header {
   background: var(--paper);

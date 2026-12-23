@@ -1,11 +1,11 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import DateTime, ForeignKey, Index, String, Text, UniqueConstraint, text
+from sqlalchemy import DateTime, ForeignKey, Index, String, Text, UniqueConstraint, func, text
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
-from src.shared.models import Base, TimestampMixin, UUIDPrimaryKeyMixin
+from src.shared.models import Base, TimestampMixin, UUIDPrimaryKeyMixin, utc_now
 
 
 class Premises(Base, UUIDPrimaryKeyMixin, TimestampMixin):
@@ -62,3 +62,21 @@ class Membership(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     invited_phone: Mapped[str | None] = mapped_column(String(20), nullable=True)
     role: Mapped[str] = mapped_column(String(16), nullable=False)
     status: Mapped[str] = mapped_column(String(16), nullable=False)
+
+
+class PremisesSlugAlias(Base, UUIDPrimaryKeyMixin):
+    __tablename__ = "premises_slug_aliases"
+    __table_args__ = (Index("ix_premises_slug_aliases_premises_id", "premises_id"),)
+
+    premises_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("pharma.premises.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    slug: Mapped[str] = mapped_column(String(64), unique=True, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        default=utc_now,
+        server_default=func.now(),
+        nullable=False,
+    )

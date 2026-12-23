@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { slugFromPath, viewModel } from '../src/js/snapshot.js';
+import { canonicalPathForSlug, slugFromPath, viewModel } from '../src/js/snapshot.js';
 
 // Fixture matching GET /api/public/p/{slug} (pharma/backend/src/publishing/public_router.py
 // and snapshot.py build() output for in-up-retail-v1 and in-up-hospital-v1).
@@ -133,4 +133,15 @@ test('viewModel detects hospital pharmacy and includes PTR and PTC', () => {
   assert.deepEqual(vm.stale, { is: false, days: 1 });
   assert.equal(vm.medicines[0].ptr, 4250);
   assert.equal(vm.medicines[0].ptc, 5800);
+});
+
+test('canonicalPathForSlug builds replacement path keeping query and hash', () => {
+  assert.equal(canonicalPathForSlug('old-slug', 'old-slug', '?a=1', '#stock'), null);
+  assert.equal(canonicalPathForSlug('old-slug', '', '?a=1', '#stock'), null);
+  assert.equal(canonicalPathForSlug('old-slug', null, '?a=1', '#stock'), null);
+  assert.equal(
+    canonicalPathForSlug('old-slug', 'new-slug', '?lang=en', '#pub-stock-h'),
+    '/p/new-slug?lang=en#pub-stock-h'
+  );
+  assert.equal(canonicalPathForSlug('old-slug', 'new-slug'), '/p/new-slug');
 });

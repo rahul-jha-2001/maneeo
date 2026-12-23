@@ -34,10 +34,16 @@ function optValue(val) {
   return s ? s : null;
 }
 
+function publicUrlFor(slug) {
+  const pharmaUrl = (document.body?.dataset?.pharmaUrl || window.location.origin).replace(/\/$/, '');
+  return `${pharmaUrl}/p/${slug}`;
+}
+
 export async function render(root, ctx) {
   const lang = getLang();
-  const { api, premises, createMode, isOwner, navigate, refreshSession, setPremises } = ctx;
+  const { api, premises, createMode, navigate, refreshSession, setPremises } = ctx;
   const isCreate = Boolean(createMode || !premises);
+  let currentPremises = premises;
   const prefill = isCreate ? readPrefill() : { name: '', district: '' };
 
   const title = isCreate ? t('shop.createTitle', {}, lang) : t('shop.editTitle', {}, lang);
@@ -62,7 +68,6 @@ export async function render(root, ctx) {
         owner_name: '',
         name: prefill.name,
         pharmacy_type: 'retail',
-        slug: '',
         address_line1: '',
         address_line2: '',
         jurisdiction: 'IN-UP',
@@ -76,7 +81,6 @@ export async function render(root, ctx) {
         owner_name: premises.owner_name || '',
         name: premises.name || '',
         pharmacy_type: premises.pharmacy_type || 'retail',
-        slug: premises.slug || '',
         address_line1: premises.address_line1 || '',
         address_line2: premises.address_line2 || '',
         jurisdiction: premises.jurisdiction || 'IN-UP',
@@ -240,16 +244,9 @@ export async function render(root, ctx) {
     value: initial.contact_email,
   });
 
-  const slugLocked = !isCreate && (Boolean(premises.current_publication_id) || !isOwner());
-  const slugInput = el('input', {
-    id: 'shop-slug',
-    name: 'slug',
-    type: 'text',
-    class: 'input',
-    maxlength: '64',
-    value: initial.slug,
-    disabled: slugLocked,
-  });
+  const linkHint = !isCreate
+    ? el('span', { class: 'field-hint' }, t('shop.linkHint', { url: publicUrlFor(currentPremises.slug) }, lang))
+    : null;
 
   const submitBtn = el(
     'button',
@@ -261,7 +258,7 @@ export async function render(root, ctx) {
     'form',
     { class: 'card app-form', novalidate: '' },
     el('div', { class: 'field' }, el('label', { for: 'shop-owner-name' }, t('shop.ownerNameLabel', {}, lang)), ownerNameInput),
-    el('div', { class: 'field' }, el('label', { for: 'shop-name' }, t('shop.nameLabel', {}, lang)), nameInput),
+    el('div', { class: 'field' }, el('label', { for: 'shop-name' }, t('shop.nameLabel', {}, lang)), nameInput, linkHint),
     typeFieldset,
     el('div', { class: 'field' }, el('label', { for: 'shop-addr1' }, t('shop.address1Label', {}, lang)), addr1Input),
     el('div', { class: 'field' }, el('label', { for: 'shop-addr2' }, t('shop.address2Label', {}, lang)), addr2Input),
@@ -290,15 +287,6 @@ export async function render(root, ctx) {
       ),
       el('div', { class: 'field' }, el('label', { for: 'shop-email' }, t('shop.emailLabel', {}, lang)), emailInput)
     ),
-    !isCreate
-      ? el(
-          'div',
-          { class: 'field' },
-          el('label', { for: 'shop-slug' }, t('shop.slugLabel', {}, lang)),
-          slugInput,
-          el('span', { class: 'field-hint' }, t('shop.slugHint', {}, lang))
-        )
-      : null,
     el(
       'div',
       { class: 'form-actions' },
@@ -362,23 +350,54 @@ export async function render(root, ctx) {
     try {
       if (isCreate) {
         payload.jurisdiction = stateSelect.value;
-        const chosenSlug = slugInput.value.trim();
-        if (chosenSlug) payload.slug = chosenSlug;
         const created = await api.post('/api/premises', payload);
         clearPrefill();
         await refreshSession(created.id);
         navigate('/app/', { replace: true });
       } else {
-        const nextSlug = slugInput.value.trim();
-        if (!slugLocked && nextSlug && nextSlug !== premises.slug) {
-          payload.slug = nextSlug;
-        }
-        const updated = await api.patch(`/api/premises/${premises.id}`, payload);
+        const prevName = currentPremises.name;
+        const prevSlug = currentPremises.slug;
+        const updated = await api.patch(`/api/premises/${currentPremises.id}`, payload);
+        currentPremises = updated;
         setPremises(updated);
-        if (updated.name !== premises.name || updated.slug !== premises.slug) {
+        const slugChanged = updated.slug !== prevSlug;
+        if (linkHint) {
+          linkHint.textContent = t('shop.linkHint', { url: publicUrlFor(updated.slug) }, lang);
+        }
+        if (updated.name !== prevName || slugChanged) {
           await refreshSession(updated.id);
         }
-        statusSlot.appendChild(el('div', { class: 'banner banner--ok', role: 'status' }, t('shop.saved', {}, lang)));
+        if (slugChanged && updated.current_publication_id) {
+          const nextUrl = publicUrlFor(updated.slug);
+          statusSlot.appendChild(
+            el(
+              'div',
+              { class: 'banner banner--warn', role: 'status' },
+              el(
+                'div',
+                { class: 'banner__body' },
+                el('p', {}, t('shop.linkChangedPublished', { url: nextUrl }, lang)),
+                el(
+                  'div',
+                  { class: 'banner__actions' },
+                  el('a', { class: 'btn btn-primary btn-sm', href: '/app/publish', 'data-link': '' }, t('shop.publishAgain', {}, lang)),
+                  el('a', { class: 'btn btn-secondary btn-sm', href: '/app/sign', 'data-link': '' }, t('shop.printQrSign', {}, lang))
+                )
+              )
+            )
+          );
+        } else if (slugChanged) {
+          const nextUrl = publicUrlFor(updated.slug);
+          statusSlot.appendChild(
+            el(
+              'div',
+              { class: 'banner banner--ok', role: 'status' },
+              `${t('shop.saved', {}, lang)} ${t('shop.linkChangedUnpublished', { url: nextUrl }, lang)}`
+            )
+          );
+        } else {
+          statusSlot.appendChild(el('div', { class: 'banner banner--ok', role: 'status' }, t('shop.saved', {}, lang)));
+        }
       }
     } catch (err) {
       statusSlot.appendChild(

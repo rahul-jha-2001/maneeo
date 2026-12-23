@@ -212,9 +212,12 @@ export const STRINGS = {
     'shop.typeLabel': 'Pharmacy type',
     'shop.typeRetailDesc': 'Chemist or medical store',
     'shop.typeHospitalDesc': 'Shows PTR and PTC for each medicine',
-    'shop.slugLabel': 'Page address',
-    'shop.slugHint':
-      'Leave it empty and we make one from your shop name. Small English letters, numbers and hyphens only. It cannot change after you publish.',
+    'shop.linkHint': 'Your page link: {url}',
+    'shop.linkChangedPublished':
+      'Your page link changed to {url}. Old links and QR signs still open your page. Publish again to show the new name, then print the new QR sign.',
+    'shop.publishAgain': 'Publish again',
+    'shop.printQrSign': 'Print QR sign',
+    'shop.linkChangedUnpublished': 'Your page link is now {url}.',
     'shop.address1Label': 'Address',
     'shop.address2Label': 'Area or landmark (optional)',
     'shop.cityLabel': 'City or town',
@@ -614,9 +617,12 @@ export const STRINGS = {
     'shop.typeLabel': 'फ़ार्मेसी किस तरह की है',
     'shop.typeRetailDesc': 'केमिस्ट या मेडिकल स्टोर',
     'shop.typeHospitalDesc': 'हर दवा का PTR और PTC भी दिखता है',
-    'shop.slugLabel': 'पेज का पता',
-    'shop.slugHint':
-      'ख़ाली छोड़ें, तो हम दुकान के नाम से बना देंगे। सिर्फ़ छोटे अंग्रेज़ी अक्षर, अंक और हाइफ़न (-)। पब्लिश के बाद यह नहीं बदलेगा।',
+    'shop.linkHint': 'आपके पेज का लिंक: {url}',
+    'shop.linkChangedPublished':
+      'आपके पेज का लिंक बदलकर {url} हो गया है। पुराने लिंक और QR साइन से भी आपका पेज खुलेगा। नया नाम दिखाने के लिए फिर से पब्लिश करें, फिर नया QR साइन प्रिंट करें।',
+    'shop.publishAgain': 'फिर से पब्लिश करें',
+    'shop.printQrSign': 'QR साइन प्रिंट करें',
+    'shop.linkChangedUnpublished': 'आपके पेज का लिंक अब {url} है।',
     'shop.address1Label': 'पता',
     'shop.address2Label': 'मोहल्ला या लैंडमार्क (ज़रूरी नहीं)',
     'shop.cityLabel': 'शहर या क़स्बा',

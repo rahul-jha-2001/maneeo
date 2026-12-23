@@ -1,16 +1,18 @@
 from collections.abc import Callable
 from functools import partial
+from itertools import chain
 from typing import Any
+from uuid import UUID
 
 from fastapi import APIRouter, Depends, status
-from sqlalchemy import select, text
+from sqlalchemy import delete, select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.audit.service import record_audit
 from src.identity.dependencies import AuthenticatedUser, get_current_user
 from src.premises.dependencies import PremisesContext, get_premises_context, require_owner
-from src.premises.models import Membership, Premises
+from src.premises.models import Membership, Premises, PremisesSlugAlias
 from src.premises.schemas import (
     ClosePremisesRequest,
     ClosePremisesResponse,
@@ -18,7 +20,7 @@ from src.premises.schemas import (
     PremisesResponse,
     PremisesUpdate,
 )
-from src.premises.slugs import new_slug, validate_slug
+from src.premises.slugs import make_slug, new_slug, rename_slug, validate_slug
 from src.shared.database import get_db_session
 from src.shared.errors import Conflict, Forbidden, Unprocessable
 from src.shared.models import utc_now
@@ -26,9 +28,17 @@ from src.shared.models import utc_now
 premises_router = APIRouter(prefix="/api/premises", tags=["premises"])
 
 
-async def _slug_exists(db: AsyncSession, slug: str) -> bool:
-    result = await db.execute(select(Premises.id).where(Premises.slug == slug))
-    return result.scalar_one_or_none() is not None
+async def _slug_exists(
+    db: AsyncSession, slug: str, exclude_premises_id: UUID | None = None
+) -> bool:
+    premises_stmt = select(Premises.id).where(Premises.slug == slug)
+    alias_stmt = select(PremisesSlugAlias.id).where(PremisesSlugAlias.slug == slug)
+    if exclude_premises_id is not None:
+        premises_stmt = premises_stmt.where(Premises.id != exclude_premises_id)
+        alias_stmt = alias_stmt.where(PremisesSlugAlias.premises_id != exclude_premises_id)
+    if (await db.execute(premises_stmt)).scalar_one_or_none() is not None:
+        return True
+    return (await db.execute(alias_stmt)).scalar_one_or_none() is not None
 
 
 NEW_SLUG_ATTEMPTS = 5
@@ -36,7 +46,10 @@ NEW_SLUG_ATTEMPTS = 5
 
 def _is_slug_clash(err: IntegrityError) -> bool:
     diag = getattr(err.orig, "diag", None)
-    return getattr(diag, "constraint_name", None) == "uq_premises_slug"
+    return getattr(diag, "constraint_name", None) in {
+        "uq_premises_slug",
+        "uq_premises_slug_aliases_slug",
+    }
 
 
 async def _save_slug(db: AsyncSession, apply: Callable[[], None]) -> bool:
@@ -154,6 +167,29 @@ async def get_premises(
     return ctx.premises
 
 
+async def _change_slug(db: AsyncSession, premises: Premises, next_slug: str) -> bool:
+    """Save a new slug for premises, reclaiming any matching own alias and
+    storing the old slug as an alias if the premises has ever been published."""
+    old_slug = premises.slug
+
+    def apply() -> None:
+        premises.slug = next_slug
+
+    if not await _save_slug(db, apply):
+        premises.slug = old_slug
+        return False
+
+    await db.execute(
+        delete(PremisesSlugAlias).where(
+            PremisesSlugAlias.premises_id == premises.id,
+            PremisesSlugAlias.slug == next_slug,
+        )
+    )
+    if await _has_any_publication(db, premises) and old_slug != next_slug:
+        db.add(PremisesSlugAlias(premises_id=premises.id, slug=old_slug))
+    return True
+
+
 @premises_router.patch("/{premises_id}", response_model=PremisesResponse)
 async def update_premises(
     body: PremisesUpdate,
@@ -164,16 +200,34 @@ async def update_premises(
     before = _premises_snapshot(premises)
     updates = body.model_dump(exclude_unset=True)
 
-    if "slug" in updates and updates["slug"] is not None and updates["slug"] != premises.slug:
+    manual_slug_changed = (
+        "slug" in updates and updates["slug"] is not None and updates["slug"] != premises.slug
+    )
+    if manual_slug_changed:
         if ctx.role != "owner":
             raise Forbidden("owner_only", "Only the premises owner can change the slug")
         chosen_slug = validate_slug(updates["slug"])
-        if await _has_any_publication(db, premises):
-            raise Conflict("slug_locked", "Slug cannot be changed after publishing")
-        if await _slug_exists(db, chosen_slug):
+        if await _slug_exists(db, chosen_slug, premises.id):
             raise Conflict("slug_taken", "Slug is already in use")
-        if not await _save_slug(db, lambda: setattr(premises, "slug", chosen_slug)):
+        if not await _change_slug(db, premises, chosen_slug):
             raise Conflict("slug_taken", "Slug is already in use")
+    elif "name" in updates and isinstance(updates["name"], str):
+        new_name = updates["name"].strip()
+        if make_slug(new_name) != make_slug(premises.name):
+            preferred = rename_slug(new_name, premises.slug)
+            candidates = chain([preferred], (new_slug(new_name) for _ in range(NEW_SLUG_ATTEMPTS)))
+            changed = False
+            for candidate in candidates:
+                if candidate == premises.slug:
+                    changed = True
+                    break
+                if await _slug_exists(db, candidate, premises.id):
+                    continue
+                if await _change_slug(db, premises, candidate):
+                    changed = True
+                    break
+            if not changed:
+                raise Conflict("slug_taken", "Slug is already in use")
     updates.pop("slug", None)
 
     for field, value in updates.items():

@@ -1,12 +1,20 @@
 import re
+import uuid
 from collections.abc import Iterator
+from pathlib import Path
 
 import pytest
 from httpx import AsyncClient
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.audit.models import AuditEvent
 from src.premises import router as premises_router_mod
+from src.premises.models import PremisesSlugAlias
 from src.premises.slugs import SLUG_RE, make_slug, new_slug
 from tests.conftest import auth_headers, create_premises
+
+FIXTURES = Path(__file__).parent / "fixtures"
 
 # Six characters from an alphabet without 0/o, 1/l/i, so a code can be read
 # out over the phone.
@@ -365,3 +373,293 @@ async def test_update_premises_pincode_validation_and_clear(client: AsyncClient)
     )
     assert cleared_null.status_code == 200
     assert cleared_null.json()["pincode"] is None
+
+
+async def _publish_premises(client: AsyncClient, headers: dict[str, str], pid: str) -> None:
+    lic = await client.post(
+        f"/api/premises/{pid}/licences",
+        headers=headers,
+        json={
+            "licence_type": "form_20",
+            "number": f"RLF20UP{uuid.uuid4().hex[:6]}",
+            "holder_name": "Ramesh Sharma",
+            "valid_until": "2028-12-31",
+        },
+    )
+    assert lic.status_code == 201, lic.text
+
+    up = await client.post(
+        f"/api/premises/{pid}/files",
+        headers=headers,
+        data={"purpose": "pharmacist_photo"},
+        files={"file": ("photo.png", (FIXTURES / "sample.png").read_bytes(), "image/png")},
+    )
+    assert up.status_code == 201, up.text
+    photo_id = up.json()["id"]
+
+    pharm = await client.post(
+        f"/api/premises/{pid}/pharmacists",
+        headers=headers,
+        json={
+            "name": "Anita Singh",
+            "registration_number": f"UPPC-{uuid.uuid4().hex[:4]}",
+            "photo_file_id": photo_id,
+            "publish_consent": True,
+        },
+    )
+    assert pharm.status_code == 201, pharm.text
+
+    med = await client.post(
+        f"/api/premises/{pid}/medicines",
+        headers=headers,
+        json={"brand_name": "Dolo 650", "mrp_paise": 3000, "sale_price_paise": 2800},
+    )
+    assert med.status_code == 201, med.text
+    mv = await client.post(
+        f"/api/premises/{pid}/stock-movements",
+        headers=headers,
+        json={"medicine_id": med.json()["id"], "kind": "opening", "quantity": 10},
+    )
+    assert mv.status_code == 201, mv.text
+    assert (
+        await client.post(f"/api/premises/{pid}/stock/confirm", headers=headers)
+    ).status_code == 200
+    pub = await client.post(
+        f"/api/premises/{pid}/publication",
+        headers={**headers, "Idempotency-Key": str(uuid.uuid4())},
+    )
+    assert pub.status_code == 201, pub.text
+
+
+async def _alias_slugs(db: AsyncSession, pid: str) -> set[str]:
+    rows = await db.execute(
+        select(PremisesSlugAlias.slug).where(PremisesSlugAlias.premises_id == uuid.UUID(pid))
+    )
+    return set(rows.scalars().all())
+
+
+async def test_rename_keeps_code_suffix(client: AsyncClient, db: AsyncSession) -> None:
+    headers = await auth_headers(client, "+919876543240")
+    shop = await create_premises(
+        client, headers, name="Rahul Jha Pharmacy", slug="rahul-jha-pharmacy-k7m2qp"
+    )
+    r = await client.patch(
+        f"/api/premises/{shop['id']}", headers=headers, json={"name": "Sharma Medical Store"}
+    )
+    assert r.status_code == 200, r.text
+    assert r.json()["slug"] == "sharma-medical-store-k7m2qp"
+
+    # Audit event records before and after slug.
+    events = (
+        (
+            await db.execute(
+                select(AuditEvent).where(
+                    AuditEvent.premises_id == uuid.UUID(shop["id"]),
+                    AuditEvent.action == "premises.updated",
+                )
+            )
+        )
+        .scalars()
+        .all()
+    )
+    assert len(events) == 1
+    assert events[0].before is not None and events[0].before["slug"] == "rahul-jha-pharmacy-k7m2qp"
+    assert events[0].after is not None and events[0].after["slug"] == "sharma-medical-store-k7m2qp"
+
+
+async def test_rename_case_and_punctuation_only_keeps_slug(client: AsyncClient) -> None:
+    headers = await auth_headers(client, "+919876543241")
+    shop = await create_premises(
+        client, headers, name="Sharma Medical Store", slug="sharma-medical-store-k7m2qp"
+    )
+    r = await client.patch(
+        f"/api/premises/{shop['id']}", headers=headers, json={"name": "sharma medical store!"}
+    )
+    assert r.status_code == 200, r.text
+    assert r.json()["slug"] == "sharma-medical-store-k7m2qp"
+
+
+@pytest.mark.parametrize("custom_slug", ["old-custom-slug", "my-shop-123456"])
+async def test_rename_custom_slug_without_code_gets_fresh_code(
+    client: AsyncClient, custom_slug: str
+) -> None:
+    headers = await auth_headers(client, f"+9198765432{42 if 'old' in custom_slug else 43}")
+    shop = await create_premises(client, headers, name="Old Shop", slug=custom_slug)
+    r = await client.patch(
+        f"/api/premises/{shop['id']}", headers=headers, json={"name": "Sharma Medical Store"}
+    )
+    assert r.status_code == 200, r.text
+    assert re.fullmatch(rf"sharma-medical-store-{CODE}", r.json()["slug"])
+
+
+async def test_rename_published_premises_stores_old_slug_alias(
+    client: AsyncClient, db: AsyncSession
+) -> None:
+    headers = await auth_headers(client, "+919876543244")
+    shop = await create_premises(
+        client, headers, name="Rahul Jha Pharmacy", slug="rahul-jha-pharmacy-k7m2qp"
+    )
+    pid = shop["id"]
+    await _publish_premises(client, headers, pid)
+
+    r = await client.patch(
+        f"/api/premises/{pid}", headers=headers, json={"name": "Sharma Medical Store"}
+    )
+    assert r.status_code == 200, r.text
+    assert r.json()["slug"] == "sharma-medical-store-k7m2qp"
+    assert await _alias_slugs(db, pid) == {"rahul-jha-pharmacy-k7m2qp"}
+
+
+async def test_rename_previously_published_then_unpublished_stores_alias(
+    client: AsyncClient, db: AsyncSession
+) -> None:
+    headers = await auth_headers(client, "+919876543245")
+    shop = await create_premises(
+        client, headers, name="First Name Shop", slug="first-name-shop-k7m2qp"
+    )
+    pid = shop["id"]
+    await _publish_premises(client, headers, pid)
+    assert (
+        await client.delete(f"/api/premises/{pid}/publication", headers=headers)
+    ).status_code == 204
+
+    r = await client.patch(
+        f"/api/premises/{pid}", headers=headers, json={"name": "Second Name Shop"}
+    )
+    assert r.status_code == 200, r.text
+    assert r.json()["slug"] == "second-name-shop-k7m2qp"
+    assert await _alias_slugs(db, pid) == {"first-name-shop-k7m2qp"}
+
+
+async def test_rename_unpublished_premises_stores_no_alias(
+    client: AsyncClient, db: AsyncSession
+) -> None:
+    headers = await auth_headers(client, "+919876543246")
+    shop = await create_premises(
+        client, headers, name="Rahul Jha Pharmacy", slug="rahul-jha-pharmacy-k7m2qp"
+    )
+    pid = shop["id"]
+
+    r = await client.patch(
+        f"/api/premises/{pid}", headers=headers, json={"name": "Sharma Medical Store"}
+    )
+    assert r.status_code == 200, r.text
+    assert r.json()["slug"] == "sharma-medical-store-k7m2qp"
+    assert await _alias_slugs(db, pid) == set()
+
+
+async def test_rename_back_reuses_old_slug_and_removes_alias(
+    client: AsyncClient, db: AsyncSession
+) -> None:
+    headers = await auth_headers(client, "+919876543247")
+    shop = await create_premises(
+        client, headers, name="Rahul Jha Pharmacy", slug="rahul-jha-pharmacy-k7m2qp"
+    )
+    pid = shop["id"]
+    await _publish_premises(client, headers, pid)
+
+    r1 = await client.patch(
+        f"/api/premises/{pid}", headers=headers, json={"name": "Sharma Medical Store"}
+    )
+    assert r1.status_code == 200
+    assert r1.json()["slug"] == "sharma-medical-store-k7m2qp"
+    assert await _alias_slugs(db, pid) == {"rahul-jha-pharmacy-k7m2qp"}
+
+    r2 = await client.patch(
+        f"/api/premises/{pid}", headers=headers, json={"name": "Rahul Jha Pharmacy"}
+    )
+    assert r2.status_code == 200
+    assert r2.json()["slug"] == "rahul-jha-pharmacy-k7m2qp"
+    # Old alias is removed (now current), and the intermediate slug becomes an alias.
+    assert await _alias_slugs(db, pid) == {"sharma-medical-store-k7m2qp"}
+    assert "rahul-jha-pharmacy-k7m2qp" not in await _alias_slugs(db, pid)
+
+
+async def test_cannot_take_another_premises_alias(
+    client: AsyncClient, db: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    headers = await auth_headers(client, "+919876543248")
+    shop_a = await create_premises(
+        client, headers, name="Alpha Pharmacy", slug="alpha-pharmacy-k7m2qp"
+    )
+    await _publish_premises(client, headers, shop_a["id"])
+    r_rename = await client.patch(
+        f"/api/premises/{shop_a['id']}", headers=headers, json={"name": "Beta Pharmacy"}
+    )
+    assert r_rename.status_code == 200
+    assert await _alias_slugs(db, shop_a["id"]) == {"alpha-pharmacy-k7m2qp"}
+
+    # New premises with manual slug matching shop_a's alias -> 409
+    r_create_manual = await client.post(
+        "/api/premises",
+        headers=headers,
+        json={
+            "name": "Copycat",
+            "owner_name": "Someone",
+            "slug": "alpha-pharmacy-k7m2qp",
+            "jurisdiction": "IN-UP",
+            "pharmacy_type": "retail",
+        },
+    )
+    assert r_create_manual.status_code == 409
+    assert r_create_manual.json()["error"]["code"] == "slug_taken"
+
+    # Manual PATCH slug matching shop_a's alias -> 409
+    shop_b = await create_premises(
+        client, headers, name="Gamma Pharmacy", slug="gamma-pharmacy-r8n3ws"
+    )
+    r_patch_manual = await client.patch(
+        f"/api/premises/{shop_b['id']}",
+        headers=headers,
+        json={"slug": "alpha-pharmacy-k7m2qp"},
+    )
+    assert r_patch_manual.status_code == 409
+    assert r_patch_manual.json()["error"]["code"] == "slug_taken"
+
+    # Auto slug on create hitting alias -> retries and picks another slug
+    picks = _codes("alpha-pharmacy-k7m2qp", "alpha-pharmacy-z9y8x7")
+    monkeypatch.setattr(premises_router_mod, "new_slug", lambda _name: next(picks))
+    shop_c = await create_premises(client, headers, name="Alpha Pharmacy")
+    assert shop_c["slug"] == "alpha-pharmacy-z9y8x7"
+
+    # Rename hitting another shop's alias -> falls back to new_slug with retries
+    shop_d = await create_premises(
+        client, headers, name="Delta Pharmacy", slug="delta-pharmacy-k7m2qp"
+    )
+    picks2 = _codes("alpha-pharmacy-k7m2qp", "alpha-pharmacy-w6v5u4")
+    monkeypatch.setattr(premises_router_mod, "new_slug", lambda _name: next(picks2))
+    r_rename_d = await client.patch(
+        f"/api/premises/{shop_d['id']}", headers=headers, json={"name": "Alpha Pharmacy"}
+    )
+    assert r_rename_d.status_code == 200
+    assert r_rename_d.json()["slug"] == "alpha-pharmacy-w6v5u4"
+
+
+async def test_staff_rename_moves_link_but_manual_slug_is_owner_only(
+    client: AsyncClient, db: AsyncSession
+) -> None:
+    owner_headers = await auth_headers(client, "+919876543250")
+    shop = await create_premises(client, owner_headers, name="Owner Shop", slug="owner-shop-k7m2qp")
+    pid = shop["id"]
+    await _publish_premises(client, owner_headers, pid)
+
+    inv = await client.post(
+        f"/api/premises/{pid}/members",
+        headers=owner_headers,
+        json={"phone": "+919876543251", "role": "staff"},
+    )
+    assert inv.status_code == 201, inv.text
+    staff_headers = await auth_headers(client, "+919876543251")
+
+    r_manual = await client.patch(
+        f"/api/premises/{pid}", headers=staff_headers, json={"slug": "custom-staff-slug"}
+    )
+    assert r_manual.status_code == 403
+    assert r_manual.json()["error"]["code"] == "owner_only"
+
+    r_rename = await client.patch(
+        f"/api/premises/{pid}", headers=staff_headers, json={"name": "Staff Renamed Shop"}
+    )
+    assert r_rename.status_code == 200, r_rename.text
+    assert r_rename.json()["slug"] == "staff-renamed-shop-k7m2qp"
+    assert await _alias_slugs(db, pid) == {"owner-shop-k7m2qp"}
