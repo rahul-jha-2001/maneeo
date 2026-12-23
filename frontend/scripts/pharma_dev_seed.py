@@ -26,6 +26,7 @@ from typing import Any
 PROJECT_ID = "demo-maneeo-pharma"
 DEFAULT_PHONE = "+919999900001"
 DEFAULT_NAME = "Sharma Medical Store"
+DEFAULT_OWNER_NAME = "Rajesh Sharma"
 DEFAULT_DISTRICT = "Lucknow"
 
 
@@ -206,6 +207,7 @@ def main() -> int:
     parser.add_argument("--frontend-url", default="http://127.0.0.1:8095", help="Frontend dev server URL")
     parser.add_argument("--phone", default=DEFAULT_PHONE, help="Owner phone (+91...)")
     parser.add_argument("--name", default=DEFAULT_NAME, help="Pharmacy name")
+    parser.add_argument("--owner-name", default=DEFAULT_OWNER_NAME, help="Owner / proprietor name")
     parser.add_argument("--district", default=DEFAULT_DISTRICT, help="District name")
     args = parser.parse_args()
 
@@ -219,11 +221,19 @@ def main() -> int:
     if premises_list:
         pid = premises_list[0]["id"]
         premises = http_json("GET", f"{api}/api/premises/{pid}", headers=auth, expected=(200,))
-        if premises["name"] != args.name or premises.get("district") != args.district:
+        if (
+            premises["name"] != args.name
+            or premises.get("owner_name") != args.owner_name
+            or premises.get("district") != args.district
+        ):
             premises = http_json(
                 "PATCH",
                 f"{api}/api/premises/{pid}",
-                body={"name": args.name, "district": args.district},
+                body={
+                    "name": args.name,
+                    "owner_name": args.owner_name,
+                    "district": args.district,
+                },
                 headers=auth,
                 expected=(200,),
             )
@@ -233,6 +243,7 @@ def main() -> int:
             f"{api}/api/premises",
             body={
                 "name": args.name,
+                "owner_name": args.owner_name,
                 "address_line1": "12 Hazratganj Main Road",
                 "city": args.district,
                 "district": args.district,

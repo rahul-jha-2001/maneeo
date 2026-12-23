@@ -1,4 +1,5 @@
-/* All 75 districts of Uttar Pradesh, sorted by English name.
+/* States and union territories of India (ISO 3166-2:IN codes) and district lists.
+ * Currently only Uttar Pradesh (75 districts) is enabled.
  * NOTE: Hindi (hi) names are a draft for native-speaker review.
  */
 
@@ -79,3 +80,51 @@ export const UP_DISTRICTS = [
   { en: 'Unnao', hi: 'उन्नाव' },
   { en: 'Varanasi', hi: 'वाराणसी' },
 ];
+
+/* All 28 states and 8 union territories of India, sorted by English name.
+ * Codes follow ISO 3166-2:IN (e.g. IN-CG, IN-DH, IN-OD, IN-TG, IN-UK).
+ */
+export const STATES = [
+  { code: 'IN-AN', en: 'Andaman and Nicobar Islands', hi: 'अंडमान और निकोबार द्वीप समूह', districts: null },
+  { code: 'IN-AP', en: 'Andhra Pradesh', hi: 'आंध्र प्रदेश', districts: null },
+  { code: 'IN-AR', en: 'Arunachal Pradesh', hi: 'अरुणाचल प्रदेश', districts: null },
+  { code: 'IN-AS', en: 'Assam', hi: 'असम', districts: null },
+  { code: 'IN-BR', en: 'Bihar', hi: 'बिहार', districts: null },
+  { code: 'IN-CH', en: 'Chandigarh', hi: 'चंडीगढ़', districts: null },
+  { code: 'IN-CG', en: 'Chhattisgarh', hi: 'छत्तीसगढ़', districts: null },
+  { code: 'IN-DH', en: 'Dadra and Nagar Haveli and Daman and Diu', hi: 'दादरा और नगर हवेली और दमन और दीव', districts: null },
+  { code: 'IN-DL', en: 'Delhi', hi: 'दिल्ली', districts: null },
+  { code: 'IN-GA', en: 'Goa', hi: 'गोवा', districts: null },
+  { code: 'IN-GJ', en: 'Gujarat', hi: 'गुजरात', districts: null },
+  { code: 'IN-HR', en: 'Haryana', hi: 'हरियाणा', districts: null },
+  { code: 'IN-HP', en: 'Himachal Pradesh', hi: 'हिमाचल प्रदेश', districts: null },
+  { code: 'IN-JK', en: 'Jammu and Kashmir', hi: 'जम्मू और कश्मीर', districts: null },
+  { code: 'IN-JH', en: 'Jharkhand', hi: 'झारखंड', districts: null },
+  { code: 'IN-KA', en: 'Karnataka', hi: 'कर्नाटक', districts: null },
+  { code: 'IN-KL', en: 'Kerala', hi: 'केरल', districts: null },
+  { code: 'IN-LA', en: 'Ladakh', hi: 'लद्दाख', districts: null },
+  { code: 'IN-LD', en: 'Lakshadweep', hi: 'लक्षद्वीप', districts: null },
+  { code: 'IN-MP', en: 'Madhya Pradesh', hi: 'मध्य प्रदेश', districts: null },
+  { code: 'IN-MH', en: 'Maharashtra', hi: 'महाराष्ट्र', districts: null },
+  { code: 'IN-MN', en: 'Manipur', hi: 'मणिपुर', districts: null },
+  { code: 'IN-ML', en: 'Meghalaya', hi: 'मेघालय', districts: null },
+  { code: 'IN-MZ', en: 'Mizoram', hi: 'मिज़ोरम', districts: null },
+  { code: 'IN-NL', en: 'Nagaland', hi: 'नागालैंड', districts: null },
+  { code: 'IN-OD', en: 'Odisha', hi: 'ओडिशा', districts: null },
+  { code: 'IN-PY', en: 'Puducherry', hi: 'पुडुचेरी', districts: null },
+  { code: 'IN-PB', en: 'Punjab', hi: 'पंजाब', districts: null },
+  { code: 'IN-RJ', en: 'Rajasthan', hi: 'राजस्थान', districts: null },
+  { code: 'IN-SK', en: 'Sikkim', hi: 'सिक्किम', districts: null },
+  { code: 'IN-TN', en: 'Tamil Nadu', hi: 'तमिलनाडु', districts: null },
+  { code: 'IN-TG', en: 'Telangana', hi: 'तेलंगाना', districts: null },
+  { code: 'IN-TR', en: 'Tripura', hi: 'त्रिपुरा', districts: null },
+  { code: 'IN-UP', en: 'Uttar Pradesh', hi: 'उत्तर प्रदेश', districts: UP_DISTRICTS },
+  { code: 'IN-UK', en: 'Uttarakhand', hi: 'उत्तराखंड', districts: null },
+  { code: 'IN-WB', en: 'West Bengal', hi: 'पश्चिम बंगाल', districts: null },
+];
+
+/** Return the district list for a state code, or an empty array if unavailable. */
+export function districtsForState(code) {
+  const state = STATES.find((s) => s.code === code);
+  return Array.isArray(state?.districts) ? state.districts : [];
+}

@@ -74,6 +74,7 @@ async def _has_any_publication(db: AsyncSession, premises: Premises) -> bool:
 def _premises_snapshot(p: Premises) -> dict[str, Any]:
     return {
         "name": p.name,
+        "owner_name": p.owner_name,
         "slug": p.slug,
         "address_line1": p.address_line1,
         "address_line2": p.address_line2,
@@ -105,6 +106,7 @@ async def create_premises(
         candidate = Premises(
             slug=slug,
             name=body.name.strip(),
+            owner_name=body.owner_name,
             address_line1=body.address_line1,
             address_line2=body.address_line2,
             city=body.city,

@@ -78,6 +78,7 @@ async def create_premises(
 ) -> dict[str, Any]:
     payload: dict[str, Any] = {
         "name": "Test Medical Store",
+        "owner_name": "Rajesh Sharma",
         "address_line1": "12 MG Road",
         "city": "Lucknow",
         "pincode": "226001",

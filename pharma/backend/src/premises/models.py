@@ -13,6 +13,7 @@ class Premises(Base, UUIDPrimaryKeyMixin, TimestampMixin):
 
     slug: Mapped[str] = mapped_column(String(64), unique=True, nullable=False)
     name: Mapped[str] = mapped_column(String(255), nullable=False)
+    owner_name: Mapped[str | None] = mapped_column(String(255), nullable=True)
     address_line1: Mapped[str | None] = mapped_column(String(255), nullable=True)
     address_line2: Mapped[str | None] = mapped_column(String(255), nullable=True)
     city: Mapped[str | None] = mapped_column(String(128), nullable=True)

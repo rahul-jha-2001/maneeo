@@ -2,7 +2,7 @@ from datetime import datetime
 from typing import Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 Jurisdiction = Literal["IN-UP"]
 PharmacyType = Literal["retail", "hospital"]
@@ -12,6 +12,7 @@ MemberStatus = Literal["invited", "active", "revoked"]
 
 class PremisesCreate(BaseModel):
     name: str = Field(min_length=1, max_length=255)
+    owner_name: str = Field(min_length=2, max_length=255)
     slug: str | None = Field(default=None, max_length=64)
     address_line1: str | None = Field(default=None, max_length=255)
     address_line2: str | None = Field(default=None, max_length=255)
@@ -23,9 +24,17 @@ class PremisesCreate(BaseModel):
     contact_phone: str | None = Field(default=None, max_length=32)
     contact_email: str | None = Field(default=None, max_length=255)
 
+    @field_validator("owner_name", mode="before")
+    @classmethod
+    def _strip_owner_name(cls, value: object) -> object:
+        if isinstance(value, str):
+            return value.strip()
+        return value
+
 
 class PremisesUpdate(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=255)
+    owner_name: str | None = Field(default=None, min_length=2, max_length=255)
     slug: str | None = Field(default=None, max_length=64)
     address_line1: str | None = Field(default=None, max_length=255)
     address_line2: str | None = Field(default=None, max_length=255)
@@ -36,6 +45,15 @@ class PremisesUpdate(BaseModel):
     contact_phone: str | None = Field(default=None, max_length=32)
     contact_email: str | None = Field(default=None, max_length=255)
 
+    @field_validator("owner_name", mode="before")
+    @classmethod
+    def _validate_owner_name(cls, value: object) -> object:
+        if value is None:
+            raise ValueError("Owner name cannot be blank")
+        if isinstance(value, str):
+            return value.strip()
+        return value
+
 
 class PremisesResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
@@ -43,6 +61,7 @@ class PremisesResponse(BaseModel):
     id: UUID
     slug: str
     name: str
+    owner_name: str | None
     address_line1: str | None
     address_line2: str | None
     city: str | None

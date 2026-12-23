@@ -20,6 +20,7 @@ async def test_create_premises_makes_owner(client: AsyncClient) -> None:
         headers=headers,
         json={
             "name": "Sharma Medical Store",
+            "owner_name": "Rajesh Sharma",
             "jurisdiction": "IN-UP",
             "pharmacy_type": "retail",
             "district": "Lucknow",
@@ -105,6 +106,7 @@ async def test_a_chosen_link_taken_while_saving_is_409(
         headers=headers,
         json={
             "name": "Third",
+            "owner_name": "Rajesh Sharma",
             "slug": "my-chosen-link",
             "jurisdiction": "IN-UP",
             "pharmacy_type": "retail",
@@ -127,6 +129,7 @@ async def test_reserved_slug_rejected(client: AsyncClient) -> None:
         headers=headers,
         json={
             "name": "Admin Store",
+            "owner_name": "Rajesh Sharma",
             "slug": "admin",
             "jurisdiction": "IN-UP",
             "pharmacy_type": "retail",
@@ -144,6 +147,7 @@ async def test_duplicate_slug_is_409(client: AsyncClient) -> None:
         headers=headers,
         json={
             "name": "Store Two",
+            "owner_name": "Rajesh Sharma",
             "slug": "my-pharmacy",
             "jurisdiction": "IN-UP",
             "pharmacy_type": "retail",
@@ -160,8 +164,93 @@ async def test_unknown_jurisdiction_422(client: AsyncClient) -> None:
         headers=headers,
         json={
             "name": "Mumbai Meds",
+            "owner_name": "Rajesh Sharma",
             "jurisdiction": "IN-MH",
             "pharmacy_type": "retail",
         },
     )
     assert r.status_code == 422
+
+
+async def test_create_without_owner_name_422(client: AsyncClient) -> None:
+    headers = await auth_headers(client, "+919876543220")
+    r = await client.post(
+        "/api/premises",
+        headers=headers,
+        json={
+            "name": "No Owner Store",
+            "jurisdiction": "IN-UP",
+            "pharmacy_type": "retail",
+        },
+    )
+    assert r.status_code == 422
+
+
+@pytest.mark.parametrize("bad_name", ["", "   ", "A", "  A  "])
+async def test_create_with_blank_or_short_owner_name_422(
+    client: AsyncClient, bad_name: str
+) -> None:
+    headers = await auth_headers(client, "+919876543221")
+    r = await client.post(
+        "/api/premises",
+        headers=headers,
+        json={
+            "name": "Bad Owner Store",
+            "owner_name": bad_name,
+            "jurisdiction": "IN-UP",
+            "pharmacy_type": "retail",
+        },
+    )
+    assert r.status_code == 422
+
+
+async def test_create_trims_and_returns_owner_name(client: AsyncClient) -> None:
+    headers = await auth_headers(client, "+919876543222")
+    r = await client.post(
+        "/api/premises",
+        headers=headers,
+        json={
+            "name": "Trimmed Owner Store",
+            "owner_name": "  Rajesh Kumar Sharma  ",
+            "jurisdiction": "IN-UP",
+            "pharmacy_type": "retail",
+        },
+    )
+    assert r.status_code == 201, r.text
+    body = r.json()
+    assert body["owner_name"] == "Rajesh Kumar Sharma"
+
+    fetched = await client.get(f"/api/premises/{body['id']}", headers=headers)
+    assert fetched.status_code == 200
+    assert fetched.json()["owner_name"] == "Rajesh Kumar Sharma"
+
+
+async def test_update_owner_name_and_reject_blank(client: AsyncClient) -> None:
+    headers = await auth_headers(client, "+919876543223")
+    shop = await create_premises(client, headers, owner_name="Initial Owner")
+    pid = shop["id"]
+
+    updated = await client.patch(
+        f"/api/premises/{pid}",
+        headers=headers,
+        json={"owner_name": "  Updated Proprietor  "},
+    )
+    assert updated.status_code == 200, updated.text
+    assert updated.json()["owner_name"] == "Updated Proprietor"
+
+    for bad_name in ("", "   ", "X", None):
+        r = await client.patch(
+            f"/api/premises/{pid}",
+            headers=headers,
+            json={"owner_name": bad_name},
+        )
+        assert r.status_code == 422, f"expected 422 for {bad_name!r}, got {r.status_code}"
+
+    # Updating an unrelated field keeps owner_name intact.
+    other = await client.patch(
+        f"/api/premises/{pid}",
+        headers=headers,
+        json={"city": "Varanasi"},
+    )
+    assert other.status_code == 200
+    assert other.json()["owner_name"] == "Updated Proprietor"

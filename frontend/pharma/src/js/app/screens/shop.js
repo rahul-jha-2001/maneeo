@@ -1,4 +1,4 @@
-import { UP_DISTRICTS } from '../../districts.js';
+import { STATES, districtsForState } from '../../districts.js';
 import { el, oncePending } from '../../dom.js';
 import { errorMessage } from '../../errors.js';
 import { getLang, t } from '../../i18n.js';
@@ -58,11 +58,13 @@ export async function render(root, ctx) {
 
   const initial = isCreate
     ? {
+        owner_name: '',
         name: prefill.name,
         pharmacy_type: 'retail',
         slug: '',
         address_line1: '',
         address_line2: '',
+        jurisdiction: 'IN-UP',
         city: prefill.district || '',
         district: prefill.district || '',
         pincode: '',
@@ -70,17 +72,30 @@ export async function render(root, ctx) {
         contact_email: '',
       }
     : {
+        owner_name: premises.owner_name || '',
         name: premises.name || '',
         pharmacy_type: premises.pharmacy_type || 'retail',
         slug: premises.slug || '',
         address_line1: premises.address_line1 || '',
         address_line2: premises.address_line2 || '',
+        jurisdiction: premises.jurisdiction || 'IN-UP',
         city: premises.city || '',
         district: premises.district || '',
         pincode: premises.pincode || '',
         contact_phone: premises.contact_phone || '',
         contact_email: premises.contact_email || '',
       };
+
+  const ownerNameInput = el('input', {
+    id: 'shop-owner-name',
+    name: 'owner_name',
+    type: 'text',
+    class: 'input',
+    maxlength: '255',
+    required: true,
+    autocomplete: 'name',
+    value: initial.owner_name,
+  });
 
   const nameInput = el('input', {
     id: 'shop-name',
@@ -162,14 +177,32 @@ export async function render(root, ctx) {
     value: initial.city,
   });
 
-  const districtSelect = el('select', { id: 'shop-district', name: 'district', class: 'select' });
-  districtSelect.appendChild(el('option', { value: '' }, t('landing.districtPlaceholder', {}, lang)));
-  for (const d of UP_DISTRICTS) {
-    const label = lang === 'hi' ? `${d.hi} (${d.en})` : d.en;
-    districtSelect.appendChild(
-      el('option', { value: d.en, selected: d.en === initial.district }, label)
+  const stateSelect = el('select', { id: 'shop-state', name: 'jurisdiction', class: 'select' });
+  const comingSoon = t('shop.stateComingSoon', {}, lang);
+  for (const s of STATES) {
+    const enabled = Array.isArray(s.districts) && s.districts.length > 0;
+    const baseLabel = lang === 'hi' ? `${s.hi} (${s.en})` : s.en;
+    const label = enabled ? baseLabel : `${baseLabel} ${comingSoon}`;
+    stateSelect.appendChild(
+      el('option', { value: s.code, selected: s.code === initial.jurisdiction, disabled: !enabled }, label)
     );
   }
+
+  const districtSelect = el('select', { id: 'shop-district', name: 'district', class: 'select' });
+  function populateDistricts(stateCode, selectedDistrict) {
+    districtSelect.textContent = '';
+    districtSelect.appendChild(el('option', { value: '' }, t('landing.districtPlaceholder', {}, lang)));
+    for (const d of districtsForState(stateCode)) {
+      const label = lang === 'hi' ? `${d.hi} (${d.en})` : d.en;
+      districtSelect.appendChild(
+        el('option', { value: d.en, selected: d.en === selectedDistrict }, label)
+      );
+    }
+  }
+  populateDistricts(stateSelect.value || initial.jurisdiction, initial.district);
+  stateSelect.addEventListener('change', () => {
+    populateDistricts(stateSelect.value, '');
+  });
 
   const pincodeInput = el('input', {
     id: 'shop-pincode',
@@ -223,15 +256,21 @@ export async function render(root, ctx) {
   const form = el(
     'form',
     { class: 'card app-form', novalidate: '' },
+    el('div', { class: 'field' }, el('label', { for: 'shop-owner-name' }, t('shop.ownerNameLabel', {}, lang)), ownerNameInput),
     el('div', { class: 'field' }, el('label', { for: 'shop-name' }, t('shop.nameLabel', {}, lang)), nameInput),
     typeFieldset,
     el('div', { class: 'field' }, el('label', { for: 'shop-addr1' }, t('shop.address1Label', {}, lang)), addr1Input),
     el('div', { class: 'field' }, el('label', { for: 'shop-addr2' }, t('shop.address2Label', {}, lang)), addr2Input),
     el(
       'div',
-      { class: 'form-row-3' },
+      { class: 'form-row' },
+      el('div', { class: 'field' }, el('label', { for: 'shop-state' }, t('shop.stateLabel', {}, lang)), stateSelect),
+      el('div', { class: 'field' }, el('label', { for: 'shop-district' }, t('shop.districtLabel', {}, lang)), districtSelect)
+    ),
+    el(
+      'div',
+      { class: 'form-row' },
       el('div', { class: 'field' }, el('label', { for: 'shop-city' }, t('shop.cityLabel', {}, lang)), cityInput),
-      el('div', { class: 'field' }, el('label', { for: 'shop-district' }, t('shop.districtLabel', {}, lang)), districtSelect),
       el('div', { class: 'field' }, el('label', { for: 'shop-pincode' }, t('shop.pincodeLabel', {}, lang)), pincodeInput)
     ),
     el(
@@ -268,6 +307,15 @@ export async function render(root, ctx) {
 
   const doSave = oncePending(submitBtn, async () => {
     statusSlot.textContent = '';
+    const trimmedOwnerName = ownerNameInput.value.trim();
+    if (trimmedOwnerName.length < 2) {
+      statusSlot.appendChild(
+        el('div', { class: 'banner banner--error', role: 'alert' }, t('shop.ownerNameRequired', {}, lang))
+      );
+      ownerNameInput.focus();
+      return;
+    }
+
     const trimmedName = nameInput.value.trim();
     if (!trimmedName) {
       statusSlot.appendChild(
@@ -286,6 +334,7 @@ export async function render(root, ctx) {
 
     const pharmacyType = hospitalRadio.checked ? 'hospital' : 'retail';
     const payload = {
+      owner_name: trimmedOwnerName,
       name: trimmedName,
       pharmacy_type: pharmacyType,
       address_line1: optValue(addr1Input.value),
@@ -299,7 +348,7 @@ export async function render(root, ctx) {
 
     try {
       if (isCreate) {
-        payload.jurisdiction = 'IN-UP';
+        payload.jurisdiction = stateSelect.value;
         const chosenSlug = slugInput.value.trim();
         if (chosenSlug) payload.slug = chosenSlug;
         const created = await api.post('/api/premises', payload);
