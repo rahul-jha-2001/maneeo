@@ -356,6 +356,37 @@
   gap: 8px;
 }
 
+/* After a publish moved the link: same panel, warning state */
+.pub-status-card--warn {
+  align-items: flex-end;
+  background: var(--turmeric-soft);
+  border-color: var(--turmeric);
+}
+
+.pub-status-card--warn .pub-status-card__info {
+  flex: 1 1 26rem;
+  gap: 4px;
+}
+
+.pub-status-card__title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-weight: 700;
+  color: var(--turmeric-ink);
+}
+
+.pub-status-card__title svg {
+  flex: none;
+}
+
+.pub-status-card__note {
+  margin: 4px 0 0;
+  max-width: 62ch;
+  color: var(--turmeric-ink);
+}
+
 .checklist-card {
   display: grid;
   gap: 16px;

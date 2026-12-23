@@ -204,8 +204,9 @@ export const STRINGS = {
     'home.lastPublishError': 'Last publish failed: {error}',
     'home.linkChangedTitle': 'Your page link changed',
     'home.linkChangedBody':
-      'Your new name is live at this link. Old links and QR signs still open your page. Print the new counter QR sign so customers see the new link.',
+      'Old links and QR signs still open your page. Put up the new counter QR sign so customers see this link.',
     'home.linkChangedDismiss': "I've put up the new sign",
+    'home.linkChangedPrint': 'Print new QR sign',
 
     'shop.createTitle': 'Set up your pharmacy',
     'shop.editTitle': 'Shop details',
@@ -616,8 +617,9 @@ export const STRINGS = {
     'home.lastPublishError': 'पिछली बार पब्लिश नहीं हुआ: {error}',
     'home.linkChangedTitle': 'आपके पेज का लिंक बदल गया है',
     'home.linkChangedBody':
-      'आपका नया नाम इस लिंक पर दिख रहा है। पुराने लिंक और QR साइन से भी आपका पेज खुलेगा। काउंटर के लिए नया QR साइन प्रिंट करें ताकि ग्राहकों को नया लिंक दिखे।',
+      'पुराने लिंक और QR साइन से भी आपका पेज खुलेगा। काउंटर पर नया QR साइन लगाएँ ताकि ग्राहकों को यह लिंक दिखे।',
     'home.linkChangedDismiss': 'नया साइन लगा दिया',
+    'home.linkChangedPrint': 'नया QR साइन प्रिंट करें',
 
     'shop.createTitle': 'अपनी फ़ार्मेसी जोड़ें',
     'shop.editTitle': 'दुकान की जानकारी',

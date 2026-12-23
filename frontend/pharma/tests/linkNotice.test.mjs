@@ -16,6 +16,7 @@ test('link change strings exist in EN and HI', () => {
     'home.linkChangedTitle',
     'home.linkChangedBody',
     'home.linkChangedDismiss',
+    'home.linkChangedPrint',
     'shop.renamePublishPending',
     'shop.publishAgain',
     'shop.printQrSign',

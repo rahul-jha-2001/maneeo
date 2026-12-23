@@ -63,49 +63,6 @@ export async function render(root, ctx) {
 
   screen.textContent = '';
 
-  // Persistent reminder after publishing a new name moved the page link
-  if (shouldShowLinkNotice(premises)) {
-    const dismissBtn = el(
-      'button',
-      { type: 'button', class: 'btn btn-ghost btn-sm' },
-      t('home.linkChangedDismiss', {}, lang)
-    );
-    const linkBanner = el(
-      'div',
-      { class: 'banner banner--warn', role: 'status' },
-      svgIcon('warn'),
-      el(
-        'div',
-        { class: 'banner__body' },
-        el('strong', {}, t('home.linkChangedTitle', {}, lang)),
-        el('p', { class: 'tabular' }, publicUrl),
-        el('p', {}, t('home.linkChangedBody', {}, lang)),
-        el(
-          'div',
-          { class: 'banner__actions' },
-          el('a', { class: 'btn btn-primary btn-sm', href: '/app/sign', 'data-link': '' }, t('shop.printQrSign', {}, lang)),
-          dismissBtn
-        )
-      )
-    );
-    dismissBtn.addEventListener(
-      'click',
-      oncePending(dismissBtn, async () => {
-        noticeSlot.textContent = '';
-        try {
-          const updated = await api.post(`/api/premises/${premises.id}/link-notice/dismiss`, {});
-          setPremises(updated);
-          linkBanner.remove();
-        } catch (err) {
-          noticeSlot.appendChild(
-            el('div', { class: 'banner banner--error', role: 'alert' }, errorMessage(err, lang))
-          );
-        }
-      })
-    );
-    screen.appendChild(linkBanner);
-  }
-
   // Header
   const typeLabel = premises.pharmacy_type === 'hospital' ? t('common.hospital', {}, lang) : t('common.retail', {}, lang);
   const subtitleParts = [premises.district || premises.city, typeLabel].filter(Boolean);
@@ -145,43 +102,82 @@ export async function render(root, ctx) {
     );
   }
 
-  // Published status card
+  // Published status card. After a publish moved the page link it turns
+  // into the reminder to put up the new counter sign, until dismissed.
   if (isPublished) {
-    const copyBtn = el('button', { type: 'button', class: 'btn btn-secondary btn-sm' }, t('common.copy', {}, lang));
-    copyBtn.addEventListener('click', async () => {
-      try {
-        await navigator.clipboard.writeText(publicUrl);
-        copyBtn.textContent = t('common.copied', {}, lang);
-        setTimeout(() => {
-          copyBtn.textContent = t('common.copy', {}, lang);
-        }, 2500);
-      } catch {
-        // Fallback: select via prompt-free no-op
-      }
-    });
-
     const pubDateText = currentPub?.published_at
       ? t('home.publishedOn', { date: formatDate(currentPub.published_at, lang) }, lang)
       : t('home.publicLink', {}, lang);
 
-    screen.appendChild(
-      el(
+    const buildPubCard = (linkChanged) => {
+      const copyBtn = el('button', { type: 'button', class: 'btn btn-secondary btn-sm' }, t('common.copy', {}, lang));
+      copyBtn.addEventListener('click', async () => {
+        try {
+          await navigator.clipboard.writeText(publicUrl);
+          copyBtn.textContent = t('common.copied', {}, lang);
+          setTimeout(() => {
+            copyBtn.textContent = t('common.copy', {}, lang);
+          }, 2500);
+        } catch {
+          // Fallback: select via prompt-free no-op
+        }
+      });
+      const signLink = el(
+        'a',
+        { class: 'btn btn-primary btn-sm', href: '/app/sign', 'data-link': '' },
+        t(linkChanged ? 'home.linkChangedPrint' : 'nav.sign', {}, lang)
+      );
+      const urlLink = el(
+        'a',
+        { class: 'pub-status-card__url', href: `/p/${premises.slug}`, target: '_blank', rel: 'noopener' },
+        publicUrl
+      );
+
+      if (!linkChanged) {
+        return el(
+          'div',
+          { class: 'card pub-status-card' },
+          el('div', { class: 'pub-status-card__info' }, el('span', { class: 'screen-sub' }, pubDateText), urlLink),
+          el('div', { class: 'pub-status-card__actions' }, copyBtn, signLink)
+        );
+      }
+
+      const dismissBtn = el(
+        'button',
+        { type: 'button', class: 'btn btn-ghost btn-sm' },
+        t('home.linkChangedDismiss', {}, lang)
+      );
+      const card = el(
         'div',
-        { class: 'card pub-status-card' },
+        { class: 'card pub-status-card pub-status-card--warn', role: 'status' },
         el(
           'div',
           { class: 'pub-status-card__info' },
-          el('span', { class: 'screen-sub' }, pubDateText),
-          el('a', { class: 'pub-status-card__url', href: `/p/${premises.slug}`, target: '_blank', rel: 'noopener' }, publicUrl)
+          el('p', { class: 'pub-status-card__title' }, svgIcon('warn'), t('home.linkChangedTitle', {}, lang)),
+          urlLink,
+          el('p', { class: 'pub-status-card__note' }, t('home.linkChangedBody', {}, lang))
         ),
-        el(
-          'div',
-          { class: 'pub-status-card__actions' },
-          copyBtn,
-          el('a', { class: 'btn btn-primary btn-sm', href: '/app/sign', 'data-link': '' }, t('nav.sign', {}, lang))
-        )
-      )
-    );
+        el('div', { class: 'pub-status-card__actions' }, copyBtn, signLink, dismissBtn)
+      );
+      dismissBtn.addEventListener(
+        'click',
+        oncePending(dismissBtn, async () => {
+          noticeSlot.textContent = '';
+          try {
+            const updated = await api.post(`/api/premises/${premises.id}/link-notice/dismiss`, {});
+            setPremises(updated);
+            card.replaceWith(buildPubCard(false));
+          } catch (err) {
+            noticeSlot.appendChild(
+              el('div', { class: 'banner banner--error', role: 'alert' }, errorMessage(err, lang))
+            );
+          }
+        })
+      );
+      return card;
+    };
+
+    screen.appendChild(buildPubCard(shouldShowLinkNotice(premises)));
   }
 
   // Stale warning banner (text + icon, never colour alone)
