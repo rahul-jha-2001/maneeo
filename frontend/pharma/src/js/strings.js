@@ -195,11 +195,10 @@ export const STRINGS = {
     'home.confirmStock': 'Stock is correct',
     'home.stockConfirmed': 'Stock marked correct for today.',
     'home.verifiedAgo': 'Checked {days} days ago',
+    'home.stockOutOfDate': 'Out of date',
     'home.verifiedToday': 'Checked today',
     'home.neverVerified': 'Not checked yet',
     'home.publicLink': 'Your page link',
-    'home.staleWarning':
-      'Stock was last checked more than 7 days ago. Upload this week\'s stock, or tap "Stock is correct".',
     'home.lastPublishError': 'Last publish failed: {error}',
     'home.linkChangedTitle': 'Your page link changed',
     'home.linkChangedBody':
@@ -607,11 +606,10 @@ export const STRINGS = {
     'home.confirmStock': 'स्टॉक सही है',
     'home.stockConfirmed': 'आज का स्टॉक सही मान लिया गया।',
     'home.verifiedAgo': '{days} दिन पहले चेक हुआ',
+    'home.stockOutOfDate': 'पुराना है',
     'home.verifiedToday': 'आज चेक हुआ',
     'home.neverVerified': 'अभी चेक नहीं हुआ',
     'home.publicLink': 'आपके पेज का लिंक',
-    'home.staleWarning':
-      'स्टॉक 7 दिन से ज़्यादा पुराना है। इस हफ़्ते का स्टॉक अपलोड करें, या "स्टॉक सही है" दबाएँ।',
     'home.lastPublishError': 'पिछली बार पब्लिश नहीं हुआ: {error}',
     'home.linkChangedTitle': 'आपके पेज का लिंक बदल गया है',
     'home.linkChangedBody':

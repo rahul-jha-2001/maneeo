@@ -454,6 +454,11 @@
   color: var(--turmeric-ink);
 }
 
+.checklist-dot--danger {
+  background: var(--danger-soft);
+  color: var(--danger-deep);
+}
+
 .checklist-row__detail {
   color: var(--muted);
   font-size: 0.92rem;

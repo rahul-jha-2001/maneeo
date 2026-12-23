@@ -55,10 +55,10 @@ export async function render(root, ctx) {
     ? (pubs.items || []).find((p) => p.id === premises.current_publication_id) || (pubs.items || [])[0] || null
     : null;
   const isPublished = Boolean(premises.current_publication_id);
-  const checklist = toChecklist(readiness, { isPublished });
+  const stale = isStale(premises.stock_verified_at);
+  const checklist = toChecklist(readiness, { isPublished, stockStale: stale });
   const pageItems = pageChecklist(checklist, { isPublished });
   const done = readyCount(pageItems);
-  const stale = isStale(premises.stock_verified_at);
   const pharmaUrl = (document.body?.dataset?.pharmaUrl || window.location.origin).replace(/\/$/, '');
   const publicUrl = `${pharmaUrl}/p/${premises.slug}`;
 
@@ -180,18 +180,6 @@ export async function render(root, ctx) {
     screen.appendChild(buildPubCard(shouldShowLinkNotice(premises)));
   }
 
-  // Stale warning banner (text + icon, never colour alone)
-  if (stale) {
-    screen.appendChild(
-      el(
-        'div',
-        { class: 'banner banner--stale', role: 'status' },
-        svgIcon('warn'),
-        el('span', {}, t('home.staleWarning', {}, lang))
-      )
-    );
-  }
-
   // Readiness checklist card
   const checklistCard = el('section', { class: 'card checklist-card', 'aria-labelledby': 'readiness-heading' });
   checklistCard.appendChild(
@@ -199,19 +187,30 @@ export async function render(root, ctx) {
       'div',
       { class: 'checklist-card__head' },
       el('h2', { id: 'readiness-heading' }, t('common.readyCount', { done, total: pageItems.length }, lang)),
-      el(
-        'span',
-        { class: `status-chip ${done === pageItems.length ? 'status-chip--ready' : 'status-chip--missing'}` },
-        done === pageItems.length ? t('common.ready', {}, lang) : t('common.missing', {}, lang)
-      )
+      (() => {
+        const onlyStale = pageItems.every((item) => item.done || item.stale);
+        const [chip, key] =
+          done === pageItems.length
+            ? ['ready', 'common.ready']
+            : onlyStale
+              ? ['danger', 'home.stockOutOfDate']
+              : ['missing', 'common.missing'];
+        return el('span', { class: `status-chip status-chip--${chip}` }, t(key, {}, lang));
+      })()
     )
   );
 
   const listEl = el('ul', { class: 'checklist-rows' });
   for (const item of visibleChecklistRows(checklist, { isPublished })) {
     const titleText = t(`checklist.${item.key}`, {}, lang);
-    const chipText = item.done ? t('common.ready', {}, lang) : t('common.missing', {}, lang);
-    const chipClass = item.done ? 'status-chip status-chip--ready' : 'status-chip status-chip--missing';
+    const state = item.done ? 'ready' : item.stale ? 'stale' : 'missing';
+    const chipText = t(
+      state === 'ready' ? 'common.ready' : state === 'stale' ? 'home.stockOutOfDate' : 'common.missing',
+      {},
+      lang
+    );
+    const chipClass = `status-chip status-chip--${state === 'ready' ? 'ready' : state === 'stale' ? 'danger' : 'missing'}`;
+    const dotClass = `checklist-dot checklist-dot--${state === 'ready' ? 'done' : state === 'stale' ? 'danger' : 'missing'}`;
 
     let detailText = item.detail;
     if (item.key === 'stock') {
@@ -276,8 +275,8 @@ export async function render(root, ctx) {
           { class: 'checklist-row__title-line' },
           el(
             'span',
-            { class: `checklist-dot ${item.done ? 'checklist-dot--done' : 'checklist-dot--missing'}` },
-            svgIcon(item.done ? 'check' : 'missing')
+            { class: dotClass },
+            svgIcon(state === 'ready' ? 'check' : state === 'stale' ? 'warn' : 'missing')
           ),
           el('strong', {}, titleText),
           el('span', { class: chipClass }, chipText)

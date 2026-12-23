@@ -24,12 +24,10 @@ export function toChecklist(readiness, options = {}) {
   const stockStale = byCode.get('stock_fresh');
   const unknownStock = byCode.get('unknown_stock_items');
 
-  const stockDetail =
-    stockMissing?.message ||
-    pricesMissing?.message ||
-    stockStale?.message ||
-    unknownStock?.message ||
-    null;
+  // Out of date stock is its own state (shown as "Out of date" in the
+  // owner's language), so the server's English message is not repeated.
+  const stockOutOfDate = Boolean(options.stockStale ?? stockStale);
+  const stockDetail = stockMissing?.message || pricesMissing?.message || unknownStock?.message || null;
 
   return [
     {
@@ -46,7 +44,8 @@ export function toChecklist(readiness, options = {}) {
     },
     {
       key: 'stock',
-      done: !stockMissing && !pricesMissing,
+      done: !stockMissing && !pricesMissing && !stockOutOfDate,
+      stale: !stockMissing && !pricesMissing && stockOutOfDate,
       detail: stockDetail,
       href: '/app/stock',
     },
@@ -74,11 +73,12 @@ export function pageChecklist(list, { isPublished = false } = {}) {
 }
 
 /** Rows Home shows. While something is missing, every row (so the owner
- * sees what is left). Once all is ready, only the weekly stock row and any
- * ready row that still carries a warning, such as a licence expiring. */
+ * sees what is left). Otherwise only the weekly stock row (ready or out of
+ * date) and any ready row that still warns, such as a licence expiring. */
 export function visibleChecklistRows(list, options = {}) {
   const items = pageChecklist(list, options);
-  if (!items.every((item) => item.done)) {
+  // Out of date stock is weekly upkeep, not setup: it does not open the list.
+  if (items.some((item) => !item.done && !item.stale)) {
     return items;
   }
   return items.filter((item) => item.key === 'stock' || Boolean(item.detail));

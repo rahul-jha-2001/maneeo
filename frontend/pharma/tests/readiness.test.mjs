@@ -43,12 +43,13 @@ test('toChecklist returns four items in licence, pharmacist, stock, qr order', (
   assert.match(list[1].detail, /photo/i);
   assert.equal(list[1].href, '/app/pharmacists');
 
-  assert.equal(list[2].done, true);
-  assert.match(list[2].detail, /7 days/i);
+  // Stock older than 7 days is out of date, not ready.
+  assert.equal(list[2].done, false);
+  assert.equal(list[2].stale, true);
   assert.equal(list[2].href, '/app/stock');
 
   assert.equal(list[3].done, false);
-  assert.equal(readyCount(list), 2);
+  assert.equal(readyCount(list), 1);
 });
 
 test('toChecklist marks QR done only when a publication exists', () => {
@@ -89,4 +90,25 @@ test('while something is missing Home shows every row', async () => {
   const { visibleChecklistRows } = await import('../src/js/readiness.js');
   const list = toChecklist(PARTIAL_READINESS, { isPublished: false });
   assert.equal(visibleChecklistRows(list, { isPublished: false }).length, 4);
+});
+
+test('out of date stock is not ready, has no English server text, and does not open the list', async () => {
+  const { visibleChecklistRows } = await import('../src/js/readiness.js');
+  const readiness = {
+    ...READY_READINESS,
+    findings: [{ code: 'stock_fresh', blocking: false, message: 'Stock has not been verified within the last 7 days' }],
+  };
+  const list = toChecklist(readiness, { isPublished: true });
+  const stock = list.find((i) => i.key === 'stock');
+  assert.equal(stock.done, false);
+  assert.equal(stock.stale, true);
+  assert.equal(stock.detail, null);
+  assert.deepEqual(visibleChecklistRows(list, { isPublished: true }).map((i) => i.key), ['stock']);
+});
+
+test('Home can mark stock out of date from its own 7-day check', () => {
+  const list = toChecklist(READY_READINESS, { isPublished: true, stockStale: true });
+  assert.equal(list.find((i) => i.key === 'stock').stale, true);
+  const fresh = toChecklist(READY_READINESS, { isPublished: true, stockStale: false });
+  assert.equal(fresh.find((i) => i.key === 'stock').done, true);
 });
