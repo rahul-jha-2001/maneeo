@@ -1,7 +1,13 @@
 import asyncio
+import uuid
+from datetime import timedelta
 
 from httpx import AsyncClient
+from sqlalchemy import update
+from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.premises.models import Premises
+from src.shared.models import utc_now
 from tests.conftest import auth_headers, create_premises
 
 
@@ -181,6 +187,40 @@ async def test_confirm_sets_stock_verified_at(client: AsyncClient) -> None:
 
     p = (await client.get(f"/api/premises/{pid}", headers=headers)).json()
     assert p["stock_verified_at"] == r.json()["stock_verified_at"]
+
+
+async def _set_verified(db: AsyncSession, pid: str, days_ago: int) -> None:
+    await db.execute(
+        update(Premises)
+        .where(Premises.id == uuid.UUID(pid))
+        .values(stock_verified_at=utc_now() - timedelta(days=days_ago))
+    )
+    await db.commit()
+
+
+async def test_confirm_refused_once_stock_is_out_of_date(
+    client: AsyncClient, db: AsyncSession
+) -> None:
+    headers = await auth_headers(client, "+919876550020")
+    pid = (await create_premises(client, headers))["id"]
+    await _set_verified(db, pid, days_ago=9)
+
+    before = (await client.get(f"/api/premises/{pid}", headers=headers)).json()
+    r = await client.post(f"/api/premises/{pid}/stock/confirm", headers=headers)
+    assert r.status_code == 409, r.text
+    assert r.json()["error"]["code"] == "stock_out_of_date"
+    after = (await client.get(f"/api/premises/{pid}", headers=headers)).json()
+    # Unchanged: only a fresh upload brings out of date stock back.
+    assert after["stock_verified_at"] == before["stock_verified_at"]
+
+
+async def test_confirm_allowed_within_the_week(client: AsyncClient, db: AsyncSession) -> None:
+    headers = await auth_headers(client, "+919876550021")
+    pid = (await create_premises(client, headers))["id"]
+    await _set_verified(db, pid, days_ago=5)
+
+    r = await client.post(f"/api/premises/{pid}/stock/confirm", headers=headers)
+    assert r.status_code == 200, r.text
 
 
 async def test_concurrent_issues_never_go_negative(client: AsyncClient) -> None:

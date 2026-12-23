@@ -196,6 +196,7 @@ export const STRINGS = {
     'home.stockConfirmed': 'Stock marked correct for today.',
     'home.verifiedAgo': 'Checked {days} days ago',
     'home.stockOutOfDate': 'Out of date',
+    'home.confirmLockedHint': 'Upload this week\'s stock file to bring it up to date.',
     'home.verifiedToday': 'Checked today',
     'home.neverVerified': 'Not checked yet',
     'home.publicLink': 'Your page link',
@@ -397,6 +398,7 @@ export const STRINGS = {
     'settings.closedDone': 'Pharmacy closed.',
 
     'errors.ownerOnly': 'Only the shop owner can do this.',
+    'errors.stockOutOfDate': 'Your stock is out of date. Upload this week\'s stock file to bring it up to date.',
     'errors.premisesNotFound': 'You do not have access to this shop.',
     'errors.fileTooLarge': 'The file is too big. It must be under 5 MB.',
     'errors.fileBadType': 'This type of file cannot be uploaded.',
@@ -607,6 +609,7 @@ export const STRINGS = {
     'home.stockConfirmed': 'आज का स्टॉक सही मान लिया गया।',
     'home.verifiedAgo': '{days} दिन पहले चेक हुआ',
     'home.stockOutOfDate': 'पुराना है',
+    'home.confirmLockedHint': 'अपडेट करने के लिए इस हफ़्ते की स्टॉक फ़ाइल अपलोड करें।',
     'home.verifiedToday': 'आज चेक हुआ',
     'home.neverVerified': 'अभी चेक नहीं हुआ',
     'home.publicLink': 'आपके पेज का लिंक',
@@ -808,6 +811,7 @@ export const STRINGS = {
     'settings.closedDone': 'फ़ार्मेसी बंद हो गई।',
 
     'errors.ownerOnly': 'यह सिर्फ़ दुकान के मालिक कर सकते हैं।',
+    'errors.stockOutOfDate': 'आपका स्टॉक पुराना है। अपडेट करने के लिए इस हफ़्ते की स्टॉक फ़ाइल अपलोड करें।',
     'errors.premisesNotFound': 'इस दुकान का एक्सेस आपके पास नहीं है।',
     'errors.fileTooLarge': 'फ़ाइल बहुत बड़ी है। 5 MB से छोटी फ़ाइल डालें।',
     'errors.fileBadType': 'इस तरह की फ़ाइल अपलोड नहीं हो सकती।',

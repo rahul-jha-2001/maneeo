@@ -2,6 +2,7 @@ import { el, oncePending } from '../../dom.js';
 import { errorMessage } from '../../errors.js';
 import { daysSince, formatDate, isStale } from '../../format.js';
 import { getLang, t } from '../../i18n.js';
+import { confirmLocked, lockedConfirmButton } from '../stockConfirm.js';
 import { pageChecklist, readyCount, toChecklist, visibleChecklistRows } from '../../readiness.js';
 
 function svgIcon(kind) {
@@ -217,6 +218,9 @@ export async function render(root, ctx) {
       const countPart = t('stock.count', { count: meds.total ?? 0 }, lang);
       const verifiedPart = stockVerifiedText(premises.stock_verified_at, lang);
       detailText = [countPart, verifiedPart, item.detail].filter(Boolean).join(' — ');
+      if (confirmLocked(premises.stock_verified_at)) {
+        detailText = `${detailText}${lang === 'hi' ? '।' : '.'} ${t('home.confirmLockedHint', {}, lang)}`;
+      }
     } else if (item.key === 'qr') {
       detailText = item.done ? t('checklist.readyForSign', {}, lang) : t('checklist.publishToGetQr', {}, lang);
     }
@@ -251,7 +255,7 @@ export async function render(root, ctx) {
       actions.appendChild(
         el('a', { class: 'btn btn-primary btn-sm', href: '/app/import', 'data-link': '' }, t('home.uploadStock', {}, lang))
       );
-      actions.appendChild(confirmBtn);
+      actions.appendChild(confirmLocked(premises.stock_verified_at) ? lockedConfirmButton(lang) : confirmBtn);
     } else if (item.key === 'qr' && !item.done && !isOwner()) {
       actions.appendChild(el('span', { class: 'screen-sub' }, t('publish.ownerOnly', {}, lang)));
     } else {
