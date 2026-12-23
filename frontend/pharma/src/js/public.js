@@ -1,6 +1,6 @@
 import { el, metaCell } from './dom.js';
 import { formatDate, formatPaise, formatQty } from './format.js';
-import { getLang, onLangChange, setLang, t } from './i18n.js';
+import { getLang, onLangChange, setLang, t, useStorePageLang } from './i18n.js';
 import { debounce, filterMedicines, paginate } from './search.js';
 import { canonicalPathForSlug, slugFromPath, viewModel } from './snapshot.js';
 
@@ -354,6 +354,7 @@ async function bootPublicPage() {
   const root = document.getElementById('public-root');
   if (!root) return;
 
+  useStorePageLang();
   const initialLang = getLang();
   document.documentElement.lang = initialLang;
 
