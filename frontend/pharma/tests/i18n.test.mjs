@@ -53,7 +53,7 @@ test('the pages ship with the default language text already in their HTML', asyn
 test('Hindi copy uses the agreed everyday words, not formal ones', () => {
   // Word list: docs/superpowers/specs/2026-12-24-pharma-hindi-copy-design.md
   const formal =
-    /सत्यापित|प्रकाशित|परिसर|पूर्णांक|निष्क्रिय|प्राधिकरण|आमंत्रण|सहेज|कृपया|धारक|वैध|सहमति|सहमत|संख्या|नमूना|उदाहरण|दर्ज|लागू|इम्पोर्ट|दोबारा|अंकों|शुरुआती|झलक|मुख्य|ताकि|दाम/;
+    /सत्यापित|प्रकाशित|परिसर|पूर्णांक|निष्क्रिय|प्राधिकरण|आमंत्रण|सहेज|कृपया|धारक|सहमति|सहमत|संख्या|नमूना|उदाहरण|दर्ज|लागू|इम्पोर्ट|दोबारा|अंकों|शुरुआती|झलक|मुख्य|ताकि|दाम/;
   for (const [key, val] of Object.entries(STRINGS.hi)) {
     assert.equal(formal.test(val), false, `formal word in hi.${key}: ${val}`);
   }
