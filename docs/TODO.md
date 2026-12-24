@@ -77,3 +77,30 @@ the bill or order.
 - Which store types this is for. Trade referrals fit hardware or electrical
   shops better than kirana stores.
 - Whether a code can belong to one customer, or limit uses or dates.
+
+## Pharmacy
+
+### Visitor analytics on the customer store page
+
+**Status:** Deferred, design not started. Captured 2026-12-24.
+
+**Idea.** Measure how customers use the public store page
+(`pharma.maneeo.shop/p/<slug>`): how many people open each pharmacy's page,
+how many arrive by scanning the counter QR, and what they look at (licences,
+pharmacist, stock search).
+
+**Today.** No analytics anywhere: not on the pharmacy site, the main site or
+the Android app. Every store page load already goes through the pharma API
+(`GET /api/public/p/{slug}`), but it is not counted.
+
+**Decisions still open.**
+
+- Tool: Google Analytics (full reports, cookies, data goes to Google), a
+  cookie-free tool such as Plausible or Umami, or a simple view counter in the
+  pharma backend.
+- Consent: the privacy policy needs a line on it; a cookie tool may also need
+  a consent banner under the DPDP Act.
+- The site's Content-Security-Policy must allow whichever script is chosen.
+- Whether owners see their own page's view counts on Home.
+- Related: AdSense on the store page is a separate later decision; it does not
+  require analytics.
