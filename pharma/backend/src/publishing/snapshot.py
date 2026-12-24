@@ -1,9 +1,9 @@
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from datetime import datetime
 from typing import Any
 from uuid import UUID
 
-from src.publishing.data import PremisesData
+from src.publishing.data import MedicineInfo, PremisesData
 from src.publishing.rules.base import Rule
 from src.publishing.rules.fields import PUBLISHABLE_FIELDS, Section
 from src.stock.medicines import IST
@@ -81,34 +81,7 @@ def build(
             )
         )
 
-    stock_meds = sorted(
-        (m for m in data.medicines if m.is_active and m.on_hand is not None),
-        key=lambda m: m.brand_name.casefold(),
-    )
-    stock_list: list[dict[str, Any]] = []
-    for m in stock_meds:
-        assert m.on_hand is not None
-        stock_list.append(
-            _filter_section(
-                rule,
-                "stock",
-                {
-                    "brand_name": m.brand_name,
-                    "generic_name": m.generic_name,
-                    "strength": m.strength,
-                    "dosage_form": m.dosage_form,
-                    "manufacturer": m.manufacturer,
-                    "pack_size": m.pack_size,
-                    "unit": m.unit,
-                    "quantity": m.on_hand,
-                    "availability": "available" if m.on_hand > 0 else "out_of_stock",
-                    "mrp": m.mrp_paise,
-                    "sale_price": m.sale_price_paise,
-                    "ptr": m.ptr_paise,
-                    "ptc": m.ptc_paise,
-                },
-            )
-        )
+    stock_list = build_stock(rule, data.medicines)
 
     price_lists_out: list[dict[str, Any]] = []
     for pl in data.price_lists:
@@ -138,3 +111,36 @@ def build(
         "stock": stock_list,
         "price_lists": price_lists_out,
     }
+
+
+def build_stock(rule: Rule, medicines: Sequence[MedicineInfo]) -> list[dict[str, Any]]:
+    """The public stock list: active medicines with a known quantity, by name."""
+    stock_meds = sorted(
+        (m for m in medicines if m.is_active and m.on_hand is not None),
+        key=lambda m: m.brand_name.casefold(),
+    )
+    stock_list: list[dict[str, Any]] = []
+    for m in stock_meds:
+        assert m.on_hand is not None
+        stock_list.append(
+            _filter_section(
+                rule,
+                "stock",
+                {
+                    "brand_name": m.brand_name,
+                    "generic_name": m.generic_name,
+                    "strength": m.strength,
+                    "dosage_form": m.dosage_form,
+                    "manufacturer": m.manufacturer,
+                    "pack_size": m.pack_size,
+                    "unit": m.unit,
+                    "quantity": m.on_hand,
+                    "availability": "available" if m.on_hand > 0 else "out_of_stock",
+                    "mrp": m.mrp_paise,
+                    "sale_price": m.sale_price_paise,
+                    "ptr": m.ptr_paise,
+                    "ptc": m.ptc_paise,
+                },
+            )
+        )
+    return stock_list

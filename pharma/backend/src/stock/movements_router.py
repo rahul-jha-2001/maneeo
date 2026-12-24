@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.audit.service import record_audit
 from src.premises.dependencies import PremisesContext, get_premises_context
 from src.publishing.rules.registry import NoRuleError, rule_for
+from src.publishing.service import refresh_live_stock
 from src.shared.database import get_db_session
 from src.shared.errors import Conflict
 from src.shared.models import utc_now
@@ -151,5 +152,6 @@ async def confirm_stock(
         entity_id=ctx.premises.id,
         after={"stock_verified_at": now.isoformat()},
     )
+    await refresh_live_stock(db, ctx)
     await db.commit()
     return StockConfirmResponse(stock_verified_at=now)
