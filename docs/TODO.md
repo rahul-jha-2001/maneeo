@@ -104,3 +104,76 @@ the Android app. Every store page load already goes through the pharma API
 - Whether owners see their own page's view counts on Home.
 - Related: AdSense on the store page is a separate later decision; it does not
   require analytics.
+
+### Paid plans for pharmacies: ₹50/month or ₹500/year
+
+**Status:** Deferred, design not started. Captured 2026-12-24.
+
+**Idea.** Two plans per store: ₹50/month (₹600 a year) on UPI AutoPay, or
+₹500/year paid once (shown first, as "₹42/month, 2 months free"). Paying
+pharmacies are also leads for the main Maneeo billing app.
+
+**Gateway fees found (estimates, 2026-12-24; confirm before building).**
+
+| | Razorpay | Cashfree |
+|---|---|---|
+| One-time UPI payment | ~2% + 18% GST (≈ ₹11.80 on ₹500) | ~1.95% + GST (≈ ₹11.51 on ₹500) |
+| AutoPay mandate setup | ₹3–5 (unconfirmed) | ₹7.50 |
+| Each AutoPay debit | ~2% + 0.5–1% subscription fee; UPI rate "on request" | ₹5 flat under ₹1,000 |
+| Account | ₹199 KYC; reported 0% for first 90 days | AutoPay enabled by support, not self-serve |
+
+Kept per shop per year: yearly ≈ ₹488 on either; monthly ≈ ₹573–580 on
+Razorpay, ≈ ₹520 (₹529 after year one) on Cashfree. A plain UPI QR keeps the
+full ₹500 but payments must be matched to shops by hand.
+
+**Decisions still open.**
+
+- Ask Razorpay for its UPI AutoPay per-debit rate. If it is a flat ₹5 like
+  Cashfree, raise monthly to ₹60–70 or offer yearly only.
+- Free first period (first month, or until first publish).
+- Lapsed payment: keep the store page up with a "renewal due" note for a grace
+  period rather than taking it down.
+- Show plan, next charge date and an easy cancel in Settings.
+- GST registration once turnover nears ₹20 lakh; receipts for owners. Check
+  with the CA.
+
+### Proper robots.txt on pharma.maneeo.shop
+
+**Status:** Small fix, not started. Captured 2026-12-24.
+
+`https://pharma.maneeo.shop/robots.txt` returns the "page not found" HTML.
+Serve a real robots.txt (allow the landing page and store pages, disallow
+`/app/` and `/api/`, point at a sitemap if we add one). Needed before any
+search or AdSense work, since Google's crawlers read it.
+
+### Keep pharma data small: licence files out of the database, trim history
+
+**Status:** Deferred. Captured 2026-12-24. Do before real shops arrive.
+
+**Today.** Uploaded licence and pharmacist files are stored in the database
+(`pharma.files.content`, average ~48 KB, largest ~108 KB on test). Every
+publish keeps a full snapshot, and stock uploads add movement and audit rows.
+Rough estimate 5–20 MB per shop per year, so 100 shops passes Supabase's free
+500 MB (shared with the main app) within a year; Supabase Pro is $25/month.
+
+**Target.**
+
+- Move file bytes to Cloud Storage (private bucket, served through the API as
+  today); keep only metadata in Postgres.
+- Keep the current publication's snapshot and a limited number of older ones;
+  trim or archive older snapshots, stock movements and audit rows after a set
+  period (the period is a decision, see below).
+
+**Decisions still open.** How long licence history and audit rows must be
+kept for compliance before trimming.
+
+### AdSense on the customer store page (later)
+
+**Status:** Idea only. Captured 2026-12-24.
+
+AdSense approves a whole domain (`maneeo.shop` covers `pharma.maneeo.shop`
+and all `/p/<slug>` pages). Likely blockers: "low value content" (templated
+store pages with little text, filled in by JavaScript) and restricted ad
+demand if pages read as online sale of prescription medicines. Needs
+`ads.txt`, a privacy policy line and CSP changes. Analytics is not required.
+Revisit when the main site has real content and store pages have traffic.
