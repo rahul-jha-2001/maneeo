@@ -8,6 +8,14 @@ export function signNeedsRepublish(premises) {
   return Boolean(premises?.current_publication_id && premises?.name_publish_pending);
 }
 
+/** Download name for the QR picture: store link plus local date and time, so
+ * every new download is a separate file, e.g. qr-ramesh-drug-store-20261224-1305.png */
+export function qrPngFileName(slug, now = new Date()) {
+  const pad = (n) => String(n).padStart(2, '0');
+  const stamp = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}`;
+  return `qr-${slug}-${stamp}.png`;
+}
+
 export async function render(root, ctx) {
   const lang = getLang();
   const { premises } = ctx;
@@ -110,7 +118,7 @@ export async function render(root, ctx) {
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `qr-${premises.slug}.png`;
+      a.download = qrPngFileName(premises.slug);
       document.body.appendChild(a);
       a.click();
       a.remove();
