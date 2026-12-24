@@ -17,6 +17,10 @@ ARG PHARMA_SITE_URL=https://pharma.maneeo.shop
 RUN python -I frontend/scripts/build.py --release --site-url "$SITE_URL" --pharma-site-url "$PHARMA_SITE_URL"
 
 FROM nginx:1.27-alpine
+# nginx's stock mime.types has no .mjs, so ES modules such as vendor/qrcode.mjs
+# were served as application/octet-stream and browsers refused to run them.
+RUN sed -i -E 's#^([[:space:]]*application/javascript[[:space:]]+)js;#\1js mjs;#' /etc/nginx/mime.types \
+ && grep -qE 'application/javascript[[:space:]]+js mjs;' /etc/nginx/mime.types
 COPY frontend/nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=build /workspace/frontend/dist/ /usr/share/nginx/html/
 COPY --from=build /workspace/frontend/dist-pharma/ /usr/share/nginx/pharma/
