@@ -88,7 +88,7 @@ export function renderPublicView(root, model, options = {}) {
   const updatedText = model.header.stockVerifiedAt
     ? t('public.stockUpdated', { date: formatDate(model.header.stockVerifiedAt, lang) }, lang)
     : t('public.stockNeverVerified', {}, lang);
-  metaRow.appendChild(el('span', { class: `status-chip ${model.stale.is ? 'status-chip--stale' : 'status-chip--ready'}` }, updatedText));
+  metaRow.appendChild(el('span', { class: `status-chip ${model.stale.is ? 'status-chip--danger' : 'status-chip--ready'}` }, updatedText));
   nameBlock.appendChild(metaRow);
   headerTop.appendChild(nameBlock);
   if (showFooter) headerTop.appendChild(buildLangToggle(lang));
@@ -104,7 +104,7 @@ export function renderPublicView(root, model, options = {}) {
     const staleMsg = model.stale.days !== null
       ? t('public.staleBanner', { days: model.stale.days }, lang)
       : t('public.staleBannerNever', {}, lang);
-    page.appendChild(el('div', { class: 'banner banner--stale pub-banner', role: 'status' }, warningIcon(), el('p', {}, staleMsg)));
+    page.appendChild(el('div', { class: 'banner banner--error pub-banner', role: 'status' }, warningIcon(), el('p', {}, staleMsg)));
   }
 
   // 2. Drug licence
