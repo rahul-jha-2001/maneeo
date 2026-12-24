@@ -1,3 +1,4 @@
+import { confirmLocked, lockedConfirmButton } from '../stockConfirm.js';
 import { el, metaCell, oncePending } from '../../dom.js';
 import { errorMessage } from '../../errors.js';
 import { daysSince, formatPaise, formatQty, isStale } from '../../format.js';
@@ -125,7 +126,7 @@ export async function render(root, ctx) {
           'div',
           { class: 'screen-head__actions' },
           el('a', { class: 'btn btn-primary btn-sm', href: '/app/import', 'data-link': '' }, t('home.uploadStock', {}, lang)),
-          confirmBtn,
+          confirmLocked(currentPremises.stock_verified_at) ? lockedConfirmButton(lang) : confirmBtn,
           addToggleBtn
         )
       )

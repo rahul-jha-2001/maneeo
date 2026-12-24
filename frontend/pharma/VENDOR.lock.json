@@ -24,18 +24,18 @@
       "sha256": "79ec86f82856005b1c887905cfccfcfbec3821ca61c7fd5a952faa5f778f791c"
     },
     {
-      "path": "vendor/qrcode-generator-2.0.4/qrcode.mjs",
+      "path": "vendor/qrcode-generator-2.0.4/qrcode.esm.js",
       "package": "qrcode-generator",
       "version": "2.0.4",
       "url": "https://registry.npmjs.org/qrcode-generator/-/qrcode-generator-2.0.4.tgz",
       "sha256": "ea91d7118a5395289170da848b7c6758b996163bfbccf312591ab65a4911b7c0"
     },
     {
-      "path": "vendor/qrcode.mjs",
+      "path": "vendor/qrcode-2.0.4.js",
       "package": "qrcode-generator-wrapper",
       "version": "2.0.4",
       "url": "local",
-      "sha256": "3fc0010a5d5c77915429958259beec128c9b99aa5b18c71b23a0e34d5dd826bc"
+      "sha256": "81353947d81db386e52bae5e9d1a248a70997b01ec664a288f0a2065626faac9"
     }
   ]
 }

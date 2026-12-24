@@ -13,6 +13,7 @@ _NON_ALNUM = re.compile(r"[^a-z0-9]+")
 # No 0/o or 1/l/i, so a code can be read out over the phone.
 CODE_ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789"
 CODE_LENGTH = 6
+_CODE_SUFFIX_RE = re.compile(rf"-([{CODE_ALPHABET}]{{{CODE_LENGTH}}})$")
 _NAME_PART_MAX = 60 - CODE_LENGTH - 1
 NAME_PART_FALLBACK = "pharmacy"
 
@@ -36,6 +37,23 @@ def new_slug(name: str) -> str:
     guessing a number."""
     code = "".join(secrets.choice(CODE_ALPHABET) for _ in range(CODE_LENGTH))
     return f"{make_slug(name)}-{code}"
+
+
+def extract_code_suffix(slug: str) -> str | None:
+    """Return the trailing 6-char CODE_ALPHABET suffix if present."""
+    if len(slug) <= CODE_LENGTH + 1:
+        return None
+    match = _CODE_SUFFIX_RE.search(slug)
+    return match.group(1) if match else None
+
+
+def rename_slug(new_name: str, current_slug: str) -> str:
+    """Compute a shop's new link after a rename, keeping its code suffix
+    when it already has one, or generating a fresh code otherwise."""
+    code = extract_code_suffix(current_slug)
+    if code is not None:
+        return f"{make_slug(new_name)}-{code}"
+    return new_slug(new_name)
 
 
 def validate_slug(slug: str) -> str:

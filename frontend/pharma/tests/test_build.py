@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 import subprocess
 import sys
@@ -15,6 +16,33 @@ FRONTEND = REPO / "frontend"
 BUILD_SCRIPT = FRONTEND / "scripts" / "build.py"
 DIST_PHARMA = FRONTEND / "dist-pharma"
 VENDOR_LOCK = FRONTEND / "pharma" / "VENDOR.lock.json"
+
+# These tests rebuild frontend/dist-pharma in production mode. On a developer
+# machine that folder is usually the PHARMA_DEV=1 build the local site serves,
+# wired to the Auth emulator; overwriting it silently sends local sign-in to the
+# real Firebase project. Note which build was there and put a dev build back.
+_HAD_DEV_BUILD = False
+
+
+def _is_dev_build() -> bool:
+    app_html = DIST_PHARMA / "app" / "index.html"
+    return app_html.is_file() and '"emulator"' in app_html.read_text(encoding="utf-8")
+
+
+def setUpModule() -> None:
+    global _HAD_DEV_BUILD
+    _HAD_DEV_BUILD = _is_dev_build()
+
+
+def tearDownModule() -> None:
+    if _HAD_DEV_BUILD:
+        subprocess.run(
+            [sys.executable, "-I", str(BUILD_SCRIPT), "--only", "pharma"],
+            cwd=str(REPO),
+            check=True,
+            capture_output=True,
+            env={**os.environ, "PHARMA_DEV": "1"},
+        )
 
 
 class _InlineAuditParser(HTMLParser):

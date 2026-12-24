@@ -16,6 +16,7 @@ const CODE_TO_KEY = {
   medicine_exists: 'errors.medicineExists',
   barcode_exists: 'errors.barcodeExists',
   insufficient_stock: 'errors.insufficientStock',
+  stock_out_of_date: 'errors.stockOutOfDate',
   stock_unknown: 'errors.stockUnknown',
   opening_exists: 'errors.openingExists',
   invalid_quantity: 'errors.invalidQuantity',

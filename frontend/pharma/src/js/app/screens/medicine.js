@@ -1,4 +1,5 @@
 import { el, oncePending } from '../../dom.js';
+import { dateInputAttrs, dateValue, limitToTypedDate } from '../dateInput.js';
 import { errorMessage } from '../../errors.js';
 import { formatDate, formatPaise, formatQty } from '../../format.js';
 import { getLang, t } from '../../i18n.js';
@@ -208,7 +209,8 @@ export async function render(root, ctx) {
       required: true,
     });
     const batchInput = el('input', { id: 'mv-batch', type: 'text', class: 'input', maxlength: '128' });
-    const expiryInput = el('input', { id: 'mv-expiry', type: 'date', class: 'input' });
+    const expiryInput = el('input', dateInputAttrs('mv-expiry', null));
+    limitToTypedDate(expiryInput);
     const reasonInput = el('input', { id: 'mv-reason', type: 'text', class: 'input', maxlength: '500' });
 
     const labelMap = {
@@ -243,6 +245,13 @@ export async function render(root, ctx) {
         qtyInput.focus();
         return;
       }
+      const expiry = dateValue(expiryInput.value);
+      if (!expiry.ok) {
+        errBox.textContent = t('errors.invalidDate', {}, lang);
+        errBox.hidden = false;
+        expiryInput.focus();
+        return;
+      }
       const quantity = Number.parseInt(raw, 10);
       try {
         await api.post(`/api/premises/${premises.id}/stock-movements`, {
@@ -250,7 +259,7 @@ export async function render(root, ctx) {
           kind,
           quantity,
           batch_no: optStr(batchInput.value),
-          expiry_date: expiryInput.value || null,
+          expiry_date: expiry.value,
           reason: optStr(reasonInput.value),
         });
         notice = { kind: 'ok', text: t('stock.movementSaved', {}, lang) };

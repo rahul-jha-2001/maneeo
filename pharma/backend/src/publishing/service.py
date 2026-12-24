@@ -7,12 +7,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.audit.service import record_audit
 from src.files.service import get_private_file, make_public_copy
 from src.premises.dependencies import PremisesContext
+from src.premises.links import follow_published_name
 from src.premises.models import Premises
 from src.publishing import snapshot as snapshot_mod
 from src.publishing.data import load_premises_data
 from src.publishing.models import Publication
 from src.publishing.readiness import evaluate
-from src.publishing.rules.registry import NoRuleError, rule_for
+from src.publishing.rules.registry import NoRuleError, rule_by_id, rule_for
 from src.shared.errors import Unprocessable
 from src.shared.models import utc_now
 from src.stock.medicines import IST, today_ist
@@ -83,6 +84,9 @@ async def publish(
         ).scalar_one()
         next_seq = int(max_seq) + 1
 
+        # A rename moves the page link only now, when the new name goes live.
+        await follow_published_name(db, locked_premises)
+
         now = utc_now()
         pub_id = uuid.uuid4()
         today_now = now.astimezone(IST).date()
@@ -127,6 +131,7 @@ async def publish(
         )
         db.add(pub)
         locked_premises.current_publication_id = pub_id
+        locked_premises.published_name = locked_premises.name
         locked_premises.last_publish_error = None
         await db.flush()
 
@@ -151,6 +156,57 @@ async def publish(
         )
         await db.commit()
         raise
+
+
+async def refresh_live_stock(db: AsyncSession, ctx: PremisesContext) -> None:
+    """Put the current stock list and stock date on the live page.
+
+    Confirming stock ("Stock is correct", or applying a stock file) is the
+    owner's sign-off on the stock, so customers see it without a new publish.
+    Only the stock part changes: name, licences and pharmacists stay as they
+    were published, so a pending rename does not go live or move the link.
+    The caller commits.
+    """
+    pub_id = ctx.premises.current_publication_id
+    if pub_id is None:
+        return
+    pub = (
+        await db.execute(
+            select(Publication)
+            .where(Publication.id == pub_id, Publication.premises_id == ctx.premises.id)
+            .with_for_update()
+        )
+    ).scalar_one_or_none()
+    if pub is None:
+        return
+    try:
+        rule = rule_by_id(pub.rule_id)
+    except NoRuleError:
+        return
+
+    await db.flush()
+    data = await load_premises_data(db, ctx.premises.id)
+    old_stock = pub.snapshot.get("stock") or []
+    new_stock = snapshot_mod.build_stock(rule, data.medicines)
+    # Reassign so SQLAlchemy sees the JSONB change.
+    pub.snapshot = {**pub.snapshot, "stock": new_stock}
+    pub.stock_verified_at = ctx.premises.stock_verified_at
+
+    record_audit(
+        db,
+        premises_id=ctx.premises.id,
+        actor=ctx.actor,
+        action="publication.stock_refreshed",
+        entity_type="publication",
+        entity_id=pub.id,
+        before={"medicines": len(old_stock)},
+        after={
+            "medicines": len(new_stock),
+            "stock_verified_at": (
+                pub.stock_verified_at.isoformat() if pub.stock_verified_at else None
+            ),
+        },
+    )
 
 
 async def unpublish(db: AsyncSession, ctx: PremisesContext) -> None:

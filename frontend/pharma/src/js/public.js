@@ -1,8 +1,8 @@
 import { el, metaCell } from './dom.js';
 import { formatDate, formatPaise, formatQty } from './format.js';
-import { getLang, onLangChange, setLang, t } from './i18n.js';
+import { getLang, onLangChange, setLang, t, useStorePageLang } from './i18n.js';
 import { debounce, filterMedicines, paginate } from './search.js';
-import { slugFromPath, viewModel } from './snapshot.js';
+import { canonicalPathForSlug, slugFromPath, viewModel } from './snapshot.js';
 
 const CACHE_PREFIX = 'maneeo-pharma-p:';
 
@@ -88,7 +88,7 @@ export function renderPublicView(root, model, options = {}) {
   const updatedText = model.header.stockVerifiedAt
     ? t('public.stockUpdated', { date: formatDate(model.header.stockVerifiedAt, lang) }, lang)
     : t('public.stockNeverVerified', {}, lang);
-  metaRow.appendChild(el('span', { class: `status-chip ${model.stale.is ? 'status-chip--stale' : 'status-chip--ready'}` }, updatedText));
+  metaRow.appendChild(el('span', { class: `status-chip ${model.stale.is ? 'status-chip--danger' : 'status-chip--ready'}` }, updatedText));
   nameBlock.appendChild(metaRow);
   headerTop.appendChild(nameBlock);
   if (showFooter) headerTop.appendChild(buildLangToggle(lang));
@@ -104,7 +104,7 @@ export function renderPublicView(root, model, options = {}) {
     const staleMsg = model.stale.days !== null
       ? t('public.staleBanner', { days: model.stale.days }, lang)
       : t('public.staleBannerNever', {}, lang);
-    page.appendChild(el('div', { class: 'banner banner--stale pub-banner', role: 'status' }, warningIcon(), el('p', {}, staleMsg)));
+    page.appendChild(el('div', { class: 'banner banner--error pub-banner', role: 'status' }, warningIcon(), el('p', {}, staleMsg)));
   }
 
   // 2. Drug licence
@@ -354,6 +354,7 @@ async function bootPublicPage() {
   const root = document.getElementById('public-root');
   if (!root) return;
 
+  useStorePageLang();
   const initialLang = getLang();
   document.documentElement.lang = initialLang;
 
@@ -400,7 +401,17 @@ async function bootPublicPage() {
       throw new Error(`HTTP ${res.status}`);
     }
     const data = await res.json();
-    saveCache(slug, data);
+    const activeSlug = typeof data?.slug === 'string' && data.slug ? data.slug : slug;
+    const nextPath = canonicalPathForSlug(slug, activeSlug, window.location.search, window.location.hash);
+    if (nextPath) {
+      window.history.replaceState(null, '', nextPath);
+      const canonicalUrl = `${window.location.origin}/p/${encodeURIComponent(activeSlug)}`;
+      const canonicalEl = document.querySelector('link[rel="canonical"]');
+      if (canonicalEl) canonicalEl.setAttribute('href', canonicalUrl);
+      const ogUrlEl = document.querySelector('meta[property="og:url"]');
+      if (ogUrlEl) ogUrlEl.setAttribute('content', canonicalUrl);
+    }
+    saveCache(activeSlug, data);
     lastState = { type: 'ok', data, offlineSavedAt: null };
     rerender();
   } catch {

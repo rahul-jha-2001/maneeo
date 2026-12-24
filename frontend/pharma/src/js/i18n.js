@@ -1,13 +1,23 @@
 import { STRINGS } from './strings.js';
 
 const STORAGE_KEY = 'maneeo-pharma-lang';
+// The public store page keeps its own choice: an owner who reads the app in
+// English must not make their customers' page (or their own view of it)
+// open in English. Customers get Hindi unless they pick English there.
+const STORE_PAGE_STORAGE_KEY = 'maneeo-pharma-store-lang';
 export const DEFAULT_LANG = 'hi';
+let storageKey = STORAGE_KEY;
+
+/** Call once when the public store page starts, before reading the language. */
+export function useStorePageLang() {
+  storageKey = STORE_PAGE_STORAGE_KEY;
+}
 const listeners = new Set();
 
 export function getLang() {
   try {
     if (typeof globalThis.localStorage !== 'undefined') {
-      const saved = globalThis.localStorage.getItem(STORAGE_KEY);
+      const saved = globalThis.localStorage.getItem(storageKey);
       if (saved === 'en' || saved === 'hi') {
         return saved;
       }
@@ -74,7 +84,7 @@ export function setLang(lang) {
   const next = lang === 'en' ? 'en' : 'hi';
   try {
     if (typeof globalThis.localStorage !== 'undefined') {
-      globalThis.localStorage.setItem(STORAGE_KEY, next);
+      globalThis.localStorage.setItem(storageKey, next);
     }
   } catch {
     // Ignore storage errors

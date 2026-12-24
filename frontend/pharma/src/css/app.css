@@ -356,6 +356,37 @@
   gap: 8px;
 }
 
+/* After a publish moved the link: same panel, warning state */
+.pub-status-card--warn {
+  align-items: flex-end;
+  background: var(--turmeric-soft);
+  border-color: var(--turmeric);
+}
+
+.pub-status-card--warn .pub-status-card__info {
+  flex: 1 1 26rem;
+  gap: 4px;
+}
+
+.pub-status-card__title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-weight: 700;
+  color: var(--turmeric-ink);
+}
+
+.pub-status-card__title svg {
+  flex: none;
+}
+
+.pub-status-card__note {
+  margin: 4px 0 0;
+  max-width: 62ch;
+  color: var(--turmeric-ink);
+}
+
 .checklist-card {
   display: grid;
   gap: 16px;
@@ -423,6 +454,11 @@
   color: var(--turmeric-ink);
 }
 
+.checklist-dot--danger {
+  background: var(--danger-soft);
+  color: var(--danger-deep);
+}
+
 .checklist-row__detail {
   color: var(--muted);
   font-size: 0.92rem;
@@ -444,9 +480,71 @@
 }
 
 .item-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* A lone button or chip in a card keeps its own width instead of stretching. */
+.item-card > .btn,
+.item-card > .status-chip {
+  align-self: flex-start;
+}
+
+.item-card__title {
+  margin: 0;
+  font: 700 1.2rem / 1.25 var(--body);
+  letter-spacing: 0;
+  color: var(--green-night);
+  overflow-wrap: anywhere;
+}
+
+.item-card__facts {
   display: grid;
-  gap: 10px;
-  align-content: start;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 6px 16px;
+  margin: 0;
+}
+
+.item-card__facts dt {
+  font: 600 0.875rem / 1.5 var(--body);
+  color: var(--muted);
+}
+
+.item-card__facts dd {
+  margin: 0;
+  line-height: 1.5;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.item-card__facts dd.is-warn {
+  font-weight: 700;
+  color: var(--turmeric-ink);
+}
+
+/* Actions sit under a hairline: everyday ones first, removal ones after. */
+.item-card__footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  margin-top: auto;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+
+/* Removal actions stay on the right, even when they wrap to their own row. */
+.item-card__footer-group + .item-card__footer-group {
+  margin-left: auto;
+}
+
+.item-card__footer-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
 }
 
 .item-card__head {
@@ -494,6 +592,78 @@
   height: 20px;
   accent-color: var(--green);
   flex: none;
+}
+
+/* Import: "What should my file look like?" */
+.import-sample {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--paper-warm);
+}
+
+.import-sample__summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 12px 18px;
+  font-weight: 700;
+  color: var(--green-night);
+  cursor: pointer;
+  list-style: none;
+  border-radius: var(--radius-card);
+}
+
+.import-sample__summary::-webkit-details-marker {
+  display: none;
+}
+
+.import-sample__summary::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(-45deg);
+  transition: transform 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+  flex: none;
+}
+
+.import-sample[open] > .import-sample__summary::before {
+  transform: rotate(45deg);
+}
+
+.import-sample__summary:hover {
+  background: var(--sage-soft);
+}
+
+.import-sample__summary:focus-visible {
+  outline: 3px solid var(--green-night);
+  outline-offset: 3px;
+}
+
+.import-sample__body {
+  display: grid;
+  gap: 12px;
+  padding: 0 18px 18px;
+  color: var(--ink-soft);
+}
+
+.import-sample__body p {
+  max-width: 68ch;
+}
+
+.import-sample__caption {
+  padding: 10px 14px;
+  text-align: left;
+  font-weight: 700;
+  font-size: 0.86rem;
+  color: var(--muted);
+  border-bottom: 1px solid var(--line);
+}
+
+.import-sample__table td {
+  white-space: nowrap;
 }
 
 .app-table-wrap {

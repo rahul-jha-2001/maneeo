@@ -228,6 +228,20 @@ a:where(:not(.btn, .skip-link)):hover {
   transform: none;
 }
 
+/* Locked action: shaded grey, readable, plainly not pressable */
+.btn.btn--locked {
+  opacity: 1;
+  background: var(--raised);
+  border-color: var(--line);
+  color: var(--muted);
+  box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.08);
+}
+
+.btn--locked .icon {
+  width: 1em;
+  height: 1em;
+}
+
 .btn-primary {
   background: var(--green);
   color: var(--on-green);
@@ -287,6 +301,17 @@ a:where(:not(.btn, .skip-link)):hover {
 .btn-danger:hover:not(:disabled) {
   background: var(--danger-deep);
   color: #ffffff;
+}
+
+.btn-ghost-danger {
+  background: transparent;
+  color: var(--danger);
+  border-color: transparent;
+}
+
+.btn-ghost-danger:hover:not(:disabled) {
+  background: var(--danger-soft);
+  color: var(--danger-deep);
 }
 
 .btn-sm {
@@ -458,6 +483,22 @@ html:not([lang="hi"]) .sign-card__caption--hi {
   background: var(--sage-soft);
   border-color: var(--sage-deep);
   color: var(--green-night);
+}
+
+.banner__body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.banner__body p {
+  margin: 0;
+}
+
+.banner__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 
 /* Basic header & footer for standalone pages (404 etc.) */

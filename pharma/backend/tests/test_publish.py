@@ -16,9 +16,10 @@ async def _setup_publishable_premises(
     *,
     slug: str | None = None,
     pharmacy_type: str = "retail",
+    owner_name: str = "Rajesh Sharma",
 ) -> tuple[dict[str, str], dict[str, str], str]:
     headers = await auth_headers(client, phone)
-    overrides: dict[str, str] = {"pharmacy_type": pharmacy_type}
+    overrides: dict[str, str] = {"pharmacy_type": pharmacy_type, "owner_name": owner_name}
     if slug is not None:
         overrides["slug"] = slug
     premises = await create_premises(client, headers, **overrides)
@@ -236,9 +237,9 @@ async def test_staff_cannot_publish_403(client: AsyncClient) -> None:
     assert r.json()["error"]["code"] == "owner_only"
 
 
-async def test_slug_locked_after_publish(client: AsyncClient) -> None:
+async def test_slug_change_after_publish_keeps_old_slug_working(client: AsyncClient) -> None:
     headers, premises, _ = await _setup_publishable_premises(
-        client, "+919876580007", slug="locked-slug"
+        client, "+919876580007", slug="old-published-slug"
     )
     pid = premises["id"]
 
@@ -251,7 +252,45 @@ async def test_slug_locked_after_publish(client: AsyncClient) -> None:
     r = await client.patch(
         f"/api/premises/{pid}",
         headers=headers,
-        json={"slug": "new-slug-attempt"},
+        json={"slug": "new-published-slug"},
     )
-    assert r.status_code == 409
-    assert r.json()["error"]["code"] == "slug_locked"
+    assert r.status_code == 200, r.text
+    assert r.json()["slug"] == "new-published-slug"
+
+    old_page = await client.get("/api/public/p/old-published-slug")
+    assert old_page.status_code == 200
+    assert old_page.json()["slug"] == "new-published-slug"
+
+
+async def test_published_snapshot_does_not_contain_owner_name(client: AsyncClient) -> None:
+    secret_owner = "Private Proprietor Xyzzy"
+    headers, premises, _ = await _setup_publishable_premises(
+        client, "+919876580008", slug="private-owner-shop", owner_name=secret_owner
+    )
+    pid = premises["id"]
+
+    priv = await client.get(f"/api/premises/{pid}", headers=headers)
+    assert priv.status_code == 200
+    assert priv.json()["owner_name"] == secret_owner
+
+    prev = await client.get(f"/api/premises/{pid}/publication/preview", headers=headers)
+    assert prev.status_code == 200
+    assert "owner_name" not in prev.json()["snapshot"]["premises"]
+    assert secret_owner not in prev.text
+
+    pub = await client.post(
+        f"/api/premises/{pid}/publication",
+        headers={**headers, "Idempotency-Key": str(uuid.uuid4())},
+    )
+    assert pub.status_code == 201
+    assert secret_owner not in pub.text
+
+    page = await client.get("/api/public/p/private-owner-shop")
+    assert page.status_code == 200
+    assert "owner_name" not in page.json()["snapshot"]["premises"]
+    assert secret_owner not in page.text
+
+    exports = await client.get(f"/api/premises/{pid}/export/publications.json", headers=headers)
+    assert exports.status_code == 200
+    assert "owner_name" not in exports.json()[0]["snapshot"]["premises"]
+    assert secret_owner not in exports.text

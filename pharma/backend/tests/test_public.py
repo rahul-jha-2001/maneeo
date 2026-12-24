@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.premises.models import Premises
 from src.publishing.models import Publication
 from src.shared.models import utc_now
+from tests.conftest import rename_published
 from tests.test_publish import _setup_publishable_premises
 
 
@@ -134,3 +135,100 @@ async def test_cache_control_header(client: AsyncClient) -> None:
     assert page.status_code == 200
     # Phones keep it a minute; nginx keeps it five, so a publish shows within ~6.
     assert page.headers.get("cache-control") == "public, max-age=60, s-maxage=300"
+
+
+async def test_alias_returns_200_with_current_slug(client: AsyncClient) -> None:
+    headers, premises, _ = await _setup_publishable_premises(
+        client, "+919876590010", slug="original-shop-k7m2qp"
+    )
+    pid = premises["id"]
+    pub = await client.post(
+        f"/api/premises/{pid}/publication",
+        headers={**headers, "Idempotency-Key": str(uuid.uuid4())},
+    )
+    assert pub.status_code == 201
+
+    r1 = await rename_published(client, headers, pid, "Second Name Shop")
+    assert r1.status_code == 200
+    assert r1.json()["slug"] == "second-name-shop-k7m2qp"
+
+    r2 = await rename_published(client, headers, pid, "Third Name Shop")
+    assert r2.status_code == 200
+    assert r2.json()["slug"] == "third-name-shop-k7m2qp"
+
+    for old_slug in ("original-shop-k7m2qp", "second-name-shop-k7m2qp"):
+        page = await client.get(f"/api/public/p/{old_slug}")
+        assert page.status_code == 200, old_slug
+        assert page.json()["slug"] == "third-name-shop-k7m2qp"
+
+
+async def test_unknown_slug_is_404(client: AsyncClient) -> None:
+    page = await client.get("/api/public/p/does-not-exist-anywhere")
+    assert page.status_code == 404
+    assert page.json()["error"]["code"] == "page_not_found"
+
+
+async def test_alias_matches_suspended_and_closed_status(
+    client: AsyncClient, db: AsyncSession
+) -> None:
+    headers, premises, _ = await _setup_publishable_premises(
+        client, "+919876590011", slug="status-old-k7m2qp"
+    )
+    pid = premises["id"]
+    pub = await client.post(
+        f"/api/premises/{pid}/publication",
+        headers={**headers, "Idempotency-Key": str(uuid.uuid4())},
+    )
+    assert pub.status_code == 201
+
+    r = await rename_published(client, headers, pid, "Status New")
+    assert r.status_code == 200
+    new_slug_val = r.json()["slug"]
+    assert new_slug_val != "status-old-k7m2qp"
+
+    # Suspended -> both current and alias return 410
+    await db.execute(
+        update(Premises)
+        .where(Premises.id == uuid.UUID(pid))
+        .values(suspended_at=utc_now(), suspended_reason="Hold")
+    )
+    await db.commit()
+    assert (await client.get(f"/api/public/p/{new_slug_val}")).status_code == 410
+    assert (await client.get("/api/public/p/status-old-k7m2qp")).status_code == 410
+
+    # Unsuspend, then close -> both return 410
+    await db.execute(
+        update(Premises)
+        .where(Premises.id == uuid.UUID(pid))
+        .values(suspended_at=None, suspended_reason=None)
+    )
+    await db.commit()
+    closed = await client.post(
+        f"/api/premises/{pid}/close",
+        headers=headers,
+        json={"confirm_slug": new_slug_val},
+    )
+    assert closed.status_code == 200
+    assert (await client.get(f"/api/public/p/{new_slug_val}")).status_code == 410
+    assert (await client.get("/api/public/p/status-old-k7m2qp")).status_code == 410
+
+
+async def test_alias_of_unpublished_premises_is_404(client: AsyncClient) -> None:
+    headers, premises, _ = await _setup_publishable_premises(
+        client, "+919876590012", slug="unpub-old-k7m2qp"
+    )
+    pid = premises["id"]
+    pub = await client.post(
+        f"/api/premises/{pid}/publication",
+        headers={**headers, "Idempotency-Key": str(uuid.uuid4())},
+    )
+    assert pub.status_code == 201
+    r = await rename_published(client, headers, pid, "Unpub New")
+    assert r.status_code == 200
+    new_slug_val = r.json()["slug"]
+    assert new_slug_val != "unpub-old-k7m2qp"
+
+    del_r = await client.delete(f"/api/premises/{pid}/publication", headers=headers)
+    assert del_r.status_code == 204
+    assert (await client.get(f"/api/public/p/{new_slug_val}")).status_code == 404
+    assert (await client.get("/api/public/p/unpub-old-k7m2qp")).status_code == 404

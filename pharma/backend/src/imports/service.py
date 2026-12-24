@@ -7,6 +7,7 @@ from src.audit.service import record_audit
 from src.imports.models import ImportJob
 from src.imports.validate import ImportItem
 from src.premises.dependencies import PremisesContext
+from src.publishing.service import refresh_live_stock
 from src.shared.errors import Conflict, Unprocessable
 from src.shared.models import utc_now
 from src.stock.ledger import apply_movement
@@ -214,6 +215,7 @@ async def apply_import(
                     movements += 1
                     zeroed += 1
         ctx.premises.stock_verified_at = utc_now()
+        await refresh_live_stock(db, ctx)
 
     result = ImportResult(
         created=created,

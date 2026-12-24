@@ -1,6 +1,7 @@
 import { el, oncePending } from '../../dom.js';
 import { errorMessage } from '../../errors.js';
 import { getLang, t } from '../../i18n.js';
+import { sampleCsv, sampleTable } from '../stockSample.js';
 import { MAX_UPLOAD_BYTES, SPREADSHEET_TYPES, checkFile } from '../upload.js';
 
 export async function render(root, ctx) {
@@ -63,58 +64,21 @@ export async function render(root, ctx) {
     selectedFile = f;
   });
 
-  const incrementalRadio = el('input', {
-    type: 'radio',
-    name: 'mode',
-    value: 'incremental',
-    checked: true,
-  });
-  const replaceRadio = el('input', {
-    type: 'radio',
-    name: 'mode',
-    value: 'full_replace',
-  });
-
-  const modeFieldset = el(
-    'fieldset',
-    { class: 'radio-cards' },
-    el('legend', { class: 'field-legend' }, t('import.modeLabel', {}, lang)),
-    el(
-      'div',
-      { class: 'radio-cards__grid' },
-      el(
-        'label',
-        { class: 'radio-card' },
-        incrementalRadio,
-        el(
-          'span',
-          { class: 'radio-card__body' },
-          el('strong', {}, t('import.modeMerge', {}, lang)),
-          el('span', { class: 'field-hint' }, t('import.modeMergeDesc', {}, lang))
-        )
-      ),
-      el(
-        'label',
-        { class: 'radio-card' },
-        replaceRadio,
-        el(
-          'span',
-          { class: 'radio-card__body' },
-          el('strong', {}, t('import.modeReplace', {}, lang)),
-          el('span', { class: 'field-hint' }, t('import.modeReplaceDesc', {}, lang))
-        )
-      )
-    )
-  );
+  // Every upload replaces the stock: ERP exports carry the full closing stock,
+  // so adding the file's quantities on top would double-count.
+  const replaceNote = el('p', { id: 'import-file-hint', class: 'field-hint' }, t('import.modeReplaceDesc', {}, lang));
+  fileInput.setAttribute('aria-describedby', 'import-file-hint');
 
   const uploadBtn = el('button', { type: 'submit', class: 'btn btn-primary' }, t('import.upload', {}, lang));
+
+  const sampleHelp = buildSampleHelp(premises.pharmacy_type, lang);
 
   const form = el(
     'form',
     { class: 'card app-form', novalidate: '' },
     errBox,
-    el('div', { class: 'field' }, el('label', { for: 'import-file' }, t('import.fileLabel', {}, lang)), fileInput),
-    modeFieldset,
+    el('div', { class: 'field' }, el('label', { for: 'import-file' }, t('import.fileLabel', {}, lang)), fileInput, replaceNote),
+    sampleHelp,
     el('div', { class: 'form-actions' }, uploadBtn)
   );
 
@@ -127,9 +91,8 @@ export async function render(root, ctx) {
     }
     uploadBtn.textContent = t('import.uploading', {}, lang);
     try {
-      const mode = replaceRadio.checked ? 'full_replace' : 'incremental';
       const fd = new FormData();
-      fd.append('mode', mode);
+      fd.append('mode', 'full_replace');
       fd.append('file', selectedFile);
       const preview = await api.upload(`/api/premises/${premises.id}/imports`, fd);
       navigate(`/app/import/${preview.job_id}`);
@@ -147,4 +110,48 @@ export async function render(root, ctx) {
 
   screen.appendChild(form);
   root.appendChild(screen);
+}
+
+// "What should my file look like?": the required columns, accepted names
+// and formats, an example table and a downloadable sample CSV.
+function buildSampleHelp(pharmacyType, lang) {
+  const { headers, rows } = sampleTable(pharmacyType);
+  const numeric = new Set(['Qty', 'MRP', 'PTR', 'PTC']);
+  const table = el(
+    'table',
+    { class: 'app-table import-sample__table' },
+    el('caption', { class: 'import-sample__caption' }, t('import.sampleCaption', {}, lang)),
+    el('thead', {}, el('tr', {}, ...headers.map((h) => el('th', { scope: 'col', class: numeric.has(h) ? 'num' : '' }, h)))),
+    el(
+      'tbody',
+      {},
+      ...rows.map((r) => el('tr', {}, ...r.map((v, i) => el('td', { class: numeric.has(headers[i]) ? 'num' : '' }, v || '—'))))
+    )
+  );
+
+  const downloadBtn = el('button', { type: 'button', class: 'btn btn-secondary btn-sm' }, t('import.sampleDownload', {}, lang));
+  downloadBtn.addEventListener('click', () => {
+    const url = URL.createObjectURL(new Blob([sampleCsv(pharmacyType)], { type: 'text/csv' }));
+    const a = el('a', { href: url, download: 'maneeo-stock-sample.csv', hidden: true });
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+  });
+
+  return el(
+    'details',
+    { class: 'import-sample' },
+    el('summary', { class: 'import-sample__summary' }, t('import.sampleSummary', {}, lang)),
+    el(
+      'div',
+      { class: 'import-sample__body' },
+      el('p', {}, t('import.sampleRequired', {}, lang)),
+      el('p', {}, t('import.sampleNames', {}, lang)),
+      el('p', {}, t('import.sampleFormats', {}, lang)),
+      pharmacyType === 'hospital' ? el('p', {}, el('strong', {}, t('import.sampleHospital', {}, lang))) : null,
+      el('div', { class: 'app-table-wrap' }, table),
+      el('div', {}, downloadBtn)
+    )
+  );
 }

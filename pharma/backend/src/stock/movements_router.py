@@ -9,9 +9,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.audit.service import record_audit
 from src.premises.dependencies import PremisesContext, get_premises_context
+from src.publishing.rules.registry import NoRuleError, rule_for
+from src.publishing.service import refresh_live_stock
 from src.shared.database import get_db_session
+from src.shared.errors import Conflict
 from src.shared.models import utc_now
 from src.stock.ledger import MovementKind, apply_movement
+from src.stock.medicines import IST, today_ist
 from src.stock.models import StockMovement
 
 movements_router = APIRouter(prefix="/api/premises/{premises_id}", tags=["stock"])
@@ -121,6 +125,22 @@ async def confirm_stock(
     ctx: PremisesContext = Depends(get_premises_context),
     db: AsyncSession = Depends(get_db_session),
 ) -> StockConfirmResponse:
+    # "Stock is correct" keeps fresh stock fresh. Once stock is out of date
+    # only a new stock file brings it back, so the page is not vouched for
+    # on a tap alone. A first confirm (never checked) is allowed.
+    verified_at = ctx.premises.stock_verified_at
+    if verified_at is not None:
+        today = today_ist()
+        try:
+            limit = rule_for(ctx.premises.jurisdiction, ctx.premises.pharmacy_type, today)
+            stale_after_days = limit.stale_after_days
+        except NoRuleError:
+            stale_after_days = 7
+        if (today - verified_at.astimezone(IST).date()).days > stale_after_days:
+            raise Conflict(
+                "stock_out_of_date",
+                "Stock is out of date: upload this week's stock file instead",
+            )
     now = utc_now()
     ctx.premises.stock_verified_at = now
     record_audit(
@@ -132,5 +152,6 @@ async def confirm_stock(
         entity_id=ctx.premises.id,
         after={"stock_verified_at": now.isoformat()},
     )
+    await refresh_live_stock(db, ctx)
     await db.commit()
     return StockConfirmResponse(stock_verified_at=now)

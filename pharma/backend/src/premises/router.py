@@ -1,15 +1,20 @@
-from collections.abc import Callable
 from functools import partial
 from typing import Any
 
 from fastapi import APIRouter, Depends, status
-from sqlalchemy import select, text
-from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.audit.service import record_audit
 from src.identity.dependencies import AuthenticatedUser, get_current_user
 from src.premises.dependencies import PremisesContext, get_premises_context, require_owner
+from src.premises.links import (
+    NEW_SLUG_ATTEMPTS,
+    change_slug,
+    has_any_publication,
+    move_slug_to_name,
+    save_slug,
+)
+from src.premises.links import slug_exists as _slug_exists
 from src.premises.models import Membership, Premises
 from src.premises.schemas import (
     ClosePremisesRequest,
@@ -18,7 +23,7 @@ from src.premises.schemas import (
     PremisesResponse,
     PremisesUpdate,
 )
-from src.premises.slugs import new_slug, validate_slug
+from src.premises.slugs import make_slug, new_slug, validate_slug
 from src.shared.database import get_db_session
 from src.shared.errors import Conflict, Forbidden, Unprocessable
 from src.shared.models import utc_now
@@ -26,54 +31,10 @@ from src.shared.models import utc_now
 premises_router = APIRouter(prefix="/api/premises", tags=["premises"])
 
 
-async def _slug_exists(db: AsyncSession, slug: str) -> bool:
-    result = await db.execute(select(Premises.id).where(Premises.slug == slug))
-    return result.scalar_one_or_none() is not None
-
-
-NEW_SLUG_ATTEMPTS = 5
-
-
-def _is_slug_clash(err: IntegrityError) -> bool:
-    diag = getattr(err.orig, "diag", None)
-    return getattr(diag, "constraint_name", None) == "uq_premises_slug"
-
-
-async def _save_slug(db: AsyncSession, apply: Callable[[], None]) -> bool:
-    """Run apply (which adds or changes a shop's link) and flush, inside a
-    savepoint. False if another shop took the same link between the
-    existence check and this save; other errors propagate. apply must run
-    inside the savepoint: starting one flushes pending changes first, so a
-    change made before it would fail outside the savepoint."""
-    try:
-        async with db.begin_nested():
-            apply()
-            await db.flush()
-    except IntegrityError as err:
-        if not _is_slug_clash(err):
-            raise
-        return False
-    return True
-
-
-async def _has_any_publication(db: AsyncSession, premises: Premises) -> bool:
-    if premises.current_publication_id is not None:
-        return True
-    reg = (await db.execute(text("SELECT to_regclass('pharma.publications')"))).scalar_one()
-    if reg is None:
-        return False
-    exists = (
-        await db.execute(
-            text("SELECT EXISTS (SELECT 1 FROM pharma.publications WHERE premises_id = :pid)"),
-            {"pid": premises.id},
-        )
-    ).scalar_one()
-    return bool(exists)
-
-
 def _premises_snapshot(p: Premises) -> dict[str, Any]:
     return {
         "name": p.name,
+        "owner_name": p.owner_name,
         "slug": p.slug,
         "address_line1": p.address_line1,
         "address_line2": p.address_line2,
@@ -105,6 +66,7 @@ async def create_premises(
         candidate = Premises(
             slug=slug,
             name=body.name.strip(),
+            owner_name=body.owner_name,
             address_line1=body.address_line1,
             address_line2=body.address_line2,
             city=body.city,
@@ -115,7 +77,7 @@ async def create_premises(
             contact_phone=body.contact_phone,
             contact_email=body.contact_email,
         )
-        if await _save_slug(db, partial(db.add, candidate)):
+        if await save_slug(db, partial(db.add, candidate)):
             premises = candidate
             break
     if premises is None:
@@ -162,16 +124,25 @@ async def update_premises(
     before = _premises_snapshot(premises)
     updates = body.model_dump(exclude_unset=True)
 
-    if "slug" in updates and updates["slug"] is not None and updates["slug"] != premises.slug:
+    manual_slug_changed = (
+        "slug" in updates and updates["slug"] is not None and updates["slug"] != premises.slug
+    )
+    if manual_slug_changed:
         if ctx.role != "owner":
             raise Forbidden("owner_only", "Only the premises owner can change the slug")
         chosen_slug = validate_slug(updates["slug"])
-        if await _has_any_publication(db, premises):
-            raise Conflict("slug_locked", "Slug cannot be changed after publishing")
-        if await _slug_exists(db, chosen_slug):
+        if await _slug_exists(db, chosen_slug, premises.id):
             raise Conflict("slug_taken", "Slug is already in use")
-        if not await _save_slug(db, lambda: setattr(premises, "slug", chosen_slug)):
+        if not await change_slug(db, premises, chosen_slug):
             raise Conflict("slug_taken", "Slug is already in use")
+    elif "name" in updates and isinstance(updates["name"], str):
+        new_name = updates["name"].strip()
+        # Once published, the link moves when the new name is published
+        # (links.follow_published_name), so link and page always agree.
+        if make_slug(new_name) != make_slug(premises.name) and not await has_any_publication(
+            db, premises
+        ):
+            await move_slug_to_name(db, premises, new_name)
     updates.pop("slug", None)
 
     for field, value in updates.items():
@@ -188,6 +159,34 @@ async def update_premises(
         entity_id=premises.id,
         before=before,
         after=_premises_snapshot(premises),
+    )
+    await db.commit()
+    await db.refresh(premises)
+    return premises
+
+
+@premises_router.post("/{premises_id}/link-notice/dismiss", response_model=PremisesResponse)
+async def dismiss_link_notice(
+    ctx: PremisesContext = Depends(get_premises_context),
+    db: AsyncSession = Depends(get_db_session),
+) -> Premises:
+    premises = ctx.premises
+    before_dismissed = (
+        premises.link_notice_dismissed_at.isoformat()
+        if premises.link_notice_dismissed_at is not None
+        else None
+    )
+    now = utc_now()
+    premises.link_notice_dismissed_at = now
+    record_audit(
+        db,
+        premises_id=premises.id,
+        actor=ctx.actor,
+        action="premises.link_notice_dismissed",
+        entity_type="premises",
+        entity_id=premises.id,
+        before={"link_notice_dismissed_at": before_dismissed},
+        after={"link_notice_dismissed_at": now.isoformat()},
     )
     await db.commit()
     await db.refresh(premises)

@@ -1,4 +1,5 @@
 import { el, oncePending } from '../../dom.js';
+import { dateInputAttrs, dateValue, limitToTypedDate } from '../dateInput.js';
 import { errorMessage } from '../../errors.js';
 import { formatDate } from '../../format.js';
 import { getLang, t } from '../../i18n.js';
@@ -98,7 +99,8 @@ export async function render(root, ctx) {
     const makerInput = el('input', { id: 'pl-maker', type: 'text', class: 'input', maxlength: '255', required: true });
     const titleInput = el('input', { id: 'pl-title', type: 'text', class: 'input', maxlength: '255' });
     const versionInput = el('input', { id: 'pl-version', type: 'text', class: 'input', maxlength: '128' });
-    const effectiveInput = el('input', { id: 'pl-effective', type: 'date', class: 'input' });
+    const effectiveInput = el('input', dateInputAttrs('pl-effective', null));
+    limitToTypedDate(effectiveInput);
     let selectedFile = null;
     const fileInput = el('input', {
       id: 'pl-file',
@@ -167,6 +169,12 @@ export async function render(root, ctx) {
         fileInput.focus();
         return;
       }
+      const effectiveFrom = dateValue(effectiveInput.value);
+      if (!effectiveFrom.ok) {
+        showErr(t('errors.invalidDate', {}, lang));
+        effectiveInput.focus();
+        return;
+      }
       try {
         const uploaded = await uploadPremisesFile(api, premises.id, 'price_list', selectedFile);
         const title = titleInput.value.trim() || `${maker} Price List`;
@@ -174,7 +182,7 @@ export async function render(root, ctx) {
           manufacturer: maker,
           title,
           version_label: versionInput.value.trim() || null,
-          effective_from: effectiveInput.value || null,
+          effective_from: effectiveFrom.value,
           file_id: uploaded.id,
           is_public: true,
         });

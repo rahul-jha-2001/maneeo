@@ -117,7 +117,10 @@ def vendor_all() -> None:
         with tarfile.open(tarballs[0], "r:gz") as tf:
             for member_name, out_name in (
                 ("package/dist/qrcode.js", "qrcode.js"),
-                ("package/dist/qrcode.mjs", "qrcode.mjs"),
+                # Versioned, .js names: vendor files are cached for a year, so a
+                # changed file needs a new URL, and .js is served as JavaScript
+                # by every server (nginx did not know .mjs).
+                ("package/dist/qrcode.mjs", "qrcode.esm.js"),
             ):
                 extracted = tf.extractfile(member_name)
                 if extracted is None:
@@ -138,10 +141,10 @@ def vendor_all() -> None:
                 )
 
     # 3. Tiny ESM wrapper for qrcode
-    wrapper_path = VENDOR_DIR / "qrcode.mjs"
+    wrapper_path = VENDOR_DIR / f"qrcode-{QRCODE_VERSION}.js"
     wrapper_text = (
         "// ESM wrapper around vendored qrcode-generator (MIT).\n"
-        f"import qrcode from './qrcode-generator-{QRCODE_VERSION}/qrcode.mjs';\n"
+        f"import qrcode from './qrcode-generator-{QRCODE_VERSION}/qrcode.esm.js';\n"
         "export { qrcode };\n"
         "export default qrcode;\n"
     )

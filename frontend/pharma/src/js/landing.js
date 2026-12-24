@@ -68,7 +68,7 @@ function loadQrLibAndRender(targetUrl) {
   }
   if (qrLoading) return;
   qrLoading = true;
-  import('../vendor/qrcode.mjs')
+  import('../vendor/qrcode-2.0.4.js')
     .then((mod) => {
       qrcodeFactory = mod.default || mod.qrcode;
       const model = previewModel(nameInput?.value || '', districtSelect?.value || '', getLang());

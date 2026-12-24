@@ -1,6 +1,5 @@
 import { el, oncePending } from '../../dom.js';
 import { errorMessage } from '../../errors.js';
-import { formatDate } from '../../format.js';
 import { getLang, t } from '../../i18n.js';
 import { renderPublicView } from '../../public.js';
 import { viewModel } from '../../snapshot.js';
@@ -103,7 +102,7 @@ export async function render(root, ctx) {
   async function refresh() {
     const [preview, history] = await Promise.all([
       api.get(`/api/premises/${currentPremises.id}/publication/preview`),
-      api.get(`/api/premises/${currentPremises.id}/publications?limit=25`),
+      api.get(`/api/premises/${currentPremises.id}/publications?limit=1`),
     ]);
     draw(preview, Array.isArray(history?.items) ? history.items : []);
   }
@@ -280,51 +279,6 @@ export async function render(root, ctx) {
         previewContainer
       )
     );
-
-    // Publication history
-    const histSection = el('section', { class: 'app-screen' }, el('h2', {}, t('publish.historyTitle', {}, lang)));
-    if (history.length === 0) {
-      histSection.appendChild(el('div', { class: 'card' }, el('p', { class: 'screen-sub' }, t('publish.noHistory', {}, lang))));
-    } else {
-      const tbody = el(
-        'tbody',
-        {},
-        ...history.map((h) =>
-          el(
-            'tr',
-            {},
-            el('td', { class: 'num' }, `#${h.sequence}`),
-            el('td', {}, formatDate(h.published_at, lang)),
-            el('td', {}, h.stock_verified_at ? formatDate(h.stock_verified_at, lang) : '—'),
-            el('td', {}, h.rule_id)
-          )
-        )
-      );
-      histSection.appendChild(
-        el(
-          'div',
-          { class: 'app-table-wrap' },
-          el(
-            'table',
-            { class: 'app-table' },
-            el(
-              'thead',
-              {},
-              el(
-                'tr',
-                {},
-                el('th', { class: 'num' }, '#'),
-                el('th', {}, 'Published'),
-                el('th', {}, 'Stock verified'),
-                el('th', {}, 'Rule')
-              )
-            ),
-            tbody
-          )
-        )
-      );
-    }
-    screen.appendChild(histSection);
   }
 
   await refresh();

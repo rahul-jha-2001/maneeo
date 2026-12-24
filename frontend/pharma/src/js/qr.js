@@ -1,4 +1,4 @@
-import qrcode from '../vendor/qrcode.mjs';
+import qrcode from '../vendor/qrcode-2.0.4.js';
 
 function makeQrMatrix(text, ecc = 'M') {
   const qr = qrcode(0, ecc);

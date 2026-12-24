@@ -1,9 +1,10 @@
+import uuid
 from collections.abc import AsyncGenerator, Iterator
 from typing import Any
 
 import pytest
 import pytest_asyncio
-from httpx import ASGITransport, AsyncClient
+from httpx import ASGITransport, AsyncClient, Response
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -78,6 +79,7 @@ async def create_premises(
 ) -> dict[str, Any]:
     payload: dict[str, Any] = {
         "name": "Test Medical Store",
+        "owner_name": "Rajesh Sharma",
         "address_line1": "12 MG Road",
         "city": "Lucknow",
         "pincode": "226001",
@@ -91,3 +93,22 @@ async def create_premises(
     assert res.status_code == 201, res.text
     data: dict[str, Any] = res.json()
     return data
+
+
+async def rename_published(
+    client: AsyncClient,
+    headers: dict[str, str],
+    pid: str,
+    name: str,
+    publisher: dict[str, str] | None = None,
+) -> Response:
+    """Rename a published pharmacy and publish the new name: the page link
+    moves only when the new name is published. Returns the fresh GET."""
+    r = await client.patch(f"/api/premises/{pid}", headers=headers, json={"name": name})
+    assert r.status_code == 200, r.text
+    pub = await client.post(
+        f"/api/premises/{pid}/publication",
+        headers={**(publisher or headers), "Idempotency-Key": str(uuid.uuid4())},
+    )
+    assert pub.status_code == 201, pub.text
+    return await client.get(f"/api/premises/{pid}", headers=headers)

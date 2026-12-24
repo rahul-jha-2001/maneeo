@@ -21,6 +21,21 @@ export function slugFromPath(pathname) {
   }
 }
 
+/**
+ * Build the replacement `/p/<currentSlug><search><hash>` path when the API
+ * returns a different current slug than the one requested.
+ * Returns null if the slug is unchanged or missing.
+ */
+export function canonicalPathForSlug(requestedSlug, currentSlug, search = '', hash = '') {
+  if (typeof currentSlug !== 'string' || !currentSlug) {
+    return null;
+  }
+  if (currentSlug === requestedSlug) {
+    return null;
+  }
+  return `/p/${encodeURIComponent(currentSlug)}${search || ''}${hash || ''}`;
+}
+
 const LICENCE_LABELS = {
   form_20: 'Form 20',
   form_21: 'Form 21',

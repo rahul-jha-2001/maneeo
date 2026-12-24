@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import undefer
 
 from src.files.models import StoredFile
-from src.premises.models import Premises
+from src.premises.models import Premises, PremisesSlugAlias
 from src.publishing.models import Publication
 from src.publishing.rules.registry import NoRuleError, rule_by_id
 from src.shared.database import get_db_session
@@ -41,6 +41,14 @@ async def get_public_page(
     premises = (
         await db.execute(select(Premises).where(Premises.slug == slug))
     ).scalar_one_or_none()
+    if premises is None:
+        premises = (
+            await db.execute(
+                select(Premises)
+                .join(PremisesSlugAlias, PremisesSlugAlias.premises_id == Premises.id)
+                .where(PremisesSlugAlias.slug == slug)
+            )
+        ).scalar_one_or_none()
     if premises is None:
         raise NotFound("page_not_found", "Disclosure page not found")
 
