@@ -294,7 +294,7 @@ void main() {
         .color;
 
     expect(cardColor(homeBillingCardKey), AppColors.actionContainer);
-    expect(cardColor(homeOrdersCardKey), AppColors.copperContainer);
+    expect(cardColor(homeOrdersCardKey), AppColors.ordersContainer);
     expect(cardColor(homeBillsCardKey), AppColors.actionContainer);
     expect(cardColor(homeCustomersCardKey), AppColors.copperContainer);
     expect(cardColor(homeInventoryCardKey), AppColors.copperContainer);
@@ -401,6 +401,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(LegalDocumentPage), findsOneWidget);
+    // The policy is a lazy list: scroll until the section is built.
+    await tester.scrollUntilVisible(find.text('Data we collect'), 200);
     expect(find.text('Data we collect'), findsOneWidget);
   });
 
