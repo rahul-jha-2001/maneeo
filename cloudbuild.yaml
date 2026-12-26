@@ -22,7 +22,7 @@ steps:
   - id: checks-backend
     name: postgres:17-bookworm
     waitFor: ['-']
-    args: ['bash', 'deploy/ci/backend_checks.sh', 'backend', 'retail_db_test']
+    args: ['bash', 'deploy/ci/backend_checks.sh', 'store/backend', 'retail_db_test']
 
   - id: checks-pharma
     name: postgres:17-bookworm
@@ -62,7 +62,7 @@ steps:
       - linux/amd64
       - -t
       - '${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO}/maneeo-api:$COMMIT_SHA'
-      - backend
+      - store/backend
 
   - id: build-pharma
     name: gcr.io/cloud-builders/docker
@@ -115,7 +115,7 @@ steps:
         trap 'rm -rf "$$stage"' EXIT
         rm -rf "$$stage"
         mkdir -p "$$stage"
-        cp backend/compose.yml backend/compose.prod.yml deploy/prod/* "$$stage/"
+        cp store/backend/compose.yml store/backend/compose.prod.yml deploy/prod/* "$$stage/"
         gcloud compute scp --quiet --recurse --tunnel-through-iap --ssh-key-expire-after=1h --zone "${_ZONE}" "$$stage" "${_VM}:/tmp/"
         gcloud compute ssh "${_VM}" --quiet --zone "${_ZONE}" --tunnel-through-iap --ssh-key-expire-after=1h \
           --command "sudo install -d -m 700 /opt/maneeo/deploy && sudo rm -rf /opt/maneeo/deploy/release.$SHORT_SHA.$BUILD_ID && sudo mv /tmp/maneeo-release-$BUILD_ID /opt/maneeo/deploy/release.$SHORT_SHA.$BUILD_ID && sudo bash /opt/maneeo/deploy/release.$SHORT_SHA.$BUILD_ID/rollout.sh '${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO}/maneeo-api:$COMMIT_SHA' '${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO}/maneeo-frontend:$COMMIT_SHA' '${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO}/maneeo-pharma-api:$COMMIT_SHA'"

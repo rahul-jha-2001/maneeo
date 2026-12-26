@@ -388,12 +388,12 @@ idempotency alone does not make a stale edit valid.
 
 | Concern | Source |
 |---|---|
-| HTTP record model | `backend/src/shared/idempotency_models.py` |
-| Atomic claim and replay | `backend/src/shared/idempotency.py` |
-| Canonical SHA-256 hash | `backend/src/shared/request_hash.py` |
-| Checkout integration | `backend/src/billing/checkout_service.py` |
-| Server draft receipt | `backend/src/billing/draft_sync_models.py` |
-| Draft batch processor | `backend/src/billing/draft_sync_service.py` |
+| HTTP record model | `store/backend/src/shared/idempotency_models.py` |
+| Atomic claim and replay | `store/backend/src/shared/idempotency.py` |
+| Canonical SHA-256 hash | `store/backend/src/shared/request_hash.py` |
+| Checkout integration | `store/backend/src/billing/checkout_service.py` |
+| Server draft receipt | `store/backend/src/billing/draft_sync_models.py` |
+| Draft batch processor | `store/backend/src/billing/draft_sync_service.py` |
 | Device outbox schema | `app/lib/core/database/app_database.dart` |
 | Atomic local operation write | `app/lib/features/offline/data/draft_outbox_store.dart` |
 | Retry/reconciliation coordinator | `app/lib/features/offline/application/draft_sync_controller.dart` |

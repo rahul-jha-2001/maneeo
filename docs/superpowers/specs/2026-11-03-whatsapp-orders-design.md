@@ -5,7 +5,7 @@ Status: design, approved flow (see "Calls I made" for the parts that were my dec
 
 ## Why
 
-The WhatsApp agent can now build a cart (`backend/src/agent/`, merged at `ff13321`), but
+The WhatsApp agent can now build a cart (`store/backend/src/agent/`, merged at `ff13321`), but
 "Place order" leads to a stub (`graph.py` `fulfilment` node). A kirana needs the cart to
 become a real order the shop can accept, pack and hand over, with stock that stays
 truthful for the counter while orders wait to be packed. The shop owner and cashier work
@@ -52,7 +52,7 @@ for a counter sale, cash is recorded at hand-over, and the customer is told at e
 
 - `products.stock_base_quantity` is the single stock number (check: `>= 0`). There is no
   reservation.
-- `CheckoutService.checkout` (`backend/src/billing/checkout_service.py`) does, in one
+- `CheckoutService.checkout` (`store/backend/src/billing/checkout_service.py`) does, in one
   transaction: idempotency claim, lock the bill, lock product rows `FOR UPDATE` in
   ascending UUID order, check stock, snapshot cost, deduct stock with an
   `inventory_ledger_entries` row of type `sale` (needs `bill_id`), `mark_sync_changed(…,
@@ -66,10 +66,10 @@ for a counter sale, cash is recorded at hand-over, and the customer is told at e
   billing_repository.dart:733`) from the `/api/v1/sync/stock` snapshot, refreshed when
   `store_sync_state.stock_revision` advances.
 - Roles: owner (all permissions), `cashier` (billing.*), `inventory`. Permissions are codes
-  in `ROLE_PERMISSIONS` (`backend/src/stores/dependencies.py`).
+  in `ROLE_PERMISSIONS` (`store/backend/src/stores/dependencies.py`).
 - The agent's `CartLine` already carries what a bill line needs: product, selling option,
   kind, base unit, size, unit price, priced base quantity, base quantity.
-- Barcode lookup (`backend/src/barcodes/`) and photo matching (`backend/src/visual/`) exist.
+- Barcode lookup (`store/backend/src/barcodes/`) and photo matching (`store/backend/src/visual/`) exist.
 - No push notifications and no realtime channel exist yet. The agent uses an in-memory
   LangGraph checkpointer; `langgraph-checkpoint-postgres` is already a dependency.
 
@@ -276,7 +276,7 @@ messages and marks them sent; the WhatsApp work later plugs in the real sender.
 ## Bot boundary
 
 - The bot service lives in `bot/` (its own project and dependencies). The agent code
-  moves there from `backend/src/agent/`.
+  moves there from `store/backend/src/agent/`.
 - It talks to the backend only through `/api/v1/bot/*`:
   - store
   - catalogue with available stock

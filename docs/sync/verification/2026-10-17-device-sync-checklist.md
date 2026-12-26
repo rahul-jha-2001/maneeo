@@ -24,7 +24,7 @@ All commands below were run from `app/` and passed.
 | `../.tooling/flutter/bin/flutter analyze` | `No issues found!` |
 | `../.tooling/flutter/bin/flutter test` | **972 passed**, All tests passed! |
 
-The backend plan's full gate (`backend/scripts/run_tests.sh`: Alembic check, Ruff
+The backend plan's full gate (`store/backend/scripts/run_tests.sh`: Alembic check, Ruff
 format/check, strict Mypy, and pytest) also passed: **375 passed**, 2 documented
 optional skips (real Firebase and real embedding-model tests). This confirms the
 Flutter client is verified against an implemented and verified backend sync API.

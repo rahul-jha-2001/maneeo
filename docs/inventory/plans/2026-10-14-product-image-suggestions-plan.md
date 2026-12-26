@@ -62,10 +62,10 @@
 ### Task 1: Dependencies, settings, error type, migration and model columns
 
 **Files:**
-- Modify: `backend/pyproject.toml`, `backend/src/shared/config.py`, `backend/src/shared/errors.py`, `backend/src/catalog/image_models.py`
-- Create: `backend/alembic/versions/e4a1c7d90b26_product_image_embeddings.py`, `backend/scripts/fetch_embedding_model.py`, `backend/src/visual/__init__.py`
+- Modify: `store/backend/pyproject.toml`, `store/backend/src/shared/config.py`, `store/backend/src/shared/errors.py`, `store/backend/src/catalog/image_models.py`
+- Create: `store/backend/alembic/versions/e4a1c7d90b26_product_image_embeddings.py`, `store/backend/scripts/fetch_embedding_model.py`, `store/backend/src/visual/__init__.py`
 - Modify (ignore rule): `backend/.gitignore`
-- Test: `backend/tests/test_visual_embedder.py` (schema test only in this task)
+- Test: `store/backend/tests/test_visual_embedder.py` (schema test only in this task)
 
 **Interfaces:**
 - Produces: `Settings.EMBEDDING_MODEL_PATH: str | None`, `Settings.MATCH_MIN_SCORE: float`; `MatchingUnavailableException()` → `503 matching_unavailable`; `ProductImage.embedding: bytes | None` (deferred), `ProductImage.embedding_model: str | None`.
@@ -78,7 +78,7 @@ cd backend && unset PYTHONPATH && export UV_CACHE_DIR=/tmp/uv-cache-product-sugg
 
 - [ ] **Step 2: Add settings**
 
-In `backend/src/shared/config.py`, inside `Settings` after `DB_TIMEOUT_SECONDS`:
+In `store/backend/src/shared/config.py`, inside `Settings` after `DB_TIMEOUT_SECONDS`:
 
 ```python
     EMBEDDING_MODEL_PATH: str | None = Field(default=None)
@@ -87,7 +87,7 @@ In `backend/src/shared/config.py`, inside `Settings` after `DB_TIMEOUT_SECONDS`:
 
 - [ ] **Step 3: Add the error type**
 
-Append to `backend/src/shared/errors.py`:
+Append to `store/backend/src/shared/errors.py`:
 
 ```python
 class MatchingUnavailableException(AppException):
@@ -103,7 +103,7 @@ class MatchingUnavailableException(AppException):
 
 - [ ] **Step 4: Add the model columns**
 
-In `backend/src/catalog/image_models.py`, add to the imports `LargeBinary` is already present. After `thumbnail`, add:
+In `store/backend/src/catalog/image_models.py`, add to the imports `LargeBinary` is already present. After `thumbnail`, add:
 
 ```python
     embedding: Mapped[bytes | None] = mapped_column(LargeBinary, nullable=True, deferred=True)
@@ -112,7 +112,7 @@ In `backend/src/catalog/image_models.py`, add to the imports `LargeBinary` is al
 
 - [ ] **Step 5: Write the migration**
 
-Create `backend/alembic/versions/e4a1c7d90b26_product_image_embeddings.py`. First confirm the current head: `DATABASE_URL=... .venv/bin/alembic heads` must print `c7a3e5b19f42`; if not, stop and report.
+Create `store/backend/alembic/versions/e4a1c7d90b26_product_image_embeddings.py`. First confirm the current head: `DATABASE_URL=... .venv/bin/alembic heads` must print `c7a3e5b19f42`; if not, stop and report.
 
 ```python
 """product image embeddings
@@ -144,7 +144,7 @@ def downgrade() -> None:
 
 - [ ] **Step 6: Write the model fetch script**
 
-Create `backend/scripts/fetch_embedding_model.py`:
+Create `store/backend/scripts/fetch_embedding_model.py`:
 
 ```python
 """Download the DINOv2-small ONNX model and record its source and licence.
@@ -200,7 +200,7 @@ Add `models/` to `backend/.gitignore` (weights are not committed).
 
 - [ ] **Step 7: Write the failing schema test**
 
-Create `backend/tests/test_visual_embedder.py`:
+Create `store/backend/tests/test_visual_embedder.py`:
 
 ```python
 import pytest
@@ -246,8 +246,8 @@ git commit -m "feat(visual): embedding columns, settings and model fetch script"
 ### Task 2: The embedder
 
 **Files:**
-- Create: `backend/src/visual/embedder.py`, `backend/src/visual/deps.py`
-- Test: `backend/tests/test_visual_embedder.py`
+- Create: `store/backend/src/visual/embedder.py`, `store/backend/src/visual/deps.py`
+- Test: `store/backend/tests/test_visual_embedder.py`
 
 **Interfaces:**
 - Consumes: `Settings.EMBEDDING_MODEL_PATH` (Task 1).
@@ -273,7 +273,7 @@ def get_embedder() -> ImageEmbedder | None             # FastAPI dependency
 
 - [ ] **Step 1: Write the failing tests**
 
-Append to `backend/tests/test_visual_embedder.py`:
+Append to `store/backend/tests/test_visual_embedder.py`:
 
 ```python
 import io
@@ -334,7 +334,7 @@ Expected: FAIL (`ModuleNotFoundError: src.visual.embedder`).
 
 - [ ] **Step 3: Implement**
 
-Create `backend/src/visual/embedder.py`:
+Create `store/backend/src/visual/embedder.py`:
 
 ```python
 import io
@@ -408,7 +408,7 @@ class OnnxEmbedder:
         return (vector / norm).tolist()
 ```
 
-Create `backend/src/visual/deps.py`:
+Create `store/backend/src/visual/deps.py`:
 
 ```python
 import logging
@@ -458,8 +458,8 @@ git commit -m "feat(visual): ONNX image embedder and vector packing"
 ### Task 3: The matcher and its tests
 
 **Files:**
-- Create: `backend/src/visual/matcher.py`, `backend/tests/visual_helpers.py`
-- Test: `backend/tests/test_visual_matcher.py`
+- Create: `store/backend/src/visual/matcher.py`, `store/backend/tests/visual_helpers.py`
+- Test: `store/backend/tests/test_visual_matcher.py`
 
 **Interfaces:**
 - Consumes: `ImageEmbedder`, `pack_vector`, `unpack_vector` (Task 2); `ProductImage` with `embedding` / `embedding_model` (Task 1); `StoreBarcodeAssignment`, `Product`.
@@ -481,7 +481,7 @@ async def match(db: AsyncSession, embedder: ImageEmbedder, store_id: uuid.UUID, 
 
 - [ ] **Step 1: Write the test helpers**
 
-Create `backend/tests/visual_helpers.py`:
+Create `store/backend/tests/visual_helpers.py`:
 
 ```python
 import asyncio
@@ -581,7 +581,7 @@ async def wait_until(
 
 - [ ] **Step 2: Write the failing tests**
 
-Create `backend/tests/test_visual_matcher.py`:
+Create `store/backend/tests/test_visual_matcher.py`:
 
 ```python
 import uuid
@@ -792,7 +792,7 @@ Expected: FAIL (`ModuleNotFoundError: src.visual.matcher`).
 
 - [ ] **Step 4: Implement the matcher**
 
-Create `backend/src/visual/matcher.py`:
+Create `store/backend/src/visual/matcher.py`:
 
 ```python
 import logging
@@ -960,9 +960,9 @@ git commit -m "feat(visual): barcode-less product matcher"
 ### Task 4: The API and the two hooks
 
 **Files:**
-- Create: `backend/src/visual/schemas.py`, `backend/src/visual/router.py`
-- Modify: `backend/src/main.py`, `backend/src/catalog/image_router.py`, `backend/src/catalog/router.py`
-- Test: `backend/tests/test_product_matches_api.py`
+- Create: `store/backend/src/visual/schemas.py`, `store/backend/src/visual/router.py`
+- Modify: `store/backend/src/main.py`, `store/backend/src/catalog/image_router.py`, `store/backend/src/catalog/router.py`
+- Test: `store/backend/tests/test_product_matches_api.py`
 
 **Interfaces:**
 - Consumes: `get_embedder`, `ImageEmbedder` (Task 2); `index_image`, `index_product`, `match` (Task 3); `process_image`, `MAX_RAW_BYTES` (phase A); `MatchingUnavailableException`, `InvalidImageException`; `async_session_factory` from `src.shared.database`; `Settings.MATCH_MIN_SCORE`.
@@ -972,7 +972,7 @@ Tests override the embedder with `app.dependency_overrides[get_embedder] = lambd
 
 - [ ] **Step 1: Write the failing tests**
 
-Create `backend/tests/test_product_matches_api.py`:
+Create `store/backend/tests/test_product_matches_api.py`:
 
 ```python
 import uuid
@@ -1159,7 +1159,7 @@ Expected: FAIL (404 on `/api/v1/product-matches`, no embedding after upload).
 
 - [ ] **Step 3: Schemas and router**
 
-Create `backend/src/visual/schemas.py`:
+Create `store/backend/src/visual/schemas.py`:
 
 ```python
 import uuid
@@ -1177,7 +1177,7 @@ class ProductMatchResponse(BaseModel):
     matches: list[ProductMatchItem]
 ```
 
-Create `backend/src/visual/router.py`:
+Create `store/backend/src/visual/router.py`:
 
 ```python
 import logging
@@ -1232,11 +1232,11 @@ async def product_matches(
     )
 ```
 
-In `backend/src/main.py` add `from src.visual.router import visual_router` and `app.include_router(visual_router)` after the catalog routers.
+In `store/backend/src/main.py` add `from src.visual.router import visual_router` and `app.include_router(visual_router)` after the catalog routers.
 
 - [ ] **Step 4: Upload hook**
 
-In `backend/src/catalog/image_router.py`: add imports
+In `store/backend/src/catalog/image_router.py`: add imports
 
 ```python
 from fastapi import BackgroundTasks
@@ -1257,7 +1257,7 @@ Change `upload_image` to take `background: BackgroundTasks` and `embedder: Image
 
 - [ ] **Step 5: Barcode-cleared hook**
 
-In `backend/src/catalog/router.py`: add imports `BackgroundTasks`, `async_session_factory`, `get_embedder`, `ImageEmbedder`, `index_product`, and `from src.barcodes.service import BarcodeAssignmentService`. Change `change_barcode` to take `background: BackgroundTasks` and `embedder: ImageEmbedder | None = Depends(get_embedder)`, and after the service call and before `return product`:
+In `store/backend/src/catalog/router.py`: add imports `BackgroundTasks`, `async_session_factory`, `get_embedder`, `ImageEmbedder`, `index_product`, and `from src.barcodes.service import BarcodeAssignmentService`. Change `change_barcode` to take `background: BackgroundTasks` and `embedder: ImageEmbedder | None = Depends(get_embedder)`, and after the service call and before `return product`:
 
 ```python
     if embedder is not None and BarcodeAssignmentService.normalize(request.code) is None:
@@ -1284,15 +1284,15 @@ git commit -m "feat(visual): product-matches endpoint and embedding hooks"
 ### Task 5: Real-model check and documentation
 
 **Files:**
-- Create: `backend/scripts/check_matches.py`
-- Modify: `backend/README.md`
+- Create: `store/backend/scripts/check_matches.py`
+- Modify: `store/backend/README.md`
 
 **Interfaces:**
 - Consumes: `OnnxEmbedder`, `unpack` helpers (Task 2).
 
 - [ ] **Step 1: Write the check script**
 
-Create `backend/scripts/check_matches.py`:
+Create `store/backend/scripts/check_matches.py`:
 
 ```python
 """Hand check of the embedding model on a folder of your own photos.
@@ -1362,7 +1362,7 @@ The last command may print "Need at least 2 items with 2 or more photos each" be
 
 - [ ] **Step 3: Document**
 
-Add a section "Product suggestions for items without a barcode" to `backend/README.md` covering: what it is for, `scripts/fetch_embedding_model.py`, the `EMBEDDING_MODEL_PATH` and `MATCH_MIN_SCORE` settings, that photos uploaded before this feature are not embedded, that the route returns `503` when no model is configured and billing is unaffected, and the rule "never run pytest against the development database; use `DATABASE_URL=…/retail_db_test`".
+Add a section "Product suggestions for items without a barcode" to `store/backend/README.md` covering: what it is for, `scripts/fetch_embedding_model.py`, the `EMBEDDING_MODEL_PATH` and `MATCH_MIN_SCORE` settings, that photos uploaded before this feature are not embedded, that the route returns `503` when no model is configured and billing is unaffected, and the rule "never run pytest against the development database; use `DATABASE_URL=…/retail_db_test`".
 
 - [ ] **Step 4: Full verification, lint, commit**
 

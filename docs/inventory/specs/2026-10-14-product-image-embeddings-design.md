@@ -47,7 +47,7 @@ of scope here.
 
 ## Components
 
-A new package `backend/src/visual/`.
+A new package `store/backend/src/visual/`.
 
 | Unit | Responsibility | Interface |
 |---|---|---|
@@ -157,7 +157,7 @@ Rules:
 
 - **API:** permissions, cross-store isolation, `422` and `503`.
 - **Deletion:** deleting a photo removes its embedding.
-- Tests that touch a database use a test database (`backend/scripts/run_tests.sh`),
+- Tests that touch a database use a test database (`store/backend/scripts/run_tests.sh`),
   never the development database.
 
 ## Non-goals

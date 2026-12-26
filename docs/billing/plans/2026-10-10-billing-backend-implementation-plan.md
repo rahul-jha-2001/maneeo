@@ -32,38 +32,38 @@
 
 **Create:**
 
-- `backend/src/customers/__init__.py`
-- `backend/src/customers/models.py`
-- `backend/src/customers/schemas.py`
-- `backend/src/customers/service.py`
-- `backend/src/customers/router.py`
-- `backend/src/payments/__init__.py`
-- `backend/src/payments/models.py`
-- `backend/src/payments/schemas.py`
-- `backend/src/payments/service.py`
-- `backend/src/payments/router.py`
-- `backend/src/billing/checkout_service.py`
-- `backend/alembic/versions/f4c8a21d9b70_billing_workspace_and_settlement.py`
-- `backend/tests/test_billing_workspace.py`
-- `backend/tests/test_customers.py`
-- `backend/tests/test_payment_profile.py`
-- `backend/tests/test_checkout.py`
-- `backend/tests/test_checkout_concurrency.py`
+- `store/backend/src/customers/__init__.py`
+- `store/backend/src/customers/models.py`
+- `store/backend/src/customers/schemas.py`
+- `store/backend/src/customers/service.py`
+- `store/backend/src/customers/router.py`
+- `store/backend/src/payments/__init__.py`
+- `store/backend/src/payments/models.py`
+- `store/backend/src/payments/schemas.py`
+- `store/backend/src/payments/service.py`
+- `store/backend/src/payments/router.py`
+- `store/backend/src/billing/checkout_service.py`
+- `store/backend/alembic/versions/f4c8a21d9b70_billing_workspace_and_settlement.py`
+- `store/backend/tests/test_billing_workspace.py`
+- `store/backend/tests/test_customers.py`
+- `store/backend/tests/test_payment_profile.py`
+- `store/backend/tests/test_checkout.py`
+- `store/backend/tests/test_checkout_concurrency.py`
 
 **Modify:**
 
-- `backend/src/billing/models.py`
-- `backend/src/billing/schemas.py`
-- `backend/src/billing/service.py`
-- `backend/src/billing/router.py`
-- `backend/src/shared/errors.py`
-- `backend/src/main.py`
-- `backend/alembic/env.py`
-- `backend/tests/conftest.py`
-- `backend/tests/test_billing.py`
-- `backend/tests/test_migrations.py`
-- `backend/tests/test_store_access_and_rbac.py`
-- `backend/README.md`
+- `store/backend/src/billing/models.py`
+- `store/backend/src/billing/schemas.py`
+- `store/backend/src/billing/service.py`
+- `store/backend/src/billing/router.py`
+- `store/backend/src/shared/errors.py`
+- `store/backend/src/main.py`
+- `store/backend/alembic/env.py`
+- `store/backend/tests/conftest.py`
+- `store/backend/tests/test_billing.py`
+- `store/backend/tests/test_migrations.py`
+- `store/backend/tests/test_store_access_and_rbac.py`
+- `store/backend/README.md`
 - `docs/PROJECT_PROGRESS.md`
 
 ## Review Focus
@@ -714,7 +714,7 @@ git commit -m "refactor: require settlement-aware checkout"
 
 **Files:**
 
-- Modify: `backend/README.md`
+- Modify: `store/backend/README.md`
 - Modify: `docs/PROJECT_PROGRESS.md`
 - Modify: this plan only to mark completed checkboxes during execution
 

@@ -11,7 +11,7 @@ VALID_TEST_PASSWORD = "valid_test_password_1"
 
 
 def _extract_generator() -> str:
-    workflow = (Path(__file__).resolve().parents[2] / ".github/workflows/deploy.yml").read_text()
+    workflow = (Path(__file__).resolve().parents[3] / ".github/workflows/deploy.yml").read_text()
     return dedent(workflow.split("python3 - <<'PY'\n", 1)[1].split("\n          PY\n", 1)[0])
 
 

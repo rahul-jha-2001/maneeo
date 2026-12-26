@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-REPO_ROOT = Path(__file__).resolve().parents[2]
+REPO_ROOT = Path(__file__).resolve().parents[3]
 DEPLOY_PROD_DIR = REPO_ROOT / "deploy" / "prod"
 RENDER_ENV = DEPLOY_PROD_DIR / "render_env.py"
 ROLLOUT_SH = DEPLOY_PROD_DIR / "rollout.sh"

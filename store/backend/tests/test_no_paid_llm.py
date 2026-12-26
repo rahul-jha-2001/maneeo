@@ -1,4 +1,4 @@
-"""Tests never reach a paid LLM, whatever keys backend/.env holds."""
+"""Tests never reach a paid LLM, whatever keys store/backend/.env holds."""
 
 import os
 

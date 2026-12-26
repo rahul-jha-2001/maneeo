@@ -159,7 +159,7 @@ git commit -m "feat(offline): add safe rollout and store isolation"
 
 **Files:**
 - Create: `app/test/integration/offline_draft_sync_integration_test.dart`
-- Create: `backend/tests/test_offline_draft_tracer.py`
+- Create: `store/backend/tests/test_offline_draft_tracer.py`
 - Create: `app/test/support/test_api_server.dart`
 
 **Interfaces:**
@@ -194,7 +194,7 @@ Expected: backend and Flutter full suites PASS; format/analyzer clean; no diff e
 - [ ] **Step 5: Commit**
 
 ```bash
-git add backend/tests app/test/integration app/test/support
+git add store/backend/tests app/test/integration app/test/support
 git commit -m "test(offline): verify draft sync end to end"
 ```
 

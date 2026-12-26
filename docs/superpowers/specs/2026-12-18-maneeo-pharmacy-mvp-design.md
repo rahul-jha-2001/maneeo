@@ -67,7 +67,7 @@ These SRS items are deliberately left out or reduced:
 ## Hosting and request flow
 
 ```
-browser ──► pharma.maneeo.shop  (outer nginx in backend/compose.yml, new server block + cert)
+browser ──► pharma.maneeo.shop  (outer nginx in store/backend/compose.yml, new server block + cert)
               ├─ /api/public/*  ──► pharma-api  (nginx proxy_cache 5 min, serve stale on error)
               ├─ /api/*         ──► pharma-api  (no cache)
               └─ everything else ─► frontend container (Host: pharma.maneeo.shop)
@@ -92,7 +92,7 @@ pharma/backend/
   scripts/            # admin CLI: suspend, unsuspend, find_tenant
   src/                # imports are `src.<module>`, like backend/, so copied files keep their imports
     main.py
-    shared/           # copied from backend/src/shared: database, errors, observability, money
+    shared/           # copied from store/backend/src/shared: database, errors, observability, money
     identity/         # Firebase token check (copied), users, memberships, invites
     premises/         # premises, licences, pharmacists, files
     stock/            # medicines, movements, imports, export
@@ -105,7 +105,7 @@ pharma/backend/
 
 - Code is **copied, not imported** from `backend/`. Neither app imports the other.
 - **Every model sets the schema explicitly** with `MetaData(schema="pharma")`. Don't rely on `search_path`, which the Supabase transaction pooler doesn't keep. The first migration runs `CREATE SCHEMA IF NOT EXISTS pharma`.
-- **The two Alembic setups can't see each other's tables.** The POS `backend/alembic/env.py` doesn't use `include_schemas`, so it already ignores the `pharma` schema. The pharma `env.py` sets `version_table_schema="pharma"` and `include_schemas=True` with a filter that keeps only `pharma`.
+- **The two Alembic setups can't see each other's tables.** The POS `store/backend/alembic/env.py` doesn't use `include_schemas`, so it already ignores the `pharma` schema. The pharma `env.py` sets `version_table_schema="pharma"` and `include_schemas=True` with a filter that keeps only `pharma`.
 - **The image is lighter than the POS one:** no LangGraph or onnxruntime. Extra dependencies are `openpyxl` (XLSX) and Pillow (image re-encoding).
 
 ## Data model (all in schema `pharma`)
@@ -238,7 +238,7 @@ List endpoints are paginated (NFR-03). Lists are paginated with cursors or limit
 
 ## Deploy and CI
 
-- **`backend/compose.yml`:**
+- **`store/backend/compose.yml`:**
   - Add `pharma-migrate`, a one-shot job with the same retry loop as `migrate`.
   - Add `pharma-api`, which depends on `pharma-migrate` and has a healthcheck.
   - Both use the same env file approach. `DATABASE_URL` and `FIREBASE_PROJECT_ID` are reused, and the Firebase admin credential is mounted the same way.

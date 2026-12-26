@@ -40,5 +40,5 @@ def assert_test_database(url: str) -> None:
         "head, for example:\n"
         "  DATABASE_URL=postgresql+psycopg://postgres:postgres@localhost:5434/retail_db_test "
         ".venv/bin/pytest -q\n"
-        "(backend/scripts/run_tests.sh does this for you.)"
+        "(store/backend/scripts/run_tests.sh does this for you.)"
     )

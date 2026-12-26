@@ -17,7 +17,7 @@ final class LocalMatchUnavailable implements Exception {
 }
 
 /// Ranks a photo against the cached product-image embeddings, mirroring
-/// `match` in backend/src/visual/matcher.py. Holds no mutable state, so
+/// `match` in store/backend/src/visual/matcher.py. Holds no mutable state, so
 /// overlapping calls are safe.
 final class LocalProductMatcher {
   LocalProductMatcher({

@@ -34,7 +34,7 @@ except UnsafeTestDatabaseError as error:
 
 @pytest.fixture(autouse=True)
 def _no_paid_llm(monkeypatch: pytest.MonkeyPatch) -> None:
-    """A key in backend/.env must not make tests call the real LLM (paid, flaky).
+    """A key in store/backend/.env must not make tests call the real LLM (paid, flaky).
 
     The bot turns its LLM parser on when a key is configured. Every test sees it as
     unconfigured, both where it is defined and where the bot lifespan imports it,

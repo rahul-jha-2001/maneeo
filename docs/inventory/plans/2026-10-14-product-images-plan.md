@@ -16,13 +16,13 @@
 - Stored image is a server re-encoded JPEG of at most **512 KB** (`524288` bytes); thumbnail about **256 px**; full image at most **1024 px** on the long edge.
 - Raw upload limit: **5 MB** and **40,000,000 pixels**, otherwise `422 invalid_image`.
 - Accepted input formats: JPEG and PNG only. Output is always JPEG with no EXIF/GPS metadata.
-- Permissions: `catalog.write` to upload/reorder/delete, `catalog.read` to list/fetch. Existing names, verified in `backend/src/stores/dependencies.py`.
+- Permissions: `catalog.write` to upload/reorder/delete, `catalog.read` to list/fetch. Existing names, verified in `store/backend/src/stores/dependencies.py`.
 - Cross-store access returns `404`; missing permission returns `403`.
 - Photos of an inactive product are never served (`404` on fetch).
 - Delete is a **hard delete**, and deleting an already-removed photo returns `204`.
 - Photos never block saving a product.
 - No pack/selling-option tag, no soft delete, no history, no video, no embeddings.
-- Backend code style: ruff line length 100, mypy strict, `asyncio_mode = "auto"`. Tests follow `bootstrap_test_store` in `backend/tests/conftest.py`.
+- Backend code style: ruff line length 100, mypy strict, `asyncio_mode = "auto"`. Tests follow `bootstrap_test_store` in `store/backend/tests/conftest.py`.
 - `products.image_key` is legacy and must not be modified.
 - The legacy single-photo control (`productPhotoPickerProvider`, `selectedImagePath`) is left untouched; it is disabled today (provider returns `null`).
 
@@ -78,9 +78,9 @@
 ### Task 1: Dependencies, error types, model and migration
 
 **Files:**
-- Modify: `backend/pyproject.toml`, `backend/src/shared/errors.py`, `backend/src/main.py`
-- Create: `backend/src/catalog/image_models.py`, `backend/alembic/versions/c7a3e5b19f42_product_images.py`
-- Test: `backend/tests/test_product_images.py`
+- Modify: `store/backend/pyproject.toml`, `store/backend/src/shared/errors.py`, `store/backend/src/main.py`
+- Create: `store/backend/src/catalog/image_models.py`, `store/backend/alembic/versions/c7a3e5b19f42_product_images.py`
+- Test: `store/backend/tests/test_product_images.py`
 
 **Interfaces:**
 - Produces: `ProductImage` model (`id, store_id, product_id, content, thumbnail, content_type, width, height, byte_size, content_sha256, position, created_by_user_id, created_at`); `InvalidImageException(message, details=None)` → `422 invalid_image`; `ImageLimitReachedException(message, details=None)` → `409 image_limit_reached`.
@@ -93,7 +93,7 @@ cd backend && uv add "pillow>=11.0.0" "python-multipart>=0.0.20"
 
 - [ ] **Step 2: Add the exception types**
 
-Append to `backend/src/shared/errors.py`:
+Append to `store/backend/src/shared/errors.py`:
 
 ```python
 class InvalidImageException(AppException):
@@ -118,7 +118,7 @@ class ImageLimitReachedException(ConflictException):
 
 - [ ] **Step 3: Write the model**
 
-Create `backend/src/catalog/image_models.py`:
+Create `store/backend/src/catalog/image_models.py`:
 
 ```python
 import uuid
@@ -192,11 +192,11 @@ class ProductImage(Base, UUIDPrimaryKeyMixin):
 
 - [ ] **Step 4: Register the model**
 
-In `backend/src/main.py`, next to the other router imports, add `import src.catalog.image_models  # noqa: F401` so Alembic autogenerate and `Base.metadata` see the table.
+In `store/backend/src/main.py`, next to the other router imports, add `import src.catalog.image_models  # noqa: F401` so Alembic autogenerate and `Base.metadata` see the table.
 
 - [ ] **Step 5: Write the migration**
 
-Create `backend/alembic/versions/c7a3e5b19f42_product_images.py` (head confirmed as `b91f2c6d4e70` with `alembic heads`):
+Create `store/backend/alembic/versions/c7a3e5b19f42_product_images.py` (head confirmed as `b91f2c6d4e70` with `alembic heads`):
 
 ```python
 """product images
@@ -271,7 +271,7 @@ def downgrade() -> None:
 
 - [ ] **Step 6: Write the failing schema test**
 
-Create `backend/tests/test_product_images.py`:
+Create `store/backend/tests/test_product_images.py`:
 
 ```python
 import pytest
@@ -314,8 +314,8 @@ git commit -m "feat(catalog): add product_images table and image error types"
 ### Task 2: Image processing
 
 **Files:**
-- Create: `backend/src/catalog/image_processing.py`
-- Test: `backend/tests/test_image_processing.py`
+- Create: `store/backend/src/catalog/image_processing.py`
+- Test: `store/backend/tests/test_image_processing.py`
 
 **Interfaces:**
 - Consumes: `InvalidImageException` (Task 1).
@@ -336,7 +336,7 @@ def process_image(raw: bytes) -> ProcessedImage: ...
 
 - [ ] **Step 1: Write the failing tests**
 
-Create `backend/tests/test_image_processing.py`:
+Create `store/backend/tests/test_image_processing.py`:
 
 ```python
 import io
@@ -418,7 +418,7 @@ Expected: FAIL with `ModuleNotFoundError: src.catalog.image_processing`.
 
 - [ ] **Step 3: Implement**
 
-Create `backend/src/catalog/image_processing.py`:
+Create `store/backend/src/catalog/image_processing.py`:
 
 ```python
 import hashlib
@@ -518,9 +518,9 @@ git commit -m "feat(catalog): validate and re-encode product images"
 ### Task 3: Upload, list and fetch endpoints
 
 **Files:**
-- Create: `backend/src/catalog/image_schemas.py`, `backend/src/catalog/image_service.py`, `backend/src/catalog/image_router.py`
-- Modify: `backend/src/main.py`
-- Test: `backend/tests/test_product_images.py`
+- Create: `store/backend/src/catalog/image_schemas.py`, `store/backend/src/catalog/image_service.py`, `store/backend/src/catalog/image_router.py`
+- Modify: `store/backend/src/main.py`
+- Test: `store/backend/tests/test_product_images.py`
 
 **Interfaces:**
 - Consumes: `process_image`, `ProcessedImage`, `ProductImage`, `InvalidImageException`, `ImageLimitReachedException`, `TenantContext`, `require_permission`.
@@ -551,7 +551,7 @@ class ProductImageService:
 
 - [ ] **Step 1: Write the failing tests**
 
-Append to `backend/tests/test_product_images.py`:
+Append to `store/backend/tests/test_product_images.py`:
 
 ```python
 import io
@@ -707,7 +707,7 @@ Expected: the new tests FAIL with 404/405 (routes do not exist).
 
 - [ ] **Step 3: Schemas**
 
-Create `backend/src/catalog/image_schemas.py`:
+Create `store/backend/src/catalog/image_schemas.py`:
 
 ```python
 import uuid
@@ -741,7 +741,7 @@ class ReorderImagesRequest(BaseModel):
 
 - [ ] **Step 4: Service**
 
-Create `backend/src/catalog/image_service.py`:
+Create `store/backend/src/catalog/image_service.py`:
 
 ```python
 import uuid
@@ -856,7 +856,7 @@ class ProductImageService:
 
 - [ ] **Step 5: Router**
 
-Create `backend/src/catalog/image_router.py`:
+Create `store/backend/src/catalog/image_router.py`:
 
 ```python
 import uuid
@@ -921,7 +921,7 @@ async def get_image(
 
 - [ ] **Step 6: Include the router**
 
-In `backend/src/main.py` add `from src.catalog.image_router import image_router` with the other imports and `app.include_router(image_router)` right after `app.include_router(catalog_router)`.
+In `store/backend/src/main.py` add `from src.catalog.image_router import image_router` with the other imports and `app.include_router(image_router)` right after `app.include_router(catalog_router)`.
 
 - [ ] **Step 7: Run to verify pass**
 
@@ -941,8 +941,8 @@ git commit -m "feat(catalog): upload, list and fetch product images"
 ### Task 4: Cap under concurrency, reorder and delete
 
 **Files:**
-- Modify: `backend/src/catalog/image_service.py`, `backend/src/catalog/image_router.py`
-- Test: `backend/tests/test_product_images.py`
+- Modify: `store/backend/src/catalog/image_service.py`, `store/backend/src/catalog/image_router.py`
+- Test: `store/backend/tests/test_product_images.py`
 
 **Interfaces:**
 - Consumes: Task 3 service and router.
@@ -958,7 +958,7 @@ class ProductImageService:
 
 - [ ] **Step 1: Write the failing tests**
 
-Append to `backend/tests/test_product_images.py`:
+Append to `store/backend/tests/test_product_images.py`:
 
 ```python
 import asyncio
@@ -1106,7 +1106,7 @@ Expected: reorder/delete tests FAIL (405/404), cap tests may already pass.
 
 - [ ] **Step 3: Implement reorder and delete**
 
-Add to `ProductImageService` in `backend/src/catalog/image_service.py`:
+Add to `ProductImageService` in `store/backend/src/catalog/image_service.py`:
 
 ```python
     @staticmethod
@@ -1166,7 +1166,7 @@ Add `ValidationException` to the `src.shared.errors` import. The position unique
 
 - [ ] **Step 4: Routes**
 
-Add to `backend/src/catalog/image_router.py`, importing `ReorderImagesRequest`. The `/order` route must be declared **before** `/{image_id}` handlers that share the prefix is not required for PUT/DELETE, but keep it above the `GET /{image_id}` route for clarity:
+Add to `store/backend/src/catalog/image_router.py`, importing `ReorderImagesRequest`. The `/order` route must be declared **before** `/{image_id}` handlers that share the prefix is not required for PUT/DELETE, but keep it above the `GET /{image_id}` route for clarity:
 
 ```python
 @image_router.put("/order", response_model=ProductImageListResponse)
@@ -1208,8 +1208,8 @@ git commit -m "feat(catalog): reorder and delete product images, enforce cap und
 ### Task 5: Image summary on product responses
 
 **Files:**
-- Modify: `backend/src/catalog/schemas.py`, `backend/src/catalog/image_service.py`, `backend/src/catalog/service.py`
-- Test: `backend/tests/test_product_images.py`
+- Modify: `store/backend/src/catalog/schemas.py`, `store/backend/src/catalog/image_service.py`, `store/backend/src/catalog/service.py`
+- Test: `store/backend/tests/test_product_images.py`
 
 **Interfaces:**
 - Consumes: `ProductImage`.
@@ -1217,7 +1217,7 @@ git commit -m "feat(catalog): reorder and delete product images, enforce cap und
 
 - [ ] **Step 1: Write the failing test**
 
-Append to `backend/tests/test_product_images.py`:
+Append to `store/backend/tests/test_product_images.py`:
 
 ```python
 @pytest.mark.asyncio
@@ -1247,14 +1247,14 @@ Expected: FAIL with `KeyError: 'image_count'`.
 
 - [ ] **Step 3: Add fields and the batch summary helper**
 
-In `backend/src/catalog/schemas.py`, add to `ProductResponse` after `deactivated_at`:
+In `store/backend/src/catalog/schemas.py`, add to `ProductResponse` after `deactivated_at`:
 
 ```python
     primary_image_id: uuid.UUID | None = None
     image_count: int = 0
 ```
 
-In `backend/src/catalog/image_service.py` add (and import `ProductResponse` lazily inside to avoid an import cycle if one appears):
+In `store/backend/src/catalog/image_service.py` add (and import `ProductResponse` lazily inside to avoid an import cycle if one appears):
 
 ```python
     @staticmethod
@@ -1289,7 +1289,7 @@ Add `from src.catalog.schemas import ProductResponse` under `TYPE_CHECKING`.
 
 - [ ] **Step 4: Call it at every response site**
 
-In `backend/src/catalog/service.py`, every place that returns `_to_product_response(...)` to a caller (the 7 sites at the time of writing: after `resp = _to_product_response(loaded)` in create/update/restore/deactivate paths, `get_product`, `get_by_barcode`, and the list comprehension in `list_products`) must call `await ProductImageService.attach_summary(db, [resp])` (or with the whole list for `list_products`) before returning. Import `from src.catalog.image_service import ProductImageService`.
+In `store/backend/src/catalog/service.py`, every place that returns `_to_product_response(...)` to a caller (the 7 sites at the time of writing: after `resp = _to_product_response(loaded)` in create/update/restore/deactivate paths, `get_product`, `get_by_barcode`, and the list comprehension in `list_products`) must call `await ProductImageService.attach_summary(db, [resp])` (or with the whole list for `list_products`) before returning. Import `from src.catalog.image_service import ProductImageService`.
 
 - [ ] **Step 5: Run the full backend suite**
 

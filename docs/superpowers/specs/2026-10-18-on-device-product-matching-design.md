@@ -59,7 +59,7 @@ of this feature, and the cashier always picks; nothing is added automatically.
   default, so the change is a flag flip and not a deletion.
 - **Inference runtime:** an on-device ONNX runtime Flutter package is added
   (none exists in `pubspec.yaml`). Pick the maintained option at plan time.
-- **Preprocessing:** reproduce `backend/src/visual/embedder.py` exactly: RGB,
+- **Preprocessing:** reproduce `store/backend/src/visual/embedder.py` exactly: RGB,
   resize so the short edge is 256 (bicubic), centre-crop 224, scale to 0..1,
   normalise with mean `[0.485, 0.456, 0.406]` and std `[0.229, 0.224, 0.225]`,
   CHW float32, then L2-normalise the output. Output is `pooler_output` when the

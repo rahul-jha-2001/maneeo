@@ -4,7 +4,7 @@
 
 **Goal:** Order reads require `orders.read`, staff phones can register for push, and every new bot order sends an FCM push to the store's order managers.
 
-**Architecture:** A new `backend/src/devices/` module owns the `device_push_tokens` table, the two token endpoints and the `PushSender` protocol (real sender: `firebase_admin.messaging`; tests: a fake). The bot place endpoint schedules the push as a FastAPI background task after it commits, so a push failure can never fail an order.
+**Architecture:** A new `store/backend/src/devices/` module owns the `device_push_tokens` table, the two token endpoints and the `PushSender` protocol (real sender: `firebase_admin.messaging`; tests: a fake). The bot place endpoint schedules the push as a FastAPI background task after it commits, so a push failure can never fail an order.
 
 **Tech Stack:** Python 3.13, FastAPI, SQLAlchemy 2 async + psycopg, Alembic, firebase-admin (already a dependency), pytest.
 
@@ -13,7 +13,7 @@
 ## Global Constraints
 
 - **Implementers:** before reading raw source, run `graphify query "<question>"`, `graphify explain "<symbol>"` or `graphify path "<A>" "<B>"` from the repo root (see `AGENTS.md`). Load `superpowers:test-driven-development` before the first task and `superpowers:verification-before-completion` before claiming a task done.
-- Work only in `backend/`. Never read or print `backend/.env` or any key or token.
+- Work only in `backend/`. Never read or print `store/backend/.env` or any key or token.
 - Never push, never stash, never switch to `main`. Branch: `feat/orders-push` from `main`.
 - Check `free -h` before test runs. Run single files while working:
   `cd backend && unset PYTHONPATH VIRTUAL_ENV && DATABASE_URL=postgresql+psycopg://postgres:postgres@localhost:5434/retail_db_test uv run pytest -q tests/<file>`.
@@ -40,16 +40,16 @@
 
 | File | Responsibility |
 |---|---|
-| `backend/src/devices/__init__.py` | package |
-| `backend/src/devices/models.py` | `DevicePushToken` |
-| `backend/src/devices/schemas.py` | `PushTokenRequest` |
-| `backend/src/devices/router.py` | `PUT /api/v1/devices/push-token`, `DELETE /api/v1/devices/push-token/{device_id}` |
-| `backend/src/devices/push.py` | `PushMessage`, `PushSender`, `FirebasePushSender`, `get_push_sender`, `notify_new_order` |
-| `backend/alembic/versions/<rev>_device_push_tokens.py` | migration, `down_revision = "b1c2d3e4f5a6"` |
-| `backend/src/orders/router.py` | `orders.read` on list and detail |
-| `backend/src/bot_api/router.py` | schedule the push after placing |
-| `backend/src/main.py` | include the devices router |
-| `backend/tests/test_orders_read_permission.py`, `test_device_push_tokens.py`, `test_new_order_push.py` | tests |
+| `store/backend/src/devices/__init__.py` | package |
+| `store/backend/src/devices/models.py` | `DevicePushToken` |
+| `store/backend/src/devices/schemas.py` | `PushTokenRequest` |
+| `store/backend/src/devices/router.py` | `PUT /api/v1/devices/push-token`, `DELETE /api/v1/devices/push-token/{device_id}` |
+| `store/backend/src/devices/push.py` | `PushMessage`, `PushSender`, `FirebasePushSender`, `get_push_sender`, `notify_new_order` |
+| `store/backend/alembic/versions/<rev>_device_push_tokens.py` | migration, `down_revision = "b1c2d3e4f5a6"` |
+| `store/backend/src/orders/router.py` | `orders.read` on list and detail |
+| `store/backend/src/bot_api/router.py` | schedule the push after placing |
+| `store/backend/src/main.py` | include the devices router |
+| `store/backend/tests/test_orders_read_permission.py`, `test_device_push_tokens.py`, `test_new_order_push.py` | tests |
 
 ---
 
@@ -58,8 +58,8 @@
 > The router already had the `orders.read` dependency, so this task became tests-only.
 
 **Files:**
-- Modify: `backend/src/orders/router.py` (`list_orders`, `get_order`)
-- Test: `backend/tests/test_orders_read_permission.py`
+- Modify: `store/backend/src/orders/router.py` (`list_orders`, `get_order`)
+- Test: `store/backend/tests/test_orders_read_permission.py`
 
 **Interfaces:**
 - Consumes: `require_permission` from `src/stores/dependencies.py`; test helpers `register_member` (`tests/orders_helpers.py`), `bootstrap_test_store` (`tests/conftest.py`), `place_test_order`.
@@ -90,9 +90,9 @@ async def test_owner_can_list_orders() -> None:
 ### Task 2: Device push tokens
 
 **Files:**
-- Create: `backend/src/devices/__init__.py`, `models.py`, `schemas.py`, `router.py`, migration `backend/alembic/versions/<rev>_device_push_tokens.py`
-- Modify: `backend/src/main.py` (include `devices_router` after `orders_router`), `backend/alembic/env.py` (add `import src.devices.models  # noqa: F401` beside the others)
-- Test: `backend/tests/test_device_push_tokens.py`, and `backend/tests/test_migrations.py` if it lists tables
+- Create: `store/backend/src/devices/__init__.py`, `models.py`, `schemas.py`, `router.py`, migration `store/backend/alembic/versions/<rev>_device_push_tokens.py`
+- Modify: `store/backend/src/main.py` (include `devices_router` after `orders_router`), `store/backend/alembic/env.py` (add `import src.devices.models  # noqa: F401` beside the others)
+- Test: `store/backend/tests/test_device_push_tokens.py`, and `store/backend/tests/test_migrations.py` if it lists tables
 
 **Interfaces:**
 - Produces:
@@ -151,9 +151,9 @@ async def test_missing_auth_is_401():
 ### Task 3: Push a new order to the store's order managers
 
 **Files:**
-- Create: `backend/src/devices/push.py`
-- Modify: `backend/src/bot_api/router.py` (the place-order handler), `backend/tests/conftest.py` (autouse fake sender)
-- Test: `backend/tests/test_new_order_push.py`
+- Create: `store/backend/src/devices/push.py`
+- Modify: `store/backend/src/bot_api/router.py` (the place-order handler), `store/backend/tests/conftest.py` (autouse fake sender)
+- Test: `store/backend/tests/test_new_order_push.py`
 
 **Interfaces:**
 - Consumes: `DevicePushToken` (Task 2); `ensure_firebase_app()` from `src/identity/firebase.py`; `ALL_PERMISSIONS` and `ROLE_PERMISSIONS`-backed membership loading as in `get_current_tenant`.

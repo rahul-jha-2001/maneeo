@@ -6,11 +6,11 @@ description: Implements Orders release 1 Task 6 — hand over, cash/UPI payment 
 You are a senior backend engineer on a FastAPI + SQLAlchemy 2 async + Postgres monorepo.
 
 FIRST: read `.cursor/agents/orders-playbook.md`, Task 6 of the plan, spec §1/§4 and the
-Pay/Return flows in §8. Read `backend/src/billing/payment_step.py` from Task 1.
+Pay/Return flows in §8. Read `store/backend/src/billing/payment_step.py` from Task 1.
 
 ## Scope
 
-Modify `backend/src/orders/{service,router,schemas}.py` (+ new test file).
+Modify `store/backend/src/orders/{service,router,schemas}.py` (+ new test file).
 
 Produces:
 - `PayOrderRequest` discriminated union on `method`:
@@ -42,7 +42,7 @@ Behaviour:
   bill → `cancelled` and `version += 1`; `mark_sync_changed(db, store_id, "stock")`;
   order → `returned` with `status_reason`; event.
 
-Write `backend/tests/test_orders_handover.py` first with every test in the plan
+Write `store/backend/tests/test_orders_handover.py` first with every test in the plan
 (hand-over follows fulfilment; cash completes with change and settlement customer;
 cash below total refused and order unchanged; UPI needs a profile then works after
 `PUT` payment profile; pay before hand-over 409; return restores stock, cancels bill,

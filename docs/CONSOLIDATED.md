@@ -3,7 +3,7 @@
 > **Generated:** 2026-10-16
 > **Truth pass:** 2026-10-19 (Billing local-first/outbox, scanner reliability Task 11; device claims reclassified)
 > **Scope:** Entire repository — `backend/` (FastAPI + PostgreSQL), `app/` (Flutter Android app), `docs/` (specs, plans, research, audits), Alembic migrations, and tests.
-> **Method:** Consolidated from a full read of every doc, plan, architecture note, spec, migration, and source module (via `docs/` + `backend/src` + `app/lib`), cross-checked against the code and test suite. Citations are `path:line` where useful.
+> **Method:** Consolidated from a full read of every doc, plan, architecture note, spec, migration, and source module (via `docs/` + `store/backend/src` + `app/lib`), cross-checked against the code and test suite. Citations are `path:line` where useful.
 > **Companion artifacts:** `docs/README.md` (doc index), `graphify-out/GRAPH_REPORT.md` (knowledge graph), `docs/PROJECT_PROGRESS.md` (dated implementation record).
 
 This document is the single oriented view of *what the system is, how it is built, and where it stands*. It deliberately calls out **documentation drift** and **superseded sources**, because several older docs describe states that no longer exist.
@@ -17,11 +17,11 @@ A **retail inventory & billing system for small shops** (India-first kirana coun
 | Layer | Location | Role / authority |
 |---|---|---|
 | Flutter Android app | `app/` | Client UI + Drift/SQLite working store. **Not** authoritative. Billing drafts are local-first with an outbox when `OFFLINE_DRAFTS_ENABLED` is on (default off); checkout, payments, stock, and auth remain online-only. |
-| FastAPI backend | `backend/src/` | **Source of truth** for stores, users, catalog, stock, bills, settlements. Validates every sale intent. |
-| PostgreSQL + SQLAlchemy (async) | `backend/src/shared/database.py` | Durable store; integrity encoded as DB constraints. |
-| Firebase Auth | `backend/src/identity/` | Identity provider only; `users.firebase_uid` is the external identity. |
-| Shared barcode catalogue | `backend/src/barcodes/catalog_models.py` | External suggestions + provenance. Never auto-creates or bills. |
-| Visual matcher (DINOv2-small/ONNX) | `backend/src/visual/` | Image-based suggestions only. Billing never depends on it. |
+| FastAPI backend | `store/backend/src/` | **Source of truth** for stores, users, catalog, stock, bills, settlements. Validates every sale intent. |
+| PostgreSQL + SQLAlchemy (async) | `store/backend/src/shared/database.py` | Durable store; integrity encoded as DB constraints. |
+| Firebase Auth | `store/backend/src/identity/` | Identity provider only; `users.firebase_uid` is the external identity. |
+| Shared barcode catalogue | `store/backend/src/barcodes/catalog_models.py` | External suggestions + provenance. Never auto-creates or bills. |
+| Visual matcher (DINOv2-small/ONNX) | `store/backend/src/visual/` | Image-based suggestions only. Billing never depends on it. |
 
 **The one-line spine** (`docs/architecture/product-barcode-billing-boundaries.md:17-20`):
 
@@ -56,7 +56,7 @@ maneeo/
 
 ### 1.1 System topology & ownership
 
-Routers mounted in `backend/src/main.py:158-169`: `auth`, `stores`, `store_access_requests`, `catalog`, `image`, `visual`, `barcodes`, `inventory`, `billing`, `customers`, `payments`, `imports`. Health probes `/health/live` and `/health/ready` (`main.py:133-155`). Every request carries a validated `X-Request-ID` (echoed back; regex `^[A-Za-z0-9._:-]{1,128}$`, else generated) via `RequestIDMiddleware` (`main.py:33-47`).
+Routers mounted in `store/backend/src/main.py:158-169`: `auth`, `stores`, `store_access_requests`, `catalog`, `image`, `visual`, `barcodes`, `inventory`, `billing`, `customers`, `payments`, `imports`. Health probes `/health/live` and `/health/ready` (`main.py:133-155`). Every request carries a validated `X-Request-ID` (echoed back; regex `^[A-Za-z0-9._:-]{1,128}$`, else generated) via `RequestIDMiddleware` (`main.py:33-47`).
 
 **Authority / ownership model** (`docs/architecture/product-barcode-billing-boundaries.md:32-40`):
 
@@ -257,7 +257,7 @@ DB check: `status IN ('draft','completed','cancelled')`; `total_paise >= 0`.
 
 ### 2.4 The atomic checkout transaction
 
-`CheckoutService.checkout()` (`backend/src/billing/checkout_service.py:41-268`) — one transaction, one final commit:
+`CheckoutService.checkout()` (`store/backend/src/billing/checkout_service.py:41-268`) — one transaction, one final commit:
 
 1. Canonical request hash over `{path, body, preconditions:{if_match}}`.
 2. **Claim scoped idempotency** (`store_user`, `POST`, route template `/api/v1/bills/{bill_id}/checkout`); replay returns stored body.

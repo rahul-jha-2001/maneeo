@@ -39,19 +39,19 @@
 
 | File | Responsibility |
 |---|---|
-| `backend/src/catalog/service.py` | Product edit guards, unused-product eligibility and atomic deletion |
-| `backend/src/catalog/router.py` | Store-scoped permanent-delete endpoint |
-| `backend/src/shared/errors.py` | Typed `product_not_deletable` response |
-| `backend/src/billing/models.py` | Nullable immutable BillLine cost snapshots |
-| `backend/src/billing/schemas.py` | Owner-only bill-cost response contract |
-| `backend/src/billing/checkout_service.py` | Freeze cost basis and line cost inside atomic checkout |
-| `backend/src/billing/router.py` | Owner-only bill-cost endpoint |
-| `backend/alembic/versions/b91f2c6d4e70_bill_line_cost_snapshots.py` | Add nullable cost snapshot columns |
-| `backend/tests/test_catalog.py` | Product edit and unused-delete contract tests |
-| `backend/tests/test_billing.py` | Historical bill snapshot independence test |
-| `backend/tests/test_checkout.py` | Cost capture, privacy and historical stability tests |
-| `backend/tests/test_checkout_concurrency.py` | Cost rollback test |
-| `backend/tests/test_migrations.py` | Cost snapshot migration metadata test |
+| `store/backend/src/catalog/service.py` | Product edit guards, unused-product eligibility and atomic deletion |
+| `store/backend/src/catalog/router.py` | Store-scoped permanent-delete endpoint |
+| `store/backend/src/shared/errors.py` | Typed `product_not_deletable` response |
+| `store/backend/src/billing/models.py` | Nullable immutable BillLine cost snapshots |
+| `store/backend/src/billing/schemas.py` | Owner-only bill-cost response contract |
+| `store/backend/src/billing/checkout_service.py` | Freeze cost basis and line cost inside atomic checkout |
+| `store/backend/src/billing/router.py` | Owner-only bill-cost endpoint |
+| `store/backend/alembic/versions/b91f2c6d4e70_bill_line_cost_snapshots.py` | Add nullable cost snapshot columns |
+| `store/backend/tests/test_catalog.py` | Product edit and unused-delete contract tests |
+| `store/backend/tests/test_billing.py` | Historical bill snapshot independence test |
+| `store/backend/tests/test_checkout.py` | Cost capture, privacy and historical stability tests |
+| `store/backend/tests/test_checkout_concurrency.py` | Cost rollback test |
+| `store/backend/tests/test_migrations.py` | Cost snapshot migration metadata test |
 | `app/lib/features/inventory/data/product_repository.dart` | Flutter permanent-delete repository contract |
 | `app/lib/features/inventory/data/remote_product_repository.dart` | HTTP implementation and version/idempotency headers |
 | `app/lib/core/errors/app_exception.dart` | Typed non-deletable error mapping |
@@ -65,9 +65,9 @@
 ## Task 1: Prove completed bills are snapshots and narrow the base-unit explanation
 
 **Files:**
-- Modify: `backend/src/catalog/service.py:351-375`
-- Modify: `backend/tests/test_catalog.py`
-- Modify: `backend/tests/test_billing.py`
+- Modify: `store/backend/src/catalog/service.py:351-375`
+- Modify: `store/backend/tests/test_catalog.py`
+- Modify: `store/backend/tests/test_billing.py`
 
 **Interfaces:**
 - Consumes: `ProductUpdateRequest.base_unit`, `Bill.status`, `BillLine.product_id`, and existing BillLine snapshot fields.
@@ -149,21 +149,21 @@ Expected: PASS.
 - [x] **Step 5: Commit Task 1**
 
 ```bash
-git add backend/src/catalog/service.py backend/tests/test_catalog.py backend/tests/test_billing.py
+git add store/backend/src/catalog/service.py store/backend/tests/test_catalog.py store/backend/tests/test_billing.py
 git commit -m "refactor(catalog): separate draft and stock basis guards"
 ```
 
 ## Task 2: Snapshot product cost when checkout completes
 
 **Files:**
-- Create: `backend/alembic/versions/b91f2c6d4e70_bill_line_cost_snapshots.py`
-- Modify: `backend/src/billing/models.py`
-- Modify: `backend/src/billing/schemas.py`
-- Modify: `backend/src/billing/checkout_service.py`
-- Modify: `backend/src/billing/router.py`
-- Modify: `backend/tests/test_checkout.py`
-- Modify: `backend/tests/test_checkout_concurrency.py`
-- Modify: `backend/tests/test_migrations.py`
+- Create: `store/backend/alembic/versions/b91f2c6d4e70_bill_line_cost_snapshots.py`
+- Modify: `store/backend/src/billing/models.py`
+- Modify: `store/backend/src/billing/schemas.py`
+- Modify: `store/backend/src/billing/checkout_service.py`
+- Modify: `store/backend/src/billing/router.py`
+- Modify: `store/backend/tests/test_checkout.py`
+- Modify: `store/backend/tests/test_checkout_concurrency.py`
+- Modify: `store/backend/tests/test_migrations.py`
 
 **Interfaces:**
 - Consumes: `Product.cost_price_paise`, `Product.cost_basis_base_quantity`, `BillLine.base_quantity`, existing integer half-up `price_for_base_quantity`, and `store.manage`.
@@ -286,24 +286,24 @@ Expected: migration, checkout, rollback, privacy and all backend gates pass.
 
 ```bash
 git add \
-  backend/alembic/versions/b91f2c6d4e70_bill_line_cost_snapshots.py \
-  backend/src/billing/models.py \
-  backend/src/billing/schemas.py \
-  backend/src/billing/checkout_service.py \
-  backend/src/billing/router.py \
-  backend/tests/test_checkout.py \
-  backend/tests/test_checkout_concurrency.py \
-  backend/tests/test_migrations.py
+  store/backend/alembic/versions/b91f2c6d4e70_bill_line_cost_snapshots.py \
+  store/backend/src/billing/models.py \
+  store/backend/src/billing/schemas.py \
+  store/backend/src/billing/checkout_service.py \
+  store/backend/src/billing/router.py \
+  store/backend/tests/test_checkout.py \
+  store/backend/tests/test_checkout_concurrency.py \
+  store/backend/tests/test_migrations.py
 git commit -m "feat(billing): snapshot product cost at checkout"
 ```
 
 ## Task 3: Permanently delete only an unused product
 
 **Files:**
-- Modify: `backend/src/shared/errors.py`
-- Modify: `backend/src/catalog/service.py`
-- Modify: `backend/src/catalog/router.py`
-- Modify: `backend/tests/test_catalog.py`
+- Modify: `store/backend/src/shared/errors.py`
+- Modify: `store/backend/src/catalog/service.py`
+- Modify: `store/backend/src/catalog/router.py`
+- Modify: `store/backend/tests/test_catalog.py`
 
 **Interfaces:**
 - Consumes: `If-Match`, `Idempotency-Key`, `catalog.write`, Product stock and history relationships.
@@ -390,7 +390,7 @@ Expected: all backend gates pass.
 - [x] **Step 6: Commit Task 3**
 
 ```bash
-git add backend/src/shared/errors.py backend/src/catalog/service.py backend/src/catalog/router.py backend/tests/test_catalog.py
+git add store/backend/src/shared/errors.py store/backend/src/catalog/service.py store/backend/src/catalog/router.py store/backend/tests/test_catalog.py
 git commit -m "feat(catalog): allow permanent deletion of unused products"
 ```
 

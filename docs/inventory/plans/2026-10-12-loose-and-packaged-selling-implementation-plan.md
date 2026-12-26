@@ -115,10 +115,10 @@ Input classes the specs imply that are most likely to hurt a shopkeeper. Each is
 
 | Finding (2026-10-12 read) | Task |
 |---|---|
-| `SellingOption` has no kind, barcode or active flag — `backend/src/catalog/models.py` | T1, T4 |
-| Update clears and recreates every option row — `backend/src/catalog/service.py` | T1 |
+| `SellingOption` has no kind, barcode or active flag — `store/backend/src/catalog/models.py` | T1, T4 |
+| Update clears and recreates every option row — `store/backend/src/catalog/service.py` | T1 |
 | Removing an in-use option is rejected with `selling_option_in_use` | T1 |
-| `add_line` and line PATCH accept any positive base quantity — `backend/src/billing/service.py` | T2 |
+| `add_line` and line PATCH accept any positive base quantity — `store/backend/src/billing/service.py` | T2 |
 | `delete_product` only checks bill lines; ledger rows cascade; no `If-Match` or idempotency | T3 |
 | Barcode lives only on `products`; lookup is `GET /products/by-barcode/{code}` | T4, T5 |
 | Stock adjustment takes a raw base-unit integer — `inventory_controller.dart`, `stock_entry_sheet.dart` | T6, T13 |
@@ -165,9 +165,9 @@ Returns and refunds; sealed or open package-instance tracking; lots, batches and
 **Prerequisites:** None. Alembic head is `f4c8a21d9b70`.
 
 **Files:**
-- Create: `backend/alembic/versions/<rev>_selling_option_kind_and_active.py`
-- Modify: `backend/src/catalog/models.py`, `backend/src/catalog/schemas.py`, `backend/src/catalog/service.py`, `backend/src/shared/errors.py`
-- Test: `backend/tests/test_catalog.py`, `backend/tests/test_migrations.py`
+- Create: `store/backend/alembic/versions/<rev>_selling_option_kind_and_active.py`
+- Modify: `store/backend/src/catalog/models.py`, `store/backend/src/catalog/schemas.py`, `store/backend/src/catalog/service.py`, `store/backend/src/shared/errors.py`
+- Test: `store/backend/tests/test_catalog.py`, `store/backend/tests/test_migrations.py`
 
 **Interfaces and invariants:**
 - Produces: `selling_options.kind` (`measured` | `fixed`, not null), `selling_options.is_active` (boolean, not null, default true). `SellingOptionInput` and `SellingOptionResponse` gain `kind`; the response gains `is_active`.
@@ -199,9 +199,9 @@ Returns and refunds; sealed or open package-instance tracking; lots, batches and
 **Prerequisites:** T1.
 
 **Files:**
-- Create: `backend/alembic/versions/<rev>_bill_line_option_kind.py`
-- Modify: `backend/src/billing/models.py`, `backend/src/billing/schemas.py`, `backend/src/billing/service.py`, `backend/src/shared/errors.py`
-- Test: `backend/tests/test_billing.py`, `backend/tests/test_checkout.py`, `backend/tests/test_migrations.py`
+- Create: `store/backend/alembic/versions/<rev>_bill_line_option_kind.py`
+- Modify: `store/backend/src/billing/models.py`, `store/backend/src/billing/schemas.py`, `store/backend/src/billing/service.py`, `store/backend/src/shared/errors.py`
+- Test: `store/backend/tests/test_billing.py`, `store/backend/tests/test_checkout.py`, `store/backend/tests/test_migrations.py`
 
 **Interfaces and invariants:**
 - Produces: `bill_lines.selling_option_kind` and `bill_lines.product_base_unit` (not null; existing rows backfilled from the option and product), both returned on `BillLineResponse`.
@@ -228,10 +228,10 @@ Returns and refunds; sealed or open package-instance tracking; lots, batches and
 **Prerequisites:** None.
 
 **Files:**
-- Create: `backend/alembic/versions/<rev>_protect_inventory_ledger_history.py`
-- Modify: `backend/src/inventory/models.py`
-- Modify: `backend/src/catalog/router.py`, `backend/src/catalog/service.py`
-- Test: `backend/tests/test_catalog.py`, `backend/tests/test_mutation_safety.py`
+- Create: `store/backend/alembic/versions/<rev>_protect_inventory_ledger_history.py`
+- Modify: `store/backend/src/inventory/models.py`
+- Modify: `store/backend/src/catalog/router.py`, `store/backend/src/catalog/service.py`
+- Test: `store/backend/tests/test_catalog.py`, `store/backend/tests/test_mutation_safety.py`
 
 **Interfaces and invariants:**
 - `DELETE /api/v1/products/{product_id}` requires `If-Match` and `Idempotency-Key`, locks the product row, and returns `204`.
@@ -255,9 +255,9 @@ Returns and refunds; sealed or open package-instance tracking; lots, batches and
 **Prerequisites:** T1.
 
 **Files:**
-- Create: `backend/src/barcodes/__init__.py`, `backend/src/barcodes/models.py`, `backend/src/barcodes/service.py`, `backend/alembic/versions/<rev>_store_barcode_assignments.py`, `backend/tests/test_barcode_assignments.py`
-- Modify: `backend/src/catalog/schemas.py`, `backend/src/catalog/service.py`, `backend/alembic/env.py` (model import)
-- Test: `backend/tests/test_catalog.py`, `backend/tests/test_migrations.py`
+- Create: `store/backend/src/barcodes/__init__.py`, `store/backend/src/barcodes/models.py`, `store/backend/src/barcodes/service.py`, `store/backend/alembic/versions/<rev>_store_barcode_assignments.py`, `store/backend/tests/test_barcode_assignments.py`
+- Modify: `store/backend/src/catalog/schemas.py`, `store/backend/src/catalog/service.py`, `store/backend/alembic/env.py` (model import)
+- Test: `store/backend/tests/test_catalog.py`, `store/backend/tests/test_migrations.py`
 
 **Interfaces and invariants:**
 - Produces table `store_barcode_assignments` with partial unique indexes for active `(store_id, code)`, active generic target and active fixed-option target. Composite foreign keys enforce that product, option and store agree.
@@ -287,8 +287,8 @@ Returns and refunds; sealed or open package-instance tracking; lots, batches and
 **Prerequisites:** T4.
 
 **Files:**
-- Create: `backend/src/barcodes/catalog_models.py`, `backend/src/barcodes/schemas.py`, `backend/src/barcodes/router.py`, `backend/alembic/versions/<rev>_shared_barcode_catalog.py`, `backend/tests/test_barcode_resolution.py`
-- Modify: `backend/src/barcodes/service.py`, `backend/src/main.py`, `backend/src/catalog/service.py`, `backend/alembic/env.py` (model import)
+- Create: `store/backend/src/barcodes/catalog_models.py`, `store/backend/src/barcodes/schemas.py`, `store/backend/src/barcodes/router.py`, `store/backend/alembic/versions/<rev>_shared_barcode_catalog.py`, `store/backend/tests/test_barcode_resolution.py`
+- Modify: `store/backend/src/barcodes/service.py`, `store/backend/src/main.py`, `store/backend/src/catalog/service.py`, `store/backend/alembic/env.py` (model import)
 
 **Interfaces and invariants:**
 - Produces a governed source registry plus `shared_barcode_catalog_entries`: unique `(code, source)`, no `store_id`, no price, stock, tax or option fields. Only approved/licensed sources resolve.
@@ -315,9 +315,9 @@ Returns and refunds; sealed or open package-instance tracking; lots, batches and
 **Prerequisites:** T1.
 
 **Files:**
-- Create: `backend/alembic/versions/<rev>_ledger_receipt_fields.py`
-- Modify: `backend/src/inventory/models.py`, `backend/src/inventory/schemas.py`, `backend/src/inventory/service.py`
-- Test: `backend/tests/test_inventory.py`, `backend/tests/test_migrations.py`
+- Create: `store/backend/alembic/versions/<rev>_ledger_receipt_fields.py`
+- Modify: `store/backend/src/inventory/models.py`, `store/backend/src/inventory/schemas.py`, `store/backend/src/inventory/service.py`
+- Test: `store/backend/tests/test_inventory.py`, `store/backend/tests/test_migrations.py`
 
 **Interfaces and invariants:**
 - `StockAdjustmentRequest` gains optional `receipt`:
@@ -356,8 +356,8 @@ Returns and refunds; sealed or open package-instance tracking; lots, batches and
 **Prerequisites:** T1–T6.
 
 **Files:**
-- Modify: `backend/src/imports/schemas.py`, `backend/src/imports/service.py`, `backend/README.md`, `docs/architecture/entity-relationship-diagram.md`
-- Test: `backend/tests/test_imports.py`
+- Modify: `store/backend/src/imports/schemas.py`, `store/backend/src/imports/service.py`, `store/backend/README.md`, `docs/architecture/entity-relationship-diagram.md`
+- Test: `store/backend/tests/test_imports.py`
 
 **Interfaces and invariants:**
 - `SnapshotSellingOption.kind` is optional. When absent it is derived with the T1 backfill rule. Imported product barcodes create generic assignments.

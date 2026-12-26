@@ -346,7 +346,7 @@ class UpdateBillLineRequest(BaseModel):
 - [x] **Step 3:** Run `./scripts/run_tests.sh tests/test_billing.py tests/test_idempotency_concurrency.py`. Expected: fail.
 - [x] **Step 4:** Implement the schema and service changes inside the existing transaction.
 - [x] **Step 5:** Re-run the focused tests, then full `./scripts/run_tests.sh`.
-- [x] **Step 6:** Document the optional field and errors in `backend/README.md`.
+- [x] **Step 6:** Document the optional field and errors in `store/backend/README.md`.
 - [x] **Step 7:** Commit `feat(billing): replace bill line option atomically`.
 
 **Acceptance:** Every failed replacement leaves the original line unchanged; every successful replacement produces exactly one line with the intended option.

@@ -38,8 +38,8 @@
 
 | File | Responsibility |
 |---|---|
-| `backend/src/visual/matcher.py` (modify) | `Match` gains `name`, `primary_image_id` |
-| `backend/src/visual/schemas.py`, `router.py` (modify) | Response items carry them |
+| `store/backend/src/visual/matcher.py` (modify) | `Match` gains `name`, `primary_image_id` |
+| `store/backend/src/visual/schemas.py`, `router.py` (modify) | Response items carry them |
 | `app/lib/core/config/feature_flags.dart` (create) | The switch |
 | `app/lib/features/suggestions/domain/product_suggestion.dart` (create) | `ProductSuggestion` |
 | `app/lib/features/suggestions/data/product_match_repository.dart` (create) | Interface + remote implementation |
@@ -59,15 +59,15 @@
 ### Task 1: Backend returns name and primary photo with each match
 
 **Files:**
-- Modify: `backend/src/visual/matcher.py`, `backend/src/visual/schemas.py`, `backend/src/visual/router.py`
-- Test: `backend/tests/test_visual_matcher.py`, `backend/tests/test_product_matches_api.py`
+- Modify: `store/backend/src/visual/matcher.py`, `store/backend/src/visual/schemas.py`, `store/backend/src/visual/router.py`
+- Test: `store/backend/tests/test_visual_matcher.py`, `store/backend/tests/test_product_matches_api.py`
 
 **Interfaces:**
 - Produces: `Match(product_id: uuid.UUID, score: float, name: str = "", primary_image_id: uuid.UUID | None = None)`; response items `{ "product_id", "name", "primary_image_id", "score" }`.
 
 - [ ] **Step 1: Write the failing tests**
 
-Append to `backend/tests/test_visual_matcher.py`:
+Append to `store/backend/tests/test_visual_matcher.py`:
 
 ```python
 @pytest.mark.asyncio
@@ -83,7 +83,7 @@ async def test_match_results_carry_name_and_primary_image_id() -> None:
         assert [(m.name, m.primary_image_id) for m in results] == [("Loose Onion", primary)]
 ```
 
-In `backend/tests/test_product_matches_api.py`, inside `test_upload_of_barcodeless_product_is_embedded_and_matchable`, after `body = res.json()` add:
+In `store/backend/tests/test_product_matches_api.py`, inside `test_upload_of_barcodeless_product_is_embedded_and_matchable`, after `body = res.json()` add:
 
 ```python
         first = body["matches"][0]
@@ -98,7 +98,7 @@ Expected: FAIL (`AttributeError: 'Match' object has no attribute 'name'` and a `
 
 - [ ] **Step 3: Implement**
 
-In `backend/src/visual/matcher.py` change the dataclass:
+In `store/backend/src/visual/matcher.py` change the dataclass:
 
 ```python
 @dataclass(frozen=True)
@@ -165,7 +165,7 @@ In `match()` replace the row query's select list and the tail of the function:
     ]
 ```
 
-In `backend/src/visual/schemas.py`:
+In `store/backend/src/visual/schemas.py`:
 
 ```python
 class ProductMatchItem(BaseModel):
@@ -175,7 +175,7 @@ class ProductMatchItem(BaseModel):
     score: float
 ```
 
-In `backend/src/visual/router.py` build the items with the new fields:
+In `store/backend/src/visual/router.py` build the items with the new fields:
 
 ```python
         matches=[
@@ -195,7 +195,7 @@ Run the same pytest command, then the whole backend suite once with the same `DA
 Expected: PASS, clean.
 
 ```bash
-git add backend/src/visual backend/tests/test_visual_matcher.py backend/tests/test_product_matches_api.py
+git add store/backend/src/visual store/backend/tests/test_visual_matcher.py store/backend/tests/test_product_matches_api.py
 git commit -m "feat(visual): matches carry product name and primary photo id"
 ```
 

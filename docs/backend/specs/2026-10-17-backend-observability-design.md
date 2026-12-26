@@ -2,7 +2,7 @@
 
 **Status:** Approved
 **Date:** 2026-10-17
-**Scope:** FastAPI backend (`backend/src`) plus a one-line Android change. Local Jaeger now; production destination deferred.
+**Scope:** FastAPI backend (`store/backend/src`) plus a one-line Android change. Local Jaeger now; production destination deferred.
 
 ## 1. Intent
 

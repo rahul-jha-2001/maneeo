@@ -72,15 +72,15 @@ def test_metadata_schema_is_pharma():
 ```
 
 - [ ] **Step 3: Create the test database and run the tests to verify they fail.**
-  - Create the database: `docker compose -f backend/compose-testing.yml exec -T postgres psql -U postgres -c "CREATE DATABASE pharma_db_test"`
+  - Create the database: `docker compose -f store/backend/compose-testing.yml exec -T postgres psql -U postgres -c "CREATE DATABASE pharma_db_test"`
   - Run PT `tests/test_health.py`. Expected: import errors.
 - [ ] **Step 4: Implement the scaffold.**
-  - **`pyproject.toml`:** mirror `backend/pyproject.toml` (ruff and mypy settings). Dependencies: fastapi, uvicorn[standard], sqlalchemy[asyncio], psycopg[binary], alembic, pydantic, pydantic-settings, firebase-admin, pillow, openpyxl, python-multipart, structlog, httpx. Dev: pytest, pytest-asyncio, ruff, mypy, types-openpyxl.
-  - **Copied files:** copy `database.py`, `models.py` (with `Base.metadata` changed), the logging setup and `RequestContextMiddleware` from `backend/src/shared`. Leave out OpenTelemetry.
+  - **`pyproject.toml`:** mirror `store/backend/pyproject.toml` (ruff and mypy settings). Dependencies: fastapi, uvicorn[standard], sqlalchemy[asyncio], psycopg[binary], alembic, pydantic, pydantic-settings, firebase-admin, pillow, openpyxl, python-multipart, structlog, httpx. Dev: pytest, pytest-asyncio, ruff, mypy, types-openpyxl.
+  - **Copied files:** copy `database.py`, `models.py` (with `Base.metadata` changed), the logging setup and `RequestContextMiddleware` from `store/backend/src/shared`. Leave out OpenTelemetry.
   - **`alembic/env.py`:** `include_schemas=True`, `version_table_schema="pharma"`, and an `include_object` filter that keeps only objects whose schema is `pharma`.
   - **`0001`:** `CREATE SCHEMA IF NOT EXISTS pharma`. Downgrade is a no-op.
-  - **`run_tests.sh`:** mirror `backend/scripts/run_tests.sh`, but create `pharma_db_test` instead of `retail_db_test`.
-  - **`conftest.py`:** copy the DB guard pattern from `backend/tests`.
+  - **`run_tests.sh`:** mirror `store/backend/scripts/run_tests.sh`, but create `pharma_db_test` instead of `retail_db_test`.
+  - **`conftest.py`:** copy the DB guard pattern from `store/backend/tests`.
 - [ ] **Step 5: Run the full check.** Run `pharma/backend/scripts/run_tests.sh`. Expected: everything passes.
 - [ ] **Step 6: Commit** with `git add pharma/backend` and `git commit -m "Scaffold the pharmacy backend in its own schema"`.
 
@@ -96,7 +96,7 @@ def test_metadata_schema_is_pharma():
 **Interfaces:**
 - Produces:
   - `identity.phone.normalize_in_phone(raw: str) -> str` returns `+91XXXXXXXXXX` or raises `Unprocessable("invalid_phone")`
-  - `identity.firebase`: `DecodedFirebaseToken`, `FirebaseTokenVerifier`, `FakeFirebaseTokenVerifier`, `get_token_verifier`, copied from `backend/src/identity/firebase.py`, verifier parts only
+  - `identity.firebase`: `DecodedFirebaseToken`, `FirebaseTokenVerifier`, `FakeFirebaseTokenVerifier`, `get_token_verifier`, copied from `store/backend/src/identity/firebase.py`, verifier parts only
   - `identity.dependencies.get_current_user() -> AuthenticatedUser(id: UUID, phone_number: str)`. It only looks the user up and never creates one. Only `/auth/session` creates the `pharma.users` row, so other routes return 401 `account_not_found` when the row is missing. A user with `is_active=false` gets 403 `user_disabled`.
   - `premises.dependencies.PremisesContext(premises: Premises, user: AuthenticatedUser, role: Literal["owner","staff"])`, with property `actor -> str` returning `f"user:{user.id}"`
   - `premises.dependencies.get_premises_context(premises_id: UUID, ...) -> PremisesContext` and `require_owner(ctx) -> PremisesContext`
@@ -536,7 +536,7 @@ async def test_audit_written_for_premises_create(db): one audit_events row actio
 
 **Files:**
 - Create: `pharma/backend/Dockerfile`
-- Modify: `backend/compose.yml`, `.github/workflows/deploy.yml`, `pharma/backend/README.md` (adding run, test and deploy notes and the manual steps below)
+- Modify: `store/backend/compose.yml`, `.github/workflows/deploy.yml`, `pharma/backend/README.md` (adding run, test and deploy notes and the manual steps below)
 
 **Interfaces:**
 - Consumes: `src.main:app` and the Alembic setup.
@@ -544,7 +544,7 @@ async def test_audit_written_for_premises_create(db): one audit_events row actio
   - The image `ghcr.io/rahul-jha-2001/maneeo-pharma-api:<sha>`.
   - The compose services `pharma-migrate` and `pharma-api`.
 
-- [ ] **Step 1: Write the Dockerfile.** Mirror `backend/Dockerfile`, without `libgomp1`. Use uv sync `--no-dev`, run as user 10001, set `CMD uvicorn src.main:app --host 0.0.0.0 --port 8080 --workers 1`, and copy `alembic`, `alembic.ini` and `src`.
+- [ ] **Step 1: Write the Dockerfile.** Mirror `store/backend/Dockerfile`, without `libgomp1`. Use uv sync `--no-dev`, run as user 10001, set `CMD uvicorn src.main:app --host 0.0.0.0 --port 8080 --workers 1`, and copy `alembic`, `alembic.ini` and `src`.
 - [ ] **Step 2: Check the image builds and runs locally.**
   - Build: `docker build -t pharma-api:dev pharma/backend`
   - Run: `docker run --rm -e DATABASE_URL=postgresql+psycopg://postgres:postgres@host.docker.internal:5434/pharma_db_test --add-host=host.docker.internal:host-gateway -p 8090:8080 pharma-api:dev`, then `curl -s localhost:8090/health/ready`
@@ -569,7 +569,7 @@ async def test_audit_written_for_premises_create(db): one audit_events row actio
     - take the pharma image as the 4th argument, export it as `MANEEO_PHARMA_IMAGE`, and pass it from the ssh call
     - after the API check, run the same health check against `pharma-api`
 - [ ] **Step 6: Validate locally.**
-  - Run `docker compose -f backend/compose.yml config -q` with dummy env values set. Expected: no output, exit 0.
+  - Run `docker compose -f store/backend/compose.yml config -q` with dummy env values set. Expected: no output, exit 0.
   - Run `python -c "import yaml,sys; yaml.safe_load(open('.github/workflows/deploy.yml'))"`. Expected: exit 0.
 - [ ] **Step 7: Commit** with the message "Deploy the pharmacy API beside the shop backend".
 - [ ] **Step 8: Manual steps for the user.** These are not automated; write them into `pharma/backend/README.md` and report them at the end:

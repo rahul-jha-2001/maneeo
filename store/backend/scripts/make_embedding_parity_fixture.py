@@ -23,7 +23,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from src.visual.embedder import OnnxEmbedder, _preprocess  # noqa: E402
 
-FIXTURE_DIR = Path(__file__).resolve().parents[2] / "app" / "test" / "fixtures" / "embedding"
+FIXTURE_DIR = Path(__file__).resolve().parents[3] / "app" / "test" / "fixtures" / "embedding"
 
 # (channel, y, x) points in the 224x224 crop: all channels, corners, centre, edges.
 SAMPLE_POINTS = [

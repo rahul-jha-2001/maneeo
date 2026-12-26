@@ -104,19 +104,19 @@ backend/
 - Docker running
 
 **Files:**
-- Create: `backend/pyproject.toml`
+- Create: `store/backend/pyproject.toml`
 - Create: `backend/docker-compose.yml`
-- Create: `backend/.env.example`
-- Create: `backend/.env`
-- Create: `backend/src/__init__.py`
+- Create: `store/backend/.env.example`
+- Create: `store/backend/.env`
+- Create: `store/backend/src/__init__.py`
 
 **Interfaces and invariants:**
 - Dependencies: `fastapi`, `uvicorn[standard]`, `pydantic-settings`, `sqlalchemy[asyncio]>=2.0`, `psycopg[binary]>=3.1`, `alembic`, `pwdlib[argon2]`, `pyjwt[crypto]`, `pytest`, `pytest-asyncio`, `httpx`, `ruff`, `mypy`.
 - Host PostgreSQL port is mapped to `5434:5432` to avoid collision with existing services on 5432/5433.
 
-- [ ] Step 1: Create `backend/pyproject.toml` configuring Python >=3.13, dependencies, ruff, and mypy settings.
+- [ ] Step 1: Create `store/backend/pyproject.toml` configuring Python >=3.13, dependencies, ruff, and mypy settings.
 - [ ] Step 2: Create `backend/docker-compose.yml` defining the `postgres` service with PostgreSQL 17 image and volume.
-- [ ] Step 3: Create `backend/.env.example` and copy to `backend/.env` with `DATABASE_URL=postgresql+psycopg://postgres:postgres@localhost:5434/retail_db`.
+- [ ] Step 3: Create `store/backend/.env.example` and copy to `store/backend/.env` with `DATABASE_URL=postgresql+psycopg://postgres:postgres@localhost:5434/retail_db`.
 - [ ] Step 4: Run `uv lock` and `uv sync` to generate `uv.lock` and virtual environment.
 - [ ] Step 5: Start the PostgreSQL container with `docker compose up -d`.
 
@@ -138,12 +138,12 @@ Expected: `All checks passed!`
 **Prerequisites:** Task 1
 
 **Files:**
-- Create: `backend/src/shared/config.py`
-- Create: `backend/src/shared/database.py`
-- Create: `backend/src/shared/models.py`
-- Create: `backend/src/shared/errors.py`
-- Create: `backend/src/shared/money.py`
-- Test: `backend/tests/test_money.py`
+- Create: `store/backend/src/shared/config.py`
+- Create: `store/backend/src/shared/database.py`
+- Create: `store/backend/src/shared/models.py`
+- Create: `store/backend/src/shared/errors.py`
+- Create: `store/backend/src/shared/money.py`
+- Test: `store/backend/tests/test_money.py`
 
 **Interfaces and invariants:**
 - Standard error envelope matches spec: `{"error": {"code": "...", "message": "...", "details": {...}}}`.
@@ -173,13 +173,13 @@ Expected: `PASSED`
 **Prerequisites:** Task 2
 
 **Files:**
-- Create: `backend/alembic.ini`
-- Create: `backend/alembic/env.py`
-- Create: `backend/alembic/script.py.mako`
-- Create: `backend/src/identity/models.py`
-- Create: `backend/src/stores/models.py`
-- Create: `backend/src/shared/idempotency_models.py`
-- Create: `backend/alembic/versions/0001_initial_identity_and_stores.py`
+- Create: `store/backend/alembic.ini`
+- Create: `store/backend/alembic/env.py`
+- Create: `store/backend/alembic/script.py.mako`
+- Create: `store/backend/src/identity/models.py`
+- Create: `store/backend/src/stores/models.py`
+- Create: `store/backend/src/shared/idempotency_models.py`
+- Create: `store/backend/alembic/versions/0001_initial_identity_and_stores.py`
 
 **Interfaces and invariants:**
 - UUID primary keys for all entities.
@@ -210,9 +210,9 @@ Expected: `Running upgrade  -> 0001_initial_identity_and_stores`
 **Prerequisites:** Task 3
 
 **Files:**
-- Create: `backend/src/main.py`
-- Test: `backend/tests/test_health.py`
-- Create: `backend/tests/conftest.py`
+- Create: `store/backend/src/main.py`
+- Test: `store/backend/tests/test_health.py`
+- Create: `store/backend/tests/conftest.py`
 
 **Interfaces and invariants:**
 - `GET /health/live` returns HTTP 200 with `{"status": "live"}`.
@@ -244,11 +244,11 @@ Expected: `PASSED`
 **Prerequisites:** Task 4
 
 **Files:**
-- Create: `backend/src/shared/security.py`
-- Create: `backend/src/identity/schemas.py`
-- Create: `backend/src/identity/service.py`
-- Create: `backend/src/identity/router.py`
-- Test: `backend/tests/test_identity.py`
+- Create: `store/backend/src/shared/security.py`
+- Create: `store/backend/src/identity/schemas.py`
+- Create: `store/backend/src/identity/service.py`
+- Create: `store/backend/src/identity/router.py`
+- Test: `store/backend/tests/test_identity.py`
 
 **Interfaces and invariants:**
 - Phone numbers normalized to E.164. Passwords must be >= 10 characters.
@@ -285,10 +285,10 @@ Expected: `PASSED`
 **Prerequisites:** Task 5
 
 **Files:**
-- Create: `backend/src/stores/dependencies.py`
-- Create: `backend/src/stores/schemas.py`
-- Create: `backend/src/stores/router.py`
-- Test: `backend/tests/test_stores.py`
+- Create: `store/backend/src/stores/dependencies.py`
+- Create: `store/backend/src/stores/schemas.py`
+- Create: `store/backend/src/stores/router.py`
+- Test: `store/backend/tests/test_stores.py`
 
 **Interfaces and invariants:**
 - Store-scoped endpoints require `X-Store-ID: <UUID>` header.
@@ -321,9 +321,9 @@ Expected: `PASSED`
 **Prerequisites:** Task 6
 
 **Files:**
-- Create: `backend/src/catalog/models.py`
-- Create: `backend/src/inventory/models.py`
-- Create: `backend/alembic/versions/0002_catalog_and_inventory.py`
+- Create: `store/backend/src/catalog/models.py`
+- Create: `store/backend/src/inventory/models.py`
+- Create: `store/backend/alembic/versions/0002_catalog_and_inventory.py`
 
 **Interfaces and invariants:**
 - `products`: `store_id`, `barcode`, `name`, `category`, `cost_price_paise`, `default_selling_price_paise`, `base_unit`, `stock_base_quantity`, `version`.
@@ -352,10 +352,10 @@ Expected: `Running upgrade 0001 -> 0002_catalog_and_inventory`
 **Prerequisites:** Task 7
 
 **Files:**
-- Create: `backend/src/catalog/schemas.py`
-- Create: `backend/src/catalog/service.py`
-- Create: `backend/src/catalog/router.py`
-- Test: `backend/tests/test_catalog.py`
+- Create: `store/backend/src/catalog/schemas.py`
+- Create: `store/backend/src/catalog/service.py`
+- Create: `store/backend/src/catalog/router.py`
+- Test: `store/backend/tests/test_catalog.py`
 
 **Interfaces and invariants:**
 - `POST /api/v1/products`: Creates product + selling options atomically. Requires `Idempotency-Key`.
@@ -388,10 +388,10 @@ Expected: `PASSED`
 **Prerequisites:** Task 8
 
 **Files:**
-- Create: `backend/src/inventory/schemas.py`
-- Create: `backend/src/inventory/service.py`
-- Create: `backend/src/inventory/router.py`
-- Test: `backend/tests/test_inventory.py`
+- Create: `store/backend/src/inventory/schemas.py`
+- Create: `store/backend/src/inventory/service.py`
+- Create: `store/backend/src/inventory/router.py`
+- Test: `store/backend/tests/test_inventory.py`
 
 **Interfaces and invariants:**
 - In one transaction:
@@ -427,8 +427,8 @@ Expected: `PASSED`
 **Prerequisites:** Task 9
 
 **Files:**
-- Create: `backend/src/billing/models.py`
-- Create: `backend/alembic/versions/0003_billing.py`
+- Create: `store/backend/src/billing/models.py`
+- Create: `store/backend/alembic/versions/0003_billing.py`
 
 **Interfaces and invariants:**
 - `bills`: `id`, `store_id`, `number`, `status` (`draft`, `completed`, `cancelled`), `total_paise`, `version`, `creator_user_id`, `completed_at`.
@@ -454,10 +454,10 @@ Expected: `Running upgrade 0002 -> 0003_billing`
 **Prerequisites:** Task 10
 
 **Files:**
-- Create: `backend/src/billing/schemas.py`
-- Create: `backend/src/billing/service.py`
-- Create: `backend/src/billing/router.py`
-- Test: `backend/tests/test_billing.py`
+- Create: `store/backend/src/billing/schemas.py`
+- Create: `store/backend/src/billing/service.py`
+- Create: `store/backend/src/billing/router.py`
+- Test: `store/backend/tests/test_billing.py`
 
 **Interfaces and invariants:**
 - `POST /api/v1/bills`: Creates draft with auto-incremented store-scoped bill number.
@@ -489,9 +489,9 @@ Expected: `PASSED`
 **Prerequisites:** Task 11
 
 **Files:**
-- Modify: `backend/src/billing/service.py`
-- Modify: `backend/src/billing/router.py`
-- Test: `backend/tests/test_concurrency.py`
+- Modify: `store/backend/src/billing/service.py`
+- Modify: `store/backend/src/billing/router.py`
+- Test: `store/backend/tests/test_concurrency.py`
 
 **Interfaces and invariants:**
 - `POST /api/v1/bills/{id}/complete`:
@@ -530,10 +530,10 @@ Expected: `PASSED`
 **Prerequisites:** Task 12
 
 **Files:**
-- Create: `backend/src/imports/schemas.py`
-- Create: `backend/src/imports/service.py`
-- Create: `backend/src/imports/router.py`
-- Test: `backend/tests/test_imports.py`
+- Create: `store/backend/src/imports/schemas.py`
+- Create: `store/backend/src/imports/service.py`
+- Create: `store/backend/src/imports/router.py`
+- Test: `store/backend/tests/test_imports.py`
 
 **Interfaces and invariants:**
 - `POST /api/v1/imports/mobile-snapshot`:
@@ -566,7 +566,7 @@ Expected: `PASSED`
 **Prerequisites:** Tasks 1–13
 
 **Files:**
-- Test: Full test suite in `backend/tests/`
+- Test: Full test suite in `store/backend/tests/`
 
 - [x] Step 1: Run `uv run ruff format --check .` and `uv run ruff check .`.
 - [x] Step 2: Run `uv run mypy src`.

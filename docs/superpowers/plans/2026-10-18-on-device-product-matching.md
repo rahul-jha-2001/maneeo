@@ -8,7 +8,7 @@
 
 **Tech Stack:** Flutter, Riverpod, Drift, `image` package (already present), an ONNX runtime Flutter package (new), DINOv2-small ONNX (`dinov2-small-onnx-v1`, 384-dim).
 
-**Spec:** `docs/superpowers/specs/2026-10-18-on-device-product-matching-design.md`. Backend reference: `backend/src/visual/embedder.py`, `backend/src/visual/matcher.py`.
+**Spec:** `docs/superpowers/specs/2026-10-18-on-device-product-matching-design.md`. Backend reference: `store/backend/src/visual/embedder.py`, `store/backend/src/visual/matcher.py`.
 
 ## Global Constraints
 
@@ -52,7 +52,7 @@
 - Create: `app/lib/features/suggestions/application/embedding_preprocess.dart`
 - Create: `app/test/features/suggestions/application/embedding_preprocess_test.dart`
 - Create: `app/test/fixtures/embedding/parity.jpg`, `app/test/fixtures/embedding/parity_expected.json`
-- Create: `backend/scripts/make_embedding_parity_fixture.py`
+- Create: `store/backend/scripts/make_embedding_parity_fixture.py`
 
 **Interfaces:**
 - Produces: `Float32List preprocessForEmbedding(Uint8List jpeg)` (length `3*224*224`, CHW) and `const kEmbeddingModelId = 'dinov2-small-onnx-v1'`, `const kEmbeddingDim = 384`.

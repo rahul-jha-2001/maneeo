@@ -21,7 +21,7 @@ steps:
   - id: checks-backend
     name: postgres:17-bookworm
     waitFor: ['-']
-    args: ['bash', 'deploy/ci/backend_checks.sh', 'backend', 'retail_db_test']
+    args: ['bash', 'deploy/ci/backend_checks.sh', 'store/backend', 'retail_db_test']
 
   - id: checks-pharma
     name: postgres:17-bookworm
@@ -61,7 +61,7 @@ steps:
       - linux/amd64
       - -t
       - '${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO}/maneeo-api:$COMMIT_SHA'
-      - backend
+      - store/backend
 
   - id: build-pharma
     name: gcr.io/cloud-builders/docker

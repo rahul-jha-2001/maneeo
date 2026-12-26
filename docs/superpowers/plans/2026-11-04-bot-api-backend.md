@@ -59,29 +59,29 @@ only.
 
 | File | Responsibility |
 |---|---|
-| `backend/alembic/versions/b1c2d3e4f5a6_bot_api.py` | Creates `bot_keys` and `bot_outbox` (down_revision `f7a8b9c0d1e2`) |
-| `backend/src/bot_api/models.py` | `BotKey`, `BotOutboxEvent` |
-| `backend/src/bot_api/keys.py` | Key generation, hashing, create/list/revoke, authenticate |
-| `backend/src/bot_api/dependencies.py` | `BotCaller`, `get_bot_caller` (`X-Bot-Key`) |
-| `backend/src/bot_api/schemas.py` | All request/response models for both routers |
-| `backend/src/bot_api/catalogue.py` | `load_bot_catalogue` |
-| `backend/src/bot_api/views.py` | `to_bot_order(order, bill_total_paise)` |
-| `backend/src/bot_api/outbox.py` | `write_status_event`, `pending_events`, `ack_events` |
-| `backend/src/bot_api/keys_router.py` | `/api/v1/bot-keys` (owner) |
-| `backend/src/bot_api/router.py` | `/api/v1/bot/*` |
-| `backend/src/orders/notifications.py` | Calls `write_status_event` |
-| `backend/src/main.py` | Includes both routers |
-| `backend/src/shared/errors.py` | New exceptions |
-| `backend/tests/bot_flow.py` | Test helpers |
-| `backend/tests/test_bot_*.py` | Tests per task |
+| `store/backend/alembic/versions/b1c2d3e4f5a6_bot_api.py` | Creates `bot_keys` and `bot_outbox` (down_revision `f7a8b9c0d1e2`) |
+| `store/backend/src/bot_api/models.py` | `BotKey`, `BotOutboxEvent` |
+| `store/backend/src/bot_api/keys.py` | Key generation, hashing, create/list/revoke, authenticate |
+| `store/backend/src/bot_api/dependencies.py` | `BotCaller`, `get_bot_caller` (`X-Bot-Key`) |
+| `store/backend/src/bot_api/schemas.py` | All request/response models for both routers |
+| `store/backend/src/bot_api/catalogue.py` | `load_bot_catalogue` |
+| `store/backend/src/bot_api/views.py` | `to_bot_order(order, bill_total_paise)` |
+| `store/backend/src/bot_api/outbox.py` | `write_status_event`, `pending_events`, `ack_events` |
+| `store/backend/src/bot_api/keys_router.py` | `/api/v1/bot-keys` (owner) |
+| `store/backend/src/bot_api/router.py` | `/api/v1/bot/*` |
+| `store/backend/src/orders/notifications.py` | Calls `write_status_event` |
+| `store/backend/src/main.py` | Includes both routers |
+| `store/backend/src/shared/errors.py` | New exceptions |
+| `store/backend/tests/bot_flow.py` | Test helpers |
+| `store/backend/tests/test_bot_*.py` | Tests per task |
 
 ---
 
 ### Task 1: Tables
 
 **Files:**
-- Create: `backend/alembic/versions/b1c2d3e4f5a6_bot_api.py`, `backend/src/bot_api/__init__.py`, `backend/src/bot_api/models.py`
-- Test: `backend/tests/test_bot_schema.py`
+- Create: `store/backend/alembic/versions/b1c2d3e4f5a6_bot_api.py`, `store/backend/src/bot_api/__init__.py`, `store/backend/src/bot_api/models.py`
+- Test: `store/backend/tests/test_bot_schema.py`
 
 **Interfaces:**
 - Produces: `BotKey` with the columns of spec §2 `bot_keys`. `BotOutboxEvent` (table `bot_outbox`) with `id: int` (BigInteger `Identity()`), `payload: dict[str, Any]` (JSONB) and `delivered_at: datetime | None`.
@@ -118,9 +118,9 @@ Use the fixtures that `tests/test_orders_schema.py` uses for a session and a sto
 ### Task 2: Key management (owner)
 
 **Files:**
-- Create: `backend/src/bot_api/keys.py`, `backend/src/bot_api/schemas.py`, `backend/src/bot_api/keys_router.py`, `backend/tests/bot_flow.py`
-- Modify: `backend/src/main.py`, `backend/src/shared/errors.py`
-- Test: `backend/tests/test_bot_keys.py`
+- Create: `store/backend/src/bot_api/keys.py`, `store/backend/src/bot_api/schemas.py`, `store/backend/src/bot_api/keys_router.py`, `store/backend/tests/bot_flow.py`
+- Modify: `store/backend/src/main.py`, `store/backend/src/shared/errors.py`
+- Test: `store/backend/tests/test_bot_keys.py`
 
 **Interfaces:**
 - Produces, in `keys.py`:
@@ -177,9 +177,9 @@ For the cashier, follow how `tests/test_orders_actions.py` adds a cashier member
 ### Task 3: Bot authentication and `GET /bot/store`
 
 **Files:**
-- Create: `backend/src/bot_api/dependencies.py`, `backend/src/bot_api/router.py`
-- Modify: `backend/src/bot_api/keys.py`, `backend/src/main.py`, `backend/src/shared/errors.py`
-- Test: `backend/tests/test_bot_auth.py`
+- Create: `store/backend/src/bot_api/dependencies.py`, `store/backend/src/bot_api/router.py`
+- Modify: `store/backend/src/bot_api/keys.py`, `store/backend/src/main.py`, `store/backend/src/shared/errors.py`
+- Test: `store/backend/tests/test_bot_auth.py`
 
 **Interfaces:**
 - Produces:
@@ -231,9 +231,9 @@ async def test_last_used_at_is_throttled() -> None:
 ### Task 4: `GET /bot/catalogue`
 
 **Files:**
-- Create: `backend/src/bot_api/catalogue.py`
-- Modify: `backend/src/bot_api/router.py`, `backend/src/bot_api/schemas.py`
-- Test: `backend/tests/test_bot_catalogue.py`
+- Create: `store/backend/src/bot_api/catalogue.py`
+- Modify: `store/backend/src/bot_api/router.py`, `store/backend/src/bot_api/schemas.py`
+- Test: `store/backend/tests/test_bot_catalogue.py`
 
 **Interfaces:**
 - Consumes: `available_by_product(db, store_id=..., product_ids=...)` from `src/orders/committed.py`, and `StoreSyncState.catalog_revision` / `stock_revision`.
@@ -273,9 +273,9 @@ async def test_etag_gives_304_until_a_revision_moves() -> None:
 ### Task 5: Customer lookup and order reads
 
 **Files:**
-- Create: `backend/src/bot_api/views.py`
-- Modify: `backend/src/bot_api/router.py`, `backend/src/bot_api/schemas.py`, `backend/src/orders/service.py` (only if `open_orders_for` / `recent_completed_for` don't already load `lines`: add `selectinload(models.Order.lines)`)
-- Test: `backend/tests/test_bot_orders.py`
+- Create: `store/backend/src/bot_api/views.py`
+- Modify: `store/backend/src/bot_api/router.py`, `store/backend/src/bot_api/schemas.py`, `store/backend/src/orders/service.py` (only if `open_orders_for` / `recent_completed_for` don't already load `lines`: add `selectinload(models.Order.lines)`)
+- Test: `store/backend/tests/test_bot_orders.py`
 
 **Interfaces:**
 - Produces:
@@ -323,8 +323,8 @@ Check whether `place_test_order` (`tests/orders_helpers.py`) takes `customer_pho
 ### Task 6: `POST /bot/orders`
 
 **Files:**
-- Modify: `backend/src/bot_api/router.py`, `backend/src/bot_api/schemas.py`, `backend/src/shared/errors.py`
-- Test: `backend/tests/test_bot_place.py`
+- Modify: `store/backend/src/bot_api/router.py`, `store/backend/src/bot_api/schemas.py`, `store/backend/src/shared/errors.py`
+- Test: `store/backend/tests/test_bot_place.py`
 
 **Interfaces:**
 - Consumes: `OrderService.place(db, store_id=..., request=PlaceOrderRequest)`, `ScopedIdempotency.claim/complete`, `require_idempotency_key`, `request_hash` (as `src/orders/actions.py` uses them), `to_bot_order`.
@@ -371,9 +371,9 @@ async def test_idempotency_key_required() -> None:
 ### Task 7: Status outbox
 
 **Files:**
-- Create: `backend/src/bot_api/outbox.py`
-- Modify: `backend/src/orders/notifications.py`, `backend/src/bot_api/router.py`, `backend/src/bot_api/schemas.py`
-- Test: `backend/tests/test_bot_outbox.py`
+- Create: `store/backend/src/bot_api/outbox.py`
+- Modify: `store/backend/src/orders/notifications.py`, `store/backend/src/bot_api/router.py`, `store/backend/src/bot_api/schemas.py`
+- Test: `store/backend/tests/test_bot_outbox.py`
 
 **Interfaces:**
 - Consumes: `to_bot_order`, the `Order` with `customer` and `lines` loaded. The seam is called after the order is flushed. If `lines` is not loaded at that point, load it with an explicit `selectinload` query. A lazy load is not allowed (async).

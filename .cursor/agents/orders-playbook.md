@@ -29,20 +29,20 @@ Read this in full before starting any task.
 
 ## Codebase map (already verified)
 
-- `backend/src/billing/checkout_service.py` — `CheckoutService.checkout` currently does: idempotency claim, bill `FOR UPDATE` + eager loads, status/version/creator/device/empty guards, UPI profile check, customer upsert, method validations, ascending product locks, stock check, cost snapshot, deduct + `InventoryLedgerEntry(type="sale", delta=-qty, bill_id=...)`, `mark_sync_changed(..., "stock")`, settlement row, bill completed, idempotency complete, `flush_sync_changes`, commit.
-- `backend/src/billing/draft_commands.py` — `DraftCommandService.create` takes `SELECT stores … FOR UPDATE` then `max(Bill.number)+1` for per-store bill numbers (lines ~146-154 in the plan's numbering).
-- `backend/src/billing/models.py` — `Bill` (chk_bills_status currently `draft|completed|cancelled`), `BillLine`, `BillSettlement`.
-- `backend/src/billing/service.py` — `_to_bill_response`, `BillingService.list_bills(status=...)`; when `status` is falsy it must exclude `awaiting_payment`.
-- `backend/src/catalog/models.py` — `Product` (`stock_base_quantity`, `version`, `cost_price_paise`, `cost_basis_base_quantity`, `is_active`), `SellingOption` (`kind`, `price_paise`, `priced_base_quantity`, `base_units_per_input_unit`, `is_active`, `product_id`).
-- `backend/src/customers/service.py` — `CustomerService.upsert_for_checkout(db, store_id=, phone_number=, display_name=)` normalises the phone and flushes.
-- `backend/src/inventory/models.py` — `InventoryLedgerEntry` (`type`, `delta_base_quantity`, `bill_id`, `actor_user_id`, `reason`). Note the DB check `chk_inventory_ledger_sale_shape`: `type='sale'` requires negative delta + non-null `bill_id`.
-- `backend/src/sync/revisions.py` — `mark_sync_changed(db, store_id, "stock")` is transaction-local; `flush_sync_changes(db)` must run before commit.
-- `backend/src/sync/service.py` — `_load_stock_items` selects product id/stock/version/updated_at; `backend/src/sync/schemas.py` — `StockSnapshotItem`.
-- `backend/src/shared/idempotency.py` — `ScopedIdempotency.claim(db, scope_type="store_user", scope_id=f"{store_id}:{user_id}", http_method=, route_template=, idempotency_key=, request_hash=, user_id=, store_id=)` → `claim.is_owner` / `claim.response_body`; `ScopedIdempotency.complete(db, claim=, response_code=, response_body=)`.
-- `backend/src/shared/request_hash.py` — `canonical_request_hash(path_params=, body=, preconditions=)`.
-- `backend/src/stores/dependencies.py` — `TenantContext` (`store_id`, `user_id`, `permissions`, `user`, `store`), `require_permission(code)`, `ALL_PERMISSIONS`, `ROLE_PERMISSIONS`.
-- `backend/src/main.py` — routers registered at the bottom; add `orders_router` there.
-- `backend/alembic/env.py` — new model modules must be imported for autogenerate/`check`.
+- `store/backend/src/billing/checkout_service.py` — `CheckoutService.checkout` currently does: idempotency claim, bill `FOR UPDATE` + eager loads, status/version/creator/device/empty guards, UPI profile check, customer upsert, method validations, ascending product locks, stock check, cost snapshot, deduct + `InventoryLedgerEntry(type="sale", delta=-qty, bill_id=...)`, `mark_sync_changed(..., "stock")`, settlement row, bill completed, idempotency complete, `flush_sync_changes`, commit.
+- `store/backend/src/billing/draft_commands.py` — `DraftCommandService.create` takes `SELECT stores … FOR UPDATE` then `max(Bill.number)+1` for per-store bill numbers (lines ~146-154 in the plan's numbering).
+- `store/backend/src/billing/models.py` — `Bill` (chk_bills_status currently `draft|completed|cancelled`), `BillLine`, `BillSettlement`.
+- `store/backend/src/billing/service.py` — `_to_bill_response`, `BillingService.list_bills(status=...)`; when `status` is falsy it must exclude `awaiting_payment`.
+- `store/backend/src/catalog/models.py` — `Product` (`stock_base_quantity`, `version`, `cost_price_paise`, `cost_basis_base_quantity`, `is_active`), `SellingOption` (`kind`, `price_paise`, `priced_base_quantity`, `base_units_per_input_unit`, `is_active`, `product_id`).
+- `store/backend/src/customers/service.py` — `CustomerService.upsert_for_checkout(db, store_id=, phone_number=, display_name=)` normalises the phone and flushes.
+- `store/backend/src/inventory/models.py` — `InventoryLedgerEntry` (`type`, `delta_base_quantity`, `bill_id`, `actor_user_id`, `reason`). Note the DB check `chk_inventory_ledger_sale_shape`: `type='sale'` requires negative delta + non-null `bill_id`.
+- `store/backend/src/sync/revisions.py` — `mark_sync_changed(db, store_id, "stock")` is transaction-local; `flush_sync_changes(db)` must run before commit.
+- `store/backend/src/sync/service.py` — `_load_stock_items` selects product id/stock/version/updated_at; `store/backend/src/sync/schemas.py` — `StockSnapshotItem`.
+- `store/backend/src/shared/idempotency.py` — `ScopedIdempotency.claim(db, scope_type="store_user", scope_id=f"{store_id}:{user_id}", http_method=, route_template=, idempotency_key=, request_hash=, user_id=, store_id=)` → `claim.is_owner` / `claim.response_body`; `ScopedIdempotency.complete(db, claim=, response_code=, response_body=)`.
+- `store/backend/src/shared/request_hash.py` — `canonical_request_hash(path_params=, body=, preconditions=)`.
+- `store/backend/src/stores/dependencies.py` — `TenantContext` (`store_id`, `user_id`, `permissions`, `user`, `store`), `require_permission(code)`, `ALL_PERMISSIONS`, `ROLE_PERMISSIONS`.
+- `store/backend/src/main.py` — routers registered at the bottom; add `orders_router` there.
+- `store/backend/alembic/env.py` — new model modules must be imported for autogenerate/`check`.
 - Current alembic head: `c3d4e5f60718`. New migration `down_revision = "c3d4e5f60718"`.
 - Tests: `tests/conftest.py` (`bootstrap_test_store`), `tests/draft_sync_helpers.py` (`create_product`, `bootstrap_store`), `tests/test_sync_api.py:register_cashier` (generalise it in `tests/orders_helpers.py`), `tests/test_checkout_concurrency.py` (two-client `asyncio.gather` style), `tests/migration_helpers.py` (`migration_db` fixture).
 

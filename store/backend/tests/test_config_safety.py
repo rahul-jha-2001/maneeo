@@ -110,7 +110,7 @@ DEFAULTED = (
 
 
 def defaults_only(monkeypatch: pytest.MonkeyPatch) -> Settings:
-    """Settings as the code defines them: no backend/.env, no shell overrides.
+    """Settings as the code defines them: no store/backend/.env, no shell overrides.
 
     A developer's .env (e.g. BOT_ENABLED=true for the local bot smoke test) must not
     change what these tests see.

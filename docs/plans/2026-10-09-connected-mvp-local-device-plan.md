@@ -245,11 +245,11 @@ git commit -m "fix: canonicalize mobile retry identities"
 **Prerequisites:** Docker, the backend virtual environment, Firebase project access, and either local ADC or an ignored local credential file are available.
 
 **Files:**
-- Verify: `backend/.env.example`
-- Local only: `backend/.env` — never commit.
-- Verify: `backend/src/identity/firebase.py`
+- Verify: `store/backend/.env.example`
+- Local only: `store/backend/.env` — never commit.
+- Verify: `store/backend/src/identity/firebase.py`
 - Verify: `backend/docker-compose.yml`
-- Verify: `backend/scripts/run_tests.sh`
+- Verify: `store/backend/scripts/run_tests.sh`
 
 **Interfaces and invariants:**
 - Produces: FastAPI on `0.0.0.0:8000` and PostgreSQL on local port `5434`.
@@ -267,7 +267,7 @@ Expected: Alembic, Ruff, Mypy, and all non-optional tests pass. The Firebase emu
 
 - [ ] **Step 2: Configure the local development database**
 
-Create `backend/.env` from `.env.example` with:
+Create `store/backend/.env` from `.env.example` with:
 
 ```dotenv
 DATABASE_URL=postgresql+psycopg://postgres:postgres@localhost:5434/retail_db

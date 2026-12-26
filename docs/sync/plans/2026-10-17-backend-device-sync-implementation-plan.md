@@ -39,24 +39,24 @@
 
 | File | Responsibility |
 |---|---|
-| `backend/src/sync/models.py` | `StoreSyncState` persistence model |
-| `backend/src/sync/revisions.py` | Dataset names, transaction-local marking, atomic revision flush |
-| `backend/src/sync/schemas.py` | Manifest and three snapshot response contracts |
-| `backend/src/sync/service.py` | Manifest and repeatable-read snapshot queries |
-| `backend/src/sync/router.py` | `/api/v1/sync/*` read endpoints and permissions |
-| `backend/tests/test_sync_revisions.py` | Revision initialization, rollback, coalescing, concurrency |
-| `backend/tests/test_sync_mutation_hooks.py` | Domain mutation-to-dataset revision matrix |
-| `backend/tests/test_sync_api.py` | Tenant isolation and manifest/catalogue/stock response contracts |
-| `backend/tests/test_sync_embeddings_api.py` | Embedding eligibility, encoding, model, and revision contract |
+| `store/backend/src/sync/models.py` | `StoreSyncState` persistence model |
+| `store/backend/src/sync/revisions.py` | Dataset names, transaction-local marking, atomic revision flush |
+| `store/backend/src/sync/schemas.py` | Manifest and three snapshot response contracts |
+| `store/backend/src/sync/service.py` | Manifest and repeatable-read snapshot queries |
+| `store/backend/src/sync/router.py` | `/api/v1/sync/*` read endpoints and permissions |
+| `store/backend/tests/test_sync_revisions.py` | Revision initialization, rollback, coalescing, concurrency |
+| `store/backend/tests/test_sync_mutation_hooks.py` | Domain mutation-to-dataset revision matrix |
+| `store/backend/tests/test_sync_api.py` | Tenant isolation and manifest/catalogue/stock response contracts |
+| `store/backend/tests/test_sync_embeddings_api.py` | Embedding eligibility, encoding, model, and revision contract |
 
 ## Task 1: Persist Per-Store Sync Revisions
 
 **Files:**
-- Create: `backend/src/sync/__init__.py`
-- Create: `backend/src/sync/models.py`
-- Create: `backend/alembic/versions/<revision>_store_sync_states.py`
-- Modify: `backend/alembic/env.py`
-- Test: `backend/tests/test_sync_revisions.py`
+- Create: `store/backend/src/sync/__init__.py`
+- Create: `store/backend/src/sync/models.py`
+- Create: `store/backend/alembic/versions/<revision>_store_sync_states.py`
+- Modify: `store/backend/alembic/env.py`
+- Test: `store/backend/tests/test_sync_revisions.py`
 
 **Interfaces:**
 - Produces: `StoreSyncState(store_id, catalog_revision, stock_revision, embedding_revision, updated_at)`.
@@ -111,15 +111,15 @@ Expected: focused tests PASS; Alembic upgrade/check and existing suite PASS.
 - [x] **Step 5: Commit**
 
 ```bash
-git add backend/src/sync backend/alembic backend/tests/test_sync_revisions.py
+git add store/backend/src/sync store/backend/alembic store/backend/tests/test_sync_revisions.py
 git commit -m "feat(sync): add per-store dataset revisions"
 ```
 
 ## Task 2: Add Transaction-Aware Revision Marking
 
 **Files:**
-- Create: `backend/src/sync/revisions.py`
-- Modify: `backend/tests/test_sync_revisions.py`
+- Create: `store/backend/src/sync/revisions.py`
+- Modify: `store/backend/tests/test_sync_revisions.py`
 
 **Interfaces:**
 - Produces: `SyncDataset = Literal["catalog", "stock", "embeddings"]`.
@@ -155,15 +155,15 @@ Expected: all `test_sync_revisions.py` tests PASS, including concurrency and rol
 - [x] **Step 5: Commit**
 
 ```bash
-git add backend/src/sync/revisions.py backend/tests/test_sync_revisions.py
+git add store/backend/src/sync/revisions.py store/backend/tests/test_sync_revisions.py
 git commit -m "feat(sync): coordinate transactional revision changes"
 ```
 
 ## Task 3: Hook Catalogue, Lifecycle, and Barcode Mutations
 
 **Files:**
-- Modify: `backend/src/catalog/service.py`
-- Test: `backend/tests/test_sync_mutation_hooks.py`
+- Modify: `store/backend/src/catalog/service.py`
+- Test: `store/backend/tests/test_sync_mutation_hooks.py`
 
 **Interfaces:**
 - Consumes: `mark_sync_changed()` and `flush_sync_changes()` from Task 2.
@@ -208,16 +208,16 @@ Expected: PASS.
 - [x] **Step 5: Commit**
 
 ```bash
-git add backend/src/catalog/service.py backend/tests/test_sync_mutation_hooks.py
+git add store/backend/src/catalog/service.py store/backend/tests/test_sync_mutation_hooks.py
 git commit -m "feat(sync): track catalogue and barcode revisions"
 ```
 
 ## Task 4: Hook Inventory and Checkout Stock Mutations
 
 **Files:**
-- Modify: `backend/src/inventory/service.py`
-- Modify: `backend/src/billing/checkout_service.py`
-- Modify: `backend/tests/test_sync_mutation_hooks.py`
+- Modify: `store/backend/src/inventory/service.py`
+- Modify: `store/backend/src/billing/checkout_service.py`
+- Modify: `store/backend/tests/test_sync_mutation_hooks.py`
 
 **Interfaces:**
 - Consumes: Task 2 revision functions.
@@ -249,17 +249,17 @@ Run `test_sync_mutation_hooks.py`, `test_inventory.py`, `test_checkout.py`, and 
 - [x] **Step 5: Commit**
 
 ```bash
-git add backend/src/inventory/service.py backend/src/billing/checkout_service.py backend/tests/test_sync_mutation_hooks.py
+git add store/backend/src/inventory/service.py store/backend/src/billing/checkout_service.py store/backend/tests/test_sync_mutation_hooks.py
 git commit -m "feat(sync): track stock revisions"
 ```
 
 ## Task 5: Hook Image Metadata and Embedding Writes
 
 **Files:**
-- Modify: `backend/src/catalog/image_service.py`
-- Modify: `backend/src/visual/matcher.py`
-- Modify: `backend/tests/test_sync_mutation_hooks.py`
-- Modify: `backend/tests/test_visual_matcher.py`
+- Modify: `store/backend/src/catalog/image_service.py`
+- Modify: `store/backend/src/visual/matcher.py`
+- Modify: `store/backend/tests/test_sync_mutation_hooks.py`
+- Modify: `store/backend/tests/test_visual_matcher.py`
 
 **Interfaces:**
 - Consumes: Task 2 revision functions.
@@ -285,18 +285,18 @@ Run `test_product_images.py`, `test_visual_matcher.py`, `test_visual_embedder.py
 - [x] **Step 5: Commit**
 
 ```bash
-git add backend/src/catalog/image_service.py backend/src/visual/matcher.py backend/tests
+git add store/backend/src/catalog/image_service.py store/backend/src/visual/matcher.py store/backend/tests
 git commit -m "feat(sync): track image and embedding revisions"
 ```
 
 ## Task 6: Expose the Sync Manifest
 
 **Files:**
-- Create: `backend/src/sync/schemas.py`
-- Create: `backend/src/sync/service.py`
-- Create: `backend/src/sync/router.py`
-- Modify: `backend/src/main.py`
-- Test: `backend/tests/test_sync_api.py`
+- Create: `store/backend/src/sync/schemas.py`
+- Create: `store/backend/src/sync/service.py`
+- Create: `store/backend/src/sync/router.py`
+- Modify: `store/backend/src/main.py`
+- Test: `store/backend/tests/test_sync_api.py`
 
 **Interfaces:**
 - Produces: `SyncManifestResponse` and `EmbeddingModelDescriptor`.
@@ -322,17 +322,17 @@ Expected: PASS.
 - [x] **Step 5: Commit**
 
 ```bash
-git add backend/src/sync backend/src/main.py backend/tests/test_sync_api.py
+git add store/backend/src/sync store/backend/src/main.py store/backend/tests/test_sync_api.py
 git commit -m "feat(sync): expose dataset manifest"
 ```
 
 ## Task 7: Add Complete Catalogue and Stock Snapshots
 
 **Files:**
-- Modify: `backend/src/sync/schemas.py`
-- Modify: `backend/src/sync/service.py`
-- Modify: `backend/src/sync/router.py`
-- Test: `backend/tests/test_sync_api.py`
+- Modify: `store/backend/src/sync/schemas.py`
+- Modify: `store/backend/src/sync/service.py`
+- Modify: `store/backend/src/sync/router.py`
+- Test: `store/backend/tests/test_sync_api.py`
 
 **Interfaces:**
 - Produces: `CatalogProductSnapshot` containing billing catalogue fields but not `stock_base_quantity`.
@@ -364,18 +364,18 @@ Expected: PASS, including the race test.
 - [x] **Step 6: Commit**
 
 ```bash
-git add backend/src/sync backend/tests/test_sync_api.py
+git add store/backend/src/sync store/backend/tests/test_sync_api.py
 git commit -m "feat(sync): serve catalogue and stock snapshots"
 ```
 
 ## Task 8: Add the Embedding Snapshot
 
 **Files:**
-- Modify: `backend/src/sync/schemas.py`
-- Modify: `backend/src/sync/service.py`
-- Modify: `backend/src/sync/router.py`
-- Modify: `backend/src/main.py`
-- Test: `backend/tests/test_sync_embeddings_api.py`
+- Modify: `store/backend/src/sync/schemas.py`
+- Modify: `store/backend/src/sync/service.py`
+- Modify: `store/backend/src/sync/router.py`
+- Modify: `store/backend/src/main.py`
+- Test: `store/backend/tests/test_sync_embeddings_api.py`
 
 **Interfaces:**
 - Produces: `EmbeddingSnapshotItem(image_id, product_id, vector)`.
@@ -405,14 +405,14 @@ Expected: PASS and `/product-matches` remains unchanged.
 - [x] **Step 6: Commit**
 
 ```bash
-git add backend/src/sync backend/src/main.py backend/tests/test_sync_embeddings_api.py
+git add store/backend/src/sync store/backend/src/main.py store/backend/tests/test_sync_embeddings_api.py
 git commit -m "feat(sync): serve product embedding snapshots"
 ```
 
 ## Task 9: Full Backend Verification and Documentation
 
 **Files:**
-- Modify: `backend/README.md`
+- Modify: `store/backend/README.md`
 - Modify: `docs/PROJECT_PROGRESS.md`
 - Modify: `docs/sync/plans/2026-10-17-backend-device-sync-implementation-plan.md`
 
@@ -446,7 +446,7 @@ Confirm no development database, model weights, credentials, generated caches, o
 - [x] **Step 4: Mark completed checkboxes and commit documentation**
 
 ```bash
-git add backend/README.md docs/PROJECT_PROGRESS.md docs/sync/plans/2026-10-17-backend-device-sync-implementation-plan.md
+git add store/backend/README.md docs/PROJECT_PROGRESS.md docs/sync/plans/2026-10-17-backend-device-sync-implementation-plan.md
 git commit -m "docs(sync): record verified backend sync contract"
 ```
 

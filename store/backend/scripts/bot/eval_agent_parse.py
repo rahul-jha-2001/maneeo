@@ -176,7 +176,7 @@ async def main() -> int:
     )
     opts = args.parse_args()
     if not llm_configured():
-        print("No LLM key configured; set it in backend/.env first.")
+        print("No LLM key configured; set it in store/backend/.env first.")
         return 2
 
     selected = {"basic": CASES, "gold": GOLD, "all": CASES + GOLD, "cart": []}

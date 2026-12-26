@@ -31,15 +31,15 @@
 
 ### 1. Schema and models
 
-- [ ] Add `backend/src/bot/onboarding/models.py` with the three tables from the spec, and register them in `alembic/env.py`.
+- [ ] Add `store/backend/src/bot/onboarding/models.py` with the three tables from the spec, and register them in `alembic/env.py`.
 - [ ] Write one additive revision on `a4b5c6d7e8f9`:
   - the new tables and their partial unique indexes;
   - nullable `whatsapp_connection_id` on `bot_conversations`, `bot_chat_messages`, `orders` and `bot_outbox`, with composite FKs added `NOT VALID` and then validated;
   - `bot_paused_until` on conversations;
   - `failure_reason` and `author` on chat messages, with inbound rows backfilled to `customer`;
   - every existing `pending` outbound row marked `failed` with reason `legacy_route_removed`.
-- [ ] Add `whatsapp_credentials` to the truncate list in `backend/tests/conftest.py`.
-- [ ] Tests in `backend/tests/bot/test_connection_schema.py`:
+- [ ] Add `whatsapp_credentials` to the truncate list in `store/backend/tests/conftest.py`.
+- [ ] Tests in `store/backend/tests/bot/test_connection_schema.py`:
   - two stores claiming one number concurrently produce one winner;
   - a retired number can be claimed again;
   - a cross-store FK reference fails;
@@ -48,7 +48,7 @@
 
 ### 2. Signup sessions and the browser handoff
 
-- [ ] Add `onboarding/{router,sessions,schemas}.py`. The mobile start and status endpoints use `require_store_owner`, and start also requires an `Idempotency-Key`. Owners and staff may read status. Mount the routes in `backend/src/main.py`.
+- [ ] Add `onboarding/{router,sessions,schemas}.py`. The mobile start and status endpoints use `require_store_owner`, and start also requires an `Idempotency-Key`. Owners and staff may read status. Mount the routes in `store/backend/src/main.py`.
 - [ ] Handoff:
   - the one-use secret goes in the URL fragment and only its digest is stored;
   - the session columns `credential_id`, `meta_waba_id` and `candidate_phone_number_ids`, and the `choosing_number` status, are as in the spec;
@@ -56,7 +56,7 @@
   - the `Origin` header is checked against `PUBLIC_BASE_URL`;
   - sessions expire 45 minutes after creation.
 - [ ] Add `/whatsapp/onboarding/{code,complete,select,cancel,error}`. These record their inputs and join them on the browser session. The actual code exchange is wired in task 3.
-- [ ] Tests in `backend/tests/bot/test_signup_sessions.py`:
+- [ ] Tests in `store/backend/tests/bot/test_signup_sessions.py`:
   - staff cannot start a signup;
   - the owner switching their selected store in Flutter does not change the session's store;
   - an expired or reused handoff is rejected;
@@ -84,7 +84,7 @@
     - no progress for 15 minutes moves the connection to `needs_attention`;
     - a missed 24-hour deadline before `synced` retires it with reason `sync_deadline_missed`;
     - expired open sessions become `expired` and their unlinked credentials are deleted.
-- [ ] Tests in `backend/tests/bot/test_signup_provisioning.py`, using a fake Meta transport:
+- [ ] Tests in `store/backend/tests/bot/test_signup_provisioning.py`, using a fake Meta transport:
   - interrupt the flow after each step and resume via retry;
   - a replayed completion returns the recorded result;
   - a WABA the token can't reach, or a number outside the WABA, is rejected;
@@ -175,7 +175,7 @@
 
 ### 9. Onboarding page and Flutter
 
-- [ ] Build the page under `backend/src/bot/onboarding/static/`:
+- [ ] Build the page under `store/backend/src/bot/onboarding/static/`:
   - it reads and then clears the fragment, then redeems the handoff;
   - it shows the store name;
   - its button launches v4 with `featureType: "whatsapp_business_app_onboarding"`;
@@ -202,7 +202,7 @@
 ### 10. Release
 
 - [ ] Remove `WHATSAPP_NUMBERS` and `WHATSAPP_ACCESS_TOKEN` from `.github/workflows/deploy.yml`. Add the new variables and secrets. Update the playground's help text.
-- [ ] Update `backend/README.md`:
+- [ ] Update `store/backend/README.md`:
   - the Meta webhook fields to subscribe: `messages`, `smb_message_echoes`, `history`, `smb_app_state_sync`, `account_update`;
   - the required config;
   - how to recreate the test store (`seed-demo`, then signup);

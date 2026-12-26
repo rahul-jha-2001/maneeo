@@ -59,7 +59,7 @@
 ### Task 3: Rename backend and operational identity
 
 **Files:**
-- Modify: `backend/pyproject.toml`, lockfile, observability constants/tests, Compose and current backend docs
+- Modify: `store/backend/pyproject.toml`, lockfile, observability constants/tests, Compose and current backend docs
 
 **Interfaces:**
 - Produces: distribution and telemetry name `maneeo-backend`

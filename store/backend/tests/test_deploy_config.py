@@ -13,7 +13,7 @@ from typing import Any
 import yaml
 
 BACKEND_DIR = Path(__file__).resolve().parents[1]
-REPO_ROOT = BACKEND_DIR.parent
+REPO_ROOT = BACKEND_DIR.parents[1]
 DEPLOY_PROD_DIR = REPO_ROOT / "deploy" / "prod"
 DEPLOY_CI_DIR = REPO_ROOT / "deploy" / "ci"
 DEPLOY_GCP_DIR = REPO_ROOT / "deploy" / "gcp"
@@ -39,7 +39,7 @@ def _merge_compose(base: dict[str, Any], override: dict[str, Any]) -> dict[str, 
 def load_compose(*files: str | Path) -> dict[str, Any]:
     """Load and merge compose YAML files the same way as ``docker compose -f a -f b``.
 
-    Relative paths are resolved against ``backend/``.
+    Relative paths are resolved against ``store/backend/``.
     """
     if not files:
         raise ValueError("load_compose requires at least one file")
@@ -380,7 +380,7 @@ def test_workflow_deploys_test_only_when_ready() -> None:
     assert step_env["TEST_POSTGRES_PASSWORD"] == "${{ secrets.TEST_POSTGRES_PASSWORD }}"
 
     run_script = deploy_step["run"]
-    assert 'cp backend/compose.test.yml "$BUNDLE/compose.test.yml"' in run_script
+    assert 'cp store/backend/compose.test.yml "$BUNDLE/compose.test.yml"' in run_script
     assert "-f compose.yml -f compose.test.yml -f compose.override.json" in run_script
 
 
@@ -389,7 +389,7 @@ def test_workflow_deploys_from_test_branch() -> None:
     triggers = workflow[True]
     assert triggers["push"]["branches"] == ["test"]
     push_paths = triggers["push"]["paths"]
-    for required in ("backend/**", "pharma/**", "frontend/**"):
+    for required in ("store/**", "pharma/**", "frontend/**"):
         assert required in push_paths
     assert "workflow_dispatch" in triggers
 

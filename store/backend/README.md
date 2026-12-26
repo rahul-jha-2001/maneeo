@@ -462,7 +462,7 @@ Routes (all return 503 while the bot is off):
 - `POST /bot/messages` and `GET /bot/pending`: dev routes for chatting with the bot
   without WhatsApp, behind `Authorization: Bearer $BOT_INBOUND_TOKEN`.
 
-### Environment (`backend/.env`, never commit it)
+### Environment (`store/backend/.env`, never commit it)
 
 ```dotenv
 BOT_ENABLED=true

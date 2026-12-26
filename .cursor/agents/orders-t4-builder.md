@@ -10,7 +10,7 @@ FIRST: read `.cursor/agents/orders-playbook.md`, Task 4 of the plan, then spec Â
 
 ## Scope
 
-Modify `backend/src/orders/{service,router,schemas}.py` only (plus tests).
+Modify `store/backend/src/orders/{service,router,schemas}.py` only (plus tests).
 
 Shared private transition flow all later actions reuse:
 idempotency claim (`scope_type="store_user"`, `scope_id=f"{store_id}:{user_id}"`,
@@ -34,7 +34,7 @@ Actions:
 Routes: `POST /{order_id}/accept|decline|cancel`, permission `orders.manage`,
 `require_if_match`, `require_idempotency_key`, `ETag` header.
 
-Write `backend/tests/test_orders_accept.py` first with every test listed in the plan
+Write `store/backend/tests/test_orders_accept.py` first with every test listed in the plan
 (accept commits stock + revision, short order allowed with shortage payload, decline
 remark required/kept, cancel releases committed, accept twice 409, stale version 409,
 same idempotency key replays, other store 404, inventory role 403). Use

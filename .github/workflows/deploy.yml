@@ -8,7 +8,7 @@ on:
   push:
     branches: [test]
     paths:
-      - "backend/**"
+      - "store/**"
       - "pharma/**"
       - "frontend/**"
       - "app/assets/legal/**"
@@ -26,7 +26,7 @@ env:
   FRONTEND_IMAGE: ghcr.io/rahul-jha-2001/maneeo-frontend
 
 jobs:
-  # The checks of backend/scripts/run_tests.sh. Nothing is built or deployed unless
+  # The checks of store/backend/scripts/run_tests.sh. Nothing is built or deployed unless
   # they pass. The tests use a throwaway Postgres and fakes for Meta, Sarvam and the
   # LLM, so this job needs no secrets.
   test:
@@ -50,7 +50,7 @@ jobs:
           --health-interval 3s --health-timeout 3s --health-retries 10
     defaults:
       run:
-        working-directory: backend
+        working-directory: store/backend
     env:
       DATABASE_URL: postgresql+psycopg://postgres:postgres@localhost:5434/retail_db_test
     steps:
@@ -64,7 +64,7 @@ jobs:
           version: "0.9.8" # the backend image's uv
           python-version: "3.13"
           enable-cache: true
-          cache-dependency-glob: backend/uv.lock
+          cache-dependency-glob: store/backend/uv.lock
 
       - name: Install dependencies
         run: uv sync --locked
@@ -197,7 +197,7 @@ jobs:
       - name: Build and push backend
         uses: docker/build-push-action@v6
         with:
-          context: ./backend
+          context: ./store/backend
           platforms: linux/amd64
           push: true
           tags: |
@@ -352,8 +352,8 @@ jobs:
               encoding="utf-8",
           )
           PY
-          cp backend/compose.yml "$BUNDLE/compose.yml"
-          cp backend/compose.test.yml "$BUNDLE/compose.test.yml"
+          cp store/backend/compose.yml "$BUNDLE/compose.yml"
+          cp store/backend/compose.test.yml "$BUNDLE/compose.test.yml"
 
           printf '%s\n' "$VPS_SSH_KEY" > "$tmp/key"
           printf '%s %s\n' "$VPS_HOST" "$VPS_HOST_PUBLIC_KEY" > "$tmp/known_hosts"

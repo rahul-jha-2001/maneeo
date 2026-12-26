@@ -4,7 +4,7 @@
 
 **Goal:** Make any request traceable end to end: structured logs with a shared `request_id`, a Jaeger trace tree of service methods and SQL, recorded database changes, and captured failure reasons.
 
-**Architecture:** A new `backend/src/shared/observability/` package holds redaction, structlog setup, a pure-ASGI request middleware, OpenTelemetry tracing with a `@traced` decorator, and a SQLAlchemy session listener that records row changes. Everything is configuration-driven and inert under `ENVIRONMENT=test`. The Android client sends `X-Request-ID`.
+**Architecture:** A new `store/backend/src/shared/observability/` package holds redaction, structlog setup, a pure-ASGI request middleware, OpenTelemetry tracing with a `@traced` decorator, and a SQLAlchemy session listener that records row changes. Everything is configuration-driven and inert under `ENVIRONMENT=test`. The Android client sends `X-Request-ID`.
 
 **Tech Stack:** Python 3.13, FastAPI, SQLAlchemy 2 async (psycopg), `structlog`, OpenTelemetry SDK + OTLP gRPC exporter + FastAPI/SQLAlchemy instrumentation, Jaeger all-in-one (local), Flutter/Dart `http` client.
 
@@ -13,7 +13,7 @@
 ## Global Constraints
 
 - `ruff format --check src tests`, `ruff check src tests`, `mypy src tests` (strict) must pass for every new file. Pre-existing mypy errors in `tests/test_customers.py` (`_kolkata_today`) are not yours to fix.
-- The full backend suite (`backend/scripts/run_tests.sh` steps; 328 passed / 2 skipped at start) stays green. Under `ENVIRONMENT=test` no exporter, no network, no new background threads.
+- The full backend suite (`store/backend/scripts/run_tests.sh` steps; 328 passed / 2 skipped at start) stays green. Under `ENVIRONMENT=test` no exporter, no network, no new background threads.
 - Run tests with the Postgres container on port 5434 and `DATABASE_URL=postgresql+psycopg://postgres:postgres@localhost:5434/retail_db_test`. Check free RAM first (`free -m`); do not start heavy jobs under ~4 GB available.
 - Request-id regex stays `^[A-Za-z0-9._:-]{1,128}$`; invalid or missing ids are replaced by a UUID4; the id is echoed in `X-Request-ID`.
 - Log level for `request.completed`: `info` for 2xx/3xx, `warning` for 4xx, `error` for 5xx.
@@ -35,10 +35,10 @@
 ### Task 1: Settings, dependencies, redaction
 
 **Files:**
-- Modify: `backend/pyproject.toml` (add `structlog`, `opentelemetry-sdk`, `opentelemetry-exporter-otlp-proto-grpc`, `opentelemetry-instrumentation-fastapi`, `opentelemetry-instrumentation-sqlalchemy`), then `uv lock`
-- Modify: `backend/src/shared/config.py`
-- Create: `backend/src/shared/observability/__init__.py`, `backend/src/shared/observability/redaction.py`
-- Test: `backend/tests/test_observability_redaction.py`, `backend/tests/test_config_safety.py` (extend)
+- Modify: `store/backend/pyproject.toml` (add `structlog`, `opentelemetry-sdk`, `opentelemetry-exporter-otlp-proto-grpc`, `opentelemetry-instrumentation-fastapi`, `opentelemetry-instrumentation-sqlalchemy`), then `uv lock`
+- Modify: `store/backend/src/shared/config.py`
+- Create: `store/backend/src/shared/observability/__init__.py`, `store/backend/src/shared/observability/redaction.py`
+- Test: `store/backend/tests/test_observability_redaction.py`, `store/backend/tests/test_config_safety.py` (extend)
 
 **Interfaces:**
 - Produces: `Settings.LOG_LEVEL: str = "INFO"`, `LOG_FORMAT: Literal["console","json"]`, `OTEL_ENABLED: bool`, `OTEL_EXPORTER_OTLP_ENDPOINT: str`, `OTEL_TRACES_SAMPLER_RATIO: float`, `LOG_REQUEST_BODIES: bool`. Defaults: development → console / OTEL on / `http://localhost:4317` / ratio 1.0 / bodies on; test → OTEL off, bodies off; production → json, bodies off. A `model_validator` rejects `LOG_REQUEST_BODIES=True` when `ENVIRONMENT == "production"`.
@@ -53,8 +53,8 @@
 ### Task 2: Structured logging
 
 **Files:**
-- Create: `backend/src/shared/observability/logging.py`
-- Test: `backend/tests/test_observability_logging.py`
+- Create: `store/backend/src/shared/observability/logging.py`
+- Test: `store/backend/tests/test_observability_logging.py`
 
 **Interfaces:**
 - Consumes: `redaction_processor` (Task 1), `Settings`.
@@ -70,10 +70,10 @@
 ### Task 3: Request middleware, identity binding, failure logs
 
 **Files:**
-- Create: `backend/src/shared/observability/middleware.py`
-- Modify: `backend/src/main.py` (remove `RequestIDMiddleware`; add `RequestContextMiddleware`; call `configure_logging` at startup; add `request.rejected` / `request.failed` logging to the `AppException` and generic handlers)
-- Modify: `backend/src/identity/dependencies.py` (`get_current_user`: `bind_request_context(user_id=str(user.id))`), `backend/src/stores/dependencies.py` (`get_current_tenant`: bind `store_id`, `role`)
-- Test: `backend/tests/test_observability_requests.py`; update `backend/tests/test_health.py` only if it imports `RequestIDMiddleware`
+- Create: `store/backend/src/shared/observability/middleware.py`
+- Modify: `store/backend/src/main.py` (remove `RequestIDMiddleware`; add `RequestContextMiddleware`; call `configure_logging` at startup; add `request.rejected` / `request.failed` logging to the `AppException` and generic handlers)
+- Modify: `store/backend/src/identity/dependencies.py` (`get_current_user`: `bind_request_context(user_id=str(user.id))`), `store/backend/src/stores/dependencies.py` (`get_current_tenant`: bind `store_id`, `role`)
+- Test: `store/backend/tests/test_observability_requests.py`; update `store/backend/tests/test_health.py` only if it imports `RequestIDMiddleware`
 
 **Interfaces:**
 - Consumes: `bind_request_context`, `clear_request_context`, `get_logger` (Task 2); `Settings.LOG_REQUEST_BODIES`.
@@ -89,10 +89,10 @@
 ### Task 4: Tracing, `@traced`, Jaeger
 
 **Files:**
-- Create: `backend/src/shared/observability/tracing.py`
-- Modify: `backend/src/main.py` (call `configure_tracing`, instrument FastAPI), `backend/src/shared/database.py` (instrument `engine.sync_engine`), `backend/docker-compose.yml` (add `jaeger` service: pinned `jaegertracing/all-in-one` tag, ports `16686:16686` and `4317:4317`, OTLP enabled)
+- Create: `store/backend/src/shared/observability/tracing.py`
+- Modify: `store/backend/src/main.py` (call `configure_tracing`, instrument FastAPI), `store/backend/src/shared/database.py` (instrument `engine.sync_engine`), `backend/docker-compose.yml` (add `jaeger` service: pinned `jaegertracing/all-in-one` tag, ports `16686:16686` and `4317:4317`, OTLP enabled)
 - Modify (decorate only, no logic change): `billing/checkout_service.py` `CheckoutService.checkout`; every public method of `BillingService` (`billing/service.py`); `InventoryService.adjust_stock`; `CatalogService.create_product/update_product/change_barcode/deactivate_product/restore_product`; `BarcodeResolutionService.resolve`; `BarcodeAssignmentService.set_product_code/set_option_code`; `StoreService.create_store/approve_access_request`; `ScopedIdempotency.claim/complete`
-- Test: `backend/tests/test_observability_tracing.py`
+- Test: `store/backend/tests/test_observability_tracing.py`
 
 **Interfaces:**
 - Consumes: `Settings.OTEL_*`; `bind_request_context` for tagging spans with `request_id` (the middleware sets the attribute on the current span).
@@ -108,9 +108,9 @@
 ### Task 5: Database change recorder
 
 **Files:**
-- Create: `backend/src/shared/observability/db_changes.py`
-- Modify: `backend/src/shared/database.py` (call `install_change_recorder()` once)
-- Test: `backend/tests/test_observability_db_changes.py`
+- Create: `store/backend/src/shared/observability/db_changes.py`
+- Modify: `store/backend/src/shared/database.py` (call `install_change_recorder()` once)
+- Test: `store/backend/tests/test_observability_db_changes.py`
 
 **Interfaces:**
 - Consumes: `get_logger`, `add_span_event`, `redact` constants.
@@ -127,7 +127,7 @@
 **Files:**
 - Modify: `app/lib/core/network/api_client.dart` (`_authHeaders` at ~line 235: add `X-Request-ID` with a fresh `const Uuid().v4()`; `uuid` is already in `pubspec.yaml`)
 - Test: `app/test/core/network/api_client_test.dart`
-- Modify: `backend/README.md` (new "Trace a request" section: `docker compose up -d jaeger`, run backend, open `http://localhost:16686`, search by tag `request_id`, where the JSON/console logs are, how to turn body recording on/off)
+- Modify: `store/backend/README.md` (new "Trace a request" section: `docker compose up -d jaeger`, run backend, open `http://localhost:16686`, search by tag `request_id`, where the JSON/console logs are, how to turn body recording on/off)
 
 **Interfaces:**
 - Consumes: backend accepts `X-Request-ID` matching the Global Constraints regex (a UUID v4 satisfies it).
@@ -144,5 +144,5 @@
 
 - [ ] **Step 1:** `docker compose up -d jaeger postgres`, run the backend with `ENVIRONMENT=development`, perform a real checkout (curl or the app) with `X-Request-ID: demo-trace-1`.
 - [ ] **Step 2:** Confirm in Jaeger (`http://localhost:16686`, tag `request_id=demo-trace-1`) the tree shows request → `CheckoutService.checkout` → SQL, and in the terminal the `request.completed` and `db.changes.committed` lines carry the same id. Repeat with a failing checkout (insufficient stock) and confirm `request.rejected` plus a red span with `error.code`.
-- [ ] **Step 3:** Run `backend/scripts/run_tests.sh`-equivalent steps (migrations, `alembic check`, ruff, mypy, pytest) — expect the same pass count as the baseline plus the new tests.
+- [ ] **Step 3:** Run `store/backend/scripts/run_tests.sh`-equivalent steps (migrations, `alembic check`, ruff, mypy, pytest) — expect the same pass count as the baseline plus the new tests.
 - [ ] **Step 4:** Report results; do not merge without user approval.

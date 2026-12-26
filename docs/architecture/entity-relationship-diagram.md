@@ -640,15 +640,15 @@ erDiagram
 
 ## Sources
 
-- Backend identity: [`backend/src/identity/models.py`](../../backend/src/identity/models.py)
-- Backend stores and access control: [`backend/src/stores/models.py`](../../backend/src/stores/models.py)
-- Backend catalog: [`backend/src/catalog/models.py`](../../backend/src/catalog/models.py)
-- Backend inventory: [`backend/src/inventory/models.py`](../../backend/src/inventory/models.py)
-- Backend customers: [`backend/src/customers/models.py`](../../backend/src/customers/models.py)
-- Backend billing: [`backend/src/billing/models.py`](../../backend/src/billing/models.py)
-- Backend payment profile: [`backend/src/payments/models.py`](../../backend/src/payments/models.py)
-- Backend idempotency: [`backend/src/shared/idempotency_models.py`](../../backend/src/shared/idempotency_models.py)
+- Backend identity: [`store/backend/src/identity/models.py`](../../backend/src/identity/models.py)
+- Backend stores and access control: [`store/backend/src/stores/models.py`](../../backend/src/stores/models.py)
+- Backend catalog: [`store/backend/src/catalog/models.py`](../../backend/src/catalog/models.py)
+- Backend inventory: [`store/backend/src/inventory/models.py`](../../backend/src/inventory/models.py)
+- Backend customers: [`store/backend/src/customers/models.py`](../../backend/src/customers/models.py)
+- Backend billing: [`store/backend/src/billing/models.py`](../../backend/src/billing/models.py)
+- Backend payment profile: [`store/backend/src/payments/models.py`](../../backend/src/payments/models.py)
+- Backend idempotency: [`store/backend/src/shared/idempotency_models.py`](../../backend/src/shared/idempotency_models.py)
 - Shared backend primary-key, timestamp, and version fields:
-  [`backend/src/shared/models.py`](../../backend/src/shared/models.py)
+  [`store/backend/src/shared/models.py`](../../backend/src/shared/models.py)
 - Flutter local Drift schema:
   [`app/lib/core/database/app_database.dart`](../../app/lib/core/database/app_database.dart)

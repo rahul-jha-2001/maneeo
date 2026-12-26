@@ -91,7 +91,7 @@ async def test_next_bill_number_continues_the_store_sequence() -> None:
 - [ ] **Step 2: Run** `PT tests/test_billing_steps.py -q` — expect ImportError (modules missing).
 - [ ] **Step 3: Implement** the three functions by moving the existing code out of `checkout_service.py` (steps 4–9) and `draft_commands.py` (number allocation); `CheckoutService.checkout` keeps idempotency, bill lock, status/version/creator/draft guards, customer upsert, then calls `validate_settlement`, `deduct_stock_for_bill`, `record_settlement` in that order (today's order: method checks before any stock change), then response/idempotency/flush/commit exactly as before.
 - [ ] **Step 4: Run** `PT tests/test_billing_steps.py tests/test_checkout.py tests/test_checkout_concurrency.py tests/test_billing.py tests/test_billing_workspace.py -q` — all pass.
-- [ ] **Step 5: Commit** `git add backend/src/billing backend/tests/test_billing_steps.py && git commit -m "refactor(billing): split checkout into stock and payment steps"`
+- [ ] **Step 5: Commit** `git add store/backend/src/billing store/backend/tests/test_billing_steps.py && git commit -m "refactor(billing): split checkout into stock and payment steps"`
 
 ---
 

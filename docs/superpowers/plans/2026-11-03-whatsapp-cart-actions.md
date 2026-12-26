@@ -36,10 +36,10 @@
 ### Task 1: Sizes on the catalogue view and amount fitting
 
 **Files:**
-- Modify: `backend/src/agent/catalog_view.py`
-- Create: `backend/src/agent/amounts.py`
-- Modify: `backend/scripts/agent_playground/catalogue.json`, `backend/scripts/agent_playground/__main__.py` (load the new fields)
-- Test: `backend/tests/test_agent_amounts.py`
+- Modify: `store/backend/src/agent/catalog_view.py`
+- Create: `store/backend/src/agent/amounts.py`
+- Modify: `store/backend/scripts/agent_playground/catalogue.json`, `store/backend/scripts/agent_playground/__main__.py` (load the new fields)
+- Test: `store/backend/tests/test_agent_amounts.py`
 
 **Interfaces:**
 - Produces:
@@ -134,9 +134,9 @@ git commit -m "feat(agent): catalogue sizes and exact amount fitting"
 ### Task 2: Cart lines and cart changes
 
 **Files:**
-- Create: `backend/src/agent/cart.py`
-- Modify: `backend/src/agent/presenters.py` (add `cart_view`, remove `basket_review` in Task 4)
-- Test: `backend/tests/test_agent_cart.py`
+- Create: `store/backend/src/agent/cart.py`
+- Modify: `store/backend/src/agent/presenters.py` (add `cart_view`, remove `basket_review` in Task 4)
+- Test: `store/backend/tests/test_agent_cart.py`
 
 **Interfaces:**
 - Consumes: `OptionView`, `ProductView`, `Fit`, `describe` (Task 1).
@@ -201,9 +201,9 @@ git commit -m "feat(agent): cart lines with exact base-unit changes"
 ### Task 3: Parser actions, cart input and the safe fallback
 
 **Files:**
-- Modify: `backend/src/agent/parser.py` (`ParsedItem`), `backend/src/agent/llm_understand.py`, `backend/src/agent/prompts.py`, `backend/src/agent/graph.py` (`AgentContext.understand` type, `_plain_understand`)
-- Modify: `backend/scripts/agent_playground/__main__.py`, `backend/scripts/eval_agent_parse.py` (new call signature)
-- Test: `backend/tests/test_agent_llm_understand.py`
+- Modify: `store/backend/src/agent/parser.py` (`ParsedItem`), `store/backend/src/agent/llm_understand.py`, `store/backend/src/agent/prompts.py`, `store/backend/src/agent/graph.py` (`AgentContext.understand` type, `_plain_understand`)
+- Modify: `store/backend/scripts/agent_playground/__main__.py`, `store/backend/scripts/eval_agent_parse.py` (new call signature)
+- Test: `store/backend/tests/test_agent_llm_understand.py`
 
 **Interfaces:**
 - Consumes: `cart.for_parser` output shape (Task 2).
@@ -271,8 +271,8 @@ git commit -m "feat(agent): cart-aware parser with actions and safe fallback"
 ### Task 4: Adding with exact amounts and the cart view
 
 **Files:**
-- Modify: `backend/src/agent/graph.py`, `backend/src/agent/presenters.py` (opening wording; `amount_question`, `fit_choice` presenters; delete `basket_review`)
-- Test: `backend/tests/test_agent_conversation.py` (update the catalogue fixtures with sizes; rewrite basket assertions for the cart view)
+- Modify: `store/backend/src/agent/graph.py`, `store/backend/src/agent/presenters.py` (opening wording; `amount_question`, `fit_choice` presenters; delete `basket_review`)
+- Test: `store/backend/tests/test_agent_conversation.py` (update the catalogue fixtures with sizes; rewrite basket assertions for the cart view)
 
 **Interfaces:**
 - Consumes: `fit_amount`, `read_amount`, `Amount`, `FitChoice` (Task 1); `CartLine`, `add_line`, `cart_view` (Task 2); `ParsedItem.action` (Task 3).
@@ -342,8 +342,8 @@ git commit -m "feat(agent): exact-amount adds, amount questions and cart view"
 ### Task 5: Set, increase, decrease, remove and duplicate adds
 
 **Files:**
-- Modify: `backend/src/agent/graph.py`, `backend/src/agent/presenters.py` (`which_line`, `duplicate_add`)
-- Test: `backend/tests/test_agent_conversation.py`
+- Modify: `store/backend/src/agent/graph.py`, `store/backend/src/agent/presenters.py` (`which_line`, `duplicate_add`)
+- Test: `store/backend/tests/test_agent_conversation.py`
 
 **Interfaces:**
 - Consumes: Tasks 1 to 4.
@@ -392,8 +392,8 @@ git commit -m "feat(agent): set, increase, decrease, remove and duplicate adds"
 ### Task 6: Not-understood reply
 
 **Files:**
-- Modify: `backend/src/agent/graph.py` (`start`, `read_items`)
-- Test: `backend/tests/test_agent_conversation.py`
+- Modify: `store/backend/src/agent/graph.py` (`start`, `read_items`)
+- Test: `store/backend/tests/test_agent_conversation.py`
 
 **Interfaces:**
 - Consumes: `NotUnderstood` (Task 3).
@@ -432,8 +432,8 @@ git commit -m "feat(agent): say so when a cart change cannot be understood"
 ### Task 7: New messages while a question is pending
 
 **Files:**
-- Modify: `backend/src/agent/graph.py` (`_pick_product`, `_pick_option`, the amount and fit questions, `read_items`)
-- Test: `backend/tests/test_agent_conversation.py`
+- Modify: `store/backend/src/agent/graph.py` (`_pick_product`, `_pick_option`, the amount and fit questions, `read_items`)
+- Test: `store/backend/tests/test_agent_conversation.py`
 
 **Interfaces:**
 - Consumes: Tasks 1 to 5.
@@ -482,9 +482,9 @@ git commit -m "feat(agent): handle a new message typed while a question is pendi
 ### Task 8: Cart-context eval set and scoring of actions
 
 **Files:**
-- Create: `backend/tests/agent_eval/cart_cases.py`
-- Modify: `backend/tests/agent_eval/cases.py` (`Item` may carry `action`, `line`), `backend/scripts/agent_datagen/build_gold.py` (relabel negations as remove; regenerate `gold_cases.py`), `backend/scripts/eval_agent_parse.py` (`--set cart`; score `action` and `line`), `backend/tests/test_agent_eval_cases.py`
-- Test: `backend/tests/test_agent_eval_cases.py`
+- Create: `store/backend/tests/agent_eval/cart_cases.py`
+- Modify: `store/backend/tests/agent_eval/cases.py` (`Item` may carry `action`, `line`), `store/backend/scripts/agent_datagen/build_gold.py` (relabel negations as remove; regenerate `gold_cases.py`), `store/backend/scripts/eval_agent_parse.py` (`--set cart`; score `action` and `line`), `store/backend/tests/test_agent_eval_cases.py`
+- Test: `store/backend/tests/test_agent_eval_cases.py`
 
 **Interfaces:**
 - Produces:

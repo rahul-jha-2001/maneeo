@@ -33,14 +33,14 @@
 ### Task 1: Persist HSN and receipt selling-price history
 
 **Files:**
-- Create: `backend/alembic/versions/<revision>_receipt_pricing_and_hsn.py`
-- Modify: `backend/src/catalog/models.py`
-- Modify: `backend/src/catalog/schemas.py`
-- Modify: `backend/src/inventory/models.py`
-- Modify: `backend/src/inventory/schemas.py`
-- Test: `backend/tests/test_migrations.py`
-- Test: `backend/tests/test_catalog.py`
-- Test: `backend/tests/test_inventory.py`
+- Create: `store/backend/alembic/versions/<revision>_receipt_pricing_and_hsn.py`
+- Modify: `store/backend/src/catalog/models.py`
+- Modify: `store/backend/src/catalog/schemas.py`
+- Modify: `store/backend/src/inventory/models.py`
+- Modify: `store/backend/src/inventory/schemas.py`
+- Test: `store/backend/tests/test_migrations.py`
+- Test: `store/backend/tests/test_catalog.py`
+- Test: `store/backend/tests/test_inventory.py`
 
 **Interfaces:**
 - Produces: `Product.hsn_code: str | None`; `LedgerEntryResponse.receipt_selling_price_paise`, `receipt_selling_price_basis_base_quantity`, and `receipt_primary_selling_option_id`; receipt input `selling_price_paise: int`.
@@ -68,17 +68,17 @@ Expected: PASS.
 - [ ] **Step 5: Commit**
 
 ```bash
-git add backend/alembic backend/src/catalog backend/src/inventory backend/tests/test_migrations.py backend/tests/test_catalog.py backend/tests/test_inventory.py
+git add store/backend/alembic store/backend/src/catalog store/backend/src/inventory store/backend/tests/test_migrations.py store/backend/tests/test_catalog.py store/backend/tests/test_inventory.py
 git commit -m "feat: add receipt pricing history fields"
 ```
 
 ### Task 2: Make stock receipt the atomic pricing authority
 
 **Files:**
-- Modify: `backend/src/inventory/service.py`
-- Modify: `backend/src/catalog/service.py`
-- Test: `backend/tests/test_inventory.py`
-- Test: `backend/tests/test_idempotency_concurrency.py`
+- Modify: `store/backend/src/inventory/service.py`
+- Modify: `store/backend/src/catalog/service.py`
+- Test: `store/backend/tests/test_inventory.py`
+- Test: `store/backend/tests/test_idempotency_concurrency.py`
 
 **Interfaces:**
 - Consumes: Task 1 receipt schema/model fields.
@@ -107,7 +107,7 @@ Expected: PASS.
 - [ ] **Step 5: Commit**
 
 ```bash
-git add backend/src/inventory/service.py backend/src/catalog/service.py backend/tests/test_inventory.py backend/tests/test_idempotency_concurrency.py
+git add store/backend/src/inventory/service.py store/backend/src/catalog/service.py store/backend/tests/test_inventory.py store/backend/tests/test_idempotency_concurrency.py
 git commit -m "feat: update current prices on stock receipt"
 ```
 
@@ -282,7 +282,7 @@ git commit -m "feat: show receipt price history"
 ### Task 7: Contract, regression, and graph verification
 
 **Files:**
-- Modify: `backend/tests/test_openapi_contract.py`
+- Modify: `store/backend/tests/test_openapi_contract.py`
 - Modify: relevant fixture expectations discovered by full-suite verification
 - Modify: `docs/inventory/TODO.md` only if the existing tracked item is now completed
 
@@ -321,7 +321,7 @@ Expected: graph update succeeds, no whitespace errors, and only scoped files plu
 - [ ] **Step 5: Commit verification artifacts**
 
 ```bash
-git add backend/tests/test_openapi_contract.py docs/inventory/TODO.md graphify-out
+git add store/backend/tests/test_openapi_contract.py docs/inventory/TODO.md graphify-out
 git commit -m "test: verify receipt-driven product pricing"
 ```
 

@@ -258,14 +258,14 @@ flowchart TB
 
 | Concern | Source |
 |---|---|
-| Application assembly | `backend/src/main.py` |
-| Authentication | `backend/src/identity/` |
-| Tenant and permission guards | `backend/src/stores/dependencies.py` |
-| Catalogue and barcodes | `backend/src/catalog/`, `backend/src/barcodes/` |
-| Inventory | `backend/src/inventory/` |
-| Billing and checkout | `backend/src/billing/` |
-| Dataset synchronization | `backend/src/sync/` |
-| Database session | `backend/src/shared/database.py` |
-| Idempotency and locks | `backend/src/shared/idempotency.py`, `transaction_locks.py` |
-| Observability | `backend/src/shared/observability/` |
+| Application assembly | `store/backend/src/main.py` |
+| Authentication | `store/backend/src/identity/` |
+| Tenant and permission guards | `store/backend/src/stores/dependencies.py` |
+| Catalogue and barcodes | `store/backend/src/catalog/`, `store/backend/src/barcodes/` |
+| Inventory | `store/backend/src/inventory/` |
+| Billing and checkout | `store/backend/src/billing/` |
+| Dataset synchronization | `store/backend/src/sync/` |
+| Database session | `store/backend/src/shared/database.py` |
+| Idempotency and locks | `store/backend/src/shared/idempotency.py`, `transaction_locks.py` |
+| Observability | `store/backend/src/shared/observability/` |
 

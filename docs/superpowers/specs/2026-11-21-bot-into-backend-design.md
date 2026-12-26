@@ -9,7 +9,7 @@ Running the bot as its own service costs more than it gives us right now:
 
 - Two deployments, two databases, two Alembic histories, two `.env` files.
 - Per-store bot keys (`MANEEO_BOT_KEYS`) have to be created in the backend and copied into the bot.
-- Every agent action is an HTTP call to `/api/v1/bot/*`, with its own retries, error mapping, and mirrored Pydantic types (`bot/src/maneeo_bot/api_types.py` copies `backend/src/bot_api/schemas.py`).
+- Every agent action is an HTTP call to `/api/v1/bot/*`, with its own retries, error mapping, and mirrored Pydantic types (`bot/src/maneeo_bot/api_types.py` copies `store/backend/src/bot_api/schemas.py`).
 
 Meanwhile the LLM only does one thing: it parses customer text into items (`agent/llm_understand.py`). Code makes every other decision. Nothing in the agent needs its own service.
 
@@ -18,7 +18,7 @@ Meanwhile the LLM only does one thing: it parses customer text into items (`agen
 | Topic | Decision |
 |---|---|
 | Scope | Lean move. Same runtime behaviour as today. No Cloud Tasks, inbox table, leases or OIDC worker routes. |
-| Code location | Bot runtime code moves to `backend/src/bot/`. The `bot/` project is removed. |
+| Code location | Bot runtime code moves to `store/backend/src/bot/`. The `bot/` project is removed. |
 | Retail access | The agent only talks to a `RetailPort` interface. `LocalRetailAdapter` implements it with backend services in the same process. |
 | HTTP bot API | Removed: `/api/v1/bot/*`, `X-Bot-Key` auth, bot-key admin, the `bot_keys` table, and the bot's `ManeeoClient`. |
 | Database | One database. Bot tables join the backend's Alembic history. Old local bot data is not imported. |
@@ -52,7 +52,7 @@ Everything runs in one FastAPI app with one database.
 ## Module layout
 
 ```
-backend/src/bot/
+store/backend/src/bot/
   agent/            # moved as is: graph, parser, matcher, cart, amounts, grounding,
                     # presenters, prompts, llm_understand, rate_limit, runner, messages, ...
   whatsapp/         # moved as is: gateway, client, sender
@@ -185,7 +185,7 @@ New backend Alembic revision(s) on top of `d1e2f3a4b5c6`:
 
 **LangGraph checkpoints.** `AsyncPostgresSaver` uses the same database, through a URL derived from `DATABASE_URL` with `postgresql+psycopg://` changed to `postgresql://`. `saver.setup()` still runs at startup; it is idempotent and creates `checkpoints`, `checkpoint_blobs`, `checkpoint_writes` and `checkpoint_migrations`. These tables belong to the library, not to us:
 
-- `backend/alembic/env.py` gets an `include_object` hook that skips these four tables. Without it, the `alembic check` step in `scripts/run_tests.sh` would report them as drift.
+- `store/backend/alembic/env.py` gets an `include_object` hook that skips these four tables. Without it, the `alembic check` step in `scripts/run_tests.sh` would report them as drift.
 - They stay in the `public` schema. A separate schema is possible later if it's ever needed.
 
 **Bot database.** The `maneeo_bot` / `maneeo_bot_test` databases and `bot/alembic/` are removed. Local dev data (about 16 conversations) is dropped on purpose.
@@ -237,17 +237,17 @@ Removed: `BOT_DATABASE_URL`, `MANEEO_API_URL`, `MANEEO_BOT_KEYS`.
 
 ## Dependencies
 
-Add to `backend/pyproject.toml`: `langgraph`, `langgraph-checkpoint-postgres`, `langchain-anthropic`, `langchain-sarvam`, at the versions currently locked in `bot/uv.lock`. `httpx` moves from dev to main dependencies (the Meta Cloud API client uses it). Regenerate `backend/uv.lock`.
+Add to `store/backend/pyproject.toml`: `langgraph`, `langgraph-checkpoint-postgres`, `langchain-anthropic`, `langchain-sarvam`, at the versions currently locked in `bot/uv.lock`. `httpx` moves from dev to main dependencies (the Meta Cloud API client uses it). Regenerate `store/backend/uv.lock`.
 
 The image gets bigger (LangGraph + LangChain on top of onnxruntime). Measure memory use at idle and while handling a message before deploying (see Deploy).
 
 ## Offline tooling
 
-`bot/scripts/` (agent_playground, agent_datagen, eval_agent_parse.py) and `bot/tests/agent_eval/` move to `backend/scripts/bot/` and `backend/tests/bot/agent_eval/`, with imports changed from `maneeo_bot.*` to `src.bot.*`. They are excluded from the Docker image via `.dockerignore`. The playground's live mode points at `/bot/messages` and `/bot/pending` on the backend.
+`bot/scripts/` (agent_playground, agent_datagen, eval_agent_parse.py) and `bot/tests/agent_eval/` move to `store/backend/scripts/bot/` and `store/backend/tests/bot/agent_eval/`, with imports changed from `maneeo_bot.*` to `src.bot.*`. They are excluded from the Docker image via `.dockerignore`. The playground's live mode points at `/bot/messages` and `/bot/pending` on the backend.
 
 ## Tests
 
-- **Move** `bot/tests/*` to `backend/tests/bot/`. Graph tests only change imports. `FakeOrderApi` becomes `FakeRetail`, which implements the full `RetailPort` in memory.
+- **Move** `bot/tests/*` to `store/backend/tests/bot/`. Graph tests only change imports. `FakeOrderApi` becomes `FakeRetail`, which implements the full `RetailPort` in memory.
 - **Replace `FakeBackend`** (the httpx MockTransport) in the service, app, poller and webhook tests with `FakeRetail`. These tests are about bot behaviour, not HTTP.
 - **New adapter tests** (`test_local_retail_adapter.py`) against the real test DB:
   - catalogue cache hit and miss on revision change

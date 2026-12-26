@@ -138,7 +138,7 @@ All paths are relative to the repository root.
 | Release signing | `app/android/app/build.gradle.kts` loads `android/key.properties` into a `release` signing config and falls back to the debug key only when the file is absent. `key.properties.example` is tracked; `key.properties`, `*.jks`, `*.keystore` were already ignored. |
 | Privacy policy | Canonical text at `app/assets/legal/privacy_policy.md`, parsed by `features/legal/application/legal_document.dart` and rendered by `features/legal/presentation/legal_document_page.dart`. Reachable from the Welcome screen **before sign-in** and from the profile page. |
 | Camera prominent disclosure | `features/scanner/data/camera_disclosure_preferences.dart` records acknowledgment once per install. `features/scanner/presentation/camera_disclosure_gate.dart` renders the disclosure and withholds the camera widget until the user accepts, so the disclosure always precedes the system prompt. Wired inside `barcode_scanner_view.dart`, which is the single choke point for both billing and inventory scanning. |
-| Account deletion (self-serve) | `features/legal/presentation/account_deletion_page.dart`, entered from the profile page (`features/profile/presentation/profile_page.dart`), calls `DELETE /api/v1/auth/me` via `session_controller.dart:deleteAccount()`. States what is deleted, what is retained, and the sole-owner blocker; requires explicit confirmation; erases the personal data on the server and signs the user out. Backend in `backend/src/identity/`. |
+| Account deletion (self-serve) | `features/legal/presentation/account_deletion_page.dart`, entered from the profile page (`features/profile/presentation/profile_page.dart`), calls `DELETE /api/v1/auth/me` via `session_controller.dart:deleteAccount()`. States what is deleted, what is retained, and the sole-owner blocker; requires explicit confirmation; erases the personal data on the server and signs the user out. Backend in `store/backend/src/identity/`. |
 
 ### 5.3 Remaining before production
 
@@ -157,7 +157,7 @@ All paths are relative to the repository root.
 
 ### 5.4 Account deletion — self-serve (implemented)
 
-Self-serve deletion is implemented. `DELETE /api/v1/auth/me` (`backend/src/identity/router.py`) calls `IdentityService.delete_account` (`backend/src/identity/service.py`), and `account_deletion_page.dart` invokes it through `session_controller.dart:deleteAccount()`. The endpoint requires an `Idempotency-Key` header like the repo's other mutations and returns `{deleted, deleted_at, retained_store_ids}`.
+Self-serve deletion is implemented. `DELETE /api/v1/auth/me` (`store/backend/src/identity/router.py`) calls `IdentityService.delete_account` (`store/backend/src/identity/service.py`), and `account_deletion_page.dart` invokes it through `session_controller.dart:deleteAccount()`. The endpoint requires an `Idempotency-Key` header like the repo's other mutations and returns `{deleted, deleted_at, retained_store_ids}`.
 
 What it does:
 

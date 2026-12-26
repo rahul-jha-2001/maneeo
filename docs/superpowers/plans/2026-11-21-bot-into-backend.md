@@ -4,7 +4,7 @@
 
 **Goal:** Run the WhatsApp ordering bot inside the backend FastAPI app, so the agent reaches retail data through an in-process `RetailPort` adapter instead of HTTP and bot keys.
 
-**Architecture:** The bot runtime code moves from `bot/src/maneeo_bot/` to `backend/src/bot/`. The agent depends only on `src/bot/retail/port.py`. `LocalRetailAdapter` implements that port with backend services, using its own short DB session per call. The poller and WhatsApp sender loops start in the backend lifespan when `BOT_ENABLED=true`. Afterwards, `/api/v1/bot/*`, bot keys, `ManeeoClient`, the bot database and the `bot/` project are deleted.
+**Architecture:** The bot runtime code moves from `bot/src/maneeo_bot/` to `store/backend/src/bot/`. The agent depends only on `src/bot/retail/port.py`. `LocalRetailAdapter` implements that port with backend services, using its own short DB session per call. The poller and WhatsApp sender loops start in the backend lifespan when `BOT_ENABLED=true`. Afterwards, `/api/v1/bot/*`, bot keys, `ManeeoClient`, the bot database and the `bot/` project are deleted.
 
 **Tech Stack:** Python 3.13, FastAPI, SQLAlchemy async + Alembic, PostgreSQL, LangGraph 1.2 + `langgraph-checkpoint-postgres` 3.2, pytest (asyncio auto mode), uv.
 
@@ -13,11 +13,11 @@
 ## Global Constraints
 
 - Work on branch `feat/bot-into-backend`, created from `main`.
-- Backend venv is Python 3.13 (`backend/.venv`). Bot code must run on 3.13; it was last run on 3.14.
+- Backend venv is Python 3.13 (`store/backend/.venv`). Bot code must run on 3.13; it was last run on 3.14.
 - Always run Python with `PYTHONPATH` unset: ROS on this machine pollutes it.
 - Single-test command, referred to below as `PT`:
   `cd backend && env -u PYTHONPATH DATABASE_URL=postgresql+psycopg://postgres:postgres@localhost:5434/retail_db_test PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 .venv/bin/pytest -p asyncio -p anyio`
-- Full gate (end of every task): `bash backend/scripts/run_tests.sh -q`. Check free RAM/swap first (AGENTS.md) and never run two heavy jobs at once. The `mypy` step already fails on `main` (46 errors). The rule is **no new mypy errors in `src/`**, and new or moved test files type-check clean. If mypy stops the script, run the pytest step on its own with the full-gate env.
+- Full gate (end of every task): `bash store/backend/scripts/run_tests.sh -q`. Check free RAM/swap first (AGENTS.md) and never run two heavy jobs at once. The `mypy` step already fails on `main` (46 errors). The rule is **no new mypy errors in `src/`**, and new or moved test files type-check clean. If mypy stops the script, run the pytest step on its own with the full-gate env.
 - Pinned dependency versions (from `bot/uv.lock`): `langgraph==1.2.20`, `langgraph-checkpoint-postgres==3.2.0`, `langchain-anthropic==1.7.10`, `langchain-sarvam==0.1.2`. `langchain-core` and `anthropic` are unpinned: the paid LLM tests behaved the same on 1.8.4 and 2.12.0 as on the old 1.7.6 and 2.5.0. `httpx>=0.28.0` moves to main dependencies.
 - The bot placement idempotency scope stays exactly the same: `scope_type="bot_order"`, `route_template="/api/v1/bot/orders"`, `canonical_request_hash(path_params={}, body=payload.model_dump(mode="json"))`.
 - Customer-facing copy (Hinglish strings in the graph, presenters, status messages, `BACKEND_DOWN`) does not change.
@@ -40,17 +40,17 @@
 A pure move: no behaviour change, and the existing `tests/test_bot_*.py` stay green.
 
 **Files:**
-- Delete stale dirs first: `backend/src/bot/agent/`, `backend/src/bot/whatsapp/` (untracked, only `__pycache__`); also `backend/tests/bot/` if it is untracked.
-- Create: `backend/src/bot/__init__.py`, `backend/src/bot/retail/__init__.py`
+- Delete stale dirs first: `store/backend/src/bot/agent/`, `store/backend/src/bot/whatsapp/` (untracked, only `__pycache__`); also `store/backend/tests/bot/` if it is untracked.
+- Create: `store/backend/src/bot/__init__.py`, `store/backend/src/bot/retail/__init__.py`
 - Move (`git mv`): `src/bot_api/catalogue.py` → `src/bot/retail/catalogue.py`; `views.py` → `retail/views.py`; `schemas.py` → `retail/schemas.py`; `outbox.py` → `retail/outbox.py`
 - Split: `BotOutboxEvent` goes from `src/bot_api/models.py` to a new `src/bot/retail/models.py`; `BotKey` stays in `src/bot_api/models.py` for now.
-- Modify imports: `src/bot_api/router.py`, `src/bot_api/keys.py`, `src/bot_api/keys_router.py`, `src/orders/notifications.py`, `backend/alembic/env.py` (also import `src.bot.retail.models`), any `tests/test_bot_*.py` importing moved modules.
+- Modify imports: `src/bot_api/router.py`, `src/bot_api/keys.py`, `src/bot_api/keys_router.py`, `src/orders/notifications.py`, `store/backend/alembic/env.py` (also import `src.bot.retail.models`), any `tests/test_bot_*.py` importing moved modules.
 
 **Interfaces:**
 - Produces: `src.bot.retail.schemas` (`BotStore`, `BotCatalogue`, `BotProduct`, `BotOption`, `BotCustomer`, `BotOrder`, `BotOrderLine`, `BotOrderList`, `BotOutboxItem`, `BotPlaceOrderRequest`, bot-key schemas still here until Task 8); `src.bot.retail.catalogue.load_bot_catalogue(db, store_id) -> BotCatalogue`, `load_revisions(db, store_id) -> tuple[int, int]`; `src.bot.retail.views.load_customer`, `bill_totals`, `to_bot_order`; `src.bot.retail.outbox.write_status_event`, `pending_events`, `ack_events`; `src.bot.retail.models.BotOutboxEvent`.
 
 - [ ] **Step 1: Create branch `feat/bot-into-backend` from `main`, delete the stale untracked dirs, make the moves and fix imports.**
-- [ ] **Step 2: Check that nothing imports the old paths.** Run `grep -rn "bot_api\.\(catalogue\|views\|schemas\|outbox\)" backend/src backend/tests backend/alembic`. Expected: no output.
+- [ ] **Step 2: Check that nothing imports the old paths.** Run `grep -rn "bot_api\.\(catalogue\|views\|schemas\|outbox\)" store/backend/src store/backend/tests store/backend/alembic`. Expected: no output.
 - [ ] **Step 3: Check that the migration sees no drift.** Run `cd backend && env -u PYTHONPATH DATABASE_URL=postgresql+psycopg://postgres:postgres@localhost:5434/retail_db_test .venv/bin/alembic check`. Expected: `No new upgrade operations detected.`
 - [ ] **Step 4: Run** `PT tests/test_bot_place.py tests/test_bot_orders.py tests/test_bot_outbox.py tests/test_bot_catalogue.py tests/test_orders_actions.py -q`. Expected: all pass.
 - [ ] **Step 5: Commit** `refactor(bot): move retail bot views, schemas and outbox under src/bot/retail`.
@@ -58,9 +58,9 @@ A pure move: no behaviour change, and the existing `tests/test_bot_*.py` stay gr
 ### Task 2: Placement service
 
 **Files:**
-- Create: `backend/src/bot/retail/placement.py`
-- Modify: `backend/src/bot_api/router.py` (`place_bot_order` route becomes a thin wrapper)
-- Test: `backend/tests/bot/retail/test_placement.py` (+ `backend/tests/bot/__init__.py`, `backend/tests/bot/retail/__init__.py`)
+- Create: `store/backend/src/bot/retail/placement.py`
+- Modify: `store/backend/src/bot_api/router.py` (`place_bot_order` route becomes a thin wrapper)
+- Test: `store/backend/tests/bot/retail/test_placement.py` (+ `store/backend/tests/bot/__init__.py`, `store/backend/tests/bot/retail/__init__.py`)
 
 **Interfaces:**
 - Consumes: Task 1 modules.
@@ -110,8 +110,8 @@ A pure move: no behaviour change, and the existing `tests/test_bot_*.py` stay gr
 ### Task 3: `RetailPort` and `LocalRetailAdapter`
 
 **Files:**
-- Create: `backend/src/bot/retail/port.py`, `backend/src/bot/retail/local.py`
-- Test: `backend/tests/bot/retail/test_local_adapter.py`
+- Create: `store/backend/src/bot/retail/port.py`, `store/backend/src/bot/retail/local.py`
+- Test: `store/backend/tests/bot/retail/test_local_adapter.py`
 
 **Interfaces:**
 - Consumes: Task 1 and 2.
@@ -153,15 +153,15 @@ A pure move: no behaviour change, and the existing `tests/test_bot_*.py` stay gr
 Moves the pure agent code and its tests. Nothing is wired into the app yet.
 
 **Files:**
-- Modify: `backend/pyproject.toml` (deps from Global Constraints; `httpx` moves to main), `backend/uv.lock` (`uv lock`), `backend/src/shared/config.py`
-- Move (`git mv`, then fix imports `maneeo_bot.` → `src.bot.`): all of `bot/src/maneeo_bot/agent/*.py` → `backend/src/bot/agent/`; `bot/src/maneeo_bot/catalogue.py` → `backend/src/bot/catalogue.py`; `status_messages.py` → `backend/src/bot/status_messages.py`
+- Modify: `store/backend/pyproject.toml` (deps from Global Constraints; `httpx` moves to main), `store/backend/uv.lock` (`uv lock`), `store/backend/src/shared/config.py`
+- Move (`git mv`, then fix imports `maneeo_bot.` → `src.bot.`): all of `bot/src/maneeo_bot/agent/*.py` → `store/backend/src/bot/agent/`; `bot/src/maneeo_bot/catalogue.py` → `store/backend/src/bot/catalogue.py`; `status_messages.py` → `store/backend/src/bot/status_messages.py`
 - Modify after move:
   - `agent/graph.py`: `OrderApi` becomes `RetailPort`; `PlaceOrder`/`PlaceLine` become `BotPlaceOrderRequest`/`BotPlaceOrderLine`, both defined in `src.bot.retail.schemas`. `BotPlaceOrderLine` is the bot's own copy of the order-line fields (not a re-export of `src.orders.schemas.PlaceOrderLine`); `placement.py` converts it. Re-exporting made importing the agent load `src.orders` and `src.customers`. `tests/bot/test_boundary.py::test_importing_the_agent_loads_no_retail_code` checks this in a fresh interpreter. (Changed after the Task 4 review.) The exceptions come from `src.bot.retail.port` (`BackendUnavailable`→`RetailUnavailable`, `BotApiError`→`RetailRefused`, `OrderTotalChanged` stays).
   - `agent/cart.py`: `price_for_base_quantity` comes from `src.shared.money`.
   - `agent/presenters.py`, `catalogue.py`, `status_messages.py`: types come from `src.bot.retail.schemas`.
   - `agent/llm_understand.py`: `get_settings` comes from `src.shared.config`.
-- Move tests to `backend/tests/bot/`: every `bot/tests/test_agent_*.py`, `test_catalogue_view.py`, `test_status_messages.py`, `test_boundary.py`, `tests/agent_eval/`. Create `backend/tests/bot/fake_retail.py` (replaces `fake_api.py` and `fake_backend.py`) and `backend/tests/bot/conftest.py`.
-- Move `bot/scripts/eval_agent_parse.py` to `backend/scripts/bot/` with the eval tests that import its scoring helpers.
+- Move tests to `store/backend/tests/bot/`: every `bot/tests/test_agent_*.py`, `test_catalogue_view.py`, `test_status_messages.py`, `test_boundary.py`, `tests/agent_eval/`. Create `store/backend/tests/bot/fake_retail.py` (replaces `fake_api.py` and `fake_backend.py`) and `store/backend/tests/bot/conftest.py`.
+- Move `bot/scripts/eval_agent_parse.py` to `store/backend/scripts/bot/` with the eval tests that import its scoring helpers.
 - Delete: `bot/tests/test_money_parity.py`, `bot/tests/test_client.py`.
 
 **Interfaces:**
@@ -172,7 +172,7 @@ Moves the pure agent code and its tests. Nothing is wired into the app yet.
   - An autouse `_no_paid_llm` fixture patching `llm_configured` unless `RUN_LLM_TESTS=1`. (Before Task 7 it moved to `tests/conftest.py`, so it covers every test, and it patches both `src.bot.agent.llm_understand.llm_configured` and `src.bot.lifespan.llm_configured`. In `lifespan.py`, call `llm_configured` through its module-level name so the patch applies. `tests/test_no_paid_llm.py` guards it.)
 
 - [ ] **Step 1: Add the dependencies and run `cd backend && uv lock && uv sync`.** Expected: lock resolves on Python 3.13.
-- [ ] **Step 2: Write `test_bot_settings_defaults`** in `backend/tests/test_config_safety.py`: `Settings()` has `BOT_ENABLED is False`, `BOT_POLL_SECONDS == 5.0`, `WHATSAPP_GRAPH_VERSION == "v23.0"`. Run `PT tests/test_config_safety.py -k bot -v`. Expected: FAIL (attribute missing). Add the fields, rerun, and expect PASS.
+- [ ] **Step 2: Write `test_bot_settings_defaults`** in `store/backend/tests/test_config_safety.py`: `Settings()` has `BOT_ENABLED is False`, `BOT_POLL_SECONDS == 5.0`, `WHATSAPP_GRAPH_VERSION == "v23.0"`. Run `PT tests/test_config_safety.py -k bot -v`. Expected: FAIL (attribute missing). Add the fields, rerun, and expect PASS.
 - [ ] **Step 3: Move the agent code and tests and fix imports.** Rewrite `test_boundary.py` as `test_agent_imports_no_retail_code`: scan `src/bot/agent/*.py` for `^\s*(from|import)\s+(src\.(orders|catalog|customers|billing|inventory)|sqlalchemy)\b`, and assert the offender list is empty.
 - [ ] **Step 4: Fix `test_an_item_typed_at_the_summary_goes_into_the_cart`** (`tests/bot/test_agent_typed_anytime.py`). Since `74d4180`, the flow asks "Order kis naam se rakhna hai? Apna naam bhejiye." before the summary when the customer has no name. Either give the test customer a name, or send a name reply before asserting `["confirm", "change"]`. Don't change the graph.
 - [ ] **Step 5: Run** `PT tests/bot -q`. Expected: everything moved passes (about 380 tests), with the paid-LLM tests skipped.
@@ -182,9 +182,9 @@ Moves the pure agent code and its tests. Nothing is wired into the app yet.
 ### Task 5: Bot tables and checkpoint exclusion
 
 **Files:**
-- Move: `bot/src/maneeo_bot/models.py` → `backend/src/bot/models.py`; `conversations.py` → `backend/src/bot/conversations.py`; `bot/tests/test_conversations.py` → `backend/tests/bot/test_conversations.py`
+- Move: `bot/src/maneeo_bot/models.py` → `store/backend/src/bot/models.py`; `conversations.py` → `store/backend/src/bot/conversations.py`; `bot/tests/test_conversations.py` → `store/backend/tests/bot/test_conversations.py`
 - Create: a backend Alembic revision with `down_revision = "d1e2f3a4b5c6"`, named `bot_conversations`
-- Modify: `backend/alembic/env.py`, `backend/tests/conftest.py`
+- Modify: `store/backend/alembic/env.py`, `store/backend/tests/conftest.py`
 
 **Interfaces:**
 - Produces:
@@ -203,7 +203,7 @@ Moves the pure agent code and its tests. Nothing is wired into the app yet.
 ### Task 6: Service, store registry and poller
 
 **Files:**
-- Move: `bot/src/maneeo_bot/service.py` → `backend/src/bot/service.py`; `poller.py` → `backend/src/bot/poller.py`; tests `test_service.py`, `test_poller.py` → `backend/tests/bot/`
+- Move: `bot/src/maneeo_bot/service.py` → `store/backend/src/bot/service.py`; `poller.py` → `store/backend/src/bot/poller.py`; tests `test_service.py`, `test_poller.py` → `store/backend/tests/bot/`
 
 **Interfaces:**
 - Consumes: `RetailPort`, `LocalRetailAdapter` (Task 3); conversations (Task 5); agent (Task 4).
@@ -227,9 +227,9 @@ Moves the pure agent code and its tests. Nothing is wired into the app yet.
 ### Task 7: Lifespan, routes and WhatsApp in the backend app
 
 **Files:**
-- Move: `bot/src/maneeo_bot/whatsapp/*.py` → `backend/src/bot/whatsapp/`; `bot/tests/test_whatsapp_webhook.py`, `test_app.py` → `backend/tests/bot/`
-- Create: `backend/src/bot/lifespan.py`, `backend/src/bot/routes.py`
-- Modify: `backend/src/main.py` (lifespan + include router)
+- Move: `bot/src/maneeo_bot/whatsapp/*.py` → `store/backend/src/bot/whatsapp/`; `bot/tests/test_whatsapp_webhook.py`, `test_app.py` → `store/backend/tests/bot/`
+- Create: `store/backend/src/bot/lifespan.py`, `store/backend/src/bot/routes.py`
+- Modify: `store/backend/src/main.py` (lifespan + include router)
 
 **Interfaces:**
 - Consumes: Tasks 3–6.
@@ -254,32 +254,32 @@ Moves the pure agent code and its tests. Nothing is wired into the app yet.
 - [ ] **Step 2: Run** `PT tests/bot/test_app.py tests/bot/test_whatsapp_webhook.py -v`. Expected: FAIL (imports).
 - [ ] **Step 3: Implement `lifespan.py` and `routes.py`, move `whatsapp/`, wire `main.py`, and fix the import order in `test_whatsapp_webhook.py` (ruff I001).**
 - [ ] **Step 4: Run** `PT tests/bot -q` and then the full gate. Expected: all bot tests pass; retail tests are unchanged.
-- [ ] **Step 5: Smoke-test locally.** Set `BOT_ENABLED=true`, `BOT_INBOUND_TOKEN=dev`, `WHATSAPP_NUMBERS=<any>:<a local store uuid>` in `backend/.env`, run `uvicorn src.main:app`, then `curl -H "Authorization: Bearer dev" -d '{"store_id":"…","phone":"+919811100001","kind":"text","text":"hi"}' -H 'content-type: application/json' localhost:8000/bot/messages`. Expected: a JSON `replies` list holding the greeting.
+- [ ] **Step 5: Smoke-test locally.** Set `BOT_ENABLED=true`, `BOT_INBOUND_TOKEN=dev`, `WHATSAPP_NUMBERS=<any>:<a local store uuid>` in `store/backend/.env`, run `uvicorn src.main:app`, then `curl -H "Authorization: Bearer dev" -d '{"store_id":"…","phone":"+919811100001","kind":"text","text":"hi"}' -H 'content-type: application/json' localhost:8000/bot/messages`. Expected: a JSON `replies` list holding the greeting.
 - [ ] **Step 6: Commit** `feat(bot): run the bot webhook, poller and sender inside the backend`.
 
 ### Task 8: Remove the HTTP bot API and bot keys
 
 **Files:**
-- Delete: `backend/src/bot_api/` (`router.py`, `dependencies.py`, `keys.py`, `keys_router.py`, `models.py`, `__init__.py`), `backend/tests/test_bot_auth.py`, `test_bot_keys.py`, `test_bot_schema.py` (if it only covers `bot_keys`), `backend/tests/bot_flow.py`
-- Modify: `backend/src/main.py` (drop both routers), `backend/src/shared/errors.py` (drop `BotKeyLimitException`, `BotKeyNotFoundException`, `BotKeyRequiredException`, `InvalidBotKeyException`), `backend/src/bot/retail/schemas.py` (drop `BotKeyInfo`, `BotKeyList`, `CreateBotKeyRequest`, `CreatedBotKey`, `BotOrderList`, `BotOutbox`, `BotOutboxAck`, `BotOutboxAckResponse`), `backend/alembic/env.py`
+- Delete: `store/backend/src/bot_api/` (`router.py`, `dependencies.py`, `keys.py`, `keys_router.py`, `models.py`, `__init__.py`), `store/backend/tests/test_bot_auth.py`, `test_bot_keys.py`, `test_bot_schema.py` (if it only covers `bot_keys`), `store/backend/tests/bot_flow.py`
+- Modify: `store/backend/src/main.py` (drop both routers), `store/backend/src/shared/errors.py` (drop `BotKeyLimitException`, `BotKeyNotFoundException`, `BotKeyRequiredException`, `InvalidBotKeyException`), `store/backend/src/bot/retail/schemas.py` (drop `BotKeyInfo`, `BotKeyList`, `CreateBotKeyRequest`, `CreatedBotKey`, `BotOrderList`, `BotOutbox`, `BotOutboxAck`, `BotOutboxAckResponse`), `store/backend/alembic/env.py`
 - Create: Alembic revision `drop_bot_keys` (`down_revision` = Task 5's revision). Upgrade drops `bot_keys`; downgrade recreates it with the original DDL from `b1c2d3e4f5a6_bot_api.py`.
-- Rewrite into `backend/tests/bot/retail/`: `test_bot_catalogue.py` → `test_catalogue.py` (call `load_bot_catalogue` / `load_revisions` directly; keep the available, inactive, ordering and revision-change cases), `test_bot_orders.py` → `test_customer_views.py` (through `LocalRetailAdapter`; keep every case except the HTTP-only 404 and 422 ones, which become `RetailRefused` codes), `test_bot_outbox.py` → `test_outbox.py` (through the adapter), `test_bot_place.py` → merged into `test_placement.py` (`null_name_uses_the_phone_placeholder` and `place_errors_pass_through` move as adapter cases; `idempotency_key_required` is dropped as HTTP-only).
+- Rewrite into `store/backend/tests/bot/retail/`: `test_bot_catalogue.py` → `test_catalogue.py` (call `load_bot_catalogue` / `load_revisions` directly; keep the available, inactive, ordering and revision-change cases), `test_bot_orders.py` → `test_customer_views.py` (through `LocalRetailAdapter`; keep every case except the HTTP-only 404 and 422 ones, which become `RetailRefused` codes), `test_bot_outbox.py` → `test_outbox.py` (through the adapter), `test_bot_place.py` → merged into `test_placement.py` (`null_name_uses_the_phone_placeholder` and `place_errors_pass_through` move as adapter cases; `idempotency_key_required` is dropped as HTTP-only).
 
 - [ ] **Step 1: Rewrite the four test files as above; run** `PT tests/bot/retail -q`. Expected: PASS (these only use modules that stay).
 - [ ] **Step 2: Delete the old modules, tests and errors; add the migration; drop the routers.**
-- [ ] **Step 3: Check that nothing still refers to them.** Run `grep -rn "bot_api\|X-Bot-Key\|BotKey\|bot_keys\|bot-keys" backend/src backend/tests backend/alembic/env.py app/lib`. Expected: matches only in Alembic history files.
+- [ ] **Step 3: Check that nothing still refers to them.** Run `grep -rn "bot_api\|X-Bot-Key\|BotKey\|bot_keys\|bot-keys" store/backend/src store/backend/tests store/backend/alembic/env.py app/lib`. Expected: matches only in Alembic history files.
 - [ ] **Step 4: Full gate.** Expected: pytest passes; `alembic check` is clean; no new mypy errors in `src/`.
 - [ ] **Step 5: Commit** `refactor(bot)!: remove the HTTP bot API and bot keys`.
 
 ### Task 9: Retire the `bot/` project
 
 **Files:**
-- Move: the remaining `bot/scripts/` files → `backend/scripts/bot/` (fix imports `maneeo_bot.` → `src.bot.`). The playground's live mode calls `/bot/messages` and `/bot/pending`. Its `fake_orders.py` must implement `RetailPort` itself and must not import from `tests/`, because the scripts ship separately from the tests.
-- Merge: the Meta setup section of `bot/README.md` goes into `backend/README.md` under "WhatsApp bot", rewritten for `BOT_ENABLED` and the backend `.env`
+- Move: the remaining `bot/scripts/` files → `store/backend/scripts/bot/` (fix imports `maneeo_bot.` → `src.bot.`). The playground's live mode calls `/bot/messages` and `/bot/pending`. Its `fake_orders.py` must implement `RetailPort` itself and must not import from `tests/`, because the scripts ship separately from the tests.
+- Merge: the Meta setup section of `bot/README.md` goes into `store/backend/README.md` under "WhatsApp bot", rewritten for `BOT_ENABLED` and the backend `.env`
 - Delete: the rest of `bot/` (`src/`, `tests/`, `alembic/`, `alembic.ini`, `pyproject.toml`, `uv.lock`, `README.md`)
 - Modify: `AGENTS.md` and any doc that tells you to run the bot as its own service
 
-- [ ] **Step 1: Make sure every bot test now exists under `backend/tests/bot/`.** Run `comm -23 <(ls bot/tests | grep ^test_ | sort) <(ls backend/tests/bot | sort)`. Expected: only `test_client.py` and `test_money_parity.py`, which were deleted on purpose.
+- [ ] **Step 1: Make sure every bot test now exists under `store/backend/tests/bot/`.** Run `comm -23 <(ls bot/tests | grep ^test_ | sort) <(ls store/backend/tests/bot | sort)`. Expected: only `test_client.py` and `test_money_parity.py`, which were deleted on purpose.
 - [ ] **Step 2: Move the scripts, merge the docs, then `git rm -r bot`.**
 - [ ] **Step 3: Check the playground.** Run `cd backend && env -u PYTHONPATH .venv/bin/python -m scripts.bot.agent_playground --help`. Expected: usage text, no import error.
 - [ ] **Step 4: Drop the local bot databases** (they're throwaway dev data, per the spec): `docker exec maneeo-backend-db dropdb -U postgres maneeo_bot && docker exec maneeo-backend-db dropdb -U postgres maneeo_bot_test`.
@@ -288,7 +288,7 @@ Moves the pure agent code and its tests. Nothing is wired into the app yet.
 ### Task 10: Deploy configuration
 
 **Files:**
-- Modify: `backend/deploy/release.sh`, `backend/deploy/bootstrap.sh`, `backend/deploy/README.md`, `backend/src/shared/database.py`
+- Modify: `backend/deploy/release.sh`, `backend/deploy/bootstrap.sh`, `backend/deploy/README.md`, `store/backend/src/shared/database.py`
 
 **Interfaces:**
 - **Done before Task 7:** `database.py` passes `pool_size=settings.DB_POOL_SIZE, max_overflow=settings.DB_MAX_OVERFLOW` (defaults 10 and 10), covered by `test_pool_settings_defaults` and `test_engine_uses_the_pool_settings`.

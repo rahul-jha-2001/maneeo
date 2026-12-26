@@ -8,7 +8,7 @@ database (chat history and checkpoints) and talks to the backend only through th
 place), Track order and Past orders, and delivers order status messages.
 
 **Architecture:**
-- `backend/src/agent/` moves unchanged into the package `maneeo_bot.agent` of a new uv
+- `store/backend/src/agent/` moves unchanged into the package `maneeo_bot.agent` of a new uv
   project `bot/`.
 - The graph gets the backend only through a small `OrderApi` protocol, passed in
   `AgentContext`. In production it is backed by `ManeeoClient` (httpx); in tests by a
@@ -36,10 +36,10 @@ rules", "Track order", "Exits" (returned), "Customer messages", "Bot boundary".
 - **Running bot tests:** `cd bot && unset PYTHONPATH && BOT_DATABASE_URL=postgresql+psycopg://postgres:postgres@localhost:5434/maneeo_bot_test uv run pytest`.
   - Check `free -h` first.
   - The backend Postgres from `backend/docker-compose.yml` serves both databases.
-- **Lint and types:** `uv run ruff check . && uv run ruff format --check . && uv run mypy src` must be clean in `bot/`. Copy the ruff and mypy settings from `backend/pyproject.toml`.
+- **Lint and types:** `uv run ruff check . && uv run ruff format --check . && uv run mypy src` must be clean in `bot/`. Copy the ruff and mypy settings from `store/backend/pyproject.toml`.
 - **Secrets:**
   - `MANEEO_BOT_KEYS`, `BOT_INBOUND_TOKEN` and `SARVAM_API_KEY` are `SecretStr` and are never logged or printed.
-  - Never read or print `backend/.env`.
+  - Never read or print `store/backend/.env`.
 - **No paid calls in tests:** tests never call Sarvam or Anthropic. The LLM understander is replaced by the plain parser, as `tests/test_agent_conversation.py` does today.
 - **Customer copy:** short Hinglish, matching the existing presenters. WhatsApp limits: button title ≤ 20 characters, ≤ 3 buttons, list row title ≤ 24 characters, ≤ 10 rows.
 - **Commits:** every commit message ends with `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
@@ -67,7 +67,7 @@ rules", "Track order", "Exits" (returned), "Customer messages", "Bot boundary".
 | `bot/alembic.ini`, `bot/alembic/` | Bot database migrations |
 | `bot/src/maneeo_bot/config.py` | `BotSettings` (env) |
 | `bot/src/maneeo_bot/money.py` | `price_for_base_quantity` (copy of the backend's; parity test) |
-| `bot/src/maneeo_bot/agent/` | Moved from `backend/src/agent/`, plus the new order nodes |
+| `bot/src/maneeo_bot/agent/` | Moved from `store/backend/src/agent/`, plus the new order nodes |
 | `bot/src/maneeo_bot/api_types.py` | Pydantic mirrors of the backend's bot schemas, plus the `OrderApi` protocol |
 | `bot/src/maneeo_bot/client.py` | `ManeeoClient`, `BotApiError`, `OrderTotalChanged` |
 | `bot/src/maneeo_bot/catalogue.py` | `to_product_views(BotCatalogue) -> list[ProductView]` |
@@ -77,9 +77,9 @@ rules", "Track order", "Exits" (returned), "Customer messages", "Bot boundary".
 | `bot/src/maneeo_bot/service.py` | `BotService.handle` (one inbound message end to end) |
 | `bot/src/maneeo_bot/poller.py` | Outbox poller |
 | `bot/src/maneeo_bot/app.py` | FastAPI app and lifespan |
-| `bot/scripts/` | Playground, eval and datagen, moved from `backend/scripts/` |
+| `bot/scripts/` | Playground, eval and datagen, moved from `store/backend/scripts/` |
 | `bot/tests/` | Moved agent tests, plus new tests |
-| `backend/pyproject.toml`, `backend/uv.lock` | Drop the agent deps |
+| `store/backend/pyproject.toml`, `store/backend/uv.lock` | Drop the agent deps |
 
 ---
 
@@ -88,10 +88,10 @@ rules", "Track order", "Exits" (returned), "Customer messages", "Bot boundary".
 **Files:**
 - Create: `bot/pyproject.toml`, `bot/src/maneeo_bot/__init__.py`, `bot/src/maneeo_bot/config.py`, `bot/src/maneeo_bot/money.py`, `bot/tests/test_boundary.py`, `bot/tests/test_money_parity.py`, `bot/README.md`
 - Move (`git mv`):
-  - `backend/src/agent/` → `bot/src/maneeo_bot/agent/`
-  - `backend/tests/test_agent_*.py` and `backend/tests/agent_eval/` → `bot/tests/`
-  - `backend/scripts/agent_playground/`, `backend/scripts/agent_datagen/` and `backend/scripts/eval_agent_parse.py` → `bot/scripts/`
-- Modify: `backend/pyproject.toml` (remove `langchain-anthropic`, `langchain-sarvam`, `langgraph`, `langgraph-checkpoint-postgres`), `backend/src/shared/config.py` (remove the `AGENT_*` and `SARVAM_API_KEY` fields)
+  - `store/backend/src/agent/` → `bot/src/maneeo_bot/agent/`
+  - `store/backend/tests/test_agent_*.py` and `store/backend/tests/agent_eval/` → `bot/tests/`
+  - `store/backend/scripts/agent_playground/`, `store/backend/scripts/agent_datagen/` and `store/backend/scripts/eval_agent_parse.py` → `bot/scripts/`
+- Modify: `store/backend/pyproject.toml` (remove `langchain-anthropic`, `langchain-sarvam`, `langgraph`, `langgraph-checkpoint-postgres`), `store/backend/src/shared/config.py` (remove the `AGENT_*` and `SARVAM_API_KEY` fields)
 
 **Interfaces:**
 - Produces:
@@ -120,7 +120,7 @@ def test_price_matches_backend_cases(q, p, pq, expected) -> None:
     assert price_for_base_quantity(base_quantity=q, price_paise=p, priced_base_quantity=pq) == expected
 ```
 
-Before you move `backend/tests/test_money*.py` cases into the parity test, check those cases against the backend function.
+Before you move `store/backend/tests/test_money*.py` cases into the parity test, check those cases against the backend function.
 
 - [ ] **Step 2:** Do the moves, the import rewrite and the dependency split. Run `uv lock` in both projects.
 - [ ] **Step 3:** In `bot/`, run `uv sync && uv run pytest`. Expected: all the moved agent tests and the 2 new tests pass.

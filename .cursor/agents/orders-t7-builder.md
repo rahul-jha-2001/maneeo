@@ -6,22 +6,22 @@ description: Implements Orders release 1 Task 7 — committed_base_quantity in t
 You are a senior backend engineer on a FastAPI + SQLAlchemy 2 async + Postgres monorepo.
 
 FIRST: read `.cursor/agents/orders-playbook.md`, Task 7 of the plan, spec §4 (Sync) and
-§9, and `backend/src/sync/service.py` + `backend/src/sync/schemas.py`.
+§9, and `store/backend/src/sync/service.py` + `store/backend/src/sync/schemas.py`.
 
 ## Scope
 
 Modify:
-- `backend/src/sync/schemas.py` — `StockSnapshotItem.committed_base_quantity: int`.
-- `backend/src/sync/service.py::_load_stock_items` — compute committed stock inside the
+- `store/backend/src/sync/schemas.py` — `StockSnapshotItem.committed_base_quantity: int`.
+- `store/backend/src/sync/service.py::_load_stock_items` — compute committed stock inside the
   same repeatable-read snapshot using `committed_by_product(session, store_id=store_id)`
   and fill the field (0 when none). Do not add a per-row query.
-- `backend/tests/test_sync_api.py` — add `committed_base_quantity` to `STOCK_ITEM_KEYS`
+- `store/backend/tests/test_sync_api.py` — add `committed_base_quantity` to `STOCK_ITEM_KEYS`
   (this is the one permitted existing-test change; update the contract test only).
 
 Create:
-- `backend/tests/test_orders_sync.py` — one test: placed → committed 0; accepted →
+- `store/backend/tests/test_orders_sync.py` — one test: placed → committed 0; accepted →
   committed 1500; packed → committed 0 and stock 98500.
-- `backend/tests/test_orders_concurrency.py`, in the style of
+- `store/backend/tests/test_orders_concurrency.py`, in the style of
   `tests/test_checkout_concurrency.py` (two `AsyncClient`s, `asyncio.gather`):
   - counter checkout and order accept touching two products in opposite orders both
     finish 200 within a timeout (no deadlock; ascending UUID locking is what saves it);

@@ -13,7 +13,7 @@ DATABASE_URL=postgresql+psycopg://postgres:postgres@localhost:5434/pharma_db_tes
 
 ## Running checks & tests
 
-Uses the local test Postgres from `backend/compose-testing.yml` (port 5434) with database `pharma_db_test`:
+Uses the local test Postgres from `store/backend/compose-testing.yml` (port 5434) with database `pharma_db_test`:
 
 ```bash
 pharma/backend/scripts/run_tests.sh
