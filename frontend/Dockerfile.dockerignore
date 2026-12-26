@@ -9,16 +9,5 @@
 !frontend/pharma/src/
 !frontend/pharma/src/**
 !frontend/assets/
-!frontend/assets/illustrations/
-!frontend/assets/illustrations/*.png
+!frontend/assets/**
 !frontend/nginx.conf
-!app/
-!app/assets/
-!app/assets/legal/
-!app/assets/legal/**
-!app/assets/illustrations/
-!app/assets/illustrations/home/
-!app/assets/illustrations/home/**
-!app/assets/brand/
-!app/assets/brand/maneeo/
-!app/assets/brand/maneeo/**

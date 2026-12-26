@@ -7,10 +7,7 @@ COPY frontend/scripts/build.py frontend/scripts/build.py
 COPY frontend/site.config.json frontend/site.config.json
 COPY frontend/src frontend/src
 COPY frontend/pharma/src frontend/pharma/src
-COPY frontend/assets/illustrations frontend/assets/illustrations
-COPY app/assets/legal app/assets/legal
-COPY app/assets/illustrations/home app/assets/illustrations/home
-COPY app/assets/brand/maneeo app/assets/brand/maneeo
+COPY frontend/assets frontend/assets
 
 ARG SITE_URL=https://maneeo.shop
 ARG PHARMA_SITE_URL=https://pharma.maneeo.shop

@@ -2,8 +2,8 @@
 
 Run through scripts/build.sh, which supplies Pillow. Steps:
   * copy src/ (minus _partials and _templates) into dist/
-  * render /privacy and /data-deletion from app/assets/legal/*.md, the same
-    files the Android app ships, so the website and the app never disagree
+  * render /privacy and /data-deletion from frontend/assets/legal/*.md. These are
+    copies of app/assets/legal; when a policy changes, update both copies
   * resize the illustrations into WebP sizes
   * write the browser icons, the link-preview image, robots.txt and sitemap.xml
   * fill {{TOKENS}} from site.config.json
@@ -29,10 +29,10 @@ SRC = SITE / "src"
 DIST = SITE / "dist"
 PHARMA_SRC = SITE / "pharma" / "src"
 DIST_PHARMA = SITE / "dist-pharma"
-LEGAL = REPO / "app" / "assets" / "legal"
-APP_ART = REPO / "app" / "assets" / "illustrations" / "home"
+LEGAL = SITE / "assets" / "legal"
+APP_ART = SITE / "assets" / "illustrations" / "home"
 SITE_ART = SITE / "assets" / "illustrations"
-BRAND = REPO / "app" / "assets" / "brand" / "maneeo"
+BRAND = SITE / "assets" / "brand"
 
 IVORY = (247, 243, 233)
 
@@ -171,10 +171,10 @@ def build_images() -> None:
 def build_icons_and_preview() -> None:
     from PIL import Image
 
-    shutil.copyfile(BRAND / "exact" / "maneeo-mark-exact.svg", DIST / "icon.svg")
+    shutil.copyfile(BRAND / "maneeo-mark-exact.svg", DIST / "icon.svg")
     (DIST / "brand").mkdir(exist_ok=True)
-    shutil.copyfile(BRAND / "exact" / "maneeo-lockup-exact.svg", DIST / "brand" / "maneeo-lockup.svg")
-    with Image.open(BRAND / "store" / "maneeo-play-store-512.png") as icon:
+    shutil.copyfile(BRAND / "maneeo-lockup-exact.svg", DIST / "brand" / "maneeo-lockup.svg")
+    with Image.open(BRAND / "maneeo-play-store-512.png") as icon:
         icon = icon.convert("RGB")
         icon.resize((180, 180), Image.Resampling.LANCZOS).save(DIST / "apple-touch-icon.png")
         icon.resize((32, 32), Image.Resampling.LANCZOS).save(DIST / "favicon.ico")
@@ -357,10 +357,10 @@ def _build_pharma(out: Path, release: bool, site_url: str | None = None) -> None
         encoding="utf-8",
     )
 
-    mark_svg = BRAND / "exact" / "maneeo-mark-exact.svg"
+    mark_svg = BRAND / "maneeo-mark-exact.svg"
     if mark_svg.is_file():
         shutil.copyfile(mark_svg, out / "icon.svg")
-    lockup_svg = BRAND / "exact" / "maneeo-lockup-exact.svg"
+    lockup_svg = BRAND / "maneeo-lockup-exact.svg"
     if lockup_svg.is_file():
         (out / "brand").mkdir(exist_ok=True)
         shutil.copyfile(lockup_svg, out / "brand" / "maneeo-lockup.svg")

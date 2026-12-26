@@ -3,7 +3,7 @@ name: deploy
 on:
   workflow_dispatch:
   # Deploy every push to test that changes what ships: the backend image, the site
-  # image (it also copies the app/assets folders below), or this workflow.
+  # image, or this workflow.
   # Flutter-only changes do not deploy.
   push:
     branches: [test]
@@ -11,9 +11,6 @@ on:
       - "store/**"
       - "pharma/**"
       - "frontend/**"
-      - "app/assets/legal/**"
-      - "app/assets/illustrations/home/**"
-      - "app/assets/brand/maneeo/**"
       - ".github/workflows/deploy.yml"
 
 concurrency:

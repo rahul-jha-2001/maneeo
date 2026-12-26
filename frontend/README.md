@@ -37,17 +37,17 @@ docker run --rm -p 8080:80 maneeo-frontend
 ## Where things come from
 
 - **Policies:**
-  - The policies are built from `app/assets/legal/privacy_policy.md` and `app/assets/legal/data_deletion.md`, the same files the Android app shows.
+  - The policies are built from `frontend/assets/legal/privacy_policy.md` and `frontend/assets/legal/data_deletion.md`, copies of the policies the Android app shows (`app/assets/legal/`). When a policy changes, update both.
   - Edit them there, never in `dist/`.
   - The build stops if either file still contains a `[PLACEHOLDER]`.
 - **Images:**
-  - The page uses the app's own clay illustrations from `app/assets/illustrations/home/` (billing, orders, customers, inventory, staff and the storefront), plus `frontend/assets/illustrations/cta_shopkeeper.png` for the hero avatar.
+  - The page uses copies of the app's clay illustrations in `frontend/assets/illustrations/home/` (billing, orders, customers, inventory, staff and the storefront), plus `frontend/assets/illustrations/cta_shopkeeper.png` for the hero avatar.
   - The link-preview image (`og.png`) is built from `frontend/assets/illustrations/hero_counter.png`.
   - Every website-only image has a `.prompt.md` file with its prompt. Images made from a prompt also have the prompt embedded in the PNG.
   - `screen_*.prompt.md` are optional prompts for app-screen pictures. The page currently draws those screens in code, because code-drawn screens can switch to Hindi and animate.
   - `step_*.png` are from the first version of the page and are unused for now.
   - The build turns the images it needs into WebP files in several sizes.
-- **Logo and icons:** they come from `app/assets/brand/maneeo/`.
+- **Logo and icons:** copies of the app's brand files, in `frontend/assets/brand/`.
 - **Fonts:**
   - Baloo 2 (headings) and Mukta (body text) are hosted with the site from `src/fonts/`.
   - Only the Latin and Devanagari character sets are included.
