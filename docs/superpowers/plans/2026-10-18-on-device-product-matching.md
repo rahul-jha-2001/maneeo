@@ -32,8 +32,8 @@
 ### Task 1: Suggestions only on button tap
 
 **Files:**
-- Modify: `app/lib/features/billing/presentation/billing_page.dart` (`_onObjectSteady` at ~728; add provider near `autoSuggestEnabledProvider` at ~111)
-- Test: `app/test/features/billing/presentation/billing_page_test.dart`
+- Modify: `store/app/lib/features/billing/presentation/billing_page.dart` (`_onObjectSteady` at ~728; add provider near `autoSuggestEnabledProvider` at ~111)
+- Test: `store/app/test/features/billing/presentation/billing_page_test.dart`
 
 **Interfaces:**
 - Produces: `final autoSuggestOnObjectSteadyProvider = Provider<bool>((ref) => false);` in `billing_page.dart`.
@@ -49,9 +49,9 @@
 ### Task 2: Dart preprocessing parity with the backend
 
 **Files:**
-- Create: `app/lib/features/suggestions/application/embedding_preprocess.dart`
-- Create: `app/test/features/suggestions/application/embedding_preprocess_test.dart`
-- Create: `app/test/fixtures/embedding/parity.jpg`, `app/test/fixtures/embedding/parity_expected.json`
+- Create: `store/app/lib/features/suggestions/application/embedding_preprocess.dart`
+- Create: `store/app/test/features/suggestions/application/embedding_preprocess_test.dart`
+- Create: `store/app/test/fixtures/embedding/parity.jpg`, `store/app/test/fixtures/embedding/parity_expected.json`
 - Create: `store/backend/scripts/make_embedding_parity_fixture.py`
 
 **Interfaces:**
@@ -68,12 +68,12 @@
 ### Task 3: On-device embedder (ONNX)
 
 **Files:**
-- Modify: `app/pubspec.yaml` (add the ONNX runtime package; add `assets/models/` to assets)
-- Create: `app/lib/features/suggestions/data/image_embedder.dart`
-- Create: `app/lib/features/suggestions/data/onnx_image_embedder.dart`
-- Create: `app/scripts/fetch_local_model.sh` (copies `EMBEDDING_MODEL_PATH` to `app/assets/models/dinov2-small.onnx`)
+- Modify: `store/app/pubspec.yaml` (add the ONNX runtime package; add `assets/models/` to assets)
+- Create: `store/app/lib/features/suggestions/data/image_embedder.dart`
+- Create: `store/app/lib/features/suggestions/data/onnx_image_embedder.dart`
+- Create: `store/app/scripts/fetch_local_model.sh` (copies `EMBEDDING_MODEL_PATH` to `store/app/assets/models/dinov2-small.onnx`)
 - Modify: `app/.gitignore` (ignore the model file)
-- Test: `app/test/features/suggestions/data/onnx_image_embedder_test.dart`
+- Test: `store/app/test/features/suggestions/data/onnx_image_embedder_test.dart`
 
 **Interfaces:**
 - Consumes: `preprocessForEmbedding`, `kEmbeddingModelId`, `kEmbeddingDim` (Task 2).
@@ -98,8 +98,8 @@
 ### Task 4: Local matcher over the embedding cache
 
 **Files:**
-- Create: `app/lib/features/suggestions/data/local_product_matcher.dart`
-- Test: `app/test/features/suggestions/data/local_product_matcher_test.dart`
+- Create: `store/app/lib/features/suggestions/data/local_product_matcher.dart`
+- Test: `store/app/test/features/suggestions/data/local_product_matcher_test.dart`
 
 **Interfaces:**
 - Consumes: `ImageEmbedder` (Task 3), `AppDatabase` tables `productEmbeddings`, `products`, `sellingOptions`, `syncMetadata`.
@@ -122,10 +122,10 @@
 ### Task 5: Local-first repository with backend fallback, wired in
 
 **Files:**
-- Create: `app/lib/features/suggestions/data/local_first_product_match_repository.dart`
-- Modify: `app/lib/features/suggestions/application/suggestion_providers.dart`
-- Test: `app/test/features/suggestions/data/local_first_product_match_repository_test.dart`
-- Test: `app/test/features/suggestions/application/suggestion_controller_test.dart` (adjust overrides if needed)
+- Create: `store/app/lib/features/suggestions/data/local_first_product_match_repository.dart`
+- Modify: `store/app/lib/features/suggestions/application/suggestion_providers.dart`
+- Test: `store/app/test/features/suggestions/data/local_first_product_match_repository_test.dart`
+- Test: `store/app/test/features/suggestions/application/suggestion_controller_test.dart` (adjust overrides if needed)
 
 **Interfaces:**
 - Consumes: `LocalProductMatcher`, `LocalMatchUnavailable` (Task 4), `ProductMatchRepository`, `RemoteProductMatchRepository`.

@@ -62,7 +62,7 @@ for a counter sale, cash is recorded at hand-over, and the customer is told at e
   under a store lock, `draft_commands.py`).
 - `customers` is unique on (store_id, phone_number); `CustomerService.upsert_for_checkout`
   exists.
-- The app bills offline and checks stock locally (`app/lib/features/billing/data/
+- The app bills offline and checks stock locally (`store/app/lib/features/billing/data/
   billing_repository.dart:733`) from the `/api/v1/sync/stock` snapshot, refreshed when
   `store_sync_state.stock_revision` advances.
 - Roles: owner (all permissions), `cashier` (billing.*), `inventory`. Permissions are codes

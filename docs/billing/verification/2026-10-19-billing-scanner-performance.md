@@ -34,7 +34,7 @@ across the scan state machine. It drives **30 cycles** of
 - all 30 scans commit a line (no lost work).
 
 Test: `scanner identity survives workspace state churn` in
-`app/test/features/billing/presentation/scanning_workspace_test.dart`.
+`store/app/test/features/billing/presentation/scanning_workspace_test.dart`.
 
 Command (from the repository root):
 

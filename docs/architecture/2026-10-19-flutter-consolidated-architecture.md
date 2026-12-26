@@ -308,14 +308,14 @@ UI continuity, but PostgreSQL is the financial authority.
 
 | Concern | Source |
 |---|---|
-| Root navigation | `app/lib/app.dart` |
-| Providers and implementation selection | `app/lib/core/providers/repository_providers.dart` |
-| Drift schema | `app/lib/core/database/app_database.dart` |
-| Session state machine | `app/lib/features/auth/application/session_controller.dart` |
-| Billing workspace | `app/lib/features/billing/application/billing_workspace_controller.dart` |
-| Local-first billing | `app/lib/features/billing/data/local_first_billing_repository.dart` |
-| Offline outbox | `app/lib/features/offline/data/draft_outbox_store.dart` |
-| Draft reconciliation | `app/lib/features/offline/application/draft_sync_controller.dart` |
-| Dataset synchronization | `app/lib/features/sync/application/sync_controller.dart` |
-| API transport | `app/lib/core/network/api_client.dart` |
+| Root navigation | `store/app/lib/app.dart` |
+| Providers and implementation selection | `store/app/lib/core/providers/repository_providers.dart` |
+| Drift schema | `store/app/lib/core/database/app_database.dart` |
+| Session state machine | `store/app/lib/features/auth/application/session_controller.dart` |
+| Billing workspace | `store/app/lib/features/billing/application/billing_workspace_controller.dart` |
+| Local-first billing | `store/app/lib/features/billing/data/local_first_billing_repository.dart` |
+| Offline outbox | `store/app/lib/features/offline/data/draft_outbox_store.dart` |
+| Draft reconciliation | `store/app/lib/features/offline/application/draft_sync_controller.dart` |
+| Dataset synchronization | `store/app/lib/features/sync/application/sync_controller.dart` |
+| API transport | `store/app/lib/core/network/api_client.dart` |
 

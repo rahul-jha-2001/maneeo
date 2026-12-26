@@ -588,15 +588,15 @@ no product foreign key so they can survive partial catalogue replacement.
 | Area | Main implementation |
 |---|---|
 | API assembly | `store/backend/src/main.py` |
-| Identity | `store/backend/src/identity/`, `app/lib/features/auth/` |
+| Identity | `store/backend/src/identity/`, `store/app/lib/features/auth/` |
 | Access control | `store/backend/src/stores/` |
-| Catalogue and options | `store/backend/src/catalog/`, `app/lib/features/inventory/` |
-| Barcode resolution | `store/backend/src/barcodes/`, `app/lib/features/billing/data/billing_catalog_reader.dart` |
+| Catalogue and options | `store/backend/src/catalog/`, `store/app/lib/features/inventory/` |
+| Barcode resolution | `store/backend/src/barcodes/`, `store/app/lib/features/billing/data/billing_catalog_reader.dart` |
 | Inventory ledger | `store/backend/src/inventory/` |
-| Billing and checkout | `store/backend/src/billing/`, `app/lib/features/billing/` |
-| Dataset sync | `store/backend/src/sync/`, `app/lib/features/sync/` |
-| Offline drafts | `store/backend/src/billing/draft_sync_*`, `app/lib/features/offline/` |
-| Drift schema | `app/lib/core/database/app_database.dart` |
+| Billing and checkout | `store/backend/src/billing/`, `store/app/lib/features/billing/` |
+| Dataset sync | `store/backend/src/sync/`, `store/app/lib/features/sync/` |
+| Offline drafts | `store/backend/src/billing/draft_sync_*`, `store/app/lib/features/offline/` |
+| Drift schema | `store/app/lib/core/database/app_database.dart` |
 
 ## 15. Mental model
 

@@ -504,7 +504,7 @@ Additive only; multiple roles union; no deny rules or per-user overrides. Owner 
 ### 5.4 Store type
 
 - `StoreType` Literal of exactly 8 values: `kirana_grocery, pharmacy, stationery, hardware, clothing, electronics_mobile, food_beverage, general_retail` (`stores/types.py`). Personalizes defaults **only** — must not affect permissions, units, products, billing, inventory, barcode behavior or tenant isolation.
-- Persisted `stores.store_type` (`String(40) NOT NULL`, 8-value CHECK; migration backfills `general_retail`). Required on create (422 otherwise); flows through bootstrap `StoreMembershipSummary.store_type`. Flutter mirror: `app/lib/features/auth/domain/store_type.dart`.
+- Persisted `stores.store_type` (`String(40) NOT NULL`, 8-value CHECK; migration backfills `general_retail`). Required on create (422 otherwise); flows through bootstrap `StoreMembershipSummary.store_type`. Flutter mirror: `store/app/lib/features/auth/domain/store_type.dart`.
 
 ### 5.5 Backend foundation
 

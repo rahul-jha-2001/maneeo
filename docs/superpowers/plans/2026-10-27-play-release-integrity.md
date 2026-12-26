@@ -17,7 +17,7 @@
 - Local `flutter run --release` may continue to use debug signing when `android/key.properties` is absent.
 - A Play-bound `bundleRelease` must never use the debug key and must require an HTTPS `API_BASE_URL`.
 - Allowed release permissions are explicit and artifact-tested; microphone and legacy external-storage permissions are forbidden.
-- Signing secrets and keystores remain outside version control; generated evidence belongs under `app/build/`.
+- Signing secrets and keystores remain outside version control; generated evidence belongs under `store/app/build/`.
 - Existing Firebase Android registration is complete; upload and Play App Signing SHA registration remains an external Console step.
 - Documentation lives only under `docs/`.
 
@@ -34,9 +34,9 @@
 ### Task 1: Enforce the merged-manifest permission contract
 
 **Files:**
-- Modify: `app/android/app/src/main/AndroidManifest.xml`
-- Create: `app/tool/play_release.py`
-- Create: `app/tool/test_play_release.py`
+- Modify: `store/app/android/app/src/main/AndroidManifest.xml`
+- Create: `store/app/tool/play_release.py`
+- Create: `store/app/tool/test_play_release.py`
 
 **Interfaces:**
 - Produces: `validate_manifest(path: Path) -> ManifestEvidence`
@@ -77,8 +77,8 @@ Expected: PASS with no microphone or legacy-storage permission.
 ### Task 2: Make Play bundle creation fail closed
 
 **Files:**
-- Modify: `app/android/app/build.gradle.kts`
-- Modify: `app/tool/test_play_release.py`
+- Modify: `store/app/android/app/build.gradle.kts`
+- Modify: `store/app/tool/test_play_release.py`
 - Modify: `docs/compliance/android-release-signing.md`
 
 **Interfaces:**
@@ -112,14 +112,14 @@ Document the distinction between local release execution and Play bundle creatio
 ### Task 3: Build and validate one canonical Play artifact
 
 **Files:**
-- Modify: `app/tool/play_release.py`
-- Modify: `app/tool/test_play_release.py`
+- Modify: `store/app/tool/play_release.py`
+- Modify: `store/app/tool/test_play_release.py`
 - Modify: `docs/compliance/TODO-COMPLIANCE.md`
 
 **Interfaces:**
 - Produces: CLI `python3 tool/play_release.py build --api-base-url <https-url>`.
 - Produces: CLI `python3 tool/play_release.py validate-bundle <path.aab>`.
-- Produces: `app/build/play-release/evidence.json` containing no secrets.
+- Produces: `store/app/build/play-release/evidence.json` containing no secrets.
 - Done: verified against a real arm64/armeabi-v7a/x86_64 bundle (all 64-bit
   libraries at `0x4000`/`0x10000` LOAD alignment). `bundletool` is not
   required. Flutter's own AAB check reports a false strip failure when

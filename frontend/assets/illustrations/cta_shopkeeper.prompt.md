@@ -1,7 +1,7 @@
 # Website Closing Section: Shopkeeper with Phone
 
 Target file: `frontend/assets/illustrations/cta_shopkeeper.png` — 1024×1024, transparent PNG.
-Attach as style reference: `app/assets/illustrations/home/home_staff.png`.
+Attach as style reference: `store/app/assets/illustrations/home/home_staff.png`.
 
 ## Prompt
 

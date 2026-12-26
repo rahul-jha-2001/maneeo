@@ -125,8 +125,8 @@
 ### Task 6: Android `X-Request-ID` and README
 
 **Files:**
-- Modify: `app/lib/core/network/api_client.dart` (`_authHeaders` at ~line 235: add `X-Request-ID` with a fresh `const Uuid().v4()`; `uuid` is already in `pubspec.yaml`)
-- Test: `app/test/core/network/api_client_test.dart`
+- Modify: `store/app/lib/core/network/api_client.dart` (`_authHeaders` at ~line 235: add `X-Request-ID` with a fresh `const Uuid().v4()`; `uuid` is already in `pubspec.yaml`)
+- Test: `store/app/test/core/network/api_client_test.dart`
 - Modify: `store/backend/README.md` (new "Trace a request" section: `docker compose up -d jaeger`, run backend, open `http://localhost:16686`, search by tag `request_id`, where the JSON/console logs are, how to turn body recording on/off)
 
 **Interfaces:**

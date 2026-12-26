@@ -1,7 +1,7 @@
 # Website Hero: Kirana Counter
 
 Target file: `frontend/assets/illustrations/hero_counter.png` — 1536×1024, transparent PNG.
-Attach as style references: `app/assets/illustrations/home/home_orders_green.png`, `app/assets/illustrations/home/home_inventory.png`.
+Attach as style references: `store/app/assets/illustrations/home/home_orders_green.png`, `store/app/assets/illustrations/home/home_inventory.png`.
 
 ## Prompt
 

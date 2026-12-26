@@ -8,7 +8,7 @@ on:
   push:
     branches: [test]
     paths:
-      - "store/**"
+      - "store/backend/**"
       - "pharma/**"
       - "frontend/**"
       - ".github/workflows/deploy.yml"

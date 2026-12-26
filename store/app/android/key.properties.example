@@ -15,5 +15,5 @@ storePassword=REPLACE_ME
 keyPassword=REPLACE_ME
 keyAlias=upload
 
-# Resolved relative to `app/android/app/` unless an absolute path is given.
+# Resolved relative to `store/app/android/app/` unless an absolute path is given.
 storeFile=../upload-keystore.jks

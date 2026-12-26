@@ -50,7 +50,7 @@ The website's job is to explain Maneeo as a store management app to shop owners,
 - Legal entity: **Rahul Enterprise**, the "Name of Enterprise" on the Udyam certificate, which is also the verified Meta business. Maneeo is presented as "a product of Rahul Enterprise". (An earlier draft wrongly said "Rasoi".)
 - Privacy contact (temporary): rahul23082001jha@gmail.com
 - Legal pages:
-  - Canonical text lives in `app/assets/legal/privacy_policy.md` and `app/assets/legal/data_deletion.md`.
+  - Canonical text lives in `store/app/assets/legal/privacy_policy.md` and `store/app/assets/legal/data_deletion.md`.
   - The website must publish that same text rather than a second copy.
   - Required URLs: `/privacy` and `/data-deletion`.
 - The site must stay public with no login, and the legal pages must load reliably, because reviewers recheck them.
@@ -59,8 +59,8 @@ The website's job is to explain Maneeo as a store management app to shop owners,
 ## Brand Commitments
 
 - **Name:** Maneeo.
-- **Logo files:** `app/assets/brand/maneeo/exact/` (mark, wordmark, lockup and monochrome mark, as SVG).
-- **Approved brand colours**, from `app/lib/core/theme/app_colors.dart`:
+- **Logo files:** `store/app/assets/brand/maneeo/exact/` (mark, wordmark, lockup and monochrome mark, as SVG).
+- **Approved brand colours**, from `store/app/lib/core/theme/app_colors.dart`:
 
   | Colour | Hex |
   |---|---|
@@ -70,7 +70,7 @@ The website's job is to explain Maneeo as a store management app to shop owners,
   | Turmeric | #D8892B |
   | Charcoal | #242722 |
 
-- **Existing illustrations:** `app/assets/illustrations/home/` and `app/assets/illustrations/onboarding/welcome_shop.png`.
+- **Existing illustrations:** `store/app/assets/illustrations/home/` and `store/app/assets/illustrations/onboarding/welcome_shop.png`.
 
 ## Evidence on Hand
 

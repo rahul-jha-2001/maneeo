@@ -18,10 +18,10 @@ Conventions:
 
 | Item | Evidence |
 |---|---|
-| `targetSdk` 36 meets the 31 Aug 2026 deadline | `app/android/app/build.gradle.kts:31` (§5.1) |
-| HTTPS-only API in release builds | `app/lib/core/config/app_config.dart:13-24` (§5.1) |
-| No high-risk permissions → no Permissions Declaration Form | `app/android/app/src/main/AndroidManifest.xml:2-5` (§5.1) |
-| No third-party analytics/crash SDKs | `app/pubspec.yaml` (§5.1) |
+| `targetSdk` 36 meets the 31 Aug 2026 deadline | `store/app/android/app/build.gradle.kts:31` (§5.1) |
+| HTTPS-only API in release builds | `store/app/lib/core/config/app_config.dart:13-24` (§5.1) |
+| No high-risk permissions → no Permissions Declaration Form | `store/app/android/app/src/main/AndroidManifest.xml:2-5` (§5.1) |
+| No third-party analytics/crash SDKs | `store/app/pubspec.yaml` (§5.1) |
 | Release signing wired to `key.properties` | `build.gradle.kts`; `key.properties.example` tracked (§5.2) |
 | In-app privacy policy, reachable before sign-in and from Profile | `features/legal/` (§5.2) |
 | Prominent camera disclosure before the system prompt | `features/scanner/presentation/camera_disclosure_gate.dart` (§5.2) |
@@ -49,9 +49,9 @@ These gate everything else; two of them cannot be undone after the first product
 
 ### 2.1 Identity 🔒
 
-- [x] `namespace` and `applicationId` in `app/android/app/build.gradle.kts:26,36`
-- [x] `android:label` in `app/android/app/src/main/AndroidManifest.xml:7`
-- [x] `package` + directory of `app/android/app/src/main/kotlin/com/maneeo/app/MainActivity.kt`
+- [x] `namespace` and `applicationId` in `store/app/android/app/build.gradle.kts:26,36`
+- [x] `android:label` in `store/app/android/app/src/main/AndroidManifest.xml:7`
+- [x] `package` + directory of `store/app/android/app/src/main/kotlin/com/maneeo/app/MainActivity.kt`
 - [x] 📵 Register the **Android** app (`com.maneeo.app`) in Firebase and check in matching Android/Flutter configuration — see [`../mobile/firebase-identity-migration.md`](../mobile/firebase-identity-migration.md)
 - [ ] 📵 Register the **iOS** app in the Maneeo Firebase project and regenerate its configuration (not required for the Android Play submission)
 - [ ] 📵 Add the **Play App Signing** SHA-1 and SHA-256 to the Firebase project. With Play App Signing, Google re-signs the bundle, so phone auth's app verification checks Play's certificate, not the local upload key. Omitting this makes phone auth fail in production — with the same symptom as a broken test number
@@ -60,7 +60,7 @@ These gate everything else; two of them cannot be undone after the first product
 
 - [ ] Generate the upload keystore and `android/key.properties` ([`android-release-signing.md`](./android-release-signing.md))
 - [ ] Enrol in **Play App Signing**
-- [x] Release AABs are built and validated by `app/tool/play_release.py` — `build` enforces a non-empty HTTPS `API_BASE_URL`, then `validate-bundle` checks the required entries, arm64 libraries, 16 KB `LOAD` alignment of every 64-bit native library, the JAR signature (rejecting the Android debug key), and the package/version against the merged manifest, and writes a secret-free `build/play-release/evidence.json`
+- [x] Release AABs are built and validated by `store/app/tool/play_release.py` — `build` enforces a non-empty HTTPS `API_BASE_URL`, then `validate-bundle` checks the required entries, arm64 libraries, 16 KB `LOAD` alignment of every 64-bit native library, the JAR signature (rejecting the Android debug key), and the package/version against the merged manifest, and writes a secret-free `build/play-release/evidence.json`
 - [ ] Fix the Android SDK layout on the build machine — `cmdline-tools` is installed at `cmdline-tools/bin`, so Flutter cannot find `apkanalyzer` and reports a false *"failed to strip debug symbols"* error even though the bundle carries `libflutter.so.sym`/`libapp.so.sym`; `flutter doctor` is not clean until it is installed as `cmdline-tools/latest`
 
 ### 2.3 Reviewer access and demo data
@@ -87,8 +87,8 @@ These gate everything else; two of them cannot be undone after the first product
 
 ### 2.6 Privacy policy
 
-- [x] Single source for the grievance address — `app/lib/features/legal/legal_details.dart` feeds the account-deletion screen, and `validate-legal` fails the build if it disagrees with the policy or is still a placeholder
-- [ ] Fill the placeholders in `app/assets/legal/privacy_policy.md`: `[DATE]`, `[APP NAME]`, `[COMPANY LEGAL NAME]`, `[REGISTERED ADDRESS]`, `[GRIEVANCE EMAIL]`, `[PROVIDER DETAILS]` — `python3 tool/play_release.py validate-legal` currently refuses with all six
+- [x] Single source for the grievance address — `store/app/lib/features/legal/legal_details.dart` feeds the account-deletion screen, and `validate-legal` fails the build if it disagrees with the policy or is still a placeholder
+- [ ] Fill the placeholders in `store/app/assets/legal/privacy_policy.md`: `[DATE]`, `[APP NAME]`, `[COMPANY LEGAL NAME]`, `[REGISTERED ADDRESS]`, `[GRIEVANCE EMAIL]`, `[PROVIDER DETAILS]` — `python3 tool/play_release.py validate-legal` currently refuses with all six
 - [ ] 📵 Host the policy at a public **HTTPS URL**
 - [ ] 📵 Link that URL in the Play Console listing **and** keep the in-app copy in sync
 

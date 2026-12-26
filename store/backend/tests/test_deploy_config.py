@@ -389,7 +389,7 @@ def test_workflow_deploys_from_test_branch() -> None:
     triggers = workflow[True]
     assert triggers["push"]["branches"] == ["test"]
     push_paths = triggers["push"]["paths"]
-    for required in ("store/**", "pharma/**", "frontend/**"):
+    for required in ("store/backend/**", "pharma/**", "frontend/**"):
         assert required in push_paths
     assert "workflow_dispatch" in triggers
 

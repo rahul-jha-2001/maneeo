@@ -114,16 +114,16 @@ git commit -m "feat: update current prices on stock receipt"
 ### Task 3: Carry HSN and receipt snapshots through Flutter storage and sync
 
 **Files:**
-- Modify: `app/lib/core/database/app_database.dart`
-- Regenerate: `app/lib/core/database/app_database.g.dart`
-- Modify: `app/lib/features/inventory/domain/product.dart`
-- Modify: `app/lib/features/inventory/data/product_repository.dart`
-- Modify: `app/lib/features/inventory/data/remote_product_repository.dart`
-- Modify: `app/lib/features/sync/data/sync_cache.dart`
-- Modify: `app/lib/features/sync/domain/sync_models.dart`
-- Test: `app/test/core/database/sync_schema_migration_test.dart`
-- Test: `app/test/features/inventory/data/remote_product_repository_test.dart`
-- Test: `app/test/features/sync/data/remote_sync_repository_test.dart`
+- Modify: `store/app/lib/core/database/app_database.dart`
+- Regenerate: `store/app/lib/core/database/app_database.g.dart`
+- Modify: `store/app/lib/features/inventory/domain/product.dart`
+- Modify: `store/app/lib/features/inventory/data/product_repository.dart`
+- Modify: `store/app/lib/features/inventory/data/remote_product_repository.dart`
+- Modify: `store/app/lib/features/sync/data/sync_cache.dart`
+- Modify: `store/app/lib/features/sync/domain/sync_models.dart`
+- Test: `store/app/test/core/database/sync_schema_migration_test.dart`
+- Test: `store/app/test/features/inventory/data/remote_product_repository_test.dart`
+- Test: `store/app/test/features/sync/data/remote_sync_repository_test.dart`
 
 **Interfaces:**
 - Consumes: Task 1 JSON field names.
@@ -135,7 +135,7 @@ Assert HSN survives catalog sync/cache reload, receipt requests always serialize
 
 - [ ] **Step 2: Run focused Flutter tests and verify failure**
 
-Run: `.tooling/flutter/bin/flutter test app/test/core/database/sync_schema_migration_test.dart app/test/features/inventory/data/remote_product_repository_test.dart app/test/features/sync/data/remote_sync_repository_test.dart`
+Run: `.tooling/flutter/bin/flutter test store/app/test/core/database/sync_schema_migration_test.dart store/app/test/features/inventory/data/remote_product_repository_test.dart store/app/test/features/sync/data/remote_sync_repository_test.dart`
 
 Expected: FAIL because the domain and Drift fields do not exist.
 
@@ -145,30 +145,30 @@ Increment `schemaVersion` to 10, add nullable columns in `onUpgrade`, map wire s
 
 - [ ] **Step 4: Run focused Flutter tests**
 
-Run: `.tooling/flutter/bin/flutter test app/test/core/database/sync_schema_migration_test.dart app/test/features/inventory/data/remote_product_repository_test.dart app/test/features/sync/data/remote_sync_repository_test.dart`
+Run: `.tooling/flutter/bin/flutter test store/app/test/core/database/sync_schema_migration_test.dart store/app/test/features/inventory/data/remote_product_repository_test.dart store/app/test/features/sync/data/remote_sync_repository_test.dart`
 
 Expected: PASS.
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add app/lib/core/database app/lib/features/inventory app/lib/features/sync app/test/core/database/sync_schema_migration_test.dart app/test/features/inventory/data/remote_product_repository_test.dart app/test/features/sync/data/remote_sync_repository_test.dart
+git add store/app/lib/core/database store/app/lib/features/inventory store/app/lib/features/sync store/app/test/core/database/sync_schema_migration_test.dart store/app/test/features/inventory/data/remote_product_repository_test.dart store/app/test/features/sync/data/remote_sync_repository_test.dart
 git commit -m "feat: sync receipt price history and HSN"
 ```
 
 ### Task 4: Remove pricing requirements from product creation and add optional HSN
 
 **Files:**
-- Modify: `app/lib/features/inventory/application/inventory_controller.dart`
-- Modify: `app/lib/features/inventory/application/product_form_mapper.dart`
-- Modify: `app/lib/features/inventory/presentation/product_form/product_form_state.dart`
-- Modify: `app/lib/features/inventory/presentation/product_form/product_identity_step.dart`
-- Modify: `app/lib/features/inventory/presentation/product_form/ways_to_sell_step.dart`
-- Modify: `app/lib/features/inventory/presentation/product_form_page.dart`
-- Modify: localization ARB/generated files under `app/lib/core/l10n/`
-- Test: `app/test/features/inventory/application/product_form_mapper_test.dart`
-- Test: `app/test/features/inventory/application/inventory_controller_test.dart`
-- Test: `app/test/features/inventory/presentation/product_form_page_test.dart`
+- Modify: `store/app/lib/features/inventory/application/inventory_controller.dart`
+- Modify: `store/app/lib/features/inventory/application/product_form_mapper.dart`
+- Modify: `store/app/lib/features/inventory/presentation/product_form/product_form_state.dart`
+- Modify: `store/app/lib/features/inventory/presentation/product_form/product_identity_step.dart`
+- Modify: `store/app/lib/features/inventory/presentation/product_form/ways_to_sell_step.dart`
+- Modify: `store/app/lib/features/inventory/presentation/product_form_page.dart`
+- Modify: localization ARB/generated files under `store/app/lib/core/l10n/`
+- Test: `store/app/test/features/inventory/application/product_form_mapper_test.dart`
+- Test: `store/app/test/features/inventory/application/inventory_controller_test.dart`
+- Test: `store/app/test/features/inventory/presentation/product_form_page_test.dart`
 
 **Interfaces:**
 - Consumes: Task 3 `Product.hsnCode`.
@@ -180,7 +180,7 @@ Assert creation succeeds without CP/SP, emits zero price placeholders and zero s
 
 - [ ] **Step 2: Run focused form tests and verify failure**
 
-Run: `.tooling/flutter/bin/flutter test app/test/features/inventory/application/product_form_mapper_test.dart app/test/features/inventory/application/inventory_controller_test.dart app/test/features/inventory/presentation/product_form_page_test.dart`
+Run: `.tooling/flutter/bin/flutter test store/app/test/features/inventory/application/product_form_mapper_test.dart store/app/test/features/inventory/application/inventory_controller_test.dart store/app/test/features/inventory/presentation/product_form_page_test.dart`
 
 Expected: FAIL under current required price behavior.
 
@@ -190,25 +190,25 @@ Add `hsnCode` to form state/input and mutation identity, place the optional fiel
 
 - [ ] **Step 4: Run focused form tests**
 
-Run: `.tooling/flutter/bin/flutter test app/test/features/inventory/application/product_form_mapper_test.dart app/test/features/inventory/application/inventory_controller_test.dart app/test/features/inventory/presentation/product_form_page_test.dart`
+Run: `.tooling/flutter/bin/flutter test store/app/test/features/inventory/application/product_form_mapper_test.dart store/app/test/features/inventory/application/inventory_controller_test.dart store/app/test/features/inventory/presentation/product_form_page_test.dart`
 
 Expected: PASS.
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add app/lib/features/inventory app/lib/core/l10n app/test/features/inventory/application app/test/features/inventory/presentation/product_form_page_test.dart
+git add store/app/lib/features/inventory store/app/lib/core/l10n store/app/test/features/inventory/application store/app/test/features/inventory/presentation/product_form_page_test.dart
 git commit -m "feat: move initial pricing out of product setup"
 ```
 
 ### Task 5: Require CP and primary SP in the receive-stock experience
 
 **Files:**
-- Modify: `app/lib/features/inventory/presentation/receive_stock_page.dart`
-- Modify: `app/lib/features/inventory/application/receipt_preview.dart`
-- Modify: localization ARB/generated files under `app/lib/core/l10n/`
-- Test: `app/test/features/inventory/application/receipt_preview_test.dart`
-- Test: `app/test/features/inventory/presentation/receive_stock_page_test.dart`
+- Modify: `store/app/lib/features/inventory/presentation/receive_stock_page.dart`
+- Modify: `store/app/lib/features/inventory/application/receipt_preview.dart`
+- Modify: localization ARB/generated files under `store/app/lib/core/l10n/`
+- Test: `store/app/test/features/inventory/application/receipt_preview_test.dart`
+- Test: `store/app/test/features/inventory/presentation/receive_stock_page_test.dart`
 
 **Interfaces:**
 - Consumes: Task 3 `StockReceipt(... sellingPricePaise)`.
@@ -220,7 +220,7 @@ Assert empty/invalid cost or SP blocks submission, `10 pieces + ₹500` previews
 
 - [ ] **Step 2: Run focused receipt tests and verify failure**
 
-Run: `.tooling/flutter/bin/flutter test app/test/features/inventory/application/receipt_preview_test.dart app/test/features/inventory/presentation/receive_stock_page_test.dart`
+Run: `.tooling/flutter/bin/flutter test store/app/test/features/inventory/application/receipt_preview_test.dart store/app/test/features/inventory/presentation/receive_stock_page_test.dart`
 
 Expected: FAIL because SP is absent and total cost is optional.
 
@@ -230,23 +230,23 @@ Relabel cost as total purchase cost for the receipt, add required primary sellin
 
 - [ ] **Step 4: Run focused receipt tests**
 
-Run: `.tooling/flutter/bin/flutter test app/test/features/inventory/application/receipt_preview_test.dart app/test/features/inventory/presentation/receive_stock_page_test.dart`
+Run: `.tooling/flutter/bin/flutter test store/app/test/features/inventory/application/receipt_preview_test.dart store/app/test/features/inventory/presentation/receive_stock_page_test.dart`
 
 Expected: PASS.
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add app/lib/features/inventory app/lib/core/l10n app/test/features/inventory/application/receipt_preview_test.dart app/test/features/inventory/presentation/receive_stock_page_test.dart
+git add store/app/lib/features/inventory store/app/lib/core/l10n store/app/test/features/inventory/application/receipt_preview_test.dart store/app/test/features/inventory/presentation/receive_stock_page_test.dart
 git commit -m "feat: capture prices when receiving stock"
 ```
 
 ### Task 6: Display immutable receipt pricing in stock history
 
 **Files:**
-- Modify: `app/lib/features/inventory/presentation/stock_ledger_sheet.dart`
-- Modify: localization ARB/generated files under `app/lib/core/l10n/`
-- Test: `app/test/features/inventory/presentation/stock_ledger_sheet_test.dart`
+- Modify: `store/app/lib/features/inventory/presentation/stock_ledger_sheet.dart`
+- Modify: localization ARB/generated files under `store/app/lib/core/l10n/`
+- Test: `store/app/test/features/inventory/presentation/stock_ledger_sheet_test.dart`
 
 **Interfaces:**
 - Consumes: Task 3 `StockTransaction` snapshot fields.
@@ -258,7 +258,7 @@ Assert receipt rows show their own CP/SP snapshots, legacy rows omit absent valu
 
 - [ ] **Step 2: Run the ledger test and verify failure**
 
-Run: `.tooling/flutter/bin/flutter test app/test/features/inventory/presentation/stock_ledger_sheet_test.dart`
+Run: `.tooling/flutter/bin/flutter test store/app/test/features/inventory/presentation/stock_ledger_sheet_test.dart`
 
 Expected: FAIL because selling-price snapshots are not rendered.
 
@@ -268,14 +268,14 @@ Add localized labels and semantic text for total purchase cost and primary selli
 
 - [ ] **Step 4: Run the ledger test**
 
-Run: `.tooling/flutter/bin/flutter test app/test/features/inventory/presentation/stock_ledger_sheet_test.dart`
+Run: `.tooling/flutter/bin/flutter test store/app/test/features/inventory/presentation/stock_ledger_sheet_test.dart`
 
 Expected: PASS.
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add app/lib/features/inventory/presentation/stock_ledger_sheet.dart app/lib/core/l10n app/test/features/inventory/presentation/stock_ledger_sheet_test.dart
+git add store/app/lib/features/inventory/presentation/stock_ledger_sheet.dart store/app/lib/core/l10n store/app/test/features/inventory/presentation/stock_ledger_sheet_test.dart
 git commit -m "feat: show receipt price history"
 ```
 

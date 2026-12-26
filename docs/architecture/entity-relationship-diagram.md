@@ -651,4 +651,4 @@ erDiagram
 - Shared backend primary-key, timestamp, and version fields:
   [`store/backend/src/shared/models.py`](../../backend/src/shared/models.py)
 - Flutter local Drift schema:
-  [`app/lib/core/database/app_database.dart`](../../app/lib/core/database/app_database.dart)
+  [`store/app/lib/core/database/app_database.dart`](../../app/lib/core/database/app_database.dart)

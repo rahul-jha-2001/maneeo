@@ -440,9 +440,9 @@ not the first step.
 | Barcode assignment and resolution | `store/backend/src/barcodes/service.py` |
 | Bill-line validation and snapshots | `store/backend/src/billing/service.py` |
 | Checkout stock deduction | `store/backend/src/billing/checkout_service.py` |
-| Flutter barcode resolution types | `app/lib/features/inventory/domain/barcode_resolution.dart` |
-| Flutter scan-to-sale decision | `app/lib/features/billing/domain/sale_decision.dart` |
-| Flutter billing orchestration | `app/lib/features/billing/application/billing_workspace_controller.dart` |
+| Flutter barcode resolution types | `store/app/lib/features/inventory/domain/barcode_resolution.dart` |
+| Flutter scan-to-sale decision | `store/app/lib/features/billing/domain/sale_decision.dart` |
+| Flutter billing orchestration | `store/app/lib/features/billing/application/billing_workspace_controller.dart` |
 
 ## Final decision
 

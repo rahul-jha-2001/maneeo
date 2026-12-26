@@ -1309,8 +1309,8 @@ git commit -m "feat(catalog): expose primary_image_id and image_count on product
 ### Task 6: App network layer for upload and bytes
 
 **Files:**
-- Modify: `app/lib/core/network/api_client.dart`
-- Test: `app/test/core/network/api_client_multipart_test.dart` (create)
+- Modify: `store/app/lib/core/network/api_client.dart`
+- Test: `store/app/test/core/network/api_client_multipart_test.dart` (create)
 
 **Interfaces:**
 - Produces on `ApiClient`:
@@ -1329,11 +1329,11 @@ Future<Uint8List> getBytes(String path, {Map<String, String>? queryParams});
 
 - [ ] **Step 1: Read first**
 
-Read `app/lib/core/network/api_client.dart` in full and an existing `ApiClient` test (`grep -rl "ApiClient(" app/test`) to copy how `http.Client` is faked (`MockClient` from `package:http/testing.dart`).
+Read `store/app/lib/core/network/api_client.dart` in full and an existing `ApiClient` test (`grep -rl "ApiClient(" app/test`) to copy how `http.Client` is faked (`MockClient` from `package:http/testing.dart`).
 
 - [ ] **Step 2: Write the failing test**
 
-Create `app/test/core/network/api_client_multipart_test.dart`:
+Create `store/app/test/core/network/api_client_multipart_test.dart`:
 
 ```dart
 import 'dart:convert';
@@ -1466,9 +1466,9 @@ git commit -m "feat(app): multipart upload and binary GET in ApiClient"
 ### Task 7: Product image domain and repository
 
 **Files:**
-- Create: `app/lib/features/inventory/domain/product_image.dart`, `app/lib/features/inventory/data/product_image_repository.dart`
-- Modify: `app/lib/core/providers/repository_providers.dart`
-- Test: `app/test/features/inventory/data/product_image_repository_test.dart`
+- Create: `store/app/lib/features/inventory/domain/product_image.dart`, `store/app/lib/features/inventory/data/product_image_repository.dart`
+- Modify: `store/app/lib/core/providers/repository_providers.dart`
+- Test: `store/app/test/features/inventory/data/product_image_repository_test.dart`
 
 **Interfaces:**
 - Consumes: `ApiClient.postMultipart`, `ApiClient.getBytes`, existing `ApiClient.get/put/delete`.
@@ -1496,7 +1496,7 @@ final productImageRepositoryProvider = Provider<ProductImageRepository>(...);
 
 - [ ] **Step 1: Write the failing test**
 
-Create `app/test/features/inventory/data/product_image_repository_test.dart`, building a `RemoteProductImageRepository` over an `ApiClient` backed by `MockClient`, mirroring `remote_product_repository_test.dart` in the same folder for setup. Assert:
+Create `store/app/test/features/inventory/data/product_image_repository_test.dart`, building a `RemoteProductImageRepository` over an `ApiClient` backed by `MockClient`, mirroring `remote_product_repository_test.dart` in the same folder for setup. Assert:
 
 ```dart
 test('list parses items ordered by position', () async { /* GET /images → {'items':[...]} */ });
@@ -1519,7 +1519,7 @@ Expected: FAIL, files missing.
 
 - [ ] **Step 3: Implement the value object**
 
-Create `app/lib/features/inventory/domain/product_image.dart`:
+Create `store/app/lib/features/inventory/domain/product_image.dart`:
 
 ```dart
 final class ProductImageInfo {
@@ -1545,7 +1545,7 @@ final class ProductImageInfo {
 
 - [ ] **Step 4: Implement the repository**
 
-Create `app/lib/features/inventory/data/product_image_repository.dart`:
+Create `store/app/lib/features/inventory/data/product_image_repository.dart`:
 
 ```dart
 import 'dart:typed_data';
@@ -1629,7 +1629,7 @@ final class RemoteProductImageRepository implements ProductImageRepository {
 
 - [ ] **Step 5: Provider**
 
-In `app/lib/core/providers/repository_providers.dart`, add next to the other repository providers (use whichever provider the file already exposes for the `ApiClient`; find it by `grep -n "ApiClient" lib/core/providers/repository_providers.dart`):
+In `store/app/lib/core/providers/repository_providers.dart`, add next to the other repository providers (use whichever provider the file already exposes for the `ApiClient`; find it by `grep -n "ApiClient" lib/core/providers/repository_providers.dart`):
 
 ```dart
 final productImageRepositoryProvider = Provider<ProductImageRepository>((ref) {
@@ -1650,9 +1650,9 @@ git commit -m "feat(app): product image repository"
 ### Task 8: On-device quality checks and upload preparation
 
 **Files:**
-- Modify: `app/pubspec.yaml`
-- Create: `app/lib/features/inventory/application/photo_quality.dart`
-- Test: `app/test/features/inventory/application/photo_quality_test.dart`
+- Modify: `store/app/pubspec.yaml`
+- Create: `store/app/lib/features/inventory/application/photo_quality.dart`
+- Test: `store/app/test/features/inventory/application/photo_quality_test.dart`
 
 **Interfaces:**
 - Produces:
@@ -1678,7 +1678,7 @@ cd app && flutter pub add image
 
 - [ ] **Step 2: Write the failing tests**
 
-Create `app/test/features/inventory/application/photo_quality_test.dart`:
+Create `store/app/test/features/inventory/application/photo_quality_test.dart`:
 
 ```dart
 import 'dart:typed_data';
@@ -1748,7 +1748,7 @@ Expected: FAIL, file missing.
 
 - [ ] **Step 4: Implement**
 
-Create `app/lib/features/inventory/application/photo_quality.dart`:
+Create `store/app/lib/features/inventory/application/photo_quality.dart`:
 
 ```dart
 import 'dart:math' as math;
@@ -1852,9 +1852,9 @@ git commit -m "feat(app): on-device photo quality checks and upload preparation"
 ### Task 9: Photos controller and Photos section in the product form
 
 **Files:**
-- Create: `app/lib/features/inventory/application/product_photos_controller.dart`, `app/lib/features/inventory/presentation/product_form/product_photos_section.dart`
-- Modify: `app/lib/core/providers/repository_providers.dart`, `app/lib/features/inventory/presentation/product_form_page.dart`
-- Test: `app/test/features/inventory/application/product_photos_controller_test.dart`, `app/test/features/inventory/presentation/product_form/product_photos_section_test.dart`
+- Create: `store/app/lib/features/inventory/application/product_photos_controller.dart`, `store/app/lib/features/inventory/presentation/product_form/product_photos_section.dart`
+- Modify: `store/app/lib/core/providers/repository_providers.dart`, `store/app/lib/features/inventory/presentation/product_form_page.dart`
+- Test: `store/app/test/features/inventory/application/product_photos_controller_test.dart`, `store/app/test/features/inventory/presentation/product_form/product_photos_section_test.dart`
 
 **Interfaces:**
 - Consumes: `ProductImageRepository`, `assessPhoto`, `preparePhotoForUpload`, `ProductImageInfo`.
@@ -1891,7 +1891,7 @@ final photoCaptureProvider = Provider<PhotoCapture?>((ref) => null);
 
 - [ ] **Step 1: Write the failing controller tests**
 
-Create `app/test/features/inventory/application/product_photos_controller_test.dart` using a `FakeProductImageRepository` defined in the test file (records calls, can be told to throw). Cover:
+Create `store/app/test/features/inventory/application/product_photos_controller_test.dart` using a `FakeProductImageRepository` defined in the test file (records calls, can be told to throw). Cover:
 
 ```dart
 test('new product: add keeps photo pending and does not call the repository');
@@ -1913,7 +1913,7 @@ Expected: FAIL.
 
 - [ ] **Step 3: Implement the controller**
 
-Create `app/lib/features/inventory/application/product_photos_controller.dart` implementing exactly the interface above. Rules:
+Create `store/app/lib/features/inventory/application/product_photos_controller.dart` implementing exactly the interface above. Rules:
 
 - `add`: ignore when `!canAdd`; `prepared = preparePhotoForUpload(original)`; create a slot `pending`; if `productId != null`, immediately `_upload(slotIndex)`.
 - `_upload`: set `uploading`, notify; `try { info = await repository.upload(productId!, slot.bytes!); slot → uploaded(info, bytes dropped) } on Object { slot → failed }`; always `notifyListeners()`.
@@ -1928,7 +1928,7 @@ Expected: PASS.
 
 - [ ] **Step 5: Write the failing widget tests**
 
-Create `app/test/features/inventory/presentation/product_form/product_photos_section_test.dart` with a fake repository and a `photoCaptureProvider` override that returns a fixed JPEG. Cover:
+Create `store/app/test/features/inventory/presentation/product_form/product_photos_section_test.dart` with a fake repository and a `photoCaptureProvider` override that returns a fixed JPEG. Cover:
 
 ```dart
 testWidgets('shows an Add photo tile when editable and under the cap');
@@ -1944,7 +1944,7 @@ Use `ValueKey`s defined in the section file: `addProductPhotoKey`, `retryProduct
 
 - [ ] **Step 6: Implement the section and provider**
 
-Create `app/lib/features/inventory/presentation/product_form/product_photos_section.dart`:
+Create `store/app/lib/features/inventory/presentation/product_form/product_photos_section.dart`:
 
 - `ProductPhotosSection({required ProductPhotosController controller, required bool canWrite})` — a `ListenableBuilder` over the controller rendering a horizontal row of 72×72 rounded thumbnails (`Image.memory` for local bytes; for uploaded slots a `FutureBuilder` over `repository.fetch(..., thumbnail: true)` kept in a `Map<String, Future<Uint8List>>` cache so rebuilds do not refetch).
 - Title "Photos", subtitle "Pack front, filling the frame, plain background if you can." Optional section, no required marker.
@@ -1965,7 +1965,7 @@ Wire the real implementation where `ProviderScope` overrides are built (find wit
 
 - [ ] **Step 7: Mount in the product form**
 
-In `app/lib/features/inventory/presentation/product_form_page.dart`:
+In `store/app/lib/features/inventory/presentation/product_form_page.dart`:
 
 1. In `_ProductFormPageState`, create a `late final ProductPhotosController _photos` in `initState` using `ref.read(productImageRepositoryProvider)` and `productId: _currentProduct?.id`; if editing, `unawaited(_photos.load())`. Dispose it in `dispose`.
 2. Render `ProductPhotosSection(controller: _photos, canWrite: <catalog.write>)` between the identity fields and the stock-basis step. Read the permission the same way `inventory_page.dart:145` does (`currentStore?.can('catalog.write')`).
@@ -1990,8 +1990,8 @@ git commit -m "feat(app): Photos section in the product form"
 ### Task 10: Thumbnail in the product list
 
 **Files:**
-- Modify: `app/lib/features/inventory/domain/product.dart`, `app/lib/features/inventory/data/remote_product_repository.dart`, `app/lib/features/inventory/presentation/inventory_page.dart`
-- Test: `app/test/features/inventory/data/remote_product_repository_test.dart`, `app/test/features/inventory/presentation/inventory_page_test.dart`
+- Modify: `store/app/lib/features/inventory/domain/product.dart`, `store/app/lib/features/inventory/data/remote_product_repository.dart`, `store/app/lib/features/inventory/presentation/inventory_page.dart`
+- Test: `store/app/test/features/inventory/data/remote_product_repository_test.dart`, `store/app/test/features/inventory/presentation/inventory_page_test.dart`
 
 **Interfaces:**
 - Consumes: `ProductResponse.primary_image_id`, `image_count` (Task 5), `ProductImageRepository.fetch` (Task 7).

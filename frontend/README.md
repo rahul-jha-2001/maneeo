@@ -37,7 +37,7 @@ docker run --rm -p 8080:80 maneeo-frontend
 ## Where things come from
 
 - **Policies:**
-  - The policies are built from `frontend/assets/legal/privacy_policy.md` and `frontend/assets/legal/data_deletion.md`, copies of the policies the Android app shows (`app/assets/legal/`). When a policy changes, update both.
+  - The policies are built from `frontend/assets/legal/privacy_policy.md` and `frontend/assets/legal/data_deletion.md`, copies of the policies the Android app shows (`store/app/assets/legal/`). When a policy changes, update both.
   - Edit them there, never in `dist/`.
   - The build stops if either file still contains a `[PLACEHOLDER]`.
 - **Images:**

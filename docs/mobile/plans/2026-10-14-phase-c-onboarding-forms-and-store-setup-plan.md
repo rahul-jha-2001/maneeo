@@ -32,11 +32,11 @@
 ### Task 1: Add Flutter StoreType domain contract
 
 **Files:**
-- Create: `app/lib/features/auth/domain/store_type.dart`
-- Modify: `app/lib/features/auth/domain/auth_models.dart`
-- Modify: `app/lib/features/auth/application/session_controller.dart`
-- Test: `app/test/features/auth/domain/store_type_test.dart`
-- Test: `app/test/features/auth/application/session_controller_test.dart`
+- Create: `store/app/lib/features/auth/domain/store_type.dart`
+- Modify: `store/app/lib/features/auth/domain/auth_models.dart`
+- Modify: `store/app/lib/features/auth/application/session_controller.dart`
+- Test: `store/app/test/features/auth/domain/store_type_test.dart`
+- Test: `store/app/test/features/auth/application/session_controller_test.dart`
 
 **Interfaces:**
 - Produces: `enum StoreType`, `StoreType.apiValue`, `StoreType.label`, `StoreType.fromApi`, and `createStore(String storeName, StoreType storeType)`
@@ -74,16 +74,16 @@ Expected: PASS.
 - [ ] **Step 5: Commit**
 
 ```bash
-git add app/lib/features/auth/domain app/lib/features/auth/application/session_controller.dart app/test/features/auth/domain app/test/features/auth/application
+git add store/app/lib/features/auth/domain store/app/lib/features/auth/application/session_controller.dart store/app/test/features/auth/domain store/app/test/features/auth/application
 git commit -m "feat(auth): add typed store classification contract"
 ```
 
 ### Task 2: Polish phone and OTP states
 
 **Files:**
-- Modify: `app/lib/features/auth/presentation/phone_sign_in_page.dart`
-- Create: `app/assets/illustrations/onboarding/phone_receipt.png`
-- Test: `app/test/features/auth/presentation/phone_sign_in_page_test.dart`
+- Modify: `store/app/lib/features/auth/presentation/phone_sign_in_page.dart`
+- Create: `store/app/assets/illustrations/onboarding/phone_receipt.png`
+- Test: `store/app/test/features/auth/presentation/phone_sign_in_page_test.dart`
 
 **Interfaces:**
 - Consumes: `OnboardingScaffold`
@@ -112,16 +112,16 @@ Expected: PASS with no overflow exceptions.
 - [ ] **Step 5: Commit**
 
 ```bash
-git add app/assets/illustrations/onboarding/phone_receipt.png app/lib/features/auth/presentation/phone_sign_in_page.dart app/test/features/auth/presentation/phone_sign_in_page_test.dart
+git add store/app/assets/illustrations/onboarding/phone_receipt.png store/app/lib/features/auth/presentation/phone_sign_in_page.dart store/app/test/features/auth/presentation/phone_sign_in_page_test.dart
 git commit -m "feat(onboarding): polish phone and OTP verification"
 ```
 
 ### Task 3: Polish display-name setup
 
 **Files:**
-- Modify: `app/lib/features/auth/presentation/profile_setup_page.dart`
-- Create: `app/assets/illustrations/onboarding/profile_ledger.png`
-- Test: `app/test/features/auth/presentation/profile_setup_page_test.dart`
+- Modify: `store/app/lib/features/auth/presentation/profile_setup_page.dart`
+- Create: `store/app/assets/illustrations/onboarding/profile_ledger.png`
+- Test: `store/app/test/features/auth/presentation/profile_setup_page_test.dart`
 
 **Interfaces:**
 - Consumes: `OnboardingScaffold` and existing `submitProfile(String)`
@@ -146,21 +146,21 @@ Run: `cd app && flutter test test/features/auth/presentation/profile_setup_page_
 Expected: PASS.
 
 ```bash
-git add app/assets/illustrations/onboarding/profile_ledger.png app/lib/features/auth/presentation/profile_setup_page.dart app/test/features/auth/presentation/profile_setup_page_test.dart
+git add store/app/assets/illustrations/onboarding/profile_ledger.png store/app/lib/features/auth/presentation/profile_setup_page.dart store/app/test/features/auth/presentation/profile_setup_page_test.dart
 git commit -m "feat(onboarding): clarify display-name setup"
 ```
 
 ### Task 4: Split store choice from create/join forms
 
 **Files:**
-- Create: `app/lib/features/auth/presentation/store_path_page.dart`
-- Create: `app/lib/features/auth/presentation/create_store_page.dart`
-- Create: `app/lib/features/auth/presentation/join_store_page.dart`
-- Create: `app/lib/features/auth/presentation/widgets/store_type_sheet.dart`
-- Create: `app/assets/illustrations/onboarding/store_path.png`
-- Modify: `app/lib/features/auth/presentation/store_action_page.dart`
-- Test: `app/test/features/auth/presentation/store_action_page_test.dart`
-- Test: `app/test/features/auth/presentation/store_type_sheet_test.dart`
+- Create: `store/app/lib/features/auth/presentation/store_path_page.dart`
+- Create: `store/app/lib/features/auth/presentation/create_store_page.dart`
+- Create: `store/app/lib/features/auth/presentation/join_store_page.dart`
+- Create: `store/app/lib/features/auth/presentation/widgets/store_type_sheet.dart`
+- Create: `store/app/assets/illustrations/onboarding/store_path.png`
+- Modify: `store/app/lib/features/auth/presentation/store_action_page.dart`
+- Test: `store/app/test/features/auth/presentation/store_action_page_test.dart`
+- Test: `store/app/test/features/auth/presentation/store_type_sheet_test.dart`
 
 **Interfaces:**
 - Consumes: `StoreType`, `createStore(String, StoreType)`, `submitAccessRequest(String)`
@@ -196,18 +196,18 @@ Expected: PASS at normal and 200% text scale.
 - [ ] **Step 5: Commit**
 
 ```bash
-git add app/assets/illustrations/onboarding/store_path.png app/lib/features/auth/presentation app/test/features/auth/presentation
+git add store/app/assets/illustrations/onboarding/store_path.png store/app/lib/features/auth/presentation store/app/test/features/auth/presentation
 git commit -m "feat(onboarding): add focused create and join store paths"
 ```
 
 ### Task 5: Harden pending approval and store selection
 
 **Files:**
-- Modify: `app/lib/features/auth/presentation/pending_approval_page.dart`
-- Modify: `app/lib/features/auth/presentation/store_selection_page.dart`
-- Create: `app/assets/illustrations/onboarding/pending_request.png`
-- Test: `app/test/features/auth/presentation/pending_approval_page_test.dart`
-- Test: `app/test/features/auth/presentation/store_selection_page_test.dart`
+- Modify: `store/app/lib/features/auth/presentation/pending_approval_page.dart`
+- Modify: `store/app/lib/features/auth/presentation/store_selection_page.dart`
+- Create: `store/app/assets/illustrations/onboarding/pending_request.png`
+- Test: `store/app/test/features/auth/presentation/pending_approval_page_test.dart`
+- Test: `store/app/test/features/auth/presentation/store_selection_page_test.dart`
 
 **Interfaces:**
 - Consumes: current pending-refresh and store-selection controller methods
@@ -234,7 +234,7 @@ Expected: PASS.
 - [ ] **Step 5: Commit**
 
 ```bash
-git add app/assets/illustrations/onboarding/pending_request.png app/lib/features/auth/presentation app/test/features/auth/presentation
+git add store/app/assets/illustrations/onboarding/pending_request.png store/app/lib/features/auth/presentation store/app/test/features/auth/presentation
 git commit -m "feat(onboarding): harden approval and store selection states"
 ```
 

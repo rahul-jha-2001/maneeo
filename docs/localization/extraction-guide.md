@@ -5,7 +5,7 @@ Applies to English plus Hindi (`hi`) and Odia (`or`) today; more languages follo
 
 ## Workflow
 
-1. Sources live in `app/l10n_src/<area>.<locale>.json`. One area per file set:
+1. Sources live in `store/app/l10n_src/<area>.<locale>.json`. One area per file set:
    `<area>.en.json` holds messages plus `@key` descriptions; `<area>.hi.json` and
    `<area>.or.json` hold plain `key: translation`.
 2. Every key in an area starts with that area's prefix (`billing`, `inventory`,

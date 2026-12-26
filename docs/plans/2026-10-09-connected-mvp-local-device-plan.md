@@ -93,11 +93,11 @@ The existing Firebase emulator smoke test may remain skipped in the normal backe
 **Prerequisites:** Existing Flutter tests pass.
 
 **Files:**
-- Modify: `app/lib/features/inventory/application/inventory_controller.dart`
-- Modify: `app/lib/features/inventory/presentation/product_form_page.dart`
-- Modify: `app/lib/features/billing/presentation/billing_page.dart`
-- Test: `app/test/features/inventory/presentation/inventory_page_test.dart`
-- Test: `app/test/features/billing/presentation/billing_page_test.dart`
+- Modify: `store/app/lib/features/inventory/application/inventory_controller.dart`
+- Modify: `store/app/lib/features/inventory/presentation/product_form_page.dart`
+- Modify: `store/app/lib/features/billing/presentation/billing_page.dart`
+- Test: `store/app/test/features/inventory/presentation/inventory_page_test.dart`
+- Test: `store/app/test/features/billing/presentation/billing_page_test.dart`
 
 **Interfaces and invariants:**
 - Produces: `InventoryController.productMutationIdentity({required ProductFormInput input, Product? existing}) -> String`.
@@ -335,11 +335,11 @@ Expected: HTTP 401.
 **Prerequisites:** Task 2 server remains running; phone and development computer are on the same Wi-Fi network.
 
 **Files:**
-- Verify: `app/android/app/google-services.json`
-- Verify: `app/lib/firebase_options.dart`
-- Verify: `app/android/app/src/debug/AndroidManifest.xml`
-- Verify: `app/android/app/src/main/AndroidManifest.xml`
-- Verify: `app/lib/core/config/app_config.dart`
+- Verify: `store/app/android/app/google-services.json`
+- Verify: `store/app/lib/firebase_options.dart`
+- Verify: `store/app/android/app/src/debug/AndroidManifest.xml`
+- Verify: `store/app/android/app/src/main/AndroidManifest.xml`
+- Verify: `store/app/lib/core/config/app_config.dart`
 
 **Interfaces and invariants:**
 - Consumes: the resolved `API_BASE_URL=http://$LAN_IP:8000` through `--dart-define`.

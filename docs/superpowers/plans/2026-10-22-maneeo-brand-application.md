@@ -31,13 +31,13 @@
 ### Task 1: Deterministic brand source and Flutter boundary
 
 **Files:**
-- Create: `app/assets/brand/maneeo/exact/maneeo-mark-exact.svg`
-- Create: `app/assets/brand/maneeo/exact/maneeo-wordmark-exact.svg`
-- Create: `app/assets/brand/maneeo/exact/maneeo-mark-monochrome-exact.svg`
-- Create: `app/lib/core/brand/app_brand.dart`
-- Create: `app/lib/core/brand/maneeo_mark.dart`
-- Create: `app/test/core/brand/app_brand_test.dart`
-- Modify: `app/pubspec.yaml`
+- Create: `store/app/assets/brand/maneeo/exact/maneeo-mark-exact.svg`
+- Create: `store/app/assets/brand/maneeo/exact/maneeo-wordmark-exact.svg`
+- Create: `store/app/assets/brand/maneeo/exact/maneeo-mark-monochrome-exact.svg`
+- Create: `store/app/lib/core/brand/app_brand.dart`
+- Create: `store/app/lib/core/brand/maneeo_mark.dart`
+- Create: `store/app/test/core/brand/app_brand_test.dart`
+- Modify: `store/app/pubspec.yaml`
 
 **Interfaces:**
 - Produces: `AppBrand.name`, `AppBrand.wordmark`, `AppBrand.markAsset`, `ManeeoMark(size, semanticsLabel)`.
@@ -52,12 +52,12 @@
 ### Task 2: Maneeo colour and component system
 
 **Files:**
-- Modify: `app/lib/core/theme/app_colors.dart`
-- Modify: `app/lib/core/theme/app_theme.dart`
-- Modify: `app/lib/features/home/presentation/home_page.dart`
-- Modify: direct `AppColors.copper*` consumers under `app/lib/features/`
-- Modify: `app/test/core/theme/app_theme_test.dart`
-- Modify: `app/test/features/home/presentation/home_page_test.dart`
+- Modify: `store/app/lib/core/theme/app_colors.dart`
+- Modify: `store/app/lib/core/theme/app_theme.dart`
+- Modify: `store/app/lib/features/home/presentation/home_page.dart`
+- Modify: direct `AppColors.copper*` consumers under `store/app/lib/features/`
+- Modify: `store/app/test/core/theme/app_theme_test.dart`
+- Modify: `store/app/test/features/home/presentation/home_page_test.dart`
 
 **Interfaces:**
 - Consumes: Task 1 `ManeeoMark` and brand palette.
@@ -72,17 +72,17 @@
 ### Task 3: Platform name, launcher and splash assets
 
 **Files:**
-- Create/modify: `app/android/app/src/main/res/mipmap-*/ic_launcher.png`
-- Create: `app/android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml`
-- Create: `app/android/app/src/main/res/drawable/maneeo_launcher_foreground.xml`
-- Create: `app/android/app/src/main/res/drawable/maneeo_notification.xml`
-- Modify: `app/android/app/src/main/AndroidManifest.xml`
-- Modify: `app/ios/Runner/Info.plist`
-- Create: `app/assets/brand/maneeo/android/maneeo-splash.png`
+- Create/modify: `store/app/android/app/src/main/res/mipmap-*/ic_launcher.png`
+- Create: `store/app/android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml`
+- Create: `store/app/android/app/src/main/res/drawable/maneeo_launcher_foreground.xml`
+- Create: `store/app/android/app/src/main/res/drawable/maneeo_notification.xml`
+- Modify: `store/app/android/app/src/main/AndroidManifest.xml`
+- Modify: `store/app/ios/Runner/Info.plist`
+- Create: `store/app/assets/brand/maneeo/android/maneeo-splash.png`
 - Create: `tools/brand/generate_android_brand_assets.sh`
-- Modify: `app/flutter_native_splash.yaml`
-- Modify: `app/lib/app.dart`
-- Test: `app/test/core/brand/app_brand_test.dart`
+- Modify: `store/app/flutter_native_splash.yaml`
+- Modify: `store/app/lib/app.dart`
+- Test: `store/app/test/core/brand/app_brand_test.dart`
 
 **Interfaces:**
 - Consumes: Task 1 master SVG geometry.
@@ -98,7 +98,7 @@
 ### Task 4: Website-ready exports and durable design truth
 
 **Files:**
-- Reuse: `app/assets/brand/maneeo/exact/` as the only vector source
+- Reuse: `store/app/assets/brand/maneeo/exact/` as the only vector source
 - Generate future website favicons from the exact mark without committing a second set of vector masters
 - Create: `app/DESIGN.md`
 - Create: `app/.impeccable/design.json`

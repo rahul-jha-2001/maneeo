@@ -101,7 +101,7 @@ In development only (`LOG_REQUEST_BODIES`), mutating requests (POST/PUT/PATCH/DE
 Add a `jaeger` service (all-in-one image, OTLP gRPC on 4317, UI on 16686) to `backend/docker-compose.yml`. The README gets a short "trace a request" section.
 
 ### 5.10 Android
-The Flutter API client adds an `X-Request-ID` header (a fresh UUID per request) so the phone and backend share the id. Reuse the existing network client in `app/lib/core/network/api_client.dart`; log the id in the client's existing error path if one exists.
+The Flutter API client adds an `X-Request-ID` header (a fresh UUID per request) so the phone and backend share the id. Reuse the existing network client in `store/app/lib/core/network/api_client.dart`; log the id in the client's existing error path if one exists.
 
 ## 6. What this changes in existing code
 - `main.py`: swap `RequestIDMiddleware` for the new middleware; call observability setup at startup; keep the three exception handlers, with `request.rejected`/`request.failed` logging added.

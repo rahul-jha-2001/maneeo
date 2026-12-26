@@ -3,7 +3,7 @@
 Run through scripts/build.sh, which supplies Pillow. Steps:
   * copy src/ (minus _partials and _templates) into dist/
   * render /privacy and /data-deletion from frontend/assets/legal/*.md. These are
-    copies of app/assets/legal; when a policy changes, update both copies
+    copies of store/app/assets/legal; when a policy changes, update both copies
   * resize the illustrations into WebP sizes
   * write the browser icons, the link-preview image, robots.txt and sitemap.xml
   * fill {{TOKENS}} from site.config.json

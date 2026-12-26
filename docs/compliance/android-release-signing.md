@@ -1,10 +1,10 @@
 # Android release signing
 
-> **Status:** Implemented in `app/android/app/build.gradle.kts`. Generated 2026-10-16.
+> **Status:** Implemented in `store/app/android/app/build.gradle.kts`. Generated 2026-10-16.
 
 Google Play will not accept an app bundle signed with the Android debug key. Release builds must be signed with a dedicated **upload key**, and the app must be enrolled in **Play App Signing** so Google holds the actual distribution key.
 
-The Gradle config reads signing material from `app/android/key.properties`.
+The Gradle config reads signing material from `store/app/android/key.properties`.
 When that file is absent, local `flutter run --release` / `assembleRelease`
 work may fall back to the debug key. The Play artifact path is stricter:
 `bundleRelease` fails before producing an AAB unless upload signing exists and
@@ -27,7 +27,7 @@ the build contains an HTTPS `API_BASE_URL` Dart define.
    cp key.properties.example key.properties
    ```
 
-   Then fill in `storePassword`, `keyPassword` and `keyAlias`. `storeFile` is resolved relative to `app/android/app/`, so `../upload-keystore.jks` refers to `app/android/upload-keystore.jks`.
+   Then fill in `storePassword`, `keyPassword` and `keyAlias`. `storeFile` is resolved relative to `store/app/android/app/`, so `../upload-keystore.jks` refers to `store/app/android/upload-keystore.jks`.
 
 3. **Enrol in Play App Signing.** In Play Console, when the first app bundle is uploaded, choose to let Google manage the app signing key and register the keystore above as the upload key.
 
@@ -49,4 +49,4 @@ publishable.
 
 ## What is git-ignored
 
-`app/android/.gitignore` already excludes `key.properties`, `**/*.keystore` and `**/*.jks`. The template `key.properties.example` is intentionally tracked.
+`store/app/android/.gitignore` already excludes `key.properties`, `**/*.keystore` and `**/*.jks`. The template `key.properties.example` is intentionally tracked.

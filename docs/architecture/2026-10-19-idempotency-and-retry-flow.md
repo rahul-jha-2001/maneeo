@@ -394,8 +394,8 @@ idempotency alone does not make a stale edit valid.
 | Checkout integration | `store/backend/src/billing/checkout_service.py` |
 | Server draft receipt | `store/backend/src/billing/draft_sync_models.py` |
 | Draft batch processor | `store/backend/src/billing/draft_sync_service.py` |
-| Device outbox schema | `app/lib/core/database/app_database.dart` |
-| Atomic local operation write | `app/lib/features/offline/data/draft_outbox_store.dart` |
-| Retry/reconciliation coordinator | `app/lib/features/offline/application/draft_sync_controller.dart` |
-| Flutter checkout key retention | `app/lib/features/billing/application/checkout_controller.dart` |
+| Device outbox schema | `store/app/lib/core/database/app_database.dart` |
+| Atomic local operation write | `store/app/lib/features/offline/data/draft_outbox_store.dart` |
+| Retry/reconciliation coordinator | `store/app/lib/features/offline/application/draft_sync_controller.dart` |
+| Flutter checkout key retention | `store/app/lib/features/billing/application/checkout_controller.dart` |
 
