@@ -63,12 +63,12 @@ The implementation phase is complete for current development purposes. Before pr
 1. `docs/backend/specs/2026-10-07-backend-foundation-firebase-design.md`
 2. `docs/audits/backend/2026-10-08-firebase-implementation-review.md`
 3. This plan
-4. `backend/src/identity/firebase.py`
-5. `backend/src/shared/idempotency.py`
-6. `backend/src/shared/idempotency_models.py`
-7. `backend/alembic/versions/917d80b304a7_firebase_identity_and_scoped_idempotency.py`
-8. Domain services under `backend/src/{identity,catalog,inventory,billing,imports}/`
-9. `backend/scripts/run_tests.sh` and existing tests
+4. `store/backend/src/identity/firebase.py`
+5. `store/backend/src/shared/idempotency.py`
+6. `store/backend/src/shared/idempotency_models.py`
+7. `store/backend/alembic/versions/917d80b304a7_firebase_identity_and_scoped_idempotency.py`
+8. Domain services under `store/backend/src/{identity,catalog,inventory,billing,imports}/`
+9. `store/backend/scripts/run_tests.sh` and existing tests
 
 ## Locked Decisions
 
@@ -87,18 +87,18 @@ The implementation phase is complete for current development purposes. Before pr
 
 | File | Responsibility after remediation |
 |---|---|
-| `backend/src/identity/firebase.py` | Production Firebase Admin verifier only; stable public error mapping |
-| `backend/tests/conftest.py` | Explicit fake-verifier dependency override and database cleanup |
-| `backend/src/shared/idempotency_models.py` | Claim status and nullable response fields until finalization |
-| `backend/src/shared/idempotency.py` | Insert-first claim, conflict/replay resolution, and finalization |
-| `backend/src/shared/request_hash.py` | One canonical function for path/body/precondition hashing |
-| `backend/src/shared/transaction_locks.py` | Deterministic PostgreSQL advisory locks for first bootstrap and phone synchronization |
-| `backend/alembic/versions/917d80b304a7_firebase_identity_and_scoped_idempotency.py` | Empty-database-only Firebase transition and idempotency schema |
+| `store/backend/src/identity/firebase.py` | Production Firebase Admin verifier only; stable public error mapping |
+| `store/backend/tests/conftest.py` | Explicit fake-verifier dependency override and database cleanup |
+| `store/backend/src/shared/idempotency_models.py` | Claim status and nullable response fields until finalization |
+| `store/backend/src/shared/idempotency.py` | Insert-first claim, conflict/replay resolution, and finalization |
+| `store/backend/src/shared/request_hash.py` | One canonical function for path/body/precondition hashing |
+| `store/backend/src/shared/transaction_locks.py` | Deterministic PostgreSQL advisory locks for first bootstrap and phone synchronization |
+| `store/backend/alembic/versions/917d80b304a7_firebase_identity_and_scoped_idempotency.py` | Empty-database-only Firebase transition and idempotency schema |
 | Domain services | Claim before mutation, complete before commit, exact path-aware hashes |
-| `backend/tests/test_idempotency_concurrency.py` | Same-key concurrency and cross-resource collision coverage |
-| `backend/tests/test_migrations.py` | Empty upgrade, populated legacy refusal, irreversible downgrade policy |
-| `backend/tests/smoke/test_firebase_emulator.py` | Opt-in real Admin SDK/emulator verification boundary |
-| `backend/scripts/run_tests.sh` | Database readiness, migrations, formatting, lint, typing, and tests |
+| `store/backend/tests/test_idempotency_concurrency.py` | Same-key concurrency and cross-resource collision coverage |
+| `store/backend/tests/test_migrations.py` | Empty upgrade, populated legacy refusal, irreversible downgrade policy |
+| `store/backend/tests/smoke/test_firebase_emulator.py` | Opt-in real Admin SDK/emulator verification boundary |
+| `store/backend/scripts/run_tests.sh` | Database readiness, migrations, formatting, lint, typing, and tests |
 | `docs/backend/` | Canonical backend specifications, plans, status, and supersession notices |
 
 ---
@@ -110,11 +110,11 @@ The implementation phase is complete for current development purposes. Before pr
 **Prerequisites:** Baseline commit `fb97cb9` checked out in an isolated backend worktree.
 
 **Files:**
-- Modify: `backend/src/identity/firebase.py`
-- Modify: `backend/src/identity/dependencies.py`
-- Modify: `backend/tests/conftest.py`
-- Modify: `backend/tests/test_firebase_auth.py`
-- Modify: `backend/tests/test_identity.py`
+- Modify: `store/backend/src/identity/firebase.py`
+- Modify: `store/backend/src/identity/dependencies.py`
+- Modify: `store/backend/tests/conftest.py`
+- Modify: `store/backend/tests/test_firebase_auth.py`
+- Modify: `store/backend/tests/test_identity.py`
 
 **Interfaces:**
 - Consumes: `FirebaseTokenVerifier.verify_token(token: str) -> DecodedFirebaseToken`
@@ -234,10 +234,10 @@ Expected: all focused tests pass.
 **Prerequisites:** Task 1 complete.
 
 **Files:**
-- Modify: `backend/alembic/versions/917d80b304a7_firebase_identity_and_scoped_idempotency.py`
-- Modify: `backend/src/shared/idempotency_models.py`
-- Create: `backend/tests/test_migrations.py`
-- Modify: `backend/scripts/run_tests.sh`
+- Modify: `store/backend/alembic/versions/917d80b304a7_firebase_identity_and_scoped_idempotency.py`
+- Modify: `store/backend/src/shared/idempotency_models.py`
+- Create: `store/backend/tests/test_migrations.py`
+- Modify: `store/backend/scripts/run_tests.sh`
 
 **Interfaces:**
 - Consumes: legacy revision `a8a719c4c423`
@@ -378,11 +378,11 @@ Expected: all migration-policy tests pass.
 **Prerequisites:** Task 2 schema complete.
 
 **Files:**
-- Modify: `backend/src/shared/idempotency.py`
-- Modify: `backend/src/shared/idempotency_models.py`
-- Modify: `backend/src/shared/errors.py`
-- Create: `backend/src/shared/request_hash.py`
-- Create: `backend/tests/test_idempotency_engine.py`
+- Modify: `store/backend/src/shared/idempotency.py`
+- Modify: `store/backend/src/shared/idempotency_models.py`
+- Modify: `store/backend/src/shared/errors.py`
+- Create: `store/backend/src/shared/request_hash.py`
+- Create: `store/backend/tests/test_idempotency_engine.py`
 
 **Interfaces:**
 - Produces: `ScopedIdempotency.claim(db, scope_type, scope_id, http_method, route_template, idempotency_key, request_hash, user_id, store_id) -> IdempotencyClaim`
@@ -545,13 +545,13 @@ Expected: all idempotency engine tests pass.
 **Prerequisites:** Task 3 complete.
 
 **Files:**
-- Modify: `backend/src/catalog/service.py`
-- Modify: `backend/src/inventory/service.py`
-- Modify: `backend/src/imports/service.py`
-- Modify: `backend/tests/test_catalog.py`
-- Modify: `backend/tests/test_inventory.py`
-- Modify: `backend/tests/test_imports.py`
-- Create: `backend/tests/test_idempotency_concurrency.py`
+- Modify: `store/backend/src/catalog/service.py`
+- Modify: `store/backend/src/inventory/service.py`
+- Modify: `store/backend/src/imports/service.py`
+- Modify: `store/backend/tests/test_catalog.py`
+- Modify: `store/backend/tests/test_inventory.py`
+- Modify: `store/backend/tests/test_imports.py`
+- Create: `store/backend/tests/test_idempotency_concurrency.py`
 
 **Interfaces:**
 - Consumes: `ScopedIdempotency.claim`, `ScopedIdempotency.complete`, `canonical_request_hash`
@@ -679,11 +679,11 @@ Expected: all selected tests pass.
 **Prerequisites:** Task 4 complete.
 
 **Files:**
-- Modify: `backend/src/billing/service.py`
-- Modify: `backend/src/billing/router.py`
-- Modify: `backend/tests/test_billing.py`
-- Modify: `backend/tests/test_concurrency.py`
-- Modify: `backend/tests/test_idempotency_concurrency.py`
+- Modify: `store/backend/src/billing/service.py`
+- Modify: `store/backend/src/billing/router.py`
+- Modify: `store/backend/tests/test_billing.py`
+- Modify: `store/backend/tests/test_concurrency.py`
+- Modify: `store/backend/tests/test_idempotency_concurrency.py`
 
 **Interfaces:**
 - Consumes: atomic idempotency engine and canonical request hash
@@ -816,11 +816,11 @@ Expected: all selected tests pass.
 **Prerequisites:** Task 5 complete.
 
 **Files:**
-- Create: `backend/src/shared/transaction_locks.py`
-- Modify: `backend/src/identity/service.py`
-- Modify: `backend/src/identity/dependencies.py`
-- Modify: `backend/tests/test_identity.py`
-- Modify: `backend/tests/test_concurrency.py`
+- Create: `store/backend/src/shared/transaction_locks.py`
+- Modify: `store/backend/src/identity/service.py`
+- Modify: `store/backend/src/identity/dependencies.py`
+- Modify: `store/backend/tests/test_identity.py`
+- Modify: `store/backend/tests/test_concurrency.py`
 
 **Interfaces:**
 - Produces: `acquire_text_advisory_locks(db, values: Sequence[str]) -> None`
@@ -925,12 +925,12 @@ Expected: all identity concurrency tests pass.
 **Prerequisites:** Tasks 1–6 complete.
 
 **Files:**
-- Modify: `backend/scripts/run_tests.sh`
-- Create: `backend/scripts/run_firebase_emulator_smoke.sh`
-- Create: `backend/tests/smoke/test_firebase_emulator.py`
-- Create: `backend/firebase.json`
-- Modify: `backend/pyproject.toml`
-- Modify: `backend/README.md`
+- Modify: `store/backend/scripts/run_tests.sh`
+- Create: `store/backend/scripts/run_firebase_emulator_smoke.sh`
+- Create: `store/backend/tests/smoke/test_firebase_emulator.py`
+- Create: `store/backend/firebase.json`
+- Modify: `store/backend/pyproject.toml`
+- Modify: `store/backend/README.md`
 
 **Interfaces:**
 - Produces: `./scripts/run_tests.sh` as the complete local quality command

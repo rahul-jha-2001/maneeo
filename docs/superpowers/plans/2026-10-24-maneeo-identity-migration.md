@@ -33,8 +33,8 @@
 
 **Files:**
 - Rename: `unknown/` to `app/`
-- Modify: `app/pubspec.yaml`, Dart sources, tests, and active scripts/docs
-- Test: `app/test/widget_test.dart`
+- Modify: `store/app/pubspec.yaml`, Dart sources, tests, and active scripts/docs
+- Test: `store/app/test/widget_test.dart`
 
 **Interfaces:**
 - Produces: Dart package `maneeo` and root widget `ManeeoApp`
@@ -46,8 +46,8 @@
 ### Task 2: Rename native application identities
 
 **Files:**
-- Modify: `app/android/app/build.gradle.kts`, manifest, and Kotlin activity path
-- Modify: `app/ios/Runner/Info.plist`, `app/ios/Runner.xcodeproj/project.pbxproj`
+- Modify: `store/app/android/app/build.gradle.kts`, manifest, and Kotlin activity path
+- Modify: `store/app/ios/Runner/Info.plist`, `store/app/ios/Runner.xcodeproj/project.pbxproj`
 
 **Interfaces:**
 - Produces: Android/iOS application identity `com.maneeo.app`
@@ -59,7 +59,7 @@
 ### Task 3: Rename backend and operational identity
 
 **Files:**
-- Modify: `backend/pyproject.toml`, lockfile, observability constants/tests, Compose and current backend docs
+- Modify: `store/backend/pyproject.toml`, lockfile, observability constants/tests, Compose and current backend docs
 
 **Interfaces:**
 - Produces: distribution and telemetry name `maneeo-backend`

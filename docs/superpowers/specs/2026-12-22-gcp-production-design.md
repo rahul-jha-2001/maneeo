@@ -51,8 +51,8 @@ Success: production serves maneeo.shop, api.maneeo.shop and pharma.maneeo.shop f
 ## Constraints and facts about today
 
 - Deploy pipeline: `.github/workflows/deploy.yml`. Jobs `test`, `test-pharma`, `test-frontend` → `build-and-push` (GHCR images `maneeo-api`, `maneeo-pharma-api`, `maneeo-frontend`, tagged by commit SHA) → `deploy` (environment `prod`). The deploy job builds a bundle (`backend.env`, `compose.override.json`, `compose.env`, `firebase-admin.json`, `compose.yml`, `rollout.sh`) from GitHub secrets/vars and runs `rollout.sh` over SSH. `rollout.sh` pulls, `up -d --wait`, recreates nginx, health-checks api and pharma-api on `/health/ready`, and keeps the last three release folders.
-- Compose: `backend/compose.yml`, project name `maneeo`. Services: migrate, api, pharma-migrate, pharma-api, resolver (CoreDNS), frontend, nginx (inline template, ports 80/443, hosts from `API_HOST`/`FRONTEND_HOST`/`PHARMA_HOST`), certbot (webroot renewals, volumes `certs` and `acme`), dozzle, jaeger. api exports traces over OTLP gRPC to `OTEL_EXPORTER_OTLP_ENDPOINT` (today `http://jaeger:4317`); logs are JSON and already carry `logging.googleapis.com/trace` fields.
-- The main backend runs background tasks inside the API process when `BOT_ENABLED` is true (WhatsApp outbox delivery and onboarding cleanup, `backend/src/main.py` ~line 48).
+- Compose: `store/backend/compose.yml`, project name `maneeo`. Services: migrate, api, pharma-migrate, pharma-api, resolver (CoreDNS), frontend, nginx (inline template, ports 80/443, hosts from `API_HOST`/`FRONTEND_HOST`/`PHARMA_HOST`), certbot (webroot renewals, volumes `certs` and `acme`), dozzle, jaeger. api exports traces over OTLP gRPC to `OTEL_EXPORTER_OTLP_ENDPOINT` (today `http://jaeger:4317`); logs are JSON and already carry `logging.googleapis.com/trace` fields.
+- The main backend runs background tasks inside the API process when `BOT_ENABLED` is true (WhatsApp outbox delivery and onboarding cleanup, `store/backend/src/main.py` ~line 48).
 - Firebase project `maneeo-848b2` (Blaze, billing enabled) is shared by the Android app and the pharmacy site. Authorized sign-in domains include pharma.maneeo.shop.
 - The app's Firebase Admin init uses `FIREBASE_CREDENTIALS_PATH` when set, otherwise default credentials with `FIREBASE_PROJECT_ID`.
 - Pharmacy site and backend use same-origin `/api/...` on the pharmacy host; nginx routes them.
@@ -70,7 +70,7 @@ Release trigger: **merge of `test` into `main` (chosen by the owner).** Release 
 ### Google Cloud resources (project `maneeo-848b2`, region asia-south1)
 
 - **Memory fit (measured 2026-12-22 on the VPS):** api 140 MB, pharma-api 91 MB, certbot 27 MB, resolver 15 MB, nginx 7 MB, frontend 5 MB, about 285 MB together. Adding the collector and Ops Agent (roughly 100 to 200 MB each) still leaves over 1 GB free on 2 GB. *Builder's call (decided in review):* if steady memory use goes over about 75%, move to e2-medium (about +$15/month) rather than trimming the stack, and note it to the owner.
-- **VM** `maneeo-prod`: e2-small, Debian 12, 20 GB balanced disk, zone asia-south1-a (builder may pick another zone in the region). Docker Engine + compose plugin. A dedicated **service account** `maneeo-prod-vm` attached, with only: read Artifact Registry, read the production secrets in Secret Manager, write logs, write metrics, write traces, and the Firebase rights the backends use today: verify sign-in tokens, Firebase Auth admin (`auth.delete_user` in `backend/src/identity/firebase.py`) and sending FCM pushes (`backend/src/devices/push.py`). No key file: the attached service account provides the credentials.
+- **VM** `maneeo-prod`: e2-small, Debian 12, 20 GB balanced disk, zone asia-south1-a (builder may pick another zone in the region). Docker Engine + compose plugin. A dedicated **service account** `maneeo-prod-vm` attached, with only: read Artifact Registry, read the production secrets in Secret Manager, write logs, write metrics, write traces, and the Firebase rights the backends use today: verify sign-in tokens, Firebase Auth admin (`auth.delete_user` in `store/backend/src/identity/firebase.py`) and sending FCM pushes (`store/backend/src/devices/push.py`). No key file: the attached service account provides the credentials.
 - **Static external IP** for the VM. Firewall: allow 80 and 443 from anywhere; SSH (22) only from Google's IAP range (35.235.240.0/20). No other inbound.
 - **Artifact Registry** Docker repository `maneeo` in asia-south1, with a cleanup policy keeping the last ~10 versions per image.
 - **Secret Manager** secrets holding what the `prod` GitHub environment holds today (DATABASE_URL, WHATSAPP_* , BOT_INBOUND_TOKEN, SARVAM_API_KEY and the non-secret vars). FIREBASE_ADMIN_JSON is not needed on Google: the VM's service account provides credentials.
@@ -99,7 +99,7 @@ Why the same project as Firebase: billing is already enabled there and the VM's 
 
 ### Production compose differences
 
-Production uses the same `backend/compose.yml` with a production override (or Compose profiles) that: removes dozzle and jaeger, adds the OpenTelemetry Collector and points `OTEL_EXPORTER_OTLP_ENDPOINT` at it, and drops the `firebase-admin.json` mount. nginx and certbot stay as today (Let's Encrypt via webroot).
+Production uses the same `store/backend/compose.yml` with a production override (or Compose profiles) that: removes dozzle and jaeger, adds the OpenTelemetry Collector and points `OTEL_EXPORTER_OTLP_ENDPOINT` at it, and drops the `firebase-admin.json` mount. nginx and certbot stay as today (Let's Encrypt via webroot).
 
 ### Test environment (VPS, GitHub Actions)
 

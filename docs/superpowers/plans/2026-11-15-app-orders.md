@@ -4,7 +4,7 @@
 
 **Goal:** The shop sees WhatsApp orders in the Android app and takes each one from placed to paid: accept or decline, pack, hand over, take payment, and gets a push for every new order.
 
-**Architecture:** A new feature folder `app/lib/features/orders/` in the existing layers (domain, data, application, presentation). `RemoteOrdersRepository` talks to the existing `/api/v1/orders` API through `ApiClient`. Riverpod `Notifier`s hold list and detail state. Packing reuses the barcode scanner and `ProductMatchRepository`. The counter warning reads `committed_base_quantity`, which sync already sends, from a new drift column. Push uses `firebase_messaging` and the backend token endpoints from the orders-push plan.
+**Architecture:** A new feature folder `store/app/lib/features/orders/` in the existing layers (domain, data, application, presentation). `RemoteOrdersRepository` talks to the existing `/api/v1/orders` API through `ApiClient`. Riverpod `Notifier`s hold list and detail state. Packing reuses the barcode scanner and `ProductMatchRepository`. The counter warning reads `committed_base_quantity`, which sync already sends, from a new drift column. Push uses `firebase_messaging` and the backend token endpoints from the orders-push plan.
 
 **Tech Stack:** Flutter 3.47 (`.tooling/flutter/bin/flutter`), Dart, Riverpod 3, Drift, http, firebase_messaging (new), flutter_test.
 
@@ -18,7 +18,7 @@
 - Android only. Ignore iOS (Podfile, deployment target, parity).
 - Never push, never stash, never switch to `main`. Branch: `feat/app-orders` from `main`.
 - Commands, from the repo root (check `free -h` first):
-  - tests: `.tooling/flutter/bin/flutter test app/test/<path>` (whole suite: `cd app && ../.tooling/flutter/bin/flutter test`)
+  - tests: `.tooling/flutter/bin/flutter test store/app/test/<path>` (whole suite: `cd app && ../.tooling/flutter/bin/flutter test`)
   - `cd app && ../.tooling/flutter/bin/flutter analyze` and `../.tooling/flutter/bin/dart format --set-exit-if-changed lib test`: clean
   - after ARB or drift table changes: `cd app && ../.tooling/flutter/bin/flutter gen-l10n` and `../.tooling/flutter/bin/dart run build_runner build --delete-conflicting-outputs`
 - Every user-visible string is in `app_en.arb`, `app_hi.arb` and `app_or.arb` (keys prefixed `orders`). Hindi and Odia text may start as the English text when unsure, with a `@key` description saying so; never leave a key missing in one file.
@@ -31,9 +31,9 @@
 ## API facts (backend, already built)
 
 - `GET /api/v1/orders?status=…&status=…&limit=50&cursor=…` → `{items: [OrderSummary], next_cursor}`, oldest first.
-- `GET /api/v1/orders/{id}` → `OrderResponse` (fields in `backend/src/orders/schemas.py`): id, number, status, fulfilment, delivery_address, payment_method, customer {id, phone_number, display_name}, placed_total_paise, bill_id, bill_total_paise, status_reason, version, created_at, updated_at, lines [id, product_id, product_name, selling_option_id, selling_option_label, selling_option_kind, product_base_unit, base_units_per_input_unit, base_quantity, unit_price_paise, priced_base_quantity, line_total_paise, packed_base_quantity, confirmed_by, available_base_quantity], events [from_status, to_status, action, actor_user_id, remark, created_at], shortages [product_id, product_name, required, available].
+- `GET /api/v1/orders/{id}` → `OrderResponse` (fields in `store/backend/src/orders/schemas.py`): id, number, status, fulfilment, delivery_address, payment_method, customer {id, phone_number, display_name}, placed_total_paise, bill_id, bill_total_paise, status_reason, version, created_at, updated_at, lines [id, product_id, product_name, selling_option_id, selling_option_label, selling_option_kind, product_base_unit, base_units_per_input_unit, base_quantity, unit_price_paise, priced_base_quantity, line_total_paise, packed_base_quantity, confirmed_by, available_base_quantity], events [from_status, to_status, action, actor_user_id, remark, created_at], shortages [product_id, product_name, required, available].
 - `POST /api/v1/orders/{id}/accept` · `/decline` `{remark}` · `/cancel` `{remark}` · `/pack` `{lines: [{order_line_id, packed_base_quantity, confirmed_by}]}` · `/hand-over` · `/pay` `{method: "cash", amount_tendered_paise}` or `{method: "upi", upi_reference}` · `/return` `{remark}`. Each returns `OrderResponse`.
-- Transitions (`backend/src/orders/states.py`): placed → accept/decline/cancel; accepted → pack/cancel; packed → hand_over/return; out_for_delivery and ready_for_pickup → pay/return. Pack needs `orders.pack`; every other action `orders.manage`; reads `orders.read`.
+- Transitions (`store/backend/src/orders/states.py`): placed → accept/decline/cancel; accepted → pack/cancel; packed → hand_over/return; out_for_delivery and ready_for_pickup → pay/return. Pack needs `orders.pack`; every other action `orders.manage`; reads `orders.read`.
 - `version_conflict` already maps to `VersionConflictException` in `ApiClient`.
 
 ## Review Focus
@@ -50,31 +50,31 @@
 
 | File | Responsibility |
 |---|---|
-| `app/lib/features/orders/domain/order.dart` | `OrderStatus`, `OrderSummary`, `Order`, `OrderLine`, `OrderEvent`, `Shortage`, JSON parsing |
-| `app/lib/features/orders/domain/order_actions.dart` | which actions a status and permission set allow |
-| `app/lib/features/orders/data/orders_repository.dart` | `OrdersRepository` interface |
-| `app/lib/features/orders/data/remote_orders_repository.dart` | HTTP implementation |
-| `app/lib/features/orders/application/order_list_controller.dart` | list state, tabs, paging, refresh |
-| `app/lib/features/orders/application/order_detail_controller.dart` | detail state, actions, conflict reload |
-| `app/lib/features/orders/application/packing_controller.dart` | per-line confirmation state |
-| `app/lib/features/orders/presentation/orders_page.dart` | workspace with Waiting / Done tabs |
-| `app/lib/features/orders/presentation/order_detail_page.dart` | detail and action buttons |
-| `app/lib/features/orders/presentation/packing_page.dart` | packing screen |
-| `app/lib/features/orders/presentation/payment_sheet.dart` | cash / UPI |
-| `app/lib/features/orders/presentation/order_labels.dart` | status and fulfilment labels |
-| `app/lib/features/push/` | token registration and opening an order from a push |
-| `app/lib/core/providers/repository_providers.dart` | `ordersRepositoryProvider` |
-| `app/lib/features/home/presentation/home_page.dart`, `app/lib/app.dart` | Orders card and wiring |
-| `app/lib/core/database/app_database.dart`, sync and billing files | committed stock and the counter warning |
+| `store/app/lib/features/orders/domain/order.dart` | `OrderStatus`, `OrderSummary`, `Order`, `OrderLine`, `OrderEvent`, `Shortage`, JSON parsing |
+| `store/app/lib/features/orders/domain/order_actions.dart` | which actions a status and permission set allow |
+| `store/app/lib/features/orders/data/orders_repository.dart` | `OrdersRepository` interface |
+| `store/app/lib/features/orders/data/remote_orders_repository.dart` | HTTP implementation |
+| `store/app/lib/features/orders/application/order_list_controller.dart` | list state, tabs, paging, refresh |
+| `store/app/lib/features/orders/application/order_detail_controller.dart` | detail state, actions, conflict reload |
+| `store/app/lib/features/orders/application/packing_controller.dart` | per-line confirmation state |
+| `store/app/lib/features/orders/presentation/orders_page.dart` | workspace with Waiting / Done tabs |
+| `store/app/lib/features/orders/presentation/order_detail_page.dart` | detail and action buttons |
+| `store/app/lib/features/orders/presentation/packing_page.dart` | packing screen |
+| `store/app/lib/features/orders/presentation/payment_sheet.dart` | cash / UPI |
+| `store/app/lib/features/orders/presentation/order_labels.dart` | status and fulfilment labels |
+| `store/app/lib/features/push/` | token registration and opening an order from a push |
+| `store/app/lib/core/providers/repository_providers.dart` | `ordersRepositoryProvider` |
+| `store/app/lib/features/home/presentation/home_page.dart`, `store/app/lib/app.dart` | Orders card and wiring |
+| `store/app/lib/core/database/app_database.dart`, sync and billing files | committed stock and the counter warning |
 
 ---
 
 ### Task 1: Order models and repository
 
 **Files:**
-- Create: `app/lib/features/orders/domain/order.dart`, `app/lib/features/orders/data/orders_repository.dart`, `app/lib/features/orders/data/remote_orders_repository.dart`
-- Modify: `app/lib/core/providers/repository_providers.dart`
-- Test: `app/test/features/orders/domain/order_test.dart`, `app/test/features/orders/data/remote_orders_repository_test.dart`
+- Create: `store/app/lib/features/orders/domain/order.dart`, `store/app/lib/features/orders/data/orders_repository.dart`, `store/app/lib/features/orders/data/remote_orders_repository.dart`
+- Modify: `store/app/lib/core/providers/repository_providers.dart`
+- Test: `store/app/test/features/orders/domain/order_test.dart`, `store/app/test/features/orders/data/remote_orders_repository_test.dart`
 
 **Interfaces:**
 - Produces:
@@ -131,9 +131,9 @@ test('version_conflict surfaces as VersionConflictException', ...);
 ### Task 2: Orders workspace (list)
 
 **Files:**
-- Create: `app/lib/features/orders/application/order_list_controller.dart`, `app/lib/features/orders/presentation/orders_page.dart`, `app/lib/features/orders/presentation/order_labels.dart`
-- Modify: `app/lib/features/home/presentation/home_page.dart` (card `homeOrdersCardKey`, `onOpenOrders`, shown with `selectedStore.can('orders.read')`, placed first after Billing), `app/lib/app.dart` (`onOpenOrders: () => _openWorkspace(..., workspace: const OrdersPage(), permission: 'orders.read', ...)`), the three ARB files; a home illustration (reuse `assets/illustrations/home/home_bills.png` if no new asset is provided)
-- Test: `app/test/features/orders/application/order_list_controller_test.dart`, `app/test/features/orders/presentation/orders_page_test.dart`, `app/test/features/home/...` (the existing home test file: card visibility)
+- Create: `store/app/lib/features/orders/application/order_list_controller.dart`, `store/app/lib/features/orders/presentation/orders_page.dart`, `store/app/lib/features/orders/presentation/order_labels.dart`
+- Modify: `store/app/lib/features/home/presentation/home_page.dart` (card `homeOrdersCardKey`, `onOpenOrders`, shown with `selectedStore.can('orders.read')`, placed first after Billing), `store/app/lib/app.dart` (`onOpenOrders: () => _openWorkspace(..., workspace: const OrdersPage(), permission: 'orders.read', ...)`), the three ARB files; a home illustration (reuse `assets/illustrations/home/home_bills.png` if no new asset is provided)
+- Test: `store/app/test/features/orders/application/order_list_controller_test.dart`, `store/app/test/features/orders/presentation/orders_page_test.dart`, `store/app/test/features/home/...` (the existing home test file: card visibility)
 
 **Interfaces:**
 - Consumes: `OrdersRepository`, `OrderSummary`, `OrderStatus` (Task 1).
@@ -176,9 +176,9 @@ test('orderAge buckets', ...);   // 30 s → Abhi; 12 min; 3 h; 2 days
 ### Task 3: Order detail and actions
 
 **Files:**
-- Create: `app/lib/features/orders/domain/order_actions.dart`, `app/lib/features/orders/application/order_detail_controller.dart`, `app/lib/features/orders/presentation/order_detail_page.dart`
+- Create: `store/app/lib/features/orders/domain/order_actions.dart`, `store/app/lib/features/orders/application/order_detail_controller.dart`, `store/app/lib/features/orders/presentation/order_detail_page.dart`
 - Modify: `orders_page.dart` (open detail), ARB files
-- Test: `app/test/features/orders/domain/order_actions_test.dart`, `app/test/features/orders/application/order_detail_controller_test.dart`, `app/test/features/orders/presentation/order_detail_page_test.dart`
+- Test: `store/app/test/features/orders/domain/order_actions_test.dart`, `store/app/test/features/orders/application/order_detail_controller_test.dart`, `store/app/test/features/orders/presentation/order_detail_page_test.dart`
 
 **Interfaces:**
 - Consumes: Task 1 repository; `StoreMembershipSummary.can` (`lib/features/auth/domain/auth_models.dart`).
@@ -224,9 +224,9 @@ testWidgets('hand over label depends on fulfilment', ...);
 ### Task 4: Packing
 
 **Files:**
-- Create: `app/lib/features/orders/application/packing_controller.dart`, `app/lib/features/orders/presentation/packing_page.dart`
+- Create: `store/app/lib/features/orders/application/packing_controller.dart`, `store/app/lib/features/orders/presentation/packing_page.dart`
 - Modify: `order_detail_page.dart` (Pack button opens it), ARB files
-- Test: `app/test/features/orders/application/packing_controller_test.dart`, `app/test/features/orders/presentation/packing_page_test.dart`
+- Test: `store/app/test/features/orders/application/packing_controller_test.dart`, `store/app/test/features/orders/presentation/packing_page_test.dart`
 
 **Interfaces:**
 - Consumes: `Order`, `OrderLine`, `PackLineInput` (Task 1); `OrderDetailController.run(OrderAction.pack, lines: ...)` (Task 3); `BarcodeScannerView` (`lib/features/scanner/presentation/barcode_scanner_view.dart`); `ProductMatchRepository.match(Uint8List jpegBytes)` and its provider (`lib/features/suggestions/`); the local catalogue's barcode-to-product lookup (find with `graphify query "look up a product by barcode in the local catalogue"`).
@@ -271,9 +271,9 @@ testWidgets('Packed button enables only when every line is done', ...);
 ### Task 5: Payment
 
 **Files:**
-- Create: `app/lib/features/orders/presentation/payment_sheet.dart`
+- Create: `store/app/lib/features/orders/presentation/payment_sheet.dart`
 - Modify: `order_detail_page.dart` (Paid opens it), ARB files
-- Test: `app/test/features/orders/presentation/payment_sheet_test.dart`
+- Test: `store/app/test/features/orders/presentation/payment_sheet_test.dart`
 
 **Interfaces:**
 - Consumes: `CashPayment`, `UpiPayment` (Task 1); `OrderDetailController.run(OrderAction.pay, payment: ...)` (Task 3).
@@ -298,8 +298,8 @@ testWidgets('paid sends the chosen payment', ...);         // fake controller re
 ### Task 6: Committed stock and the counter warning
 
 **Files:**
-- Modify: `app/lib/core/database/app_database.dart` (Products gains `IntColumn get committedBaseQuantity => integer().withDefault(const Constant(0))();`, `schemaVersion` 10 → 11 with a migration step adding the column), `app/lib/features/sync/domain/sync_models.dart` (parse `committed_base_quantity`, default 0 when absent), the sync code that writes stock rows (find with `graphify query "where are synced stock rows written to the products table"`), `app/lib/features/billing/data/billing_catalog_reader.dart` (expose committed), billing line presentation (find with `graphify query "billing line warnings shown to the cashier"`), ARB files
-- Test: `app/test/core/database/sync_schema_migration_test.dart` (new case), `app/test/features/sync/...` (the existing sync models test), a billing test next to the existing line-presentation tests
+- Modify: `store/app/lib/core/database/app_database.dart` (Products gains `IntColumn get committedBaseQuantity => integer().withDefault(const Constant(0))();`, `schemaVersion` 10 → 11 with a migration step adding the column), `store/app/lib/features/sync/domain/sync_models.dart` (parse `committed_base_quantity`, default 0 when absent), the sync code that writes stock rows (find with `graphify query "where are synced stock rows written to the products table"`), `store/app/lib/features/billing/data/billing_catalog_reader.dart` (expose committed), billing line presentation (find with `graphify query "billing line warnings shown to the cashier"`), ARB files
+- Test: `store/app/test/core/database/sync_schema_migration_test.dart` (new case), `store/app/test/features/sync/...` (the existing sync models test), a billing test next to the existing line-presentation tests
 
 **Interfaces:**
 - Produces: `int committedBaseQuantity` on the catalogue product the billing workspace reads; `bool reservedForOrders(int stock, int committed, int billQuantity)` returns `stock - committed - billQuantity < 0 && committed > 0`.
@@ -324,9 +324,9 @@ testWidgets('a bill line over free stock shows the reserved warning and checkout
 ### Task 7: Push notifications
 
 **Files:**
-- Create: `app/lib/features/push/push_token_registrar.dart`, `app/lib/features/push/push_messages.dart`
-- Modify: `app/pubspec.yaml` (`firebase_messaging`, a version compatible with `firebase_core: ^4.15.0`; check with `flutter pub add firebase_messaging`), `app/android/app/src/main/AndroidManifest.xml` (`android.permission.POST_NOTIFICATIONS`), the session code that runs after login, store switch and sign-out (find with `graphify explain "SessionController"`), `app/lib/app.dart` (open an order from a push), ARB files
-- Test: `app/test/features/push/push_token_registrar_test.dart`, `app/test/features/push/push_messages_test.dart`
+- Create: `store/app/lib/features/push/push_token_registrar.dart`, `store/app/lib/features/push/push_messages.dart`
+- Modify: `store/app/pubspec.yaml` (`firebase_messaging`, a version compatible with `firebase_core: ^4.15.0`; check with `flutter pub add firebase_messaging`), `store/app/android/app/src/main/AndroidManifest.xml` (`android.permission.POST_NOTIFICATIONS`), the session code that runs after login, store switch and sign-out (find with `graphify explain "SessionController"`), `store/app/lib/app.dart` (open an order from a push), ARB files
+- Test: `store/app/test/features/push/push_token_registrar_test.dart`, `store/app/test/features/push/push_messages_test.dart`
 
 **Interfaces:**
 - Consumes: backend `PUT /api/v1/devices/push-token` `{device_id, fcm_token}` and `DELETE /api/v1/devices/push-token/{device_id}`; `DeviceIdentityStore` (`lib/features/offline/data/device_identity_store.dart`) for the device id; `OrderDetailPage(orderId:)` (Task 3).

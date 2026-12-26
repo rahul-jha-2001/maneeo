@@ -42,10 +42,10 @@ The design and plan specify phone number plus password:
 
 The implementation hashes and verifies passwords:
 
-- `backend/src/identity/service.py:35`
-- `backend/src/identity/service.py:46`
-- `backend/src/identity/service.py:96`
-- `backend/src/identity/service.py:102`
+- `store/backend/src/identity/service.py:35`
+- `store/backend/src/identity/service.py:46`
+- `store/backend/src/identity/service.py:96`
+- `store/backend/src/identity/service.py:102`
 
 The intended direction discussed afterward is phone-number OTP through a managed provider, with the backend verifying the provider's identity token. Before changing code, the specification must decide the provider and define account creation, token verification, session behavior, logout, recovery, and phone-number changes.
 
@@ -57,11 +57,11 @@ The specification requires an `Idempotency-Key` UUID for every mutation except l
 
 Current mismatches:
 
-- Product creation accepts a missing key: `backend/src/catalog/router.py:28`.
-- An invalid product key is silently ignored: `backend/src/catalog/router.py:32-37`.
-- Product creation does not persist and replay the response: `backend/src/catalog/service.py:58-130`.
-- Billing mutation headers are optional: `backend/src/billing/router.py:19-30` and `backend/src/billing/router.py:68-170`.
-- Stored idempotency uniqueness covers only store and key: `backend/src/shared/idempotency_models.py:11-19`.
+- Product creation accepts a missing key: `store/backend/src/catalog/router.py:28`.
+- An invalid product key is silently ignored: `store/backend/src/catalog/router.py:32-37`.
+- Product creation does not persist and replay the response: `store/backend/src/catalog/service.py:58-130`.
+- Billing mutation headers are optional: `store/backend/src/billing/router.py:19-30` and `store/backend/src/billing/router.py:68-170`.
+- Stored idempotency uniqueness covers only store and key: `store/backend/src/shared/idempotency_models.py:11-19`.
 
 This can allow duplicate products or bill mutations during mobile retries and prevents safe reuse of the same UUID across different routes.
 
@@ -73,10 +73,10 @@ The specification requires `If-Match` for product edits and draft-bill mutations
 
 The implementation permits the header to be absent:
 
-- Product route: `backend/src/catalog/router.py:78-89`.
-- Product service checks it only when provided: `backend/src/catalog/service.py:203-216`.
-- Bill mutation routes: `backend/src/billing/router.py:68-170`.
-- Bill service returns without checking when it is absent: `backend/src/billing/service.py:74-87`.
+- Product route: `store/backend/src/catalog/router.py:78-89`.
+- Product service checks it only when provided: `store/backend/src/catalog/service.py:203-216`.
+- Bill mutation routes: `store/backend/src/billing/router.py:68-170`.
+- Bill service returns without checking when it is absent: `store/backend/src/billing/service.py:74-87`.
 
 Without mandatory version checks, two phones can overwrite or mutate stale state without receiving the intended conflict response.
 
@@ -84,7 +84,7 @@ Without mandatory version checks, two phones can overwrite or mutate stale state
 
 The refresh service reads the device session without locking it, checks whether it is revoked, then marks it revoked and creates the replacement:
 
-- `backend/src/identity/service.py:147-185`
+- `store/backend/src/identity/service.py:147-185`
 
 Two concurrent refresh requests can both observe the original token as active. If the custom refresh-session system remains after the OTP redesign, the lookup and rotation need database-level serialization or an atomic conditional update. If managed authentication replaces this system, the obsolete flow should be removed instead.
 
@@ -112,7 +112,7 @@ Required cleanup:
 
 The catalog tests create products without an idempotency key and expect success:
 
-- `backend/tests/test_catalog.py:63-68`
+- `store/backend/tests/test_catalog.py:63-68`
 
 The tests cover stale `If-Match` values but do not reject a missing header. Contract tests should first define the required failure responses for missing/invalid idempotency keys and missing concurrency headers.
 
@@ -120,7 +120,7 @@ The tests cover stale `If-Match` values but do not reject a missing header. Cont
 
 The configuration provides development database credentials, a known default JWT secret, and wildcard CORS:
 
-- `backend/src/shared/config.py:14-24`
+- `store/backend/src/shared/config.py:14-24`
 
 Development defaults are acceptable locally, but production startup should fail when secrets and allowed origins have not been configured explicitly.
 
@@ -142,11 +142,11 @@ These should be changed to something like `Prototype — revision required` unti
 
 The checkout implementation follows the intended transaction shape:
 
-- Locks the bill row: `backend/src/billing/service.py:535-541`.
-- Sorts and locks product rows deterministically: `backend/src/billing/service.py:566-575`.
-- Validates all stock before deduction: `backend/src/billing/service.py:581-593`.
-- Writes sale-ledger entries and deducts balances: `backend/src/billing/service.py:595-611`.
-- Completes and commits the bill in the same transaction: `backend/src/billing/service.py:613-633`.
+- Locks the bill row: `store/backend/src/billing/service.py:535-541`.
+- Sorts and locks product rows deterministically: `store/backend/src/billing/service.py:566-575`.
+- Validates all stock before deduction: `store/backend/src/billing/service.py:581-593`.
+- Writes sale-ledger entries and deducts balances: `store/backend/src/billing/service.py:595-611`.
+- Completes and commits the bill in the same transaction: `store/backend/src/billing/service.py:613-633`.
 
 This is a good basis for the billing backend, subject to successful concurrency tests against PostgreSQL.
 
@@ -154,8 +154,8 @@ This is a good basis for the billing backend, subject to successful concurrency 
 
 Inventory adjustments reject missing and invalid idempotency keys and lock the product row before mutation:
 
-- `backend/src/inventory/service.py:33-39`
-- `backend/src/inventory/service.py:64-69`
+- `store/backend/src/inventory/service.py:33-39`
+- `store/backend/src/inventory/service.py:64-69`
 
 ### Static code health
 

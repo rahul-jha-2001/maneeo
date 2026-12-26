@@ -19,7 +19,7 @@ related_targets: []
 - English and Hindi, with a toggle.
 - Static HTML and CSS with vanilla JS, hosted on Firebase Hosting.
 - The WhatsApp number is a placeholder value in config.
-- Legal text is generated from `app/assets/legal/*.md`.
+- Legal text is generated from `store/app/assets/legal/*.md`.
 - Early access is free. Do not mention any other pricing.
 - App screens are drawn in code with example data and labelled as examples.
 - No brand names on goods, no WhatsApp logo, and no AI vendor names.

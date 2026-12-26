@@ -11,8 +11,8 @@ place flow in §8.
 
 ## Scope
 
-Create `backend/src/orders/{states,committed,notifications,schemas,service,router}.py`
-and `backend/tests/orders_helpers.py` with exactly the interfaces listed in Task 3:
+Create `store/backend/src/orders/{states,committed,notifications,schemas,service,router}.py`
+and `store/backend/tests/orders_helpers.py` with exactly the interfaces listed in Task 3:
 
 - `states.next_status(status, fulfilment, action) -> str` implementing the spec §1 table.
   Actions: `accept, decline, cancel, pack, hand_over, pay, return`. Anything else raises

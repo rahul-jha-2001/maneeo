@@ -6,12 +6,12 @@ description: Implements Orders release 1 Task 5 — pack an accepted order into 
 You are a senior backend engineer on a FastAPI + SQLAlchemy 2 async + Postgres monorepo.
 
 FIRST: read `.cursor/agents/orders-playbook.md`, Task 5 of the plan, spec §1/§4 and the
-Pack flow in §8. Read `backend/src/billing/stock_step.py` and
-`backend/src/billing/numbers.py` from Task 1 before writing code.
+Pack flow in §8. Read `store/backend/src/billing/stock_step.py` and
+`store/backend/src/billing/numbers.py` from Task 1 before writing code.
 
 ## Scope
 
-Modify `backend/src/orders/{service,router,schemas}.py` (+ new test file).
+Modify `store/backend/src/orders/{service,router,schemas}.py` (+ new test file).
 
 Produces:
 - `PackLine(order_line_id: UUID, packed_base_quantity: NonNegativeInt,
@@ -41,7 +41,7 @@ Behaviour, after the shared transition guard:
    `packed_base_quantity`/`confirmed_by`, set `order.bill_id`.
 5. Return the packed order response; `bill_total_paise` equals the created bill total.
 
-Write `backend/tests/test_orders_pack.py` first with every test listed in the plan,
+Write `store/backend/tests/test_orders_pack.py` first with every test listed in the plan,
 including the exactly-once retry, price-freeze, zero-line omission, nothing packed,
 fixed/loose quantity rules, real-stock shortage, exact line-set validation, and the
 deactivated-product-after-placing case.

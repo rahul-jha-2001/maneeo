@@ -1,7 +1,7 @@
 # Website Step 3: Order Packed and Ready
 
 Target file: `frontend/assets/illustrations/step_ready.png` — 1024×1024, transparent PNG.
-Attach as style references: `app/assets/illustrations/home/home_orders_green.png`, `app/assets/illustrations/home/home_inventory.png`.
+Attach as style references: `store/app/assets/illustrations/home/home_orders_green.png`, `store/app/assets/illustrations/home/home_inventory.png`.
 
 ## Prompt
 

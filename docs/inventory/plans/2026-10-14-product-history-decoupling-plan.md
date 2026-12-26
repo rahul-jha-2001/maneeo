@@ -39,35 +39,35 @@
 
 | File | Responsibility |
 |---|---|
-| `backend/src/catalog/service.py` | Product edit guards, unused-product eligibility and atomic deletion |
-| `backend/src/catalog/router.py` | Store-scoped permanent-delete endpoint |
-| `backend/src/shared/errors.py` | Typed `product_not_deletable` response |
-| `backend/src/billing/models.py` | Nullable immutable BillLine cost snapshots |
-| `backend/src/billing/schemas.py` | Owner-only bill-cost response contract |
-| `backend/src/billing/checkout_service.py` | Freeze cost basis and line cost inside atomic checkout |
-| `backend/src/billing/router.py` | Owner-only bill-cost endpoint |
-| `backend/alembic/versions/b91f2c6d4e70_bill_line_cost_snapshots.py` | Add nullable cost snapshot columns |
-| `backend/tests/test_catalog.py` | Product edit and unused-delete contract tests |
-| `backend/tests/test_billing.py` | Historical bill snapshot independence test |
-| `backend/tests/test_checkout.py` | Cost capture, privacy and historical stability tests |
-| `backend/tests/test_checkout_concurrency.py` | Cost rollback test |
-| `backend/tests/test_migrations.py` | Cost snapshot migration metadata test |
-| `app/lib/features/inventory/data/product_repository.dart` | Flutter permanent-delete repository contract |
-| `app/lib/features/inventory/data/remote_product_repository.dart` | HTTP implementation and version/idempotency headers |
-| `app/lib/core/errors/app_exception.dart` | Typed non-deletable error mapping |
-| `app/lib/core/network/api_client.dart` | Map structured backend deletion failures |
-| `app/lib/features/inventory/application/inventory_controller.dart` | Remove a successfully deleted product from live inventory state |
-| `app/lib/features/inventory/presentation/product_form/product_delete_dialog.dart` | Clear deactivate-versus-permanent-delete choices |
-| `app/lib/features/inventory/presentation/product_form_page.dart` | Coordinate both removal paths and preserve the form on rejection |
-| `app/test/features/inventory/presentation/product_lifecycle_flow_test.dart` | Removal UX behavior |
-| `app/test/features/inventory/data/remote_product_repository_test.dart` | DELETE request and typed-error mapping contract |
+| `store/backend/src/catalog/service.py` | Product edit guards, unused-product eligibility and atomic deletion |
+| `store/backend/src/catalog/router.py` | Store-scoped permanent-delete endpoint |
+| `store/backend/src/shared/errors.py` | Typed `product_not_deletable` response |
+| `store/backend/src/billing/models.py` | Nullable immutable BillLine cost snapshots |
+| `store/backend/src/billing/schemas.py` | Owner-only bill-cost response contract |
+| `store/backend/src/billing/checkout_service.py` | Freeze cost basis and line cost inside atomic checkout |
+| `store/backend/src/billing/router.py` | Owner-only bill-cost endpoint |
+| `store/backend/alembic/versions/b91f2c6d4e70_bill_line_cost_snapshots.py` | Add nullable cost snapshot columns |
+| `store/backend/tests/test_catalog.py` | Product edit and unused-delete contract tests |
+| `store/backend/tests/test_billing.py` | Historical bill snapshot independence test |
+| `store/backend/tests/test_checkout.py` | Cost capture, privacy and historical stability tests |
+| `store/backend/tests/test_checkout_concurrency.py` | Cost rollback test |
+| `store/backend/tests/test_migrations.py` | Cost snapshot migration metadata test |
+| `store/app/lib/features/inventory/data/product_repository.dart` | Flutter permanent-delete repository contract |
+| `store/app/lib/features/inventory/data/remote_product_repository.dart` | HTTP implementation and version/idempotency headers |
+| `store/app/lib/core/errors/app_exception.dart` | Typed non-deletable error mapping |
+| `store/app/lib/core/network/api_client.dart` | Map structured backend deletion failures |
+| `store/app/lib/features/inventory/application/inventory_controller.dart` | Remove a successfully deleted product from live inventory state |
+| `store/app/lib/features/inventory/presentation/product_form/product_delete_dialog.dart` | Clear deactivate-versus-permanent-delete choices |
+| `store/app/lib/features/inventory/presentation/product_form_page.dart` | Coordinate both removal paths and preserve the form on rejection |
+| `store/app/test/features/inventory/presentation/product_lifecycle_flow_test.dart` | Removal UX behavior |
+| `store/app/test/features/inventory/data/remote_product_repository_test.dart` | DELETE request and typed-error mapping contract |
 
 ## Task 1: Prove completed bills are snapshots and narrow the base-unit explanation
 
 **Files:**
-- Modify: `backend/src/catalog/service.py:351-375`
-- Modify: `backend/tests/test_catalog.py`
-- Modify: `backend/tests/test_billing.py`
+- Modify: `store/backend/src/catalog/service.py:351-375`
+- Modify: `store/backend/tests/test_catalog.py`
+- Modify: `store/backend/tests/test_billing.py`
 
 **Interfaces:**
 - Consumes: `ProductUpdateRequest.base_unit`, `Bill.status`, `BillLine.product_id`, and existing BillLine snapshot fields.
@@ -149,21 +149,21 @@ Expected: PASS.
 - [x] **Step 5: Commit Task 1**
 
 ```bash
-git add backend/src/catalog/service.py backend/tests/test_catalog.py backend/tests/test_billing.py
+git add store/backend/src/catalog/service.py store/backend/tests/test_catalog.py store/backend/tests/test_billing.py
 git commit -m "refactor(catalog): separate draft and stock basis guards"
 ```
 
 ## Task 2: Snapshot product cost when checkout completes
 
 **Files:**
-- Create: `backend/alembic/versions/b91f2c6d4e70_bill_line_cost_snapshots.py`
-- Modify: `backend/src/billing/models.py`
-- Modify: `backend/src/billing/schemas.py`
-- Modify: `backend/src/billing/checkout_service.py`
-- Modify: `backend/src/billing/router.py`
-- Modify: `backend/tests/test_checkout.py`
-- Modify: `backend/tests/test_checkout_concurrency.py`
-- Modify: `backend/tests/test_migrations.py`
+- Create: `store/backend/alembic/versions/b91f2c6d4e70_bill_line_cost_snapshots.py`
+- Modify: `store/backend/src/billing/models.py`
+- Modify: `store/backend/src/billing/schemas.py`
+- Modify: `store/backend/src/billing/checkout_service.py`
+- Modify: `store/backend/src/billing/router.py`
+- Modify: `store/backend/tests/test_checkout.py`
+- Modify: `store/backend/tests/test_checkout_concurrency.py`
+- Modify: `store/backend/tests/test_migrations.py`
 
 **Interfaces:**
 - Consumes: `Product.cost_price_paise`, `Product.cost_basis_base_quantity`, `BillLine.base_quantity`, existing integer half-up `price_for_base_quantity`, and `store.manage`.
@@ -286,24 +286,24 @@ Expected: migration, checkout, rollback, privacy and all backend gates pass.
 
 ```bash
 git add \
-  backend/alembic/versions/b91f2c6d4e70_bill_line_cost_snapshots.py \
-  backend/src/billing/models.py \
-  backend/src/billing/schemas.py \
-  backend/src/billing/checkout_service.py \
-  backend/src/billing/router.py \
-  backend/tests/test_checkout.py \
-  backend/tests/test_checkout_concurrency.py \
-  backend/tests/test_migrations.py
+  store/backend/alembic/versions/b91f2c6d4e70_bill_line_cost_snapshots.py \
+  store/backend/src/billing/models.py \
+  store/backend/src/billing/schemas.py \
+  store/backend/src/billing/checkout_service.py \
+  store/backend/src/billing/router.py \
+  store/backend/tests/test_checkout.py \
+  store/backend/tests/test_checkout_concurrency.py \
+  store/backend/tests/test_migrations.py
 git commit -m "feat(billing): snapshot product cost at checkout"
 ```
 
 ## Task 3: Permanently delete only an unused product
 
 **Files:**
-- Modify: `backend/src/shared/errors.py`
-- Modify: `backend/src/catalog/service.py`
-- Modify: `backend/src/catalog/router.py`
-- Modify: `backend/tests/test_catalog.py`
+- Modify: `store/backend/src/shared/errors.py`
+- Modify: `store/backend/src/catalog/service.py`
+- Modify: `store/backend/src/catalog/router.py`
+- Modify: `store/backend/tests/test_catalog.py`
 
 **Interfaces:**
 - Consumes: `If-Match`, `Idempotency-Key`, `catalog.write`, Product stock and history relationships.
@@ -390,21 +390,21 @@ Expected: all backend gates pass.
 - [x] **Step 6: Commit Task 3**
 
 ```bash
-git add backend/src/shared/errors.py backend/src/catalog/service.py backend/src/catalog/router.py backend/tests/test_catalog.py
+git add store/backend/src/shared/errors.py store/backend/src/catalog/service.py store/backend/src/catalog/router.py store/backend/tests/test_catalog.py
 git commit -m "feat(catalog): allow permanent deletion of unused products"
 ```
 
 ## Task 4: Expose the safe removal choices in Flutter
 
 **Files:**
-- Modify: `app/lib/features/inventory/data/product_repository.dart`
-- Modify: `app/lib/features/inventory/data/remote_product_repository.dart`
-- Modify: `app/lib/core/errors/app_exception.dart`
-- Modify: `app/lib/core/network/api_client.dart`
-- Modify: `app/lib/features/inventory/presentation/product_form/product_delete_dialog.dart`
-- Modify: `app/lib/features/inventory/presentation/product_form_page.dart`
-- Modify: `app/test/features/inventory/presentation/product_lifecycle_flow_test.dart`
-- Modify: `app/test/features/inventory/data/remote_product_repository_test.dart`
+- Modify: `store/app/lib/features/inventory/data/product_repository.dart`
+- Modify: `store/app/lib/features/inventory/data/remote_product_repository.dart`
+- Modify: `store/app/lib/core/errors/app_exception.dart`
+- Modify: `store/app/lib/core/network/api_client.dart`
+- Modify: `store/app/lib/features/inventory/presentation/product_form/product_delete_dialog.dart`
+- Modify: `store/app/lib/features/inventory/presentation/product_form_page.dart`
+- Modify: `store/app/test/features/inventory/presentation/product_lifecycle_flow_test.dart`
+- Modify: `store/app/test/features/inventory/data/remote_product_repository_test.dart`
 
 **Interfaces:**
 - Consumes: Task 3 DELETE endpoint and `product_not_deletable` details.
@@ -492,19 +492,19 @@ Expected: focused tests, analyzer and the full Flutter suite pass.
 cd ..
 graphify update .
 git add \
-  app/lib/features/inventory/data/product_repository.dart \
-  app/lib/features/inventory/data/remote_product_repository.dart \
-  app/lib/core/errors/app_exception.dart \
-  app/lib/core/network/api_client.dart \
-  app/lib/features/inventory/application/inventory_controller.dart \
-  app/lib/features/inventory/presentation/product_form/product_delete_dialog.dart \
-  app/lib/features/inventory/presentation/product_form_page.dart \
-  app/test/features/auth/presentation/rbac_navigation_test.dart \
-  app/test/features/inventory/application/inventory_controller_test.dart \
-  app/test/features/inventory/presentation/inventory_page_test.dart \
-  app/test/features/inventory/presentation/product_lifecycle_flow_test.dart \
-  app/test/features/inventory/data/remote_product_repository_test.dart \
-  app/test/widget_test.dart \
+  store/app/lib/features/inventory/data/product_repository.dart \
+  store/app/lib/features/inventory/data/remote_product_repository.dart \
+  store/app/lib/core/errors/app_exception.dart \
+  store/app/lib/core/network/api_client.dart \
+  store/app/lib/features/inventory/application/inventory_controller.dart \
+  store/app/lib/features/inventory/presentation/product_form/product_delete_dialog.dart \
+  store/app/lib/features/inventory/presentation/product_form_page.dart \
+  store/app/test/features/auth/presentation/rbac_navigation_test.dart \
+  store/app/test/features/inventory/application/inventory_controller_test.dart \
+  store/app/test/features/inventory/presentation/inventory_page_test.dart \
+  store/app/test/features/inventory/presentation/product_lifecycle_flow_test.dart \
+  store/app/test/features/inventory/data/remote_product_repository_test.dart \
+  store/app/test/widget_test.dart \
   docs/inventory/plans/2026-10-14-product-history-decoupling-plan.md
 git diff --cached --check
 git commit -m "feat(inventory): distinguish deactivation from unused-product deletion"

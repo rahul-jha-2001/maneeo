@@ -37,20 +37,20 @@
 
 | File | Responsibility |
 |---|---|
-| `app/lib/features/billing/data/local_first_billing_repository.dart` | Existing BillingRepository contract backed by Drift for drafts and remote checkout for completion |
-| `app/lib/features/offline/data/draft_sync_repository.dart` | Batch-sync HTTP mapping and ownership transfer |
-| `app/lib/features/offline/application/draft_sync_controller.dart` | Validation, push/ack, pull, coalescing, retry, and reference-sync ordering |
-| `app/lib/features/billing/domain/bill.dart` | Nullable server number and explicit draft synchronization metadata |
-| `app/lib/features/billing/presentation/workspace/draft_sync_status.dart` | Compact Offline/Saving/Waiting/Synced/Needs-attention UI |
+| `store/app/lib/features/billing/data/local_first_billing_repository.dart` | Existing BillingRepository contract backed by Drift for drafts and remote checkout for completion |
+| `store/app/lib/features/offline/data/draft_sync_repository.dart` | Batch-sync HTTP mapping and ownership transfer |
+| `store/app/lib/features/offline/application/draft_sync_controller.dart` | Validation, push/ack, pull, coalescing, retry, and reference-sync ordering |
+| `store/app/lib/features/billing/domain/bill.dart` | Nullable server number and explicit draft synchronization metadata |
+| `store/app/lib/features/billing/presentation/workspace/draft_sync_status.dart` | Compact Offline/Saving/Waiting/Synced/Needs-attention UI |
 
 ## Task 1: Replace Remote Draft Mutations with a Local-First Repository
 
 **Files:**
-- Modify: `app/lib/features/billing/domain/bill.dart`
-- Create: `app/lib/features/billing/data/local_first_billing_repository.dart`
-- Modify: `app/lib/features/billing/data/billing_repository.dart`
-- Modify: `app/lib/core/providers/repository_providers.dart`
-- Test: `app/test/features/billing/data/local_first_billing_repository_test.dart`
+- Modify: `store/app/lib/features/billing/domain/bill.dart`
+- Create: `store/app/lib/features/billing/data/local_first_billing_repository.dart`
+- Modify: `store/app/lib/features/billing/data/billing_repository.dart`
+- Modify: `store/app/lib/core/providers/repository_providers.dart`
+- Test: `store/app/test/features/billing/data/local_first_billing_repository_test.dart`
 
 **Interfaces:**
 - Produces: `Bill.number: int?`, `localOrdinal`, `serverVersion`, `projectedServerVersion`, `ownerDeviceId`, `lastDeviceSequence`, `syncState`, and optional `syncErrorCode`.
@@ -82,18 +82,18 @@ Expected: local-first tests and existing Billing controller tests PASS.
 - [ ] **Step 5: Commit**
 
 ```bash
-git add app/lib/features/billing app/lib/core/providers app/test/features/billing
+git add store/app/lib/features/billing store/app/lib/core/providers store/app/test/features/billing
 git commit -m "feat(offline): make billing drafts local first"
 ```
 
 ## Task 2: Implement Push, Acknowledge, and Draft Pull
 
 **Files:**
-- Create: `app/lib/features/offline/data/draft_sync_repository.dart`
-- Create: `app/lib/features/offline/application/draft_sync_controller.dart`
-- Modify: `app/lib/features/offline/application/offline_providers.dart`
-- Test: `app/test/features/offline/data/draft_sync_repository_test.dart`
-- Test: `app/test/features/offline/application/draft_sync_controller_test.dart`
+- Create: `store/app/lib/features/offline/data/draft_sync_repository.dart`
+- Create: `store/app/lib/features/offline/application/draft_sync_controller.dart`
+- Modify: `store/app/lib/features/offline/application/offline_providers.dart`
+- Test: `store/app/test/features/offline/data/draft_sync_repository_test.dart`
+- Test: `store/app/test/features/offline/application/draft_sync_controller_test.dart`
 
 **Interfaces:**
 - Produces: `Future<DraftSyncResponse> push(List<DraftOutboxOperation> operations)`.
@@ -120,19 +120,19 @@ Expected: deterministic fake-clock/fake-network tests PASS with no real Firebase
 - [ ] **Step 5: Commit**
 
 ```bash
-git add app/lib/features/offline app/test/features/offline
+git add store/app/lib/features/offline store/app/test/features/offline
 git commit -m "feat(offline): synchronize durable billing draft operations"
 ```
 
 ## Task 3: Gate Checkout on Successful Synchronization
 
 **Files:**
-- Modify: `app/lib/features/billing/data/remote_billing_repository.dart`
-- Modify: `app/lib/features/billing/data/local_first_billing_repository.dart`
-- Modify: `app/lib/features/billing/application/checkout_controller.dart`
-- Modify: `app/lib/core/network/api_client.dart`
-- Test: `app/test/features/billing/data/offline_checkout_guard_test.dart`
-- Modify: `app/test/features/billing/presentation/checkout_flow_test.dart`
+- Modify: `store/app/lib/features/billing/data/remote_billing_repository.dart`
+- Modify: `store/app/lib/features/billing/data/local_first_billing_repository.dart`
+- Modify: `store/app/lib/features/billing/application/checkout_controller.dart`
+- Modify: `store/app/lib/core/network/api_client.dart`
+- Test: `store/app/test/features/billing/data/offline_checkout_guard_test.dart`
+- Modify: `store/app/test/features/billing/presentation/checkout_flow_test.dart`
 
 **Interfaces:**
 - Consumes: `DraftSyncController.synchronize(reason: checkout, billId: ...)`.
@@ -158,19 +158,19 @@ Expected: new guard tests plus existing cash/UPI/credit/idempotency/stock-shorta
 - [ ] **Step 5: Commit**
 
 ```bash
-git add app/lib/core/network app/lib/features/billing app/test/features/billing
+git add store/app/lib/core/network store/app/lib/features/billing store/app/test/features/billing
 git commit -m "feat(offline): require synchronized drafts before checkout"
 ```
 
 ## Task 4: Present Offline and Draft Synchronization States
 
 **Files:**
-- Create: `app/lib/features/billing/presentation/workspace/draft_sync_status.dart`
-- Modify: `app/lib/features/billing/presentation/billing_page.dart`
-- Modify: `app/lib/features/billing/presentation/workspace/recent_bill_bar.dart`
-- Modify: `app/lib/features/billing/presentation/workspace/all_bills_sheet.dart`
-- Test: `app/test/features/billing/presentation/offline_billing_flow_test.dart`
-- Modify: `app/test/features/billing/presentation/billing_page_test.dart`
+- Create: `store/app/lib/features/billing/presentation/workspace/draft_sync_status.dart`
+- Modify: `store/app/lib/features/billing/presentation/billing_page.dart`
+- Modify: `store/app/lib/features/billing/presentation/workspace/recent_bill_bar.dart`
+- Modify: `store/app/lib/features/billing/presentation/workspace/all_bills_sheet.dart`
+- Test: `store/app/test/features/billing/presentation/offline_billing_flow_test.dart`
+- Modify: `store/app/test/features/billing/presentation/billing_page_test.dart`
 
 **Interfaces:**
 - Consumes: local draft streams, connectivity hint, authorization access, and sync-controller state.
@@ -195,18 +195,18 @@ Test 360x640 and 200% text scale, keyboard open, drawer collapsed/expanded, and 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add app/lib/features/billing/presentation app/test/features/billing/presentation
+git add store/app/lib/features/billing/presentation store/app/test/features/billing/presentation
 git commit -m "feat(offline): show durable draft sync state"
 ```
 
 ## Task 5: Make Inventory Explicitly Read-Only Offline
 
 **Files:**
-- Modify: `app/lib/features/inventory/presentation/inventory_page.dart`
-- Modify: `app/lib/features/inventory/presentation/product_form_page.dart`
-- Modify: `app/lib/features/inventory/presentation/receive_stock_page.dart`
-- Modify: `app/lib/features/inventory/presentation/stock_correction_sheet.dart`
-- Test: `app/test/features/inventory/presentation/offline_inventory_test.dart`
+- Modify: `store/app/lib/features/inventory/presentation/inventory_page.dart`
+- Modify: `store/app/lib/features/inventory/presentation/product_form_page.dart`
+- Modify: `store/app/lib/features/inventory/presentation/receive_stock_page.dart`
+- Modify: `store/app/lib/features/inventory/presentation/stock_correction_sheet.dart`
+- Test: `store/app/test/features/inventory/presentation/offline_inventory_test.dart`
 
 **Interfaces:**
 - Consumes: connectivity hint plus cached authorization state.
@@ -235,6 +235,6 @@ Expected: format/analyzer clean and focused suites PASS.
 - [ ] **Step 4: Commit**
 
 ```bash
-git add app/lib/features/inventory app/test/features/inventory
+git add store/app/lib/features/inventory store/app/test/features/inventory
 git commit -m "feat(offline): keep inventory cached and read only"
 ```

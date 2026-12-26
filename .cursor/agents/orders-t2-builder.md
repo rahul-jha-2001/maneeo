@@ -12,8 +12,8 @@ FIRST: read `.cursor/agents/orders-playbook.md` in full, then Task 2 of
 ## Scope
 
 Create:
-- `backend/src/orders/__init__.py`
-- `backend/src/orders/models.py` — `Order`, `OrderLine`, `OrderEvent` exactly per spec §2:
+- `store/backend/src/orders/__init__.py`
+- `store/backend/src/orders/models.py` — `Order`, `OrderLine`, `OrderEvent` exactly per spec §2:
   - `orders`: `store_id` FK CASCADE index, `number` (unique per store), `customer_id`
     FK RESTRICT, `conversation_id` uuid nullable (no FK yet), `status`, `fulfilment`,
     `delivery_address` (nullable but required by check when delivery), `payment_method`
@@ -32,7 +32,7 @@ Create:
     index `(order_id, created_at)`.
   - Relationships: `Order.lines` ordered by `position`, `Order.events` ordered by
     `created_at`, `Order.customer`, `OrderLine.order`.
-- `backend/alembic/versions/<rev>_orders.py`, `down_revision = "c3d4e5f60718"`:
+- `store/backend/alembic/versions/<rev>_orders.py`, `down_revision = "c3d4e5f60718"`:
   create the three tables/indexes/checks, replace `chk_bills_status` with
   `status IN ('draft','awaiting_payment','completed','cancelled')`, insert permissions
   `orders.read`, `orders.manage`, `orders.pack` with descriptions and grant all three to
@@ -40,18 +40,18 @@ Create:
   `orders` has rows (mirror the existing billing downgrade-refusal test), then drop.
 
 Modify:
-- `backend/src/billing/models.py` — widen `chk_bills_status`.
-- `backend/src/stores/dependencies.py` — add the three codes to `ALL_PERMISSIONS` and
+- `store/backend/src/billing/models.py` — widen `chk_bills_status`.
+- `store/backend/src/stores/dependencies.py` — add the three codes to `ALL_PERMISSIONS` and
   to `ROLE_PERMISSIONS["cashier"]`.
-- `backend/alembic/env.py` — import `src.orders.models`.
-- `backend/src/billing/service.py` — in `list_bills`, when `status` is falsy add
+- `store/backend/alembic/env.py` — import `src.orders.models`.
+- `store/backend/src/billing/service.py` — in `list_bills`, when `status` is falsy add
   `Bill.status != "awaiting_payment"`; an explicit `status="awaiting_payment"` returns
   only those. Do not change any other filter or the response.
 
 Write the failing tests first:
-- `backend/tests/test_migrations.py::test_orders_migration_creates_tables_and_grants_cashier`
-- `backend/tests/test_migrations.py::test_orders_migration_downgrade_succeeds_when_empty`
-- `backend/tests/test_orders_schema.py` — delivery without address rejected by the DB
+- `store/backend/tests/test_migrations.py::test_orders_migration_creates_tables_and_grants_cashier`
+- `store/backend/tests/test_migrations.py::test_orders_migration_downgrade_succeeds_when_empty`
+- `store/backend/tests/test_orders_schema.py` — delivery without address rejected by the DB
   (`IntegrityError`), and the bills-list default/explicit filter test exactly as in the
   plan.
 

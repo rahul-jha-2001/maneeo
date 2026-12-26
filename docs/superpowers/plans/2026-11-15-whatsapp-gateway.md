@@ -13,7 +13,7 @@
 ## Global Constraints
 
 - **Implementers:** before reading raw source, run `graphify query "<question>"`, `graphify explain "<symbol>"` or `graphify path "<A>" "<B>"` from the repo root (see `AGENTS.md`). Load `superpowers:test-driven-development` before the first task and `superpowers:verification-before-completion` before claiming a task done.
-- Work only in `bot/`. The bot never imports `src.` (backend code). Never read or print `bot/.env` or `backend/.env`.
+- Work only in `bot/`. The bot never imports `src.` (backend code). Never read or print `bot/.env` or `store/backend/.env`.
 - The bot's buttons stay the only way to take actions (decision recorded in `docs/superpowers/deferred/2026-11-14-bot-free-typing.md`). Do not add free typing at button steps.
 - Never push, never stash, never switch to `main`. Branch: `feat/whatsapp-gateway` from `main`.
 - Run (check `free -h` first; `docker start maneeo-backend-db` if Postgres is down):

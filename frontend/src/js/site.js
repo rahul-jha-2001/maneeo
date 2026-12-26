@@ -7,7 +7,7 @@
   doc.classList.add('js');
 
   // Module names and their one-line descriptions are the app's own Hindi strings
-  // (app/lib/l10n/app_hi.arb), so the website and the app use the same words.
+  // (store/app/lib/l10n/app_hi.arb), so the website and the app use the same words.
   var HI = {
     skip: 'सीधे मुख्य भाग पर जाएँ',
     langGroup: 'भाषा',

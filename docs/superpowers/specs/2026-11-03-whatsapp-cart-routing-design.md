@@ -125,7 +125,7 @@ The earlier routing data (`tests/agent_eval/generated/routing.jsonl`) is set asi
 
 ## Current state this builds on
 
-`backend/src/agent/`: LangGraph flow (`start`, `greet`, `ask_items`, `read_items`, `resolve`, `review`, `fulfilment`), cart lines with locked prices, the LLM parser with grounding, pasted-data removal, the matcher with suggestions, the rate limiter, and the local playground (`backend/scripts/agent_playground/`). Known open bug: the basket ignores parsed units and fractional quantities ("aadha kilo chawal" becomes 1 of whatever size is picked); the cart actions above depend on fixing it.
+`store/backend/src/agent/`: LangGraph flow (`start`, `greet`, `ask_items`, `read_items`, `resolve`, `review`, `fulfilment`), cart lines with locked prices, the LLM parser with grounding, pasted-data removal, the matcher with suggestions, the rate limiter, and the local playground (`store/backend/scripts/agent_playground/`). Known open bug: the basket ignores parsed units and fractional quantities ("aadha kilo chawal" becomes 1 of whatever size is picked); the cart actions above depend on fixing it.
 
 ## Decisions from the design review (Claude's calls; check these)
 

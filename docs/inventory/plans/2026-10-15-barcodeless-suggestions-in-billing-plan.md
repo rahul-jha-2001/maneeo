@@ -12,7 +12,7 @@
 
 ## Global Constraints
 
-- **Feature switch:** `kBarcodelessSuggestionsEnabled` in `app/lib/core/config/feature_flags.dart`, default `true`, overridable with `--dart-define=SUGGESTIONS_ENABLED=false`, exposed as `suggestionsEnabledProvider`. When `false`: no Suggest button, no chips, no camera plugin call, no ML Kit call, no network call, and the billing widget tree is the same as before.
+- **Feature switch:** `kBarcodelessSuggestionsEnabled` in `store/app/lib/core/config/feature_flags.dart`, default `true`, overridable with `--dart-define=SUGGESTIONS_ENABLED=false`, exposed as `suggestionsEnabledProvider`. When `false`: no Suggest button, no chips, no camera plugin call, no ML Kit call, no network call, and the billing widget tree is the same as before.
 - **The barcode flow is not modified:** `BarcodeScannerView`, `ScanGate`, `acceptDetection`, `resolveBarcode` and the unknown-barcode sheet must not change behaviour.
 - **Billing never depends on suggestions:** any error, timeout, `503` or empty result shows no chips and no error to the cashier; the scanner is always resumed exactly once.
 - Suggestions are enabled only when the scanner status is `ready` and the user can update the bill; Suggest is disabled while a search, quantity sheet or scan is in flight.
@@ -38,36 +38,36 @@
 
 | File | Responsibility |
 |---|---|
-| `backend/src/visual/matcher.py` (modify) | `Match` gains `name`, `primary_image_id` |
-| `backend/src/visual/schemas.py`, `router.py` (modify) | Response items carry them |
-| `app/lib/core/config/feature_flags.dart` (create) | The switch |
-| `app/lib/features/suggestions/domain/product_suggestion.dart` (create) | `ProductSuggestion` |
-| `app/lib/features/suggestions/data/product_match_repository.dart` (create) | Interface + remote implementation |
-| `app/lib/features/suggestions/data/still_capture.dart` (create) | `StillCapture` + `CameraStillCapture` |
-| `app/lib/features/suggestions/data/mlkit_box_finder.dart` (create) | ML Kit adapter (`BoxFinder`) |
-| `app/lib/features/suggestions/application/object_cropper.dart` (create) | Bake, find box, pad, crop, fallback |
-| `app/lib/features/suggestions/application/suggestion_providers.dart` (create) | Providers |
-| `app/lib/features/suggestions/application/suggestion_controller.dart` (create) | State and the suggest flow |
-| `app/lib/features/billing/presentation/workspace/suggestion_chips.dart` (create) | Chips row |
-| `app/lib/features/billing/presentation/workspace/billing_action_bar.dart` (modify) | Suggest button |
-| `app/lib/features/billing/presentation/billing_page.dart` (modify) | Wiring |
-| `app/lib/features/billing/application/billing_workspace_state.dart` (modify) | `ScannerPauseReason.suggestionCapture` |
-| `app/pubspec.yaml` (modify) | `camera`, `google_mlkit_object_detection` |
+| `store/backend/src/visual/matcher.py` (modify) | `Match` gains `name`, `primary_image_id` |
+| `store/backend/src/visual/schemas.py`, `router.py` (modify) | Response items carry them |
+| `store/app/lib/core/config/feature_flags.dart` (create) | The switch |
+| `store/app/lib/features/suggestions/domain/product_suggestion.dart` (create) | `ProductSuggestion` |
+| `store/app/lib/features/suggestions/data/product_match_repository.dart` (create) | Interface + remote implementation |
+| `store/app/lib/features/suggestions/data/still_capture.dart` (create) | `StillCapture` + `CameraStillCapture` |
+| `store/app/lib/features/suggestions/data/mlkit_box_finder.dart` (create) | ML Kit adapter (`BoxFinder`) |
+| `store/app/lib/features/suggestions/application/object_cropper.dart` (create) | Bake, find box, pad, crop, fallback |
+| `store/app/lib/features/suggestions/application/suggestion_providers.dart` (create) | Providers |
+| `store/app/lib/features/suggestions/application/suggestion_controller.dart` (create) | State and the suggest flow |
+| `store/app/lib/features/billing/presentation/workspace/suggestion_chips.dart` (create) | Chips row |
+| `store/app/lib/features/billing/presentation/workspace/billing_action_bar.dart` (modify) | Suggest button |
+| `store/app/lib/features/billing/presentation/billing_page.dart` (modify) | Wiring |
+| `store/app/lib/features/billing/application/billing_workspace_state.dart` (modify) | `ScannerPauseReason.suggestionCapture` |
+| `store/app/pubspec.yaml` (modify) | `camera`, `google_mlkit_object_detection` |
 
 ---
 
 ### Task 1: Backend returns name and primary photo with each match
 
 **Files:**
-- Modify: `backend/src/visual/matcher.py`, `backend/src/visual/schemas.py`, `backend/src/visual/router.py`
-- Test: `backend/tests/test_visual_matcher.py`, `backend/tests/test_product_matches_api.py`
+- Modify: `store/backend/src/visual/matcher.py`, `store/backend/src/visual/schemas.py`, `store/backend/src/visual/router.py`
+- Test: `store/backend/tests/test_visual_matcher.py`, `store/backend/tests/test_product_matches_api.py`
 
 **Interfaces:**
 - Produces: `Match(product_id: uuid.UUID, score: float, name: str = "", primary_image_id: uuid.UUID | None = None)`; response items `{ "product_id", "name", "primary_image_id", "score" }`.
 
 - [ ] **Step 1: Write the failing tests**
 
-Append to `backend/tests/test_visual_matcher.py`:
+Append to `store/backend/tests/test_visual_matcher.py`:
 
 ```python
 @pytest.mark.asyncio
@@ -83,7 +83,7 @@ async def test_match_results_carry_name_and_primary_image_id() -> None:
         assert [(m.name, m.primary_image_id) for m in results] == [("Loose Onion", primary)]
 ```
 
-In `backend/tests/test_product_matches_api.py`, inside `test_upload_of_barcodeless_product_is_embedded_and_matchable`, after `body = res.json()` add:
+In `store/backend/tests/test_product_matches_api.py`, inside `test_upload_of_barcodeless_product_is_embedded_and_matchable`, after `body = res.json()` add:
 
 ```python
         first = body["matches"][0]
@@ -98,7 +98,7 @@ Expected: FAIL (`AttributeError: 'Match' object has no attribute 'name'` and a `
 
 - [ ] **Step 3: Implement**
 
-In `backend/src/visual/matcher.py` change the dataclass:
+In `store/backend/src/visual/matcher.py` change the dataclass:
 
 ```python
 @dataclass(frozen=True)
@@ -165,7 +165,7 @@ In `match()` replace the row query's select list and the tail of the function:
     ]
 ```
 
-In `backend/src/visual/schemas.py`:
+In `store/backend/src/visual/schemas.py`:
 
 ```python
 class ProductMatchItem(BaseModel):
@@ -175,7 +175,7 @@ class ProductMatchItem(BaseModel):
     score: float
 ```
 
-In `backend/src/visual/router.py` build the items with the new fields:
+In `store/backend/src/visual/router.py` build the items with the new fields:
 
 ```python
         matches=[
@@ -195,7 +195,7 @@ Run the same pytest command, then the whole backend suite once with the same `DA
 Expected: PASS, clean.
 
 ```bash
-git add backend/src/visual backend/tests/test_visual_matcher.py backend/tests/test_product_matches_api.py
+git add store/backend/src/visual store/backend/tests/test_visual_matcher.py store/backend/tests/test_product_matches_api.py
 git commit -m "feat(visual): matches carry product name and primary photo id"
 ```
 
@@ -204,8 +204,8 @@ git commit -m "feat(visual): matches carry product name and primary photo id"
 ### Task 2: Feature switch, suggestion model and match repository
 
 **Files:**
-- Create: `app/lib/core/config/feature_flags.dart`, `app/lib/features/suggestions/domain/product_suggestion.dart`, `app/lib/features/suggestions/data/product_match_repository.dart`
-- Test: `app/test/features/suggestions/data/product_match_repository_test.dart`, `app/test/core/config/feature_flags_test.dart`
+- Create: `store/app/lib/core/config/feature_flags.dart`, `store/app/lib/features/suggestions/domain/product_suggestion.dart`, `store/app/lib/features/suggestions/data/product_match_repository.dart`
+- Test: `store/app/test/features/suggestions/data/product_match_repository_test.dart`, `store/app/test/core/config/feature_flags_test.dart`
 
 **Interfaces:**
 - Produces:
@@ -221,7 +221,7 @@ final class RemoteProductMatchRepository implements ProductMatchRepository {
 
 - [ ] **Step 1: Write the failing tests**
 
-Create `app/test/core/config/feature_flags_test.dart`:
+Create `store/app/test/core/config/feature_flags_test.dart`:
 
 ```dart
 import 'package:flutter_test/flutter_test.dart';
@@ -236,7 +236,7 @@ void main() {
 }
 ```
 
-Create `app/test/features/suggestions/data/product_match_repository_test.dart` (copy the `ApiClient` + `MockClient` construction helper from `test/core/network/api_client_multipart_test.dart`):
+Create `store/app/test/features/suggestions/data/product_match_repository_test.dart` (copy the `ApiClient` + `MockClient` construction helper from `test/core/network/api_client_multipart_test.dart`):
 
 ```dart
 import 'dart:convert';
@@ -327,7 +327,7 @@ Expected: FAIL (files do not exist).
 
 - [ ] **Step 3: Implement**
 
-Create `app/lib/core/config/feature_flags.dart`:
+Create `store/app/lib/core/config/feature_flags.dart`:
 
 ```dart
 /// Master switch for barcode-less product suggestions in billing.
@@ -341,7 +341,7 @@ const bool kBarcodelessSuggestionsEnabled = bool.fromEnvironment(
 );
 ```
 
-Create `app/lib/features/suggestions/domain/product_suggestion.dart`:
+Create `store/app/lib/features/suggestions/domain/product_suggestion.dart`:
 
 ```dart
 final class ProductSuggestion {
@@ -368,7 +368,7 @@ final class ProductSuggestion {
 }
 ```
 
-Create `app/lib/features/suggestions/data/product_match_repository.dart`:
+Create `store/app/lib/features/suggestions/data/product_match_repository.dart`:
 
 ```dart
 import 'dart:typed_data';
@@ -413,7 +413,7 @@ Run: `cd app && FLUTTER=/home/rahul/some-shit/.tooling/flutter/bin/flutter; $FLU
 Expected: PASS, no issues.
 
 ```bash
-git add app/lib/core/config app/lib/features/suggestions app/test/core/config app/test/features/suggestions
+git add store/app/lib/core/config store/app/lib/features/suggestions store/app/test/core/config store/app/test/features/suggestions
 git commit -m "feat(suggestions): feature switch, suggestion model and match repository"
 ```
 
@@ -422,9 +422,9 @@ git commit -m "feat(suggestions): feature switch, suggestion model and match rep
 ### Task 3: Still capture and object cropper
 
 **Files:**
-- Modify: `app/pubspec.yaml`
-- Create: `app/lib/features/suggestions/data/still_capture.dart`, `app/lib/features/suggestions/data/mlkit_box_finder.dart`, `app/lib/features/suggestions/application/object_cropper.dart`
-- Test: `app/test/features/suggestions/application/object_cropper_test.dart`
+- Modify: `store/app/pubspec.yaml`
+- Create: `store/app/lib/features/suggestions/data/still_capture.dart`, `store/app/lib/features/suggestions/data/mlkit_box_finder.dart`, `store/app/lib/features/suggestions/application/object_cropper.dart`
+- Test: `store/app/test/features/suggestions/application/object_cropper_test.dart`
 
 **Interfaces:**
 - Produces:
@@ -450,7 +450,7 @@ Expected: both added; `image` and `path_provider` are already dependencies.
 
 - [ ] **Step 2: Write the failing tests**
 
-Create `app/test/features/suggestions/application/object_cropper_test.dart`:
+Create `store/app/test/features/suggestions/application/object_cropper_test.dart`:
 
 ```dart
 import 'dart:io';
@@ -551,7 +551,7 @@ Expected: FAIL (`object_cropper.dart` does not exist).
 
 - [ ] **Step 4: Implement the cropper**
 
-Create `app/lib/features/suggestions/application/object_cropper.dart`:
+Create `store/app/lib/features/suggestions/application/object_cropper.dart`:
 
 ```dart
 import 'dart:io';
@@ -660,7 +660,7 @@ final class ObjectCropper {
 
 - [ ] **Step 5: Implement the two device adapters**
 
-Create `app/lib/features/suggestions/data/mlkit_box_finder.dart`:
+Create `store/app/lib/features/suggestions/data/mlkit_box_finder.dart`:
 
 ```dart
 import 'dart:ui';
@@ -686,7 +686,7 @@ Future<Rect?> mlKitFindBox(String imagePath) async {
 }
 ```
 
-Create `app/lib/features/suggestions/data/still_capture.dart`:
+Create `store/app/lib/features/suggestions/data/still_capture.dart`:
 
 ```dart
 import 'dart:typed_data';
@@ -738,7 +738,7 @@ Run: `cd app && FLUTTER=/home/rahul/some-shit/.tooling/flutter/bin/flutter; $FLU
 Expected: PASS, no issues. The two device adapters have no unit test; they are exercised on the phone in Task 6.
 
 ```bash
-git add app/pubspec.yaml app/pubspec.lock app/lib/features/suggestions app/test/features/suggestions
+git add store/app/pubspec.yaml store/app/pubspec.lock store/app/lib/features/suggestions store/app/test/features/suggestions
 git commit -m "feat(suggestions): still capture and ML Kit object cropper"
 ```
 
@@ -747,8 +747,8 @@ git commit -m "feat(suggestions): still capture and ML Kit object cropper"
 ### Task 4: Providers and the suggestion controller
 
 **Files:**
-- Create: `app/lib/features/suggestions/application/suggestion_providers.dart`, `app/lib/features/suggestions/application/suggestion_controller.dart`
-- Test: `app/test/features/suggestions/application/suggestion_controller_test.dart`
+- Create: `store/app/lib/features/suggestions/application/suggestion_providers.dart`, `store/app/lib/features/suggestions/application/suggestion_controller.dart`
+- Test: `store/app/test/features/suggestions/application/suggestion_controller_test.dart`
 
 **Interfaces:**
 - Consumes: `kBarcodelessSuggestionsEnabled`, `ProductMatchRepository`, `StillCapture`, `ObjectCropper`, `mlKitFindBox`, `apiClientProvider` (from `core/providers/repository_providers.dart`).
@@ -771,7 +771,7 @@ final suggestionControllerProvider = NotifierProvider<SuggestionController, Sugg
 
 - [ ] **Step 1: Write the failing tests**
 
-Create `app/test/features/suggestions/application/suggestion_controller_test.dart`:
+Create `store/app/test/features/suggestions/application/suggestion_controller_test.dart`:
 
 ```dart
 import 'dart:async';
@@ -984,7 +984,7 @@ Expected: FAIL (files missing).
 
 - [ ] **Step 3: Implement providers**
 
-Create `app/lib/features/suggestions/application/suggestion_providers.dart`:
+Create `store/app/lib/features/suggestions/application/suggestion_providers.dart`:
 
 ```dart
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -1015,7 +1015,7 @@ final productMatchRepositoryProvider = Provider<ProductMatchRepository>(
 
 - [ ] **Step 4: Implement the controller**
 
-Create `app/lib/features/suggestions/application/suggestion_controller.dart`:
+Create `store/app/lib/features/suggestions/application/suggestion_controller.dart`:
 
 ```dart
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -1085,7 +1085,7 @@ Run: `cd app && FLUTTER=/home/rahul/some-shit/.tooling/flutter/bin/flutter; $FLU
 Expected: PASS, no issues.
 
 ```bash
-git add app/lib/features/suggestions app/test/features/suggestions
+git add store/app/lib/features/suggestions store/app/test/features/suggestions
 git commit -m "feat(suggestions): suggestion controller and providers"
 ```
 
@@ -1094,9 +1094,9 @@ git commit -m "feat(suggestions): suggestion controller and providers"
 ### Task 5: Billing UI, wiring and flag-off equivalence
 
 **Files:**
-- Create: `app/lib/features/billing/presentation/workspace/suggestion_chips.dart`
-- Modify: `app/lib/features/billing/application/billing_workspace_state.dart` (enum), `app/lib/features/billing/presentation/workspace/billing_action_bar.dart`, `app/lib/features/billing/presentation/billing_page.dart`
-- Test: `app/test/features/billing/presentation/billing_suggestions_test.dart` (create), `app/test/features/billing/presentation/billing_page_test.dart` (extend the `pumpBilling` helper only)
+- Create: `store/app/lib/features/billing/presentation/workspace/suggestion_chips.dart`
+- Modify: `store/app/lib/features/billing/application/billing_workspace_state.dart` (enum), `store/app/lib/features/billing/presentation/workspace/billing_action_bar.dart`, `store/app/lib/features/billing/presentation/billing_page.dart`
+- Test: `store/app/test/features/billing/presentation/billing_suggestions_test.dart` (create), `store/app/test/features/billing/presentation/billing_page_test.dart` (extend the `pumpBilling` helper only)
 
 **Interfaces:**
 - Consumes: `suggestionControllerProvider`, `suggestionsEnabledProvider` (Task 4), `ProductThumbnail` (`features/inventory/presentation/product_thumbnail.dart`: `ProductThumbnail({productId, imageId, fallback})`), `productRepositoryProvider.getById`, `_addProductFromSearch`.
@@ -1104,11 +1104,11 @@ git commit -m "feat(suggestions): suggestion controller and providers"
 
 - [ ] **Step 1: Extend the test helper**
 
-In `app/test/features/billing/presentation/billing_page_test.dart`, change `pumpBilling` to accept extra overrides without changing existing callers: add the named parameter `List<Override> extraOverrides = const []` after `SessionState? sessionState,` and add `...extraOverrides,` as the last entry of the `ProviderScope(overrides: [...])` list. The existing tests are untouched.
+In `store/app/test/features/billing/presentation/billing_page_test.dart`, change `pumpBilling` to accept extra overrides without changing existing callers: add the named parameter `List<Override> extraOverrides = const []` after `SessionState? sessionState,` and add `...extraOverrides,` as the last entry of the `ProviderScope(overrides: [...])` list. The existing tests are untouched.
 
 - [ ] **Step 2: Write the failing tests**
 
-Create `app/test/features/billing/presentation/billing_suggestions_test.dart`. Reuse the file's setup style: read the top of `billing_page_test.dart` (database, `DriftProductRepository`, `DriftBillingRepository`, how a product with selling options is created, `billingTestWidgets`, `pumpBilling`) and mirror it. Required cases, each with a full body:
+Create `store/app/test/features/billing/presentation/billing_suggestions_test.dart`. Reuse the file's setup style: read the top of `billing_page_test.dart` (database, `DriftProductRepository`, `DriftBillingRepository`, how a product with selling options is created, `billingTestWidgets`, `pumpBilling`) and mirror it. Required cases, each with a full body:
 
 ```dart
 // Fakes (define at file level)
@@ -1154,11 +1154,11 @@ Expected: FAIL (`suggestBillingItemKey` undefined).
 
 - [ ] **Step 4: Add the pause reason**
 
-In `app/lib/features/billing/application/billing_workspace_state.dart` add `suggestionCapture,` to `enum ScannerPauseReason` (after `sheetOpen`). There are no exhaustive switches over it (verified by grep); if the analyzer reports one, add the minimal case.
+In `store/app/lib/features/billing/application/billing_workspace_state.dart` add `suggestionCapture,` to `enum ScannerPauseReason` (after `sheetOpen`). There are no exhaustive switches over it (verified by grep); if the analyzer reports one, add the minimal case.
 
 - [ ] **Step 5: Create the chips widget**
 
-Create `app/lib/features/billing/presentation/workspace/suggestion_chips.dart`:
+Create `store/app/lib/features/billing/presentation/workspace/suggestion_chips.dart`:
 
 ```dart
 import 'package:flutter/material.dart';
@@ -1239,7 +1239,7 @@ class SuggestionChips extends StatelessWidget {
 
 - [ ] **Step 6: Add the Suggest button to the action bar**
 
-In `app/lib/features/billing/presentation/workspace/billing_action_bar.dart`:
+In `store/app/lib/features/billing/presentation/workspace/billing_action_bar.dart`:
 
 1. Add `const suggestBillingItemKey = ValueKey('suggest-billing-item');` next to the other keys.
 2. Add constructor parameters `this.onSuggest,` and `this.showSuggest = false,` and the fields `final VoidCallback? onSuggest;` and `final bool showSuggest;`.
@@ -1258,7 +1258,7 @@ Include `suggest` in the same group as `search` in both layouts, only when `show
 
 - [ ] **Step 7: Wire the billing page**
 
-In `app/lib/features/billing/presentation/billing_page.dart`:
+In `store/app/lib/features/billing/presentation/billing_page.dart`:
 
 1. Imports: `suggestion_controller.dart`, `suggestion_providers.dart`, `suggestion_chips.dart`.
 2. State: `String? _suggestionBillId;`.
@@ -1332,7 +1332,7 @@ Run: `cd app && $FLUTTER test && $FLUTTER analyze lib test`
 Expected: PASS, no issues.
 
 ```bash
-git add app/lib/features/billing app/lib/features/suggestions app/test/features/billing
+git add store/app/lib/features/billing store/app/lib/features/suggestions store/app/test/features/billing
 git commit -m "feat(billing): Suggest button and chips behind a feature switch"
 ```
 

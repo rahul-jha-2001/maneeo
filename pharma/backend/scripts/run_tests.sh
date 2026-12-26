@@ -16,7 +16,7 @@ if [ ! -d "${VENV_DIR}" ]; then
   exit 1
 fi
 
-COMPOSE=(docker compose -f "${REPO_ROOT}/backend/compose-testing.yml")
+COMPOSE=(docker compose -f "${REPO_ROOT}/store/backend/compose-testing.yml")
 
 echo "==> Ensuring PostgreSQL container is running and healthy..."
 "${COMPOSE[@]}" up -d --wait postgres

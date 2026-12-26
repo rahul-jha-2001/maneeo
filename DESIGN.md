@@ -170,7 +170,7 @@ components:
 
 **Creative North Star: "The App's Home Screen at Page Scale"**
 
-The Maneeo website is not a marketing layer laid over the product. It is the product's own home screen enlarged: the app's header row becomes the hero, and the app's module cards (Billing, Orders, Customers, Inventory, Staff) become the page's sections, each opened to show a slice of its real screen at work. The palette, the card colours, the clay illustrations and the small chrome (pill tag, Pay button, qty steppers, status chips) all originate in the Maneeo Android app (`app/lib/core/theme/app_colors.dart` and `app/assets/illustrations/home/`); the website extends them to page scale and adds only the deeper greens it needs for large type and a closing band.
+The Maneeo website is not a marketing layer laid over the product. It is the product's own home screen enlarged: the app's header row becomes the hero, and the app's module cards (Billing, Orders, Customers, Inventory, Staff) become the page's sections, each opened to show a slice of its real screen at work. The palette, the card colours, the clay illustrations and the small chrome (pill tag, Pay button, qty steppers, status chips) all originate in the Maneeo Android app (`store/app/lib/core/theme/app_colors.dart` and `store/app/assets/illustrations/home/`); the website extends them to page scale and adds only the deeper greens it needs for large type and a closing band.
 
 The feel is warm, rounded and counter-ready: an ivory ground, big soft cards in pale green and turmeric-soft, chunky Baloo 2 headlines, and plain Mukta body text sized for bright light on small screens. Density is low at page level and high inside the drawn app screens, which use the app's own compact rhythm. Motion is reserved for the in-card screens: each plays its loop once when scrolled into view and settles to a final state, and the final state is what reduced-motion and no-JS visitors see.
 
@@ -315,7 +315,7 @@ Reveal transitions use opacity, an 8px rise and a 2px blur clearing over 0.45s t
 
 ### Do:
 - **Do** take every brand primitive from the app's `app_colors.dart`; add only deeper shades the page needs for scale.
-- **Do** give each module card one of the two container colours and a clay illustration from `app/assets/illustrations/home/`.
+- **Do** give each module card one of the two container colours and a clay illustration from `store/app/assets/illustrations/home/`.
 - **Do** show the product by drawing its screens in code with example data labelled "Example".
 - **Do** set headlines in Baloo 2 at 700 to 800 and body in Mukta, and reset letter-spacing to 0 for Hindi.
 - **Do** keep controls fully round and cards at 28px.

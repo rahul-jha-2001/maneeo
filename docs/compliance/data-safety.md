@@ -23,7 +23,7 @@ Quoted from Google's form guidance, because the answers hinge on it:
 | Console question | Answer | Basis |
 |---|---|---|
 | Does your app collect or share any of the required user data types? | **Yes** | table below |
-| Is all collected data encrypted in transit? | **Yes** | release builds refuse a non-HTTPS `API_BASE_URL` (`app/lib/core/config/app_config.dart:31-36`); Firebase Auth and the API are HTTPS-only |
+| Is all collected data encrypted in transit? | **Yes** | release builds refuse a non-HTTPS `API_BASE_URL` (`store/app/lib/core/config/app_config.dart:31-36`); Firebase Auth and the API are HTTPS-only |
 | Do you provide a way for users to request deletion of their data? | **Yes** | Profile → Delete account → `DELETE /api/v1/auth/me`; scope described below |
 | Committed to the Play Families policy | No | business tool, not directed at children |
 | Independent security review (MASA) | No | not performed |

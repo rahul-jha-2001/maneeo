@@ -35,23 +35,23 @@
 
 | File | Responsibility |
 |---|---|
-| `backend/src/billing/draft_sync_models.py` | Persistent operation receipt/result model |
-| `backend/src/billing/draft_commands.py` | Framework-neutral draft command application shared by both API styles |
-| `backend/src/billing/draft_sync_schemas.py` | Discriminated operation payloads and result wire contracts |
-| `backend/src/billing/draft_sync_service.py` | Ordered batch processing, deduplication, savepoints, and result persistence |
-| `backend/src/billing/router.py` | Batch, ownership-transfer, and updated checkout HTTP boundary |
-| `backend/tests/test_draft_sync_*.py` | Migration, command, API, idempotency, ownership, and checkout tests |
+| `store/backend/src/billing/draft_sync_models.py` | Persistent operation receipt/result model |
+| `store/backend/src/billing/draft_commands.py` | Framework-neutral draft command application shared by both API styles |
+| `store/backend/src/billing/draft_sync_schemas.py` | Discriminated operation payloads and result wire contracts |
+| `store/backend/src/billing/draft_sync_service.py` | Ordered batch processing, deduplication, savepoints, and result persistence |
+| `store/backend/src/billing/router.py` | Batch, ownership-transfer, and updated checkout HTTP boundary |
+| `store/backend/tests/test_draft_sync_*.py` | Migration, command, API, idempotency, ownership, and checkout tests |
 
 ## Task 1: Add Device Ownership, Operation Receipts, and Authorization Time
 
 **Files:**
-- Modify: `backend/src/billing/models.py`
-- Create: `backend/src/billing/draft_sync_models.py`
-- Create: `backend/alembic/versions/<revision>_offline_draft_sync.py`
-- Modify: `backend/src/identity/schemas.py`
-- Modify: `backend/src/identity/service.py`
-- Test: `backend/tests/test_draft_sync_migration.py`
-- Test: `backend/tests/test_identity.py`
+- Modify: `store/backend/src/billing/models.py`
+- Create: `store/backend/src/billing/draft_sync_models.py`
+- Create: `store/backend/alembic/versions/<revision>_offline_draft_sync.py`
+- Modify: `store/backend/src/identity/schemas.py`
+- Modify: `store/backend/src/identity/service.py`
+- Test: `store/backend/tests/test_draft_sync_migration.py`
+- Test: `store/backend/tests/test_identity.py`
 
 **Interfaces:**
 - Produces: nullable `Bill.owner_device_id: UUID` and `Bill.last_device_sequence: int | None`.
@@ -89,25 +89,25 @@ Add the two bill columns, operation model, database checks/indexes, and migratio
 
 - [ ] **Step 4: Run focused tests and the migration/model checks**
 
-Run the focused tests, `alembic upgrade head`, and `alembic check` through `backend/scripts/run_tests.sh`.
+Run the focused tests, `alembic upgrade head`, and `alembic check` through `store/backend/scripts/run_tests.sh`.
 
 Expected: focused tests PASS and Alembic reports no model drift.
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add backend/src/billing backend/src/identity backend/alembic backend/tests/test_draft_sync_migration.py backend/tests/test_identity.py
+git add store/backend/src/billing store/backend/src/identity store/backend/alembic store/backend/tests/test_draft_sync_migration.py store/backend/tests/test_identity.py
 git commit -m "feat(offline): persist draft device ownership and operation receipts"
 ```
 
 ## Task 2: Extract One Draft Command Service
 
 **Files:**
-- Create: `backend/src/billing/draft_commands.py`
-- Modify: `backend/src/billing/service.py`
-- Modify: `backend/src/billing/router.py`
-- Test: `backend/tests/test_draft_commands.py`
-- Test: `backend/tests/test_billing.py`
+- Create: `store/backend/src/billing/draft_commands.py`
+- Modify: `store/backend/src/billing/service.py`
+- Modify: `store/backend/src/billing/router.py`
+- Test: `store/backend/tests/test_draft_commands.py`
+- Test: `store/backend/tests/test_billing.py`
 
 **Interfaces:**
 - Consumes: existing `Bill`, `BillLine`, product/option models, tenant permissions, and quantity pricing rules.
@@ -139,18 +139,18 @@ Expected: all focused tests PASS and existing endpoint response/ETag behaviour i
 - [ ] **Step 5: Commit**
 
 ```bash
-git add backend/src/billing backend/tests/test_draft_commands.py backend/tests/test_billing.py
+git add store/backend/src/billing store/backend/tests/test_draft_commands.py store/backend/tests/test_billing.py
 git commit -m "refactor(billing): share draft command rules"
 ```
 
 ## Task 3: Implement Ordered Idempotent Batch Synchronization
 
 **Files:**
-- Create: `backend/src/billing/draft_sync_schemas.py`
-- Create: `backend/src/billing/draft_sync_service.py`
-- Modify: `backend/src/billing/router.py`
-- Test: `backend/tests/test_draft_sync_api.py`
-- Test: `backend/tests/test_draft_sync_concurrency.py`
+- Create: `store/backend/src/billing/draft_sync_schemas.py`
+- Create: `store/backend/src/billing/draft_sync_service.py`
+- Modify: `store/backend/src/billing/router.py`
+- Test: `store/backend/tests/test_draft_sync_api.py`
+- Test: `store/backend/tests/test_draft_sync_concurrency.py`
 
 **Interfaces:**
 - Consumes: Task 2 command methods.
@@ -183,19 +183,19 @@ Expected: focused tests PASS; format, Ruff, Mypy, Alembic, and full pytest suite
 - [ ] **Step 5: Commit**
 
 ```bash
-git add backend/src/billing backend/tests/test_draft_sync_api.py backend/tests/test_draft_sync_concurrency.py
+git add store/backend/src/billing store/backend/tests/test_draft_sync_api.py store/backend/tests/test_draft_sync_concurrency.py
 git commit -m "feat(offline): add idempotent draft operation sync"
 ```
 
 ## Task 4: Add Ownership Transfer and Checkout Synchronization Guard
 
 **Files:**
-- Modify: `backend/src/billing/schemas.py`
-- Modify: `backend/src/billing/router.py`
-- Modify: `backend/src/billing/service.py`
-- Modify: `backend/src/billing/checkout_service.py`
-- Test: `backend/tests/test_draft_ownership.py`
-- Test: `backend/tests/test_checkout.py`
+- Modify: `store/backend/src/billing/schemas.py`
+- Modify: `store/backend/src/billing/router.py`
+- Modify: `store/backend/src/billing/service.py`
+- Modify: `store/backend/src/billing/checkout_service.py`
+- Test: `store/backend/tests/test_draft_ownership.py`
+- Test: `store/backend/tests/test_checkout.py`
 
 **Interfaces:**
 - Produces: `PUT /api/v1/bills/{bill_id}/owner-device` with `{device_id}`, `If-Match`, and `Idempotency-Key`.
@@ -221,16 +221,16 @@ Expected: new tests and all existing checkout rollback/concurrency tests PASS.
 - [ ] **Step 5: Commit**
 
 ```bash
-git add backend/src/billing backend/tests/test_draft_ownership.py backend/tests/test_checkout.py
+git add store/backend/src/billing store/backend/tests/test_draft_ownership.py store/backend/tests/test_checkout.py
 git commit -m "feat(offline): guard draft ownership and checkout readiness"
 ```
 
 ## Task 5: Document, Verify, and Hand Off the Contract
 
 **Files:**
-- Modify: `backend/README.md`
+- Modify: `store/backend/README.md`
 - Modify: `docs/PROJECT_PROGRESS.md`
-- Create: `backend/tests/test_openapi_contract.py`
+- Create: `store/backend/tests/test_openapi_contract.py`
 
 **Interfaces:**
 - Consumes: Tasks 1–4 public endpoints and errors.
@@ -257,6 +257,6 @@ Expected: Alembic clean; Ruff format/lint clean; Mypy strict clean; all tests PA
 - [ ] **Step 4: Commit**
 
 ```bash
-git add backend/README.md backend/tests/test_openapi_contract.py docs/PROJECT_PROGRESS.md
+git add store/backend/README.md store/backend/tests/test_openapi_contract.py docs/PROJECT_PROGRESS.md
 git commit -m "docs(offline): publish backend draft sync contract"
 ```

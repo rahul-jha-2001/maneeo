@@ -14,7 +14,7 @@ FIRST: read `.cursor/agents/orders-playbook.md` in full, then Task 1 of
 Refactor only — no new API surface, no behaviour change to checkout.
 
 Create:
-- `backend/src/billing/stock_step.py` with
+- `store/backend/src/billing/stock_step.py` with
   `async def deduct_stock_for_bill(db, *, store_id, actor_user_id, bill) -> None`.
   It sums `bill.lines` per product, locks products `FOR UPDATE` in ascending UUID
   order scoped to the store, raises `InsufficientStockException(details={"product_id": str(id),
@@ -24,7 +24,7 @@ Create:
   actor_user_id=actor_user_id)` per product, bumps `product.version`, and calls
   `mark_sync_changed(db, store_id, "stock")`. Missing product → `NotFoundException`.
   It must NOT commit, flush the sync changes, or touch the bill status.
-- `backend/src/billing/payment_step.py` with
+- `store/backend/src/billing/payment_step.py` with
   `async def validate_settlement(db, *, store_id, request, total_paise, customer) -> None`
   (today's cash-below-total / UPI-profile / credit-customer-and-due-date checks, plus the
   unsupported-method guard) and
@@ -32,20 +32,20 @@ Create:
   -> BillSettlement` (per-method settlement values, settlement row, bill total/status
   `completed`/completed_at/version+1/updated_at; wire `settlement.customer` and
   `bill.settlement` in memory).
-- `backend/src/billing/numbers.py` with
+- `store/backend/src/billing/numbers.py` with
   `async def next_bill_number(db, store_id) -> int` (store row `FOR UPDATE`, then
   `max(Bill.number)+1`).
 
 Modify:
-- `backend/src/billing/checkout_service.py` to call the steps and keep today's order:
+- `store/backend/src/billing/checkout_service.py` to call the steps and keep today's order:
   idempotency → bill lock/guards → UPI profile check → customer upsert →
   `validate_settlement` → `deduct_stock_for_bill` → `record_settlement` →
   response → idempotency complete → `flush_sync_changes` → commit.
   `CheckoutService.checkout` keeps its signature and response exactly.
-- `backend/src/billing/draft_commands.py` so `DraftCommandService.create` uses
+- `store/backend/src/billing/draft_commands.py` so `DraftCommandService.create` uses
   `next_bill_number` instead of its inline store-lock+max query.
 
-Write `backend/tests/test_billing_steps.py` first with the three tests in the plan
+Write `store/backend/tests/test_billing_steps.py` first with the three tests in the plan
 (deduct + one sale entry + cost snapshot; short stock refuses with the exact
 `details` and changes nothing; `next_bill_number` continues the store sequence).
 Build the bill through the API as the plan shows.

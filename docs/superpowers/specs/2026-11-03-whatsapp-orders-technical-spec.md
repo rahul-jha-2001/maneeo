@@ -277,7 +277,7 @@ Separation:
 **Code layout.**
 - A separate Python project, `bot/` at the repo root, with its own `pyproject.toml` and
   `uv.lock`. The package is `maneeo_bot`.
-- `backend/src/agent/` moves to `bot/src/maneeo_bot/agent/`. Its tests, the playground,
+- `store/backend/src/agent/` moves to `bot/src/maneeo_bot/agent/`. Its tests, the playground,
   the eval and the datagen scripts move with it.
 - The backend drops `langgraph`, `langgraph-checkpoint-postgres` and `langchain-sarvam`.
 - A test in `bot/` fails if any module imports `src.` (the backend package).

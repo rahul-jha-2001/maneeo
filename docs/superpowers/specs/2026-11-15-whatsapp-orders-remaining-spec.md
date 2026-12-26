@@ -89,7 +89,7 @@ Actions by status, each shown only with the permission the backend requires:
 | packed | Hand over (delivery: "Out for delivery", pickup: "Ready for pickup") · Returned | orders.manage |
 | out_for_delivery, ready_for_pickup | Paid (cash or UPI) · Returned | orders.manage |
 
-These match `backend/src/orders/states.py`. Decline, Cancel and Returned ask for a
+These match `store/backend/src/orders/states.py`. Decline, Cancel and Returned ask for a
 reason (`remark`, 1–500 characters after trimming).
 
 Every action sends `If-Match: version` and a fresh `Idempotency-Key`, kept for retries of

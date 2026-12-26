@@ -115,10 +115,10 @@ Input classes the specs imply that are most likely to hurt a shopkeeper. Each is
 
 | Finding (2026-10-12 read) | Task |
 |---|---|
-| `SellingOption` has no kind, barcode or active flag — `backend/src/catalog/models.py` | T1, T4 |
-| Update clears and recreates every option row — `backend/src/catalog/service.py` | T1 |
+| `SellingOption` has no kind, barcode or active flag — `store/backend/src/catalog/models.py` | T1, T4 |
+| Update clears and recreates every option row — `store/backend/src/catalog/service.py` | T1 |
 | Removing an in-use option is rejected with `selling_option_in_use` | T1 |
-| `add_line` and line PATCH accept any positive base quantity — `backend/src/billing/service.py` | T2 |
+| `add_line` and line PATCH accept any positive base quantity — `store/backend/src/billing/service.py` | T2 |
 | `delete_product` only checks bill lines; ledger rows cascade; no `If-Match` or idempotency | T3 |
 | Barcode lives only on `products`; lookup is `GET /products/by-barcode/{code}` | T4, T5 |
 | Stock adjustment takes a raw base-unit integer — `inventory_controller.dart`, `stock_entry_sheet.dart` | T6, T13 |
@@ -165,9 +165,9 @@ Returns and refunds; sealed or open package-instance tracking; lots, batches and
 **Prerequisites:** None. Alembic head is `f4c8a21d9b70`.
 
 **Files:**
-- Create: `backend/alembic/versions/<rev>_selling_option_kind_and_active.py`
-- Modify: `backend/src/catalog/models.py`, `backend/src/catalog/schemas.py`, `backend/src/catalog/service.py`, `backend/src/shared/errors.py`
-- Test: `backend/tests/test_catalog.py`, `backend/tests/test_migrations.py`
+- Create: `store/backend/alembic/versions/<rev>_selling_option_kind_and_active.py`
+- Modify: `store/backend/src/catalog/models.py`, `store/backend/src/catalog/schemas.py`, `store/backend/src/catalog/service.py`, `store/backend/src/shared/errors.py`
+- Test: `store/backend/tests/test_catalog.py`, `store/backend/tests/test_migrations.py`
 
 **Interfaces and invariants:**
 - Produces: `selling_options.kind` (`measured` | `fixed`, not null), `selling_options.is_active` (boolean, not null, default true). `SellingOptionInput` and `SellingOptionResponse` gain `kind`; the response gains `is_active`.
@@ -199,9 +199,9 @@ Returns and refunds; sealed or open package-instance tracking; lots, batches and
 **Prerequisites:** T1.
 
 **Files:**
-- Create: `backend/alembic/versions/<rev>_bill_line_option_kind.py`
-- Modify: `backend/src/billing/models.py`, `backend/src/billing/schemas.py`, `backend/src/billing/service.py`, `backend/src/shared/errors.py`
-- Test: `backend/tests/test_billing.py`, `backend/tests/test_checkout.py`, `backend/tests/test_migrations.py`
+- Create: `store/backend/alembic/versions/<rev>_bill_line_option_kind.py`
+- Modify: `store/backend/src/billing/models.py`, `store/backend/src/billing/schemas.py`, `store/backend/src/billing/service.py`, `store/backend/src/shared/errors.py`
+- Test: `store/backend/tests/test_billing.py`, `store/backend/tests/test_checkout.py`, `store/backend/tests/test_migrations.py`
 
 **Interfaces and invariants:**
 - Produces: `bill_lines.selling_option_kind` and `bill_lines.product_base_unit` (not null; existing rows backfilled from the option and product), both returned on `BillLineResponse`.
@@ -228,10 +228,10 @@ Returns and refunds; sealed or open package-instance tracking; lots, batches and
 **Prerequisites:** None.
 
 **Files:**
-- Create: `backend/alembic/versions/<rev>_protect_inventory_ledger_history.py`
-- Modify: `backend/src/inventory/models.py`
-- Modify: `backend/src/catalog/router.py`, `backend/src/catalog/service.py`
-- Test: `backend/tests/test_catalog.py`, `backend/tests/test_mutation_safety.py`
+- Create: `store/backend/alembic/versions/<rev>_protect_inventory_ledger_history.py`
+- Modify: `store/backend/src/inventory/models.py`
+- Modify: `store/backend/src/catalog/router.py`, `store/backend/src/catalog/service.py`
+- Test: `store/backend/tests/test_catalog.py`, `store/backend/tests/test_mutation_safety.py`
 
 **Interfaces and invariants:**
 - `DELETE /api/v1/products/{product_id}` requires `If-Match` and `Idempotency-Key`, locks the product row, and returns `204`.
@@ -255,9 +255,9 @@ Returns and refunds; sealed or open package-instance tracking; lots, batches and
 **Prerequisites:** T1.
 
 **Files:**
-- Create: `backend/src/barcodes/__init__.py`, `backend/src/barcodes/models.py`, `backend/src/barcodes/service.py`, `backend/alembic/versions/<rev>_store_barcode_assignments.py`, `backend/tests/test_barcode_assignments.py`
-- Modify: `backend/src/catalog/schemas.py`, `backend/src/catalog/service.py`, `backend/alembic/env.py` (model import)
-- Test: `backend/tests/test_catalog.py`, `backend/tests/test_migrations.py`
+- Create: `store/backend/src/barcodes/__init__.py`, `store/backend/src/barcodes/models.py`, `store/backend/src/barcodes/service.py`, `store/backend/alembic/versions/<rev>_store_barcode_assignments.py`, `store/backend/tests/test_barcode_assignments.py`
+- Modify: `store/backend/src/catalog/schemas.py`, `store/backend/src/catalog/service.py`, `store/backend/alembic/env.py` (model import)
+- Test: `store/backend/tests/test_catalog.py`, `store/backend/tests/test_migrations.py`
 
 **Interfaces and invariants:**
 - Produces table `store_barcode_assignments` with partial unique indexes for active `(store_id, code)`, active generic target and active fixed-option target. Composite foreign keys enforce that product, option and store agree.
@@ -287,8 +287,8 @@ Returns and refunds; sealed or open package-instance tracking; lots, batches and
 **Prerequisites:** T4.
 
 **Files:**
-- Create: `backend/src/barcodes/catalog_models.py`, `backend/src/barcodes/schemas.py`, `backend/src/barcodes/router.py`, `backend/alembic/versions/<rev>_shared_barcode_catalog.py`, `backend/tests/test_barcode_resolution.py`
-- Modify: `backend/src/barcodes/service.py`, `backend/src/main.py`, `backend/src/catalog/service.py`, `backend/alembic/env.py` (model import)
+- Create: `store/backend/src/barcodes/catalog_models.py`, `store/backend/src/barcodes/schemas.py`, `store/backend/src/barcodes/router.py`, `store/backend/alembic/versions/<rev>_shared_barcode_catalog.py`, `store/backend/tests/test_barcode_resolution.py`
+- Modify: `store/backend/src/barcodes/service.py`, `store/backend/src/main.py`, `store/backend/src/catalog/service.py`, `store/backend/alembic/env.py` (model import)
 
 **Interfaces and invariants:**
 - Produces a governed source registry plus `shared_barcode_catalog_entries`: unique `(code, source)`, no `store_id`, no price, stock, tax or option fields. Only approved/licensed sources resolve.
@@ -315,9 +315,9 @@ Returns and refunds; sealed or open package-instance tracking; lots, batches and
 **Prerequisites:** T1.
 
 **Files:**
-- Create: `backend/alembic/versions/<rev>_ledger_receipt_fields.py`
-- Modify: `backend/src/inventory/models.py`, `backend/src/inventory/schemas.py`, `backend/src/inventory/service.py`
-- Test: `backend/tests/test_inventory.py`, `backend/tests/test_migrations.py`
+- Create: `store/backend/alembic/versions/<rev>_ledger_receipt_fields.py`
+- Modify: `store/backend/src/inventory/models.py`, `store/backend/src/inventory/schemas.py`, `store/backend/src/inventory/service.py`
+- Test: `store/backend/tests/test_inventory.py`, `store/backend/tests/test_migrations.py`
 
 **Interfaces and invariants:**
 - `StockAdjustmentRequest` gains optional `receipt`:
@@ -356,8 +356,8 @@ Returns and refunds; sealed or open package-instance tracking; lots, batches and
 **Prerequisites:** T1–T6.
 
 **Files:**
-- Modify: `backend/src/imports/schemas.py`, `backend/src/imports/service.py`, `backend/README.md`, `docs/architecture/entity-relationship-diagram.md`
-- Test: `backend/tests/test_imports.py`
+- Modify: `store/backend/src/imports/schemas.py`, `store/backend/src/imports/service.py`, `store/backend/README.md`, `docs/architecture/entity-relationship-diagram.md`
+- Test: `store/backend/tests/test_imports.py`
 
 **Interfaces and invariants:**
 - `SnapshotSellingOption.kind` is optional. When absent it is derived with the T1 backfill rule. Imported product barcodes create generic assignments.
@@ -379,9 +379,9 @@ Returns and refunds; sealed or open package-instance tracking; lots, batches and
 **Prerequisites:** Phase A deployed to the development backend.
 
 **Files:**
-- Create: `app/lib/features/inventory/domain/barcode_resolution.dart`
-- Modify: `app/lib/features/inventory/domain/product.dart`, `app/lib/features/inventory/data/product_repository.dart`, `app/lib/features/inventory/data/remote_product_repository.dart`, `app/lib/features/billing/domain/bill.dart`, `app/lib/features/billing/data/remote_billing_repository.dart`, `app/lib/core/database/app_database.dart`, `app/lib/core/errors/app_exception.dart`, `app/lib/core/network/api_client.dart`
-- Test: `app/test/features/repositories/remote_repositories_test.dart`, `app/test/features/inventory/data/product_repository_test.dart`, `app/test/core/database/billing_schema_migration_test.dart`
+- Create: `store/app/lib/features/inventory/domain/barcode_resolution.dart`
+- Modify: `store/app/lib/features/inventory/domain/product.dart`, `store/app/lib/features/inventory/data/product_repository.dart`, `store/app/lib/features/inventory/data/remote_product_repository.dart`, `store/app/lib/features/billing/domain/bill.dart`, `store/app/lib/features/billing/data/remote_billing_repository.dart`, `store/app/lib/core/database/app_database.dart`, `store/app/lib/core/errors/app_exception.dart`, `store/app/lib/core/network/api_client.dart`
+- Test: `store/app/test/features/repositories/remote_repositories_test.dart`, `store/app/test/features/inventory/data/product_repository_test.dart`, `store/app/test/core/database/billing_schema_migration_test.dart`
 
 **Interfaces and invariants:**
 - Produces `enum SellingOptionKind { measured, fixed }`. `SellingOption` and `SellingOptionDraft` gain `kind`, `isActive` and `barcode`. `Product.activeSellingOptions` returns active options in sort order. `BillLine.sellingOptionKind`.
@@ -407,8 +407,8 @@ Returns and refunds; sealed or open package-instance tracking; lots, batches and
 **Prerequisites:** T8.
 
 **Files:**
-- Create: `app/lib/features/billing/domain/sale_decision.dart`, `app/test/features/billing/domain/sale_decision_test.dart`
-- Modify: `app/lib/features/billing/application/billing_controller.dart`, `app/lib/features/billing/application/billing_workspace_controller.dart`
+- Create: `store/app/lib/features/billing/domain/sale_decision.dart`, `store/app/test/features/billing/domain/sale_decision_test.dart`
+- Modify: `store/app/lib/features/billing/application/billing_controller.dart`, `store/app/lib/features/billing/application/billing_workspace_controller.dart`
 
 **Interfaces and invariants:**
 - Produces `SaleDecision decideSale(Product product, {String? scannedOptionId})` returning `DirectAdd(SellingOption option, int baseQuantity)`, `NeedsSheet(SellingOption preselected)` or `NoActiveOption()`.
@@ -433,9 +433,9 @@ Layout reference for this phase: `docs/inventory/assets/product-entry-and-stock-
 **Prerequisites:** T8.
 
 **Files:**
-- Create: `app/lib/features/inventory/presentation/product_form/product_form_state.dart`, `.../product_form/stock_basis_step.dart`
-- Modify: `app/lib/features/inventory/presentation/product_form_page.dart`
-- Test: `app/test/features/inventory/presentation/product_form_page_test.dart`
+- Create: `store/app/lib/features/inventory/presentation/product_form/product_form_state.dart`, `.../product_form/stock_basis_step.dart`
+- Modify: `store/app/lib/features/inventory/presentation/product_form_page.dart`
+- Test: `store/app/test/features/inventory/presentation/product_form_page_test.dart`
 
 **Interfaces and invariants:**
 - Produces `ProductFormState`, an immutable value holding every field of both steps, so values survive step changes and failed saves.
@@ -458,9 +458,9 @@ Layout reference for this phase: `docs/inventory/assets/product-entry-and-stock-
 **Prerequisites:** T10.
 
 **Files:**
-- Create: `app/lib/features/inventory/presentation/product_form/ways_to_sell_step.dart`, `.../product_form/quantity_unit_field.dart`
-- Modify: `app/lib/features/inventory/presentation/product_form_page.dart`, `app/lib/features/inventory/application/inventory_controller.dart`
-- Test: `app/test/features/inventory/presentation/product_form_page_test.dart`, `app/test/features/inventory/application/inventory_controller_test.dart`
+- Create: `store/app/lib/features/inventory/presentation/product_form/ways_to_sell_step.dart`, `.../product_form/quantity_unit_field.dart`
+- Modify: `store/app/lib/features/inventory/presentation/product_form_page.dart`, `store/app/lib/features/inventory/application/inventory_controller.dart`
+- Test: `store/app/test/features/inventory/presentation/product_form_page_test.dart`, `store/app/test/features/inventory/application/inventory_controller_test.dart`
 
 **Interfaces and invariants:**
 - Item products: default is one item, a fixed option containing 1, with "Selling price per item".
@@ -484,9 +484,9 @@ Layout reference for this phase: `docs/inventory/assets/product-entry-and-stock-
 **Prerequisites:** T11.
 
 **Files:**
-- Create: `app/lib/features/inventory/presentation/product_form/fixed_pack_sheet.dart`, `.../product_form/other_ways_section.dart`
-- Modify: `app/lib/features/inventory/presentation/product_form/ways_to_sell_step.dart`
-- Test: `app/test/features/inventory/presentation/product_form_page_test.dart`
+- Create: `store/app/lib/features/inventory/presentation/product_form/fixed_pack_sheet.dart`, `.../product_form/other_ways_section.dart`
+- Modify: `store/app/lib/features/inventory/presentation/product_form/ways_to_sell_step.dart`
+- Test: `store/app/test/features/inventory/presentation/product_form_page_test.dart`
 
 **Interfaces and invariants:**
 - The section is collapsed, with the action "Add another way to sell". No empty card.
@@ -514,8 +514,8 @@ Layout reference for this phase: `docs/inventory/assets/product-entry-and-stock-
 **Prerequisites:** T6, T8, T12.
 
 **Files:**
-- Create: `app/lib/features/inventory/presentation/receive_stock_page.dart`, `.../stock_correction_sheet.dart`, `app/test/features/inventory/presentation/receive_stock_page_test.dart`
-- Modify: `app/lib/features/inventory/application/inventory_controller.dart`, `app/lib/features/inventory/presentation/stock_entry_sheet.dart` (removed once callers move), `app/lib/features/inventory/presentation/inventory_page.dart`, `app/lib/features/inventory/presentation/product_form_page.dart`, `app/lib/features/inventory/presentation/stock_ledger_sheet.dart`
+- Create: `store/app/lib/features/inventory/presentation/receive_stock_page.dart`, `.../stock_correction_sheet.dart`, `store/app/test/features/inventory/presentation/receive_stock_page_test.dart`
+- Modify: `store/app/lib/features/inventory/application/inventory_controller.dart`, `store/app/lib/features/inventory/presentation/stock_entry_sheet.dart` (removed once callers move), `store/app/lib/features/inventory/presentation/inventory_page.dart`, `store/app/lib/features/inventory/presentation/product_form_page.dart`, `store/app/lib/features/inventory/presentation/stock_ledger_sheet.dart`
 
 **Interfaces and invariants:**
 - Produces `InventoryController.receivePackStock({productId, sellingOptionId, packCount, totalCostPaise, idempotencyKey})`, `receiveCustomStock({productId, inputQuantityString, inputUnit, totalCostPaise, idempotencyKey})`, and `correctStock({productId, signedBaseQuantity, reason, idempotencyKey})`. Only the correction method sends a base-unit delta.
@@ -547,8 +547,8 @@ Layout reference for this phase: `docs/inventory/assets/product-to-billing-workf
 **Prerequisites:** T9.
 
 **Files:**
-- Create: `app/lib/features/billing/presentation/quantity/measured_quantity_input.dart`, `.../quantity/fixed_pack_stepper.dart`, `app/lib/features/billing/domain/quantity_preview.dart`, `app/test/features/billing/domain/quantity_preview_test.dart`, `app/test/features/billing/presentation/quantity_sheet_test.dart`
-- Modify: `app/lib/features/billing/presentation/quantity_sheet.dart`, `app/lib/features/billing/presentation/billing_page.dart`
+- Create: `store/app/lib/features/billing/presentation/quantity/measured_quantity_input.dart`, `.../quantity/fixed_pack_stepper.dart`, `store/app/lib/features/billing/domain/quantity_preview.dart`, `store/app/test/features/billing/domain/quantity_preview_test.dart`, `store/app/test/features/billing/presentation/quantity_sheet_test.dart`
+- Modify: `store/app/lib/features/billing/presentation/quantity_sheet.dart`, `store/app/lib/features/billing/presentation/billing_page.dart`
 
 **Interfaces and invariants:**
 - Produces `QuantityPreview previewLine(SellingOption option, int baseQuantity)` returning `totalPaise` from `priceForBaseQuantity` and `stockUseBaseQuantity`. No `double` anywhere in the sheet.
@@ -574,8 +574,8 @@ Layout reference for this phase: `docs/inventory/assets/product-to-billing-workf
 **Prerequisites:** T5, T8, T9, T14.
 
 **Files:**
-- Modify: `app/lib/features/billing/application/billing_workspace_controller.dart`, `app/lib/features/billing/application/billing_workspace_state.dart`, `app/lib/features/billing/presentation/billing_page.dart`, `app/lib/features/billing/presentation/workspace/unknown_barcode_sheet.dart`, `app/lib/features/billing/presentation/workspace/billing_scanner_panel.dart`, `app/lib/features/inventory/presentation/inventory_page.dart`
-- Test: `app/test/features/billing/application/billing_workspace_controller_test.dart`, `app/test/features/billing/presentation/scanning_workspace_test.dart`
+- Modify: `store/app/lib/features/billing/application/billing_workspace_controller.dart`, `store/app/lib/features/billing/application/billing_workspace_state.dart`, `store/app/lib/features/billing/presentation/billing_page.dart`, `store/app/lib/features/billing/presentation/workspace/unknown_barcode_sheet.dart`, `store/app/lib/features/billing/presentation/workspace/billing_scanner_panel.dart`, `store/app/lib/features/inventory/presentation/inventory_page.dart`
+- Test: `store/app/test/features/billing/application/billing_workspace_controller_test.dart`, `store/app/test/features/billing/presentation/scanning_workspace_test.dart`
 
 **Interfaces and invariants:**
 - `acceptDetection` calls `ProductRepository.resolveBarcode` and then `decideSale(product, scannedOptionId: ...)`.
@@ -599,8 +599,8 @@ Layout reference for this phase: `docs/inventory/assets/product-to-billing-workf
 **Prerequisites:** T14, T15.
 
 **Files:**
-- Modify: `app/lib/features/billing/presentation/workspace/bill_cart.dart`, `app/lib/features/billing/presentation/billing_page.dart`, `app/lib/features/billing/application/checkout_controller.dart`, `app/lib/features/billing/presentation/checkout/checkout_sheet.dart`
-- Test: `app/test/features/billing/presentation/billing_page_test.dart`, `app/test/features/billing/presentation/checkout_flow_test.dart`
+- Modify: `store/app/lib/features/billing/presentation/workspace/bill_cart.dart`, `store/app/lib/features/billing/presentation/billing_page.dart`, `store/app/lib/features/billing/application/checkout_controller.dart`, `store/app/lib/features/billing/presentation/checkout/checkout_sheet.dart`
+- Test: `store/app/test/features/billing/presentation/billing_page_test.dart`, `store/app/test/features/billing/presentation/checkout_flow_test.dart`
 
 **Interfaces and invariants:**
 - Measured line: "Basmati Rice · Loose", "2.5 kg at ₹60/kg", and a quantity chip that reopens the T14 sheet. No −/+ stepper.

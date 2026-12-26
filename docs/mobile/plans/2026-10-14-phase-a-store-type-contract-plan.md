@@ -32,9 +32,9 @@
 ### Task 1: Migrate and constrain store type
 
 **Files:**
-- Create: `backend/alembic/versions/f2c4d6e8a0b1_add_store_type.py`
-- Modify: `backend/src/stores/models.py`
-- Test: `backend/tests/test_migrations.py`
+- Create: `store/backend/alembic/versions/f2c4d6e8a0b1_add_store_type.py`
+- Modify: `store/backend/src/stores/models.py`
+- Test: `store/backend/tests/test_migrations.py`
 
 **Interfaces:**
 - Consumes: existing `stores` table at Alembic head `e4a1c7d90b26`
@@ -115,17 +115,17 @@ Expected: upgrade succeeds and Alembic reports no new upgrade operations.
 - [ ] **Step 5: Commit**
 
 ```bash
-git add backend/alembic/versions backend/src/stores/models.py backend/tests/test_migrations.py
+git add store/backend/alembic/versions store/backend/src/stores/models.py store/backend/tests/test_migrations.py
 git commit -m "feat(stores): persist validated store type"
 ```
 
 ### Task 2: Require store type during creation
 
 **Files:**
-- Modify: `backend/src/stores/schemas.py`
-- Modify: `backend/src/stores/service.py`
-- Modify: `backend/tests/conftest.py`
-- Test: `backend/tests/test_stores.py`
+- Modify: `store/backend/src/stores/schemas.py`
+- Modify: `store/backend/src/stores/service.py`
+- Modify: `store/backend/tests/conftest.py`
+- Test: `store/backend/tests/test_stores.py`
 
 **Interfaces:**
 - Consumes: `Store.store_type` from Task 1
@@ -195,18 +195,18 @@ Expected: PASS.
 - [ ] **Step 5: Commit**
 
 ```bash
-git add backend/src/stores backend/tests/conftest.py backend/tests/test_stores.py backend/tests/test_idempotency_concurrency.py
+git add store/backend/src/stores store/backend/tests/conftest.py store/backend/tests/test_stores.py store/backend/tests/test_idempotency_concurrency.py
 git commit -m "feat(stores): require type when creating a store"
 ```
 
 ### Task 3: Expose store type through bootstrap
 
 **Files:**
-- Modify: `backend/src/identity/schemas.py`
-- Modify: `backend/src/identity/service.py`
-- Modify: `backend/src/stores/router.py`
-- Test: `backend/tests/test_stores.py`
-- Test: `backend/tests/test_store_access_and_rbac.py`
+- Modify: `store/backend/src/identity/schemas.py`
+- Modify: `store/backend/src/identity/service.py`
+- Modify: `store/backend/src/stores/router.py`
+- Test: `store/backend/tests/test_stores.py`
+- Test: `store/backend/tests/test_store_access_and_rbac.py`
 
 **Interfaces:**
 - Consumes: `StoreType` and `Store.store_type`
@@ -239,7 +239,7 @@ Expected: Alembic check, Ruff, Mypy and pytest all pass; only the opt-in Firebas
 - [ ] **Step 5: Commit**
 
 ```bash
-git add backend/src/identity backend/src/stores/router.py backend/tests
+git add store/backend/src/identity store/backend/src/stores/router.py store/backend/tests
 git commit -m "feat(identity): include store type in store summaries"
 ```
 

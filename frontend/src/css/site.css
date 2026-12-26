@@ -1,4 +1,4 @@
-/* Maneeo website. Brand primitives come from app/lib/core/theme/app_colors.dart. */
+/* Maneeo website. Brand primitives come from store/app/lib/core/theme/app_colors.dart. */
 :root {
   color-scheme: light;
   --ivory: #F7F3E9;

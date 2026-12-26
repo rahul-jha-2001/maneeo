@@ -93,11 +93,11 @@ The existing Firebase emulator smoke test may remain skipped in the normal backe
 **Prerequisites:** Existing Flutter tests pass.
 
 **Files:**
-- Modify: `app/lib/features/inventory/application/inventory_controller.dart`
-- Modify: `app/lib/features/inventory/presentation/product_form_page.dart`
-- Modify: `app/lib/features/billing/presentation/billing_page.dart`
-- Test: `app/test/features/inventory/presentation/inventory_page_test.dart`
-- Test: `app/test/features/billing/presentation/billing_page_test.dart`
+- Modify: `store/app/lib/features/inventory/application/inventory_controller.dart`
+- Modify: `store/app/lib/features/inventory/presentation/product_form_page.dart`
+- Modify: `store/app/lib/features/billing/presentation/billing_page.dart`
+- Test: `store/app/test/features/inventory/presentation/inventory_page_test.dart`
+- Test: `store/app/test/features/billing/presentation/billing_page_test.dart`
 
 **Interfaces and invariants:**
 - Produces: `InventoryController.productMutationIdentity({required ProductFormInput input, Product? existing}) -> String`.
@@ -245,11 +245,11 @@ git commit -m "fix: canonicalize mobile retry identities"
 **Prerequisites:** Docker, the backend virtual environment, Firebase project access, and either local ADC or an ignored local credential file are available.
 
 **Files:**
-- Verify: `backend/.env.example`
-- Local only: `backend/.env` — never commit.
-- Verify: `backend/src/identity/firebase.py`
+- Verify: `store/backend/.env.example`
+- Local only: `store/backend/.env` — never commit.
+- Verify: `store/backend/src/identity/firebase.py`
 - Verify: `backend/docker-compose.yml`
-- Verify: `backend/scripts/run_tests.sh`
+- Verify: `store/backend/scripts/run_tests.sh`
 
 **Interfaces and invariants:**
 - Produces: FastAPI on `0.0.0.0:8000` and PostgreSQL on local port `5434`.
@@ -267,7 +267,7 @@ Expected: Alembic, Ruff, Mypy, and all non-optional tests pass. The Firebase emu
 
 - [ ] **Step 2: Configure the local development database**
 
-Create `backend/.env` from `.env.example` with:
+Create `store/backend/.env` from `.env.example` with:
 
 ```dotenv
 DATABASE_URL=postgresql+psycopg://postgres:postgres@localhost:5434/retail_db
@@ -335,11 +335,11 @@ Expected: HTTP 401.
 **Prerequisites:** Task 2 server remains running; phone and development computer are on the same Wi-Fi network.
 
 **Files:**
-- Verify: `app/android/app/google-services.json`
-- Verify: `app/lib/firebase_options.dart`
-- Verify: `app/android/app/src/debug/AndroidManifest.xml`
-- Verify: `app/android/app/src/main/AndroidManifest.xml`
-- Verify: `app/lib/core/config/app_config.dart`
+- Verify: `store/app/android/app/google-services.json`
+- Verify: `store/app/lib/firebase_options.dart`
+- Verify: `store/app/android/app/src/debug/AndroidManifest.xml`
+- Verify: `store/app/android/app/src/main/AndroidManifest.xml`
+- Verify: `store/app/lib/core/config/app_config.dart`
 
 **Interfaces and invariants:**
 - Consumes: the resolved `API_BASE_URL=http://$LAN_IP:8000` through `--dart-define`.

@@ -34,7 +34,7 @@
 - Commit after each task. Do not add a `Co-Authored-By: Claude` line.
 - Touch only:
   - `frontend/`
-  - `backend/compose.yml` (only if a task says so)
+  - `store/backend/compose.yml` (only if a task says so)
   - `.github/workflows/deploy.yml`
   - `docs/superpowers/plans/2026-12-18-maneeo-pharmacy-backend.md`
   - `pharma/backend/README.md`
@@ -647,7 +647,7 @@ Each item below is pinned by a named test or check in the task that owns it.
   ```
   proxy_pass http://frontend:80; proxy_http_version 1.1; proxy_set_header Host $$host; proxy_set_header X-Forwarded-Proto $$scheme;
   ```
-  No cache is needed, since the frontend sets its own Cache-Control. Do not edit `backend/compose.yml` for this: phase 2 is applied by the user after the certificate exists.
+  No cache is needed, since the frontend sets its own Cache-Control. Do not edit `store/backend/compose.yml` for this: phase 2 is applied by the user after the certificate exists.
 - [x] **Step 2: Add the manual steps to `pharma/backend/README.md`:**
   - In Firebase, register a web app for project `maneeo-848b2`, and put its `apiKey` and `appId` into `frontend/site.config.json` → `pharma.firebase`.
   - Add `pharma.maneeo.shop` to Auth's authorized domains, and enable the Phone provider if it is not already on.

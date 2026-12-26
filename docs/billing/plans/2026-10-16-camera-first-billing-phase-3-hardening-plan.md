@@ -33,22 +33,22 @@
 
 ## File Map
 
-- Modify `app/lib/features/billing/presentation/billing_page.dart` — centralized child-flow pause helpers and Back hierarchy.
-- Modify `app/lib/features/billing/application/billing_workspace_controller.dart` — any missing bill-switch/mutation pause integration revealed by tests.
-- Modify `app/lib/features/billing/application/billing_workspace_state.dart` — only if an explicit, non-overlapping reason is required.
-- Modify `app/lib/features/billing/presentation/workspace/camera_first_billing_workspace.dart` — camera subtree repaint isolation and unavailable state.
-- Modify `app/lib/features/scanner/presentation/barcode_scanner_view.dart` — bounded lifecycle fixes only.
+- Modify `store/app/lib/features/billing/presentation/billing_page.dart` — centralized child-flow pause helpers and Back hierarchy.
+- Modify `store/app/lib/features/billing/application/billing_workspace_controller.dart` — any missing bill-switch/mutation pause integration revealed by tests.
+- Modify `store/app/lib/features/billing/application/billing_workspace_state.dart` — only if an explicit, non-overlapping reason is required.
+- Modify `store/app/lib/features/billing/presentation/workspace/camera_first_billing_workspace.dart` — camera subtree repaint isolation and unavailable state.
+- Modify `store/app/lib/features/scanner/presentation/barcode_scanner_view.dart` — bounded lifecycle fixes only.
 - Extend existing Billing presentation/controller tests rather than creating parallel duplicate suites.
 - Create `docs/billing/verification/2026-10-16-camera-first-billing-device-checklist.md` — evidence record for physical testing.
 
 ### Task 1: Unify child-flow pause and return behavior
 
 **Files:**
-- Modify: `app/lib/features/billing/presentation/billing_page.dart`
-- Modify: `app/test/features/billing/presentation/billing_lifecycle_test.dart`
-- Modify: `app/test/features/billing/presentation/quantity_sheet_test.dart`
-- Modify: `app/test/features/billing/presentation/checkout_flow_test.dart`
-- Modify: `app/test/features/billing/presentation/billing_page_test.dart`
+- Modify: `store/app/lib/features/billing/presentation/billing_page.dart`
+- Modify: `store/app/test/features/billing/presentation/billing_lifecycle_test.dart`
+- Modify: `store/app/test/features/billing/presentation/quantity_sheet_test.dart`
+- Modify: `store/app/test/features/billing/presentation/checkout_flow_test.dart`
+- Modify: `store/app/test/features/billing/presentation/billing_page_test.dart`
 
 **Interfaces:**
 - Consumes: Phase 1 reason set and Phase 2 drawer state.
@@ -107,10 +107,10 @@ Expected: all selected tests pass.
 ### Task 2: Prove bill-switch and lifecycle race safety
 
 **Files:**
-- Modify: `app/lib/features/billing/application/billing_workspace_controller.dart`
-- Modify: `app/test/features/billing/application/billing_workspace_controller_test.dart`
-- Modify: `app/test/features/billing/presentation/multiple_bills_test.dart`
-- Modify: `app/test/features/billing/presentation/billing_lifecycle_test.dart`
+- Modify: `store/app/lib/features/billing/application/billing_workspace_controller.dart`
+- Modify: `store/app/test/features/billing/application/billing_workspace_controller_test.dart`
+- Modify: `store/app/test/features/billing/presentation/multiple_bills_test.dart`
+- Modify: `store/app/test/features/billing/presentation/billing_lifecycle_test.dart`
 
 **Interfaces:**
 - Consumes: immutable `ScanSession`, store operation token/generation, persistent scanner controller.
@@ -153,12 +153,12 @@ Expected: all selected tests pass.
 ### Task 3: Harden camera fallback, Back, torch, and rebuild isolation
 
 **Files:**
-- Modify: `app/lib/features/billing/presentation/workspace/camera_first_billing_workspace.dart`
-- Modify: `app/lib/features/scanner/presentation/barcode_scanner_view.dart`
-- Modify: `app/lib/features/billing/presentation/billing_page.dart`
-- Modify: `app/test/features/billing/presentation/camera_first_billing_workspace_test.dart`
-- Modify: `app/test/features/billing/presentation/billing_lifecycle_test.dart`
-- Modify: `app/test/features/billing/presentation/scanning_workspace_test.dart`
+- Modify: `store/app/lib/features/billing/presentation/workspace/camera_first_billing_workspace.dart`
+- Modify: `store/app/lib/features/scanner/presentation/barcode_scanner_view.dart`
+- Modify: `store/app/lib/features/billing/presentation/billing_page.dart`
+- Modify: `store/app/test/features/billing/presentation/camera_first_billing_workspace_test.dart`
+- Modify: `store/app/test/features/billing/presentation/billing_lifecycle_test.dart`
+- Modify: `store/app/test/features/billing/presentation/scanning_workspace_test.dart`
 
 **Interfaces:**
 - Consumes: integrated workspace and page-owned controller.

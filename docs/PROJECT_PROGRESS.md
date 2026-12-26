@@ -449,7 +449,7 @@ Harden all child flows (quantity sheets, manual search, unknown barcodes, checko
      barcode-less, current-model) with `float32_le_base64` vectors, and registered
      `GZipMiddleware` (`minimum_size=1024`) for large JSON responses.
 9. **Task 9: Full backend verification and documentation** (documentation):
-   - Documented the device sync API and its operational invariants in `backend/README.md`
+   - Documented the device sync API and its operational invariants in `store/backend/README.md`
      and recorded this section in `docs/PROJECT_PROGRESS.md`.
 
 ### Contract Summary
@@ -469,7 +469,7 @@ Harden all child flows (quantity sheets, manual search, unknown barcodes, checko
 
 ### Verification
 
-- The complete backend gate (`backend/scripts/run_tests.sh`) passes: Alembic check,
+- The complete backend gate (`store/backend/scripts/run_tests.sh`) passes: Alembic check,
   Ruff format/check, strict Mypy, and pytest **375 passed**, 2 documented optional skips
   (real Firebase and real embedding-model tests).
 
@@ -526,7 +526,7 @@ Harden all child flows (quantity sheets, manual search, unknown barcodes, checko
 - `dart format --output=none --set-exit-if-changed lib test`: exit `0` (256 files, 0 changed).
 - `flutter analyze`: `No issues found!`.
 - `flutter test`: **972 passed**, All tests passed!.
-- Backend plan gate (`backend/scripts/run_tests.sh`): **375 passed**, 2 documented optional
+- Backend plan gate (`store/backend/scripts/run_tests.sh`): **375 passed**, 2 documented optional
   skips, confirming the Flutter client against the verified backend sync API.
 
 ### Pending Manual Verification
@@ -583,7 +583,7 @@ Harden all child flows (quantity sheets, manual search, unknown barcodes, checko
 5. **Task 5: Publish and verify the contract** (documentation):
    - Added `tests/test_openapi_contract.py` pinning operation discriminators, batch
      bounds, headers, the ownership route, bootstrap timestamps, and result enums.
-   - Documented the contract in `backend/README.md` and recorded this section.
+   - Documented the contract in `store/backend/README.md` and recorded this section.
 
 ### Contract Summary
 

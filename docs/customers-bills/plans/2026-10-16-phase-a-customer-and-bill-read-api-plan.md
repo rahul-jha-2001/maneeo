@@ -31,10 +31,10 @@
 ### Task 1: Customer summary contracts and list query
 
 **Files:**
-- Modify: `backend/src/customers/schemas.py`
-- Modify: `backend/src/customers/service.py`
-- Modify: `backend/src/customers/router.py`
-- Test: `backend/tests/test_customers.py`
+- Modify: `store/backend/src/customers/schemas.py`
+- Modify: `store/backend/src/customers/service.py`
+- Modify: `store/backend/src/customers/router.py`
+- Test: `store/backend/tests/test_customers.py`
 
 **Interfaces:**
 - Produces: `CustomerSummaryResponse`, `CustomerListResponse`
@@ -78,9 +78,9 @@ Commit: `feat(customers): add credit summary and directory reads`
 ### Task 2: Composable bill-history filters
 
 **Files:**
-- Modify: `backend/src/billing/router.py`
-- Modify: `backend/src/billing/service.py`
-- Test: `backend/tests/test_billing_workspace.py`
+- Modify: `store/backend/src/billing/router.py`
+- Modify: `store/backend/src/billing/service.py`
+- Test: `store/backend/tests/test_billing_workspace.py`
 
 **Interfaces:**
 - Extends: `BillingService.list_bills(..., customer_id, method, settlement_status, q, date_from, date_to)`
@@ -118,9 +118,9 @@ Commit: `feat(billing): add customer and settlement history filters`
 ### Task 3: Migration/index check and backend gate
 
 **Files:**
-- Create only if query plans require it: `backend/alembic/versions/<revision>_customer_bill_history_indexes.py`
-- Modify: `backend/tests/test_migrations.py` only when a migration is added
-- Modify: `backend/README.md`
+- Create only if query plans require it: `store/backend/alembic/versions/<revision>_customer_bill_history_indexes.py`
+- Modify: `store/backend/tests/test_migrations.py` only when a migration is added
+- Modify: `store/backend/README.md`
 
 **Interfaces:**
 - Consumes: Tasks 1–2 query shapes

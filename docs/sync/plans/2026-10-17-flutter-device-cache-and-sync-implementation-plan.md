@@ -41,21 +41,21 @@
 
 | File | Responsibility |
 |---|---|
-| `app/lib/core/database/database_provider.dart` | Persistent Drift construction and Riverpod ownership |
-| `app/lib/core/database/app_database.dart` | Schema v6 tables, indexes, and migration |
-| `app/lib/features/sync/domain/sync_models.dart` | Manifest and snapshot value objects plus validation |
-| `app/lib/features/sync/data/sync_repository.dart` | Sync API abstraction and remote JSON mapping |
-| `app/lib/features/sync/data/sync_cache.dart` | Atomic Drift snapshot application and metadata reads |
-| `app/lib/features/sync/application/sync_controller.dart` | Manifest comparison, ordering, coalescing, lifecycle state |
-| `app/lib/features/billing/data/billing_catalog_reader.dart` | Billing-only local product lookup/search/barcode resolution |
-| `app/lib/features/sync/application/sync_providers.dart` | Riverpod wiring for repository/cache/controller |
+| `store/app/lib/core/database/database_provider.dart` | Persistent Drift construction and Riverpod ownership |
+| `store/app/lib/core/database/app_database.dart` | Schema v6 tables, indexes, and migration |
+| `store/app/lib/features/sync/domain/sync_models.dart` | Manifest and snapshot value objects plus validation |
+| `store/app/lib/features/sync/data/sync_repository.dart` | Sync API abstraction and remote JSON mapping |
+| `store/app/lib/features/sync/data/sync_cache.dart` | Atomic Drift snapshot application and metadata reads |
+| `store/app/lib/features/sync/application/sync_controller.dart` | Manifest comparison, ordering, coalescing, lifecycle state |
+| `store/app/lib/features/billing/data/billing_catalog_reader.dart` | Billing-only local product lookup/search/barcode resolution |
+| `store/app/lib/features/sync/application/sync_providers.dart` | Riverpod wiring for repository/cache/controller |
 
 ## Task 1: Open One Persistent Production Drift Database
 
 **Files:**
-- Create: `app/lib/core/database/database_provider.dart`
-- Modify: `app/lib/core/providers/repository_providers.dart`
-- Test: `app/test/core/database/database_provider_test.dart`
+- Create: `store/app/lib/core/database/database_provider.dart`
+- Modify: `store/app/lib/core/providers/repository_providers.dart`
+- Test: `store/app/test/core/database/database_provider_test.dart`
 
 **Interfaces:**
 - Produces: `AppDatabase openProductionDatabase()` using `driftDatabase(name: 'retail_cache')`.
@@ -91,17 +91,17 @@ Expected: PASS; `flutter analyze` reports no issues.
 - [x] **Step 5: Commit**
 
 ```bash
-git add app/lib/core/database/database_provider.dart app/lib/core/providers/repository_providers.dart app/test/core/database/database_provider_test.dart
+git add store/app/lib/core/database/database_provider.dart store/app/lib/core/providers/repository_providers.dart store/app/test/core/database/database_provider_test.dart
 git commit -m "feat(sync): open persistent device database"
 ```
 
 ## Task 2: Add Sync Schema, Versions, Vectors, and Indexes
 
 **Files:**
-- Modify: `app/lib/core/database/app_database.dart`
-- Regenerate: `app/lib/core/database/app_database.g.dart`
-- Create: `app/test/core/database/sync_schema_migration_test.dart`
-- Modify: `app/test/core/database/billing_schema_migration_test.dart`
+- Modify: `store/app/lib/core/database/app_database.dart`
+- Regenerate: `store/app/lib/core/database/app_database.g.dart`
+- Create: `store/app/test/core/database/sync_schema_migration_test.dart`
+- Modify: `store/app/test/core/database/billing_schema_migration_test.dart`
 
 **Interfaces:**
 - Produces: schema version `6`.
@@ -140,17 +140,17 @@ Expected: PASS, including historical bill preservation.
 - [x] **Step 6: Commit**
 
 ```bash
-git add app/lib/core/database app/test/core/database
+git add store/app/lib/core/database store/app/test/core/database
 git commit -m "feat(sync): persist catalogue revisions and embeddings"
 ```
 
 ## Task 3: Model and Fetch Sync Snapshots
 
 **Files:**
-- Create: `app/lib/features/sync/domain/sync_models.dart`
-- Create: `app/lib/features/sync/data/sync_repository.dart`
-- Create: `app/test/features/sync/data/remote_sync_repository_test.dart`
-- Create: `app/test/features/sync/domain/sync_models_test.dart`
+- Create: `store/app/lib/features/sync/domain/sync_models.dart`
+- Create: `store/app/lib/features/sync/data/sync_repository.dart`
+- Create: `store/app/test/features/sync/data/remote_sync_repository_test.dart`
+- Create: `store/app/test/features/sync/domain/sync_models_test.dart`
 
 **Interfaces:**
 - Produces: `SyncManifest`, `CatalogSnapshot`, `StockSnapshot`, `EmbeddingSnapshot` and item types.
@@ -180,15 +180,15 @@ Expected: PASS.
 - [x] **Step 6: Commit**
 
 ```bash
-git add app/lib/features/sync app/test/features/sync
+git add store/app/lib/features/sync store/app/test/features/sync
 git commit -m "feat(sync): add device sync API contracts"
 ```
 
 ## Task 4: Apply Catalogue Snapshots Atomically
 
 **Files:**
-- Create: `app/lib/features/sync/data/sync_cache.dart`
-- Test: `app/test/features/sync/data/sync_cache_catalog_test.dart`
+- Create: `store/app/lib/features/sync/data/sync_cache.dart`
+- Test: `store/app/test/features/sync/data/sync_cache_catalog_test.dart`
 
 **Interfaces:**
 - Produces: `SyncCache(AppDatabase database)`.
@@ -219,15 +219,15 @@ Expected: PASS; existing historical billing tests remain green.
 - [x] **Step 6: Commit**
 
 ```bash
-git add app/lib/features/sync/data/sync_cache.dart app/test/features/sync/data/sync_cache_catalog_test.dart
+git add store/app/lib/features/sync/data/sync_cache.dart store/app/test/features/sync/data/sync_cache_catalog_test.dart
 git commit -m "feat(sync): apply catalogue snapshots atomically"
 ```
 
 ## Task 5: Apply Stock Snapshots Without Losing Entity Versions
 
 **Files:**
-- Modify: `app/lib/features/sync/data/sync_cache.dart`
-- Create: `app/test/features/sync/data/sync_cache_stock_test.dart`
+- Modify: `store/app/lib/features/sync/data/sync_cache.dart`
+- Create: `store/app/test/features/sync/data/sync_cache_stock_test.dart`
 
 **Interfaces:**
 - Produces: `Future<void> applyStock(StockSnapshot snapshot, String selectedStoreId)`.
@@ -252,15 +252,15 @@ Expected: PASS.
 - [x] **Step 5: Commit**
 
 ```bash
-git add app/lib/features/sync/data/sync_cache.dart app/test/features/sync/data/sync_cache_stock_test.dart
+git add store/app/lib/features/sync/data/sync_cache.dart store/app/test/features/sync/data/sync_cache_stock_test.dart
 git commit -m "feat(sync): apply stock snapshots atomically"
 ```
 
 ## Task 6: Apply and Replace Embedding Snapshots
 
 **Files:**
-- Modify: `app/lib/features/sync/data/sync_cache.dart`
-- Create: `app/test/features/sync/data/sync_cache_embeddings_test.dart`
+- Modify: `store/app/lib/features/sync/data/sync_cache.dart`
+- Create: `store/app/test/features/sync/data/sync_cache_embeddings_test.dart`
 
 **Interfaces:**
 - Produces: `Future<void> applyEmbeddings(EmbeddingSnapshot snapshot, String selectedStoreId)`.
@@ -285,21 +285,21 @@ Expected: PASS.
 - [x] **Step 5: Commit**
 
 ```bash
-git add app/lib/features/sync/data/sync_cache.dart app/test/features/sync/data/sync_cache_embeddings_test.dart
+git add store/app/lib/features/sync/data/sync_cache.dart store/app/test/features/sync/data/sync_cache_embeddings_test.dart
 git commit -m "feat(sync): cache product embeddings on device"
 ```
 
 ## Task 7: Give Billing a Local-Only Catalogue Reader
 
 **Files:**
-- Create: `app/lib/features/billing/data/billing_catalog_reader.dart`
-- Modify: `app/lib/core/providers/repository_providers.dart`
-- Modify: `app/lib/features/billing/application/billing_controller.dart`
-- Modify: `app/lib/features/billing/application/billing_workspace_controller.dart`
-- Modify: `app/lib/features/billing/presentation/billing_page.dart`
-- Modify: `app/lib/features/billing/presentation/workspace/product_search_sheet.dart`
-- Create: `app/test/features/billing/data/billing_catalog_reader_test.dart`
-- Modify: `app/test/features/billing/presentation/billing_page_test.dart`
+- Create: `store/app/lib/features/billing/data/billing_catalog_reader.dart`
+- Modify: `store/app/lib/core/providers/repository_providers.dart`
+- Modify: `store/app/lib/features/billing/application/billing_controller.dart`
+- Modify: `store/app/lib/features/billing/application/billing_workspace_controller.dart`
+- Modify: `store/app/lib/features/billing/presentation/billing_page.dart`
+- Modify: `store/app/lib/features/billing/presentation/workspace/product_search_sheet.dart`
+- Create: `store/app/test/features/billing/data/billing_catalog_reader_test.dart`
+- Modify: `store/app/test/features/billing/presentation/billing_page_test.dart`
 
 **Interfaces:**
 - Produces: `abstract interface class BillingCatalogReader` with `search(String query)`, `getById(String id)`, and `resolveBarcode(String code)`.
@@ -330,21 +330,21 @@ Expected: PASS; tests prove Billing works with the remote product repository mad
 - [x] **Step 6: Commit**
 
 ```bash
-git add app/lib/features/billing app/lib/core/providers/repository_providers.dart app/test/features/billing
+git add store/app/lib/features/billing store/app/lib/core/providers/repository_providers.dart store/app/test/features/billing
 git commit -m "feat(sync): read billing catalogue from device cache"
 ```
 
 ## Task 8: Coordinate Manifest-Driven Refresh and App Lifecycle
 
 **Files:**
-- Create: `app/lib/features/sync/application/sync_controller.dart`
-- Create: `app/lib/features/sync/application/sync_providers.dart`
-- Modify: `app/lib/app.dart`
-- Modify: `app/lib/features/auth/application/session_controller.dart`
-- Modify: `app/lib/features/billing/presentation/billing_page.dart`
-- Create: `app/test/features/sync/application/sync_controller_test.dart`
-- Modify: `app/test/features/auth/application/session_controller_test.dart`
-- Modify: `app/test/features/billing/presentation/billing_lifecycle_test.dart`
+- Create: `store/app/lib/features/sync/application/sync_controller.dart`
+- Create: `store/app/lib/features/sync/application/sync_providers.dart`
+- Modify: `store/app/lib/app.dart`
+- Modify: `store/app/lib/features/auth/application/session_controller.dart`
+- Modify: `store/app/lib/features/billing/presentation/billing_page.dart`
+- Create: `store/app/test/features/sync/application/sync_controller_test.dart`
+- Modify: `store/app/test/features/auth/application/session_controller_test.dart`
+- Modify: `store/app/test/features/billing/presentation/billing_lifecycle_test.dart`
 
 **Interfaces:**
 - Produces: `SyncController.checkAndRefresh({required SyncReason reason})`.
@@ -376,18 +376,18 @@ Expected: PASS with no duplicate HTTP calls or stale-store writes.
 - [x] **Step 6: Commit**
 
 ```bash
-git add app/lib/features/sync app/lib/app.dart app/lib/features/auth/application/session_controller.dart app/lib/features/billing app/test/features/sync app/test/features/auth/application/session_controller_test.dart app/test/features/billing
+git add store/app/lib/features/sync store/app/lib/app.dart store/app/lib/features/auth/application/session_controller.dart store/app/lib/features/billing store/app/test/features/sync store/app/test/features/auth/application/session_controller_test.dart store/app/test/features/billing
 git commit -m "feat(sync): coordinate manifest-driven device refresh"
 ```
 
 ## Task 9: Invalidate Cache After Successful Remote Mutations
 
 **Files:**
-- Modify: `app/lib/features/inventory/application/inventory_controller.dart`
-- Modify: `app/lib/features/inventory/application/product_photos_controller.dart`
-- Modify: `app/lib/features/billing/application/checkout_controller.dart`
-- Modify: `app/lib/features/sync/application/sync_controller.dart`
-- Create: `app/test/features/sync/application/sync_invalidation_test.dart`
+- Modify: `store/app/lib/features/inventory/application/inventory_controller.dart`
+- Modify: `store/app/lib/features/inventory/application/product_photos_controller.dart`
+- Modify: `store/app/lib/features/billing/application/checkout_controller.dart`
+- Modify: `store/app/lib/features/sync/application/sync_controller.dart`
+- Create: `store/app/test/features/sync/application/sync_invalidation_test.dart`
 
 **Interfaces:**
 - Produces: `SyncController.invalidate(Set<SyncDataset> datasets)` and scheduled `SyncReason.mutation` check.
@@ -408,7 +408,7 @@ Expected: PASS; existing inventory and checkout controller tests remain unchange
 - [x] **Step 4: Commit**
 
 ```bash
-git add app/lib/features/inventory/application app/lib/features/billing/application app/lib/features/sync app/test/features/sync
+git add store/app/lib/features/inventory/application store/app/lib/features/billing/application store/app/lib/features/sync store/app/test/features/sync
 git commit -m "feat(sync): refresh cache after remote mutations"
 ```
 

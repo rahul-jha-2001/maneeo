@@ -32,10 +32,10 @@
 ### Task 1: Add Ink Ledger theme tokens
 
 **Files:**
-- Create: `app/lib/core/theme/app_colors.dart`
-- Create: `app/lib/core/theme/app_theme.dart`
-- Modify: `app/lib/app.dart`
-- Test: `app/test/core/theme/app_theme_test.dart`
+- Create: `store/app/lib/core/theme/app_colors.dart`
+- Create: `store/app/lib/core/theme/app_theme.dart`
+- Modify: `store/app/lib/app.dart`
+- Test: `store/app/test/core/theme/app_theme_test.dart`
 
 **Interfaces:**
 - Produces: `AppColors` constants and `AppTheme.light()`
@@ -76,16 +76,16 @@ Expected: PASS.
 - [ ] **Step 5: Commit**
 
 ```bash
-git add app/lib/core/theme app/lib/app.dart app/test/core/theme app/test/widget_test.dart
+git add store/app/lib/core/theme store/app/lib/app.dart store/app/test/core/theme store/app/test/widget_test.dart
 git commit -m "feat(ui): establish Ink Ledger theme"
 ```
 
 ### Task 2: Add native splash and brand mark
 
 **Files:**
-- Create: `app/assets/brand/ink_ledger_mark.png`
-- Create: `app/flutter_native_splash.yaml`
-- Modify: `app/pubspec.yaml`
+- Create: `store/app/assets/brand/ink_ledger_mark.png`
+- Create: `store/app/flutter_native_splash.yaml`
+- Modify: `store/app/pubspec.yaml`
 - Generated: native Android/iOS splash resources produced by the package command
 
 **Interfaces:**
@@ -109,17 +109,17 @@ Expected: build succeeds and the produced APK contains the generated splash reso
 - [ ] **Step 4: Commit**
 
 ```bash
-git add app/assets/brand app/flutter_native_splash.yaml app/pubspec.yaml app/pubspec.lock app/android app/ios
+git add store/app/assets/brand store/app/flutter_native_splash.yaml store/app/pubspec.yaml store/app/pubspec.lock app/android app/ios
 git commit -m "feat(onboarding): add Ink Ledger native splash"
 ```
 
 ### Task 3: Persist first-install welcome state
 
 **Files:**
-- Create: `app/lib/features/auth/data/onboarding_preferences.dart`
-- Modify: `app/lib/core/providers/repository_providers.dart`
-- Modify: `app/pubspec.yaml`
-- Test: `app/test/features/auth/data/onboarding_preferences_test.dart`
+- Create: `store/app/lib/features/auth/data/onboarding_preferences.dart`
+- Modify: `store/app/lib/core/providers/repository_providers.dart`
+- Modify: `store/app/pubspec.yaml`
+- Test: `store/app/test/features/auth/data/onboarding_preferences_test.dart`
 
 **Interfaces:**
 - Produces: `abstract interface class OnboardingPreferences` with `Future<bool> hasSeenWelcome()` and `Future<void> markWelcomeSeen()`
@@ -145,20 +145,20 @@ Expected: PASS.
 - [ ] **Step 5: Commit**
 
 ```bash
-git add app/pubspec.yaml app/pubspec.lock app/lib/features/auth/data app/lib/core/providers app/test/features/auth/data
+git add store/app/pubspec.yaml store/app/pubspec.lock store/app/lib/features/auth/data store/app/lib/core/providers store/app/test/features/auth/data
 git commit -m "feat(onboarding): remember first-install welcome"
 ```
 
 ### Task 4: Build the reusable onboarding shell and Welcome
 
 **Files:**
-- Create: `app/lib/features/auth/presentation/widgets/onboarding_scaffold.dart`
-- Create: `app/lib/features/auth/presentation/welcome_page.dart`
-- Create: `app/assets/illustrations/onboarding/welcome_shop.png`
-- Modify: `app/pubspec.yaml`
-- Modify: `app/lib/app.dart`
-- Test: `app/test/features/auth/presentation/welcome_page_test.dart`
-- Test: `app/test/features/auth/presentation/onboarding_root_test.dart`
+- Create: `store/app/lib/features/auth/presentation/widgets/onboarding_scaffold.dart`
+- Create: `store/app/lib/features/auth/presentation/welcome_page.dart`
+- Create: `store/app/assets/illustrations/onboarding/welcome_shop.png`
+- Modify: `store/app/pubspec.yaml`
+- Modify: `store/app/lib/app.dart`
+- Test: `store/app/test/features/auth/presentation/welcome_page_test.dart`
+- Test: `store/app/test/features/auth/presentation/onboarding_root_test.dart`
 
 **Interfaces:**
 - Produces: `OnboardingScaffold`, `WelcomePage(onContinue: ...)`, and the signed-out welcome gate
@@ -192,7 +192,7 @@ Expected: PASS.
 - [ ] **Step 5: Commit**
 
 ```bash
-git add app/assets/illustrations/onboarding app/pubspec.yaml app/lib/app.dart app/lib/features/auth app/test/features/auth
+git add store/app/assets/illustrations/onboarding store/app/pubspec.yaml store/app/lib/app.dart store/app/lib/features/auth store/app/test/features/auth
 git commit -m "feat(onboarding): add responsive first-install welcome"
 ```
 

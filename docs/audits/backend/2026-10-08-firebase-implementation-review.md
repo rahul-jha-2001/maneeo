@@ -47,10 +47,10 @@ Both `backend` and `app` repositories were clean at review start.
 
 The unformatted files are:
 
-- `backend/alembic/versions/917d80b304a7_firebase_identity_and_scoped_idempotency.py`
-- `backend/src/billing/service.py`
+- `store/backend/alembic/versions/917d80b304a7_firebase_identity_and_scoped_idempotency.py`
+- `store/backend/src/billing/service.py`
 
-The committed runner checks Ruff lint and mypy but does not run `ruff format --check`, start PostgreSQL, or wait for database readiness. See `backend/scripts/run_tests.sh:18-25`.
+The committed runner checks Ruff lint and mypy but does not run `ruff format --check`, start PostgreSQL, or wait for database readiness. See `store/backend/scripts/run_tests.sh:18-25`.
 
 ## P0 — Critical
 
@@ -62,15 +62,15 @@ None confirmed.
 
 `get_token_verifier()` selects `FakeFirebaseTokenVerifier` automatically for both `test` and `development` environments:
 
-- `backend/src/identity/firebase.py:122-130`
+- `store/backend/src/identity/firebase.py:122-130`
 
 The default environment is `development`:
 
-- `backend/src/shared/config.py:15`
+- `store/backend/src/shared/config.py:15`
 
 The fake verifier accepts any token shaped like `fake-token:<uid>:<phone_number>`:
 
-- `backend/src/identity/firebase.py:102-114`
+- `store/backend/src/identity/firebase.py:102-114`
 
 Therefore a normally started development API—including one exposed on a shopkeeper's Wi-Fi for phone testing—does not verify Firebase at all. Any caller can choose a Firebase UID and phone number. Fake verification should be enabled only through an explicit test dependency override or an unmistakable opt-in flag that production and ordinary development cannot select accidentally.
 
@@ -78,13 +78,13 @@ Therefore a normally started development API—including one exposed on a shopke
 
 `ScopedIdempotency.check()` performs a normal read and `record()` only stages an insert after the business mutation:
 
-- `backend/src/shared/idempotency.py:25-47`
-- `backend/src/shared/idempotency.py:49-75`
+- `store/backend/src/shared/idempotency.py:25-47`
+- `store/backend/src/shared/idempotency.py:49-75`
 
 Two concurrent requests can both observe no record and both execute. The composite unique constraint prevents two idempotency rows from committing, but the losing request receives a database integrity failure instead of the original stored response. For bootstrap, `SELECT ... FOR UPDATE` cannot lock a user row that does not exist, so two first-time requests can race before the Firebase UID uniqueness constraint is reached:
 
-- `backend/src/identity/service.py:36-52`
-- `backend/src/identity/service.py:110-172`
+- `store/backend/src/identity/service.py:36-52`
+- `store/backend/src/identity/service.py:110-172`
 
 This violates the design requirement that concurrent bootstrap creates exactly one account/store and that identical in-flight retries return the original response. The engine needs an atomic claim/wait/replay mechanism, such as inserting an in-progress key before business work and resolving unique conflicts by waiting for and reading the winning record.
 
@@ -94,16 +94,16 @@ Several operations scope records by a route template but hash only the JSON body
 
 Examples:
 
-- Stock adjustment hashes delta/type/reason but not `product_id`: `backend/src/inventory/service.py:30-42`.
-- Product update hashes the body but not `product_id`: `backend/src/catalog/service.py:217-234`.
-- Bill line creation hashes the body but not `bill_id`: `backend/src/billing/service.py:184-202`.
-- Bill line update hashes quantity but not `bill_id` or `line_id`: `backend/src/billing/service.py:318-337`.
-- Bill cancellation hashes only the constant `cancel`, not `bill_id`: `backend/src/billing/service.py:418-436`.
-- Bill completion hashes only the constant `complete`, not `bill_id`: `backend/src/billing/service.py:487-504`.
+- Stock adjustment hashes delta/type/reason but not `product_id`: `store/backend/src/inventory/service.py:30-42`.
+- Product update hashes the body but not `product_id`: `store/backend/src/catalog/service.py:217-234`.
+- Bill line creation hashes the body but not `bill_id`: `store/backend/src/billing/service.py:184-202`.
+- Bill line update hashes quantity but not `bill_id` or `line_id`: `store/backend/src/billing/service.py:318-337`.
+- Bill cancellation hashes only the constant `cancel`, not `bill_id`: `store/backend/src/billing/service.py:418-436`.
+- Bill completion hashes only the constant `complete`, not `bill_id`: `store/backend/src/billing/service.py:487-504`.
 
 Deletion has an additional method/route error: the DELETE handler delegates to the PATCH update method, which records the operation as `PATCH /api/v1/bills/{id}/lines/{line_id}` rather than DELETE:
 
-- `backend/src/billing/service.py:399-416`
+- `store/backend/src/billing/service.py:399-416`
 
 The canonical request input must include every path parameter plus the body and any semantic precondition. The recorded HTTP method and route template must match the actual endpoint.
 
@@ -111,20 +111,20 @@ The canonical request input must include every path parameter plus the body and 
 
 The upgrade adds several non-null idempotency columns before truncating existing idempotency rows:
 
-- `backend/alembic/versions/917d80b304a7_firebase_identity_and_scoped_idempotency.py:27-36`
-- `backend/alembic/versions/917d80b304a7_firebase_identity_and_scoped_idempotency.py:53-55`
+- `store/backend/alembic/versions/917d80b304a7_firebase_identity_and_scoped_idempotency.py:27-36`
+- `store/backend/alembic/versions/917d80b304a7_firebase_identity_and_scoped_idempotency.py:53-55`
 
 On a database containing old idempotency rows, adding these columns can fail before the later truncate executes.
 
 The migration also runs `TRUNCATE TABLE users CASCADE`. Because bills and inventory ledger entries reference users with restrictive foreign keys, PostgreSQL's truncate cascade removes dependent audit/business tables while leaving unrelated stores and products behind. That can produce a partially reset, ownerless database rather than a clean pre-production reset:
 
-- `backend/alembic/versions/917d80b304a7_firebase_identity_and_scoped_idempotency.py:53-54`
-- `backend/src/billing/models.py:40-43`
-- `backend/src/inventory/models.py:53-56`
+- `store/backend/alembic/versions/917d80b304a7_firebase_identity_and_scoped_idempotency.py:53-54`
+- `store/backend/src/billing/models.py:40-43`
+- `store/backend/src/inventory/models.py:53-56`
 
 Finally, the generated downgrade contains multiple `op.drop_constraint(None, ...)` calls accompanied by comments that they will fail:
 
-- `backend/alembic/versions/917d80b304a7_firebase_identity_and_scoped_idempotency.py:73-95`
+- `store/backend/alembic/versions/917d80b304a7_firebase_identity_and_scoped_idempotency.py:73-95`
 
 Choose one explicit strategy:
 
@@ -139,21 +139,21 @@ Do not silently truncate only part of the business graph.
 
 The Admin SDK verifier places the original Firebase exception text into application exception messages:
 
-- `backend/src/identity/firebase.py:50-69`
+- `store/backend/src/identity/firebase.py:50-69`
 
 The global application exception handler returns those messages directly:
 
-- `backend/src/main.py:58-70`
+- `store/backend/src/main.py:58-70`
 
 This contradicts the design's generic authentication-error contract and can expose provider/internal diagnostic information. Log a sanitized diagnostic server-side and return fixed public messages such as `Authentication is invalid or expired` or `Identity provider is temporarily unavailable`.
 
-`CertificateFetchError` is also classified as an invalid client token at `backend/src/identity/firebase.py:56`; a certificate-fetch/network failure is provider availability, not bad credentials, and should map to `503 identity_provider_unavailable`.
+`CertificateFetchError` is also classified as an invalid client token at `store/backend/src/identity/firebase.py:56`; a certificate-fetch/network failure is provider availability, not bad credentials, and should map to `503 identity_provider_unavailable`.
 
 ### 6. Import idempotency ignores the imported snapshot
 
 Snapshot import hashes only `import_id`:
 
-- `backend/src/imports/service.py:28-44`
+- `store/backend/src/imports/service.py:28-44`
 
 If the same import ID and idempotency key are sent with different products, ledger entries, or bills, the server returns the original response instead of detecting different input. The hash should cover the canonical complete snapshot, including `import_id`.
 
@@ -168,7 +168,7 @@ The suite verifies sequential replay but does not exercise:
 - upgrade behavior from a populated pre-Firebase schema; or
 - migration downgrade behavior.
 
-The current identity test is one long sequential scenario at `backend/tests/test_identity.py:12-164`, and the mutation-safety test checks missing headers rather than concurrent idempotency at `backend/tests/test_mutation_safety.py:10-157`.
+The current identity test is one long sequential scenario at `store/backend/tests/test_identity.py:12-164`, and the mutation-safety test checks missing headers rather than concurrent idempotency at `store/backend/tests/test_mutation_safety.py:10-157`.
 
 ### 8. The “reproducible runner” claim is too broad
 

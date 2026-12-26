@@ -10,7 +10,7 @@
 #
 # Metrics are intentionally omitted so the Ops Agent keeps its default host metrics.
 #
-# Note on special fields emitted by backend/src/shared/observability/logging.py:
+# Note on special fields emitted by store/backend/src/shared/observability/logging.py:
 #   - `logging.googleapis.com/trace` and `logging.googleapis.com/spanId` are recognized
 #     automatically by Ops Agent's parse_json special-fields handling.
 #   - `severity` is emitted without the `logging.googleapis.com/` prefix, so

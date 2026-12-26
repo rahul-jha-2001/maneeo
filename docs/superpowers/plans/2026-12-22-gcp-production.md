@@ -6,7 +6,7 @@
 
 **Goal:** Production runs on one Google Cloud VM in Mumbai and is deployed by Cloud Build on every push to `main`. The VPS becomes the test environment, with its own Postgres, deployed by GitHub Actions on every push to the long-lived `test` branch. Work flows feature branch → `test` (test site) → pull request `test` → `main` (production).
 
-**Architecture:** The same `backend/compose.yml` runs in both places. Each environment adds a small override file: `compose.test.yml` adds Postgres and turns on the debug tools, and `compose.prod.yml` adds the OpenTelemetry Collector and the `www` site. Production secrets live in one Secret Manager secret. The VM reads it at rollout, so secrets never pass through Cloud Build. Cloud Build reaches the VM over IAP SSH.
+**Architecture:** The same `store/backend/compose.yml` runs in both places. Each environment adds a small override file: `compose.test.yml` adds Postgres and turns on the debug tools, and `compose.prod.yml` adds the OpenTelemetry Collector and the `www` site. Production secrets live in one Secret Manager secret. The VM reads it at rollout, so secrets never pass through Cloud Build. Cloud Build reaches the VM over IAP SSH.
 
 **Tech Stack:** Docker Compose, nginx, GitHub Actions, Cloud Build, Artifact Registry, Secret Manager, Compute Engine, Ops Agent, OpenTelemetry Collector (contrib, `googlecloud` exporter), Cloud Monitoring, Cloud Storage, bash, Python 3.13 (tests via the backend venv).
 
@@ -37,9 +37,9 @@
 ### Task 1: Make nginx's `www` site and `noindex` header depend on the environment
 
 **Files:**
-- Modify: `backend/compose.yml` (nginx `environment`, `configs.nginx_template`, new `configs.nginx_www_template`; `dozzle` and `jaeger` get `profiles: [debug]`)
-- Create: `backend/compose.prod.yml` (for now, only the nginx `configs` entry that mounts the `www` template; Task 3 extends it)
-- Test: `backend/tests/test_deploy_config.py` (new)
+- Modify: `store/backend/compose.yml` (nginx `environment`, `configs.nginx_template`, new `configs.nginx_www_template`; `dozzle` and `jaeger` get `profiles: [debug]`)
+- Create: `store/backend/compose.prod.yml` (for now, only the nginx `configs` entry that mounts the `www` template; Task 3 extends it)
+- Test: `store/backend/tests/test_deploy_config.py` (new)
 
 **Interfaces:**
 - Produces: compose config `nginx_www_template`, mounted at `/etc/nginx/templates/www.conf.template` only by `compose.prod.yml`. The nginx env var `ROBOTS_TAG` (default empty) feeds `add_header X-Robots-Tag "$${ROBOTS_TAG}" always;` in each 443 server block of the main template. nginx sends no header when the value is empty. The profile `debug` holds dozzle and jaeger.
@@ -53,7 +53,7 @@
   - `test_http_redirect_block_has_no_www`: the base port-80 `server_name` line is exactly `server_name $${API_HOST} $${FRONTEND_HOST} $${PHARMA_HOST};`.
 - [ ] **Step 2: Run** `cd backend && PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 .venv/bin/pytest -q -p asyncio -p anyio tests/test_deploy_config.py`. Expected: FAIL.
 - [ ] **Step 3: Move the two `www` server blocks** (the port 80 one and the 443 one) unchanged from `nginx_template` into a new top-level config `nginx_www_template`. Add `ROBOTS_TAG` and the header. Add the profiles. Create `compose.prod.yml` holding the nginx `configs` list, which is the base entry plus the `www` entry (compose replaces lists, so repeat the base entry). `api`'s `OTEL_EXPORTER_OTLP_ENDPOINT` stays `http://jaeger:4317` in the base file.
-- [ ] **Step 4: Run** the same pytest command and `docker compose -f backend/compose.yml -f backend/compose.prod.yml config -q` with dummy `MANEEO_IMAGE`, `MANEEO_PHARMA_IMAGE`, `MANEEO_FRONTEND_IMAGE` and `MANEEO_ENV_FILE` values. Expected: PASS, and compose exits 0.
+- [ ] **Step 4: Run** the same pytest command and `docker compose -f store/backend/compose.yml -f store/backend/compose.prod.yml config -q` with dummy `MANEEO_IMAGE`, `MANEEO_PHARMA_IMAGE`, `MANEEO_FRONTEND_IMAGE` and `MANEEO_ENV_FILE` values. Expected: PASS, and compose exits 0.
 - [ ] **Step 5: Commit** "Make nginx's www site and noindex header per environment".
 
 ### Task 2: Build the test sites with test URLs
@@ -79,10 +79,10 @@
 ### Task 3: Production compose override and telemetry
 
 **Files:**
-- Modify: `backend/compose.prod.yml`
+- Modify: `store/backend/compose.prod.yml`
 - Create: `deploy/prod/otel-collector.yaml`
 - Create: `deploy/prod/ops-agent.yaml`
-- Test: `backend/tests/test_deploy_config.py`
+- Test: `store/backend/tests/test_deploy_config.py`
 
 **Interfaces:**
 - Consumes: `load_compose` from Task 1.
@@ -102,10 +102,10 @@
 ### Task 4: Turn the GitHub deploy into the test deploy
 
 **Files:**
-- Create: `backend/compose.test.yml`
+- Create: `store/backend/compose.test.yml`
 - Modify: `.github/workflows/deploy.yml`
 - Create: `.github/workflows/main-from-test.yml`
-- Modify: `backend/tests/test_whatsapp_deploy.py`, `backend/tests/test_deploy_config.py`
+- Modify: `store/backend/tests/test_whatsapp_deploy.py`, `store/backend/tests/test_deploy_config.py`
 
 **Interfaces:**
 - Produces: the compose service `postgres` (`postgres:17-alpine`, volume `pgdata`, `POSTGRES_DB=maneeo_test`, user `maneeo`, password from `${TEST_POSTGRES_PASSWORD:?}` in `compose.env`, a `pg_isready` healthcheck, no published ports). `migrate` and `pharma-migrate` get `depends_on.postgres: service_healthy`.
@@ -129,11 +129,11 @@
 **Files:**
 - Create: `deploy/prod/render_env.py`
 - Create: `deploy/prod/rollout.sh`
-- Test: `backend/tests/test_prod_rollout.py`
+- Test: `store/backend/tests/test_prod_rollout.py`
 
 **Interfaces:**
 - Produces: `render_env.py`, run as `python3 render_env.py <out_dir>` with the Secret Manager JSON on stdin. It writes `<out_dir>/backend.env` (mode 0600, `ENVIRONMENT=production`, `CORS_ORIGINS=[]`, plus the allowed keys that are present) and `<out_dir>/compose.env` (`API_HOST=api.maneeo.shop`, `FRONTEND_HOST=maneeo.shop`, `PHARMA_HOST=pharma.maneeo.shop`, `ROBOTS_TAG=`). Allowed keys: the runtime list of today's workflow (`DATABASE_URL`, `FIREBASE_PROJECT_ID`, `BOT_ENABLED`, `PUBLIC_BASE_URL`, `META_APP_ID`, `META_ES_CONFIG_ID`, `WHATSAPP_OWNER_PAUSE_MINUTES`, `WHATSAPP_GRAPH_VERSION`, `WHATSAPP_KEK_CURRENT`, `WHATSAPP_KEK_KEYS`, `WHATSAPP_APP_SECRET`, `WHATSAPP_VERIFY_TOKEN`, `BOT_INBOUND_TOKEN`, `SARVAM_API_KEY`) plus `DUMP_DATABASE_URL`. `DATABASE_URL` and `FIREBASE_PROJECT_ID` are required. On error it exits 2 with a message naming the key, never the value.
-- Produces: `rollout.sh <api_image> <frontend_image> <pharma_image>`, run from a fresh private release folder that holds the `deploy/prod/*` files and `backend/compose.yml`. Steps: `gcloud secrets versions access latest --secret=maneeo-prod-runtime | python3 render_env.py .`; log Docker in to `asia-south1-docker.pkg.dev` with `gcloud auth print-access-token` (temporary `DOCKER_CONFIG`, as today); then `pull`, `up -d --wait`, recreate nginx, check both `/health/ready`, and keep three release folders, all as today's `rollout.sh`. The whole rollout runs under `flock -w 900 /opt/maneeo/deploy/.lock`, so two merges close together never roll out at once. The compose command is `docker compose -p maneeo --env-file compose.env -f compose.yml -f compose.prod.yml`, with `MANEEO_ENV_FILE="$PWD/backend.env"`.
+- Produces: `rollout.sh <api_image> <frontend_image> <pharma_image>`, run from a fresh private release folder that holds the `deploy/prod/*` files and `store/backend/compose.yml`. Steps: `gcloud secrets versions access latest --secret=maneeo-prod-runtime | python3 render_env.py .`; log Docker in to `asia-south1-docker.pkg.dev` with `gcloud auth print-access-token` (temporary `DOCKER_CONFIG`, as today); then `pull`, `up -d --wait`, recreate nginx, check both `/health/ready`, and keep three release folders, all as today's `rollout.sh`. The whole rollout runs under `flock -w 900 /opt/maneeo/deploy/.lock`, so two merges close together never roll out at once. The compose command is `docker compose -p maneeo --env-file compose.env -f compose.yml -f compose.prod.yml`, with `MANEEO_ENV_FILE="$PWD/backend.env"`.
 
 - [ ] **Step 1: Write failing tests** for `render_env.py` (subprocess, temp dir):
   - `test_renders_allowed_keys_and_prod_hosts`: the output files hold the exact expected lines, and `backend.env` has mode `0o600`.
@@ -151,7 +151,7 @@
 
 **Files:**
 - Create: `deploy/prod/db-dump.sh`, `deploy/prod/maneeo-db-dump.service`, `deploy/prod/maneeo-db-dump.timer`
-- Test: `backend/tests/test_prod_rollout.py`
+- Test: `store/backend/tests/test_prod_rollout.py`
 
 **Interfaces:**
 - Produces: `db-dump.sh <bucket>`. It reads `maneeo-prod-runtime` and uses `DUMP_DATABASE_URL` if set, else `DATABASE_URL`. It rewrites a `postgresql+<driver>://` prefix to `postgresql://`, runs `pg_dump --format=custom` inside `postgres:17-alpine` (no host install), and uploads with `gcloud storage cp` to `gs://<bucket>/maneeo-YYYYMMDDTHHMMSSZ.dump`. Finally it writes one line to syslog with `logger -t maneeo-db-dump`: either `{"event":"db_dump","status":"success","bytes":N,"object":"..."}` or `{"event":"db_dump","status":"failure","stage":"..."}`, exiting non-zero on failure. The URL never appears in arguments visible in `ps` (pass it to the container with `--env-file` on a 0600 temp file, deleted on exit). The timer runs daily at 21:30 UTC (03:00 IST) with `Persistent=true`.
@@ -170,17 +170,17 @@
 **Files:**
 - Create: `cloudbuild.yaml` (repo root)
 - Create: `deploy/ci/backend_checks.sh`
-- Test: `backend/tests/test_deploy_config.py`
+- Test: `store/backend/tests/test_deploy_config.py`
 
 **Interfaces:**
-- Consumes: `deploy/prod/*` (Tasks 3, 5 and 6) and `backend/compose.yml` + `compose.prod.yml`.
+- Consumes: `deploy/prod/*` (Tasks 3, 5 and 6) and `store/backend/compose.yml` + `compose.prod.yml`.
 - Produces: `deploy/ci/backend_checks.sh <project_dir> <db_name>`, run in image `postgres:17-bookworm` as root from `/workspace`. It sets `UV_PROJECT_ENVIRONMENT=/opt/venv` (outside the repo, so host `.venv` folders are never clobbered), starts Postgres on port **5434** in the same container with `POSTGRES_PASSWORD=postgres PGPORT=5434 docker-entrypoint.sh postgres -p 5434 &`, and waits up to 60 s for `pg_isready -h localhost -p 5434 -U postgres`. Then it creates `<db_name>` if missing, installs `curl` and `ca-certificates`, installs uv `0.9.8` from `https://astral.sh/uv/0.9.8/install.sh`, runs `uv sync --locked --python 3.13`, sets `DATABASE_URL=postgresql+psycopg://postgres:postgres@localhost:5434/<db_name>`, and runs the GitHub `test` job's commands via `uv run --no-sync`: `alembic upgrade head`, `alembic check`, `ruff format --check src tests`, `ruff check src tests`, `mypy src tests`, and `PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 uv run --no-sync pytest -q -p asyncio -p anyio`.
 - Produces: `cloudbuild.yaml` (triggered on pushes to branch `main`; image refs use `$COMMIT_SHA`, no `TAG_NAME`) with substitutions `_REGION=asia-south1`, `_ZONE=asia-south1-a`, `_VM=maneeo-prod`, `_REPO=maneeo`, `serviceAccount: projects/maneeo-848b2/serviceAccounts/maneeo-build@maneeo-848b2.iam.gserviceaccount.com`, `options: {logging: CLOUD_LOGGING_ONLY, machineType: E2_HIGHCPU_8, dynamicSubstitutions: true}`, and `timeout: 3600s`. Steps (with ids):
   1. `checks-backend` and `checks-pharma` (`postgres:17-bookworm`, `waitFor: ['-']`), running `deploy/ci/backend_checks.sh`.
   2. `checks-frontend` (`python:3.12-slim`, `waitFor: ['-']`), running the vendor check, `pip install 'pillow>=11,<13'`, `build.py --release` and the unittest command; then `checks-frontend-js` (`node:22-slim`, `waitFor: ['checks-frontend']`) running `node --test 'frontend/pharma/tests/*.test.mjs'`.
   3. `build-api`, `build-pharma`, and `build-frontend` (`gcr.io/cloud-builders/docker`), each waiting for all four check ids, building contexts `backend`, `pharma/backend`, and `.` (`-f frontend/Dockerfile`, default production args), tagged `${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO}/<maneeo-api|maneeo-pharma-api|maneeo-frontend>:$COMMIT_SHA`.
   4. `push-images` (`gcr.io/cloud-builders/docker`, `waitFor: ['build-api', 'build-pharma', 'build-frontend']`), pushing all three images explicitly (no top-level `images:`).
-  5. `rollout` (`gcr.io/google.com/cloudsdktool/cloud-sdk:stable`, `waitFor: ['push-images']`). It stages `backend/compose.yml`, `backend/compose.prod.yml` and `deploy/prod/*` into `/tmp/maneeo-release-$BUILD_ID`, runs `gcloud compute scp --quiet --recurse --tunnel-through-iap --ssh-key-expire-after=1h` to `${_VM}:/tmp/`, then `gcloud compute ssh --quiet --tunnel-through-iap --ssh-key-expire-after=1h` to move the staged folder to `/opt/maneeo/deploy/release.$SHORT_SHA.$BUILD_ID` (mode 700 parent) and run `sudo bash .../rollout.sh <api> <frontend> <pharma>` (all `:$COMMIT_SHA`).
+  5. `rollout` (`gcr.io/google.com/cloudsdktool/cloud-sdk:stable`, `waitFor: ['push-images']`). It stages `store/backend/compose.yml`, `store/backend/compose.prod.yml` and `deploy/prod/*` into `/tmp/maneeo-release-$BUILD_ID`, runs `gcloud compute scp --quiet --recurse --tunnel-through-iap --ssh-key-expire-after=1h` to `${_VM}:/tmp/`, then `gcloud compute ssh --quiet --tunnel-through-iap --ssh-key-expire-after=1h` to move the staged folder to `/opt/maneeo/deploy/release.$SHORT_SHA.$BUILD_ID` (mode 700 parent) and run `sudo bash .../rollout.sh <api> <frontend> <pharma>` (all `:$COMMIT_SHA`).
 
 - [ ] **Step 1: Write failing tests:**
   - `test_cloudbuild_checks_gate_push`: every build step's `waitFor` includes all four check step ids (`checks-backend`, `checks-pharma`, `checks-frontend`, `checks-frontend-js`), `push-images` waits for all three builds, and `rollout` waits for `push-images`.
@@ -198,7 +198,7 @@
 **Files:**
 - Create (agy): `deploy/gcp/bootstrap.sh`, an idempotent script (each `create` guarded by a `describe`) that takes `ALERT_EMAIL` and `BUDGET_INR` (default 2500) from the environment and refuses to run without `ALERT_EMAIL`
 - Create (agy): `deploy/gcp/README.md`, covering what the script creates, the manual console steps, and how to load the runtime secret
-- Test: `backend/tests/test_deploy_config.py`: `test_bootstrap_has_no_email` (no `@` followed by a domain in the script except service-account addresses ending in `.iam.gserviceaccount.com`) and `test_bootstrap_ssh_only_from_iap` (the only port-22 rule has source `35.235.240.0/20`)
+- Test: `store/backend/tests/test_deploy_config.py`: `test_bootstrap_has_no_email` (no `@` followed by a domain in the script except service-account addresses ending in `.iam.gserviceaccount.com`) and `test_bootstrap_ssh_only_from_iap` (the only port-22 rule has source `35.235.240.0/20`)
 
 The script creates, in order:
 1. APIs: compute, artifactregistry, secretmanager, cloudbuild, iap, monitoring, logging, cloudtrace, storage, billingbudgets.

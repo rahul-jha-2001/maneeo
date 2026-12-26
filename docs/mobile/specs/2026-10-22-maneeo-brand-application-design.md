@@ -2,7 +2,7 @@
 
 ## Canonical logo assets
 
-The four vectors in `app/assets/brand/maneeo/exact/` are the only logo
+The four vectors in `store/app/assets/brand/maneeo/exact/` are the only logo
 masters. `maneeo-lockup-exact.svg` is the approved full lockup. Platform icons,
 splash images, notification silhouettes, and store exports must be generated
 from the matching exact mark vectors by
@@ -64,4 +64,4 @@ Semantic error red remains separate. Green is not decorative: it communicates br
 
 ## Reference
 
-Approved production lockup: `app/assets/brand/maneeo/exact/maneeo-lockup-exact.svg`. It is the source of truth; concept boards and screenshots are not production inputs.
+Approved production lockup: `store/app/assets/brand/maneeo/exact/maneeo-lockup-exact.svg`. It is the source of truth; concept boards and screenshots are not production inputs.

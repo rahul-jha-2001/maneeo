@@ -6,7 +6,7 @@
 
 ## What the app accepts
 
-Pinned by `app/test/features/auth/presentation/phone_sign_in_page_test.dart`:
+Pinned by `store/app/test/features/auth/presentation/phone_sign_in_page_test.dart`:
 
 | Input | Rule | Where |
 |---|---|---|
