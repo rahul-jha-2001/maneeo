@@ -2605,8 +2605,6 @@ export interface components {
             server_time: string;
             /** Visitor Response Seconds */
             visitor_response_seconds: number;
-            /** Visitor Photo Required */
-            visitor_photo_required: boolean;
             /** Last Device Seq */
             last_device_seq: number;
             /** Guards */
@@ -4195,8 +4193,6 @@ export interface components {
             pincode: string | null;
             /** Visitor Response Seconds */
             visitor_response_seconds: number;
-            /** Visitor Photo Required */
-            visitor_photo_required: boolean;
             /** Gate Retention Days */
             gate_retention_days: number;
             /** Request Auto Close Days */
@@ -4216,8 +4212,6 @@ export interface components {
             pincode?: string | null;
             /** Visitor Response Seconds */
             visitor_response_seconds?: number | null;
-            /** Visitor Photo Required */
-            visitor_photo_required?: boolean | null;
             /** Gate Retention Days */
             gate_retention_days?: number | null;
             /** Request Auto Close Days */

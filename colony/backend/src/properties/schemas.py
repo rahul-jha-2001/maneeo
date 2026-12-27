@@ -28,7 +28,6 @@ class SocietyPatch(ApiIn):
     state: Name | None = None
     pincode: Pincode | None = None
     visitor_response_seconds: int | None = Field(default=None, ge=20, le=300)
-    visitor_photo_required: bool | None = None
     gate_retention_days: int | None = Field(default=None, ge=7, le=365)
     request_auto_close_days: int | None = Field(default=None, ge=1, le=30)
 
@@ -42,7 +41,6 @@ class SocietyOut(ApiOut):
     state: str | None
     pincode: str | None
     visitor_response_seconds: int
-    visitor_photo_required: bool
     gate_retention_days: int
     request_auto_close_days: int
 

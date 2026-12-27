@@ -1,11 +1,10 @@
 import { router } from "expo-router";
-import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Alert, Pressable, View } from "react-native";
 
 import type { ChannelOut, MessageOut } from "../api/types";
 import { api } from "../session";
-import { Body, Button, Choices, ErrorText, Muted, Photo, Strong } from "../ui";
+import { Body, Button, ErrorText, Muted, Photo, Strong } from "../ui";
 import { radius, usePalette } from "../ui/theme";
 import { useSend } from "./api";
 import { steadyUrl } from "./chat";
@@ -74,8 +73,6 @@ export function ChatMessage({ societyId, channel, message, open, onToggle, onRep
   );
 }
 
-const REASONS = ["rude", "spam", "private", "other"] as const;
-
 function Actions({
   societyId,
   channel,
@@ -84,7 +81,6 @@ function Actions({
   onReply,
 }: Pick<Props, "societyId" | "channel" | "message" | "onReply"> & { onDone: () => void }) {
   const { t } = useTranslation();
-  const [reporting, setReporting] = useState(false);
   const base = `/api/societies/${societyId}/chat`;
   const act = useSend((call: () => Promise<unknown>) => call());
   const run = (call: () => Promise<unknown>, after = onDone) =>
@@ -96,22 +92,6 @@ function Actions({
       { text: title, style: "destructive", onPress: () => void run(call) },
     ]);
 
-  if (reporting)
-    return (
-      <View style={{ gap: 6, paddingVertical: 6 }}>
-        <Choices
-          options={REASONS.map((r) => ({ value: r, label: t(`chat.reasons.${r}`) }))}
-          value={null}
-          onChange={(reason) =>
-            void run(post(`/messages/${message.id}/report`, { reason: t(`chat.reasons.${reason}`) }), () => {
-              Alert.alert(t("chat.reported"));
-              onDone();
-            })
-          }
-        />
-        <ErrorText error={act.error} />
-      </View>
-    );
   return (
     <View style={{ gap: 6, paddingVertical: 6 }}>
       {channel.can_post ? <Button label={t("chat.reply")} onPress={onReply} /> : null}
@@ -129,7 +109,6 @@ function Actions({
       )}
       {message.is_mine ? null : (
         <>
-          <Button kind="secondary" label={t("chat.report")} onPress={() => setReporting(true)} />
           <Button
             kind="secondary"
             label={t("chat.block_person")}

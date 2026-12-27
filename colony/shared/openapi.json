@@ -10573,10 +10573,6 @@
       "type": "integer",
       "title": "Visitor Response Seconds"
      },
-     "visitor_photo_required": {
-      "type": "boolean",
-      "title": "Visitor Photo Required"
-     },
      "last_device_seq": {
       "type": "integer",
       "title": "Last Device Seq"
@@ -10614,7 +10610,6 @@
     "required": [
      "server_time",
      "visitor_response_seconds",
-     "visitor_photo_required",
      "last_device_seq",
      "guards",
      "flats",
@@ -14798,10 +14793,6 @@
       "type": "integer",
       "title": "Visitor Response Seconds"
      },
-     "visitor_photo_required": {
-      "type": "boolean",
-      "title": "Visitor Photo Required"
-     },
      "gate_retention_days": {
       "type": "integer",
       "title": "Gate Retention Days"
@@ -14821,7 +14812,6 @@
      "state",
      "pincode",
      "visitor_response_seconds",
-     "visitor_photo_required",
      "gate_retention_days",
      "request_auto_close_days"
     ],
@@ -14905,17 +14895,6 @@
        }
       ],
       "title": "Visitor Response Seconds"
-     },
-     "visitor_photo_required": {
-      "anyOf": [
-       {
-        "type": "boolean"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Visitor Photo Required"
      },
      "gate_retention_days": {
       "anyOf": [

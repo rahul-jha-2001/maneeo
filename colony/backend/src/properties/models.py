@@ -65,7 +65,6 @@ class Society(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     pincode: Mapped[str | None]
     timezone: Mapped[str] = mapped_column(default="Asia/Kolkata")
     visitor_response_seconds: Mapped[int] = mapped_column(default=60)
-    visitor_photo_required: Mapped[bool] = mapped_column(default=True)
     gate_retention_days: Mapped[int] = mapped_column(default=90)
     request_auto_close_days: Mapped[int] = mapped_column(default=3)
     handed_over_at: Mapped[datetime | None]

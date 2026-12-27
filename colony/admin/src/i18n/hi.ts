@@ -77,10 +77,8 @@ export const hi: typeof en = {
     "payments": "भुगतान",
     "expenses": "खर्चे",
     "charges": "शुल्क",
-    "today": "आज",
     "requests": "अनुरोध",
     "notices": "सूचनाएँ",
-    "chat-reports": "चैट रिपोर्ट",
     "gate": "गेट रजिस्टर",
     "flats": "फ़्लैट",
     "import": "इम्पोर्ट",
@@ -189,18 +187,6 @@ export const hi: typeof en = {
     "withdrawTitle": "यह सूचना वापस लें?",
     "withdrawBody": "निवासियों को यह नहीं दिखेगी। यह वापस नहीं आएगी; आप नई सूचना भेज सकते हैं।"
   },
-  "chatReports": {
-    "intro": "ऐप के ग्रुप में लोगों ने इन संदेशों की रिपोर्ट की है। भेजने वाले को नहीं बताया जाता कि रिपोर्ट किसने की।",
-    "empty": "कोई रिपोर्ट बाकी नहीं।",
-    "society": "पूरी सोसाइटी",
-    "secretaries": "सचिव",
-    "staff": "स्टाफ़",
-    "block": "ब्लॉक {{name}}",
-    "by": "{{who}}, {{at}}",
-    "reasons": "कारण: {{reasons}}",
-    "remove": "संदेश हटाएँ",
-    "keep": "संदेश रहने दें"
-  },
   "timeline": {
     "created": "{{by}} ने दर्ज किया",
     "assigned": "{{by}} ने {{worker}} को सौंपा",
@@ -208,24 +194,6 @@ export const hi: typeof en = {
     "comment": "{{by}} ने टिप्पणी की",
     "reopened": "{{by}} ने फिर खोला",
     "rated": "{{by}} ने रेटिंग दी"
-  },
-  "today": {
-    "requests": "सेवा अनुरोध",
-    "queued": "नए, अभी सौंपे नहीं",
-    "inProgress": "चल रहे",
-    "overdue": "देर वाले",
-    "done": "पूरे, अभी बंद नहीं",
-    "gate": "गेट",
-    "entries": "आज के आगंतुक",
-    "inside": "अभी अंदर",
-    "waiting": "गेट पर इंतज़ार में",
-    "flagged": "आज जाँचने वाली एंट्री",
-    "attention": "ध्यान दें",
-    "nothing": "अभी कुछ बाकी नहीं।",
-    "overdueItem": "अनुरोध #{{number}} में देर: {{title}}",
-    "flaggedItem": "आज {{count}} गेट एंट्री जाँचनी हैं",
-    "gapItem": "{{device}} की पिछले 7 दिन की {{count}} एंट्री नहीं पहुँचीं",
-    "queuedItem": "{{count}} नए अनुरोधों को कर्मचारी चाहिए"
   },
   "kind": {
     "guest": "मेहमान",
@@ -566,7 +534,6 @@ export const hi: typeof en = {
     "state": "राज्य",
     "pincode": "पिन कोड",
     "response": "आगंतुक पर जवाब देने के लिए सेकंड",
-    "photo": "गार्ड को आगंतुक की फ़ोटो लेनी होगी",
     "retention": "आगंतुक की जानकारी कितने दिन रखें (7 से 365)",
     "autoClose": "पूरा हुआ अनुरोध कितने दिन बाद बंद हो",
     "categories": "अनुरोध की श्रेणियाँ",

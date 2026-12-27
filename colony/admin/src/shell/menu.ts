@@ -23,10 +23,8 @@ export function accessFor(
 }
 
 export const PAGES = [
-  { page: "today", needs: "office" },
   { page: "requests", needs: "secretary" },
   { page: "notices", needs: "secretary" },
-  { page: "chat-reports", needs: "secretary" },
   { page: "gate", needs: "office" },
   { page: "flats", needs: "office" },
   { page: "import", needs: "office" },

@@ -11,15 +11,15 @@ const pages = (value: ReturnType<typeof me>, organizationId: string | null = "o1
 describe("role-based menu", () => {
   it("gives an admin and the builder's owner every page", () => {
     const owner = me([], [{ id: "o1", name: "Builder", role: "owner" }]);
-    expect(pages(me(["admin"]))).toHaveLength(16);
-    expect(pages(owner)).toHaveLength(16);
+    expect(pages(me(["admin"]))).toHaveLength(14);
+    expect(pages(owner)).toHaveLength(14);
     expect(pages(owner, "another-builder")).toEqual([]);
   });
 
   it("gives a manager no admin pages, a secretary their block's pages, others nothing", () => {
     expect(pages(me(["manager"]))).not.toContain("settings");
     expect(pages(me(["manager"]))).not.toContain("gate-phones");
-    expect(pages(me(["secretary"]))).toEqual(["requests", "notices", "chat-reports"]);
+    expect(pages(me(["secretary"]))).toEqual(["requests", "notices"]);
     expect(pages(me(["worker"]))).toEqual([]);
     expect(pages(me(["manager"]))).not.toContain("dues");
     expect(pages(me(["treasurer"]))).toEqual([
@@ -50,7 +50,6 @@ describe("role-based menu", () => {
     openAt(`/p/${SOCIETY}`);
     expect(await screen.findByRole("region", { name: "Cancelled" })).toBeVisible();
     expect(sent.find((s) => s.path === `${S}/requests`)?.search.get("view")).toBe("block");
-    expect(screen.queryByRole("link", { name: "Today" })).not.toBeInTheDocument();
   });
 
   it("uses the person's language", async () => {

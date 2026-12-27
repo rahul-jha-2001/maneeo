@@ -232,7 +232,6 @@ async def gate_data(db: AsyncSession, phone: GatePhone) -> GateData:
     return GateData(
         server_time=utc_now(),
         visitor_response_seconds=society.visitor_response_seconds,
-        visitor_photo_required=society.visitor_photo_required,
         last_device_seq=last_seq or 0,
         guards=[GateGuard(membership_id=g.id, name=g.name) for g in guards],
         flats=[

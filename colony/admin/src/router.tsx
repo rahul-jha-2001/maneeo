@@ -11,7 +11,6 @@ import { useTranslation } from "react-i18next";
 import { Members, Properties } from "./pages/Builder";
 import { Bills } from "./pages/Bills";
 import { Charges } from "./pages/Charges";
-import { ChatReports } from "./pages/ChatReports";
 import { DailyHelp } from "./pages/DailyHelp";
 import { Dues } from "./pages/Dues";
 import { Expenses } from "./pages/Expenses";
@@ -28,7 +27,6 @@ import { RequestDetail } from "./pages/RequestDetail";
 import { Requests, STATUSES, type RequestSearch } from "./pages/Requests";
 import { Settings } from "./pages/Settings";
 import { Staff } from "./pages/Staff";
-import { Today } from "./pages/Today";
 import { useMe } from "./shell/me";
 import { workSocieties, type PageName } from "./shell/menu";
 import { Allowed, Shell } from "./shell/Shell";
@@ -47,11 +45,7 @@ function Home() {
 /** Everyone starts on the first page they may open. */
 function Start() {
   const { society, access } = useSociety();
-  const to = access.isOffice
-    ? "/p/$societyId/today"
-    : access.isSecretary
-      ? "/p/$societyId/requests"
-      : "/p/$societyId/dues";
+  const to = access.isOffice || access.isSecretary ? "/p/$societyId/requests" : "/p/$societyId/dues";
   return <Navigate to={to} params={{ societyId: society.id }} replace />;
 }
 
@@ -110,11 +104,9 @@ const routeTree = root.addChildren([
     builder,
     members,
     createRoute({ getParentRoute: () => shell, path: "/p/$societyId", component: Start }),
-    at("/p/$societyId/today", "today", Today),
     requests,
     at("/p/$societyId/requests/$requestId", "requests", RequestDetail),
     at("/p/$societyId/notices", "notices", Notices),
-    at("/p/$societyId/chat-reports", "chat-reports", ChatReports),
     gate,
     at("/p/$societyId/gate/$visitId", "gate", GateDetail),
     at("/p/$societyId/flats", "flats", Flats),

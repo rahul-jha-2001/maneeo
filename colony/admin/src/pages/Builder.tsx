@@ -19,7 +19,6 @@ import { phone, required, textOrNull } from "../ui/schema";
 
 type Numbers = Schemas["PropertyNumbers"];
 type BuilderLink =
-  | "/p/$societyId/today"
   | "/p/$societyId/gate"
   | "/p/$societyId/requests"
   | "/p/$societyId/dues";
@@ -125,7 +124,7 @@ function NumbersTable({
         {list.map((p) => (
           <tr key={p.society_id}>
             <td data-label={t("nav.property")}>
-              <strong>{cell("/p/$societyId/today", p, p.name)}</strong>
+              <strong>{cell("/p/$societyId/requests", p, p.name)}</strong>
               {p.city && <span className="sub">{p.city}</span>}
             </td>
             <td data-label={t("builder.onApp")}>

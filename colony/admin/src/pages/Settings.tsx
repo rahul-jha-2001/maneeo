@@ -85,7 +85,6 @@ const societySchema = z.object({
   state: z.string(),
   pincode: z.string().regex(/^(\d{6})?$/, "errors.badPincode"),
   visitor_response_seconds: wholeNumber(15, 600),
-  visitor_photo_required: z.boolean(),
   gate_retention_days: wholeNumber(7, 365),
   request_auto_close_days: wholeNumber(1, 60),
 });
@@ -101,7 +100,6 @@ function SocietyForm({ society }: { society: Schemas["SocietyOut"] }) {
       state: society.state ?? "",
       pincode: society.pincode ?? "",
       visitor_response_seconds: String(society.visitor_response_seconds),
-      visitor_photo_required: society.visitor_photo_required,
       gate_retention_days: String(society.gate_retention_days),
       request_auto_close_days: String(society.request_auto_close_days),
     },
@@ -117,7 +115,6 @@ function SocietyForm({ society }: { society: Schemas["SocietyOut"] }) {
           state: textOrNull(v.state),
           pincode: textOrNull(v.pincode),
           visitor_response_seconds: Number(v.visitor_response_seconds),
-          visitor_photo_required: v.visitor_photo_required,
           gate_retention_days: Number(v.gate_retention_days),
           request_auto_close_days: Number(v.request_auto_close_days),
         },
@@ -145,7 +142,6 @@ function SocietyForm({ society }: { society: Schemas["SocietyOut"] }) {
       <Field label={t("settings.response")} error={errors.visitor_response_seconds?.message}>
         <input inputMode="numeric" {...form.register("visitor_response_seconds")} />
       </Field>
-      <Check label={t("settings.photo")} {...form.register("visitor_photo_required")} />
       <Field label={t("settings.retention")} error={errors.gate_retention_days?.message}>
         <input inputMode="numeric" {...form.register("gate_retention_days")} />
       </Field>

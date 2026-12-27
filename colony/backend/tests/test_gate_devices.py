@@ -104,7 +104,7 @@ async def test_gate_data_holds_what_works_offline_and_no_resident_numbers(
     response = await client.get("/api/gate/data", headers=phone.headers)
     data = response.json()
     assert data["last_device_seq"] == 1
-    assert data["visitor_response_seconds"] == 60 and data["visitor_photo_required"] is True
+    assert data["visitor_response_seconds"] == 60
     assert data["guards"] == [{"membership_id": str(world.guard_membership_id), "name": "Ramesh"}]
     assert [f["label"] for f in data["flats"]] == ["A-101", "A-102", "B-201"]
     assert data["flats"][1]["resident_names"] == ["Tarun Tenant"]

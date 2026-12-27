@@ -76,7 +76,6 @@ export const society: Schemas["SocietyOut"] = {
   state: null,
   pincode: null,
   visitor_response_seconds: 60,
-  visitor_photo_required: false,
   gate_retention_days: 90,
   request_auto_close_days: 3,
 };

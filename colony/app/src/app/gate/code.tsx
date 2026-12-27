@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 
 import { ApiError } from "../../api/client";
 import type { CodeMatch } from "../../gate/codes";
+import { VisitorPhoto } from "../../features/VisitorCamera";
 import { useGate } from "../../gate/context";
 import { Body, Button, Card, ErrorText, Field, Photo, Row, Screen, Strong, Title } from "../../ui";
 
@@ -13,6 +14,7 @@ export default function Code() {
   const { engine, state } = useGate();
   const [code, setCode] = useState("");
   const [match, setMatch] = useState<CodeMatch | null>(null);
+  const [photo, setPhoto] = useState<string | null>(null);
   const [error, setError] = useState<unknown>(null);
 
   const labels = (ids: string[]) =>
@@ -43,10 +45,13 @@ export default function Code() {
             daily_help_id: match.help.id,
           };
     try {
-      await engine.record([
-        { visit_id: visitId, kind: "arrived", visit: { ...visit, party_size: 1, offline: !state.online } },
-        { visit_id: visitId, kind: "entered" },
-      ]);
+      await engine.record(
+        [
+          { visit_id: visitId, kind: "arrived", visit: { ...visit, party_size: 1, offline: !state.online } },
+          { visit_id: visitId, kind: "entered" },
+        ],
+        photo ?? undefined,
+      );
       router.back();
     } catch (e) {
       setError(e);
@@ -55,6 +60,8 @@ export default function Code() {
 
   // Daily help who work for no flat cannot be recorded: an entry needs a flat.
   const usable = match && (match.type === "pass" || match.help.flat_ids.length > 0);
+  // Daily help are known by the photo the office saved. A guest with a pass is photographed.
+  const needsPhoto = match?.type === "pass" && !photo;
 
   return (
     <Screen>
@@ -68,6 +75,7 @@ export default function Code() {
         onChangeText={(value) => {
           setCode(value.replace(/\D/g, ""));
           setMatch(null);
+          setPhoto(null);
           setError(null);
         }}
         keyboardType="number-pad"
@@ -83,7 +91,9 @@ export default function Code() {
           {match.type === "help" ? <Body>{match.help.work_type}</Body> : null}
           <Strong>{labels(match.type === "pass" ? [match.pass.flat_id] : match.help.flat_ids)}</Strong>
           {usable ? null : <Body>{t("gate.noFlats")}</Body>}
-          <Button big label={t("gate.letIn")} onPress={letIn} disabled={!usable} />
+          {match.type === "pass" ? <VisitorPhoto photo={photo} onChange={setPhoto} /> : null}
+          {needsPhoto ? <Body>{t("gate.photoNeeded")}</Body> : null}
+          <Button big label={t("gate.letIn")} onPress={letIn} disabled={!usable || needsPhoto} />
         </Card>
       ) : null}
       <ErrorText error={error} />

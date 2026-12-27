@@ -8,7 +8,6 @@ export function gateData(patch: Partial<GateData> = {}): GateData {
   return {
     server_time: new Date(START).toISOString(),
     visitor_response_seconds: 60,
-    visitor_photo_required: false,
     last_device_seq: 0,
     guards: [{ membership_id: "guard-1", name: "Ramesh" }],
     flats: [

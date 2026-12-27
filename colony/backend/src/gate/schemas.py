@@ -105,7 +105,6 @@ class GateData(ApiOut):
 
     server_time: datetime
     visitor_response_seconds: int
-    visitor_photo_required: bool
     last_device_seq: int  # highest saved event number for this phone
     guards: list[GateGuard]
     flats: list[GateFlat]

@@ -75,10 +75,8 @@ export const en = {
     "payments": "Payments",
     "expenses": "Expenses",
     "charges": "Charges",
-    "today": "Today",
     "requests": "Requests",
     "notices": "Notices",
-    "chat-reports": "Chat reports",
     "gate": "Gate register",
     "flats": "Flats",
     "import": "Import",
@@ -187,18 +185,6 @@ export const en = {
     "withdrawTitle": "Withdraw this notice?",
     "withdrawBody": "Residents will no longer see it. This cannot be undone; you can post a new one."
   },
-  "chatReports": {
-    "intro": "Messages that people reported in the app's groups. The sender is not told who reported them.",
-    "empty": "No reports waiting.",
-    "society": "Whole property",
-    "secretaries": "Secretaries",
-    "staff": "Staff",
-    "block": "Block {{name}}",
-    "by": "{{who}}, {{at}}",
-    "reasons": "Reported as: {{reasons}}",
-    "remove": "Remove message",
-    "keep": "Keep message"
-  },
   "timeline": {
     "created": "Raised by {{by}}",
     "assigned": "{{by}} assigned it to {{worker}}",
@@ -206,24 +192,6 @@ export const en = {
     "comment": "{{by}} commented",
     "reopened": "{{by}} reopened it",
     "rated": "{{by}} rated the work"
-  },
-  "today": {
-    "requests": "Service requests",
-    "queued": "New, not yet assigned",
-    "inProgress": "In progress",
-    "overdue": "Overdue",
-    "done": "Done, not yet closed",
-    "gate": "Gate",
-    "entries": "Visitors today",
-    "inside": "Inside now",
-    "waiting": "Waiting at the gate",
-    "flagged": "Entries to check today",
-    "attention": "Needs attention",
-    "nothing": "Nothing needs attention.",
-    "overdueItem": "Request #{{number}} is overdue: {{title}}",
-    "flaggedItem": "{{count}} gate entries today need checking",
-    "gapItem": "{{device}} has not sent {{count}} entries from the last 7 days",
-    "queuedItem": "{{count}} new requests need a worker"
   },
   "kind": {
     "guest": "Guest",
@@ -564,7 +532,6 @@ export const en = {
     "state": "State",
     "pincode": "PIN code",
     "response": "Seconds a resident has to answer a visitor",
-    "photo": "Guard must take a visitor photo",
     "retention": "Days to keep visitor details (7 to 365)",
     "autoClose": "Days before a done request closes",
     "categories": "Request categories",
