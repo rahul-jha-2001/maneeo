@@ -7,9 +7,12 @@ import { ApiError } from "../../api/client";
 import type { FlatDetail } from "../../api/types";
 import { toIndianPhone } from "../../auth/AuthProvider";
 import { useGet, useSend } from "../../features/api";
+import { PersonName } from "../../features/PersonName";
 import { Header } from "../../features/TopBar";
 import { api, useProfiles } from "../../session";
 import { Body, Button, Card, Chip, ErrorText, Field, Loadable, Muted, Row, Screen, Strong } from "../../ui";
+
+const HOME = ["owner", "tenant", "family"];
 
 export default function Family() {
   const { t } = useTranslation();
@@ -20,7 +23,7 @@ export default function Family() {
   const flat = useGet<FlatDetail>(`/api/societies/${societyId}/flats/${flatId}`);
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
-  const base = `/api/societies/${societyId}/occupancies`;
+  const base = `/api/societies/${societyId}/flat-users`;
 
   const add = useSend(async () => {
     const number = toIndianPhone(phone);
@@ -38,15 +41,20 @@ export default function Family() {
     <Screen onRefresh={() => void flat.refetch()}>
       <Header title={t("home.family")} />
       <Loadable query={flat}>
-        {flat.data?.people.map((person) => (
+        {/* Household help is listed under daily help. */}
+        {flat.data?.people.filter((p) => HOME.includes(p.relation)).map((person) => (
           <Card key={person.id}>
             <Row>
-              <Strong>{person.name}</Strong>
-              <Chip label={t(`family.${person.relation}`)} />
-              {person.status === "invited" ? <Chip tone="warn" label={t("family.invited")} /> : null}
+              <Strong>
+                <PersonName societyId={societyId} id={person.user_id}>
+                  {person.name}
+                </PersonName>
+              </Strong>
+              <Chip label={t(`relation.${person.relation}`)} />
+              {person.has_joined ? null : <Chip tone="warn" label={t("person.notJoined")} />}
             </Row>
             {person.phone ? <Body>{person.phone}</Body> : null}
-            {canAdd && person.relation === "family" && person.status !== "ended" ? (
+            {canAdd && person.relation === "family" && person.status === "active" ? (
               <Button
                 kind="secondary"
                 label={t("family.end")}

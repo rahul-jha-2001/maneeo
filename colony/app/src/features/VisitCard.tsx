@@ -9,6 +9,7 @@ import { Body, Button, Card, Chip, ErrorText, Muted, Photo, Row, Strong } from "
 import { useNow } from "../ui/useNow";
 import { useSend } from "./api";
 import { formatTime } from "./format";
+import { PersonName } from "./PersonName";
 
 type Props = { societyId: string; visit: VisitOut; flat: MeFlat | null; link?: boolean };
 
@@ -57,9 +58,14 @@ export function VisitCard({ societyId, visit, flat, link }: Props) {
       {visit.flats.map((f) => (
         <Muted key={f.flat_id}>
           {f.label}:{" "}
-          {f.decided_by
-            ? t("visit.answeredBy", { what: t(`decision.${f.decision}`), who: f.decided_by })
-            : t(`decision.${f.decision}`)}
+          {f.decided_by ? (
+            // Only the office view: no flat of one's own, and the card itself cannot be pressed.
+            <PersonName societyId={societyId} id={flat || link ? null : f.decided_by_user_id}>
+              {t("visit.answeredBy", { what: t(`decision.${f.decision}`), who: f.decided_by })}
+            </PersonName>
+          ) : (
+            t(`decision.${f.decision}`)
+          )}
         </Muted>
       ))}
       {asking ? (

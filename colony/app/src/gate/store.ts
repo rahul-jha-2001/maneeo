@@ -4,7 +4,7 @@ import { applyEvent, fromServer, type LocalVisit } from "./visitState";
 
 export type Shift = {
   id: string;
-  membershipId: string;
+  roleId: string;
   guardName: string;
   startedAt: string;
   pinVerified: boolean;
@@ -55,6 +55,12 @@ async function setMeta(tx: Tx, key: string, value: unknown): Promise<void> {
       key,
       JSON.stringify(value),
     );
+}
+
+/** Data saved by an older app has no daily help relations until the next download. */
+async function getData(tx: Tx): Promise<GateData | null> {
+  const data = await getMeta<GateData>(tx, "data");
+  return data && { ...data, daily_help: data.daily_help.map((h) => ({ ...h, relations: h.relations ?? [] })) };
 }
 
 async function queued(tx: Tx): Promise<QueueItem[]> {
@@ -128,7 +134,7 @@ export function createGateStore(db: Db, newId: () => string) {
         const visits = await tx.all<{ data: string }>("SELECT data FROM visits");
         const count = await tx.first<{ n: number }>("SELECT COUNT(*) AS n FROM outbox");
         return {
-          data: await getMeta<GateData>(tx, "data"),
+          data: await getData(tx),
           shift: await getMeta<Shift>(tx, "shift"),
           visits: visits.map((v) => JSON.parse(v.data) as LocalVisit),
           unsent: count?.n ?? 0,
@@ -190,7 +196,7 @@ export function createGateStore(db: Db, newId: () => string) {
     record: (drafts: EventDraft[], occurredAt: string, photoUri?: string) =>
       db.transaction(async (tx) => {
         const shift = await getMeta<Shift>(tx, "shift");
-        let data = await getMeta<GateData>(tx, "data");
+        let data = await getData(tx);
         if (!shift || !data) throw new Error("no_shift");
         let seq = (await getMeta<number>(tx, "last_seq")) ?? 0;
         const labels = Object.fromEntries(data.flats.map((f) => [f.id, f.label]));

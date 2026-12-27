@@ -42,7 +42,7 @@ export default function Code() {
             kind: "daily_help" as const,
             flat_ids: match.help.flat_ids,
             visitor_name: match.help.name,
-            daily_help_id: match.help.id,
+            gate_code_id: match.help.id,
           };
     try {
       await engine.record(
@@ -88,7 +88,7 @@ export default function Code() {
           <Title>
             {match.type === "pass" ? (match.pass.visitor_name ?? t("kind.guest")) : match.help.name}
           </Title>
-          {match.type === "help" ? <Body>{match.help.work_type}</Body> : null}
+          {match.type === "help" ? <Body>{match.help.relations.map((r) => t(`relation.${r}`)).join(", ")}</Body> : null}
           <Strong>{labels(match.type === "pass" ? [match.pass.flat_id] : match.help.flat_ids)}</Strong>
           {usable ? null : <Body>{t("gate.noFlats")}</Body>}
           {match.type === "pass" ? <VisitorPhoto photo={photo} onChange={setPhoto} /> : null}

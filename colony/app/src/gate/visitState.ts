@@ -49,7 +49,7 @@ export function applyEvent(
     const v = event.visit;
     if (!v) throw new NotAllowed();
     if (visit) return visit;
-    const approved = Boolean(v.pass_id || v.daily_help_id);
+    const approved = Boolean(v.pass_id || v.gate_code_id);
     const next: LocalVisit = {
       id: event.visit_id,
       kind: v.kind,

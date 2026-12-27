@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import type { DailyHelpOut } from "../../api/types";
 import { useGet } from "../../features/api";
 import { formatTime } from "../../features/format";
+import { PersonName } from "../../features/PersonName";
 import { Header } from "../../features/TopBar";
 import { Body, Card, Chip, Loadable, Muted, Screen, Strong } from "../../ui";
 
@@ -20,9 +21,13 @@ export default function DailyHelp() {
           ?.filter((h) => h.is_active)
           .map((h) => (
             <Card key={h.id}>
-              <Strong>{h.name}</Strong>
-              <Body>{h.work_type}</Body>
-              <Muted>{t("help.works", { flats: h.flat_labels.join(", ") })}</Muted>
+              <Strong>
+                <PersonName societyId={societyId} id={h.user_id}>
+                  {h.name}
+                </PersonName>
+              </Strong>
+              <Body>{h.relations.map((r) => t(`relation.${r}`)).join(", ")}</Body>
+              <Muted>{t("help.works", { flats: h.flats.map((f) => f.label).join(", ") })}</Muted>
               {h.inside_since ? (
                 <Chip tone="soft" label={t("help.insideSince", { time: formatTime(h.inside_since) })} />
               ) : null}

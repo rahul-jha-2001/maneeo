@@ -66,7 +66,7 @@ describe("visit state on the gate phone", () => {
 
 const flat = {
   id: "flat-1",
-  occupancy_id: "o",
+  flat_user_id: "o",
   label: "B-203",
   relation: "owner" as const,
   lives_here: true,
@@ -95,6 +95,7 @@ const visit = (row: Partial<VisitOut["flats"][number]> = {}): VisitOut => ({
       decision: "pending",
       decided_via: null,
       decided_by: null,
+      decided_by_user_id: null,
       decided_at: null,
       resident_check: null,
       ...row,

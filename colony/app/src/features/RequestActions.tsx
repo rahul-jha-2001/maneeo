@@ -62,10 +62,10 @@ export function RequestActions({ societyId, request }: { societyId: string; requ
     await api(`${url}/reopen`, { method: "POST", body: { version, note: note.trim() } });
     clear();
   });
-  const assign = useSend(async (membershipId: string) => {
+  const assign = useSend(async (roleId: string) => {
     await api(`${url}/assign`, {
       method: "POST",
-      body: { version, membership_id: membershipId, note: note.trim() || null },
+      body: { version, role_id: roleId, note: note.trim() || null },
     });
     setNote("");
     setAssigning(false);
@@ -116,10 +116,10 @@ export function RequestActions({ societyId, request }: { societyId: string; requ
                   <Body>{t("request.chooseWorker")}</Body>
                   {workers.data?.map((w) => (
                     <Button
-                      key={w.membership_id}
+                      key={w.role_id}
                       kind={w.category_ids.includes(request.category_id) ? "primary" : "secondary"}
                       label={`${w.name} · ${t("request.jobsOpen", { count: w.open_jobs })}`}
-                      onPress={() => assign.mutateAsync(w.membership_id).catch(quiet)}
+                      onPress={() => assign.mutateAsync(w.role_id).catch(quiet)}
                     />
                   ))}
                 </Loadable>

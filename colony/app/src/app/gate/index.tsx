@@ -23,11 +23,11 @@ function StartShift() {
   const [error, setError] = useState<unknown>(null);
 
   async function start() {
-    const chosen = state.data?.guards.find((g) => g.membership_id === guard);
+    const chosen = state.data?.guards.find((g) => g.role_id === guard);
     if (!chosen) return;
     setError(null);
     try {
-      await engine.startShift(chosen.membership_id, chosen.name, pin);
+      await engine.startShift(chosen.role_id, chosen.name, pin);
     } catch (e) {
       setError(e);
     }
@@ -41,7 +41,7 @@ function StartShift() {
       <Strong>{t("gate.whoAreYou")}</Strong>
       <Choices
         big
-        options={(state.data?.guards ?? []).map((g) => ({ value: g.membership_id, label: g.name }))}
+        options={(state.data?.guards ?? []).map((g) => ({ value: g.role_id, label: g.name }))}
         value={guard}
         onChange={setGuard}
       />

@@ -210,17 +210,17 @@ export function createGateEngine({ store, api, newId, now = Date.now, photoForm,
      * With the server: it checks the PIN. Without it the shift starts "PIN not checked".
      * The PIN is never stored. Throws ApiError for a wrong or locked PIN.
      */
-    async startShift(membershipId: string, guardName: string, pin: string): Promise<Shift> {
+    async startShift(roleId: string, guardName: string, pin: string): Promise<Shift> {
       await sync();
       const body: ShiftIn = {
         id: newId(),
-        membership_id: membershipId,
+        role_id: roleId,
         pin,
         started_at: new Date(now()).toISOString(),
       };
       const shift: Shift = {
         id: body.id,
-        membershipId,
+        roleId,
         guardName,
         startedAt: body.started_at,
         pinVerified: false,

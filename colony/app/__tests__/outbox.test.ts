@@ -276,7 +276,7 @@ describe("the app dying between any two steps", () => {
     const store = createGateStore(await openDb(connection.driver), newId);
     await store.saveData(gateData());
     await store.startShift(
-      { id: "s1", membershipId: "guard-1", guardName: "Ramesh", startedAt: occurred, pinVerified: true },
+      { id: "s1", roleId: "guard-1", guardName: "Ramesh", startedAt: occurred, pinVerified: true },
       null,
     );
     connection.close();

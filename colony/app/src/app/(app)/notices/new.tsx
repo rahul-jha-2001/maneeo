@@ -7,6 +7,7 @@ import type { BlockOut } from "../../../api/types";
 import { useGet, useSend } from "../../../features/api";
 import { PhotoPicker, uploadPhotos, type Picked } from "../../../features/PhotoPicker";
 import { Header } from "../../../features/TopBar";
+import { can } from "../../../home/access";
 import { api, useProfiles } from "../../../session";
 import { Body, Button, Choices, ErrorText, Field, Loadable, Screen } from "../../../ui";
 
@@ -15,11 +16,10 @@ const EVERYONE = "everyone";
 export default function NewNotice() {
   const { t } = useTranslation();
   const { societyId } = useLocalSearchParams<{ societyId: string }>();
-  const { me, profiles } = useProfiles();
-  const office = profiles.some((p) => p.societyId === societyId && p.kind === "office");
-  const own = me?.societies.find((s) => s.id === societyId)?.roles.map((r) => r.block_id) ?? [];
+  const { me } = useProfiles();
+  const everywhere = can(me, societyId, "notices");
   const blocks = useGet<BlockOut[]>(`/api/societies/${societyId}/blocks`);
-  const allowed = (blocks.data ?? []).filter((b) => office || own.includes(b.id));
+  const allowed = (blocks.data ?? []).filter((b) => can(me, societyId, "notices", b.id));
   // Kept for the whole form, so sending again after a lost answer posts it once.
   const [id] = useState(randomUUID);
   const [picked, setPicked] = useState<string | null>(null);
@@ -50,7 +50,7 @@ export default function NewNotice() {
       <Loadable query={blocks}>
         <Choices
           options={[
-            ...(office ? [{ value: EVERYONE, label: t("notice.everyone") }] : []),
+            ...(everywhere ? [{ value: EVERYONE, label: t("notice.everyone") }] : []),
             ...allowed.map((b) => ({ value: b.id, label: t("notice.blocks", { names: b.name }) })),
           ]}
           value={picked}

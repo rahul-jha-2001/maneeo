@@ -9,7 +9,7 @@ export function gateData(patch: Partial<GateData> = {}): GateData {
     server_time: new Date(START).toISOString(),
     visitor_response_seconds: 60,
     last_device_seq: 0,
-    guards: [{ membership_id: "guard-1", name: "Ramesh" }],
+    guards: [{ role_id: "guard-1", name: "Ramesh" }],
     flats: [
       { id: "flat-1", label: "B-203", resident_names: ["Asha"], can_ask_in_app: true },
       { id: "flat-2", label: "A-101", resident_names: ["Ravi"], can_ask_in_app: false },
@@ -54,6 +54,7 @@ function visitsFrom(events: Iterable<GateEventIn>): VisitOut[] {
       decision: f.decision,
       decided_via: null,
       decided_by: null,
+      decided_by_user_id: null,
       decided_at: null,
       resident_check: null,
     })),

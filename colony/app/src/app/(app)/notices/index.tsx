@@ -5,17 +5,18 @@ import type { NoticeOut } from "../../../api/types";
 import { usePages } from "../../../features/api";
 import { NoticeCard } from "../../../features/Notices";
 import { Header } from "../../../features/TopBar";
+import { can } from "../../../home/access";
 import { useProfiles } from "../../../session";
 import { Button, Loadable, Screen } from "../../../ui";
 
 export default function Notices() {
   const { t } = useTranslation();
   const { societyId } = useLocalSearchParams<{ societyId: string }>();
-  const { profiles } = useProfiles();
+  const { me } = useProfiles();
   const list = usePages<NoticeOut>(`/api/societies/${societyId}/notices`);
-  const canPost = profiles.some(
-    (p) => p.societyId === societyId && (p.kind === "office" || p.kind === "secretary"),
-  );
+  const canPost = me?.societies
+    .find((s) => s.id === societyId)
+    ?.roles.some((r) => can(me, societyId, "notices", r.block_id));
   return (
     <Screen onRefresh={() => void list.refetch()}>
       <Header title={t("notice.title")} />

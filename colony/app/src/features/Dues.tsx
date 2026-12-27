@@ -25,8 +25,8 @@ export function DuesCard({ societyId, flatId }: { societyId: string; flatId: str
   );
 }
 
-/** For the treasurer: who is late. Recording payments is done on the website. */
-export function TreasurerHome({ societyId }: { societyId: string }) {
+/** For the accountant: who is late. Recording payments is done on the website. */
+export function AccountantHome({ societyId }: { societyId: string }) {
   const { t } = useTranslation();
   const query = useGet<DuesList>(`/api/societies/${societyId}/billing/dues`);
   const late = query.data?.rows.filter((r) => r.overdue_since) ?? [];

@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import type { RegisterDetail } from "../../../api/types";
 import { useGet } from "../../../features/api";
 import { formatTime } from "../../../features/format";
+import { PersonName } from "../../../features/PersonName";
 import { Header } from "../../../features/TopBar";
 import { VisitCard } from "../../../features/VisitCard";
 import { Body, Card, Chip, Loadable, Muted, Row, Screen, Strong, Title } from "../../../ui";
@@ -21,7 +22,13 @@ export default function RegisterEntry() {
           <>
             <VisitCard societyId={societyId} visit={data} flat={null} />
             {data.visitor_phone ? <Body>{data.visitor_phone}</Body> : null}
-            {data.guard_name ? <Body>{t("register.guard", { name: data.guard_name })}</Body> : null}
+            {data.guard_name ? (
+              <Body>
+                <PersonName societyId={societyId} id={data.guard_user_id}>
+                  {t("register.guard", { name: data.guard_name })}
+                </PersonName>
+              </Body>
+            ) : null}
             {data.details_removed ? <Muted>{t("register.removed")}</Muted> : null}
             <Row>
               {data.flags.map((flag) => (
@@ -36,7 +43,11 @@ export default function RegisterEntry() {
                 </Strong>
                 <Body>{c.reason}</Body>
                 <Muted>
-                  {c.by} · {formatTime(c.created_at)}
+                  <PersonName societyId={societyId} id={c.by_user_id}>
+                    {c.by}
+                  </PersonName>
+                  {" · "}
+                  {formatTime(c.created_at)}
                 </Muted>
               </Card>
             ))}
@@ -48,7 +59,11 @@ export default function RegisterEntry() {
                   {event.flat_label ? ` · ${event.flat_label}` : ""}
                 </Strong>
                 <Muted>
-                  {event.by} · {formatTime(event.occurred_at)}
+                  <PersonName societyId={societyId} id={event.by_user_id}>
+                    {event.by}
+                  </PersonName>
+                  {" · "}
+                  {formatTime(event.occurred_at)}
                 </Muted>
               </Card>
             ))}
