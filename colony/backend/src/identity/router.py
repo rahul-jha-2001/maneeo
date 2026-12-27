@@ -12,7 +12,7 @@ from src.identity.firebase import FirebaseTokenVerifier, get_token_verifier
 from src.identity.models import PushDevice, User
 from src.identity.phone import normalize_in_phone
 from src.identity.schemas import Me, PushDeviceIn, UpdateMe
-from src.identity.service import accept_invites, build_me, delete_account
+from src.identity.service import accept_invites, build_me, delete_account, is_last_admin
 from src.properties.models import OrganizationMember
 from src.shared.database import get_db_session
 from src.shared.errors import Conflict, Forbidden
@@ -102,6 +102,8 @@ async def delete_me(
         )
         if other is None:
             raise Conflict("last_owner", "Add another owner before deleting this account")
+    if await is_last_admin(db, current.id):
+        raise Conflict("last_admin", "Add another admin before deleting this account")
     await delete_account(db, current.id, datetime.now(ZoneInfo("Asia/Kolkata")).date())
     await db.commit()
 
