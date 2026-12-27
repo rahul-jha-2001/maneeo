@@ -4,6 +4,17 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Query, Response, UploadFile
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.gate import (
+    daily_help,
+    devices,
+    export,
+    passes,
+    register,
+    retention,  # noqa: F401  (registers the periodic job)
+    shifts,
+    sync,
+    visits,
+)
 from src.gate.dependencies import GatePhone, get_gate_phone
 from src.gate.schemas import (
     CallNumber,
@@ -49,7 +60,7 @@ async def enrol_gate_phone(
     db: AsyncSession = Depends(get_db_session),
 ) -> EnrolOut:
     """Exchange the one-time code for this phone's token."""
-    raise NotImplementedError
+    return await devices.enrol(db, body)
 
 
 @router.get("/gate/data", response_model=GateData)
@@ -58,7 +69,7 @@ async def get_gate_data(
     db: AsyncSession = Depends(get_db_session),
 ) -> GateData:
     """Also updates last_seen_at."""
-    raise NotImplementedError
+    return await devices.gate_data(db, phone)
 
 
 @router.post("/gate/shifts", response_model=ShiftOut, status_code=201)
@@ -68,7 +79,7 @@ async def start_shift(
     db: AsyncSession = Depends(get_db_session),
 ) -> ShiftOut:
     """Ends any open shift on this phone first. 401 wrong_pin; 429 pin_locked after 5 wrong PINs."""
-    raise NotImplementedError
+    return await shifts.start(db, phone, body)
 
 
 @router.post("/gate/shifts/{shift_id}/end", response_model=ShiftOut)
@@ -78,7 +89,7 @@ async def end_shift(
     phone: GatePhone = Depends(get_gate_phone),
     db: AsyncSession = Depends(get_db_session),
 ) -> ShiftOut:
-    raise NotImplementedError
+    return await shifts.end(db, phone, shift_id, body.ended_at)
 
 
 @router.post("/gate/sync", response_model=SyncOut)
@@ -88,7 +99,7 @@ async def sync_events(
     db: AsyncSession = Depends(get_db_session),
 ) -> SyncOut:
     """Saves events in order. Each has its own result, so one bad event never blocks the rest."""
-    raise NotImplementedError
+    return await sync.sync(db, phone, body)
 
 
 @router.get("/gate/visits", response_model=list[VisitOut])
@@ -97,7 +108,7 @@ async def list_gate_visits(
     db: AsyncSession = Depends(get_db_session),
 ) -> list[VisitOut]:
     """Waiting, approved and inside visits, plus any that finished in the last hour."""
-    raise NotImplementedError
+    return await visits.list_for_gate(db, phone)
 
 
 @router.post("/gate/visits/{visit_id}/photo", response_model=VisitOut)
@@ -108,7 +119,8 @@ async def add_visit_photo(
     db: AsyncSession = Depends(get_db_session),
 ) -> VisitOut:
     """One photo per visit; sending it again changes nothing."""
-    raise NotImplementedError
+    data = await file.read(visits.max_photo_bytes() + 1)
+    return await visits.add_photo(db, phone, visit_id, data)
 
 
 @router.post("/gate/call-number", response_model=CallNumber)
@@ -118,7 +130,7 @@ async def get_call_number(
     db: AsyncSession = Depends(get_db_session),
 ) -> CallNumber:
     """The number of a flat's first approver. Every look-up is audited."""
-    raise NotImplementedError
+    return await devices.call_number(db, phone, body)
 
 
 @router.get("/societies/{society_id}/gates", response_model=list[GateOut])
@@ -126,7 +138,7 @@ async def list_gates(
     access: Access = Depends(require_office),
     db: AsyncSession = Depends(get_db_session),
 ) -> list[GateOut]:
-    raise NotImplementedError
+    return await devices.list_gates(db, access)
 
 
 @router.post("/societies/{society_id}/gates", response_model=GateOut, status_code=201)
@@ -135,7 +147,7 @@ async def create_gate(
     access: Access = Depends(require_admin),
     db: AsyncSession = Depends(get_db_session),
 ) -> GateOut:
-    raise NotImplementedError
+    return await devices.create_gate(db, access, body)
 
 
 @router.get("/societies/{society_id}/gate-devices", response_model=list[GateDeviceOut])
@@ -143,7 +155,7 @@ async def list_gate_devices(
     access: Access = Depends(require_admin),
     db: AsyncSession = Depends(get_db_session),
 ) -> list[GateDeviceOut]:
-    raise NotImplementedError
+    return await devices.list_devices(db, access)
 
 
 @router.post(
@@ -154,7 +166,7 @@ async def create_gate_device(
     access: Access = Depends(require_admin),
     db: AsyncSession = Depends(get_db_session),
 ) -> GateDeviceCreated:
-    raise NotImplementedError
+    return await devices.create_device(db, access, body)
 
 
 @router.post(
@@ -165,7 +177,7 @@ async def revoke_gate_device(
     access: Access = Depends(require_admin),
     db: AsyncSession = Depends(get_db_session),
 ) -> GateDeviceOut:
-    raise NotImplementedError
+    return await devices.revoke_device(db, access, device_id)
 
 
 @router.get("/societies/{society_id}/visits", response_model=Page[VisitOut])
@@ -176,7 +188,7 @@ async def list_my_visits(
     db: AsyncSession = Depends(get_db_session),
 ) -> Page[VisitOut]:
     """Visits to flats I am active in, only since I joined the flat."""
-    raise NotImplementedError
+    return await visits.list_mine(db, access, before, limit)
 
 
 @router.get("/societies/{society_id}/visits/{visit_id}", response_model=VisitOut)
@@ -185,7 +197,7 @@ async def get_my_visit(
     access: Access = Depends(get_access),
     db: AsyncSession = Depends(get_db_session),
 ) -> VisitOut:
-    raise NotImplementedError
+    return await visits.get_mine(db, access, visit_id)
 
 
 @router.post("/societies/{society_id}/visits/{visit_id}/decision", response_model=VisitOut)
@@ -196,7 +208,7 @@ async def decide_visit(
     db: AsyncSession = Depends(get_db_session),
 ) -> VisitOut:
     """The first answer counts. 409 already_answered (details.decided_by, details.decision)."""
-    raise NotImplementedError
+    return await visits.decide(db, access, visit_id, body)
 
 
 @router.post("/societies/{society_id}/visits/{visit_id}/check", response_model=VisitOut)
@@ -207,7 +219,7 @@ async def check_visit(
     db: AsyncSession = Depends(get_db_session),
 ) -> VisitOut:
     """After a phone approval: was this your visitor? A dispute notifies the office."""
-    raise NotImplementedError
+    return await visits.check(db, access, visit_id, body)
 
 
 @router.get("/societies/{society_id}/passes", response_model=list[PassOut])
@@ -216,7 +228,7 @@ async def list_passes(
     db: AsyncSession = Depends(get_db_session),
 ) -> list[PassOut]:
     """Passes of my flats from the last 30 days."""
-    raise NotImplementedError
+    return await passes.list_mine(db, access)
 
 
 @router.post("/societies/{society_id}/passes", response_model=PassOut, status_code=201)
@@ -226,7 +238,7 @@ async def create_pass(
     db: AsyncSession = Depends(get_db_session),
 ) -> PassOut:
     """Someone who approves visitors for the flat."""
-    raise NotImplementedError
+    return await passes.create(db, access, body)
 
 
 @router.post("/societies/{society_id}/passes/{pass_id}/cancel", response_model=PassOut)
@@ -235,7 +247,7 @@ async def cancel_pass(
     access: Access = Depends(get_access),
     db: AsyncSession = Depends(get_db_session),
 ) -> PassOut:
-    raise NotImplementedError
+    return await passes.cancel(db, access, pass_id)
 
 
 @router.get("/societies/{society_id}/daily-help", response_model=list[DailyHelpOut])
@@ -244,7 +256,7 @@ async def list_daily_help(
     db: AsyncSession = Depends(get_db_session),
 ) -> list[DailyHelpOut]:
     """Office: all. Residents: those who work in their flats."""
-    raise NotImplementedError
+    return await daily_help.list_for(db, access)
 
 
 @router.post("/societies/{society_id}/daily-help", response_model=DailyHelpOut, status_code=201)
@@ -253,7 +265,7 @@ async def create_daily_help(
     access: Access = Depends(require_office),
     db: AsyncSession = Depends(get_db_session),
 ) -> DailyHelpOut:
-    raise NotImplementedError
+    return await daily_help.create(db, access, body)
 
 
 @router.patch("/societies/{society_id}/daily-help/{daily_help_id}", response_model=DailyHelpOut)
@@ -263,7 +275,7 @@ async def update_daily_help(
     access: Access = Depends(require_office),
     db: AsyncSession = Depends(get_db_session),
 ) -> DailyHelpOut:
-    raise NotImplementedError
+    return await daily_help.update_one(db, access, daily_help_id, body)
 
 
 @router.get("/societies/{society_id}/register/today", response_model=GateToday)
@@ -271,7 +283,7 @@ async def register_today(
     access: Access = Depends(require_office),
     db: AsyncSession = Depends(get_db_session),
 ) -> GateToday:
-    raise NotImplementedError
+    return await register.today_numbers(db, access)
 
 
 @router.get("/societies/{society_id}/register/gaps", response_model=list[DeviceGap])
@@ -281,7 +293,7 @@ async def register_gaps(
     db: AsyncSession = Depends(get_db_session),
 ) -> list[DeviceGap]:
     """Missing event numbers per gate phone."""
-    raise NotImplementedError
+    return await register.gaps(db, access, since)
 
 
 @router.get("/societies/{society_id}/register/export")
@@ -292,7 +304,12 @@ async def export_register(
     db: AsyncSession = Depends(get_db_session),
 ) -> Response:
     """CSV, at most 92 days, society's local dates. Audited."""
-    raise NotImplementedError
+    content = await export.export_csv(db, access, start, end)
+    return Response(
+        content,
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="gate-register-{start}-{end}.csv"'},
+    )
 
 
 @router.get("/societies/{society_id}/register", response_model=Page[RegisterRow])
@@ -308,7 +325,17 @@ async def list_register(
     db: AsyncSession = Depends(get_db_session),
 ) -> Page[RegisterRow]:
     """``q`` matches visitor name, vehicle number or company."""
-    raise NotImplementedError
+    return await register.list_rows(
+        db,
+        access,
+        start=start,
+        before=before,
+        flat_id=flat_id,
+        kind=kind,
+        flagged=flagged,
+        q=q,
+        limit=limit,
+    )
 
 
 @router.get("/societies/{society_id}/register/{visit_id}", response_model=RegisterDetail)
@@ -317,7 +344,7 @@ async def get_register_entry(
     access: Access = Depends(require_office),
     db: AsyncSession = Depends(get_db_session),
 ) -> RegisterDetail:
-    raise NotImplementedError
+    return await register.detail(db, access, visit_id)
 
 
 @router.post(
@@ -331,4 +358,4 @@ async def add_correction(
     access: Access = Depends(require_office),
     db: AsyncSession = Depends(get_db_session),
 ) -> RegisterDetail:
-    raise NotImplementedError
+    return await register.correct(db, access, visit_id, body)
