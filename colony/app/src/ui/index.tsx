@@ -2,6 +2,7 @@ import { useRef, useState, type ReactNode } from "react";
 import {
   ActivityIndicator,
   Image,
+  KeyboardAvoidingView,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -31,19 +32,22 @@ export function Screen({ children, refreshing, onRefresh, top, bottom }: ScreenP
   const p = usePalette();
   return (
     <SafeAreaView style={[styles.fill, { backgroundColor: p.bg }]}>
-      {top}
-      <ScrollView
-        contentContainerStyle={styles.content}
-        keyboardShouldPersistTaps="handled"
-        refreshControl={
-          onRefresh ? (
-            <RefreshControl refreshing={refreshing ?? false} onRefresh={onRefresh} />
-          ) : undefined
-        }
-      >
-        {children}
-      </ScrollView>
-      {bottom}
+      {/* Without this the keyboard covers the field being typed in. */}
+      <KeyboardAvoidingView behavior="padding" style={styles.fill}>
+        {top}
+        <ScrollView
+          contentContainerStyle={styles.content}
+          keyboardShouldPersistTaps="handled"
+          refreshControl={
+            onRefresh ? (
+              <RefreshControl refreshing={refreshing ?? false} onRefresh={onRefresh} />
+            ) : undefined
+          }
+        >
+          {children}
+        </ScrollView>
+        {bottom}
+      </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }

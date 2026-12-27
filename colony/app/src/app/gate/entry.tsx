@@ -3,7 +3,7 @@ import { randomUUID } from "expo-crypto";
 import { router, useLocalSearchParams } from "expo-router";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { StyleSheet } from "react-native";
+import { StyleSheet, View } from "react-native";
 
 import type { VisitKind } from "../../api/types";
 import { toIndianPhone } from "../../auth/AuthProvider";
@@ -47,7 +47,7 @@ export default function Entry() {
   const [company, setCompany] = useState("");
   const [party, setParty] = useState(1);
   const [photo, setPhoto] = useState<string | null>(null);
-  const [camera, setCamera] = useState(false);
+  const [camera, setCamera] = useState(state.data?.visitor_photo_required ?? false);
   const [error, setError] = useState<string | null>(null);
   const [visitId] = useState(randomUUID);
 
@@ -95,8 +95,20 @@ export default function Entry() {
     }
   }
 
+  // The next step stays in reach without scrolling.
+  const next = (
+    <View style={styles.next}>
+      {error ? <Body>{error}</Body> : null}
+      {details ? (
+        <Button big label={t("gate.save")} onPress={save} disabled={needPhoto && !photo} />
+      ) : (
+        <Button big label={t("common.next")} onPress={() => setDetails(true)} disabled={!flatIds.length} />
+      )}
+    </View>
+  );
+
   return (
-    <Screen>
+    <Screen bottom={next}>
       <Row>
         <Button kind="secondary" label={t("common.back")} onPress={() => (details ? setDetails(false) : router.back())} />
         <Title>{t(`kind.${kind}`)}</Title>
@@ -119,7 +131,6 @@ export default function Entry() {
               }}
             />
           ))}
-          <Button big label={t("common.next")} onPress={() => setDetails(true)} disabled={!flatIds.length} />
         </>
       ) : (
         <>
@@ -133,7 +144,7 @@ export default function Entry() {
           ) : (
             <Button big kind="secondary" label={t("gate.photo")} onPress={() => setCamera(true)} />
           )}
-          {needPhoto && !photo ? <Muted>{t("gate.photoNeeded")}</Muted> : null}
+          {needPhoto && !photo && !camera ? <Muted>{t("gate.photoNeeded")}</Muted> : null}
           <Field label={t("gate.name")} value={name} onChangeText={setName} maxLength={120} />
           {kind === "delivery" || kind === "cab" || kind === "service" ? (
             <Field label={t("gate.company")} value={company} onChangeText={setCompany} maxLength={120} />
@@ -142,12 +153,13 @@ export default function Entry() {
           <Field label={t("gate.phone")} value={phone} onChangeText={setPhone} keyboardType="phone-pad" maxLength={15} />
           <Body>{t("gate.party")}</Body>
           <Choices big options={[1, 2, 3, 4, 5, 6].map((n) => ({ value: n, label: String(n) }))} value={party} onChange={setParty} />
-          <Button big label={t("gate.save")} onPress={save} />
         </>
       )}
-      {error ? <Body>{error}</Body> : null}
     </Screen>
   );
 }
 
-const styles = StyleSheet.create({ camera: { height: 320, borderRadius: 16, overflow: "hidden" } });
+const styles = StyleSheet.create({
+  camera: { height: 320, borderRadius: 16, overflow: "hidden" },
+  next: { paddingHorizontal: 16, paddingVertical: 10, gap: 8 },
+});
