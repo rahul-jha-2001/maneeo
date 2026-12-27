@@ -1,0 +1,92 @@
+import { randomUUID } from "expo-crypto";
+import { router } from "expo-router";
+import { useState } from "react";
+import { useTranslation } from "react-i18next";
+
+import { ApiError } from "../../api/client";
+import type { CodeMatch } from "../../gate/codes";
+import { useGate } from "../../gate/context";
+import { Body, Button, Card, ErrorText, Field, Photo, Row, Screen, Strong, Title } from "../../ui";
+
+export default function Code() {
+  const { t } = useTranslation();
+  const { engine, state } = useGate();
+  const [code, setCode] = useState("");
+  const [match, setMatch] = useState<CodeMatch | null>(null);
+  const [error, setError] = useState<unknown>(null);
+
+  const labels = (ids: string[]) =>
+    state.data?.flats.filter((f) => ids.includes(f.id)).map((f) => f.label).join(", ") ?? "";
+
+  async function check() {
+    setError(null);
+    const found = await engine.findCode(code);
+    setMatch(found);
+    if (!found) setError(new ApiError(0, "invalid_code", ""));
+  }
+
+  async function letIn() {
+    if (!match) return;
+    const visitId = randomUUID();
+    const visit =
+      match.type === "pass"
+        ? {
+            kind: "guest" as const,
+            flat_ids: [match.pass.flat_id],
+            visitor_name: match.pass.visitor_name,
+            pass_id: match.pass.id,
+          }
+        : {
+            kind: "daily_help" as const,
+            flat_ids: match.help.flat_ids,
+            visitor_name: match.help.name,
+            daily_help_id: match.help.id,
+          };
+    try {
+      await engine.record([
+        { visit_id: visitId, kind: "arrived", visit: { ...visit, party_size: 1, offline: !state.online } },
+        { visit_id: visitId, kind: "entered" },
+      ]);
+      router.back();
+    } catch (e) {
+      setError(e);
+    }
+  }
+
+  // Daily help who work for no flat cannot be recorded: an entry needs a flat.
+  const usable = match && (match.type === "pass" || match.help.flat_ids.length > 0);
+
+  return (
+    <Screen>
+      <Row>
+        <Button kind="secondary" label={t("common.back")} onPress={() => router.back()} />
+        <Title>{t("gate.code")}</Title>
+      </Row>
+      <Field
+        label={t("gate.enterCode")}
+        value={code}
+        onChangeText={(value) => {
+          setCode(value.replace(/\D/g, ""));
+          setMatch(null);
+          setError(null);
+        }}
+        keyboardType="number-pad"
+        maxLength={6}
+      />
+      <Button big label={t("gate.check")} onPress={check} disabled={code.length !== 4 && code.length !== 6} />
+      {match ? (
+        <Card tone="soft">
+          {match.type === "help" && match.help.photo ? <Photo uri={match.help.photo.url} size={120} /> : null}
+          <Title>
+            {match.type === "pass" ? (match.pass.visitor_name ?? t("kind.guest")) : match.help.name}
+          </Title>
+          {match.type === "help" ? <Body>{match.help.work_type}</Body> : null}
+          <Strong>{labels(match.type === "pass" ? [match.pass.flat_id] : match.help.flat_ids)}</Strong>
+          {usable ? null : <Body>{t("gate.noFlats")}</Body>}
+          <Button big label={t("gate.letIn")} onPress={letIn} disabled={!usable} />
+        </Card>
+      ) : null}
+      <ErrorText error={error} />
+    </Screen>
+  );
+}

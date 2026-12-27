@@ -1,0 +1,83 @@
+import { router } from "expo-router";
+import { useTranslation } from "react-i18next";
+
+import type { MeFlat, VisitOut } from "../api/types";
+import { needsAnswer, needsCheck } from "../home/visits";
+import { api } from "../session";
+import { Body, Button, Card, Chip, ErrorText, Muted, Photo, Row, Strong } from "../ui";
+import { useNow } from "../ui/useNow";
+import { useSend } from "./api";
+import { formatTime } from "./format";
+
+type Props = { societyId: string; visit: VisitOut; flat: MeFlat | null; link?: boolean };
+
+/** A visitor, with whatever this resident can still do about them. */
+export function VisitCard({ societyId, visit, flat, link }: Props) {
+  const { t } = useTranslation();
+  const now = useNow(30_000);
+  const base = `/api/societies/${societyId}/visits/${visit.id}`;
+  const decide = useSend((decision: "approved" | "refused") =>
+    api(`${base}/decision`, { method: "POST", body: { flat_id: flat!.id, decision } }),
+  );
+  const check = useSend((answer: "confirmed" | "disputed") =>
+    api(`${base}/check`, { method: "POST", body: { flat_id: flat!.id, check: answer } }),
+  );
+  const asking = flat ? needsAnswer(visit, flat, now) : false;
+  const checking = flat ? needsCheck(visit, flat) : false;
+  const who = visit.visitor_name ?? visit.company ?? t(`kind.${visit.kind}`);
+  const row = visit.flats.find((f) => f.flat_id === flat?.id);
+
+  return (
+    <Card
+      tone={asking ? "warn" : undefined}
+      onPress={
+        link ? () => router.push({ pathname: "/visit/[id]", params: { id: visit.id, societyId } }) : undefined
+      }
+    >
+      {asking ? <Strong>{t("home.visitorWaiting")}</Strong> : null}
+      {checking ? <Strong>{t("home.yourVisitor")}</Strong> : null}
+      <Row>
+        {visit.photo ? <Photo uri={visit.photo.url} /> : null}
+        <Strong>{who}</Strong>
+        <Chip label={t(`kind.${visit.kind}`)} />
+        <Chip label={t(`visitStatus.${visit.status}`)} tone="soft" />
+      </Row>
+      {visit.company && visit.company !== who ? <Body>{visit.company}</Body> : null}
+      {visit.vehicle_number ? <Body>{visit.vehicle_number}</Body> : null}
+      {visit.party_size > 1 ? <Body>{t("visit.people", { count: visit.party_size })}</Body> : null}
+      <Muted>
+        {visit.gate_name} · {t("visit.arrived", { time: formatTime(visit.arrived_at) })}
+      </Muted>
+      {visit.left_at ? <Muted>{t("visit.left", { time: formatTime(visit.left_at) })}</Muted> : null}
+      {visit.flats.map((f) => (
+        <Muted key={f.flat_id}>
+          {f.label}:{" "}
+          {f.decided_by
+            ? t("visit.answeredBy", { what: t(`decision.${f.decision}`), who: f.decided_by })
+            : t(`decision.${f.decision}`)}
+        </Muted>
+      ))}
+      {asking ? (
+        <Row>
+          <Button big grow label={t("visit.approve")} onPress={() => decide.mutateAsync("approved").catch(() => undefined)} />
+          <Button big grow kind="danger" label={t("visit.refuse")} onPress={() => decide.mutateAsync("refused").catch(() => undefined)} />
+        </Row>
+      ) : null}
+      {checking && row ? (
+        <>
+          <Body>
+            {t("home.recorded", {
+              who: row.decided_by ?? row.label,
+              what: t(`decision.${row.decision}`),
+            })}
+          </Body>
+          <Row>
+            <Button grow label={t("home.mine")} onPress={() => check.mutateAsync("confirmed").catch(() => undefined)} />
+            <Button grow kind="danger" label={t("home.notMine")} onPress={() => check.mutateAsync("disputed").catch(() => undefined)} />
+          </Row>
+        </>
+      ) : null}
+      <ErrorText error={decide.error ?? check.error} />
+    </Card>
+  );
+}
