@@ -130,6 +130,7 @@ export const en = {
     "rating": "Rating",
     "empty": "No requests match.",
     "columnEmpty": "None",
+    "allCancelled": "See all cancelled",
     "assign": "Assign worker",
     "reassign": "Change worker",
     "chooseWorker": "Choose a worker",

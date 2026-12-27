@@ -58,7 +58,8 @@ export function LoadedPages<T>({
   children,
 }: {
   query: UseInfiniteQueryResult<{ pages: { items: T[] }[] }>;
-  empty: ReactNode;
+  /** Shown when there is nothing. Leave it out if the children say so themselves. */
+  empty?: ReactNode;
   children: (items: T[]) => ReactNode;
 }) {
   const { t } = useTranslation();
@@ -67,7 +68,7 @@ export function LoadedPages<T>({
     return <Loading />;
   }
   const items = query.data.pages.flatMap((page) => page.items);
-  if (items.length === 0) return <Empty>{empty}</Empty>;
+  if (items.length === 0 && empty !== undefined) return <Empty>{empty}</Empty>;
   return (
     <>
       {children(items)}

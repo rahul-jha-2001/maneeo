@@ -132,6 +132,7 @@ export const hi: typeof en = {
     "rating": "रेटिंग",
     "empty": "कोई अनुरोध नहीं मिला।",
     "columnEmpty": "कोई नहीं",
+    "allCancelled": "सभी रद्द देखें",
     "assign": "कर्मचारी को सौंपें",
     "reassign": "कर्मचारी बदलें",
     "chooseWorker": "कर्मचारी चुनें",

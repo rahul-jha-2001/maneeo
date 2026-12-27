@@ -1,12 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { api, call } from "../api/client";
 import type { Schemas } from "../api/types";
 import { useSociety } from "../shell/society";
-import { Empty, LoadedPages, PageHead, RequestStatus } from "../ui/components";
+import { Empty, Failed, LoadedPages, PageHead, RequestStatus } from "../ui/components";
 import { formatDate, formatDateTime } from "../ui/format";
 import { Check, Field } from "../ui/form";
 import { usePaged } from "../ui/hooks";
@@ -134,10 +134,16 @@ export function Requests() {
           onChange={(e) => set({ overdue: e.target.checked || undefined })}
         />
       </div>
-      <LoadedPages query={query} empty={t("requests.empty")}>
+      <LoadedPages query={query} empty={view === "list" ? t("requests.empty") : undefined}>
         {(items) =>
           view === "board" ? (
-            <Board items={items} societyId={societyId} />
+            <Board items={items} societyId={societyId}>
+              <CancelledColumn
+                societyId={societyId}
+                view={access.isOffice ? "office" : "block"}
+                search={search}
+              />
+            </Board>
           ) : (
             <List items={items} societyId={societyId} />
           )
@@ -167,44 +173,130 @@ function RequestLink({ request, societyId }: { request: Items["items"][number]; 
   );
 }
 
-function Board({ items, societyId }: Items) {
+function Column({
+  status,
+  count,
+  items,
+  societyId,
+  children,
+}: Items & {
+  status: (typeof STATUSES)[number];
+  count: string | number;
+  children?: ReactNode;
+}) {
+  const { t } = useTranslation();
+  return (
+    <section aria-label={t(`requestStatus.${status}`)}>
+      <h2>
+        {t(`requestStatus.${status}`)} <span className="count">{count}</span>
+      </h2>
+      {children}
+      <ul>
+        {items.map((request) => (
+          <li key={request.id} className="ticket">
+            <RequestLink request={request} societyId={societyId} />
+            <span>
+              {request.place}, {request.category}
+            </span>
+            <span>{request.worker_name ?? t("requests.noWorker")}</span>
+            {status !== "cancelled" && (
+              <span className="hint">
+                {t("requests.due", { at: formatDateTime(request.due_at) })}
+              </span>
+            )}
+            <span className="chips">
+              {status === "waiting" && <RequestStatus request={request} />}
+              <Marks request={request} />
+            </span>
+            {request.expected_on && status === "waiting" && (
+              <span className="hint">
+                {t("requests.expected", { on: formatDate(request.expected_on) })}
+              </span>
+            )}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/**
+ * Cancelled requests only ever grow in number, so they load apart from the open ones, which
+ * they would otherwise push off the board. Only the latest show; the list has the rest.
+ */
+function CancelledColumn({
+  societyId,
+  view,
+  search,
+}: {
+  societyId: string;
+  view: "office" | "block";
+  search: RequestSearch;
+}) {
+  const { t } = useTranslation();
+  const query = useQuery({
+    queryKey: [societyId, "requests", "cancelled", view, search.category, search.overdue],
+    queryFn: () =>
+      call(
+        api.GET("/api/societies/{society_id}/requests", {
+          params: {
+            path: { society_id: societyId },
+            query: {
+              view,
+              status: ["cancelled"],
+              category_id: search.category,
+              overdue: search.overdue,
+              limit: 10,
+            },
+          },
+        }),
+      ),
+  });
+  const items = query.data?.items ?? [];
+  const more = Boolean(query.data?.next_before);
+  return (
+    <Column
+      status="cancelled"
+      count={query.data ? `${items.length}${more ? "+" : ""}` : ""}
+      items={items}
+      societyId={societyId}
+    >
+      {query.data && items.length === 0 && <Empty>{t("requests.columnEmpty")}</Empty>}
+      {!query.data && query.error && (
+        <Failed error={query.error} retry={() => void query.refetch()} />
+      )}
+      {more && (
+        <Link
+          to="/p/$societyId/requests"
+          params={{ societyId }}
+          search={{ ...search, view: "list", status: "cancelled" }}
+        >
+          {t("requests.allCancelled")}
+        </Link>
+      )}
+    </Column>
+  );
+}
+
+function Board({ items, societyId, children }: Items & { children: ReactNode }) {
   const { t } = useTranslation();
   return (
     <div className="board">
       {BOARD.map((status) => {
         const column = items.filter((item) => item.status === status);
         return (
-          <section key={status} aria-label={t(`requestStatus.${status}`)}>
-            <h2>
-              {t(`requestStatus.${status}`)} <span className="count">{column.length}</span>
-            </h2>
+          <Column
+            key={status}
+            status={status}
+            count={column.length}
+            items={column}
+            societyId={societyId}
+          >
             {column.length === 0 && <Empty>{t("requests.columnEmpty")}</Empty>}
-            <ul>
-              {column.map((request) => (
-                <li key={request.id} className="ticket">
-                  <RequestLink request={request} societyId={societyId} />
-                  <span>
-                    {request.place}, {request.category}
-                  </span>
-                  <span>{request.worker_name ?? t("requests.noWorker")}</span>
-                  <span className="hint">
-                    {t("requests.due", { at: formatDateTime(request.due_at) })}
-                  </span>
-                  <span className="chips">
-                    {status === "waiting" && <RequestStatus request={request} />}
-                    <Marks request={request} />
-                  </span>
-                  {request.expected_on && status === "waiting" && (
-                    <span className="hint">
-                      {t("requests.expected", { on: formatDate(request.expected_on) })}
-                    </span>
-                  )}
-                </li>
-              ))}
-            </ul>
-          </section>
+          </Column>
         );
       })}
+      {children}
     </div>
   );
 }

@@ -48,7 +48,7 @@ describe("role-based menu", () => {
       [`GET ${S}/requests`]: { items: [] },
     });
     openAt(`/p/${SOCIETY}`);
-    expect(await screen.findByText("No requests match.")).toBeVisible();
+    expect(await screen.findByRole("region", { name: "Cancelled" })).toBeVisible();
     expect(sent.find((s) => s.path === `${S}/requests`)?.search.get("view")).toBe("block");
     expect(screen.queryByRole("link", { name: "Today" })).not.toBeInTheDocument();
   });
