@@ -112,6 +112,7 @@ function Home() {
         ))}
       </Row>
       <Button big kind="secondary" label={t("gate.code")} onPress={() => router.push("/gate/code")} />
+      <Button kind="secondary" label={t("gate.shiftEntries")} onPress={() => router.push("/gate/shift")} />
       <ErrorText error={error} />
 
       {lists.waiting.length ? <Title>{t("gate.waiting", { count: lists.waiting.length })}</Title> : null}
@@ -121,7 +122,7 @@ function Home() {
           <VisitRow
             key={visit.id}
             visit={visit}
-            action={<Title>{left ? formatCountdown(left) : t("gate.call")}</Title>}
+            action={<Title>{left && state.online ? formatCountdown(left) : t("gate.call")}</Title>}
           />
         );
       })}
@@ -141,8 +142,6 @@ function Home() {
         <VisitRow key={visit.id} visit={visit} action={<Button big kind="secondary" label={t("gate.left")} onPress={step(visit.id, "left")} />} />
       ))}
 
-      <Button kind="secondary" label={t("gate.shiftEntries")} onPress={() => router.push("/gate/shift")} />
-      <Button kind="secondary" label={t("gate.endShift")} onPress={() => engine.endShift()} />
     </Screen>
   );
 }

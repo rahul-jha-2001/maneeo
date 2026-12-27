@@ -116,7 +116,7 @@ export default function GateVisit() {
           <Row>
             <Chip label={t(`kind.${visit.kind}`)} />
             <Chip label={t(`visitStatus.${visit.status}`)} tone="soft" />
-            {visit.status === "waiting" ? <Title>{formatCountdown(left)}</Title> : null}
+            {visit.status === "waiting" && state.online && left ? <Title>{formatCountdown(left)}</Title> : null}
           </Row>
           {visit.vehicle ? <Body>{visit.vehicle}</Body> : null}
           {visit.flats.map((flat) => (

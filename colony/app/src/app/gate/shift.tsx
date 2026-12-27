@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { useTranslation } from "react-i18next";
+import { View } from "react-native";
 
 import { formatTime } from "../../features/format";
 import { useGate } from "../../gate/context";
@@ -19,7 +20,7 @@ function Entry({ visit }: { visit: LocalVisit }) {
       <Strong>{visit.flats.map((f) => f.label).join(", ")}</Strong>
       <Body>{visit.visitorName ?? visit.company ?? t(`kind.${visit.kind}`)}</Body>
       {visit.vehicle ? <Muted>{visit.vehicle}</Muted> : null}
-      <Muted>{times.join(" · ")}</Muted>
+      <Muted>{times.join("\n")}</Muted>
       {visit.enteredAt ? null : (
         <Muted>{t(visit.status === "refused" ? "gate.turnedAway" : "gate.notEntered")}</Muted>
       )}
@@ -39,7 +40,21 @@ export default function ShiftEntries() {
     gcTime: 0,
   });
   return (
-    <Screen>
+    <Screen
+      bottom={
+        <View style={{ paddingHorizontal: 16, paddingVertical: 10 }}>
+          <Button
+            big
+            kind="danger"
+            label={t("gate.endShift")}
+            onPress={async () => {
+              await engine.endShift();
+              router.back();
+            }}
+          />
+        </View>
+      }
+    >
       <Button kind="secondary" label={t("common.back")} onPress={() => router.back()} />
       <Title>{t("gate.shiftEntries")}</Title>
       {shift ? (
