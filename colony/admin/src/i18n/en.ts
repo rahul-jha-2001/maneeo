@@ -78,7 +78,16 @@ export const en = {
     "flat_exists": "This flat already exists.",
     "block_exists": "A block with this name already exists.",
     "category_exists": "A category with this name already exists.",
-    "gate_name_taken": "A gate with this name already exists."
+    "gate_name_taken": "A gate with this name already exists.",
+    "slot_exists": "This parking slot already exists.",
+    "slot_inactive": "This parking slot is out of use.",
+    "own_attendance": "Someone else has to mark your attendance.",
+    "came_at_required": "Write when they came first.",
+    "wrong_day": "The time they came must be on this day.",
+    "invalid_left_at": "They must leave within 24 hours of coming.",
+    "future_time": "That time has not come yet.",
+    "not_working_then": "They did not have this job on that day.",
+    "future_date": "The date has not come yet."
   },
   "nav": {
     "money": "Money",
@@ -100,7 +109,9 @@ export const en = {
     "menu": "Menu",
     "language": "Language",
     "logout": "Log out",
-    "skip": "Skip to the page"
+    "skip": "Skip to the page",
+    "parking": "Parking",
+    "attendance": "Attendance"
   },
   "home": {
     "noWork": "This website is for the office. Use the phone app.",
@@ -563,7 +574,9 @@ export const en = {
     "categoryHint": "Such as Lift, Electricity or Cleaning.",
     "payee": "Paid to",
     "billPhoto": "Photo of the bill",
-    "show": "Show"
+    "show": "Show",
+    "billPart": "Bill {{number}}: {{amount}}",
+    "receiptPart": "Receipt {{number}}: {{amount}}"
   },
   "method": {
     "cash": "Cash",
@@ -605,5 +618,39 @@ export const en = {
       "raised": "Raised it",
       "assigned": "Assigned to them"
     }
+  },
+  "parking": {
+    "add": "Add slot",
+    "number": "Slot number",
+    "kind": "Kind",
+    "free": "Free",
+    "given": "Given",
+    "show": "Show",
+    "use": "In use",
+    "outOfUse": "Out of use",
+    "outHint": "This frees it from its flat.",
+    "noFlat": "No flat",
+    "empty": "No parking slots."
+  },
+  "slotKind": {
+    "car": "Car",
+    "two_wheeler": "Two-wheeler",
+    "any": "Any"
+  },
+  "attendance": {
+    "day": "Day",
+    "month": "Month",
+    "date": "Date",
+    "came": "Came",
+    "left": "Left",
+    "cameAt": "Came at",
+    "leftAt": "Left at",
+    "days": "Days came",
+    "hours": "Hours",
+    "duration": "{{h}} h {{m}} min",
+    "empty": "No staff on these dates.",
+    "removeTitle": "Remove this mark?",
+    "removeBody": "The times and note for {{name}} on {{on}} are removed.",
+    "thisMonth": "Days came this month: {{count}}"
   }
 };

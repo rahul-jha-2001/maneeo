@@ -11,17 +11,19 @@ const MONEY = ["charges", "bills", "payments", "dues"];
 
 describe("menu by permission", () => {
   it("gives each role its pages", () => {
-    expect(pages(me(["admin"]))).toHaveLength(13);
+    expect(pages(me(["admin"]))).toHaveLength(15);
     expect(pages(me(["manager"]))).toEqual([
       "requests",
       "notices",
       "gate",
       "flats",
+      "parking",
       "import",
       "staff",
+      "attendance",
       "daily-help",
     ]);
-    expect(pages(me(["accountant"]))).toEqual(["flats", ...MONEY]);
+    expect(pages(me(["accountant"]))).toEqual(["flats", "parking", ...MONEY]);
     expect(pages(me(["worker"]))).toEqual([]);
     expect(pages(me(["guard"]))).toEqual([]);
     expect(pages(me([]))).toEqual([]);
@@ -35,11 +37,11 @@ describe("menu by permission", () => {
     expect(secretary.blocksFor("money")).toEqual([]);
   });
 
-  it("starts an accountant on the first page they may open", async () => {
-    serve({ ...base(["accountant"]), [`GET ${S}/flats`]: [], [`GET ${S}/blocks`]: [] });
+  it("starts an accountant on the money, not the flats", async () => {
+    serve({ ...base(["accountant"]), [`GET ${S}/billing/charges`]: [] });
     openAt(`/p/${SOCIETY}`);
-    expect(await screen.findByRole("heading", { name: "Flats" })).toBeVisible();
-    expect(screen.queryByRole("button", { name: "Add flat" })).not.toBeInTheDocument();
+    expect(await screen.findByRole("navigation", { name: "Money" })).toBeVisible();
+    expect(window.location.pathname).toBe(`/p/${SOCIETY}/charges`);
   });
 
   it("shows a manager the menu and refuses an admin page opened by its address", async () => {

@@ -52,3 +52,14 @@ export const startOfDay = (date: string) => `${date}T00:00:00${OFFSET}`;
 export const endOfDay = (date: string) => `${date}T23:59:59.999${OFFSET}`;
 /** A datetime-local value as an ISO time with offset. */
 export const withOffset = (value: string) => `${value}:00${OFFSET}`;
+
+/** An ISO time as a datetime-local value in the society's time zone. */
+export function localDateTime(value: string): string {
+  return new Intl.DateTimeFormat("sv-SE", {
+    dateStyle: "short",
+    timeStyle: "short",
+    timeZone: TIME_ZONE,
+  })
+    .format(new Date(value))
+    .replace(" ", "T");
+}

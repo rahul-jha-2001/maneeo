@@ -80,7 +80,16 @@ export const hi: typeof en = {
     "flat_exists": "यह फ़्लैट पहले से है।",
     "block_exists": "इस नाम का ब्लॉक पहले से है।",
     "category_exists": "इस नाम की श्रेणी पहले से है।",
-    "gate_name_taken": "इस नाम का गेट पहले से है।"
+    "gate_name_taken": "इस नाम का गेट पहले से है।",
+    "slot_exists": "यह पार्किंग जगह पहले से है।",
+    "slot_inactive": "यह पार्किंग जगह बंद है।",
+    "own_attendance": "आपकी हाज़िरी किसी और को लगानी होगी।",
+    "came_at_required": "पहले आने का समय लिखें।",
+    "wrong_day": "आने का समय इसी दिन का होना चाहिए।",
+    "invalid_left_at": "जाने का समय आने के 24 घंटे के अंदर होना चाहिए।",
+    "future_time": "वह समय अभी नहीं आया।",
+    "not_working_then": "उस दिन वे इस काम पर नहीं थे।",
+    "future_date": "वह तारीख अभी नहीं आई।"
   },
   "nav": {
     "money": "पैसे",
@@ -102,7 +111,9 @@ export const hi: typeof en = {
     "menu": "मेन्यू",
     "language": "भाषा",
     "logout": "लॉग आउट",
-    "skip": "मुख्य भाग पर जाएँ"
+    "skip": "मुख्य भाग पर जाएँ",
+    "parking": "पार्किंग",
+    "attendance": "हाज़िरी"
   },
   "home": {
     "noWork": "यह वेबसाइट कार्यालय के लिए है। फ़ोन ऐप इस्तेमाल करें।",
@@ -565,7 +576,9 @@ export const hi: typeof en = {
     "categoryHint": "जैसे लिफ्ट, बिजली या सफाई।",
     "payee": "किसे दिया",
     "billPhoto": "बिल की फोटो",
-    "show": "दिखाएं"
+    "show": "दिखाएं",
+    "billPart": "बिल {{number}}: {{amount}}",
+    "receiptPart": "रसीद {{number}}: {{amount}}"
   },
   "method": {
     "cash": "नकद",
@@ -607,5 +620,39 @@ export const hi: typeof en = {
       "raised": "इन्होंने दर्ज किया",
       "assigned": "इन्हें सौंपा गया"
     }
+  },
+  "parking": {
+    "add": "जगह जोड़ें",
+    "number": "जगह का नंबर",
+    "kind": "प्रकार",
+    "free": "खाली",
+    "given": "दी हुई",
+    "show": "दिखाएँ",
+    "use": "चालू",
+    "outOfUse": "बंद",
+    "outHint": "इससे यह फ़्लैट से हट जाएगी।",
+    "noFlat": "कोई फ़्लैट नहीं",
+    "empty": "कोई पार्किंग जगह नहीं।"
+  },
+  "slotKind": {
+    "car": "कार",
+    "two_wheeler": "दोपहिया",
+    "any": "कोई भी"
+  },
+  "attendance": {
+    "day": "दिन",
+    "month": "महीना",
+    "date": "तारीख",
+    "came": "आए",
+    "left": "गए",
+    "cameAt": "आने का समय",
+    "leftAt": "जाने का समय",
+    "days": "कितने दिन आए",
+    "hours": "घंटे",
+    "duration": "{{h}} घंटे {{m}} मिनट",
+    "empty": "इन तारीखों पर कोई स्टाफ़ नहीं।",
+    "removeTitle": "यह निशान हटाएँ?",
+    "removeBody": "{{on}} के लिए {{name}} का समय और नोट हट जाएगा।",
+    "thisMonth": "इस महीने कितने दिन आए: {{count}}"
   }
 };

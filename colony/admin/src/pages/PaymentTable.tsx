@@ -40,6 +40,11 @@ export function PaymentTable({ payments, showFlat }: { payments: Payment[]; show
               </td>
               <td data-label={t("money.amount")} className="money">
                 <span className="amount">{rupees(p.amount_paise)}</span>
+                {p.bills.map((bill) => (
+                  <span key={bill.bill_id} className="sub">
+                    {t("money.billPart", { number: bill.number, amount: rupees(bill.amount_paise) })}
+                  </span>
+                ))}
               </td>
               <td data-label={t("money.recordedBy")}>{p.recorded_by}</td>
               <td className="actions">

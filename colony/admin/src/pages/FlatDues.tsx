@@ -135,6 +135,14 @@ function BillItem({ bill }: { bill: Bill }) {
       </p>
       {bill.cancelled_at && <p>{t("money.cancelled", { why: bill.cancel_reason })}</p>}
       <BillLines lines={bill.lines} />
+      {bill.payments.map((payment) => (
+        <span key={payment.payment_id} className="sub">
+          {t("money.receiptPart", {
+            number: payment.receipt_number,
+            amount: rupees(payment.amount_paise),
+          })}
+        </span>
+      ))}
       {!bill.cancelled_at && bill.paid_paise > 0 && !paid && (
         <p>{t("money.partPaid", { amount: rupees(bill.paid_paise) })}</p>
       )}

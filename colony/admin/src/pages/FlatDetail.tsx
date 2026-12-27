@@ -125,31 +125,54 @@ function View({ flat, societyId }: { flat: Schemas["FlatDetail"]; societyId: str
         </section>
       )}
 
-      <section className="panel">
-        <header className="panel-head">
-          <h2>{t("flats.vehicles")}</h2>
-          {canEdit && (
-            <button type="button" onClick={() => setOpen({ kind: "vehicle" })}>
-              {t("flats.addVehicle")}
-            </button>
-          )}
-        </header>
-        {flat.vehicles.length === 0 && <Empty>{t("flats.noVehicles")}</Empty>}
-        <ul className="rows">
-          {flat.vehicles.map((vehicle) => (
-            <li key={vehicle.id}>
-              <span>
-                <strong>{vehicle.number}</strong>, {t(`vehicle.${vehicle.kind}`)}
-              </span>
-              {canEdit && (
-                <button type="button" onClick={() => setOpen({ kind: "removeVehicle", vehicle })}>
-                  {t("common.remove")}
-                </button>
-              )}
-            </li>
-          ))}
-        </ul>
-      </section>
+      <div className="columns">
+        <section className="panel">
+          <header className="panel-head">
+            <h2>{t("flats.vehicles")}</h2>
+            {canEdit && (
+              <button type="button" onClick={() => setOpen({ kind: "vehicle" })}>
+                {t("flats.addVehicle")}
+              </button>
+            )}
+          </header>
+          {flat.vehicles.length === 0 && <Empty>{t("flats.noVehicles")}</Empty>}
+          <ul className="rows">
+            {flat.vehicles.map((vehicle) => (
+              <li key={vehicle.id}>
+                <span>
+                  <strong>{vehicle.number}</strong>, {t(`vehicle.${vehicle.kind}`)}
+                </span>
+                {canEdit && (
+                  <button type="button" onClick={() => setOpen({ kind: "removeVehicle", vehicle })}>
+                    {t("common.remove")}
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        <section className="panel">
+          <header className="panel-head">
+            <h2>{t("nav.parking")}</h2>
+            {canEdit && (
+              <Link to="/p/$societyId/parking" params={{ societyId }}>
+                {t("common.edit")}
+              </Link>
+            )}
+          </header>
+          {flat.parking.length === 0 && <Empty>{t("parking.empty")}</Empty>}
+          <ul className="rows">
+            {flat.parking.map((slot) => (
+              <li key={slot.id}>
+                <span>
+                  <strong>{slot.number}</strong>, {t(`slotKind.${slot.kind}`)}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      </div>
 
       {open?.kind === "flat" && (
         <Dialog title={t("common.edit")} onClose={close}>

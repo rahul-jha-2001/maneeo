@@ -8,6 +8,7 @@ import {
 import type { ComponentType } from "react";
 import { useTranslation } from "react-i18next";
 
+import { Attendance } from "./pages/Attendance";
 import { Bills } from "./pages/Bills";
 import { Charges } from "./pages/Charges";
 import { DailyHelp } from "./pages/DailyHelp";
@@ -20,6 +21,7 @@ import { GateDetail } from "./pages/GateDetail";
 import { GatePhones } from "./pages/GatePhones";
 import { Import } from "./pages/Import";
 import { Notices } from "./pages/Notices";
+import { Parking } from "./pages/Parking";
 import { Payments } from "./pages/Payments";
 import { Person } from "./pages/Person";
 import { RequestDetail } from "./pages/RequestDetail";
@@ -27,7 +29,7 @@ import { Requests, STATUSES, type RequestSearch } from "./pages/Requests";
 import { Settings } from "./pages/Settings";
 import { Staff } from "./pages/Staff";
 import { useMe } from "./shell/me";
-import { pagesFor, workSocieties, type PageName } from "./shell/menu";
+import { startPage, workSocieties, type PageName } from "./shell/menu";
 import { Allowed, Shell } from "./shell/Shell";
 import { useSociety } from "./shell/society";
 import { Empty } from "./ui/components";
@@ -44,7 +46,7 @@ function Home() {
 function Start() {
   const { society, access } = useSociety();
   // The frame shows this only to someone with a page.
-  const to = `/p/$societyId/${pagesFor(access)[0]?.page ?? "requests"}` as const;
+  const to = `/p/$societyId/${startPage(access)}` as const;
   return <Navigate to={to} params={{ societyId: society.id }} replace />;
 }
 
@@ -106,6 +108,7 @@ const routeTree = root.addChildren([
     at("/p/$societyId/gate/$visitId", "gate", GateDetail),
     at("/p/$societyId/flats", "flats", Flats),
     at("/p/$societyId/flats/$flatId", "flats", FlatDetail),
+    at("/p/$societyId/parking", "parking", Parking),
     at("/p/$societyId/import", "import", Import),
     at("/p/$societyId/dues", "dues", Dues),
     at("/p/$societyId/dues/$flatId", "dues", FlatDues),
@@ -113,6 +116,7 @@ const routeTree = root.addChildren([
     at("/p/$societyId/payments", "payments", Payments),
     at("/p/$societyId/charges", "charges", Charges),
     at("/p/$societyId/staff", "staff", Staff),
+    at("/p/$societyId/attendance", "attendance", Attendance),
     at("/p/$societyId/daily-help", "daily-help", DailyHelp),
     at("/p/$societyId/gate-phones", "gate-phones", GatePhones),
     at("/p/$societyId/settings", "settings", Settings),

@@ -68,8 +68,6 @@ it("records a payment once even when the first reply is lost", async () => {
   });
   const user = userEvent.setup();
   openAt(`/p/${SOCIETY}`);
-  // An accountant starts on the flats, their first page.
-  await user.click(await screen.findByRole("link", { name: "Money" }));
   // The money pages are one menu entry with tabs, in the order the work is done.
   const tabs = within(await screen.findByRole("navigation", { name: "Money" }));
   expect(tabs.getAllByRole("link").map((l) => l.textContent)).toEqual([
@@ -250,4 +248,24 @@ it("includes and excludes a flat after the bills are sent", async () => {
   const posts = sent.filter((s) => s.method === "POST").map((s) => [s.path, s.body]);
   expect(posts).toContainEqual([`${B}/months/r1/bills`, { flat_id: "f3" }]);
   expect(posts).toContainEqual([`${B}/bills/b1/cancel`, { reason: "Empty flat" }]);
+});
+
+it("shows which bill a payment paid", async () => {
+  const payment = {
+    id: "p1",
+    receipt_number: 7,
+    flat_id: "f1",
+    flat: "A-101",
+    method: "cash",
+    amount_paise: 50000,
+    reference: null,
+    received_on: "2026-12-05",
+    recorded_by: "Asha",
+    reversed_at: null,
+    reversal_reason: null,
+    bills: [{ bill_id: "b1", number: 12, amount_paise: 50000 }],
+  };
+  serve({ ...base(["accountant"]), [`GET ${B}/payments`]: { items: [payment] } });
+  openAt(`/p/${SOCIETY}/payments`);
+  expect(await screen.findByText("Bill 12: ₹500")).toBeVisible();
 });

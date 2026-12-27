@@ -127,6 +127,13 @@ function View({ person }: { person: Details }) {
         </section>
       )}
 
+      {person.attendance && (
+        <section className="panel">
+          <h2>{t("nav.attendance")}</h2>
+          <p>{t("attendance.thisMonth", { count: person.attendance.days_came })}</p>
+        </section>
+      )}
+
       {person.gate_code && (
         <section className="panel">
           <h2>{t("help.code")}</h2>

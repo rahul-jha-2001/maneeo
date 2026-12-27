@@ -26,7 +26,8 @@ const person: Schemas["PersonOut"] = {
   ],
   roles: [],
   gate_code: null,
-  requests: [], attendance: null,
+  requests: [],
+  attendance: null,
 };
 
 const flat = {
