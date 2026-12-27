@@ -1,4 +1,3 @@
-from datetime import datetime
 from typing import Annotated, Generic, TypeVar
 from uuid import UUID
 
@@ -24,7 +23,7 @@ class Page(ApiOut, Generic[T]):  # noqa: UP046
     """Newest first. Pass ``next_before`` back as ``before`` for the following page."""
 
     items: list[T]
-    next_before: datetime | None = None
+    next_before: str | None = None
 
 
 class PhotoLink(ApiOut):

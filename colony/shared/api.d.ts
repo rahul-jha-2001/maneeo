@@ -4546,8 +4546,8 @@ export interface operations {
     list_my_visits_api_societies__society_id__visits_get: {
         parameters: {
             query?: {
-                before?: string | null;
                 limit?: number;
+                before?: string | null;
             };
             header?: {
                 authorization?: string | null;
@@ -5009,12 +5009,12 @@ export interface operations {
         parameters: {
             query?: {
                 start?: string | null;
-                before?: string | null;
                 flat_id?: string | null;
                 kind?: ("guest" | "delivery" | "cab" | "service" | "daily_help") | null;
                 flagged?: boolean;
                 q?: string | null;
                 limit?: number;
+                before?: string | null;
             };
             header?: {
                 authorization?: string | null;
@@ -5337,8 +5337,8 @@ export interface operations {
                 status?: ("queued" | "assigned" | "visited" | "waiting" | "done" | "closed" | "cancelled")[] | null;
                 category_id?: string | null;
                 overdue?: boolean;
-                before?: string | null;
                 limit?: number;
+                before?: string | null;
             };
             header?: {
                 authorization?: string | null;
@@ -5673,8 +5673,8 @@ export interface operations {
     list_notifications_api_me_notifications_get: {
         parameters: {
             query?: {
-                before?: string | null;
                 limit?: number;
+                before?: string | null;
             };
             header?: {
                 authorization?: string | null;

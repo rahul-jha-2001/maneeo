@@ -2884,23 +2884,6 @@
       }
      },
      {
-      "name": "before",
-      "in": "query",
-      "required": false,
-      "schema": {
-       "anyOf": [
-        {
-         "type": "string",
-         "format": "date-time"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "title": "Before"
-      }
-     },
-     {
       "name": "limit",
       "in": "query",
       "required": false,
@@ -2910,6 +2893,23 @@
        "minimum": 1,
        "default": 30,
        "title": "Limit"
+      }
+     },
+     {
+      "name": "before",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 100
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Before"
       }
      },
      {
@@ -3841,23 +3841,6 @@
       }
      },
      {
-      "name": "before",
-      "in": "query",
-      "required": false,
-      "schema": {
-       "anyOf": [
-        {
-         "type": "string",
-         "format": "date-time"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "title": "Before"
-      }
-     },
-     {
       "name": "flat_id",
       "in": "query",
       "required": false,
@@ -3934,6 +3917,23 @@
        "minimum": 1,
        "default": 50,
        "title": "Limit"
+      }
+     },
+     {
+      "name": "before",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 100
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Before"
       }
      },
      {
@@ -4627,23 +4627,6 @@
       }
      },
      {
-      "name": "before",
-      "in": "query",
-      "required": false,
-      "schema": {
-       "anyOf": [
-        {
-         "type": "string",
-         "format": "date-time"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "title": "Before"
-      }
-     },
-     {
       "name": "limit",
       "in": "query",
       "required": false,
@@ -4653,6 +4636,23 @@
        "minimum": 1,
        "default": 50,
        "title": "Limit"
+      }
+     },
+     {
+      "name": "before",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 100
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Before"
       }
      },
      {
@@ -5318,23 +5318,6 @@
     "operationId": "list_notifications_api_me_notifications_get",
     "parameters": [
      {
-      "name": "before",
-      "in": "query",
-      "required": false,
-      "schema": {
-       "anyOf": [
-        {
-         "type": "string",
-         "format": "date-time"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "title": "Before"
-      }
-     },
-     {
       "name": "limit",
       "in": "query",
       "required": false,
@@ -5344,6 +5327,23 @@
        "minimum": 1,
        "default": 30,
        "title": "Limit"
+      }
+     },
+     {
+      "name": "before",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 100
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Before"
       }
      },
      {
@@ -8041,8 +8041,7 @@
      "next_before": {
       "anyOf": [
        {
-        "type": "string",
-        "format": "date-time"
+        "type": "string"
        },
        {
         "type": "null"
@@ -8069,8 +8068,7 @@
      "next_before": {
       "anyOf": [
        {
-        "type": "string",
-        "format": "date-time"
+        "type": "string"
        },
        {
         "type": "null"
@@ -8097,8 +8095,7 @@
      "next_before": {
       "anyOf": [
        {
-        "type": "string",
-        "format": "date-time"
+        "type": "string"
        },
        {
         "type": "null"
@@ -8125,8 +8122,7 @@
      "next_before": {
       "anyOf": [
        {
-        "type": "string",
-        "format": "date-time"
+        "type": "string"
        },
        {
         "type": "null"

@@ -1,4 +1,3 @@
-from datetime import datetime
 from typing import Literal
 from uuid import UUID
 
@@ -30,6 +29,7 @@ from src.requests.schemas import (
     WorkerOut,
 )
 from src.shared.database import get_db_session
+from src.shared.paging import Cursor, PageStart
 from src.shared.schemas import Page
 
 router = APIRouter(prefix="/api/societies/{society_id}", tags=["requests"])
@@ -93,7 +93,7 @@ async def list_requests(
     status: list[RequestStatus] | None = Query(default=None),
     category_id: UUID | None = None,
     overdue: bool = False,
-    before: datetime | None = None,
+    before: Cursor | None = PageStart,
     limit: int = Query(default=50, ge=1, le=100),
     access: Access = Depends(get_access),
     db: AsyncSession = Depends(get_db_session),

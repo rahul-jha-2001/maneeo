@@ -49,6 +49,7 @@ from src.gate.schemas import (
 )
 from src.properties.access import Access, get_access, require_admin, require_office
 from src.shared.database import get_db_session
+from src.shared.paging import Cursor, PageStart
 from src.shared.schemas import Page
 
 router = APIRouter(prefix="/api", tags=["gate"])
@@ -182,7 +183,7 @@ async def revoke_gate_device(
 
 @router.get("/societies/{society_id}/visits", response_model=Page[VisitOut])
 async def list_my_visits(
-    before: datetime | None = None,
+    before: Cursor | None = PageStart,
     limit: int = Query(default=30, ge=1, le=100),
     access: Access = Depends(get_access),
     db: AsyncSession = Depends(get_db_session),
@@ -315,7 +316,7 @@ async def export_register(
 @router.get("/societies/{society_id}/register", response_model=Page[RegisterRow])
 async def list_register(
     start: datetime | None = None,
-    before: datetime | None = None,
+    before: Cursor | None = PageStart,
     flat_id: UUID | None = None,
     kind: VisitKind | None = None,
     flagged: bool = False,

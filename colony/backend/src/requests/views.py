@@ -30,6 +30,7 @@ from src.requests.schemas import (
 )
 from src.shared.errors import Forbidden
 from src.shared.models import utc_now
+from src.shared.paging import Cursor
 from src.shared.schemas import Page, PhotoLink
 
 View = Literal["office", "block", "jobs", "mine"]
@@ -43,7 +44,7 @@ async def list_page(
     status: list[RequestStatus] | None,
     category_id: UUID | None,
     overdue: bool,
-    before: datetime | None,
+    before: Cursor | None,
     limit: int,
 ) -> Page[RequestSummary]:
     now = utc_now()
@@ -57,11 +58,15 @@ async def list_page(
     if overdue:
         query = query.where(_overdue(now))
     if before:
-        query = query.where(ServiceRequest.created_at < before)
+        query = query.where(before.older(ServiceRequest.created_at, ServiceRequest.id))
     query = query.order_by(ServiceRequest.created_at.desc(), ServiceRequest.id.desc())
     rows = (await db.execute(query.limit(limit + 1))).all()
     items = [RequestSummary(**_summary(row, now)) for row in rows[:limit]]
-    return Page(items=items, next_before=items[-1].created_at if len(rows) > limit else None)
+    more = len(rows) > limit
+    return Page(
+        items=items,
+        next_before=str(Cursor(items[-1].created_at, items[-1].id)) if more else None,
+    )
 
 
 async def counts(db: AsyncSession, access: Access) -> RequestCounts:

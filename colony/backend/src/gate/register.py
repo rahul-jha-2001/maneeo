@@ -42,6 +42,7 @@ from src.properties.models import Society
 from src.shared.audit import record_audit
 from src.shared.errors import Conflict, NotFound, Unprocessable
 from src.shared.models import utc_now
+from src.shared.paging import Cursor
 from src.shared.schemas import Page
 
 STILL_INSIDE_AFTER = timedelta(hours=12)
@@ -134,7 +135,7 @@ async def list_rows(
     access: Access,
     *,
     start: datetime | None,
-    before: datetime | None,
+    before: Cursor | None,
     flat_id: UUID | None,
     kind: VisitKind | None,
     flagged: bool,
@@ -145,7 +146,7 @@ async def list_rows(
     if start is not None:
         query = query.where(GateVisit.arrived_at >= start)
     if before is not None:
-        query = query.where(GateVisit.arrived_at < before)
+        query = query.where(before.older(GateVisit.arrived_at, GateVisit.id))
     if flat_id is not None:
         query = query.where(
             exists().where(GateVisitFlat.visit_id == GateVisit.id, GateVisitFlat.flat_id == flat_id)
@@ -163,11 +164,13 @@ async def list_rows(
         if number := vehicle_number(text):
             matches.append(GateVisit.vehicle_number.icontains(number, autoescape=True))
         query = query.where(or_(*matches))
-    rows = await rows_out(
-        db, access.society, query.order_by(GateVisit.arrived_at.desc()).limit(limit + 1)
-    )
+    query = query.order_by(GateVisit.arrived_at.desc(), GateVisit.id.desc())
+    rows = await rows_out(db, access.society, query.limit(limit + 1))
     page = rows[:limit]
-    return Page(items=page, next_before=page[-1].arrived_at if len(rows) > limit else None)
+    more = len(rows) > limit
+    return Page(
+        items=page, next_before=str(Cursor(page[-1].arrived_at, page[-1].id)) if more else None
+    )
 
 
 async def arrived_between(

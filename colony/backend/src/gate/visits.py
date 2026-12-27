@@ -1,7 +1,7 @@
 """Visits as residents and the gate phone use them."""
 
 from collections.abc import Collection
-from datetime import datetime, timedelta
+from datetime import timedelta
 from uuid import UUID
 
 from sqlalchemy import ColumnElement, and_, exists, false, or_, select
@@ -18,6 +18,7 @@ from src.properties.access import Access
 from src.shared.config import get_settings
 from src.shared.errors import Conflict, Forbidden, NotFound
 from src.shared.models import utc_now
+from src.shared.paging import Cursor
 from src.shared.schemas import Page
 
 LIST_OPEN_FOR = timedelta(hours=24)
@@ -87,20 +88,21 @@ async def _shown_flats(
 
 
 async def list_mine(
-    db: AsyncSession, access: Access, before: datetime | None, limit: int
+    db: AsyncSession, access: Access, before: Cursor | None, limit: int
 ) -> Page[VisitOut]:
     query = select(GateVisit).where(
         GateVisit.society_id == access.society.id,
         exists().where(GateVisitFlat.visit_id == GateVisit.id, _visible_rows(access)),
     )
     if before is not None:
-        query = query.where(GateVisit.arrived_at < before)
-    visits = (await db.scalars(query.order_by(GateVisit.arrived_at.desc()).limit(limit + 1))).all()
+        query = query.where(before.older(GateVisit.arrived_at, GateVisit.id))
+    query = query.order_by(GateVisit.arrived_at.desc(), GateVisit.id.desc())
+    visits = (await db.scalars(query.limit(limit + 1))).all()
     page = visits[:limit]
     shown = await _shown_flats(db, access, [v.id for v in page])
     return Page(
         items=await visit_outs(db, access.society, page, shown),
-        next_before=page[-1].arrived_at if len(visits) > limit else None,
+        next_before=str(Cursor(page[-1].arrived_at, page[-1].id)) if len(visits) > limit else None,
     )
 
 
