@@ -1280,6 +1280,215 @@
     }
    }
   },
+  "/api/societies/{society_id}/parking-slots": {
+   "get": {
+    "tags": [
+     "properties"
+    ],
+    "summary": "List Parking Slots",
+    "operationId": "list_parking_slots_api_societies__society_id__parking_slots_get",
+    "parameters": [
+     {
+      "name": "society_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Society Id"
+      }
+     },
+     {
+      "name": "authorization",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/ParkingSlotOut"
+         },
+         "title": "Response List Parking Slots Api Societies  Society Id  Parking Slots Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "tags": [
+     "properties"
+    ],
+    "summary": "Add Parking Slot",
+    "operationId": "add_parking_slot_api_societies__society_id__parking_slots_post",
+    "parameters": [
+     {
+      "name": "society_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Society Id"
+      }
+     },
+     {
+      "name": "authorization",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ParkingSlotIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ParkingSlotOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/societies/{society_id}/parking-slots/{slot_id}": {
+   "patch": {
+    "tags": [
+     "properties"
+    ],
+    "summary": "Update Parking Slot",
+    "operationId": "update_parking_slot_api_societies__society_id__parking_slots__slot_id__patch",
+    "parameters": [
+     {
+      "name": "slot_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Slot Id"
+      }
+     },
+     {
+      "name": "society_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Society Id"
+      }
+     },
+     {
+      "name": "authorization",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ParkingSlotPatch"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ParkingSlotOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/societies/{society_id}/society-roles": {
    "get": {
     "tags": [
@@ -8913,6 +9122,256 @@
      }
     }
    }
+  },
+  "/api/societies/{society_id}/attendance": {
+   "get": {
+    "tags": [
+     "attendance"
+    ],
+    "summary": "List Day",
+    "description": "Everyone who had a job that day, marked or not. Today by default.",
+    "operationId": "list_day_api_societies__society_id__attendance_get",
+    "parameters": [
+     {
+      "name": "society_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Society Id"
+      }
+     },
+     {
+      "name": "day",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Day"
+      }
+     },
+     {
+      "name": "authorization",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/AttendanceRow"
+         },
+         "title": "Response List Day Api Societies  Society Id  Attendance Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/societies/{society_id}/attendance/month": {
+   "get": {
+    "tags": [
+     "attendance"
+    ],
+    "summary": "List Month",
+    "operationId": "list_month_api_societies__society_id__attendance_month_get",
+    "parameters": [
+     {
+      "name": "society_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Society Id"
+      }
+     },
+     {
+      "name": "month",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "pattern": "^20\\d\\d-(0[1-9]|1[0-2])$"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Month"
+      }
+     },
+     {
+      "name": "authorization",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/AttendanceTotal"
+         },
+         "title": "Response List Month Api Societies  Society Id  Attendance Month Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/societies/{society_id}/attendance/{role_id}/{day}": {
+   "put": {
+    "tags": [
+     "attendance"
+    ],
+    "summary": "Save Day",
+    "operationId": "save_day_api_societies__society_id__attendance__role_id___day__put",
+    "parameters": [
+     {
+      "name": "role_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Role Id"
+      }
+     },
+     {
+      "name": "day",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "date",
+       "title": "Day"
+      }
+     },
+     {
+      "name": "society_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Society Id"
+      }
+     },
+     {
+      "name": "authorization",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/AttendanceIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AttendanceRow"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
   }
  },
  "components": {
@@ -8949,6 +9408,186 @@
      "role_id"
     ],
     "title": "AssignIn"
+   },
+   "AttendanceIn": {
+    "properties": {
+     "came_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Came At"
+     },
+     "left_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Left At"
+     },
+     "note": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 200,
+        "minLength": 1
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Note"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "title": "AttendanceIn",
+    "description": "What is left out is cleared. With no time and no note the row goes away."
+   },
+   "AttendanceRow": {
+    "properties": {
+     "role_id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Role Id"
+     },
+     "user_id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "User Id"
+     },
+     "name": {
+      "type": "string",
+      "title": "Name"
+     },
+     "role": {
+      "type": "string",
+      "enum": [
+       "admin",
+       "manager",
+       "accountant",
+       "secretary",
+       "worker",
+       "guard"
+      ],
+      "title": "Role"
+     },
+     "came_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Came At"
+     },
+     "left_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Left At"
+     },
+     "note": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Note"
+     },
+     "marked_by": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/PersonRef"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "type": "object",
+    "required": [
+     "role_id",
+     "user_id",
+     "name",
+     "role",
+     "came_at",
+     "left_at",
+     "note",
+     "marked_by"
+    ],
+    "title": "AttendanceRow"
+   },
+   "AttendanceTotal": {
+    "properties": {
+     "role_id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Role Id"
+     },
+     "user_id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "User Id"
+     },
+     "name": {
+      "type": "string",
+      "title": "Name"
+     },
+     "role": {
+      "type": "string",
+      "enum": [
+       "admin",
+       "manager",
+       "accountant",
+       "secretary",
+       "worker",
+       "guard"
+      ],
+      "title": "Role"
+     },
+     "days_came": {
+      "type": "integer",
+      "title": "Days Came"
+     },
+     "minutes": {
+      "type": "integer",
+      "title": "Minutes"
+     }
+    },
+    "type": "object",
+    "required": [
+     "role_id",
+     "user_id",
+     "name",
+     "role",
+     "days_came",
+     "minutes"
+    ],
+    "title": "AttendanceTotal"
    },
    "Audience": {
     "properties": {
@@ -9091,6 +9730,13 @@
       },
       "type": "array",
       "title": "Lines"
+     },
+     "payments": {
+      "items": {
+       "$ref": "#/components/schemas/CoveringPayment"
+      },
+      "type": "array",
+      "title": "Payments"
      }
     },
     "type": "object",
@@ -9107,7 +9753,8 @@
      "is_overdue",
      "cancelled_at",
      "cancel_reason",
-     "lines"
+     "lines",
+     "payments"
     ],
     "title": "BillOut"
    },
@@ -9821,6 +10468,60 @@
      "created_at"
     ],
     "title": "CorrectionOut"
+   },
+   "CoveredBill": {
+    "properties": {
+     "bill_id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Bill Id"
+     },
+     "number": {
+      "type": "integer",
+      "title": "Number"
+     },
+     "amount_paise": {
+      "type": "integer",
+      "title": "Amount Paise"
+     }
+    },
+    "type": "object",
+    "required": [
+     "bill_id",
+     "number",
+     "amount_paise"
+    ],
+    "title": "CoveredBill"
+   },
+   "CoveringPayment": {
+    "properties": {
+     "payment_id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Payment Id"
+     },
+     "receipt_number": {
+      "type": "integer",
+      "title": "Receipt Number"
+     },
+     "amount_paise": {
+      "type": "integer",
+      "title": "Amount Paise"
+     },
+     "received_on": {
+      "type": "string",
+      "format": "date",
+      "title": "Received On"
+     }
+    },
+    "type": "object",
+    "required": [
+     "payment_id",
+     "receipt_number",
+     "amount_paise",
+     "received_on"
+    ],
+    "title": "CoveringPayment"
    },
    "DailyHelpIn": {
     "properties": {
@@ -10568,6 +11269,13 @@
       },
       "type": "array",
       "title": "Vehicles"
+     },
+     "parking": {
+      "items": {
+       "$ref": "#/components/schemas/ParkingSlotOut"
+      },
+      "type": "array",
+      "title": "Parking"
      }
     },
     "type": "object",
@@ -10582,7 +11290,8 @@
      "is_active",
      "residents",
      "people",
-     "vehicles"
+     "vehicles",
+     "parking"
     ],
     "title": "FlatDetail"
    },
@@ -12850,6 +13559,148 @@
     ],
     "title": "Page[VisitOut]"
    },
+   "ParkingSlotIn": {
+    "properties": {
+     "number": {
+      "type": "string",
+      "maxLength": 20,
+      "minLength": 1,
+      "title": "Number"
+     },
+     "kind": {
+      "type": "string",
+      "enum": [
+       "car",
+       "two_wheeler",
+       "any"
+      ],
+      "title": "Kind"
+     },
+     "flat_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Flat Id"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "number",
+     "kind"
+    ],
+    "title": "ParkingSlotIn"
+   },
+   "ParkingSlotOut": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Id"
+     },
+     "number": {
+      "type": "string",
+      "title": "Number"
+     },
+     "kind": {
+      "type": "string",
+      "enum": [
+       "car",
+       "two_wheeler",
+       "any"
+      ],
+      "title": "Kind"
+     },
+     "is_active": {
+      "type": "boolean",
+      "title": "Is Active"
+     },
+     "flat": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/SlotFlat"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "number",
+     "kind",
+     "is_active",
+     "flat"
+    ],
+    "title": "ParkingSlotOut"
+   },
+   "ParkingSlotPatch": {
+    "properties": {
+     "number": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 20,
+        "minLength": 1
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Number"
+     },
+     "kind": {
+      "anyOf": [
+       {
+        "type": "string",
+        "enum": [
+         "car",
+         "two_wheeler",
+         "any"
+        ]
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Kind"
+     },
+     "flat_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Flat Id"
+     },
+     "is_active": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Is Active"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "title": "ParkingSlotPatch"
+   },
    "PassIn": {
     "properties": {
      "id": {
@@ -13114,6 +13965,13 @@
        }
       ],
       "title": "Reversal Reason"
+     },
+     "bills": {
+      "items": {
+       "$ref": "#/components/schemas/CoveredBill"
+      },
+      "type": "array",
+      "title": "Bills"
      }
     },
     "type": "object",
@@ -13128,9 +13986,28 @@
      "received_on",
      "recorded_by",
      "reversed_at",
-     "reversal_reason"
+     "reversal_reason",
+     "bills"
     ],
     "title": "PaymentOut"
+   },
+   "PersonAttendance": {
+    "properties": {
+     "month": {
+      "type": "string",
+      "title": "Month"
+     },
+     "days_came": {
+      "type": "integer",
+      "title": "Days Came"
+     }
+    },
+    "type": "object",
+    "required": [
+     "month",
+     "days_came"
+    ],
+    "title": "PersonAttendance"
    },
    "PersonGateCode": {
     "properties": {
@@ -13295,6 +14172,16 @@
       },
       "type": "array",
       "title": "Requests"
+     },
+     "attendance": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/PersonAttendance"
+       },
+       {
+        "type": "null"
+       }
+      ]
      }
     },
     "type": "object",
@@ -13307,7 +14194,8 @@
      "flats",
      "roles",
      "gate_code",
-     "requests"
+     "requests",
+     "attendance"
     ],
     "title": "PersonOut",
     "description": "One person in one society. Everyone there may see the name and the jobs; the rest is\nfilled in only as far as the viewer may see it."
@@ -15403,6 +16291,25 @@
      "hours"
     ],
     "title": "SilenceIn"
+   },
+   "SlotFlat": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Id"
+     },
+     "label": {
+      "type": "string",
+      "title": "Label"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "label"
+    ],
+    "title": "SlotFlat"
    },
    "SocietyOut": {
     "properties": {

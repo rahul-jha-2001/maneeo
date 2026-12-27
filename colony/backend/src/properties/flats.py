@@ -11,6 +11,7 @@ from src.identity.models import User
 from src.properties.access import Access
 from src.properties.common import audit, flat_label, flush_unique
 from src.properties.models import Block, Flat, FlatUser, Vehicle
+from src.properties.parking import list_slots
 from src.properties.schemas import (
     BlockIn,
     FlatDetail,
@@ -194,4 +195,6 @@ async def flat_detail(db: AsyncSession, access: Access, flat_id: UUID) -> FlatDe
             for row in await db.execute(people.order_by(FlatUser.created_at, User.display_name))
         ],
         vehicles=[VehicleOut.model_validate(row) for row in vehicles],
+        # A slot out of use has no flat, so these are all in use.
+        parking=await list_slots(db, society_id, flat_id),
     )

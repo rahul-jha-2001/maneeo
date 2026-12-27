@@ -267,6 +267,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/societies/{society_id}/parking-slots": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Parking Slots */
+        get: operations["list_parking_slots_api_societies__society_id__parking_slots_get"];
+        put?: never;
+        /** Add Parking Slot */
+        post: operations["add_parking_slot_api_societies__society_id__parking_slots_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/societies/{society_id}/parking-slots/{slot_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update Parking Slot */
+        patch: operations["update_parking_slot_api_societies__society_id__parking_slots__slot_id__patch"];
+        trace?: never;
+    };
     "/api/societies/{society_id}/society-roles": {
         parameters: {
             query?: never;
@@ -1965,6 +2000,60 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/societies/{society_id}/attendance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Day
+         * @description Everyone who had a job that day, marked or not. Today by default.
+         */
+        get: operations["list_day_api_societies__society_id__attendance_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/societies/{society_id}/attendance/month": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Month */
+        get: operations["list_month_api_societies__society_id__attendance_month_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/societies/{society_id}/attendance/{role_id}/{day}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Save Day */
+        put: operations["save_day_api_societies__society_id__attendance__role_id___day__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1980,6 +2069,69 @@ export interface components {
             role_id: string;
             /** Note */
             note?: string | null;
+        };
+        /**
+         * AttendanceIn
+         * @description What is left out is cleared. With no time and no note the row goes away.
+         */
+        AttendanceIn: {
+            /** Came At */
+            came_at?: string | null;
+            /** Left At */
+            left_at?: string | null;
+            /** Note */
+            note?: string | null;
+        };
+        /** AttendanceRow */
+        AttendanceRow: {
+            /**
+             * Role Id
+             * Format: uuid
+             */
+            role_id: string;
+            /**
+             * User Id
+             * Format: uuid
+             */
+            user_id: string;
+            /** Name */
+            name: string;
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "admin" | "manager" | "accountant" | "secretary" | "worker" | "guard";
+            /** Came At */
+            came_at: string | null;
+            /** Left At */
+            left_at: string | null;
+            /** Note */
+            note: string | null;
+            marked_by: components["schemas"]["PersonRef"] | null;
+        };
+        /** AttendanceTotal */
+        AttendanceTotal: {
+            /**
+             * Role Id
+             * Format: uuid
+             */
+            role_id: string;
+            /**
+             * User Id
+             * Format: uuid
+             */
+            user_id: string;
+            /** Name */
+            name: string;
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "admin" | "manager" | "accountant" | "secretary" | "worker" | "guard";
+            /** Days Came */
+            days_came: number;
+            /** Minutes */
+            minutes: number;
         };
         /**
          * Audience
@@ -2048,6 +2200,8 @@ export interface components {
             cancel_reason: string | null;
             /** Lines */
             lines: components["schemas"]["LineOut"][];
+            /** Payments */
+            payments: components["schemas"]["CoveringPayment"][];
         };
         /** BillableFlat */
         BillableFlat: {
@@ -2329,6 +2483,35 @@ export interface components {
              */
             created_at: string;
         };
+        /** CoveredBill */
+        CoveredBill: {
+            /**
+             * Bill Id
+             * Format: uuid
+             */
+            bill_id: string;
+            /** Number */
+            number: number;
+            /** Amount Paise */
+            amount_paise: number;
+        };
+        /** CoveringPayment */
+        CoveringPayment: {
+            /**
+             * Payment Id
+             * Format: uuid
+             */
+            payment_id: string;
+            /** Receipt Number */
+            receipt_number: number;
+            /** Amount Paise */
+            amount_paise: number;
+            /**
+             * Received On
+             * Format: date
+             */
+            received_on: string;
+        };
         /** DailyHelpIn */
         DailyHelpIn: {
             /** Name */
@@ -2581,6 +2764,8 @@ export interface components {
             people: components["schemas"]["FlatUserOut"][];
             /** Vehicles */
             vehicles: components["schemas"]["VehicleOut"][];
+            /** Parking */
+            parking: components["schemas"]["ParkingSlotOut"][];
         };
         /** FlatDues */
         FlatDues: {
@@ -3400,6 +3585,47 @@ export interface components {
             /** Next Before */
             next_before?: string | null;
         };
+        /** ParkingSlotIn */
+        ParkingSlotIn: {
+            /** Number */
+            number: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "car" | "two_wheeler" | "any";
+            /** Flat Id */
+            flat_id?: string | null;
+        };
+        /** ParkingSlotOut */
+        ParkingSlotOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Number */
+            number: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "car" | "two_wheeler" | "any";
+            /** Is Active */
+            is_active: boolean;
+            flat: components["schemas"]["SlotFlat"] | null;
+        };
+        /** ParkingSlotPatch */
+        ParkingSlotPatch: {
+            /** Number */
+            number?: string | null;
+            /** Kind */
+            kind?: ("car" | "two_wheeler" | "any") | null;
+            /** Flat Id */
+            flat_id?: string | null;
+            /** Is Active */
+            is_active?: boolean | null;
+        };
         /** PassIn */
         PassIn: {
             /**
@@ -3529,6 +3755,15 @@ export interface components {
             reversed_at: string | null;
             /** Reversal Reason */
             reversal_reason: string | null;
+            /** Bills */
+            bills: components["schemas"]["CoveredBill"][];
+        };
+        /** PersonAttendance */
+        PersonAttendance: {
+            /** Month */
+            month: string;
+            /** Days Came */
+            days_came: number;
         };
         /** PersonGateCode */
         PersonGateCode: {
@@ -3596,6 +3831,7 @@ export interface components {
             gate_code: components["schemas"]["PersonGateCode"] | null;
             /** Requests */
             requests: components["schemas"]["PersonRequest"][];
+            attendance: components["schemas"]["PersonAttendance"] | null;
         };
         /** PersonPatch */
         PersonPatch: {
@@ -4397,6 +4633,16 @@ export interface components {
         SilenceIn: {
             /** Hours */
             hours: number;
+        };
+        /** SlotFlat */
+        SlotFlat: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Label */
+            label: string;
         };
         /** SocietyOut */
         SocietyOut: {
@@ -5432,6 +5678,114 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_parking_slots_api_societies__society_id__parking_slots_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                society_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ParkingSlotOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_parking_slot_api_societies__society_id__parking_slots_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                society_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ParkingSlotIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ParkingSlotOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_parking_slot_api_societies__society_id__parking_slots__slot_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                slot_id: string;
+                society_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ParkingSlotPatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ParkingSlotOut"];
+                };
             };
             /** @description Validation Error */
             422: {
@@ -9216,6 +9570,115 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_day_api_societies__society_id__attendance_get: {
+        parameters: {
+            query?: {
+                day?: string | null;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                society_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttendanceRow"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_month_api_societies__society_id__attendance_month_get: {
+        parameters: {
+            query?: {
+                month?: string | null;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                society_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttendanceTotal"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_day_api_societies__society_id__attendance__role_id___day__put: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                role_id: string;
+                day: string;
+                society_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AttendanceIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttendanceRow"];
+                };
             };
             /** @description Validation Error */
             422: {

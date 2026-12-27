@@ -188,6 +188,19 @@ class ReasonIn(ApiIn):
     reason: ShortText
 
 
+class CoveredBill(ApiOut):
+    bill_id: UUID
+    number: int
+    amount_paise: int
+
+
+class CoveringPayment(ApiOut):
+    payment_id: UUID
+    receipt_number: int
+    amount_paise: int  # the part of the payment that went to this bill
+    received_on: date
+
+
 class BillOut(ApiOut):
     id: UUID
     number: int
@@ -202,6 +215,7 @@ class BillOut(ApiOut):
     cancelled_at: datetime | None
     cancel_reason: str | None
     lines: list[LineOut]
+    payments: list[CoveringPayment]  # oldest first
 
 
 class PaymentIn(ApiIn):
@@ -225,6 +239,7 @@ class PaymentOut(ApiOut):
     recorded_by: str | None  # for the office only
     reversed_at: datetime | None
     reversal_reason: str | None
+    bills: list[CoveredBill]  # what it paid for, oldest first
 
 
 class FlatDues(ApiOut):

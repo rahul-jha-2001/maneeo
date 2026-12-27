@@ -6,14 +6,14 @@ from collections.abc import Iterable
 from datetime import date
 from uuid import UUID
 
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.billing.access import lock_books, next_numbers
-from src.billing.books import list_dues, payment_outs
+from src.billing.books import cover, list_dues, payment_outs
 from src.billing.messages import tell_payment
-from src.billing.models import Expense, Payment
+from src.billing.models import Expense, Payment, PaymentBill
 from src.billing.schemas import ExpenseIn, ExpenseList, ExpenseOut, PaymentIn, PaymentOut
 from src.files import service as files
 from src.gate.common import require_flats, user_names
@@ -58,7 +58,7 @@ async def record(db: AsyncSession, access: Access, body: PaymentIn) -> PaymentOu
             **body.model_dump(),
         )
         db.add(payment)
-        await db.flush()
+        await cover(db, society_id, [payment.flat_id])
         audit(
             db,
             access,
@@ -93,6 +93,8 @@ async def reverse(db: AsyncSession, access: Access, payment_id: UUID, reason: st
         receipt=payment.receipt_number,
         reason=reason,
     )
+    await db.execute(delete(PaymentBill).where(PaymentBill.payment_id == payment.id))
+    await cover(db, access.society.id, [payment.flat_id])
     await tell_payment(db, payment, reversed_=True)
     await db.commit()
     return (await payment_outs(db, access, [payment]))[0]

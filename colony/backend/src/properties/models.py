@@ -159,6 +159,25 @@ class SocietyRole(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     ends_on: Mapped[date | None]
 
 
+class ParkingSlot(Base, UUIDPrimaryKeyMixin, CreatedMixin):
+    """A numbered place to park. It belongs to the flat, whoever lives there."""
+
+    __tablename__ = "parking_slots"
+    __table_args__ = (
+        in_society("parking_slots", "flat_id", "flats"),
+        UniqueConstraint("society_id", "number"),
+        one_of("kind", "car", "two_wheeler", "any"),
+        CheckConstraint("is_active OR flat_id IS NULL", name="in_use"),
+        Index("ix_parking_slots_flat", "society_id", "flat_id"),
+    )
+
+    society_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("colony.societies.id"))
+    flat_id: Mapped[uuid.UUID | None]
+    number: Mapped[str]
+    kind: Mapped[str]
+    is_active: Mapped[bool] = mapped_column(default=True)
+
+
 class Vehicle(Base, UUIDPrimaryKeyMixin, CreatedMixin):
     __tablename__ = "vehicles"
     __table_args__ = (

@@ -159,9 +159,42 @@ class VehicleOut(ApiOut):
     kind: Literal["two_wheeler", "car", "other"]
 
 
+SlotKind = Literal["car", "two_wheeler", "any"]
+SlotNumber = Annotated[
+    str, StringConstraints(strip_whitespace=True, to_upper=True, min_length=1, max_length=20)
+]
+
+
+class ParkingSlotIn(ApiIn):
+    number: SlotNumber
+    kind: SlotKind
+    flat_id: UUID | None = None
+
+
+class ParkingSlotPatch(ApiIn):
+    number: SlotNumber | None = None
+    kind: SlotKind | None = None
+    flat_id: UUID | None = None  # sent as null: the slot is free again
+    is_active: bool | None = None
+
+
+class SlotFlat(ApiOut):
+    id: UUID
+    label: str
+
+
+class ParkingSlotOut(ApiOut):
+    id: UUID
+    number: str
+    kind: SlotKind
+    is_active: bool
+    flat: SlotFlat | None
+
+
 class FlatDetail(FlatOut):
     people: list[FlatUserOut]  # home and household help; ended ones only for the office
     vehicles: list[VehicleOut]
+    parking: list[ParkingSlotOut]
 
 
 class SocietyRoleIn(ApiIn):

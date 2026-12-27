@@ -7,6 +7,7 @@ from src.properties import (
     flat_users,
     flats,
     importing,
+    parking,
     societies,
     spreadsheet,
     staff,
@@ -26,6 +27,9 @@ from src.properties.schemas import (
     FlatUserPatch,
     ImportPreview,
     ImportResult,
+    ParkingSlotIn,
+    ParkingSlotOut,
+    ParkingSlotPatch,
     PinIn,
     SocietyOut,
     SocietyPatch,
@@ -175,6 +179,36 @@ async def remove_vehicle(
 ) -> None:
     await vehicles.remove_vehicle(db, access, vehicle_id)
     await db.commit()
+
+
+@router.get(S + "/parking-slots", response_model=list[ParkingSlotOut])
+async def list_parking_slots(
+    access: Access = Depends(require("see_people")), db: AsyncSession = Depends(get_db_session)
+) -> list[ParkingSlotOut]:
+    return await parking.list_slots(db, access.society.id)
+
+
+@router.post(S + "/parking-slots", response_model=ParkingSlotOut, status_code=201)
+async def add_parking_slot(
+    body: ParkingSlotIn,
+    access: Access = Depends(require("people")),
+    db: AsyncSession = Depends(get_db_session),
+) -> ParkingSlotOut:
+    slot = await parking.add_slot(db, access, body)
+    await db.commit()
+    return slot
+
+
+@router.patch(S + "/parking-slots/{slot_id}", response_model=ParkingSlotOut)
+async def update_parking_slot(
+    slot_id: UUID,
+    body: ParkingSlotPatch,
+    access: Access = Depends(require("people")),
+    db: AsyncSession = Depends(get_db_session),
+) -> ParkingSlotOut:
+    slot = await parking.update_slot(db, access, slot_id, body)
+    await db.commit()
+    return slot
 
 
 @router.get(S + "/society-roles", response_model=list[SocietyRoleOut])

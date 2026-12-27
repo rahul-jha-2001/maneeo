@@ -209,6 +209,24 @@ class Payment(Base, UUIDPrimaryKeyMixin, CreatedMixin):
     reversed_by_user_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("colony.users.id"))
 
 
+class PaymentBill(Base):
+    """How much of a payment went to a bill. Stored once and never moved; reversing the
+    payment or cancelling the bill takes the rows away."""
+
+    __tablename__ = "payment_bills"
+    __table_args__ = (
+        in_society("payment_bills", "payment_id", "payments"),
+        in_society("payment_bills", "bill_id", "bills"),
+        CheckConstraint("amount_paise > 0", name="amount"),
+        Index("ix_payment_bills_bill", "bill_id"),
+    )
+
+    society_id: Mapped[uuid.UUID]
+    payment_id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
+    bill_id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
+    amount_paise: Mapped[int] = mapped_column(BigInteger)
+
+
 class Expense(Base, UUIDPrimaryKeyMixin):
     __tablename__ = "expenses"
     __table_args__ = (

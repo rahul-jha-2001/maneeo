@@ -12,6 +12,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.gzip import GZipMiddleware
 
 import src.model_registry  # noqa: F401
+from src.attendance.router import router as attendance_router
 from src.billing.router import router as billing_router
 from src.chat.router import router as chat_router
 from src.files.router import router as files_router
@@ -195,5 +196,6 @@ for router in (
     chat_router,
     billing_router,
     notifications_router,
+    attendance_router,
 ):
     app.include_router(router)

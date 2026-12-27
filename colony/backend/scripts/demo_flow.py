@@ -14,6 +14,7 @@ from datetime import UTC, datetime
 from typing import Any
 from urllib.parse import urlsplit
 from uuid import uuid4
+from zoneinfo import ZoneInfo
 
 import httpx
 from PIL import Image
@@ -186,6 +187,18 @@ for who, body in (
 request = call("PUT", f"{R}/rating", TENANT, json={"rating": 5})
 assert (request["status"], request["rating"]) == ("closed", 5), request
 print("3. Request raised with a photo, assigned, visited, waited for a part, done and closed")
+
+for number, kind, flat in (
+    ("P1", "car", flats[0]),
+    ("P2", "car", None),
+    ("T1", "two_wheeler", None),
+):
+    body = {"number": number, "kind": kind, "flat_id": flat["id"] if flat else None}
+    call("POST", f"{S}/parking-slots", ADMIN, json=body)
+today = datetime.now(ZoneInfo("Asia/Kolkata")).date()
+for worker in (plumber, guard):
+    call("PUT", f"{S}/attendance/{worker['id']}/{today}", ADMIN, json={"came_at": now()})
+print("4. Parking slots added (P1 is A-101's), plumber and guard marked present")
 
 print("\nSign in locally with:")
 for who, number in (

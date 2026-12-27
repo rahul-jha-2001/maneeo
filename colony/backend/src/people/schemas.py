@@ -2,6 +2,7 @@ from datetime import date, datetime
 from typing import Literal
 from uuid import UUID
 
+from src.attendance.schemas import PersonAttendance
 from src.identity.schemas import Relation, StaffRole
 from src.requests.schemas import RequestStatus
 from src.shared.schemas import ApiIn, ApiOut, Name, PhoneInput
@@ -54,6 +55,8 @@ class PersonOut(ApiOut):
     roles: list[PersonRole]
     gate_code: PersonGateCode | None
     requests: list[PersonRequest]  # newest first
+    # This month. For the person and whoever manages staff; null without a job.
+    attendance: PersonAttendance | None
 
 
 class PersonPatch(ApiIn):

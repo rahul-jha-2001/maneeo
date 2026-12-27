@@ -5,6 +5,7 @@ from uuid import UUID
 from sqlalchemy import case, or_, select, union_all
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.attendance.service import person_month
 from src.gate.models import GateCode
 from src.identity.models import User
 from src.identity.phone import normalize_in_phone
@@ -155,6 +156,7 @@ async def page(db: AsyncSession, access: Access, user_id: UUID) -> PersonOut:
         roles=roles,
         gate_code=PersonGateCode.model_validate(gate_code) if office and gate_code else None,
         requests=await _requests(db, access, user_id),
+        attendance=await person_month(db, access, user_id),
     )
 
 

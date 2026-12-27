@@ -13,7 +13,7 @@ from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.billing.models import Bill, BillLine, BillRun
-from src.billing.money import Owed, rupees, settle
+from src.billing.money import rupees
 from src.notifications.models import Notification
 from src.properties.models import Flat, SocietyRole
 from tests.world import Person, World, make_world
@@ -87,16 +87,6 @@ async def make_overdue(db: AsyncSession) -> None:
     await db.execute(text("SET LOCAL session_replication_role = replica"))
     await db.execute(update(Bill).values(due_on=TODAY - timedelta(days=5)))
     await db.commit()
-
-
-def test_payments_settle_the_oldest_bill_first() -> None:
-    old = Owed(uuid4(), 1, date(2026, 1, 10), 1000)
-    new = Owed(uuid4(), 2, date(2026, 2, 10), 1000)
-    part = settle([new, old], 1300)
-    assert part.paid == {old.bill_id: 1000, new.bill_id: 300}
-    assert (part.due_paise, part.credit_paise, part.oldest_unpaid) == (700, 0, new.due_on)
-    over = settle([old], 1500)
-    assert (over.due_paise, over.credit_paise, over.oldest_unpaid) == (0, 500, None)
 
 
 def test_rupees() -> None:

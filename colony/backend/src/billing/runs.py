@@ -6,15 +6,22 @@ from dataclasses import dataclass
 from datetime import date
 from uuid import UUID, uuid4
 
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.billing.access import lock_books, next_numbers
 from src.billing.audience import check_audience, flats_in
-from src.billing.books import standings
+from src.billing.books import cover, standings
 from src.billing.charges import get_settings
 from src.billing.messages import tell_new_bills
-from src.billing.models import Bill, BillLine, BillRun, ChargeHead, FlatCharge
+from src.billing.models import (
+    Bill,
+    BillLine,
+    BillRun,
+    ChargeHead,
+    FlatCharge,
+    PaymentBill,
+)
 from src.billing.schemas import (
     Audience,
     LineOut,
@@ -289,7 +296,7 @@ async def issue(
         for line in one.lines:
             line.society_id, line.bill_id = society_id, bill.id
             db.add(line)
-    await db.flush()
+    await cover(db, society_id, [bill.flat_id for bill in bills])
     await tell_new_bills(db, society_id, bills)
     return bills
 
@@ -370,6 +377,7 @@ async def opening_balance(
     line = _line("opening_balance", "Opening balance", body.amount_paise)
     line.society_id, line.bill_id = society_id, bill.id
     db.add(line)
+    await cover(db, society_id, [flat_id])
     audit(db, access, "bill.opening_balance", "bill", bill.id, amount_paise=body.amount_paise)
     await db.commit()
 
@@ -385,4 +393,6 @@ async def cancel(db: AsyncSession, access: Access, bill_id: UUID, reason: str) -
         raise Conflict("already_cancelled", "This bill is already cancelled")
     bill.cancelled_at, bill.cancel_reason = utc_now(), reason
     audit(db, access, "bill.cancelled", "bill", bill.id, number=bill.number, reason=reason)
+    await db.execute(delete(PaymentBill).where(PaymentBill.bill_id == bill.id))
+    await cover(db, access.society.id, [bill.flat_id])
     await db.commit()

@@ -1,40 +1,16 @@
-"""What a flat owes. Always worked out from its bills and payments, never stored, so it
-cannot disagree with them."""
+"""What a flat owes: its live bills and payments, and which payment paid which bill."""
 
-from collections.abc import Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date
 from uuid import UUID
 
 
-@dataclass(frozen=True)
-class Owed:
-    bill_id: UUID
-    number: int
-    due_on: date
-    total_paise: int
-
-
-@dataclass(frozen=True)
+@dataclass
 class Standing:
-    paid: dict[UUID, int]  # bill id -> how much of it is settled
-    due_paise: int
-    credit_paise: int
-    oldest_unpaid: date | None
-
-
-def settle(bills: Iterable[Owed], paid_paise: int) -> Standing:
-    """Payments settle the oldest bill first. Anything left over is credit."""
-    left, due, oldest = paid_paise, 0, None
-    paid: dict[UUID, int] = {}
-    for bill in sorted(bills, key=lambda b: (b.due_on, b.number)):
-        part = min(left, bill.total_paise)
-        paid[bill.bill_id] = part
-        left -= part
-        if part < bill.total_paise:
-            due += bill.total_paise - part
-            oldest = oldest or bill.due_on
-    return Standing(paid, due, left, oldest)
+    paid: dict[UUID, int] = field(default_factory=dict)  # bill id -> how much of it is paid
+    due_paise: int = 0
+    credit_paise: int = 0
+    oldest_unpaid: date | None = None
 
 
 def rupees(paise: int) -> str:
