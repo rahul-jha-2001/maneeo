@@ -55,8 +55,12 @@ const config: ExpoConfig = {
     [
       "expo-build-properties",
       {
-        // Plain http is only for a local development server.
-        android: { usesCleartextTraffic: api.startsWith("http://") },
+        android: {
+          // Plain http is only for a local development server.
+          usesCleartextTraffic: api.startsWith("http://"),
+          // Firebase's Android libraries are built with 2.4; React Native's own default cannot read them.
+          kotlinVersion: "2.4.0",
+        },
         ios: {
           useFrameworks: "static",
           forceStaticLinking: ["RNFBApp", "RNFBAuth", "RNFBMessaging"],
