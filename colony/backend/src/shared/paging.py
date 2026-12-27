@@ -1,4 +1,4 @@
-"""Newest-first lists, page by page, without losing rows that share a time."""
+"""Lists in time order, page by page, without losing rows that share a time."""
 
 from dataclasses import dataclass
 from datetime import datetime
@@ -25,6 +25,11 @@ class Cursor:
         self, at: InstrumentedAttribute[datetime], row_id: InstrumentedAttribute[UUID]
     ) -> ColumnElement[bool]:
         return tuple_(at, row_id) < (self.at, self.id)
+
+    def newer(
+        self, at: InstrumentedAttribute[datetime], row_id: InstrumentedAttribute[UUID]
+    ) -> ColumnElement[bool]:
+        return tuple_(at, row_id) > (self.at, self.id)
 
 
 def _read_cursor(before: str | None = Query(default=None, max_length=100)) -> Cursor | None:

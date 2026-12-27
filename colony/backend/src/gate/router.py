@@ -326,6 +326,7 @@ async def export_register(
 @router.get("/societies/{society_id}/register", response_model=Page[RegisterRow])
 async def list_register(
     start: datetime | None = None,
+    end: datetime | None = None,
     before: Cursor | None = PageStart,
     flat_id: UUID | None = None,
     kind: VisitKind | None = None,
@@ -335,11 +336,12 @@ async def list_register(
     access: Access = Depends(require("gate")),
     db: AsyncSession = Depends(get_db_session),
 ) -> Page[RegisterRow]:
-    """``q`` matches visitor name, vehicle number or company."""
+    """``q`` matches visitor name, vehicle number or company. ``end`` itself is not included."""
     return await register.list_rows(
         db,
         access,
         start=start,
+        end=end,
         before=before,
         flat_id=flat_id,
         kind=kind,

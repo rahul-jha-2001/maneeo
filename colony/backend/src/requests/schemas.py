@@ -133,6 +133,7 @@ class RequestDetail(RequestSummary):
     raised_by_user_id: UUID
     description: str | None
     rating: int | None
+    closes_at: datetime | None  # when a done request closes by itself
     timeline: list[TimelineItem]
     allowed: RequestAllowed
 

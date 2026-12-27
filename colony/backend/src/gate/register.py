@@ -138,6 +138,7 @@ async def list_rows(
     access: Access,
     *,
     start: datetime | None,
+    end: datetime | None,
     before: Cursor | None,
     flat_id: UUID | None,
     kind: VisitKind | None,
@@ -148,6 +149,8 @@ async def list_rows(
     query = _with_flags(access.society.id)
     if start is not None:
         query = query.where(GateVisit.arrived_at >= start)
+    if end is not None:
+        query = query.where(GateVisit.arrived_at < end)
     if before is not None:
         query = query.where(before.older(GateVisit.arrived_at, GateVisit.id))
     if flat_id is not None:

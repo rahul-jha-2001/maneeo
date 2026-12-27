@@ -1,7 +1,7 @@
 """Reading requests. Each list is a fixed number of queries."""
 
 from collections import defaultdict
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any, Literal
 from uuid import UUID
 
@@ -36,6 +36,7 @@ from src.shared.paging import Cursor
 from src.shared.schemas import Page, PhotoLink
 
 View = Literal["office", "block", "jobs", "mine"]
+Sort = Literal["newest", "due"]
 
 
 _Worker = aliased(User)
@@ -49,6 +50,7 @@ async def list_page(
     status: list[RequestStatus] | None,
     category_id: UUID | None,
     overdue: bool,
+    sort: Sort,
     before: Cursor | None,
     limit: int,
 ) -> Page[RequestSummary]:
@@ -62,16 +64,21 @@ async def list_page(
         query = query.where(ServiceRequest.category_id == category_id)
     if overdue:
         query = query.where(_overdue(now))
-    if before:
-        query = query.where(before.older(ServiceRequest.created_at, ServiceRequest.id))
-    query = query.order_by(ServiceRequest.created_at.desc(), ServiceRequest.id.desc())
+    if sort == "due":
+        if before:
+            query = query.where(before.newer(ServiceRequest.due_at, ServiceRequest.id))
+        query = query.order_by(ServiceRequest.due_at, ServiceRequest.id)
+    else:
+        if before:
+            query = query.where(before.older(ServiceRequest.created_at, ServiceRequest.id))
+        query = query.order_by(ServiceRequest.created_at.desc(), ServiceRequest.id.desc())
     rows = (await db.execute(query.limit(limit + 1))).all()
     items = [RequestSummary(**_summary(row, now)) for row in rows[:limit]]
-    more = len(rows) > limit
-    return Page(
-        items=items,
-        next_before=str(Cursor(items[-1].created_at, items[-1].id)) if more else None,
-    )
+    if len(rows) <= limit:
+        return Page(items=items, next_before=None)
+    last = items[-1]
+    at = last.due_at if sort == "due" else last.created_at
+    return Page(items=items, next_before=str(Cursor(at, last.id)))
 
 
 async def counts(db: AsyncSession, society_id: UUID) -> RequestCounts:
@@ -106,6 +113,9 @@ async def detail(db: AsyncSession, access: Access, request_id: UUID) -> RequestD
         raised_by_user_id=request.raised_by_user_id,
         description=request.description,
         rating=request.rating,
+        closes_at=request.done_at + timedelta(days=access.society.request_auto_close_days)
+        if request.status == "done" and request.done_at
+        else None,
         timeline=await _timeline(db, access, request.id, internal=actor.sees_internal),
         allowed=RequestAllowed(
             assign=rules.can_assign(actor, request.status),

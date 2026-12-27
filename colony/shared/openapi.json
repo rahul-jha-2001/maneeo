@@ -3904,7 +3904,7 @@
      "gate"
     ],
     "summary": "List Register",
-    "description": "``q`` matches visitor name, vehicle number or company.",
+    "description": "``q`` matches visitor name, vehicle number or company. ``end`` itself is not included.",
     "operationId": "list_register_api_societies__society_id__register_get",
     "parameters": [
      {
@@ -3932,6 +3932,23 @@
         }
        ],
        "title": "Start"
+      }
+     },
+     {
+      "name": "end",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date-time"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "End"
       }
      },
      {
@@ -4637,7 +4654,7 @@
      "requests"
     ],
     "summary": "List Requests",
-    "description": "office: everything (office only). block: the secretary's blocks. jobs: assigned to me.\nmine: my flats, plus common-area requests I raised. 403 when the view is not yours.",
+    "description": "office: everything (office only). block: the secretary's blocks. jobs: assigned to me.\nmine: my flats, plus common-area requests I raised. 403 when the view is not yours.\nsort=due puts the longest overdue first: use it with open statuses.",
     "operationId": "list_requests_api_societies__society_id__requests_get",
     "parameters": [
      {
@@ -4718,6 +4735,20 @@
        "type": "boolean",
        "default": false,
        "title": "Overdue"
+      }
+     },
+     {
+      "name": "sort",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "enum": [
+        "newest",
+        "due"
+       ],
+       "type": "string",
+       "default": "newest",
+       "title": "Sort"
       }
      },
      {
@@ -9089,6 +9120,59 @@
     "summary": "Mark All Read",
     "operationId": "mark_all_read_api_me_notifications_read_all_post",
     "parameters": [
+     {
+      "name": "authorization",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/me/notifications/{notification_id}/read": {
+   "post": {
+    "tags": [
+     "notifications"
+    ],
+    "summary": "Mark Read",
+    "description": "Changes nothing when it is already read or is not yours.",
+    "operationId": "mark_read_api_me_notifications__notification_id__read_post",
+    "parameters": [
+     {
+      "name": "notification_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Notification Id"
+      }
+     },
      {
       "name": "authorization",
       "in": "header",
@@ -15479,6 +15563,18 @@
       ],
       "title": "Rating"
      },
+     "closes_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Closes At"
+     },
      "timeline": {
       "items": {
        "$ref": "#/components/schemas/TimelineItem"
@@ -15514,6 +15610,7 @@
      "raised_by_user_id",
      "description",
      "rating",
+     "closes_at",
      "timeline",
      "allowed"
     ],

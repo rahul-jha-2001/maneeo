@@ -147,6 +147,34 @@ async def test_read_all_clears_only_my_unread_count(client: AsyncClient, db: Asy
     assert page["items"][0]["read_at"] is not None
 
 
+async def test_reading_one_alert_leaves_the_others_and_other_people(
+    client: AsyncClient, db: AsyncSession
+) -> None:
+    world = await make_world(db)
+    for title in ("first", "second"):
+        await notify(
+            db,
+            society_id=world.society_id,
+            user_ids=[world.owner.user_id],
+            kind="k",
+            message=Message(en=Text(title, "b"), hi=Text(title, "b")),
+            link={},
+        )
+    await db.commit()
+    url = "/api/me/notifications"
+    first = (await client.get(url, headers=world.owner.headers)).json()["items"][0]
+
+    async def unread() -> int:
+        response = await client.get(f"{url}/unread", headers=world.owner.headers)
+        return int(response.json()["unread"])
+
+    other = await client.post(f"{url}/{first['id']}/read", headers=world.tenant.headers)
+    assert (other.status_code, await unread()) == (204, 2)
+    for _ in range(2):
+        mine = await client.post(f"{url}/{first['id']}/read", headers=world.owner.headers)
+        assert (mine.status_code, await unread()) == (204, 1)
+
+
 async def test_the_inbox_needs_a_login(client: AsyncClient) -> None:
     for method, path in (("GET", ""), ("GET", "/unread"), ("POST", "/read-all")):
         response = await client.request(method, f"/api/me/notifications{path}")

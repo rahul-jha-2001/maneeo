@@ -287,3 +287,20 @@ async def test_retention_clears_guest_names_on_old_passes(
     await purge_old_visits(db)
     rows = await db.execute(select(VisitorPass.code, VisitorPass.visitor_name))
     assert {row.code: row.visitor_name for row in rows} == {"000100": None, "000001": "Ravi"}
+
+
+async def test_the_register_can_be_read_for_one_night(
+    client: AsyncClient, db: AsyncSession
+) -> None:
+    world, phone = await make_gate(client, db)
+    now = utc_now()
+    early, inside, edge = now - timedelta(hours=3), now - timedelta(hours=2), now
+    await phone.arrive(world.a101, at=early.isoformat())
+    wanted = await phone.arrive(world.a101, at=inside.isoformat())
+    await phone.arrive(world.a101, at=edge.isoformat())
+    rows = await client.get(
+        f"{world.url}/register",
+        headers=world.admin.headers,
+        params={"start": inside.isoformat(), "end": edge.isoformat()},
+    )
+    assert [row["id"] for row in rows.json()["items"]] == [wanted]

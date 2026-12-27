@@ -893,7 +893,7 @@ export interface paths {
         };
         /**
          * List Register
-         * @description ``q`` matches visitor name, vehicle number or company.
+         * @description ``q`` matches visitor name, vehicle number or company. ``end`` itself is not included.
          */
         get: operations["list_register_api_societies__society_id__register_get"];
         put?: never;
@@ -1041,6 +1041,7 @@ export interface paths {
          * List Requests
          * @description office: everything (office only). block: the secretary's blocks. jobs: assigned to me.
          *     mine: my flats, plus common-area requests I raised. 403 when the view is not yours.
+         *     sort=due puts the longest overdue first: use it with open statuses.
          */
         get: operations["list_requests_api_societies__society_id__requests_get"];
         put?: never;
@@ -1994,6 +1995,26 @@ export interface paths {
         put?: never;
         /** Mark All Read */
         post: operations["mark_all_read_api_me_notifications_read_all_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me/notifications/{notification_id}/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark Read
+         * @description Changes nothing when it is already read or is not yours.
+         */
+        post: operations["mark_read_api_me_notifications__notification_id__read_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4283,6 +4304,8 @@ export interface components {
             description: string | null;
             /** Rating */
             rating: number | null;
+            /** Closes At */
+            closes_at: string | null;
             /** Timeline */
             timeline: components["schemas"]["TimelineItem"][];
             allowed: components["schemas"]["RequestAllowed"];
@@ -7062,6 +7085,7 @@ export interface operations {
         parameters: {
             query?: {
                 start?: string | null;
+                end?: string | null;
                 flat_id?: string | null;
                 kind?: ("guest" | "delivery" | "cab" | "service" | "daily_help") | null;
                 flagged?: boolean;
@@ -7390,6 +7414,7 @@ export interface operations {
                 status?: ("queued" | "assigned" | "visited" | "waiting" | "done" | "closed" | "cancelled")[] | null;
                 category_id?: string | null;
                 overdue?: boolean;
+                sort?: "newest" | "due";
                 limit?: number;
                 before?: string | null;
             };
@@ -9560,6 +9585,37 @@ export interface operations {
                 authorization?: string | null;
             };
             path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    mark_read_api_me_notifications__notification_id__read_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                notification_id: string;
+            };
             cookie?: never;
         };
         requestBody?: never;

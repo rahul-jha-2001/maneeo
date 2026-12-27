@@ -1,3 +1,5 @@
+from uuid import UUID
+
 from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -54,6 +56,25 @@ async def mark_all_read(
     await db.execute(
         update(Notification)
         .where(Notification.user_id == current.id, Notification.read_at.is_(None))
+        .values(read_at=utc_now())
+    )
+    await db.commit()
+
+
+@router.post("/{notification_id}/read", status_code=status.HTTP_204_NO_CONTENT)
+async def mark_read(
+    notification_id: UUID,
+    current: CurrentUser = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db_session),
+) -> None:
+    """Changes nothing when it is already read or is not yours."""
+    await db.execute(
+        update(Notification)
+        .where(
+            Notification.id == notification_id,
+            Notification.user_id == current.id,
+            Notification.read_at.is_(None),
+        )
         .values(read_at=utc_now())
     )
     await db.commit()

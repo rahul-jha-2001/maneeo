@@ -712,6 +712,41 @@ async def test_lists_filter_and_page(s: Setup, db: AsyncSession) -> None:
     )
 
 
+async def test_due_first_puts_the_longest_overdue_on_top_across_pages(s: Setup) -> None:
+    now = datetime.now(UTC)
+    later, soon, overdue, same = [await s.raise_() for _ in range(4)]
+    await s.set_row(later, due_at=now + timedelta(days=2))
+    await s.set_row(soon, due_at=now + timedelta(hours=1))
+    await s.set_row(overdue, due_at=now - timedelta(days=1))
+    await s.set_row(same, due_at=now + timedelta(hours=1))
+
+    seen: list[str] = []
+    params: dict[str, str | int] = {"view": "office", "sort": "due", "limit": 1}
+    for _ in range(4):
+        page = (
+            await s.client.get(
+                f"{s.world.url}/requests", headers=s.world.admin.headers, params=params
+            )
+        ).json()
+        seen += [i["id"] for i in page["items"]]
+        params["before"] = page["next_before"]
+    assert page["next_before"] is None
+    assert (seen[0], set(seen[1:3]), seen[3]) == (
+        overdue["id"],
+        {soon["id"], same["id"]},
+        later["id"],
+    )
+
+
+async def test_a_done_request_says_when_it_closes(s: Setup) -> None:
+    opened, done = await s.raise_(), await s.done()
+    at = datetime(2026, 12, 20, 9, 0, tzinfo=UTC)
+    await s.set_row(done, done_at=at)
+    assert (await s.detail(opened, s.world.owner))["closes_at"] is None
+    closes = (await s.detail(done, s.world.owner))["closes_at"]
+    assert datetime.fromisoformat(closes) == at + timedelta(days=3)
+
+
 async def test_counts_for_the_office(s: Setup) -> None:
     w = s.world
     late = await s.raise_()

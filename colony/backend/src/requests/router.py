@@ -93,13 +93,15 @@ async def list_requests(
     status: list[RequestStatus] | None = Query(default=None),
     category_id: UUID | None = None,
     overdue: bool = False,
+    sort: Literal["newest", "due"] = "newest",
     before: Cursor | None = PageStart,
     limit: int = Query(default=50, ge=1, le=100),
     access: Access = Depends(get_access),
     db: AsyncSession = Depends(get_db_session),
 ) -> Page[RequestSummary]:
     """office: everything (office only). block: the secretary's blocks. jobs: assigned to me.
-    mine: my flats, plus common-area requests I raised. 403 when the view is not yours."""
+    mine: my flats, plus common-area requests I raised. 403 when the view is not yours.
+    sort=due puts the longest overdue first: use it with open statuses."""
     return await views.list_page(
         db,
         access,
@@ -107,6 +109,7 @@ async def list_requests(
         status=status,
         category_id=category_id,
         overdue=overdue,
+        sort=sort,
         before=before,
         limit=limit,
     )
