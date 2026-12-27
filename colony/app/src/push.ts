@@ -45,14 +45,13 @@ async function createChannels() {
   await setNotificationChannelAsync("visitors", {
     name: "Visitors at the gate",
     importance: AndroidImportance.MAX,
-    sound: "default",
+    // No "sound": Android then uses the phone's own notification sound.
     vibrationPattern: [0, 500, 500, 500],
     lockscreenVisibility: AndroidNotificationVisibility.PUBLIC,
   });
   await setNotificationChannelAsync("urgent_notices", {
     name: "Urgent notices",
     importance: AndroidImportance.HIGH,
-    sound: "default",
   });
   await setNotificationChannelAsync("chat", {
     name: "Chat",

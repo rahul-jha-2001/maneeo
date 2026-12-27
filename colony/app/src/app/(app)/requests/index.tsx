@@ -9,7 +9,7 @@ export default function MyRequests() {
   const { t } = useTranslation();
   const { societyId } = useLocalSearchParams<{ societyId: string }>();
   return (
-    <Screen bottom={<ResidentBar societyId={societyId} />}>
+    <Screen bottom={<ResidentBar />}>
       <Header title={t("home.requests")} />
       <Button big label={t("home.raise")} onPress={() => router.push({ pathname: "/requests/new", params: { societyId } })} />
       <RequestList societyId={societyId} query={{ view: "mine" }} />

@@ -2,6 +2,7 @@ import { Baloo2_700Bold } from "@expo-google-fonts/baloo-2/700Bold";
 import { Mukta_400Regular } from "@expo-google-fonts/mukta/400Regular";
 import { Mukta_700Bold } from "@expo-google-fonts/mukta/700Bold";
 import { QueryClient, QueryClientProvider, focusManager } from "@tanstack/react-query";
+import { StatusBar } from "expo-status-bar";
 import { useFonts } from "expo-font";
 import { Stack } from "expo-router";
 import { useEffect, useState } from "react";
@@ -60,6 +61,8 @@ export default function RootLayout() {
   if (!fontsLoaded && !fontError) return null;
   return (
     <SafeAreaProvider>
+      {/* The app is always light; the gate screens set their own. */}
+      <StatusBar style="dark" />
       <QueryClientProvider client={client}>
         <SessionProvider>
           <Routes />

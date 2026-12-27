@@ -15,7 +15,7 @@ export default function Visits() {
   const flats = me?.societies.find((s) => s.id === societyId)?.flats ?? [];
   const list = usePages<VisitOut>(`/api/societies/${societyId}/visits`);
   return (
-    <Screen onRefresh={() => void list.refetch()} bottom={<ResidentBar societyId={societyId} />}>
+    <Screen onRefresh={() => void list.refetch()} bottom={<ResidentBar />}>
       <Header title={t("home.visitors")} />
       <Loadable query={list} empty={!list.items.length}>
         {list.items.map((visit) => (

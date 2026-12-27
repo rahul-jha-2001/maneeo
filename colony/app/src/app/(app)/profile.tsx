@@ -6,7 +6,7 @@ import type { BlockedUser } from "../../api/types";
 import { auth } from "../../auth";
 import type { Language } from "../../i18n";
 import { useGet, useSend } from "../../features/api";
-import { Header } from "../../features/TopBar";
+import { Header, ResidentBar } from "../../features/TopBar";
 import { stopPush } from "../../push";
 import { api, useProfiles, useSession } from "../../session";
 import { Body, Button, Choices, ErrorText, Field, Muted, Row, Screen } from "../../ui";
@@ -30,7 +30,7 @@ export default function Profile() {
   });
 
   return (
-    <Screen>
+    <Screen bottom={<ResidentBar />}>
       <Header title={t("profile.title")} />
       <Muted>{me?.user.phone}</Muted>
       <Field label={t("profile.name")} value={name ?? me?.user.name ?? ""} onChangeText={setName} maxLength={120} />

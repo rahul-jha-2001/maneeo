@@ -251,6 +251,7 @@ export const hi: Strings = {
     blocks: "ब्लॉक {{names}}",
   },
   chat: {
+    menu: "विकल्प",
     title: "ग्रुप",
     society: "पूरी सोसाइटी",
     block: "ब्लॉक {{name}}",

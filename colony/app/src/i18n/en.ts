@@ -249,6 +249,7 @@ export const en = {
     blocks: "Block {{names}}",
   },
   chat: {
+    menu: "Options",
     title: "Groups",
     society: "Whole society",
     block: "Block {{name}}",

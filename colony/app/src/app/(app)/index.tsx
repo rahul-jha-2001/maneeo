@@ -54,7 +54,7 @@ export default function Home() {
           ) : null}
         </View>
       }
-      bottom={profile?.kind === "resident" ? <ResidentBar societyId={profile.societyId} /> : undefined}
+      bottom={<ResidentBar />}
     >
       <Button
         kind="secondary"

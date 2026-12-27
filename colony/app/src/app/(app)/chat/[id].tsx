@@ -62,14 +62,18 @@ export default function Group() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: p.bg }}>
       <KeyboardAvoidingView behavior="padding" style={{ flex: 1, paddingHorizontal: 16 }}>
-        <Header title={channel ? channelName(t, channel) : t("chat.title")} />
-        {channel ? (
-          <Button
-            kind="secondary"
-            label={menu ? t("common.done") : "⋯"}
-            onPress={() => setMenu(!menu)}
-          />
-        ) : null}
+        <Header
+          title={channel ? channelName(t, channel) : t("chat.title")}
+          action={
+            channel ? (
+              <Button
+                kind="secondary"
+                label={menu ? t("common.done") : t("chat.menu")}
+                onPress={() => setMenu(!menu)}
+              />
+            ) : null
+          }
+        />
         {channel && menu ? (
           <View style={{ gap: 6, paddingVertical: 6 }}>
             <Button
