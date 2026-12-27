@@ -479,36 +479,30 @@ CREATE TABLE notice_reads (
   PRIMARY KEY (notice_id, user_id)
 );
 
+-- Who is in a group is worked out from flats and roles each time, never stored.
 CREATE TABLE chat_channels (
   id uuid PRIMARY KEY,
   society_id uuid NOT NULL REFERENCES societies(id),
-  kind text NOT NULL CHECK (kind IN ('society','block','secretaries','staff','custom')),
+  kind text NOT NULL CHECK (kind IN ('society','block','secretaries','staff')),
   block_id uuid,
-  name text NOT NULL,
   who_can_post text NOT NULL DEFAULT 'everyone' CHECK (who_can_post IN ('everyone','moderators')),
   last_seq bigint NOT NULL DEFAULT 0,
-  archived_at timestamptz,
   created_at timestamptz NOT NULL DEFAULT now(),
   FOREIGN KEY (society_id, block_id) REFERENCES blocks (society_id, id),
   UNIQUE (society_id, id),
   CHECK ((kind = 'block') = (block_id IS NOT NULL))
 );
-CREATE UNIQUE INDEX uq_chat_channels_auto ON chat_channels (society_id, kind, block_id)
-  NULLS NOT DISTINCT WHERE kind <> 'custom';
+CREATE UNIQUE INDEX uq_chat_channels_kind ON chat_channels (society_id, kind, block_id)
+  NULLS NOT DISTINCT;
 
-CREATE TABLE chat_members (
+CREATE TABLE chat_members (                     -- what a person set or read; not membership
   channel_id uuid NOT NULL REFERENCES chat_channels(id),
   user_id uuid NOT NULL REFERENCES users(id),
-  added_by text NOT NULL CHECK (added_by IN ('system','person')),
-  is_moderator boolean NOT NULL DEFAULT false,
   last_read_seq bigint NOT NULL DEFAULT 0,
-  notifications_muted boolean NOT NULL DEFAULT false,
+  is_muted boolean NOT NULL DEFAULT false,
   silenced_until timestamptz,                   -- set by a moderator
-  joined_at timestamptz NOT NULL DEFAULT now(),
-  left_at timestamptz,
   PRIMARY KEY (channel_id, user_id)
 );
-CREATE INDEX ix_chat_members_user ON chat_members (user_id) WHERE left_at IS NULL;
 
 CREATE TABLE chat_messages (
   id uuid PRIMARY KEY,                          -- made on the phone, so a retry is safe

@@ -11,11 +11,11 @@ import { Platform } from "react-native";
 import type { Api } from "./api/client";
 import { storage } from "./storage";
 
-export type PushLink = { screen: "visit" | "request" | "notice"; societyId: string; id: string };
+export type PushLink = { screen: "visit" | "request" | "notice" | "chat"; societyId: string; id: string };
 
 export function parseLink(data: Record<string, unknown> | undefined): PushLink | null {
   const { screen, society_id: societyId, id } = data ?? {};
-  if (screen !== "visit" && screen !== "request" && screen !== "notice") return null;
+  if (screen !== "visit" && screen !== "request" && screen !== "notice" && screen !== "chat") return null;
   if (typeof id !== "string") return null;
   return typeof societyId === "string" ? { screen, societyId, id } : null;
 }
@@ -51,6 +51,10 @@ async function createChannels() {
     name: "Urgent notices",
     importance: AndroidImportance.HIGH,
     sound: "default",
+  });
+  await setNotificationChannelAsync("chat", {
+    name: "Chat",
+    importance: AndroidImportance.DEFAULT,
   });
   await setNotificationChannelAsync("general", {
     name: "General",

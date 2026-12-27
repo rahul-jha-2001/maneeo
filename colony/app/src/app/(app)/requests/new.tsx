@@ -14,7 +14,13 @@ const COMMON = "common";
 
 export default function NewRequest() {
   const { t } = useTranslation();
-  const params = useLocalSearchParams<{ societyId: string; flatId?: string }>();
+  const params = useLocalSearchParams<{
+    societyId: string;
+    flatId?: string;
+    // Set when a chat message is turned into a request.
+    messageId?: string;
+    text?: string;
+  }>();
   const { societyId } = params;
   const { me, profile } = useProfiles();
   const flats = me?.societies.find((s) => s.id === societyId)?.flats ?? [];
@@ -22,12 +28,13 @@ export default function NewRequest() {
   // Kept for the whole form, so sending again after a lost answer makes no second request.
   const [id] = useState(randomUUID);
   const [place, setPlace] = useState(
-    params.flatId ?? (profile?.kind === "resident" ? profile.flat.id : COMMON),
+    params.flatId ??
+      (profile?.kind === "resident" && !params.messageId ? profile.flat.id : COMMON),
   );
   const [location, setLocation] = useState("");
   const [category, setCategory] = useState<string | null>(null);
-  const [title, setTitle] = useState("");
-  const [description, setDescription] = useState("");
+  const [title, setTitle] = useState(params.text && params.text.length <= 80 ? params.text : "");
+  const [description, setDescription] = useState(params.text ?? "");
   const [priority, setPriority] = useState<"normal" | "urgent">("normal");
   const [photos, setPhotos] = useState<Picked[]>([]);
 
@@ -46,6 +53,12 @@ export default function NewRequest() {
         photo_ids: photoIds,
       },
     });
+    if (params.messageId)
+      // The request exists either way; the group just would not see its number.
+      await api(`/api/societies/${societyId}/chat/messages/${params.messageId}/request`, {
+        method: "POST",
+        body: { request_id: id },
+      }).catch(() => undefined);
     router.replace({ pathname: "/requests/[id]", params: { id, societyId } });
   });
 

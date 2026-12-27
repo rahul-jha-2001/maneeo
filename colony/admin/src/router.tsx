@@ -9,6 +9,7 @@ import type { ComponentType } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Members, Properties } from "./pages/Builder";
+import { ChatReports } from "./pages/ChatReports";
 import { DailyHelp } from "./pages/DailyHelp";
 import { FlatDetail } from "./pages/FlatDetail";
 import { Flats } from "./pages/Flats";
@@ -103,6 +104,7 @@ const routeTree = root.addChildren([
     requests,
     at("/p/$societyId/requests/$requestId", "requests", RequestDetail),
     at("/p/$societyId/notices", "notices", Notices),
+    at("/p/$societyId/chat-reports", "chat-reports", ChatReports),
     gate,
     at("/p/$societyId/gate/$visitId", "gate", GateDetail),
     at("/p/$societyId/flats", "flats", Flats),

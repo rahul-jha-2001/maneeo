@@ -2,13 +2,14 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Alert } from "react-native";
 
+import type { BlockedUser } from "../../api/types";
 import { auth } from "../../auth";
 import type { Language } from "../../i18n";
-import { useSend } from "../../features/api";
+import { useGet, useSend } from "../../features/api";
 import { Header } from "../../features/TopBar";
 import { stopPush } from "../../push";
 import { api, useProfiles, useSession } from "../../session";
-import { Body, Button, Choices, ErrorText, Field, Muted, Screen } from "../../ui";
+import { Body, Button, Choices, ErrorText, Field, Muted, Row, Screen } from "../../ui";
 
 export default function Profile() {
   const { t } = useTranslation();
@@ -18,6 +19,8 @@ export default function Profile() {
   const update = useSend((body: { name?: string; language?: Language }) =>
     api("/api/me", { method: "PATCH", body }),
   );
+  const blocked = useGet<BlockedUser[]>("/api/me/blocked-users");
+  const unblock = useSend((id: string) => api(`/api/me/blocked-users/${id}`, { method: "DELETE" }));
   const remove = useSend(async () => {
     await api("/api/me", { method: "DELETE" });
     // The server has already dropped the push registration with the account.
@@ -41,6 +44,17 @@ export default function Profile() {
         value={me?.user.language ?? "en"}
         onChange={(language) => update.mutate({ language })}
       />
+      {blocked.data?.length ? <Body>{t("chat.blockedPeople")}</Body> : null}
+      {blocked.data?.map((person) => (
+        <Row key={person.user_id}>
+          <Body style={{ flex: 1 }}>{person.name}</Body>
+          <Button
+            kind="secondary"
+            label={t("chat.unblock")}
+            onPress={() => unblock.mutateAsync(person.user_id).catch(() => undefined)}
+          />
+        </Row>
+      ))}
       <Button kind="secondary" label={t("profile.logout")} onPress={logout} />
       <Button
         kind="danger"
@@ -52,7 +66,7 @@ export default function Profile() {
           ])
         }
       />
-      <ErrorText error={update.error ?? remove.error} />
+      <ErrorText error={update.error ?? remove.error ?? unblock.error} />
     </Screen>
   );
 }

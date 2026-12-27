@@ -66,6 +66,7 @@ export const en = {
     "today": "Today",
     "requests": "Requests",
     "notices": "Notices",
+    "chat-reports": "Chat reports",
     "gate": "Gate register",
     "flats": "Flats",
     "import": "Import",
@@ -172,6 +173,18 @@ export const en = {
     "withdraw": "Withdraw",
     "withdrawTitle": "Withdraw this notice?",
     "withdrawBody": "Residents will no longer see it. This cannot be undone; you can post a new one."
+  },
+  "chatReports": {
+    "intro": "Messages that people reported in the app's groups. The sender is not told who reported them.",
+    "empty": "No reports waiting.",
+    "society": "Whole property",
+    "secretaries": "Secretaries",
+    "staff": "Staff",
+    "block": "Block {{name}}",
+    "by": "{{who}}, {{at}}",
+    "reasons": "Reported as: {{reasons}}",
+    "remove": "Remove message",
+    "keep": "Keep message"
   },
   "timeline": {
     "created": "Raised by {{by}}",

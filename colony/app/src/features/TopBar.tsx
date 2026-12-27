@@ -14,13 +14,14 @@ export function Header({ title }: { title: string }) {
   );
 }
 
-/** Home, Gate, Help, Me: the resident's four places. */
+/** Home, Gate, Help, Chat, Me: the resident's five places. */
 export function ResidentBar({ societyId }: { societyId: string }) {
   const { t } = useTranslation();
   const items: { label: string; href: Href }[] = [
     { label: t("home.home"), href: "/" },
     { label: t("home.gate"), href: { pathname: "/visits", params: { societyId } } },
     { label: t("home.help"), href: { pathname: "/requests", params: { societyId } } },
+    { label: t("home.chat"), href: { pathname: "/chat", params: { societyId } } },
     { label: t("home.profile"), href: "/profile" },
   ];
   return (

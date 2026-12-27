@@ -68,6 +68,7 @@ export const hi: typeof en = {
     "today": "आज",
     "requests": "अनुरोध",
     "notices": "सूचनाएँ",
+    "chat-reports": "चैट रिपोर्ट",
     "gate": "गेट रजिस्टर",
     "flats": "फ़्लैट",
     "import": "इम्पोर्ट",
@@ -174,6 +175,18 @@ export const hi: typeof en = {
     "withdraw": "वापस लें",
     "withdrawTitle": "यह सूचना वापस लें?",
     "withdrawBody": "निवासियों को यह नहीं दिखेगी। यह वापस नहीं आएगी; आप नई सूचना भेज सकते हैं।"
+  },
+  "chatReports": {
+    "intro": "ऐप के ग्रुप में लोगों ने इन संदेशों की रिपोर्ट की है। भेजने वाले को नहीं बताया जाता कि रिपोर्ट किसने की।",
+    "empty": "कोई रिपोर्ट बाकी नहीं।",
+    "society": "पूरी सोसाइटी",
+    "secretaries": "सचिव",
+    "staff": "स्टाफ़",
+    "block": "ब्लॉक {{name}}",
+    "by": "{{who}}, {{at}}",
+    "reasons": "कारण: {{reasons}}",
+    "remove": "संदेश हटाएँ",
+    "keep": "संदेश रहने दें"
   },
   "timeline": {
     "created": "{{by}} ने दर्ज किया",

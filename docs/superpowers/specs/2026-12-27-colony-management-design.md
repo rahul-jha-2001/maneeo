@@ -222,7 +222,7 @@ queued ──► assigned ──► visited ──► done ──► closed
 
 **Notices** are official and one-way. The office picks the whole society or certain blocks, and sees who has not read them.
 
-**Chat groups are created automatically:** whole society, one per block, secretaries, and staff. Members are added and removed as flats and roles change, so nobody manages lists by hand. The office can also create custom groups.
+**Chat groups are created automatically:** whole society, one per block, secretaries, and staff. Who is in a group is worked out from flats and roles each time, so nobody manages lists by hand and someone who moves out is out at once. New residents see only what was said since they moved in. Custom groups can come later **(my call)**.
 
 - **Office staff are in every block group, and shown as members.** This is what is missing from today's WhatsApp groups. The app tells residents this before they first post.
 - Anyone can turn a message into a service request with one tap. The group then sees its number.

@@ -69,6 +69,13 @@ export default function Home() {
       {profile?.kind === "worker" ? <WorkerHome key={profile.key} societyId={profile.societyId} /> : null}
       {profile?.kind === "secretary" ? <SecretaryHome key={profile.key} societyId={profile.societyId} /> : null}
       {profile?.kind === "guard" ? <Body>{t("home.guardOnly")}</Body> : null}
+      {profile && profile.kind !== "resident" ? (
+        <Button
+          kind="secondary"
+          label={t("home.chat")}
+          onPress={() => router.push({ pathname: "/chat", params: { societyId: profile.societyId } })}
+        />
+      ) : null}
       {profile?.kind !== "resident" ? (
         <Button kind="secondary" label={t("home.profile")} onPress={() => router.push("/profile")} />
       ) : null}

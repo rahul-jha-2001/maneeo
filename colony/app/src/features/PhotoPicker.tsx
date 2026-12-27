@@ -14,7 +14,15 @@ export type Picked = { key: string; uri: string; uploadedId?: string };
 
 const MAX = 5;
 
-export function PhotoPicker({ value, onChange }: { value: Picked[]; onChange: (v: Picked[]) => void }) {
+export function PhotoPicker({
+  value,
+  onChange,
+  max = MAX,
+}: {
+  value: Picked[];
+  onChange: (v: Picked[]) => void;
+  max?: number;
+}) {
   const { t } = useTranslation();
   const [error, setError] = useState<unknown>(null);
 
@@ -43,7 +51,7 @@ export function PhotoPicker({ value, onChange }: { value: Picked[]; onChange: (v
           <Photo key={photo.key} uri={photo.uri} size={72} />
         ))}
       </Row>
-      {value.length < MAX ? (
+      {value.length < max ? (
         <Row>
           <Button grow kind="secondary" label={t("request.camera")} onPress={() => add(true)} />
           <Button grow kind="secondary" label={t("request.gallery")} onPress={() => add(false)} />
@@ -58,7 +66,7 @@ export function PhotoPicker({ value, onChange }: { value: Picked[]; onChange: (v
 export async function uploadPhotos(
   societyId: string,
   photos: Picked[],
-  purpose: "request" | "notice" = "request",
+  purpose: "request" | "notice" | "chat" = "request",
 ): Promise<string[]> {
   const ids: string[] = [];
   for (const photo of photos) {
