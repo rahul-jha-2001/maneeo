@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.identity.models import PushDevice, User
 from src.identity.schemas import Me, MeFlat, MeOrganization, MeRole, MeSociety, MeUser
 from src.notifications.models import Notification
+from src.properties.households import close_household
 from src.properties.models import (
     Block,
     Flat,
@@ -136,6 +137,33 @@ async def build_me(db: AsyncSession, user: User) -> Me:
     )
 
 
+async def is_last_admin(db: AsyncSession, user_id: UUID) -> bool:
+    """True if a property with no builder would be left without an admin."""
+    societies = (
+        await db.scalars(
+            select(Society.id)
+            .join(Membership, Membership.society_id == Society.id)
+            .where(
+                Society.organization_id.is_(None),
+                Membership.user_id == user_id,
+                Membership.role == "admin",
+                Membership.status == "active",
+            )
+            .order_by(Society.id)
+            .with_for_update(of=Society)
+        )
+    ).all()
+    others = await db.scalars(
+        select(Membership.society_id).where(
+            Membership.society_id.in_(societies),
+            Membership.role == "admin",
+            Membership.status == "active",
+            Membership.user_id != user_id,
+        )
+    )
+    return bool(set(societies) - set(others))
+
+
 async def delete_account(db: AsyncSession, user_id: UUID, today: date) -> None:
     """Remove the person's details and access. Register and request history stay, nameless."""
     user = await db.get_one(User, user_id, with_for_update=True)
@@ -149,11 +177,13 @@ async def delete_account(db: AsyncSession, user_id: UUID, today: date) -> None:
         .where(Membership.user_id == user_id)
         .values(status="removed", phone=None, name="Deleted user", pin_hash=None)
     )
-    await db.execute(
-        update(Occupancy)
-        .where(Occupancy.user_id == user_id, Occupancy.status != "ended")
-        .values(status="ended", ends_on=today)
+    stays = await db.scalars(
+        select(Occupancy).where(Occupancy.user_id == user_id, Occupancy.status != "ended")
     )
+    for stay in stays.all():
+        stay.status = "ended"
+        stay.ends_on = max(stay.starts_on, today)
+        await close_household(db, stay, today)
     await db.execute(
         update(Occupancy)
         .where(Occupancy.user_id == user_id)

@@ -158,6 +158,7 @@ class Occupancy(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     __tablename__ = "occupancies"
     __table_args__ = (
         in_society("occupancies", "flat_id", "flats"),
+        in_society("occupancies", "household_of_id", "occupancies"),
         UniqueConstraint("society_id", "id"),
         one_of("relation", "owner", "tenant", "family"),
         one_of("status", "invited", "active", "ended"),
@@ -165,6 +166,7 @@ class Occupancy(Base, UUIDPrimaryKeyMixin, TimestampMixin):
         CheckConstraint("status <> 'ended' OR ends_on IS NOT NULL", name="ended_has_date"),
         CheckConstraint("status <> 'active' OR user_id IS NOT NULL", name="active_has_user"),
         CheckConstraint("NOT approves_visitors OR lives_here", name="approver_lives_here"),
+        CheckConstraint("relation = 'family' OR household_of_id IS NULL", name="household"),
         Index(
             "uq_occupancies_live",
             "flat_id",
@@ -182,6 +184,8 @@ class Occupancy(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     name: Mapped[str]
     phone: Mapped[str | None]
     relation: Mapped[str]
+    # Family only: the owner or tenant they live with. Their access ends together.
+    household_of_id: Mapped[uuid.UUID | None] = mapped_column(index=True)
     lives_here: Mapped[bool]
     approves_visitors: Mapped[bool]
     sees_bills: Mapped[bool]
