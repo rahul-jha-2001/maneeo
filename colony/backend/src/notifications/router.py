@@ -1,11 +1,14 @@
 from datetime import datetime
 
 from fastapi import APIRouter, Depends, Query, status
+from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.identity.dependencies import CurrentUser, get_current_user
+from src.notifications.models import Notification
 from src.notifications.schemas import NotificationOut, UnreadCount
 from src.shared.database import get_db_session
+from src.shared.models import utc_now
 from src.shared.schemas import Page
 
 router = APIRouter(prefix="/api/me/notifications", tags=["notifications"])
@@ -18,7 +21,14 @@ async def list_notifications(
     current: CurrentUser = Depends(get_current_user),
     db: AsyncSession = Depends(get_db_session),
 ) -> Page[NotificationOut]:
-    raise NotImplementedError
+    query = select(Notification).where(Notification.user_id == current.id)
+    if before is not None:
+        query = query.where(Notification.created_at < before)
+    rows = (await db.scalars(query.order_by(Notification.created_at.desc()).limit(limit + 1))).all()
+    items = [NotificationOut.model_validate(row) for row in rows[:limit]]
+    return Page[NotificationOut](
+        items=items, next_before=items[-1].created_at if len(rows) > limit else None
+    )
 
 
 @router.get("/unread", response_model=UnreadCount)
@@ -26,7 +36,12 @@ async def unread_count(
     current: CurrentUser = Depends(get_current_user),
     db: AsyncSession = Depends(get_db_session),
 ) -> UnreadCount:
-    raise NotImplementedError
+    unread = await db.scalar(
+        select(func.count())
+        .select_from(Notification)
+        .where(Notification.user_id == current.id, Notification.read_at.is_(None))
+    )
+    return UnreadCount(unread=unread or 0)
 
 
 @router.post("/read-all", status_code=status.HTTP_204_NO_CONTENT)
@@ -34,4 +49,9 @@ async def mark_all_read(
     current: CurrentUser = Depends(get_current_user),
     db: AsyncSession = Depends(get_db_session),
 ) -> None:
-    raise NotImplementedError
+    await db.execute(
+        update(Notification)
+        .where(Notification.user_id == current.id, Notification.read_at.is_(None))
+        .values(read_at=utc_now())
+    )
+    await db.commit()
