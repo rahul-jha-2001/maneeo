@@ -1,0 +1,220 @@
+import { zodResolver } from "@hookform/resolvers/zod";
+import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
+import { useForm } from "react-hook-form";
+import { useTranslation } from "react-i18next";
+import { z } from "zod";
+
+import { api, call } from "../api/client";
+import type { Schemas } from "../api/types";
+import { useSociety } from "../shell/society";
+import { ActionForm } from "../ui/ActionForm";
+import { Dialog, Loaded, PageHead } from "../ui/components";
+import { Check, Field } from "../ui/form";
+import { useAction } from "../ui/hooks";
+import { required, textOrNull, wholeNumber } from "../ui/schema";
+
+type Category = Schemas["CategoryOut"];
+
+export function Settings() {
+  const { t } = useTranslation();
+  const { society } = useSociety();
+  const [open, setOpen] = useState<{ category?: Category } | null>(null);
+  const categories = useQuery({
+    queryKey: [society.id, "categories"],
+    queryFn: () =>
+      call(
+        api.GET("/api/societies/{society_id}/categories", {
+          params: { path: { society_id: society.id } },
+        }),
+      ),
+  });
+  return (
+    <>
+      <PageHead title={t("nav.settings")} />
+      <div className="columns">
+        <section className="panel">
+          <h2>{t("settings.society")}</h2>
+          <SocietyForm society={society} />
+        </section>
+        <section className="panel">
+          <header className="panel-head">
+            <h2>{t("settings.categories")}</h2>
+            <button type="button" onClick={() => setOpen({})}>
+              {t("settings.addCategory")}
+            </button>
+          </header>
+          <Loaded query={categories}>
+            {(list) => (
+              <ul className="rows">
+                {list.map((category) => (
+                  <li key={category.id}>
+                    <span>
+                      <strong>{category.name}</strong>
+                      <span className="sub">
+                        {t("settings.hours")}: {category.target_hours}
+                        {!category.is_active && `. ${t("common.inactive")}`}
+                      </span>
+                    </span>
+                    <button type="button" onClick={() => setOpen({ category })}>
+                      {t("common.edit")}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Loaded>
+        </section>
+      </div>
+      {open && (
+        <Dialog
+          title={open.category?.name ?? t("settings.addCategory")}
+          onClose={() => setOpen(null)}
+        >
+          <CategoryForm societyId={society.id} category={open.category} done={() => setOpen(null)} />
+        </Dialog>
+      )}
+    </>
+  );
+}
+
+const societySchema = z.object({
+  name: required.max(120),
+  address: z.string(),
+  city: z.string(),
+  state: z.string(),
+  pincode: z.string().regex(/^(\d{6})?$/, "errors.badPincode"),
+  visitor_response_seconds: wholeNumber(15, 600),
+  visitor_photo_required: z.boolean(),
+  gate_retention_days: wholeNumber(7, 365),
+  request_auto_close_days: wholeNumber(1, 60),
+});
+
+function SocietyForm({ society }: { society: Schemas["SocietyOut"] }) {
+  const { t } = useTranslation();
+  const form = useForm({
+    resolver: zodResolver(societySchema),
+    defaultValues: {
+      name: society.name,
+      address: society.address ?? "",
+      city: society.city ?? "",
+      state: society.state ?? "",
+      pincode: society.pincode ?? "",
+      visitor_response_seconds: String(society.visitor_response_seconds),
+      visitor_photo_required: society.visitor_photo_required,
+      gate_retention_days: String(society.gate_retention_days),
+      request_auto_close_days: String(society.request_auto_close_days),
+    },
+  });
+  const save = useAction((v: z.infer<typeof societySchema>) =>
+    call(
+      api.PATCH("/api/societies/{society_id}", {
+        params: { path: { society_id: society.id } },
+        body: {
+          name: v.name,
+          address: textOrNull(v.address),
+          city: textOrNull(v.city),
+          state: textOrNull(v.state),
+          pincode: textOrNull(v.pincode),
+          visitor_response_seconds: Number(v.visitor_response_seconds),
+          visitor_photo_required: v.visitor_photo_required,
+          gate_retention_days: Number(v.gate_retention_days),
+          request_auto_close_days: Number(v.request_auto_close_days),
+        },
+      }),
+    ),
+  );
+  const errors = form.formState.errors;
+  return (
+    <ActionForm onSubmit={form.handleSubmit((v) => save.mutate(v))} action={save} submit={t("common.save")}>
+      <Field label={t("common.name")} error={errors.name?.message}>
+        <input {...form.register("name")} />
+      </Field>
+      <Field label={t("settings.address")}>
+        <textarea rows={2} {...form.register("address")} />
+      </Field>
+      <Field label={t("settings.city")}>
+        <input {...form.register("city")} />
+      </Field>
+      <Field label={t("settings.state")}>
+        <input {...form.register("state")} />
+      </Field>
+      <Field label={t("settings.pincode")} error={errors.pincode?.message}>
+        <input inputMode="numeric" {...form.register("pincode")} />
+      </Field>
+      <Field label={t("settings.response")} error={errors.visitor_response_seconds?.message}>
+        <input inputMode="numeric" {...form.register("visitor_response_seconds")} />
+      </Field>
+      <Check label={t("settings.photo")} {...form.register("visitor_photo_required")} />
+      <Field label={t("settings.retention")} error={errors.gate_retention_days?.message}>
+        <input inputMode="numeric" {...form.register("gate_retention_days")} />
+      </Field>
+      <Field label={t("settings.autoClose")} error={errors.request_auto_close_days?.message}>
+        <input inputMode="numeric" {...form.register("request_auto_close_days")} />
+      </Field>
+      {save.isSuccess && !form.formState.isDirty && (
+        <p role="status" className="notice">
+          {t("common.saved")}
+        </p>
+      )}
+    </ActionForm>
+  );
+}
+
+const categorySchema = z.object({
+  name: required.max(120),
+  target_hours: wholeNumber(1, 2160),
+  is_active: z.boolean(),
+});
+
+function CategoryForm({
+  societyId,
+  category,
+  done,
+}: {
+  societyId: string;
+  category?: Category;
+  done: () => void;
+}) {
+  const { t } = useTranslation();
+  const form = useForm({
+    resolver: zodResolver(categorySchema),
+    defaultValues: {
+      name: category?.name ?? "",
+      target_hours: String(category?.target_hours ?? 48),
+      is_active: category?.is_active ?? true,
+    },
+  });
+  const save = useAction((v: z.infer<typeof categorySchema>) => {
+    const body = { name: v.name, target_hours: Number(v.target_hours) };
+    return category
+      ? call(
+          api.PATCH("/api/societies/{society_id}/categories/{category_id}", {
+            params: { path: { society_id: societyId, category_id: category.id } },
+            body: { ...body, is_active: v.is_active },
+          }),
+        )
+      : call(
+          api.POST("/api/societies/{society_id}/categories", {
+            params: { path: { society_id: societyId } },
+            body,
+          }),
+        );
+  }, done);
+  const errors = form.formState.errors;
+  return (
+    <ActionForm
+      onSubmit={form.handleSubmit((v) => save.mutate(v))}
+      action={save}
+      submit={t(category ? "common.save" : "common.add")}
+    >
+      <Field label={t("common.name")} error={errors.name?.message}>
+        <input {...form.register("name")} />
+      </Field>
+      <Field label={t("settings.hours")} error={errors.target_hours?.message}>
+        <input inputMode="numeric" {...form.register("target_hours")} />
+      </Field>
+      {category && <Check label={t("common.active")} {...form.register("is_active")} />}
+    </ActionForm>
+  );
+}
