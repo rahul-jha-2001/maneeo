@@ -149,6 +149,7 @@ CREATE TABLE occupancies (                      -- who owns or lives in a flat, 
   name text NOT NULL,
   phone text,
   relation text NOT NULL CHECK (relation IN ('owner','tenant','family')),
+  household_of_id uuid,                         -- family: whose family; ends when they move out
   lives_here boolean NOT NULL,                  -- false for an owner who rents the flat out
   approves_visitors boolean NOT NULL,
   sees_bills boolean NOT NULL,
@@ -162,6 +163,8 @@ CREATE TABLE occupancies (                      -- who owns or lives in a flat, 
   CHECK (ends_on IS NULL OR ends_on >= starts_on),
   CHECK (status <> 'ended' OR ends_on IS NOT NULL),
   CHECK (status <> 'active' OR user_id IS NOT NULL),
+  FOREIGN KEY (society_id, household_of_id) REFERENCES occupancies (society_id, id),
+  CHECK (relation = 'family' OR household_of_id IS NULL),
   CHECK (NOT approves_visitors OR lives_here)
 );
 CREATE UNIQUE INDEX uq_occupancies_live ON occupancies (flat_id, phone)

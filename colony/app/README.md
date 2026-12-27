@@ -23,8 +23,8 @@ emulator's address for the computer.
 ## Logging in without Firebase
 
 With `EXPO_PUBLIC_DEV_LOGIN=1` in a development build, a phone number alone logs in with the token
-`fake-token:<digits>:<phone>`. It only works against a server that uses
-`FakeFirebaseTokenVerifier`. Release builds do not contain it.
+`fake-token:<digits>:<phone>`. The server must run with `DEV_LOGIN=1` (see the backend README).
+Release builds do not contain it.
 
 ## Firebase set-up still needed
 

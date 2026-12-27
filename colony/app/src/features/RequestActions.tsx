@@ -31,6 +31,8 @@ export function RequestActions({ societyId, request }: { societyId: string; requ
     setNote("");
     setPhotos([]);
     setAsking(false);
+    setAssigning(false);
+    setInternal(false);
   };
   const status = useSend(async (step: Step) => {
     const photoIds = await uploadPhotos(societyId, photos);
@@ -59,12 +61,14 @@ export function RequestActions({ societyId, request }: { societyId: string; requ
     await api(`${url}/reopen`, { method: "POST", body: { version, note: note.trim() } });
     clear();
   });
-  const assign = useSend((membershipId: string) =>
-    api(`${url}/assign`, {
+  const assign = useSend(async (membershipId: string) => {
+    await api(`${url}/assign`, {
       method: "POST",
       body: { version, membership_id: membershipId, note: note.trim() || null },
-    }),
-  );
+    });
+    setNote("");
+    setAssigning(false);
+  });
   const rate = useSend((rating: number) => api(`${url}/rating`, { method: "PUT", body: { rating } }));
   const quiet = () => undefined;
 
@@ -72,80 +76,10 @@ export function RequestActions({ societyId, request }: { societyId: string; requ
     <Card>
       <Field label={t("request.note")} value={note} onChangeText={setNote} multiline maxLength={4000} />
       <PhotoPicker value={photos} onChange={setPhotos} />
-
-      {allowed.assign ? (
-        assigning ? (
-          <Loadable query={workers} empty={!workers.data?.length}>
-            <Body>{t("request.chooseWorker")}</Body>
-            {workers.data?.map((w) => (
-              <Button
-                key={w.membership_id}
-                kind={w.category_ids.includes(request.category_id) ? "primary" : "secondary"}
-                label={`${w.name} · ${t("request.jobsOpen", { count: w.open_jobs })}`}
-                onPress={() => assign.mutateAsync(w.membership_id).catch(quiet)}
-              />
-            ))}
-          </Loadable>
-        ) : (
-          <Button label={t("request.assign")} onPress={() => setAssigning(true)} />
-        )
-      ) : null}
-
-      {asking ? (
-        <>
-          <Body>{t("request.waitingFor")}</Body>
-          <Choices
-            options={(["part", "resident", "vendor", "approval"] as const).map((w) => ({
-              value: w,
-              label: t(`request.waiting.${w}`),
-            }))}
-            value={waitingFor}
-            onChange={setWaitingFor}
-          />
-          <Field label={t("request.expectedOn")} value={expected} onChangeText={setExpected} maxLength={10} />
-          <Button
-            label={t("common.save")}
-            disabled={!waitingFor || (expected !== "" && !isDate(expected))}
-            onPress={() => status.mutateAsync("waiting").catch(quiet)}
-          />
-        </>
-      ) : null}
-      {allowed.statuses.filter(isStep).map((step) =>
-        step === "waiting" ? (
-          <Button key={step} big kind="secondary" label={t("request.to.waiting")} onPress={() => setAsking(!asking)} />
-        ) : (
-          <Button
-            key={step}
-            big
-            kind={step === "cancelled" ? "danger" : "primary"}
-            label={t(`request.to.${step}`)}
-            onPress={() => status.mutateAsync(step).catch(quiet)}
-          />
-        ),
-      )}
-
-      {allowed.reopen ? (
-        <>
-          <Body>{t("request.reason")}</Body>
-          <Button kind="secondary" label={t("request.reopen")} disabled={!note.trim()} onPress={() => reopen.mutateAsync().catch(quiet)} />
-        </>
-      ) : null}
-
-      {allowed.rate ? (
-        <>
-          <Body>{t("request.rate")}</Body>
-          <Choices
-            options={[1, 2, 3, 4, 5].map((n) => ({ value: n, label: `${n} ★` }))}
-            value={request.rating}
-            onChange={(n) => rate.mutate(n)}
-          />
-        </>
-      ) : null}
-
       {allowed.comment_internally ? (
         <Choices
           options={[
-            { value: "no", label: t("request.comment") },
+            { value: "no", label: t("request.everyone") },
             { value: "yes", label: t("request.internal") },
           ]}
           value={internal ? "yes" : "no"}
@@ -153,6 +87,81 @@ export function RequestActions({ societyId, request }: { societyId: string; requ
         />
       ) : null}
       <Button kind="secondary" label={t("request.send_comment")} disabled={!note.trim()} onPress={() => comment.mutateAsync().catch(quiet)} />
+
+      {/* Every other action shows its note to residents, so an office-only note hides them. */}
+      {internal ? null : (
+        <>
+          {allowed.assign ? (
+            assigning ? (
+              <Loadable query={workers} empty={!workers.data?.length}>
+                <Body>{t("request.chooseWorker")}</Body>
+                {workers.data?.map((w) => (
+                  <Button
+                    key={w.membership_id}
+                    kind={w.category_ids.includes(request.category_id) ? "primary" : "secondary"}
+                    label={`${w.name} · ${t("request.jobsOpen", { count: w.open_jobs })}`}
+                    onPress={() => assign.mutateAsync(w.membership_id).catch(quiet)}
+                  />
+                ))}
+              </Loadable>
+            ) : (
+              <Button label={t("request.assign")} onPress={() => setAssigning(true)} />
+            )
+          ) : null}
+
+          {asking ? (
+            <>
+              <Body>{t("request.waitingFor")}</Body>
+              <Choices
+                options={(["part", "resident", "vendor", "approval"] as const).map((w) => ({
+                  value: w,
+                  label: t(`request.waiting.${w}`),
+                }))}
+                value={waitingFor}
+                onChange={setWaitingFor}
+              />
+              <Field label={t("request.expectedOn")} value={expected} onChangeText={setExpected} maxLength={10} />
+              <Button
+                label={t("common.save")}
+                disabled={!waitingFor || (expected !== "" && !isDate(expected))}
+                onPress={() => status.mutateAsync("waiting").catch(quiet)}
+              />
+            </>
+          ) : null}
+          {allowed.statuses.filter(isStep).map((step) =>
+            step === "waiting" ? (
+              <Button key={step} big kind="secondary" label={t("request.to.waiting")} onPress={() => setAsking(!asking)} />
+            ) : (
+              <Button
+                key={step}
+                big
+                kind={step === "cancelled" ? "danger" : "primary"}
+                label={t(`request.to.${step}`)}
+                onPress={() => status.mutateAsync(step).catch(quiet)}
+              />
+            ),
+          )}
+
+          {allowed.reopen ? (
+            <>
+              <Body>{t("request.reason")}</Body>
+              <Button kind="secondary" label={t("request.reopen")} disabled={!note.trim()} onPress={() => reopen.mutateAsync().catch(quiet)} />
+            </>
+          ) : null}
+
+          {allowed.rate ? (
+            <>
+              <Body>{t("request.rate")}</Body>
+              <Choices
+                options={[1, 2, 3, 4, 5].map((n) => ({ value: n, label: `${n} ★` }))}
+                value={request.rating}
+                onChange={(n) => rate.mutate(n)}
+              />
+            </>
+          ) : null}
+
+        </>
+      )}
       <ErrorText error={status.error ?? comment.error ?? reopen.error ?? assign.error ?? rate.error} />
     </Card>
   );
