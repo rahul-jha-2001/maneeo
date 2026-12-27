@@ -1,6 +1,6 @@
 """Refuse to run the suite against a database that is not clearly a test database.
 
-The fixtures TRUNCATE tables in schema `colony` before every test. Pointing
+The fixtures empty every table in schema `colony` before every test. Pointing
 them at a development or production database destroys its data.
 """
 
@@ -30,7 +30,7 @@ def assert_test_database(url: str) -> None:
     shown = name if name else "(unparseable DATABASE_URL)"
     raise UnsafeTestDatabaseError(
         f"Refusing to run the test suite against database {shown!r}: the fixtures "
-        "TRUNCATE tables in schema 'colony' before every test, which would "
+        "empty every table in schema 'colony' before every test, which would "
         "destroy its data.\n"
         "Point DATABASE_URL at a database whose name contains 'test', migrated to "
         "head, for example:\n"

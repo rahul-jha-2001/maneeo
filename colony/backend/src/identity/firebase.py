@@ -182,7 +182,9 @@ _default_verifier: FirebaseTokenVerifier | None = None
 def get_token_verifier() -> FirebaseTokenVerifier:
     global _default_verifier
     if _default_verifier is None:
-        _default_verifier = AdminSdkTokenVerifier()
+        _default_verifier = (
+            FakeFirebaseTokenVerifier() if get_settings().DEV_LOGIN else AdminSdkTokenVerifier()
+        )
     return _default_verifier
 
 

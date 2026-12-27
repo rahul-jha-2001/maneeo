@@ -28,8 +28,11 @@ async def clean_database() -> None:
                 "WHERE schemaname = 'colony' AND tablename != 'alembic_version'"
             )
         )
-        names = ", ".join(f'colony."{name}"' for name in tables)
-        await session.execute(text(f"TRUNCATE TABLE {names} CASCADE"))
+        # Far quicker than TRUNCATE on small tables. The setting skips foreign keys and the
+        # "history is permanent" triggers, for this transaction only.
+        await session.execute(text("SET LOCAL session_replication_role = replica"))
+        for name in tables.all():
+            await session.execute(text(f'DELETE FROM colony."{name}"'))
         await session.commit()
 
 

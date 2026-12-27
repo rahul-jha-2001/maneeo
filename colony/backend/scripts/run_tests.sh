@@ -28,28 +28,53 @@ if ! docker start "$container" >/dev/null 2>&1; then
     -c fsync=off -c synchronous_commit=off -c full_page_writes=off >/dev/null  # throwaway data
 fi
 until docker exec "$container" psql -h 127.0.0.1 -U postgres -c 'select 1' >/dev/null 2>&1; do sleep 0.5; done
-docker exec "$container" psql -U postgres -tAc "SELECT 1 FROM pg_database WHERE datname='$db'" | grep -q 1 ||
-  docker exec "$container" psql -U postgres -qc "CREATE DATABASE $db"
-
-export DATABASE_URL="postgresql+psycopg://postgres:postgres@localhost:5436/$db"
 [ -d .venv ] || uv sync -q
 bin=.venv/bin
-$bin/alembic upgrade head
+
+url() { echo "postgresql+psycopg://postgres:postgres@localhost:5436/$1"; }
+prepare() {
+  docker exec "$container" psql -U postgres -tAc "SELECT 1 FROM pg_database WHERE datname='$1'" | grep -q 1 ||
+    docker exec "$container" psql -U postgres -qc "CREATE DATABASE $1"
+  DATABASE_URL="$(url "$1")" $bin/alembic upgrade head
+}
+run_pytest() {  # database, then pytest arguments
+  local database="$1"; shift
+  DATABASE_URL="$(url "$database")" PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 \
+    nice -n 10 $bin/pytest -p asyncio -p anyio -q "$@"
+}
+
+export DATABASE_URL; DATABASE_URL="$(url "$db")"
+prepare "$db"
+logs="$(mktemp -d)"
+trap 'rm -rf "$logs"' EXIT
 static_checks() {
   $bin/ruff format --check src tests && $bin/ruff check src tests && $bin/mypy src tests
 }
 checks=
 if [ -z "${QUICK:-}" ]; then
   $bin/alembic check
-  log="$(mktemp)"
-  trap 'rm -f "$log"' EXIT
-  static_checks >"$log" 2>&1 &
+  static_checks >"$logs/static" 2>&1 &
   checks=$!
 fi
 status=0
-PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 nice -n 10 $bin/pytest -p asyncio -p anyio -q "$@" || status=1
+if [ $# -gt 0 ]; then
+  run_pytest "$db" "$@" || status=1
+else
+  # The whole suite: two halves, balanced by file size, each with its own database.
+  prepare "${db}_half2"
+  half1=() half2=() size1=0 size2=0
+  while read -r size file; do
+    if [ "$size1" -le "$size2" ]; then half1+=("$file"); size1=$((size1 + size))
+    else half2+=("$file"); size2=$((size2 + size)); fi
+  done < <(find tests -name 'test_*.py' -printf '%s %p\n' | sort -rn)
+  run_pytest "${db}_half2" "${half2[@]}" >"$logs/half2" 2>&1 &
+  second=$!
+  run_pytest "$db" "${half1[@]}" || status=1
+  wait "$second" || status=1
+  cat "$logs/half2"
+fi
 if [ -n "$checks" ]; then
   wait "$checks" || status=1
-  cat "$log"
+  cat "$logs/static"
 fi
 exit "$status"

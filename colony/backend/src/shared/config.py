@@ -33,6 +33,14 @@ class Settings(BaseSettings):
     # Signs local file links; must be set outside development and tests.
     LINK_SIGNING_KEY: str = Field(default="dev-only-key")
     RUN_BACKGROUND_JOBS: bool = Field(default=True)
+    # Lets anyone log in as any phone number. Refused outside development.
+    DEV_LOGIN: bool = Field(default=False)
+
+    @model_validator(mode="after")
+    def refuse_dev_login_elsewhere(self) -> "Settings":
+        if self.DEV_LOGIN and self.ENVIRONMENT != "development":
+            raise ValueError("DEV_LOGIN is only allowed when ENVIRONMENT=development")
+        return self
 
     @model_validator(mode="before")
     @classmethod
