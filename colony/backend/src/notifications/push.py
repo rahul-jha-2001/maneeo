@@ -28,6 +28,7 @@ class PushMessage:
     body: str
     data: Mapping[str, str]
     urgent: bool
+    loud: bool = False
 
 
 @dataclass(frozen=True)
@@ -64,6 +65,15 @@ def build_fcm_message(message: PushMessage) -> messaging.Message:
                     sound="default", custom_data={"interruption-level": "time-sensitive"}
                 )
             ),
+        )
+    elif message.loud:
+        android = messaging.AndroidConfig(
+            priority="high",
+            notification=messaging.AndroidNotification(channel_id="urgent_notices"),
+        )
+        apns = messaging.APNSConfig(
+            headers={"apns-priority": "10"},
+            payload=messaging.APNSPayload(aps=messaging.Aps(sound="default")),
         )
     return messaging.Message(
         token=message.token,

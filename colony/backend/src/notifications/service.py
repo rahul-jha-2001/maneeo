@@ -1,5 +1,6 @@
 from collections.abc import Iterable
 from dataclasses import dataclass
+from datetime import timedelta
 from typing import Any
 from uuid import UUID, uuid4
 
@@ -9,8 +10,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.identity.models import User
 from src.notifications.models import Notification
 from src.shared.jobs import enqueue
+from src.shared.models import utc_now
 
 PUSH_JOB = "push"
+_AHEAD = timedelta(days=1)
 
 
 @dataclass(frozen=True)
@@ -34,11 +37,14 @@ async def notify(
     message: Message,
     link: dict[str, Any],
     urgent: bool = False,
+    loud: bool = False,
 ) -> None:
     """Save an inbox entry and a push job per user, in the current transaction.
 
     ``link`` tells the app which screen to open, e.g. {"screen": "visit", "id": "..."}.
     ``urgent`` pushes use the loudest channel; keep it for visitors.
+    They go ahead of everything waiting, so a notice to hundreds never delays a visitor.
+    ``loud`` makes a sound at once too, but still arrives late if the phone was off.
     """
     wanted = set(user_ids)
     if not wanted:
@@ -58,4 +64,9 @@ async def notify(
             link=link,
         )
         db.add(notification)
-        enqueue(db, PUSH_JOB, {"notification_id": str(notification.id), "urgent": urgent})
+        enqueue(
+            db,
+            PUSH_JOB,
+            {"notification_id": str(notification.id), "urgent": urgent, "loud": loud},
+            run_after=utc_now() - _AHEAD if urgent else None,
+        )

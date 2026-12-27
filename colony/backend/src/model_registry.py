@@ -3,6 +3,7 @@
 import src.files.models
 import src.gate.models
 import src.identity.models
+import src.notices.models
 import src.notifications.models
 import src.properties.models
 import src.requests.models

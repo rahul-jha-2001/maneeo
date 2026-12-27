@@ -22,7 +22,7 @@ async def send_push(db: AsyncSession, payload: dict[str, Any]) -> None:
     notification = await db.get(Notification, UUID(payload["notification_id"]))
     if notification is None:
         return
-    urgent = bool(payload["urgent"])
+    urgent, loud = bool(payload["urgent"]), bool(payload.get("loud"))
     if urgent and utc_now() - notification.created_at > _URGENT_STALE:
         return
     mine = PushDevice.user_id == notification.user_id
@@ -32,7 +32,7 @@ async def send_push(db: AsyncSession, payload: dict[str, Any]) -> None:
     data = {key: str(value) for key, value in notification.link.items() if value is not None}
     data |= {"notification_id": str(notification.id), "kind": notification.kind}
     messages = [
-        PushMessage(token, notification.title, notification.body, data, urgent)
+        PushMessage(token, notification.title, notification.body, data, urgent, loud)
         for token in sorted(tokens)
     ]
     result = await asyncio.to_thread(get_push_sender().send, messages)

@@ -15,6 +15,7 @@ import src.model_registry  # noqa: F401
 from src.files.router import router as files_router
 from src.gate.router import router as gate_router
 from src.identity.router import router as identity_router
+from src.notices.router import router as notices_router
 from src.notifications.router import router as notifications_router
 from src.properties.router import router as properties_router
 from src.requests.router import router as requests_router
@@ -186,6 +187,7 @@ for router in (
     gate_router,
     requests_router,
     files_router,
+    notices_router,
     notifications_router,
 ):
     app.include_router(router)
