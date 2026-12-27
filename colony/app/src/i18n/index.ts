@@ -1,4 +1,3 @@
-import { getLocales } from "expo-localization";
 import { createInstance } from "i18next";
 import { initReactI18next } from "react-i18next";
 
@@ -7,15 +6,12 @@ import { hi } from "./hi";
 
 export type Language = "en" | "hi";
 
-export function deviceLanguage(): Language {
-  return getLocales()[0]?.languageCode === "hi" ? "hi" : "en";
-}
-
 const i18n = createInstance();
 
 void i18n.use(initReactI18next).init({
   resources: { en: { translation: en }, hi: { translation: hi } },
-  lng: deviceLanguage(),
+  // English first, whatever the phone is set to. People can pick Hindi at login or under Me.
+  lng: "en",
   fallbackLng: "en",
   interpolation: { escapeValue: false },
 });
