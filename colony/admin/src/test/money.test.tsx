@@ -78,7 +78,7 @@ it("publishes only what was looked at, after asking", async () => {
   const published = () => sent.filter((s) => s.method === "POST" && s.path === `${B}/months`);
   const user = userEvent.setup();
   openAt(`/p/${SOCIETY}/bills`);
-  await user.click(await screen.findByRole("button", { name: "Make this month's bills" }));
+  await user.click(await screen.findByRole("button", { name: "Make monthly bills" }));
   await user.click(screen.getByRole("button", { name: "Look at the bills" }));
   expect(await screen.findByText("Bills: 1. Total: ₹2,500.")).toBeVisible();
   await user.click(screen.getByRole("button", { name: "Publish bills" }));
@@ -102,7 +102,7 @@ it("cannot publish while a flat has no area", async () => {
   });
   const user = userEvent.setup();
   openAt(`/p/${SOCIETY}/bills`);
-  await user.click(await screen.findByRole("button", { name: "Make this month's bills" }));
+  await user.click(await screen.findByRole("button", { name: "Make monthly bills" }));
   await user.click(screen.getByRole("button", { name: "Look at the bills" }));
   expect(await screen.findByText(/B-201 has no area/)).toBeVisible();
   expect(screen.queryByRole("button", { name: "Publish bills" })).not.toBeInTheDocument();

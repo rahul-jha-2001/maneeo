@@ -497,7 +497,7 @@ export const en = {
     "month": "Month",
     "dueOn": "Pay by",
     "billCount": "Number of bills",
-    "makeBills": "Make this month's bills",
+    "makeBills": "Make monthly bills",
     "noMonths": "No bills yet. Set the charges first, then make the bills.",
     "preview": "Look at the bills",
     "previewTotal": "Bills: {{count}}. Total: {{amount}}.",

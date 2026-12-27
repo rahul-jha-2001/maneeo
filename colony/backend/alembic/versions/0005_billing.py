@@ -34,6 +34,19 @@ BEGIN
   RETURN NEW;
 END $$;
 """
+# Checked when the change is saved, once the bill and all its lines are in.
+CHECK_TOTAL = """
+CREATE FUNCTION colony.check_bill_total() RETURNS trigger LANGUAGE plpgsql AS $$
+DECLARE
+  bill uuid := (to_jsonb(NEW) ->> TG_ARGV[0])::uuid;
+BEGIN
+  IF (SELECT total_paise FROM colony.bills WHERE id = bill) IS DISTINCT FROM
+     (SELECT sum(amount_paise) FROM colony.bill_lines WHERE bill_id = bill) THEN
+    RAISE EXCEPTION 'bill % does not match its lines', bill;
+  END IF;
+  RETURN NULL;
+END $$;
+"""
 MONEY_TABLES = ("bills", "payments", "expenses")
 
 
@@ -52,6 +65,13 @@ def _protect() -> None:
         "CREATE TRIGGER bill_lines_permanent BEFORE UPDATE OR DELETE ON colony.bill_lines "
         "FOR EACH ROW EXECUTE FUNCTION colony.refuse_change()"
     )
+    op.execute(CHECK_TOTAL)
+    for table, key in (("bills", "id"), ("bill_lines", "bill_id")):
+        op.execute(
+            f"CREATE CONSTRAINT TRIGGER {table}_total AFTER INSERT ON colony.{table} "
+            "DEFERRABLE INITIALLY DEFERRED "
+            f"FOR EACH ROW EXECUTE FUNCTION colony.check_bill_total('{key}')"
+        )
 
 
 def upgrade() -> None:
@@ -228,3 +248,4 @@ def downgrade() -> None:
     op.drop_table('billing_settings', schema='colony')
     op.drop_table('bill_runs', schema='colony')
     op.execute("DROP FUNCTION colony.protect_money()")
+    op.execute("DROP FUNCTION colony.check_bill_total()")

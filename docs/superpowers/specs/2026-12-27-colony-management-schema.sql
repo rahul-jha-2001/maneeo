@@ -546,6 +546,8 @@ CREATE TABLE user_blocks (
 );
 
 -- ============ 6. Maintenance money ============
+-- The first plan. What was built differs: see section 5.5 of the design, and the migration
+-- colony/backend/alembic/versions/0005_billing.py for the exact tables and triggers.
 CREATE TABLE charge_heads (                     -- 'Maintenance', 'Water', 'Parking'
   id uuid PRIMARY KEY,
   society_id uuid NOT NULL REFERENCES societies(id),

@@ -135,8 +135,8 @@ Each backend module has the same parts: `models.py` (tables), `schemas.py` (requ
 | `requests` | Service requests and worker jobs | `service_categories`, `worker_categories`, `service_requests`, `service_request_events`, `service_request_files` |
 | `notices` | Official announcements and who read them | `notices`, `notice_blocks`, `notice_files`, `notice_reads` |
 | `chat` | Groups, messages, moderation | `chat_channels`, `chat_members`, `chat_messages`, `chat_reports`, `user_blocks` |
-| `billing` | Charges, monthly bills, expenses | `charge_heads`, `flat_charges`, `bill_runs`, `bills`, `bill_lines`, `expenses` |
-| `payments` | Online and office payments, receipts | `payment_accounts`, `payment_orders`, `payment_webhooks`, `payments`, `payment_allocations` |
+| `billing` | Charges, monthly bills, expenses | `charge_heads`, `flat_charges`, `bill_runs`, `bills`, `bill_lines`, `payments`, `expenses`, `billing_settings` |
+| `payments` (not built yet) | Online payments through a gateway | `payment_accounts`, `payment_orders`, `payment_webhooks` |
 | `notifications` | Push and in-app inbox | `push_devices`, `notifications` |
 | `files` | Photo upload and private links | `files` |
 | `dashboard` | Numbers for the office and builder | reads the others |
@@ -242,6 +242,16 @@ queued ──► assigned ──► visited ──► done ──► closed
 - A payment settles the oldest bill first. Anything extra stays as credit for the next bill.
 
 **What a flat owes** = its issued bills − its payments that were not reversed. It is always calculated, never stored, so it cannot disagree with the records.
+
+**What is built so far (my calls)**
+
+- Bills, office payments and expenses are built. Online payment waits for a gateway account. Until then the resident sees the society's own "how to pay" text (UPI ID, bank details), and the office records what arrives.
+- Which bill a payment settled is worked out each time, oldest first, so there is no `payment_allocations` table to keep in step.
+- Publishing needs the total the office saw in the preview. If anything changed since, it is refused and the office looks again.
+- A late fee is charged once per unpaid monthly bill, never on old notebook dues.
+- A cash entry needs no reference. UPI, bank transfer and cheque entries need the UTR or cheque number.
+- The admin and treasurer change money records. The builder's owner can only look. A manager sees none.
+- GST has no columns yet; they are added when a CA has confirmed the calculation.
 
 **Money safety**
 
@@ -371,11 +381,9 @@ erDiagram
   bill_runs ||--o{ bills : creates
   flats ||--o{ bills : owes
   bills ||--|{ bill_lines : has
-  payment_accounts ||--o{ payment_orders : receives
-  payment_orders ||--o| payments : becomes
   flats ||--o{ payments : makes
-  payments ||--o{ payment_allocations : split
-  bills ||--o{ payment_allocations : "settled by"
+  payment_accounts ||--o{ payment_orders : "receives (later)"
+  payment_orders ||--o| payments : "becomes (later)"
 ```
 
 **Rules the database enforces itself:**
@@ -475,8 +483,8 @@ All paths start with `/api`. `{s}` is the society id.
 | Requests | `/societies/{s}/requests`, `POST …/{id}/assign`, `/status`, `/comments`, `/reopen`, `/rating` |
 | Notices | `/societies/{s}/notices`, `POST …/{id}/read`, `GET …/{id}/unread` |
 | Chat | `GET /societies/{s}/channels`, `GET /channels/{c}/messages?after=`, `POST /channels/{c}/messages`, `POST /messages/{id}/report`, `/remove`, `/to-request`, `PUT /channels/{c}/members/{u}` |
-| Billing | `/societies/{s}/charge-heads`, `POST …/bill-runs/preview`, `POST …/bill-runs`, `GET …/dues`, `POST …/bills/{id}/cancel`, `/expenses` |
-| Payments | `POST /societies/{s}/flats/{f}/pay`, `POST …/payments`, `POST …/payments/{id}/reverse`, `GET …/receipts/{n}`, `POST /webhooks/payments/{accountId}` |
+| Billing | Under `/societies/{s}/billing`: `/charges`, `/settings`, `POST /months/preview`, `POST /months`, `GET /dues`, `GET /flats/{f}`, `POST /bills/{id}/cancel`, `/payments`, `POST /payments/{id}/reverse`, `/expenses` |
+| Online payments (later) | `POST /societies/{s}/flats/{f}/pay`, `POST /webhooks/payments/{accountId}` |
 | Files | `POST /societies/{s}/files`, `GET /files/{id}/link` |
 
 - The phone creates the id for anything it might send twice (visits, requests, messages, payments), so a retry never makes a duplicate.

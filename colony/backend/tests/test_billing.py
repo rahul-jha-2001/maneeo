@@ -12,7 +12,7 @@ from sqlalchemy import select, text, update
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.billing.models import Bill, BillRun
+from src.billing.models import Bill, BillLine, BillRun
 from src.billing.money import Owed, rupees, settle
 from src.notifications.models import Notification
 from src.properties.models import Flat, Membership
@@ -369,3 +369,26 @@ async def test_the_database_keeps_the_books(
     await office.ok("POST", f"/payments/{paid['id']}/reverse", {"reason": "Wrong"})
     with pytest.raises(DBAPIError, match="cannot be changed"):
         await db.execute(text(statement))
+
+
+async def test_the_database_refuses_a_line_that_breaks_the_total(
+    client: AsyncClient, db: AsyncSession
+) -> None:
+    office = await make_office(client, db)
+    await office.charge("Maintenance", "per_flat", 100000)
+    await office.publish()
+    bill = (await db.scalars(select(Bill))).first()
+    assert bill is not None
+    db.add(
+        BillLine(
+            society_id=bill.society_id,
+            bill_id=bill.id,
+            kind="charge",
+            label="Extra",
+            quantity=1,
+            rate_paise=5,
+            amount_paise=5,
+        )
+    )
+    with pytest.raises(DBAPIError, match="does not match its lines"):
+        await db.commit()

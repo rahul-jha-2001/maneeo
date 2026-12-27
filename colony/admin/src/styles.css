@@ -111,7 +111,11 @@ th.money, td.money { text-align: right; }
 .struck { color: var(--muted); }
 .bill { border-bottom: 1px solid var(--line); padding: 0.55rem 0; }
 .bill summary { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.5rem; cursor: pointer; }
+.bill summary > :first-child { flex: 1; }
+.bill summary::before { content: "▸"; color: var(--muted); }
+.bill[open] summary::before { content: "▾"; }
 .bill[open] { padding-bottom: 1rem; }
+.bill + button { margin-top: 1rem; }
 
 /* The register reads like the gate notebook it replaces: a day heading, then ruled lines,
    with anything doubtful written in the margin under its entry. */
