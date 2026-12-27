@@ -14,6 +14,7 @@ from src.billing.models import Bill, BillRun, BillSchedule
 from src.notifications.models import Notification
 from src.properties.models import Flat
 from tests.test_billing import DUE, MONTH, NEXT_MONTH, Office, make_office
+from tests.world import make_world
 
 TODAY = datetime.now(ZoneInfo("Asia/Kolkata")).date()
 
@@ -175,3 +176,80 @@ async def test_not_before_nine(
     monkeypatch.setattr(schedules, "ISSUE_FROM_HOUR", 24)
     await schedules.issue_monthly_bills(db)
     assert (await db.scalars(select(BillRun))).all() == []
+
+
+async def test_bills_for_a_block_or_some_flats(client: AsyncClient, db: AsyncSession) -> None:
+    office = await make_office(client, db)
+    world = office.world
+    other = await make_world(db, "91111111")
+    care = await office.charge("Maintenance", "per_flat", 100000)
+    body = {"charge_ids": [care], "month": str(MONTH), "due_on": str(DUE)}
+
+    async def flats(who: dict[str, Any]) -> list[str]:
+        seen = await office.ok("POST", "/months/preview", {**body, "who": who})
+        return [b["flat"] for b in seen["bills"]]
+
+    a, b201 = str(world.block_a), str(world.b201)
+    leave_out = {"excluded_flat_ids": [str(world.a102)]}
+    assert await flats({"scope": "all", **leave_out}) == ["A-101", "B-201"]
+    assert await flats({"scope": "blocks", "block_ids": [a]}) == ["A-101", "A-102"]
+    mixed = {"scope": "blocks", "block_ids": [a], "flat_ids": [b201], **leave_out}
+    assert await flats(mixed) == ["A-101", "B-201"]
+    assert await flats({"scope": "flats", "flat_ids": [b201]}) == ["B-201"]
+    for wrong in ({"scope": "blocks"}, {"scope": "flats"}, {"scope": "all", "flat_ids": [b201]}):
+        bad = await office.call("POST", "/months/preview", {**body, "who": wrong})
+        assert bad.status_code == 422
+    for code, foreign in (
+        ("block_not_found", {"scope": "blocks", "block_ids": [str(other.block_a)]}),
+        ("flat_not_found", {"scope": "flats", "flat_ids": [str(other.a101)]}),
+    ):
+        await office.refused(code, "POST", "/months/preview", {**body, "who": foreign})
+
+    # One block after the other is fine. The same flat twice is not.
+    first = {**body, "who": {"scope": "blocks", "block_ids": [a]}, "expected_total_paise": 200000}
+    (run,) = await office.ok("POST", "/months", first)
+    await office.refused("already_billed", "POST", "/months/preview", body)
+    assert await flats({"scope": "flats", "flat_ids": [b201]}) == ["B-201"]
+
+    # Include a flat later, and leave one out again.
+    path = f"/months/{run['id']}/bills"
+    await office.ok("POST", path, {"flat_id": b201})
+    bills = await office.ok("GET", path)
+    assert [b["flat"] for b in bills] == ["A-101", "A-102", "B-201"]
+    await office.pay(world.a102, 100000)
+    await office.ok("POST", f"/bills/{bills[1]['id']}/cancel", {"reason": "Left out"})
+    assert [b["flat"] for b in await office.ok("GET", path)] == ["A-101", "B-201"]
+    assert (await office.flat(world.a102))["credit_paise"] == 100000
+    assert (await office.call("GET", path, who=world.owner)).status_code == 403
+    assert (await office.call("GET", "/flats", who=world.owner)).status_code == 403
+    assert [f["block"] for f in await office.ok("GET", "/flats")] == ["A", "A", "B"]
+
+
+async def test_changing_who_gets_the_monthly_bill(client: AsyncClient, db: AsyncSession) -> None:
+    office = await make_office(client, db)
+    world = office.world
+    care = await office.charge("Maintenance", "per_flat", 100000)
+    in_a = {"scope": "blocks", "block_ids": [str(world.block_a)]}
+    in_b = {"scope": "blocks", "block_ids": [str(world.block_b)]}
+    (one,) = await start(office, {**monthly(care), "who": in_a})
+    assert (one["bills"], one["who"]["scope"]) == (2, "blocks")
+    # The other block can have its own days.
+    await start(office, {**monthly(care, issue=5), "who": in_b})
+    path = f"/schedules/{one['id']}"
+    both = {**in_a, "flat_ids": [str(world.b201)]}
+    await office.refused("already_recurring", "PATCH", path, {"who": both})
+    less = {**in_a, "excluded_flat_ids": [str(world.a101)]}
+    changed = await office.ok("PATCH", path, {"who": less})
+    assert [s["bills"] for s in changed] == [1, 1]
+    assert (await office.call("PATCH", path, {"who": less}, world.owner)).status_code == 403
+
+    # A flat added to the block later is billed too.
+    db.add(Flat(society_id=world.society_id, block_id=world.block_a, number="103"))
+    await db.execute(update(BillSchedule).values(next_month=MONTH, issue_day=1))
+    await db.commit()
+    await schedules.issue_monthly_bills(db)
+    sent = [r["bills"] for r in await office.ok("GET", "/months")]
+    assert sorted(sent) == [1, 2]
+    assert (await office.flat(world.a101))["bills"] == []
+    await office.ok("POST", f"{path}/stop")
+    await office.refused("bill_schedule_stopped", "PATCH", path, {"who": in_a})

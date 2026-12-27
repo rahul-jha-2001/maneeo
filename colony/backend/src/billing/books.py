@@ -18,6 +18,7 @@ from src.billing.schemas import (
     FlatDues,
     LineOut,
     PaymentOut,
+    RunBill,
     RunOut,
 )
 from src.gate.common import flat_labels, user_names
@@ -219,4 +220,36 @@ async def list_runs(db: AsyncSession, access: Access) -> list[RunOut]:
             paid_paise=totals[r.id][2],
         )
         for r in runs
+    ]
+
+
+async def run_bills(db: AsyncSession, access: Access, run_id: UUID) -> list[RunBill]:
+    """The bills that count, in flat order."""
+    society_id = access.society.id
+    if (
+        await db.scalar(
+            select(BillRun.id).where(BillRun.society_id == society_id, BillRun.id == run_id)
+        )
+        is None
+    ):
+        raise NotFound("bill_run_not_found", "Bills not found")
+    bills = {
+        bill.flat_id: bill
+        for bill in await db.scalars(
+            select(Bill).where(
+                Bill.society_id == society_id, Bill.run_id == run_id, Bill.cancelled_at.is_(None)
+            )
+        )
+    }
+    standing = await standings(db, society_id, bills)
+    return [
+        RunBill(
+            id=bills[flat_id].id,
+            flat_id=flat_id,
+            flat=label,
+            number=bills[flat_id].number,
+            total_paise=bills[flat_id].total_paise,
+            paid_paise=standing[flat_id].paid[bills[flat_id].id],
+        )
+        for flat_id, label in (await flat_labels(db, society_id, bills)).items()
     ]

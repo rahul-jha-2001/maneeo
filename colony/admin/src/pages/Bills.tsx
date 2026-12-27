@@ -15,7 +15,9 @@ import { Check, Field, FormError } from "../ui/form";
 import { useAction } from "../ui/hooks";
 import { rupees } from "../ui/money";
 import { required } from "../ui/schema";
+import { RunFlats, ScheduleFlats } from "./BillFlats";
 import { BillLines } from "./FlatDues";
+import { type Audience, EVERYONE, FlatPicker, hasChoice } from "./FlatPicker";
 
 type Month = Schemas["RunOut"];
 
@@ -57,6 +59,7 @@ function Monthly() {
   const { t } = useTranslation();
   const { society, access } = useSociety();
   const path = { society_id: society.id };
+  const [editing, setEditing] = useState<Schemas["ScheduleOut"] | null>(null);
   const [stopping, setStopping] = useState<Schemas["ScheduleOut"] | null>(null);
   const query = useQuery({
     queryKey: [society.id, "schedules"],
@@ -90,6 +93,7 @@ function Monthly() {
                         amount: rupees(s.total_paise),
                       })}
                     </span>
+                    <span className="sub">{t("money.flatsBilled", { count: s.bills })}</span>
                     {s.problems
                       .filter((p) => p.code === "no_area")
                       .map((p) => (
@@ -99,13 +103,19 @@ function Monthly() {
                       ))}
                   </span>
                   {access.canEditMoney && (
-                    <button type="button" onClick={() => setStopping(s)}>
-                      {t("money.stop")}
-                    </button>
+                    <span className="actions">
+                      <button type="button" onClick={() => setEditing(s)}>
+                        {t("money.changeFlats")}
+                      </button>
+                      <button type="button" onClick={() => setStopping(s)}>
+                        {t("money.stop")}
+                      </button>
+                    </span>
                   )}
                 </li>
               ))}
             </ul>
+            {editing && <ScheduleFlats schedule={editing} onClose={() => setEditing(null)} />}
             {stopping && (
               <Confirm
                 title={t("money.stopTitle", { name: stopping.charges.join(", ") })}
@@ -126,40 +136,51 @@ function Monthly() {
 
 function Months({ list }: { list: Month[] }) {
   const { t } = useTranslation();
+  const [open, setOpen] = useState<Month | null>(null);
   return (
-    <table>
-      <thead>
-        <tr>
-          <th>{t("money.month")}</th>
-          <th>{t("nav.charges")}</th>
-          <th>{t("money.dueOn")}</th>
-          <th className="money">{t("money.billCount")}</th>
-          <th className="money">{t("money.billed")}</th>
-          <th className="money">{t("money.paid")}</th>
-        </tr>
-      </thead>
-      <tbody>
-        {list.map((m) => (
-          <tr key={m.id}>
-            <td data-label={t("money.month")}>{formatMonth(m.month)}</td>
-            <td data-label={t("nav.charges")}>
-              {m.charges.join(", ")}
-              <span className="sub">{t(m.is_recurring ? "money.monthly" : "money.once")}</span>
-            </td>
-            <td data-label={t("money.dueOn")}>{formatDate(m.due_on)}</td>
-            <td data-label={t("money.billCount")} className="money">
-              {m.bills}
-            </td>
-            <td data-label={t("money.billed")} className="money">
-              {rupees(m.total_paise)}
-            </td>
-            <td data-label={t("money.paid")} className="money">
-              {rupees(m.paid_paise)}
-            </td>
+    <>
+      {open && <RunFlats run={open} onClose={() => setOpen(null)} />}
+      <table>
+        <thead>
+          <tr>
+            <th>{t("money.month")}</th>
+            <th>{t("nav.charges")}</th>
+            <th>{t("money.dueOn")}</th>
+            <th className="money">{t("money.billCount")}</th>
+            <th className="money">{t("money.billed")}</th>
+            <th className="money">{t("money.paid")}</th>
           </tr>
-        ))}
-      </tbody>
-    </table>
+        </thead>
+        <tbody>
+          {list.map((m) => (
+            <tr key={m.id}>
+              <td data-label={t("money.month")}>{formatMonth(m.month)}</td>
+              <td data-label={t("nav.charges")}>
+                {m.charges.join(", ")}
+                <span className="sub">{t(m.is_recurring ? "money.monthly" : "money.once")}</span>
+              </td>
+              <td data-label={t("money.dueOn")}>{formatDate(m.due_on)}</td>
+              <td data-label={t("money.billCount")} className="money">
+                <button
+                  type="button"
+                  className="link"
+                  aria-label={t("money.flatsOf", { month: formatMonth(m.month), count: m.bills })}
+                  onClick={() => setOpen(m)}
+                >
+                  {t("money.flatsBilled", { count: m.bills })}
+                </button>
+              </td>
+              <td data-label={t("money.billed")} className="money">
+                {rupees(m.total_paise)}
+              </td>
+              <td data-label={t("money.paid")} className="money">
+                {rupees(m.paid_paise)}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </>
   );
 }
 
@@ -195,14 +216,15 @@ function monthChoices(from: number): string[] {
   );
 }
 
-function asRequest(v: Values): Asked {
+function asRequest(v: Values, who: Audience): Asked {
   const { charge_ids, month } = v;
   return v.repeat === "once"
-    ? { repeat: "once", body: { charge_ids, month, due_on: v.due_on } }
+    ? { repeat: "once", body: { charge_ids, who, month, due_on: v.due_on } }
     : {
         repeat: "monthly",
         body: {
           charge_ids,
+          who,
           first_month: month,
           issue_day: Number(v.issue_day),
           due_day: Number(v.due_day),
@@ -216,6 +238,8 @@ function CreateBill({ onClose }: { onClose: () => void }) {
   const { society } = useSociety();
   const path = { society_id: society.id };
   const [asked, setAsked] = useState<Asked | null>(null);
+  const [who, setWho] = useState(EVERYONE);
+  const [noFlats, setNoFlats] = useState(false);
   const charges = useQuery({
     queryKey: [society.id, "charges"],
     queryFn: () =>
@@ -275,7 +299,9 @@ function CreateBill({ onClose }: { onClose: () => void }) {
           return (
             <ActionForm
               onSubmit={form.handleSubmit((values) => {
-                const next = asRequest(values);
+                setNoFlats(!hasChoice(who));
+                if (!hasChoice(who)) return;
+                const next = asRequest(values, who);
                 setAsked(next);
                 preview.mutate(next);
               })}
@@ -297,6 +323,15 @@ function CreateBill({ onClose }: { onClose: () => void }) {
                 ))}
                 <FormError message={errors.charge_ids?.message ? t("money.pickCharge") : null} />
               </fieldset>
+              <FlatPicker
+                who={who}
+                onChange={(next) => {
+                  setWho(next);
+                  setNoFlats(false);
+                  preview.reset();
+                }}
+              />
+              <FormError message={noFlats ? t("money.pickFlats") : null} />
               <div className="filters">
                 <Field label={t("money.howOften")}>
                   <select

@@ -1634,6 +1634,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/societies/{society_id}/billing/flats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Billable Flats
+         * @description Every flat in use, to choose from.
+         */
+        get: operations["list_billable_flats_api_societies__society_id__billing_flats_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/societies/{society_id}/billing/months": {
         parameters: {
             query?: never;
@@ -1716,6 +1736,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/societies/{society_id}/billing/schedules/{schedule_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change Schedule
+         * @description Include or leave out flats from the next bills on.
+         */
+        patch: operations["change_schedule_api_societies__society_id__billing_schedules__schedule_id__patch"];
+        trace?: never;
+    };
     "/api/societies/{society_id}/billing/schedules/{schedule_id}/stop": {
         parameters: {
             query?: never;
@@ -1743,7 +1783,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** List Run Bills */
+        get: operations["list_run_bills_api_societies__society_id__billing_months__run_id__bills_get"];
         put?: never;
         /**
          * Issue Bill Again
@@ -2024,6 +2065,33 @@ export interface components {
             /** Note */
             note?: string | null;
         };
+        /**
+         * Audience
+         * @description Everyone, whole blocks or chosen flats. Flats can be added to blocks and left out.
+         */
+        Audience: {
+            /**
+             * Scope
+             * @default all
+             * @enum {string}
+             */
+            scope: "all" | "blocks" | "flats";
+            /**
+             * Block Ids
+             * @default []
+             */
+            block_ids: string[];
+            /**
+             * Flat Ids
+             * @default []
+             */
+            flat_ids: string[];
+            /**
+             * Excluded Flat Ids
+             * @default []
+             */
+            excluded_flat_ids: string[];
+        };
         /** BillOut */
         BillOut: {
             /**
@@ -2064,6 +2132,23 @@ export interface components {
             cancel_reason: string | null;
             /** Lines */
             lines: components["schemas"]["LineOut"][];
+        };
+        /** BillableFlat */
+        BillableFlat: {
+            /**
+             * Flat Id
+             * Format: uuid
+             */
+            flat_id: string;
+            /** Flat */
+            flat: string;
+            /**
+             * Block Id
+             * Format: uuid
+             */
+            block_id: string;
+            /** Block */
+            block: string;
         };
         /** BillingSettingsIO */
         BillingSettingsIO: {
@@ -4099,10 +4184,40 @@ export interface components {
              */
             resolution: "removed" | "kept";
         };
+        /** RunBill */
+        RunBill: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Flat Id
+             * Format: uuid
+             */
+            flat_id: string;
+            /** Flat */
+            flat: string;
+            /** Number */
+            number: number;
+            /** Total Paise */
+            total_paise: number;
+            /** Paid Paise */
+            paid_paise: number;
+        };
         /** RunIn */
         RunIn: {
             /** Charge Ids */
             charge_ids: string[];
+            /**
+             * @default {
+             *       "scope": "all",
+             *       "block_ids": [],
+             *       "flat_ids": [],
+             *       "excluded_flat_ids": []
+             *     }
+             */
+            who: components["schemas"]["Audience"];
             /**
              * Month
              * Format: date
@@ -4159,6 +4274,15 @@ export interface components {
             /** Charge Ids */
             charge_ids: string[];
             /**
+             * @default {
+             *       "scope": "all",
+             *       "block_ids": [],
+             *       "flat_ids": [],
+             *       "excluded_flat_ids": []
+             *     }
+             */
+            who: components["schemas"]["Audience"];
+            /**
              * Month
              * Format: date
              */
@@ -4179,6 +4303,15 @@ export interface components {
             /** Charge Ids */
             charge_ids: string[];
             /**
+             * @default {
+             *       "scope": "all",
+             *       "block_ids": [],
+             *       "flat_ids": [],
+             *       "excluded_flat_ids": []
+             *     }
+             */
+            who: components["schemas"]["Audience"];
+            /**
              * First Month
              * Format: date
              */
@@ -4197,6 +4330,9 @@ export interface components {
             id: string;
             /** Charges */
             charges: string[];
+            who: components["schemas"]["Audience"];
+            /** Bills */
+            bills: number;
             /** Issue Day */
             issue_day: number;
             /** Due Day */
@@ -4211,10 +4347,23 @@ export interface components {
             /** Problems */
             problems: components["schemas"]["PreviewProblem"][];
         };
+        /** SchedulePatch */
+        SchedulePatch: {
+            who: components["schemas"]["Audience"];
+        };
         /** ScheduleStart */
         ScheduleStart: {
             /** Charge Ids */
             charge_ids: string[];
+            /**
+             * @default {
+             *       "scope": "all",
+             *       "block_ids": [],
+             *       "flat_ids": [],
+             *       "excluded_flat_ids": []
+             *     }
+             */
+            who: components["schemas"]["Audience"];
             /**
              * First Month
              * Format: date
@@ -8300,6 +8449,39 @@ export interface operations {
             };
         };
     };
+    list_billable_flats_api_societies__society_id__billing_flats_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                society_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BillableFlat"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_months_api_societies__society_id__billing_months_get: {
         parameters: {
             query?: never;
@@ -8514,6 +8696,44 @@ export interface operations {
             };
         };
     };
+    change_schedule_api_societies__society_id__billing_schedules__schedule_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                schedule_id: string;
+                society_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SchedulePatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScheduleOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     stop_schedule_api_societies__society_id__billing_schedules__schedule_id__stop_post: {
         parameters: {
             query?: never;
@@ -8534,6 +8754,40 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_run_bills_api_societies__society_id__billing_months__run_id__bills_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                run_id: string;
+                society_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunBill"][];
+                };
             };
             /** @description Validation Error */
             422: {

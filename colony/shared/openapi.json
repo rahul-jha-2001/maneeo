@@ -7354,6 +7354,70 @@
     }
    }
   },
+  "/api/societies/{society_id}/billing/flats": {
+   "get": {
+    "tags": [
+     "billing"
+    ],
+    "summary": "List Billable Flats",
+    "description": "Every flat in use, to choose from.",
+    "operationId": "list_billable_flats_api_societies__society_id__billing_flats_get",
+    "parameters": [
+     {
+      "name": "society_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Society Id"
+      }
+     },
+     {
+      "name": "authorization",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/BillableFlat"
+         },
+         "title": "Response List Billable Flats Api Societies  Society Id  Billing Flats Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/societies/{society_id}/billing/months": {
    "get": {
     "tags": [
@@ -7764,6 +7828,90 @@
     }
    }
   },
+  "/api/societies/{society_id}/billing/schedules/{schedule_id}": {
+   "patch": {
+    "tags": [
+     "billing"
+    ],
+    "summary": "Change Schedule",
+    "description": "Include or leave out flats from the next bills on.",
+    "operationId": "change_schedule_api_societies__society_id__billing_schedules__schedule_id__patch",
+    "parameters": [
+     {
+      "name": "schedule_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Schedule Id"
+      }
+     },
+     {
+      "name": "society_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Society Id"
+      }
+     },
+     {
+      "name": "authorization",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SchedulePatch"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/ScheduleOut"
+         },
+         "title": "Response Change Schedule Api Societies  Society Id  Billing Schedules  Schedule Id  Patch"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/societies/{society_id}/billing/schedules/{schedule_id}/stop": {
    "post": {
     "tags": [
@@ -7828,6 +7976,77 @@
    }
   },
   "/api/societies/{society_id}/billing/months/{run_id}/bills": {
+   "get": {
+    "tags": [
+     "billing"
+    ],
+    "summary": "List Run Bills",
+    "operationId": "list_run_bills_api_societies__society_id__billing_months__run_id__bills_get",
+    "parameters": [
+     {
+      "name": "run_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Run Id"
+      }
+     },
+     {
+      "name": "society_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Society Id"
+      }
+     },
+     {
+      "name": "authorization",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/RunBill"
+         },
+         "title": "Response List Run Bills Api Societies  Society Id  Billing Months  Run Id  Bills Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
    "post": {
     "tags": [
      "billing"
@@ -9037,6 +9256,54 @@
     ],
     "title": "AssignIn"
    },
+   "Audience": {
+    "properties": {
+     "scope": {
+      "type": "string",
+      "enum": [
+       "all",
+       "blocks",
+       "flats"
+      ],
+      "title": "Scope",
+      "default": "all"
+     },
+     "block_ids": {
+      "items": {
+       "type": "string",
+       "format": "uuid"
+      },
+      "type": "array",
+      "maxItems": 500,
+      "title": "Block Ids",
+      "default": []
+     },
+     "flat_ids": {
+      "items": {
+       "type": "string",
+       "format": "uuid"
+      },
+      "type": "array",
+      "maxItems": 5000,
+      "title": "Flat Ids",
+      "default": []
+     },
+     "excluded_flat_ids": {
+      "items": {
+       "type": "string",
+       "format": "uuid"
+      },
+      "type": "array",
+      "maxItems": 5000,
+      "title": "Excluded Flat Ids",
+      "default": []
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "title": "Audience",
+    "description": "Everyone, whole blocks or chosen flats. Flats can be added to blocks and left out."
+   },
    "BillOut": {
     "properties": {
      "id": {
@@ -9149,6 +9416,36 @@
      "lines"
     ],
     "title": "BillOut"
+   },
+   "BillableFlat": {
+    "properties": {
+     "flat_id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Flat Id"
+     },
+     "flat": {
+      "type": "string",
+      "title": "Flat"
+     },
+     "block_id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Block Id"
+     },
+     "block": {
+      "type": "string",
+      "title": "Block"
+     }
+    },
+    "type": "object",
+    "required": [
+     "flat_id",
+     "flat",
+     "block_id",
+     "block"
+    ],
+    "title": "BillableFlat"
    },
    "BillingSettingsIO": {
     "properties": {
@@ -14686,6 +14983,46 @@
     ],
     "title": "ResolveIn"
    },
+   "RunBill": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Id"
+     },
+     "flat_id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Flat Id"
+     },
+     "flat": {
+      "type": "string",
+      "title": "Flat"
+     },
+     "number": {
+      "type": "integer",
+      "title": "Number"
+     },
+     "total_paise": {
+      "type": "integer",
+      "title": "Total Paise"
+     },
+     "paid_paise": {
+      "type": "integer",
+      "title": "Paid Paise"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "flat_id",
+     "flat",
+     "number",
+     "total_paise",
+     "paid_paise"
+    ],
+    "title": "RunBill"
+   },
    "RunIn": {
     "properties": {
      "charge_ids": {
@@ -14697,6 +15034,15 @@
       "maxItems": 50,
       "minItems": 1,
       "title": "Charge Ids"
+     },
+     "who": {
+      "$ref": "#/components/schemas/Audience",
+      "default": {
+       "scope": "all",
+       "block_ids": [],
+       "flat_ids": [],
+       "excluded_flat_ids": []
+      }
      },
      "month": {
       "type": "string",
@@ -14814,6 +15160,15 @@
       "minItems": 1,
       "title": "Charge Ids"
      },
+     "who": {
+      "$ref": "#/components/schemas/Audience",
+      "default": {
+       "scope": "all",
+       "block_ids": [],
+       "flat_ids": [],
+       "excluded_flat_ids": []
+      }
+     },
      "month": {
       "type": "string",
       "format": "date",
@@ -14850,6 +15205,15 @@
       "maxItems": 50,
       "minItems": 1,
       "title": "Charge Ids"
+     },
+     "who": {
+      "$ref": "#/components/schemas/Audience",
+      "default": {
+       "scope": "all",
+       "block_ids": [],
+       "flat_ids": [],
+       "excluded_flat_ids": []
+      }
      },
      "first_month": {
       "type": "string",
@@ -14894,6 +15258,13 @@
       "type": "array",
       "title": "Charges"
      },
+     "who": {
+      "$ref": "#/components/schemas/Audience"
+     },
+     "bills": {
+      "type": "integer",
+      "title": "Bills"
+     },
      "issue_day": {
       "type": "integer",
       "title": "Issue Day"
@@ -14923,6 +15294,8 @@
     "required": [
      "id",
      "charges",
+     "who",
+     "bills",
      "issue_day",
      "due_day",
      "next_issue_on",
@@ -14930,6 +15303,19 @@
      "problems"
     ],
     "title": "ScheduleOut"
+   },
+   "SchedulePatch": {
+    "properties": {
+     "who": {
+      "$ref": "#/components/schemas/Audience"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "who"
+    ],
+    "title": "SchedulePatch"
    },
    "ScheduleStart": {
     "properties": {
@@ -14942,6 +15328,15 @@
       "maxItems": 50,
       "minItems": 1,
       "title": "Charge Ids"
+     },
+     "who": {
+      "$ref": "#/components/schemas/Audience",
+      "default": {
+       "scope": "all",
+       "block_ids": [],
+       "flat_ids": [],
+       "excluded_flat_ids": []
+      }
      },
      "first_month": {
       "type": "string",

@@ -1,8 +1,8 @@
 from datetime import date, datetime
-from typing import Annotated, Literal
+from typing import Annotated, Literal, Self
 from uuid import UUID
 
-from pydantic import Field
+from pydantic import Field, model_validator
 
 from src.shared.schemas import ApiIn, ApiOut, LongText, Name, PhotoLink, ShortText
 
@@ -60,8 +60,40 @@ class LineOut(ApiOut):
 ChargeIds = Annotated[list[UUID], Field(min_length=1, max_length=50)]
 
 
+FlatIds = Annotated[list[UUID], Field(max_length=5000)]
+
+
+class Audience(ApiIn):
+    """Everyone, whole blocks or chosen flats. Flats can be added to blocks and left out."""
+
+    scope: Literal["all", "blocks", "flats"] = "all"
+    block_ids: Annotated[list[UUID], Field(max_length=500)] = []
+    flat_ids: FlatIds = []
+    excluded_flat_ids: FlatIds = []
+
+    @model_validator(mode="after")
+    def matches_scope(self) -> Self:
+        if self.scope != "blocks" and self.block_ids:
+            raise ValueError("block_ids are for scope blocks")
+        if self.scope == "all" and self.flat_ids:
+            raise ValueError("everyone is already included")
+        if self.scope == "blocks" and not self.block_ids:
+            raise ValueError("choose a block")
+        if self.scope == "flats" and not self.flat_ids:
+            raise ValueError("choose a flat")
+        return self
+
+
+class BillableFlat(ApiOut):
+    flat_id: UUID
+    flat: str
+    block_id: UUID
+    block: str
+
+
 class RunIn(ApiIn):
     charge_ids: ChargeIds
+    who: Audience = Audience()
     month: date  # its first day
     due_on: date
 
@@ -97,6 +129,7 @@ class ScheduleIn(ApiIn):
     """Bills for these charges, every month from the first one."""
 
     charge_ids: ChargeIds
+    who: Audience = Audience()
     first_month: date  # its first day
     issue_day: int = Field(ge=1, le=28)
     due_day: int = Field(ge=1, le=28)
@@ -106,9 +139,15 @@ class ScheduleStart(ScheduleIn):
     expected_total_paise: int  # from the preview
 
 
+class SchedulePatch(ApiIn):
+    who: Audience
+
+
 class ScheduleOut(ApiOut):
     id: UUID
     charges: list[str]
+    who: Audience
+    bills: int  # flats that would get a bill now
     issue_day: int
     due_day: int
     next_issue_on: date
@@ -123,6 +162,15 @@ class RunOut(ApiOut):
     month: date
     due_on: date
     bills: int
+    total_paise: int
+    paid_paise: int
+
+
+class RunBill(ApiOut):
+    id: UUID
+    flat_id: UUID
+    flat: str
+    number: int
     total_paise: int
     paid_paise: int
 

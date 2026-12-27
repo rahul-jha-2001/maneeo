@@ -1,5 +1,6 @@
 """Bills that go out by themselves every month."""
 
+from collections.abc import Collection
 from datetime import date, datetime, timedelta
 from uuid import UUID, uuid4
 from zoneinfo import ZoneInfo
@@ -8,19 +9,19 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.billing.access import lock_books
+from src.billing.audience import check_audience, flats_in
 from src.billing.messages import tell_not_billed
 from src.billing.models import BillRun, BillSchedule, ChargeHead
 from src.billing.runs import (
     billed_flats,
     check_drafts,
     check_month,
+    choose_flats,
     draft,
     issue,
     preview_of,
-    refuse_second,
-    require_charges,
 )
-from src.billing.schemas import RunPreview, ScheduleIn, ScheduleOut, ScheduleStart
+from src.billing.schemas import Audience, RunPreview, ScheduleIn, ScheduleOut, ScheduleStart
 from src.properties.access import Access
 from src.properties.common import audit, society_today
 from src.properties.models import Society
@@ -39,42 +40,59 @@ def _next(month: date) -> date:
     return (month + timedelta(days=32)).replace(day=1)
 
 
-async def _check(db: AsyncSession, access: Access, body: ScheduleIn) -> None:
+def _who(schedule: BillSchedule) -> Audience:
+    return Audience.model_validate(schedule.audience)
+
+
+async def _refuse_overlap(
+    db: AsyncSession,
+    society_id: UUID,
+    charge_ids: Collection[UUID],
+    flat_ids: set[UUID],
+    besides: UUID | None = None,
+) -> None:
+    for other in await db.scalars(
+        select(BillSchedule).where(
+            BillSchedule.society_id == society_id,
+            BillSchedule.stopped_at.is_(None),
+            BillSchedule.id.is_distinct_from(besides),
+            BillSchedule.charge_head_ids.overlap(charge_ids),
+        )
+    ):
+        if flat_ids & await flats_in(db, society_id, _who(other)):
+            raise Conflict(
+                "already_recurring", "Some of these flats already get this charge every month"
+            )
+
+
+async def _check(db: AsyncSession, access: Access, body: ScheduleIn) -> set[UUID]:
+    """The flats it is for now."""
     society = access.society
     check_month(society, body.first_month)
     if body.first_month < society_today(society).replace(day=1):
         raise Unprocessable("invalid_month", "Start from this month or a later one")
     if body.due_day < body.issue_day:
         raise Unprocessable("invalid_due_date", "The last day to pay is before the bills go out")
-    await require_charges(db, society.id, body.charge_ids)
-    repeating = await db.scalar(
-        select(BillSchedule.id)
-        .where(
-            BillSchedule.society_id == society.id,
-            BillSchedule.stopped_at.is_(None),
-            BillSchedule.charge_head_ids.overlap(body.charge_ids),
-        )
-        .limit(1)
-    )
-    if repeating is not None:
-        raise Conflict("already_recurring", "One of these charges is already billed every month")
-    await refuse_second(db, society.id, body.first_month, body.charge_ids)
+    flat_ids = await choose_flats(db, society.id, body.first_month, body.charge_ids, body.who)
+    await _refuse_overlap(db, society.id, body.charge_ids, flat_ids)
+    return flat_ids
 
 
 async def preview(db: AsyncSession, access: Access, body: ScheduleIn) -> RunPreview:
-    await _check(db, access, body)
-    return preview_of(*await draft(db, access.society, body.charge_ids))
+    flat_ids = await _check(db, access, body)
+    return preview_of(*await draft(db, access.society, body.charge_ids, flat_ids))
 
 
 async def create(db: AsyncSession, access: Access, body: ScheduleStart) -> None:
     await lock_books(db, access.society.id)
-    await _check(db, access, body)
-    drafts, problems = await draft(db, access.society, body.charge_ids)
+    flat_ids = await _check(db, access, body)
+    drafts, problems = await draft(db, access.society, body.charge_ids, flat_ids)
     check_drafts(drafts, problems, body.expected_total_paise)
     schedule = BillSchedule(
         id=uuid4(),
         society_id=access.society.id,
         charge_head_ids=sorted(set(body.charge_ids)),
+        audience=body.who.model_dump(mode="json"),
         issue_day=body.issue_day,
         due_day=body.due_day,
         next_month=body.first_month,
@@ -97,9 +115,7 @@ async def create(db: AsyncSession, access: Access, body: ScheduleStart) -> None:
     await db.commit()
 
 
-async def stop(db: AsyncSession, access: Access, schedule_id: UUID) -> None:
-    """Bills already issued stay."""
-    await lock_books(db, access.society.id)
+async def _find(db: AsyncSession, access: Access, schedule_id: UUID) -> BillSchedule:
     schedule = await db.scalar(
         select(BillSchedule).where(
             BillSchedule.society_id == access.society.id, BillSchedule.id == schedule_id
@@ -107,6 +123,36 @@ async def stop(db: AsyncSession, access: Access, schedule_id: UUID) -> None:
     )
     if schedule is None:
         raise NotFound("bill_schedule_not_found", "Monthly bill not found")
+    return schedule
+
+
+async def change(db: AsyncSession, access: Access, schedule_id: UUID, who: Audience) -> None:
+    """For the next bills. Bills already issued stay."""
+    society_id = access.society.id
+    await lock_books(db, society_id)
+    schedule = await _find(db, access, schedule_id)
+    if schedule.stopped_at is not None:
+        raise Conflict("bill_schedule_stopped", "These monthly bills were stopped")
+    await check_audience(db, society_id, who)
+    flat_ids = await flats_in(db, society_id, who)
+    await _refuse_overlap(db, society_id, schedule.charge_head_ids, flat_ids, schedule.id)
+    schedule.audience = who.model_dump(mode="json")
+    audit(
+        db,
+        access,
+        "bill_schedule.flats_changed",
+        "bill_schedule",
+        schedule.id,
+        scope=who.scope,
+        flats=len(flat_ids),
+    )
+    await db.commit()
+
+
+async def stop(db: AsyncSession, access: Access, schedule_id: UUID) -> None:
+    """Bills already issued stay."""
+    await lock_books(db, access.society.id)
+    schedule = await _find(db, access, schedule_id)
     if schedule.stopped_at is None:
         schedule.stopped_at = utc_now()
         audit(db, access, "bill_schedule.stopped", "bill_schedule", schedule.id)
@@ -124,11 +170,15 @@ async def list_schedules(db: AsyncSession, access: Access) -> list[ScheduleOut]:
     names = await charge_names(db, access.society.id)
     outs = []
     for s in schedules:
-        now = preview_of(*await draft(db, access.society, s.charge_head_ids))
+        who = _who(s)
+        flat_ids = await flats_in(db, access.society.id, who)
+        now = preview_of(*await draft(db, access.society, s.charge_head_ids, flat_ids))
         outs.append(
             ScheduleOut(
                 id=s.id,
                 charges=[name for i, name in names.items() if i in s.charge_head_ids],
+                who=who,
+                bills=len(now.bills),
                 issue_day=s.issue_day,
                 due_day=s.due_day,
                 next_issue_on=_issue_on(s),
@@ -156,7 +206,8 @@ async def _issue_month(db: AsyncSession, society: Society, schedule: BillSchedul
     """Flats already billed for the month are left out, and so is a flat whose amount cannot
     be worked out: the office is told, and issues that one bill by hand."""
     month, charge_ids = schedule.next_month, schedule.charge_head_ids
-    drafts, problems = await draft(db, society, charge_ids)
+    flat_ids = await flats_in(db, society.id, _who(schedule))
+    drafts, problems = await draft(db, society, charge_ids, flat_ids)
     done = await billed_flats(db, society.id, month, charge_ids)
     missing = {p.flat_id: p.flat for p in problems if p.code == "no_area" and p.flat_id not in done}
     drafts = [d for d in drafts if d.flat_id not in done and d.flat_id not in missing]

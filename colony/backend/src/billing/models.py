@@ -1,5 +1,6 @@
 import uuid
 from datetime import date, datetime
+from typing import Any
 
 from sqlalchemy import (
     BigInteger,
@@ -84,6 +85,7 @@ class BillSchedule(Base, UUIDPrimaryKeyMixin, CreatedMixin):
 
     society_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("colony.societies.id"))
     charge_head_ids: Mapped[list[uuid.UUID]] = mapped_column(ARRAY(Uuid))
+    audience: Mapped[dict[str, Any]]  # schemas.Audience
     issue_day: Mapped[int]
     due_day: Mapped[int]
     next_month: Mapped[date]

@@ -76,6 +76,7 @@ legend { font-weight: 700; margin-bottom: 0.25rem; }
 .tabs a.active { border-bottom-color: var(--green-deep); font-weight: 700; }
 fieldset.choices { border: 0; padding: 0; margin: 0 0 1rem; }
 fieldset.choices legend { padding: 0; margin-bottom: 0.35rem; font-weight: 700; }
+.flat-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr)); gap: 0 1rem; max-height: 16rem; overflow-y: auto; margin: 0.5rem 0; }
 .sidebar .menu > button { background: transparent; color: var(--surface); }
 .sidebar .who { opacity: 0.85; overflow-wrap: anywhere; margin-bottom: 0.5rem; }
 .menu-button { display: none; }

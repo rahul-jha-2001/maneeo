@@ -4,9 +4,10 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Query, Response
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.billing import books, charges, payments, runs, schedules
+from src.billing import audience, books, charges, payments, runs, schedules
 from src.billing.access import require_money, require_money_view
 from src.billing.schemas import (
+    BillableFlat,
     BillingSettingsIO,
     ChargeHeadIn,
     ChargeHeadOut,
@@ -21,12 +22,14 @@ from src.billing.schemas import (
     PaymentOut,
     ReasonIn,
     ReissueIn,
+    RunBill,
     RunIn,
     RunOut,
     RunPreview,
     RunPublish,
     ScheduleIn,
     ScheduleOut,
+    SchedulePatch,
     ScheduleStart,
 )
 from src.properties.access import Access, get_access
@@ -100,6 +103,14 @@ async def set_flat_amount(
     return await charges.set_flat_amount(db, access, charge_id, flat_id, body.amount_paise)
 
 
+@router.get("/flats", response_model=list[BillableFlat])
+async def list_billable_flats(
+    access: Access = Depends(require_money_view), db: AsyncSession = Depends(get_db_session)
+) -> list[BillableFlat]:
+    """Every flat in use, to choose from."""
+    return await audience.billable_flats(db, access.society.id)
+
+
 @router.get("/months", response_model=list[RunOut])
 async def list_months(
     access: Access = Depends(require_money_view), db: AsyncSession = Depends(get_db_session)
@@ -156,6 +167,18 @@ async def create_schedule(
     return await schedules.list_schedules(db, access)
 
 
+@router.patch("/schedules/{schedule_id}", response_model=list[ScheduleOut])
+async def change_schedule(
+    schedule_id: UUID,
+    body: SchedulePatch,
+    access: Access = Depends(require_money),
+    db: AsyncSession = Depends(get_db_session),
+) -> list[ScheduleOut]:
+    """Include or leave out flats from the next bills on."""
+    await schedules.change(db, access, schedule_id, body.who)
+    return await schedules.list_schedules(db, access)
+
+
 @router.post("/schedules/{schedule_id}/stop", status_code=204)
 async def stop_schedule(
     schedule_id: UUID,
@@ -164,6 +187,15 @@ async def stop_schedule(
 ) -> None:
     """No more bills from it. Bills already issued stay."""
     await schedules.stop(db, access, schedule_id)
+
+
+@router.get("/months/{run_id}/bills", response_model=list[RunBill])
+async def list_run_bills(
+    run_id: UUID,
+    access: Access = Depends(require_money_view),
+    db: AsyncSession = Depends(get_db_session),
+) -> list[RunBill]:
+    return await books.run_bills(db, access, run_id)
 
 
 @router.post("/months/{run_id}/bills", response_model=FlatDues, status_code=201)

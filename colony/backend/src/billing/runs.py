@@ -10,11 +10,13 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.billing.access import lock_books, next_numbers
+from src.billing.audience import check_audience, flats_in
 from src.billing.books import standings
 from src.billing.charges import get_settings
 from src.billing.messages import tell_new_bills
 from src.billing.models import Bill, BillLine, BillRun, ChargeHead, FlatCharge
 from src.billing.schemas import (
+    Audience,
     LineOut,
     OpeningBalanceIn,
     PreviewBill,
@@ -213,12 +215,16 @@ async def billed_flats(
     return set(rows)
 
 
-async def refuse_second(
-    db: AsyncSession, society_id: UUID, month: date, charge_ids: Collection[UUID]
-) -> None:
-    """The same charge is never billed twice for one month."""
-    if await billed_flats(db, society_id, month, charge_ids):
-        raise Conflict("already_billed", "One of these charges is already billed for this month")
+async def choose_flats(
+    db: AsyncSession, society_id: UUID, month: date, charge_ids: Collection[UUID], who: Audience
+) -> set[UUID]:
+    """A flat is never billed twice for the same charge and month."""
+    await require_charges(db, society_id, charge_ids)
+    await check_audience(db, society_id, who)
+    flat_ids = await flats_in(db, society_id, who)
+    if flat_ids & await billed_flats(db, society_id, month, charge_ids):
+        raise Conflict("already_billed", "Some of these flats already have this charge this month")
+    return flat_ids
 
 
 def preview_of(drafts: list[Draft], problems: list[PreviewProblem]) -> RunPreview:
@@ -240,9 +246,8 @@ def preview_of(drafts: list[Draft], problems: list[PreviewProblem]) -> RunPrevie
 
 async def preview(db: AsyncSession, access: Access, body: RunIn) -> RunPreview:
     _check_dates(access, body)
-    await require_charges(db, access.society.id, body.charge_ids)
-    await refuse_second(db, access.society.id, body.month, body.charge_ids)
-    return preview_of(*await draft(db, access.society, body.charge_ids))
+    flat_ids = await choose_flats(db, access.society.id, body.month, body.charge_ids, body.who)
+    return preview_of(*await draft(db, access.society, body.charge_ids, flat_ids))
 
 
 def check_drafts(drafts: list[Draft], problems: list[PreviewProblem], expected_total: int) -> None:
@@ -290,9 +295,8 @@ async def issue(
 async def publish(db: AsyncSession, access: Access, body: RunPublish) -> UUID:
     _check_dates(access, body)
     await lock_books(db, access.society.id)
-    await require_charges(db, access.society.id, body.charge_ids)
-    await refuse_second(db, access.society.id, body.month, body.charge_ids)
-    drafts, problems = await draft(db, access.society, body.charge_ids)
+    flat_ids = await choose_flats(db, access.society.id, body.month, body.charge_ids, body.who)
+    drafts, problems = await draft(db, access.society, body.charge_ids, flat_ids)
     check_drafts(drafts, problems, body.expected_total_paise)
     run = BillRun(
         id=uuid4(),
