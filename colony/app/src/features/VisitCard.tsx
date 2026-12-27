@@ -1,5 +1,6 @@
 import { router } from "expo-router";
 import { useTranslation } from "react-i18next";
+import { StyleSheet, View } from "react-native";
 
 import type { MeFlat, VisitOut } from "../api/types";
 import { needsAnswer, needsCheck } from "../home/visits";
@@ -38,9 +39,13 @@ export function VisitCard({ societyId, visit, flat, link }: Props) {
       {checking ? <Strong>{t("home.yourVisitor")}</Strong> : null}
       <Row>
         {visit.photo ? <Photo uri={visit.photo.url} /> : null}
-        <Strong>{who}</Strong>
-        <Chip label={t(`kind.${visit.kind}`)} />
-        <Chip label={t(`visitStatus.${visit.status}`)} tone="soft" />
+        <View style={styles.who}>
+          <Strong>{who}</Strong>
+          <Row>
+            <Chip label={t(`kind.${visit.kind}`)} />
+            <Chip label={t(`visitStatus.${visit.status}`)} tone="soft" />
+          </Row>
+        </View>
       </Row>
       {visit.company && visit.company !== who ? <Body>{visit.company}</Body> : null}
       {visit.vehicle_number ? <Body>{visit.vehicle_number}</Body> : null}
@@ -81,3 +86,5 @@ export function VisitCard({ societyId, visit, flat, link }: Props) {
     </Card>
   );
 }
+
+const styles = StyleSheet.create({ who: { flex: 1, gap: 8 } });

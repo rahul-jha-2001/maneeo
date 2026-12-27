@@ -220,9 +220,18 @@ export function Field({ label, style, ...props }: TextInputProps & { label: stri
   );
 }
 
-export function Photo({ uri, size = 96 }: { uri: string; size?: number }) {
+const fileOf = (link: string) => link.split("?")[0];
+
+/**
+ * Every refresh brings a new signed link to the same file. The first link stays in use,
+ * so the photo is not downloaded again; the newest one takes over once it has expired.
+ */
+export function Photo({ uri: latest, size = 96 }: { uri: string; size?: number }) {
+  const [uri, setUri] = useState(latest);
+  if (fileOf(uri) !== fileOf(latest)) setUri(latest);
   return (
     <Image
+      onError={() => setUri(latest)}
       accessibilityIgnoresInvertColors
       // The development server hands out links without a host.
       source={{ uri: uri.startsWith("/") ? `${API_URL}${uri}` : uri }}
@@ -293,7 +302,7 @@ const styles = StyleSheet.create({
   chipText: { fontFamily: type.bold, fontSize: 14 },
   choice: {
     minHeight: 48,
-    minWidth: 64,
+    minWidth: 48,
     paddingHorizontal: 16,
     borderRadius: radius.full,
     borderWidth: 1,

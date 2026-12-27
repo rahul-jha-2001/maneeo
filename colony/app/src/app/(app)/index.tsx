@@ -8,7 +8,7 @@ import type { Profile } from "../../home/profiles";
 import { useGet } from "../../features/api";
 import { TreasurerHome } from "../../features/Dues";
 import { NoticeStrip } from "../../features/Notices";
-import { ResidentHome } from "../../features/ResidentHome";
+import { ResidentHome, WaitingVisitors } from "../../features/ResidentHome";
 import { OfficeHome, SecretaryHome, WorkerHome } from "../../features/StaffHome";
 import { ResidentBar } from "../../features/TopBar";
 import { useProfiles, useSession } from "../../session";
@@ -56,6 +56,9 @@ export default function Home() {
       }
       bottom={<ResidentBar />}
     >
+      {profile?.kind === "resident" ? (
+        <WaitingVisitors key={`waiting-${profile.key}`} societyId={profile.societyId} flat={profile.flat} />
+      ) : null}
       <Button
         kind="secondary"
         label={unread.data?.unread ? t("home.unread", { count: unread.data.unread }) : t("home.notifications")}

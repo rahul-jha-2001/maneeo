@@ -15,6 +15,13 @@ export function formatDate(iso: string): string {
   return new Date(iso).toLocaleDateString(locale(), { day: "numeric", month: "short" });
 }
 
+/** The phone's own calendar day, as YYYY-MM-DD. */
+export function dayFromNow(days: number, now = new Date()): string {
+  const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() + days);
+  const two = (n: number) => String(n).padStart(2, "0");
+  return `${day.getFullYear()}-${two(day.getMonth() + 1)}-${two(day.getDate())}`;
+}
+
 /** "January 2027", from a month's first day. */
 export function formatMonth(firstDay: string): string {
   return new Date(`${firstDay}T12:00:00`).toLocaleDateString(locale(), {

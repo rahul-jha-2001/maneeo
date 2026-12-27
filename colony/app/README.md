@@ -15,7 +15,18 @@ npm start                      # Metro, for a development build
 ```
 
 The app uses native modules (Firebase), so Expo Go cannot run it. It needs a development build:
-`npx expo run:android`, `npx expo run:ios`, or an EAS build. None of these has been run yet.
+`npx expo run:android`, `npx expo run:ios`, or an EAS build. The Android debug build
+has been run on an emulator (2026-12-27); iOS and real phones have not been tried.
+
+The first Android build compiles a lot of C++ and can use up all the memory of a 16 GB laptop.
+Cap it, for one processor type:
+
+```bash
+cd android && systemd-run --user --scope -p MemoryMax=6G -p MemorySwapMax=0 nice \
+  taskset -c 0,1 ./gradlew app:assembleDebug --max-workers=2 -PreactNativeArchitectures=x86_64
+```
+
+Use `arm64-v8a` instead of `x86_64` for a real phone.
 
 `EXPO_PUBLIC_API_URL` must be set for every build. Without it the app points at the Android
 emulator's address for the computer.
