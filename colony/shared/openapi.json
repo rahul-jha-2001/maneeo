@@ -906,7 +906,7 @@
      "content": {
       "application/json": {
        "schema": {
-        "$ref": "#/components/schemas/BlockIn"
+        "$ref": "#/components/schemas/src__properties__schemas__BlockIn"
        }
       }
      }
@@ -5255,7 +5255,8 @@
       "schema": {
        "enum": [
         "request",
-        "notice"
+        "notice",
+        "chat"
        ],
        "type": "string",
        "title": "Purpose"
@@ -5749,6 +5750,1055 @@
     }
    }
   },
+  "/api/societies/{society_id}/chat/channels": {
+   "get": {
+    "tags": [
+     "chat"
+    ],
+    "summary": "List Channels",
+    "description": "My groups. They follow from my flats and roles; nobody is added by hand.",
+    "operationId": "list_channels_api_societies__society_id__chat_channels_get",
+    "parameters": [
+     {
+      "name": "society_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Society Id"
+      }
+     },
+     {
+      "name": "authorization",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/ChannelOut"
+         },
+         "title": "Response List Channels Api Societies  Society Id  Chat Channels Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/societies/{society_id}/chat/channels/{channel_id}": {
+   "patch": {
+    "tags": [
+     "chat"
+    ],
+    "summary": "Change Channel",
+    "operationId": "change_channel_api_societies__society_id__chat_channels__channel_id__patch",
+    "parameters": [
+     {
+      "name": "channel_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Channel Id"
+      }
+     },
+     {
+      "name": "society_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Society Id"
+      }
+     },
+     {
+      "name": "authorization",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ChannelPatch"
+       }
+      }
+     }
+    },
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/societies/{society_id}/chat/channels/{channel_id}/messages": {
+   "get": {
+    "tags": [
+     "chat"
+    ],
+    "summary": "List Messages",
+    "description": "The newest page, or the one above ``before``. Only since I moved in.",
+    "operationId": "list_messages_api_societies__society_id__chat_channels__channel_id__messages_get",
+    "parameters": [
+     {
+      "name": "channel_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Channel Id"
+      }
+     },
+     {
+      "name": "society_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Society Id"
+      }
+     },
+     {
+      "name": "before",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "integer",
+         "minimum": 1
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Before"
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 100,
+       "minimum": 1,
+       "default": 50,
+       "title": "Limit"
+      }
+     },
+     {
+      "name": "authorization",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/MessagePage"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "tags": [
+     "chat"
+    ],
+    "summary": "Post Message",
+    "operationId": "post_message_api_societies__society_id__chat_channels__channel_id__messages_post",
+    "parameters": [
+     {
+      "name": "channel_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Channel Id"
+      }
+     },
+     {
+      "name": "society_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Society Id"
+      }
+     },
+     {
+      "name": "authorization",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/MessageIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/MessageOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/societies/{society_id}/chat/channels/{channel_id}/read": {
+   "post": {
+    "tags": [
+     "chat"
+    ],
+    "summary": "Mark Channel Read",
+    "operationId": "mark_channel_read_api_societies__society_id__chat_channels__channel_id__read_post",
+    "parameters": [
+     {
+      "name": "channel_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Channel Id"
+      }
+     },
+     {
+      "name": "society_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Society Id"
+      }
+     },
+     {
+      "name": "authorization",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ReadIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/societies/{society_id}/chat/channels/{channel_id}/mute": {
+   "put": {
+    "tags": [
+     "chat"
+    ],
+    "summary": "Mute Channel",
+    "operationId": "mute_channel_api_societies__society_id__chat_channels__channel_id__mute_put",
+    "parameters": [
+     {
+      "name": "channel_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Channel Id"
+      }
+     },
+     {
+      "name": "society_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Society Id"
+      }
+     },
+     {
+      "name": "authorization",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/MuteIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/societies/{society_id}/chat/channels/{channel_id}/members/{user_id}/silence": {
+   "put": {
+    "tags": [
+     "chat"
+    ],
+    "summary": "Silence Member",
+    "description": "They can still read, but not post.",
+    "operationId": "silence_member_api_societies__society_id__chat_channels__channel_id__members__user_id__silence_put",
+    "parameters": [
+     {
+      "name": "channel_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Channel Id"
+      }
+     },
+     {
+      "name": "user_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "User Id"
+      }
+     },
+     {
+      "name": "society_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Society Id"
+      }
+     },
+     {
+      "name": "authorization",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SilenceIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/societies/{society_id}/chat/messages/{message_id}/remove": {
+   "post": {
+    "tags": [
+     "chat"
+    ],
+    "summary": "Remove Message",
+    "operationId": "remove_message_api_societies__society_id__chat_messages__message_id__remove_post",
+    "parameters": [
+     {
+      "name": "message_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Message Id"
+      }
+     },
+     {
+      "name": "society_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Society Id"
+      }
+     },
+     {
+      "name": "authorization",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/societies/{society_id}/chat/messages/{message_id}/report": {
+   "post": {
+    "tags": [
+     "chat"
+    ],
+    "summary": "Report Message",
+    "operationId": "report_message_api_societies__society_id__chat_messages__message_id__report_post",
+    "parameters": [
+     {
+      "name": "message_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Message Id"
+      }
+     },
+     {
+      "name": "society_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Society Id"
+      }
+     },
+     {
+      "name": "authorization",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ReportIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/societies/{society_id}/chat/messages/{message_id}/request": {
+   "post": {
+    "tags": [
+     "chat"
+    ],
+    "summary": "Link Message To Request",
+    "description": "After making a request from a message, so the group sees its number.",
+    "operationId": "link_message_to_request_api_societies__society_id__chat_messages__message_id__request_post",
+    "parameters": [
+     {
+      "name": "message_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Message Id"
+      }
+     },
+     {
+      "name": "society_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Society Id"
+      }
+     },
+     {
+      "name": "authorization",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/RequestLinkIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/societies/{society_id}/chat/reports": {
+   "get": {
+    "tags": [
+     "chat"
+    ],
+    "summary": "List Chat Reports",
+    "operationId": "list_chat_reports_api_societies__society_id__chat_reports_get",
+    "parameters": [
+     {
+      "name": "society_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Society Id"
+      }
+     },
+     {
+      "name": "authorization",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/ReportOut"
+         },
+         "title": "Response List Chat Reports Api Societies  Society Id  Chat Reports Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/societies/{society_id}/chat/reports/{message_id}/resolve": {
+   "post": {
+    "tags": [
+     "chat"
+    ],
+    "summary": "Resolve Chat Report",
+    "operationId": "resolve_chat_report_api_societies__society_id__chat_reports__message_id__resolve_post",
+    "parameters": [
+     {
+      "name": "message_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Message Id"
+      }
+     },
+     {
+      "name": "society_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Society Id"
+      }
+     },
+     {
+      "name": "authorization",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ResolveIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/societies/{society_id}/chat/blocked-users": {
+   "post": {
+    "tags": [
+     "chat"
+    ],
+    "summary": "Block User",
+    "description": "I stop seeing this person's chat messages. They are not told.",
+    "operationId": "block_user_api_societies__society_id__chat_blocked_users_post",
+    "parameters": [
+     {
+      "name": "society_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Society Id"
+      }
+     },
+     {
+      "name": "authorization",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/src__chat__schemas__BlockIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/me/blocked-users": {
+   "get": {
+    "tags": [
+     "chat"
+    ],
+    "summary": "List Blocked Users",
+    "operationId": "list_blocked_users_api_me_blocked_users_get",
+    "parameters": [
+     {
+      "name": "authorization",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/BlockedUser"
+         },
+         "title": "Response List Blocked Users Api Me Blocked Users Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/me/blocked-users/{user_id}": {
+   "delete": {
+    "tags": [
+     "chat"
+    ],
+    "summary": "Unblock User",
+    "operationId": "unblock_user_api_me_blocked_users__user_id__delete",
+    "parameters": [
+     {
+      "name": "user_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "User Id"
+      }
+     },
+     {
+      "name": "authorization",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/me/notifications": {
    "get": {
     "tags": [
@@ -5954,27 +7004,6 @@
     ],
     "title": "AssignIn"
    },
-   "BlockIn": {
-    "properties": {
-     "name": {
-      "type": "string",
-      "maxLength": 40,
-      "minLength": 1,
-      "title": "Name"
-     },
-     "sort_order": {
-      "type": "integer",
-      "title": "Sort Order",
-      "default": 0
-     }
-    },
-    "additionalProperties": false,
-    "type": "object",
-    "required": [
-     "name"
-    ],
-    "title": "BlockIn"
-   },
    "BlockOut": {
     "properties": {
      "id": {
@@ -5998,6 +7027,25 @@
      "sort_order"
     ],
     "title": "BlockOut"
+   },
+   "BlockedUser": {
+    "properties": {
+     "user_id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "User Id"
+     },
+     "name": {
+      "type": "string",
+      "title": "Name"
+     }
+    },
+    "type": "object",
+    "required": [
+     "user_id",
+     "name"
+    ],
+    "title": "BlockedUser"
    },
    "Body_add_visit_photo_api_gate_visits__visit_id__photo_post": {
     "properties": {
@@ -6199,6 +7247,140 @@
     "additionalProperties": false,
     "type": "object",
     "title": "CategoryPatch"
+   },
+   "ChannelOut": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Id"
+     },
+     "kind": {
+      "type": "string",
+      "enum": [
+       "society",
+       "block",
+       "secretaries",
+       "staff"
+      ],
+      "title": "Kind"
+     },
+     "block": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Block"
+     },
+     "who_can_post": {
+      "type": "string",
+      "enum": [
+       "everyone",
+       "moderators"
+      ],
+      "title": "Who Can Post"
+     },
+     "can_post": {
+      "type": "boolean",
+      "title": "Can Post"
+     },
+     "silenced_until": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Silenced Until"
+     },
+     "is_moderator": {
+      "type": "boolean",
+      "title": "Is Moderator"
+     },
+     "is_muted": {
+      "type": "boolean",
+      "title": "Is Muted"
+     },
+     "unread": {
+      "type": "integer",
+      "title": "Unread"
+     },
+     "last_text": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Last Text"
+     },
+     "last_sender": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Last Sender"
+     },
+     "last_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Last At"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "kind",
+     "block",
+     "who_can_post",
+     "can_post",
+     "silenced_until",
+     "is_moderator",
+     "is_muted",
+     "unread",
+     "last_text",
+     "last_sender",
+     "last_at"
+    ],
+    "title": "ChannelOut"
+   },
+   "ChannelPatch": {
+    "properties": {
+     "who_can_post": {
+      "type": "string",
+      "enum": [
+       "everyone",
+       "moderators"
+      ],
+      "title": "Who Can Post"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "who_can_post"
+    ],
+    "title": "ChannelPatch"
    },
    "CheckIn": {
     "properties": {
@@ -7997,6 +9179,203 @@
     ],
     "title": "MembershipOut"
    },
+   "MessageIn": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Id"
+     },
+     "body": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 4000,
+        "minLength": 1
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Body"
+     },
+     "photo_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Photo Id"
+     },
+     "reply_to_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Reply To Id"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "id"
+    ],
+    "title": "MessageIn"
+   },
+   "MessageOut": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Id"
+     },
+     "seq": {
+      "type": "integer",
+      "title": "Seq"
+     },
+     "sender_id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Sender Id"
+     },
+     "sender": {
+      "type": "string",
+      "title": "Sender"
+     },
+     "sender_is_office": {
+      "type": "boolean",
+      "title": "Sender Is Office"
+     },
+     "is_mine": {
+      "type": "boolean",
+      "title": "Is Mine"
+     },
+     "body": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Body"
+     },
+     "photo": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/PhotoLink"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "reply_to": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/ReplyTo"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "request_number": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Request Number"
+     },
+     "is_removed": {
+      "type": "boolean",
+      "title": "Is Removed"
+     },
+     "is_hidden": {
+      "type": "boolean",
+      "title": "Is Hidden"
+     },
+     "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Created At"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "seq",
+     "sender_id",
+     "sender",
+     "sender_is_office",
+     "is_mine",
+     "body",
+     "photo",
+     "reply_to",
+     "request_number",
+     "is_removed",
+     "is_hidden",
+     "created_at"
+    ],
+    "title": "MessageOut"
+   },
+   "MessagePage": {
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/MessageOut"
+      },
+      "type": "array",
+      "title": "Items"
+     },
+     "older": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Older"
+     }
+    },
+    "type": "object",
+    "required": [
+     "items",
+     "older"
+    ],
+    "title": "MessagePage",
+    "description": "Oldest first. Pass ``older`` back as ``before`` for the messages above."
+   },
+   "MuteIn": {
+    "properties": {
+     "is_muted": {
+      "type": "boolean",
+      "title": "Is Muted"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "is_muted"
+    ],
+    "title": "MuteIn"
+   },
    "NewVisit": {
     "properties": {
      "kind": {
@@ -9008,6 +10387,21 @@
     ],
     "title": "RatingIn"
    },
+   "ReadIn": {
+    "properties": {
+     "seq": {
+      "type": "integer",
+      "minimum": 0.0,
+      "title": "Seq"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "seq"
+    ],
+    "title": "ReadIn"
+   },
    "RegisterDetail": {
     "properties": {
      "id": {
@@ -9501,6 +10895,145 @@
     ],
     "title": "ReopenIn"
    },
+   "ReplyTo": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Id"
+     },
+     "sender": {
+      "type": "string",
+      "title": "Sender"
+     },
+     "text": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Text"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "sender",
+     "text"
+    ],
+    "title": "ReplyTo"
+   },
+   "ReportIn": {
+    "properties": {
+     "reason": {
+      "type": "string",
+      "maxLength": 200,
+      "minLength": 1,
+      "title": "Reason"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "reason"
+    ],
+    "title": "ReportIn"
+   },
+   "ReportOut": {
+    "properties": {
+     "message_id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Message Id"
+     },
+     "channel_id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Channel Id"
+     },
+     "kind": {
+      "type": "string",
+      "enum": [
+       "society",
+       "block",
+       "secretaries",
+       "staff"
+      ],
+      "title": "Kind"
+     },
+     "block": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Block"
+     },
+     "sender_id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Sender Id"
+     },
+     "sender": {
+      "type": "string",
+      "title": "Sender"
+     },
+     "body": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Body"
+     },
+     "photo": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/PhotoLink"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "sent_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Sent At"
+     },
+     "reasons": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Reasons"
+     }
+    },
+    "type": "object",
+    "required": [
+     "message_id",
+     "channel_id",
+     "kind",
+     "block",
+     "sender_id",
+     "sender",
+     "body",
+     "photo",
+     "sent_at",
+     "reasons"
+    ],
+    "title": "ReportOut",
+    "description": "One reported message with everything said about it."
+   },
    "RequestAllowed": {
     "properties": {
      "assign": {
@@ -9855,6 +11388,21 @@
     ],
     "title": "RequestIn"
    },
+   "RequestLinkIn": {
+    "properties": {
+     "request_id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Request Id"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "request_id"
+    ],
+    "title": "RequestLinkIn"
+   },
    "RequestSummary": {
     "properties": {
      "id": {
@@ -9977,6 +11525,24 @@
     ],
     "title": "RequestSummary"
    },
+   "ResolveIn": {
+    "properties": {
+     "resolution": {
+      "type": "string",
+      "enum": [
+       "removed",
+       "kept"
+      ],
+      "title": "Resolution"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "resolution"
+    ],
+    "title": "ResolveIn"
+   },
    "ShiftEnd": {
     "properties": {
      "ended_at": {
@@ -10079,6 +11645,22 @@
      "ended_at"
     ],
     "title": "ShiftOut"
+   },
+   "SilenceIn": {
+    "properties": {
+     "hours": {
+      "type": "integer",
+      "maximum": 720.0,
+      "minimum": 0.0,
+      "title": "Hours"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "hours"
+    ],
+    "title": "SilenceIn"
    },
    "SocietyIn": {
     "properties": {
@@ -11075,6 +12657,42 @@
      "open_jobs"
     ],
     "title": "WorkerOut"
+   },
+   "src__chat__schemas__BlockIn": {
+    "properties": {
+     "user_id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "User Id"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "user_id"
+    ],
+    "title": "BlockIn"
+   },
+   "src__properties__schemas__BlockIn": {
+    "properties": {
+     "name": {
+      "type": "string",
+      "maxLength": 40,
+      "minLength": 1,
+      "title": "Name"
+     },
+     "sort_order": {
+      "type": "integer",
+      "title": "Sort Order",
+      "default": 0
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "name"
+    ],
+    "title": "BlockIn"
    }
   }
  }

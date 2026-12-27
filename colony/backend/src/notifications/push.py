@@ -29,6 +29,7 @@ class PushMessage:
     data: Mapping[str, str]
     urgent: bool
     loud: bool = False
+    tag: str | None = None  # a newer push with the same tag replaces the older one
 
 
 @dataclass(frozen=True)
@@ -46,9 +47,16 @@ class PushSender(Protocol):
 
 def build_fcm_message(message: PushMessage) -> messaging.Message:
     android = messaging.AndroidConfig(
-        notification=messaging.AndroidNotification(channel_id="general")
+        notification=messaging.AndroidNotification(
+            channel_id="chat" if message.tag else "general", tag=message.tag
+        )
     )
     apns = None
+    if message.tag:
+        apns = messaging.APNSConfig(
+            headers={"apns-collapse-id": message.tag},
+            payload=messaging.APNSPayload(aps=messaging.Aps(thread_id=message.tag)),
+        )
     if message.urgent:
         android = messaging.AndroidConfig(
             priority="high",

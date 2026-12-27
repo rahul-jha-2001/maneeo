@@ -28,7 +28,7 @@ async def _read_within_limit(file: UploadFile) -> bytes:
 @router.post("/societies/{society_id}/files", response_model=PhotoLink, status_code=201)
 async def upload_file(
     file: UploadFile,
-    purpose: Literal["request", "notice"],
+    purpose: Literal["request", "notice", "chat"],
     access: Access = Depends(get_access),
     db: AsyncSession = Depends(get_db_session),
 ) -> PhotoLink:

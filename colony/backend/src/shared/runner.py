@@ -21,6 +21,7 @@ MAX_ATTEMPTS = 8
 _MAX_DELAY_SECONDS = 3600
 _KEEP_FINISHED = timedelta(days=7)
 _HANDLER_MODULES = (
+    "src.chat.jobs",
     "src.files.jobs",
     "src.notifications.jobs",
     "src.gate.retention",

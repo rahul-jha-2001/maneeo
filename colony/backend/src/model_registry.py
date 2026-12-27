@@ -1,5 +1,6 @@
 """Imports every model module so the metadata is complete (Alembic, foreign keys)."""
 
+import src.chat.models
 import src.files.models
 import src.gate.models
 import src.identity.models
