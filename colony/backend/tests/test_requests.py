@@ -508,7 +508,7 @@ async def test_a_new_worker_starts_again_from_assigned(s: Setup) -> None:
 
 async def test_an_old_version_is_refused(s: Setup) -> None:
     request = await s.raise_()
-    await s.comment(request, s.world.owner)
+    assert (await s.assign(request)).status_code == 200
     assert code(await s.assign(request)) == (409, "request_changed")
     assert code(await s.status(request, s.world.owner, "cancelled")) == (409, "request_changed")
 
@@ -583,7 +583,7 @@ async def test_only_the_raiser_rates_a_closed_request(s: Setup) -> None:
     changed = (await rate(w.owner, 5)).json()
     assert changed["rating"] == 5
     assert [e["kind"] for e in changed["timeline"]][-2:] == ["rated", "rated"]
-    assert changed["version"] == done["version"] + 3
+    assert changed["version"] == done["version"] + 1
 
 
 async def test_done_requests_close_themselves(s: Setup) -> None:
@@ -806,3 +806,31 @@ async def test_common_area_updates_reach_only_a_raiser_still_in_the_society(s: S
     await s.move_out(w.tenant)
     assert (await s.status(assigned, w.worker, "done")).status_code == 200
     assert await s.told() == set()
+
+
+async def test_a_comment_does_not_block_the_offices_next_change(
+    client: AsyncClient, db: AsyncSession
+) -> None:
+    world = await make_world(db)
+    category = ServiceCategory(id=uuid4(), society_id=world.society_id, name="Garden")
+    db.add(category)
+    await db.commit()
+    body = {
+        "id": str(uuid4()),
+        "flat_id": str(world.a101),
+        "category_id": str(category.id),
+        "title": "Tap",
+    }
+    url = f"{world.url}/requests"
+    created = await client.post(url, headers=world.owner.headers, json=body)
+    assert created.status_code == 201, created.text
+    url += f"/{body['id']}"
+    note = {"note": "Please hurry"}
+    commented = await client.post(url + "/comments", headers=world.owner.headers, json=note)
+    assert commented.status_code == 200, commented.text
+    assign = {
+        "version": created.json()["version"],
+        "membership_id": str(world.worker.link_id),
+    }
+    assigned = await client.post(url + "/assign", headers=world.manager.headers, json=assign)
+    assert assigned.status_code == 200, assigned.text

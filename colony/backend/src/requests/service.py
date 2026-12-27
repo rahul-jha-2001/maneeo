@@ -168,7 +168,6 @@ async def comment(db: AsyncSession, access: Access, request_id: UUID, body: Comm
     if body.is_internal and not rules.can_comment_internally(actor):
         raise Forbidden("office_only", "Only the office can write internal notes")
     photos = await check_photos(db, access.society.id, access.user.id, body.photo_ids)
-    request.version += 1
     await add_event(
         db,
         request,
@@ -194,7 +193,6 @@ async def rate(db: AsyncSession, access: Access, request_id: UUID, body: RatingI
     if not rules.can_rate(actor, request.status):
         raise _bad_step()
     request.rating = body.rating
-    request.version += 1
     await add_event(db, request, "rated", access.user.id, note=f"{body.rating}/5")
     await db.commit()
 
