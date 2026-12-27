@@ -8,7 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.billing.models import Bill, Payment
 from src.billing.money import rupees
 from src.notifications.service import Message, Text, notify
-from src.properties.models import Occupancy
+from src.properties.models import Membership, Occupancy
 
 
 async def _payers(
@@ -47,6 +47,28 @@ async def tell_new_bills(db: AsyncSession, society_id: UUID, bills: Sequence[Bil
             ),
             link=_link(society_id, bill.flat_id),
         )
+
+
+async def tell_not_billed(db: AsyncSession, society_id: UUID, flats: Sequence[str]) -> None:
+    office = await db.scalars(
+        select(Membership.user_id).where(
+            Membership.society_id == society_id,
+            Membership.status == "active",
+            Membership.role.in_(("admin", "treasurer")),
+        )
+    )
+    names = ", ".join(flats[:5]) + (f" +{len(flats) - 5}" if len(flats) > 5 else "")
+    await notify(
+        db,
+        society_id=society_id,
+        user_ids={user_id for user_id in office if user_id is not None},
+        kind="bills_missing",
+        message=Message(
+            en=Text("Some flats got no bill", f"Fill in the area, then issue the bill: {names}"),
+            hi=Text("कुछ फ्लैट का बिल नहीं बना", f"एरिया भरें, फिर बिल जारी करें: {names}"),
+        ),
+        link={},  # the area is filled in on the office website
+    )
 
 
 async def tell_payment(db: AsyncSession, payment: Payment, *, reversed_: bool = False) -> None:

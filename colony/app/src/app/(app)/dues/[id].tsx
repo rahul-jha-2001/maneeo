@@ -67,6 +67,14 @@ function Bill({ bill, startOpen }: { bill: BillOut; startOpen: boolean }) {
         <Strong style={{ flex: 1 }}>{bill.month ? formatMonth(bill.month) : t("dues.old")}</Strong>
         <Strong>{rupees(bill.total_paise)}</Strong>
       </Row>
+      {bill.month ? (
+        <Muted>
+          {bill.lines
+            .filter((line) => line.kind === "charge")
+            .map((line) => line.label)
+            .join(", ")}
+        </Muted>
+      ) : null}
       <Row>
         {bill.cancelled_at ? (
           <Chip label={t("dues.cancelled")} />

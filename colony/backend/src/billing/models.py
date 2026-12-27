@@ -7,8 +7,10 @@ from sqlalchemy import (
     ForeignKey,
     Index,
     UniqueConstraint,
+    Uuid,
     text,
 )
+from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.orm import Mapped, mapped_column
 
 from src.shared.models import (
@@ -68,17 +70,42 @@ class FlatCharge(Base):
     amount_paise: Mapped[int] = mapped_column(BigInteger)
 
 
+class BillSchedule(Base, UUIDPrimaryKeyMixin, CreatedMixin):
+    """Bills that go out by themselves every month until stopped."""
+
+    __tablename__ = "bill_schedules"
+    __table_args__ = (
+        UniqueConstraint("society_id", "id"),
+        CheckConstraint("extract(day FROM next_month) = 1", name="next_month"),
+        CheckConstraint("issue_day >= 1 AND due_day <= 28 AND issue_day <= due_day", name="days"),
+        CheckConstraint("cardinality(charge_head_ids) > 0", name="charges"),
+        Index("ix_bill_schedules_next", "next_month", postgresql_where=text("stopped_at IS NULL")),
+    )
+
+    society_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("colony.societies.id"))
+    charge_head_ids: Mapped[list[uuid.UUID]] = mapped_column(ARRAY(Uuid))
+    issue_day: Mapped[int]
+    due_day: Mapped[int]
+    next_month: Mapped[date]
+    created_by_user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("colony.users.id"))
+    stopped_at: Mapped[datetime | None]
+
+
 class BillRun(Base, UUIDPrimaryKeyMixin, CreatedMixin):
-    """One published month."""
+    """Bills published together: some charges, for one month. The charges are kept here so
+    that a flat's bill can be issued again."""
 
     __tablename__ = "bill_runs"
     __table_args__ = (
         UniqueConstraint("society_id", "id"),
-        UniqueConstraint("society_id", "month"),
+        UniqueConstraint("schedule_id", "month"),
+        in_society("bill_runs", "schedule_id", "bill_schedules"),
         CheckConstraint("extract(day FROM month) = 1", name="month"),
     )
 
     society_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("colony.societies.id"))
+    schedule_id: Mapped[uuid.UUID | None]
+    charge_head_ids: Mapped[list[uuid.UUID]] = mapped_column(ARRAY(Uuid))
     month: Mapped[date]
     due_on: Mapped[date]
     created_by_user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("colony.users.id"))

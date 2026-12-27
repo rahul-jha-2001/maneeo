@@ -50,8 +50,13 @@ class Office:
         body = {"name": name, "basis": basis, "rate_paise": rate}
         return str((await self.ok("POST", "/charges", body))["id"])
 
+    async def run_body(self, month: date = MONTH, due: date = DUE) -> dict[str, Any]:
+        """Every charge there is."""
+        charges = [c["id"] for c in await self.ok("GET", "/charges")]
+        return {"charge_ids": charges, "month": str(month), "due_on": str(due)}
+
     async def publish(self, month: date = MONTH, due: date = DUE) -> Any:
-        body = {"month": str(month), "due_on": str(due)}
+        body = await self.run_body(month, due)
         total = (await self.ok("POST", "/months/preview", body))["total_paise"]
         return await self.ok("POST", "/months", {**body, "expected_total_paise": total})
 
@@ -162,7 +167,7 @@ async def test_the_three_ways_to_charge(client: AsyncClient, db: AsyncSession) -
     parking = await office.charge("Parking", "chosen_flats", 50000)
     await office.ok("PUT", f"/charges/{parking}/flats/{world.a102}", {"amount_paise": 60000})
 
-    body = {"month": str(MONTH), "due_on": str(DUE)}
+    body = await office.run_body()
     preview = await office.ok("POST", "/months/preview", body)
     assert [(p["flat_id"], p["code"]) for p in preview["problems"]] == [
         (str(world.b201), "no_area")
@@ -197,7 +202,7 @@ async def test_the_three_ways_to_charge(client: AsyncClient, db: AsyncSession) -
 async def test_two_people_publish_at_once(client: AsyncClient, db: AsyncSession) -> None:
     office = await make_office(client, db)
     await office.charge("Maintenance", "per_flat", 100000)
-    body = {"month": str(MONTH), "due_on": str(DUE), "expected_total_paise": 300000}
+    body = {**await office.run_body(), "expected_total_paise": 300000}
     results = await asyncio.gather(*(office.call("POST", "/months", body) for _ in range(3)))
     assert sorted(r.status_code for r in results) == [201, 409, 409]
     numbers = (await db.scalars(select(Bill.number).order_by(Bill.number))).all()
@@ -302,7 +307,12 @@ async def test_late_fee_is_charged_once(client: AsyncClient, db: AsyncSession) -
 
 async def test_nothing_to_bill_and_bad_dates(client: AsyncClient, db: AsyncSession) -> None:
     office = await make_office(client, db)
-    body = {"month": str(MONTH), "due_on": str(DUE)}
+    parking = await office.charge("Parking", "chosen_flats", 50000)
+    body = await office.run_body()
+    await office.refused(
+        "charge_not_found", "POST", "/months/preview", {**body, "charge_ids": [str(uuid4())]}
+    )
+    assert body["charge_ids"] == [parking]
     await office.refused("nothing_to_bill", "POST", "/months", {**body, "expected_total_paise": 0})
     for code, extra in (
         ("invalid_month", {"month": str(MONTH + timedelta(days=1))}),

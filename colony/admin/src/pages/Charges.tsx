@@ -46,7 +46,7 @@ export function Charges() {
       </PageHead>
       <div className="columns">
         <section className="panel">
-          <h2>{t("money.everyMonth")}</h2>
+          <h2>{t("money.priceList")}</h2>
           <Loaded query={charges}>
             {(list) =>
               list.length === 0 ? (

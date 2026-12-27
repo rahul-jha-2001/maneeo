@@ -27,6 +27,15 @@ const bill = {
   ],
 };
 
+const charge = {
+  id: "c1",
+  name: "Maintenance",
+  basis: "per_flat",
+  rate_paise: 250000,
+  is_active: true,
+  flats: [],
+};
+
 it("turns typed rupees into exact paise", () => {
   expect([toPaise("2,500"), toPaise("₹ 19.99"), toPaise("0.5"), toPaise("1.10")]).toEqual([
     250000, 1999, 50, 110,
@@ -41,6 +50,9 @@ it("records a payment once even when the first reply is lost", async () => {
   let tries = 0;
   const sent = serve({
     ...base(["treasurer"]),
+    [`GET ${B}/charges`]: [charge],
+    [`GET ${B}/settings`]: { late_fee_paise: 0, how_to_pay: null },
+    [`GET ${B}/payments`]: { items: [] },
     [`GET ${B}/dues`]: dues,
     [`POST ${B}/payments`]: () =>
       ++tries === 1
@@ -49,6 +61,15 @@ it("records a payment once even when the first reply is lost", async () => {
   });
   const user = userEvent.setup();
   openAt(`/p/${SOCIETY}`);
+  // The money pages are one menu entry with tabs, in the order the work is done.
+  const tabs = within(await screen.findByRole("navigation", { name: "Money" }));
+  expect(tabs.getAllByRole("link").map((l) => l.textContent)).toEqual([
+    "Charges",
+    "Bills",
+    "Payments",
+    "Dues",
+  ]);
+  await user.click(tabs.getByRole("link", { name: "Payments" }));
   await user.click(await screen.findByRole("button", { name: "Record a payment" }));
   const dialog = within(screen.getByRole("dialog"));
   await user.selectOptions(await dialog.findByLabelText("Flat"), "f1");
@@ -72,13 +93,16 @@ it("publishes only what was looked at, after asking", async () => {
   const sent = serve({
     ...base(["admin"]),
     [`GET ${B}/months`]: [],
+    [`GET ${B}/schedules`]: [],
+    [`GET ${B}/charges`]: [charge],
     [`POST ${B}/months/preview`]: { bills: [bill], problems: [], total_paise: 250000 },
     [`POST ${B}/months`]: [],
   });
   const published = () => sent.filter((s) => s.method === "POST" && s.path === `${B}/months`);
   const user = userEvent.setup();
   openAt(`/p/${SOCIETY}/bills`);
-  await user.click(await screen.findByRole("button", { name: "Make monthly bills" }));
+  await user.click(await screen.findByRole("button", { name: "Create a bill" }));
+  await user.click(await screen.findByRole("checkbox", { name: /Maintenance/ }));
   await user.click(screen.getByRole("button", { name: "Look at the bills" }));
   expect(await screen.findByText("Bills: 1. Total: ₹2,500.")).toBeVisible();
   await user.click(screen.getByRole("button", { name: "Publish bills" }));
@@ -90,10 +114,46 @@ it("publishes only what was looked at, after asking", async () => {
   expect(published()[0]?.body).toEqual({ ...(asked as object), expected_total_paise: 250000 });
 });
 
+it("starts a bill that goes out every month", async () => {
+  const sent = serve({
+    ...base(["admin"]),
+    [`GET ${B}/months`]: [],
+    [`GET ${B}/schedules`]: [],
+    [`GET ${B}/charges`]: [charge],
+    [`POST ${B}/schedules/preview`]: { bills: [bill], problems: [], total_paise: 250000 },
+    [`POST ${B}/schedules`]: [],
+  });
+  const user = userEvent.setup();
+  openAt(`/p/${SOCIETY}/bills`);
+  await user.click(await screen.findByRole("button", { name: "Create a bill" }));
+  await user.selectOptions(await screen.findByLabelText("How often?"), "monthly");
+  await user.click(screen.getByRole("button", { name: "Look at the bills" }));
+  expect(await screen.findByText("Choose at least one charge.")).toBeVisible();
+  await user.click(screen.getByRole("checkbox", { name: /Maintenance/ }));
+  await user.selectOptions(screen.getByLabelText("Bills go out on day"), "15");
+  await user.click(screen.getByRole("button", { name: "Look at the bills" }));
+  expect(await screen.findByText(/on or after the day bills go out/)).toBeVisible();
+  await user.selectOptions(screen.getByLabelText("Last day to pay"), "20");
+  await user.click(screen.getByRole("button", { name: "Look at the bills" }));
+  await user.click(await screen.findByRole("button", { name: "Start monthly bills" }));
+  await user.click(
+    within(screen.getByRole("dialog")).getByRole("button", { name: "Start monthly bills" }),
+  );
+  const saved = sent.find((s) => s.method === "POST" && s.path === `${B}/schedules`)?.body;
+  expect(saved).toMatchObject({
+    charge_ids: ["c1"],
+    issue_day: 15,
+    due_day: 20,
+    expected_total_paise: 250000,
+  });
+});
+
 it("cannot publish while a flat has no area", async () => {
   serve({
     ...base(["admin"]),
     [`GET ${B}/months`]: [],
+    [`GET ${B}/schedules`]: [],
+    [`GET ${B}/charges`]: [charge],
     [`POST ${B}/months/preview`]: {
       bills: [bill],
       problems: [{ flat_id: "f2", flat: "B-201", code: "no_area", charge: "Maintenance" }],
@@ -102,7 +162,8 @@ it("cannot publish while a flat has no area", async () => {
   });
   const user = userEvent.setup();
   openAt(`/p/${SOCIETY}/bills`);
-  await user.click(await screen.findByRole("button", { name: "Make monthly bills" }));
+  await user.click(await screen.findByRole("button", { name: "Create a bill" }));
+  await user.click(await screen.findByRole("checkbox", { name: /Maintenance/ }));
   await user.click(screen.getByRole("button", { name: "Look at the bills" }));
   expect(await screen.findByText(/B-201 has no area/)).toBeVisible();
   expect(screen.queryByRole("button", { name: "Publish bills" })).not.toBeInTheDocument();

@@ -13,7 +13,6 @@ import { Bills } from "./pages/Bills";
 import { Charges } from "./pages/Charges";
 import { DailyHelp } from "./pages/DailyHelp";
 import { Dues } from "./pages/Dues";
-import { Expenses } from "./pages/Expenses";
 import { FlatDetail } from "./pages/FlatDetail";
 import { FlatDues } from "./pages/FlatDues";
 import { Flats } from "./pages/Flats";
@@ -45,7 +44,7 @@ function Home() {
 /** Everyone starts on the first page they may open. */
 function Start() {
   const { society, access } = useSociety();
-  const to = access.isOffice || access.isSecretary ? "/p/$societyId/requests" : "/p/$societyId/dues";
+  const to = access.isOffice || access.isSecretary ? "/p/$societyId/requests" : "/p/$societyId/charges";
   return <Navigate to={to} params={{ societyId: society.id }} replace />;
 }
 
@@ -116,7 +115,6 @@ const routeTree = root.addChildren([
     at("/p/$societyId/dues/$flatId", "dues", FlatDues),
     at("/p/$societyId/bills", "bills", Bills),
     at("/p/$societyId/payments", "payments", Payments),
-    at("/p/$societyId/expenses", "expenses", Expenses),
     at("/p/$societyId/charges", "charges", Charges),
     at("/p/$societyId/staff", "staff", Staff),
     at("/p/$societyId/daily-help", "daily-help", DailyHelp),

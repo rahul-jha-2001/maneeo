@@ -1,7 +1,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
 
@@ -11,7 +11,7 @@ import { useSociety } from "../shell/society";
 import { ActionForm } from "../ui/ActionForm";
 import { Confirm, Empty, Loaded, PageHead } from "../ui/components";
 import { formatDate, formatMonth, localDate } from "../ui/format";
-import { Field } from "../ui/form";
+import { Check, Field, FormError } from "../ui/form";
 import { useAction } from "../ui/hooks";
 import { rupees } from "../ui/money";
 import { required } from "../ui/schema";
@@ -37,20 +37,90 @@ export function Bills() {
       <PageHead title={t("nav.bills")}>
         {access.canEditMoney && !making && (
           <button type="button" className="primary" onClick={() => setMaking(true)}>
-            {t("money.makeBills")}
+            {t("money.createBill")}
           </button>
         )}
       </PageHead>
+      {making && <CreateBill onClose={() => setMaking(false)} />}
+      <Monthly />
       <Loaded query={months}>
-        {(list) => (
-          <>
-            {making && <MakeBills done={list} onClose={() => setMaking(false)} />}
-            {list.length === 0 && !making && <Empty>{t("money.noMonths")}</Empty>}
-            {list.length > 0 && <Months list={list} />}
-          </>
-        )}
+        {(list) =>
+          list.length > 0 ? <Months list={list} /> : making ? null : <Empty>{t("money.noMonths")}</Empty>
+        }
       </Loaded>
     </>
+  );
+}
+
+/** The bills that go out by themselves. */
+function Monthly() {
+  const { t } = useTranslation();
+  const { society, access } = useSociety();
+  const path = { society_id: society.id };
+  const [stopping, setStopping] = useState<Schemas["ScheduleOut"] | null>(null);
+  const query = useQuery({
+    queryKey: [society.id, "schedules"],
+    queryFn: () =>
+      call(api.GET("/api/societies/{society_id}/billing/schedules", { params: { path } })),
+  });
+  const stop = useAction(
+    (id: string) =>
+      call(
+        api.POST("/api/societies/{society_id}/billing/schedules/{schedule_id}/stop", {
+          params: { path: { ...path, schedule_id: id } },
+        }),
+      ),
+    () => setStopping(null),
+  );
+  return (
+    <Loaded query={query}>
+      {(list) =>
+        list.length === 0 ? null : (
+          <section className="panel">
+            <h2>{t("money.everyMonth")}</h2>
+            <ul className="rows">
+              {list.map((s) => (
+                <li key={s.id}>
+                  <span>
+                    <strong>{s.charges.join(", ")}</strong>
+                    <span className="sub">
+                      {t("money.monthlyLine", {
+                        on: formatDate(s.next_issue_on),
+                        day: s.due_day,
+                        amount: rupees(s.total_paise),
+                      })}
+                    </span>
+                    {s.problems
+                      .filter((p) => p.code === "no_area")
+                      .map((p) => (
+                        <span key={`${p.flat_id}-${p.charge}`} className="sub">
+                          {t("money.noArea", { flat: p.flat, charge: p.charge })}
+                        </span>
+                      ))}
+                  </span>
+                  {access.canEditMoney && (
+                    <button type="button" onClick={() => setStopping(s)}>
+                      {t("money.stop")}
+                    </button>
+                  )}
+                </li>
+              ))}
+            </ul>
+            {stopping && (
+              <Confirm
+                title={t("money.stopTitle", { name: stopping.charges.join(", ") })}
+                body={t("money.stopBody")}
+                action={t("money.stop")}
+                busy={stop.isPending}
+                error={stop.error}
+                onConfirm={() => stop.mutate(stopping.id)}
+                onClose={() => setStopping(null)}
+              />
+            )}
+          </section>
+        )
+      }
+    </Loaded>
   );
 }
 
@@ -61,6 +131,7 @@ function Months({ list }: { list: Month[] }) {
       <thead>
         <tr>
           <th>{t("money.month")}</th>
+          <th>{t("nav.charges")}</th>
           <th>{t("money.dueOn")}</th>
           <th className="money">{t("money.billCount")}</th>
           <th className="money">{t("money.billed")}</th>
@@ -71,6 +142,10 @@ function Months({ list }: { list: Month[] }) {
         {list.map((m) => (
           <tr key={m.id}>
             <td data-label={t("money.month")}>{formatMonth(m.month)}</td>
+            <td data-label={t("nav.charges")}>
+              {m.charges.join(", ")}
+              <span className="sub">{t(m.is_recurring ? "money.monthly" : "money.once")}</span>
+            </td>
             <td data-label={t("money.dueOn")}>{formatDate(m.due_on)}</td>
             <td data-label={t("money.billCount")} className="money">
               {m.bills}
@@ -88,79 +163,182 @@ function Months({ list }: { list: Month[] }) {
   );
 }
 
-const schema = z.object({ month: required, due_on: required });
+const schema = z
+  .object({
+    repeat: z.enum(["once", "monthly"]),
+    charge_ids: z.array(z.string()).min(1, "money.pickCharge"),
+    month: required,
+    due_on: z.string(),
+    issue_day: z.string(),
+    due_day: z.string(),
+  })
+  .refine((v) => v.repeat === "monthly" || v.due_on !== "", {
+    path: ["due_on"],
+    message: "errors.required",
+  })
+  .refine((v) => v.repeat === "once" || Number(v.due_day) >= Number(v.issue_day), {
+    path: ["due_day"],
+    message: "money.dueBeforeIssue",
+  });
 type Values = z.infer<typeof schema>;
+type Asked =
+  | { repeat: "once"; body: Schemas["RunIn"] }
+  | { repeat: "monthly"; body: Schemas["ScheduleIn"] };
 
-/** The last three months to three ahead, as first days. */
-function monthChoices(): string[] {
+const DAYS = Array.from({ length: 28 }, (_, i) => String(i + 1));
+
+/** Months around this one, as first days. */
+function monthChoices(from: number): string[] {
   const [year = 0, month = 1] = localDate().split("-").map(Number);
-  return [-3, -2, -1, 0, 1, 2, 3].map((n) =>
-    new Date(Date.UTC(year, month - 1 + n, 1)).toISOString().slice(0, 10),
+  return Array.from({ length: 4 - from }, (_, i) =>
+    new Date(Date.UTC(year, month - 1 + from + i, 1)).toISOString().slice(0, 10),
   );
 }
 
+function asRequest(v: Values): Asked {
+  const { charge_ids, month } = v;
+  return v.repeat === "once"
+    ? { repeat: "once", body: { charge_ids, month, due_on: v.due_on } }
+    : {
+        repeat: "monthly",
+        body: {
+          charge_ids,
+          first_month: month,
+          issue_day: Number(v.issue_day),
+          due_day: Number(v.due_day),
+        },
+      };
+}
+
 /** Look first, then publish: once published, residents are told and a bill cannot be edited. */
-function MakeBills({ done, onClose }: { done: Month[]; onClose: () => void }) {
+function CreateBill({ onClose }: { onClose: () => void }) {
   const { t } = useTranslation();
   const { society } = useSociety();
   const path = { society_id: society.id };
-  const [asked, setAsked] = useState<Values | null>(null);
-  const taken = new Set(done.map((m) => m.month));
-  const free = monthChoices().filter((m) => !taken.has(m));
-  const thisMonth = `${localDate().slice(0, 7)}-01`;
+  const [asked, setAsked] = useState<Asked | null>(null);
+  const charges = useQuery({
+    queryKey: [society.id, "charges"],
+    queryFn: () =>
+      call(api.GET("/api/societies/{society_id}/billing/charges", { params: { path } })),
+  });
   const form = useForm<Values>({
     resolver: zodResolver(schema),
     defaultValues: {
-      month: free.find((m) => m >= thisMonth) ?? "",
+      repeat: "once",
+      charge_ids: [],
+      month: `${localDate().slice(0, 7)}-01`,
       due_on: localDate(-10),
+      issue_day: "1",
+      due_day: "10",
     },
   });
-  const preview = useAction(
-    (values: Values) =>
-      call(
-        api.POST("/api/societies/{society_id}/billing/months/preview", {
-          params: { path },
-          body: values,
-        }),
-      ),
+  const repeat = useWatch({ control: form.control, name: "repeat" });
+  const preview = useAction(({ repeat, body }: Asked) =>
+    repeat === "once"
+      ? call(
+          api.POST("/api/societies/{society_id}/billing/months/preview", {
+            params: { path },
+            body,
+          }),
+        )
+      : call(
+          api.POST("/api/societies/{society_id}/billing/schedules/preview", {
+            params: { path },
+            body,
+          }),
+        ),
   );
   const errors = form.formState.errors;
+  // What was looked at no longer matches the form.
+  const changed = { onChange: () => preview.reset() };
+  const day = (name: "issue_day" | "due_day") => (
+    <Field label={t(name === "issue_day" ? "money.issueDay" : "money.dueDay")} error={errors[name]?.message}>
+      <select {...form.register(name, changed)}>
+        {DAYS.map((d) => (
+          <option key={d}>{d}</option>
+        ))}
+      </select>
+    </Field>
+  );
   return (
     <section className="panel">
       <header className="panel-head">
-        <h2>{t("money.makeBills")}</h2>
+        <h2>{t("money.createBill")}</h2>
         <button type="button" className="link" onClick={onClose}>
           {t("common.close")}
         </button>
       </header>
-      <ActionForm
-        onSubmit={form.handleSubmit((values) => {
-          setAsked(values);
-          preview.mutate(values);
-        })}
-        action={preview}
-        submit={t("money.preview")}
-      >
-        <div className="filters">
-          <Field label={t("money.month")} error={errors.month?.message}>
-            <select {...form.register("month", { onChange: () => preview.reset() })}>
-              <option value="">{t("common.choose")}</option>
-              {free.map((m) => (
-                <option key={m} value={m}>
-                  {formatMonth(m)}
-                </option>
-              ))}
-            </select>
-          </Field>
-          <Field label={t("money.dueOn")} error={errors.due_on?.message}>
-            <input
-              type="date"
-              min={localDate()}
-              {...form.register("due_on", { onChange: () => preview.reset() })}
-            />
-          </Field>
-        </div>
-      </ActionForm>
+      <Loaded query={charges}>
+        {(list) => {
+          const active = list.filter((c) => c.is_active);
+          if (active.length === 0) return <Empty>{t("money.chargesFirst")}</Empty>;
+          return (
+            <ActionForm
+              onSubmit={form.handleSubmit((values) => {
+                const next = asRequest(values);
+                setAsked(next);
+                preview.mutate(next);
+              })}
+              action={preview}
+              submit={t("money.preview")}
+            >
+              <fieldset className="choices">
+                <legend>{t("money.whichCharges")}</legend>
+                {active.map((c) => (
+                  <Check
+                    key={c.id}
+                    label={`${c.name} (${t(`basisLine.${c.basis}`, {
+                      rate: rupees(c.rate_paise),
+                      count: c.flats.length,
+                    })})`}
+                    value={c.id}
+                    {...form.register("charge_ids", changed)}
+                  />
+                ))}
+                <FormError message={errors.charge_ids?.message ? t("money.pickCharge") : null} />
+              </fieldset>
+              <div className="filters">
+                <Field label={t("money.howOften")}>
+                  <select
+                    {...form.register("repeat", {
+                      onChange: () => {
+                        preview.reset();
+                        form.setValue("month", `${localDate().slice(0, 7)}-01`);
+                      },
+                    })}
+                  >
+                    <option value="once">{t("money.once")}</option>
+                    <option value="monthly">{t("money.monthly")}</option>
+                  </select>
+                </Field>
+                <Field
+                  label={t(repeat === "once" ? "money.forMonth" : "money.firstMonth")}
+                  error={errors.month?.message}
+                >
+                  <select {...form.register("month", changed)}>
+                    {monthChoices(repeat === "once" ? -3 : 0).map((m) => (
+                      <option key={m} value={m}>
+                        {formatMonth(m)}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+                {repeat === "once" ? (
+                  <Field label={t("money.dueOn")} error={errors.due_on?.message}>
+                    <input type="date" min={localDate()} {...form.register("due_on", changed)} />
+                  </Field>
+                ) : (
+                  <>
+                    {day("issue_day")}
+                    {day("due_day")}
+                  </>
+                )}
+              </div>
+              {repeat === "monthly" && <p className="hint">{t("money.monthlyHint")}</p>}
+            </ActionForm>
+          );
+        }}
+      </Loaded>
       {preview.data && asked && <Preview data={preview.data} asked={asked} onDone={onClose} />}
     </section>
   );
@@ -172,22 +350,29 @@ function Preview({
   onDone,
 }: {
   data: Schemas["RunPreview"];
-  asked: Values;
+  asked: Asked;
   onDone: () => void;
 }) {
   const { t } = useTranslation();
   const { society } = useSociety();
   const [confirming, setConfirming] = useState(false);
-  const publish = useAction(
-    () =>
-      call(
-        api.POST("/api/societies/{society_id}/billing/months", {
-          params: { path: { society_id: society.id } },
-          body: { ...asked, expected_total_paise: data.total_paise },
-        }),
-      ),
-    onDone,
-  );
+  const params = { path: { society_id: society.id } };
+  const expected_total_paise = data.total_paise;
+  const publish = useAction(async () => {
+    if (asked.repeat === "once") {
+      const body = { ...asked.body, expected_total_paise };
+      await call(api.POST("/api/societies/{society_id}/billing/months", { params, body }));
+    } else {
+      const body = { ...asked.body, expected_total_paise };
+      await call(api.POST("/api/societies/{society_id}/billing/schedules", { params, body }));
+    }
+  }, onDone);
+  const once = asked.repeat === "once";
+  const firstDay = once
+    ? ""
+    : `${asked.body.first_month.slice(0, 8)}${String(asked.body.issue_day).padStart(2, "0")}`;
+  const goesNow = once || firstDay <= localDate();
+  const action = t(once ? "money.publish" : "money.startMonthly");
   const stopped = data.problems.some((p) => p.code === "no_area");
   const summary = t("money.previewTotal", {
     count: data.bills.length,
@@ -222,14 +407,22 @@ function Preview({
       ))}
       {data.bills.length > 0 && !stopped && (
         <button type="button" className="primary" onClick={() => setConfirming(true)}>
-          {t("money.publish")}
+          {action}
         </button>
       )}
       {confirming && (
         <Confirm
-          title={t("money.publishTitle", { month: formatMonth(asked.month) })}
-          body={`${summary} ${t("money.publishBody")}`}
-          action={t("money.publish")}
+          title={
+            once
+              ? t("money.publishTitle", { month: formatMonth(asked.body.month) })
+              : t("money.startTitle")
+          }
+          body={`${summary} ${
+            goesNow
+              ? t("money.publishBody")
+              : t("money.startBody", { on: formatDate(firstDay) })
+          }`}
+          action={action}
           busy={publish.isPending}
           error={publish.error}
           onConfirm={() => publish.mutate(undefined)}

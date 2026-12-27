@@ -26,6 +26,7 @@ _HANDLER_MODULES = (
     "src.notifications.jobs",
     "src.gate.retention",
     "src.requests.auto_close",
+    "src.billing.schedules",
 )
 
 events = get_logger(__name__)

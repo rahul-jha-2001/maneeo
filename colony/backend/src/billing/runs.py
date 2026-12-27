@@ -1,4 +1,4 @@
-"""Making bills: the month's preview and publish, single bills, opening balances, cancelling."""
+"""Making bills: preview and publish, single bills, opening balances, cancelling."""
 
 from collections import defaultdict
 from collections.abc import Collection
@@ -26,7 +26,7 @@ from src.billing.schemas import (
 from src.gate.common import flat_labels, require_flats
 from src.properties.access import Access
 from src.properties.common import audit, flush_unique, society_today
-from src.properties.models import Flat, Occupancy
+from src.properties.models import Flat, Occupancy, Society
 from src.shared.errors import Conflict, NotFound, Unprocessable
 from src.shared.models import utc_now
 
@@ -55,10 +55,13 @@ def _line(kind: str, label: str, rate: int, quantity: int = 1, **links: UUID) ->
     )
 
 
-async def _draft(
-    db: AsyncSession, access: Access, flat_ids: Collection[UUID] | None = None
+async def draft(
+    db: AsyncSession,
+    society: Society,
+    charge_ids: Collection[UUID],
+    flat_ids: Collection[UUID] | None = None,
 ) -> tuple[list[Draft], list[PreviewProblem]]:
-    society_id = access.society.id
+    society_id = society.id
     labels = await flat_labels(db, society_id)
     if flat_ids is not None:
         labels = {i: label for i, label in labels.items() if i in flat_ids}
@@ -67,7 +70,11 @@ async def _draft(
     heads = (
         await db.scalars(
             select(ChargeHead)
-            .where(ChargeHead.society_id == society_id, ChargeHead.is_active.is_(True))
+            .where(
+                ChargeHead.society_id == society_id,
+                ChargeHead.id.in_(charge_ids),
+                ChargeHead.is_active.is_(True),
+            )
             .order_by(ChargeHead.name)
         )
     ).all()
@@ -76,7 +83,8 @@ async def _draft(
         for c in await db.scalars(select(FlatCharge).where(FlatCharge.society_id == society_id))
     }
     names = await _billed_to(db, society_id)
-    late = await _late_lines(db, access, labels)
+    late = await _late_lines(db, society, labels)
+    for_everyone = any(head.basis != "chosen_flats" for head in heads)
     drafts, problems = [], []
     for flat_id, label in labels.items():
         lines = []
@@ -99,10 +107,11 @@ async def _draft(
                 quantity = area
             if rate:
                 lines.append(_line("charge", head.name, rate, quantity, charge_head_id=head.id))
-        lines += late[flat_id]
         if lines:
+            # A late fee waits for the flat's next bill. It never makes a bill of its own.
+            lines += late[flat_id]
             drafts.append(Draft(flat_id, label, names.get(flat_id, label), lines))
-        elif not any(p.flat_id == flat_id for p in problems):
+        elif for_everyone and not any(p.flat_id == flat_id for p in problems):
             problems.append(
                 PreviewProblem(flat_id=flat_id, flat=label, code="no_charges", charge=None)
             )
@@ -124,11 +133,11 @@ async def _billed_to(db: AsyncSession, society_id: UUID) -> dict[UUID, str]:
 
 
 async def _late_lines(
-    db: AsyncSession, access: Access, flat_ids: Collection[UUID]
+    db: AsyncSession, society: Society, flat_ids: Collection[UUID]
 ) -> defaultdict[UUID, list[BillLine]]:
     """One fee for each monthly bill still unpaid after its due date, charged once ever."""
     lines: defaultdict[UUID, list[BillLine]] = defaultdict(list)
-    society_id = access.society.id
+    society_id = society.id
     fee = (await get_settings(db, society_id)).late_fee_paise
     if not fee:
         return lines
@@ -149,7 +158,7 @@ async def _late_lines(
             Bill.flat_id.in_(flat_ids),
             Bill.kind == "monthly",
             Bill.cancelled_at.is_(None),
-            Bill.due_on < society_today(access.society),
+            Bill.due_on < society_today(society),
             Bill.id.not_in(charged),
         )
         .order_by(Bill.number)
@@ -161,24 +170,58 @@ async def _late_lines(
     return lines
 
 
-def _check_dates(access: Access, body: RunIn) -> None:
-    if body.month.day != 1:
+def check_month(society: Society, month: date) -> None:
+    if month.day != 1:
         raise Unprocessable("invalid_month", "The month must be its first day")
-    today = society_today(access.society)
-    if abs((body.month - today).days) > 366:
+    if abs((month - society_today(society)).days) > 366:
         raise Unprocessable("invalid_month", "Choose a month within a year of today")
-    if body.due_on < today:
+
+
+def _check_dates(access: Access, body: RunIn) -> None:
+    check_month(access.society, body.month)
+    if body.due_on < society_today(access.society):
         raise Unprocessable("invalid_due_date", "The due date has already passed")
 
 
-async def _refuse_second(db: AsyncSession, access: Access, month: date) -> None:
-    if await db.scalar(
-        select(BillRun.id).where(BillRun.society_id == access.society.id, BillRun.month == month)
-    ):
-        raise Conflict("already_billed", "This month is already published")
+async def require_charges(db: AsyncSession, society_id: UUID, charge_ids: Collection[UUID]) -> None:
+    found = await db.scalars(
+        select(ChargeHead.id).where(
+            ChargeHead.society_id == society_id,
+            ChargeHead.id.in_(charge_ids),
+            ChargeHead.is_active.is_(True),
+        )
+    )
+    if set(found) != set(charge_ids):
+        raise NotFound("charge_not_found", "Charge not found")
 
 
-def _preview(drafts: list[Draft], problems: list[PreviewProblem]) -> RunPreview:
+async def billed_flats(
+    db: AsyncSession, society_id: UUID, month: date, charge_ids: Collection[UUID]
+) -> set[UUID]:
+    """Flats that already have one of these charges on a bill for the month."""
+    rows = await db.scalars(
+        select(Bill.flat_id)
+        .join(BillRun, BillRun.id == Bill.run_id)
+        .join(BillLine, BillLine.bill_id == Bill.id)
+        .where(
+            Bill.society_id == society_id,
+            Bill.cancelled_at.is_(None),
+            BillRun.month == month,
+            BillLine.charge_head_id.in_(charge_ids),
+        )
+    )
+    return set(rows)
+
+
+async def refuse_second(
+    db: AsyncSession, society_id: UUID, month: date, charge_ids: Collection[UUID]
+) -> None:
+    """The same charge is never billed twice for one month."""
+    if await billed_flats(db, society_id, month, charge_ids):
+        raise Conflict("already_billed", "One of these charges is already billed for this month")
+
+
+def preview_of(drafts: list[Draft], problems: list[PreviewProblem]) -> RunPreview:
     return RunPreview(
         bills=[
             PreviewBill(
@@ -197,33 +240,46 @@ def _preview(drafts: list[Draft], problems: list[PreviewProblem]) -> RunPreview:
 
 async def preview(db: AsyncSession, access: Access, body: RunIn) -> RunPreview:
     _check_dates(access, body)
-    await _refuse_second(db, access, body.month)
-    return _preview(*await _draft(db, access))
+    await require_charges(db, access.society.id, body.charge_ids)
+    await refuse_second(db, access.society.id, body.month, body.charge_ids)
+    return preview_of(*await draft(db, access.society, body.charge_ids))
 
 
-async def _issue(db: AsyncSession, access: Access, run: BillRun, drafts: list[Draft]) -> list[Bill]:
-    society_id = access.society.id
+def check_drafts(drafts: list[Draft], problems: list[PreviewProblem], expected_total: int) -> None:
+    """Only what the office looked at is published."""
+    if any(p.code == "no_area" for p in problems):
+        raise Conflict("bills_have_problems", "Some flats need their area filled in first")
+    if not drafts:
+        raise Unprocessable("nothing_to_bill", "No flat has a charge")
+    if sum(d.total for d in drafts) != expected_total:
+        raise Conflict("bills_changed", "Something changed since the preview. Check it again")
+
+
+async def issue(
+    db: AsyncSession, society: Society, run: BillRun, drafts: list[Draft]
+) -> list[Bill]:
+    society_id = society.id
     number = await next_numbers(db, society_id, "bill", len(drafts))
-    today = society_today(access.society)
+    today = society_today(society)
     bills = []
-    for offset, draft in enumerate(drafts):
+    for offset, one in enumerate(drafts):
         bill = Bill(
             id=uuid4(),
             society_id=society_id,
-            flat_id=draft.flat_id,
+            flat_id=one.flat_id,
             run_id=run.id,
             number=number + offset,
             kind="monthly",
-            billed_to_name=draft.billed_to,
+            billed_to_name=one.billed_to,
             issued_on=today,
             due_on=max(run.due_on, today),
-            total_paise=draft.total,
+            total_paise=one.total,
         )
         bills.append(bill)
     db.add_all(bills)
     await flush_unique(db, "bill_exists", "This flat already has a bill for the month")
-    for bill, draft in zip(bills, drafts, strict=True):
-        for line in draft.lines:
+    for bill, one in zip(bills, drafts, strict=True):
+        for line in one.lines:
             line.society_id, line.bill_id = society_id, bill.id
             db.add(line)
     await db.flush()
@@ -234,26 +290,30 @@ async def _issue(db: AsyncSession, access: Access, run: BillRun, drafts: list[Dr
 async def publish(db: AsyncSession, access: Access, body: RunPublish) -> UUID:
     _check_dates(access, body)
     await lock_books(db, access.society.id)
-    await _refuse_second(db, access, body.month)
-    drafts, problems = await _draft(db, access)
-    if any(p.code == "no_area" for p in problems):
-        raise Conflict("bills_have_problems", "Some flats need their area filled in first")
-    if not drafts:
-        raise Unprocessable("nothing_to_bill", "No flat has a charge")
-    total = sum(d.total for d in drafts)
-    if total != body.expected_total_paise:
-        raise Conflict("bills_changed", "Something changed since the preview. Check it again")
+    await require_charges(db, access.society.id, body.charge_ids)
+    await refuse_second(db, access.society.id, body.month, body.charge_ids)
+    drafts, problems = await draft(db, access.society, body.charge_ids)
+    check_drafts(drafts, problems, body.expected_total_paise)
     run = BillRun(
         id=uuid4(),
         society_id=access.society.id,
+        charge_head_ids=sorted(set(body.charge_ids)),
         month=body.month,
         due_on=body.due_on,
         created_by_user_id=access.user.id,
     )
     db.add(run)
-    await flush_unique(db, "already_billed", "This month is already published")
-    await _issue(db, access, run, drafts)
-    audit(db, access, "bills.published", "bill_run", run.id, bills=len(drafts), total_paise=total)
+    await db.flush()
+    await issue(db, access.society, run, drafts)
+    audit(
+        db,
+        access,
+        "bills.published",
+        "bill_run",
+        run.id,
+        bills=len(drafts),
+        total_paise=body.expected_total_paise,
+    )
     await db.commit()
     return run.id
 
@@ -267,12 +327,14 @@ async def issue_again(db: AsyncSession, access: Access, run_id: UUID, flat_id: U
     if run is None:
         raise NotFound("bill_run_not_found", "Month not found")
     await require_flats(db, access.society.id, [flat_id])
-    drafts, problems = await _draft(db, access, [flat_id])
+    if flat_id in await billed_flats(db, access.society.id, run.month, run.charge_head_ids):
+        raise Conflict("bill_exists", "This flat already has a bill for the month")
+    drafts, problems = await draft(db, access.society, run.charge_head_ids, [flat_id])
     if any(p.code == "no_area" for p in problems):
         raise Conflict("bills_have_problems", "This flat needs its area filled in first")
     if not drafts:
         raise Unprocessable("nothing_to_bill", "This flat has no charge")
-    (bill,) = await _issue(db, access, run, drafts)
+    (bill,) = await issue(db, access.society, run, drafts)
     audit(db, access, "bill.issued", "bill", bill.id, number=bill.number)
     await db.commit()
 

@@ -28,11 +28,10 @@ export const PAGES = [
   { page: "gate", needs: "office" },
   { page: "flats", needs: "office" },
   { page: "import", needs: "office" },
-  { page: "dues", needs: "money" },
+  { page: "charges", needs: "money" },
   { page: "bills", needs: "money" },
   { page: "payments", needs: "money" },
-  { page: "expenses", needs: "money" },
-  { page: "charges", needs: "money" },
+  { page: "dues", needs: "money" },
   { page: "staff", needs: "office" },
   { page: "daily-help", needs: "office" },
   { page: "gate-phones", needs: "admin" },
@@ -40,6 +39,9 @@ export const PAGES = [
 ] as const;
 
 export type PageName = (typeof PAGES)[number]["page"];
+
+/** One entry in the menu, with a tab for each of these. */
+export const MONEY_PAGES: PageName[] = PAGES.filter((p) => p.needs === "money").map((p) => p.page);
 
 export function pagesFor(access: Access) {
   return PAGES.filter(({ needs }) => {

@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.billing.access import can_view, require_flat_money
 from src.billing.charges import get_settings
-from src.billing.models import Bill, BillLine, BillRun, Payment
+from src.billing.models import Bill, BillLine, BillRun, ChargeHead, Payment
 from src.billing.money import Owed, Standing, settle
 from src.billing.schemas import (
     BillOut,
@@ -181,9 +181,17 @@ async def list_runs(db: AsyncSession, access: Access) -> list[RunOut]:
     society_id = access.society.id
     runs = (
         await db.scalars(
-            select(BillRun).where(BillRun.society_id == society_id).order_by(BillRun.month.desc())
+            select(BillRun)
+            .where(BillRun.society_id == society_id)
+            .order_by(BillRun.month.desc(), BillRun.created_at.desc())
         )
     ).all()
+    names = {
+        head.id: head.name
+        for head in await db.scalars(
+            select(ChargeHead).where(ChargeHead.society_id == society_id).order_by(ChargeHead.name)
+        )
+    }
     settled: dict[UUID, int] = {}
     for standing in (await standings(db, society_id)).values():
         settled |= standing.paid
@@ -202,6 +210,8 @@ async def list_runs(db: AsyncSession, access: Access) -> list[RunOut]:
     return [
         RunOut(
             id=r.id,
+            charges=[name for i, name in names.items() if i in r.charge_head_ids],
+            is_recurring=r.schedule_id is not None,
             month=r.month,
             due_on=r.due_on,
             bills=totals[r.id][0],

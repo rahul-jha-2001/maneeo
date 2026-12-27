@@ -7421,7 +7421,7 @@
      "billing"
     ],
     "summary": "Publish Month",
-    "description": "Issues the bills and tells residents. A month can be published once.",
+    "description": "Issues the bills and tells residents. A charge is billed once for a month.",
     "operationId": "publish_month_api_societies__society_id__billing_months_post",
     "parameters": [
      {
@@ -7545,6 +7545,274 @@
         }
        }
       }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/societies/{society_id}/billing/schedules": {
+   "get": {
+    "tags": [
+     "billing"
+    ],
+    "summary": "List Schedules",
+    "description": "The bills that go out by themselves every month.",
+    "operationId": "list_schedules_api_societies__society_id__billing_schedules_get",
+    "parameters": [
+     {
+      "name": "society_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Society Id"
+      }
+     },
+     {
+      "name": "authorization",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/ScheduleOut"
+         },
+         "title": "Response List Schedules Api Societies  Society Id  Billing Schedules Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "tags": [
+     "billing"
+    ],
+    "summary": "Create Schedule",
+    "description": "The first bills go out at once when their day has already come.",
+    "operationId": "create_schedule_api_societies__society_id__billing_schedules_post",
+    "parameters": [
+     {
+      "name": "society_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Society Id"
+      }
+     },
+     {
+      "name": "authorization",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ScheduleStart"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/ScheduleOut"
+         },
+         "title": "Response Create Schedule Api Societies  Society Id  Billing Schedules Post"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/societies/{society_id}/billing/schedules/preview": {
+   "post": {
+    "tags": [
+     "billing"
+    ],
+    "summary": "Preview Schedule",
+    "operationId": "preview_schedule_api_societies__society_id__billing_schedules_preview_post",
+    "parameters": [
+     {
+      "name": "society_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Society Id"
+      }
+     },
+     {
+      "name": "authorization",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ScheduleIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/RunPreview"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/societies/{society_id}/billing/schedules/{schedule_id}/stop": {
+   "post": {
+    "tags": [
+     "billing"
+    ],
+    "summary": "Stop Schedule",
+    "description": "No more bills from it. Bills already issued stay.",
+    "operationId": "stop_schedule_api_societies__society_id__billing_schedules__schedule_id__stop_post",
+    "parameters": [
+     {
+      "name": "schedule_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Schedule Id"
+      }
+     },
+     {
+      "name": "society_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Society Id"
+      }
+     },
+     {
+      "name": "authorization",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
      },
      "422": {
       "description": "Validation Error",
@@ -14420,6 +14688,16 @@
    },
    "RunIn": {
     "properties": {
+     "charge_ids": {
+      "items": {
+       "type": "string",
+       "format": "uuid"
+      },
+      "type": "array",
+      "maxItems": 50,
+      "minItems": 1,
+      "title": "Charge Ids"
+     },
      "month": {
       "type": "string",
       "format": "date",
@@ -14434,6 +14712,7 @@
     "additionalProperties": false,
     "type": "object",
     "required": [
+     "charge_ids",
      "month",
      "due_on"
     ],
@@ -14445,6 +14724,17 @@
       "type": "string",
       "format": "uuid",
       "title": "Id"
+     },
+     "charges": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Charges"
+     },
+     "is_recurring": {
+      "type": "boolean",
+      "title": "Is Recurring"
      },
      "month": {
       "type": "string",
@@ -14472,6 +14762,8 @@
     "type": "object",
     "required": [
      "id",
+     "charges",
+     "is_recurring",
      "month",
      "due_on",
      "bills",
@@ -14512,6 +14804,16 @@
    },
    "RunPublish": {
     "properties": {
+     "charge_ids": {
+      "items": {
+       "type": "string",
+       "format": "uuid"
+      },
+      "type": "array",
+      "maxItems": 50,
+      "minItems": 1,
+      "title": "Charge Ids"
+     },
      "month": {
       "type": "string",
       "format": "date",
@@ -14530,11 +14832,149 @@
     "additionalProperties": false,
     "type": "object",
     "required": [
+     "charge_ids",
      "month",
      "due_on",
      "expected_total_paise"
     ],
     "title": "RunPublish"
+   },
+   "ScheduleIn": {
+    "properties": {
+     "charge_ids": {
+      "items": {
+       "type": "string",
+       "format": "uuid"
+      },
+      "type": "array",
+      "maxItems": 50,
+      "minItems": 1,
+      "title": "Charge Ids"
+     },
+     "first_month": {
+      "type": "string",
+      "format": "date",
+      "title": "First Month"
+     },
+     "issue_day": {
+      "type": "integer",
+      "maximum": 28.0,
+      "minimum": 1.0,
+      "title": "Issue Day"
+     },
+     "due_day": {
+      "type": "integer",
+      "maximum": 28.0,
+      "minimum": 1.0,
+      "title": "Due Day"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "charge_ids",
+     "first_month",
+     "issue_day",
+     "due_day"
+    ],
+    "title": "ScheduleIn",
+    "description": "Bills for these charges, every month from the first one."
+   },
+   "ScheduleOut": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Id"
+     },
+     "charges": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Charges"
+     },
+     "issue_day": {
+      "type": "integer",
+      "title": "Issue Day"
+     },
+     "due_day": {
+      "type": "integer",
+      "title": "Due Day"
+     },
+     "next_issue_on": {
+      "type": "string",
+      "format": "date",
+      "title": "Next Issue On"
+     },
+     "total_paise": {
+      "type": "integer",
+      "title": "Total Paise"
+     },
+     "problems": {
+      "items": {
+       "$ref": "#/components/schemas/PreviewProblem"
+      },
+      "type": "array",
+      "title": "Problems"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "charges",
+     "issue_day",
+     "due_day",
+     "next_issue_on",
+     "total_paise",
+     "problems"
+    ],
+    "title": "ScheduleOut"
+   },
+   "ScheduleStart": {
+    "properties": {
+     "charge_ids": {
+      "items": {
+       "type": "string",
+       "format": "uuid"
+      },
+      "type": "array",
+      "maxItems": 50,
+      "minItems": 1,
+      "title": "Charge Ids"
+     },
+     "first_month": {
+      "type": "string",
+      "format": "date",
+      "title": "First Month"
+     },
+     "issue_day": {
+      "type": "integer",
+      "maximum": 28.0,
+      "minimum": 1.0,
+      "title": "Issue Day"
+     },
+     "due_day": {
+      "type": "integer",
+      "maximum": 28.0,
+      "minimum": 1.0,
+      "title": "Due Day"
+     },
+     "expected_total_paise": {
+      "type": "integer",
+      "title": "Expected Total Paise"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "charge_ids",
+     "first_month",
+     "issue_day",
+     "due_day",
+     "expected_total_paise"
+    ],
+    "title": "ScheduleStart"
    },
    "ShiftEnd": {
     "properties": {

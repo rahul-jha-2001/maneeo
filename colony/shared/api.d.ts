@@ -1646,7 +1646,7 @@ export interface paths {
         put?: never;
         /**
          * Publish Month
-         * @description Issues the bills and tells residents. A month can be published once.
+         * @description Issues the bills and tells residents. A charge is billed once for a month.
          */
         post: operations["publish_month_api_societies__society_id__billing_months_post"];
         delete?: never;
@@ -1669,6 +1669,67 @@ export interface paths {
          * @description Every bill as it would be. Saves nothing.
          */
         post: operations["preview_month_api_societies__society_id__billing_months_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/societies/{society_id}/billing/schedules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Schedules
+         * @description The bills that go out by themselves every month.
+         */
+        get: operations["list_schedules_api_societies__society_id__billing_schedules_get"];
+        put?: never;
+        /**
+         * Create Schedule
+         * @description The first bills go out at once when their day has already come.
+         */
+        post: operations["create_schedule_api_societies__society_id__billing_schedules_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/societies/{society_id}/billing/schedules/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Preview Schedule */
+        post: operations["preview_schedule_api_societies__society_id__billing_schedules_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/societies/{society_id}/billing/schedules/{schedule_id}/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Stop Schedule
+         * @description No more bills from it. Bills already issued stay.
+         */
+        post: operations["stop_schedule_api_societies__society_id__billing_schedules__schedule_id__stop_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4040,6 +4101,8 @@ export interface components {
         };
         /** RunIn */
         RunIn: {
+            /** Charge Ids */
+            charge_ids: string[];
             /**
              * Month
              * Format: date
@@ -4058,6 +4121,10 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /** Charges */
+            charges: string[];
+            /** Is Recurring */
+            is_recurring: boolean;
             /**
              * Month
              * Format: date
@@ -4089,6 +4156,8 @@ export interface components {
         };
         /** RunPublish */
         RunPublish: {
+            /** Charge Ids */
+            charge_ids: string[];
             /**
              * Month
              * Format: date
@@ -4099,6 +4168,62 @@ export interface components {
              * Format: date
              */
             due_on: string;
+            /** Expected Total Paise */
+            expected_total_paise: number;
+        };
+        /**
+         * ScheduleIn
+         * @description Bills for these charges, every month from the first one.
+         */
+        ScheduleIn: {
+            /** Charge Ids */
+            charge_ids: string[];
+            /**
+             * First Month
+             * Format: date
+             */
+            first_month: string;
+            /** Issue Day */
+            issue_day: number;
+            /** Due Day */
+            due_day: number;
+        };
+        /** ScheduleOut */
+        ScheduleOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Charges */
+            charges: string[];
+            /** Issue Day */
+            issue_day: number;
+            /** Due Day */
+            due_day: number;
+            /**
+             * Next Issue On
+             * Format: date
+             */
+            next_issue_on: string;
+            /** Total Paise */
+            total_paise: number;
+            /** Problems */
+            problems: components["schemas"]["PreviewProblem"][];
+        };
+        /** ScheduleStart */
+        ScheduleStart: {
+            /** Charge Ids */
+            charge_ids: string[];
+            /**
+             * First Month
+             * Format: date
+             */
+            first_month: string;
+            /** Issue Day */
+            issue_day: number;
+            /** Due Day */
+            due_day: number;
             /** Expected Total Paise */
             expected_total_paise: number;
         };
@@ -8270,6 +8395,145 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["RunPreview"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_schedules_api_societies__society_id__billing_schedules_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                society_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScheduleOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_schedule_api_societies__society_id__billing_schedules_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                society_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScheduleStart"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScheduleOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    preview_schedule_api_societies__society_id__billing_schedules_preview_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                society_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScheduleIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunPreview"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    stop_schedule_api_societies__society_id__billing_schedules__schedule_id__stop_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                schedule_id: string;
+                society_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

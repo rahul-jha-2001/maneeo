@@ -99,6 +99,12 @@ function View({ dues }: { dues: Schemas["FlatDues"] }) {
   );
 }
 
+const chargeNames = (bill: Bill) =>
+  bill.lines
+    .filter((line) => line.kind === "charge")
+    .map((line) => line.label)
+    .join(", ");
+
 function BillItem({ bill }: { bill: Bill }) {
   const { t } = useTranslation();
   const { society, access } = useSociety();
@@ -107,7 +113,10 @@ function BillItem({ bill }: { bill: Bill }) {
   return (
     <details className={bill.cancelled_at ? "bill struck" : "bill"}>
       <summary>
-        <span>{bill.month ? formatMonth(bill.month) : t("money.opening")}</span>
+        <span>
+          {bill.month ? formatMonth(bill.month) : t("money.opening")}
+          {bill.month && <span className="sub">{chargeNames(bill)}</span>}
+        </span>
         <span className="chips">
           {bill.is_overdue && <span className="chip late">{t("money.overdue")}</span>}
           {!bill.cancelled_at && paid && (
@@ -229,8 +238,16 @@ function IssueOne({ dues, onClose }: { dues: Schemas["FlatDues"]; onClose: () =>
     queryKey: [society.id, "months"],
     queryFn: () => call(api.GET("/api/societies/{society_id}/billing/months", { params: { path } })),
   });
-  const billed = new Set(dues.bills.filter((b) => !b.cancelled_at).map((b) => b.month));
-  const free = months.data?.filter((m) => !billed.has(m.month));
+  // A month can have several sets of bills, for different charges.
+  const live = dues.bills.filter((b) => !b.cancelled_at);
+  const free = months.data?.filter(
+    (m) =>
+      !live.some(
+        (b) =>
+          b.month === m.month &&
+          b.lines.some((line) => line.kind === "charge" && m.charges.includes(line.label)),
+      ),
+  );
   const form = useForm({ resolver: zodResolver(monthSchema), defaultValues: { run_id: "" } });
   const save = useAction(
     (values: z.infer<typeof monthSchema>) =>
@@ -258,7 +275,7 @@ function IssueOne({ dues, onClose }: { dues: Schemas["FlatDues"]; onClose: () =>
               <option value="">{t("common.choose")}</option>
               {free?.map((m) => (
                 <option key={m.id} value={m.id}>
-                  {formatMonth(m.month)}
+                  {`${formatMonth(m.month)}: ${m.charges.join(", ")}`}
                 </option>
               ))}
             </select>

@@ -57,7 +57,11 @@ class LineOut(ApiOut):
     amount_paise: int
 
 
+ChargeIds = Annotated[list[UUID], Field(min_length=1, max_length=50)]
+
+
 class RunIn(ApiIn):
+    charge_ids: ChargeIds
     month: date  # its first day
     due_on: date
 
@@ -89,8 +93,33 @@ class RunPreview(ApiOut):
     total_paise: int
 
 
+class ScheduleIn(ApiIn):
+    """Bills for these charges, every month from the first one."""
+
+    charge_ids: ChargeIds
+    first_month: date  # its first day
+    issue_day: int = Field(ge=1, le=28)
+    due_day: int = Field(ge=1, le=28)
+
+
+class ScheduleStart(ScheduleIn):
+    expected_total_paise: int  # from the preview
+
+
+class ScheduleOut(ApiOut):
+    id: UUID
+    charges: list[str]
+    issue_day: int
+    due_day: int
+    next_issue_on: date
+    total_paise: int  # what the next bills come to with the charges as they are now
+    problems: list[PreviewProblem]
+
+
 class RunOut(ApiOut):
     id: UUID
+    charges: list[str]
+    is_recurring: bool
     month: date
     due_on: date
     bills: int

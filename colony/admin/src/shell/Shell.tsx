@@ -9,7 +9,7 @@ import i18n from "../i18n";
 import { Empty, Loaded } from "../ui/components";
 import { useAction } from "../ui/hooks";
 import { LogoutContext, useMe } from "./me";
-import { accessFor, pagesFor, workSocieties, type PageName } from "./menu";
+import { accessFor, MONEY_PAGES, pagesFor, workSocieties, type PageName } from "./menu";
 import { Society, useSociety } from "./society";
 
 /** The frame around every page: property switcher, menu, language and log out. */
@@ -62,8 +62,27 @@ export function Shell() {
 export function Allowed({ page, children }: { page: PageName; children: React.ReactNode }) {
   const { t } = useTranslation();
   const { access } = useSociety();
-  if (pagesFor(access).some((p) => p.page === page)) return <>{children}</>;
-  return <Empty>{t("home.notAllowed")}</Empty>;
+  if (!pagesFor(access).some((p) => p.page === page)) return <Empty>{t("home.notAllowed")}</Empty>;
+  return (
+    <>
+      {MONEY_PAGES.includes(page) && <MoneyTabs />}
+      {children}
+    </>
+  );
+}
+
+function MoneyTabs() {
+  const { t } = useTranslation();
+  const { society } = useSociety();
+  return (
+    <nav className="tabs" aria-label={t("nav.money")}>
+      {MONEY_PAGES.map((page) => (
+        <Link key={page} to={`/p/$societyId/${page}`} params={{ societyId: society.id }}>
+          {t(`nav.${page}`)}
+        </Link>
+      ))}
+    </nav>
+  );
 }
 
 export function Sidebar({ societyId, pages }: { societyId?: string; pages: PageName[] }) {
@@ -118,11 +137,22 @@ export function Sidebar({ societyId, pages }: { societyId?: string; pages: PageN
       <div id="menu" className={open ? "menu open" : "menu"}>
         <nav aria-label={t("nav.menu")}>
           {societyId &&
-            pages.map((page) => (
-              <Link key={page} to={`/p/$societyId/${page}`} params={{ societyId }}>
-                {t(`nav.${page}`)}
-              </Link>
-            ))}
+            pages
+              .filter((page) => page === MONEY_PAGES[0] || !MONEY_PAGES.includes(page))
+              .map((page) => {
+                const money = MONEY_PAGES.includes(page);
+                const inMoney = money && MONEY_PAGES.some((p) => path.split("/")[3] === p);
+                return (
+                  <Link
+                    key={page}
+                    to={`/p/$societyId/${page}`}
+                    params={{ societyId }}
+                    className={inMoney ? "active" : undefined}
+                  >
+                    {t(money ? "nav.money" : `nav.${page}`)}
+                  </Link>
+                );
+              })}
           {me.organizations.length > 0 && <Link to="/builder">{t("nav.properties")}</Link>}
         </nav>
         <label className="switcher">
