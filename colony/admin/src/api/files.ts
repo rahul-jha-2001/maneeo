@@ -1,11 +1,15 @@
 import { api, call, fileBody } from "./client";
 
-export async function uploadPhotos(societyId: string, files: FileList | null | undefined) {
+export async function uploadPhotos(
+  societyId: string,
+  files: FileList | null | undefined,
+  purpose: "request" | "notice" = "request",
+) {
   const ids: string[] = [];
   for (const file of Array.from(files ?? []).slice(0, 5)) {
     const photo = await call(
       api.POST("/api/societies/{society_id}/files", {
-        params: { path: { society_id: societyId }, query: { purpose: "request" } },
+        params: { path: { society_id: societyId }, query: { purpose } },
         ...fileBody(file),
       }),
     );

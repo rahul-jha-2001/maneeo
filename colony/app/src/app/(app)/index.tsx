@@ -6,6 +6,7 @@ import { View } from "react-native";
 
 import type { Profile } from "../../home/profiles";
 import { useGet } from "../../features/api";
+import { NoticeStrip } from "../../features/Notices";
 import { ResidentHome } from "../../features/ResidentHome";
 import { OfficeHome, SecretaryHome, WorkerHome } from "../../features/StaffHome";
 import { ResidentBar } from "../../features/TopBar";
@@ -59,6 +60,7 @@ export default function Home() {
         label={unread.data?.unread ? t("home.unread", { count: unread.data.unread }) : t("home.notifications")}
         onPress={() => router.push("/notifications")}
       />
+      {profile ? <NoticeStrip societyId={profile.societyId} /> : null}
       {!profile ? <Body>{t("home.noAccess")}</Body> : null}
       {profile?.kind === "resident" ? (
         <ResidentHome key={profile.key} societyId={profile.societyId} flat={profile.flat} />

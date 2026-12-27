@@ -11,15 +11,15 @@ const pages = (value: ReturnType<typeof me>, organizationId: string | null = "o1
 describe("role-based menu", () => {
   it("gives an admin and the builder's owner every page", () => {
     const owner = me([], [{ id: "o1", name: "Builder", role: "owner" }]);
-    expect(pages(me(["admin"]))).toHaveLength(9);
-    expect(pages(owner)).toHaveLength(9);
+    expect(pages(me(["admin"]))).toHaveLength(10);
+    expect(pages(owner)).toHaveLength(10);
     expect(pages(owner, "another-builder")).toEqual([]);
   });
 
-  it("gives a manager no admin pages, a secretary only requests, others nothing", () => {
+  it("gives a manager no admin pages, a secretary requests and notices, others nothing", () => {
     expect(pages(me(["manager"]))).not.toContain("settings");
     expect(pages(me(["manager"]))).not.toContain("gate-phones");
-    expect(pages(me(["secretary"]))).toEqual(["requests"]);
+    expect(pages(me(["secretary"]))).toEqual(["requests", "notices"]);
     expect(pages(me(["worker"]))).toEqual([]);
     expect(pages(me([], [{ id: "o1", name: "Builder", role: "viewer" }]))).toEqual([]);
   });

@@ -55,7 +55,11 @@ export function PhotoPicker({ value, onChange }: { value: Picked[]; onChange: (v
 }
 
 /** Uploads what is not uploaded yet, remembering each, so a retry does not send it twice. */
-export async function uploadPhotos(societyId: string, photos: Picked[]): Promise<string[]> {
+export async function uploadPhotos(
+  societyId: string,
+  photos: Picked[],
+  purpose: "request" | "notice" = "request",
+): Promise<string[]> {
   const ids: string[] = [];
   for (const photo of photos) {
     if (!photo.uploadedId) {
@@ -63,7 +67,7 @@ export async function uploadPhotos(societyId: string, photos: Picked[]): Promise
       form.append("file", new File(photo.uri) as unknown as Blob);
       const saved = await api<PhotoLink>(`/api/societies/${societyId}/files`, {
         method: "POST",
-        query: { purpose: "request" },
+        query: { purpose },
         form,
       });
       photo.uploadedId = saved.id;

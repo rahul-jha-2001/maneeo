@@ -16,6 +16,7 @@ import { Gate, type GateSearch } from "./pages/Gate";
 import { GateDetail } from "./pages/GateDetail";
 import { GatePhones } from "./pages/GatePhones";
 import { Import } from "./pages/Import";
+import { Notices } from "./pages/Notices";
 import { RequestDetail } from "./pages/RequestDetail";
 import { Requests, STATUSES, type RequestSearch } from "./pages/Requests";
 import { Settings } from "./pages/Settings";
@@ -101,6 +102,7 @@ const routeTree = root.addChildren([
     at("/p/$societyId/today", "today", Today),
     requests,
     at("/p/$societyId/requests/$requestId", "requests", RequestDetail),
+    at("/p/$societyId/notices", "notices", Notices),
     gate,
     at("/p/$societyId/gate/$visitId", "gate", GateDetail),
     at("/p/$societyId/flats", "flats", Flats),

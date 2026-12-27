@@ -3,11 +3,10 @@ import { router, Stack } from "expo-router";
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 
+import { hrefFor } from "../../features/links";
 import { startPush, type PushLink } from "../../push";
 import { api, useMeQuery, useSession } from "../../session";
 import { Button, Loadable, Screen } from "../../ui";
-
-const pathnames = { visit: "/visit/[id]", request: "/requests/[id]" } as const;
 
 export default function AppLayout() {
   const { t } = useTranslation();
@@ -20,11 +19,7 @@ export default function AppLayout() {
     if (!ready) return;
     let stop = () => {};
     let cancelled = false;
-    const open = (link: PushLink) =>
-      router.push({
-        pathname: pathnames[link.screen],
-        params: { id: link.id, societyId: link.societyId },
-      });
+    const open = (link: PushLink) => router.push(hrefFor(link));
     startPush(api, open, (link) => {
       void client.invalidateQueries();
       // A visitor cannot wait; anything else can stay where it is.

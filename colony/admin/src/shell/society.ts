@@ -11,6 +11,8 @@ export interface Access {
   isAdmin: boolean;
   isOffice: boolean;
   isSecretary: boolean;
+  /** The blocks a secretary looks after. */
+  blockIds: string[];
 }
 
 export const Society = createContext<SocietyContext | null>(null);

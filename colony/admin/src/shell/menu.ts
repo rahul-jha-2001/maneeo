@@ -7,21 +7,22 @@ export function accessFor(
   societyId: string,
   organizationId: string | null,
 ): Access {
-  const roles = new Set(
-    me.societies.find((s) => s.id === societyId)?.roles.map((r) => r.role) ?? [],
-  );
+  const links = me.societies.find((s) => s.id === societyId)?.roles ?? [];
+  const roles = new Set(links.map((r) => r.role));
   const owner = me.organizations.some((o) => o.id === organizationId && o.role === "owner");
   const isAdmin = owner || roles.has("admin");
   return {
     isAdmin,
     isOffice: isAdmin || roles.has("manager"),
     isSecretary: roles.has("secretary"),
+    blockIds: links.flatMap((r) => (r.role === "secretary" && r.block_id ? [r.block_id] : [])),
   };
 }
 
 export const PAGES = [
   { page: "today", needs: "office" },
-  { page: "requests", needs: "requests" },
+  { page: "requests", needs: "secretary" },
+  { page: "notices", needs: "secretary" },
   { page: "gate", needs: "office" },
   { page: "flats", needs: "office" },
   { page: "import", needs: "office" },
@@ -36,7 +37,7 @@ export type PageName = (typeof PAGES)[number]["page"];
 export function pagesFor(access: Access) {
   return PAGES.filter(({ needs }) => {
     if (needs === "admin") return access.isAdmin;
-    if (needs === "requests") return access.isOffice || access.isSecretary;
+    if (needs === "secretary") return access.isOffice || access.isSecretary;
     return access.isOffice;
   });
 }

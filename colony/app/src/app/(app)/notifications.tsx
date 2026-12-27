@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import type { NotificationOut } from "../../api/types";
 import { usePages, useSend } from "../../features/api";
 import { formatTime } from "../../features/format";
+import { hrefFor } from "../../features/links";
 import { Header } from "../../features/TopBar";
 import { parseLink } from "../../push";
 import { api } from "../../session";
@@ -16,11 +17,7 @@ export default function Notifications() {
 
   function open(item: NotificationOut) {
     const link = parseLink({ society_id: item.society_id, ...item.link });
-    if (!link) return;
-    router.push({
-      pathname: link.screen === "visit" ? "/visit/[id]" : "/requests/[id]",
-      params: { id: link.id, societyId: link.societyId },
-    });
+    if (link) router.push(hrefFor(link));
   }
 
   return (
