@@ -15,19 +15,19 @@ from src.identity.models import User
 from src.properties.models import (
     Block,
     Flat,
-    Membership,
-    Occupancy,
-    Organization,
-    OrganizationMember,
+    FlatUser,
     Society,
+    SocietyRole,
 )
+
+STARTED = date(2026, 1, 1)
 
 
 @dataclass
 class Person:
     user_id: UUID
     phone: str
-    link_id: UUID  # membership, occupancy or organization member id
+    link_id: UUID  # of the society_role or flat_user
 
     @property
     def headers(self) -> dict[str, str]:
@@ -37,19 +37,17 @@ class Person:
 
 @dataclass
 class World:
-    organization_id: UUID
     society_id: UUID
     block_a: UUID
     block_b: UUID
     a101: UUID  # owner lives here
     a102: UUID  # owner rents it out to the tenant
     b201: UUID
-    builder: Person
     admin: Person
     manager: Person
     secretary: Person  # of block A
     worker: Person
-    guard_membership_id: UUID  # no account and no PIN yet
+    guard_role_id: UUID  # never logged in, and no PIN yet
     owner: Person  # A-101
     landlord: Person  # A-102, lives elsewhere
     tenant: Person  # A-102
@@ -74,10 +72,7 @@ async def make_world(db: AsyncSession, prefix: str = "90000000") -> World:
         db.add(user)
         return user
 
-    organization = Organization(id=uuid4(), name="Test Builders")
-    society = Society(id=uuid4(), organization_id=organization.id, name="Green Park")
-    db.add(organization)
-    await db.flush()
+    society = Society(id=uuid4(), name="Green Park")
     db.add(society)
     await db.flush()
     block_a = Block(id=uuid4(), society_id=society.id, name="A", sort_order=1)
@@ -94,15 +89,13 @@ async def make_world(db: AsyncSession, prefix: str = "90000000") -> World:
     async def staff(name: str, role: str, block_id: UUID | None = None) -> Person:
         user = add_user(name)
         await db.flush()
-        row = Membership(
+        row = SocietyRole(
             id=uuid4(),
             society_id=society.id,
             user_id=user.id,
-            name=name,
-            phone=user.phone,
             role=role,
             block_id=block_id,
-            status="active",
+            starts_on=STARTED,
         )
         db.add(row)
         return Person(user.id, user.phone or "", row.id)
@@ -114,51 +107,44 @@ async def make_world(db: AsyncSession, prefix: str = "90000000") -> World:
             "lives_here": True,
             "approves_visitors": True,
             "sees_bills": True,
+            "pays_bills": relation == "owner",
             **extra,
         }
-        row = Occupancy(
+        row = FlatUser(
             id=uuid4(),
             society_id=society.id,
             flat_id=flat.id,
             user_id=user.id,
-            name=name,
-            phone=user.phone,
             relation=relation,
-            status="active",
-            starts_on=date(2026, 1, 1),
+            starts_on=STARTED,
             **values,
         )
         db.add(row)
         return Person(user.id, user.phone or "", row.id)
 
-    builder_user = add_user("Builder")
+    guard_user = User(id=uuid4(), display_name="Ramesh")
+    db.add(guard_user)
     await db.flush()
-    builder_row = OrganizationMember(
+    guard = SocietyRole(
         id=uuid4(),
-        organization_id=organization.id,
-        user_id=builder_user.id,
-        phone=builder_user.phone or "",
-        role="owner",
-        status="active",
+        society_id=society.id,
+        user_id=guard_user.id,
+        role="guard",
+        starts_on=STARTED,
     )
-    guard = Membership(
-        id=uuid4(), society_id=society.id, name="Ramesh", role="guard", status="active"
-    )
-    db.add_all([builder_row, guard])
+    db.add(guard)
     world = World(
-        organization_id=organization.id,
         society_id=society.id,
         block_a=block_a.id,
         block_b=block_b.id,
         a101=a101.id,
         a102=a102.id,
         b201=b201.id,
-        builder=Person(builder_user.id, builder_user.phone or "", builder_row.id),
         admin=await staff("Asha Admin", "admin"),
         manager=await staff("Mohan Manager", "manager"),
         secretary=await staff("Sunita Secretary", "secretary", block_a.id),
         worker=await staff("Prakash Plumber", "worker"),
-        guard_membership_id=guard.id,
+        guard_role_id=guard.id,
         owner=await resident("Omkar Owner", a101, "owner"),
         landlord=await resident(
             "Lata Landlord", a102, "owner", lives_here=False, approves_visitors=False

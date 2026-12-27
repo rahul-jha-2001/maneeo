@@ -7,7 +7,7 @@ from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.gate.models import GateDevice
-from src.properties.models import Membership
+from src.properties.models import SocietyRole
 from src.shared.models import AuditEvent, utc_now
 from tests.test_gate_support import PIN, ago, make_gate, new_phone
 from tests.world import make_world
@@ -105,7 +105,7 @@ async def test_gate_data_holds_what_works_offline_and_no_resident_numbers(
     data = response.json()
     assert data["last_device_seq"] == 1
     assert data["visitor_response_seconds"] == 60
-    assert data["guards"] == [{"membership_id": str(world.guard_membership_id), "name": "Ramesh"}]
+    assert data["guards"] == [{"role_id": str(world.guard_role_id), "name": "Ramesh"}]
     assert [f["label"] for f in data["flats"]] == ["A-101", "A-102", "B-201"]
     assert data["flats"][1]["resident_names"] == ["Tarun Tenant"]
     assert data["flats"][0]["can_ask_in_app"] is True
@@ -118,9 +118,9 @@ async def test_gate_data_holds_what_works_offline_and_no_resident_numbers(
 async def test_shift_with_and_without_pin_and_resend(client: AsyncClient, db: AsyncSession) -> None:
     world, phone = await make_gate(client, db)
     first = phone.shift_id
-    again = await phone.start_shift(world.guard_membership_id, pin=None, id=first)
+    again = await phone.start_shift(world.guard_role_id, pin=None, id=first)
     assert again["status"] == 201 and again["pin_verified"] is True
-    offline = await phone.start_shift(world.guard_membership_id, pin=None)
+    offline = await phone.start_shift(world.guard_role_id, pin=None)
     assert offline["pin_verified"] is False and offline["guard_name"] == "Ramesh"
     ended = await client.post(
         f"/api/gate/shifts/{first}/end", json={"ended_at": ago()}, headers=phone.headers
@@ -134,20 +134,22 @@ async def test_shift_with_and_without_pin_and_resend(client: AsyncClient, db: As
 
 async def test_five_wrong_pins_lock_the_guard(client: AsyncClient, db: AsyncSession) -> None:
     world, phone = await make_gate(client, db)
-    guard = world.guard_membership_id
+    guard = world.guard_role_id
     for _ in range(4):
         wrong = await phone.start_shift(guard, pin="000000")
         assert wrong["status"] == 401 and wrong["error"]["code"] == "wrong_pin"
-    membership = await db.get(Membership, guard)
-    assert membership is not None and membership.pin_failures == 4
+    society_role = await db.get(SocietyRole, guard)
+    assert society_role is not None and society_role.pin_failures == 4
     fifth = await phone.start_shift(guard, pin="000000")
     assert fifth["status"] == 429 and fifth["error"]["code"] == "pin_locked"
     right = await phone.start_shift(guard, pin=PIN)
     assert right["status"] == 429
-    await db.refresh(membership)
-    assert membership.pin_locked_until is not None
-    assert timedelta(minutes=14) < membership.pin_locked_until - utc_now() <= timedelta(minutes=15)
-    membership.pin_locked_until = utc_now() - timedelta(seconds=1)
+    await db.refresh(society_role)
+    assert society_role.pin_locked_until is not None
+    assert (
+        timedelta(minutes=14) < society_role.pin_locked_until - utc_now() <= timedelta(minutes=15)
+    )
+    society_role.pin_locked_until = utc_now() - timedelta(seconds=1)
     await db.commit()
     assert (await phone.start_shift(guard))["status"] == 201
 
@@ -157,7 +159,7 @@ async def test_a_right_pin_resets_the_count_and_parallel_guesses_all_count(
 ) -> None:
     world, phone = await make_gate(client, db)
     other = await new_phone(client, world)
-    guard = world.guard_membership_id
+    guard = world.guard_role_id
     await phone.start_shift(guard, pin="000000")
     assert (await phone.start_shift(guard))["status"] == 201
     results = await asyncio.gather(
@@ -169,8 +171,8 @@ async def test_a_right_pin_resets_the_count_and_parallel_guesses_all_count(
 async def test_next_shift_ends_the_open_one(client: AsyncClient, db: AsyncSession) -> None:
     world, phone = await make_gate(client, db)
     first = phone.shift_id
-    await phone.start_shift(world.guard_membership_id)
-    shown = await phone.start_shift(world.guard_membership_id, id=first)
+    await phone.start_shift(world.guard_role_id)
+    shown = await phone.start_shift(world.guard_role_id, id=first)
     assert shown["ended_at"] is not None
 
 
@@ -178,8 +180,8 @@ async def test_shift_for_a_stranger_is_refused(client: AsyncClient, db: AsyncSes
     world, phone = await make_gate(client, db)
     other = await make_world(db, prefix="80000000")
     await db.commit()
-    for membership in (other.guard_membership_id, world.worker.link_id):
-        response = await phone.start_shift(membership, pin=None)
+    for society_role in (other.guard_role_id, world.worker.link_id):
+        response = await phone.start_shift(society_role, pin=None)
         assert response["status"] == 404
 
 

@@ -31,6 +31,7 @@ class NoticeOut(ApiOut):
 
 
 class NotRead(ApiOut):
+    user_id: UUID
     name: str
     flat: str
     has_joined: bool  # false: has never logged in to the app

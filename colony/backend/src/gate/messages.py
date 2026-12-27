@@ -6,7 +6,7 @@ from uuid import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.notifications.service import Message, Text, notify
-from src.properties.access import flat_user_ids, office_user_ids
+from src.properties.access import flat_user_ids, user_ids_with
 
 _VISITORS = {
     "guest": ("A guest", "एक मेहमान"),
@@ -50,7 +50,7 @@ async def visitor_waiting(
         db,
         society_id,
         visit_id,
-        await flat_user_ids(db, society_id, flat_id, approvers_only=True),
+        await flat_user_ids(db, society_id, [flat_id], approvers_only=True),
         "visitor_waiting",
         Message(
             en=Text("Visitor at the gate", f"{en} is waiting for {label}. Allow them in?"),
@@ -74,7 +74,7 @@ async def visitor_arrived(
         db,
         society_id,
         visit_id,
-        await flat_user_ids(db, society_id, flat_id),
+        await flat_user_ids(db, society_id, [flat_id]),
         "visitor_arrived",
         Message(
             en=Text("Arrived at the gate", f"{en} has arrived for {label}."),
@@ -104,7 +104,7 @@ async def visit_disputed(db: AsyncSession, society_id: UUID, visit_id: UUID, lab
         db,
         society_id,
         visit_id,
-        await office_user_ids(db, society_id),
+        await user_ids_with(db, society_id, "gate"),
         "visit_disputed",
         Message(
             en=Text("Visitor disputed", f"{label} says an entry was not their visitor."),

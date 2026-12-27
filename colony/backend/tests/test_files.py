@@ -18,7 +18,6 @@ from src.files.jobs import delete_stored_file
 from src.files.models import StoredFile
 from src.files.service import delete_files, file_links, require_files, store_image
 from src.files.storage import LocalStorage, set_storage
-from src.properties.models import OrganizationMember
 from src.shared.config import Settings, get_settings
 from src.shared.errors import (
     NotFound,
@@ -209,15 +208,6 @@ async def test_upload_is_hidden_from_another_society(client: AsyncClient, db: As
     other = await make_world(db, prefix="80000000")
     response = await upload(client, world, picture(), other.admin.headers)
     assert response.status_code == 404  # type: ignore[attr-defined]
-
-
-async def test_a_builder_viewer_may_not_upload(client: AsyncClient, db: AsyncSession) -> None:
-    world = await make_world(db)
-    member = await db.get_one(OrganizationMember, world.builder.link_id)
-    member.role = "viewer"
-    await db.commit()
-    response = await upload(client, world, picture(), world.builder.headers)
-    assert response.status_code == 403  # type: ignore[attr-defined]
 
 
 async def make_link(db: AsyncSession, world: World) -> tuple[StoredFile, str]:

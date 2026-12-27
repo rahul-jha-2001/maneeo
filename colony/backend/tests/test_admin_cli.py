@@ -7,7 +7,7 @@ from httpx import AsyncClient
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.properties.models import Organization
+from src.properties.models import Society
 from src.shared.models import AuditEvent
 from tests.world import login
 
@@ -27,26 +27,23 @@ async def _cli(*args: str) -> tuple[int, str, str]:
     return process.returncode, out.decode(), err.decode()
 
 
-async def test_create_organization_invites_its_first_owner(
-    client: AsyncClient, db: AsyncSession
-) -> None:
+async def test_create_society_with_its_first_admin(client: AsyncClient, db: AsyncSession) -> None:
     code, out, err = await _cli(
-        "create-organization", "--name", "Sharma Builders", "--owner-phone", "98111 11111"
+        *("create-society", "--name", "Blue Ridge"),
+        *("--admin-name", "Asha", "--admin-phone", "98111 11111"),
     )
     assert code == 0, err
-    organization_id = UUID(out.strip())
-    event = await db.scalar(select(AuditEvent).where(AuditEvent.entity_id == organization_id))
-    assert event is not None and event.action == "organization.created"
+    society_id = UUID(out.strip())
+    event = await db.scalar(select(AuditEvent).where(AuditEvent.entity_id == society_id))
+    assert event is not None and event.action == "society.created"
     assert "9811111111" not in str(event.details)
-
     headers = await login(client, "+919811111111")
-    response = await client.post(
-        f"/api/organizations/{organization_id}/societies", headers=headers, json={"name": "One"}
+    assert (await client.get(f"/api/societies/{society_id}", headers=headers)).status_code == 200
+
+
+async def test_create_society_refuses_a_bad_phone(db: AsyncSession) -> None:
+    code, _, err = await _cli(
+        "create-society", "--name", "X", "--admin-name", "Y", "--admin-phone", "123"
     )
-    assert response.status_code == 201, response.text
-
-
-async def test_create_organization_refuses_a_bad_phone(db: AsyncSession) -> None:
-    code, _, err = await _cli("create-organization", "--name", "X", "--owner-phone", "123")
     assert code != 0 and "Traceback" not in err
-    assert await db.scalar(select(func.count()).select_from(Organization)) == 0
+    assert await db.scalar(select(func.count()).select_from(Society)) == 0

@@ -65,7 +65,7 @@ def _visible_rows(access: Access) -> ColumnElement[bool]:
                 GateVisitFlat.flat_id == o.flat_id,
                 GateVisit.arrived_at >= day_start(access.society, o.starts_on),
             )
-            for o in access.occupancies
+            for o in access.homes
         ),
     )
 
@@ -126,9 +126,9 @@ async def _locked_row(
     if flat_id not in allowed:
         raise Forbidden("not_your_flat", "Only the people of that flat can do this")
     row = (await visit_flats(db, visit.id)).get(flat_id)
-    occupancy = access.occupancy_for(flat_id)
-    assert occupancy is not None  # flat_id is in ``allowed``
-    if row is None or visit.arrived_at < day_start(access.society, occupancy.starts_on):
+    flat_user = access.home_in(flat_id)
+    assert flat_user is not None  # flat_id is in ``allowed``
+    if row is None or visit.arrived_at < day_start(access.society, flat_user.starts_on):
         raise NotFound("visit_not_found", "Visit not found")
     return visit, row
 
@@ -174,7 +174,7 @@ async def check(db: AsyncSession, access: Access, visit_id: UUID, body: CheckIn)
     # Only flats of this visit that I can see at all, so strangers get "not found".
     if visit_id not in await _shown_flats(db, access, [visit_id]):
         raise NotFound("visit_not_found", "Visit not found")
-    lives_in = {o.flat_id for o in access.occupancies if o.lives_here}
+    lives_in = {o.flat_id for o in access.homes if o.lives_here}
     visit, row = await _locked_row(db, access, visit_id, body.flat_id, lives_in)
     if row.decided_via != "phone_call":
         raise Conflict("not_phone_approval", "Only phone answers need checking")

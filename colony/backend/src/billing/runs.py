@@ -26,9 +26,10 @@ from src.billing.schemas import (
     RunPublish,
 )
 from src.gate.common import flat_labels, require_flats
+from src.identity.models import User
 from src.properties.access import Access
 from src.properties.common import audit, flush_unique, society_today
-from src.properties.models import Flat, Occupancy, Society
+from src.properties.models import Flat, FlatUser, Society
 from src.shared.errors import Conflict, NotFound, Unprocessable
 from src.shared.models import utc_now
 
@@ -121,17 +122,18 @@ async def draft(
 
 
 async def _billed_to(db: AsyncSession, society_id: UUID) -> dict[UUID, str]:
-    """The owner's name, or the tenant's when no owner is on record."""
+    """Whoever pays for the flat: the owner before the tenant, and the one there longest."""
     rows = await db.execute(
-        select(Occupancy.flat_id, Occupancy.name)
+        select(FlatUser.flat_id, User.display_name)
+        .join(User, User.id == FlatUser.user_id)
         .where(
-            Occupancy.society_id == society_id,
-            Occupancy.status != "ended",
-            Occupancy.relation != "family",
+            FlatUser.society_id == society_id,
+            FlatUser.status == "active",
+            FlatUser.relation.in_(("owner", "tenant")),
         )
-        .order_by(Occupancy.relation == "owner", Occupancy.starts_on.desc())
+        .order_by(FlatUser.pays_bills, FlatUser.relation == "owner", FlatUser.starts_on.desc())
     )
-    return {row.flat_id: row.name for row in rows}  # the last one wins: the oldest owner
+    return {row.flat_id: row.display_name for row in rows}  # the last one wins
 
 
 async def _late_lines(

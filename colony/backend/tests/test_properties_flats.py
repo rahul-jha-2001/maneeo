@@ -1,7 +1,7 @@
 from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from tests.world import make_world
+from tests.world import login, make_world
 
 
 async def test_blocks_are_added_by_the_office(client: AsyncClient, db: AsyncSession) -> None:
@@ -40,13 +40,16 @@ async def test_flat_search_matches_label_or_a_resident(
 
     async def search(q: str) -> list[tuple[str, list[str]]]:
         response = await client.get(url, params={"q": q}, headers=world.admin.headers)
-        return [(f["label"], f["resident_names"]) for f in response.json()]
+        return [(f["label"], [p["name"] for p in f["residents"]]) for f in response.json()]
 
     assert await search("b-2") == [("B-201", ["Neha Neighbour"])]
     assert await search("tarun") == [("A-102", ["Tarun Tenant"])]
     # The landlord lives elsewhere, so is not a resident of the flat.
     assert await search("lata") == []
-    assert (await client.get(url, headers=world.secretary.headers)).status_code == 403
+    # A secretary gets the flats of their own block.
+    own = (await client.get(url, headers=world.secretary.headers)).json()
+    assert [f["label"] for f in own] == ["A-101", "A-102"]
+    assert (await client.get(url, headers=world.worker.headers)).status_code == 403
 
 
 async def test_flat_is_created_and_changed_without_clashes(
@@ -76,7 +79,7 @@ async def test_flat_is_created_and_changed_without_clashes(
         1,
         False,
     )
-    assert data["resident_names"] == ["Tarun Tenant"]
+    assert data["residents"] == [{"id": str(world.tenant.user_id), "name": "Tarun Tenant"}]
     response = await client.patch(f"{url}/{world.a102}", headers=world.tenant.headers, json={})
     assert response.status_code == 403
 
@@ -87,7 +90,7 @@ async def test_flat_detail_is_for_the_office_and_the_flat(
     world = await make_world(db)
     url = f"{world.url}/flats/{world.a102}"
     ended = await client.post(
-        f"{world.url}/occupancies/{world.tenant.link_id}/end",
+        f"{world.url}/flat-users/{world.tenant.link_id}/end",
         headers=world.admin.headers,
         json={},
     )
@@ -96,7 +99,10 @@ async def test_flat_detail_is_for_the_office_and_the_flat(
     assert [p["name"] for p in office["people"]] == ["Lata Landlord", "Tarun Tenant"]
     landlord = (await client.get(url, headers=world.landlord.headers)).json()
     assert [p["name"] for p in landlord["people"]] == ["Lata Landlord"]
-    for person in (world.tenant, world.neighbour, world.secretary, world.worker):
+    assert (await client.get(url, headers=world.secretary.headers)).status_code == 200
+    other_block = f"{world.url}/flats/{world.b201}"
+    assert (await client.get(other_block, headers=world.secretary.headers)).status_code == 404
+    for person in (world.tenant, world.neighbour, world.worker):
         assert (await client.get(url, headers=person.headers)).status_code == 404
 
 
@@ -111,15 +117,15 @@ async def test_another_societys_ids_are_not_found(client: AsyncClient, db: Async
         ("PATCH", f"flats/{other.a101}", {"number": "9"}),
         (
             "POST",
-            "occupancies",
+            "flat-users",
             {"flat_id": str(other.a101), "name": "X", "phone": "9811111111", "relation": "owner"},
         ),
-        ("PATCH", f"occupancies/{other.owner.link_id}", {"name": "X"}),
-        ("POST", f"occupancies/{other.owner.link_id}/end", {}),
+        ("PATCH", f"flat-users/{other.owner.link_id}", {"sees_bills": True}),
+        ("POST", f"flat-users/{other.owner.link_id}/end", {}),
         ("POST", "vehicles", {"flat_id": str(other.a101), "number": "MH12AB1", "kind": "car"}),
         (
             "POST",
-            "memberships",
+            "society-roles",
             {
                 "name": "X",
                 "phone": "9811111111",
@@ -127,12 +133,34 @@ async def test_another_societys_ids_are_not_found(client: AsyncClient, db: Async
                 "block_id": str(other.block_a),
             },
         ),
-        ("DELETE", f"memberships/{other.worker.link_id}", None),
-        ("PUT", f"memberships/{other.guard_membership_id}/pin", {"pin": "123456"}),
+        ("DELETE", f"society-roles/{other.worker.link_id}", None),
+        ("PUT", f"society-roles/{other.guard_role_id}/pin", {"pin": "123456"}),
     ):
         response = await client.request(method, f"{world.url}/{path}", headers=admin, json=body)
         assert response.status_code == 404, (method, path, response.text)
 
-    for path in ("flats", "blocks", "memberships", "imports/template"):
+    for path in ("flats", "blocks", "society-roles", "imports/template"):
         response = await client.get(f"{other.url}/{path}", headers=admin)
         assert response.status_code == 404
+
+
+async def test_a_society_can_have_no_blocks(client: AsyncClient, db: AsyncSession) -> None:
+    world = await make_world(db)
+    url = f"{world.url}/flats"
+    body = {"number": "12"}
+    added = await client.post(url, headers=world.admin.headers, json=body)
+    assert (added.status_code, added.json()["label"]) == (201, "12")
+    again = await client.post(url, headers=world.admin.headers, json=body)
+    assert again.json()["error"]["code"] == "flat_exists"
+    listed = (await client.get(url, headers=world.admin.headers)).json()
+    assert [f["label"] for f in listed] == ["12", "A-101", "A-102", "B-201"]
+    person = {"name": "Ravi", "phone": "9811111111", "relation": "owner"}
+    person["flat_id"] = added.json()["id"]
+    home = await client.post(f"{world.url}/flat-users", headers=world.admin.headers, json=person)
+    assert home.status_code == 201, home.text
+    ravi = await login(client, "+919811111111")
+    me = (await client.get("/api/me", headers=ravi)).json()
+    assert me["societies"][0]["flats"][0]["label"] == "12"
+    for path in ("notices", "chat/channels", "visits", "requests?view=mine"):
+        response = await client.get(f"{world.url}/{path}", headers=ravi)
+        assert response.status_code == 200, (path, response.text)

@@ -2,7 +2,7 @@
 
 Start the API with DEV_LOGIN=1 (see README), then:
     .venv/bin/python scripts/demo_flow.py [http://localhost:8082]
-Every run makes a new builder and society. It only talks to this computer.
+Every run makes a new society. It only talks to this computer.
 """
 
 import io
@@ -50,51 +50,62 @@ def photo() -> dict[str, tuple[str, bytes, str]]:
     return {"file": ("photo.jpg", out.getvalue(), "image/jpeg")}
 
 
-BUILDER, ADMIN, PLUMBER, OWNER, TENANT = (phone(n) for n in range(1, 6))
+ADMIN, MANAGER, ACCOUNTANT, SECRETARY, PLUMBER, OWNER, LANDLORD, TENANT = (
+    phone(n) for n in range(1, 9)
+)
 
-organization = subprocess.run(
-    [sys.executable, "-m", "src.admin.cli", "create-organization"]
-    + ["--name", f"Demo Builder {RUN}", "--owner-phone", BUILDER],
+society = subprocess.run(
+    [sys.executable, "-m", "src.admin.cli", "create-society", "--name", f"Green Park {RUN}"]
+    + ["--admin-name", "Asha", "--admin-phone", ADMIN],
     check=True,
     capture_output=True,
     text=True,
     env=os.environ | {"PYTHONPATH": "."},
 ).stdout.split()[-1]
-call("POST", "/api/auth/session", BUILDER)
-society = call(
-    "POST",
-    f"/api/organizations/{organization}/societies",
-    BUILDER,
-    json={"name": f"Green Park {RUN}", "address": "Sector 1"},
-)
-S = f"/api/societies/{society['id']}"
-call("POST", f"{S}/memberships", BUILDER, json={"name": "Asha", "phone": ADMIN, "role": "admin"})
+S = f"/api/societies/{society}"
 call("POST", "/api/auth/session", ADMIN)
 
-block = call("POST", f"{S}/blocks", ADMIN, json={"name": "A"})
+blocks = [call("POST", f"{S}/blocks", ADMIN, json={"name": name}) for name in ("A", "B")]
 flats = [
-    call("POST", f"{S}/flats", ADMIN, json={"block_id": block["id"], "number": number})
-    for number in ("101", "102")
-]
-for flat, name, number, relation in (
-    (flats[0], "Meera", OWNER, "owner"),
-    (flats[1], "Ravi", TENANT, "tenant"),
-):
     call(
         "POST",
-        f"{S}/occupancies",
+        f"{S}/flats",
         ADMIN,
-        json={"flat_id": flat["id"], "name": name, "phone": number, "relation": relation},
+        json={"block_id": block["id"], "number": number, "area_sqft": 900},
     )
+    for block in blocks
+    for number in ("101", "102")
+]
+
+
+def staff(name: str, number: str | None, role: str, **extra: Any) -> Any:
+    body = {"name": name, "phone": number, "role": role, **extra}
+    added = call("POST", f"{S}/society-roles", ADMIN, json=body)
+    if number:
+        call("POST", "/api/auth/session", number)
+    return added
+
+
+staff("Mohan", MANAGER, "manager")
+staff("Vikram", ACCOUNTANT, "accountant")
+staff("Sunita", SECRETARY, "secretary", block_id=blocks[0]["id"])
+plumber = staff("Suresh", PLUMBER, "worker")
+guard = staff("Balwan", None, "guard", pin="482915")
+for flat, name, number, relation, lives_here in (
+    (flats[0], "Meera", OWNER, "owner", True),
+    (flats[1], "Lata", LANDLORD, "owner", False),
+    (flats[1], "Ravi", TENANT, "tenant", True),
+):
+    body = {"flat_id": flat["id"], "name": name, "phone": number, "relation": relation}
+    call("POST", f"{S}/flat-users", ADMIN, json=body | {"lives_here": lives_here})
     call("POST", "/api/auth/session", number)
-plumber = call(
-    "POST", f"{S}/memberships", ADMIN, json={"name": "Suresh", "phone": PLUMBER, "role": "worker"}
+maid = call(
+    "POST",
+    f"{S}/daily-help",
+    ADMIN,
+    json={"name": "Meena", "relation": "maid", "flat_ids": [f["id"] for f in flats[:2]]},
 )
-call("POST", "/api/auth/session", PLUMBER)
-guard = call(
-    "POST", f"{S}/memberships", ADMIN, json={"name": "Balwan", "role": "guard", "pin": "482915"}
-)
-print("1. Society, two flats, residents and staff added")
+print("1. Society with two blocks, residents, staff and a maid added")
 
 gate = call("GET", f"{S}/gates", ADMIN)[0]  # every society starts with one
 device = call(
@@ -107,7 +118,7 @@ call(
     "POST",
     "/api/gate/shifts",
     headers=G.copy(),
-    json={"id": shift, "membership_id": guard["id"], "pin": "482915", "started_at": now()},
+    json={"id": shift, "role_id": guard["id"], "pin": "482915", "started_at": now()},
 )
 visit, sequence = str(uuid4()), 0
 
@@ -162,7 +173,7 @@ request = call(
     "POST",
     f"{R}/assign",
     ADMIN,
-    json={"version": request["version"], "membership_id": plumber["id"]},
+    json={"version": request["version"], "role_id": plumber["id"]},
 )
 for who, body in (
     (PLUMBER, {"status": "visited"}),
@@ -176,5 +187,16 @@ request = call("PUT", f"{R}/rating", TENANT, json={"rating": 5})
 assert (request["status"], request["rating"]) == ("closed", 5), request
 print("3. Request raised with a photo, assigned, visited, waited for a part, done and closed")
 
-print(f"\nSign in locally with: builder {BUILDER}, admin {ADMIN}, plumber {PLUMBER},")
-print(f"owner {OWNER}, tenant {TENANT}. Guard PIN 482915.")
+print("\nSign in locally with:")
+for who, number in (
+    ("main admin Asha", ADMIN),
+    ("manager Mohan", MANAGER),
+    ("accountant Vikram", ACCOUNTANT),
+    ("block A secretary Sunita", SECRETARY),
+    ("plumber Suresh", PLUMBER),
+    ("owner Meera, A-101", OWNER),
+    ("landlord Lata, A-102", LANDLORD),
+    ("tenant Ravi, A-102", TENANT),
+):
+    print(f"  {number.removeprefix('+91')}  {who}")
+print(f"Guard Balwan's PIN is 482915. Maid Meena's gate code is {maid['code']}.")

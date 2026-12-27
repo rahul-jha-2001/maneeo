@@ -45,7 +45,7 @@ async def test_flags_say_where_to_look_and_page_correctly(
         json={"flat_id": str(world.a101), "check": "disputed"},
         headers=world.owner.headers,
     )
-    await phone.start_shift(world.guard_membership_id, pin=None)
+    await phone.start_shift(world.guard_role_id, pin=None)
     unverified = await phone.arrive(world.b201)
 
     flags = {row["id"]: row["flags"] for row in await register(client, world)}

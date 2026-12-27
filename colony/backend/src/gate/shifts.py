@@ -8,12 +8,12 @@ from pwdlib import PasswordHash
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.gate.common import member_names
+from src.gate.common import guards
 from src.gate.dependencies import GatePhone
 from src.gate.devices import lock_device
 from src.gate.models import GuardShift
 from src.gate.schemas import ShiftIn, ShiftOut
-from src.properties.models import Membership
+from src.properties.models import SocietyRole
 from src.shared.errors import Conflict, NotFound, TooManyRequests, Unauthorized
 from src.shared.models import utc_now
 
@@ -23,18 +23,18 @@ _hasher = PasswordHash.recommended()
 
 
 async def _out(db: AsyncSession, shift: GuardShift) -> ShiftOut:
-    names = await member_names(db, [shift.membership_id])
+    names = await guards(db, [shift.role_id])
     return ShiftOut(
         id=shift.id,
-        membership_id=shift.membership_id,
-        guard_name=names[shift.membership_id],
+        role_id=shift.role_id,
+        guard_name=names[shift.role_id].name,
         pin_verified=shift.pin_verified,
         started_at=shift.started_at,
         ended_at=shift.ended_at,
     )
 
 
-async def _check_pin(db: AsyncSession, guard: Membership, pin: str) -> None:
+async def _check_pin(db: AsyncSession, guard: SocietyRole, pin: str) -> None:
     """The caller holds the guard's row lock. A failure is committed before raising."""
     now = utc_now()
     locked = TooManyRequests("pin_locked", "Too many wrong PINs. Try again in 15 minutes")
@@ -64,11 +64,11 @@ async def start(db: AsyncSession, phone: GatePhone, body: ShiftIn) -> ShiftOut:
         return await _out(db, saved)
 
     guard = await db.scalar(
-        select(Membership)
+        select(SocietyRole)
         .where(
-            Membership.society_id == society_id,
-            Membership.id == body.membership_id,
-            Membership.role == "guard",
+            SocietyRole.society_id == society_id,
+            SocietyRole.id == body.role_id,
+            SocietyRole.role == "guard",
         )
         .with_for_update()
     )
@@ -94,7 +94,7 @@ async def start(db: AsyncSession, phone: GatePhone, body: ShiftIn) -> ShiftOut:
         id=body.id,
         society_id=society_id,
         gate_device_id=device_id,
-        membership_id=guard.id,
+        role_id=guard.id,
         pin_verified=body.pin is not None,
         started_at=body.started_at,
         ended_at=ended_at,

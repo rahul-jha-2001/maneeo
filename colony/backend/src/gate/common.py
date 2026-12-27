@@ -11,7 +11,9 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.identity.models import User
-from src.properties.models import Block, Flat, Membership, Society
+from src.properties.common import flat_label
+from src.properties.models import Block, Flat, Society, SocietyRole
+from src.properties.schemas import PersonRef
 from src.shared.errors import NotFound
 
 _VEHICLE_SEPARATORS = re.compile(r"[\s\-]+")
@@ -48,12 +50,14 @@ async def flat_labels(
     """Label per flat, in display order. ``None`` means every flat in use."""
     query = (
         select(Flat.id, Block.name, Flat.number, Block.sort_order)
-        .join(Block, Block.id == Flat.block_id)
+        .outerjoin(Block, Block.id == Flat.block_id)
         .where(Flat.society_id == society_id)
     )
     query = query.where(Flat.is_active if flat_ids is None else Flat.id.in_(flat_ids))
-    rows = sorted((await db.execute(query)).all(), key=lambda r: (r[3], r[1], natural_key(r[2])))
-    return {flat_id: f"{block}-{number}" for flat_id, block, number, _ in rows}
+    rows = sorted(
+        (await db.execute(query)).all(), key=lambda r: (r[3] or 0, r[1] or "", natural_key(r[2]))
+    )
+    return {flat_id: flat_label(block, number) for flat_id, block, number, _ in rows}
 
 
 async def require_flats(db: AsyncSession, society_id: UUID, flat_ids: Collection[UUID]) -> None:
@@ -74,8 +78,13 @@ async def user_names(db: AsyncSession, user_ids: Collection[UUID | None]) -> dic
     return {row.id: row.display_name for row in rows}
 
 
-async def member_names(db: AsyncSession, ids: Collection[UUID]) -> dict[UUID, str]:
-    if not ids:
+async def guards(db: AsyncSession, role_ids: Collection[UUID]) -> dict[UUID, PersonRef]:
+    """The person behind each guard's role."""
+    if not role_ids:
         return {}
-    rows = await db.execute(select(Membership.id, Membership.name).where(Membership.id.in_(ids)))
-    return {row.id: row.name for row in rows}
+    rows = await db.execute(
+        select(SocietyRole.id, User.id, User.display_name)
+        .join(User, User.id == SocietyRole.user_id)
+        .where(SocietyRole.id.in_(role_ids))
+    )
+    return {role_id: PersonRef(id=user_id, name=name) for role_id, user_id, name in rows}

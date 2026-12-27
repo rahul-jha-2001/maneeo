@@ -39,12 +39,12 @@ class ServiceCategory(Base, UUIDPrimaryKeyMixin):
 class WorkerCategory(Base):
     __tablename__ = "worker_categories"
     __table_args__ = (
-        in_society("worker_categories", "membership_id", "memberships"),
+        in_society("worker_categories", "role_id", "society_roles"),
         in_society("worker_categories", "category_id", "service_categories"),
     )
 
     society_id: Mapped[uuid.UUID]
-    membership_id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
+    role_id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
     category_id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
 
 
@@ -53,7 +53,7 @@ class ServiceRequest(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     __table_args__ = (
         in_society("service_requests", "flat_id", "flats"),
         in_society("service_requests", "category_id", "service_categories"),
-        in_society("service_requests", "assigned_to_membership_id", "memberships"),
+        in_society("service_requests", "assigned_to_role_id", "society_roles"),
         UniqueConstraint("society_id", "number"),
         UniqueConstraint("society_id", "id"),
         one_of("priority", "normal", "urgent"),
@@ -62,15 +62,14 @@ class ServiceRequest(Base, UUIDPrimaryKeyMixin, TimestampMixin):
         CheckConstraint("rating BETWEEN 1 AND 5", name="rating"),
         CheckConstraint("flat_id IS NOT NULL OR location_note IS NOT NULL", name="place"),
         CheckConstraint(
-            "status NOT IN ('assigned', 'visited', 'waiting') "
-            "OR assigned_to_membership_id IS NOT NULL",
+            "status NOT IN ('assigned', 'visited', 'waiting') OR assigned_to_role_id IS NOT NULL",
             name="has_worker",
         ),
         CheckConstraint(
             "(status = 'waiting') = (waiting_for IS NOT NULL)", name="waiting_has_reason"
         ),
         Index("ix_service_requests_board", "society_id", "status", "due_at"),
-        Index("ix_service_requests_worker", "assigned_to_membership_id", "status"),
+        Index("ix_service_requests_worker", "assigned_to_role_id", "status"),
         Index("ix_service_requests_flat", "flat_id", text("created_at DESC")),
     )
 
@@ -84,7 +83,7 @@ class ServiceRequest(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     description: Mapped[str | None]
     priority: Mapped[str] = mapped_column(default="normal")
     status: Mapped[str] = mapped_column(default="queued")
-    assigned_to_membership_id: Mapped[uuid.UUID | None]
+    assigned_to_role_id: Mapped[uuid.UUID | None]
     waiting_for: Mapped[str | None]
     expected_on: Mapped[date | None]
     due_at: Mapped[datetime]
@@ -101,7 +100,7 @@ class ServiceRequestEvent(Base, UUIDPrimaryKeyMixin, CreatedMixin):
     __tablename__ = "service_request_events"
     __table_args__ = (
         in_society("service_request_events", "request_id", "service_requests"),
-        in_society("service_request_events", "assigned_to_membership_id", "memberships"),
+        in_society("service_request_events", "assigned_to_role_id", "society_roles"),
         UniqueConstraint("society_id", "id"),
         one_of("kind", "created", "assigned", "status", "comment", "reopened", "rated"),
         Index("ix_service_request_events_timeline", "request_id", "created_at"),
@@ -112,7 +111,7 @@ class ServiceRequestEvent(Base, UUIDPrimaryKeyMixin, CreatedMixin):
     kind: Mapped[str]
     from_status: Mapped[str | None]
     to_status: Mapped[str | None]
-    assigned_to_membership_id: Mapped[uuid.UUID | None]
+    assigned_to_role_id: Mapped[uuid.UUID | None]
     note: Mapped[str | None]
     is_internal: Mapped[bool] = mapped_column(default=False)
     actor_user_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("colony.users.id"))

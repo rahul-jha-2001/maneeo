@@ -7,7 +7,7 @@ from uuid import UUID
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.billing.access import can_view, require_flat_money
+from src.billing.access import require_flat_money
 from src.billing.charges import get_settings
 from src.billing.models import Bill, BillLine, BillRun, ChargeHead, Payment
 from src.billing.money import Owed, Standing, settle
@@ -94,7 +94,7 @@ async def flat_dues(db: AsyncSession, access: Access, flat_id: UUID) -> FlatDues
     label = (await flat_labels(db, society_id, [flat_id])).get(flat_id)
     if label is None:
         raise NotFound("flat_not_found", "Flat not found")
-    office = can_view(access)
+    office = access.can("money")
     standing = (await standings(db, society_id, [flat_id])).get(flat_id) or settle([], 0)
     query = (
         select(Bill, BillRun.month)
@@ -157,7 +157,7 @@ async def payment_outs(
 ) -> list[PaymentOut]:
     labels = await flat_labels(db, access.society.id, {p.flat_id for p in payments})
     names = await user_names(db, {p.recorded_by_user_id for p in payments})
-    office = can_view(access)
+    office = access.can("money")
     return [
         PaymentOut.model_validate(
             {

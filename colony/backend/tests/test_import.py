@@ -6,7 +6,7 @@ from openpyxl import Workbook, load_workbook
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.properties.models import Block, Flat, Occupancy
+from src.properties.models import Block, Flat, FlatUser
 from src.properties.spreadsheet import safe_cell
 from tests.world import World, make_world
 
@@ -42,7 +42,7 @@ async def _send(client: AsyncClient, world: World, step: str, content: bytes) ->
     )
 
 
-async def _count(db: AsyncSession, model: type[Block] | type[Flat] | type[Occupancy]) -> int:
+async def _count(db: AsyncSession, model: type[Block] | type[Flat] | type[FlatUser]) -> int:
     return await db.scalar(select(func.count()).select_from(model)) or 0
 
 
@@ -77,7 +77,7 @@ async def test_preview_saves_nothing_and_confirm_loads_the_flats(
 
     confirmed = await _send(client, world, "confirm", content)
     assert confirmed.status_code == 200, confirmed.text
-    assert confirmed.json() == {"blocks_created": 1, "flats_created": 2, "people_invited": 3}
+    assert confirmed.json() == {"blocks_created": 1, "flats_created": 2, "people_added": 3}
     existing = await db.get_one(Flat, world.a101)
     assert existing.area_sqft == 700
 
@@ -87,16 +87,16 @@ async def test_preview_saves_nothing_and_confirm_loads_the_flats(
         f"{world.url}/flats/{flats.json()[-1]['id']}", headers=world.admin.headers
     )
     people = {
-        p["name"]: (p["relation"], p["lives_here"], p["approves_visitors"], p["status"])
+        p["name"]: (p["relation"], p["lives_here"], p["approves_visitors"], p["has_joined"])
         for p in detail.json()["people"]
     }
     assert people == {
-        "Sita": ("owner", False, False, "invited"),
-        "Gopal": ("tenant", True, True, "invited"),
+        "Sita": ("owner", False, False, False),
+        "Gopal": ("tenant", True, True, False),
     }
 
     again = await _send(client, world, "confirm", content)
-    assert again.json() == {"blocks_created": 0, "flats_created": 0, "people_invited": 0}
+    assert again.json() == {"blocks_created": 0, "flats_created": 0, "people_added": 0}
 
 
 async def test_every_problem_is_listed_and_nothing_is_saved(

@@ -49,7 +49,7 @@
      "identity"
     ],
     "summary": "Create Session",
-    "description": "Call after every login. Creates the account and accepts pending invites.",
+    "description": "Call after every login. Someone already added by phone number gets that account.",
     "operationId": "create_session_api_auth_session_post",
     "parameters": [
      {
@@ -352,333 +352,6 @@
     }
    }
   },
-  "/api/organizations/{organization_id}/societies": {
-   "get": {
-    "tags": [
-     "properties"
-    ],
-    "summary": "List Societies",
-    "description": "Builder owner or viewer.",
-    "operationId": "list_societies_api_organizations__organization_id__societies_get",
-    "parameters": [
-     {
-      "name": "organization_id",
-      "in": "path",
-      "required": true,
-      "schema": {
-       "type": "string",
-       "format": "uuid",
-       "title": "Organization Id"
-      }
-     },
-     {
-      "name": "authorization",
-      "in": "header",
-      "required": false,
-      "schema": {
-       "anyOf": [
-        {
-         "type": "string"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "title": "Authorization"
-      }
-     }
-    ],
-    "responses": {
-     "200": {
-      "description": "Successful Response",
-      "content": {
-       "application/json": {
-        "schema": {
-         "type": "array",
-         "items": {
-          "$ref": "#/components/schemas/SocietyOut"
-         },
-         "title": "Response List Societies Api Organizations  Organization Id  Societies Get"
-        }
-       }
-      }
-     },
-     "422": {
-      "description": "Validation Error",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/HTTPValidationError"
-        }
-       }
-      }
-     }
-    }
-   },
-   "post": {
-    "tags": [
-     "properties"
-    ],
-    "summary": "Create Society",
-    "description": "Builder owner.",
-    "operationId": "create_society_api_organizations__organization_id__societies_post",
-    "parameters": [
-     {
-      "name": "organization_id",
-      "in": "path",
-      "required": true,
-      "schema": {
-       "type": "string",
-       "format": "uuid",
-       "title": "Organization Id"
-      }
-     },
-     {
-      "name": "authorization",
-      "in": "header",
-      "required": false,
-      "schema": {
-       "anyOf": [
-        {
-         "type": "string"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "title": "Authorization"
-      }
-     }
-    ],
-    "requestBody": {
-     "required": true,
-     "content": {
-      "application/json": {
-       "schema": {
-        "$ref": "#/components/schemas/SocietyIn"
-       }
-      }
-     }
-    },
-    "responses": {
-     "201": {
-      "description": "Successful Response",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/SocietyOut"
-        }
-       }
-      }
-     },
-     "422": {
-      "description": "Validation Error",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/HTTPValidationError"
-        }
-       }
-      }
-     }
-    }
-   }
-  },
-  "/api/organizations/{organization_id}/members": {
-   "get": {
-    "tags": [
-     "properties"
-    ],
-    "summary": "List Organization Members",
-    "description": "Builder owner.",
-    "operationId": "list_organization_members_api_organizations__organization_id__members_get",
-    "parameters": [
-     {
-      "name": "organization_id",
-      "in": "path",
-      "required": true,
-      "schema": {
-       "type": "string",
-       "format": "uuid",
-       "title": "Organization Id"
-      }
-     },
-     {
-      "name": "authorization",
-      "in": "header",
-      "required": false,
-      "schema": {
-       "anyOf": [
-        {
-         "type": "string"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "title": "Authorization"
-      }
-     }
-    ],
-    "responses": {
-     "200": {
-      "description": "Successful Response",
-      "content": {
-       "application/json": {
-        "schema": {
-         "type": "array",
-         "items": {
-          "$ref": "#/components/schemas/OrgMemberOut"
-         },
-         "title": "Response List Organization Members Api Organizations  Organization Id  Members Get"
-        }
-       }
-      }
-     },
-     "422": {
-      "description": "Validation Error",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/HTTPValidationError"
-        }
-       }
-      }
-     }
-    }
-   },
-   "post": {
-    "tags": [
-     "properties"
-    ],
-    "summary": "Add Organization Member",
-    "description": "Builder owner.",
-    "operationId": "add_organization_member_api_organizations__organization_id__members_post",
-    "parameters": [
-     {
-      "name": "organization_id",
-      "in": "path",
-      "required": true,
-      "schema": {
-       "type": "string",
-       "format": "uuid",
-       "title": "Organization Id"
-      }
-     },
-     {
-      "name": "authorization",
-      "in": "header",
-      "required": false,
-      "schema": {
-       "anyOf": [
-        {
-         "type": "string"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "title": "Authorization"
-      }
-     }
-    ],
-    "requestBody": {
-     "required": true,
-     "content": {
-      "application/json": {
-       "schema": {
-        "$ref": "#/components/schemas/OrgMemberIn"
-       }
-      }
-     }
-    },
-    "responses": {
-     "201": {
-      "description": "Successful Response",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/OrgMemberOut"
-        }
-       }
-      }
-     },
-     "422": {
-      "description": "Validation Error",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/HTTPValidationError"
-        }
-       }
-      }
-     }
-    }
-   }
-  },
-  "/api/organizations/{organization_id}/members/{member_id}": {
-   "delete": {
-    "tags": [
-     "properties"
-    ],
-    "summary": "Remove Organization Member",
-    "description": "Builder owner. The last active owner cannot be removed (409 last_owner).",
-    "operationId": "remove_organization_member_api_organizations__organization_id__members__member_id__delete",
-    "parameters": [
-     {
-      "name": "organization_id",
-      "in": "path",
-      "required": true,
-      "schema": {
-       "type": "string",
-       "format": "uuid",
-       "title": "Organization Id"
-      }
-     },
-     {
-      "name": "member_id",
-      "in": "path",
-      "required": true,
-      "schema": {
-       "type": "string",
-       "format": "uuid",
-       "title": "Member Id"
-      }
-     },
-     {
-      "name": "authorization",
-      "in": "header",
-      "required": false,
-      "schema": {
-       "anyOf": [
-        {
-         "type": "string"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "title": "Authorization"
-      }
-     }
-    ],
-    "responses": {
-     "204": {
-      "description": "Successful Response"
-     },
-     "422": {
-      "description": "Validation Error",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/HTTPValidationError"
-        }
-       }
-      }
-     }
-    }
-   }
-  },
   "/api/societies/{society_id}": {
    "get": {
     "tags": [
@@ -791,69 +464,6 @@
         }
        }
       }
-     },
-     "422": {
-      "description": "Validation Error",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/HTTPValidationError"
-        }
-       }
-      }
-     }
-    }
-   }
-  },
-  "/api/societies/{society_id}/handover": {
-   "post": {
-    "tags": [
-     "properties"
-    ],
-    "summary": "Hand Over Society",
-    "description": "Builder owner. The residents' admin takes over and the builder's access ends.",
-    "operationId": "hand_over_society_api_societies__society_id__handover_post",
-    "parameters": [
-     {
-      "name": "society_id",
-      "in": "path",
-      "required": true,
-      "schema": {
-       "type": "string",
-       "format": "uuid",
-       "title": "Society Id"
-      }
-     },
-     {
-      "name": "authorization",
-      "in": "header",
-      "required": false,
-      "schema": {
-       "anyOf": [
-        {
-         "type": "string"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "title": "Authorization"
-      }
-     }
-    ],
-    "requestBody": {
-     "required": true,
-     "content": {
-      "application/json": {
-       "schema": {
-        "$ref": "#/components/schemas/HandoverIn"
-       }
-      }
-     }
-    },
-    "responses": {
-     "204": {
-      "description": "Successful Response"
      },
      "422": {
       "description": "Validation Error",
@@ -1310,13 +920,13 @@
     }
    }
   },
-  "/api/societies/{society_id}/occupancies": {
+  "/api/societies/{society_id}/flat-users": {
    "post": {
     "tags": [
      "properties"
     ],
-    "summary": "Add Occupancy",
-    "operationId": "add_occupancy_api_societies__society_id__occupancies_post",
+    "summary": "Add Flat User",
+    "operationId": "add_flat_user_api_societies__society_id__flat_users_post",
     "parameters": [
      {
       "name": "society_id",
@@ -1350,7 +960,7 @@
      "content": {
       "application/json": {
        "schema": {
-        "$ref": "#/components/schemas/OccupancyIn"
+        "$ref": "#/components/schemas/FlatUserIn"
        }
       }
      }
@@ -1361,7 +971,7 @@
       "content": {
        "application/json": {
         "schema": {
-         "$ref": "#/components/schemas/OccupancyOut"
+         "$ref": "#/components/schemas/FlatUserOut"
         }
        }
       }
@@ -1379,22 +989,22 @@
     }
    }
   },
-  "/api/societies/{society_id}/occupancies/{occupancy_id}": {
+  "/api/societies/{society_id}/flat-users/{flat_user_id}": {
    "patch": {
     "tags": [
      "properties"
     ],
-    "summary": "Update Occupancy",
-    "operationId": "update_occupancy_api_societies__society_id__occupancies__occupancy_id__patch",
+    "summary": "Update Flat User",
+    "operationId": "update_flat_user_api_societies__society_id__flat_users__flat_user_id__patch",
     "parameters": [
      {
-      "name": "occupancy_id",
+      "name": "flat_user_id",
       "in": "path",
       "required": true,
       "schema": {
        "type": "string",
        "format": "uuid",
-       "title": "Occupancy Id"
+       "title": "Flat User Id"
       }
      },
      {
@@ -1429,7 +1039,7 @@
      "content": {
       "application/json": {
        "schema": {
-        "$ref": "#/components/schemas/OccupancyPatch"
+        "$ref": "#/components/schemas/FlatUserPatch"
        }
       }
      }
@@ -1440,7 +1050,7 @@
       "content": {
        "application/json": {
         "schema": {
-         "$ref": "#/components/schemas/OccupancyOut"
+         "$ref": "#/components/schemas/FlatUserOut"
         }
        }
       }
@@ -1458,23 +1068,23 @@
     }
    }
   },
-  "/api/societies/{society_id}/occupancies/{occupancy_id}/end": {
+  "/api/societies/{society_id}/flat-users/{flat_user_id}/end": {
    "post": {
     "tags": [
      "properties"
     ],
-    "summary": "End Occupancy",
+    "summary": "End Flat User",
     "description": "Office, or an owner/tenant living in the flat ending a family member.",
-    "operationId": "end_occupancy_api_societies__society_id__occupancies__occupancy_id__end_post",
+    "operationId": "end_flat_user_api_societies__society_id__flat_users__flat_user_id__end_post",
     "parameters": [
      {
-      "name": "occupancy_id",
+      "name": "flat_user_id",
       "in": "path",
       "required": true,
       "schema": {
        "type": "string",
        "format": "uuid",
-       "title": "Occupancy Id"
+       "title": "Flat User Id"
       }
      },
      {
@@ -1509,7 +1119,7 @@
      "content": {
       "application/json": {
        "schema": {
-        "$ref": "#/components/schemas/OccupancyEnd"
+        "$ref": "#/components/schemas/FlatUserEnd"
        }
       }
      }
@@ -1520,7 +1130,7 @@
       "content": {
        "application/json": {
         "schema": {
-         "$ref": "#/components/schemas/OccupancyOut"
+         "$ref": "#/components/schemas/FlatUserOut"
         }
        }
       }
@@ -1670,14 +1280,14 @@
     }
    }
   },
-  "/api/societies/{society_id}/memberships": {
+  "/api/societies/{society_id}/society-roles": {
    "get": {
     "tags": [
      "properties"
     ],
-    "summary": "List Memberships",
-    "description": "Invited and active people who work for or run the property.",
-    "operationId": "list_memberships_api_societies__society_id__memberships_get",
+    "summary": "List Society Roles",
+    "description": "Everyone who works for or runs the society.",
+    "operationId": "list_society_roles_api_societies__society_id__society_roles_get",
     "parameters": [
      {
       "name": "society_id",
@@ -1714,9 +1324,9 @@
         "schema": {
          "type": "array",
          "items": {
-          "$ref": "#/components/schemas/MembershipOut"
+          "$ref": "#/components/schemas/SocietyRoleOut"
          },
-         "title": "Response List Memberships Api Societies  Society Id  Memberships Get"
+         "title": "Response List Society Roles Api Societies  Society Id  Society Roles Get"
         }
        }
       }
@@ -1737,8 +1347,8 @@
     "tags": [
      "properties"
     ],
-    "summary": "Add Membership",
-    "operationId": "add_membership_api_societies__society_id__memberships_post",
+    "summary": "Add Society Role",
+    "operationId": "add_society_role_api_societies__society_id__society_roles_post",
     "parameters": [
      {
       "name": "society_id",
@@ -1772,7 +1382,7 @@
      "content": {
       "application/json": {
        "schema": {
-        "$ref": "#/components/schemas/MembershipIn"
+        "$ref": "#/components/schemas/SocietyRoleIn"
        }
       }
      }
@@ -1783,7 +1393,7 @@
       "content": {
        "application/json": {
         "schema": {
-         "$ref": "#/components/schemas/MembershipOut"
+         "$ref": "#/components/schemas/SocietyRoleOut"
         }
        }
       }
@@ -1801,22 +1411,22 @@
     }
    }
   },
-  "/api/societies/{society_id}/memberships/{membership_id}": {
+  "/api/societies/{society_id}/society-roles/{role_id}": {
    "delete": {
     "tags": [
      "properties"
     ],
-    "summary": "Remove Membership",
-    "operationId": "remove_membership_api_societies__society_id__memberships__membership_id__delete",
+    "summary": "Remove Society Role",
+    "operationId": "remove_society_role_api_societies__society_id__society_roles__role_id__delete",
     "parameters": [
      {
-      "name": "membership_id",
+      "name": "role_id",
       "in": "path",
       "required": true,
       "schema": {
        "type": "string",
        "format": "uuid",
-       "title": "Membership Id"
+       "title": "Role Id"
       }
      },
      {
@@ -1863,22 +1473,22 @@
     }
    }
   },
-  "/api/societies/{society_id}/memberships/{membership_id}/pin": {
+  "/api/societies/{society_id}/society-roles/{role_id}/pin": {
    "put": {
     "tags": [
      "properties"
     ],
     "summary": "Set Guard Pin",
-    "operationId": "set_guard_pin_api_societies__society_id__memberships__membership_id__pin_put",
+    "operationId": "set_guard_pin_api_societies__society_id__society_roles__role_id__pin_put",
     "parameters": [
      {
-      "name": "membership_id",
+      "name": "role_id",
       "in": "path",
       "required": true,
       "schema": {
        "type": "string",
        "format": "uuid",
-       "title": "Membership Id"
+       "title": "Role Id"
       }
      },
      {
@@ -2116,6 +1726,154 @@
        "application/json": {
         "schema": {
          "$ref": "#/components/schemas/ImportResult"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/societies/{society_id}/people/{user_id}": {
+   "get": {
+    "tags": [
+     "people"
+    ],
+    "summary": "Get Person",
+    "description": "Anyone in the society. How much is filled in depends on who asks.",
+    "operationId": "get_person_api_societies__society_id__people__user_id__get",
+    "parameters": [
+     {
+      "name": "user_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "User Id"
+      }
+     },
+     {
+      "name": "society_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Society Id"
+      }
+     },
+     {
+      "name": "authorization",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PersonOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "patch": {
+    "tags": [
+     "people"
+    ],
+    "summary": "Update Person",
+    "description": "Only until they log in for the first time (409 person_has_joined).",
+    "operationId": "update_person_api_societies__society_id__people__user_id__patch",
+    "parameters": [
+     {
+      "name": "user_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "User Id"
+      }
+     },
+     {
+      "name": "society_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Society Id"
+      }
+     },
+     {
+      "name": "authorization",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PersonPatch"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PersonOut"
         }
        }
       }
@@ -4526,22 +4284,22 @@
     }
    }
   },
-  "/api/societies/{society_id}/workers/{membership_id}/categories": {
+  "/api/societies/{society_id}/workers/{role_id}/categories": {
    "put": {
     "tags": [
      "requests"
     ],
     "summary": "Set Worker Categories",
-    "operationId": "set_worker_categories_api_societies__society_id__workers__membership_id__categories_put",
+    "operationId": "set_worker_categories_api_societies__society_id__workers__role_id__categories_put",
     "parameters": [
      {
-      "name": "membership_id",
+      "name": "role_id",
       "in": "path",
       "required": true,
       "schema": {
        "type": "string",
        "format": "uuid",
-       "title": "Membership Id"
+       "title": "Role Id"
       }
      },
      {
@@ -8987,70 +8745,6 @@
     }
    }
   },
-  "/api/organizations/{organization_id}/dashboard": {
-   "get": {
-    "tags": [
-     "dashboard"
-    ],
-    "summary": "Get Dashboard",
-    "description": "Builder owner or viewer.",
-    "operationId": "get_dashboard_api_organizations__organization_id__dashboard_get",
-    "parameters": [
-     {
-      "name": "organization_id",
-      "in": "path",
-      "required": true,
-      "schema": {
-       "type": "string",
-       "format": "uuid",
-       "title": "Organization Id"
-      }
-     },
-     {
-      "name": "authorization",
-      "in": "header",
-      "required": false,
-      "schema": {
-       "anyOf": [
-        {
-         "type": "string"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "title": "Authorization"
-      }
-     }
-    ],
-    "responses": {
-     "200": {
-      "description": "Successful Response",
-      "content": {
-       "application/json": {
-        "schema": {
-         "type": "array",
-         "items": {
-          "$ref": "#/components/schemas/PropertyNumbers"
-         },
-         "title": "Response Get Dashboard Api Organizations  Organization Id  Dashboard Get"
-        }
-       }
-      }
-     },
-     "422": {
-      "description": "Validation Error",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/HTTPValidationError"
-        }
-       }
-      }
-     }
-    }
-   }
-  },
   "/api/me/notifications": {
    "get": {
     "tags": [
@@ -9229,10 +8923,10 @@
       "type": "integer",
       "title": "Version"
      },
-     "membership_id": {
+     "role_id": {
       "type": "string",
       "format": "uuid",
-      "title": "Membership Id"
+      "title": "Role Id"
      },
      "note": {
       "anyOf": [
@@ -9252,7 +8946,7 @@
     "type": "object",
     "required": [
      "version",
-     "membership_id"
+     "role_id"
     ],
     "title": "AssignIn"
    },
@@ -9429,8 +9123,15 @@
       "title": "Flat"
      },
      "block_id": {
-      "type": "string",
-      "format": "uuid",
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
       "title": "Block Id"
      },
      "block": {
@@ -10092,6 +9793,18 @@
       "type": "string",
       "title": "By"
      },
+     "by_user_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "By User Id"
+     },
      "created_at": {
       "type": "string",
       "format": "date-time",
@@ -10104,6 +9817,7 @@
      "new_value",
      "reason",
      "by",
+     "by_user_id",
      "created_at"
     ],
     "title": "CorrectionOut"
@@ -10129,11 +9843,17 @@
       ],
       "title": "Phone"
      },
-     "work_type": {
+     "relation": {
       "type": "string",
-      "maxLength": 120,
-      "minLength": 1,
-      "title": "Work Type"
+      "enum": [
+       "maid",
+       "cook",
+       "driver",
+       "nanny",
+       "gardener",
+       "helper"
+      ],
+      "title": "Relation"
      },
      "flat_ids": {
       "items": {
@@ -10142,6 +9862,7 @@
       },
       "type": "array",
       "maxItems": 100,
+      "minItems": 1,
       "title": "Flat Ids"
      },
      "photo_id": {
@@ -10161,7 +9882,7 @@
     "type": "object",
     "required": [
      "name",
-     "work_type",
+     "relation",
      "flat_ids"
     ],
     "title": "DailyHelpIn"
@@ -10173,13 +9894,29 @@
       "format": "uuid",
       "title": "Id"
      },
+     "user_id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "User Id"
+     },
      "name": {
       "type": "string",
       "title": "Name"
      },
-     "work_type": {
-      "type": "string",
-      "title": "Work Type"
+     "relations": {
+      "items": {
+       "type": "string",
+       "enum": [
+        "maid",
+        "cook",
+        "driver",
+        "nanny",
+        "gardener",
+        "helper"
+       ]
+      },
+      "type": "array",
+      "title": "Relations"
      },
      "code": {
       "anyOf": [
@@ -10207,12 +9944,12 @@
       "type": "boolean",
       "title": "Is Active"
      },
-     "flat_labels": {
+     "flats": {
       "items": {
-       "type": "string"
+       "$ref": "#/components/schemas/FlatRef"
       },
       "type": "array",
-      "title": "Flat Labels"
+      "title": "Flats"
      },
      "photo": {
       "anyOf": [
@@ -10240,12 +9977,13 @@
     "type": "object",
     "required": [
      "id",
+     "user_id",
      "name",
-     "work_type",
+     "relations",
      "code",
      "phone",
      "is_active",
-     "flat_labels",
+     "flats",
      "photo",
      "inside_since"
     ],
@@ -10253,44 +9991,24 @@
    },
    "DailyHelpPatch": {
     "properties": {
-     "name": {
+     "relation": {
       "anyOf": [
        {
         "type": "string",
-        "maxLength": 120,
-        "minLength": 1
+        "enum": [
+         "maid",
+         "cook",
+         "driver",
+         "nanny",
+         "gardener",
+         "helper"
+        ]
        },
        {
         "type": "null"
        }
       ],
-      "title": "Name"
-     },
-     "phone": {
-      "anyOf": [
-       {
-        "type": "string",
-        "maxLength": 20,
-        "minLength": 10
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Phone"
-     },
-     "work_type": {
-      "anyOf": [
-       {
-        "type": "string",
-        "maxLength": 120,
-        "minLength": 1
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Work Type"
+      "title": "Relation"
      },
      "flat_ids": {
       "anyOf": [
@@ -10334,7 +10052,8 @@
     },
     "additionalProperties": false,
     "type": "object",
-    "title": "DailyHelpPatch"
+    "title": "DailyHelpPatch",
+    "description": "Their name and phone number are on the person's own page."
    },
    "DecisionIn": {
     "properties": {
@@ -10773,8 +10492,15 @@
       "title": "Id"
      },
      "block_id": {
-      "type": "string",
-      "format": "uuid",
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
       "title": "Block Id"
      },
      "label": {
@@ -10822,16 +10548,16 @@
       "type": "boolean",
       "title": "Is Active"
      },
-     "resident_names": {
+     "residents": {
       "items": {
-       "type": "string"
+       "$ref": "#/components/schemas/PersonRef"
       },
       "type": "array",
-      "title": "Resident Names"
+      "title": "Residents"
      },
      "people": {
       "items": {
-       "$ref": "#/components/schemas/OccupancyOut"
+       "$ref": "#/components/schemas/FlatUserOut"
       },
       "type": "array",
       "title": "People"
@@ -10854,7 +10580,7 @@
      "area_sqft",
      "flat_type",
      "is_active",
-     "resident_names",
+     "residents",
      "people",
      "vehicles"
     ],
@@ -10920,8 +10646,15 @@
    "FlatIn": {
     "properties": {
      "block_id": {
-      "type": "string",
-      "format": "uuid",
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
       "title": "Block Id"
      },
      "number": {
@@ -10973,7 +10706,6 @@
     "additionalProperties": false,
     "type": "object",
     "required": [
-     "block_id",
      "number"
     ],
     "title": "FlatIn"
@@ -10986,8 +10718,15 @@
       "title": "Id"
      },
      "block_id": {
-      "type": "string",
-      "format": "uuid",
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
       "title": "Block Id"
      },
      "label": {
@@ -11035,12 +10774,12 @@
       "type": "boolean",
       "title": "Is Active"
      },
-     "resident_names": {
+     "residents": {
       "items": {
-       "type": "string"
+       "$ref": "#/components/schemas/PersonRef"
       },
       "type": "array",
-      "title": "Resident Names"
+      "title": "Residents"
      }
     },
     "type": "object",
@@ -11053,7 +10792,7 @@
      "area_sqft",
      "flat_type",
      "is_active",
-     "resident_names"
+     "residents"
     ],
     "title": "FlatOut"
    },
@@ -11126,6 +10865,294 @@
     "additionalProperties": false,
     "type": "object",
     "title": "FlatPatch"
+   },
+   "FlatRef": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Id"
+     },
+     "label": {
+      "type": "string",
+      "title": "Label"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "label"
+    ],
+    "title": "FlatRef"
+   },
+   "FlatUserEnd": {
+    "properties": {
+     "ends_on": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Ends On"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "title": "FlatUserEnd"
+   },
+   "FlatUserIn": {
+    "properties": {
+     "flat_id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Flat Id"
+     },
+     "name": {
+      "type": "string",
+      "maxLength": 120,
+      "minLength": 1,
+      "title": "Name"
+     },
+     "phone": {
+      "type": "string",
+      "maxLength": 20,
+      "minLength": 10,
+      "title": "Phone"
+     },
+     "relation": {
+      "type": "string",
+      "enum": [
+       "owner",
+       "tenant",
+       "family"
+      ],
+      "title": "Relation"
+     },
+     "lives_here": {
+      "type": "boolean",
+      "title": "Lives Here",
+      "default": true
+     },
+     "approves_visitors": {
+      "type": "boolean",
+      "title": "Approves Visitors",
+      "default": true
+     },
+     "sees_bills": {
+      "type": "boolean",
+      "title": "Sees Bills",
+      "default": true
+     },
+     "pays_bills": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Pays Bills"
+     },
+     "starts_on": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Starts On"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "flat_id",
+     "name",
+     "phone",
+     "relation"
+    ],
+    "title": "FlatUserIn",
+    "description": "Office adds anyone. A resident who lives in the flat may add family only."
+   },
+   "FlatUserOut": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Id"
+     },
+     "flat_id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Flat Id"
+     },
+     "user_id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "User Id"
+     },
+     "name": {
+      "type": "string",
+      "title": "Name"
+     },
+     "phone": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Phone"
+     },
+     "has_joined": {
+      "type": "boolean",
+      "title": "Has Joined"
+     },
+     "relation": {
+      "anyOf": [
+       {
+        "type": "string",
+        "enum": [
+         "owner",
+         "tenant",
+         "family"
+        ]
+       },
+       {
+        "type": "string",
+        "enum": [
+         "maid",
+         "cook",
+         "driver",
+         "nanny",
+         "gardener",
+         "helper"
+        ]
+       }
+      ],
+      "title": "Relation"
+     },
+     "lives_here": {
+      "type": "boolean",
+      "title": "Lives Here"
+     },
+     "approves_visitors": {
+      "type": "boolean",
+      "title": "Approves Visitors"
+     },
+     "sees_bills": {
+      "type": "boolean",
+      "title": "Sees Bills"
+     },
+     "pays_bills": {
+      "type": "boolean",
+      "title": "Pays Bills"
+     },
+     "status": {
+      "type": "string",
+      "enum": [
+       "active",
+       "ended"
+      ],
+      "title": "Status"
+     },
+     "starts_on": {
+      "type": "string",
+      "format": "date",
+      "title": "Starts On"
+     },
+     "ends_on": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Ends On"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "flat_id",
+     "user_id",
+     "name",
+     "phone",
+     "has_joined",
+     "relation",
+     "lives_here",
+     "approves_visitors",
+     "sees_bills",
+     "pays_bills",
+     "status",
+     "starts_on",
+     "ends_on"
+    ],
+    "title": "FlatUserOut"
+   },
+   "FlatUserPatch": {
+    "properties": {
+     "lives_here": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Lives Here"
+     },
+     "approves_visitors": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Approves Visitors"
+     },
+     "sees_bills": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Sees Bills"
+     },
+     "pays_bills": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Pays Bills"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "title": "FlatUserPatch"
    },
    "GateData": {
     "properties": {
@@ -11433,10 +11460,10 @@
    },
    "GateGuard": {
     "properties": {
-     "membership_id": {
+     "role_id": {
       "type": "string",
       "format": "uuid",
-      "title": "Membership Id"
+      "title": "Role Id"
      },
      "name": {
       "type": "string",
@@ -11445,7 +11472,7 @@
     },
     "type": "object",
     "required": [
-     "membership_id",
+     "role_id",
      "name"
     ],
     "title": "GateGuard"
@@ -11465,9 +11492,20 @@
       "type": "string",
       "title": "Name"
      },
-     "work_type": {
-      "type": "string",
-      "title": "Work Type"
+     "relations": {
+      "items": {
+       "type": "string",
+       "enum": [
+        "maid",
+        "cook",
+        "driver",
+        "nanny",
+        "gardener",
+        "helper"
+       ]
+      },
+      "type": "array",
+      "title": "Relations"
      },
      "flat_ids": {
       "items": {
@@ -11493,7 +11531,7 @@
      "id",
      "code",
      "name",
-     "work_type",
+     "relations",
      "flat_ids",
      "photo"
     ],
@@ -11634,34 +11672,6 @@
     "type": "object",
     "title": "HTTPValidationError"
    },
-   "HandoverIn": {
-    "properties": {
-     "admin_phone": {
-      "type": "string",
-      "maxLength": 20,
-      "minLength": 10,
-      "title": "Admin Phone"
-     },
-     "admin_name": {
-      "type": "string",
-      "maxLength": 120,
-      "minLength": 1,
-      "title": "Admin Name"
-     },
-     "confirm_name": {
-      "type": "string",
-      "title": "Confirm Name"
-     }
-    },
-    "additionalProperties": false,
-    "type": "object",
-    "required": [
-     "admin_phone",
-     "admin_name",
-     "confirm_name"
-    ],
-    "title": "HandoverIn"
-   },
    "ImportPreview": {
     "properties": {
      "rows": {
@@ -11741,16 +11751,16 @@
       "type": "integer",
       "title": "Flats Created"
      },
-     "people_invited": {
+     "people_added": {
       "type": "integer",
-      "title": "People Invited"
+      "title": "People Added"
      }
     },
     "type": "object",
     "required": [
      "blocks_created",
      "flats_created",
-     "people_invited"
+     "people_added"
     ],
     "title": "ImportResult"
    },
@@ -11886,13 +11896,6 @@
      "user": {
       "$ref": "#/components/schemas/MeUser"
      },
-     "organizations": {
-      "items": {
-       "$ref": "#/components/schemas/MeOrganization"
-      },
-      "type": "array",
-      "title": "Organizations"
-     },
      "societies": {
       "items": {
        "$ref": "#/components/schemas/MeSociety"
@@ -11904,7 +11907,6 @@
     "type": "object",
     "required": [
      "user",
-     "organizations",
      "societies"
     ],
     "title": "Me"
@@ -11916,10 +11918,10 @@
       "format": "uuid",
       "title": "Id"
      },
-     "occupancy_id": {
+     "flat_user_id": {
       "type": "string",
       "format": "uuid",
-      "title": "Occupancy Id"
+      "title": "Flat User Id"
      },
      "label": {
       "type": "string",
@@ -11950,7 +11952,7 @@
     "type": "object",
     "required": [
      "id",
-     "occupancy_id",
+     "flat_user_id",
      "label",
      "relation",
      "lives_here",
@@ -11959,47 +11961,19 @@
     ],
     "title": "MeFlat"
    },
-   "MeOrganization": {
-    "properties": {
-     "id": {
-      "type": "string",
-      "format": "uuid",
-      "title": "Id"
-     },
-     "name": {
-      "type": "string",
-      "title": "Name"
-     },
-     "role": {
-      "type": "string",
-      "enum": [
-       "owner",
-       "viewer"
-      ],
-      "title": "Role"
-     }
-    },
-    "type": "object",
-    "required": [
-     "id",
-     "name",
-     "role"
-    ],
-    "title": "MeOrganization"
-   },
    "MeRole": {
     "properties": {
-     "membership_id": {
+     "role_id": {
       "type": "string",
       "format": "uuid",
-      "title": "Membership Id"
+      "title": "Role Id"
      },
      "role": {
       "type": "string",
       "enum": [
        "admin",
        "manager",
-       "treasurer",
+       "accountant",
        "secretary",
        "worker",
        "guard"
@@ -12017,12 +11991,20 @@
        }
       ],
       "title": "Block Id"
+     },
+     "permissions": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Permissions"
      }
     },
     "type": "object",
     "required": [
-     "membership_id",
-     "role"
+     "role_id",
+     "role",
+     "permissions"
     ],
     "title": "MeRole"
    },
@@ -12093,139 +12075,6 @@
      "language"
     ],
     "title": "MeUser"
-   },
-   "MembershipIn": {
-    "properties": {
-     "name": {
-      "type": "string",
-      "maxLength": 120,
-      "minLength": 1,
-      "title": "Name"
-     },
-     "phone": {
-      "anyOf": [
-       {
-        "type": "string",
-        "maxLength": 20,
-        "minLength": 10
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Phone"
-     },
-     "role": {
-      "type": "string",
-      "enum": [
-       "admin",
-       "manager",
-       "treasurer",
-       "secretary",
-       "worker",
-       "guard"
-      ],
-      "title": "Role"
-     },
-     "block_id": {
-      "anyOf": [
-       {
-        "type": "string",
-        "format": "uuid"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Block Id"
-     },
-     "pin": {
-      "anyOf": [
-       {
-        "type": "string",
-        "pattern": "^[0-9]{6}$"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Pin"
-     }
-    },
-    "additionalProperties": false,
-    "type": "object",
-    "required": [
-     "name",
-     "role"
-    ],
-    "title": "MembershipIn"
-   },
-   "MembershipOut": {
-    "properties": {
-     "id": {
-      "type": "string",
-      "format": "uuid",
-      "title": "Id"
-     },
-     "name": {
-      "type": "string",
-      "title": "Name"
-     },
-     "phone": {
-      "anyOf": [
-       {
-        "type": "string"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Phone"
-     },
-     "role": {
-      "type": "string",
-      "enum": [
-       "admin",
-       "manager",
-       "treasurer",
-       "secretary",
-       "worker",
-       "guard"
-      ],
-      "title": "Role"
-     },
-     "block_id": {
-      "anyOf": [
-       {
-        "type": "string",
-        "format": "uuid"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Block Id"
-     },
-     "status": {
-      "type": "string",
-      "enum": [
-       "invited",
-       "active",
-       "removed"
-      ],
-      "title": "Status"
-     }
-    },
-    "type": "object",
-    "required": [
-     "id",
-     "name",
-     "phone",
-     "role",
-     "block_id",
-     "status"
-    ],
-    "title": "MembershipOut"
    },
    "MessageIn": {
     "properties": {
@@ -12517,7 +12366,7 @@
       ],
       "title": "Pass Id"
      },
-     "daily_help_id": {
+     "gate_code_id": {
       "anyOf": [
        {
         "type": "string",
@@ -12527,7 +12376,7 @@
         "type": "null"
        }
       ],
-      "title": "Daily Help Id"
+      "title": "Gate Code Id"
      },
      "offline": {
       "type": "boolean",
@@ -12545,6 +12394,11 @@
    },
    "NotRead": {
     "properties": {
+     "user_id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "User Id"
+     },
      "name": {
       "type": "string",
       "title": "Name"
@@ -12560,6 +12414,7 @@
     },
     "type": "object",
     "required": [
+     "user_id",
      "name",
      "flat",
      "has_joined"
@@ -12811,236 +12666,6 @@
     ],
     "title": "NotificationOut"
    },
-   "OccupancyEnd": {
-    "properties": {
-     "ends_on": {
-      "anyOf": [
-       {
-        "type": "string",
-        "format": "date"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Ends On"
-     }
-    },
-    "additionalProperties": false,
-    "type": "object",
-    "title": "OccupancyEnd"
-   },
-   "OccupancyIn": {
-    "properties": {
-     "flat_id": {
-      "type": "string",
-      "format": "uuid",
-      "title": "Flat Id"
-     },
-     "name": {
-      "type": "string",
-      "maxLength": 120,
-      "minLength": 1,
-      "title": "Name"
-     },
-     "phone": {
-      "type": "string",
-      "maxLength": 20,
-      "minLength": 10,
-      "title": "Phone"
-     },
-     "relation": {
-      "type": "string",
-      "enum": [
-       "owner",
-       "tenant",
-       "family"
-      ],
-      "title": "Relation"
-     },
-     "lives_here": {
-      "type": "boolean",
-      "title": "Lives Here",
-      "default": true
-     },
-     "approves_visitors": {
-      "type": "boolean",
-      "title": "Approves Visitors",
-      "default": true
-     },
-     "sees_bills": {
-      "type": "boolean",
-      "title": "Sees Bills",
-      "default": true
-     },
-     "starts_on": {
-      "anyOf": [
-       {
-        "type": "string",
-        "format": "date"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Starts On"
-     }
-    },
-    "additionalProperties": false,
-    "type": "object",
-    "required": [
-     "flat_id",
-     "name",
-     "phone",
-     "relation"
-    ],
-    "title": "OccupancyIn",
-    "description": "Office adds anyone. A resident who lives in the flat may add family only."
-   },
-   "OccupancyOut": {
-    "properties": {
-     "id": {
-      "type": "string",
-      "format": "uuid",
-      "title": "Id"
-     },
-     "flat_id": {
-      "type": "string",
-      "format": "uuid",
-      "title": "Flat Id"
-     },
-     "name": {
-      "type": "string",
-      "title": "Name"
-     },
-     "phone": {
-      "anyOf": [
-       {
-        "type": "string"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Phone"
-     },
-     "relation": {
-      "type": "string",
-      "enum": [
-       "owner",
-       "tenant",
-       "family"
-      ],
-      "title": "Relation"
-     },
-     "lives_here": {
-      "type": "boolean",
-      "title": "Lives Here"
-     },
-     "approves_visitors": {
-      "type": "boolean",
-      "title": "Approves Visitors"
-     },
-     "sees_bills": {
-      "type": "boolean",
-      "title": "Sees Bills"
-     },
-     "status": {
-      "type": "string",
-      "enum": [
-       "invited",
-       "active",
-       "ended"
-      ],
-      "title": "Status"
-     },
-     "starts_on": {
-      "type": "string",
-      "format": "date",
-      "title": "Starts On"
-     },
-     "ends_on": {
-      "anyOf": [
-       {
-        "type": "string",
-        "format": "date"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Ends On"
-     }
-    },
-    "type": "object",
-    "required": [
-     "id",
-     "flat_id",
-     "name",
-     "phone",
-     "relation",
-     "lives_here",
-     "approves_visitors",
-     "sees_bills",
-     "status",
-     "starts_on",
-     "ends_on"
-    ],
-    "title": "OccupancyOut"
-   },
-   "OccupancyPatch": {
-    "properties": {
-     "name": {
-      "anyOf": [
-       {
-        "type": "string",
-        "maxLength": 120,
-        "minLength": 1
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Name"
-     },
-     "lives_here": {
-      "anyOf": [
-       {
-        "type": "boolean"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Lives Here"
-     },
-     "approves_visitors": {
-      "anyOf": [
-       {
-        "type": "boolean"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Approves Visitors"
-     },
-     "sees_bills": {
-      "anyOf": [
-       {
-        "type": "boolean"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Sees Bills"
-     }
-    },
-    "additionalProperties": false,
-    "type": "object",
-    "title": "OccupancyPatch"
-   },
    "OpeningBalanceIn": {
     "properties": {
      "amount_paise": {
@@ -13062,69 +12687,6 @@
      "due_on"
     ],
     "title": "OpeningBalanceIn"
-   },
-   "OrgMemberIn": {
-    "properties": {
-     "phone": {
-      "type": "string",
-      "maxLength": 20,
-      "minLength": 10,
-      "title": "Phone"
-     },
-     "role": {
-      "type": "string",
-      "enum": [
-       "owner",
-       "viewer"
-      ],
-      "title": "Role"
-     }
-    },
-    "additionalProperties": false,
-    "type": "object",
-    "required": [
-     "phone",
-     "role"
-    ],
-    "title": "OrgMemberIn"
-   },
-   "OrgMemberOut": {
-    "properties": {
-     "id": {
-      "type": "string",
-      "format": "uuid",
-      "title": "Id"
-     },
-     "phone": {
-      "type": "string",
-      "title": "Phone"
-     },
-     "role": {
-      "type": "string",
-      "enum": [
-       "owner",
-       "viewer"
-      ],
-      "title": "Role"
-     },
-     "status": {
-      "type": "string",
-      "enum": [
-       "invited",
-       "active",
-       "removed"
-      ],
-      "title": "Status"
-     }
-    },
-    "type": "object",
-    "required": [
-     "id",
-     "phone",
-     "role",
-     "status"
-    ],
-    "title": "OrgMemberOut"
    },
    "Page_NoticeOut_": {
     "properties": {
@@ -13570,6 +13132,350 @@
     ],
     "title": "PaymentOut"
    },
+   "PersonGateCode": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Id"
+     },
+     "code": {
+      "type": "string",
+      "title": "Code"
+     },
+     "is_active": {
+      "type": "boolean",
+      "title": "Is Active"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "code",
+     "is_active"
+    ],
+    "title": "PersonGateCode"
+   },
+   "PersonHome": {
+    "properties": {
+     "flat_user_id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Flat User Id"
+     },
+     "flat_id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Flat Id"
+     },
+     "label": {
+      "type": "string",
+      "title": "Label"
+     },
+     "relation": {
+      "anyOf": [
+       {
+        "type": "string",
+        "enum": [
+         "owner",
+         "tenant",
+         "family"
+        ]
+       },
+       {
+        "type": "string",
+        "enum": [
+         "maid",
+         "cook",
+         "driver",
+         "nanny",
+         "gardener",
+         "helper"
+        ]
+       }
+      ],
+      "title": "Relation"
+     },
+     "lives_here": {
+      "type": "boolean",
+      "title": "Lives Here"
+     },
+     "pays_bills": {
+      "type": "boolean",
+      "title": "Pays Bills"
+     },
+     "starts_on": {
+      "type": "string",
+      "format": "date",
+      "title": "Starts On"
+     },
+     "ends_on": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Ends On"
+     }
+    },
+    "type": "object",
+    "required": [
+     "flat_user_id",
+     "flat_id",
+     "label",
+     "relation",
+     "lives_here",
+     "pays_bills",
+     "starts_on",
+     "ends_on"
+    ],
+    "title": "PersonHome"
+   },
+   "PersonOut": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Id"
+     },
+     "name": {
+      "type": "string",
+      "title": "Name"
+     },
+     "phone": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Phone"
+     },
+     "has_joined": {
+      "type": "boolean",
+      "title": "Has Joined"
+     },
+     "can_edit": {
+      "type": "boolean",
+      "title": "Can Edit"
+     },
+     "flats": {
+      "items": {
+       "$ref": "#/components/schemas/PersonHome"
+      },
+      "type": "array",
+      "title": "Flats"
+     },
+     "roles": {
+      "items": {
+       "$ref": "#/components/schemas/PersonRole"
+      },
+      "type": "array",
+      "title": "Roles"
+     },
+     "gate_code": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/PersonGateCode"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "requests": {
+      "items": {
+       "$ref": "#/components/schemas/PersonRequest"
+      },
+      "type": "array",
+      "title": "Requests"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "name",
+     "phone",
+     "has_joined",
+     "can_edit",
+     "flats",
+     "roles",
+     "gate_code",
+     "requests"
+    ],
+    "title": "PersonOut",
+    "description": "One person in one society. Everyone there may see the name and the jobs; the rest is\nfilled in only as far as the viewer may see it."
+   },
+   "PersonPatch": {
+    "properties": {
+     "name": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 120,
+        "minLength": 1
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Name"
+     },
+     "phone": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 20,
+        "minLength": 10
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Phone"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "title": "PersonPatch"
+   },
+   "PersonRef": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Id"
+     },
+     "name": {
+      "type": "string",
+      "title": "Name"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "name"
+    ],
+    "title": "PersonRef",
+    "description": "Someone named on a screen. ``id`` opens their own page."
+   },
+   "PersonRequest": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Id"
+     },
+     "number": {
+      "type": "integer",
+      "title": "Number"
+     },
+     "title": {
+      "type": "string",
+      "title": "Title"
+     },
+     "status": {
+      "type": "string",
+      "enum": [
+       "queued",
+       "assigned",
+       "visited",
+       "waiting",
+       "done",
+       "closed",
+       "cancelled"
+      ],
+      "title": "Status"
+     },
+     "part": {
+      "type": "string",
+      "enum": [
+       "raised",
+       "assigned"
+      ],
+      "title": "Part"
+     },
+     "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Created At"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "number",
+     "title",
+     "status",
+     "part",
+     "created_at"
+    ],
+    "title": "PersonRequest"
+   },
+   "PersonRole": {
+    "properties": {
+     "role_id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Role Id"
+     },
+     "role": {
+      "type": "string",
+      "enum": [
+       "admin",
+       "manager",
+       "accountant",
+       "secretary",
+       "worker",
+       "guard"
+      ],
+      "title": "Role"
+     },
+     "block": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Block"
+     },
+     "starts_on": {
+      "type": "string",
+      "format": "date",
+      "title": "Starts On"
+     },
+     "ends_on": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Ends On"
+     }
+    },
+    "type": "object",
+    "required": [
+     "role_id",
+     "role",
+     "block",
+     "starts_on",
+     "ends_on"
+    ],
+    "title": "PersonRole"
+   },
    "PhotoLink": {
     "properties": {
      "id": {
@@ -13680,82 +13586,6 @@
      "charge"
     ],
     "title": "PreviewProblem"
-   },
-   "PropertyNumbers": {
-    "properties": {
-     "society_id": {
-      "type": "string",
-      "format": "uuid",
-      "title": "Society Id"
-     },
-     "name": {
-      "type": "string",
-      "title": "Name"
-     },
-     "city": {
-      "anyOf": [
-       {
-        "type": "string"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "City"
-     },
-     "flats": {
-      "type": "integer",
-      "title": "Flats"
-     },
-     "flats_on_app": {
-      "type": "integer",
-      "title": "Flats On App"
-     },
-     "entries_today": {
-      "type": "integer",
-      "title": "Entries Today"
-     },
-     "flagged_today": {
-      "type": "integer",
-      "title": "Flagged Today"
-     },
-     "open_requests": {
-      "type": "integer",
-      "title": "Open Requests"
-     },
-     "overdue_requests": {
-      "type": "integer",
-      "title": "Overdue Requests"
-     },
-     "due_paise": {
-      "type": "integer",
-      "title": "Due Paise"
-     },
-     "overdue_flats": {
-      "type": "integer",
-      "title": "Overdue Flats"
-     },
-     "collected_this_month_paise": {
-      "type": "integer",
-      "title": "Collected This Month Paise"
-     }
-    },
-    "type": "object",
-    "required": [
-     "society_id",
-     "name",
-     "city",
-     "flats",
-     "flats_on_app",
-     "entries_today",
-     "flagged_today",
-     "open_requests",
-     "overdue_requests",
-     "due_paise",
-     "overdue_flats",
-     "collected_this_month_paise"
-    ],
-    "title": "PropertyNumbers"
    },
    "PushDeviceIn": {
     "properties": {
@@ -13966,6 +13796,18 @@
       ],
       "title": "Guard Name"
      },
+     "guard_user_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Guard User Id"
+     },
      "received_at": {
       "type": "string",
       "format": "date-time",
@@ -14035,6 +13877,7 @@
      "answer_by",
      "flats",
      "guard_name",
+     "guard_user_id",
      "received_at",
      "details_removed",
      "flags",
@@ -14077,6 +13920,18 @@
       "type": "string",
       "title": "By"
      },
+     "by_user_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "By User Id"
+     },
      "occurred_at": {
       "type": "string",
       "format": "date-time",
@@ -14104,6 +13959,7 @@
      "kind",
      "flat_label",
      "by",
+     "by_user_id",
      "occurred_at",
      "received_at",
      "device_seq"
@@ -14249,6 +14105,18 @@
       ],
       "title": "Guard Name"
      },
+     "guard_user_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Guard User Id"
+     },
      "received_at": {
       "type": "string",
       "format": "date-time",
@@ -14293,6 +14161,7 @@
      "answer_by",
      "flats",
      "guard_name",
+     "guard_user_id",
      "received_at",
      "details_removed",
      "flags"
@@ -14632,6 +14501,30 @@
       ],
       "title": "Worker Name"
      },
+     "worker_user_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Worker User Id"
+     },
+     "flat_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Flat Id"
+     },
      "due_at": {
       "type": "string",
       "format": "date-time",
@@ -14655,7 +14548,7 @@
       "format": "uuid",
       "title": "Category Id"
      },
-     "flat_id": {
+     "assigned_to_role_id": {
       "anyOf": [
        {
         "type": "string",
@@ -14665,23 +14558,16 @@
         "type": "null"
        }
       ],
-      "title": "Flat Id"
-     },
-     "assigned_to_membership_id": {
-      "anyOf": [
-       {
-        "type": "string",
-        "format": "uuid"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Assigned To Membership Id"
+      "title": "Assigned To Role Id"
      },
      "raised_by": {
       "type": "string",
       "title": "Raised By"
+     },
+     "raised_by_user_id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Raised By User Id"
      },
      "description": {
       "anyOf": [
@@ -14728,14 +14614,16 @@
      "waiting_for",
      "expected_on",
      "worker_name",
+     "worker_user_id",
+     "flat_id",
      "due_at",
      "is_overdue",
      "created_at",
      "version",
      "category_id",
-     "flat_id",
-     "assigned_to_membership_id",
+     "assigned_to_role_id",
      "raised_by",
+     "raised_by_user_id",
      "description",
      "rating",
      "timeline",
@@ -14927,6 +14815,30 @@
       ],
       "title": "Worker Name"
      },
+     "worker_user_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Worker User Id"
+     },
+     "flat_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Flat Id"
+     },
      "due_at": {
       "type": "string",
       "format": "date-time",
@@ -14958,6 +14870,8 @@
      "waiting_for",
      "expected_on",
      "worker_name",
+     "worker_user_id",
+     "flat_id",
      "due_at",
      "is_overdue",
      "created_at",
@@ -15393,10 +15307,10 @@
       "format": "uuid",
       "title": "Id"
      },
-     "membership_id": {
+     "role_id": {
       "type": "string",
       "format": "uuid",
-      "title": "Membership Id"
+      "title": "Role Id"
      },
      "pin": {
       "anyOf": [
@@ -15420,7 +15334,7 @@
     "type": "object",
     "required": [
      "id",
-     "membership_id",
+     "role_id",
      "started_at"
     ],
     "title": "ShiftIn"
@@ -15432,10 +15346,10 @@
       "format": "uuid",
       "title": "Id"
      },
-     "membership_id": {
+     "role_id": {
       "type": "string",
       "format": "uuid",
-      "title": "Membership Id"
+      "title": "Role Id"
      },
      "guard_name": {
       "type": "string",
@@ -15466,7 +15380,7 @@
     "type": "object",
     "required": [
      "id",
-     "membership_id",
+     "role_id",
      "guard_name",
      "pin_verified",
      "started_at",
@@ -15490,91 +15404,12 @@
     ],
     "title": "SilenceIn"
    },
-   "SocietyIn": {
-    "properties": {
-     "name": {
-      "type": "string",
-      "maxLength": 120,
-      "minLength": 1,
-      "title": "Name"
-     },
-     "address": {
-      "anyOf": [
-       {
-        "type": "string",
-        "maxLength": 200,
-        "minLength": 1
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Address"
-     },
-     "city": {
-      "anyOf": [
-       {
-        "type": "string",
-        "maxLength": 120,
-        "minLength": 1
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "City"
-     },
-     "state": {
-      "anyOf": [
-       {
-        "type": "string",
-        "maxLength": 120,
-        "minLength": 1
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "State"
-     },
-     "pincode": {
-      "anyOf": [
-       {
-        "type": "string",
-        "pattern": "^[1-9][0-9]{5}$"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Pincode"
-     }
-    },
-    "additionalProperties": false,
-    "type": "object",
-    "required": [
-     "name"
-    ],
-    "title": "SocietyIn"
-   },
    "SocietyOut": {
     "properties": {
      "id": {
       "type": "string",
       "format": "uuid",
       "title": "Id"
-     },
-     "organization_id": {
-      "anyOf": [
-       {
-        "type": "string",
-        "format": "uuid"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Organization Id"
      },
      "name": {
       "type": "string",
@@ -15640,7 +15475,6 @@
     "type": "object",
     "required": [
      "id",
-     "organization_id",
      "name",
      "address",
      "city",
@@ -15761,6 +15595,140 @@
     "additionalProperties": false,
     "type": "object",
     "title": "SocietyPatch"
+   },
+   "SocietyRoleIn": {
+    "properties": {
+     "name": {
+      "type": "string",
+      "maxLength": 120,
+      "minLength": 1,
+      "title": "Name"
+     },
+     "phone": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 20,
+        "minLength": 10
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Phone"
+     },
+     "role": {
+      "type": "string",
+      "enum": [
+       "admin",
+       "manager",
+       "accountant",
+       "secretary",
+       "worker",
+       "guard"
+      ],
+      "title": "Role"
+     },
+     "block_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Block Id"
+     },
+     "pin": {
+      "anyOf": [
+       {
+        "type": "string",
+        "pattern": "^[0-9]{6}$"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Pin"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "name",
+     "role"
+    ],
+    "title": "SocietyRoleIn"
+   },
+   "SocietyRoleOut": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Id"
+     },
+     "user_id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "User Id"
+     },
+     "name": {
+      "type": "string",
+      "title": "Name"
+     },
+     "phone": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Phone"
+     },
+     "has_joined": {
+      "type": "boolean",
+      "title": "Has Joined"
+     },
+     "role": {
+      "type": "string",
+      "enum": [
+       "admin",
+       "manager",
+       "accountant",
+       "secretary",
+       "worker",
+       "guard"
+      ],
+      "title": "Role"
+     },
+     "block_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Block Id"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "user_id",
+     "name",
+     "phone",
+     "has_joined",
+     "role",
+     "block_id"
+    ],
+    "title": "SocietyRoleOut"
    },
    "StatusIn": {
     "properties": {
@@ -15938,6 +15906,18 @@
       "type": "string",
       "title": "By"
      },
+     "by_user_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "By User Id"
+     },
      "from_status": {
       "anyOf": [
        {
@@ -15989,6 +15969,18 @@
       ],
       "title": "Worker Name"
      },
+     "worker_user_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Worker User Id"
+     },
      "note": {
       "anyOf": [
        {
@@ -16018,9 +16010,11 @@
      "kind",
      "at",
      "by",
+     "by_user_id",
      "from_status",
      "to_status",
      "worker_name",
+     "worker_user_id",
      "note",
      "is_internal",
      "photos"
@@ -16231,6 +16225,18 @@
       ],
       "title": "Decided By"
      },
+     "decided_by_user_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Decided By User Id"
+     },
      "decided_at": {
       "anyOf": [
        {
@@ -16266,6 +16272,7 @@
      "decision",
      "decided_via",
      "decided_by",
+     "decided_by_user_id",
      "decided_at",
      "resident_check"
     ],
@@ -16439,10 +16446,15 @@
    },
    "WorkerOut": {
     "properties": {
-     "membership_id": {
+     "role_id": {
       "type": "string",
       "format": "uuid",
-      "title": "Membership Id"
+      "title": "Role Id"
+     },
+     "user_id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "User Id"
      },
      "name": {
       "type": "string",
@@ -16463,7 +16475,8 @@
     },
     "type": "object",
     "required": [
-     "membership_id",
+     "role_id",
+     "user_id",
      "name",
      "category_ids",
      "open_jobs"

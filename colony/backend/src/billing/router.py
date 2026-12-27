@@ -5,7 +5,6 @@ from fastapi import APIRouter, Depends, Query, Response
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.billing import audience, books, charges, payments, runs, schedules
-from src.billing.access import require_money, require_money_view
 from src.billing.schemas import (
     BillableFlat,
     BillingSettingsIO,
@@ -32,7 +31,7 @@ from src.billing.schemas import (
     SchedulePatch,
     ScheduleStart,
 )
-from src.properties.access import Access, get_access
+from src.properties.access import Access, get_access, require
 from src.shared.database import get_db_session
 from src.shared.paging import Cursor, PageStart
 from src.shared.schemas import Page
@@ -50,7 +49,7 @@ def _file(content: bytes, name: str) -> Response:
 
 @router.get("/settings", response_model=BillingSettingsIO)
 async def get_billing_settings(
-    access: Access = Depends(require_money_view), db: AsyncSession = Depends(get_db_session)
+    access: Access = Depends(require("money")), db: AsyncSession = Depends(get_db_session)
 ) -> BillingSettingsIO:
     return await charges.get_settings(db, access.society.id)
 
@@ -58,7 +57,7 @@ async def get_billing_settings(
 @router.put("/settings", response_model=BillingSettingsIO)
 async def save_billing_settings(
     body: BillingSettingsIO,
-    access: Access = Depends(require_money),
+    access: Access = Depends(require("money")),
     db: AsyncSession = Depends(get_db_session),
 ) -> BillingSettingsIO:
     return await charges.save_settings(db, access, body)
@@ -66,7 +65,7 @@ async def save_billing_settings(
 
 @router.get("/charges", response_model=list[ChargeHeadOut])
 async def list_charges(
-    access: Access = Depends(require_money_view), db: AsyncSession = Depends(get_db_session)
+    access: Access = Depends(require("money")), db: AsyncSession = Depends(get_db_session)
 ) -> list[ChargeHeadOut]:
     return await charges.list_heads(db, access.society.id)
 
@@ -74,7 +73,7 @@ async def list_charges(
 @router.post("/charges", response_model=ChargeHeadOut, status_code=201)
 async def create_charge(
     body: ChargeHeadIn,
-    access: Access = Depends(require_money),
+    access: Access = Depends(require("money")),
     db: AsyncSession = Depends(get_db_session),
 ) -> ChargeHeadOut:
     return await charges.create_head(db, access, body)
@@ -84,7 +83,7 @@ async def create_charge(
 async def change_charge(
     charge_id: UUID,
     body: ChargeHeadPatch,
-    access: Access = Depends(require_money),
+    access: Access = Depends(require("money")),
     db: AsyncSession = Depends(get_db_session),
 ) -> ChargeHeadOut:
     """Bills already issued do not change."""
@@ -96,7 +95,7 @@ async def set_flat_amount(
     charge_id: UUID,
     flat_id: UUID,
     body: FlatAmountIn,
-    access: Access = Depends(require_money),
+    access: Access = Depends(require("money")),
     db: AsyncSession = Depends(get_db_session),
 ) -> ChargeHeadOut:
     """The flat's own amount per month. Null takes it away."""
@@ -105,7 +104,7 @@ async def set_flat_amount(
 
 @router.get("/flats", response_model=list[BillableFlat])
 async def list_billable_flats(
-    access: Access = Depends(require_money_view), db: AsyncSession = Depends(get_db_session)
+    access: Access = Depends(require("money")), db: AsyncSession = Depends(get_db_session)
 ) -> list[BillableFlat]:
     """Every flat in use, to choose from."""
     return await audience.billable_flats(db, access.society.id)
@@ -113,7 +112,7 @@ async def list_billable_flats(
 
 @router.get("/months", response_model=list[RunOut])
 async def list_months(
-    access: Access = Depends(require_money_view), db: AsyncSession = Depends(get_db_session)
+    access: Access = Depends(require("money")), db: AsyncSession = Depends(get_db_session)
 ) -> list[RunOut]:
     return await books.list_runs(db, access)
 
@@ -121,7 +120,7 @@ async def list_months(
 @router.post("/months/preview", response_model=RunPreview)
 async def preview_month(
     body: RunIn,
-    access: Access = Depends(require_money),
+    access: Access = Depends(require("money")),
     db: AsyncSession = Depends(get_db_session),
 ) -> RunPreview:
     """Every bill as it would be. Saves nothing."""
@@ -131,7 +130,7 @@ async def preview_month(
 @router.post("/months", response_model=list[RunOut], status_code=201)
 async def publish_month(
     body: RunPublish,
-    access: Access = Depends(require_money),
+    access: Access = Depends(require("money")),
     db: AsyncSession = Depends(get_db_session),
 ) -> list[RunOut]:
     """Issues the bills and tells residents. A charge is billed once for a month."""
@@ -141,7 +140,7 @@ async def publish_month(
 
 @router.get("/schedules", response_model=list[ScheduleOut])
 async def list_schedules(
-    access: Access = Depends(require_money_view), db: AsyncSession = Depends(get_db_session)
+    access: Access = Depends(require("money")), db: AsyncSession = Depends(get_db_session)
 ) -> list[ScheduleOut]:
     """The bills that go out by themselves every month."""
     return await schedules.list_schedules(db, access)
@@ -150,7 +149,7 @@ async def list_schedules(
 @router.post("/schedules/preview", response_model=RunPreview)
 async def preview_schedule(
     body: ScheduleIn,
-    access: Access = Depends(require_money),
+    access: Access = Depends(require("money")),
     db: AsyncSession = Depends(get_db_session),
 ) -> RunPreview:
     return await schedules.preview(db, access, body)
@@ -159,7 +158,7 @@ async def preview_schedule(
 @router.post("/schedules", response_model=list[ScheduleOut], status_code=201)
 async def create_schedule(
     body: ScheduleStart,
-    access: Access = Depends(require_money),
+    access: Access = Depends(require("money")),
     db: AsyncSession = Depends(get_db_session),
 ) -> list[ScheduleOut]:
     """The first bills go out at once when their day has already come."""
@@ -171,7 +170,7 @@ async def create_schedule(
 async def change_schedule(
     schedule_id: UUID,
     body: SchedulePatch,
-    access: Access = Depends(require_money),
+    access: Access = Depends(require("money")),
     db: AsyncSession = Depends(get_db_session),
 ) -> list[ScheduleOut]:
     """Include or leave out flats from the next bills on."""
@@ -182,7 +181,7 @@ async def change_schedule(
 @router.post("/schedules/{schedule_id}/stop", status_code=204)
 async def stop_schedule(
     schedule_id: UUID,
-    access: Access = Depends(require_money),
+    access: Access = Depends(require("money")),
     db: AsyncSession = Depends(get_db_session),
 ) -> None:
     """No more bills from it. Bills already issued stay."""
@@ -192,7 +191,7 @@ async def stop_schedule(
 @router.get("/months/{run_id}/bills", response_model=list[RunBill])
 async def list_run_bills(
     run_id: UUID,
-    access: Access = Depends(require_money_view),
+    access: Access = Depends(require("money")),
     db: AsyncSession = Depends(get_db_session),
 ) -> list[RunBill]:
     return await books.run_bills(db, access, run_id)
@@ -202,7 +201,7 @@ async def list_run_bills(
 async def issue_bill_again(
     run_id: UUID,
     body: ReissueIn,
-    access: Access = Depends(require_money),
+    access: Access = Depends(require("money")),
     db: AsyncSession = Depends(get_db_session),
 ) -> FlatDues:
     """After cancelling a wrong bill, or for a flat added late. Uses today's charges."""
@@ -214,7 +213,7 @@ async def issue_bill_again(
 async def cancel_bill(
     bill_id: UUID,
     body: ReasonIn,
-    access: Access = Depends(require_money),
+    access: Access = Depends(require("money")),
     db: AsyncSession = Depends(get_db_session),
 ) -> None:
     await runs.cancel(db, access, bill_id, body.reason)
@@ -222,14 +221,14 @@ async def cancel_bill(
 
 @router.get("/dues", response_model=DuesList)
 async def list_dues(
-    access: Access = Depends(require_money_view), db: AsyncSession = Depends(get_db_session)
+    access: Access = Depends(require("money")), db: AsyncSession = Depends(get_db_session)
 ) -> DuesList:
     return await books.list_dues(db, access)
 
 
 @router.get("/dues/export")
 async def export_dues(
-    access: Access = Depends(require_money_view), db: AsyncSession = Depends(get_db_session)
+    access: Access = Depends(require("money")), db: AsyncSession = Depends(get_db_session)
 ) -> Response:
     return _file(await payments.export_dues(db, access), "dues")
 
@@ -248,7 +247,7 @@ async def get_flat_dues(
 async def set_opening_balance(
     flat_id: UUID,
     body: OpeningBalanceIn,
-    access: Access = Depends(require_money),
+    access: Access = Depends(require("money")),
     db: AsyncSession = Depends(get_db_session),
 ) -> FlatDues:
     """Old dues from the notebook."""
@@ -260,7 +259,7 @@ async def set_opening_balance(
 async def list_payments(
     before: Cursor | None = PageStart,
     limit: int = Query(default=50, ge=1, le=100),
-    access: Access = Depends(require_money_view),
+    access: Access = Depends(require("money")),
     db: AsyncSession = Depends(get_db_session),
 ) -> Page[PaymentOut]:
     return await payments.list_payments(db, access, before=before, limit=limit)
@@ -269,7 +268,7 @@ async def list_payments(
 @router.post("/payments", response_model=PaymentOut, status_code=201)
 async def record_payment(
     body: PaymentIn,
-    access: Access = Depends(require_money),
+    access: Access = Depends(require("money")),
     db: AsyncSession = Depends(get_db_session),
 ) -> PaymentOut:
     return await payments.record(db, access, body)
@@ -279,7 +278,7 @@ async def record_payment(
 async def export_payments(
     start: date,
     end: date,
-    access: Access = Depends(require_money_view),
+    access: Access = Depends(require("money")),
     db: AsyncSession = Depends(get_db_session),
 ) -> Response:
     return _file(await payments.export_payments(db, access, start, end), f"payments-{start}-{end}")
@@ -289,7 +288,7 @@ async def export_payments(
 async def reverse_payment(
     payment_id: UUID,
     body: ReasonIn,
-    access: Access = Depends(require_money),
+    access: Access = Depends(require("money")),
     db: AsyncSession = Depends(get_db_session),
 ) -> PaymentOut:
     """For a wrong entry. The receipt number stays used."""
@@ -300,7 +299,7 @@ async def reverse_payment(
 async def list_expenses(
     start: date,
     end: date,
-    access: Access = Depends(require_money_view),
+    access: Access = Depends(require("money")),
     db: AsyncSession = Depends(get_db_session),
 ) -> ExpenseList:
     return await payments.list_expenses(db, access, start, end)
@@ -309,7 +308,7 @@ async def list_expenses(
 @router.post("/expenses", status_code=204)
 async def add_expense(
     body: ExpenseIn,
-    access: Access = Depends(require_money),
+    access: Access = Depends(require("money")),
     db: AsyncSession = Depends(get_db_session),
 ) -> None:
     await payments.add_expense(db, access, body)
@@ -319,7 +318,7 @@ async def add_expense(
 async def cancel_expense(
     expense_id: UUID,
     body: ReasonIn,
-    access: Access = Depends(require_money),
+    access: Access = Depends(require("money")),
     db: AsyncSession = Depends(get_db_session),
 ) -> None:
     await payments.cancel_expense(db, access, expense_id, body.reason)

@@ -8,7 +8,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.billing.models import Bill, Payment
 from src.billing.money import rupees
 from src.notifications.service import Message, Text, notify
-from src.properties.models import Membership, Occupancy
+from src.properties.access import user_ids_with
+from src.properties.models import FlatUser
 
 
 async def _payers(
@@ -16,15 +17,14 @@ async def _payers(
 ) -> dict[UUID, set[UUID]]:
     people: defaultdict[UUID, set[UUID]] = defaultdict(set)
     for flat_id, user_id in await db.execute(
-        select(Occupancy.flat_id, Occupancy.user_id).where(
-            Occupancy.society_id == society_id,
-            Occupancy.flat_id.in_(flat_ids),
-            Occupancy.status == "active",
-            Occupancy.sees_bills.is_(True),
+        select(FlatUser.flat_id, FlatUser.user_id).where(
+            FlatUser.society_id == society_id,
+            FlatUser.flat_id.in_(flat_ids),
+            FlatUser.status == "active",  # only a home can see bills
+            FlatUser.sees_bills.is_(True),
         )
     ):
-        if user_id is not None:
-            people[flat_id].add(user_id)
+        people[flat_id].add(user_id)
     return people
 
 
@@ -50,18 +50,11 @@ async def tell_new_bills(db: AsyncSession, society_id: UUID, bills: Sequence[Bil
 
 
 async def tell_not_billed(db: AsyncSession, society_id: UUID, flats: Sequence[str]) -> None:
-    office = await db.scalars(
-        select(Membership.user_id).where(
-            Membership.society_id == society_id,
-            Membership.status == "active",
-            Membership.role.in_(("admin", "treasurer")),
-        )
-    )
     names = ", ".join(flats[:5]) + (f" +{len(flats) - 5}" if len(flats) > 5 else "")
     await notify(
         db,
         society_id=society_id,
-        user_ids={user_id for user_id in office if user_id is not None},
+        user_ids=await user_ids_with(db, society_id, "money"),
         kind="bills_missing",
         message=Message(
             en=Text("Some flats got no bill", f"Fill in the area, then issue the bill: {names}"),

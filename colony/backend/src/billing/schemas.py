@@ -87,7 +87,7 @@ class Audience(ApiIn):
 class BillableFlat(ApiOut):
     flat_id: UUID
     flat: str
-    block_id: UUID
+    block_id: UUID | None
     block: str
 
 

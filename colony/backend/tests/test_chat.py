@@ -14,7 +14,7 @@ from src.chat.members import member_user_ids
 from src.chat.models import ChatChannel, ChatMessage
 from src.identity.models import PushDevice, User
 from src.notifications.push import set_push_sender
-from src.properties.models import Occupancy
+from src.properties.models import FlatUser
 from src.shared.models import Job, utc_now
 from tests.test_notifications import FakeSender
 from tests.test_requests import add_category
@@ -71,7 +71,6 @@ async def test_groups_follow_from_flats_and_roles(chat: Chat, db: AsyncSession) 
     w = chat.world
     everything = {"society", "A", "B", "secretaries", "staff"}
     expected: list[tuple[Person, set[str]]] = [
-        (w.builder, everything),
         (w.admin, everything),
         (w.manager, everything),
         (w.secretary, {"society", "A", "secretaries"}),
@@ -86,10 +85,10 @@ async def test_groups_follow_from_flats_and_roles(chat: Chat, db: AsyncSession) 
         assert set(await chat.groups(person)) == names, person.phone
         for name in names:
             seen[name].add(person.user_id)
-    # Pushes work out the same people the other way round; the builder's owner gets none.
+    # Pushes work out the same people the other way round.
     for name in everything:
         channel = await db.get_one(ChatChannel, UUID(await chat.id_of(name)))
-        assert await member_user_ids(db, channel) == seen[name] - {w.builder.user_id}, name
+        assert await member_user_ids(db, channel) == seen[name], name
 
 
 async def test_outsiders_get_nothing(chat: Chat, db: AsyncSession) -> None:
@@ -124,8 +123,8 @@ async def test_a_new_tenant_does_not_see_old_talk(chat: Chat, db: AsyncSession) 
         .values(created_at=utc_now() - timedelta(days=3))
     )
     await db.execute(
-        update(Occupancy)
-        .where(Occupancy.id == w.tenant.link_id)
+        update(FlatUser)
+        .where(FlatUser.id == w.tenant.link_id)
         .values(starts_on=(utc_now() - timedelta(days=2)).date())
     )
     await db.commit()

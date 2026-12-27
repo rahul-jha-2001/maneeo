@@ -30,7 +30,8 @@ class CategoryOut(ApiOut):
 
 
 class WorkerOut(ApiOut):
-    membership_id: UUID
+    role_id: UUID
+    user_id: UUID
     name: str
     category_ids: list[UUID]
     open_jobs: int
@@ -53,7 +54,7 @@ class RequestIn(ApiIn):
 
 class AssignIn(ApiIn):
     version: int
-    membership_id: UUID
+    role_id: UUID
     note: LongText | None = None
 
 
@@ -92,6 +93,8 @@ class RequestSummary(ApiOut):
     waiting_for: WaitingFor | None
     expected_on: date | None
     worker_name: str | None
+    worker_user_id: UUID | None
+    flat_id: UUID | None
     due_at: datetime
     is_overdue: bool  # past due and not done, closed or cancelled
     created_at: datetime
@@ -103,9 +106,11 @@ class TimelineItem(ApiOut):
     kind: Literal["created", "assigned", "status", "comment", "reopened", "rated"]
     at: datetime
     by: str  # person's name, or "System"
+    by_user_id: UUID | None
     from_status: RequestStatus | None
     to_status: RequestStatus | None
     worker_name: str | None
+    worker_user_id: UUID | None
     note: str | None
     is_internal: bool
     photos: list[PhotoLink]
@@ -123,9 +128,9 @@ class RequestAllowed(ApiOut):
 
 class RequestDetail(RequestSummary):
     category_id: UUID
-    flat_id: UUID | None
-    assigned_to_membership_id: UUID | None
+    assigned_to_role_id: UUID | None
     raised_by: str
+    raised_by_user_id: UUID
     description: str | None
     rating: int | None
     timeline: list[TimelineItem]

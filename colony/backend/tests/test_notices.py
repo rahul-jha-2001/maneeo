@@ -6,10 +6,10 @@ from httpx import AsyncClient, Response
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.identity.models import User
 from src.notices.models import Notice
 from src.notifications.models import Notification
 from src.notifications.push import PushMessage, build_fcm_message
-from src.properties.models import Occupancy
 from src.shared.models import Job, utc_now
 from tests.test_notifications import queue_push
 from tests.world import Person, World, make_world
@@ -43,7 +43,7 @@ async def test_who_may_post(client: AsyncClient, db: AsyncSession) -> None:
     for blocks in ((), (world.block_b,), (world.block_a, world.block_b)):
         assert (await post(client, world, world.secretary, draft(*blocks))).status_code == 403
     assert (await post(client, world, world.secretary, draft(world.block_a))).status_code == 201
-    for who in (world.builder, world.admin, world.manager):
+    for who in (world.admin, world.manager):
         assert (await post(client, world, who, draft())).status_code == 201
     assert (await post(client, world, other.admin, draft())).status_code == 404
     assert (await post(client, world, world.admin, draft(other.block_a))).status_code == 404
@@ -96,18 +96,15 @@ async def test_who_has_not_read_it(client: AsyncClient, db: AsyncSession) -> Non
         assert (await client.post(f"{url}/read", headers=world.owner.headers)).status_code == 204
     assert await seen(client, world, world.owner, "?unread=true") == []
     assert (await client.get(url, headers=world.owner.headers)).json()["is_read"] is True
-    await db.execute(
-        update(Occupancy)
-        .where(Occupancy.id == world.tenant.link_id)
-        .values(status="invited", user_id=None)
-    )
+    await db.execute(update(User).where(User.id == world.tenant.user_id).values(firebase_uid=None))
     await db.commit()
     result = (await client.get(f"{url}/readers", headers=world.secretary.headers)).json()
     assert (result["total"], result["read"]) == (3, 1)
-    assert result["not_read"] == [
-        {"name": "Lata Landlord", "flat": "A-102", "has_joined": True},
-        {"name": "Tarun Tenant", "flat": "A-102", "has_joined": False},
+    assert [(r["user_id"], r["name"], r["has_joined"]) for r in result["not_read"]] == [
+        (str(world.landlord.user_id), "Lata Landlord", True),
+        (str(world.tenant.user_id), "Tarun Tenant", False),
     ]
+    assert {r["flat"] for r in result["not_read"]} == {"A-102"}
     assert (await client.get(f"{url}/readers", headers=world.owner.headers)).status_code == 403
 
 

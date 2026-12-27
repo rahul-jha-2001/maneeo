@@ -30,7 +30,7 @@ async def flats_in(db: AsyncSession, society_id: UUID, who: Audience) -> set[UUI
     return {flat_id for flat_id, block_id in rows if _included(who, flat_id, block_id)}
 
 
-def _included(who: Audience, flat_id: UUID, block_id: UUID) -> bool:
+def _included(who: Audience, flat_id: UUID, block_id: UUID | None) -> bool:
     if flat_id in who.excluded_flat_ids:
         return False
     return who.scope == "all" or flat_id in who.flat_ids or block_id in who.block_ids
@@ -40,7 +40,7 @@ async def billable_flats(db: AsyncSession, society_id: UUID) -> list[BillableFla
     labels = await flat_labels(db, society_id)
     rows = await db.execute(
         select(Flat.id, Block.id, Block.name)
-        .join(Block, Block.id == Flat.block_id)
+        .outerjoin(Block, Block.id == Flat.block_id)
         .where(Flat.society_id == society_id)
     )
     blocks = {flat_id: (block_id, name) for flat_id, block_id, name in rows}

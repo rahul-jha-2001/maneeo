@@ -1,5 +1,12 @@
 # Maneeo Colony: design (2026-12-27)
 
+> **Changed later: the base is flat, relation, person.** There is no builder any more. A person
+> (`users`) exists from the day they are added and is linked to flats by `flat_users` (owner,
+> tenant, family, maid, cook, driver…) and to a society by `society_roles` (main admin, manager,
+> accountant, block secretary, worker, guard). Code asks for permissions, listed per role in
+> `src/properties/access.py`. An operator adds a society with its first main admin. Where the
+> text below speaks of builders, `memberships`, `occupancies` or `daily_help`, this note wins.
+
 Status: approved 2026-12-27. Being built on branch `feature/colony`; section 12 shows how far it is.
 Database structure: [2026-12-27-colony-management-schema.sql](2026-12-27-colony-management-schema.sql) (50 tables, loaded and checked on Postgres 17).
 

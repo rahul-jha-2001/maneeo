@@ -13,15 +13,13 @@ def record_audit(
     entity_type: str,
     entity_id: UUID | None,
     actor_user_id: UUID | None,
-    society_id: UUID | None = None,
-    organization_id: UUID | None = None,
+    society_id: UUID,
     details: dict[str, Any] | None = None,
 ) -> None:
     """Add an audit event to the current transaction. Never put phone numbers in details."""
     db.add(
         AuditEvent(
             society_id=society_id,
-            organization_id=organization_id,
             actor_user_id=actor_user_id,
             action=action,
             entity_type=entity_type,

@@ -11,12 +11,13 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.chat.models import ChatChannel, ChatMessage
+from src.identity.models import User
 from src.properties.access import Access
-from src.properties.models import Block, Flat, Membership, Occupancy
+from src.properties.models import HOME, Block, Flat, FlatUser, SocietyRole
 from src.shared.errors import Forbidden, NotFound
 
 _OFFICE = ("admin", "manager")
-_STAFF = ("admin", "manager", "treasurer", "worker", "guard")
+_STAFF = ("admin", "manager", "accountant", "worker", "guard")
 
 
 @dataclass(frozen=True)
@@ -51,15 +52,13 @@ async def _ensure_channels(db: AsyncSession, society_id: UUID) -> None:
 
 
 async def my_seats(db: AsyncSession, access: Access) -> list[Seat]:
-    if not (access.is_office or access.memberships or access.occupancies):
-        return []  # the builder's viewer only reads the dashboard
     await _ensure_channels(db, access.society.id)
     zone = ZoneInfo(access.society.timezone)
     block_of = dict(
         (await db.execute(select(Flat.id, Flat.block_id).where(Flat.id.in_(access.flat_ids)))).all()
     )
-    moved_in: dict[UUID, datetime] = {}
-    for stay in access.occupancies:
+    moved_in: dict[UUID | None, datetime] = {}
+    for stay in access.homes:
         start = datetime.combine(stay.starts_on, time.min, zone)
         block_id = block_of[stay.flat_id]
         moved_in[block_id] = min(start, moved_in.get(block_id, start))
@@ -71,20 +70,20 @@ async def my_seats(db: AsyncSession, access: Access) -> list[Seat]:
     )
     seats = []
     for channel in channels:
-        works_here, since = access.is_office, None
+        works_here, since = access.can("people"), None
         if channel.kind == "society":
-            works_here = works_here or bool(access.memberships)
+            works_here = works_here or bool(access.society_roles)
             since = min(moved_in.values(), default=None)
         elif channel.kind == "block" and channel.block_id is not None:
-            works_here = works_here or channel.block_id in access.secretary_block_ids
+            works_here = works_here or channel.block_id in access.blocks_for("notices")
             since = moved_in.get(channel.block_id)
         elif channel.kind == "secretaries":
-            works_here = works_here or "secretary" in access.roles
+            works_here = works_here or bool(access.blocks_for("notices"))
         else:
-            works_here = works_here or bool(access.roles & set(_STAFF))
+            works_here = works_here or any(r.role in _STAFF for r in access.society_roles)
         if works_here or since is not None:
-            moderator = access.is_office or (
-                channel.block_id is not None and channel.block_id in access.secretary_block_ids
+            moderator = access.can("people") or (
+                channel.block_id is not None and channel.block_id in access.blocks_for("notices")
             )
             seats.append(Seat(channel, moderator, None if works_here else since))
     return seats
@@ -120,28 +119,34 @@ async def find_message(
 
 async def member_user_ids(db: AsyncSession, channel: ChatChannel) -> set[UUID]:
     """Everyone in the group with an account, for pushes. Must agree with ``my_seats``."""
-    staff = select(Membership.user_id).where(
-        Membership.society_id == channel.society_id, Membership.status == "active"
+    joined = select(User.id).where(User.has_joined)
+    staff = select(SocietyRole.user_id).where(
+        SocietyRole.society_id == channel.society_id,
+        SocietyRole.status == "active",
+        SocietyRole.user_id.in_(joined),
     )
-    office = Membership.role.in_(_OFFICE)
+    office = SocietyRole.role.in_(_OFFICE)
     residents = None
     if channel.kind == "society":
-        residents = select(Occupancy.user_id)
+        residents = select(FlatUser.user_id)
     elif channel.kind == "block":
-        staff = staff.where(office | (Membership.block_id == channel.block_id))
-        residents = select(Occupancy.user_id).join(Flat, Flat.id == Occupancy.flat_id)
+        staff = staff.where(office | (SocietyRole.block_id == channel.block_id))
+        residents = select(FlatUser.user_id).join(Flat, Flat.id == FlatUser.flat_id)
         residents = residents.where(Flat.block_id == channel.block_id)
     elif channel.kind == "secretaries":
-        staff = staff.where(office | (Membership.role == "secretary"))
+        staff = staff.where(office | (SocietyRole.role == "secretary"))
     else:
-        staff = staff.where(Membership.role.in_(_STAFF))
+        staff = staff.where(SocietyRole.role.in_(_STAFF))
     found = set(await db.scalars(staff))
     if residents is not None:
         found |= set(
             await db.scalars(
                 residents.where(
-                    Occupancy.society_id == channel.society_id, Occupancy.status == "active"
+                    FlatUser.society_id == channel.society_id,
+                    FlatUser.status == "active",
+                    FlatUser.relation.in_(HOME),
+                    FlatUser.user_id.in_(joined),
                 )
             )
         )
-    return {user_id for user_id in found if user_id is not None}
+    return found

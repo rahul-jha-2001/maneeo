@@ -49,7 +49,7 @@ export interface paths {
         put?: never;
         /**
          * Create Session
-         * @description Call after every login. Creates the account and accepts pending invites.
+         * @description Call after every login. Someone already added by phone number gets that account.
          */
         post: operations["create_session_api_auth_session_post"];
         delete?: never;
@@ -98,74 +98,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/organizations/{organization_id}/societies": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List Societies
-         * @description Builder owner or viewer.
-         */
-        get: operations["list_societies_api_organizations__organization_id__societies_get"];
-        put?: never;
-        /**
-         * Create Society
-         * @description Builder owner.
-         */
-        post: operations["create_society_api_organizations__organization_id__societies_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/organizations/{organization_id}/members": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List Organization Members
-         * @description Builder owner.
-         */
-        get: operations["list_organization_members_api_organizations__organization_id__members_get"];
-        put?: never;
-        /**
-         * Add Organization Member
-         * @description Builder owner.
-         */
-        post: operations["add_organization_member_api_organizations__organization_id__members_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/organizations/{organization_id}/members/{member_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        /**
-         * Remove Organization Member
-         * @description Builder owner. The last active owner cannot be removed (409 last_owner).
-         */
-        delete: operations["remove_organization_member_api_organizations__organization_id__members__member_id__delete"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/societies/{society_id}": {
         parameters: {
             query?: never;
@@ -182,26 +114,6 @@ export interface paths {
         head?: never;
         /** Update Society */
         patch: operations["update_society_api_societies__society_id__patch"];
-        trace?: never;
-    };
-    "/api/societies/{society_id}/handover": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Hand Over Society
-         * @description Builder owner. The residents' admin takes over and the builder's access ends.
-         */
-        post: operations["hand_over_society_api_societies__society_id__handover_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
         trace?: never;
     };
     "/api/societies/{society_id}/blocks": {
@@ -264,7 +176,7 @@ export interface paths {
         patch: operations["update_flat_api_societies__society_id__flats__flat_id__patch"];
         trace?: never;
     };
-    "/api/societies/{society_id}/occupancies": {
+    "/api/societies/{society_id}/flat-users": {
         parameters: {
             query?: never;
             header?: never;
@@ -273,15 +185,15 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Add Occupancy */
-        post: operations["add_occupancy_api_societies__society_id__occupancies_post"];
+        /** Add Flat User */
+        post: operations["add_flat_user_api_societies__society_id__flat_users_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/societies/{society_id}/occupancies/{occupancy_id}": {
+    "/api/societies/{society_id}/flat-users/{flat_user_id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -294,11 +206,11 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        /** Update Occupancy */
-        patch: operations["update_occupancy_api_societies__society_id__occupancies__occupancy_id__patch"];
+        /** Update Flat User */
+        patch: operations["update_flat_user_api_societies__society_id__flat_users__flat_user_id__patch"];
         trace?: never;
     };
-    "/api/societies/{society_id}/occupancies/{occupancy_id}/end": {
+    "/api/societies/{society_id}/flat-users/{flat_user_id}/end": {
         parameters: {
             query?: never;
             header?: never;
@@ -308,10 +220,10 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * End Occupancy
+         * End Flat User
          * @description Office, or an owner/tenant living in the flat ending a family member.
          */
-        post: operations["end_occupancy_api_societies__society_id__occupancies__occupancy_id__end_post"];
+        post: operations["end_flat_user_api_societies__society_id__flat_users__flat_user_id__end_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -355,7 +267,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/societies/{society_id}/memberships": {
+    "/api/societies/{society_id}/society-roles": {
         parameters: {
             query?: never;
             header?: never;
@@ -363,20 +275,20 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * List Memberships
-         * @description Invited and active people who work for or run the property.
+         * List Society Roles
+         * @description Everyone who works for or runs the society.
          */
-        get: operations["list_memberships_api_societies__society_id__memberships_get"];
+        get: operations["list_society_roles_api_societies__society_id__society_roles_get"];
         put?: never;
-        /** Add Membership */
-        post: operations["add_membership_api_societies__society_id__memberships_post"];
+        /** Add Society Role */
+        post: operations["add_society_role_api_societies__society_id__society_roles_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/societies/{society_id}/memberships/{membership_id}": {
+    "/api/societies/{society_id}/society-roles/{role_id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -386,14 +298,14 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /** Remove Membership */
-        delete: operations["remove_membership_api_societies__society_id__memberships__membership_id__delete"];
+        /** Remove Society Role */
+        delete: operations["remove_society_role_api_societies__society_id__society_roles__role_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/societies/{society_id}/memberships/{membership_id}/pin": {
+    "/api/societies/{society_id}/society-roles/{role_id}/pin": {
         parameters: {
             query?: never;
             header?: never;
@@ -402,7 +314,7 @@ export interface paths {
         };
         get?: never;
         /** Set Guard Pin */
-        put: operations["set_guard_pin_api_societies__society_id__memberships__membership_id__pin_put"];
+        put: operations["set_guard_pin_api_societies__society_id__society_roles__role_id__pin_put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -468,6 +380,30 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/api/societies/{society_id}/people/{user_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Person
+         * @description Anyone in the society. How much is filled in depends on who asks.
+         */
+        get: operations["get_person_api_societies__society_id__people__user_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Update Person
+         * @description Only until they log in for the first time (409 person_has_joined).
+         */
+        patch: operations["update_person_api_societies__society_id__people__user_id__patch"];
         trace?: never;
     };
     "/api/gate/enrol": {
@@ -1025,7 +961,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/societies/{society_id}/workers/{membership_id}/categories": {
+    "/api/societies/{society_id}/workers/{role_id}/categories": {
         parameters: {
             query?: never;
             header?: never;
@@ -1034,7 +970,7 @@ export interface paths {
         };
         get?: never;
         /** Set Worker Categories */
-        put: operations["set_worker_categories_api_societies__society_id__workers__membership_id__categories_put"];
+        put: operations["set_worker_categories_api_societies__society_id__workers__role_id__categories_put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -1978,26 +1914,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/organizations/{organization_id}/dashboard": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Dashboard
-         * @description Builder owner or viewer.
-         */
-        get: operations["get_dashboard_api_organizations__organization_id__dashboard_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/me/notifications": {
         parameters: {
             query?: never;
@@ -2058,10 +1974,10 @@ export interface components {
             /** Version */
             version: number;
             /**
-             * Membership Id
+             * Role Id
              * Format: uuid
              */
-            membership_id: string;
+            role_id: string;
             /** Note */
             note?: string | null;
         };
@@ -2142,11 +2058,8 @@ export interface components {
             flat_id: string;
             /** Flat */
             flat: string;
-            /**
-             * Block Id
-             * Format: uuid
-             */
-            block_id: string;
+            /** Block Id */
+            block_id: string | null;
             /** Block */
             block: string;
         };
@@ -2408,6 +2321,8 @@ export interface components {
             reason: string;
             /** By */
             by: string;
+            /** By User Id */
+            by_user_id: string | null;
             /**
              * Created At
              * Format: date-time
@@ -2420,8 +2335,11 @@ export interface components {
             name: string;
             /** Phone */
             phone?: string | null;
-            /** Work Type */
-            work_type: string;
+            /**
+             * Relation
+             * @enum {string}
+             */
+            relation: "maid" | "cook" | "driver" | "nanny" | "gardener" | "helper";
             /** Flat Ids */
             flat_ids: string[];
             /** Photo Id */
@@ -2434,30 +2352,34 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /**
+             * User Id
+             * Format: uuid
+             */
+            user_id: string;
             /** Name */
             name: string;
-            /** Work Type */
-            work_type: string;
+            /** Relations */
+            relations: ("maid" | "cook" | "driver" | "nanny" | "gardener" | "helper")[];
             /** Code */
             code: string | null;
             /** Phone */
             phone: string | null;
             /** Is Active */
             is_active: boolean;
-            /** Flat Labels */
-            flat_labels: string[];
+            /** Flats */
+            flats: components["schemas"]["FlatRef"][];
             photo: components["schemas"]["PhotoLink"] | null;
             /** Inside Since */
             inside_since: string | null;
         };
-        /** DailyHelpPatch */
+        /**
+         * DailyHelpPatch
+         * @description Their name and phone number are on the person's own page.
+         */
         DailyHelpPatch: {
-            /** Name */
-            name?: string | null;
-            /** Phone */
-            phone?: string | null;
-            /** Work Type */
-            work_type?: string | null;
+            /** Relation */
+            relation?: ("maid" | "cook" | "driver" | "nanny" | "gardener" | "helper") | null;
             /** Flat Ids */
             flat_ids?: string[] | null;
             /** Is Active */
@@ -2639,11 +2561,8 @@ export interface components {
              * Format: uuid
              */
             id: string;
-            /**
-             * Block Id
-             * Format: uuid
-             */
-            block_id: string;
+            /** Block Id */
+            block_id: string | null;
             /** Label */
             label: string;
             /** Number */
@@ -2656,10 +2575,10 @@ export interface components {
             flat_type: string | null;
             /** Is Active */
             is_active: boolean;
-            /** Resident Names */
-            resident_names: string[];
+            /** Residents */
+            residents: components["schemas"]["PersonRef"][];
             /** People */
-            people: components["schemas"]["OccupancyOut"][];
+            people: components["schemas"]["FlatUserOut"][];
             /** Vehicles */
             vehicles: components["schemas"]["VehicleOut"][];
         };
@@ -2685,11 +2604,8 @@ export interface components {
         };
         /** FlatIn */
         FlatIn: {
-            /**
-             * Block Id
-             * Format: uuid
-             */
-            block_id: string;
+            /** Block Id */
+            block_id?: string | null;
             /** Number */
             number: string;
             /** Floor */
@@ -2706,11 +2622,8 @@ export interface components {
              * Format: uuid
              */
             id: string;
-            /**
-             * Block Id
-             * Format: uuid
-             */
-            block_id: string;
+            /** Block Id */
+            block_id: string | null;
             /** Label */
             label: string;
             /** Number */
@@ -2723,8 +2636,8 @@ export interface components {
             flat_type: string | null;
             /** Is Active */
             is_active: boolean;
-            /** Resident Names */
-            resident_names: string[];
+            /** Residents */
+            residents: components["schemas"]["PersonRef"][];
         };
         /** FlatPatch */
         FlatPatch: {
@@ -2738,6 +2651,117 @@ export interface components {
             flat_type?: string | null;
             /** Is Active */
             is_active?: boolean | null;
+        };
+        /** FlatRef */
+        FlatRef: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Label */
+            label: string;
+        };
+        /** FlatUserEnd */
+        FlatUserEnd: {
+            /** Ends On */
+            ends_on?: string | null;
+        };
+        /**
+         * FlatUserIn
+         * @description Office adds anyone. A resident who lives in the flat may add family only.
+         */
+        FlatUserIn: {
+            /**
+             * Flat Id
+             * Format: uuid
+             */
+            flat_id: string;
+            /** Name */
+            name: string;
+            /** Phone */
+            phone: string;
+            /**
+             * Relation
+             * @enum {string}
+             */
+            relation: "owner" | "tenant" | "family";
+            /**
+             * Lives Here
+             * @default true
+             */
+            lives_here: boolean;
+            /**
+             * Approves Visitors
+             * @default true
+             */
+            approves_visitors: boolean;
+            /**
+             * Sees Bills
+             * @default true
+             */
+            sees_bills: boolean;
+            /** Pays Bills */
+            pays_bills?: boolean | null;
+            /** Starts On */
+            starts_on?: string | null;
+        };
+        /** FlatUserOut */
+        FlatUserOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Flat Id
+             * Format: uuid
+             */
+            flat_id: string;
+            /**
+             * User Id
+             * Format: uuid
+             */
+            user_id: string;
+            /** Name */
+            name: string;
+            /** Phone */
+            phone: string | null;
+            /** Has Joined */
+            has_joined: boolean;
+            /** Relation */
+            relation: ("owner" | "tenant" | "family") | ("maid" | "cook" | "driver" | "nanny" | "gardener" | "helper");
+            /** Lives Here */
+            lives_here: boolean;
+            /** Approves Visitors */
+            approves_visitors: boolean;
+            /** Sees Bills */
+            sees_bills: boolean;
+            /** Pays Bills */
+            pays_bills: boolean;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "active" | "ended";
+            /**
+             * Starts On
+             * Format: date
+             */
+            starts_on: string;
+            /** Ends On */
+            ends_on: string | null;
+        };
+        /** FlatUserPatch */
+        FlatUserPatch: {
+            /** Lives Here */
+            lives_here?: boolean | null;
+            /** Approves Visitors */
+            approves_visitors?: boolean | null;
+            /** Sees Bills */
+            sees_bills?: boolean | null;
+            /** Pays Bills */
+            pays_bills?: boolean | null;
         };
         /**
          * GateData
@@ -2875,10 +2899,10 @@ export interface components {
         /** GateGuard */
         GateGuard: {
             /**
-             * Membership Id
+             * Role Id
              * Format: uuid
              */
-            membership_id: string;
+            role_id: string;
             /** Name */
             name: string;
         };
@@ -2893,8 +2917,8 @@ export interface components {
             code: string;
             /** Name */
             name: string;
-            /** Work Type */
-            work_type: string;
+            /** Relations */
+            relations: ("maid" | "cook" | "driver" | "nanny" | "gardener" | "helper")[];
             /** Flat Ids */
             flat_ids: string[];
             photo: components["schemas"]["PhotoLink"] | null;
@@ -2961,15 +2985,6 @@ export interface components {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
         };
-        /** HandoverIn */
-        HandoverIn: {
-            /** Admin Phone */
-            admin_phone: string;
-            /** Admin Name */
-            admin_name: string;
-            /** Confirm Name */
-            confirm_name: string;
-        };
         /** ImportPreview */
         ImportPreview: {
             /** Rows */
@@ -2998,8 +3013,8 @@ export interface components {
             blocks_created: number;
             /** Flats Created */
             flats_created: number;
-            /** People Invited */
-            people_invited: number;
+            /** People Added */
+            people_added: number;
         };
         /** ImportRow */
         ImportRow: {
@@ -3041,8 +3056,6 @@ export interface components {
         /** Me */
         Me: {
             user: components["schemas"]["MeUser"];
-            /** Organizations */
-            organizations: components["schemas"]["MeOrganization"][];
             /** Societies */
             societies: components["schemas"]["MeSociety"][];
         };
@@ -3054,10 +3067,10 @@ export interface components {
              */
             id: string;
             /**
-             * Occupancy Id
+             * Flat User Id
              * Format: uuid
              */
-            occupancy_id: string;
+            flat_user_id: string;
             /** Label */
             label: string;
             /**
@@ -3072,35 +3085,22 @@ export interface components {
             /** Sees Bills */
             sees_bills: boolean;
         };
-        /** MeOrganization */
-        MeOrganization: {
-            /**
-             * Id
-             * Format: uuid
-             */
-            id: string;
-            /** Name */
-            name: string;
-            /**
-             * Role
-             * @enum {string}
-             */
-            role: "owner" | "viewer";
-        };
         /** MeRole */
         MeRole: {
             /**
-             * Membership Id
+             * Role Id
              * Format: uuid
              */
-            membership_id: string;
+            role_id: string;
             /**
              * Role
              * @enum {string}
              */
-            role: "admin" | "manager" | "treasurer" | "secretary" | "worker" | "guard";
+            role: "admin" | "manager" | "accountant" | "secretary" | "worker" | "guard";
             /** Block Id */
             block_id?: string | null;
+            /** Permissions */
+            permissions: string[];
         };
         /** MeSociety */
         MeSociety: {
@@ -3132,46 +3132,6 @@ export interface components {
              * @enum {string}
              */
             language: "en" | "hi";
-        };
-        /** MembershipIn */
-        MembershipIn: {
-            /** Name */
-            name: string;
-            /** Phone */
-            phone?: string | null;
-            /**
-             * Role
-             * @enum {string}
-             */
-            role: "admin" | "manager" | "treasurer" | "secretary" | "worker" | "guard";
-            /** Block Id */
-            block_id?: string | null;
-            /** Pin */
-            pin?: string | null;
-        };
-        /** MembershipOut */
-        MembershipOut: {
-            /**
-             * Id
-             * Format: uuid
-             */
-            id: string;
-            /** Name */
-            name: string;
-            /** Phone */
-            phone: string | null;
-            /**
-             * Role
-             * @enum {string}
-             */
-            role: "admin" | "manager" | "treasurer" | "secretary" | "worker" | "guard";
-            /** Block Id */
-            block_id: string | null;
-            /**
-             * Status
-             * @enum {string}
-             */
-            status: "invited" | "active" | "removed";
         };
         /** MessageIn */
         MessageIn: {
@@ -3262,8 +3222,8 @@ export interface components {
             party_size: number;
             /** Pass Id */
             pass_id?: string | null;
-            /** Daily Help Id */
-            daily_help_id?: string | null;
+            /** Gate Code Id */
+            gate_code_id?: string | null;
             /**
              * Offline
              * @default false
@@ -3272,6 +3232,11 @@ export interface components {
         };
         /** NotRead */
         NotRead: {
+            /**
+             * User Id
+             * Format: uuid
+             */
+            user_id: string;
             /** Name */
             name: string;
             /** Flat */
@@ -3383,99 +3348,6 @@ export interface components {
             /** Read At */
             read_at: string | null;
         };
-        /** OccupancyEnd */
-        OccupancyEnd: {
-            /** Ends On */
-            ends_on?: string | null;
-        };
-        /**
-         * OccupancyIn
-         * @description Office adds anyone. A resident who lives in the flat may add family only.
-         */
-        OccupancyIn: {
-            /**
-             * Flat Id
-             * Format: uuid
-             */
-            flat_id: string;
-            /** Name */
-            name: string;
-            /** Phone */
-            phone: string;
-            /**
-             * Relation
-             * @enum {string}
-             */
-            relation: "owner" | "tenant" | "family";
-            /**
-             * Lives Here
-             * @default true
-             */
-            lives_here: boolean;
-            /**
-             * Approves Visitors
-             * @default true
-             */
-            approves_visitors: boolean;
-            /**
-             * Sees Bills
-             * @default true
-             */
-            sees_bills: boolean;
-            /** Starts On */
-            starts_on?: string | null;
-        };
-        /** OccupancyOut */
-        OccupancyOut: {
-            /**
-             * Id
-             * Format: uuid
-             */
-            id: string;
-            /**
-             * Flat Id
-             * Format: uuid
-             */
-            flat_id: string;
-            /** Name */
-            name: string;
-            /** Phone */
-            phone: string | null;
-            /**
-             * Relation
-             * @enum {string}
-             */
-            relation: "owner" | "tenant" | "family";
-            /** Lives Here */
-            lives_here: boolean;
-            /** Approves Visitors */
-            approves_visitors: boolean;
-            /** Sees Bills */
-            sees_bills: boolean;
-            /**
-             * Status
-             * @enum {string}
-             */
-            status: "invited" | "active" | "ended";
-            /**
-             * Starts On
-             * Format: date
-             */
-            starts_on: string;
-            /** Ends On */
-            ends_on: string | null;
-        };
-        /** OccupancyPatch */
-        OccupancyPatch: {
-            /** Name */
-            name?: string | null;
-            /** Lives Here */
-            lives_here?: boolean | null;
-            /** Approves Visitors */
-            approves_visitors?: boolean | null;
-            /** Sees Bills */
-            sees_bills?: boolean | null;
-        };
         /** OpeningBalanceIn */
         OpeningBalanceIn: {
             /** Amount Paise */
@@ -3485,36 +3357,6 @@ export interface components {
              * Format: date
              */
             due_on: string;
-        };
-        /** OrgMemberIn */
-        OrgMemberIn: {
-            /** Phone */
-            phone: string;
-            /**
-             * Role
-             * @enum {string}
-             */
-            role: "owner" | "viewer";
-        };
-        /** OrgMemberOut */
-        OrgMemberOut: {
-            /**
-             * Id
-             * Format: uuid
-             */
-            id: string;
-            /** Phone */
-            phone: string;
-            /**
-             * Role
-             * @enum {string}
-             */
-            role: "owner" | "viewer";
-            /**
-             * Status
-             * @enum {string}
-             */
-            status: "invited" | "active" | "removed";
         };
         /** Page[NoticeOut] */
         Page_NoticeOut_: {
@@ -3688,6 +3530,142 @@ export interface components {
             /** Reversal Reason */
             reversal_reason: string | null;
         };
+        /** PersonGateCode */
+        PersonGateCode: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Code */
+            code: string;
+            /** Is Active */
+            is_active: boolean;
+        };
+        /** PersonHome */
+        PersonHome: {
+            /**
+             * Flat User Id
+             * Format: uuid
+             */
+            flat_user_id: string;
+            /**
+             * Flat Id
+             * Format: uuid
+             */
+            flat_id: string;
+            /** Label */
+            label: string;
+            /** Relation */
+            relation: ("owner" | "tenant" | "family") | ("maid" | "cook" | "driver" | "nanny" | "gardener" | "helper");
+            /** Lives Here */
+            lives_here: boolean;
+            /** Pays Bills */
+            pays_bills: boolean;
+            /**
+             * Starts On
+             * Format: date
+             */
+            starts_on: string;
+            /** Ends On */
+            ends_on: string | null;
+        };
+        /**
+         * PersonOut
+         * @description One person in one society. Everyone there may see the name and the jobs; the rest is
+         *     filled in only as far as the viewer may see it.
+         */
+        PersonOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Phone */
+            phone: string | null;
+            /** Has Joined */
+            has_joined: boolean;
+            /** Can Edit */
+            can_edit: boolean;
+            /** Flats */
+            flats: components["schemas"]["PersonHome"][];
+            /** Roles */
+            roles: components["schemas"]["PersonRole"][];
+            gate_code: components["schemas"]["PersonGateCode"] | null;
+            /** Requests */
+            requests: components["schemas"]["PersonRequest"][];
+        };
+        /** PersonPatch */
+        PersonPatch: {
+            /** Name */
+            name?: string | null;
+            /** Phone */
+            phone?: string | null;
+        };
+        /**
+         * PersonRef
+         * @description Someone named on a screen. ``id`` opens their own page.
+         */
+        PersonRef: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+        };
+        /** PersonRequest */
+        PersonRequest: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Number */
+            number: number;
+            /** Title */
+            title: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "queued" | "assigned" | "visited" | "waiting" | "done" | "closed" | "cancelled";
+            /**
+             * Part
+             * @enum {string}
+             */
+            part: "raised" | "assigned";
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /** PersonRole */
+        PersonRole: {
+            /**
+             * Role Id
+             * Format: uuid
+             */
+            role_id: string;
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "admin" | "manager" | "accountant" | "secretary" | "worker" | "guard";
+            /** Block */
+            block: string | null;
+            /**
+             * Starts On
+             * Format: date
+             */
+            starts_on: string;
+            /** Ends On */
+            ends_on: string | null;
+        };
         /** PhotoLink */
         PhotoLink: {
             /**
@@ -3735,36 +3713,6 @@ export interface components {
             code: "no_area" | "no_charges";
             /** Charge */
             charge: string | null;
-        };
-        /** PropertyNumbers */
-        PropertyNumbers: {
-            /**
-             * Society Id
-             * Format: uuid
-             */
-            society_id: string;
-            /** Name */
-            name: string;
-            /** City */
-            city: string | null;
-            /** Flats */
-            flats: number;
-            /** Flats On App */
-            flats_on_app: number;
-            /** Entries Today */
-            entries_today: number;
-            /** Flagged Today */
-            flagged_today: number;
-            /** Open Requests */
-            open_requests: number;
-            /** Overdue Requests */
-            overdue_requests: number;
-            /** Due Paise */
-            due_paise: number;
-            /** Overdue Flats */
-            overdue_flats: number;
-            /** Collected This Month Paise */
-            collected_this_month_paise: number;
         };
         /** PushDeviceIn */
         PushDeviceIn: {
@@ -3834,6 +3782,8 @@ export interface components {
             flats: components["schemas"]["VisitFlat"][];
             /** Guard Name */
             guard_name: string | null;
+            /** Guard User Id */
+            guard_user_id: string | null;
             /**
              * Received At
              * Format: date-time
@@ -3861,6 +3811,8 @@ export interface components {
             flat_label: string | null;
             /** By */
             by: string;
+            /** By User Id */
+            by_user_id: string | null;
             /**
              * Occurred At
              * Format: date-time
@@ -3917,6 +3869,8 @@ export interface components {
             flats: components["schemas"]["VisitFlat"][];
             /** Guard Name */
             guard_name: string | null;
+            /** Guard User Id */
+            guard_user_id: string | null;
             /**
              * Received At
              * Format: date-time
@@ -4057,6 +4011,10 @@ export interface components {
             expected_on: string | null;
             /** Worker Name */
             worker_name: string | null;
+            /** Worker User Id */
+            worker_user_id: string | null;
+            /** Flat Id */
+            flat_id: string | null;
             /**
              * Due At
              * Format: date-time
@@ -4076,12 +4034,15 @@ export interface components {
              * Format: uuid
              */
             category_id: string;
-            /** Flat Id */
-            flat_id: string | null;
-            /** Assigned To Membership Id */
-            assigned_to_membership_id: string | null;
+            /** Assigned To Role Id */
+            assigned_to_role_id: string | null;
             /** Raised By */
             raised_by: string;
+            /**
+             * Raised By User Id
+             * Format: uuid
+             */
+            raised_by_user_id: string;
             /** Description */
             description: string | null;
             /** Rating */
@@ -4161,6 +4122,10 @@ export interface components {
             expected_on: string | null;
             /** Worker Name */
             worker_name: string | null;
+            /** Worker User Id */
+            worker_user_id: string | null;
+            /** Flat Id */
+            flat_id: string | null;
             /**
              * Due At
              * Format: date-time
@@ -4392,10 +4357,10 @@ export interface components {
              */
             id: string;
             /**
-             * Membership Id
+             * Role Id
              * Format: uuid
              */
-            membership_id: string;
+            role_id: string;
             /** Pin */
             pin?: string | null;
             /**
@@ -4412,10 +4377,10 @@ export interface components {
              */
             id: string;
             /**
-             * Membership Id
+             * Role Id
              * Format: uuid
              */
-            membership_id: string;
+            role_id: string;
             /** Guard Name */
             guard_name: string;
             /** Pin Verified */
@@ -4433,19 +4398,6 @@ export interface components {
             /** Hours */
             hours: number;
         };
-        /** SocietyIn */
-        SocietyIn: {
-            /** Name */
-            name: string;
-            /** Address */
-            address?: string | null;
-            /** City */
-            city?: string | null;
-            /** State */
-            state?: string | null;
-            /** Pincode */
-            pincode?: string | null;
-        };
         /** SocietyOut */
         SocietyOut: {
             /**
@@ -4453,8 +4405,6 @@ export interface components {
              * Format: uuid
              */
             id: string;
-            /** Organization Id */
-            organization_id: string | null;
             /** Name */
             name: string;
             /** Address */
@@ -4490,6 +4440,48 @@ export interface components {
             gate_retention_days?: number | null;
             /** Request Auto Close Days */
             request_auto_close_days?: number | null;
+        };
+        /** SocietyRoleIn */
+        SocietyRoleIn: {
+            /** Name */
+            name: string;
+            /** Phone */
+            phone?: string | null;
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "admin" | "manager" | "accountant" | "secretary" | "worker" | "guard";
+            /** Block Id */
+            block_id?: string | null;
+            /** Pin */
+            pin?: string | null;
+        };
+        /** SocietyRoleOut */
+        SocietyRoleOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * User Id
+             * Format: uuid
+             */
+            user_id: string;
+            /** Name */
+            name: string;
+            /** Phone */
+            phone: string | null;
+            /** Has Joined */
+            has_joined: boolean;
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "admin" | "manager" | "accountant" | "secretary" | "worker" | "guard";
+            /** Block Id */
+            block_id: string | null;
         };
         /** StatusIn */
         StatusIn: {
@@ -4556,12 +4548,16 @@ export interface components {
             at: string;
             /** By */
             by: string;
+            /** By User Id */
+            by_user_id: string | null;
             /** From Status */
             from_status: ("queued" | "assigned" | "visited" | "waiting" | "done" | "closed" | "cancelled") | null;
             /** To Status */
             to_status: ("queued" | "assigned" | "visited" | "waiting" | "done" | "closed" | "cancelled") | null;
             /** Worker Name */
             worker_name: string | null;
+            /** Worker User Id */
+            worker_user_id: string | null;
             /** Note */
             note: string | null;
             /** Is Internal */
@@ -4647,6 +4643,8 @@ export interface components {
             decided_via: ("app" | "phone_call" | "pass" | "daily_help") | null;
             /** Decided By */
             decided_by: string | null;
+            /** Decided By User Id */
+            decided_by_user_id: string | null;
             /** Decided At */
             decided_at: string | null;
             /** Resident Check */
@@ -4702,10 +4700,15 @@ export interface components {
         /** WorkerOut */
         WorkerOut: {
             /**
-             * Membership Id
+             * Role Id
              * Format: uuid
              */
-            membership_id: string;
+            role_id: string;
+            /**
+             * User Id
+             * Format: uuid
+             */
+            user_id: string;
             /** Name */
             name: string;
             /** Category Ids */
@@ -4974,178 +4977,6 @@ export interface operations {
             };
         };
     };
-    list_societies_api_organizations__organization_id__societies_get: {
-        parameters: {
-            query?: never;
-            header?: {
-                authorization?: string | null;
-            };
-            path: {
-                organization_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SocietyOut"][];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    create_society_api_organizations__organization_id__societies_post: {
-        parameters: {
-            query?: never;
-            header?: {
-                authorization?: string | null;
-            };
-            path: {
-                organization_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SocietyIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SocietyOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    list_organization_members_api_organizations__organization_id__members_get: {
-        parameters: {
-            query?: never;
-            header?: {
-                authorization?: string | null;
-            };
-            path: {
-                organization_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["OrgMemberOut"][];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    add_organization_member_api_organizations__organization_id__members_post: {
-        parameters: {
-            query?: never;
-            header?: {
-                authorization?: string | null;
-            };
-            path: {
-                organization_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["OrgMemberIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["OrgMemberOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    remove_organization_member_api_organizations__organization_id__members__member_id__delete: {
-        parameters: {
-            query?: never;
-            header?: {
-                authorization?: string | null;
-            };
-            path: {
-                organization_id: string;
-                member_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     get_society_api_societies__society_id__get: {
         parameters: {
             query?: never;
@@ -5204,41 +5035,6 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["SocietyOut"];
                 };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    hand_over_society_api_societies__society_id__handover_post: {
-        parameters: {
-            query?: never;
-            header?: {
-                authorization?: string | null;
-            };
-            path: {
-                society_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["HandoverIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
             };
             /** @description Validation Error */
             422: {
@@ -5466,7 +5262,7 @@ export interface operations {
             };
         };
     };
-    add_occupancy_api_societies__society_id__occupancies_post: {
+    add_flat_user_api_societies__society_id__flat_users_post: {
         parameters: {
             query?: never;
             header?: {
@@ -5479,7 +5275,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["OccupancyIn"];
+                "application/json": components["schemas"]["FlatUserIn"];
             };
         };
         responses: {
@@ -5489,7 +5285,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["OccupancyOut"];
+                    "application/json": components["schemas"]["FlatUserOut"];
                 };
             };
             /** @description Validation Error */
@@ -5503,21 +5299,21 @@ export interface operations {
             };
         };
     };
-    update_occupancy_api_societies__society_id__occupancies__occupancy_id__patch: {
+    update_flat_user_api_societies__society_id__flat_users__flat_user_id__patch: {
         parameters: {
             query?: never;
             header?: {
                 authorization?: string | null;
             };
             path: {
-                occupancy_id: string;
+                flat_user_id: string;
                 society_id: string;
             };
             cookie?: never;
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["OccupancyPatch"];
+                "application/json": components["schemas"]["FlatUserPatch"];
             };
         };
         responses: {
@@ -5527,7 +5323,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["OccupancyOut"];
+                    "application/json": components["schemas"]["FlatUserOut"];
                 };
             };
             /** @description Validation Error */
@@ -5541,21 +5337,21 @@ export interface operations {
             };
         };
     };
-    end_occupancy_api_societies__society_id__occupancies__occupancy_id__end_post: {
+    end_flat_user_api_societies__society_id__flat_users__flat_user_id__end_post: {
         parameters: {
             query?: never;
             header?: {
                 authorization?: string | null;
             };
             path: {
-                occupancy_id: string;
+                flat_user_id: string;
                 society_id: string;
             };
             cookie?: never;
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["OccupancyEnd"];
+                "application/json": components["schemas"]["FlatUserEnd"];
             };
         };
         responses: {
@@ -5565,7 +5361,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["OccupancyOut"];
+                    "application/json": components["schemas"]["FlatUserOut"];
                 };
             };
             /** @description Validation Error */
@@ -5648,7 +5444,7 @@ export interface operations {
             };
         };
     };
-    list_memberships_api_societies__society_id__memberships_get: {
+    list_society_roles_api_societies__society_id__society_roles_get: {
         parameters: {
             query?: never;
             header?: {
@@ -5667,7 +5463,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["MembershipOut"][];
+                    "application/json": components["schemas"]["SocietyRoleOut"][];
                 };
             };
             /** @description Validation Error */
@@ -5681,7 +5477,7 @@ export interface operations {
             };
         };
     };
-    add_membership_api_societies__society_id__memberships_post: {
+    add_society_role_api_societies__society_id__society_roles_post: {
         parameters: {
             query?: never;
             header?: {
@@ -5694,7 +5490,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["MembershipIn"];
+                "application/json": components["schemas"]["SocietyRoleIn"];
             };
         };
         responses: {
@@ -5704,7 +5500,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["MembershipOut"];
+                    "application/json": components["schemas"]["SocietyRoleOut"];
                 };
             };
             /** @description Validation Error */
@@ -5718,14 +5514,14 @@ export interface operations {
             };
         };
     };
-    remove_membership_api_societies__society_id__memberships__membership_id__delete: {
+    remove_society_role_api_societies__society_id__society_roles__role_id__delete: {
         parameters: {
             query?: never;
             header?: {
                 authorization?: string | null;
             };
             path: {
-                membership_id: string;
+                role_id: string;
                 society_id: string;
             };
             cookie?: never;
@@ -5750,14 +5546,14 @@ export interface operations {
             };
         };
     };
-    set_guard_pin_api_societies__society_id__memberships__membership_id__pin_put: {
+    set_guard_pin_api_societies__society_id__society_roles__role_id__pin_put: {
         parameters: {
             query?: never;
             header?: {
                 authorization?: string | null;
             };
             path: {
-                membership_id: string;
+                role_id: string;
                 society_id: string;
             };
             cookie?: never;
@@ -5880,6 +5676,78 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ImportResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_person_api_societies__society_id__people__user_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                user_id: string;
+                society_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PersonOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_person_api_societies__society_id__people__user_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                user_id: string;
+                society_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PersonPatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PersonOut"];
                 };
             };
             /** @description Validation Error */
@@ -7090,14 +6958,14 @@ export interface operations {
             };
         };
     };
-    set_worker_categories_api_societies__society_id__workers__membership_id__categories_put: {
+    set_worker_categories_api_societies__society_id__workers__role_id__categories_put: {
         parameters: {
             query?: never;
             header?: {
                 authorization?: string | null;
             };
             path: {
-                membership_id: string;
+                role_id: string;
                 society_id: string;
             };
             cookie?: never;
@@ -9254,39 +9122,6 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_dashboard_api_organizations__organization_id__dashboard_get: {
-        parameters: {
-            query?: never;
-            header?: {
-                authorization?: string | null;
-            };
-            path: {
-                organization_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PropertyNumbers"][];
-                };
             };
             /** @description Validation Error */
             422: {

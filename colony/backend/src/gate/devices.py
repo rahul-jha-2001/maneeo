@@ -4,7 +4,7 @@ import secrets
 from datetime import timedelta
 from uuid import UUID, uuid4
 
-from sqlalchemy import func, select, update
+from sqlalchemy import and_, func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -30,7 +30,7 @@ from src.gate.schemas import (
 from src.gate.visits import lock_visit, visit_flats
 from src.identity.models import User
 from src.properties.access import Access
-from src.properties.models import Membership, Occupancy, Society
+from src.properties.models import FlatUser, Society, SocietyRole
 from src.shared.audit import record_audit
 from src.shared.errors import Conflict, NotFound, Unauthorized
 from src.shared.models import utc_now
@@ -196,35 +196,35 @@ async def gate_data(db: AsyncSession, phone: GatePhone) -> GateData:
     phone.device.last_seen_at = utc_now()
     await db.commit()
 
-    guards = await db.scalars(
-        select(Membership)
+    guards = await db.execute(
+        select(SocietyRole.id, User.display_name)
+        .join(User, User.id == SocietyRole.user_id)
         .where(
-            Membership.society_id == society.id,
-            Membership.role == "guard",
-            Membership.status == "active",
+            SocietyRole.society_id == society.id,
+            SocietyRole.role == "guard",
+            SocietyRole.status == "active",
         )
-        .order_by(Membership.name)
+        .order_by(User.display_name)
     )
     labels = await flat_labels(db, society.id)
     residents = await db.execute(
         select(
-            Occupancy.flat_id,
-            Occupancy.name,
-            Occupancy.lives_here,
-            Occupancy.approves_visitors,
-            Occupancy.status,
-            User.is_active,
+            FlatUser.flat_id,
+            User.display_name,
+            FlatUser.lives_here,
+            FlatUser.approves_visitors,
+            and_(User.is_active, User.has_joined),
         )
-        .outerjoin(User, User.id == Occupancy.user_id)
-        .where(Occupancy.society_id == society.id, Occupancy.status != "ended")
-        .order_by(Occupancy.created_at, Occupancy.name)
+        .join(User, User.id == FlatUser.user_id)
+        .where(FlatUser.society_id == society.id, FlatUser.status == "active")
+        .order_by(FlatUser.created_at, User.display_name)
     )
     names: dict[UUID, list[str]] = {}
     can_ask: set[UUID] = set()
-    for flat_id, name, lives_here, approves, status, user_active in residents:
+    for flat_id, name, lives_here, approves, uses_app in residents:
         if lives_here:
             names.setdefault(flat_id, []).append(name)
-        if approves and status == "active" and user_active:
+        if approves and uses_app:
             can_ask.add(flat_id)
     last_seq = await db.scalar(
         select(func.max(GateEvent.device_seq)).where(GateEvent.gate_device_id == phone.device.id)
@@ -233,7 +233,7 @@ async def gate_data(db: AsyncSession, phone: GatePhone) -> GateData:
         server_time=utc_now(),
         visitor_response_seconds=society.visitor_response_seconds,
         last_device_seq=last_seq or 0,
-        guards=[GateGuard(membership_id=g.id, name=g.name) for g in guards],
+        guards=[GateGuard(role_id=g.id, name=g.display_name) for g in guards],
         flats=[
             GateFlat(
                 id=flat_id,
@@ -265,24 +265,27 @@ async def call_number(db: AsyncSession, phone: GatePhone, body: CallNumberIn) ->
         raise NotFound("visit_not_found", "Visit not found")
     if visit.status != "waiting" or row.decision not in ("pending", "no_response"):
         raise Conflict("not_waiting", "This visitor is no longer waiting")
-    person = await db.scalar(
-        select(Occupancy)
-        .where(
-            Occupancy.society_id == society_id,
-            Occupancy.flat_id == body.flat_id,
-            Occupancy.status != "ended",
-            Occupancy.approves_visitors,
-            Occupancy.phone.is_not(None),
+    person = (
+        await db.execute(
+            select(FlatUser.id, User.display_name, User.phone)
+            .join(User, User.id == FlatUser.user_id)
+            .where(
+                FlatUser.society_id == society_id,
+                FlatUser.flat_id == body.flat_id,
+                FlatUser.status == "active",
+                FlatUser.approves_visitors,
+                User.phone.is_not(None),
+            )
+            .order_by(FlatUser.created_at, FlatUser.id)
+            .limit(1)
         )
-        .order_by(Occupancy.created_at, Occupancy.id)
-        .limit(1)
-    )
+    ).one_or_none()
     if person is None or person.phone is None:
         raise NotFound("no_contact", "No number for this flat")
     record_audit(
         db,
         action="gate.call_number",
-        entity_type="occupancy",
+        entity_type="flat_user",
         entity_id=person.id,
         actor_user_id=None,
         society_id=society_id,
@@ -294,4 +297,4 @@ async def call_number(db: AsyncSession, phone: GatePhone, body: CallNumberIn) ->
         },
     )
     await db.commit()
-    return CallNumber(name=person.name, phone=person.phone)
+    return CallNumber(name=person.display_name, phone=person.phone)

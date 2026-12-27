@@ -7,11 +7,13 @@ from uuid import UUID
 
 from sqlalchemy import ColumnElement, Select, and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import aliased
 
 from src.files import service as files
 from src.identity.models import User
 from src.properties.access import Access
-from src.properties.models import Block, Flat, Membership
+from src.properties.common import flat_label
+from src.properties.models import Block, Flat, SocietyRole
 from src.requests import rules
 from src.requests.actors import find_request, flat_history_start
 from src.requests.models import (
@@ -34,6 +36,9 @@ from src.shared.paging import Cursor
 from src.shared.schemas import Page, PhotoLink
 
 View = Literal["office", "block", "jobs", "mine"]
+
+
+_Worker = aliased(User)
 
 
 async def list_page(
@@ -96,9 +101,9 @@ async def detail(db: AsyncSession, access: Access, request_id: UUID) -> RequestD
     return RequestDetail(
         **_summary(row, now),
         category_id=request.category_id,
-        flat_id=request.flat_id,
-        assigned_to_membership_id=request.assigned_to_membership_id,
+        assigned_to_role_id=request.assigned_to_role_id,
         raised_by=raised_by or "",
+        raised_by_user_id=request.raised_by_user_id,
         description=request.description,
         rating=request.rating,
         timeline=await _timeline(db, access, request.id, internal=actor.sees_internal),
@@ -114,19 +119,19 @@ async def detail(db: AsyncSession, access: Access, request_id: UUID) -> RequestD
 
 def _scope(access: Access, view: View) -> ColumnElement[bool]:
     allowed = {
-        "office": access.is_office,
-        "block": bool(access.secretary_block_ids),
-        "jobs": bool(access.worker_membership_ids),
-        "mine": bool(access.is_office or access.memberships or access.occupancies),
+        "office": access.can("see_requests"),
+        "block": bool(access.blocks_for("see_requests")),
+        "jobs": bool(access.worker_role_ids),
+        "mine": True,
     }
     if not allowed[view]:
         raise Forbidden("not_your_view", "You cannot open this list")
     if view == "office":
         return ServiceRequest.society_id == access.society.id
     if view == "block":
-        return Flat.block_id.in_(access.secretary_block_ids)
+        return Flat.block_id.in_(access.blocks_for("see_requests"))
     if view == "jobs":
-        return ServiceRequest.assigned_to_membership_id.in_(access.worker_membership_ids)
+        return ServiceRequest.assigned_to_role_id.in_(access.worker_role_ids)
     mine = ServiceRequest.raised_by_user_id == access.user.id
     flats = [
         and_(ServiceRequest.flat_id == flat_id, or_(ServiceRequest.created_at >= start, mine))
@@ -146,12 +151,14 @@ def _summary_query() -> Select[*tuple[Any, ...]]:
             ServiceCategory.name.label("category"),
             Block.name.label("block"),
             Flat.number.label("flat_number"),
-            Membership.name.label("worker_name"),
+            _Worker.id.label("worker_user_id"),
+            _Worker.display_name.label("worker_name"),
         )
         .join(ServiceCategory, ServiceCategory.id == ServiceRequest.category_id)
         .outerjoin(Flat, Flat.id == ServiceRequest.flat_id)
         .outerjoin(Block, Block.id == Flat.block_id)
-        .outerjoin(Membership, Membership.id == ServiceRequest.assigned_to_membership_id)
+        .outerjoin(SocietyRole, SocietyRole.id == ServiceRequest.assigned_to_role_id)
+        .outerjoin(_Worker, _Worker.id == SocietyRole.user_id)
     )
 
 
@@ -162,12 +169,16 @@ def _summary(row: Any, now: datetime) -> dict[str, Any]:
         "number": request.number,
         "title": request.title,
         "category": row.category,
-        "place": f"{row.block}-{row.flat_number}" if row.block else request.location_note,
+        "place": flat_label(row.block, row.flat_number)
+        if row.flat_number
+        else request.location_note,
         "priority": request.priority,
         "status": request.status,
         "waiting_for": request.waiting_for,
         "expected_on": request.expected_on,
         "worker_name": row.worker_name,
+        "worker_user_id": row.worker_user_id,
+        "flat_id": request.flat_id,
         "due_at": request.due_at,
         "is_overdue": request.due_at < now and request.status not in rules.FINISHED,
         "created_at": request.created_at,
@@ -179,16 +190,17 @@ async def _timeline(
     db: AsyncSession, access: Access, request_id: UUID, *, internal: bool
 ) -> list[TimelineItem]:
     query = (
-        select(ServiceRequestEvent, User.display_name, Membership.name)
+        select(ServiceRequestEvent, User.display_name, _Worker.id, _Worker.display_name)
         .outerjoin(User, User.id == ServiceRequestEvent.actor_user_id)
-        .outerjoin(Membership, Membership.id == ServiceRequestEvent.assigned_to_membership_id)
+        .outerjoin(SocietyRole, SocietyRole.id == ServiceRequestEvent.assigned_to_role_id)
+        .outerjoin(_Worker, _Worker.id == SocietyRole.user_id)
         .where(ServiceRequestEvent.request_id == request_id)
         .order_by(ServiceRequestEvent.created_at, ServiceRequestEvent.id)
     )
     if not internal:
         query = query.where(ServiceRequestEvent.is_internal.is_(False))
     rows = (await db.execute(query)).all()
-    photos = await _photos(db, access.society.id, [event.id for event, _, _ in rows])
+    photos = await _photos(db, access.society.id, [row[0].id for row in rows])
     return [
         TimelineItem.model_validate(
             {
@@ -196,15 +208,17 @@ async def _timeline(
                 "kind": event.kind,
                 "at": event.created_at,
                 "by": "System" if event.actor_user_id is None else actor or "",
+                "by_user_id": event.actor_user_id,
                 "from_status": event.from_status,
                 "to_status": event.to_status,
                 "worker_name": worker,
+                "worker_user_id": worker_user_id,
                 "note": event.note,
                 "is_internal": event.is_internal,
                 "photos": photos[event.id],
             }
         )
-        for event, actor, worker in rows
+        for event, actor, worker_user_id, worker in rows
     ]
 
 

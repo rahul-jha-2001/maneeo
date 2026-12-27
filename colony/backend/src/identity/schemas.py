@@ -3,9 +3,10 @@ from uuid import UUID
 
 from src.shared.schemas import ApiIn, ApiOut, Name
 
-StaffRole = Literal["admin", "manager", "treasurer", "secretary", "worker", "guard"]
-OrgRole = Literal["owner", "viewer"]
-Relation = Literal["owner", "tenant", "family"]
+StaffRole = Literal["admin", "manager", "accountant", "secretary", "worker", "guard"]
+HomeRelation = Literal["owner", "tenant", "family"]
+HelpRelation = Literal["maid", "cook", "driver", "nanny", "gardener", "helper"]
+Relation = HomeRelation | HelpRelation
 Language = Literal["en", "hi"]
 
 
@@ -16,23 +17,18 @@ class MeUser(ApiOut):
     language: Language
 
 
-class MeOrganization(ApiOut):
-    id: UUID
-    name: str
-    role: OrgRole
-
-
 class MeRole(ApiOut):
-    membership_id: UUID
+    role_id: UUID
     role: StaffRole
     block_id: UUID | None = None
+    permissions: list[str]  # in that block only, when there is one
 
 
 class MeFlat(ApiOut):
     id: UUID
-    occupancy_id: UUID
+    flat_user_id: UUID
     label: str  # "B-203"
-    relation: Relation
+    relation: HomeRelation
     lives_here: bool
     approves_visitors: bool
     sees_bills: bool
@@ -47,7 +43,6 @@ class MeSociety(ApiOut):
 
 class Me(ApiOut):
     user: MeUser
-    organizations: list[MeOrganization]
     societies: list[MeSociety]
 
 

@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.gate.common import (
     day_start,
     flat_labels,
-    member_names,
+    guards,
     today,
     user_names,
     vehicle_number,
@@ -39,6 +39,7 @@ from src.gate.visits import lock_visit
 from src.identity.phone import normalize_in_phone
 from src.properties.access import Access
 from src.properties.models import Society
+from src.properties.schemas import PersonRef
 from src.shared.audit import record_audit
 from src.shared.errors import Conflict, NotFound, Unprocessable
 from src.shared.models import utc_now
@@ -101,32 +102,34 @@ async def rows_out(db: AsyncSession, society: Society, query: Select[Any]) -> li
     visits: list[GateVisit] = [row[0] for row in found]
     if not visits:
         return []
-    guards: dict[UUID, str] = {}
+    recorded_by: dict[UUID, PersonRef] = {}
     # In slices, so a long export stays under the database's parameter limit.
     outs = []
     for start in range(0, len(visits), 5000):
         part = visits[start : start + 5000]
         arrivals = await db.execute(
-            select(GateEvent.visit_id, GuardShift.membership_id)
+            select(GateEvent.visit_id, GuardShift.role_id)
             .join(GuardShift, GuardShift.id == GateEvent.guard_shift_id)
             .where(GateEvent.visit_id.in_([v.id for v in part]), GateEvent.kind == "arrived")
         )
-        pairs = [(visit_id, member_id) for visit_id, member_id in arrivals]
-        names = await member_names(db, {member_id for _, member_id in pairs})
-        guards |= {visit_id: names[member_id] for visit_id, member_id in pairs}
+        pairs = [(visit_id, role_id) for visit_id, role_id in arrivals]
+        people = await guards(db, {role_id for _, role_id in pairs})
+        recorded_by |= {visit_id: people[role_id] for visit_id, role_id in pairs}
         outs += await visit_outs(db, society, part)
     flag_names = list(flag_columns())
     return [
         RegisterRow.model_validate(
             out.model_dump()
             | {
-                "guard_name": guards.get(visit.id),
+                "guard_name": guard.name if guard else None,
+                "guard_user_id": guard.id if guard else None,
                 "received_at": visit.received_at,
                 "details_removed": visit.purged_at is not None,
                 "flags": [name for name in flag_names if row._mapping[name]],
             }
         )
         for visit, out, row in zip(visits, outs, found, strict=True)
+        for guard in (recorded_by.get(visit.id),)
     ]
 
 
@@ -211,20 +214,22 @@ async def detail(db: AsyncSession, access: Access, visit_id: UUID) -> RegisterDe
         if i
     }
     found = await db.execute(
-        select(GuardShift.id, GuardShift.membership_id).where(GuardShift.id.in_(shift_ids))
+        select(GuardShift.id, GuardShift.role_id).where(GuardShift.id.in_(shift_ids))
     )
-    shifts = {row.id: row.membership_id for row in found}
-    guards = await member_names(db, set(shifts.values()))
+    shifts = {row.id: row.role_id for row in found}
+    on_shift = await guards(db, set(shifts.values()))
     users = await user_names(
         db,
         [*(e.actor_user_id for e in events), *(c.corrected_by_user_id for c in corrections)],
     )
     labels = await flat_labels(db, society.id, {e.flat_id for e in events if e.flat_id})
 
-    def by(shift_id: UUID | None, user_id: UUID | None) -> str:
+    def by(shift_id: UUID | None, user_id: UUID | None) -> dict[str, object]:
         if shift_id is not None:
-            return guards[shifts[shift_id]]
-        return users.get(user_id, "System") if user_id else "System"
+            guard = on_shift[shifts[shift_id]]
+            return {"by": guard.name, "by_user_id": guard.id}
+        name = users.get(user_id) if user_id else None
+        return {"by": name or "System", "by_user_id": user_id}
 
     return RegisterDetail.model_validate(
         rows[0].model_dump()
@@ -235,7 +240,7 @@ async def detail(db: AsyncSession, access: Access, visit_id: UUID) -> RegisterDe
                     {
                         "kind": e.kind,
                         "flat_label": labels.get(e.flat_id) if e.flat_id else None,
-                        "by": by(e.guard_shift_id, e.actor_user_id),
+                        **by(e.guard_shift_id, e.actor_user_id),
                         "occurred_at": e.occurred_at,
                         "received_at": e.received_at,
                         "device_seq": e.device_seq,
@@ -244,12 +249,14 @@ async def detail(db: AsyncSession, access: Access, visit_id: UUID) -> RegisterDe
                 for e in events
             ],
             "corrections": [
-                CorrectionOut(
-                    field=c.field,
-                    new_value=c.new_value,
-                    reason=c.reason,
-                    by=by(c.guard_shift_id, c.corrected_by_user_id),
-                    created_at=c.created_at,
+                CorrectionOut.model_validate(
+                    {
+                        "field": c.field,
+                        "new_value": c.new_value,
+                        "reason": c.reason,
+                        **by(c.guard_shift_id, c.corrected_by_user_id),
+                        "created_at": c.created_at,
+                    }
                 )
                 for c in corrections
             ],

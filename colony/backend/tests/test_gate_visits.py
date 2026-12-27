@@ -10,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.gate.models import GateEvent
 from src.identity.models import User
 from src.notifications.models import Notification
-from src.properties.models import Occupancy
+from src.properties.models import FlatUser
 from src.shared.models import utc_now
 from tests.test_gate_support import ago, make_gate, new_phone
 from tests.world import Person, World, make_world
@@ -26,16 +26,14 @@ async def add_resident(db: AsyncSession, world: World, flat: UUID, **extra: Any)
         "lives_here": True,
         "approves_visitors": True,
         "sees_bills": False,
-        "status": "active",
+        "pays_bills": False,
         "starts_on": date(2026, 1, 1),
         **extra,
     }
-    row = Occupancy(
+    row = FlatUser(
         society_id=world.society_id,
         flat_id=flat,
         user_id=user.id,
-        name="Fiza Family",
-        phone=number,
         **values,
     )
     db.add(row)
@@ -167,8 +165,8 @@ async def test_moving_out_ends_access(client: AsyncClient, db: AsyncSession) -> 
     world, phone = await make_gate(client, db)
     visit = await phone.arrive(world.a102)
     await db.execute(
-        update(Occupancy)
-        .where(Occupancy.id == world.tenant.link_id)
+        update(FlatUser)
+        .where(FlatUser.id == world.tenant.link_id)
         .values(status="ended", ends_on=date(2026, 12, 26))
     )
     await db.commit()
@@ -251,7 +249,7 @@ async def test_a_guard_sees_what_their_own_shift_recorded(
     )
     assert [v["id"] for v in await entries(first_shift)] == [turned_away, inside]
 
-    await phone.start_shift(world.guard_membership_id)
+    await phone.start_shift(world.guard_role_id)
     assert (await entries(first_shift))["error"]["code"] == "shift_not_found"
     assert await entries(phone.shift_id) == []
     await phone.save(phone.event("left", inside))

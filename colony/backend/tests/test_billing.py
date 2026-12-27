@@ -15,7 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.billing.models import Bill, BillLine, BillRun
 from src.billing.money import Owed, rupees, settle
 from src.notifications.models import Notification
-from src.properties.models import Flat, Membership
+from src.properties.models import Flat, SocietyRole
 from tests.world import Person, World, make_world
 
 TODAY = date.today()
@@ -109,21 +109,20 @@ async def test_who_sees_money(client: AsyncClient, db: AsyncSession) -> None:
     office = await make_office(client, db)
     world = office.world
     other = await make_world(db, "91111111")
-    for who in (world.admin, world.builder):
-        await office.ok("GET", "/dues", who=who)
+    await office.ok("GET", "/dues", who=world.admin)
     outsiders = (world.manager, world.secretary, world.worker, world.owner)
     for who in outsiders:
         for path in ("/dues", "/charges", "/payments", "/months", "/settings", "/dues/export"):
             assert (await office.call("GET", path, who=who)).status_code == 403
     assert (await office.call("GET", "/dues", who=other.admin)).status_code == 404
     head = {"name": "Water", "basis": "per_flat", "rate_paise": 100}
-    for who in (world.builder, *outsiders):
+    for who in outsiders:
         assert (await office.call("POST", "/charges", head, who)).status_code == 403
         body = payment(world.a101, 100)
         assert (await office.call("POST", "/payments", body, who)).status_code == 403
-    # The treasurer has full money access.
+    # The accountant has full money access.
     await db.execute(
-        update(Membership).where(Membership.id == world.manager.link_id).values(role="treasurer")
+        update(SocietyRole).where(SocietyRole.id == world.manager.link_id).values(role="accountant")
     )
     await db.commit()
     await office.ok("POST", "/charges", head, world.manager)

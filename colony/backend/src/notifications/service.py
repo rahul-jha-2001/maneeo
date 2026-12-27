@@ -43,6 +43,7 @@ async def notify(
 
     ``link`` tells the app which screen to open, e.g. {"screen": "visit", "id": "..."}.
     ``urgent`` pushes use the loudest channel; keep it for visitors.
+    People who never logged in get nothing.
     They go ahead of everything waiting, so a notice to hundreds never delays a visitor.
     ``loud`` makes a sound at once too, but still arrives late if the phone was off.
     """
@@ -50,7 +51,7 @@ async def notify(
     if not wanted:
         return
     users = (
-        await db.scalars(select(User).where(User.id.in_(wanted), User.is_active.is_(True)))
+        await db.scalars(select(User).where(User.id.in_(wanted), User.is_active, User.has_joined))
     ).all()
     for user in users:
         text = message.hi if user.language == "hi" else message.en

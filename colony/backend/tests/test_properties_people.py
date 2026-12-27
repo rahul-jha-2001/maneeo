@@ -25,18 +25,19 @@ async def _add(
         "relation": "family",
         **extra,
     }
-    return await client.post(f"{world.url}/occupancies", headers=by.headers, json=body)
+    return await client.post(f"{world.url}/flat-users", headers=by.headers, json=body)
 
 
-async def test_new_person_is_invited_until_first_login(
+async def test_new_person_has_not_joined_until_first_login(
     client: AsyncClient, db: AsyncSession
 ) -> None:
     world = await make_world(db)
     response = await _add(client, world, world.manager, world.b201, relation="tenant")
     assert response.status_code == 201, response.text
     data = response.json()
-    assert (data["status"], data["phone"], data["starts_on"]) == (
-        "invited",
+    assert data["status"] == "active"
+    assert (data["has_joined"], data["phone"], data["starts_on"]) == (
+        False,
         "+919811111111",
         _today(),
     )
@@ -55,7 +56,7 @@ async def test_person_with_an_account_gets_access_at_once(
     headers = await login(client, "+919811111111")
     assert (await client.get(world.url, headers=headers)).status_code == 404
     response = await _add(client, world, world.admin, world.b201)
-    assert response.json()["status"] == "active"
+    assert response.json()["has_joined"] is True
     assert (await client.get(world.url, headers=headers)).status_code == 200
 
 
@@ -67,14 +68,13 @@ async def test_someone_living_elsewhere_cannot_approve_visitors(
         client, world, world.admin, world.b201, lives_here=False, approves_visitors=True
     )
     assert added.json()["approves_visitors"] is False
-    url = f"{world.url}/occupancies/{world.tenant.link_id}"
+    url = f"{world.url}/flat-users/{world.tenant.link_id}"
     moved = await client.patch(url, headers=world.admin.headers, json={"lives_here": False})
     assert (moved.json()["lives_here"], moved.json()["approves_visitors"]) == (False, False)
     forced = await client.patch(
-        url, headers=world.admin.headers, json={"approves_visitors": True, "name": None}
+        url, headers=world.admin.headers, json={"approves_visitors": True, "sees_bills": None}
     )
     assert forced.json()["approves_visitors"] is False
-    assert forced.json()["name"] == "Tarun Tenant"
     response = await client.patch(url, headers=world.tenant.headers, json={"sees_bills": True})
     assert response.status_code == 403
 
@@ -103,13 +103,13 @@ async def test_resident_adds_family_to_their_own_flat_only(
 
     family = await login(client, "+919811111111")
     body = {"flat_id": str(world.a102), "name": "Y", "phone": "9833333333", "relation": "family"}
-    response = await client.post(f"{world.url}/occupancies", headers=family, json=body)
+    response = await client.post(f"{world.url}/flat-users", headers=family, json=body)
     assert response.status_code == 403
 
 
 async def test_ending_a_stay_stops_access_at_once(client: AsyncClient, db: AsyncSession) -> None:
     world = await make_world(db)
-    url = f"{world.url}/occupancies/{world.tenant.link_id}/end"
+    url = f"{world.url}/flat-users/{world.tenant.link_id}/end"
     tomorrow = (datetime.fromisoformat(_today()) + timedelta(days=1)).date().isoformat()
     for bad in (tomorrow, "2025-12-31"):
         response = await client.post(url, headers=world.admin.headers, json={"ends_on": bad})
@@ -124,9 +124,9 @@ async def test_ending_a_stay_stops_access_at_once(client: AsyncClient, db: Async
     again = await client.post(url, headers=world.admin.headers, json={})
     assert again.json()["error"]["code"] == "already_ended"
     patched = await client.patch(
-        f"{world.url}/occupancies/{world.tenant.link_id}",
+        f"{world.url}/flat-users/{world.tenant.link_id}",
         headers=world.admin.headers,
-        json={"name": "Z"},
+        json={"sees_bills": True},
     )
     assert patched.status_code == 409
 
@@ -144,8 +144,8 @@ async def test_resident_ends_only_family_they_could_add(
     world = await make_world(db)
     family = (await _add(client, world, world.tenant, world.a102)).json()
 
-    def url(occupancy_id: object) -> str:
-        return f"{world.url}/occupancies/{occupancy_id}/end"
+    def url(flat_user_id: object) -> str:
+        return f"{world.url}/flat-users/{flat_user_id}/end"
 
     for person, target, code in (
         (world.tenant, world.landlord.link_id, 403),
@@ -196,19 +196,19 @@ async def test_changes_are_audited_without_personal_details(
     world = await make_world(db)
     added = (await _add(client, world, world.admin, world.b201)).json()
     await client.patch(
-        f"{world.url}/occupancies/{added['id']}",
+        f"{world.url}/flat-users/{added['id']}",
         headers=world.admin.headers,
-        json={"name": "Secret Name"},
+        json={"sees_bills": False},
     )
     await client.post(
-        f"{world.url}/occupancies/{added['id']}/end", headers=world.admin.headers, json={}
+        f"{world.url}/flat-users/{added['id']}/end", headers=world.admin.headers, json={}
     )
     events = list(await db.scalars(select(AuditEvent).order_by(AuditEvent.created_at)))
     assert [e.action for e in events] == [
-        "occupancy.added",
-        "occupancy.updated",
-        "occupancy.ended",
+        "flat_user.added",
+        "flat_user.updated",
+        "flat_user.ended",
     ]
-    assert events[1].details == {"fields": ["name"]}
+    assert events[1].details == {"fields": ["sees_bills"]}
     text = str([e.details for e in events])
-    assert "9811111111" not in text and "Secret" not in text
+    assert "9811111111" not in text and "Ravi" not in text

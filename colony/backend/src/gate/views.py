@@ -87,6 +87,7 @@ async def visit_outs(
                             "label": labels[r.flat_id],
                             "decision": r.decision,
                             "decided_via": r.decided_via,
+                            "decided_by_user_id": r.decided_by_user_id,
                             "decided_by": names.get(r.decided_by_user_id)
                             if r.decided_by_user_id
                             else None,

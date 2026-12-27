@@ -96,7 +96,7 @@ def _read_row(number: int, cells: list[str], sheet: Sheet) -> None:
 
     block, flat, floor_text, area_text = cells[:4]
     for column, value, limit in ((0, block, 40), (1, flat, 20)):
-        if not value:
+        if not value and column == 1:  # whether a block is needed depends on the other rows
             problem(column, f"{HEADINGS[column]} is missing")
         elif len(value) > limit:
             problem(column, f"{HEADINGS[column]} is too long")

@@ -8,11 +8,11 @@ from sqlalchemy.exc import DataError, IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.gate import messages
-from src.gate.common import flat_labels, vehicle_number
-from src.gate.daily_help import flats_of
+from src.gate.common import flat_labels, user_names, vehicle_number
+from src.gate.daily_help import works_in
 from src.gate.dependencies import GatePhone
 from src.gate.devices import lock_device
-from src.gate.models import DailyHelp, GateEvent, GateVisit, GateVisitFlat, GuardShift
+from src.gate.models import GateCode, GateEvent, GateVisit, GateVisitFlat, GuardShift
 from src.gate.passes import is_usable, lock_pass, use_entry
 from src.gate.schemas import GateEventIn, NewVisit, SyncIn, SyncOut, SyncResult
 from src.gate.visits import lock_visit, next_status, visit_flats
@@ -178,7 +178,7 @@ async def _change(db: AsyncSession, society_id: UUID, event: GateEventIn) -> UUI
             db,
             society_id,
             visit.id,
-            await flat_user_ids(db, society_id, row.flat_id),
+            await flat_user_ids(db, society_id, [row.flat_id]),
             labels[row.flat_id],
         )
     return row.flat_id
@@ -216,17 +216,17 @@ async def _arrive(
     # flat -> "pass" or "daily_help"; ``doubtful`` flats were let in on the guard's word alone.
     approved: dict[UUID, str] = {}
     doubtful: set[UUID] = set()
-    helper: DailyHelp | None = None
-    if new.daily_help_id is not None:
+    helper: GateCode | None = None
+    if new.gate_code_id is not None:
         helper = await db.scalar(
-            select(DailyHelp).where(
-                DailyHelp.society_id == society_id, DailyHelp.id == new.daily_help_id
+            select(GateCode).where(
+                GateCode.society_id == society_id, GateCode.id == new.gate_code_id
             )
         )
         if helper is None or not (helper.is_active or new.offline):
             raise Rejected("unknown_daily_help")
-        works = (await flats_of(db, society_id, [helper.id]))[helper.id]
-        for flat_id in works.intersection(flat_ids):
+        works = (await works_in(db, society_id, [helper.user_id]))[helper.user_id]
+        for flat_id in works.keys() & set(flat_ids):
             approved[flat_id] = "daily_help"
             if not helper.is_active:
                 doubtful.add(flat_id)
@@ -255,7 +255,7 @@ async def _arrive(
         company=new.company,
         party_size=new.party_size,
         pass_id=new.pass_id,
-        daily_help_id=new.daily_help_id,
+        gate_code_id=new.gate_code_id,
         status="approved" if approved else "waiting",
         arrived_at=event.occurred_at,
         recorded_offline=new.offline,
@@ -291,6 +291,7 @@ async def _arrive(
     await db.flush()
 
     labels = await flat_labels(db, society_id, flat_ids)
+    names = await user_names(db, [helper.user_id]) if helper else {}
     for flat_id in flat_ids:
         if flat_id in approved:
             await messages.visitor_arrived(
@@ -300,7 +301,7 @@ async def _arrive(
                 flat_id,
                 labels[flat_id],
                 new.kind,
-                helper.name if helper and approved[flat_id] == "daily_help" else None,
+                names[helper.user_id] if helper and approved[flat_id] == "daily_help" else None,
             )
         elif not new.offline:
             await messages.visitor_waiting(

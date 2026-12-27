@@ -1,14 +1,11 @@
-from collections.abc import Collection
 from datetime import date, datetime
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
 from psycopg.errors import UniqueViolation
-from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.identity.models import User
 from src.properties.access import Access
 from src.properties.models import Society
 from src.shared.audit import record_audit
@@ -24,12 +21,8 @@ async def flush_unique(db: AsyncSession, code: str, message: str) -> None:
         raise Conflict(code, message) from None
 
 
-async def account_ids(db: AsyncSession, phones: Collection[str]) -> dict[str, UUID]:
-    """The user id behind each phone number that already has an account."""
-    if not phones:
-        return {}
-    rows = await db.execute(select(User.phone, User.id).where(User.phone.in_(phones)))
-    return {row.phone: row.id for row in rows}
+def flat_label(block: str | None, number: str) -> str:
+    return f"{block}-{number}" if block else number
 
 
 def society_today(society: Society) -> date:

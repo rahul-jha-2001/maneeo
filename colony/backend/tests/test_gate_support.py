@@ -10,7 +10,7 @@ from pwdlib import PasswordHash
 from sqlalchemy import update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.properties.models import Membership
+from src.properties.models import SocietyRole
 from src.shared.models import utc_now
 from tests.world import World, make_world
 
@@ -78,11 +78,11 @@ class Phone:
         return str(event["visit_id"])
 
     async def start_shift(
-        self, membership_id: UUID, pin: str | None = PIN, **extra: Any
+        self, role_id: UUID, pin: str | None = PIN, **extra: Any
     ) -> dict[str, Any]:
         body = {
             "id": str(uuid4()),
-            "membership_id": str(membership_id),
+            "role_id": str(role_id),
             "pin": pin,
             "started_at": utc_now().isoformat(),
             **extra,
@@ -99,10 +99,10 @@ class Phone:
         return result
 
 
-async def set_pin(db: AsyncSession, membership_id: UUID, pin: str = PIN) -> None:
+async def set_pin(db: AsyncSession, role_id: UUID, pin: str = PIN) -> None:
     await db.execute(
-        update(Membership)
-        .where(Membership.id == membership_id)
+        update(SocietyRole)
+        .where(SocietyRole.id == role_id)
         .values(pin_hash=PasswordHash.recommended().hash(pin))
     )
     await db.commit()
@@ -134,9 +134,9 @@ async def new_phone(client: AsyncClient, world: World, gate_name: str = "Main Ga
 
 async def make_gate(client: AsyncClient, db: AsyncSession) -> tuple[World, Phone]:
     world = await make_world(db)
-    await set_pin(db, world.guard_membership_id)
+    await set_pin(db, world.guard_role_id)
     phone = await new_phone(client, world)
-    started = await phone.start_shift(world.guard_membership_id)
+    started = await phone.start_shift(world.guard_role_id)
     assert started["status"] == 201, started
     return world, phone
 

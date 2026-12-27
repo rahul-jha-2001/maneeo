@@ -12,8 +12,7 @@ from src.identity.firebase import FirebaseTokenVerifier, get_token_verifier
 from src.identity.models import PushDevice, User
 from src.identity.phone import normalize_in_phone
 from src.identity.schemas import Me, PushDeviceIn, UpdateMe
-from src.identity.service import accept_invites, build_me, delete_account, is_last_admin
-from src.properties.models import OrganizationMember
+from src.identity.service import build_me, delete_account, is_last_admin
 from src.shared.database import get_db_session
 from src.shared.errors import Conflict, Forbidden
 from src.shared.models import utc_now
@@ -27,7 +26,7 @@ async def create_session(
     verifier: FirebaseTokenVerifier = Depends(get_token_verifier),
     db: AsyncSession = Depends(get_db_session),
 ) -> Me:
-    """Call after every login. Creates the account and accepts pending invites."""
+    """Call after every login. Someone already added by phone number gets that account."""
     decoded = verifier.verify_token(token, check_revoked=True)
     phone = normalize_in_phone(decoded.phone_number)
     await db.execute(
@@ -48,7 +47,6 @@ async def create_session(
     # Firebase just verified this number, so it identifies the person.
     user.firebase_uid = decoded.uid
     user.phone = phone
-    await accept_invites(db, user)
     await db.commit()
     return await build_me(db, user)
 
@@ -80,28 +78,6 @@ async def delete_me(
     current: CurrentUser = Depends(get_current_user), db: AsyncSession = Depends(get_db_session)
 ) -> None:
     """The app deletes the Firebase login itself after this succeeds."""
-    owned = (
-        await db.scalars(
-            select(OrganizationMember.organization_id).where(
-                OrganizationMember.user_id == current.id,
-                OrganizationMember.role == "owner",
-                OrganizationMember.status == "active",
-            )
-        )
-    ).all()
-    for organization_id in owned:
-        other = await db.scalar(
-            select(OrganizationMember.id)
-            .where(
-                OrganizationMember.organization_id == organization_id,
-                OrganizationMember.role == "owner",
-                OrganizationMember.status == "active",
-                OrganizationMember.user_id != current.id,
-            )
-            .limit(1)
-        )
-        if other is None:
-            raise Conflict("last_owner", "Add another owner before deleting this account")
     if await is_last_admin(db, current.id):
         raise Conflict("last_admin", "Add another admin before deleting this account")
     await delete_account(db, current.id, datetime.now(ZoneInfo("Asia/Kolkata")).date())

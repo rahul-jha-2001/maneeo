@@ -4,7 +4,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.properties.access import Access, get_access, require_admin, require_office
+from src.properties.access import Access, get_access, require
 from src.requests import (
     auto_close,  # noqa: F401  (registers the periodic job)
     categories,
@@ -46,7 +46,7 @@ async def list_categories(
 @router.post("/categories", response_model=CategoryOut, status_code=201)
 async def create_category(
     body: CategoryIn,
-    access: Access = Depends(require_admin),
+    access: Access = Depends(require("settings")),
     db: AsyncSession = Depends(get_db_session),
 ) -> CategoryOut:
     return await categories.create(db, access, body)
@@ -56,7 +56,7 @@ async def create_category(
 async def update_category(
     category_id: UUID,
     body: CategoryPatch,
-    access: Access = Depends(require_admin),
+    access: Access = Depends(require("settings")),
     db: AsyncSession = Depends(get_db_session),
 ) -> CategoryOut:
     return await categories.update(db, access, category_id, body)
@@ -64,25 +64,25 @@ async def update_category(
 
 @router.get("/workers", response_model=list[WorkerOut])
 async def list_workers(
-    access: Access = Depends(require_office), db: AsyncSession = Depends(get_db_session)
+    access: Access = Depends(require("requests")), db: AsyncSession = Depends(get_db_session)
 ) -> list[WorkerOut]:
     """Active workers."""
     return await categories.list_workers(db, access)
 
 
-@router.put("/workers/{membership_id}/categories", response_model=WorkerOut)
+@router.put("/workers/{role_id}/categories", response_model=WorkerOut)
 async def set_worker_categories(
-    membership_id: UUID,
+    role_id: UUID,
     body: WorkerCategoriesIn,
-    access: Access = Depends(require_admin),
+    access: Access = Depends(require("staff")),
     db: AsyncSession = Depends(get_db_session),
 ) -> WorkerOut:
-    return await categories.set_worker_categories(db, access, membership_id, body.category_ids)
+    return await categories.set_worker_categories(db, access, role_id, body.category_ids)
 
 
 @router.get("/requests/counts", response_model=RequestCounts)
 async def request_counts(
-    access: Access = Depends(require_office), db: AsyncSession = Depends(get_db_session)
+    access: Access = Depends(require("requests")), db: AsyncSession = Depends(get_db_session)
 ) -> RequestCounts:
     return await views.counts(db, access.society.id)
 
@@ -136,7 +136,7 @@ async def get_request(
 async def assign_request(
     request_id: UUID,
     body: AssignIn,
-    access: Access = Depends(require_office),
+    access: Access = Depends(require("requests")),
     db: AsyncSession = Depends(get_db_session),
 ) -> RequestDetail:
     await service.assign(db, access, request_id, body)

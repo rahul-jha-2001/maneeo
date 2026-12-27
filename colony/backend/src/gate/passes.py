@@ -11,7 +11,7 @@ from src.gate.common import day_start, new_code, require_flats
 from src.gate.models import VisitorPass
 from src.gate.schemas import GatePass, PassIn, PassOut
 from src.properties.access import Access
-from src.properties.models import Occupancy
+from src.properties.models import FlatUser
 from src.shared.errors import Conflict, Forbidden, NotFound, Unprocessable
 from src.shared.models import utc_now
 
@@ -23,11 +23,11 @@ CODE_TRIES = 20
 def maker_still_approves() -> ColumnElement[bool]:
     """A pass stops working when its maker moves out or may no longer approve visitors."""
     return exists().where(
-        Occupancy.society_id == VisitorPass.society_id,
-        Occupancy.flat_id == VisitorPass.flat_id,
-        Occupancy.user_id == VisitorPass.created_by_user_id,
-        Occupancy.status == "active",
-        Occupancy.approves_visitors,
+        FlatUser.society_id == VisitorPass.society_id,
+        FlatUser.flat_id == VisitorPass.flat_id,
+        FlatUser.user_id == VisitorPass.created_by_user_id,
+        FlatUser.status == "active",
+        FlatUser.approves_visitors,
     )
 
 
@@ -84,7 +84,7 @@ def _mine(access: Access) -> ColumnElement[bool]:
                 VisitorPass.flat_id == o.flat_id,
                 VisitorPass.created_at >= day_start(access.society, o.starts_on),
             )
-            for o in access.occupancies
+            for o in access.homes
         ),
     )
 

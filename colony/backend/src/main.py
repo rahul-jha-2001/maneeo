@@ -14,12 +14,12 @@ from starlette.middleware.gzip import GZipMiddleware
 import src.model_registry  # noqa: F401
 from src.billing.router import router as billing_router
 from src.chat.router import router as chat_router
-from src.dashboard.router import router as dashboard_router
 from src.files.router import router as files_router
 from src.gate.router import router as gate_router
 from src.identity.router import router as identity_router
 from src.notices.router import router as notices_router
 from src.notifications.router import router as notifications_router
+from src.people.router import router as people_router
 from src.properties.router import router as properties_router
 from src.requests.router import router as requests_router
 from src.shared.config import get_settings
@@ -187,13 +187,13 @@ async def health_ready() -> JSONResponse:
 for router in (
     identity_router,
     properties_router,
+    people_router,
     gate_router,
     requests_router,
     files_router,
     notices_router,
     chat_router,
     billing_router,
-    dashboard_router,
     notifications_router,
 ):
     app.include_router(router)

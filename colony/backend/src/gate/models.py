@@ -54,7 +54,7 @@ class GuardShift(Base, UUIDPrimaryKeyMixin):
     __tablename__ = "guard_shifts"
     __table_args__ = (
         in_society("guard_shifts", "gate_device_id", "gate_devices"),
-        in_society("guard_shifts", "membership_id", "memberships"),
+        in_society("guard_shifts", "role_id", "society_roles"),
         UniqueConstraint("society_id", "id"),
         CheckConstraint("ended_at IS NULL OR ended_at >= started_at", name="times"),
         Index(
@@ -67,7 +67,7 @@ class GuardShift(Base, UUIDPrimaryKeyMixin):
 
     society_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("colony.societies.id"))
     gate_device_id: Mapped[uuid.UUID]
-    membership_id: Mapped[uuid.UUID]
+    role_id: Mapped[uuid.UUID]
     pin_verified: Mapped[bool]
     started_at: Mapped[datetime]
     ended_at: Mapped[datetime | None]
@@ -104,14 +104,18 @@ class VisitorPass(Base, UUIDPrimaryKeyMixin, CreatedMixin):
     status: Mapped[str] = mapped_column(default="active")
 
 
-class DailyHelp(Base, UUIDPrimaryKeyMixin, CreatedMixin):
-    __tablename__ = "daily_help"
+class GateCode(Base, UUIDPrimaryKeyMixin, CreatedMixin):
+    """The daily code and photo of someone who works in people's homes. One per person in a
+    society; ``flat_users`` says which flats they work in."""
+
+    __tablename__ = "gate_codes"
     __table_args__ = (
-        in_society("daily_help", "photo_file_id", "files"),
+        in_society("gate_codes", "photo_file_id", "files"),
         UniqueConstraint("society_id", "id"),
+        UniqueConstraint("society_id", "user_id"),
         CheckConstraint("code ~ '^[0-9]{4}$'", name="code"),
         Index(
-            "uq_daily_help_code",
+            "uq_gate_codes_code",
             "society_id",
             "code",
             unique=True,
@@ -120,24 +124,10 @@ class DailyHelp(Base, UUIDPrimaryKeyMixin, CreatedMixin):
     )
 
     society_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("colony.societies.id"))
-    name: Mapped[str]
-    phone: Mapped[str | None]
-    work_type: Mapped[str]
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("colony.users.id"), index=True)
     code: Mapped[str]
     photo_file_id: Mapped[uuid.UUID | None]
     is_active: Mapped[bool] = mapped_column(default=True)
-
-
-class DailyHelpFlat(Base):
-    __tablename__ = "daily_help_flats"
-    __table_args__ = (
-        in_society("daily_help_flats", "daily_help_id", "daily_help"),
-        in_society("daily_help_flats", "flat_id", "flats"),
-    )
-
-    society_id: Mapped[uuid.UUID]
-    daily_help_id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
-    flat_id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
 
 
 class GateVisit(Base, UUIDPrimaryKeyMixin):
@@ -148,7 +138,7 @@ class GateVisit(Base, UUIDPrimaryKeyMixin):
         in_society("gate_visits", "gate_id", "gates"),
         in_society("gate_visits", "photo_file_id", "files"),
         in_society("gate_visits", "pass_id", "visitor_passes"),
-        in_society("gate_visits", "daily_help_id", "daily_help"),
+        in_society("gate_visits", "gate_code_id", "gate_codes"),
         UniqueConstraint("society_id", "id"),
         one_of("kind", "guest", "delivery", "cab", "service", "daily_help"),
         one_of("status", "waiting", "approved", "refused", "inside", "left"),
@@ -168,7 +158,7 @@ class GateVisit(Base, UUIDPrimaryKeyMixin):
     party_size: Mapped[int] = mapped_column(default=1)
     photo_file_id: Mapped[uuid.UUID | None]
     pass_id: Mapped[uuid.UUID | None]
-    daily_help_id: Mapped[uuid.UUID | None]
+    gate_code_id: Mapped[uuid.UUID | None]
     status: Mapped[str]
     arrived_at: Mapped[datetime]
     received_at: Mapped[datetime] = mapped_column(server_default=func.now())

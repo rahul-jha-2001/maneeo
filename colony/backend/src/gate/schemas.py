@@ -4,6 +4,7 @@ from uuid import UUID
 
 from pydantic import AwareDatetime, Field, StringConstraints
 
+from src.identity.schemas import HelpRelation
 from src.shared.schemas import ApiIn, ApiOut, Name, PhoneInput, PhotoLink, ShortText
 
 VisitKind = Literal["guest", "delivery", "cab", "service", "daily_help"]
@@ -70,7 +71,7 @@ class EnrolOut(ApiOut):
 
 
 class GateGuard(ApiOut):
-    membership_id: UUID
+    role_id: UUID
     name: str
 
 
@@ -95,7 +96,7 @@ class GateHelp(ApiOut):
     id: UUID
     code: str
     name: str
-    work_type: str
+    relations: list[HelpRelation]
     flat_ids: list[UUID]
     photo: PhotoLink | None
 
@@ -114,7 +115,7 @@ class GateData(ApiOut):
 
 class ShiftIn(ApiIn):
     id: UUID
-    membership_id: UUID
+    role_id: UUID
     pin: Pin | None = None  # null only when the shift began offline
     started_at: AwareDatetime
 
@@ -125,7 +126,7 @@ class ShiftEnd(ApiIn):
 
 class ShiftOut(ApiOut):
     id: UUID
-    membership_id: UUID
+    role_id: UUID
     guard_name: str
     pin_verified: bool
     started_at: datetime
@@ -141,7 +142,7 @@ class NewVisit(ApiIn):
     company: Name | None = None
     party_size: int = Field(default=1, ge=1, le=50)
     pass_id: UUID | None = None
-    daily_help_id: UUID | None = None
+    gate_code_id: UUID | None = None
     offline: bool = False
 
 
@@ -189,6 +190,7 @@ class VisitFlat(ApiOut):
     decision: Decision
     decided_via: DecidedVia | None
     decided_by: str | None
+    decided_by_user_id: UUID | None
     decided_at: datetime | None
     resident_check: Check | None
 
@@ -241,31 +243,37 @@ class PassOut(ApiOut):
     status: Literal["active", "cancelled", "finished", "expired"]
 
 
+class FlatRef(ApiOut):
+    id: UUID
+    label: str
+
+
 class DailyHelpIn(ApiIn):
     name: Name
     phone: PhoneInput | None = None
-    work_type: Name
-    flat_ids: list[UUID] = Field(max_length=100)
+    relation: HelpRelation
+    flat_ids: list[UUID] = Field(min_length=1, max_length=100)
     photo_id: UUID | None = None  # uploaded with purpose daily_help
 
 
 class DailyHelpPatch(ApiIn):
-    name: Name | None = None
-    phone: PhoneInput | None = None
-    work_type: Name | None = None
+    """Their name and phone number are on the person's own page."""
+
+    relation: HelpRelation | None = None
     flat_ids: list[UUID] | None = Field(default=None, max_length=100)
     is_active: bool | None = None
     photo_id: UUID | None = None  # null takes the photo away
 
 
 class DailyHelpOut(ApiOut):
-    id: UUID
+    id: UUID  # of their gate code
+    user_id: UUID
     name: str
-    work_type: str
+    relations: list[HelpRelation]  # maid in one flat, cook in another
     code: str | None  # office only
     phone: str | None  # office only
     is_active: bool
-    flat_labels: list[str]  # a resident sees only their own flats
+    flats: list[FlatRef]  # a resident sees only their own flats
     photo: PhotoLink | None
     inside_since: datetime | None
 
@@ -285,6 +293,7 @@ RegisterFlag = Literal[
 
 class RegisterRow(VisitOut):
     guard_name: str | None
+    guard_user_id: UUID | None
     received_at: datetime
     details_removed: bool
     flags: list[RegisterFlag]
@@ -294,6 +303,7 @@ class RegisterEvent(ApiOut):
     kind: EventKind
     flat_label: str | None
     by: str  # guard's or resident's name, or "System"
+    by_user_id: UUID | None
     occurred_at: datetime
     received_at: datetime
     device_seq: int | None
@@ -312,6 +322,7 @@ class CorrectionOut(ApiOut):
     new_value: str | None
     reason: str
     by: str
+    by_user_id: UUID | None
     created_at: datetime
 
 

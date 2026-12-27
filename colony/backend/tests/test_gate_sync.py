@@ -50,7 +50,7 @@ async def test_one_bad_event_does_not_block_the_rest(client: AsyncClient, db: As
     world, phone = await make_gate(client, db)
     other = await make_world(db, prefix="80000000")
     second_phone = await new_phone(client, world)
-    await second_phone.start_shift(world.guard_membership_id)
+    await second_phone.start_shift(world.guard_role_id)
     first = phone.arrival(world.a101)
     visit = str(first["visit_id"])
     await phone.save(first)
@@ -73,7 +73,7 @@ async def test_one_bad_event_does_not_block_the_rest(client: AsyncClient, db: As
         (phone.event("left", visit), "not_allowed_now"),
         (phone.arrival(world.a101, visit_id=visit), "not_allowed_now"),
         (phone.arrival(world.a101, pass_id=str(uuid4())), "invalid_pass"),
-        (phone.arrival(world.a101, daily_help_id=str(uuid4())), "unknown_daily_help"),
+        (phone.arrival(world.a101, gate_code_id=str(uuid4())), "unknown_daily_help"),
     ]
     good = phone.arrival(world.b201)
     results = await phone.sync(*(event for event, _ in cases), good)
@@ -96,9 +96,9 @@ async def test_another_societys_visit_is_unknown(client: AsyncClient, db: AsyncS
     other = await make_world(db, prefix="80000000")
     from tests.test_gate_support import set_pin
 
-    await set_pin(db, other.guard_membership_id)
+    await set_pin(db, other.guard_role_id)
     theirs = await new_phone(client, other)
-    await theirs.start_shift(other.guard_membership_id)
+    await theirs.start_shift(other.guard_role_id)
     visit = await theirs.arrive(other.a101)
     results = await phone.sync(
         phone.event("left", visit), phone.arrival(world.a101, visit_id=visit)

@@ -15,11 +15,11 @@ from src.files import service as files
 from src.files.models import StoredFile
 from src.identity.models import User
 from src.notifications.models import Notification
-from src.properties.models import Membership, Occupancy, OrganizationMember, SocietyCounter
+from src.properties.models import FlatUser, SocietyCounter, SocietyRole
 from src.requests.models import ServiceCategory, ServiceRequest, ServiceRequestEvent
 from src.shared.errors import Unprocessable
 from src.shared.jobs import PERIODIC_HANDLERS
-from tests.world import Person, World, login, make_world
+from tests.world import STARTED, Person, World, login, make_world
 
 
 @dataclass
@@ -57,7 +57,7 @@ class Setup:
             f"/requests/{request['id']}/assign",
             {
                 "version": request["version"],
-                "membership_id": str(worker or self.world.worker.link_id),
+                "role_id": str(worker or self.world.worker.link_id),
             },
         )
 
@@ -114,18 +114,19 @@ class Setup:
         world = society or self.world
         phone = f"+9198{uuid4().int % 10**8:08d}"
         user = User(
-            id=uuid4(), firebase_uid=phone.removeprefix("+"), phone=phone, display_name=role
+            id=uuid4(),
+            firebase_uid=phone.removeprefix("+"),
+            phone=phone,
+            display_name=f"Extra {role}",
         )
         self.db.add(user)
         await self.db.flush()
-        row = Membership(
+        row = SocietyRole(
             id=uuid4(),
             society_id=world.society_id,
             user_id=user.id,
-            name=f"Extra {role}",
-            phone=phone,
             role=role,
-            status="active",
+            starts_on=STARTED,
             **extra,
         )
         self.db.add(row)
@@ -136,18 +137,16 @@ class Setup:
         headers_phone = f"+9197{uuid4().int % 10**8:08d}"
         await login(self.client, headers_phone)
         user = (await self.db.scalars(select(User).where(User.phone == headers_phone))).one()
-        row = Occupancy(
+        row = FlatUser(
             id=uuid4(),
             society_id=self.world.society_id,
             flat_id=flat_id,
             user_id=user.id,
-            name="New Tenant",
-            phone=headers_phone,
             relation="tenant",
             lives_here=True,
             approves_visitors=True,
             sees_bills=False,
-            status="active",
+            pays_bills=False,
             starts_on=starts_on,
         )
         self.db.add(row)
@@ -156,8 +155,8 @@ class Setup:
 
     async def move_out(self, person: Person) -> None:
         await self.db.execute(
-            update(Occupancy)
-            .where(Occupancy.id == person.link_id)
+            update(FlatUser)
+            .where(FlatUser.id == person.link_id)
             .values(status="ended", ends_on=date.today())
         )
         await self.db.commit()
@@ -193,7 +192,7 @@ async def test_only_an_admin_manages_categories(s: Setup) -> None:
     made = await s.post(w.admin, "/categories", {"name": "Lift", "target_hours": 12})
     assert made.status_code == 201
     assert made.json()["target_hours"] == 12
-    assert code(await s.post(w.manager, "/categories", {"name": "Gas"})) == (403, "admin_only")
+    assert code(await s.post(w.manager, "/categories", {"name": "Gas"})) == (403, "not_allowed")
     assert code(await s.post(w.admin, "/categories", {"name": "Lift"})) == (409, "category_exists")
 
     url = f"{w.url}/categories/{made.json()['id']}"
@@ -215,7 +214,8 @@ async def test_workers_list_shows_skills_and_open_jobs(s: Setup) -> None:
     body = {"category_ids": [str(s.category_id), str(s.category_id)]}
     saved = await s.client.put(url, headers=w.admin.headers, json=body)
     assert saved.json()["category_ids"] == [str(s.category_id)]
-    assert (await s.client.put(url, headers=w.manager.headers, json=body)).status_code == 403
+    refused = await s.client.put(url, headers=w.secretary.headers, json=body)
+    assert refused.status_code == 403
 
     await s.assign(await s.raise_())
     await s.done()
@@ -297,19 +297,6 @@ async def test_residents_use_only_their_flat_or_a_common_area(s: Setup) -> None:
         refused = await s.post(person, "/requests", s.body())
         assert code(refused) == (404, "flat_not_found")
     await s.raise_(w.manager, flat_id=str(w.b201))
-    await s.raise_(w.builder, flat_id=str(w.b201))
-
-
-async def test_a_builder_viewer_cannot_raise_or_list(s: Setup) -> None:
-    await s.db.execute(
-        update(OrganizationMember)
-        .where(OrganizationMember.id == s.world.builder.link_id)
-        .values(role="viewer")
-    )
-    await s.db.commit()
-    body = s.body(flat_id=None, location_note="Gate")
-    assert (await s.post(s.world.builder, "/requests", body)).status_code == 403
-    assert (await s.get(s.world.builder, "/requests?view=mine")).status_code == 403
 
 
 async def test_the_category_must_be_active_and_of_this_society(s: Setup, db: AsyncSession) -> None:
@@ -486,7 +473,8 @@ async def test_assigning_is_for_the_office_and_active_workers(s: Setup, db: Asyn
     other = await make_world(db, "91000000")
     assert code(await s.assign(request, other.worker.link_id)) == (404, "worker_not_found")
     removed = await s.add_person()
-    (await db.get_one(Membership, removed.link_id)).status = "removed"
+    role = await db.get_one(SocietyRole, removed.link_id)
+    role.status, role.ends_on = "ended", role.starts_on
     await db.commit()
     assert code(await s.assign(request, removed.link_id)) == (404, "worker_not_found")
     cancelled = (await s.status(request, w.admin, "cancelled")).json()
@@ -502,7 +490,7 @@ async def test_a_new_worker_starts_again_from_assigned(s: Setup) -> None:
     assert (same["status"], same["waiting_for"]) == ("waiting", "part")
     moved = (await s.assign(same, second.link_id)).json()
     assert (moved["status"], moved["waiting_for"]) == ("assigned", None)
-    assert moved["assigned_to_membership_id"] == str(second.link_id)
+    assert moved["assigned_to_role_id"] == str(second.link_id)
     assert (await s.get(w.worker, f"/requests/{moved['id']}")).status_code == 404
 
 
@@ -540,7 +528,7 @@ async def test_reopening_queues_it_again(s: Setup) -> None:
     assert code(await s.post(w.worker, url, body)) == (403, "not_allowed")
     reopened = (await s.post(w.owner, url, body)).json()
     assert (reopened["status"], reopened["worker_name"]) == ("queued", None)
-    assert reopened["assigned_to_membership_id"] is None
+    assert reopened["assigned_to_role_id"] is None
     assert reopened["due_at"] > old_due
     last = reopened["timeline"][-1]
     assert (last["kind"], last["from_status"], last["note"]) == (
@@ -636,7 +624,7 @@ async def test_another_society_sees_nothing(s: Setup, db: AsyncSession) -> None:
     theirs = await s.client.post(
         f"{other.url}/requests/{request['id']}/assign",
         headers=other.admin.headers,
-        json={"version": 1, "membership_id": str(other.worker.link_id)},
+        json={"version": 1, "role_id": str(other.worker.link_id)},
     )
     assert code(theirs) == (404, "request_not_found")
 
@@ -644,7 +632,7 @@ async def test_another_society_sees_nothing(s: Setup, db: AsyncSession) -> None:
 async def test_who_can_open_a_request(s: Setup) -> None:
     w = s.world
     request = await s.raise_(w.tenant, flat_id=str(w.a102))
-    for person in (w.tenant, w.landlord, w.admin, w.manager, w.builder, w.secretary):
+    for person in (w.tenant, w.landlord, w.admin, w.manager, w.secretary):
         await s.detail(request, person)
     for person in (w.owner, w.neighbour, w.worker):
         assert code(await s.get(person, f"/requests/{request['id']}")) == (
@@ -857,7 +845,7 @@ async def test_a_comment_does_not_block_the_offices_next_change(
     assert commented.status_code == 200, commented.text
     assign = {
         "version": created.json()["version"],
-        "membership_id": str(world.worker.link_id),
+        "role_id": str(world.worker.link_id),
     }
     assigned = await client.post(url + "/assign", headers=world.manager.headers, json=assign)
     assert assigned.status_code == 200, assigned.text

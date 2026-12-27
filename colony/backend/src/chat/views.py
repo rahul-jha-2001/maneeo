@@ -22,7 +22,7 @@ from src.chat.schemas import (
 )
 from src.files import service as files
 from src.gate.common import user_names
-from src.properties.access import Access, office_user_ids
+from src.properties.access import Access, user_ids_with
 from src.properties.models import Block
 from src.requests.models import ServiceRequest
 from src.shared.errors import Forbidden
@@ -177,7 +177,7 @@ async def message_outs(
         if seat.since is None or m.created_at >= seat.since
     }
     names = await user_names(db, {m.sender_user_id for m in [*messages, *answered.values()]})
-    office = await office_user_ids(db, access.society.id)
+    office = await user_ids_with(db, access.society.id, "people")
     shown = [m for m in messages if m.removed_at is None and m.sender_user_id not in blocked]
     links = await files.file_links(
         db, society_id=access.society.id, file_ids={m.file_id for m in shown if m.file_id}

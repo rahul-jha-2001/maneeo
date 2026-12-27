@@ -12,7 +12,7 @@ from src.files import service as files
 from src.gate import daily_help, passes
 from src.gate.models import VisitorPass
 from src.notifications.models import Notification
-from src.properties.models import Occupancy
+from src.properties.models import FlatUser
 from src.shared.models import utc_now
 from tests.test_gate_files import fake_files
 from tests.test_gate_support import Phone, ago, later, make_gate, new_phone
@@ -67,7 +67,7 @@ async def test_two_gates_cannot_both_use_the_last_entry(
 ) -> None:
     world, phone = await make_gate(client, db)
     other = await new_phone(client, world)
-    await other.start_shift(world.guard_membership_id)
+    await other.start_shift(world.guard_role_id)
     pass_id = (await make_pass(client, world, world.owner, world.a101)).json()["id"]
 
     async def use(gate: Phone) -> str:
@@ -110,8 +110,8 @@ async def test_a_pass_dies_when_its_maker_moves_out(client: AsyncClient, db: Asy
     world, phone = await make_gate(client, db)
     pass_id = (await make_pass(client, world, world.tenant, world.a102)).json()["id"]
     await db.execute(
-        update(Occupancy)
-        .where(Occupancy.id == world.tenant.link_id)
+        update(FlatUser)
+        .where(FlatUser.id == world.tenant.link_id)
         .values(status="ended", ends_on=date(2026, 12, 26))
     )
     await db.commit()
@@ -178,13 +178,19 @@ async def test_codes_are_retried_and_reused_after_expiry(
     assert {p["id"]: p["status"] for p in listed}[first["id"]] == "expired"
 
 
-async def make_help(client: AsyncClient, world: World, *flats: UUID) -> dict[str, Any]:
+def labels(helper: dict[str, Any]) -> list[str]:
+    return [flat["label"] for flat in helper["flats"]]
+
+
+async def make_help(
+    client: AsyncClient, world: World, *flats: UUID, phone: str | None = "98765 43210"
+) -> dict[str, Any]:
     response = await client.post(
         f"{world.url}/daily-help",
         json={
             "name": "Meena",
-            "phone": "98765 43210",
-            "work_type": "Maid",
+            "phone": phone,
+            "relation": "maid",
             "flat_ids": [str(f) for f in flats],
         },
         headers=world.manager.headers,
@@ -203,7 +209,7 @@ async def test_daily_help_is_let_in_for_their_flats_and_residents_are_told(
     data = (await client.get("/api/gate/data", headers=phone.headers)).json()
     assert data["daily_help"][0]["code"] == helper["code"]
 
-    arrival = phone.arrival(world.a101, world.b201, kind="daily_help", daily_help_id=helper["id"])
+    arrival = phone.arrival(world.a101, world.b201, kind="daily_help", gate_code_id=helper["id"])
     visit = str(arrival["visit_id"])
     await phone.save(arrival, phone.event("entered", visit))
     flats = {f["label"]: f for f in (await phone.visits())[0]["flats"]}
@@ -215,12 +221,12 @@ async def test_daily_help_is_let_in_for_their_flats_and_residents_are_told(
     }
 
     (mine,) = (await client.get(f"{world.url}/daily-help", headers=world.owner.headers)).json()
-    assert mine["flat_labels"] == ["A-101"] and mine["code"] is None and mine["phone"] is None
+    assert labels(mine) == ["A-101"] and mine["code"] is None and mine["phone"] is None
     assert mine["inside_since"] is not None
     none = await client.get(f"{world.url}/daily-help", headers=world.neighbour.headers)
     assert none.json() == []
     (office,) = (await client.get(f"{world.url}/daily-help", headers=world.admin.headers)).json()
-    assert office["flat_labels"] == ["A-101", "A-102"] and office["code"] == helper["code"]
+    assert labels(office) == ["A-101", "A-102"] and office["code"] == helper["code"]
 
 
 async def test_daily_help_is_managed_by_the_office(client: AsyncClient, db: AsyncSession) -> None:
@@ -240,15 +246,15 @@ async def test_daily_help_is_managed_by_the_office(client: AsyncClient, db: Asyn
     assert bad_flat.status_code == 404
     changed = await client.patch(
         url,
-        json={"flat_ids": [str(world.b201)], "name": "Meena D", "is_active": False},
+        json={"flat_ids": [str(world.b201)], "relation": "cook", "is_active": False},
         headers=world.admin.headers,
     )
-    assert changed.json()["flat_labels"] == ["B-201"] and changed.json()["is_active"] is False
-    (result,) = await phone.sync(phone.arrival(world.b201, daily_help_id=helper["id"]))
+    assert labels(changed.json()) == ["B-201"] and changed.json()["is_active"] is False
+    (result,) = await phone.sync(phone.arrival(world.b201, gate_code_id=helper["id"]))
     assert result["code"] == "unknown_daily_help"
     assert (await client.get("/api/gate/data", headers=phone.headers)).json()["daily_help"] == []
     # A phone that was offline had not heard yet: the entry is kept, and the office sees it.
-    visit = await phone.arrive(world.b201, daily_help_id=helper["id"], offline=True)
+    visit = await phone.arrive(world.b201, gate_code_id=helper["id"], offline=True)
     assert "pass_problem" in (await register_row(client, world, visit))["flags"]
 
 
@@ -261,9 +267,9 @@ async def test_a_taken_daily_help_code_is_replaced(
     first = await make_help(client, world, world.a101)
     url = f"{world.url}/daily-help/{first['id']}"
     await client.patch(url, json={"is_active": False}, headers=world.admin.headers)
-    second = await make_help(client, world, world.a101)
+    second = await make_help(client, world, world.a101, phone=None)
     assert second["code"] == "1111"
-    third = await make_help(client, world, world.b201)
+    third = await make_help(client, world, world.b201, phone=None)
     assert third["code"] == "2222"
     back = await client.patch(
         url,
@@ -271,7 +277,7 @@ async def test_a_taken_daily_help_code_is_replaced(
         headers=world.admin.headers,
     )
     assert back.status_code == 200, back.text
-    assert back.json()["code"] == "3333" and back.json()["flat_labels"] == ["B-201"]
+    assert back.json()["code"] == "3333" and labels(back.json()) == ["B-201"]
 
 
 async def test_the_office_puts_a_photo_on_daily_help(
@@ -300,7 +306,7 @@ async def test_the_office_puts_a_photo_on_daily_help(
     assert (await change(first)).json()["photo"]["id"] == first
     data = (await client.get("/api/gate/data", headers=phone.headers)).json()
     assert data["daily_help"][0]["photo"]["id"] == first
-    renamed = await client.patch(url, json={"name": "Meena D"}, headers=world.admin.headers)
+    renamed = await client.patch(url, json={"relation": "cook"}, headers=world.admin.headers)
     assert renamed.json()["photo"]["id"] == first
     second = await photo(world.admin)
     assert (await change(second)).json()["photo"]["id"] == second
@@ -313,4 +319,4 @@ async def test_the_office_puts_a_photo_on_daily_help(
         files={"file": ("a.jpg", b"x", "image/jpeg")},
         headers=world.owner.headers,
     )
-    assert denied.json()["error"]["code"] == "office_only"
+    assert denied.json()["error"]["code"] == "not_allowed"

@@ -86,13 +86,9 @@ class Job(Base, UUIDPrimaryKeyMixin, CreatedMixin):
 
 class AuditEvent(Base, UUIDPrimaryKeyMixin, CreatedMixin):
     __tablename__ = "audit_events"
-    __table_args__ = (
-        CheckConstraint("society_id IS NOT NULL OR organization_id IS NOT NULL", name="scope"),
-        Index("ix_audit_events_society", "society_id", text("created_at DESC")),
-    )
+    __table_args__ = (Index("ix_audit_events_society", "society_id", text("created_at DESC")),)
 
-    society_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("colony.societies.id"))
-    organization_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("colony.organizations.id"))
+    society_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("colony.societies.id"))
     actor_user_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("colony.users.id"))
     action: Mapped[str]
     entity_type: Mapped[str]

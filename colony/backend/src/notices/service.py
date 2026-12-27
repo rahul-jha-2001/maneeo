@@ -4,19 +4,20 @@ from collections import defaultdict
 from collections.abc import Collection, Sequence
 from uuid import UUID
 
-from sqlalchemy import ColumnElement, and_, exists, false, or_, select, union
+from sqlalchemy import ColumnElement, and_, exists, or_, select, union
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.files import service as files
 from src.gate.common import flat_labels, user_names
+from src.identity.models import User
 from src.notices.models import Notice, NoticeBlock, NoticeFile, NoticeRead
 from src.notices.schemas import NoticeIn, NoticeOut, NoticeReaders, NotRead
 from src.notifications.service import Message, Text, notify
 from src.properties.access import Access
 from src.properties.common import audit
-from src.properties.models import Block, Flat, Membership, Occupancy
+from src.properties.models import HOME, Block, Flat, FlatUser, SocietyRole
 from src.shared.errors import Conflict, Forbidden, NotFound, Unprocessable
 from src.shared.models import utc_now
 from src.shared.paging import Cursor
@@ -25,29 +26,27 @@ from src.shared.schemas import Page, PhotoLink
 
 def _may_manage(access: Access, block_ids: Collection[UUID]) -> bool:
     """The office, or a secretary when the notice is only for blocks they look after."""
-    return access.is_office or (bool(block_ids) and set(block_ids) <= access.secretary_block_ids)
+    return access.can("notices") or (
+        bool(block_ids) and set(block_ids) <= access.blocks_for("notices")
+    )
 
 
 async def _visible(db: AsyncSession, access: Access) -> ColumnElement[bool]:
     in_society = Notice.society_id == access.society.id
-    if access.is_office:
+    if access.can("notices"):
         return in_society
-    if not (access.memberships or access.occupancies):
-        return false()  # the builder's viewer only reads the dashboard
-    blocks = access.secretary_block_ids | set(
-        await db.scalars(select(Flat.block_id).where(Flat.id.in_(access.flat_ids)))
-    )
+    mine = access.blocks_for("notices")
+    homes = set(await db.scalars(select(Flat.block_id).where(Flat.id.in_(access.flat_ids))))
     addressed = NoticeBlock.notice_id == Notice.id
     current = and_(
         Notice.withdrawn_at.is_(None),
         or_(Notice.expires_at.is_(None), Notice.expires_at > utc_now()),
         or_(
             ~exists().where(addressed),
-            exists().where(addressed, NoticeBlock.block_id.in_(blocks)),
+            exists().where(addressed, NoticeBlock.block_id.in_(mine | (homes - {None}))),
         ),
     )
     # A secretary keeps seeing old notices that were only for their own blocks.
-    mine = access.secretary_block_ids
     own = and_(
         exists().where(addressed, NoticeBlock.block_id.in_(mine)),
         ~exists().where(addressed, NoticeBlock.block_id.not_in(mine)),
@@ -219,16 +218,18 @@ async def create(db: AsyncSession, access: Access, body: NoticeIn) -> NoticeOut:
 
 
 async def _audience(db: AsyncSession, society_id: UUID, block_ids: Collection[UUID]) -> set[UUID]:
-    staff = select(Membership.user_id).where(
-        Membership.society_id == society_id, Membership.status == "active"
+    staff = select(SocietyRole.user_id).where(
+        SocietyRole.society_id == society_id, SocietyRole.status == "active"
     )
-    people = select(Occupancy.user_id).where(
-        Occupancy.society_id == society_id, Occupancy.status == "active"
+    people = select(FlatUser.user_id).where(
+        FlatUser.society_id == society_id,
+        FlatUser.status == "active",
+        FlatUser.relation.in_(HOME),
     )
     if block_ids:
-        staff = staff.where(Membership.block_id.in_(block_ids))
-        people = people.join(Flat, Flat.id == Occupancy.flat_id).where(Flat.block_id.in_(block_ids))
-    return {i for i in await db.scalars(union(staff, people)) if i is not None}
+        staff = staff.where(SocietyRole.block_id.in_(block_ids))
+        people = people.join(Flat, Flat.id == FlatUser.flat_id).where(Flat.block_id.in_(block_ids))
+    return set(await db.scalars(union(staff, people)))
 
 
 async def mark_read(db: AsyncSession, access: Access, notice_id: UUID) -> None:
@@ -253,27 +254,44 @@ async def withdraw(db: AsyncSession, access: Access, notice_id: UUID) -> NoticeO
 async def readers(db: AsyncSession, access: Access, notice_id: UUID) -> NoticeReaders:
     notice = await _find_managed(db, access, notice_id)
     has_read = exists().where(
-        NoticeRead.notice_id == notice.id, NoticeRead.user_id == Occupancy.user_id
+        NoticeRead.notice_id == notice.id, NoticeRead.user_id == FlatUser.user_id
     )
-    query = select(
-        Occupancy.name, Occupancy.flat_id, Occupancy.status, has_read.label("has_read")
-    ).where(Occupancy.society_id == access.society.id, Occupancy.status != "ended")
+    query = (
+        select(
+            User.id,
+            User.display_name,
+            User.has_joined,
+            FlatUser.flat_id,
+            has_read.label("has_read"),
+        )
+        .join(User, User.id == FlatUser.user_id)
+        .where(
+            FlatUser.society_id == access.society.id,
+            FlatUser.status == "active",
+            FlatUser.relation.in_(HOME),
+        )
+    )
     block_ids = (
         await db.scalars(select(NoticeBlock.block_id).where(NoticeBlock.notice_id == notice.id))
     ).all()
     if block_ids:
-        query = query.join(Flat, Flat.id == Occupancy.flat_id).where(Flat.block_id.in_(block_ids))
+        query = query.join(Flat, Flat.id == FlatUser.flat_id).where(Flat.block_id.in_(block_ids))
     rows = (await db.execute(query)).all()
     labels = await flat_labels(db, access.society.id, {row.flat_id for row in rows})
     order = {flat_id: place for place, flat_id in enumerate(labels)}
     missing = sorted(
-        (row for row in rows if not row.has_read), key=lambda r: (order[r.flat_id], r.name)
+        (row for row in rows if not row.has_read), key=lambda r: (order[r.flat_id], r.display_name)
     )
     return NoticeReaders(
         total=len(rows),
         read=len(rows) - len(missing),
         not_read=[
-            NotRead(name=r.name, flat=labels[r.flat_id], has_joined=r.status == "active")
+            NotRead(
+                user_id=r.id,
+                name=r.display_name,
+                flat=labels[r.flat_id],
+                has_joined=r.has_joined,
+            )
             for r in missing
         ],
     )

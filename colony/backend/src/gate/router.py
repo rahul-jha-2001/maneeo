@@ -47,7 +47,7 @@ from src.gate.schemas import (
     VisitKind,
     VisitOut,
 )
-from src.properties.access import Access, get_access, require_admin, require_office
+from src.properties.access import Access, get_access, require
 from src.shared.database import get_db_session
 from src.shared.paging import Cursor, PageStart
 from src.shared.schemas import Page
@@ -146,7 +146,7 @@ async def get_call_number(
 
 @router.get("/societies/{society_id}/gates", response_model=list[GateOut])
 async def list_gates(
-    access: Access = Depends(require_office),
+    access: Access = Depends(require("gate")),
     db: AsyncSession = Depends(get_db_session),
 ) -> list[GateOut]:
     return await devices.list_gates(db, access)
@@ -155,7 +155,7 @@ async def list_gates(
 @router.post("/societies/{society_id}/gates", response_model=GateOut, status_code=201)
 async def create_gate(
     body: GateIn,
-    access: Access = Depends(require_admin),
+    access: Access = Depends(require("settings")),
     db: AsyncSession = Depends(get_db_session),
 ) -> GateOut:
     return await devices.create_gate(db, access, body)
@@ -163,7 +163,7 @@ async def create_gate(
 
 @router.get("/societies/{society_id}/gate-devices", response_model=list[GateDeviceOut])
 async def list_gate_devices(
-    access: Access = Depends(require_admin),
+    access: Access = Depends(require("settings")),
     db: AsyncSession = Depends(get_db_session),
 ) -> list[GateDeviceOut]:
     return await devices.list_devices(db, access)
@@ -174,7 +174,7 @@ async def list_gate_devices(
 )
 async def create_gate_device(
     body: GateDeviceIn,
-    access: Access = Depends(require_admin),
+    access: Access = Depends(require("settings")),
     db: AsyncSession = Depends(get_db_session),
 ) -> GateDeviceCreated:
     return await devices.create_device(db, access, body)
@@ -185,7 +185,7 @@ async def create_gate_device(
 )
 async def revoke_gate_device(
     device_id: UUID,
-    access: Access = Depends(require_admin),
+    access: Access = Depends(require("settings")),
     db: AsyncSession = Depends(get_db_session),
 ) -> GateDeviceOut:
     return await devices.revoke_device(db, access, device_id)
@@ -273,7 +273,7 @@ async def list_daily_help(
 @router.post("/societies/{society_id}/daily-help", response_model=DailyHelpOut, status_code=201)
 async def create_daily_help(
     body: DailyHelpIn,
-    access: Access = Depends(require_office),
+    access: Access = Depends(require("people")),
     db: AsyncSession = Depends(get_db_session),
 ) -> DailyHelpOut:
     return await daily_help.create(db, access, body)
@@ -283,7 +283,7 @@ async def create_daily_help(
 async def update_daily_help(
     daily_help_id: UUID,
     body: DailyHelpPatch,
-    access: Access = Depends(require_office),
+    access: Access = Depends(require("people")),
     db: AsyncSession = Depends(get_db_session),
 ) -> DailyHelpOut:
     return await daily_help.update_one(db, access, daily_help_id, body)
@@ -291,7 +291,7 @@ async def update_daily_help(
 
 @router.get("/societies/{society_id}/register/today", response_model=GateToday)
 async def register_today(
-    access: Access = Depends(require_office),
+    access: Access = Depends(require("gate")),
     db: AsyncSession = Depends(get_db_session),
 ) -> GateToday:
     return await register.today_numbers(db, access.society)
@@ -300,7 +300,7 @@ async def register_today(
 @router.get("/societies/{society_id}/register/gaps", response_model=list[DeviceGap])
 async def register_gaps(
     since: datetime,
-    access: Access = Depends(require_office),
+    access: Access = Depends(require("gate")),
     db: AsyncSession = Depends(get_db_session),
 ) -> list[DeviceGap]:
     """Missing event numbers per gate phone."""
@@ -311,7 +311,7 @@ async def register_gaps(
 async def export_register(
     start: date,
     end: date,
-    access: Access = Depends(require_office),
+    access: Access = Depends(require("gate")),
     db: AsyncSession = Depends(get_db_session),
 ) -> Response:
     """CSV, at most 92 days, society's local dates. Audited."""
@@ -332,7 +332,7 @@ async def list_register(
     flagged: bool = False,
     q: str | None = Query(default=None, max_length=60),
     limit: int = Query(default=50, ge=1, le=100),
-    access: Access = Depends(require_office),
+    access: Access = Depends(require("gate")),
     db: AsyncSession = Depends(get_db_session),
 ) -> Page[RegisterRow]:
     """``q`` matches visitor name, vehicle number or company."""
@@ -352,7 +352,7 @@ async def list_register(
 @router.get("/societies/{society_id}/register/{visit_id}", response_model=RegisterDetail)
 async def get_register_entry(
     visit_id: UUID,
-    access: Access = Depends(require_office),
+    access: Access = Depends(require("gate")),
     db: AsyncSession = Depends(get_db_session),
 ) -> RegisterDetail:
     return await register.detail(db, access, visit_id)
@@ -366,7 +366,7 @@ async def get_register_entry(
 async def add_correction(
     visit_id: UUID,
     body: CorrectionIn,
-    access: Access = Depends(require_office),
+    access: Access = Depends(require("gate")),
     db: AsyncSession = Depends(get_db_session),
 ) -> RegisterDetail:
     return await register.correct(db, access, visit_id, body)

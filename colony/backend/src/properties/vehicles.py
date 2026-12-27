@@ -13,7 +13,7 @@ from src.shared.errors import NotFound, Unprocessable
 
 
 def _may_use(access: Access, flat_id: UUID) -> bool:
-    return access.is_office or flat_id in access.flat_ids
+    return access.can("people") or flat_id in access.flat_ids
 
 
 async def add_vehicle(db: AsyncSession, access: Access, body: VehicleIn) -> Vehicle:

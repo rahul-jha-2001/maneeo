@@ -8,8 +8,9 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.properties.access import Access, office_user_ids
-from src.properties.models import Flat, Membership, SocietyCounter
+from src.identity.models import User
+from src.properties.access import Access, user_ids_with
+from src.properties.models import Flat, SocietyCounter, SocietyRole
 from src.requests import rules
 from src.requests.actors import find_request
 from src.requests.events import add_event, check_photos
@@ -24,8 +25,6 @@ async def create(db: AsyncSession, access: Access, body: RequestIn) -> UUID:
     """Returns the id of the new request, or of the one this person already saved with it."""
     if await _saved_before(db, access, body.id):
         return body.id
-    if not (access.is_office or access.memberships or access.occupancies):
-        raise Forbidden("not_allowed", "You cannot raise requests here")
     await _check_place(db, access, body)
     category = await _usable_category(db, access.society.id, body.category_id)
     photos = await check_photos(db, access.society.id, access.user.id, body.photo_ids)
@@ -52,7 +51,7 @@ async def create(db: AsyncSession, access: Access, body: RequestIn) -> UUID:
             return body.id
         raise
     await add_event(db, request, "created", access.user.id, to_status="queued", photo_ids=photos)
-    office = await office_user_ids(db, access.society.id)
+    office = await user_ids_with(db, access.society.id, "requests")
     recipients = office | await followers(db, request)
     await tell(db, request, "created", recipients, actor_user_id=access.user.id)
     await db.commit()
@@ -65,21 +64,24 @@ async def assign(db: AsyncSession, access: Access, request_id: UUID, body: Assig
     if not rules.can_assign(actor, request.status):
         raise _bad_step()
     worker = await db.scalar(
-        select(Membership).where(
-            Membership.society_id == access.society.id,
-            Membership.id == body.membership_id,
-            Membership.role == "worker",
-            Membership.status == "active",
+        select(SocietyRole)
+        .join(User, User.id == SocietyRole.user_id)
+        .where(
+            SocietyRole.society_id == access.society.id,
+            SocietyRole.id == body.role_id,
+            SocietyRole.role == "worker",
+            SocietyRole.status == "active",
+            User.has_joined,
         )
     )
     if worker is None:
         raise NotFound("worker_not_found", "Worker not found")
     before = request.status
-    if before == "queued" or request.assigned_to_membership_id != worker.id:
+    if before == "queued" or request.assigned_to_role_id != worker.id:
         request.status = "assigned"
         request.waiting_for = None
         request.expected_on = None
-    request.assigned_to_membership_id = worker.id
+    request.assigned_to_role_id = worker.id
     request.version += 1
     await add_event(
         db,
@@ -88,7 +90,7 @@ async def assign(db: AsyncSession, access: Access, request_id: UUID, body: Assig
         access.user.id,
         from_status=before,
         to_status=request.status,
-        assigned_to_membership_id=worker.id,
+        assigned_to_role_id=worker.id,
         note=body.note,
     )
     recipients = await followers(db, request) | await worker_user(db, request)
@@ -144,7 +146,7 @@ async def reopen(db: AsyncSession, access: Access, request_id: UUID, body: Reope
     category = await db.get_one(ServiceCategory, request.category_id)
     before = request.status
     request.status = "queued"
-    request.assigned_to_membership_id = None
+    request.assigned_to_role_id = None
     request.done_at = None
     request.closed_at = None
     request.due_at = _due_at(category, request.priority, now)
@@ -159,7 +161,7 @@ async def reopen(db: AsyncSession, access: Access, request_id: UUID, body: Reope
         to_status="queued",
         note=body.note,
     )
-    office = await office_user_ids(db, access.society.id)
+    office = await user_ids_with(db, access.society.id, "requests")
     await tell(db, request, "reopened", office, actor_user_id=access.user.id)
     await db.commit()
 
@@ -178,7 +180,9 @@ async def comment(db: AsyncSession, access: Access, request_id: UUID, body: Comm
         is_internal=body.is_internal,
         photo_ids=photos,
     )
-    recipients = await office_user_ids(db, access.society.id) | await worker_user(db, request)
+    recipients = await user_ids_with(db, access.society.id, "requests") | await worker_user(
+        db, request
+    )
     if body.is_internal:
         recipients.discard(request.raised_by_user_id)
     else:
@@ -233,7 +237,7 @@ async def _check_place(db: AsyncSession, access: Access, body: RequestIn) -> Non
     flat = await db.scalar(
         select(Flat.id).where(Flat.society_id == access.society.id, Flat.id == body.flat_id)
     )
-    if flat is None or not (access.is_office or flat in access.flat_ids):
+    if flat is None or not (access.can("requests") or flat in access.flat_ids):
         raise NotFound("flat_not_found", "Flat not found")
 
 

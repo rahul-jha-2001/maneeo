@@ -1,40 +1,19 @@
-"""Money is for the admin and the treasurer; the builder's owner may look. A manager may not."""
+"""The books are for people with the money permission. A resident sees their own flat's."""
 
 from uuid import UUID
 
-from fastapi import Depends
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.properties.access import Access, get_access
+from src.properties.access import Access
 from src.properties.models import Society, SocietyCounter
-from src.shared.errors import Forbidden, NotFound
-
-
-def can_edit(access: Access) -> bool:
-    return bool(access.roles & {"admin", "treasurer"})
-
-
-def can_view(access: Access) -> bool:
-    return can_edit(access) or access.org_role == "owner"
-
-
-def require_money(access: Access = Depends(get_access)) -> Access:
-    if not can_edit(access):
-        raise Forbidden("money_only", "Only the admin or treasurer can do this")
-    return access
-
-
-def require_money_view(access: Access = Depends(get_access)) -> Access:
-    if not can_view(access):
-        raise Forbidden("money_only", "Only the admin or treasurer can see this")
-    return access
+from src.shared.errors import NotFound
 
 
 def require_flat_money(access: Access, flat_id: UUID) -> None:
-    stay = access.occupancy_for(flat_id)
-    if not can_view(access) and not (stay and stay.sees_bills):
+    stay = access.home_in(flat_id)
+    if not access.can("money") and not (stay and stay.sees_bills):
         raise NotFound("flat_not_found", "Flat not found")
 
 
