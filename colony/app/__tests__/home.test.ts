@@ -37,7 +37,7 @@ describe("role-based home", () => {
     expect(kinds(me([{ roles: [role("manager")] }]))).toEqual(["office"]);
     expect(kinds(me([{ roles: [role("worker")] }]))).toEqual(["worker"]);
     expect(kinds(me([{ roles: [role("guard")] }]))).toEqual(["guard"]);
-    expect(kinds(me([{ roles: [role("treasurer")] }]))).toEqual([]);
+    expect(kinds(me([{ roles: [role("treasurer")] }]))).toEqual(["treasurer"]);
   });
 
   it("gives a builder owner the office view, a viewer nothing", () => {

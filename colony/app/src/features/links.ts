@@ -7,6 +7,7 @@ const pathnames = {
   request: "/requests/[id]",
   notice: "/notices/[id]",
   chat: "/chat/[id]",
+  dues: "/dues/[id]",
 } as const;
 
 /** The screen an alert opens. */

@@ -6,6 +6,7 @@ import { needsAnswer, needsCheck } from "../home/visits";
 import { Button, Loadable, Muted, Title } from "../ui";
 import { useNow } from "../ui/useNow";
 import { useGet } from "./api";
+import { DuesCard } from "./Dues";
 import { RequestCard } from "./RequestCard";
 import { VisitCard } from "./VisitCard";
 
@@ -32,6 +33,7 @@ export function ResidentHome({ societyId, flat }: { societyId: string; flat: MeF
       {urgent.map((visit) => (
         <VisitCard key={visit.id} societyId={societyId} visit={visit} flat={flat} />
       ))}
+      {flat.sees_bills ? <DuesCard societyId={societyId} flatId={flat.id} /> : null}
       <Title>{t("home.requests")}</Title>
       <Loadable query={requests} empty={!requests.data?.items.length}>
         {requests.data?.items.map((r) => <RequestCard key={r.id} societyId={societyId} request={r} />)}

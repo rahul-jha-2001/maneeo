@@ -6,6 +6,7 @@ import { View } from "react-native";
 
 import type { Profile } from "../../home/profiles";
 import { useGet } from "../../features/api";
+import { TreasurerHome } from "../../features/Dues";
 import { NoticeStrip } from "../../features/Notices";
 import { ResidentHome } from "../../features/ResidentHome";
 import { OfficeHome, SecretaryHome, WorkerHome } from "../../features/StaffHome";
@@ -68,6 +69,7 @@ export default function Home() {
       {profile?.kind === "office" ? <OfficeHome key={profile.key} societyId={profile.societyId} /> : null}
       {profile?.kind === "worker" ? <WorkerHome key={profile.key} societyId={profile.societyId} /> : null}
       {profile?.kind === "secretary" ? <SecretaryHome key={profile.key} societyId={profile.societyId} /> : null}
+      {profile?.kind === "treasurer" ? <TreasurerHome key={profile.key} societyId={profile.societyId} /> : null}
       {profile?.kind === "guard" ? <Body>{t("home.guardOnly")}</Body> : null}
       {profile && profile.kind !== "resident" ? (
         <Button

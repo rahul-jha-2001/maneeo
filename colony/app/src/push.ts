@@ -11,13 +11,15 @@ import { Platform } from "react-native";
 import type { Api } from "./api/client";
 import { storage } from "./storage";
 
-export type PushLink = { screen: "visit" | "request" | "notice" | "chat"; societyId: string; id: string };
+const SCREENS = ["visit", "request", "notice", "chat", "dues"] as const;
+
+export type PushLink = { screen: (typeof SCREENS)[number]; societyId: string; id: string };
 
 export function parseLink(data: Record<string, unknown> | undefined): PushLink | null {
-  const { screen, society_id: societyId, id } = data ?? {};
-  if (screen !== "visit" && screen !== "request" && screen !== "notice" && screen !== "chat") return null;
-  if (typeof id !== "string") return null;
-  return typeof societyId === "string" ? { screen, societyId, id } : null;
+  const { society_id: societyId, id } = data ?? {};
+  const screen = SCREENS.find((s) => s === data?.screen);
+  if (!screen || typeof id !== "string" || typeof societyId !== "string") return null;
+  return { screen, societyId, id };
 }
 
 function load() {

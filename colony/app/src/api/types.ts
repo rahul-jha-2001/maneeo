@@ -42,3 +42,7 @@ export type RegisterRow = S["RegisterRow"];
 export type RegisterDetail = S["RegisterDetail"];
 export type GateToday = S["GateToday"];
 export type RequestCounts = S["RequestCounts"];
+export type FlatDues = S["FlatDues"];
+export type BillOut = S["BillOut"];
+export type PaymentOut = S["PaymentOut"];
+export type DuesList = S["DuesList"];
