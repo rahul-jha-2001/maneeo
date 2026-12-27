@@ -7,14 +7,24 @@ export interface SocietyContext {
   access: Access;
 }
 
+export type Permission =
+  | "settings"
+  | "admins"
+  | "staff"
+  | "people"
+  | "see_people"
+  | "requests"
+  | "see_requests"
+  | "gate"
+  | "notices"
+  | "money";
+
 export interface Access {
-  isAdmin: boolean;
-  isOffice: boolean;
-  isSecretary: boolean;
-  canSeeMoney: boolean;
-  canEditMoney: boolean;
-  /** The blocks a secretary looks after. */
-  blockIds: string[];
+  /** In the whole society. */
+  can(permission: Permission): boolean;
+  /** In the whole society or in some block. */
+  canSomewhere(permission: Permission): boolean;
+  blocksFor(permission: Permission): string[];
 }
 
 export const Society = createContext<SocietyContext | null>(null);

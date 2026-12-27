@@ -16,6 +16,8 @@ const cancelled: Schemas["RequestSummary"] = {
   waiting_for: null,
   expected_on: null,
   worker_name: null,
+  worker_user_id: null,
+  flat_id: "f1",
   due_at: "2026-12-28T10:00:00Z",
   is_overdue: false,
   created_at: "2026-12-27T10:00:00Z",

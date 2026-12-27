@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { expect, it } from "vitest";
 
 import { openAt } from "./render";
-import { apiError, base, me, S, serve, SOCIETY } from "./server";
+import { apiError, base, S, serve, SOCIETY } from "./server";
 
 const blocks = [
   { id: "ba", name: "A", sort_order: 1 },
@@ -25,12 +25,8 @@ const notice = {
 };
 
 it("lets a secretary post only to their own block, once", async () => {
-  const mine = me(["secretary"]);
-  mine.societies[0]?.roles.forEach((role) => (role.block_id = "ba"));
   const sent = serve({
     ...base(["secretary"]),
-    "POST /api/auth/session": mine,
-    "GET /api/me": mine,
     [`GET ${S}/blocks`]: blocks,
     [`GET ${S}/notices`]: { items: [], next_before: null },
     [`POST ${S}/notices`]: () => apiError(503, "server_error"),
@@ -64,7 +60,7 @@ it("shows who has not read it, and withdraws only after asking", async () => {
     [`GET ${S}/notices/n1/readers`]: {
       total: 3,
       read: 2,
-      not_read: [{ name: "Tarun", flat: "A-102", has_joined: false }],
+      not_read: [{ user_id: "u7", name: "Tarun", flat: "A-102", has_joined: false }],
     },
     [`POST ${S}/notices/n1/withdraw`]: notice,
   });
@@ -72,7 +68,9 @@ it("shows who has not read it, and withdraws only after asking", async () => {
   openAt(`/p/${SOCIETY}/notices`);
   await user.click(await screen.findByRole("button", { name: "Who has not read it" }));
   expect(await screen.findByText("2 of 3 residents have read it.")).toBeVisible();
-  expect(screen.getByText(/A-102: Tarun/)).toHaveTextContent("Has not joined the app");
+  const tarun = screen.getByRole("link", { name: "Tarun" });
+  expect(tarun).toHaveAttribute("href", `/p/${SOCIETY}/people/u7`);
+  expect(tarun.closest("li")).toHaveTextContent("A-102: Tarun Has not logged in yet");
   await user.click(screen.getByRole("button", { name: "Close" }));
   await user.click(screen.getByRole("button", { name: "Withdraw" }));
   expect(sent.some((s) => s.method === "POST" && s.path.endsWith("/withdraw"))).toBe(false);

@@ -18,7 +18,7 @@ async function upload(preview: Schemas["ImportPreview"]) {
   const sent = serve({
     ...base(["manager"]),
     [`POST ${S}/imports/preview`]: preview,
-    [`POST ${S}/imports/confirm`]: { blocks_created: 1, flats_created: 1, people_invited: 1 },
+    [`POST ${S}/imports/confirm`]: { blocks_created: 1, flats_created: 1, people_added: 1 },
   });
   const user = userEvent.setup();
   openAt(`/p/${SOCIETY}/import`);

@@ -37,7 +37,7 @@ const swap = (list: string[], id: string) =>
 
 /** Included by the choice of everyone or a block, before single flats are ticked or unticked. */
 const byScope = (who: Audience, flat: Flat) =>
-  who.scope === "all" || who.block_ids.includes(flat.block_id);
+  who.scope === "all" || (flat.block_id !== null && who.block_ids.includes(flat.block_id));
 
 const isIncluded = (who: Audience, flat: Flat) =>
   !who.excluded_flat_ids.includes(flat.flat_id) &&
@@ -72,7 +72,9 @@ export function FlatPicker({ who, onChange }: { who: Audience; onChange: (who: A
   return (
     <Loaded query={query}>
       {(flats) => {
-        const blocks = [...new Map(flats.map((f) => [f.block_id, f.block]))];
+        const blocks = [
+          ...new Map(flats.flatMap((f) => (f.block_id ? [[f.block_id, f.block] as const] : []))),
+        ];
         const count = flats.filter((f) => isIncluded(who, f)).length;
         const wanted = find.trim().toLowerCase();
         const list = (
@@ -98,7 +100,7 @@ export function FlatPicker({ who, onChange }: { who: Audience; onChange: (who: A
           <fieldset className="choices">
             <legend>{t("money.who")}</legend>
             <div className="scopes">
-              {SCOPES.map((scope) => (
+              {SCOPES.filter((scope) => scope !== "blocks" || blocks.length > 0).map((scope) => (
                 <label key={scope} className="check">
                   <input
                     type="radio"

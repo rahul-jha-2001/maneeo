@@ -1,41 +1,33 @@
 import type { Schemas } from "../api/types";
-import type { Access } from "./society";
+import type { Access, Permission } from "./society";
 
-/** The same rules as the backend's access.py. Hiding a page is only for convenience. */
-export function accessFor(
-  me: Schemas["Me"],
-  societyId: string,
-  organizationId: string | null,
-): Access {
-  const links = me.societies.find((s) => s.id === societyId)?.roles ?? [];
-  const roles = new Set(links.map((r) => r.role));
-  const owner = me.organizations.some((o) => o.id === organizationId && o.role === "owner");
-  const isAdmin = owner || roles.has("admin");
-  const canEditMoney = roles.has("admin") || roles.has("treasurer");
+/** What the roles allow, as in the backend's access.py. Hiding is only for convenience. */
+export function accessFor(me: Schemas["Me"], societyId: string): Access {
+  const roles = me.societies.find((s) => s.id === societyId)?.roles ?? [];
+  const giving = (permission: Permission) =>
+    roles.filter((r) => r.permissions.includes(permission));
   return {
-    isAdmin,
-    isOffice: isAdmin || roles.has("manager"),
-    isSecretary: roles.has("secretary"),
-    canSeeMoney: owner || canEditMoney,
-    canEditMoney,
-    blockIds: links.flatMap((r) => (r.role === "secretary" && r.block_id ? [r.block_id] : [])),
+    can: (permission) => giving(permission).some((r) => !r.block_id),
+    canSomewhere: (permission) => giving(permission).length > 0,
+    blocksFor: (permission) =>
+      giving(permission).flatMap((r) => (r.block_id ? [r.block_id] : [])),
   };
 }
 
 export const PAGES = [
-  { page: "requests", needs: "secretary" },
-  { page: "notices", needs: "secretary" },
-  { page: "gate", needs: "office" },
-  { page: "flats", needs: "office" },
-  { page: "import", needs: "office" },
+  { page: "requests", needs: "see_requests", inBlock: true },
+  { page: "notices", needs: "notices", inBlock: true },
+  { page: "gate", needs: "gate" },
+  { page: "flats", needs: "see_people" },
+  { page: "import", needs: "people" },
   { page: "charges", needs: "money" },
   { page: "bills", needs: "money" },
   { page: "payments", needs: "money" },
   { page: "dues", needs: "money" },
-  { page: "staff", needs: "office" },
-  { page: "daily-help", needs: "office" },
-  { page: "gate-phones", needs: "admin" },
-  { page: "settings", needs: "admin" },
+  { page: "staff", needs: "staff" },
+  { page: "daily-help", needs: "people" },
+  { page: "gate-phones", needs: "settings" },
+  { page: "settings", needs: "settings" },
 ] as const;
 
 export type PageName = (typeof PAGES)[number]["page"];
@@ -44,18 +36,12 @@ export type PageName = (typeof PAGES)[number]["page"];
 export const MONEY_PAGES: PageName[] = PAGES.filter((p) => p.needs === "money").map((p) => p.page);
 
 export function pagesFor(access: Access) {
-  return PAGES.filter(({ needs }) => {
-    if (needs === "admin") return access.isAdmin;
-    if (needs === "money") return access.canSeeMoney;
-    if (needs === "secretary") return access.isOffice || access.isSecretary;
-    return access.isOffice;
-  });
+  return PAGES.filter((p) =>
+    "inBlock" in p ? access.canSomewhere(p.needs) : access.can(p.needs),
+  );
 }
 
-/** For the switcher: where this person has office work. A builder owner has it everywhere. */
+/** For the switcher: where this person may open some page. */
 export function workSocieties(me: Schemas["Me"]) {
-  const builderOwner = me.organizations.some((o) => o.role === "owner");
-  return me.societies.filter(
-    (s) => builderOwner || s.roles.some((r) => ["admin", "manager", "treasurer", "secretary"].includes(r.role)),
-  );
+  return me.societies.filter((s) => pagesFor(accessFor(me, s.id)).length > 0);
 }

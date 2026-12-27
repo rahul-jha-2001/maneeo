@@ -42,7 +42,7 @@ export function Expenses() {
   return (
     <>
       <PageHead title={t("nav.expenses")}>
-        {access.canEditMoney && (
+        {access.can("money") && (
           <button type="button" className="primary" onClick={() => setAdding(true)}>
             {t("money.addExpense")}
           </button>
@@ -92,7 +92,7 @@ export function Expenses() {
                       <td className="actions">
                         {e.cancelled_at ? (
                           <span className="sub">{t("money.cancelled", { why: e.cancel_reason })}</span>
-                        ) : access.canEditMoney ? (
+                        ) : access.can("money") ? (
                           <button type="button" onClick={() => setCancelling(e)}>
                             {t("money.wrongEntry")}
                           </button>

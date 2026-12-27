@@ -1,9 +1,9 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "@tanstack/react-router";
-import { createContext, useContext, useState } from "react";
+import { createContext, type ReactNode, useContext, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
-import { useTranslation } from "react-i18next";
+import { Trans, useTranslation } from "react-i18next";
 import { z } from "zod";
 
 import { api, ApiError, call } from "../api/client";
@@ -15,6 +15,7 @@ import { errorText } from "../ui/errors";
 import { formatDate, formatDateTime } from "../ui/format";
 import { Check, Field, FormError, SubmitButton } from "../ui/form";
 import { useAction } from "../ui/hooks";
+import { PersonLink } from "../ui/PersonLink";
 import { required, textOrNull } from "../ui/schema";
 
 type Detail = Schemas["RequestDetail"];
@@ -77,12 +78,22 @@ function View({ request, societyId }: Props) {
   const { t } = useTranslation();
   const { allowed } = request;
   const [stale, setStale] = useState<unknown>(null);
-  const facts: [string, string | null | undefined][] = [
+  const facts: [string, ReactNode][] = [
     [t("requests.place"), request.place],
     [t("requests.category"), request.category],
-    [t("requests.raisedBy"), request.raised_by],
+    [
+      t("requests.raisedBy"),
+      <PersonLink id={request.raised_by_user_id} name={request.raised_by} />,
+    ],
     [t("requests.raised"), formatDateTime(request.created_at)],
-    [t("requests.worker"), request.worker_name ?? t("requests.noWorker")],
+    [
+      t("requests.worker"),
+      request.worker_name ? (
+        <PersonLink id={request.worker_user_id} name={request.worker_name} />
+      ) : (
+        t("requests.noWorker")
+      ),
+    ],
     [t("requests.rating"), request.rating ? `${request.rating}/5` : null],
   ];
   const props = { request, societyId };
@@ -127,11 +138,18 @@ function View({ request, societyId }: Props) {
                 <li key={item.id} className={item.is_internal ? "internal" : undefined}>
                   <p>
                     <strong>
-                      {t(`timeline.${item.kind}`, {
-                        by: item.by,
-                        worker: item.worker_name,
-                        status: item.to_status ? t(`requestStatus.${item.to_status}`) : "",
-                      })}
+                      <Trans
+                        i18nKey={`timeline.${item.kind}`}
+                        values={{
+                          status: item.to_status ? t(`requestStatus.${item.to_status}`) : "",
+                        }}
+                        components={{
+                          by: <PersonLink id={item.by_user_id} name={item.by} />,
+                          worker: (
+                            <PersonLink id={item.worker_user_id} name={item.worker_name ?? ""} />
+                          ),
+                        }}
+                      />
                     </strong>{" "}
                     <span className="hint">{formatDateTime(item.at)}</span>
                   </p>
@@ -177,7 +195,7 @@ function Failure({ error }: { error: unknown }) {
   return <FormError message={error && !isStale(error) ? errorText(t, error) : null} />;
 }
 
-const assignSchema = z.object({ membership_id: required, note: z.string().max(4000) });
+const assignSchema = z.object({ role_id: required, note: z.string().max(4000) });
 
 function Assign({ request, societyId }: Props) {
   const { t } = useTranslation();
@@ -192,7 +210,7 @@ function Assign({ request, societyId }: Props) {
   });
   const form = useForm({
     resolver: zodResolver(assignSchema),
-    defaultValues: { membership_id: "", note: "" },
+    defaultValues: { role_id: "", note: "" },
   });
   const assign = useRequestAction(
     (values: z.infer<typeof assignSchema>) =>
@@ -201,14 +219,14 @@ function Assign({ request, societyId }: Props) {
           params: { path: paths(societyId, request.id) },
           body: {
             version: request.version,
-            membership_id: values.membership_id,
+            role_id: values.role_id,
             note: textOrNull(values.note),
           },
         }),
       ),
     () => form.reset(),
   );
-  const title = request.assigned_to_membership_id ? "requests.reassign" : "requests.assign";
+  const title = request.assigned_to_role_id ? "requests.reassign" : "requests.assign";
 
   return (
     <section className="panel">
@@ -222,9 +240,9 @@ function Assign({ request, societyId }: Props) {
             <form onSubmit={form.handleSubmit((values) => assign.mutate(values))} noValidate>
               <Field
                 label={t("requests.worker")}
-                error={form.formState.errors.membership_id?.message}
+                error={form.formState.errors.role_id?.message}
               >
-                <select {...form.register("membership_id")}>
+                <select {...form.register("role_id")}>
                   <option value="">{t("requests.chooseWorker")}</option>
                   {(
                     [
@@ -235,7 +253,7 @@ function Assign({ request, societyId }: Props) {
                     group.length ? (
                       <optgroup key={label} label={t(label)}>
                         {group.map((w) => (
-                          <option key={w.membership_id} value={w.membership_id}>
+                          <option key={w.role_id} value={w.role_id}>
                             {t("requests.workerOption", { name: w.name, count: w.open_jobs })}
                           </option>
                         ))}

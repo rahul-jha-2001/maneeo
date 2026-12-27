@@ -31,7 +31,7 @@ const page = (patch: Partial<PersonOut> = {}): string => {
     flats: [],
     roles: [],
     gate_code: null,
-    requests: [],
+    requests: [], attendance: null,
     ...patch,
   };
   return renderToStaticMarkup(createElement(Person));

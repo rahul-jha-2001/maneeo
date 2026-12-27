@@ -16,9 +16,11 @@ import { errorText } from "../ui/errors";
 import { formatDateTime } from "../ui/format";
 import { Check, Field, FormError } from "../ui/form";
 import { useAction } from "../ui/hooks";
+import { PersonLink } from "../ui/PersonLink";
 import { optionalPhone, required } from "../ui/schema";
 
 type Help = Schemas["DailyHelpOut"];
+const RELATIONS = ["maid", "cook", "driver", "nanny", "gardener", "helper"] as const;
 
 export function DailyHelp() {
   const { t } = useTranslation();
@@ -73,14 +75,16 @@ export function DailyHelp() {
                   <tr key={help.id}>
                     <td data-label={t("common.name")}>
                       {help.photo && <img className="face" src={help.photo.url} alt="" />}
-                      {help.name}
+                      <PersonLink id={help.user_id} name={help.name} />
                       <span className="sub">{help.phone}</span>
                     </td>
-                    <td data-label={t("help.work")}>{help.work_type}</td>
+                    <td data-label={t("help.work")}>
+                      {help.relations.map((r) => t(`relation.${r}`)).join(", ")}
+                    </td>
                     <td data-label={t("help.code")} className="code">
                       {help.code}
                     </td>
-                    <td data-label={t("common.flat")}>{help.flat_labels.join(", ")}</td>
+                    <td data-label={t("common.flat")}>{help.flats.map((flat) => flat.label).join(", ")}</td>
                     <td data-label={t("common.status")}>
                       {t(help.is_active ? "common.active" : "common.inactive")}
                       {help.inside_since && (
@@ -114,12 +118,15 @@ export function DailyHelp() {
 }
 
 const schema = z.object({
-  name: required.max(120),
-  phone: optionalPhone,
-  work_type: required.max(120),
+  name: z.string(),
+  phone: z.string(),
+  relation: z.enum(["", ...RELATIONS]),
   photo: z.custom<FileList>().optional(),
   removePhoto: z.boolean(),
 });
+
+/** Name and phone are asked only for someone new; later they are on the person's page. */
+const newSchema = schema.extend({ name: required.max(120), phone: optionalPhone });
 
 function HelpForm({
   societyId,
@@ -133,41 +140,41 @@ function HelpForm({
   done: () => void;
 }) {
   const { t } = useTranslation();
-  // The API gives flat labels, not ids; labels are unique inside a society.
-  const [ids, setIds] = useState(
-    () => flats.filter((f) => help?.flat_labels.includes(f.label)).map((f) => f.id),
-  );
+  const [ids, setIds] = useState(() => help?.flats.map((f) => f.id) ?? []);
   const [find, setFind] = useState("");
+  const [noFlat, setNoFlat] = useState(false);
+  // Different work in different flats stays as it is unless one is chosen.
+  const mixed = (help?.relations.length ?? 0) > 1;
+  const usual = help ? (mixed ? "" : (help.relations[0] ?? "")) : "maid";
   const form = useForm({
-    resolver: zodResolver(schema),
-    defaultValues: {
-      name: help?.name ?? "",
-      phone: help?.phone ?? "",
-      work_type: help?.work_type ?? "",
-      removePhoto: false,
-    },
+    resolver: zodResolver(help ? schema : newSchema),
+    defaultValues: { name: "", phone: "", relation: usual, removePhoto: false },
   });
   const save = useAction(async (v: z.infer<typeof schema>) => {
     const [photo] = await uploadPhotos(societyId, v.photo, "daily_help");
-    const body = {
-      name: v.name,
-      work_type: v.work_type,
-      phone: v.phone ? normalizePhone(v.phone) : null,
-      flat_ids: ids,
-      // Left out, the server keeps the photo it has.
-      ...(photo ? { photo_id: photo } : v.removePhoto ? { photo_id: null } : {}),
-    };
+    // Left out, the server keeps the photo it has.
+    const picture = photo ? { photo_id: photo } : v.removePhoto ? { photo_id: null } : {};
     return help
       ? call(
           api.PATCH("/api/societies/{society_id}/daily-help/{daily_help_id}", {
             params: { path: { society_id: societyId, daily_help_id: help.id } },
-            body,
+            body: {
+              flat_ids: ids,
+              ...(v.relation && v.relation !== usual ? { relation: v.relation } : {}),
+              ...picture,
+            },
           }),
         )
       : call(
           api.POST("/api/societies/{society_id}/daily-help", {
             params: { path: { society_id: societyId } },
-            body,
+            body: {
+              name: v.name,
+              phone: v.phone ? normalizePhone(v.phone) : null,
+              relation: v.relation || "helper",
+              flat_ids: ids,
+              ...picture,
+            },
           }),
         );
   }, done);
@@ -175,18 +182,33 @@ function HelpForm({
   const shown = flats.filter((f) => f.label.toLowerCase().includes(find.trim().toLowerCase()));
   return (
     <ActionForm
-      onSubmit={form.handleSubmit((v) => save.mutate(v))}
+      onSubmit={form.handleSubmit((v) => {
+        // Someone new must work somewhere.
+        setNoFlat(!help && ids.length === 0);
+        if (help || ids.length > 0) save.mutate(v);
+      })}
       action={save}
       submit={t(help ? "common.save" : "common.add")}
     >
-      <Field label={t("common.name")} error={errors.name?.message}>
-        <input {...form.register("name")} />
-      </Field>
-      <Field label={t("help.work")} error={errors.work_type?.message}>
-        <input {...form.register("work_type")} />
-      </Field>
-      <Field label={t("common.phone")} hint={t("common.optional")} error={errors.phone?.message}>
-        <input type="tel" {...form.register("phone")} />
+      {!help && (
+        <>
+          <Field label={t("common.name")} error={errors.name?.message}>
+            <input {...form.register("name")} />
+          </Field>
+          <Field label={t("common.phone")} hint={t("common.optional")} error={errors.phone?.message}>
+            <input type="tel" {...form.register("phone")} />
+          </Field>
+        </>
+      )}
+      <Field label={t("help.work")}>
+        <select {...form.register("relation")}>
+          {mixed && <option value="">{t("help.keep")}</option>}
+          {RELATIONS.map((r) => (
+            <option key={r} value={r}>
+              {t(`relation.${r}`)}
+            </option>
+          ))}
+        </select>
       </Field>
       <Field label={t("common.photo")} hint={t("help.photoHint")}>
         <input type="file" accept="image/jpeg,image/png,image/webp" {...form.register("photo")} />
@@ -215,6 +237,11 @@ function HelpForm({
             />
           ))}
         </div>
+        {noFlat && ids.length === 0 && (
+          <span className="field-error" role="alert">
+            {t("help.pickFlat")}
+          </span>
+        )}
       </fieldset>
     </ActionForm>
   );

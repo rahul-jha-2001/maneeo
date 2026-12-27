@@ -41,7 +41,7 @@ export function Dues() {
         <button type="button" disabled={download.isPending} onClick={() => download.mutate(undefined)}>
           {t("money.export")}
         </button>
-        {access.canEditMoney && (
+        {access.can("money") && (
           <button type="button" className="primary" onClick={() => setPaying(true)}>
             {t("money.record")}
           </button>

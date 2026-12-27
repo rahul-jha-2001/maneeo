@@ -8,15 +8,20 @@ import { z } from "zod";
 import { api, call } from "../api/client";
 import type { Schemas } from "../api/types";
 import { normalizePhone } from "../auth/phone";
-import { useSociety } from "../shell/society";
+import { useSociety, type Access } from "../shell/society";
 import { ActionForm } from "../ui/ActionForm";
 import { Confirm, Dialog, Empty, Loaded, PageHead } from "../ui/components";
 import { Check, Field } from "../ui/form";
 import { useAction } from "../ui/hooks";
+import { PersonLink } from "../ui/PersonLink";
 import { optionalPhone, required } from "../ui/schema";
 
-const ROLES = ["admin", "manager", "treasurer", "secretary", "worker", "guard"] as const;
-type Member = Schemas["MembershipOut"];
+const ROLES = ["admin", "manager", "accountant", "secretary", "worker", "guard"] as const;
+type Member = Schemas["SocietyRoleOut"];
+
+/** As in the backend's staff.py. */
+const mayManage = (access: Access, role: Member["role"]) =>
+  access.can(role === "worker" || role === "guard" ? "staff" : "admins");
 type Open = { kind: "add" } | { kind: "pin" | "skills" | "remove"; member: Member } | null;
 
 export function Staff() {
@@ -28,8 +33,8 @@ export function Staff() {
   const [message, setMessage] = useState("");
   const close = () => setOpen(null);
   const members = useQuery({
-    queryKey: [societyId, "memberships"],
-    queryFn: () => call(api.GET("/api/societies/{society_id}/memberships", { params: { path } })),
+    queryKey: [societyId, "society-roles"],
+    queryFn: () => call(api.GET("/api/societies/{society_id}/society-roles", { params: { path } })),
   });
   const blocks = useQuery({
     queryKey: [societyId, "blocks"],
@@ -43,12 +48,12 @@ export function Staff() {
     queryKey: [societyId, "categories"],
     queryFn: () => call(api.GET("/api/societies/{society_id}/categories", { params: { path } })),
   });
-  const worker = (id: string) => workers.data?.find((w) => w.membership_id === id);
+  const worker = (id: string) => workers.data?.find((w) => w.role_id === id);
 
   return (
     <>
       <PageHead title={t("nav.staff")}>
-        {access.isAdmin && (
+        {access.can("staff") && (
           <button type="button" className="primary" onClick={() => setOpen({ kind: "add" })}>
             {t("staff.add")}
           </button>
@@ -79,7 +84,9 @@ export function Staff() {
                   const skills = worker(member.id);
                   return (
                     <tr key={member.id}>
-                      <td data-label={t("common.name")}>{member.name}</td>
+                      <td data-label={t("common.name")}>
+                        <PersonLink id={member.user_id} name={member.name} />
+                      </td>
                       <td data-label={t("staff.role")}>
                         {t(`role.${member.role}`)}
                         {member.block_id &&
@@ -96,9 +103,11 @@ export function Staff() {
                         )}
                       </td>
                       <td data-label={t("common.phone")}>{member.phone}</td>
-                      <td data-label={t("common.status")}>{t(`personStatus.${member.status}`)}</td>
+                      <td data-label={t("common.status")}>
+                        {t(member.has_joined ? "staff.joined" : "person.notJoined")}
+                      </td>
                       <td className="actions">
-                        {access.isAdmin && (
+                        {mayManage(access, member.role) && (
                           <>
                             {member.role === "guard" && (
                               <button type="button" onClick={() => setOpen({ kind: "pin", member })}>
@@ -129,7 +138,14 @@ export function Staff() {
       </Loaded>
       {open?.kind === "add" && (
         <Dialog title={t("staff.add")} onClose={close}>
-          <AddStaff societyId={societyId} blocks={blocks.data ?? []} done={close} />
+          <AddStaff
+            societyId={societyId}
+            blocks={blocks.data ?? []}
+            roles={ROLES.filter(
+              (role) => mayManage(access, role) && (role !== "secretary" || !!blocks.data?.length),
+            )}
+            done={close}
+          />
         </Dialog>
       )}
       {open?.kind === "pin" && (
@@ -181,10 +197,12 @@ const staffSchema = z
 function AddStaff({
   societyId,
   blocks,
+  roles,
   done,
 }: {
   societyId: string;
   blocks: Schemas["BlockOut"][];
+  roles: Member["role"][];
   done: () => void;
 }) {
   const { t } = useTranslation();
@@ -196,7 +214,7 @@ function AddStaff({
   const add = useAction(
     (v: z.infer<typeof staffSchema>) =>
       call(
-        api.POST("/api/societies/{society_id}/memberships", {
+        api.POST("/api/societies/{society_id}/society-roles", {
           params: { path: { society_id: societyId } },
           body: {
             name: v.name,
@@ -217,7 +235,7 @@ function AddStaff({
       </Field>
       <Field label={t("staff.role")}>
         <select {...form.register("role")}>
-          {ROLES.map((r) => (
+          {roles.map((r) => (
             <option key={r} value={r}>
               {t(`role.${r}`)}
             </option>
@@ -268,8 +286,8 @@ function PinForm({
   const save = useAction(
     (body: z.infer<typeof pinSchema>) =>
       call(
-        api.PUT("/api/societies/{society_id}/memberships/{membership_id}/pin", {
-          params: { path: { society_id: societyId, membership_id: member.id } },
+        api.PUT("/api/societies/{society_id}/society-roles/{role_id}/pin", {
+          params: { path: { society_id: societyId, role_id: member.id } },
           body,
         }),
       ),
@@ -302,8 +320,8 @@ function Skills({
   const save = useAction(
     () =>
       call(
-        api.PUT("/api/societies/{society_id}/workers/{membership_id}/categories", {
-          params: { path: { society_id: societyId, membership_id: member.id } },
+        api.PUT("/api/societies/{society_id}/workers/{role_id}/categories", {
+          params: { path: { society_id: societyId, role_id: member.id } },
           body: { category_ids: ids },
         }),
       ),
@@ -345,8 +363,8 @@ function Remove({
   const remove = useAction(
     () =>
       call(
-        api.DELETE("/api/societies/{society_id}/memberships/{membership_id}", {
-          params: { path: { society_id: societyId, membership_id: member.id } },
+        api.DELETE("/api/societies/{society_id}/society-roles/{role_id}", {
+          params: { path: { society_id: societyId, role_id: member.id } },
         }),
       ),
     onClose,

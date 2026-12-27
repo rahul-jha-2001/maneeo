@@ -37,7 +37,7 @@ export function Bills() {
   return (
     <>
       <PageHead title={t("nav.bills")}>
-        {access.canEditMoney && !making && (
+        {access.can("money") && !making && (
           <button type="button" className="primary" onClick={() => setMaking(true)}>
             {t("money.createBill")}
           </button>
@@ -102,7 +102,7 @@ function Monthly() {
                         </span>
                       ))}
                   </span>
-                  {access.canEditMoney && (
+                  {access.can("money") && (
                     <span className="actions">
                       <button type="button" onClick={() => setEditing(s)}>
                         {t("money.changeFlats")}

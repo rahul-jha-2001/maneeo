@@ -45,7 +45,7 @@ export function PaymentTable({ payments, showFlat }: { payments: Payment[]; show
               <td className="actions">
                 {p.reversed_at ? (
                   <span className="sub">{t("money.cancelled", { why: p.reversal_reason })}</span>
-                ) : access.canEditMoney ? (
+                ) : access.can("money") ? (
                   <button type="button" onClick={() => setUndoing(p)}>
                     {t("money.wrongEntry")}
                   </button>

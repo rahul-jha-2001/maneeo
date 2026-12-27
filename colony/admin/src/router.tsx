@@ -8,7 +8,6 @@ import {
 import type { ComponentType } from "react";
 import { useTranslation } from "react-i18next";
 
-import { Members, Properties } from "./pages/Builder";
 import { Bills } from "./pages/Bills";
 import { Charges } from "./pages/Charges";
 import { DailyHelp } from "./pages/DailyHelp";
@@ -22,12 +21,13 @@ import { GatePhones } from "./pages/GatePhones";
 import { Import } from "./pages/Import";
 import { Notices } from "./pages/Notices";
 import { Payments } from "./pages/Payments";
+import { Person } from "./pages/Person";
 import { RequestDetail } from "./pages/RequestDetail";
 import { Requests, STATUSES, type RequestSearch } from "./pages/Requests";
 import { Settings } from "./pages/Settings";
 import { Staff } from "./pages/Staff";
 import { useMe } from "./shell/me";
-import { workSocieties, type PageName } from "./shell/menu";
+import { pagesFor, workSocieties, type PageName } from "./shell/menu";
 import { Allowed, Shell } from "./shell/Shell";
 import { useSociety } from "./shell/society";
 import { Empty } from "./ui/components";
@@ -35,7 +35,6 @@ import { Empty } from "./ui/components";
 function Home() {
   const { t } = useTranslation();
   const me = useMe();
-  if (me.organizations.length > 0) return <Navigate to="/builder" replace />;
   const first = workSocieties(me)[0];
   if (first) return <Navigate to="/p/$societyId" params={{ societyId: first.id }} replace />;
   return <Empty>{t("home.noWork")}</Empty>;
@@ -44,7 +43,8 @@ function Home() {
 /** Everyone starts on the first page they may open. */
 function Start() {
   const { society, access } = useSociety();
-  const to = access.isOffice || access.isSecretary ? "/p/$societyId/requests" : "/p/$societyId/charges";
+  // The frame shows this only to someone with a page.
+  const to = `/p/$societyId/${pagesFor(access)[0]?.page ?? "requests"}` as const;
   return <Navigate to={to} params={{ societyId: society.id }} replace />;
 }
 
@@ -63,13 +63,6 @@ const flag = (value: unknown) => (value === true ? true : undefined);
 const root = createRootRoute();
 const shell = createRoute({ getParentRoute: () => root, id: "shell", component: Shell });
 const home = createRoute({ getParentRoute: () => shell, path: "/", component: Home });
-const builder = createRoute({ getParentRoute: () => shell, path: "/builder", component: Properties });
-const members = createRoute({
-  getParentRoute: () => shell,
-  path: "/builder/$organizationId/members",
-  component: Members,
-});
-
 const at = <const P extends string>(path: P, page: PageName, Page: ComponentType) =>
   createRoute({ getParentRoute: () => shell, path, component: guard(page, Page) });
 
@@ -100,10 +93,13 @@ const gate = createRoute({
 const routeTree = root.addChildren([
   shell.addChildren([
     home,
-    builder,
-    members,
     createRoute({ getParentRoute: () => shell, path: "/p/$societyId", component: Start }),
     requests,
+    createRoute({
+      getParentRoute: () => shell,
+      path: "/p/$societyId/people/$userId",
+      component: Person,
+    }),
     at("/p/$societyId/requests/$requestId", "requests", RequestDetail),
     at("/p/$societyId/notices", "notices", Notices),
     gate,

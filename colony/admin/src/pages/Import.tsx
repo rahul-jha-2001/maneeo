@@ -71,7 +71,7 @@ export function Import() {
           {t("import.done", {
             blocks: confirm.data.blocks_created,
             flats: confirm.data.flats_created,
-            people: confirm.data.people_invited,
+            people: confirm.data.people_added,
           })}
         </p>
       ) : (
@@ -158,7 +158,7 @@ export function Review({
                 <tr key={row.row}>
                   <td data-label={t("import.row")}>{row.row}</td>
                   <td data-label={t("common.flat")}>
-                    {row.block}-{row.flat}
+                    {row.block ? `${row.block}-${row.flat}` : row.flat}
                   </td>
                   <td data-label={t("import.owner")}>
                     {row.owner_name} {row.owner_phone}

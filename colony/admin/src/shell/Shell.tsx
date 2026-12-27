@@ -27,9 +27,7 @@ export function Shell() {
         }),
       ),
   });
-  const access = societyId
-    ? accessFor(me, societyId, society.data?.organization_id ?? null)
-    : null;
+  const access = societyId ? accessFor(me, societyId) : null;
 
   return (
     <div className="shell">
@@ -153,7 +151,6 @@ export function Sidebar({ societyId, pages }: { societyId?: string; pages: PageN
                   </Link>
                 );
               })}
-          {me.organizations.length > 0 && <Link to="/builder">{t("nav.properties")}</Link>}
         </nav>
         <label className="switcher">
           <span>{t("nav.language")}</span>

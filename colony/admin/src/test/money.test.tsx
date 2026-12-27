@@ -4,7 +4,7 @@ import { expect, it } from "vitest";
 
 import { positiveMoney, rupees, toPaise } from "../ui/money";
 import { openAt } from "./render";
-import { apiError, base, me, S, serve, SOCIETY } from "./server";
+import { apiError, base, S, serve, SOCIETY } from "./server";
 
 const B = `${S}/billing`;
 const row = {
@@ -55,7 +55,7 @@ it("turns typed rupees into exact paise", () => {
 it("records a payment once even when the first reply is lost", async () => {
   let tries = 0;
   const sent = serve({
-    ...base(["treasurer"]),
+    ...base(["accountant"]),
     [`GET ${B}/charges`]: [charge],
     [`GET ${B}/flats`]: flats,
     [`GET ${B}/settings`]: { late_fee_paise: 0, how_to_pay: null },
@@ -68,6 +68,8 @@ it("records a payment once even when the first reply is lost", async () => {
   });
   const user = userEvent.setup();
   openAt(`/p/${SOCIETY}`);
+  // An accountant starts on the flats, their first page.
+  await user.click(await screen.findByRole("link", { name: "Money" }));
   // The money pages are one menu entry with tabs, in the order the work is done.
   const tabs = within(await screen.findByRole("navigation", { name: "Money" }));
   expect(tabs.getAllByRole("link").map((l) => l.textContent)).toEqual([
@@ -179,17 +181,10 @@ it("cannot publish while a flat has no area", async () => {
   expect(screen.queryByRole("button", { name: "Publish bills" })).not.toBeInTheDocument();
 });
 
-it("lets the builder's owner look but not touch", async () => {
-  const owner = me([], [{ id: "o1", name: "Builder", role: "owner" }]);
-  serve({
-    ...base([]),
-    "POST /api/auth/session": owner,
-    "GET /api/me": owner,
-    [`GET ${B}/dues`]: dues,
-  });
+it("keeps money from a manager", async () => {
+  serve({ ...base(["manager"]), [`GET ${B}/dues`]: dues });
   openAt(`/p/${SOCIETY}/dues`);
-  expect(await screen.findByRole("link", { name: "A-101" })).toBeVisible();
-  expect(screen.queryByRole("button", { name: "Record a payment" })).not.toBeInTheDocument();
+  expect(await screen.findByText("You cannot open this page.")).toBeVisible();
 });
 
 it("bills a block with one flat left out and another added", async () => {

@@ -14,6 +14,7 @@ import { Confirm, Dialog, Loaded, LoadedPages, PageHead } from "../ui/components
 import { formatDateTime, withOffset } from "../ui/format";
 import { Check, Field } from "../ui/form";
 import { useAction, usePaged } from "../ui/hooks";
+import { PersonLink } from "../ui/PersonLink";
 import { required } from "../ui/schema";
 
 type Notice = Schemas["NoticeOut"];
@@ -144,13 +145,13 @@ function Readers({
             <p>{t("notices.readCount", { read: data.read, total: data.total })}</p>
             {data.total > 0 && data.not_read.length === 0 && <p>{t("notices.allRead")}</p>}
             <ul>
-              {data.not_read.map((person, index) => (
-                <li key={index}>
-                  {person.flat}: {person.name}
+              {data.not_read.map((person) => (
+                <li key={`${person.user_id}-${person.flat}`}>
+                  {person.flat}: <PersonLink id={person.user_id} name={person.name} />
                   {!person.has_joined && (
                     <>
                       {" "}
-                      <span className="chip">{t("notices.notJoined")}</span>
+                      <span className="chip">{t("person.notJoined")}</span>
                     </>
                   )}
                 </li>
@@ -188,13 +189,14 @@ function NewNotice({ onClose }: { onClose: () => void }) {
     queryKey: [society.id, "blocks"],
     queryFn: () => call(api.GET("/api/societies/{society_id}/blocks", { params: { path } })),
   });
-  const allowed = blocks.data?.filter((b) => access.isOffice || access.blockIds.includes(b.id));
+  const everywhere = access.can("notices");
+  const allowed = blocks.data?.filter((b) => everywhere || access.blocksFor("notices").includes(b.id));
   const form = useForm<z.infer<typeof schema>>({
     resolver: zodResolver(schema),
     defaultValues: {
       title: "",
       body: "",
-      who: access.isOffice ? "everyone" : "blocks",
+      who: everywhere ? "everyone" : "blocks",
       block_ids: [],
       urgent: false,
       until: "",
@@ -233,7 +235,7 @@ function NewNotice({ onClose }: { onClose: () => void }) {
         <Field label={t("notices.body")} error={errors.body?.message}>
           <textarea rows={5} {...form.register("body")} />
         </Field>
-        {access.isOffice && (
+        {everywhere && (blocks.data?.length ?? 0) > 0 && (
           <Field label={t("notices.who")}>
             <select {...form.register("who")}>
               <option value="everyone">{t("notices.everyone")}</option>

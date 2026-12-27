@@ -5,30 +5,41 @@ import { accessFor, pagesFor } from "../shell/menu";
 import { openAt } from "./render";
 import { base, me, S, serve, SOCIETY } from "./server";
 
-const pages = (value: ReturnType<typeof me>, organizationId: string | null = "o1") =>
-  pagesFor(accessFor(value, SOCIETY, organizationId)).map((p) => p.page);
+const access = (value: ReturnType<typeof me>) => accessFor(value, SOCIETY);
+const pages = (value: ReturnType<typeof me>) => pagesFor(access(value)).map((p) => p.page);
+const MONEY = ["charges", "bills", "payments", "dues"];
 
-describe("role-based menu", () => {
-  it("gives an admin and the builder's owner every page", () => {
-    const owner = me([], [{ id: "o1", name: "Builder", role: "owner" }]);
+describe("menu by permission", () => {
+  it("gives each role its pages", () => {
     expect(pages(me(["admin"]))).toHaveLength(13);
-    expect(pages(owner)).toHaveLength(13);
-    expect(pages(owner, "another-builder")).toEqual([]);
+    expect(pages(me(["manager"]))).toEqual([
+      "requests",
+      "notices",
+      "gate",
+      "flats",
+      "import",
+      "staff",
+      "daily-help",
+    ]);
+    expect(pages(me(["accountant"]))).toEqual(["flats", ...MONEY]);
+    expect(pages(me(["worker"]))).toEqual([]);
+    expect(pages(me(["guard"]))).toEqual([]);
+    expect(pages(me([]))).toEqual([]);
   });
 
-  it("gives a manager no admin pages, a secretary their block's pages, others nothing", () => {
-    expect(pages(me(["manager"]))).not.toContain("settings");
-    expect(pages(me(["manager"]))).not.toContain("gate-phones");
+  it("limits a secretary to their block", () => {
+    const secretary = access(me(["secretary"]));
     expect(pages(me(["secretary"]))).toEqual(["requests", "notices"]);
-    expect(pages(me(["worker"]))).toEqual([]);
-    expect(pages(me(["manager"]))).not.toContain("dues");
-    expect(pages(me(["treasurer"]))).toEqual([
-      "charges",
-      "bills",
-      "payments",
-      "dues",
-    ]);
-    expect(pages(me([], [{ id: "o1", name: "Builder", role: "viewer" }]))).toEqual([]);
+    expect(secretary.can("notices")).toBe(false);
+    expect(secretary.blocksFor("notices")).toEqual(["ba"]);
+    expect(secretary.blocksFor("money")).toEqual([]);
+  });
+
+  it("starts an accountant on the first page they may open", async () => {
+    serve({ ...base(["accountant"]), [`GET ${S}/flats`]: [], [`GET ${S}/blocks`]: [] });
+    openAt(`/p/${SOCIETY}`);
+    expect(await screen.findByRole("heading", { name: "Flats" })).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Add flat" })).not.toBeInTheDocument();
   });
 
   it("shows a manager the menu and refuses an admin page opened by its address", async () => {

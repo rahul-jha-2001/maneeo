@@ -1,6 +1,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "@tanstack/react-router";
+import type { ReactNode } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
@@ -13,6 +14,7 @@ import { errorText } from "../ui/errors";
 import { formatDateTime, withOffset } from "../ui/format";
 import { Field, FormError, SubmitButton } from "../ui/form";
 import { useAction } from "../ui/hooks";
+import { PersonLink } from "../ui/PersonLink";
 import { required } from "../ui/schema";
 
 const FIELDS = [
@@ -51,14 +53,17 @@ export function GateDetail() {
 function View({ entry, societyId }: { entry: Entry; societyId: string }) {
   const { t } = useTranslation();
   const time = (value: string | null) => (value ? formatDateTime(value) : null);
-  const facts: [string, string | number | null | undefined][] = [
+  const facts: [string, ReactNode][] = [
     [t("gate.type"), t(`kind.${entry.kind}`)],
     [t("field.visitor_phone"), entry.visitor_phone],
     [t("field.company"), entry.company],
     [t("field.vehicle_number"), entry.vehicle_number],
     [t("field.party_size"), entry.party_size],
     [t("gate.gate"), entry.gate_name],
-    [t("gate.guard"), entry.guard_name],
+    [
+      t("gate.guard"),
+      entry.guard_name && <PersonLink id={entry.guard_user_id} name={entry.guard_name} />,
+    ],
     [t("gate.arrived"), time(entry.arrived_at)],
     [t("gate.received"), time(entry.received_at)],
     [t("gate.entered"), time(entry.entered_at)],
@@ -96,7 +101,11 @@ function View({ entry, societyId }: { entry: Entry; societyId: string }) {
                 <li key={flat.flat_id}>
                   <strong>{flat.label}</strong>: {t(`decision.${flat.decision}`)}{" "}
                   {flat.decided_via && t(`via.${flat.decided_via}`)}
-                  {flat.decided_by && `, ${flat.decided_by}`}
+                  {flat.decided_by && (
+                    <>
+                      , <PersonLink id={flat.decided_by_user_id} name={flat.decided_by} />
+                    </>
+                  )}
                   {flat.decided_at && `, ${formatDateTime(flat.decided_at)}`}
                   {flat.resident_check && `. ${t(`check.${flat.resident_check}`)}`}
                 </li>
@@ -114,7 +123,8 @@ function View({ entry, societyId }: { entry: Entry; societyId: string }) {
                       {event.flat_label && ` (${event.flat_label})`}
                     </strong>{" "}
                     <span className="hint">
-                      {formatDateTime(event.occurred_at)}, {event.by}
+                      {formatDateTime(event.occurred_at)},{" "}
+                      <PersonLink id={event.by_user_id} name={event.by} />
                     </span>
                   </p>
                   <p className="hint">
@@ -137,7 +147,8 @@ function View({ entry, societyId }: { entry: Entry; societyId: string }) {
                   {c.new_value && c.field === "left_at" ? formatDateTime(c.new_value) : c.new_value}
                 </strong>
                 <span className="sub">
-                  {c.reason} ({c.by}, {formatDateTime(c.created_at)})
+                  {c.reason} (<PersonLink id={c.by_user_id} name={c.by} />,{" "}
+                  {formatDateTime(c.created_at)})
                 </span>
               </li>
             ))}

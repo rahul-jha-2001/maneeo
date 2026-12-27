@@ -16,6 +16,7 @@ import { errorText } from "../ui/errors";
 import { endOfDay, formatDate, formatDateTime, formatTime, localDate, startOfDay } from "../ui/format";
 import { Check, Field, FormError, SubmitButton } from "../ui/form";
 import { useAction, usePaged } from "../ui/hooks";
+import { PersonLink } from "../ui/PersonLink";
 
 const KINDS = ["guest", "delivery", "cab", "service", "daily_help"] as const;
 
@@ -189,7 +190,9 @@ export function Register({ rows, societyId }: { rows: Schemas["RegisterRow"][]; 
                 </td>
                 <td data-label={t("common.status")}>{t(`visitStatus.${row.status}`)}</td>
                 <td data-label={t("gate.left")}>{row.left_at ? formatTime(row.left_at) : ""}</td>
-                <td data-label={t("gate.guard")}>{row.guard_name}</td>
+                <td data-label={t("gate.guard")}>
+                  {row.guard_name && <PersonLink id={row.guard_user_id} name={row.guard_name} />}
+                </td>
               </tr>
               {row.flags.length > 0 && (
                 <tr className="margin-note">

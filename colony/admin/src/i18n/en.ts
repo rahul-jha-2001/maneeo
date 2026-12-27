@@ -51,8 +51,6 @@ export const en = {
     "badPincode": "Enter 6 digits."
   },
   "apiErrors": {
-    "name_does_not_match": "The name does not match. Type the property's name exactly.",
-    "admin_not_joined": "This person has not logged in to the app yet. Ask them to log in once, then try again.",
     "bills_changed": "Something changed since you looked. Close this and look at the bills again.",
     "bills_have_problems": "Some flats need their area filled in first.",
     "already_billed": "Some of these flats already have one of these charges for this month. Exclude them, or choose another month.",
@@ -64,11 +62,23 @@ export const en = {
     "request_changed": "Someone else changed this request. You now see the latest. Check it and try again.",
     "status_not_allowed": "This request can no longer move to that step.",
     "last_admin": "Add another admin before removing this one.",
-    "last_owner": "Add another owner before removing this one.",
     "import_has_problems": "The sheet still has problems. Fix them and upload it again.",
     "invalid_phone": "Enter a 10-digit mobile number.",
     "payload_too_large": "That file is too big.",
-    "unsupported_media_type": "That type of file cannot be used."
+    "unsupported_media_type": "That type of file cannot be used.",
+    "not_allowed": "Your role does not allow this.",
+    "person_has_joined": "They have logged in. Only they can change their name and number.",
+    "phone_taken": "Another person already has this phone number.",
+    "person_not_found": "Person not found.",
+    "already_added": "This person is already added.",
+    "already_ended": "This stay has already ended.",
+    "starts_in_future": "The start date cannot be in the future.",
+    "invalid_end_date": "Choose a date between the start date and today.",
+    "household_help": "Change household help on the Daily help page.",
+    "flat_exists": "This flat already exists.",
+    "block_exists": "A block with this name already exists.",
+    "category_exists": "A category with this name already exists.",
+    "gate_name_taken": "A gate with this name already exists."
   },
   "nav": {
     "money": "Money",
@@ -86,7 +96,6 @@ export const en = {
     "daily-help": "Daily help",
     "gate-phones": "Gate phones",
     "settings": "Settings",
-    "properties": "All properties",
     "property": "Property",
     "menu": "Menu",
     "language": "Language",
@@ -182,18 +191,17 @@ export const en = {
     "readers": "Who has not read it",
     "readCount": "{{read}} of {{total}} residents have read it.",
     "allRead": "Everyone has read it.",
-    "notJoined": "Has not joined the app",
     "withdraw": "Withdraw",
     "withdrawTitle": "Withdraw this notice?",
     "withdrawBody": "Residents will no longer see it. This cannot be undone; you can post a new one."
   },
   "timeline": {
-    "created": "Raised by {{by}}",
-    "assigned": "{{by}} assigned it to {{worker}}",
-    "status": "{{by}} marked it: {{status}}",
-    "comment": "{{by}} commented",
-    "reopened": "{{by}} reopened it",
-    "rated": "{{by}} rated the work"
+    "created": "Raised by <by/>",
+    "assigned": "<by/> assigned it to <worker/>",
+    "status": "<by/> marked it: {{status}}",
+    "comment": "<by/> commented",
+    "reopened": "<by/> reopened it",
+    "rated": "<by/> rated the work"
   },
   "kind": {
     "guest": "Guest",
@@ -325,8 +333,6 @@ export const en = {
     "residents": "Residents",
     "nobody": "Nobody added",
     "empty": "No flats yet. Add one, or import the sheet.",
-    "needBlock": "Add a block first.",
-    "people": "People",
     "addPerson": "Add person",
     "relation": "Relation",
     "livesHere": "Lives here",
@@ -339,18 +345,26 @@ export const en = {
     "addVehicle": "Add vehicle",
     "vehicleNumber": "Vehicle number",
     "noVehicles": "No vehicles added.",
-    "removeVehicle": "Remove vehicle {{number}}?"
+    "removeVehicle": "Remove vehicle {{number}}?",
+    "home": "Lives here / owns",
+    "help": "Household help",
+    "paysBills": "Pays the bills",
+    "noBlock": "No block"
   },
   "relation": {
     "owner": "Owner",
     "tenant": "Tenant",
-    "family": "Family"
+    "family": "Family",
+    "maid": "Maid",
+    "cook": "Cook",
+    "driver": "Driver",
+    "nanny": "Nanny",
+    "gardener": "Gardener",
+    "helper": "Helper"
   },
   "personStatus": {
-    "invited": "Invited, not logged in yet",
     "active": "Active",
-    "ended": "Moved out",
-    "removed": "Removed"
+    "ended": "Moved out"
   },
   "vehicle": {
     "two_wheeler": "Two-wheeler",
@@ -366,9 +380,9 @@ export const en = {
     "row": "Row",
     "column": "Column",
     "problem": "Problem",
-    "ready": "No problems. New blocks: {{blocks}}. New flats: {{flats}}. People to invite: {{people}}.",
+    "ready": "No problems. New blocks: {{blocks}}. New flats: {{flats}}. People to add: {{people}}.",
     "confirm": "Confirm import",
-    "done": "Imported. Blocks added: {{blocks}}. Flats added: {{flats}}. People invited: {{people}}.",
+    "done": "Imported. Blocks added: {{blocks}}. Flats added: {{flats}}. People added: {{people}}.",
     "owner": "Owner",
     "tenant": "Tenant",
     "preview": "Rows in the sheet"
@@ -382,19 +396,20 @@ export const en = {
     "skills": "Work types",
     "removeBody": "{{name}} loses this role at once.",
     "openJobs": "{{count}} open jobs",
-    "empty": "No staff added yet."
+    "empty": "No staff added yet.",
+    "joined": "Has logged in"
   },
   "role": {
     "admin": "Admin",
     "manager": "Manager",
-    "treasurer": "Treasurer",
+    "accountant": "Accountant",
     "secretary": "Block secretary",
     "worker": "Worker",
     "guard": "Guard"
   },
   "help": {
     "add": "Add daily help",
-    "work": "Work (maid, driver, cook…)",
+    "work": "Work",
     "flats": "Flats they work for",
     "findFlat": "Find a flat",
     "selected": "{{count}} selected",
@@ -404,7 +419,9 @@ export const en = {
     "resume": "Start again",
     "photoHint": "Optional. The guard sees it when they give their code.",
     "removePhoto": "Remove the photo",
-    "empty": "No daily help added yet."
+    "empty": "No daily help added yet.",
+    "keep": "Keep as it is",
+    "pickFlat": "Choose at least one flat."
   },
   "devices": {
     "gates": "Gates",
@@ -577,31 +594,16 @@ export const en = {
     "hours": "Target hours",
     "addCategory": "Add category"
   },
-  "builder": {
-    "onApp": "Flats on the app",
-    "ofFlats": "{{count}} of {{total}}",
-    "gateToday": "Gate today",
-    "entries": "Entries: {{number}}",
-    "toCheck": "{{number}} to check",
-    "openRequests": "{{number}} open",
-    "late": "{{number}} overdue",
-    "collected": "Collected this month",
-    "lateFlats": "Flats overdue: {{number}}",
-    "handOver": "Hand over",
-    "handOverTitle": "Hand over {{name}} to its residents",
-    "handOverBody": "You and your office staff lose access at once. The residents' admin runs the property from then on, and all its records stay with it. You cannot undo this.",
-    "handOverJoin": "The new admin must have logged in to the app at least once.",
-    "newAdmin": "Name of the residents' admin",
-    "typeName": "Type {{name}} to confirm",
-    "add": "Add property",
-    "members": "People with access",
-    "empty": "No properties yet.",
-    "viewOnly": "You can see the list only.",
-    "addMember": "Add person",
-    "removeBody": "{{phone}} loses access to all of this builder's properties."
-  },
-  "orgRole": {
-    "owner": "Owner: manages properties and people",
-    "viewer": "Viewer: sees the list"
+  "person": {
+    "notJoined": "Has not logged in yet",
+    "from": "From {{on}}",
+    "to": "to {{on}}",
+    "ended": "Ended",
+    "flats": "Flats",
+    "roles": "Jobs",
+    "part": {
+      "raised": "Raised it",
+      "assigned": "Assigned to them"
+    }
   }
 };

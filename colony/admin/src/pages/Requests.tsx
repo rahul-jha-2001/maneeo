@@ -10,6 +10,7 @@ import { Empty, Failed, LoadedPages, PageHead, RequestStatus } from "../ui/compo
 import { formatDate, formatDateTime } from "../ui/format";
 import { Check, Field } from "../ui/form";
 import { usePaged } from "../ui/hooks";
+import { PersonLink } from "../ui/PersonLink";
 import { NewRequest } from "./NewRequest";
 
 export const STATUSES = [
@@ -64,7 +65,7 @@ export function Requests() {
           params: {
             path: { society_id: societyId },
             query: {
-              view: access.isOffice ? "office" : "block",
+              view: access.can("see_requests") ? "office" : "block",
               status,
               category_id: search.category,
               overdue: search.overdue,
@@ -90,7 +91,7 @@ export function Requests() {
             {t(`requests.${name}`)}
           </button>
         ))}
-        {access.isOffice && (
+        {access.can("requests") && (
           <button type="button" className="primary" onClick={() => setAdding(true)}>
             {t("requests.new")}
           </button>
@@ -140,7 +141,7 @@ export function Requests() {
             <Board items={items} societyId={societyId}>
               <CancelledColumn
                 societyId={societyId}
-                view={access.isOffice ? "office" : "block"}
+                view={access.can("see_requests") ? "office" : "block"}
                 search={search}
               />
             </Board>
@@ -163,6 +164,12 @@ function Marks({ request }: { request: Schemas["RequestSummary"] }) {
       {request.is_overdue && <span className="chip late">{t("requests.overdue")}</span>}
     </>
   );
+}
+
+function Worker({ request }: { request: Schemas["RequestSummary"] }) {
+  const { t } = useTranslation();
+  if (!request.worker_name) return <>{t("requests.noWorker")}</>;
+  return <PersonLink id={request.worker_user_id} name={request.worker_name} />;
 }
 
 function RequestLink({ request, societyId }: { request: Items["items"][number]; societyId: string }) {
@@ -198,7 +205,9 @@ function Column({
             <span>
               {request.place}, {request.category}
             </span>
-            <span>{request.worker_name ?? t("requests.noWorker")}</span>
+            <span>
+              <Worker request={request} />
+            </span>
             {status !== "cancelled" && (
               <span className="hint">
                 {t("requests.due", { at: formatDateTime(request.due_at) })}
@@ -324,7 +333,7 @@ function List({ items, societyId }: Items) {
             <td data-label={t("requests.place")}>{request.place}</td>
             <td data-label={t("requests.category")}>{request.category}</td>
             <td data-label={t("requests.worker")}>
-              {request.worker_name ?? t("requests.noWorker")}
+              <Worker request={request} />
             </td>
             <td data-label={t("common.status")}>
               <span className="chips">

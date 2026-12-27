@@ -18,13 +18,15 @@ const request: Schemas["RequestDetail"] = {
   waiting_for: null,
   expected_on: null,
   worker_name: null,
+  worker_user_id: null,
   due_at: "2026-12-28T10:00:00Z",
   is_overdue: false,
   created_at: "2026-12-27T10:00:00Z",
   version: 3,
   flat_id: "f1",
-  assigned_to_membership_id: null,
+  assigned_to_role_id: null,
   raised_by: "Meena",
+  raised_by_user_id: "u5",
   description: "Under the sink",
   rating: null,
   timeline: [],
@@ -38,8 +40,8 @@ const request: Schemas["RequestDetail"] = {
 };
 
 const workers: Schemas["WorkerOut"][] = [
-  { membership_id: "w1", name: "Lift man", category_ids: ["lift"], open_jobs: 0 },
-  { membership_id: "w2", name: "Suresh", category_ids: ["plumbing"], open_jobs: 2 },
+  { role_id: "w1", user_id: "u11", name: "Lift man", category_ids: ["lift"], open_jobs: 0 },
+  { role_id: "w2", user_id: "u12", name: "Suresh", category_ids: ["plumbing"], open_jobs: 2 },
 ];
 
 async function assignSuresh(reply: unknown, current: () => Schemas["RequestDetail"]) {
@@ -62,13 +64,13 @@ describe("assign flow", () => {
     let now = request;
     const assigned = { ...request, status: "assigned", worker_name: "Suresh", version: 4 } as const;
     const sent = await assignSuresh(
-      () => (now = { ...assigned, assigned_to_membership_id: "w2" }),
+      () => (now = { ...assigned, assigned_to_role_id: "w2" }),
       () => now,
     );
     expect(await screen.findByRole("button", { name: "Change worker" })).toBeVisible();
     expect(sent.find((s) => s.method === "POST" && s.path.endsWith("/assign"))?.body).toEqual({
       version: 3,
-      membership_id: "w2",
+      role_id: "w2",
       note: null,
     });
   });

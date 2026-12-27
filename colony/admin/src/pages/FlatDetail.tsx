@@ -1,7 +1,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "@tanstack/react-router";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
@@ -15,10 +15,14 @@ import { Confirm, Dialog, Empty, Loaded } from "../ui/components";
 import { formatDate, localDate } from "../ui/format";
 import { Check, Field } from "../ui/form";
 import { useAction } from "../ui/hooks";
-import { phone, required } from "../ui/schema";
+import { PersonLink } from "../ui/PersonLink";
+import { optionalPhone, required } from "../ui/schema";
 import { FlatForm } from "./Flats";
 
-type Person = Schemas["OccupancyOut"];
+type Person = Schemas["FlatUserOut"];
+const HOME = ["owner", "tenant", "family"] as const;
+const HELP = ["maid", "cook", "driver", "nanny", "gardener", "helper"] as const;
+const isHome = (relation: string) => (HOME as readonly string[]).includes(relation);
 type Vehicle = Schemas["VehicleOut"];
 type Open =
   | { kind: "flat" | "person" | "vehicle" }
@@ -51,8 +55,12 @@ export function FlatDetail() {
 
 function View({ flat, societyId }: { flat: Schemas["FlatDetail"]; societyId: string }) {
   const { t } = useTranslation();
+  const { access } = useSociety();
+  const canEdit = access.can("people");
   const [open, setOpen] = useState<Open>(null);
   const close = () => setOpen(null);
+  const home = flat.people.filter((p) => isHome(p.relation));
+  const help = flat.people.filter((p) => !isHome(p.relation));
   return (
     <>
       <header className="page-head">
@@ -60,9 +68,11 @@ function View({ flat, societyId }: { flat: Schemas["FlatDetail"]; societyId: str
           {t("common.flat")} {flat.label}
         </h1>
         <div className="actions">
-          <button type="button" onClick={() => setOpen({ kind: "flat" })}>
-            {t("common.edit")}
-          </button>
+          {canEdit && (
+            <button type="button" onClick={() => setOpen({ kind: "flat" })}>
+              {t("common.edit")}
+            </button>
+          )}
         </div>
       </header>
       <p className="hint">
@@ -78,69 +88,51 @@ function View({ flat, societyId }: { flat: Schemas["FlatDetail"]; societyId: str
 
       <section className="panel">
         <header className="panel-head">
-          <h2>{t("flats.people")}</h2>
-          <button type="button" className="primary" onClick={() => setOpen({ kind: "person" })}>
-            {t("flats.addPerson")}
-          </button>
+          <h2>{t("flats.home")}</h2>
+          {canEdit && (
+            <button type="button" className="primary" onClick={() => setOpen({ kind: "person" })}>
+              {t("flats.addPerson")}
+            </button>
+          )}
         </header>
-        {flat.people.length === 0 ? (
+        {home.length === 0 ? (
           <Empty>{t("flats.nobody")}</Empty>
         ) : (
-          <table>
-            <thead>
-              <tr>
-                <th>{t("common.name")}</th>
-                <th>{t("common.phone")}</th>
-                <th>{t("flats.relation")}</th>
-                <th>{t("common.status")}</th>
-                <th />
-              </tr>
-            </thead>
-            <tbody>
-              {flat.people.map((person) => (
-                <tr key={person.id}>
-                  <td data-label={t("common.name")}>{person.name}</td>
-                  <td data-label={t("common.phone")}>{person.phone}</td>
-                  <td data-label={t("flats.relation")}>
-                    {t(`relation.${person.relation}`)}
-                    <span className="sub">
-                      {[
-                        person.lives_here ? t("flats.livesHere") : null,
-                        person.approves_visitors ? t("flats.approves") : null,
-                      ]
-                        .filter(Boolean)
-                        .join(", ")}
-                    </span>
-                  </td>
-                  <td data-label={t("common.status")}>
-                    {t(`personStatus.${person.status}`)}
-                    {person.ends_on && <span className="sub">{formatDate(person.ends_on)}</span>}
-                  </td>
-                  <td className="actions">
-                    {person.status !== "ended" && (
-                      <>
-                        <button type="button" onClick={() => setOpen({ kind: "edit", person })}>
-                          {t("common.edit")}
-                        </button>
-                        <button type="button" onClick={() => setOpen({ kind: "end", person })}>
-                          {t("flats.endStay")}
-                        </button>
-                      </>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <People
+            people={home}
+            actions={
+              canEdit
+                ? (person) => (
+                    <>
+                      <button type="button" onClick={() => setOpen({ kind: "edit", person })}>
+                        {t("common.edit")}
+                      </button>
+                      <button type="button" onClick={() => setOpen({ kind: "end", person })}>
+                        {t("flats.endStay")}
+                      </button>
+                    </>
+                  )
+                : undefined
+            }
+          />
         )}
       </section>
+
+      {help.length > 0 && (
+        <section className="panel">
+          <h2>{t("flats.help")}</h2>
+          <People people={help} />
+        </section>
+      )}
 
       <section className="panel">
         <header className="panel-head">
           <h2>{t("flats.vehicles")}</h2>
-          <button type="button" onClick={() => setOpen({ kind: "vehicle" })}>
-            {t("flats.addVehicle")}
-          </button>
+          {canEdit && (
+            <button type="button" onClick={() => setOpen({ kind: "vehicle" })}>
+              {t("flats.addVehicle")}
+            </button>
+          )}
         </header>
         {flat.vehicles.length === 0 && <Empty>{t("flats.noVehicles")}</Empty>}
         <ul className="rows">
@@ -149,9 +141,11 @@ function View({ flat, societyId }: { flat: Schemas["FlatDetail"]; societyId: str
               <span>
                 <strong>{vehicle.number}</strong>, {t(`vehicle.${vehicle.kind}`)}
               </span>
-              <button type="button" onClick={() => setOpen({ kind: "removeVehicle", vehicle })}>
-                {t("common.remove")}
-              </button>
+              {canEdit && (
+                <button type="button" onClick={() => setOpen({ kind: "removeVehicle", vehicle })}>
+                  {t("common.remove")}
+                </button>
+              )}
             </li>
           ))}
         </ul>
@@ -187,15 +181,75 @@ function View({ flat, societyId }: { flat: Schemas["FlatDetail"]; societyId: str
   );
 }
 
-const personSchema = z.object({
-  name: required.max(120),
-  phone,
-  relation: z.enum(["owner", "tenant", "family"]),
-  lives_here: z.boolean(),
-  approves_visitors: z.boolean(),
-  starts_on: z.string(),
-});
+function People({
+  people,
+  actions,
+}: {
+  people: Person[];
+  actions?: (person: Person) => ReactNode;
+}) {
+  const { t } = useTranslation();
+  return (
+    <table>
+      <thead>
+        <tr>
+          <th>{t("common.name")}</th>
+          <th>{t("common.phone")}</th>
+          <th>{t("flats.relation")}</th>
+          <th>{t("common.status")}</th>
+          {actions && <th />}
+        </tr>
+      </thead>
+      <tbody>
+        {people.map((person) => (
+          <tr key={person.id}>
+            <td data-label={t("common.name")}>
+              <PersonLink id={person.user_id} name={person.name} />
+              {!person.has_joined && <span className="sub">{t("person.notJoined")}</span>}
+            </td>
+            <td data-label={t("common.phone")}>{person.phone}</td>
+            <td data-label={t("flats.relation")}>
+              {t(`relation.${person.relation}`)}
+              <span className="sub">
+                {[
+                  person.lives_here ? t("flats.livesHere") : null,
+                  person.approves_visitors ? t("flats.approves") : null,
+                  person.pays_bills ? t("flats.paysBills") : null,
+                ]
+                  .filter(Boolean)
+                  .join(", ")}
+              </span>
+            </td>
+            <td data-label={t("common.status")}>
+              {t(`personStatus.${person.status}`)}
+              {person.ends_on && <span className="sub">{formatDate(person.ends_on)}</span>}
+            </td>
+            {actions && (
+              <td className="actions">{person.status !== "ended" && actions(person)}</td>
+            )}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
 
+const personSchema = z
+  .object({
+    name: required.max(120),
+    phone: optionalPhone,
+    relation: z.enum([...HOME, ...HELP]),
+    lives_here: z.boolean(),
+    approves_visitors: z.boolean(),
+    pays_bills: z.boolean(),
+    starts_on: z.string(),
+  })
+  .refine((v) => !isHome(v.relation) || v.phone !== "", {
+    path: ["phone"],
+    message: "errors.badPhone",
+  });
+
+/** Someone whose home it is, or household help, who get a gate code through daily help. */
 function AddPerson({
   societyId,
   flatId,
@@ -206,65 +260,93 @@ function AddPerson({
   done: () => void;
 }) {
   const { t } = useTranslation();
-  const form = useForm({
+  const form = useForm<z.infer<typeof personSchema>>({
     resolver: zodResolver(personSchema),
     defaultValues: {
       name: "",
       phone: "",
-      relation: "owner" as const,
+      relation: "owner",
       lives_here: true,
       approves_visitors: true,
+      pays_bills: true,
       starts_on: "",
     },
   });
   const lives = useWatch({ control: form.control, name: "lives_here" });
-  const add = useAction(
-    (v: z.infer<typeof personSchema>) =>
-      call(
-        api.POST("/api/societies/{society_id}/occupancies", {
-          params: { path: { society_id: societyId } },
+  const relation = useWatch({ control: form.control, name: "relation" });
+  const home = isHome(relation);
+  const path = { society_id: societyId };
+  const add = useAction(async (v: z.infer<typeof personSchema>) => {
+    const phone = v.phone ? (normalizePhone(v.phone) ?? v.phone) : null;
+    if (v.relation === "owner" || v.relation === "tenant" || v.relation === "family") {
+      await call(
+        api.POST("/api/societies/{society_id}/flat-users", {
+          params: { path },
           body: {
             flat_id: flatId,
             name: v.name,
-            phone: normalizePhone(v.phone) ?? v.phone,
+            phone: phone ?? "",
             relation: v.relation,
             lives_here: v.lives_here,
             approves_visitors: v.lives_here && v.approves_visitors,
             sees_bills: v.relation !== "family",
+            pays_bills: v.relation !== "family" && v.pays_bills,
             starts_on: v.starts_on || null,
           },
         }),
-      ),
-    done,
-  );
+      );
+    } else {
+      await call(
+        api.POST("/api/societies/{society_id}/daily-help", {
+          params: { path },
+          body: { name: v.name, phone, relation: v.relation, flat_ids: [flatId] },
+        }),
+      );
+    }
+  }, done);
   const errors = form.formState.errors;
   return (
     <ActionForm onSubmit={form.handleSubmit((v) => add.mutate(v))} action={add} submit={t("common.add")}>
       <Field label={t("common.name")} error={errors.name?.message}>
         <input {...form.register("name")} />
       </Field>
-      <Field label={t("common.phone")} error={errors.phone?.message}>
+      <Field
+        label={t("common.phone")}
+        hint={home ? undefined : t("common.optional")}
+        error={errors.phone?.message}
+      >
         <input type="tel" {...form.register("phone")} />
       </Field>
       <Field label={t("flats.relation")}>
         <select {...form.register("relation")}>
-          {(["owner", "tenant", "family"] as const).map((r) => (
+          {[...HOME, ...HELP].map((r) => (
             <option key={r} value={r}>
               {t(`relation.${r}`)}
             </option>
           ))}
         </select>
       </Field>
-      <Check label={t("flats.livesHere")} {...form.register("lives_here")} />
-      <Check label={t("flats.approves")} disabled={!lives} {...form.register("approves_visitors")} />
-      <Field label={t("flats.startsOn")} hint={t("common.optional")}>
-        <input type="date" {...form.register("starts_on")} />
-      </Field>
+      {home && (
+        <>
+          <Check label={t("flats.livesHere")} {...form.register("lives_here")} />
+          <Check label={t("flats.approves")} disabled={!lives} {...form.register("approves_visitors")} />
+          {relation !== "family" && (
+            <Check label={t("flats.paysBills")} {...form.register("pays_bills")} />
+          )}
+          <Field label={t("flats.startsOn")} hint={t("common.optional")}>
+            <input type="date" {...form.register("starts_on")} />
+          </Field>
+        </>
+      )}
     </ActionForm>
   );
 }
 
-const editSchema = personSchema.pick({ name: true, lives_here: true, approves_visitors: true });
+const editSchema = z.object({
+  lives_here: z.boolean(),
+  approves_visitors: z.boolean(),
+  pays_bills: z.boolean(),
+});
 
 function EditPerson({
   societyId,
@@ -279,17 +361,17 @@ function EditPerson({
   const form = useForm({
     resolver: zodResolver(editSchema),
     defaultValues: {
-      name: person.name,
       lives_here: person.lives_here,
       approves_visitors: person.approves_visitors,
+      pays_bills: person.pays_bills,
     },
   });
   const lives = useWatch({ control: form.control, name: "lives_here" });
   const save = useAction(
     (v: z.infer<typeof editSchema>) =>
       call(
-        api.PATCH("/api/societies/{society_id}/occupancies/{occupancy_id}", {
-          params: { path: { society_id: societyId, occupancy_id: person.id } },
+        api.PATCH("/api/societies/{society_id}/flat-users/{flat_user_id}", {
+          params: { path: { society_id: societyId, flat_user_id: person.id } },
           body: { ...v, approves_visitors: v.lives_here && v.approves_visitors },
         }),
       ),
@@ -297,11 +379,9 @@ function EditPerson({
   );
   return (
     <ActionForm onSubmit={form.handleSubmit((v) => save.mutate(v))} action={save} submit={t("common.save")}>
-      <Field label={t("common.name")} error={form.formState.errors.name?.message}>
-        <input {...form.register("name")} />
-      </Field>
       <Check label={t("flats.livesHere")} {...form.register("lives_here")} />
       <Check label={t("flats.approves")} disabled={!lives} {...form.register("approves_visitors")} />
+      {person.sees_bills && <Check label={t("flats.paysBills")} {...form.register("pays_bills")} />}
     </ActionForm>
   );
 }
@@ -320,8 +400,8 @@ function EndStay({
   const end = useAction(
     () =>
       call(
-        api.POST("/api/societies/{society_id}/occupancies/{occupancy_id}/end", {
-          params: { path: { society_id: societyId, occupancy_id: person.id } },
+        api.POST("/api/societies/{society_id}/flat-users/{flat_user_id}/end", {
+          params: { path: { society_id: societyId, flat_user_id: person.id } },
           body: { ends_on: endsOn || null },
         }),
       ),

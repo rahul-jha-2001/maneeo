@@ -106,7 +106,7 @@ export function RunFlats({ run, onClose }: { run: Schemas["RunOut"]; onClose: ()
           const free = flats.data?.filter((f) => !billed.has(f.flat_id)) ?? [];
           return (
             <>
-              {access.canEditMoney && free.length > 0 && (
+              {access.can("money") && free.length > 0 && (
                 <>
                   <Field label={t("money.includeFlat")} hint={t("money.includeHint")}>
                     <select
@@ -149,7 +149,7 @@ export function RunFlats({ run, onClose }: { run: Schemas["RunOut"]; onClose: ()
                     </span>
                     <span className="actions">
                       <span className="amount">{rupees(b.total_paise)}</span>
-                      {access.canEditMoney && (
+                      {access.can("money") && (
                         <button
                           type="button"
                           aria-label={`${t("money.exclude")} ${b.flat}`}

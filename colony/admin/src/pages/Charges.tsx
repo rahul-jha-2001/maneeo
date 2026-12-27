@@ -38,7 +38,7 @@ export function Charges() {
   return (
     <>
       <PageHead title={t("nav.charges")}>
-        {access.canEditMoney && (
+        {access.can("money") && (
           <button type="button" className="primary" onClick={() => setOpen({})}>
             {t("money.addCharge")}
           </button>
@@ -69,7 +69,7 @@ export function Charges() {
                         <button type="button" onClick={() => setOpen({ flats: charge })}>
                           {t(charge.basis === "chosen_flats" ? "nav.flats" : "money.special")}
                         </button>
-                        {access.canEditMoney && (
+                        {access.can("money") && (
                           <button type="button" onClick={() => setOpen({ charge })}>
                             {t("common.edit")}
                           </button>
@@ -171,7 +171,7 @@ function FlatAmounts({ charge, onClose }: { charge: Charge; onClose: () => void 
   const { t } = useTranslation();
   const { society, access } = useSociety();
   const path = { society_id: society.id };
-  // The dues list names every flat and is open to the treasurer, unlike the flats page.
+  // The dues list names every flat and is open to the accountant, unlike the flats page.
   const dues = useQuery({
     queryKey: [society.id, "dues"],
     queryFn: () => call(api.GET("/api/societies/{society_id}/billing/dues", { params: { path } })),
@@ -203,7 +203,7 @@ function FlatAmounts({ charge, onClose }: { charge: Charge; onClose: () => void 
             <span>{f.flat}</span>
             <span className="actions">
               <span className="amount">{rupees(f.amount_paise)}</span>
-              {access.canEditMoney && (
+              {access.can("money") && (
                 <button
                   type="button"
                   disabled={remove.isPending}
@@ -219,7 +219,7 @@ function FlatAmounts({ charge, onClose }: { charge: Charge; onClose: () => void 
       </ul>
       <FormError message={remove.error ? errorText(t, remove.error) : null} />
       {charge.flats.length === 0 && <Empty>{t("money.noFlats")}</Empty>}
-      {access.canEditMoney && (
+      {access.can("money") && (
         <ActionForm
           onSubmit={form.handleSubmit((values) => add.mutate(values))}
           action={add}
@@ -265,7 +265,7 @@ function SettingsForm({ settings }: { settings: Schemas["BillingSettingsIO"] }) 
       }),
     ),
   );
-  if (!access.canEditMoney) {
+  if (!access.can("money")) {
     return (
       <dl>
         <div>

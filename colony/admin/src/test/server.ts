@@ -49,18 +49,32 @@ export function serve(routes: Record<string, Reply>) {
 export const SOCIETY = "s1";
 export const S = `/api/societies/${SOCIETY}`;
 
-export function me(
-  roles: Schemas["MeRole"]["role"][],
-  organizations: Schemas["MeOrganization"][] = [],
-): Schemas["Me"] {
+type Role = Schemas["MeRole"]["role"];
+
+// As ROLE_PERMISSIONS in the backend's access.py.
+const PERMISSIONS: Record<Role, string[]> = {
+  admin: ["settings", "admins", "staff", "people", "see_people", "requests", "see_requests", "gate", "notices", "money"],
+  manager: ["staff", "people", "see_people", "requests", "see_requests", "gate", "notices"],
+  accountant: ["see_people", "money"],
+  secretary: ["see_people", "see_requests", "notices"],
+  worker: [],
+  guard: [],
+};
+
+/** A secretary's role belongs to a block, as the backend requires. */
+export function me(roles: Role[]): Schemas["Me"] {
   return {
     user: { id: "u1", name: "Asha", phone: "+919999999999", language: "en" },
-    organizations,
     societies: [
       {
         id: SOCIETY,
         name: "Green Park",
-        roles: roles.map((role) => ({ membership_id: `m-${role}`, role })),
+        roles: roles.map((role) => ({
+          role_id: `m-${role}`,
+          role,
+          block_id: role === "secretary" ? "ba" : null,
+          permissions: PERMISSIONS[role],
+        })),
         flats: [],
       },
     ],
@@ -69,7 +83,6 @@ export function me(
 
 export const society: Schemas["SocietyOut"] = {
   id: SOCIETY,
-  organization_id: "o1",
   name: "Green Park",
   address: null,
   city: null,
@@ -80,7 +93,7 @@ export const society: Schemas["SocietyOut"] = {
   request_auto_close_days: 3,
 };
 
-export function base(roles: Schemas["MeRole"]["role"][]) {
+export function base(roles: Role[]) {
   return {
     "POST /api/auth/session": me(roles),
     "GET /api/me": me(roles),

@@ -1,7 +1,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
@@ -14,11 +14,12 @@ import { ActionForm } from "../ui/ActionForm";
 import { Dialog, Empty, Loaded, PageHead } from "../ui/components";
 import { Field } from "../ui/form";
 import { useAction } from "../ui/hooks";
+import { PersonLink } from "../ui/PersonLink";
 import { numberOrNull, required, textOrNull, wholeNumber } from "../ui/schema";
 
 export function Flats() {
   const { t } = useTranslation();
-  const { society } = useSociety();
+  const { society, access } = useSociety();
   const societyId = society.id;
   const path = { society_id: societyId };
   const [block, setBlock] = useState("");
@@ -43,19 +44,22 @@ export function Flats() {
   return (
     <>
       <PageHead title={t("nav.flats")}>
-        <button type="button" onClick={() => setAdding("block")}>
-          {t("flats.addBlock")}
-        </button>
-        <button
-          type="button"
-          className="primary"
-          disabled={!blocks.data?.length}
-          onClick={() => setAdding("flat")}
-        >
-          {t("flats.addFlat")}
-        </button>
+        {access.can("people") && (
+          <>
+            <button type="button" onClick={() => setAdding("block")}>
+              {t("flats.addBlock")}
+            </button>
+            <button
+              type="button"
+              className="primary"
+              disabled={!blocks.data}
+              onClick={() => setAdding("flat")}
+            >
+              {t("flats.addFlat")}
+            </button>
+          </>
+        )}
       </PageHead>
-      {blocks.data?.length === 0 && <p className="hint">{t("flats.needBlock")}</p>}
       <form
         className="filters"
         onSubmit={(event) => {
@@ -110,7 +114,14 @@ export function Flats() {
                     <td data-label={t("flats.floor")}>{flat.floor}</td>
                     <td data-label={t("flats.area")}>{flat.area_sqft}</td>
                     <td data-label={t("flats.residents")}>
-                      {flat.resident_names.join(", ") || t("flats.nobody")}
+                      {flat.residents.length === 0
+                        ? t("flats.nobody")
+                        : flat.residents.map((person, i) => (
+                            <Fragment key={person.id}>
+                              {i > 0 && ", "}
+                              <PersonLink {...person} />
+                            </Fragment>
+                          ))}
                     </td>
                     <td data-label={t("common.status")}>
                       {t(flat.is_active ? "common.active" : "common.inactive")}
@@ -217,7 +228,7 @@ export function FlatForm({
       : call(
           api.POST("/api/societies/{society_id}/flats", {
             params: { path: { society_id: societyId } },
-            body: { ...body, block_id: v.block_id },
+            body: { ...body, block_id: v.block_id || null },
           }),
         );
   }, done);
@@ -228,9 +239,10 @@ export function FlatForm({
       action={save}
       submit={t(flat ? "common.save" : "common.add")}
     >
-      {!flat && (
+      {!flat && blocks.length > 0 && (
         <Field label={t("common.block")}>
           <select {...form.register("block_id")}>
+            <option value="">{t("flats.noBlock")}</option>
             {blocks.map((b) => (
               <option key={b.id} value={b.id}>
                 {b.name}

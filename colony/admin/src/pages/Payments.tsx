@@ -25,7 +25,7 @@ export function Payments() {
   return (
     <>
       <PageHead title={t("nav.payments")}>
-        {access.canEditMoney && (
+        {access.can("money") && (
           <button type="button" className="primary" onClick={() => setPaying(true)}>
             {t("money.record")}
           </button>

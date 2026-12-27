@@ -57,7 +57,7 @@ function View({ dues }: { dues: Schemas["FlatDues"] }) {
         <h1>
           {t("common.flat")} {dues.flat}
         </h1>
-        {access.canEditMoney && (
+        {access.can("money") && (
           <div className="actions">
             {!hasOpening && (
               <button type="button" onClick={() => setOpen("opening")}>
@@ -138,7 +138,7 @@ function BillItem({ bill }: { bill: Bill }) {
       {!bill.cancelled_at && bill.paid_paise > 0 && !paid && (
         <p>{t("money.partPaid", { amount: rupees(bill.paid_paise) })}</p>
       )}
-      {!bill.cancelled_at && access.canEditMoney && (
+      {!bill.cancelled_at && access.can("money") && (
         <button type="button" onClick={() => setCancelling(true)}>
           {t("money.cancelBill")}
         </button>
