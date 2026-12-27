@@ -31,6 +31,12 @@ that path, so only the first-time copy changes from `rootBundle.load` to a
 download. Expected effect: arm64 download drops from ~119 MiB to ~41 MiB, and
 the device stops storing both the compressed asset and the extracted copy.
 
+**Sideloaded APKs.** A universal `flutter build apk --release` measured
+~290 MiB on 2026-12-27 (the APK sent with the Meta App Review): the model,
+plus ONNX Runtime, Flutter and ML Kit native code for three ABIs (arm64-v8a,
+armeabi-v7a, x86_64). Until the model is downloaded, build sideloaded APKs
+with `--split-per-abi` when one ABI is enough (arm64 ~140 MiB).
+
 **Decisions still open.**
 
 - Host: Firebase Storage (no backend change, works in debug and sideloaded
