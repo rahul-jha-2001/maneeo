@@ -431,6 +431,8 @@ export const en = {
     "inside": "Inside since {{at}}",
     "stop": "Stop",
     "resume": "Start again",
+    "photoHint": "Optional. The guard sees it when they give their code.",
+    "removePhoto": "Remove the photo",
     "empty": "No daily help added yet."
   },
   "devices": {

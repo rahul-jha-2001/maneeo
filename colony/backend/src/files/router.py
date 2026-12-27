@@ -28,7 +28,7 @@ async def _read_within_limit(file: UploadFile) -> bytes:
 @router.post("/societies/{society_id}/files", response_model=PhotoLink, status_code=201)
 async def upload_file(
     file: UploadFile,
-    purpose: Literal["request", "notice", "chat", "expense"],
+    purpose: Literal["request", "notice", "chat", "expense", "daily_help"],
     access: Access = Depends(get_access),
     db: AsyncSession = Depends(get_db_session),
 ) -> PhotoLink:
@@ -37,6 +37,8 @@ async def upload_file(
         raise Forbidden("not_allowed", "You cannot add photos here")
     if purpose == "notice" and not (access.is_office or access.secretary_block_ids):
         raise Forbidden("not_allowed", "Only the office can add photos to a notice")
+    if purpose == "daily_help" and not access.is_office:
+        raise Forbidden("office_only", "Only the office can do this")
     if purpose == "expense" and not access.roles & {"admin", "treasurer"}:
         raise Forbidden("money_only", "Only the admin or treasurer can do this")
     stored = await store_image(

@@ -433,6 +433,8 @@ export const hi: typeof en = {
     "inside": "{{at}} से अंदर",
     "stop": "बंद करें",
     "resume": "फिर चालू करें",
+    "photoHint": "ज़रूरी नहीं। कोड देने पर गार्ड को यह फ़ोटो दिखेगी।",
+    "removePhoto": "फ़ोटो हटाएँ",
     "empty": "अभी कोई घरेलू सहायक नहीं।"
   },
   "devices": {

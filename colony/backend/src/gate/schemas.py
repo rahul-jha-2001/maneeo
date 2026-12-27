@@ -247,6 +247,7 @@ class DailyHelpIn(ApiIn):
     phone: PhoneInput | None = None
     work_type: Name
     flat_ids: list[UUID] = Field(max_length=100)
+    photo_id: UUID | None = None  # uploaded with purpose daily_help
 
 
 class DailyHelpPatch(ApiIn):
@@ -255,6 +256,7 @@ class DailyHelpPatch(ApiIn):
     work_type: Name | None = None
     flat_ids: list[UUID] | None = Field(default=None, max_length=100)
     is_active: bool | None = None
+    photo_id: UUID | None = None  # null takes the photo away
 
 
 class DailyHelpOut(ApiOut):
@@ -265,6 +267,7 @@ class DailyHelpOut(ApiOut):
     phone: str | None  # office only
     is_active: bool
     flat_labels: list[str]  # a resident sees only their own flats
+    photo: PhotoLink | None
     inside_since: datetime | None
 
 

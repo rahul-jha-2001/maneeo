@@ -5320,7 +5320,8 @@
         "request",
         "notice",
         "chat",
-        "expense"
+        "expense",
+        "daily_help"
        ],
        "type": "string",
        "title": "Purpose"
@@ -9513,6 +9514,18 @@
       "type": "array",
       "maxItems": 100,
       "title": "Flat Ids"
+     },
+     "photo_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Photo Id"
      }
     },
     "additionalProperties": false,
@@ -9572,6 +9585,16 @@
       "type": "array",
       "title": "Flat Labels"
      },
+     "photo": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/PhotoLink"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
      "inside_since": {
       "anyOf": [
        {
@@ -9594,6 +9617,7 @@
      "phone",
      "is_active",
      "flat_labels",
+     "photo",
      "inside_since"
     ],
     "title": "DailyHelpOut"
@@ -9665,6 +9689,18 @@
        }
       ],
       "title": "Is Active"
+     },
+     "photo_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Photo Id"
      }
     },
     "additionalProperties": false,

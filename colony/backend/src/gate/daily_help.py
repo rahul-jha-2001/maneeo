@@ -7,6 +7,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.files import service as files
 from src.gate.common import flat_labels, new_code, require_flats
 from src.gate.models import DailyHelp, DailyHelpFlat, GateVisit
 from src.gate.schemas import DailyHelpIn, DailyHelpOut, DailyHelpPatch, GateHelp
@@ -53,6 +54,7 @@ async def _outs(
         .order_by(GateVisit.entered_at)
     )
     inside = {row.daily_help_id: row.entered_at for row in entries}
+    photos = await photo_links(db, society_id, [h.photo_file_id for h in helpers])
     return [
         DailyHelpOut(
             id=h.id,
@@ -62,6 +64,7 @@ async def _outs(
             phone=h.phone if access.is_office else None,
             is_active=h.is_active,
             flat_labels=[label for flat_id, label in labels.items() if flat_id in works[h.id]],
+            photo=photos.get(h.photo_file_id) if h.photo_file_id else None,
             inside_since=inside.get(h.id),
         )
         for h in helpers
@@ -122,9 +125,21 @@ def _set_flats(db: AsyncSession, society_id: UUID, helper_id: UUID, flat_ids: se
     )
 
 
+async def _check_photo(db: AsyncSession, access: Access, photo_id: UUID | None) -> None:
+    if photo_id is not None:
+        await files.require_files(
+            db,
+            society_id=access.society.id,
+            file_ids=[photo_id],
+            purpose="daily_help",
+            user_id=access.user.id,
+        )
+
+
 async def create(db: AsyncSession, access: Access, body: DailyHelpIn) -> DailyHelpOut:
     society_id = access.society.id
     await require_flats(db, society_id, body.flat_ids)
+    await _check_photo(db, access, body.photo_id)
     phone = normalize_in_phone(body.phone) if body.phone else None
 
     async def save(code: str | None) -> DailyHelp:
@@ -137,6 +152,7 @@ async def create(db: AsyncSession, access: Access, body: DailyHelpIn) -> DailyHe
             work_type=body.work_type,
             code=code,
             is_active=True,
+            photo_file_id=body.photo_id,
         )
         db.add(helper)
         return helper
@@ -156,6 +172,7 @@ async def update_one(
     phone = normalize_in_phone(body.phone) if body.phone else None
     if body.flat_ids is not None:
         await require_flats(db, society_id, body.flat_ids)
+    await _check_photo(db, access, body.photo_id)
 
     async def save(code: str | None) -> DailyHelp:
         helper = await db.scalar(
@@ -172,6 +189,10 @@ async def update_one(
             helper.work_type = body.work_type
         if "phone" in sent:
             helper.phone = phone
+        if "photo_id" in sent and body.photo_id != helper.photo_file_id:
+            old, helper.photo_file_id = helper.photo_file_id, body.photo_id
+            if old is not None:
+                await files.delete_files(db, society_id=society_id, file_ids=[old])
         if body.is_active is not None:
             helper.is_active = body.is_active
         if code is not None:

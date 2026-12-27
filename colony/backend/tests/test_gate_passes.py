@@ -8,11 +8,13 @@ from httpx import AsyncClient, Response
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.files import service as files
 from src.gate import daily_help, passes
 from src.gate.models import VisitorPass
 from src.notifications.models import Notification
 from src.properties.models import Occupancy
 from src.shared.models import utc_now
+from tests.test_gate_files import fake_files
 from tests.test_gate_support import Phone, ago, later, make_gate, new_phone
 from tests.world import Person, World, make_world
 
@@ -270,3 +272,45 @@ async def test_a_taken_daily_help_code_is_replaced(
     )
     assert back.status_code == 200, back.text
     assert back.json()["code"] == "3333" and back.json()["flat_labels"] == ["B-201"]
+
+
+async def test_the_office_puts_a_photo_on_daily_help(
+    client: AsyncClient, db: AsyncSession, monkeypatch: Any
+) -> None:
+    world, phone = await make_gate(client, db)
+    stored = fake_files(monkeypatch)
+
+    async def photo(person: Person, purpose: str = "daily_help") -> str:
+        row = await files.store_image(
+            db, society_id=world.society_id, purpose=purpose, data=b"x", user_id=person.user_id
+        )
+        await db.commit()
+        return str(row.id)
+
+    helper = await make_help(client, world, world.a101)
+    assert helper["photo"] is None
+    url = f"{world.url}/daily-help/{helper['id']}"
+
+    async def change(photo_id: str | None) -> Response:
+        return await client.patch(url, json={"photo_id": photo_id}, headers=world.admin.headers)
+
+    for unusable in (await photo(world.admin, "visitor"), await photo(world.manager)):
+        assert (await change(unusable)).json()["error"]["code"] == "invalid_file"
+    first = await photo(world.admin)
+    assert (await change(first)).json()["photo"]["id"] == first
+    data = (await client.get("/api/gate/data", headers=phone.headers)).json()
+    assert data["daily_help"][0]["photo"]["id"] == first
+    renamed = await client.patch(url, json={"name": "Meena D"}, headers=world.admin.headers)
+    assert renamed.json()["photo"]["id"] == first
+    second = await photo(world.admin)
+    assert (await change(second)).json()["photo"]["id"] == second
+    assert stored[UUID(first)] and not stored[UUID(second)]
+    assert (await change(None)).json()["photo"] is None and stored[UUID(second)]
+
+    denied = await client.post(
+        f"{world.url}/files",
+        params={"purpose": "daily_help"},
+        files={"file": ("a.jpg", b"x", "image/jpeg")},
+        headers=world.owner.headers,
+    )
+    assert denied.json()["error"]["code"] == "office_only"

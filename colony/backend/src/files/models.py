@@ -11,7 +11,7 @@ class StoredFile(Base, UUIDPrimaryKeyMixin, CreatedMixin):
     __tablename__ = "files"
     __table_args__ = (
         UniqueConstraint("society_id", "id"),
-        one_of("purpose", "visitor", "request", "notice", "chat", "expense"),
+        one_of("purpose", "visitor", "request", "notice", "chat", "expense", "daily_help"),
         CheckConstraint("size_bytes > 0", name="size"),
     )
 

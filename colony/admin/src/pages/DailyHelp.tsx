@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 import { z } from "zod";
 
 import { api, call } from "../api/client";
+import { uploadPhotos } from "../api/files";
 import type { Schemas } from "../api/types";
 import { normalizePhone } from "../auth/phone";
 import { useSociety } from "../shell/society";
@@ -71,6 +72,7 @@ export function DailyHelp() {
                 {items.map((help) => (
                   <tr key={help.id}>
                     <td data-label={t("common.name")}>
+                      {help.photo && <img className="face" src={help.photo.url} alt="" />}
                       {help.name}
                       <span className="sub">{help.phone}</span>
                     </td>
@@ -115,6 +117,8 @@ const schema = z.object({
   name: required.max(120),
   phone: optionalPhone,
   work_type: required.max(120),
+  photo: z.custom<FileList>().optional(),
+  removePhoto: z.boolean(),
 });
 
 function HelpForm({
@@ -140,14 +144,18 @@ function HelpForm({
       name: help?.name ?? "",
       phone: help?.phone ?? "",
       work_type: help?.work_type ?? "",
+      removePhoto: false,
     },
   });
-  const save = useAction((v: z.infer<typeof schema>) => {
+  const save = useAction(async (v: z.infer<typeof schema>) => {
+    const [photo] = await uploadPhotos(societyId, v.photo, "daily_help");
     const body = {
       name: v.name,
       work_type: v.work_type,
       phone: v.phone ? normalizePhone(v.phone) : null,
       flat_ids: ids,
+      // Left out, the server keeps the photo it has.
+      ...(photo ? { photo_id: photo } : v.removePhoto ? { photo_id: null } : {}),
     };
     return help
       ? call(
@@ -180,6 +188,10 @@ function HelpForm({
       <Field label={t("common.phone")} hint={t("common.optional")} error={errors.phone?.message}>
         <input type="tel" {...form.register("phone")} />
       </Field>
+      <Field label={t("common.photo")} hint={t("help.photoHint")}>
+        <input type="file" accept="image/jpeg,image/png,image/webp" {...form.register("photo")} />
+      </Field>
+      {help?.photo && <Check label={t("help.removePhoto")} {...form.register("removePhoto")} />}
       <fieldset>
         <legend>
           {t("help.flats")} ({t("help.selected", { count: ids.length })})

@@ -2258,6 +2258,8 @@ export interface components {
             work_type: string;
             /** Flat Ids */
             flat_ids: string[];
+            /** Photo Id */
+            photo_id?: string | null;
         };
         /** DailyHelpOut */
         DailyHelpOut: {
@@ -2278,6 +2280,7 @@ export interface components {
             is_active: boolean;
             /** Flat Labels */
             flat_labels: string[];
+            photo: components["schemas"]["PhotoLink"] | null;
             /** Inside Since */
             inside_since: string | null;
         };
@@ -2293,6 +2296,8 @@ export interface components {
             flat_ids?: string[] | null;
             /** Is Active */
             is_active?: boolean | null;
+            /** Photo Id */
+            photo_id?: string | null;
         };
         /** DecisionIn */
         DecisionIn: {
@@ -7139,7 +7144,7 @@ export interface operations {
     upload_file_api_societies__society_id__files_post: {
         parameters: {
             query: {
-                purpose: "request" | "notice" | "chat" | "expense";
+                purpose: "request" | "notice" | "chat" | "expense" | "daily_help";
             };
             header?: {
                 authorization?: string | null;
