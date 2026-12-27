@@ -120,7 +120,7 @@ async def test_a_new_tenant_does_not_see_old_talk(chat: Chat, db: AsyncSession) 
     await db.execute(
         update(ChatMessage)
         .where(ChatMessage.id == UUID(old))
-        .values(created_at=utc_now() - timedelta(days=3))
+        .values(created_at=utc_now() - timedelta(days=4))
     )
     await db.execute(
         update(FlatUser)
