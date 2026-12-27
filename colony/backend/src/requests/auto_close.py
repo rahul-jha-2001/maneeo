@@ -4,7 +4,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.properties.models import Society
 from src.requests.events import add_event
 from src.requests.models import ServiceRequest
-from src.requests.notices import current_raiser, tell
+from src.requests.notices import followers, tell
 from src.shared.jobs import periodic
 from src.shared.models import utc_now
 
@@ -27,5 +27,5 @@ async def close_done_requests(db: AsyncSession) -> None:
         request.closed_at = utc_now()
         request.version += 1
         await add_event(db, request, "status", None, from_status="done", to_status="closed")
-        raiser = await current_raiser(db, request)
+        raiser = await followers(db, request)
         await tell(db, request, "closed", raiser, actor_user_id=None)

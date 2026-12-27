@@ -133,7 +133,17 @@ export const en = {
     "comment": "Add a comment",
     "internal": "Office note: residents cannot see it",
     "internalTag": "Office note",
-    "timeline": "What happened"
+    "timeline": "What happened",
+    "new": "New request",
+    "newHint": "For someone who phoned or came to the office. The people of the flat are told about every update.",
+    "forWhom": "Flat",
+    "commonArea": "Common area",
+    "location": "Where exactly",
+    "what": "What is wrong",
+    "details": "More details",
+    "makeUrgent": "Urgent: do it in half the usual time",
+    "save": "Save request",
+    "noteSeen": "Optional. Residents can see this note."
   },
   "timeline": {
     "created": "Raised by {{by}}",
@@ -202,7 +212,7 @@ export const en = {
     },
     "pass_problem": {
       "name": "Pass problem",
-      "why": "The pass used was expired, cancelled or already used up."
+      "why": "The guest pass or daily help was no longer valid when the guard let them in."
     },
     "corrected": {
       "name": "Corrected",
@@ -265,7 +275,7 @@ export const en = {
     "exportHint": "Up to 92 days at a time.",
     "badRange": "Choose an end date on or after the start, at most 92 days.",
     "gaps": "Missing entries",
-    "gapsHint": "Each gate phone numbers its entries. These numbers never reached the server in the last 7 days.",
+    "gapsHint": "Each gate phone numbers its entries. These numbers are missing from the register in the last 7 days.",
     "gapItem": "{{device}}: numbers {{first}} to {{last}}, before {{until}}",
     "noGaps": "No missing entries in the last 7 days.",
     "answers": "Flats and answers",

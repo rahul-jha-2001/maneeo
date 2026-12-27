@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { api, call } from "../api/client";
@@ -9,6 +10,7 @@ import { Empty, LoadedPages, PageHead, RequestStatus } from "../ui/components";
 import { formatDate, formatDateTime } from "../ui/format";
 import { Check, Field } from "../ui/form";
 import { usePaged } from "../ui/hooks";
+import { NewRequest } from "./NewRequest";
 
 export const STATUSES = [
   "queued",
@@ -34,6 +36,7 @@ export function Requests() {
   const societyId = society.id;
   const search: RequestSearch = useSearch({ strict: false });
   const navigate = useNavigate();
+  const [adding, setAdding] = useState(false);
   const view = search.view ?? "board";
   const set = (next: RequestSearch) =>
     void navigate({
@@ -87,7 +90,13 @@ export function Requests() {
             {t(`requests.${name}`)}
           </button>
         ))}
+        {access.isOffice && (
+          <button type="button" className="primary" onClick={() => setAdding(true)}>
+            {t("requests.new")}
+          </button>
+        )}
       </PageHead>
+      {adding && <NewRequest societyId={societyId} onClose={() => setAdding(false)} />}
       <div className="filters">
         {view === "list" && (
           <Field label={t("common.status")}>

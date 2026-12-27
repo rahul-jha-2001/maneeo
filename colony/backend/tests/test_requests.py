@@ -787,6 +787,19 @@ async def test_the_right_people_are_told(s: Setup) -> None:
     assert await s.told() == office
 
 
+async def test_residents_hear_about_a_request_the_office_logged_for_them(s: Setup) -> None:
+    w = s.world
+    request = await s.raise_(w.manager)
+    assert await s.told() == {w.admin.user_id, w.owner.user_id}
+    assigned = (await s.assign(request)).json()
+    assert await s.told() == {w.worker.user_id, w.owner.user_id, w.manager.user_id}
+    await s.comment(request, w.admin, is_internal=True)
+    assert w.owner.user_id not in await s.told()
+    await s.set_row(request, created_at=datetime(2020, 1, 1, tzinfo=UTC))  # before they moved in
+    assert (await s.status(assigned, w.worker, "visited")).status_code == 200
+    assert await s.told() == {w.manager.user_id}
+
+
 async def test_a_notification_opens_the_request(s: Setup) -> None:
     request = await s.raise_()
     link = await s.db.scalar(select(Notification.link).limit(1))

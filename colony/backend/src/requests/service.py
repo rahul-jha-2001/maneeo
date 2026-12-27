@@ -14,7 +14,7 @@ from src.requests import rules
 from src.requests.actors import find_request
 from src.requests.events import add_event, check_photos
 from src.requests.models import ServiceCategory, ServiceRequest
-from src.requests.notices import current_raiser, tell, worker_user
+from src.requests.notices import followers, tell, worker_user
 from src.requests.schemas import AssignIn, CommentIn, RatingIn, ReopenIn, RequestIn, StatusIn
 from src.shared.errors import Conflict, Forbidden, NotFound, Unprocessable
 from src.shared.models import utc_now
@@ -53,7 +53,8 @@ async def create(db: AsyncSession, access: Access, body: RequestIn) -> UUID:
         raise
     await add_event(db, request, "created", access.user.id, to_status="queued", photo_ids=photos)
     office = await office_user_ids(db, access.society.id)
-    await tell(db, request, "created", office, actor_user_id=access.user.id)
+    recipients = office | await followers(db, request)
+    await tell(db, request, "created", recipients, actor_user_id=access.user.id)
     await db.commit()
     return request.id
 
@@ -90,7 +91,7 @@ async def assign(db: AsyncSession, access: Access, request_id: UUID, body: Assig
         assigned_to_membership_id=worker.id,
         note=body.note,
     )
-    recipients = await current_raiser(db, request) | await worker_user(db, request)
+    recipients = await followers(db, request) | await worker_user(db, request)
     await tell(db, request, "assigned", recipients, actor_user_id=access.user.id)
     await db.commit()
 
@@ -125,7 +126,7 @@ async def change_status(db: AsyncSession, access: Access, request_id: UUID, body
         note=body.note,
         photo_ids=photos,
     )
-    raiser = await current_raiser(db, request)
+    raiser = await followers(db, request)
     await tell(db, request, body.status, raiser, actor_user_id=access.user.id)
     await db.commit()
 
@@ -181,7 +182,7 @@ async def comment(db: AsyncSession, access: Access, request_id: UUID, body: Comm
     if body.is_internal:
         recipients.discard(request.raised_by_user_id)
     else:
-        recipients |= await current_raiser(db, request)
+        recipients |= await followers(db, request)
     await tell(db, request, "comment", recipients, actor_user_id=access.user.id)
     await db.commit()
 

@@ -3,6 +3,7 @@
 from collections.abc import Iterable
 from typing import Any
 from uuid import UUID
+from zoneinfo import ZoneInfo
 
 from sqlalchemy import select, union
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -25,7 +26,7 @@ _TITLES: dict[str, tuple[str, str]] = {
 }
 
 
-async def current_raiser(db: AsyncSession, request: ServiceRequest) -> set[UUID]:
+async def _current_raiser(db: AsyncSession, request: ServiceRequest) -> set[UUID]:
     """The raiser, unless they no longer have access to the request."""
     society_id, user_id = request.society_id, request.raised_by_user_id
     builder = select(OrganizationMember.user_id).join(
@@ -52,6 +53,26 @@ async def current_raiser(db: AsyncSession, request: ServiceRequest) -> set[UUID]
         )
         current = set(filter(None, await db.scalars(links)))
     return {user_id} & current
+
+
+async def followers(db: AsyncSession, request: ServiceRequest) -> set[UUID]:
+    """Who waits for news: the raiser, and when the office logged it for a flat (someone
+    phoned or walked in), the people of that flat, so they need not call again to ask."""
+    raiser = await _current_raiser(db, request)
+    if request.flat_id is None or not raiser:
+        return raiser
+    society = await db.get_one(Society, request.society_id)
+    raised_on = request.created_at.astimezone(ZoneInfo(society.timezone)).date()
+    people = select(Occupancy.user_id).where(
+        Occupancy.society_id == request.society_id,
+        Occupancy.flat_id == request.flat_id,
+        Occupancy.status == "active",
+    )
+    if raiser & set(await db.scalars(people)):
+        return raiser
+    # Someone who moved in later may not see the request, so must not hear of it either.
+    current = await db.scalars(people.where(Occupancy.starts_on <= raised_on))
+    return raiser | {user_id for user_id in current if user_id is not None}
 
 
 async def worker_user(db: AsyncSession, request: ServiceRequest) -> set[UUID]:

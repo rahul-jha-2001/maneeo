@@ -244,7 +244,7 @@ function Assign({ request, societyId }: Props) {
                   )}
                 </select>
               </Field>
-              <Field label={t("common.note")} hint={t("common.optional")}>
+              <Field label={t("common.note")} hint={t("requests.noteSeen")}>
                 <textarea rows={2} {...form.register("note")} />
               </Field>
               <Failure error={assign.error} />
