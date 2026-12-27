@@ -6,7 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.properties.access import Access
-from src.properties.models import Flat
+from src.properties.models import Flat, Occupancy
 from src.requests.models import ServiceRequest
 from src.requests.rules import Actor
 from src.shared.errors import NotFound
@@ -22,6 +22,20 @@ def flat_history_start(access: Access) -> dict[UUID, datetime]:
     return starts
 
 
+async def _raised_from_flat(db: AsyncSession, request: ServiceRequest) -> bool:
+    """False when the office logged it for the flat: then anyone in the flat may rate it."""
+    found = await db.scalar(
+        select(Occupancy.id)
+        .where(
+            Occupancy.society_id == request.society_id,
+            Occupancy.flat_id == request.flat_id,
+            Occupancy.user_id == request.raised_by_user_id,
+        )
+        .limit(1)
+    )
+    return found is not None
+
+
 async def actor_for(db: AsyncSession, access: Access, request: ServiceRequest) -> Actor:
     flat_id = request.flat_id
     in_flat = flat_id in access.flat_ids
@@ -29,14 +43,19 @@ async def actor_for(db: AsyncSession, access: Access, request: ServiceRequest) -
     if flat_id is not None and access.secretary_block_ids:
         block_id = await db.scalar(select(Flat.block_id).where(Flat.id == flat_id))
     start = flat_history_start(access).get(flat_id) if flat_id else None
+    # Moving out of the flat ends what raising the request allowed.
+    raiser = request.raised_by_user_id == access.user.id and (
+        flat_id is None or in_flat or access.is_office
+    )
+    flat_member = start is not None and request.created_at >= start
     return Actor(
         office=access.is_office,
         assigned_worker=request.assigned_to_membership_id in access.worker_membership_ids,
-        # Moving out of the flat ends what raising the request allowed.
-        raiser=request.raised_by_user_id == access.user.id
-        and (flat_id is None or in_flat or access.is_office),
-        flat_member=start is not None and request.created_at >= start,
+        raiser=raiser,
+        flat_member=flat_member,
         secretary=block_id in access.secretary_block_ids,
+        rater=(raiser and (flat_id is None or in_flat))
+        or (flat_member and not await _raised_from_flat(db, request)),
     )
 
 

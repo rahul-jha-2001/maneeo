@@ -27,6 +27,7 @@ class Actor:
     raiser: bool = False
     flat_member: bool = False
     secretary: bool = False
+    rater: bool = False  # the work was done for them
 
     @property
     def can_see(self) -> bool:
@@ -37,7 +38,7 @@ class Actor:
         return self.office or self.assigned_worker
 
 
-ANYONE = Actor(True, True, True, True, True)
+ANYONE = Actor(True, True, True, True, True, True)
 
 
 def status_choices(actor: Actor, status: str) -> list[RequestStatus]:
@@ -71,7 +72,7 @@ def can_reopen(actor: Actor, status: str, done_at: datetime | None, now: datetim
 
 
 def can_rate(actor: Actor, status: str) -> bool:
-    return actor.raiser and status == "closed"
+    return actor.rater and status == "closed"
 
 
 def can_comment_internally(actor: Actor) -> bool:

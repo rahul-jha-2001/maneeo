@@ -22,6 +22,7 @@ ACTORS = {
     "raiser": Actor(raiser=True),
     "flat": Actor(flat_member=True),
     "secretary": Actor(secretary=True),
+    "rater": Actor(rater=True),
     "nobody": Actor(),
 }
 
@@ -41,7 +42,7 @@ STEPS: dict[tuple[str, str], set[str]] = {
 }
 ASSIGN = {("office", s) for s in ("queued", "assigned", "visited", "waiting")}
 REOPEN = {(r, s) for r in ("office", "raiser", "flat") for s in ("done", "closed")}
-RATE = {("raiser", "closed")}
+RATE = {("rater", "closed")}
 TABLE = [(role, status) for role in ACTORS for status in STATUSES]
 
 

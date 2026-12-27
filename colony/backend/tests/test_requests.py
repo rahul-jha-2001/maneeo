@@ -586,6 +586,20 @@ async def test_only_the_raiser_rates_a_closed_request(s: Setup) -> None:
     assert changed["version"] == done["version"] + 1
 
 
+async def test_the_flat_rates_work_the_office_logged_for_it(s: Setup) -> None:
+    w = s.world
+    done = await s.done(person=w.admin)
+    await s.status(done, w.admin, "closed")
+    path = f"/requests/{done['id']}"
+    assert (await s.get(w.admin, path)).json()["allowed"]["rate"] is False
+    assert (await s.get(w.owner, path)).json()["allowed"]["rate"] is True
+    url = f"{w.url}{path}/rating"
+    refused = await s.client.put(url, headers=w.admin.headers, json={"rating": 5})
+    assert code(refused) == (403, "not_allowed")
+    rated = await s.client.put(url, headers=w.owner.headers, json={"rating": 3})
+    assert rated.json()["rating"] == 3
+
+
 async def test_done_requests_close_themselves(s: Setup) -> None:
     old, fresh = await s.done(), await s.done()
     await s.set_row(old, done_at=datetime.now(UTC) - timedelta(days=4))

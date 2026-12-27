@@ -189,7 +189,7 @@ async def comment(db: AsyncSession, access: Access, request_id: UUID, body: Comm
 
 async def rate(db: AsyncSession, access: Access, request_id: UUID, body: RatingIn) -> None:
     request, actor = await find_request(db, access, request_id, lock=True)
-    if not actor.raiser:
+    if not actor.rater:
         raise _not_yours()
     if not rules.can_rate(actor, request.status):
         raise _bad_step()
