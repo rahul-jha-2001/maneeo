@@ -184,6 +184,26 @@ export interface paths {
         patch: operations["update_society_api_societies__society_id__patch"];
         trace?: never;
     };
+    "/api/societies/{society_id}/handover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Hand Over Society
+         * @description Builder owner. The residents' admin takes over and the builder's access ends.
+         */
+        post: operations["hand_over_society_api_societies__society_id__handover_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/societies/{society_id}/blocks": {
         parameters: {
             query?: never;
@@ -1836,6 +1856,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/organizations/{organization_id}/dashboard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Dashboard
+         * @description Builder owner or viewer.
+         */
+        get: operations["get_dashboard_api_organizations__organization_id__dashboard_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/me/notifications": {
         parameters: {
             query?: never;
@@ -2752,6 +2792,15 @@ export interface components {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
         };
+        /** HandoverIn */
+        HandoverIn: {
+            /** Admin Phone */
+            admin_phone: string;
+            /** Admin Name */
+            admin_name: string;
+            /** Confirm Name */
+            confirm_name: string;
+        };
         /** ImportPreview */
         ImportPreview: {
             /** Rows */
@@ -3517,6 +3566,36 @@ export interface components {
             code: "no_area" | "no_charges";
             /** Charge */
             charge: string | null;
+        };
+        /** PropertyNumbers */
+        PropertyNumbers: {
+            /**
+             * Society Id
+             * Format: uuid
+             */
+            society_id: string;
+            /** Name */
+            name: string;
+            /** City */
+            city: string | null;
+            /** Flats */
+            flats: number;
+            /** Flats On App */
+            flats_on_app: number;
+            /** Entries Today */
+            entries_today: number;
+            /** Flagged Today */
+            flagged_today: number;
+            /** Open Requests */
+            open_requests: number;
+            /** Overdue Requests */
+            overdue_requests: number;
+            /** Due Paise */
+            due_paise: number;
+            /** Overdue Flats */
+            overdue_flats: number;
+            /** Collected This Month Paise */
+            collected_this_month_paise: number;
         };
         /** PushDeviceIn */
         PushDeviceIn: {
@@ -4832,6 +4911,41 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["SocietyOut"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    hand_over_society_api_societies__society_id__handover_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                society_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HandoverIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
@@ -8570,6 +8684,39 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_dashboard_api_organizations__organization_id__dashboard_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                organization_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PropertyNumbers"][];
+                };
             };
             /** @description Validation Error */
             422: {

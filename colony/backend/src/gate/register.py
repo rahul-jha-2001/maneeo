@@ -322,8 +322,7 @@ async def correct(
     return await detail(db, access, visit_id)
 
 
-async def today_numbers(db: AsyncSession, access: Access) -> GateToday:
-    society = access.society
+async def today_numbers(db: AsyncSession, society: Society) -> GateToday:
     since = day_start(society, today(society))
     arrived_today = GateVisit.arrived_at >= since
     waiting = and_(

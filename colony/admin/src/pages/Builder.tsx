@@ -14,7 +14,15 @@ import { ActionForm } from "../ui/ActionForm";
 import { Confirm, Dialog, Empty, Loaded, PageHead } from "../ui/components";
 import { Field } from "../ui/form";
 import { useAction } from "../ui/hooks";
+import { rupees } from "../ui/money";
 import { phone, required, textOrNull } from "../ui/schema";
+
+type Numbers = Schemas["PropertyNumbers"];
+type BuilderLink =
+  | "/p/$societyId/today"
+  | "/p/$societyId/gate"
+  | "/p/$societyId/requests"
+  | "/p/$societyId/dues";
 
 export function Properties() {
   const { t } = useTranslation();
@@ -34,11 +42,12 @@ function Organization({ organization }: { organization: Schemas["MeOrganization"
   const { t } = useTranslation();
   const owner = organization.role === "owner";
   const [adding, setAdding] = useState(false);
-  const societies = useQuery({
-    queryKey: ["organization", organization.id, "societies"],
+  const [handing, setHanding] = useState<Numbers | null>(null);
+  const numbers = useQuery({
+    queryKey: ["organization", organization.id, "dashboard"],
     queryFn: () =>
       call(
-        api.GET("/api/organizations/{organization_id}/societies", {
+        api.GET("/api/organizations/{organization_id}/dashboard", {
           params: { path: { organization_id: organization.id } },
         }),
       ),
@@ -62,37 +71,156 @@ function Organization({ organization }: { organization: Schemas["MeOrganization"
         )}
       </header>
       {!owner && <p className="hint">{t("builder.viewOnly")}</p>}
-      <Loaded query={societies}>
+      <Loaded query={numbers}>
         {(list) =>
           list.length === 0 ? (
             <Empty>{t("builder.empty")}</Empty>
           ) : (
-            <ul className="rows">
-              {list.map((society) => (
-                <li key={society.id}>
-                  <span>
-                    <strong>{society.name}</strong>
-                    <span className="sub">
-                      {[society.address, society.city, society.pincode].filter(Boolean).join(", ")}
-                    </span>
-                  </span>
-                  {owner && (
-                    <Link to="/p/$societyId/today" params={{ societyId: society.id }}>
-                      {t("builder.open")}
-                    </Link>
-                  )}
-                </li>
-              ))}
-            </ul>
+            <NumbersTable list={list} onHandOver={owner ? setHanding : undefined} />
           )
         }
       </Loaded>
+      {handing && <HandOver property={handing} onClose={() => setHanding(null)} />}
       {adding && (
         <Dialog title={t("builder.add")} onClose={() => setAdding(false)}>
           <AddProperty organizationId={organization.id} done={() => setAdding(false)} />
         </Dialog>
       )}
     </section>
+  );
+}
+
+/** Each number links to the page that explains it. A viewer sees the numbers only. */
+function NumbersTable({
+  list,
+  onHandOver,
+}: {
+  list: Numbers[];
+  onHandOver?: (property: Numbers) => void;
+}) {
+  const { t } = useTranslation();
+  const owner = onHandOver !== undefined;
+  const cell = (to: BuilderLink, property: Numbers, text: string) =>
+    owner ? (
+      <Link to={to} params={{ societyId: property.society_id }}>
+        {text}
+      </Link>
+    ) : (
+      <span>{text}</span>
+    );
+  return (
+    <table>
+      <thead>
+        <tr>
+          <th>{t("nav.property")}</th>
+          <th>{t("builder.onApp")}</th>
+          <th>{t("builder.gateToday")}</th>
+          <th>{t("nav.requests")}</th>
+          <th className="money">{t("builder.collected")}</th>
+          <th className="money">{t("nav.dues")}</th>
+          {owner && <th />}
+        </tr>
+      </thead>
+      <tbody>
+        {list.map((p) => (
+          <tr key={p.society_id}>
+            <td data-label={t("nav.property")}>
+              <strong>{cell("/p/$societyId/today", p, p.name)}</strong>
+              {p.city && <span className="sub">{p.city}</span>}
+            </td>
+            <td data-label={t("builder.onApp")}>
+              {t("builder.ofFlats", { count: p.flats_on_app, total: p.flats })}
+            </td>
+            <td data-label={t("builder.gateToday")}>
+              {cell("/p/$societyId/gate", p, t("builder.entries", { number: p.entries_today }))}
+              {p.flagged_today > 0 && (
+                <span className="sub">
+                  <span className="chip flag">
+                    {t("builder.toCheck", { number: p.flagged_today })}
+                  </span>
+                </span>
+              )}
+            </td>
+            <td data-label={t("nav.requests")}>
+              {cell("/p/$societyId/requests", p, t("builder.openRequests", { number: p.open_requests }))}
+              {p.overdue_requests > 0 && (
+                <span className="sub">
+                  <span className="chip late">
+                    {t("builder.late", { number: p.overdue_requests })}
+                  </span>
+                </span>
+              )}
+            </td>
+            <td data-label={t("builder.collected")} className="money">
+              <span>{rupees(p.collected_this_month_paise)}</span>
+            </td>
+            <td data-label={t("nav.dues")} className="money">
+              {cell("/p/$societyId/dues", p, rupees(p.due_paise))}
+              {p.overdue_flats > 0 && (
+                <span className="sub">{t("builder.lateFlats", { number: p.overdue_flats })}</span>
+              )}
+            </td>
+            {owner && (
+              <td className="actions">
+                <button type="button" onClick={() => onHandOver(p)}>
+                  {t("builder.handOver")}
+                </button>
+              </td>
+            )}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+const handOverSchema = z.object({ admin_name: required.max(120), admin_phone: phone, confirm: required });
+
+/** Gives the property to its residents. It cannot be taken back, so the name must be typed. */
+function HandOver({ property, onClose }: { property: Numbers; onClose: () => void }) {
+  const { t } = useTranslation();
+  const form = useForm({
+    resolver: zodResolver(handOverSchema),
+    defaultValues: { admin_name: "", admin_phone: "", confirm: "" },
+  });
+  const errors = form.formState.errors;
+  const save = useAction(
+    (v: z.infer<typeof handOverSchema>) =>
+      call(
+        api.POST("/api/societies/{society_id}/handover", {
+          params: { path: { society_id: property.society_id } },
+          body: {
+            admin_name: v.admin_name,
+            admin_phone: normalizePhone(v.admin_phone) ?? v.admin_phone,
+            confirm_name: v.confirm,
+          },
+        }),
+      ),
+    onClose,
+  );
+  return (
+    <Dialog title={t("builder.handOverTitle", { name: property.name })} onClose={onClose}>
+      <p>{t("builder.handOverBody")}</p>
+      <p>{t("builder.handOverJoin")}</p>
+      <ActionForm
+        onSubmit={form.handleSubmit((v) => save.mutate(v))}
+        action={save}
+        submit={t("builder.handOver")}
+      >
+        <Field label={t("builder.newAdmin")} error={errors.admin_name?.message}>
+          <input {...form.register("admin_name")} />
+        </Field>
+        <Field label={t("common.phone")} error={errors.admin_phone?.message}>
+          <input type="tel" {...form.register("admin_phone")} />
+        </Field>
+        <Field
+          label={t("builder.typeName", { name: property.name })}
+          error={errors.confirm?.message}
+        >
+          <input autoComplete="off" {...form.register("confirm")} />
+        </Field>
+      </ActionForm>
+    </Dialog>
   );
 }
 

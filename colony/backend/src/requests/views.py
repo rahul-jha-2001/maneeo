@@ -69,7 +69,7 @@ async def list_page(
     )
 
 
-async def counts(db: AsyncSession, access: Access) -> RequestCounts:
+async def counts(db: AsyncSession, society_id: UUID) -> RequestCounts:
     def number(condition: ColumnElement[bool]) -> ColumnElement[int]:
         return func.count().filter(condition)
 
@@ -80,7 +80,7 @@ async def counts(db: AsyncSession, access: Access) -> RequestCounts:
                 number(ServiceRequest.status.in_(rules.IN_PROGRESS)).label("in_progress"),
                 number(_overdue(utc_now())).label("overdue"),
                 number(ServiceRequest.status == "done").label("done"),
-            ).where(ServiceRequest.society_id == access.society.id)
+            ).where(ServiceRequest.society_id == society_id)
         )
     ).one()
     return RequestCounts.model_validate(row)

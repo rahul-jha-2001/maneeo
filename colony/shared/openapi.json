@@ -805,6 +805,69 @@
     }
    }
   },
+  "/api/societies/{society_id}/handover": {
+   "post": {
+    "tags": [
+     "properties"
+    ],
+    "summary": "Hand Over Society",
+    "description": "Builder owner. The residents' admin takes over and the builder's access ends.",
+    "operationId": "hand_over_society_api_societies__society_id__handover_post",
+    "parameters": [
+     {
+      "name": "society_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Society Id"
+      }
+     },
+     {
+      "name": "authorization",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/HandoverIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/societies/{society_id}/blocks": {
    "get": {
     "tags": [
@@ -8372,6 +8435,70 @@
     }
    }
   },
+  "/api/organizations/{organization_id}/dashboard": {
+   "get": {
+    "tags": [
+     "dashboard"
+    ],
+    "summary": "Get Dashboard",
+    "description": "Builder owner or viewer.",
+    "operationId": "get_dashboard_api_organizations__organization_id__dashboard_get",
+    "parameters": [
+     {
+      "name": "organization_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Organization Id"
+      }
+     },
+     {
+      "name": "authorization",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/PropertyNumbers"
+         },
+         "title": "Response Get Dashboard Api Organizations  Organization Id  Dashboard Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/me/notifications": {
    "get": {
     "tags": [
@@ -10847,6 +10974,34 @@
     "type": "object",
     "title": "HTTPValidationError"
    },
+   "HandoverIn": {
+    "properties": {
+     "admin_phone": {
+      "type": "string",
+      "maxLength": 20,
+      "minLength": 10,
+      "title": "Admin Phone"
+     },
+     "admin_name": {
+      "type": "string",
+      "maxLength": 120,
+      "minLength": 1,
+      "title": "Admin Name"
+     },
+     "confirm_name": {
+      "type": "string",
+      "title": "Confirm Name"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "admin_phone",
+     "admin_name",
+     "confirm_name"
+    ],
+    "title": "HandoverIn"
+   },
    "ImportPreview": {
     "properties": {
      "rows": {
@@ -12865,6 +13020,82 @@
      "charge"
     ],
     "title": "PreviewProblem"
+   },
+   "PropertyNumbers": {
+    "properties": {
+     "society_id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Society Id"
+     },
+     "name": {
+      "type": "string",
+      "title": "Name"
+     },
+     "city": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "City"
+     },
+     "flats": {
+      "type": "integer",
+      "title": "Flats"
+     },
+     "flats_on_app": {
+      "type": "integer",
+      "title": "Flats On App"
+     },
+     "entries_today": {
+      "type": "integer",
+      "title": "Entries Today"
+     },
+     "flagged_today": {
+      "type": "integer",
+      "title": "Flagged Today"
+     },
+     "open_requests": {
+      "type": "integer",
+      "title": "Open Requests"
+     },
+     "overdue_requests": {
+      "type": "integer",
+      "title": "Overdue Requests"
+     },
+     "due_paise": {
+      "type": "integer",
+      "title": "Due Paise"
+     },
+     "overdue_flats": {
+      "type": "integer",
+      "title": "Overdue Flats"
+     },
+     "collected_this_month_paise": {
+      "type": "integer",
+      "title": "Collected This Month Paise"
+     }
+    },
+    "type": "object",
+    "required": [
+     "society_id",
+     "name",
+     "city",
+     "flats",
+     "flats_on_app",
+     "entries_today",
+     "flagged_today",
+     "open_requests",
+     "overdue_requests",
+     "due_paise",
+     "overdue_flats",
+     "collected_this_month_paise"
+    ],
+    "title": "PropertyNumbers"
    },
    "PushDeviceIn": {
     "properties": {

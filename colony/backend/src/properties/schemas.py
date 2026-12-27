@@ -47,6 +47,12 @@ class SocietyOut(ApiOut):
     request_auto_close_days: int
 
 
+class HandoverIn(ApiIn):
+    admin_phone: PhoneInput  # must already have an account
+    admin_name: Name
+    confirm_name: str  # the property's name, typed by the owner
+
+
 class OrgMemberIn(ApiIn):
     phone: PhoneInput
     role: OrgRole

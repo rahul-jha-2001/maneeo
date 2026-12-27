@@ -6,6 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.identity.dependencies import CurrentUser, get_current_user
 from src.properties import (
     flats,
+    handover,
     importing,
     occupancies,
     organizations,
@@ -22,6 +23,7 @@ from src.properties.schemas import (
     FlatIn,
     FlatOut,
     FlatPatch,
+    HandoverIn,
     ImportPreview,
     ImportResult,
     MembershipIn,
@@ -130,6 +132,16 @@ async def update_society(
     society = societies.update_society(db, access, body)
     await db.commit()
     return SocietyOut.model_validate(society)
+
+
+@router.post(S + "/handover", status_code=status.HTTP_204_NO_CONTENT)
+async def hand_over_society(
+    body: HandoverIn,
+    access: Access = Depends(get_access),
+    db: AsyncSession = Depends(get_db_session),
+) -> None:
+    """Builder owner. The residents' admin takes over and the builder's access ends."""
+    await handover.hand_over(db, access, body)
 
 
 @router.get(S + "/blocks", response_model=list[BlockOut])

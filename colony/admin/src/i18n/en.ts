@@ -51,6 +51,8 @@ export const en = {
     "badPincode": "Enter 6 digits."
   },
   "apiErrors": {
+    "name_does_not_match": "The name does not match. Type the property's name exactly.",
+    "admin_not_joined": "This person has not logged in to the app yet. Ask them to log in once, then try again.",
     "bills_changed": "Something changed since you looked. Close this and look at the bills again.",
     "bills_have_problems": "Some flats need their area filled in first.",
     "already_billed": "Bills for this month are already published.",
@@ -567,10 +569,24 @@ export const en = {
     "addCategory": "Add category"
   },
   "builder": {
+    "onApp": "Flats on the app",
+    "ofFlats": "{{count}} of {{total}}",
+    "gateToday": "Gate today",
+    "entries": "{{number}} entries",
+    "toCheck": "{{number}} to check",
+    "openRequests": "{{number}} open",
+    "late": "{{number}} overdue",
+    "collected": "Collected this month",
+    "lateFlats": "{{number}} flats overdue",
+    "handOver": "Hand over",
+    "handOverTitle": "Hand over {{name}} to its residents",
+    "handOverBody": "You and your office staff lose access at once. The residents' admin runs the property from then on, and all its records stay with it. You cannot undo this.",
+    "handOverJoin": "The new admin must have logged in to the app at least once.",
+    "newAdmin": "Name of the residents' admin",
+    "typeName": "Type {{name}} to confirm",
     "add": "Add property",
     "members": "People with access",
     "empty": "No properties yet.",
-    "open": "Open",
     "viewOnly": "You can see the list only.",
     "addMember": "Add person",
     "removeBody": "{{phone}} loses access to all of this builder's properties."

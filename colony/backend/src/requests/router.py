@@ -84,7 +84,7 @@ async def set_worker_categories(
 async def request_counts(
     access: Access = Depends(require_office), db: AsyncSession = Depends(get_db_session)
 ) -> RequestCounts:
-    return await views.counts(db, access)
+    return await views.counts(db, access.society.id)
 
 
 @router.get("/requests", response_model=Page[RequestSummary])

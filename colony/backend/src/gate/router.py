@@ -284,7 +284,7 @@ async def register_today(
     access: Access = Depends(require_office),
     db: AsyncSession = Depends(get_db_session),
 ) -> GateToday:
-    return await register.today_numbers(db, access)
+    return await register.today_numbers(db, access.society)
 
 
 @router.get("/societies/{society_id}/register/gaps", response_model=list[DeviceGap])

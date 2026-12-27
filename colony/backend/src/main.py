@@ -14,6 +14,7 @@ from starlette.middleware.gzip import GZipMiddleware
 import src.model_registry  # noqa: F401
 from src.billing.router import router as billing_router
 from src.chat.router import router as chat_router
+from src.dashboard.router import router as dashboard_router
 from src.files.router import router as files_router
 from src.gate.router import router as gate_router
 from src.identity.router import router as identity_router
@@ -192,6 +193,7 @@ for router in (
     notices_router,
     chat_router,
     billing_router,
+    dashboard_router,
     notifications_router,
 ):
     app.include_router(router)
