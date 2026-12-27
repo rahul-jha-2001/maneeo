@@ -1518,6 +1518,324 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/societies/{society_id}/billing/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Billing Settings */
+        get: operations["get_billing_settings_api_societies__society_id__billing_settings_get"];
+        /** Save Billing Settings */
+        put: operations["save_billing_settings_api_societies__society_id__billing_settings_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/societies/{society_id}/billing/charges": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Charges */
+        get: operations["list_charges_api_societies__society_id__billing_charges_get"];
+        put?: never;
+        /** Create Charge */
+        post: operations["create_charge_api_societies__society_id__billing_charges_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/societies/{society_id}/billing/charges/{charge_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change Charge
+         * @description Bills already issued do not change.
+         */
+        patch: operations["change_charge_api_societies__society_id__billing_charges__charge_id__patch"];
+        trace?: never;
+    };
+    "/api/societies/{society_id}/billing/charges/{charge_id}/flats/{flat_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Flat Amount
+         * @description The flat's own amount per month. Null takes it away.
+         */
+        put: operations["set_flat_amount_api_societies__society_id__billing_charges__charge_id__flats__flat_id__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/societies/{society_id}/billing/months": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Months */
+        get: operations["list_months_api_societies__society_id__billing_months_get"];
+        put?: never;
+        /**
+         * Publish Month
+         * @description Issues the bills and tells residents. A month can be published once.
+         */
+        post: operations["publish_month_api_societies__society_id__billing_months_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/societies/{society_id}/billing/months/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview Month
+         * @description Every bill as it would be. Saves nothing.
+         */
+        post: operations["preview_month_api_societies__society_id__billing_months_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/societies/{society_id}/billing/months/{run_id}/bills": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Issue Bill Again
+         * @description After cancelling a wrong bill, or for a flat added late. Uses today's charges.
+         */
+        post: operations["issue_bill_again_api_societies__society_id__billing_months__run_id__bills_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/societies/{society_id}/billing/bills/{bill_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel Bill */
+        post: operations["cancel_bill_api_societies__society_id__billing_bills__bill_id__cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/societies/{society_id}/billing/dues": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Dues */
+        get: operations["list_dues_api_societies__society_id__billing_dues_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/societies/{society_id}/billing/dues/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Export Dues */
+        get: operations["export_dues_api_societies__society_id__billing_dues_export_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/societies/{society_id}/billing/flats/{flat_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Flat Dues
+         * @description For the money team, and people of the flat who are allowed to see bills.
+         */
+        get: operations["get_flat_dues_api_societies__society_id__billing_flats__flat_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/societies/{society_id}/billing/flats/{flat_id}/opening-balance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Set Opening Balance
+         * @description Old dues from the notebook.
+         */
+        post: operations["set_opening_balance_api_societies__society_id__billing_flats__flat_id__opening_balance_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/societies/{society_id}/billing/payments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Payments */
+        get: operations["list_payments_api_societies__society_id__billing_payments_get"];
+        put?: never;
+        /** Record Payment */
+        post: operations["record_payment_api_societies__society_id__billing_payments_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/societies/{society_id}/billing/payments/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Export Payments */
+        get: operations["export_payments_api_societies__society_id__billing_payments_export_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/societies/{society_id}/billing/payments/{payment_id}/reverse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reverse Payment
+         * @description For a wrong entry. The receipt number stays used.
+         */
+        post: operations["reverse_payment_api_societies__society_id__billing_payments__payment_id__reverse_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/societies/{society_id}/billing/expenses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Expenses */
+        get: operations["list_expenses_api_societies__society_id__billing_expenses_get"];
+        put?: never;
+        /** Add Expense */
+        post: operations["add_expense_api_societies__society_id__billing_expenses_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/societies/{society_id}/billing/expenses/{expense_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel Expense */
+        post: operations["cancel_expense_api_societies__society_id__billing_expenses__expense_id__cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/me/notifications": {
         parameters: {
             query?: never;
@@ -1584,6 +1902,57 @@ export interface components {
             membership_id: string;
             /** Note */
             note?: string | null;
+        };
+        /** BillOut */
+        BillOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Number */
+            number: number;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "monthly" | "opening_balance";
+            /** Month */
+            month: string | null;
+            /**
+             * Issued On
+             * Format: date
+             */
+            issued_on: string;
+            /**
+             * Due On
+             * Format: date
+             */
+            due_on: string;
+            /** Billed To */
+            billed_to: string | null;
+            /** Total Paise */
+            total_paise: number;
+            /** Paid Paise */
+            paid_paise: number;
+            /** Is Overdue */
+            is_overdue: boolean;
+            /** Cancelled At */
+            cancelled_at: string | null;
+            /** Cancel Reason */
+            cancel_reason: string | null;
+            /** Lines */
+            lines: components["schemas"]["LineOut"][];
+        };
+        /** BillingSettingsIO */
+        BillingSettingsIO: {
+            /**
+             * Late Fee Paise
+             * @default 0
+             */
+            late_fee_paise: number;
+            /** How To Pay */
+            how_to_pay?: string | null;
         };
         /** BlockOut */
         BlockOut: {
@@ -1741,6 +2110,48 @@ export interface components {
              */
             who_can_post: "everyone" | "moderators";
         };
+        /** ChargeHeadIn */
+        ChargeHeadIn: {
+            /** Name */
+            name: string;
+            /**
+             * Basis
+             * @enum {string}
+             */
+            basis: "per_flat" | "per_sqft" | "chosen_flats";
+            /** Rate Paise */
+            rate_paise: number;
+        };
+        /** ChargeHeadOut */
+        ChargeHeadOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /**
+             * Basis
+             * @enum {string}
+             */
+            basis: "per_flat" | "per_sqft" | "chosen_flats";
+            /** Rate Paise */
+            rate_paise: number;
+            /** Is Active */
+            is_active: boolean;
+            /** Flats */
+            flats: components["schemas"]["FlatAmount"][];
+        };
+        /** ChargeHeadPatch */
+        ChargeHeadPatch: {
+            /** Name */
+            name?: string | null;
+            /** Rate Paise */
+            rate_paise?: number | null;
+            /** Is Active */
+            is_active?: boolean | null;
+        };
         /** CheckIn */
         CheckIn: {
             /**
@@ -1877,6 +2288,35 @@ export interface components {
              */
             until: string;
         };
+        /** DuesList */
+        DuesList: {
+            /** Due Paise */
+            due_paise: number;
+            /** Overdue Flats */
+            overdue_flats: number;
+            /** Rows */
+            rows: components["schemas"]["DuesRow"][];
+        };
+        /** DuesRow */
+        DuesRow: {
+            /**
+             * Flat Id
+             * Format: uuid
+             */
+            flat_id: string;
+            /** Flat */
+            flat: string;
+            /** Billed Paise */
+            billed_paise: number;
+            /** Paid Paise */
+            paid_paise: number;
+            /** Due Paise */
+            due_paise: number;
+            /** Credit Paise */
+            credit_paise: number;
+            /** Overdue Since */
+            overdue_since: string | null;
+        };
         /** EnrolIn */
         EnrolIn: {
             /** Enrol Code */
@@ -1905,6 +2345,81 @@ export interface components {
             society_id: string;
             /** Society Name */
             society_name: string;
+        };
+        /** ExpenseIn */
+        ExpenseIn: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Spent On
+             * Format: date
+             */
+            spent_on: string;
+            /** Category */
+            category: string;
+            /** Payee */
+            payee: string;
+            /** Amount Paise */
+            amount_paise: number;
+            /** Note */
+            note?: string | null;
+            /** Photo Id */
+            photo_id?: string | null;
+        };
+        /** ExpenseList */
+        ExpenseList: {
+            /** Total Paise */
+            total_paise: number;
+            /** Items */
+            items: components["schemas"]["ExpenseOut"][];
+        };
+        /** ExpenseOut */
+        ExpenseOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Spent On
+             * Format: date
+             */
+            spent_on: string;
+            /** Category */
+            category: string;
+            /** Payee */
+            payee: string;
+            /** Amount Paise */
+            amount_paise: number;
+            /** Note */
+            note: string | null;
+            photo: components["schemas"]["PhotoLink"] | null;
+            /** Recorded By */
+            recorded_by: string;
+            /** Cancelled At */
+            cancelled_at: string | null;
+            /** Cancel Reason */
+            cancel_reason: string | null;
+        };
+        /** FlatAmount */
+        FlatAmount: {
+            /**
+             * Flat Id
+             * Format: uuid
+             */
+            flat_id: string;
+            /** Flat */
+            flat: string;
+            /** Amount Paise */
+            amount_paise: number;
+        };
+        /** FlatAmountIn */
+        FlatAmountIn: {
+            /** Amount Paise */
+            amount_paise: number | null;
         };
         /** FlatDetail */
         FlatDetail: {
@@ -1936,6 +2451,26 @@ export interface components {
             people: components["schemas"]["OccupancyOut"][];
             /** Vehicles */
             vehicles: components["schemas"]["VehicleOut"][];
+        };
+        /** FlatDues */
+        FlatDues: {
+            /**
+             * Flat Id
+             * Format: uuid
+             */
+            flat_id: string;
+            /** Flat */
+            flat: string;
+            /** Due Paise */
+            due_paise: number;
+            /** Credit Paise */
+            credit_paise: number;
+            /** Bills */
+            bills: components["schemas"]["BillOut"][];
+            /** Payments */
+            payments: components["schemas"]["PaymentOut"][];
+            /** How To Pay */
+            how_to_pay: string | null;
         };
         /** FlatIn */
         FlatIn: {
@@ -2268,6 +2803,22 @@ export interface components {
             tenant_name?: string | null;
             /** Tenant Phone */
             tenant_phone?: string | null;
+        };
+        /** LineOut */
+        LineOut: {
+            /** Label */
+            label: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "charge" | "late_fee" | "opening_balance";
+            /** Quantity */
+            quantity: number;
+            /** Rate Paise */
+            rate_paise: number;
+            /** Amount Paise */
+            amount_paise: number;
         };
         /** Me */
         Me: {
@@ -2707,6 +3258,16 @@ export interface components {
             /** Sees Bills */
             sees_bills?: boolean | null;
         };
+        /** OpeningBalanceIn */
+        OpeningBalanceIn: {
+            /** Amount Paise */
+            amount_paise: number;
+            /**
+             * Due On
+             * Format: date
+             */
+            due_on: string;
+        };
         /** OrgMemberIn */
         OrgMemberIn: {
             /** Phone */
@@ -2748,6 +3309,13 @@ export interface components {
         Page_NotificationOut_: {
             /** Items */
             items: components["schemas"]["NotificationOut"][];
+            /** Next Before */
+            next_before?: string | null;
+        };
+        /** Page[PaymentOut] */
+        Page_PaymentOut_: {
+            /** Items */
+            items: components["schemas"]["PaymentOut"][];
             /** Next Before */
             next_before?: string | null;
         };
@@ -2838,6 +3406,70 @@ export interface components {
              */
             status: "active" | "cancelled" | "finished" | "expired";
         };
+        /** PaymentIn */
+        PaymentIn: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Flat Id
+             * Format: uuid
+             */
+            flat_id: string;
+            /**
+             * Method
+             * @enum {string}
+             */
+            method: "cash" | "cheque" | "bank_transfer" | "upi";
+            /** Amount Paise */
+            amount_paise: number;
+            /** Reference */
+            reference?: string | null;
+            /**
+             * Received On
+             * Format: date
+             */
+            received_on: string;
+        };
+        /** PaymentOut */
+        PaymentOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Receipt Number */
+            receipt_number: number;
+            /**
+             * Flat Id
+             * Format: uuid
+             */
+            flat_id: string;
+            /** Flat */
+            flat: string;
+            /**
+             * Method
+             * @enum {string}
+             */
+            method: "cash" | "cheque" | "bank_transfer" | "upi";
+            /** Amount Paise */
+            amount_paise: number;
+            /** Reference */
+            reference: string | null;
+            /**
+             * Received On
+             * Format: date
+             */
+            received_on: string;
+            /** Recorded By */
+            recorded_by: string | null;
+            /** Reversed At */
+            reversed_at: string | null;
+            /** Reversal Reason */
+            reversal_reason: string | null;
+        };
         /** PhotoLink */
         PhotoLink: {
             /**
@@ -2852,6 +3484,39 @@ export interface components {
         PinIn: {
             /** Pin */
             pin: string;
+        };
+        /** PreviewBill */
+        PreviewBill: {
+            /**
+             * Flat Id
+             * Format: uuid
+             */
+            flat_id: string;
+            /** Flat */
+            flat: string;
+            /** Billed To */
+            billed_to: string;
+            /** Lines */
+            lines: components["schemas"]["LineOut"][];
+            /** Total Paise */
+            total_paise: number;
+        };
+        /** PreviewProblem */
+        PreviewProblem: {
+            /**
+             * Flat Id
+             * Format: uuid
+             */
+            flat_id: string;
+            /** Flat */
+            flat: string;
+            /**
+             * Code
+             * @enum {string}
+             */
+            code: "no_area" | "no_charges";
+            /** Charge */
+            charge: string | null;
         };
         /** PushDeviceIn */
         PushDeviceIn: {
@@ -2872,6 +3537,11 @@ export interface components {
         ReadIn: {
             /** Seq */
             seq: number;
+        };
+        /** ReasonIn */
+        ReasonIn: {
+            /** Reason */
+            reason: string;
         };
         /** RegisterDetail */
         RegisterDetail: {
@@ -3008,6 +3678,14 @@ export interface components {
             details_removed: boolean;
             /** Flags */
             flags: ("recorded_offline" | "phone_approval" | "pin_not_verified" | "disputed" | "still_inside" | "late_upload" | "pass_problem" | "corrected")[];
+        };
+        /** ReissueIn */
+        ReissueIn: {
+            /**
+             * Flat Id
+             * Format: uuid
+             */
+            flat_id: string;
         };
         /** ReopenIn */
         ReopenIn: {
@@ -3257,6 +3935,70 @@ export interface components {
              * @enum {string}
              */
             resolution: "removed" | "kept";
+        };
+        /** RunIn */
+        RunIn: {
+            /**
+             * Month
+             * Format: date
+             */
+            month: string;
+            /**
+             * Due On
+             * Format: date
+             */
+            due_on: string;
+        };
+        /** RunOut */
+        RunOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Month
+             * Format: date
+             */
+            month: string;
+            /**
+             * Due On
+             * Format: date
+             */
+            due_on: string;
+            /** Bills */
+            bills: number;
+            /** Total Paise */
+            total_paise: number;
+            /** Paid Paise */
+            paid_paise: number;
+        };
+        /**
+         * RunPreview
+         * @description Problems with code no_area stop publishing; no_charges is only a warning.
+         */
+        RunPreview: {
+            /** Bills */
+            bills: components["schemas"]["PreviewBill"][];
+            /** Problems */
+            problems: components["schemas"]["PreviewProblem"][];
+            /** Total Paise */
+            total_paise: number;
+        };
+        /** RunPublish */
+        RunPublish: {
+            /**
+             * Month
+             * Format: date
+             */
+            month: string;
+            /**
+             * Due On
+             * Format: date
+             */
+            due_on: string;
+            /** Expected Total Paise */
+            expected_total_paise: number;
         };
         /** ShiftEnd */
         ShiftEnd: {
@@ -6283,7 +7025,7 @@ export interface operations {
     upload_file_api_societies__society_id__files_post: {
         parameters: {
             query: {
-                purpose: "request" | "notice" | "chat";
+                purpose: "request" | "notice" | "chat" | "expense";
             };
             header?: {
                 authorization?: string | null;
@@ -7031,6 +7773,796 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_billing_settings_api_societies__society_id__billing_settings_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                society_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BillingSettingsIO"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_billing_settings_api_societies__society_id__billing_settings_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                society_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BillingSettingsIO"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BillingSettingsIO"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_charges_api_societies__society_id__billing_charges_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                society_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChargeHeadOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_charge_api_societies__society_id__billing_charges_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                society_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChargeHeadIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChargeHeadOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_charge_api_societies__society_id__billing_charges__charge_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                charge_id: string;
+                society_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChargeHeadPatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChargeHeadOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_flat_amount_api_societies__society_id__billing_charges__charge_id__flats__flat_id__put: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                charge_id: string;
+                flat_id: string;
+                society_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FlatAmountIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChargeHeadOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_months_api_societies__society_id__billing_months_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                society_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    publish_month_api_societies__society_id__billing_months_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                society_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RunPublish"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    preview_month_api_societies__society_id__billing_months_preview_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                society_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RunIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunPreview"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    issue_bill_again_api_societies__society_id__billing_months__run_id__bills_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                run_id: string;
+                society_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReissueIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FlatDues"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cancel_bill_api_societies__society_id__billing_bills__bill_id__cancel_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                bill_id: string;
+                society_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReasonIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_dues_api_societies__society_id__billing_dues_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                society_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DuesList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    export_dues_api_societies__society_id__billing_dues_export_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                society_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_flat_dues_api_societies__society_id__billing_flats__flat_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                flat_id: string;
+                society_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FlatDues"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_opening_balance_api_societies__society_id__billing_flats__flat_id__opening_balance_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                flat_id: string;
+                society_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OpeningBalanceIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FlatDues"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_payments_api_societies__society_id__billing_payments_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                before?: string | null;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                society_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_PaymentOut_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    record_payment_api_societies__society_id__billing_payments_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                society_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PaymentIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaymentOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    export_payments_api_societies__society_id__billing_payments_export_get: {
+        parameters: {
+            query: {
+                start: string;
+                end: string;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                society_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reverse_payment_api_societies__society_id__billing_payments__payment_id__reverse_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                payment_id: string;
+                society_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReasonIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaymentOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_expenses_api_societies__society_id__billing_expenses_get: {
+        parameters: {
+            query: {
+                start: string;
+                end: string;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                society_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExpenseList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_expense_api_societies__society_id__billing_expenses_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                society_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExpenseIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cancel_expense_api_societies__society_id__billing_expenses__expense_id__cancel_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                expense_id: string;
+                society_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReasonIn"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             204: {

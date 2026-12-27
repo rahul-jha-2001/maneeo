@@ -5256,7 +5256,8 @@
        "enum": [
         "request",
         "notice",
-        "chat"
+        "chat",
+        "expense"
        ],
        "type": "string",
        "title": "Purpose"
@@ -6799,6 +6800,1578 @@
     }
    }
   },
+  "/api/societies/{society_id}/billing/settings": {
+   "get": {
+    "tags": [
+     "billing"
+    ],
+    "summary": "Get Billing Settings",
+    "operationId": "get_billing_settings_api_societies__society_id__billing_settings_get",
+    "parameters": [
+     {
+      "name": "society_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Society Id"
+      }
+     },
+     {
+      "name": "authorization",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/BillingSettingsIO"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "put": {
+    "tags": [
+     "billing"
+    ],
+    "summary": "Save Billing Settings",
+    "operationId": "save_billing_settings_api_societies__society_id__billing_settings_put",
+    "parameters": [
+     {
+      "name": "society_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Society Id"
+      }
+     },
+     {
+      "name": "authorization",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/BillingSettingsIO"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/BillingSettingsIO"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/societies/{society_id}/billing/charges": {
+   "get": {
+    "tags": [
+     "billing"
+    ],
+    "summary": "List Charges",
+    "operationId": "list_charges_api_societies__society_id__billing_charges_get",
+    "parameters": [
+     {
+      "name": "society_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Society Id"
+      }
+     },
+     {
+      "name": "authorization",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/ChargeHeadOut"
+         },
+         "title": "Response List Charges Api Societies  Society Id  Billing Charges Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "tags": [
+     "billing"
+    ],
+    "summary": "Create Charge",
+    "operationId": "create_charge_api_societies__society_id__billing_charges_post",
+    "parameters": [
+     {
+      "name": "society_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Society Id"
+      }
+     },
+     {
+      "name": "authorization",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ChargeHeadIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ChargeHeadOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/societies/{society_id}/billing/charges/{charge_id}": {
+   "patch": {
+    "tags": [
+     "billing"
+    ],
+    "summary": "Change Charge",
+    "description": "Bills already issued do not change.",
+    "operationId": "change_charge_api_societies__society_id__billing_charges__charge_id__patch",
+    "parameters": [
+     {
+      "name": "charge_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Charge Id"
+      }
+     },
+     {
+      "name": "society_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Society Id"
+      }
+     },
+     {
+      "name": "authorization",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ChargeHeadPatch"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ChargeHeadOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/societies/{society_id}/billing/charges/{charge_id}/flats/{flat_id}": {
+   "put": {
+    "tags": [
+     "billing"
+    ],
+    "summary": "Set Flat Amount",
+    "description": "The flat's own amount per month. Null takes it away.",
+    "operationId": "set_flat_amount_api_societies__society_id__billing_charges__charge_id__flats__flat_id__put",
+    "parameters": [
+     {
+      "name": "charge_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Charge Id"
+      }
+     },
+     {
+      "name": "flat_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Flat Id"
+      }
+     },
+     {
+      "name": "society_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Society Id"
+      }
+     },
+     {
+      "name": "authorization",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/FlatAmountIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ChargeHeadOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/societies/{society_id}/billing/months": {
+   "get": {
+    "tags": [
+     "billing"
+    ],
+    "summary": "List Months",
+    "operationId": "list_months_api_societies__society_id__billing_months_get",
+    "parameters": [
+     {
+      "name": "society_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Society Id"
+      }
+     },
+     {
+      "name": "authorization",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/RunOut"
+         },
+         "title": "Response List Months Api Societies  Society Id  Billing Months Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "tags": [
+     "billing"
+    ],
+    "summary": "Publish Month",
+    "description": "Issues the bills and tells residents. A month can be published once.",
+    "operationId": "publish_month_api_societies__society_id__billing_months_post",
+    "parameters": [
+     {
+      "name": "society_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Society Id"
+      }
+     },
+     {
+      "name": "authorization",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/RunPublish"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/RunOut"
+         },
+         "title": "Response Publish Month Api Societies  Society Id  Billing Months Post"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/societies/{society_id}/billing/months/preview": {
+   "post": {
+    "tags": [
+     "billing"
+    ],
+    "summary": "Preview Month",
+    "description": "Every bill as it would be. Saves nothing.",
+    "operationId": "preview_month_api_societies__society_id__billing_months_preview_post",
+    "parameters": [
+     {
+      "name": "society_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Society Id"
+      }
+     },
+     {
+      "name": "authorization",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/RunIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/RunPreview"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/societies/{society_id}/billing/months/{run_id}/bills": {
+   "post": {
+    "tags": [
+     "billing"
+    ],
+    "summary": "Issue Bill Again",
+    "description": "After cancelling a wrong bill, or for a flat added late. Uses today's charges.",
+    "operationId": "issue_bill_again_api_societies__society_id__billing_months__run_id__bills_post",
+    "parameters": [
+     {
+      "name": "run_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Run Id"
+      }
+     },
+     {
+      "name": "society_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Society Id"
+      }
+     },
+     {
+      "name": "authorization",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ReissueIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/FlatDues"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/societies/{society_id}/billing/bills/{bill_id}/cancel": {
+   "post": {
+    "tags": [
+     "billing"
+    ],
+    "summary": "Cancel Bill",
+    "operationId": "cancel_bill_api_societies__society_id__billing_bills__bill_id__cancel_post",
+    "parameters": [
+     {
+      "name": "bill_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Bill Id"
+      }
+     },
+     {
+      "name": "society_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Society Id"
+      }
+     },
+     {
+      "name": "authorization",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ReasonIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/societies/{society_id}/billing/dues": {
+   "get": {
+    "tags": [
+     "billing"
+    ],
+    "summary": "List Dues",
+    "operationId": "list_dues_api_societies__society_id__billing_dues_get",
+    "parameters": [
+     {
+      "name": "society_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Society Id"
+      }
+     },
+     {
+      "name": "authorization",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/DuesList"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/societies/{society_id}/billing/dues/export": {
+   "get": {
+    "tags": [
+     "billing"
+    ],
+    "summary": "Export Dues",
+    "operationId": "export_dues_api_societies__society_id__billing_dues_export_get",
+    "parameters": [
+     {
+      "name": "society_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Society Id"
+      }
+     },
+     {
+      "name": "authorization",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/societies/{society_id}/billing/flats/{flat_id}": {
+   "get": {
+    "tags": [
+     "billing"
+    ],
+    "summary": "Get Flat Dues",
+    "description": "For the money team, and people of the flat who are allowed to see bills.",
+    "operationId": "get_flat_dues_api_societies__society_id__billing_flats__flat_id__get",
+    "parameters": [
+     {
+      "name": "flat_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Flat Id"
+      }
+     },
+     {
+      "name": "society_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Society Id"
+      }
+     },
+     {
+      "name": "authorization",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/FlatDues"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/societies/{society_id}/billing/flats/{flat_id}/opening-balance": {
+   "post": {
+    "tags": [
+     "billing"
+    ],
+    "summary": "Set Opening Balance",
+    "description": "Old dues from the notebook.",
+    "operationId": "set_opening_balance_api_societies__society_id__billing_flats__flat_id__opening_balance_post",
+    "parameters": [
+     {
+      "name": "flat_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Flat Id"
+      }
+     },
+     {
+      "name": "society_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Society Id"
+      }
+     },
+     {
+      "name": "authorization",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/OpeningBalanceIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/FlatDues"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/societies/{society_id}/billing/payments": {
+   "get": {
+    "tags": [
+     "billing"
+    ],
+    "summary": "List Payments",
+    "operationId": "list_payments_api_societies__society_id__billing_payments_get",
+    "parameters": [
+     {
+      "name": "society_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Society Id"
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 100,
+       "minimum": 1,
+       "default": 50,
+       "title": "Limit"
+      }
+     },
+     {
+      "name": "before",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 100
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Before"
+      }
+     },
+     {
+      "name": "authorization",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Page_PaymentOut_"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "tags": [
+     "billing"
+    ],
+    "summary": "Record Payment",
+    "operationId": "record_payment_api_societies__society_id__billing_payments_post",
+    "parameters": [
+     {
+      "name": "society_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Society Id"
+      }
+     },
+     {
+      "name": "authorization",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PaymentIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PaymentOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/societies/{society_id}/billing/payments/export": {
+   "get": {
+    "tags": [
+     "billing"
+    ],
+    "summary": "Export Payments",
+    "operationId": "export_payments_api_societies__society_id__billing_payments_export_get",
+    "parameters": [
+     {
+      "name": "society_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Society Id"
+      }
+     },
+     {
+      "name": "start",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "date",
+       "title": "Start"
+      }
+     },
+     {
+      "name": "end",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "date",
+       "title": "End"
+      }
+     },
+     {
+      "name": "authorization",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/societies/{society_id}/billing/payments/{payment_id}/reverse": {
+   "post": {
+    "tags": [
+     "billing"
+    ],
+    "summary": "Reverse Payment",
+    "description": "For a wrong entry. The receipt number stays used.",
+    "operationId": "reverse_payment_api_societies__society_id__billing_payments__payment_id__reverse_post",
+    "parameters": [
+     {
+      "name": "payment_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Payment Id"
+      }
+     },
+     {
+      "name": "society_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Society Id"
+      }
+     },
+     {
+      "name": "authorization",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ReasonIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PaymentOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/societies/{society_id}/billing/expenses": {
+   "get": {
+    "tags": [
+     "billing"
+    ],
+    "summary": "List Expenses",
+    "operationId": "list_expenses_api_societies__society_id__billing_expenses_get",
+    "parameters": [
+     {
+      "name": "society_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Society Id"
+      }
+     },
+     {
+      "name": "start",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "date",
+       "title": "Start"
+      }
+     },
+     {
+      "name": "end",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "date",
+       "title": "End"
+      }
+     },
+     {
+      "name": "authorization",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ExpenseList"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "tags": [
+     "billing"
+    ],
+    "summary": "Add Expense",
+    "operationId": "add_expense_api_societies__society_id__billing_expenses_post",
+    "parameters": [
+     {
+      "name": "society_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Society Id"
+      }
+     },
+     {
+      "name": "authorization",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ExpenseIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/societies/{society_id}/billing/expenses/{expense_id}/cancel": {
+   "post": {
+    "tags": [
+     "billing"
+    ],
+    "summary": "Cancel Expense",
+    "operationId": "cancel_expense_api_societies__society_id__billing_expenses__expense_id__cancel_post",
+    "parameters": [
+     {
+      "name": "expense_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Expense Id"
+      }
+     },
+     {
+      "name": "society_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Society Id"
+      }
+     },
+     {
+      "name": "authorization",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ReasonIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/me/notifications": {
    "get": {
     "tags": [
@@ -7003,6 +8576,146 @@
      "membership_id"
     ],
     "title": "AssignIn"
+   },
+   "BillOut": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Id"
+     },
+     "number": {
+      "type": "integer",
+      "title": "Number"
+     },
+     "kind": {
+      "type": "string",
+      "enum": [
+       "monthly",
+       "opening_balance"
+      ],
+      "title": "Kind"
+     },
+     "month": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Month"
+     },
+     "issued_on": {
+      "type": "string",
+      "format": "date",
+      "title": "Issued On"
+     },
+     "due_on": {
+      "type": "string",
+      "format": "date",
+      "title": "Due On"
+     },
+     "billed_to": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Billed To"
+     },
+     "total_paise": {
+      "type": "integer",
+      "title": "Total Paise"
+     },
+     "paid_paise": {
+      "type": "integer",
+      "title": "Paid Paise"
+     },
+     "is_overdue": {
+      "type": "boolean",
+      "title": "Is Overdue"
+     },
+     "cancelled_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Cancelled At"
+     },
+     "cancel_reason": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Cancel Reason"
+     },
+     "lines": {
+      "items": {
+       "$ref": "#/components/schemas/LineOut"
+      },
+      "type": "array",
+      "title": "Lines"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "number",
+     "kind",
+     "month",
+     "issued_on",
+     "due_on",
+     "billed_to",
+     "total_paise",
+     "paid_paise",
+     "is_overdue",
+     "cancelled_at",
+     "cancel_reason",
+     "lines"
+    ],
+    "title": "BillOut"
+   },
+   "BillingSettingsIO": {
+    "properties": {
+     "late_fee_paise": {
+      "type": "integer",
+      "maximum": 1000000000.0,
+      "minimum": 0.0,
+      "title": "Late Fee Paise",
+      "default": 0
+     },
+     "how_to_pay": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 4000,
+        "minLength": 1
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "How To Pay"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "title": "BillingSettingsIO"
    },
    "BlockOut": {
     "properties": {
@@ -7381,6 +9094,130 @@
      "who_can_post"
     ],
     "title": "ChannelPatch"
+   },
+   "ChargeHeadIn": {
+    "properties": {
+     "name": {
+      "type": "string",
+      "maxLength": 120,
+      "minLength": 1,
+      "title": "Name"
+     },
+     "basis": {
+      "type": "string",
+      "enum": [
+       "per_flat",
+       "per_sqft",
+       "chosen_flats"
+      ],
+      "title": "Basis"
+     },
+     "rate_paise": {
+      "type": "integer",
+      "maximum": 1000000000.0,
+      "minimum": 0.0,
+      "title": "Rate Paise"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "name",
+     "basis",
+     "rate_paise"
+    ],
+    "title": "ChargeHeadIn"
+   },
+   "ChargeHeadOut": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Id"
+     },
+     "name": {
+      "type": "string",
+      "title": "Name"
+     },
+     "basis": {
+      "type": "string",
+      "enum": [
+       "per_flat",
+       "per_sqft",
+       "chosen_flats"
+      ],
+      "title": "Basis"
+     },
+     "rate_paise": {
+      "type": "integer",
+      "title": "Rate Paise"
+     },
+     "is_active": {
+      "type": "boolean",
+      "title": "Is Active"
+     },
+     "flats": {
+      "items": {
+       "$ref": "#/components/schemas/FlatAmount"
+      },
+      "type": "array",
+      "title": "Flats"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "name",
+     "basis",
+     "rate_paise",
+     "is_active",
+     "flats"
+    ],
+    "title": "ChargeHeadOut"
+   },
+   "ChargeHeadPatch": {
+    "properties": {
+     "name": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 120,
+        "minLength": 1
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Name"
+     },
+     "rate_paise": {
+      "anyOf": [
+       {
+        "type": "integer",
+        "maximum": 1000000000.0,
+        "minimum": 0.0
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Rate Paise"
+     },
+     "is_active": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Is Active"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "title": "ChargeHeadPatch"
    },
    "CheckIn": {
     "properties": {
@@ -7779,6 +9616,84 @@
     ],
     "title": "DeviceGap"
    },
+   "DuesList": {
+    "properties": {
+     "due_paise": {
+      "type": "integer",
+      "title": "Due Paise"
+     },
+     "overdue_flats": {
+      "type": "integer",
+      "title": "Overdue Flats"
+     },
+     "rows": {
+      "items": {
+       "$ref": "#/components/schemas/DuesRow"
+      },
+      "type": "array",
+      "title": "Rows"
+     }
+    },
+    "type": "object",
+    "required": [
+     "due_paise",
+     "overdue_flats",
+     "rows"
+    ],
+    "title": "DuesList"
+   },
+   "DuesRow": {
+    "properties": {
+     "flat_id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Flat Id"
+     },
+     "flat": {
+      "type": "string",
+      "title": "Flat"
+     },
+     "billed_paise": {
+      "type": "integer",
+      "title": "Billed Paise"
+     },
+     "paid_paise": {
+      "type": "integer",
+      "title": "Paid Paise"
+     },
+     "due_paise": {
+      "type": "integer",
+      "title": "Due Paise"
+     },
+     "credit_paise": {
+      "type": "integer",
+      "title": "Credit Paise"
+     },
+     "overdue_since": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Overdue Since"
+     }
+    },
+    "type": "object",
+    "required": [
+     "flat_id",
+     "flat",
+     "billed_paise",
+     "paid_paise",
+     "due_paise",
+     "credit_paise",
+     "overdue_since"
+    ],
+    "title": "DuesRow"
+   },
    "EnrolIn": {
     "properties": {
      "enrol_code": {
@@ -7834,6 +9749,229 @@
      "society_name"
     ],
     "title": "EnrolOut"
+   },
+   "ExpenseIn": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Id"
+     },
+     "spent_on": {
+      "type": "string",
+      "format": "date",
+      "title": "Spent On"
+     },
+     "category": {
+      "type": "string",
+      "maxLength": 120,
+      "minLength": 1,
+      "title": "Category"
+     },
+     "payee": {
+      "type": "string",
+      "maxLength": 120,
+      "minLength": 1,
+      "title": "Payee"
+     },
+     "amount_paise": {
+      "type": "integer",
+      "maximum": 1000000000.0,
+      "minimum": 1.0,
+      "title": "Amount Paise"
+     },
+     "note": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 4000,
+        "minLength": 1
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Note"
+     },
+     "photo_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Photo Id"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "id",
+     "spent_on",
+     "category",
+     "payee",
+     "amount_paise"
+    ],
+    "title": "ExpenseIn"
+   },
+   "ExpenseList": {
+    "properties": {
+     "total_paise": {
+      "type": "integer",
+      "title": "Total Paise"
+     },
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/ExpenseOut"
+      },
+      "type": "array",
+      "title": "Items"
+     }
+    },
+    "type": "object",
+    "required": [
+     "total_paise",
+     "items"
+    ],
+    "title": "ExpenseList"
+   },
+   "ExpenseOut": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Id"
+     },
+     "spent_on": {
+      "type": "string",
+      "format": "date",
+      "title": "Spent On"
+     },
+     "category": {
+      "type": "string",
+      "title": "Category"
+     },
+     "payee": {
+      "type": "string",
+      "title": "Payee"
+     },
+     "amount_paise": {
+      "type": "integer",
+      "title": "Amount Paise"
+     },
+     "note": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Note"
+     },
+     "photo": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/PhotoLink"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "recorded_by": {
+      "type": "string",
+      "title": "Recorded By"
+     },
+     "cancelled_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Cancelled At"
+     },
+     "cancel_reason": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Cancel Reason"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "spent_on",
+     "category",
+     "payee",
+     "amount_paise",
+     "note",
+     "photo",
+     "recorded_by",
+     "cancelled_at",
+     "cancel_reason"
+    ],
+    "title": "ExpenseOut"
+   },
+   "FlatAmount": {
+    "properties": {
+     "flat_id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Flat Id"
+     },
+     "flat": {
+      "type": "string",
+      "title": "Flat"
+     },
+     "amount_paise": {
+      "type": "integer",
+      "title": "Amount Paise"
+     }
+    },
+    "type": "object",
+    "required": [
+     "flat_id",
+     "flat",
+     "amount_paise"
+    ],
+    "title": "FlatAmount"
+   },
+   "FlatAmountIn": {
+    "properties": {
+     "amount_paise": {
+      "anyOf": [
+       {
+        "type": "integer",
+        "maximum": 1000000000.0,
+        "minimum": 0.0
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Amount Paise"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "amount_paise"
+    ],
+    "title": "FlatAmountIn"
    },
    "FlatDetail": {
     "properties": {
@@ -7929,6 +10067,63 @@
      "vehicles"
     ],
     "title": "FlatDetail"
+   },
+   "FlatDues": {
+    "properties": {
+     "flat_id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Flat Id"
+     },
+     "flat": {
+      "type": "string",
+      "title": "Flat"
+     },
+     "due_paise": {
+      "type": "integer",
+      "title": "Due Paise"
+     },
+     "credit_paise": {
+      "type": "integer",
+      "title": "Credit Paise"
+     },
+     "bills": {
+      "items": {
+       "$ref": "#/components/schemas/BillOut"
+      },
+      "type": "array",
+      "title": "Bills"
+     },
+     "payments": {
+      "items": {
+       "$ref": "#/components/schemas/PaymentOut"
+      },
+      "type": "array",
+      "title": "Payments"
+     },
+     "how_to_pay": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "How To Pay"
+     }
+    },
+    "type": "object",
+    "required": [
+     "flat_id",
+     "flat",
+     "due_paise",
+     "credit_paise",
+     "bills",
+     "payments",
+     "how_to_pay"
+    ],
+    "title": "FlatDues"
    },
    "FlatIn": {
     "properties": {
@@ -8832,6 +11027,44 @@
      "flat"
     ],
     "title": "ImportRow"
+   },
+   "LineOut": {
+    "properties": {
+     "label": {
+      "type": "string",
+      "title": "Label"
+     },
+     "kind": {
+      "type": "string",
+      "enum": [
+       "charge",
+       "late_fee",
+       "opening_balance"
+      ],
+      "title": "Kind"
+     },
+     "quantity": {
+      "type": "integer",
+      "title": "Quantity"
+     },
+     "rate_paise": {
+      "type": "integer",
+      "title": "Rate Paise"
+     },
+     "amount_paise": {
+      "type": "integer",
+      "title": "Amount Paise"
+     }
+    },
+    "type": "object",
+    "required": [
+     "label",
+     "kind",
+     "quantity",
+     "rate_paise",
+     "amount_paise"
+    ],
+    "title": "LineOut"
    },
    "Me": {
     "properties": {
@@ -9993,6 +12226,28 @@
     "type": "object",
     "title": "OccupancyPatch"
    },
+   "OpeningBalanceIn": {
+    "properties": {
+     "amount_paise": {
+      "type": "integer",
+      "maximum": 1000000000.0,
+      "minimum": 1.0,
+      "title": "Amount Paise"
+     },
+     "due_on": {
+      "type": "string",
+      "format": "date",
+      "title": "Due On"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "amount_paise",
+     "due_on"
+    ],
+    "title": "OpeningBalanceIn"
+   },
    "OrgMemberIn": {
     "properties": {
      "phone": {
@@ -10109,6 +12364,33 @@
      "items"
     ],
     "title": "Page[NotificationOut]"
+   },
+   "Page_PaymentOut_": {
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/PaymentOut"
+      },
+      "type": "array",
+      "title": "Items"
+     },
+     "next_before": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Next Before"
+     }
+    },
+    "type": "object",
+    "required": [
+     "items"
+    ],
+    "title": "Page[PaymentOut]"
    },
    "Page_RegisterRow_": {
     "properties": {
@@ -10314,6 +12596,165 @@
     ],
     "title": "PassOut"
    },
+   "PaymentIn": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Id"
+     },
+     "flat_id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Flat Id"
+     },
+     "method": {
+      "type": "string",
+      "enum": [
+       "cash",
+       "cheque",
+       "bank_transfer",
+       "upi"
+      ],
+      "title": "Method"
+     },
+     "amount_paise": {
+      "type": "integer",
+      "maximum": 1000000000.0,
+      "minimum": 1.0,
+      "title": "Amount Paise"
+     },
+     "reference": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 200,
+        "minLength": 1
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Reference"
+     },
+     "received_on": {
+      "type": "string",
+      "format": "date",
+      "title": "Received On"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "id",
+     "flat_id",
+     "method",
+     "amount_paise",
+     "received_on"
+    ],
+    "title": "PaymentIn"
+   },
+   "PaymentOut": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Id"
+     },
+     "receipt_number": {
+      "type": "integer",
+      "title": "Receipt Number"
+     },
+     "flat_id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Flat Id"
+     },
+     "flat": {
+      "type": "string",
+      "title": "Flat"
+     },
+     "method": {
+      "type": "string",
+      "enum": [
+       "cash",
+       "cheque",
+       "bank_transfer",
+       "upi"
+      ],
+      "title": "Method"
+     },
+     "amount_paise": {
+      "type": "integer",
+      "title": "Amount Paise"
+     },
+     "reference": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Reference"
+     },
+     "received_on": {
+      "type": "string",
+      "format": "date",
+      "title": "Received On"
+     },
+     "recorded_by": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Recorded By"
+     },
+     "reversed_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Reversed At"
+     },
+     "reversal_reason": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Reversal Reason"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "receipt_number",
+     "flat_id",
+     "flat",
+     "method",
+     "amount_paise",
+     "reference",
+     "received_on",
+     "recorded_by",
+     "reversed_at",
+     "reversal_reason"
+    ],
+    "title": "PaymentOut"
+   },
    "PhotoLink": {
     "properties": {
      "id": {
@@ -10347,6 +12788,83 @@
      "pin"
     ],
     "title": "PinIn"
+   },
+   "PreviewBill": {
+    "properties": {
+     "flat_id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Flat Id"
+     },
+     "flat": {
+      "type": "string",
+      "title": "Flat"
+     },
+     "billed_to": {
+      "type": "string",
+      "title": "Billed To"
+     },
+     "lines": {
+      "items": {
+       "$ref": "#/components/schemas/LineOut"
+      },
+      "type": "array",
+      "title": "Lines"
+     },
+     "total_paise": {
+      "type": "integer",
+      "title": "Total Paise"
+     }
+    },
+    "type": "object",
+    "required": [
+     "flat_id",
+     "flat",
+     "billed_to",
+     "lines",
+     "total_paise"
+    ],
+    "title": "PreviewBill"
+   },
+   "PreviewProblem": {
+    "properties": {
+     "flat_id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Flat Id"
+     },
+     "flat": {
+      "type": "string",
+      "title": "Flat"
+     },
+     "code": {
+      "type": "string",
+      "enum": [
+       "no_area",
+       "no_charges"
+      ],
+      "title": "Code"
+     },
+     "charge": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Charge"
+     }
+    },
+    "type": "object",
+    "required": [
+     "flat_id",
+     "flat",
+     "code",
+     "charge"
+    ],
+    "title": "PreviewProblem"
    },
    "PushDeviceIn": {
     "properties": {
@@ -10401,6 +12919,22 @@
      "seq"
     ],
     "title": "ReadIn"
+   },
+   "ReasonIn": {
+    "properties": {
+     "reason": {
+      "type": "string",
+      "maxLength": 200,
+      "minLength": 1,
+      "title": "Reason"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "reason"
+    ],
+    "title": "ReasonIn"
    },
    "RegisterDetail": {
     "properties": {
@@ -10873,6 +13407,21 @@
      "flags"
     ],
     "title": "RegisterRow"
+   },
+   "ReissueIn": {
+    "properties": {
+     "flat_id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Flat Id"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "flat_id"
+    ],
+    "title": "ReissueIn"
    },
    "ReopenIn": {
     "properties": {
@@ -11542,6 +14091,124 @@
      "resolution"
     ],
     "title": "ResolveIn"
+   },
+   "RunIn": {
+    "properties": {
+     "month": {
+      "type": "string",
+      "format": "date",
+      "title": "Month"
+     },
+     "due_on": {
+      "type": "string",
+      "format": "date",
+      "title": "Due On"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "month",
+     "due_on"
+    ],
+    "title": "RunIn"
+   },
+   "RunOut": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Id"
+     },
+     "month": {
+      "type": "string",
+      "format": "date",
+      "title": "Month"
+     },
+     "due_on": {
+      "type": "string",
+      "format": "date",
+      "title": "Due On"
+     },
+     "bills": {
+      "type": "integer",
+      "title": "Bills"
+     },
+     "total_paise": {
+      "type": "integer",
+      "title": "Total Paise"
+     },
+     "paid_paise": {
+      "type": "integer",
+      "title": "Paid Paise"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "month",
+     "due_on",
+     "bills",
+     "total_paise",
+     "paid_paise"
+    ],
+    "title": "RunOut"
+   },
+   "RunPreview": {
+    "properties": {
+     "bills": {
+      "items": {
+       "$ref": "#/components/schemas/PreviewBill"
+      },
+      "type": "array",
+      "title": "Bills"
+     },
+     "problems": {
+      "items": {
+       "$ref": "#/components/schemas/PreviewProblem"
+      },
+      "type": "array",
+      "title": "Problems"
+     },
+     "total_paise": {
+      "type": "integer",
+      "title": "Total Paise"
+     }
+    },
+    "type": "object",
+    "required": [
+     "bills",
+     "problems",
+     "total_paise"
+    ],
+    "title": "RunPreview",
+    "description": "Problems with code no_area stop publishing; no_charges is only a warning."
+   },
+   "RunPublish": {
+    "properties": {
+     "month": {
+      "type": "string",
+      "format": "date",
+      "title": "Month"
+     },
+     "due_on": {
+      "type": "string",
+      "format": "date",
+      "title": "Due On"
+     },
+     "expected_total_paise": {
+      "type": "integer",
+      "title": "Expected Total Paise"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "month",
+     "due_on",
+     "expected_total_paise"
+    ],
+    "title": "RunPublish"
    },
    "ShiftEnd": {
     "properties": {
