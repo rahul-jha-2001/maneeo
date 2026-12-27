@@ -1,5 +1,7 @@
 import logging
 import uuid
+from collections.abc import AsyncGenerator
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request, status
 from fastapi.encoders import jsonable_encoder
@@ -17,10 +19,11 @@ from src.notifications.router import router as notifications_router
 from src.properties.router import router as properties_router
 from src.requests.router import router as requests_router
 from src.shared.config import get_settings
-from src.shared.database import async_session_factory
+from src.shared.database import async_session_factory, engine
 from src.shared.errors import AppException
 from src.shared.logging import configure_logging, get_logger
 from src.shared.middleware import RequestContextMiddleware
+from src.shared.runner import JobRunner, load_handlers
 
 settings = get_settings()
 configure_logging(log_format=settings.LOG_FORMAT, level=settings.LOG_LEVEL)
@@ -41,9 +44,25 @@ _HTTP_STATUS_CODES: dict[int, str] = {
     429: "too_many_requests",
 }
 
+
+@asynccontextmanager
+async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
+    runner = None
+    if settings.RUN_BACKGROUND_JOBS:
+        load_handlers()
+        runner = JobRunner(engine, async_session_factory)
+        runner.start()
+    try:
+        yield
+    finally:
+        if runner is not None:
+            await runner.stop()
+
+
 app = FastAPI(
     title="Maneeo Colony API",
     version="0.1.0",
+    lifespan=lifespan,
 )
 
 app.add_middleware(RequestContextMiddleware)
