@@ -11,6 +11,8 @@ export interface Access {
   isAdmin: boolean;
   isOffice: boolean;
   isSecretary: boolean;
+  canSeeMoney: boolean;
+  canEditMoney: boolean;
   /** The blocks a secretary looks after. */
   blockIds: string[];
 }

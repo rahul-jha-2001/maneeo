@@ -33,6 +33,14 @@ export function formatDate(value: string): string {
   }).format(new Date(value.length === 10 ? `${value}T12:00:00${OFFSET}` : value));
 }
 
+export function formatMonth(firstDay: string): string {
+  return new Intl.DateTimeFormat(locale(), {
+    month: "long",
+    year: "numeric",
+    timeZone: TIME_ZONE,
+  }).format(new Date(`${firstDay}T12:00:00${OFFSET}`));
+}
+
 /** YYYY-MM-DD in the society's time zone. */
 export function localDate(daysAgo = 0): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: TIME_ZONE }).format(

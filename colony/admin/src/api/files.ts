@@ -3,7 +3,7 @@ import { api, call, fileBody } from "./client";
 export async function uploadPhotos(
   societyId: string,
   files: FileList | null | undefined,
-  purpose: "request" | "notice" = "request",
+  purpose: "request" | "notice" | "expense" = "request",
 ) {
   const ids: string[] = [];
   for (const file of Array.from(files ?? []).slice(0, 5)) {

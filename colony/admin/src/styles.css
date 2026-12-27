@@ -105,6 +105,14 @@ td.actions button { margin: 0 0 0.25rem 0.35rem; }
 .sub { color: var(--muted); font-size: 0.93rem; }
 .code, .time { font-variant-numeric: tabular-nums; }
 
+th.money, td.money { text-align: right; }
+.money, .amount { font-variant-numeric: tabular-nums; }
+.struck .amount { text-decoration: line-through; }
+.struck { color: var(--muted); }
+.bill { border-bottom: 1px solid var(--line); padding: 0.55rem 0; }
+.bill summary { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.5rem; cursor: pointer; }
+.bill[open] { padding-bottom: 1rem; }
+
 /* The register reads like the gate notebook it replaces: a day heading, then ruled lines,
    with anything doubtful written in the margin under its entry. */
 .ledger .day th { font: 700 1.1rem var(--font-heading); background: var(--surface-low); border-bottom: 2px solid var(--green); padding-top: 1rem; }
@@ -168,6 +176,7 @@ dialog header { display: flex; justify-content: space-between; align-items: star
   td[data-label]::before { content: attr(data-label); color: var(--muted); grid-row: 1 / span 4; }
   td[data-label] > * { grid-column: 2; justify-self: start; }
   td.actions { display: flex; justify-content: flex-start; }
+  td.money { text-align: left; }
   td:empty { display: none; }
   .ledger .day th { display: block; }
   .ledger .time { width: 100%; border: 0; }

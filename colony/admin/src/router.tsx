@@ -9,15 +9,21 @@ import type { ComponentType } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Members, Properties } from "./pages/Builder";
+import { Bills } from "./pages/Bills";
+import { Charges } from "./pages/Charges";
 import { ChatReports } from "./pages/ChatReports";
 import { DailyHelp } from "./pages/DailyHelp";
+import { Dues } from "./pages/Dues";
+import { Expenses } from "./pages/Expenses";
 import { FlatDetail } from "./pages/FlatDetail";
+import { FlatDues } from "./pages/FlatDues";
 import { Flats } from "./pages/Flats";
 import { Gate, type GateSearch } from "./pages/Gate";
 import { GateDetail } from "./pages/GateDetail";
 import { GatePhones } from "./pages/GatePhones";
 import { Import } from "./pages/Import";
 import { Notices } from "./pages/Notices";
+import { Payments } from "./pages/Payments";
 import { RequestDetail } from "./pages/RequestDetail";
 import { Requests, STATUSES, type RequestSearch } from "./pages/Requests";
 import { Settings } from "./pages/Settings";
@@ -38,10 +44,14 @@ function Home() {
   return <Empty>{t("home.noWork")}</Empty>;
 }
 
-/** A secretary has no Today page, so they start on Requests. */
+/** Everyone starts on the first page they may open. */
 function Start() {
   const { society, access } = useSociety();
-  const to = access.isOffice ? "/p/$societyId/today" : "/p/$societyId/requests";
+  const to = access.isOffice
+    ? "/p/$societyId/today"
+    : access.isSecretary
+      ? "/p/$societyId/requests"
+      : "/p/$societyId/dues";
   return <Navigate to={to} params={{ societyId: society.id }} replace />;
 }
 
@@ -110,6 +120,12 @@ const routeTree = root.addChildren([
     at("/p/$societyId/flats", "flats", Flats),
     at("/p/$societyId/flats/$flatId", "flats", FlatDetail),
     at("/p/$societyId/import", "import", Import),
+    at("/p/$societyId/dues", "dues", Dues),
+    at("/p/$societyId/dues/$flatId", "dues", FlatDues),
+    at("/p/$societyId/bills", "bills", Bills),
+    at("/p/$societyId/payments", "payments", Payments),
+    at("/p/$societyId/expenses", "expenses", Expenses),
+    at("/p/$societyId/charges", "charges", Charges),
     at("/p/$societyId/staff", "staff", Staff),
     at("/p/$societyId/daily-help", "daily-help", DailyHelp),
     at("/p/$societyId/gate-phones", "gate-phones", GatePhones),
