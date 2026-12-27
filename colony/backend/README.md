@@ -19,3 +19,6 @@ DEV_LOGIN=1 ENVIRONMENT=development \
 DATABASE_URL=postgresql+psycopg://postgres:postgres@localhost:5436/colony_dev \
 .venv/bin/uvicorn src.main:app --port 8082
 ```
+
+With the same `DATABASE_URL` set, `.venv/bin/python scripts/demo_flow.py` then adds a demo society,
+walks through a visitor and a service request, and prints the phone numbers to sign in with.

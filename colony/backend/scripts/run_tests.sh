@@ -48,7 +48,7 @@ prepare "$db"
 logs="$(mktemp -d)"
 trap 'rm -rf "$logs"' EXIT
 static_checks() {
-  $bin/ruff format --check src tests && $bin/ruff check src tests && $bin/mypy src tests
+  $bin/ruff format --check src tests scripts && $bin/ruff check src tests scripts && $bin/mypy src tests
 }
 checks=
 if [ -z "${QUICK:-}" ]; then
