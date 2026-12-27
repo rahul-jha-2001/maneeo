@@ -6,6 +6,12 @@ from fastapi import APIRouter, Depends, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.properties.access import Access, get_access, require_admin, require_office
+from src.requests import (
+    auto_close,  # noqa: F401  (registers the periodic job)
+    categories,
+    service,
+    views,
+)
 from src.requests.schemas import (
     AssignIn,
     CategoryIn,
@@ -34,7 +40,7 @@ async def list_categories(
     access: Access = Depends(get_access), db: AsyncSession = Depends(get_db_session)
 ) -> list[CategoryOut]:
     """Inactive ones only for the office."""
-    raise NotImplementedError
+    return await categories.list_all(db, access)
 
 
 @router.post("/categories", response_model=CategoryOut, status_code=201)
@@ -43,7 +49,7 @@ async def create_category(
     access: Access = Depends(require_admin),
     db: AsyncSession = Depends(get_db_session),
 ) -> CategoryOut:
-    raise NotImplementedError
+    return await categories.create(db, access, body)
 
 
 @router.patch("/categories/{category_id}", response_model=CategoryOut)
@@ -53,7 +59,7 @@ async def update_category(
     access: Access = Depends(require_admin),
     db: AsyncSession = Depends(get_db_session),
 ) -> CategoryOut:
-    raise NotImplementedError
+    return await categories.update(db, access, category_id, body)
 
 
 @router.get("/workers", response_model=list[WorkerOut])
@@ -61,7 +67,7 @@ async def list_workers(
     access: Access = Depends(require_office), db: AsyncSession = Depends(get_db_session)
 ) -> list[WorkerOut]:
     """Active workers."""
-    raise NotImplementedError
+    return await categories.list_workers(db, access)
 
 
 @router.put("/workers/{membership_id}/categories", response_model=WorkerOut)
@@ -71,14 +77,14 @@ async def set_worker_categories(
     access: Access = Depends(require_admin),
     db: AsyncSession = Depends(get_db_session),
 ) -> WorkerOut:
-    raise NotImplementedError
+    return await categories.set_worker_categories(db, access, membership_id, body.category_ids)
 
 
 @router.get("/requests/counts", response_model=RequestCounts)
 async def request_counts(
     access: Access = Depends(require_office), db: AsyncSession = Depends(get_db_session)
 ) -> RequestCounts:
-    raise NotImplementedError
+    return await views.counts(db, access)
 
 
 @router.get("/requests", response_model=Page[RequestSummary])
@@ -94,7 +100,16 @@ async def list_requests(
 ) -> Page[RequestSummary]:
     """office: everything (office only). block: the secretary's blocks. jobs: assigned to me.
     mine: my flats, plus common-area requests I raised. 403 when the view is not yours."""
-    raise NotImplementedError
+    return await views.list_page(
+        db,
+        access,
+        view,
+        status=status,
+        category_id=category_id,
+        overdue=overdue,
+        before=before,
+        limit=limit,
+    )
 
 
 @router.post("/requests", response_model=RequestDetail, status_code=201)
@@ -104,7 +119,8 @@ async def create_request(
     db: AsyncSession = Depends(get_db_session),
 ) -> RequestDetail:
     """Residents for their own flat or a common area; the office for any flat."""
-    raise NotImplementedError
+    saved_id = await service.create(db, access, body)
+    return await views.detail(db, access, saved_id)
 
 
 @router.get("/requests/{request_id}", response_model=RequestDetail)
@@ -113,7 +129,7 @@ async def get_request(
     access: Access = Depends(get_access),
     db: AsyncSession = Depends(get_db_session),
 ) -> RequestDetail:
-    raise NotImplementedError
+    return await views.detail(db, access, request_id)
 
 
 @router.post("/requests/{request_id}/assign", response_model=RequestDetail)
@@ -123,7 +139,8 @@ async def assign_request(
     access: Access = Depends(require_office),
     db: AsyncSession = Depends(get_db_session),
 ) -> RequestDetail:
-    raise NotImplementedError
+    await service.assign(db, access, request_id, body)
+    return await views.detail(db, access, request_id)
 
 
 @router.post("/requests/{request_id}/status", response_model=RequestDetail)
@@ -134,7 +151,8 @@ async def change_status(
     db: AsyncSession = Depends(get_db_session),
 ) -> RequestDetail:
     """409 request_changed when ``version`` is old; 409 status_not_allowed for a bad step."""
-    raise NotImplementedError
+    await service.change_status(db, access, request_id, body)
+    return await views.detail(db, access, request_id)
 
 
 @router.post("/requests/{request_id}/reopen", response_model=RequestDetail)
@@ -144,7 +162,8 @@ async def reopen_request(
     access: Access = Depends(get_access),
     db: AsyncSession = Depends(get_db_session),
 ) -> RequestDetail:
-    raise NotImplementedError
+    await service.reopen(db, access, request_id, body)
+    return await views.detail(db, access, request_id)
 
 
 @router.post("/requests/{request_id}/comments", response_model=RequestDetail)
@@ -154,7 +173,8 @@ async def add_comment(
     access: Access = Depends(get_access),
     db: AsyncSession = Depends(get_db_session),
 ) -> RequestDetail:
-    raise NotImplementedError
+    await service.comment(db, access, request_id, body)
+    return await views.detail(db, access, request_id)
 
 
 @router.put("/requests/{request_id}/rating", response_model=RequestDetail)
@@ -164,4 +184,5 @@ async def rate_request(
     access: Access = Depends(get_access),
     db: AsyncSession = Depends(get_db_session),
 ) -> RequestDetail:
-    raise NotImplementedError
+    await service.rate(db, access, request_id, body)
+    return await views.detail(db, access, request_id)
