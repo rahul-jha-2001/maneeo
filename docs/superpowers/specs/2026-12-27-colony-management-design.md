@@ -518,7 +518,7 @@ Each step gets its own plan and ends with something usable.
 | 1 | Backend, app and website set-up, login, flats, people, roles, Excel import | The society's flats are loaded | Built; real phone login needs a Firebase project |
 | 2 | Gate | The night register is in the app | Built |
 | 3 | Service requests and worker jobs | **Pilot starts; first demo to the builder** | Built |
-| 4 | Notices and chat | Block groups move over | Built; the office cannot make its own groups yet |
+| 4 | Notices and chat | Block groups move over | Built |
 | 5 | Maintenance and payments | A month is billed and paid | Bills and office payments built; online payment waits for a gateway account |
 | 6 | Builder dashboard, handover, iPhone release | **Ready to sell** | Dashboard and handover built; no iPhone build yet |
 
