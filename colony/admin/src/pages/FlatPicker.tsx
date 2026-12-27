@@ -97,7 +97,7 @@ export function FlatPicker({ who, onChange }: { who: Audience; onChange: (who: A
         return (
           <fieldset className="choices">
             <legend>{t("money.who")}</legend>
-            <div className="chips">
+            <div className="scopes">
               {SCOPES.map((scope) => (
                 <label key={scope} className="check">
                   <input
