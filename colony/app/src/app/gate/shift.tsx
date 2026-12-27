@@ -1,0 +1,55 @@
+import { useQuery } from "@tanstack/react-query";
+import { router } from "expo-router";
+import { useTranslation } from "react-i18next";
+
+import { formatTime } from "../../features/format";
+import { useGate } from "../../gate/context";
+import type { LocalVisit } from "../../gate/visitState";
+import { Body, Button, Card, Muted, Screen, Strong, Title } from "../../ui";
+
+function Entry({ visit }: { visit: LocalVisit }) {
+  const { t } = useTranslation();
+  const times = [
+    `${t("gate.came")} ${formatTime(visit.arrivedAt)}`,
+    visit.enteredAt && `${t("gate.entered")} ${formatTime(visit.enteredAt)}`,
+    visit.leftAt && `${t("gate.left")} ${formatTime(visit.leftAt)}`,
+  ].filter(Boolean);
+  return (
+    <Card>
+      <Strong>{visit.flats.map((f) => f.label).join(", ")}</Strong>
+      <Body>{visit.visitorName ?? visit.company ?? t(`kind.${visit.kind}`)}</Body>
+      {visit.vehicle ? <Muted>{visit.vehicle}</Muted> : null}
+      <Muted>{times.join(" · ")}</Muted>
+      {visit.enteredAt ? null : (
+        <Muted>{t(visit.status === "refused" ? "gate.turnedAway" : "gate.notEntered")}</Muted>
+      )}
+    </Card>
+  );
+}
+
+export default function ShiftEntries() {
+  const { t } = useTranslation();
+  const { engine, state } = useGate();
+  const shift = state.shift;
+  const list = useQuery({
+    queryKey: ["gate-shift", shift?.id],
+    queryFn: () => engine.shiftVisits(shift!),
+    enabled: shift !== null,
+    networkMode: "always", // without internet it answers from the phone
+    gcTime: 0,
+  });
+  return (
+    <Screen>
+      <Button kind="secondary" label={t("common.back")} onPress={() => router.back()} />
+      <Title>{t("gate.shiftEntries")}</Title>
+      {shift ? (
+        <Muted>
+          {shift.guardName} · {formatTime(shift.startedAt)}
+        </Muted>
+      ) : null}
+      {state.online ? null : <Body>{t("gate.shiftOffline")}</Body>}
+      {list.data?.length === 0 ? <Body>{t("gate.shiftEmpty")}</Body> : null}
+      {list.data?.map((visit) => <Entry key={visit.id} visit={visit} />)}
+    </Screen>
+  );
+}

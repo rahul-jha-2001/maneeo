@@ -1,5 +1,5 @@
 import type { VisitOut } from "../src/api/types";
-import { applyEvent, fromServer, gateLists, pollDelay, type LocalVisit } from "../src/gate/visitState";
+import { applyEvent, fromServer, gateLists, pollDelay, shiftList, type LocalVisit } from "../src/gate/visitState";
 import { needsAnswer, needsCheck } from "../src/home/visits";
 import { arrival, START } from "./support/gate";
 
@@ -118,5 +118,25 @@ describe("visit state for a resident", () => {
     expect(needsCheck(visit({ ...phone, resident_check: "confirmed" }), flat)).toBe(false);
     expect(needsCheck(visit(phone), { ...flat, lives_here: false })).toBe(false);
     expect(needsCheck(visit({ decision: "approved", decided_via: "app" }), flat)).toBe(false);
+  });
+});
+
+describe("this shift's entries", () => {
+  const visit = (id: string, hour: number, patch: Partial<LocalVisit> = {}): LocalVisit => ({
+    ...arrived(),
+    id,
+    arrivedAt: new Date(START + hour * 3600_000).toISOString(),
+    ...patch,
+  });
+  const since = new Date(START).toISOString();
+  it("adds entries not sent yet and prefers the phone's newer steps", () => {
+    const left = new Date(START + 2 * 3600_000).toISOString();
+    const list = shiftList(
+      [visit("sent", 1), visit("only-server", 0)],
+      [visit("sent", 1, { leftAt: left }), visit("unsent", 3), visit("yesterday", -20), visit("let-out", -5, { leftAt: left })],
+      since,
+    );
+    expect(list.map((v) => v.id)).toEqual(["unsent", "sent", "only-server", "let-out"]);
+    expect(list[1]!.leftAt).toBe(left);
   });
 });

@@ -93,6 +93,16 @@ async def end_shift(
     return await shifts.end(db, phone, shift_id, body.ended_at)
 
 
+@router.get("/gate/shifts/{shift_id}/visits", response_model=list[VisitOut])
+async def list_shift_visits(
+    shift_id: UUID,
+    phone: GatePhone = Depends(get_gate_phone),
+    db: AsyncSession = Depends(get_db_session),
+) -> list[VisitOut]:
+    """Visits the running shift on this phone recorded something for, newest first."""
+    return await visits.list_for_shift(db, phone, shift_id)
+
+
 @router.post("/gate/sync", response_model=SyncOut)
 async def sync_events(
     body: SyncIn,

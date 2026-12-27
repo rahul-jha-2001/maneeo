@@ -11,7 +11,7 @@ from src.files import service as files
 from src.gate import messages
 from src.gate.common import day_start, flat_labels, user_names
 from src.gate.dependencies import GatePhone
-from src.gate.models import GateEvent, GateVisit, GateVisitFlat
+from src.gate.models import GateEvent, GateVisit, GateVisitFlat, GuardShift
 from src.gate.schemas import CheckIn, DecisionIn, VisitOut
 from src.gate.views import visit_outs
 from src.properties.access import Access
@@ -22,6 +22,7 @@ from src.shared.paging import Cursor
 from src.shared.schemas import Page
 
 LIST_OPEN_FOR = timedelta(hours=24)
+SHIFT_LIST_MAX = 300
 
 
 def next_status(current: str, decisions: Collection[str]) -> str:
@@ -223,6 +224,30 @@ async def list_for_gate(db: AsyncSession, phone: GatePhone) -> list[VisitOut]:
     )
     visits = (await db.scalars(query.order_by(GateVisit.arrived_at.desc()))).all()
     return await visit_outs(db, phone.society, visits)
+
+
+async def list_for_shift(db: AsyncSession, phone: GatePhone, shift_id: UUID) -> list[VisitOut]:
+    """Everyone this shift let in, turned away or let out, newest first."""
+    # The guard on duty may look back at their own shift, not at another guard's.
+    shift = await db.scalar(
+        select(GuardShift.id).where(
+            GuardShift.id == shift_id,
+            GuardShift.gate_device_id == phone.device.id,
+            GuardShift.ended_at.is_(None),
+        )
+    )
+    if shift is None:
+        raise NotFound("shift_not_found", "Shift not found")
+    touched = select(GateEvent.visit_id).where(
+        GateEvent.gate_device_id == phone.device.id, GateEvent.guard_shift_id == shift_id
+    )
+    visits = await db.scalars(
+        select(GateVisit)
+        .where(GateVisit.society_id == phone.society.id, GateVisit.id.in_(touched))
+        .order_by(GateVisit.arrived_at.desc(), GateVisit.id.desc())
+        .limit(SHIFT_LIST_MAX)
+    )
+    return await visit_outs(db, phone.society, visits.all())
 
 
 async def add_photo(db: AsyncSession, phone: GatePhone, visit_id: UUID, data: bytes) -> VisitOut:

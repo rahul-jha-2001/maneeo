@@ -2,6 +2,7 @@ import { ApiError, NetworkError, type Api } from "../api/client";
 import type { CallNumber, GateData, ShiftIn, ShiftOut, SyncOut, VisitOut } from "../api/types";
 import { findCode, type CodeMatch } from "./codes";
 import { clockOffset } from "./countdown";
+import { fromServer, shiftList, type LocalVisit } from "./visitState";
 import type { EventDraft, GateStore, QueueItem, Shift, Snapshot } from "./store";
 
 export type GateState = Snapshot & {
@@ -260,6 +261,12 @@ export function createGateEngine({ store, api, newId, now = Date.now, photoForm,
       }
       await reload();
       return look();
+    },
+
+    /** Everything this shift recorded. Without a connection, what is still on the phone. */
+    async shiftVisits(shift: Shift): Promise<LocalVisit[]> {
+      const saved = await call<VisitOut[]>(`/api/gate/shifts/${shift.id}/visits`).catch(() => []);
+      return shiftList(saved.map(fromServer), state.visits, shift.startedAt);
     },
 
     callNumber(visitId: string, flatId: string): Promise<CallNumber> {

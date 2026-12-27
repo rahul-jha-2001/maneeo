@@ -128,6 +128,16 @@ export function gateLists(visits: LocalVisit[], now: number) {
   };
 }
 
+/** The server's list with what the phone knows better: entries not sent yet and later steps. */
+export function shiftList(saved: LocalVisit[], onPhone: LocalVisit[], since: string): LocalVisit[] {
+  const local = new Map(onPhone.map((v) => [v.id, v]));
+  const start = Date.parse(since);
+  const all = new Map(saved.map((v) => [v.id, local.get(v.id) ?? v]));
+  for (const v of onPhone)
+    if ([v.arrivedAt, v.enteredAt, v.leftAt].some((at) => at && Date.parse(at) >= start)) all.set(v.id, v);
+  return [...all.values()].sort((a, b) => Date.parse(b.arrivedAt) - Date.parse(a.arrivedAt));
+}
+
 export function pollDelay(visits: LocalVisit[], now: number): number {
   const waiting = visits.some(
     (v) => hasPendingAnswer(v) && now - Date.parse(v.arrivedAt) < HOUR,

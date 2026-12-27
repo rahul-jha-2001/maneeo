@@ -2354,6 +2354,70 @@
     }
    }
   },
+  "/api/gate/shifts/{shift_id}/visits": {
+   "get": {
+    "tags": [
+     "gate"
+    ],
+    "summary": "List Shift Visits",
+    "description": "Visits the running shift on this phone recorded something for, newest first.",
+    "operationId": "list_shift_visits_api_gate_shifts__shift_id__visits_get",
+    "parameters": [
+     {
+      "name": "shift_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Shift Id"
+      }
+     },
+     {
+      "name": "x-gate-token",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "X-Gate-Token"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/VisitOut"
+         },
+         "title": "Response List Shift Visits Api Gate Shifts  Shift Id  Visits Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/gate/sync": {
    "post": {
     "tags": [

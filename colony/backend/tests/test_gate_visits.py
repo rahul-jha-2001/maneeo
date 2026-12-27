@@ -12,7 +12,7 @@ from src.identity.models import User
 from src.notifications.models import Notification
 from src.properties.models import Occupancy
 from src.shared.models import utc_now
-from tests.test_gate_support import ago, make_gate
+from tests.test_gate_support import ago, make_gate, new_phone
 from tests.world import Person, World, make_world
 
 
@@ -229,3 +229,34 @@ async def test_a_landlord_cannot_check_a_flat_they_do_not_live_in(
         headers=world.landlord.headers,
     )
     assert response.status_code == 403
+
+
+async def test_a_guard_sees_what_their_own_shift_recorded(
+    client: AsyncClient, db: AsyncSession
+) -> None:
+    world, phone = await make_gate(client, db)
+
+    async def entries(shift_id: str) -> Any:
+        url = f"/api/gate/shifts/{shift_id}/visits"
+        return (await client.get(url, headers=phone.headers)).json()
+
+    first_shift = phone.shift_id
+    inside = await phone.arrive(world.a101)
+    turned_away = await phone.arrive(world.a101)
+    answer = {"flat_id": str(world.a101), "decided_via": "phone_call"}
+    await phone.save(
+        phone.event("approved", inside, **answer),
+        phone.event("entered", inside),
+        phone.event("refused", turned_away, **answer),
+    )
+    assert [v["id"] for v in await entries(first_shift)] == [turned_away, inside]
+
+    await phone.start_shift(world.guard_membership_id)
+    assert (await entries(first_shift))["error"]["code"] == "shift_not_found"
+    assert await entries(phone.shift_id) == []
+    await phone.save(phone.event("left", inside))
+    assert [v["id"] for v in await entries(phone.shift_id)] == [inside]
+
+    other = await new_phone(client, world)
+    url = f"/api/gate/shifts/{phone.shift_id}/visits"
+    assert (await client.get(url, headers=other.headers)).status_code == 404
