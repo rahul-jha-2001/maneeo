@@ -8,7 +8,7 @@ from httpx import AsyncClient
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.gate.models import GateCorrection, GateEvent, GateVisit
+from src.gate.models import GateCorrection, GateEvent, GateVisit, VisitorPass
 from src.gate.retention import purge_old_visits
 from src.shared.jobs import PERIODIC_HANDLERS
 from src.shared.models import AuditEvent, utc_now
@@ -265,3 +265,25 @@ async def test_retention_works_through_more_than_one_batch(
     await db.commit()
     left = await db.scalars(select(GateVisit).where(GateVisit.purged_at.is_(None)))
     assert list(left) == []
+
+
+async def test_retention_clears_guest_names_on_old_passes(
+    client: AsyncClient, db: AsyncSession
+) -> None:
+    world = await make_world(db)
+    for days in (100, 1):
+        db.add(
+            VisitorPass(
+                society_id=world.society_id,
+                flat_id=world.a101,
+                created_by_user_id=world.owner.user_id,
+                visitor_name="Ravi",
+                code=f"{days:06d}",
+                valid_from=utc_now() - timedelta(days=days, hours=1),
+                valid_until=utc_now() - timedelta(days=days),
+            )
+        )
+    await db.commit()
+    await purge_old_visits(db)
+    rows = await db.execute(select(VisitorPass.code, VisitorPass.visitor_name))
+    assert {row.code: row.visitor_name for row in rows} == {"000100": None, "000001": "Ravi"}

@@ -1,5 +1,4 @@
 import asyncio
-import importlib.util
 from collections.abc import AsyncIterator
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -440,19 +439,10 @@ async def test_old_finished_jobs_are_deleted(db: AsyncSession) -> None:
     assert sorted(await db.scalars(select(Job.kind))) == ["recent", "waiting"]
 
 
-def test_handler_modules_are_loaded_and_missing_ones_skipped(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    imported: list[str] = []
-    monkeypatch.setattr(importlib, "import_module", imported.append)
-    real = importlib.util.find_spec
-    monkeypatch.setattr(
-        importlib.util,
-        "find_spec",
-        lambda name: None if name == "src.requests.auto_close" else real("src.shared.jobs"),
-    )
+def test_every_background_job_is_loaded() -> None:
     load_handlers()
-    assert imported == ["src.files.jobs", "src.notifications.jobs", "src.gate.retention"]
+    assert {"gate_retention", "close_done_requests", "delete_old_jobs"} <= set(REGISTERED_PERIODIC)
+    assert {"push", "delete_stored_file"} <= REGISTERED_JOBS
 
 
 @pytest.mark.parametrize("enabled", [True, False])

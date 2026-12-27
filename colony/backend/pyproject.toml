@@ -53,3 +53,5 @@ asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 testpaths = ["tests"]
 pythonpath = ["."]
+# The app registers FCM tokens, which firebase-admin wants replaced by installation ids one day.
+filterwarnings = ["ignore:Message.token is deprecated:DeprecationWarning"]

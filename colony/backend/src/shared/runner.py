@@ -2,7 +2,6 @@
 
 import asyncio
 import importlib
-import importlib.util
 import time
 from collections.abc import Callable
 from contextlib import suppress
@@ -21,9 +20,12 @@ from src.shared.models import Job, utc_now
 MAX_ATTEMPTS = 8
 _MAX_DELAY_SECONDS = 3600
 _KEEP_FINISHED = timedelta(days=7)
-_HANDLER_MODULES = ("src.files.jobs", "src.notifications.jobs")
-# Written by other modules; imported only when they exist.
-_OPTIONAL_HANDLER_MODULES = ("src.gate.retention", "src.requests.auto_close")
+_HANDLER_MODULES = (
+    "src.files.jobs",
+    "src.notifications.jobs",
+    "src.gate.retention",
+    "src.requests.auto_close",
+)
 
 events = get_logger(__name__)
 
@@ -42,8 +44,7 @@ class _Claim:
 
 def load_handlers() -> None:
     """Import the modules whose decorators register handlers."""
-    optional = [name for name in _OPTIONAL_HANDLER_MODULES if importlib.util.find_spec(name)]
-    for name in (*_HANDLER_MODULES, *optional):
+    for name in _HANDLER_MODULES:
         importlib.import_module(name)
 
 

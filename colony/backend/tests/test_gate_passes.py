@@ -245,6 +245,9 @@ async def test_daily_help_is_managed_by_the_office(client: AsyncClient, db: Asyn
     (result,) = await phone.sync(phone.arrival(world.b201, daily_help_id=helper["id"]))
     assert result["code"] == "unknown_daily_help"
     assert (await client.get("/api/gate/data", headers=phone.headers)).json()["daily_help"] == []
+    # A phone that was offline had not heard yet: the entry is kept, and the office sees it.
+    visit = await phone.arrive(world.b201, daily_help_id=helper["id"], offline=True)
+    assert "pass_problem" in (await register_row(client, world, visit))["flags"]
 
 
 async def test_a_taken_daily_help_code_is_replaced(

@@ -19,8 +19,11 @@ from src.gate.visits import lock_visit, next_status, visit_flats
 from src.identity.phone import normalize_in_phone
 from src.properties.access import flat_user_ids
 from src.properties.models import Flat
+from src.shared.audit import record_audit
 from src.shared.errors import Unprocessable
-from src.shared.models import utc_now
+from src.shared.models import AuditEvent, utc_now
+
+REJECTED = "gate.event_rejected"
 
 
 class Rejected(Exception):
@@ -42,13 +45,53 @@ async def sync(db: AsyncSession, phone: GatePhone, body: SyncIn) -> SyncOut:
             async with db.begin_nested():
                 status = await _save(db, society_id, device_id, gate_id, event)
             results.append(SyncResult(id=event.id, status=status))
+            continue
         except Rejected as rejected:
-            results.append(SyncResult(id=event.id, status="rejected", code=rejected.code))
+            code = rejected.code
         except (IntegrityError, DataError):
             # An id that belongs to someone else, or text the database cannot hold.
-            results.append(SyncResult(id=event.id, status="rejected", code="not_allowed_now"))
+            code = "not_allowed_now"
+        await _keep_rejected(db, society_id, device_id, event, code)
+        results.append(SyncResult(id=event.id, status="rejected", code=code))
     await db.commit()
     return SyncOut(results=results)
+
+
+async def _keep_rejected(
+    db: AsyncSession, society_id: UUID, device_id: UUID, event: GateEventIn, code: str
+) -> None:
+    """The register refuses it, but the audit log says what the phone sent, so the missing
+    number can be explained. Sending it again adds nothing."""
+    kept = await db.scalar(
+        select(AuditEvent.id)
+        .where(
+            AuditEvent.society_id == society_id,
+            AuditEvent.action == REJECTED,
+            AuditEvent.entity_id == event.id,
+            AuditEvent.details["device_id"].astext == str(device_id),
+        )
+        .limit(1)
+    )
+    if kept is not None:
+        return
+    record_audit(
+        db,
+        action=REJECTED,
+        entity_type="gate_event",
+        entity_id=event.id,
+        actor_user_id=None,
+        society_id=society_id,
+        details={
+            "code": code,
+            "kind": event.kind,
+            "visit_id": str(event.visit_id),
+            "shift_id": str(event.shift_id),
+            "device_id": str(device_id),
+            "device_seq": event.device_seq,
+            "occurred_at": event.occurred_at.isoformat(),
+        },
+    )
+    await db.flush()
 
 
 async def _save(

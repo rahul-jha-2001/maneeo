@@ -6,7 +6,7 @@ from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.files import service as files
-from src.gate.models import GateCorrection, GateEvent, GateVisit
+from src.gate.models import GateCorrection, GateEvent, GateVisit, VisitorPass
 from src.properties.models import Society
 from src.shared.jobs import periodic
 from src.shared.models import utc_now
@@ -18,6 +18,18 @@ BATCH = 500
 async def purge_old_visits(db: AsyncSession) -> None:
     while await _purge_batch(db) == BATCH:
         pass
+    # Passes keep their dates and counts, but not the guest's name.
+    await db.execute(
+        update(VisitorPass)
+        .where(
+            VisitorPass.society_id == Society.id,
+            VisitorPass.visitor_name.is_not(None),
+            VisitorPass.valid_until
+            < func.now() - func.make_interval(0, 0, 0, Society.gate_retention_days),
+        )
+        .values(visitor_name=None)
+    )
+    await db.commit()
 
 
 async def _purge_batch(db: AsyncSession) -> int:

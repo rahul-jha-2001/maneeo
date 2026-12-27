@@ -8,7 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.gate.models import GateEvent, GateVisit, GateVisitFlat
 from src.notifications.models import Notification
-from src.shared.models import Job
+from src.shared.models import AuditEvent, Job
 from tests.test_gate_support import ago, make_gate, new_phone
 from tests.world import make_world
 
@@ -82,6 +82,13 @@ async def test_one_bad_event_does_not_block_the_rest(client: AsyncClient, db: As
     ]
     assert results[-1]["status"] == "saved"
     assert await _count(db, GateVisit) == 2
+
+    # Sent again, the refused ones are still explained once each in the audit log.
+    await phone.sync(*(event for event, _ in cases))
+    kept = await db.scalars(select(AuditEvent).where(AuditEvent.action == "gate.event_rejected"))
+    assert sorted((str(k.entity_id), k.details["code"]) for k in kept) == sorted(
+        (event["id"], code) for event, code in cases
+    )
 
 
 async def test_another_societys_visit_is_unknown(client: AsyncClient, db: AsyncSession) -> None:

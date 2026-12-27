@@ -74,15 +74,13 @@ def flag_columns() -> dict[str, ColumnElement[bool]]:
             GateEvent.gate_device_id.is_not(None),
             GateEvent.received_at > GateEvent.occurred_at + LATE_UPLOAD_AFTER,
         ),
-        # See sync: a server-written approval naming a shift is one the server disagreed with.
-        "pass_problem": and_(
-            GateVisit.pass_id.is_not(None),
-            exists().where(
-                of_visit,
-                GateEvent.kind == "approved",
-                GateEvent.gate_device_id.is_(None),
-                GateEvent.guard_shift_id.is_not(None),
-            ),
+        # See sync: a server-written approval naming a shift is one the server disagreed with,
+        # for a guest pass or for daily help no longer allowed in.
+        "pass_problem": exists().where(
+            of_visit,
+            GateEvent.kind == "approved",
+            GateEvent.gate_device_id.is_(None),
+            GateEvent.guard_shift_id.is_not(None),
         ),
         "corrected": exists().where(GateCorrection.visit_id == GateVisit.id),
     }
