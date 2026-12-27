@@ -1,0 +1,50 @@
+import type { Schemas } from "../api/types";
+import type { Access } from "./society";
+
+/** The same rules as the backend's access.py. Hiding a page is only for convenience. */
+export function accessFor(
+  me: Schemas["Me"],
+  societyId: string,
+  organizationId: string | null,
+): Access {
+  const roles = new Set(
+    me.societies.find((s) => s.id === societyId)?.roles.map((r) => r.role) ?? [],
+  );
+  const owner = me.organizations.some((o) => o.id === organizationId && o.role === "owner");
+  const isAdmin = owner || roles.has("admin");
+  return {
+    isAdmin,
+    isOffice: isAdmin || roles.has("manager"),
+    isSecretary: roles.has("secretary"),
+  };
+}
+
+export const PAGES = [
+  { page: "today", needs: "office" },
+  { page: "requests", needs: "requests" },
+  { page: "gate", needs: "office" },
+  { page: "flats", needs: "office" },
+  { page: "import", needs: "office" },
+  { page: "staff", needs: "office" },
+  { page: "daily-help", needs: "office" },
+  { page: "gate-phones", needs: "admin" },
+  { page: "settings", needs: "admin" },
+] as const;
+
+export type PageName = (typeof PAGES)[number]["page"];
+
+export function pagesFor(access: Access) {
+  return PAGES.filter(({ needs }) => {
+    if (needs === "admin") return access.isAdmin;
+    if (needs === "requests") return access.isOffice || access.isSecretary;
+    return access.isOffice;
+  });
+}
+
+/** For the switcher: where this person has office work. A builder owner has it everywhere. */
+export function workSocieties(me: Schemas["Me"]) {
+  const builderOwner = me.organizations.some((o) => o.role === "owner");
+  return me.societies.filter(
+    (s) => builderOwner || s.roles.some((r) => ["admin", "manager", "secretary"].includes(r.role)),
+  );
+}

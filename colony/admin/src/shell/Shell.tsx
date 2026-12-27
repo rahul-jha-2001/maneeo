@@ -1,0 +1,145 @@
+import { useQuery } from "@tanstack/react-query";
+import { Link, Outlet, useNavigate, useParams, useRouterState } from "@tanstack/react-router";
+import { useContext, useState } from "react";
+import { useTranslation } from "react-i18next";
+
+import { api, call } from "../api/client";
+import type { Schemas } from "../api/types";
+import i18n from "../i18n";
+import { Empty, Loaded } from "../ui/components";
+import { useAction } from "../ui/hooks";
+import { LogoutContext, useMe } from "./me";
+import { accessFor, pagesFor, workSocieties, type PageName } from "./menu";
+import { Society, useSociety } from "./society";
+
+/** The frame around every page: property switcher, menu, language and log out. */
+export function Shell() {
+  const { t } = useTranslation();
+  const me = useMe();
+  const { societyId } = useParams({ strict: false });
+  const society = useQuery({
+    queryKey: ["society", societyId],
+    enabled: societyId !== undefined,
+    queryFn: () =>
+      call(
+        api.GET("/api/societies/{society_id}", {
+          params: { path: { society_id: societyId ?? "" } },
+        }),
+      ),
+  });
+  const access = societyId
+    ? accessFor(me, societyId, society.data?.organization_id ?? null)
+    : null;
+
+  return (
+    <div className="shell">
+      <a className="skip" href="#page">
+        {t("nav.skip")}
+      </a>
+      <Sidebar societyId={societyId} pages={access ? pagesFor(access).map((p) => p.page) : []} />
+      <main id="page" tabIndex={-1}>
+        {societyId === undefined ? (
+          <Outlet />
+        ) : (
+          <Loaded query={society}>
+            {(data) =>
+              access && pagesFor(access).length > 0 ? (
+                <Society.Provider value={{ society: data, access }}>
+                  <Outlet key={data.id} />
+                </Society.Provider>
+              ) : (
+                <Empty>{t("home.noWork")}</Empty>
+              )
+            }
+          </Loaded>
+        )}
+      </main>
+    </div>
+  );
+}
+
+/** Stops a page the menu would not show from being opened by its address. */
+export function Allowed({ page, children }: { page: PageName; children: React.ReactNode }) {
+  const { t } = useTranslation();
+  const { access } = useSociety();
+  if (pagesFor(access).some((p) => p.page === page)) return <>{children}</>;
+  return <Empty>{t("home.notAllowed")}</Empty>;
+}
+
+export function Sidebar({ societyId, pages }: { societyId?: string; pages: PageName[] }) {
+  const { t } = useTranslation();
+  const me = useMe();
+  const logout = useContext(LogoutContext);
+  const navigate = useNavigate();
+  const path = useRouterState({ select: (s) => s.location.pathname });
+  const [openAt, setOpenAt] = useState<string | null>(null);
+  // The menu is open only for the page it was opened on, so choosing a link closes it.
+  const open = openAt === path;
+  const language = useAction(async (next: Schemas["UpdateMe"]["language"]) => {
+    await i18n.changeLanguage(next ?? "en");
+    await call(api.PATCH("/api/me", { body: { language: next } }));
+  });
+  const societies = workSocieties(me);
+
+  return (
+    <header className="sidebar">
+      <div className="brand">
+        <span>Maneeo Colony</span>
+        <button
+          type="button"
+          className="menu-button"
+          aria-expanded={open}
+          aria-controls="menu"
+          onClick={() => setOpenAt(open ? null : path)}
+        >
+          {t("nav.menu")}
+        </button>
+      </div>
+      {societies.length > 0 && (
+        <label className="switcher">
+          <span>{t("nav.property")}</span>
+          <select
+            value={societyId ?? ""}
+            onChange={(e) => {
+              if (e.target.value) {
+                void navigate({ to: "/p/$societyId", params: { societyId: e.target.value } });
+              }
+            }}
+          >
+            {!societyId && <option value="" />}
+            {societies.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      <div id="menu" className={open ? "menu open" : "menu"}>
+        <nav aria-label={t("nav.menu")}>
+          {societyId &&
+            pages.map((page) => (
+              <Link key={page} to={`/p/$societyId/${page}`} params={{ societyId }}>
+                {t(`nav.${page}`)}
+              </Link>
+            ))}
+          {me.organizations.length > 0 && <Link to="/builder">{t("nav.properties")}</Link>}
+        </nav>
+        <label className="switcher">
+          <span>{t("nav.language")}</span>
+          <select
+            value={i18n.language}
+            onChange={(e) => language.mutate(e.target.value as "en" | "hi")}
+          >
+            <option value="en">English</option>
+            <option value="hi">हिन्दी</option>
+          </select>
+        </label>
+        <p className="who">{me.user.name || me.user.phone}</p>
+        <button type="button" onClick={logout}>
+          {t("nav.logout")}
+        </button>
+      </div>
+    </header>
+  );
+}
