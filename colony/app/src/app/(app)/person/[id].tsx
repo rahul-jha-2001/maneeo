@@ -35,6 +35,9 @@ export default function Person() {
                 {until(r.ends_on)}
               </Card>
             ))}
+            {person.attendance ? (
+              <Body>{t("person.daysCame", { days: person.attendance.days_came })}</Body>
+            ) : null}
             {person.flats.length ? <Title>{t("person.flats")}</Title> : null}
             {person.flats.map((f) => (
               <Card key={f.flat_user_id}>

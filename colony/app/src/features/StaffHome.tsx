@@ -3,6 +3,8 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { GateToday, RequestCounts, RequestSummary } from "../api/types";
+import { can } from "../home/access";
+import { useProfiles } from "../session";
 import { Body, Button, Card, Choices, Loadable, Row, Strong, Title } from "../ui";
 import { useGet, usePages } from "./api";
 import { RequestCard } from "./RequestCard";
@@ -57,6 +59,7 @@ export function SecretaryHome({ societyId }: { societyId: string }) {
 export function OfficeHome({ societyId }: { societyId: string }) {
   const { t } = useTranslation();
   const base = `/api/societies/${societyId}`;
+  const { me } = useProfiles();
   const today = useGet<GateToday>(`${base}/register/today`, undefined, 30000);
   const counts = useGet<RequestCounts>(`${base}/requests/counts`, undefined, 30000);
   const [filter, setFilter] = useState<"queued" | "open" | "overdue">("queued");
@@ -89,6 +92,9 @@ export function OfficeHome({ societyId }: { societyId: string }) {
         </Card>
       </Loadable>
       <Button label={t("home.register")} onPress={() => router.push({ pathname: "/register", params: { societyId } })} />
+      {can(me, societyId, "staff") ? (
+        <Button label={t("attendance.title")} onPress={() => router.push({ pathname: "/attendance", params: { societyId } })} />
+      ) : null}
       <Choices
         options={[
           { value: "queued", label: t("home.toAssign") },

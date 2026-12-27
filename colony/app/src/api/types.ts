@@ -31,6 +31,7 @@ export type CategoryOut = S["CategoryOut"];
 export type WorkerOut = S["WorkerOut"];
 export type FlatDetail = S["FlatDetail"];
 export type PersonOut = S["PersonOut"];
+export type AttendanceRow = S["AttendanceRow"];
 export type NotificationOut = S["NotificationOut"];
 export type NoticeOut = S["NoticeOut"];
 export type BlockOut = S["BlockOut"];

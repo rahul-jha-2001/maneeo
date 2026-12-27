@@ -41,7 +41,7 @@ describe("a person's page", () => {
   it("leaves out what the viewer was not given", () => {
     const text = page();
     expect(text).toContain("Sunita");
-    for (const hidden of ["Call", "Jobs", "Flats", "Requests", "Gate code", "Has not logged in yet"])
+    for (const hidden of ["Call", "Jobs", "Flats", "Requests", "Gate code", "Has not logged in yet", "Days came"])
       expect(text).not.toContain(hidden);
   });
 
@@ -53,10 +53,11 @@ describe("a person's page", () => {
       flats: [
         { flat_user_id: "f", flat_id: "1", label: "B-203", relation: "cook", lives_here: false, pays_bills: false, starts_on: "2026-12-01", ends_on: null },
       ],
+      attendance: { month: "2026-12", days_came: 21 },
       gate_code: { id: "g", code: "4321", is_active: true },
       requests: [{ id: "q", number: 7, title: "Tap leaks", status: "queued", part: "raised", created_at: "2026-12-01T00:00:00Z" }],
     });
-    for (const shown of ["+919999999999", "Call", "Worker", "B-203", "Cook", "Gate code: 4321", "Tap leaks", "Has not logged in yet"])
+    for (const shown of ["+919999999999", "Call", "Worker", "B-203", "Cook", "Gate code: 4321", "Tap leaks", "Has not logged in yet", "Days came this month: 21"])
       expect(text).toContain(shown);
   });
 });

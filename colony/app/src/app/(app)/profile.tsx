@@ -1,3 +1,4 @@
+import { router } from "expo-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Alert } from "react-native";
@@ -13,7 +14,7 @@ import { Body, Button, Choices, ErrorText, Field, Muted, Row, Screen } from "../
 
 export default function Profile() {
   const { t } = useTranslation();
-  const { me } = useProfiles();
+  const { me, profile } = useProfiles();
   const { logout, forget } = useSession();
   const [name, setName] = useState<string | null>(null);
   const update = useSend((body: { name?: string; language?: Language }) =>
@@ -33,6 +34,15 @@ export default function Profile() {
     <Screen bottom={<ResidentBar />}>
       <Header title={t("profile.title")} />
       <Muted>{me?.user.phone}</Muted>
+      {me && profile ? (
+        <Button
+          kind="secondary"
+          label={t("profile.myPage")}
+          onPress={() =>
+            router.push({ pathname: "/person/[id]", params: { id: me.user.id, societyId: profile.societyId } })
+          }
+        />
+      ) : null}
       <Field label={t("profile.name")} value={name ?? me?.user.name ?? ""} onChangeText={setName} maxLength={120} />
       <Button label={t("common.save")} disabled={!name?.trim()} onPress={() => update.mutateAsync({ name: name!.trim() }).catch(() => undefined)} />
       <Body>{t("profile.language")}</Body>

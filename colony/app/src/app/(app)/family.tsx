@@ -69,6 +69,16 @@ export default function Family() {
           </Card>
         ))}
       </Loadable>
+      {flat.data?.parking.length ? (
+        <Card>
+          <Strong>{t("parking.title")}</Strong>
+          {flat.data.parking.map((slot) => (
+            <Body key={slot.id}>
+              {slot.number} · {t(`parking.${slot.kind}`)}
+            </Body>
+          ))}
+        </Card>
+      ) : null}
       {canAdd ? (
         <Card>
           <Strong>{t("family.add")}</Strong>

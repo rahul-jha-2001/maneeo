@@ -28,6 +28,13 @@ export const en = {
     phone_taken: "Another person already has this phone number.",
     person_not_found: "Person not found.",
     already_added: "This person is already added.",
+    own_attendance: "Someone else has to mark your attendance.",
+    came_at_required: "Write when they came first.",
+    wrong_day: "The time they came must be on this day.",
+    invalid_left_at: "They must leave within 24 hours of coming.",
+    future_time: "That time has not come yet.",
+    not_working_then: "They did not have this job on that day.",
+    future_date: "The date has not come yet.",
     user_disabled: "This account is switched off.",
     invalid_auth_token: "Please log in again.",
     not_found: "Not found.",
@@ -49,6 +56,7 @@ export const en = {
     gate: "Set up as gate phone",
   },
   dues: {
+    paidBill: "Bill {{number}}: {{amount}}",
     title: "Maintenance dues",
     overdue: "Maintenance overdue",
     nothing: "Nothing due",
@@ -247,6 +255,7 @@ export const en = {
     helper: "Helper",
   },
   person: {
+    daysCame: "Days came this month: {{days}}",
     notJoined: "Has not logged in yet",
     call: "Call",
     jobs: "Jobs",
@@ -263,6 +272,20 @@ export const en = {
       worker: "Worker",
       guard: "Guard",
     },
+  },
+  attendance: {
+    title: "Attendance",
+    came: "Came",
+    left: "Left",
+    undo: "Undo",
+    cameAt: "Came {{time}}",
+    leftAt: "Left {{time}}",
+  },
+  parking: {
+    title: "Parking",
+    car: "Car",
+    two_wheeler: "Two wheeler",
+    any: "Any vehicle",
   },
   notice: {
     title: "Notices",
@@ -315,6 +338,7 @@ export const en = {
   },
   notifications: { readAll: "Mark all read", new: "New" },
   profile: {
+    myPage: "My page",
     title: "Me",
     name: "Your name",
     language: "Language",

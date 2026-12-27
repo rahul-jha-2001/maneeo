@@ -117,6 +117,11 @@ function Payment({ payment }: { payment: PaymentOut }) {
         {formatDate(payment.received_on)} · {t(`dues.method.${payment.method}`)}
         {payment.reference ? ` · ${payment.reference}` : ""}
       </Muted>
+      {payment.bills.map((paid) => (
+        <Muted key={paid.bill_id}>
+          {t("dues.paidBill", { number: paid.number, amount: rupees(paid.amount_paise) })}
+        </Muted>
+      ))}
       {payment.reversed_at ? (
         <Body>{t("dues.reversed", { why: payment.reversal_reason })}</Body>
       ) : null}

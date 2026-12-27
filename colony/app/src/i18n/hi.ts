@@ -30,6 +30,13 @@ export const hi: Strings = {
     phone_taken: "यह फ़ोन नंबर किसी और का है।",
     person_not_found: "यह व्यक्ति नहीं मिला।",
     already_added: "यह व्यक्ति पहले से जुड़ा है।",
+    own_attendance: "आपकी हाज़िरी कोई और लगाएगा।",
+    came_at_required: "पहले आने का समय लिखें।",
+    wrong_day: "आने का समय इसी दिन का होना चाहिए।",
+    invalid_left_at: "आने के 24 घंटे के अंदर का जाने का समय दें।",
+    future_time: "वह समय अभी नहीं आया है।",
+    not_working_then: "उस दिन वे इस काम पर नहीं थे।",
+    future_date: "वह तारीख अभी नहीं आई है।",
     user_disabled: "यह खाता बंद है।",
     invalid_auth_token: "फिर से लॉग इन करें।",
     not_found: "नहीं मिला।",
@@ -51,6 +58,7 @@ export const hi: Strings = {
     gate: "गेट फ़ोन बनाएँ",
   },
   dues: {
+    paidBill: "बिल {{number}}: {{amount}}",
     title: "मेंटेनेंस बकाया",
     overdue: "मेंटेनेंस में देरी",
     nothing: "कुछ बकाया नहीं",
@@ -249,6 +257,7 @@ export const hi: Strings = {
     helper: "सहायक",
   },
   person: {
+    daysCame: "इस महीने आने के दिन: {{days}}",
     notJoined: "अभी लॉग इन नहीं किया",
     call: "कॉल करें",
     jobs: "काम",
@@ -265,6 +274,20 @@ export const hi: Strings = {
       worker: "कर्मचारी",
       guard: "गार्ड",
     },
+  },
+  attendance: {
+    title: "हाज़िरी",
+    came: "आए",
+    left: "गए",
+    undo: "वापस लें",
+    cameAt: "{{time}} को आए",
+    leftAt: "{{time}} को गए",
+  },
+  parking: {
+    title: "पार्किंग",
+    car: "कार",
+    two_wheeler: "दोपहिया",
+    any: "कोई भी गाड़ी",
   },
   notice: {
     title: "सूचनाएँ",
@@ -317,6 +340,7 @@ export const hi: Strings = {
   },
   notifications: { readAll: "सब पढ़ा हुआ करें", new: "नया" },
   profile: {
+    myPage: "मेरा पेज",
     title: "मैं",
     name: "आपका नाम",
     language: "भाषा",
