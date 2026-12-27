@@ -1,6 +1,6 @@
 # Maneeo Colony: design (2026-12-27)
 
-Status: approved 2026-12-27. Being built on branch `feature/colony`, pilot first (steps 1 to 3).
+Status: approved 2026-12-27. Being built on branch `feature/colony`; section 12 shows how far it is.
 Database structure: [2026-12-27-colony-management-schema.sql](2026-12-27-colony-management-schema.sql) (50 tables, loaded and checked on Postgres 17).
 
 Points marked **(my call)** were not discussed and can be changed.
@@ -512,15 +512,15 @@ All paths start with `/api`. `{s}` is the society id.
 
 Each step gets its own plan and ends with something usable.
 
-| Step | What | Ends with |
-|---|---|---|
-| 0 | **Alert test:** a tiny throwaway app that rings on locked Android phones and an iPhone | Knowing whether app approval is good enough, and what the phones allow |
-| 1 | Backend, app and website set-up, login, flats, people, roles, Excel import | The society's flats are loaded |
-| 2 | Gate | The night register is in the app |
-| 3 | Service requests and worker jobs | **Pilot starts; first demo to the builder** |
-| 4 | Notices and chat | Block groups move over |
-| 5 | Maintenance and payments | A month is billed and paid |
-| 6 | Builder dashboard, handover, iPhone release | **Ready to sell** |
+| Step | What | Ends with | Code on 2026-12-27 |
+|---|---|---|---|
+| 0 | **Alert test:** a tiny throwaway app that rings on locked Android phones and an iPhone | Knowing whether app approval is good enough, and what the phones allow | Not done: needs real phones |
+| 1 | Backend, app and website set-up, login, flats, people, roles, Excel import | The society's flats are loaded | Built; real phone login needs a Firebase project |
+| 2 | Gate | The night register is in the app | Built |
+| 3 | Service requests and worker jobs | **Pilot starts; first demo to the builder** | Built |
+| 4 | Notices and chat | Block groups move over | Built; the office cannot make its own groups yet |
+| 5 | Maintenance and payments | A month is billed and paid | Bills and office payments built; online payment waits for a gateway account |
+| 6 | Builder dashboard, handover, iPhone release | **Ready to sell** | Dashboard and handover built; no iPhone build yet |
 
 Step 0 comes first because ringing alerts are the riskiest part. Android limits full-screen alerts to certain kinds of apps, and iPhones do not let ordinary apps ring like a call. If alerts are not reliable, the guard's phone call becomes the main route, and that changes the gate screens.
 
