@@ -51,6 +51,12 @@ class Settings(BaseSettings):
                 updated[lower_name.upper()] = value
         return updated
 
+    @model_validator(mode="after")
+    def require_a_real_signing_key(self) -> "Settings":
+        if self.ENVIRONMENT == "production" and self.LINK_SIGNING_KEY in ("", "dev-only-key"):
+            raise ValueError("LINK_SIGNING_KEY must be set in production")
+        return self
+
 
 @lru_cache
 def get_settings() -> Settings:
