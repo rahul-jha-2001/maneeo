@@ -1,14 +1,15 @@
 import { useLocalSearchParams } from "expo-router";
 import { useTranslation } from "react-i18next";
 
-import type { DailyHelpOut } from "../../api/types";
-import { useGet } from "../../features/api";
-import { formatTime } from "../../features/format";
-import { openPerson } from "../../features/PersonName";
-import { Header } from "../../features/TopBar";
-import { Body, Card, Chip, Loadable, Muted, Screen, Strong } from "../../ui";
+import type { DailyHelpOut } from "../api/types";
+import { useGet } from "./api";
+import { formatTime } from "./format";
+import { openPerson } from "./PersonName";
+import { Header } from "./TopBar";
+import { Body, Card, Chip, Loadable, Muted, Screen, Strong } from "../ui";
 
-export default function DailyHelp() {
+/** Left out of the app for now: put it back under src/app to open it again. */
+export function DailyHelp() {
   const { t } = useTranslation();
   const { societyId } = useLocalSearchParams<{ societyId: string }>();
   const help = useGet<DailyHelpOut[]>(`/api/societies/${societyId}/daily-help`);

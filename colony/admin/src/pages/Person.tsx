@@ -157,16 +157,6 @@ function View({ person }: { person: Details }) {
         </section>
       )}
 
-      {person.gate_code && (
-        <section className="panel">
-          <h2>{t("help.code")}</h2>
-          <p className="code">
-            <strong>{person.gate_code.code}</strong>
-            {!person.gate_code.is_active && `, ${t("common.inactive")}`}
-          </p>
-        </section>
-      )}
-
       {person.requests.length > 0 && (
         <section className="panel">
           <h2>{t("nav.requests")}</h2>

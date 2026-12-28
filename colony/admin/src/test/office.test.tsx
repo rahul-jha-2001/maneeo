@@ -159,7 +159,8 @@ it("warns about a payment above the dues and can fill in the dues", async () => 
   expect(dialog.queryByText(/more than is due/)).not.toBeInTheDocument();
 });
 
-it("stops a gate code only after asking", async () => {
+// Skipped while the daily help page is left out of the website.
+it.skip("stops a gate code only after asking", async () => {
   const sent = serve({
     ...base(["manager"]),
     [`GET ${S}/flats`]: [],

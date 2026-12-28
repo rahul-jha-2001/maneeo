@@ -35,12 +35,11 @@ export function WaitingVisitors({ societyId, flat }: { societyId: string; flat: 
 /** The frequent jobs, in reach without scrolling. */
 export function HomeActions({ societyId, flat }: { societyId: string; flat: MeFlat }) {
   const { t } = useTranslation();
-  const go = (pathname: "/passes" | "/daily-help" | "/family" | "/requests/new") => () =>
+  const go = (pathname: "/passes" | "/family" | "/requests/new") => () =>
     router.push({ pathname, params: { societyId, flatId: flat.id } });
   const actions = [
     { label: t("home.raise"), path: "/requests/new" as const },
     ...(flat.approves_visitors ? [{ label: t("home.passes"), path: "/passes" as const }] : []),
-    { label: t("home.dailyHelp"), path: "/daily-help" as const },
     { label: t("home.family"), path: "/family" as const },
   ];
   return (

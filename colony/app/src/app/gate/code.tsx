@@ -65,6 +65,7 @@ export default function Code() {
     }
   }
 
+  // Only 6-digit guest passes for now. The daily help parts wait until that section is back.
   // Daily help who work for no flat cannot be recorded: an entry needs a flat.
   const usable = match && (match.type === "pass" || match.help.flat_ids.length > 0);
   // Daily help are known by the photo the office saved. A guest with a pass is photographed.
@@ -90,7 +91,7 @@ export default function Code() {
         keyboardType="number-pad"
         maxLength={6}
       />
-      <Button big label={t("gate.check")} onPress={check} disabled={!state.online || (code.length !== 4 && code.length !== 6)} />
+      <Button big label={t("gate.check")} onPress={check} disabled={!state.online || code.length !== 6} />
       {match ? (
         <Card tone="soft">
           {match.type === "help" && match.help.photo ? <Photo uri={match.help.photo.url} label={t("photo.of", { name: match.help.name })} size={120} /> : null}

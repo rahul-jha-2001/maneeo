@@ -12,7 +12,6 @@ import { useTranslation } from "react-i18next";
 import { Attendance } from "./pages/Attendance";
 import { Bills } from "./pages/Bills";
 import { Charges } from "./pages/Charges";
-import { DailyHelp } from "./pages/DailyHelp";
 import { Dues, type DuesSearch } from "./pages/Dues";
 import { FlatDetail } from "./pages/FlatDetail";
 import { FlatDues } from "./pages/FlatDues";
@@ -22,7 +21,6 @@ import { GateDetail } from "./pages/GateDetail";
 import { GatePhones } from "./pages/GatePhones";
 import { Import } from "./pages/Import";
 import { Notices } from "./pages/Notices";
-import { Parking } from "./pages/Parking";
 import { Payments } from "./pages/Payments";
 import { Person } from "./pages/Person";
 import { RequestDetail } from "./pages/RequestDetail";
@@ -129,7 +127,6 @@ const routeTree = root.addChildren([
     at("/p/$societyId/gate/$visitId", "gate", GateDetail),
     at("/p/$societyId/flats", "flats", Flats),
     at("/p/$societyId/flats/$flatId", "flats", FlatDetail),
-    at("/p/$societyId/parking", "parking", Parking),
     at("/p/$societyId/import", "import", Import),
     dues,
     at("/p/$societyId/dues/$flatId", "dues", FlatDues),
@@ -138,7 +135,6 @@ const routeTree = root.addChildren([
     at("/p/$societyId/charges", "charges", Charges),
     at("/p/$societyId/staff", "staff", Staff),
     at("/p/$societyId/attendance", "attendance", Attendance),
-    at("/p/$societyId/daily-help", "daily-help", DailyHelp),
     at("/p/$societyId/gate-phones", "gate-phones", GatePhones),
     at("/p/$societyId/settings", "settings", Settings),
   ]),

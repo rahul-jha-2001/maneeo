@@ -43,7 +43,7 @@ export default function Family() {
     <Screen onRefresh={() => void flat.refetch()}>
       <Header title={t("home.family")} />
       <Loadable query={flat}>
-        {/* Household help is listed under daily help. */}
+        {/* Household help is left out until daily help is worked on again. */}
         {flat.data?.people.filter((p) => HOME.includes(p.relation)).map((person) => (
           <Card
             key={person.id}
@@ -72,16 +72,6 @@ export default function Family() {
           </Card>
         ))}
       </Loadable>
-      {flat.data?.parking.length ? (
-        <Card>
-          <Strong>{t("parking.title")}</Strong>
-          {flat.data.parking.map((slot) => (
-            <Body key={slot.id}>
-              {slot.number} · {t(`parking.${slot.kind}`)}
-            </Body>
-          ))}
-        </Card>
-      ) : null}
       {canAdd ? (
         <Card>
           <Strong>{t("family.add")}</Strong>

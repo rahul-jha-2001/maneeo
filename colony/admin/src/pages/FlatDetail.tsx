@@ -18,12 +18,11 @@ import { Check, Field } from "../ui/form";
 import { useAction } from "../ui/hooks";
 import { PersonLink } from "../ui/PersonLink";
 import { Phone } from "../ui/Phone";
-import { optionalPhone, required } from "../ui/schema";
+import { phone, required } from "../ui/schema";
 import { FlatForm } from "./Flats";
 
 type Person = Schemas["FlatUserOut"];
 const HOME = ["owner", "tenant", "family"] as const;
-const HELP = ["maid", "cook", "driver", "nanny", "gardener", "helper"] as const;
 const isHome = (relation: string) => (HOME as readonly string[]).includes(relation);
 type Vehicle = Schemas["VehicleOut"];
 type Open =
@@ -62,7 +61,6 @@ function View({ flat, societyId }: { flat: Schemas["FlatDetail"]; societyId: str
   const [open, setOpen] = useState<Open>(null);
   const close = () => setOpen(null);
   const home = flat.people.filter((p) => isHome(p.relation));
-  const help = flat.people.filter((p) => !isHome(p.relation));
   return (
     <>
       <PageHead title={`${t("common.flat")} ${flat.label}`}>
@@ -128,65 +126,35 @@ function View({ flat, societyId }: { flat: Schemas["FlatDetail"]; societyId: str
         )}
       </section>
 
-      {help.length > 0 && (
-        <section className="panel">
-          <h2>{t("flats.help")}</h2>
-          <People people={help} />
-        </section>
-      )}
-
-      <div className="columns">
-        <section className="panel">
-          <header className="panel-head">
-            <h2>{t("flats.vehicles")}</h2>
-            {canEdit && (
-              <button type="button" onClick={() => setOpen({ kind: "vehicle" })}>
-                {t("flats.addVehicle")}
-              </button>
-            )}
-          </header>
-          {flat.vehicles.length === 0 && <Empty>{t("flats.noVehicles")}</Empty>}
-          <ul className="rows">
-            {flat.vehicles.map((vehicle) => (
-              <li key={vehicle.id}>
-                <span>
-                  <strong>{vehicle.number}</strong>, {t(`vehicle.${vehicle.kind}`)}
-                </span>
-                {canEdit && (
-                  <button
-                    type="button"
-                    aria-label={`${t("common.remove")} ${vehicle.number}`}
-                    onClick={() => setOpen({ kind: "removeVehicle", vehicle })}
-                  >
-                    {t("common.remove")}
-                  </button>
-                )}
-              </li>
-            ))}
-          </ul>
-        </section>
-
-        <section className="panel">
-          <header className="panel-head">
-            <h2>{t("nav.parking")}</h2>
-            {canEdit && (
-              <Link to="/p/$societyId/parking" params={{ societyId }}>
-                {t("common.edit")}
-              </Link>
-            )}
-          </header>
-          {flat.parking.length === 0 && <Empty>{t("parking.empty")}</Empty>}
-          <ul className="rows">
-            {flat.parking.map((slot) => (
-              <li key={slot.id}>
-                <span>
-                  <strong>{slot.number}</strong>, {t(`slotKind.${slot.kind}`)}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </section>
-      </div>
+      <section className="panel">
+        <header className="panel-head">
+          <h2>{t("flats.vehicles")}</h2>
+          {canEdit && (
+            <button type="button" onClick={() => setOpen({ kind: "vehicle" })}>
+              {t("flats.addVehicle")}
+            </button>
+          )}
+        </header>
+        {flat.vehicles.length === 0 && <Empty>{t("flats.noVehicles")}</Empty>}
+        <ul className="rows">
+          {flat.vehicles.map((vehicle) => (
+            <li key={vehicle.id}>
+              <span>
+                <strong>{vehicle.number}</strong>, {t(`vehicle.${vehicle.kind}`)}
+              </span>
+              {canEdit && (
+                <button
+                  type="button"
+                  aria-label={`${t("common.remove")} ${vehicle.number}`}
+                  onClick={() => setOpen({ kind: "removeVehicle", vehicle })}
+                >
+                  {t("common.remove")}
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
+      </section>
 
       {open?.kind === "flat" && (
         <Dialog title={t("common.edit")} onClose={close}>
@@ -273,22 +241,16 @@ function People({
   );
 }
 
-const personSchema = z
-  .object({
-    name: required.max(120),
-    phone: optionalPhone,
-    relation: z.enum([...HOME, ...HELP]),
-    lives_here: z.boolean(),
-    approves_visitors: z.boolean(),
-    pays_bills: z.boolean(),
-    starts_on: z.string(),
-  })
-  .refine((v) => !isHome(v.relation) || v.phone !== "", {
-    path: ["phone"],
-    message: "errors.badPhone",
-  });
+const personSchema = z.object({
+  name: required.max(120),
+  phone,
+  relation: z.enum(HOME),
+  lives_here: z.boolean(),
+  approves_visitors: z.boolean(),
+  pays_bills: z.boolean(),
+  starts_on: z.string(),
+});
 
-/** Someone whose home it is, or household help, who get a gate code through daily help. */
 function AddPerson({
   societyId,
   flatId,
@@ -313,35 +275,23 @@ function AddPerson({
   });
   const lives = useWatch({ control: form.control, name: "lives_here" });
   const relation = useWatch({ control: form.control, name: "relation" });
-  const home = isHome(relation);
-  const path = { society_id: societyId };
   const add = useAction(async (v: z.infer<typeof personSchema>) => {
-    const phone = v.phone ? (normalizePhone(v.phone) ?? v.phone) : null;
-    if (v.relation === "owner" || v.relation === "tenant" || v.relation === "family") {
-      await call(
-        api.POST("/api/societies/{society_id}/flat-users", {
-          params: { path },
-          body: {
-            flat_id: flatId,
-            name: v.name,
-            phone: phone ?? "",
-            relation: v.relation,
-            lives_here: v.lives_here,
-            approves_visitors: v.lives_here && v.approves_visitors,
-            sees_bills: v.relation !== "family",
-            pays_bills: v.relation !== "family" && v.pays_bills,
-            starts_on: v.starts_on || null,
-          },
-        }),
-      );
-    } else {
-      await call(
-        api.POST("/api/societies/{society_id}/daily-help", {
-          params: { path },
-          body: { name: v.name, phone, relation: v.relation, flat_ids: [flatId] },
-        }),
-      );
-    }
+    await call(
+      api.POST("/api/societies/{society_id}/flat-users", {
+        params: { path: { society_id: societyId } },
+        body: {
+          flat_id: flatId,
+          name: v.name,
+          phone: normalizePhone(v.phone) ?? v.phone,
+          relation: v.relation,
+          lives_here: v.lives_here,
+          approves_visitors: v.lives_here && v.approves_visitors,
+          sees_bills: v.relation !== "family",
+          pays_bills: v.relation !== "family" && v.pays_bills,
+          starts_on: v.starts_on || null,
+        },
+      }),
+    );
   }, done, t("done.personAdded"));
   const errors = form.formState.errors;
   return (
@@ -349,34 +299,26 @@ function AddPerson({
       <Field label={t("common.name")} error={errors.name?.message}>
         <input {...form.register("name")} />
       </Field>
-      <Field
-        label={t("common.phone")}
-        hint={home ? undefined : t("common.optional")}
-        error={errors.phone?.message}
-      >
+      <Field label={t("common.phone")} error={errors.phone?.message}>
         <input type="tel" {...form.register("phone")} />
       </Field>
       <Field label={t("flats.relation")}>
         <select {...form.register("relation")}>
-          {[...HOME, ...HELP].map((r) => (
+          {HOME.map((r) => (
             <option key={r} value={r}>
               {t(`relation.${r}`)}
             </option>
           ))}
         </select>
       </Field>
-      {home && (
-        <>
-          <Check label={t("flats.livesHere")} {...form.register("lives_here")} />
-          <Check label={t("flats.approves")} disabled={!lives} {...form.register("approves_visitors")} />
-          {relation !== "family" && (
-            <Check label={t("flats.paysBills")} {...form.register("pays_bills")} />
-          )}
-          <Field label={t("flats.startsOn")} hint={t("common.optional")}>
-            <input type="date" {...form.register("starts_on")} />
-          </Field>
-        </>
+      <Check label={t("flats.livesHere")} {...form.register("lives_here")} />
+      <Check label={t("flats.approves")} disabled={!lives} {...form.register("approves_visitors")} />
+      {relation !== "family" && (
+        <Check label={t("flats.paysBills")} {...form.register("pays_bills")} />
       )}
+      <Field label={t("flats.startsOn")} hint={t("common.optional")}>
+        <input type="date" {...form.register("starts_on")} />
+      </Field>
     </ActionForm>
   );
 }

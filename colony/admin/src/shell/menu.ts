@@ -14,12 +14,12 @@ export function accessFor(me: Schemas["Me"], societyId: string): Access {
   };
 }
 
+/** Parking, DailyHelp and Expenses are left out until they are worked on again. */
 export const PAGES = [
   { page: "requests", needs: "see_requests", inBlock: true },
   { page: "notices", needs: "notices", inBlock: true },
   { page: "gate", needs: "gate" },
   { page: "flats", needs: "see_people" },
-  { page: "parking", needs: "see_people" },
   { page: "import", needs: "people" },
   { page: "charges", needs: "money" },
   { page: "bills", needs: "money" },
@@ -27,7 +27,6 @@ export const PAGES = [
   { page: "dues", needs: "money" },
   { page: "staff", needs: "staff" },
   { page: "attendance", needs: "staff" },
-  { page: "daily-help", needs: "people" },
   { page: "gate-phones", needs: "settings" },
   { page: "settings", needs: "settings" },
 ] as const;

@@ -121,7 +121,8 @@ it("adds a flat in a society without blocks", async () => {
   });
 });
 
-it("adds household help with a kind of work, their flats and no name change later", async () => {
+// Skipped while the daily help page is left out of the website.
+it.skip("adds household help with a kind of work, their flats and no name change later", async () => {
   const help: Schemas["DailyHelpOut"] = {
     id: "g1",
     user_id: "u8",

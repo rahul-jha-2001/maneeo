@@ -6,6 +6,7 @@ import type { Schemas } from "../api/types";
 import { openAt } from "./render";
 import { base, S, serve, SOCIETY } from "./server";
 
+// Skipped while the parking page is left out of the website.
 const slot: Schemas["ParkingSlotOut"] = {
   id: "p1",
   number: "B1",
@@ -35,19 +36,19 @@ async function edit() {
   return { user, dialog, save };
 }
 
-it("gives a slot to another flat", async () => {
+it.skip("gives a slot to another flat", async () => {
   const { user, dialog, save } = await edit();
   await user.selectOptions(dialog.getByLabelText("Flat"), "f2");
   expect(await save()).toEqual({ number: "B1", kind: "car", flat_id: "f2", is_active: true });
 });
 
-it("frees a slot", async () => {
+it.skip("frees a slot", async () => {
   const { user, dialog, save } = await edit();
   await user.selectOptions(dialog.getByLabelText("Flat"), "");
   expect(await save()).toEqual({ number: "B1", kind: "car", flat_id: null, is_active: true });
 });
 
-it("frees a slot taken out of use, and says so", async () => {
+it.skip("frees a slot taken out of use, and says so", async () => {
   const { user, dialog, save } = await edit();
   await user.click(dialog.getByRole("checkbox", { name: "Out of use" }));
   expect(dialog.getByText("This frees it from its flat.")).toBeVisible();

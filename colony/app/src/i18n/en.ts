@@ -431,7 +431,7 @@ export const en = {
     revoked: "The office switched this phone off. Scan a new code.",
     scanNew: "Scan new code",
     code: "Code",
-    enterCode: "Pass code (6) or daily help code (4)",
+    enterCode: "Pass code (6 digits)",
     check: "Check",
     letIn: "Let in",
     noFlats: "No flat is linked. Ask the office, or make a normal entry.",

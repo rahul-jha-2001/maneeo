@@ -18,7 +18,7 @@ import { Check, Field, FormError, SubmitButton } from "../ui/form";
 import { useAction, usePaged } from "../ui/hooks";
 import { PersonLink } from "../ui/PersonLink";
 
-const KINDS = ["guest", "delivery", "cab", "service", "daily_help"] as const;
+const KINDS = ["guest", "delivery", "cab", "service"] as const;
 
 export interface GateSearch {
   from?: string;
