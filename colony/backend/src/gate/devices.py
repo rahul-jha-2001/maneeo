@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.gate.common import flat_labels
 from src.gate.daily_help import for_gate as help_for_gate
 from src.gate.dependencies import GatePhone, hash_token
-from src.gate.models import Gate, GateDevice, GateEvent, GuardShift
+from src.gate.models import Gate, GateDevice, GuardShift
 from src.gate.passes import for_gate as passes_for_gate
 from src.gate.schemas import (
     CallNumber,
@@ -27,7 +27,7 @@ from src.gate.schemas import (
     GateIn,
     GateOut,
 )
-from src.gate.visits import lock_visit, visit_flats
+from src.gate.visits import lock_visit, may_phone, visit_flats
 from src.identity.models import User
 from src.properties.access import Access
 from src.properties.models import FlatUser, Society, SocietyRole
@@ -226,13 +226,9 @@ async def gate_data(db: AsyncSession, phone: GatePhone) -> GateData:
             names.setdefault(flat_id, []).append(name)
         if approves and uses_app:
             can_ask.add(flat_id)
-    last_seq = await db.scalar(
-        select(func.max(GateEvent.device_seq)).where(GateEvent.gate_device_id == phone.device.id)
-    )
     return GateData(
         server_time=utc_now(),
         visitor_response_seconds=society.visitor_response_seconds,
-        last_device_seq=last_seq or 0,
         guards=[GateGuard(role_id=g.id, name=g.display_name) for g in guards],
         flats=[
             GateFlat(
@@ -265,6 +261,8 @@ async def call_number(db: AsyncSession, phone: GatePhone, body: CallNumberIn) ->
         raise NotFound("visit_not_found", "Visit not found")
     if visit.status != "waiting" or row.decision not in ("pending", "no_response"):
         raise Conflict("not_waiting", "This visitor is no longer waiting")
+    if not await may_phone(db, phone.society, visit, body.flat_id):
+        raise Conflict("ask_app_first", "Wait for the answer in the app first")
     person = (
         await db.execute(
             select(FlatUser.id, User.display_name, User.phone)

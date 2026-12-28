@@ -844,26 +844,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/societies/{society_id}/register/gaps": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Register Gaps
-         * @description Missing event numbers per gate phone.
-         */
-        get: operations["register_gaps_api_societies__society_id__register_gaps_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/societies/{society_id}/register/export": {
         parameters: {
             query?: never;
@@ -2604,27 +2584,6 @@ export interface components {
              */
             decision: "approved" | "refused";
         };
-        /** DeviceGap */
-        DeviceGap: {
-            /**
-             * Device Id
-             * Format: uuid
-             */
-            device_id: string;
-            /** Device Label */
-            device_label: string;
-            /** First Missing */
-            first_missing: number;
-            /** Last Missing */
-            last_missing: number;
-            /** After */
-            after: string | null;
-            /**
-             * Until
-             * Format: date-time
-             */
-            until: string;
-        };
         /** DuesList */
         DuesList: {
             /** Due Paise */
@@ -2971,7 +2930,7 @@ export interface components {
         };
         /**
          * GateData
-         * @description Everything the phone keeps so it can work without internet. No resident numbers.
+         * @description What the gate phone shows and searches in. No resident numbers.
          */
         GateData: {
             /**
@@ -2981,8 +2940,6 @@ export interface components {
             server_time: string;
             /** Visitor Response Seconds */
             visitor_response_seconds: number;
-            /** Last Device Seq */
-            last_device_seq: number;
             /** Guards */
             guards: components["schemas"]["GateGuard"][];
             /** Flats */
@@ -3053,15 +3010,16 @@ export interface components {
             /** Last Seen At */
             last_seen_at: string | null;
         };
-        /** GateEventIn */
+        /**
+         * GateEventIn
+         * @description The server writes the time, so nothing can be recorded for earlier.
+         */
         GateEventIn: {
             /**
              * Id
              * Format: uuid
              */
             id: string;
-            /** Device Seq */
-            device_seq: number;
             /**
              * Shift Id
              * Format: uuid
@@ -3077,11 +3035,6 @@ export interface components {
              * @enum {string}
              */
             kind: "arrived" | "approved" | "refused" | "no_response" | "entered" | "left";
-            /**
-             * Occurred At
-             * Format: date-time
-             */
-            occurred_at: string;
             /** Flat Id */
             flat_id?: string | null;
             /** Decided Via */
@@ -3430,11 +3383,6 @@ export interface components {
             pass_id?: string | null;
             /** Gate Code Id */
             gate_code_id?: string | null;
-            /**
-             * Offline
-             * @default false
-             */
-            offline: boolean;
         };
         /** NotRead */
         NotRead: {
@@ -4041,15 +3989,10 @@ export interface components {
             guard_name: string | null;
             /** Guard User Id */
             guard_user_id: string | null;
-            /**
-             * Received At
-             * Format: date-time
-             */
-            received_at: string;
             /** Details Removed */
             details_removed: boolean;
             /** Flags */
-            flags: ("recorded_offline" | "phone_approval" | "pin_not_verified" | "disputed" | "still_inside" | "late_upload" | "pass_problem" | "corrected")[];
+            flags: ("phone_approval" | "disputed" | "still_inside" | "corrected")[];
             /** Visitor Phone */
             visitor_phone: string | null;
             /** Events */
@@ -4075,13 +4018,6 @@ export interface components {
              * Format: date-time
              */
             occurred_at: string;
-            /**
-             * Received At
-             * Format: date-time
-             */
-            received_at: string;
-            /** Device Seq */
-            device_seq: number | null;
         };
         /** RegisterRow */
         RegisterRow: {
@@ -4128,15 +4064,10 @@ export interface components {
             guard_name: string | null;
             /** Guard User Id */
             guard_user_id: string | null;
-            /**
-             * Received At
-             * Format: date-time
-             */
-            received_at: string;
             /** Details Removed */
             details_removed: boolean;
             /** Flags */
-            flags: ("recorded_offline" | "phone_approval" | "pin_not_verified" | "disputed" | "still_inside" | "late_upload" | "pass_problem" | "corrected")[];
+            flags: ("phone_approval" | "disputed" | "still_inside" | "corrected")[];
         };
         /** ReissueIn */
         ReissueIn: {
@@ -4600,14 +4531,6 @@ export interface components {
             /** Expected Total Paise */
             expected_total_paise: number;
         };
-        /** ShiftEnd */
-        ShiftEnd: {
-            /**
-             * Ended At
-             * Format: date-time
-             */
-            ended_at: string;
-        };
         /** ShiftIn */
         ShiftIn: {
             /**
@@ -4621,12 +4544,7 @@ export interface components {
              */
             role_id: string;
             /** Pin */
-            pin?: string | null;
-            /**
-             * Started At
-             * Format: date-time
-             */
-            started_at: string;
+            pin: string;
         };
         /** ShiftOut */
         ShiftOut: {
@@ -4642,8 +4560,6 @@ export interface components {
             role_id: string;
             /** Guard Name */
             guard_name: string;
-            /** Pin Verified */
-            pin_verified: boolean;
             /**
              * Started At
              * Format: date-time
@@ -6248,11 +6164,7 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ShiftEnd"];
-            };
-        };
+        requestBody?: never;
         responses: {
             /** @description Successful Response */
             200: {
@@ -6997,41 +6909,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GateToday"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    register_gaps_api_societies__society_id__register_gaps_get: {
-        parameters: {
-            query: {
-                since: string;
-            };
-            header?: {
-                authorization?: string | null;
-            };
-            path: {
-                society_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DeviceGap"][];
                 };
             };
             /** @description Validation Error */

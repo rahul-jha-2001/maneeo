@@ -7,15 +7,13 @@ describe("countdown", () => {
   it("counts to the server's time even when the phone clock is wrong", () => {
     const phoneNow = START - 3600_000; // one hour slow
     const offset = clockOffset(iso(START), phoneNow);
-    const visit = { answerBy: iso(START + 24_000), arrivedAt: iso(phoneNow) };
-    expect(secondsLeft(visit, 60, offset, phoneNow)).toBe(24);
-    expect(secondsLeft(visit, 60, offset, phoneNow + 30_000)).toBe(0);
+    const answerBy = iso(START + 24_000);
+    expect(secondsLeft(answerBy, offset, phoneNow)).toBe(24);
+    expect(secondsLeft(answerBy, offset, phoneNow + 30_000)).toBe(0);
   });
 
-  it("uses the society's seconds for an entry the server has not seen", () => {
-    const visit = { answerBy: null, arrivedAt: iso(START) };
-    expect(secondsLeft(visit, 90, 5000, START + 1000)).toBe(89);
-    expect(secondsLeft(visit, 90, 0, START - 10_000)).toBe(90);
+  it("has nothing to count when the visit is no longer waiting", () => {
+    expect(secondsLeft(null, 0, START)).toBe(0);
   });
 
   it("reads as minutes and seconds", () => {

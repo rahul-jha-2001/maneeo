@@ -1,6 +1,7 @@
 """A gate with an enrolled phone and a guard on shift, built through the API."""
 
-from dataclasses import dataclass, field
+from contextvars import ContextVar
+from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any
 from uuid import UUID, uuid4
@@ -10,6 +11,7 @@ from pwdlib import PasswordHash
 from sqlalchemy import update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.gate import devices, sync, visits
 from src.properties.models import SocietyRole
 from src.shared.models import utc_now
 from tests.world import World, make_world
@@ -25,6 +27,23 @@ def later(**delta: float) -> str:
     return (utc_now() + timedelta(**delta)).isoformat()
 
 
+def parse(value: str) -> datetime:
+    return datetime.fromisoformat(value)
+
+
+# The time the server believes it is, for one request; others running beside it keep theirs.
+_server_time: ContextVar[datetime | None] = ContextVar("server_time", default=None)
+
+
+def _utc_now() -> datetime:
+    return _server_time.get() or utc_now()
+
+
+gate_modules: tuple[Any, ...] = (sync, visits, devices)
+for module in gate_modules:
+    module.utc_now = _utc_now
+
+
 @dataclass
 class Phone:
     client: AsyncClient
@@ -32,17 +51,16 @@ class Phone:
     device_id: str
     gate_id: str
     shift_id: str = ""
-    seq: int = field(default=0)
 
     def event(self, kind: str, visit_id: str, **extra: Any) -> dict[str, Any]:
-        self.seq += 1
+        # A phone call counts only after the app had its minute.
+        if kind in ("approved", "refused", "no_response"):
+            extra = {"at": later(seconds=61), **extra}
         return {
             "id": str(uuid4()),
-            "device_seq": self.seq,
             "shift_id": self.shift_id,
             "visit_id": visit_id,
             "kind": kind,
-            "occurred_at": utc_now().isoformat(),
             **extra,
         }
 
@@ -57,15 +75,21 @@ class Phone:
         }
         event = self.event("arrived", visit_id or str(uuid4()), visit=details)
         if at:
-            event["occurred_at"] = at
+            event["at"] = at
         return event
 
     async def sync(self, *events: dict[str, Any]) -> list[dict[str, Any]]:
-        response = await self.client.post(
-            "/api/gate/sync", json={"events": list(events)}, headers=self.headers
-        )
-        assert response.status_code == 200, response.text
-        results: list[dict[str, Any]] = response.json()["results"]
+        """``at`` is for tests only: the server believes it is that time for the event."""
+        results: list[dict[str, Any]] = []
+        for event in events:
+            sent = {k: v for k, v in event.items() if k != "at"}
+            token = _server_time.set(parse(event["at"]) if "at" in event else None)
+            response = await self.client.post(
+                "/api/gate/sync", json={"events": [sent]}, headers=self.headers
+            )
+            _server_time.reset(token)
+            assert response.status_code == 200, response.text
+            results += response.json()["results"]
         return results
 
     async def save(self, *events: dict[str, Any]) -> None:
@@ -77,14 +101,11 @@ class Phone:
         await self.save(event)
         return str(event["visit_id"])
 
-    async def start_shift(
-        self, role_id: UUID, pin: str | None = PIN, **extra: Any
-    ) -> dict[str, Any]:
+    async def start_shift(self, role_id: UUID, pin: str = PIN, **extra: Any) -> dict[str, Any]:
         body = {
             "id": str(uuid4()),
             "role_id": str(role_id),
             "pin": pin,
-            "started_at": utc_now().isoformat(),
             **extra,
         }
         response = await self.client.post("/api/gate/shifts", json=body, headers=self.headers)
@@ -139,7 +160,3 @@ async def make_gate(client: AsyncClient, db: AsyncSession) -> tuple[World, Phone
     started = await phone.start_shift(world.guard_role_id)
     assert started["status"] == 201, started
     return world, phone
-
-
-def parse(value: str) -> datetime:
-    return datetime.fromisoformat(value)

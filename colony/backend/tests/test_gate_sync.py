@@ -3,13 +3,14 @@ from typing import Any
 from uuid import uuid4
 
 from httpx import AsyncClient
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.gate.models import GateEvent, GateVisit, GateVisitFlat
+from src.identity.models import User
 from src.notifications.models import Notification
-from src.shared.models import AuditEvent, Job
-from tests.test_gate_support import ago, make_gate, new_phone
+from src.shared.models import AuditEvent, Job, utc_now
+from tests.test_gate_support import ago, later, make_gate, new_phone, parse
 from tests.world import make_world
 
 
@@ -21,13 +22,13 @@ async def _notes(db: AsyncSession, kind: str) -> list[Notification]:
     return list(await db.scalars(select(Notification).where(Notification.kind == kind)))
 
 
-async def test_a_night_uploaded_twice_at_once_is_saved_once(
+async def test_steps_sent_twice_at_once_are_saved_once(
     client: AsyncClient, db: AsyncSession
 ) -> None:
     world, phone = await make_gate(client, db)
     events: list[dict[str, Any]] = []
     for _ in range(12):
-        arrival = phone.arrival(world.a101, offline=True, at=ago(hours=3))
+        arrival = phone.arrival(world.a101, at=ago(minutes=5))
         visit = str(arrival["visit_id"])
         events += [
             arrival,
@@ -35,8 +36,8 @@ async def test_a_night_uploaded_twice_at_once_is_saved_once(
             phone.event("entered", visit),
             phone.event("left", visit),
         ]
-    first, second = await asyncio.gather(phone.sync(*events), phone.sync(*events))
-    for one, two in zip(first, second, strict=True):
+    for event in events:
+        (one,), (two,) = await asyncio.gather(phone.sync(event), phone.sync(event))
         assert sorted([one["status"], two["status"]]) == ["already_saved", "saved"]
     assert await _count(db, GateVisit) == 12
     assert await _count(db, GateVisitFlat) == 12
@@ -55,12 +56,9 @@ async def test_one_bad_event_does_not_block_the_rest(client: AsyncClient, db: As
     visit = str(first["visit_id"])
     await phone.save(first)
 
-    reused = phone.arrival(world.a101)
-    reused["device_seq"] = first["device_seq"]
     foreign_shift = phone.arrival(world.a101)
     foreign_shift["shift_id"] = second_phone.shift_id
     cases = [
-        (reused, "sequence_reused"),
         (foreign_shift, "unknown_shift"),
         (phone.event("left", str(uuid4())), "unknown_visit"),
         (phone.arrival(other.a101), "unknown_flat"),
@@ -82,6 +80,11 @@ async def test_one_bad_event_does_not_block_the_rest(client: AsyncClient, db: As
     ]
     assert results[-1]["status"] == "saved"
     assert await _count(db, GateVisit) == 2
+    # The same in one request, as the phone sends a code entry.
+    bad, fine = phone.event("left", str(uuid4())), phone.arrival(world.b201)
+    batch = await client.post("/api/gate/sync", json={"events": [bad, fine]}, headers=phone.headers)
+    assert [r["status"] for r in batch.json()["results"]] == ["rejected", "saved"]
+    cases.append((bad, "unknown_visit"))
 
     # Sent again, the refused ones are still explained once each in the audit log.
     await phone.sync(*(event for event, _ in cases))
@@ -121,23 +124,57 @@ async def test_arrival_waits_and_alerts_only_approvers(
     assert [job.payload["urgent"] for job in jobs] == [True]
 
 
-async def test_offline_arrival_is_not_announced_but_asked_about_afterwards(
+async def test_a_phone_call_counts_only_after_the_app_had_its_time(
     client: AsyncClient, db: AsyncSession
 ) -> None:
     world, phone = await make_gate(client, db)
-    arrival = phone.arrival(world.a101, offline=True, at=ago(hours=1))
-    await phone.save(arrival)
-    assert await _count(db, Notification) == 0
-    await phone.save(
-        phone.event(
-            "approved",
-            str(arrival["visit_id"]),
-            flat_id=str(world.a101),
-            decided_via="phone_call",
-        )
-    )
+    visit = await phone.arrive(world.a101)
+
+    def step(kind: str, **extra: Any) -> dict[str, Any]:
+        return phone.event(kind, visit, flat_id=str(world.a101), **extra)
+
+    for early in (
+        step("approved", decided_via="phone_call", at=later(seconds=30)),
+        step("refused", decided_via="phone_call", at=later(seconds=30)),
+        step("no_response", at=later(seconds=30)),
+    ):
+        (result,) = await phone.sync(early)
+        assert (result["status"], result["code"]) == ("rejected", "ask_app_first")
+    (inside,) = await phone.sync(phone.event("entered", visit))
+    assert inside["code"] == "not_allowed_now"
+
+    await phone.save(step("approved", decided_via="phone_call"))
     (note,) = await _notes(db, "visitor_check")
     assert note.user_id == world.owner.user_id and "Was this your visitor" in note.body
+
+
+async def test_a_flat_without_the_app_can_be_phoned_at_once(
+    client: AsyncClient, db: AsyncSession
+) -> None:
+    world, phone = await make_gate(client, db)
+    await db.execute(update(User).where(User.id == world.owner.user_id).values(firebase_uid=None))
+    await db.commit()
+    visit = await phone.arrive(world.a101)
+    await phone.save(
+        phone.event("approved", visit, flat_id=str(world.a101), decided_via="phone_call", at=ago())
+    )
+
+
+async def test_the_server_writes_the_time_and_an_ended_shift_records_nothing(
+    client: AsyncClient, db: AsyncSession
+) -> None:
+    world, phone = await make_gate(client, db)
+    old = phone.arrival(world.a101) | {"occurred_at": ago(hours=3)}
+    refused = await client.post("/api/gate/sync", json={"events": [old]}, headers=phone.headers)
+    assert refused.status_code == 422
+    before = utc_now()
+    await phone.arrive(world.a101)
+    (visit,) = await phone.visits()
+    assert before <= parse(visit["arrived_at"]) <= utc_now()
+
+    await client.post(f"/api/gate/shifts/{phone.shift_id}/end", headers=phone.headers)
+    (result,) = await phone.sync(phone.arrival(world.a101))
+    assert result["code"] == "no_open_shift"
 
 
 async def test_status_follows_the_flats(client: AsyncClient, db: AsyncSession) -> None:
@@ -167,19 +204,11 @@ async def test_status_follows_the_flats(client: AsyncClient, db: AsyncSession) -
     assert {v["id"]: v["status"] for v in await phone.visits()}[refused] == "refused"
 
 
-async def test_events_out_of_time_order_are_kept(client: AsyncClient, db: AsyncSession) -> None:
-    world, phone = await make_gate(client, db)
-    visit = await phone.arrive(world.a101)
-    earlier = phone.event("no_response", visit, flat_id=str(world.a101))
-    earlier["occurred_at"] = ago(days=1)
-    await phone.save(earlier)
-
-
 async def test_visit_list_drops_what_finished_long_ago(
     client: AsyncClient, db: AsyncSession
 ) -> None:
     world, phone = await make_gate(client, db)
-    arrival = phone.arrival(world.a101, offline=True, at=ago(hours=5))
+    arrival = phone.arrival(world.a101, at=ago(hours=5))
     visit = str(arrival["visit_id"])
     events = [
         arrival,
@@ -187,8 +216,8 @@ async def test_visit_list_drops_what_finished_long_ago(
         phone.event("entered", visit),
         phone.event("left", visit),
     ]
-    for event in events:
-        event["occurred_at"] = ago(hours=2)
+    for n, event in enumerate(events):
+        event["at"] = ago(minutes=120 - 2 * n)
     await phone.save(*events)
     assert await phone.visits() == []
 

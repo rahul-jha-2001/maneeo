@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 
 import { ApiError } from "../../api/client";
 import type { CodeMatch } from "../../gate/codes";
+import { GateBanner } from "../../features/GateBits";
 import { VisitorPhoto } from "../../features/VisitorCamera";
 import { useGate } from "../../gate/context";
 import { Body, Button, Card, ErrorText, Field, Photo, Row, Screen, Strong, Title } from "../../ui";
@@ -16,20 +17,26 @@ export default function Code() {
   const [match, setMatch] = useState<CodeMatch | null>(null);
   const [photo, setPhoto] = useState<string | null>(null);
   const [error, setError] = useState<unknown>(null);
+  // One per code: pressing again after a lost answer cannot save the same guest twice.
+  const [visitId, setVisitId] = useState(randomUUID);
 
   const labels = (ids: string[]) =>
     state.data?.flats.filter((f) => ids.includes(f.id)).map((f) => f.label).join(", ") ?? "";
 
   async function check() {
     setError(null);
-    const found = await engine.findCode(code);
-    setMatch(found);
-    if (!found) setError(new ApiError(0, "invalid_code", ""));
+    try {
+      const found = await engine.findCode(code);
+      setMatch(found);
+      if (!found) setError(new ApiError(0, "invalid_code", ""));
+    } catch (e) {
+      setError(e);
+    }
   }
 
   async function letIn() {
     if (!match) return;
-    const visitId = randomUUID();
+    setError(null);
     const visit =
       match.type === "pass"
         ? {
@@ -47,7 +54,7 @@ export default function Code() {
     try {
       await engine.record(
         [
-          { visit_id: visitId, kind: "arrived", visit: { ...visit, party_size: 1, offline: !state.online } },
+          { visit_id: visitId, kind: "arrived", visit: { ...visit, party_size: 1 } },
           { visit_id: visitId, kind: "entered" },
         ],
         photo ?? undefined,
@@ -65,6 +72,7 @@ export default function Code() {
 
   return (
     <Screen>
+      {state.online ? null : <GateBanner />}
       <Row>
         <Button kind="secondary" label={t("common.back")} onPress={() => router.back()} />
         <Title>{t("gate.code")}</Title>
@@ -75,13 +83,14 @@ export default function Code() {
         onChangeText={(value) => {
           setCode(value.replace(/\D/g, ""));
           setMatch(null);
+          setVisitId(randomUUID());
           setPhoto(null);
           setError(null);
         }}
         keyboardType="number-pad"
         maxLength={6}
       />
-      <Button big label={t("gate.check")} onPress={check} disabled={code.length !== 4 && code.length !== 6} />
+      <Button big label={t("gate.check")} onPress={check} disabled={!state.online || (code.length !== 4 && code.length !== 6)} />
       {match ? (
         <Card tone="soft">
           {match.type === "help" && match.help.photo ? <Photo uri={match.help.photo.url} label={t("photo.of", { name: match.help.name })} size={120} /> : null}
@@ -93,7 +102,7 @@ export default function Code() {
           {usable ? null : <Body>{t("gate.noFlats")}</Body>}
           {match.type === "pass" ? <VisitorPhoto photo={photo} onChange={setPhoto} /> : null}
           {needsPhoto ? <Body>{t("gate.photoNeeded")}</Body> : null}
-          <Button big label={t("gate.letIn")} onPress={letIn} disabled={!usable || needsPhoto} />
+          <Button big label={t("gate.letIn")} onPress={letIn} disabled={!state.online || !usable || needsPhoto} />
         </Card>
       ) : null}
       <ErrorText error={error} />

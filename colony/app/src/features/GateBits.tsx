@@ -3,28 +3,24 @@ import { useTranslation } from "react-i18next";
 
 import { useSession } from "../session";
 import { useGate } from "../gate/context";
-import { Button, Card, Chip, Row, Strong } from "../ui";
+import { Body, Button, Card, Chip, Row, Strong, Title } from "../ui";
 
-/** Always in sight: connection, what is not sent yet, and what the server refused. */
+/** Always in sight. Without internet nothing can be saved, so that has to be hard to miss. */
 export function GateBanner() {
   const { t } = useTranslation();
   const { state } = useGate();
   return (
     <>
-      <Row>
-        <Chip
-          label={state.online ? t("gate.online") : t("gate.offline")}
-          tone={state.online ? "soft" : "warn"}
-        />
-        {state.unsent ? <Chip label={t("gate.unsent", { count: state.unsent })} tone="warn" /> : null}
-      </Row>
-      {state.rejected.length ? (
-        <Button
-          kind="danger"
-          label={t("gate.rejected", { count: state.rejected.length })}
-          onPress={() => router.push("/gate/rejected")}
-        />
-      ) : null}
+      {state.online ? (
+        <Row>
+          <Chip label={t("gate.online")} tone="soft" />
+        </Row>
+      ) : (
+        <Card tone="danger">
+          <Title accessibilityLiveRegion="assertive">{t("gate.offline")}</Title>
+          <Body>{t("gate.offlineHint")}</Body>
+        </Card>
+      )}
       {state.revoked ? (
         <Card tone="danger">
           <Strong>{t("gate.revoked")}</Strong>

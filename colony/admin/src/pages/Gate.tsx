@@ -11,9 +11,9 @@ import { saveBlob } from "../api/files";
 import type { Schemas } from "../api/types";
 import { looksLikePhone } from "../auth/phone";
 import { useSociety } from "../shell/society";
-import { Flags, Loaded, LoadedPages, PageHead, Table } from "../ui/components";
+import { Flags, LoadedPages, PageHead, Table } from "../ui/components";
 import { errorText } from "../ui/errors";
-import { endOfDay, formatDate, formatDateTime, formatTime, localDate, startOfDay } from "../ui/format";
+import { endOfDay, formatDate, formatTime, localDate, startOfDay } from "../ui/format";
 import { Check, Field, FormError, SubmitButton } from "../ui/form";
 import { useAction, usePaged } from "../ui/hooks";
 import { PersonLink } from "../ui/PersonLink";
@@ -126,7 +126,6 @@ export function Gate() {
       <LoadedPages query={query} empty={t("gate.empty")}>
         {(rows) => <Register rows={rows} societyId={societyId} />}
       </LoadedPages>
-      <Gaps societyId={societyId} />
       <Export societyId={societyId} />
     </>
   );
@@ -209,45 +208,6 @@ export function Register({ rows, societyId }: { rows: Schemas["RegisterRow"][]; 
         </tbody>
       ))}
     </Table>
-  );
-}
-
-function Gaps({ societyId }: { societyId: string }) {
-  const { t } = useTranslation();
-  const gaps = useQuery({
-    queryKey: [societyId, "gaps"],
-    queryFn: () =>
-      call(
-        api.GET("/api/societies/{society_id}/register/gaps", {
-          params: { path: { society_id: societyId }, query: { since: startOfDay(localDate(7)) } },
-        }),
-      ),
-  });
-  return (
-    <section className="panel">
-      <h2>{t("gate.gaps")}</h2>
-      <p className="hint">{t("gate.gapsHint")}</p>
-      <Loaded query={gaps}>
-        {(list) =>
-          list.length === 0 ? (
-            <p>{t("gate.noGaps")}</p>
-          ) : (
-            <ul>
-              {list.map((gap) => (
-                <li key={`${gap.device_id}-${gap.first_missing}`}>
-                  {t("gate.gapItem", {
-                    device: gap.device_label,
-                    first: gap.first_missing,
-                    last: gap.last_missing,
-                    until: formatDateTime(gap.until),
-                  })}
-                </li>
-              ))}
-            </ul>
-          )
-        }
-      </Loaded>
-    </section>
   );
 }
 

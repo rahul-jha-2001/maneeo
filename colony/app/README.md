@@ -4,7 +4,7 @@ One app (Android and iPhone) for residents, workers, office staff and the shared
 
 ## Commands
 
-Needs Node 22.13 or newer (the tests use the built-in SQLite).
+Needs Node 22.13 or newer.
 
 ```sh
 npm install
@@ -54,12 +54,12 @@ Colony has its own Firebase projects, one test and one live.
 Both files are ignored by git. `app.config.ts` adds the Firebase plugins only when they exist; an EAS
 build needs them as file secrets.
 
-## How the gate phone keeps entries
+## How the gate phone saves entries
 
-- `src/gate/store.ts`: every entry, its number and the visit's new state are saved in one SQLite
-  transaction before the screen changes.
-- `src/gate/engine.ts`: uploads in order, 100 at a time. Entries the server refuses move to a list
-  the guard can see; they are never dropped. PINs are never stored.
+The gate works only with internet. `src/gate/engine.ts` shows a step as done only after the server has
+saved it, so nobody is let in on an answer the server has not seen. Without internet the screens show
+"No internet" and their buttons are off.
 
-`__tests__/outbox.test.ts` kills the database before each statement in turn and checks that nothing
-is half saved or lost.
+If the reply to a step is lost, trying again sends the same id, so the step is not saved twice. The
+phone itself keeps only the open shift and photos still to be sent for entries already saved. PINs are
+never stored.

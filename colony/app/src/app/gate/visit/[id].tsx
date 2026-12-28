@@ -16,25 +16,22 @@ function FlatAnswer({ visit, flat, left }: { visit: LocalVisit; flat: LocalFlat;
   const { t } = useTranslation();
   const { engine, state } = useGate();
   const [number, setNumber] = useState<CallNumber | null>(null);
-  const [noNumber, setNoNumber] = useState(false);
-  const [calling, setCalling] = useState(false);
   const [error, setError] = useState<unknown>(null);
 
   const open = flat.decision === "pending" || flat.decision === "no_response";
   const canAsk = state.data?.flats.find((f) => f.id === flat.flatId)?.can_ask_in_app ?? true;
-  // Give the app its time first, unless the question cannot have reached anyone.
-  const mayCall = !state.online || !canAsk || left === 0 || flat.decision === "no_response";
+  // The call is the backup: the app has its time first, unless nobody in the flat has it.
+  const mayCall = !canAsk || left === 0 || flat.decision === "no_response";
 
   async function call() {
-    setCalling(true);
-    setNoNumber(false);
+    setError(null);
     try {
       const found = await engine.callNumber(visit.id, flat.flatId);
       setNumber(found);
       // A phone with no SIM cannot dial; the number stays on screen for another one.
       await Linking.openURL(`tel:${found.phone}`).catch(() => undefined);
-    } catch {
-      setNoNumber(true);
+    } catch (e) {
+      setError(e);
     }
   }
 
@@ -65,7 +62,6 @@ function FlatAnswer({ visit, flat, left }: { visit: LocalVisit; flat: LocalFlat;
       </Row>
       {flat.decidedBy ? <Muted>{flat.decidedBy}</Muted> : null}
       {open && !canAsk ? <Body>{t("gate.appCannotAsk")}</Body> : null}
-      {open && !state.online ? <Body>{t("gate.offlineAsk")}</Body> : null}
       {open && mayCall ? (
         <>
           {number ? (
@@ -73,15 +69,14 @@ function FlatAnswer({ visit, flat, left }: { visit: LocalVisit; flat: LocalFlat;
               {number.phone}
             </Title>
           ) : null}
-          <Button big label={number ? t("gate.dial", { name: number.name }) : t("gate.call")} onPress={call} />
-          {noNumber ? <Body>{t("gate.cannotGetNumber")}</Body> : null}
-          {calling || !state.online ? (
+          <Button big disabled={!state.online} label={number ? t("gate.dial", { name: number.name }) : t("gate.call")} onPress={call} />
+          {number ? (
             <>
               <Strong>{t("gate.recordAnswer")}</Strong>
-              <Button big label={t("gate.saidYes")} onPress={answer("approved")} />
-              <Button big kind="danger" label={t("gate.saidNo")} onPress={answer("refused")} />
+              <Button big disabled={!state.online} label={t("gate.saidYes")} onPress={answer("approved")} />
+              <Button big kind="danger" disabled={!state.online} label={t("gate.saidNo")} onPress={answer("refused")} />
               {flat.decision === "pending" ? (
-                <Button big kind="secondary" label={t("gate.noAnswer")} onPress={answer("no_response")} />
+                <Button big kind="secondary" disabled={!state.online} label={t("gate.noAnswer")} onPress={answer("no_response")} />
               ) : null}
             </>
           ) : null}
@@ -99,9 +94,7 @@ export default function GateVisit() {
   const now = useNow();
   const visit = state.visits.find((v) => v.id === id);
   const [error, setError] = useState<unknown>(null);
-  const left = visit
-    ? secondsLeft(visit, state.data?.visitor_response_seconds ?? 60, state.offsetMs, now)
-    : 0;
+  const left = secondsLeft(visit?.answerBy ?? null, state.offsetMs, now);
 
   const step = (kind: "entered" | "left") => async () => {
     setError(null);
@@ -121,14 +114,14 @@ export default function GateVisit() {
           <Row>
             <Chip label={t(`kind.${visit.kind}`)} />
             <Chip label={t(`visitStatus.${visit.status}`)} tone="soft" />
-            {visit.status === "waiting" && state.online && left ? <Title>{formatCountdown(left)}</Title> : null}
+            {visit.status === "waiting" && left ? <Title>{formatCountdown(left)}</Title> : null}
           </Row>
           {visit.vehicle ? <Body>{visit.vehicle}</Body> : null}
           {visit.flats.map((flat) => (
             <FlatAnswer key={flat.flatId} visit={visit} flat={flat} left={left} />
           ))}
-          {visit.status === "approved" ? <Button big label={t("gate.entered")} onPress={step("entered")} /> : null}
-          {visit.status === "inside" ? <Button big label={t("gate.left")} onPress={step("left")} /> : null}
+          {visit.status === "approved" ? <Button big disabled={!state.online} label={t("gate.entered")} onPress={step("entered")} /> : null}
+          {visit.status === "inside" ? <Button big disabled={!state.online} label={t("gate.left")} onPress={step("left")} /> : null}
           <ErrorText error={error} />
         </>
       ) : (

@@ -6,10 +6,11 @@ import { BackHandler, StyleSheet, View } from "react-native";
 
 import type { VisitKind } from "../../api/types";
 import { toIndianPhone } from "../../auth/AuthProvider";
+import { GateBanner } from "../../features/GateBits";
 import { VisitorPhoto } from "../../features/VisitorCamera";
 import { Header } from "../../features/TopBar";
 import { useGate } from "../../gate/context";
-import { Body, Button, Choices, Field, Muted, Screen } from "../../ui";
+import { Body, Button, Choices, ErrorText, Field, Muted, Screen } from "../../ui";
 
 export default function Entry() {
   const { t } = useTranslation();
@@ -24,7 +25,8 @@ export default function Entry() {
   const [company, setCompany] = useState("");
   const [party, setParty] = useState(1);
   const [photo, setPhoto] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [error, setError] = useState<unknown>(null);
   const [visitId] = useState(randomUUID);
 
   // The phone's own Back does what the Back on screen does: one step, keeping what was entered.
@@ -51,9 +53,10 @@ export default function Entry() {
 
   async function save() {
     setError(null);
+    setProblem(null);
     const number = phone.trim() ? toIndianPhone(phone) : null;
-    if (phone.trim() && !number) return setError(t("gate.phoneNumberWrong"));
-    if (!photo) return setError(t("gate.photoNeeded"));
+    if (phone.trim() && !number) return setProblem(t("gate.phoneNumberWrong"));
+    if (!photo) return setProblem(t("gate.photoNeeded"));
     try {
       await engine.record(
         [
@@ -68,24 +71,25 @@ export default function Entry() {
               vehicle_number: vehicle.trim() || null,
               company: company.trim() || null,
               party_size: party,
-              offline: !state.online,
             },
           },
         ],
         photo,
       );
       router.back();
-    } catch {
-      setError(t("gate.saveFailed"));
+    } catch (e) {
+      // What was typed stays, so the guard only has to press Save again.
+      setError(e);
     }
   }
 
   // The next step stays in reach without scrolling.
   const next = (
     <View style={styles.next}>
-      {error ? <Body>{error}</Body> : null}
+      {problem ? <Body>{problem}</Body> : null}
+      <ErrorText error={error} />
       {details ? (
-        <Button big label={t("gate.save")} onPress={save} disabled={!photo} />
+        <Button big label={t("gate.save")} onPress={save} disabled={!photo || !state.online} />
       ) : (
         <Button big label={t("common.next")} onPress={() => setDetails(true)} disabled={!flatIds.length} />
       )}
@@ -94,6 +98,7 @@ export default function Entry() {
 
   return (
     <Screen bottom={next}>
+      {state.online ? null : <GateBanner />}
       <Header title={t(`kind.${kind}`)} onBack={() => (details ? setDetails(false) : router.back())} />
       {chosen.length ? (
         <Choices big options={chosen.map((f) => ({ value: f.id, label: `${f.label} ✕` }))} value={null} onChange={toggle} />

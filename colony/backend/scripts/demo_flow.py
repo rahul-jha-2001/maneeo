@@ -119,16 +119,14 @@ call(
     "POST",
     "/api/gate/shifts",
     headers=G.copy(),
-    json={"id": shift, "role_id": guard["id"], "pin": "482915", "started_at": now()},
+    json={"id": shift, "role_id": guard["id"], "pin": "482915"},
 )
-visit, sequence = str(uuid4()), 0
+visit = str(uuid4())
 
 
 def sync(kind: str, **extra: Any) -> None:
-    global sequence
-    sequence += 1
-    event = {"id": str(uuid4()), "device_seq": sequence, "shift_id": shift, "visit_id": visit}
-    event |= {"kind": kind, "occurred_at": now(), **extra}
+    event = {"id": str(uuid4()), "shift_id": shift, "visit_id": visit}
+    event |= {"kind": kind, **extra}
     (result,) = call("POST", "/api/gate/sync", headers=G.copy(), json={"events": [event]})[
         "results"
     ]

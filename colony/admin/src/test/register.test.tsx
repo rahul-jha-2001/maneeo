@@ -34,9 +34,8 @@ const row: Schemas["RegisterRow"] = {
   ],
   guard_name: "Ramesh",
   guard_user_id: "u9",
-  received_at: "2026-12-27T04:00:00Z",
   details_removed: false,
-  flags: ["phone_approval", "pin_not_verified"],
+  flags: ["phone_approval", "still_inside"],
 };
 
 function open() {
@@ -44,7 +43,6 @@ function open() {
     ...base(["manager"]),
     [`GET ${S}/flats`]: [],
     [`GET ${S}/register`]: { items: [row] },
-    [`GET ${S}/register/gaps`]: [],
   });
   openAt(`/p/${SOCIETY}/gate?flagged=true`);
   return sent;
@@ -58,8 +56,8 @@ describe("register flags", () => {
     const sent = open();
     expect(await screen.findByText("Approved by phone")).toBeVisible();
     expect(screen.getByText(/The guard phoned the resident/)).toBeVisible();
-    expect(screen.getByText("PIN not checked")).toBeVisible();
-    expect(screen.getByText(/started without a PIN check/)).toBeVisible();
+    expect(screen.getByText("Still inside")).toBeVisible();
+    expect(screen.getByText(/no exit was recorded/)).toBeVisible();
     expect(lists(sent)[0]?.search.get("flagged")).toBe("true");
   });
 
@@ -68,7 +66,6 @@ describe("register flags", () => {
       ...base(["manager"]),
       [`GET ${S}/flats`]: [],
       [`GET ${S}/register`]: { items: [row, { ...row, id: "v2", vehicle_number: "MP09AB1234" }] },
-      [`GET ${S}/register/gaps`]: [],
     });
     openAt(`/p/${SOCIETY}/gate`);
     expect(await screen.findByRole("columnheader", { name: "Vehicle" })).toBeVisible();
@@ -81,7 +78,6 @@ describe("register flags", () => {
       ...base(["manager"]),
       [`GET ${S}/flats`]: [],
       [`GET ${S}/register`]: { items: [row] },
-      [`GET ${S}/register/gaps`]: [],
     });
     openAt(`/p/${SOCIETY}/gate?to=2026-12-27`);
     await screen.findByText("Amit");

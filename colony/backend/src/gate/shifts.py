@@ -1,7 +1,7 @@
 """Guards start and end shifts on the gate phone."""
 
 import asyncio
-from datetime import datetime, timedelta
+from datetime import timedelta
 from uuid import UUID
 
 from pwdlib import PasswordHash
@@ -28,7 +28,6 @@ async def _out(db: AsyncSession, shift: GuardShift) -> ShiftOut:
         id=shift.id,
         role_id=shift.role_id,
         guard_name=names[shift.role_id].name,
-        pin_verified=shift.pin_verified,
         started_at=shift.started_at,
         ended_at=shift.ended_at,
     )
@@ -69,42 +68,36 @@ async def start(db: AsyncSession, phone: GatePhone, body: ShiftIn) -> ShiftOut:
             SocietyRole.society_id == society_id,
             SocietyRole.id == body.role_id,
             SocietyRole.role == "guard",
+            SocietyRole.status == "active",
         )
         .with_for_update()
     )
-    # A guard removed after working offline must still have their shift saved.
-    if guard is None or (body.pin is not None and guard.status != "active"):
+    if guard is None:
         raise NotFound("guard_not_found", "Guard not found")
-    if body.pin is not None:
-        await _check_pin(db, guard, body.pin)
+    await _check_pin(db, guard, body.pin)
 
-    ended_at: datetime | None = None
+    now = utc_now()
     running = await db.scalar(
         select(GuardShift).where(
             GuardShift.gate_device_id == device_id, GuardShift.ended_at.is_(None)
         )
     )
     if running is not None:
-        if body.started_at >= running.started_at:
-            running.ended_at = body.started_at
-            await db.flush()
-        else:  # an older offline shift arriving late
-            ended_at = running.started_at
+        running.ended_at = now
+        await db.flush()
     shift = GuardShift(
         id=body.id,
         society_id=society_id,
         gate_device_id=device_id,
         role_id=guard.id,
-        pin_verified=body.pin is not None,
-        started_at=body.started_at,
-        ended_at=ended_at,
+        started_at=now,
     )
     db.add(shift)
     await db.commit()
     return await _out(db, shift)
 
 
-async def end(db: AsyncSession, phone: GatePhone, shift_id: UUID, ended_at: datetime) -> ShiftOut:
+async def end(db: AsyncSession, phone: GatePhone, shift_id: UUID) -> ShiftOut:
     shift = await db.scalar(
         select(GuardShift)
         .where(GuardShift.id == shift_id, GuardShift.gate_device_id == phone.device.id)
@@ -113,6 +106,6 @@ async def end(db: AsyncSession, phone: GatePhone, shift_id: UUID, ended_at: date
     if shift is None:
         raise NotFound("shift_not_found", "Shift not found")
     if shift.ended_at is None:
-        shift.ended_at = max(ended_at, shift.started_at)
+        shift.ended_at = utc_now()
     await db.commit()
     return await _out(db, shift)

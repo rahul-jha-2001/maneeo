@@ -1,13 +1,15 @@
 import { useQuery } from "@tanstack/react-query";
 import { router } from "expo-router";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Alert, View } from "react-native";
 
 import { formatTime } from "../../features/format";
+import { GateBanner } from "../../features/GateBits";
 import { Header } from "../../features/TopBar";
 import { useGate } from "../../gate/context";
 import type { LocalVisit } from "../../gate/visitState";
-import { Body, Button, Card, Muted, Screen, Strong } from "../../ui";
+import { Body, Button, Card, ErrorText, Muted, Screen, Strong } from "../../ui";
 
 function Entry({ visit }: { visit: LocalVisit }) {
   const { t } = useTranslation();
@@ -37,17 +39,22 @@ export default function ShiftEntries() {
     queryKey: ["gate-shift", shift?.id],
     queryFn: () => engine.shiftVisits(shift!),
     enabled: shift !== null,
-    networkMode: "always", // without internet it answers from the phone
+    networkMode: "always", // the gate has its own check for internet
     gcTime: 0,
   });
+  const [error, setError] = useState<unknown>(null);
   const confirmEnd = () =>
     Alert.alert(t("gate.endShift"), t("common.confirm"), [
       { text: t("common.no"), style: "cancel" },
       {
         text: t("common.yes"),
         onPress: async () => {
-          await engine.endShift();
-          router.back();
+          try {
+            await engine.endShift();
+            router.back();
+          } catch (e) {
+            setError(e);
+          }
         },
       },
     ]);
@@ -56,7 +63,8 @@ export default function ShiftEntries() {
       top={<Header title={t("gate.shiftEntries")} />}
       bottom={
         <View style={{ paddingHorizontal: 16, paddingVertical: 10 }}>
-          <Button big kind="danger" label={t("gate.endShift")} onPress={confirmEnd} />
+          <ErrorText error={error} />
+          <Button big kind="danger" disabled={!state.online} label={t("gate.endShift")} onPress={confirmEnd} />
         </View>
       }
     >
@@ -65,7 +73,8 @@ export default function ShiftEntries() {
           {shift.guardName} · {formatTime(shift.startedAt)}
         </Muted>
       ) : null}
-      {state.online ? null : <Body>{t("gate.shiftOffline")}</Body>}
+      {state.online ? null : <GateBanner />}
+      <ErrorText error={list.error} />
       {list.data?.length === 0 ? <Body>{t("gate.shiftEmpty")}</Body> : null}
       {list.data?.map((visit) => <Entry key={visit.id} visit={visit} />)}
     </Screen>

@@ -14,7 +14,9 @@ from src.gate.dependencies import GatePhone
 from src.gate.models import GateEvent, GateVisit, GateVisitFlat, GuardShift
 from src.gate.schemas import CheckIn, DecisionIn, VisitOut
 from src.gate.views import visit_outs
+from src.identity.models import User
 from src.properties.access import Access
+from src.properties.models import FlatUser, Society
 from src.shared.config import get_settings
 from src.shared.errors import Conflict, Forbidden, NotFound
 from src.shared.models import utc_now
@@ -23,6 +25,8 @@ from src.shared.schemas import Page
 
 LIST_OPEN_FOR = timedelta(hours=24)
 SHIFT_LIST_MAX = 300
+# The phone counts the seconds too, and may be a little ahead.
+CLOCK_SLACK = timedelta(seconds=3)
 
 
 def next_status(current: str, decisions: Collection[str]) -> str:
@@ -53,6 +57,28 @@ async def visit_flats(db: AsyncSession, visit_id: UUID) -> dict[UUID, GateVisitF
         .execution_options(populate_existing=True)
     )
     return {row.flat_id: row for row in rows}
+
+
+async def may_phone(db: AsyncSession, society: Society, visit: GateVisit, flat_id: UUID) -> bool:
+    """A phone call is the backup: once the time for the app is over, or when nobody who
+    approves visitors for this flat has the app."""
+    wait = timedelta(seconds=society.visitor_response_seconds) - CLOCK_SLACK
+    if utc_now() >= visit.arrived_at + wait:
+        return True
+    has_app = await db.scalar(
+        select(FlatUser.id)
+        .join(User, User.id == FlatUser.user_id)
+        .where(
+            FlatUser.society_id == society.id,
+            FlatUser.flat_id == flat_id,
+            FlatUser.status == "active",
+            FlatUser.approves_visitors,
+            User.is_active,
+            User.has_joined,
+        )
+        .limit(1)
+    )
+    return has_app is None
 
 
 # ---- Residents ----

@@ -25,7 +25,6 @@ from src.gate.schemas import (
     DailyHelpOut,
     DailyHelpPatch,
     DecisionIn,
-    DeviceGap,
     EnrolIn,
     EnrolOut,
     GateData,
@@ -39,7 +38,6 @@ from src.gate.schemas import (
     PassOut,
     RegisterDetail,
     RegisterRow,
-    ShiftEnd,
     ShiftIn,
     ShiftOut,
     SyncIn,
@@ -86,11 +84,10 @@ async def start_shift(
 @router.post("/gate/shifts/{shift_id}/end", response_model=ShiftOut)
 async def end_shift(
     shift_id: UUID,
-    body: ShiftEnd,
     phone: GatePhone = Depends(get_gate_phone),
     db: AsyncSession = Depends(get_db_session),
 ) -> ShiftOut:
-    return await shifts.end(db, phone, shift_id, body.ended_at)
+    return await shifts.end(db, phone, shift_id)
 
 
 @router.get("/gate/shifts/{shift_id}/visits", response_model=list[VisitOut])
@@ -295,16 +292,6 @@ async def register_today(
     db: AsyncSession = Depends(get_db_session),
 ) -> GateToday:
     return await register.today_numbers(db, access.society)
-
-
-@router.get("/societies/{society_id}/register/gaps", response_model=list[DeviceGap])
-async def register_gaps(
-    since: datetime,
-    access: Access = Depends(require("gate")),
-    db: AsyncSession = Depends(get_db_session),
-) -> list[DeviceGap]:
-    """Missing event numbers per gate phone."""
-    return await register.gaps(db, access, since)
 
 
 @router.get("/societies/{society_id}/register/export")

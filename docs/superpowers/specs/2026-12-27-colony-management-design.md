@@ -91,7 +91,7 @@ colony/
 | Database | A `colony` schema in the existing Supabase database, with its own migration history. |
 | Login | Phone OTP through Firebase. |
 | **Separate Firebase projects for Colony, one live and one test (my call)** | Deleting a Colony account must not delete someone's Maneeo Store login. The shared test server key is also read-only and cannot send push notifications, which the gate pilot needs. |
-| App libraries **(my call)** | Expo Router, TanStack Query, `expo-sqlite` for the offline gate, i18next for English and Hindi. |
+| App libraries **(my call)** | Expo Router, TanStack Query, i18next for English and Hindi. |
 | Shared types | Generated from the backend's OpenAPI description, so app, website and backend cannot drift apart. |
 | Photos | A private Cloud Storage bucket. Links expire after 10 minutes. Images are re-encoded, which removes location data. |
 | Background work | A `jobs` table and a loop inside the API process. No extra queue software. |
@@ -185,21 +185,22 @@ Guard: type, flat, name, photo  ──►  every resident who can approve is ale
 |---|---|
 | Events cannot be edited or deleted. The database refuses it. | Rewriting history |
 | Mistakes are fixed by adding a correction with a reason. The original stays visible. | Quiet changes |
-| Phone time and server time are both kept | Entries written up later |
-| Each gate phone numbers its events 1, 2, 3… and gaps are shown | Entries that never reached the server |
+| The server writes the time of every step, not the phone | Entries written up later |
 | Every event names the guard's shift | "It wasn't me" |
 | Residents can mark an entry "not my visitor" | Invented approvals |
-| The register highlights offline entries, phone approvals, unverified shifts and visitors still inside | Where to look first |
+| The register highlights phone approvals and visitors still inside | Where to look first |
 
 It cannot catch a visitor the guard never enters. Someone with direct access to the database could also remove these protections, so that access stays limited to the operator.
 
-**When the internet is down**
+**When the internet is down** (changed 2026-12-28: the gate is internet only)
 
-- The gate phone keeps flats, daily help and valid passes, and saves entries on the phone.
-- Residents cannot be alerted, so the guard phones them and records the answer.
-- Entries upload in order when the connection returns. Sending one twice has no effect.
-- A shift started offline is marked "PIN not verified", because PINs are never stored on the phone.
-- A pass used offline is checked again on upload. If it was already used up, the entry stays and is highlighted.
+- The gate app shows "No internet" and saves nothing. Approvals, codes and passes wait until it is back.
+- Nobody is let in through the app without an approval the server has seen. A SIM with mobile data in the gate phone is advised.
+
+**Phone call as a backup** (needs internet)
+
+- The guard may call after the resident has not answered for 60 seconds, or straight away if nobody in that flat can get the alert.
+- The entry stays marked "Approved by phone", and the resident can later say "I did not approve this".
 
 **Privacy**
 
@@ -425,24 +426,22 @@ type Me = {
 type StaffRole = "admin" | "manager" | "treasurer" | "secretary" | "worker" | "guard";
 ```
 
-What a gate phone sends, online or later. The server answers for each event separately:
+What a gate phone sends, always online. The server answers for each event separately:
 
 ```ts
 type GateSync = { events: GateEvent[] };
 type GateEvent = {
   id: string;                 // made on the phone
-  deviceSeq: number;          // 1, 2, 3…
   shiftId: string;
   visitId: string;
   kind: "arrived" | "approved" | "refused" | "no_response" | "entered" | "left";
-  occurredAt: string;         // phone time
   flatId?: string;
   decidedVia?: "phone_call" | "pass" | "daily_help";
   visit?: {                   // only with "arrived"
     kind: "guest" | "delivery" | "cab" | "service" | "daily_help";
     flatIds: string[]; name?: string; phone?: string; vehicle?: string;
     company?: string; partySize: number;
-    passId?: string; dailyHelpId?: string; offline: boolean;
+    passId?: string; dailyHelpId?: string;
   };
 };
 type GateSyncResult = { results: { id: string; status: "saved" | "already_saved" | "rejected"; code?: string }[] };
@@ -510,7 +509,7 @@ All paths start with `/api`. `{s}` is the society id.
 ## 11. Testing
 
 - **Access:** for every API call, someone from another society and someone with the wrong role must be refused.
-- **Gate:** sending twice, out of order, long offline periods, two residents answering together, used-up passes, number gaps.
+- **Gate:** sending twice, lost replies, no internet, calling before the wait is over, two residents answering together, used-up passes.
 - **Money:** rounding, part payments, extra payments, late fees, reversals, repeated and missed gateway messages.
 - **Real phones:** visitor alerts on a cheap Android phone in battery-saving mode and on an iPhone, locked and on silent.
 - **With a guard:** time a real guard against the notebook. The target is under 20 seconds for a delivery **(my call)**.

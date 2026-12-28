@@ -1,7 +1,7 @@
-"""The office's register: flags, filters, corrections and gaps."""
+"""The office's register: flags, filters, and corrections."""
 
 from collections.abc import Sequence
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, timedelta
 from typing import Any
 from uuid import UUID
 
@@ -18,7 +18,6 @@ from src.gate.common import (
 )
 from src.gate.models import (
     GateCorrection,
-    GateDevice,
     GateEvent,
     GateVisit,
     GateVisitFlat,
@@ -27,7 +26,6 @@ from src.gate.models import (
 from src.gate.schemas import (
     CorrectionIn,
     CorrectionOut,
-    DeviceGap,
     GateToday,
     RegisterDetail,
     RegisterEvent,
@@ -47,42 +45,21 @@ from src.shared.paging import Cursor
 from src.shared.schemas import Page
 
 STILL_INSIDE_AFTER = timedelta(hours=12)
-LATE_UPLOAD_AFTER = timedelta(minutes=10)
 
 
 def flag_columns() -> dict[str, ColumnElement[bool]]:
     """Each flag as SQL, in the order shown, so filtering and paging agree."""
-    of_visit = GateEvent.visit_id == GateVisit.id
     flat_of_visit = GateVisitFlat.visit_id == GateVisit.id
     return {
-        "recorded_offline": GateVisit.recorded_offline.is_(True),
         "phone_approval": exists().where(
             flat_of_visit,
             GateVisitFlat.decided_via == "phone_call",
             GateVisitFlat.decision == "approved",
         ),
-        "pin_not_verified": exists().where(
-            of_visit,
-            GateEvent.guard_shift_id == GuardShift.id,
-            GuardShift.pin_verified.is_(False),
-        ),
         "disputed": exists().where(flat_of_visit, GateVisitFlat.resident_check == "disputed"),
         "still_inside": and_(
             GateVisit.status == "inside",
             GateVisit.entered_at < utc_now() - STILL_INSIDE_AFTER,
-        ),
-        "late_upload": exists().where(
-            of_visit,
-            GateEvent.gate_device_id.is_not(None),
-            GateEvent.received_at > GateEvent.occurred_at + LATE_UPLOAD_AFTER,
-        ),
-        # See sync: a server-written approval naming a shift is one the server disagreed with,
-        # for a guest pass or for daily help no longer allowed in.
-        "pass_problem": exists().where(
-            of_visit,
-            GateEvent.kind == "approved",
-            GateEvent.gate_device_id.is_(None),
-            GateEvent.guard_shift_id.is_not(None),
         ),
         "corrected": exists().where(GateCorrection.visit_id == GateVisit.id),
     }
@@ -123,7 +100,6 @@ async def rows_out(db: AsyncSession, society: Society, query: Select[Any]) -> li
             | {
                 "guard_name": guard.name if guard else None,
                 "guard_user_id": guard.id if guard else None,
-                "received_at": visit.received_at,
                 "details_removed": visit.purged_at is not None,
                 "flags": [name for name in flag_names if row._mapping[name]],
             }
@@ -207,7 +183,7 @@ async def detail(db: AsyncSession, access: Access, visit_id: UUID) -> RegisterDe
         await db.scalars(
             select(GateEvent)
             .where(GateEvent.visit_id == visit_id)
-            .order_by(GateEvent.occurred_at, GateEvent.received_at, GateEvent.device_seq)
+            .order_by(GateEvent.occurred_at, GateEvent.gate_device_id.is_(None))
         )
     ).all()
     corrections = await corrections_of(db, [visit_id])
@@ -245,8 +221,6 @@ async def detail(db: AsyncSession, access: Access, visit_id: UUID) -> RegisterDe
                         "flat_label": labels.get(e.flat_id) if e.flat_id else None,
                         **by(e.guard_shift_id, e.actor_user_id),
                         "occurred_at": e.occurred_at,
-                        "received_at": e.received_at,
-                        "device_seq": e.device_seq,
                     }
                 )
                 for e in events
@@ -363,40 +337,3 @@ async def today_numbers(db: AsyncSession, society: Society) -> GateToday:
         waiting_now=counts[2],
         flagged_today=counts[3],
     )
-
-
-async def gaps(db: AsyncSession, access: Access, since: datetime) -> list[DeviceGap]:
-    if since.tzinfo is None:
-        since = since.replace(tzinfo=UTC)
-    numbered = (
-        select(
-            GateEvent.gate_device_id.label("device_id"),
-            GateEvent.device_seq.label("seq"),
-            func.lag(GateEvent.device_seq, 1, 0)
-            .over(partition_by=GateEvent.gate_device_id, order_by=GateEvent.device_seq)
-            .label("previous"),
-            func.lag(GateEvent.occurred_at)
-            .over(partition_by=GateEvent.gate_device_id, order_by=GateEvent.device_seq)
-            .label("after"),
-            GateEvent.occurred_at.label("until"),
-        )
-        .where(GateEvent.society_id == access.society.id, GateEvent.gate_device_id.is_not(None))
-        .subquery()
-    )
-    rows = await db.execute(
-        select(numbered, GateDevice.label)
-        .join(GateDevice, GateDevice.id == numbered.c.device_id)
-        .where(numbered.c.seq - numbered.c.previous > 1, numbered.c.until >= since)
-        .order_by(GateDevice.label, numbered.c.device_id, numbered.c.seq)
-    )
-    return [
-        DeviceGap(
-            device_id=row.device_id,
-            device_label=row.label,
-            first_missing=row.previous + 1,
-            last_missing=row.seq - 1,
-            after=row.after,
-            until=row.until,
-        )
-        for row in rows
-    ]

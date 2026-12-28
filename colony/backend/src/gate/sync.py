@@ -1,5 +1,8 @@
-"""Saves what a gate phone recorded, online or hours later, exactly once."""
+"""Saves what a gate phone sends, exactly once and with the server's own time.
 
+The phone records nothing by itself: a step counts only when it is saved here."""
+
+from datetime import datetime
 from typing import Literal
 from uuid import UUID
 
@@ -15,10 +18,10 @@ from src.gate.devices import lock_device
 from src.gate.models import GateCode, GateEvent, GateVisit, GateVisitFlat, GuardShift
 from src.gate.passes import is_usable, lock_pass, use_entry
 from src.gate.schemas import GateEventIn, NewVisit, SyncIn, SyncOut, SyncResult
-from src.gate.visits import lock_visit, next_status, visit_flats
+from src.gate.visits import lock_visit, may_phone, next_status, visit_flats
 from src.identity.phone import normalize_in_phone
 from src.properties.access import flat_user_ids
-from src.properties.models import Flat
+from src.properties.models import Flat, Society
 from src.shared.audit import record_audit
 from src.shared.errors import Unprocessable
 from src.shared.models import AuditEvent, utc_now
@@ -33,7 +36,8 @@ class Rejected(Exception):
 
 
 async def sync(db: AsyncSession, phone: GatePhone, body: SyncIn) -> SyncOut:
-    society_id, device_id, gate_id = phone.society.id, phone.device.id, phone.device.gate_id
+    society, device_id, gate_id = phone.society, phone.device.id, phone.device.gate_id
+    society_id = society.id
     # One upload at a time per phone, so a batch sent twice at once is saved once.
     await lock_device(db, device_id)
     phone.device.last_seen_at = utc_now()
@@ -43,7 +47,7 @@ async def sync(db: AsyncSession, phone: GatePhone, body: SyncIn) -> SyncOut:
     for event in body.events:
         try:
             async with db.begin_nested():
-                status = await _save(db, society_id, device_id, gate_id, event)
+                status = await _save(db, society, device_id, gate_id, event)
             results.append(SyncResult(id=event.id, status=status))
             continue
         except Rejected as rejected:
@@ -60,8 +64,8 @@ async def sync(db: AsyncSession, phone: GatePhone, body: SyncIn) -> SyncOut:
 async def _keep_rejected(
     db: AsyncSession, society_id: UUID, device_id: UUID, event: GateEventIn, code: str
 ) -> None:
-    """The register refuses it, but the audit log says what the phone sent, so the missing
-    number can be explained. Sending it again adds nothing."""
+    """The register refuses it, but the audit log says what the phone sent. Sending it again
+    adds nothing."""
     kept = await db.scalar(
         select(AuditEvent.id)
         .where(
@@ -87,16 +91,15 @@ async def _keep_rejected(
             "visit_id": str(event.visit_id),
             "shift_id": str(event.shift_id),
             "device_id": str(device_id),
-            "device_seq": event.device_seq,
-            "occurred_at": event.occurred_at.isoformat(),
         },
     )
     await db.flush()
 
 
 async def _save(
-    db: AsyncSession, society_id: UUID, device_id: UUID, gate_id: UUID, event: GateEventIn
+    db: AsyncSession, society: Society, device_id: UUID, gate_id: UUID, event: GateEventIn
 ) -> Literal["saved", "already_saved"]:
+    society_id = society.id
     saved_by = (
         await db.execute(select(GateEvent.gate_device_id).where(GateEvent.id == event.id))
     ).first()
@@ -104,43 +107,40 @@ async def _save(
         if saved_by[0] == device_id:
             return "already_saved"
         raise Rejected("not_allowed_now")
-    used = await db.scalar(
-        select(GateEvent.id).where(
-            GateEvent.gate_device_id == device_id, GateEvent.device_seq == event.device_seq
-        )
-    )
-    if used is not None:
-        raise Rejected("sequence_reused")
     shift = await db.scalar(
-        select(GuardShift.id).where(
+        select(GuardShift).where(
             GuardShift.id == event.shift_id, GuardShift.gate_device_id == device_id
         )
     )
     if shift is None:
         raise Rejected("unknown_shift")
+    if shift.ended_at is not None:
+        raise Rejected("no_open_shift")
 
     record = GateEvent(
         id=event.id,
         society_id=society_id,
         visit_id=event.visit_id,
         kind=event.kind,
-        guard_shift_id=shift,
+        guard_shift_id=shift.id,
         gate_device_id=device_id,
-        device_seq=event.device_seq,
-        occurred_at=event.occurred_at,
+        occurred_at=utc_now(),
     )
     if event.kind == "arrived":
         if event.visit is None:
             raise Rejected("missing_field")
-        await _arrive(db, society_id, gate_id, event, event.visit, record)
+        await _arrive(db, society_id, gate_id, event.visit, record)
     else:
-        record.flat_id = await _change(db, society_id, event)
+        record.flat_id = await _change(db, society, event, record.occurred_at)
         db.add(record)
     return "saved"
 
 
-async def _change(db: AsyncSession, society_id: UUID, event: GateEventIn) -> UUID | None:
+async def _change(
+    db: AsyncSession, society: Society, event: GateEventIn, now: datetime
+) -> UUID | None:
     """Apply an answer, entry or exit. Returns the flat an answer is about."""
+    society_id = society.id
     answer = event.kind in ("approved", "refused", "no_response")
     by_phone = event.kind in ("approved", "refused")
     if (answer and event.flat_id is None) or (by_phone and event.decided_via is None):
@@ -152,12 +152,12 @@ async def _change(db: AsyncSession, society_id: UUID, event: GateEventIn) -> UUI
     if event.kind == "entered":
         if visit.status != "approved":
             raise Rejected("not_allowed_now")
-        visit.status, visit.entered_at = "inside", event.occurred_at
+        visit.status, visit.entered_at = "inside", now
         return None
     if event.kind == "left":
         if visit.status != "inside":
             raise Rejected("not_allowed_now")
-        visit.status, visit.left_at = "left", event.occurred_at
+        visit.status, visit.left_at = "left", now
         return None
 
     assert event.flat_id is not None
@@ -168,9 +168,11 @@ async def _change(db: AsyncSession, society_id: UUID, event: GateEventIn) -> UUI
     open_to = ("pending", "no_response") if by_phone else ("pending",)
     if row.decision not in open_to or visit.status == "left":
         raise Rejected("not_allowed_now")
+    if not await may_phone(db, society, visit, row.flat_id):
+        raise Rejected("ask_app_first")
     row.decision = event.kind
     if by_phone:
-        row.decided_via, row.decided_at = "phone_call", event.occurred_at
+        row.decided_via, row.decided_at = "phone_call", now
     visit.status = next_status(visit.status, [r.decision for r in rows.values()])
     if by_phone:
         labels = await flat_labels(db, society_id, [row.flat_id])
@@ -198,7 +200,6 @@ async def _arrive(
     db: AsyncSession,
     society_id: UUID,
     gate_id: UUID,
-    event: GateEventIn,
     new: NewVisit,
     record: GateEvent,
 ) -> None:
@@ -210,12 +211,10 @@ async def _arrive(
     )
     if set(flat_ids) - known:
         raise Rejected("unknown_flat")
-    if await lock_visit(db, society_id, event.visit_id) is not None:
+    if await lock_visit(db, society_id, record.visit_id) is not None:
         raise Rejected("not_allowed_now")
 
-    # flat -> "pass" or "daily_help"; ``doubtful`` flats were let in on the guard's word alone.
-    approved: dict[UUID, str] = {}
-    doubtful: set[UUID] = set()
+    approved: dict[UUID, str] = {}  # flat -> "pass" or "daily_help"
     helper: GateCode | None = None
     if new.gate_code_id is not None:
         helper = await db.scalar(
@@ -223,29 +222,23 @@ async def _arrive(
                 GateCode.society_id == society_id, GateCode.id == new.gate_code_id
             )
         )
-        if helper is None or not (helper.is_active or new.offline):
+        if helper is None or not helper.is_active:
             raise Rejected("unknown_daily_help")
         works = (await works_in(db, society_id, [helper.user_id]))[helper.user_id]
         for flat_id in works.keys() & set(flat_ids):
             approved[flat_id] = "daily_help"
-            if not helper.is_active:
-                doubtful.add(flat_id)
     if new.pass_id is not None:
         found = await lock_pass(db, society_id, new.pass_id)
         if found is None or found[0].flat_id not in flat_ids:
             raise Rejected("invalid_pass")
         guest_pass, maker_allowed = found
-        at = event.occurred_at if new.offline else utc_now()
-        approved[guest_pass.flat_id] = "pass"
-        if maker_allowed and is_usable(guest_pass, at):
-            use_entry(guest_pass)
-        elif new.offline:
-            doubtful.add(guest_pass.flat_id)
-        else:
+        if not maker_allowed or not is_usable(guest_pass, record.occurred_at):
             raise Rejected("invalid_pass")
+        use_entry(guest_pass)
+        approved[guest_pass.flat_id] = "pass"
 
     visit = GateVisit(
-        id=event.visit_id,
+        id=record.visit_id,
         society_id=society_id,
         gate_id=gate_id,
         kind=new.kind,
@@ -257,8 +250,7 @@ async def _arrive(
         pass_id=new.pass_id,
         gate_code_id=new.gate_code_id,
         status="approved" if approved else "waiting",
-        arrived_at=event.occurred_at,
-        recorded_offline=new.offline,
+        arrived_at=record.occurred_at,
     )
     db.add(visit)
     await db.flush()
@@ -272,20 +264,17 @@ async def _arrive(
                 flat_id=flat_id,
                 decision="approved" if via else "pending",
                 decided_via=via,
-                decided_at=event.occurred_at if via else None,
+                decided_at=record.occurred_at if via else None,
             )
         )
         if via:
-            # An approval that names a guard's shift means the server did not agree with it;
-            # the register shows that as "pass_problem".
             db.add(
                 GateEvent(
                     society_id=society_id,
                     visit_id=visit.id,
                     kind="approved",
                     flat_id=flat_id,
-                    guard_shift_id=record.guard_shift_id if flat_id in doubtful else None,
-                    occurred_at=event.occurred_at,
+                    occurred_at=record.occurred_at,
                 )
             )
     await db.flush()
@@ -303,7 +292,7 @@ async def _arrive(
                 new.kind,
                 names[helper.user_id] if helper and approved[flat_id] == "daily_help" else None,
             )
-        elif not new.offline:
+        else:
             await messages.visitor_waiting(
                 db, society_id, visit.id, flat_id, labels[flat_id], new.kind
             )

@@ -36,7 +36,7 @@ async def test_visitor_photo_is_shown_then_really_deleted(
     client: AsyncClient, db: AsyncSession, folder: Path
 ) -> None:
     world, phone = await make_gate(client, db)
-    visit = await phone.arrive(world.a101, offline=True, at=ago(days=10))
+    visit = await phone.arrive(world.a101, at=ago(days=10))
     url = f"/api/gate/visits/{visit}/photo"
     bad = await client.post(
         url, files={"file": ("v.jpg", b"not a photo", "image/jpeg")}, headers=phone.headers

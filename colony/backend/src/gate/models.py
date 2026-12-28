@@ -2,12 +2,10 @@ import uuid
 from datetime import datetime
 
 from sqlalchemy import (
-    BigInteger,
     CheckConstraint,
     ForeignKey,
     Index,
     UniqueConstraint,
-    func,
     text,
 )
 from sqlalchemy.orm import Mapped, mapped_column
@@ -68,7 +66,6 @@ class GuardShift(Base, UUIDPrimaryKeyMixin):
     society_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("colony.societies.id"))
     gate_device_id: Mapped[uuid.UUID]
     role_id: Mapped[uuid.UUID]
-    pin_verified: Mapped[bool]
     started_at: Mapped[datetime]
     ended_at: Mapped[datetime | None]
 
@@ -161,8 +158,6 @@ class GateVisit(Base, UUIDPrimaryKeyMixin):
     gate_code_id: Mapped[uuid.UUID | None]
     status: Mapped[str]
     arrived_at: Mapped[datetime]
-    received_at: Mapped[datetime] = mapped_column(server_default=func.now())
-    recorded_offline: Mapped[bool] = mapped_column(default=False)
     entered_at: Mapped[datetime | None]
     left_at: Mapped[datetime | None]
     purged_at: Mapped[datetime | None]
@@ -207,7 +202,6 @@ class GateEvent(Base, UUIDPrimaryKeyMixin):
         in_society("gate_events", "flat_id", "flats"),
         in_society("gate_events", "guard_shift_id", "guard_shifts"),
         in_society("gate_events", "gate_device_id", "gate_devices"),
-        UniqueConstraint("gate_device_id", "device_seq"),
         one_of(
             "kind",
             "arrived",
@@ -221,7 +215,6 @@ class GateEvent(Base, UUIDPrimaryKeyMixin):
             "disputed",
             "purged",
         ),
-        CheckConstraint("(gate_device_id IS NULL) = (device_seq IS NULL)", name="device_seq"),
         CheckConstraint("gate_device_id IS NULL OR guard_shift_id IS NOT NULL", name="shift"),
         Index("ix_gate_events_visit", "visit_id", "occurred_at"),
     )
@@ -233,9 +226,7 @@ class GateEvent(Base, UUIDPrimaryKeyMixin):
     guard_shift_id: Mapped[uuid.UUID | None]
     actor_user_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("colony.users.id"))
     gate_device_id: Mapped[uuid.UUID | None]
-    device_seq: Mapped[int | None] = mapped_column(BigInteger)
     occurred_at: Mapped[datetime]
-    received_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
 
 class GateCorrection(Base, UUIDPrimaryKeyMixin, CreatedMixin):

@@ -102,11 +102,10 @@ class GateHelp(ApiOut):
 
 
 class GateData(ApiOut):
-    """Everything the phone keeps so it can work without internet. No resident numbers."""
+    """What the gate phone shows and searches in. No resident numbers."""
 
     server_time: datetime
     visitor_response_seconds: int
-    last_device_seq: int  # highest saved event number for this phone
     guards: list[GateGuard]
     flats: list[GateFlat]
     passes: list[GatePass]  # usable now or in the next 48 hours
@@ -116,19 +115,13 @@ class GateData(ApiOut):
 class ShiftIn(ApiIn):
     id: UUID
     role_id: UUID
-    pin: Pin | None = None  # null only when the shift began offline
-    started_at: AwareDatetime
-
-
-class ShiftEnd(ApiIn):
-    ended_at: AwareDatetime
+    pin: Pin
 
 
 class ShiftOut(ApiOut):
     id: UUID
     role_id: UUID
     guard_name: str
-    pin_verified: bool
     started_at: datetime
     ended_at: datetime | None
 
@@ -143,16 +136,15 @@ class NewVisit(ApiIn):
     party_size: int = Field(default=1, ge=1, le=50)
     pass_id: UUID | None = None
     gate_code_id: UUID | None = None
-    offline: bool = False
 
 
 class GateEventIn(ApiIn):
+    """The server writes the time, so nothing can be recorded for earlier."""
+
     id: UUID
-    device_seq: int = Field(ge=1)
     shift_id: UUID
     visit_id: UUID
     kind: Literal["arrived", "approved", "refused", "no_response", "entered", "left"]
-    occurred_at: AwareDatetime
     flat_id: UUID | None = None  # required for approved, refused and no_response
     decided_via: Literal["phone_call"] | None = None  # required for approved and refused
     visit: NewVisit | None = None  # required for, and only for, arrived
@@ -280,13 +272,9 @@ class DailyHelpOut(ApiOut):
 
 # ---- The office's register ----
 RegisterFlag = Literal[
-    "recorded_offline",
     "phone_approval",
-    "pin_not_verified",
     "disputed",
     "still_inside",  # entered over 12 hours ago
-    "late_upload",  # reached the server over 10 minutes after it happened
-    "pass_problem",  # used offline when the pass was no longer valid
     "corrected",
 ]
 
@@ -294,7 +282,6 @@ RegisterFlag = Literal[
 class RegisterRow(VisitOut):
     guard_name: str | None
     guard_user_id: UUID | None
-    received_at: datetime
     details_removed: bool
     flags: list[RegisterFlag]
 
@@ -305,8 +292,6 @@ class RegisterEvent(ApiOut):
     by: str  # guard's or resident's name, or "System"
     by_user_id: UUID | None
     occurred_at: datetime
-    received_at: datetime
-    device_seq: int | None
 
 
 class CorrectionIn(ApiIn):
@@ -330,15 +315,6 @@ class RegisterDetail(RegisterRow):
     visitor_phone: str | None
     events: list[RegisterEvent]
     corrections: list[CorrectionOut]
-
-
-class DeviceGap(ApiOut):
-    device_id: UUID
-    device_label: str
-    first_missing: int
-    last_missing: int
-    after: datetime | None  # when the event before the gap happened
-    until: datetime  # when the event after the gap happened
 
 
 class GateToday(ApiOut):

@@ -49,7 +49,7 @@ function StartShift() {
       {guard ? (
         <>
           <Field label={t("gate.pin")} value={pin} onChangeText={setPin} keyboardType="number-pad" secureTextEntry maxLength={6} />
-          <Button big label={t("gate.startShift")} onPress={start} disabled={pin.length !== 6} />
+          <Button big label={t("gate.startShift")} onPress={start} disabled={!state.online || pin.length !== 6} />
         </>
       ) : null}
       <ErrorText error={error} />
@@ -80,7 +80,6 @@ function Home() {
   const gateName = useGateName();
   const now = useNow();
   const lists = gateLists(state.visits, now);
-  const responseSeconds = state.data?.visitor_response_seconds ?? 60;
   const [error, setError] = useState<unknown>(null);
   const theme = useGateTheme();
 
@@ -102,36 +101,35 @@ function Home() {
             <Strong>{state.shift?.guardName}</Strong>
           </Row>
           <GateBanner />
-          {state.shift && !state.shift.pinVerified ? <Muted>{t("gate.pinNotChecked")}</Muted> : null}
         </>
       }
     >
       <Row>
         {KINDS.map((kind) => (
           <View key={kind} style={{ flexBasis: "45%", flexGrow: 1 }}>
-            <Button big label={t(`kind.${kind}`)} onPress={() => router.push({ pathname: "/gate/entry", params: { kind } })} />
+            <Button big disabled={!state.online} label={t(`kind.${kind}`)} onPress={() => router.push({ pathname: "/gate/entry", params: { kind } })} />
           </View>
         ))}
       </Row>
-      <Button big kind="secondary" label={t("gate.code")} onPress={() => router.push("/gate/code")} />
+      <Button big kind="secondary" disabled={!state.online} label={t("gate.code")} onPress={() => router.push("/gate/code")} />
       <Button kind="secondary" label={t("gate.shiftEntries")} onPress={() => router.push("/gate/shift")} />
       <ErrorText error={error} />
 
       {lists.waiting.length ? <Title>{t("gate.waiting", { count: lists.waiting.length })}</Title> : null}
       {lists.waiting.map((visit) => {
-        const left = secondsLeft(visit, responseSeconds, state.offsetMs, now);
+        const left = secondsLeft(visit.answerBy, state.offsetMs, now);
         return (
           <VisitRow
             key={visit.id}
             visit={visit}
-            action={<Title>{left && state.online ? formatCountdown(left) : t("gate.call")}</Title>}
+            action={<Title>{left ? formatCountdown(left) : t("gate.call")}</Title>}
           />
         );
       })}
 
       {lists.approved.length ? <Title>{t("gate.ready", { count: lists.approved.length })}</Title> : null}
       {lists.approved.map((visit) => (
-        <VisitRow key={visit.id} visit={visit} action={<Button big label={t("gate.entered")} onPress={step(visit.id, "entered")} />} />
+        <VisitRow key={visit.id} visit={visit} action={<Button big disabled={!state.online} label={t("gate.entered")} onPress={step(visit.id, "entered")} />} />
       ))}
 
       {lists.refused.length ? <Title>{t("gate.refused", { count: lists.refused.length })}</Title> : null}
@@ -141,7 +139,7 @@ function Home() {
 
       <Title>{t("gate.inside", { count: lists.inside.length })}</Title>
       {lists.inside.map((visit) => (
-        <VisitRow key={visit.id} visit={visit} action={<Button big kind="secondary" label={t("gate.left")} onPress={step(visit.id, "left")} />} />
+        <VisitRow key={visit.id} visit={visit} action={<Button big kind="secondary" disabled={!state.online} label={t("gate.left")} onPress={step(visit.id, "left")} />} />
       ))}
 
       <Choices<GateTheme>

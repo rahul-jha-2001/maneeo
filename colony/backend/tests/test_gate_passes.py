@@ -77,14 +77,10 @@ async def test_two_gates_cannot_both_use_the_last_entry(
     assert sorted(await asyncio.gather(use(phone), use(other))) == ["None", "invalid_pass"]
 
 
-async def test_offline_use_of_a_dead_pass_is_kept_and_flagged(
-    client: AsyncClient, db: AsyncSession
-) -> None:
+async def test_a_dead_pass_lets_nobody_in(client: AsyncClient, db: AsyncSession) -> None:
     world, phone = await make_gate(client, db)
-    pass_id = (await make_pass(client, world, world.owner, world.a101)).json()["id"]
-    good = await phone.arrive(world.a101, pass_id=pass_id, offline=True)
-    assert "pass_problem" not in (await register_row(client, world, good))["flags"]
-
+    used_up = (await make_pass(client, world, world.owner, world.a101)).json()["id"]
+    await phone.arrive(world.a101, pass_id=used_up)
     cancelled = (await make_pass(client, world, world.owner, world.a101)).json()["id"]
     await client.post(f"{world.url}/passes/{cancelled}/cancel", headers=world.owner.headers)
     expired = (await make_pass(client, world, world.owner, world.a101)).json()["id"]
@@ -94,16 +90,10 @@ async def test_offline_use_of_a_dead_pass_is_kept_and_flagged(
         .values(valid_from=utc_now() - timedelta(days=3), valid_until=utc_now() - timedelta(days=2))
     )
     await db.commit()
-    for dead in (pass_id, cancelled, expired):
-        (online,) = await phone.sync(phone.arrival(world.a101, pass_id=dead))
-        assert online["code"] == "invalid_pass"
-        arrival = phone.arrival(world.a101, pass_id=dead, offline=True)
-        visit = str(arrival["visit_id"])
-        await phone.save(arrival, phone.event("entered", visit))
-        row = await register_row(client, world, visit)
-        assert "pass_problem" in row["flags"] and row["status"] == "inside"
-    used = await db.get(VisitorPass, UUID(pass_id))
-    assert used is not None and used.used_entries == 1
+    for dead in (used_up, cancelled, expired):
+        arrival = phone.arrival(world.a101, pass_id=dead)
+        results = await phone.sync(arrival, phone.event("entered", str(arrival["visit_id"])))
+        assert [r["code"] for r in results] == ["invalid_pass", "unknown_visit"]
 
 
 async def test_a_pass_dies_when_its_maker_moves_out(client: AsyncClient, db: AsyncSession) -> None:
@@ -253,9 +243,6 @@ async def test_daily_help_is_managed_by_the_office(client: AsyncClient, db: Asyn
     (result,) = await phone.sync(phone.arrival(world.b201, gate_code_id=helper["id"]))
     assert result["code"] == "unknown_daily_help"
     assert (await client.get("/api/gate/data", headers=phone.headers)).json()["daily_help"] == []
-    # A phone that was offline had not heard yet: the entry is kept, and the office sees it.
-    visit = await phone.arrive(world.b201, gate_code_id=helper["id"], offline=True)
-    assert "pass_problem" in (await register_row(client, world, visit))["flags"]
 
 
 async def test_a_taken_daily_help_code_is_replaced(

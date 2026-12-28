@@ -2287,16 +2287,6 @@
       }
      }
     ],
-    "requestBody": {
-     "required": true,
-     "content": {
-      "application/json": {
-       "schema": {
-        "$ref": "#/components/schemas/ShiftEnd"
-       }
-      }
-     }
-    },
     "responses": {
      "200": {
       "description": "Successful Response",
@@ -3729,80 +3719,6 @@
        "application/json": {
         "schema": {
          "$ref": "#/components/schemas/GateToday"
-        }
-       }
-      }
-     },
-     "422": {
-      "description": "Validation Error",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/HTTPValidationError"
-        }
-       }
-      }
-     }
-    }
-   }
-  },
-  "/api/societies/{society_id}/register/gaps": {
-   "get": {
-    "tags": [
-     "gate"
-    ],
-    "summary": "Register Gaps",
-    "description": "Missing event numbers per gate phone.",
-    "operationId": "register_gaps_api_societies__society_id__register_gaps_get",
-    "parameters": [
-     {
-      "name": "society_id",
-      "in": "path",
-      "required": true,
-      "schema": {
-       "type": "string",
-       "format": "uuid",
-       "title": "Society Id"
-      }
-     },
-     {
-      "name": "since",
-      "in": "query",
-      "required": true,
-      "schema": {
-       "type": "string",
-       "format": "date-time",
-       "title": "Since"
-      }
-     },
-     {
-      "name": "authorization",
-      "in": "header",
-      "required": false,
-      "schema": {
-       "anyOf": [
-        {
-         "type": "string"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "title": "Authorization"
-      }
-     }
-    ],
-    "responses": {
-     "200": {
-      "description": "Successful Response",
-      "content": {
-       "application/json": {
-        "schema": {
-         "type": "array",
-         "items": {
-          "$ref": "#/components/schemas/DeviceGap"
-         },
-         "title": "Response Register Gaps Api Societies  Society Id  Register Gaps Get"
         }
        }
       }
@@ -10864,54 +10780,6 @@
     ],
     "title": "DecisionIn"
    },
-   "DeviceGap": {
-    "properties": {
-     "device_id": {
-      "type": "string",
-      "format": "uuid",
-      "title": "Device Id"
-     },
-     "device_label": {
-      "type": "string",
-      "title": "Device Label"
-     },
-     "first_missing": {
-      "type": "integer",
-      "title": "First Missing"
-     },
-     "last_missing": {
-      "type": "integer",
-      "title": "Last Missing"
-     },
-     "after": {
-      "anyOf": [
-       {
-        "type": "string",
-        "format": "date-time"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "After"
-     },
-     "until": {
-      "type": "string",
-      "format": "date-time",
-      "title": "Until"
-     }
-    },
-    "type": "object",
-    "required": [
-     "device_id",
-     "device_label",
-     "first_missing",
-     "last_missing",
-     "after",
-     "until"
-    ],
-    "title": "DeviceGap"
-   },
    "DuesList": {
     "properties": {
      "due_paise": {
@@ -11958,10 +11826,6 @@
       "type": "integer",
       "title": "Visitor Response Seconds"
      },
-     "last_device_seq": {
-      "type": "integer",
-      "title": "Last Device Seq"
-     },
      "guards": {
       "items": {
        "$ref": "#/components/schemas/GateGuard"
@@ -11995,14 +11859,13 @@
     "required": [
      "server_time",
      "visitor_response_seconds",
-     "last_device_seq",
      "guards",
      "flats",
      "passes",
      "daily_help"
     ],
     "title": "GateData",
-    "description": "Everything the phone keeps so it can work without internet. No resident numbers."
+    "description": "What the gate phone shows and searches in. No resident numbers."
    },
    "GateDeviceCreated": {
     "properties": {
@@ -12140,11 +12003,6 @@
       "format": "uuid",
       "title": "Id"
      },
-     "device_seq": {
-      "type": "integer",
-      "minimum": 1.0,
-      "title": "Device Seq"
-     },
      "shift_id": {
       "type": "string",
       "format": "uuid",
@@ -12166,11 +12024,6 @@
        "left"
       ],
       "title": "Kind"
-     },
-     "occurred_at": {
-      "type": "string",
-      "format": "date-time",
-      "title": "Occurred At"
      },
      "flat_id": {
       "anyOf": [
@@ -12211,13 +12064,12 @@
     "type": "object",
     "required": [
      "id",
-     "device_seq",
      "shift_id",
      "visit_id",
-     "kind",
-     "occurred_at"
+     "kind"
     ],
-    "title": "GateEventIn"
+    "title": "GateEventIn",
+    "description": "The server writes the time, so nothing can be recorded for earlier."
    },
    "GateFlat": {
     "properties": {
@@ -13170,11 +13022,6 @@
        }
       ],
       "title": "Gate Code Id"
-     },
-     "offline": {
-      "type": "boolean",
-      "title": "Offline",
-      "default": false
      }
     },
     "additionalProperties": false,
@@ -14780,11 +14627,6 @@
       ],
       "title": "Guard User Id"
      },
-     "received_at": {
-      "type": "string",
-      "format": "date-time",
-      "title": "Received At"
-     },
      "details_removed": {
       "type": "boolean",
       "title": "Details Removed"
@@ -14793,13 +14635,9 @@
       "items": {
        "type": "string",
        "enum": [
-        "recorded_offline",
         "phone_approval",
-        "pin_not_verified",
         "disputed",
         "still_inside",
-        "late_upload",
-        "pass_problem",
         "corrected"
        ]
       },
@@ -14850,7 +14688,6 @@
      "flats",
      "guard_name",
      "guard_user_id",
-     "received_at",
      "details_removed",
      "flags",
      "visitor_phone",
@@ -14908,22 +14745,6 @@
       "type": "string",
       "format": "date-time",
       "title": "Occurred At"
-     },
-     "received_at": {
-      "type": "string",
-      "format": "date-time",
-      "title": "Received At"
-     },
-     "device_seq": {
-      "anyOf": [
-       {
-        "type": "integer"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Device Seq"
      }
     },
     "type": "object",
@@ -14932,9 +14753,7 @@
      "flat_label",
      "by",
      "by_user_id",
-     "occurred_at",
-     "received_at",
-     "device_seq"
+     "occurred_at"
     ],
     "title": "RegisterEvent"
    },
@@ -15089,11 +14908,6 @@
       ],
       "title": "Guard User Id"
      },
-     "received_at": {
-      "type": "string",
-      "format": "date-time",
-      "title": "Received At"
-     },
      "details_removed": {
       "type": "boolean",
       "title": "Details Removed"
@@ -15102,13 +14916,9 @@
       "items": {
        "type": "string",
        "enum": [
-        "recorded_offline",
         "phone_approval",
-        "pin_not_verified",
         "disputed",
         "still_inside",
-        "late_upload",
-        "pass_problem",
         "corrected"
        ]
       },
@@ -15134,7 +14944,6 @@
      "flats",
      "guard_name",
      "guard_user_id",
-     "received_at",
      "details_removed",
      "flags"
     ],
@@ -16270,21 +16079,6 @@
     ],
     "title": "ScheduleStart"
    },
-   "ShiftEnd": {
-    "properties": {
-     "ended_at": {
-      "type": "string",
-      "format": "date-time",
-      "title": "Ended At"
-     }
-    },
-    "additionalProperties": false,
-    "type": "object",
-    "required": [
-     "ended_at"
-    ],
-    "title": "ShiftEnd"
-   },
    "ShiftIn": {
     "properties": {
      "id": {
@@ -16298,21 +16092,9 @@
       "title": "Role Id"
      },
      "pin": {
-      "anyOf": [
-       {
-        "type": "string",
-        "pattern": "^[0-9]{6}$"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Pin"
-     },
-     "started_at": {
       "type": "string",
-      "format": "date-time",
-      "title": "Started At"
+      "pattern": "^[0-9]{6}$",
+      "title": "Pin"
      }
     },
     "additionalProperties": false,
@@ -16320,7 +16102,7 @@
     "required": [
      "id",
      "role_id",
-     "started_at"
+     "pin"
     ],
     "title": "ShiftIn"
    },
@@ -16339,10 +16121,6 @@
      "guard_name": {
       "type": "string",
       "title": "Guard Name"
-     },
-     "pin_verified": {
-      "type": "boolean",
-      "title": "Pin Verified"
      },
      "started_at": {
       "type": "string",
@@ -16367,7 +16145,6 @@
      "id",
      "role_id",
      "guard_name",
-     "pin_verified",
      "started_at",
      "ended_at"
     ],

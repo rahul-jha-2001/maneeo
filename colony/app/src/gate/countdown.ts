@@ -3,17 +3,10 @@ export function clockOffset(serverTime: string, phoneNow: number): number {
   return Date.parse(serverTime) - phoneNow;
 }
 
-export function secondsLeft(
-  visit: { answerBy: string | null; arrivedAt: string },
-  responseSeconds: number,
-  offsetMs: number,
-  phoneNow: number,
-): number {
-  // answerBy is server time; arrivedAt of an entry not yet read back is phone time.
-  const left = visit.answerBy
-    ? Date.parse(visit.answerBy) - (phoneNow + offsetMs)
-    : Date.parse(visit.arrivedAt) + responseSeconds * 1000 - phoneNow;
-  return Math.max(0, Math.min(responseSeconds, Math.ceil(left / 1000)));
+/** How long the guard still waits for an answer in the app. ``answerBy`` is server time. */
+export function secondsLeft(answerBy: string | null, offsetMs: number, phoneNow: number): number {
+  if (!answerBy) return 0;
+  return Math.max(0, Math.ceil((Date.parse(answerBy) - (phoneNow + offsetMs)) / 1000));
 }
 
 export function formatCountdown(seconds: number): string {

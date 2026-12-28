@@ -244,17 +244,9 @@ export const en = {
     "left": "Left"
   },
   "flags": {
-    "recorded_offline": {
-      "name": "Recorded offline",
-      "why": "The gate phone had no internet, so nobody was asked in the app."
-    },
     "phone_approval": {
       "name": "Approved by phone",
       "why": "The guard phoned the resident and recorded the answer."
-    },
-    "pin_not_verified": {
-      "name": "PIN not checked",
-      "why": "The guard's shift started without a PIN check."
     },
     "disputed": {
       "name": "Resident disputes it",
@@ -263,14 +255,6 @@ export const en = {
     "still_inside": {
       "name": "Still inside",
       "why": "Entered long ago and no exit was recorded."
-    },
-    "late_upload": {
-      "name": "Uploaded late",
-      "why": "It reached the server long after it was recorded."
-    },
-    "pass_problem": {
-      "name": "Pass problem",
-      "why": "The guest pass or daily help was no longer valid when the guard let them in."
     },
     "corrected": {
       "name": "Corrected",
@@ -321,7 +305,6 @@ export const en = {
     "left": "Left",
     "guard": "Guard",
     "gate": "Gate",
-    "received": "Reached server",
     "flaggedOnly": "Only entries to check",
     "search": "Visitor, vehicle or company",
     "empty": "No entries match.",
@@ -336,13 +319,8 @@ export const en = {
     "exportTitle": "Download the register",
     "exportHint": "Up to 92 days at a time.",
     "badRange": "Choose an end date on or after the start, at most 92 days.",
-    "gaps": "Missing entries",
-    "gapsHint": "Each gate phone numbers its entries. These numbers are missing from the register in the last 7 days.",
-    "gapItem": "{{device}}: numbers {{first}} to {{last}}, before {{until}}",
-    "noGaps": "No missing entries in the last 7 days.",
     "answers": "Flats and answers",
     "history": "Recorded events",
-    "eventNumber": "Phone entry {{number}}",
     "corrections": "Corrections",
     "addCorrection": "Add a correction",
     "correctionHint": "The original stays visible next to the correction.",

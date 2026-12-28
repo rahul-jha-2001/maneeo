@@ -25,7 +25,7 @@ function Running({ engine, children }: { engine: GateEngine; children: ReactNode
     statuses.current = new Map(state.visits.map((v) => [v.id, v.status]));
   }, [state.visits]);
 
-  // Upload and poll for as long as the app is open: often while someone waits.
+  // Ask the server for as long as the app is open: often while someone waits.
   useEffect(() => {
     let last = 0;
     const round = () => {
@@ -34,7 +34,8 @@ function Running({ engine, children }: { engine: GateEngine; children: ReactNode
     };
     round();
     const timer = setInterval(() => {
-      if (Date.now() - last >= pollDelay(engine.getState().visits, Date.now())) round();
+      const { visits, online } = engine.getState();
+      if (Date.now() - last >= pollDelay(visits, online, Date.now())) round();
     }, 1000);
     const sub = AppState.addEventListener("change", (s) => {
       if (s === "active") round();
@@ -53,7 +54,7 @@ export function GateProvider({ children }: { children: ReactNode }) {
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     openGate().then(
-      (gate) => setEngine(gate.engine),
+      (gate) => setEngine(gate),
       () => setTimeout(() => setAttempt((n) => n + 1), 2000),
     );
   }, [attempt]);

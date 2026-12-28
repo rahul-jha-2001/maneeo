@@ -1,193 +1,150 @@
 import { ApiError, NetworkError, type Api } from "../api/client";
-import type { CallNumber, GateData, ShiftIn, ShiftOut, SyncOut, VisitOut } from "../api/types";
+import type { CallNumber, GateData, GateEventIn, ShiftIn, SyncOut, VisitOut } from "../api/types";
 import { findCode, type CodeMatch } from "./codes";
 import { clockOffset } from "./countdown";
-import { fromServer, shiftList, type LocalVisit } from "./visitState";
-import type { EventDraft, GateStore, QueueItem, Shift, Snapshot } from "./store";
+import { fromServer, type LocalVisit } from "./visitState";
 
-export type GateState = Snapshot & {
+export type Shift = { id: string; guardName: string; startedAt: string };
+
+/** What must survive the app being closed. Entries are not here: only the server keeps those. */
+export type Saved = { shift: Shift | null; photos: { visitId: string; uri: string }[] };
+
+export type GateState = {
+  data: GateData | null;
+  shift: Shift | null;
+  visits: LocalVisit[];
   online: boolean;
-  /** The office switched this phone off. Nothing can be sent until it is scanned again. */
+  /** The office switched this phone off. Nothing can be saved until it is scanned again. */
   revoked: boolean;
   offsetMs: number;
 };
 
+/** A step without the fields the engine fills in itself. */
+export type EventDraft = Omit<GateEventIn, "id" | "shift_id">;
+
 type Deps = {
-  store: GateStore;
+  saved: { load: () => Promise<Saved | null>; save: (saved: Saved) => Promise<void> };
   api: Api;
   newId: () => string;
   now?: () => number;
-  /** Builds the multipart body for a saved photo. */
+  /** Builds the multipart body for a photo. */
   photoForm: (uri: string) => FormData;
   /** Removes a photo from the phone once the server has it. */
   deletePhoto?: (uri: string) => void;
 };
 
 const DATA_MAX_AGE = 10 * 60_000;
+const EMPTY: GateState = {
+  data: null,
+  shift: null,
+  visits: [],
+  online: true,
+  revoked: false,
+  offsetMs: 0,
+};
 
 const isRevoked = (e: unknown) => e instanceof ApiError && e.code === "gate_phone_not_registered";
 
 /** The server looked at it and said no; sending the same thing again cannot help. */
 const isRefusal = (e: unknown): e is ApiError =>
-  e instanceof ApiError &&
-  e.status >= 400 &&
-  e.status < 500 &&
-  ![401, 408, 429].includes(e.status);
+  e instanceof ApiError && e.status >= 400 && e.status < 500 && ![401, 408, 429].includes(e.status);
 
-export function createGateEngine({ store, api, newId, now = Date.now, photoForm, deletePhoto }: Deps) {
-  let state: GateState = {
-    data: null,
-    shift: null,
-    visits: [],
-    unsent: 0,
-    rejected: [],
-    online: true,
-    revoked: false,
-    offsetMs: 0,
-  };
-  const listeners = new Set<() => void>();
+/** The gate works only with internet: a step has happened when the server has saved it. */
+export function createGateEngine({ saved, api, newId, now = Date.now, photoForm, deletePhoto }: Deps) {
+  let state = EMPTY;
+  let photos: Saved["photos"] = [];
   let dataAt = 0;
   let running: Promise<void> | null = null;
-  let again = false;
+  // A list asked for before the last change must not put the old state back on screen.
+  let changes = 0;
+  // A step whose answer got lost keeps its id, so trying again cannot save it twice.
+  const ids = new Map<string, string>();
+  const listeners = new Set<() => void>();
 
   const emit = (patch: Partial<GateState>) => {
     state = { ...state, ...patch };
     listeners.forEach((l) => l());
   };
-  const reload = async () => emit(await store.snapshot());
+  const keep = () => saved.save({ shift: state.shift, photos });
 
   const call = async <T>(path: string, request?: Parameters<Api>[1]): Promise<T> => {
     try {
       const result = await api<T>(path, request);
-      emit({ online: true, revoked: false });
+      if (!state.online || state.revoked) emit({ online: true, revoked: false });
       return result;
     } catch (error) {
-      if (isRevoked(error)) emit({ revoked: true });
-      else if (error instanceof NetworkError || (error as ApiError).status >= 500)
-        emit({ online: false });
+      if (isRevoked(error)) emit({ revoked: true, online: true });
+      else if (error instanceof NetworkError || (error as ApiError).status >= 500) emit({ online: false });
       throw error;
     }
   };
 
-  async function sendShiftStep(item: QueueItem & { type: "shift_start" | "shift_end" }) {
-    try {
-      if (item.type === "shift_start")
-        await call("/api/gate/shifts", { method: "POST", body: item.payload });
-      else
-        await call(`/api/gate/shifts/${item.payload.id}/end`, {
-          method: "POST",
-          body: { ended_at: item.payload.ended_at },
-        });
-      await store.done(item);
-    } catch (error) {
-      if (!isRefusal(error) || isRevoked(error)) throw error;
-      await store.reject(item, error.code);
-    }
-  }
-
-  async function sendEvents(batch: QueueItem[]): Promise<number> {
-    const events = batch.flatMap((i) => (i.type === "event" ? [i.payload] : []));
-    try {
-      const out = await call<SyncOut>("/api/gate/sync", { method: "POST", body: { events } });
-      return await store.settle(batch, out.results);
-    } catch (error) {
-      if (!isRefusal(error) || ![400, 413, 422].includes(error.status)) throw error;
-      // One bad entry must not hold back the night: find it by sending them one by one.
-      if (batch.length > 1) return sendEvents(batch.slice(0, 1));
-      await store.reject(batch[0]!, error.code);
-      return 1;
-    }
-  }
-
-  async function flush() {
-    for (;;) {
-      await store.markStaleOffline(now());
-      const batch = await store.nextBatch();
-      const head = batch[0];
-      if (!head) break;
-      if (head.type === "event") {
-        if ((await sendEvents(batch)) === 0) break;
-      } else await sendShiftStep(head);
-      await reload();
-    }
-    for (const photo of await store.photosToSend()) {
-      try {
-        await call(`/api/gate/visits/${photo.visit_id}/photo`, {
-          method: "POST",
-          form: photoForm(photo.uri),
-        });
-        await store.photoSent(photo.visit_id);
-        deletePhoto?.(photo.uri);
-      } catch (error) {
-        if (!isRefusal(error) || isRevoked(error)) throw error;
-        await store.photoRejected(photo, error.code, new Date(now()).toISOString());
-      }
-    }
-  }
-
   async function refreshData() {
     const data = await call<GateData>("/api/gate/data");
-    await store.saveData(data);
     dataAt = now();
-    emit({ offsetMs: clockOffset(data.server_time, now()) });
+    emit({ data, offsetMs: clockOffset(data.server_time, now()) });
   }
 
-  /** False when the connection failed. */
-  async function run(): Promise<boolean> {
-    let connected = true;
-    const steps = [
-      // Data first when we have none: it carries the number to continue from.
-      async () => {
-        if (!state.data) await refreshData();
-      },
-      flush,
-      async () => {
-        if (now() - dataAt > DATA_MAX_AGE) await refreshData();
-        await store.mergeVisits(await call<VisitOut[]>("/api/gate/visits"));
-      },
-    ];
-    for (const step of steps) {
+  async function refreshVisits() {
+    const before = changes;
+    const visits = await call<VisitOut[]>("/api/gate/visits");
+    if (before === changes) emit({ visits: visits.map(fromServer) });
+  }
+
+  /** The entry is saved by now; its photo may need another try. */
+  async function sendPhotos() {
+    for (const photo of [...photos]) {
       try {
-        await step();
+        await call(`/api/gate/visits/${photo.visitId}/photo`, { method: "POST", form: photoForm(photo.uri) });
       } catch (error) {
-        // Everything unsent stays queued; the next round tries again. ``call`` set the flags.
-        // With no connection the later steps would only wait for the same timeout.
-        if (error instanceof NetworkError) {
-          connected = false;
-          break;
-        }
+        if (!isRefusal(error) || isRevoked(error)) throw error;
       }
-      await reload();
+      photos = photos.filter((p) => p !== photo);
+      await keep();
+      deletePhoto?.(photo.uri);
     }
-    await reload();
-    return connected;
   }
 
-  /**
-   * One round of upload and download. Never two at once: a call during a round asks for one
-   * more, so whatever was saved meanwhile has been tried when the promise resolves.
-   */
+  /** One round of reading. Never two at once. */
   function sync(): Promise<void> {
-    if (running) {
-      again = true;
-      return running;
-    }
-    running = (async () => {
-      let connected;
-      do {
-        again = false;
-        connected = await run();
-      } while (again && connected);
+    running ??= (async () => {
+      try {
+        if (!state.data || now() - dataAt > DATA_MAX_AGE) await refreshData();
+        await refreshVisits();
+        await sendPhotos();
+      } catch {
+        // ``call`` has set the flags that the screen shows; the next round tries again.
+      }
     })().finally(() => {
       running = null;
     });
     return running;
   }
 
+  /**
+   * Resolves only when the server has saved every step. Throws NetworkError when it could not be
+   * reached, and ApiError with the server's reason when it said no.
+   */
   async function record(drafts: EventDraft[], photoUri?: string) {
-    await store.record(drafts, new Date(now()).toISOString(), photoUri);
-    await reload();
+    const { shift } = state;
+    if (!shift) throw new ApiError(0, "no_open_shift", "");
+    const keyOf = (d: EventDraft) => [d.visit_id, d.kind, d.flat_id].join(" ");
+    const events: GateEventIn[] = drafts.map((draft) => {
+      const key = keyOf(draft);
+      if (!ids.has(key)) ids.set(key, newId());
+      return { ...draft, id: ids.get(key)!, shift_id: shift.id };
+    });
+    const { results } = await call<SyncOut>("/api/gate/sync", { method: "POST", body: { events } });
+    drafts.forEach((draft) => ids.delete(keyOf(draft)));
+    changes += 1;
+    if (photoUri && results[0]?.status !== "rejected") {
+      photos = [...photos, { visitId: drafts[0]!.visit_id, uri: photoUri }];
+      await keep();
+    }
+    await refreshVisits().catch(() => undefined);
     void sync();
+    const refused = results.find((r) => r.status === "rejected");
+    if (refused) throw new ApiError(409, refused.code ?? "unknown", "");
   }
 
   return {
@@ -198,75 +155,53 @@ export function createGateEngine({ store, api, newId, now = Date.now, photoForm,
         listeners.delete(listener);
       };
     },
-    load: reload,
-    sync,
-    refreshData: async () => {
-      await refreshData();
-      await reload();
+    async load() {
+      const found = await saved.load();
+      photos = found?.photos ?? [];
+      emit({ shift: found?.shift ?? null });
     },
+    /** For a phone that was set up again: the old shift means nothing to its new record. */
+    async reset() {
+      photos = [];
+      changes += 1;
+      emit(EMPTY);
+      await keep();
+    },
+    sync,
     record,
 
-    /**
-     * With the server: it checks the PIN. Without it the shift starts "PIN not checked".
-     * The PIN is never stored. Throws ApiError for a wrong or locked PIN.
-     */
-    async startShift(roleId: string, guardName: string, pin: string): Promise<Shift> {
-      await sync();
-      const body: ShiftIn = {
-        id: newId(),
-        role_id: roleId,
-        pin,
-        started_at: new Date(now()).toISOString(),
-      };
-      const shift: Shift = {
-        id: body.id,
-        roleId,
-        guardName,
-        startedAt: body.started_at,
-        pinVerified: false,
-      };
-      let upload: ShiftIn | null = { ...body, pin: null };
-      // Older shift steps still waiting must reach the server before a new shift does.
-      if ((await store.snapshot()).unsent === 0) {
-        try {
-          const saved = await call<ShiftOut>("/api/gate/shifts", { method: "POST", body });
-          shift.pinVerified = saved.pin_verified;
-          upload = null;
-        } catch (error) {
-          if (isRevoked(error) || (error instanceof ApiError && error.status < 500)) throw error;
-        }
-      }
-      await store.startShift(shift, upload);
-      await reload();
-      void sync();
-      return shift;
+    /** The server checks the PIN, which is never stored. Throws for a wrong or locked PIN. */
+    async startShift(roleId: string, guardName: string, pin: string): Promise<void> {
+      const body: ShiftIn = { id: newId(), role_id: roleId, pin };
+      const { started_at } = await call<{ started_at: string }>("/api/gate/shifts", { method: "POST", body });
+      emit({ shift: { id: body.id, guardName, startedAt: started_at } });
+      await keep();
     },
 
     async endShift() {
-      await store.endShift(new Date(now()).toISOString());
-      await reload();
-      void sync();
+      if (!state.shift) return;
+      try {
+        await call(`/api/gate/shifts/${state.shift.id}/end`, { method: "POST" });
+      } catch (error) {
+        // A shift the server does not know is over as well.
+        if (!(error instanceof ApiError && error.status === 404)) throw error;
+      }
+      emit({ shift: null });
+      await keep();
     },
 
     /** Looks the code up on the phone, and asks the server again if it is not there. */
     async findCode(code: string): Promise<CodeMatch | null> {
-      const look = () =>
-        state.data ? findCode(state.data, code, now() + state.offsetMs) : null;
+      const look = () => (state.data ? findCode(state.data, code, now() + state.offsetMs) : null);
       const found = look();
       if (found) return found;
-      try {
-        await refreshData();
-      } catch {
-        return null;
-      }
-      await reload();
+      await refreshData();
       return look();
     },
 
-    /** Everything this shift recorded. Without a connection, what is still on the phone. */
+    /** Everything this shift recorded, newest first. */
     async shiftVisits(shift: Shift): Promise<LocalVisit[]> {
-      const saved = await call<VisitOut[]>(`/api/gate/shifts/${shift.id}/visits`).catch(() => []);
-      return shiftList(saved.map(fromServer), state.visits, shift.startedAt);
+      return (await call<VisitOut[]>(`/api/gate/shifts/${shift.id}/visits`)).map(fromServer);
     },
 
     callNumber(visitId: string, flatId: string): Promise<CallNumber> {

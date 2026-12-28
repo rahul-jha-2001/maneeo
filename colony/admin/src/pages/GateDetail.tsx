@@ -82,7 +82,6 @@ function View({ entry, societyId }: { entry: Entry; societyId: string }) {
       entry.guard_name && <PersonLink id={entry.guard_user_id} name={entry.guard_name} />,
     ],
     [t("gate.arrived"), time(entry.arrived_at)],
-    [t("gate.received"), time(entry.received_at)],
     [t("gate.entered"), time(entry.entered_at)],
     [t("gate.left"), time(entry.left_at)],
   ];
@@ -140,11 +139,6 @@ function View({ entry, societyId }: { entry: Entry; societyId: string }) {
                       {formatDateTime(event.occurred_at)},{" "}
                       <PersonLink id={event.by_user_id} name={event.by} />
                     </span>
-                  </p>
-                  <p className="hint">
-                    {t("gate.received")}: {formatDateTime(event.received_at)}
-                    {event.device_seq != null &&
-                      `. ${t("gate.eventNumber", { number: event.device_seq })}`}
                   </p>
                 </li>
               ))}

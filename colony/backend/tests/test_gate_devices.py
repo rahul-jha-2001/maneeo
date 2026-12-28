@@ -96,14 +96,13 @@ async def test_only_admins_manage_gate_phones(client: AsyncClient, db: AsyncSess
     assert repeat.status_code == 409 and repeat.json()["error"]["code"] == "gate_name_taken"
 
 
-async def test_gate_data_holds_what_works_offline_and_no_resident_numbers(
+async def test_gate_data_holds_what_the_guard_searches_and_no_resident_numbers(
     client: AsyncClient, db: AsyncSession
 ) -> None:
     world, phone = await make_gate(client, db)
     await phone.arrive(world.a101)
     response = await client.get("/api/gate/data", headers=phone.headers)
     data = response.json()
-    assert data["last_device_seq"] == 1
     assert data["visitor_response_seconds"] == 60
     assert data["guards"] == [{"role_id": str(world.guard_role_id), "name": "Ramesh"}]
     assert [f["label"] for f in data["flats"]] == ["A-101", "A-102", "B-201"]
@@ -115,20 +114,22 @@ async def test_gate_data_holds_what_works_offline_and_no_resident_numbers(
     assert device.last_seen_at is not None
 
 
-async def test_shift_with_and_without_pin_and_resend(client: AsyncClient, db: AsyncSession) -> None:
+async def test_a_shift_needs_a_pin_and_may_be_sent_again(
+    client: AsyncClient, db: AsyncSession
+) -> None:
     world, phone = await make_gate(client, db)
     first = phone.shift_id
-    again = await phone.start_shift(world.guard_role_id, pin=None, id=first)
-    assert again["status"] == 201 and again["pin_verified"] is True
-    offline = await phone.start_shift(world.guard_role_id, pin=None)
-    assert offline["pin_verified"] is False and offline["guard_name"] == "Ramesh"
-    ended = await client.post(
-        f"/api/gate/shifts/{first}/end", json={"ended_at": ago()}, headers=phone.headers
+    again = await phone.start_shift(world.guard_role_id, id=first)
+    assert again["status"] == 201 and again["guard_name"] == "Ramesh"
+    without = await client.post(
+        "/api/gate/shifts",
+        json={"id": str(uuid4()), "role_id": str(world.guard_role_id)},
+        headers=phone.headers,
     )
+    assert without.status_code == 422
+    ended = await client.post(f"/api/gate/shifts/{first}/end", headers=phone.headers)
     assert ended.json()["ended_at"] is not None
-    unknown = await client.post(
-        f"/api/gate/shifts/{uuid4()}/end", json={"ended_at": ago()}, headers=phone.headers
-    )
+    unknown = await client.post(f"/api/gate/shifts/{uuid4()}/end", headers=phone.headers)
     assert unknown.status_code == 404
 
 
@@ -181,7 +182,7 @@ async def test_shift_for_a_stranger_is_refused(client: AsyncClient, db: AsyncSes
     other = await make_world(db, prefix="80000000")
     await db.commit()
     for society_role in (other.guard_role_id, world.worker.link_id):
-        response = await phone.start_shift(society_role, pin=None)
+        response = await phone.start_shift(society_role)
         assert response["status"] == 404
 
 
@@ -189,8 +190,12 @@ async def test_call_number_needs_a_shift_and_a_waiting_visit_and_is_audited(
     client: AsyncClient, db: AsyncSession
 ) -> None:
     world, phone = await make_gate(client, db)
-    visit_id = await phone.arrive(world.a102)
-    body = {"shift_id": phone.shift_id, "visit_id": visit_id, "flat_id": str(world.a102)}
+    fresh = await phone.arrive(world.a102)
+    body = {"shift_id": phone.shift_id, "visit_id": fresh, "flat_id": str(world.a102)}
+    early = await client.post("/api/gate/call-number", json=body, headers=phone.headers)
+    assert early.status_code == 409 and early.json()["error"]["code"] == "ask_app_first"
+    visit_id = await phone.arrive(world.a102, at=ago(minutes=2))
+    body["visit_id"] = visit_id
     response = await client.post("/api/gate/call-number", json=body, headers=phone.headers)
     assert response.json() == {"name": "Tarun Tenant", "phone": world.tenant.phone}
     audit = (
@@ -207,8 +212,6 @@ async def test_call_number_needs_a_shift_and_a_waiting_visit_and_is_audited(
     )
     late = await client.post("/api/gate/call-number", json=body, headers=phone.headers)
     assert late.status_code == 409 and late.json()["error"]["code"] == "not_waiting"
-    await client.post(
-        f"/api/gate/shifts/{phone.shift_id}/end", json={"ended_at": ago()}, headers=phone.headers
-    )
+    await client.post(f"/api/gate/shifts/{phone.shift_id}/end", headers=phone.headers)
     closed = await client.post("/api/gate/call-number", json=body, headers=phone.headers)
     assert closed.status_code == 409 and closed.json()["error"]["code"] == "no_open_shift"

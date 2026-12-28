@@ -131,7 +131,7 @@ async def test_residents_see_only_their_flats_since_they_moved_in(
     client: AsyncClient, db: AsyncSession
 ) -> None:
     world, phone = await make_gate(client, db)
-    old = await phone.arrive(world.a101, offline=True, at=ago(days=10))
+    old = await phone.arrive(world.a101, at=ago(days=10))
     shared = await phone.arrive(world.a101, world.b201)
     mine = (await client.get(f"{world.url}/visits", headers=world.owner.headers)).json()
     assert [v["id"] for v in mine["items"]] == [shared, old]
