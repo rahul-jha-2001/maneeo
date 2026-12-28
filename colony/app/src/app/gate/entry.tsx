@@ -1,14 +1,15 @@
 import { randomUUID } from "expo-crypto";
 import { router, useLocalSearchParams } from "expo-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { StyleSheet, View } from "react-native";
+import { BackHandler, StyleSheet, View } from "react-native";
 
 import type { VisitKind } from "../../api/types";
 import { toIndianPhone } from "../../auth/AuthProvider";
 import { VisitorPhoto } from "../../features/VisitorCamera";
+import { Header } from "../../features/TopBar";
 import { useGate } from "../../gate/context";
-import { Body, Button, Choices, Field, Muted, Row, Screen, Title } from "../../ui";
+import { Body, Button, Choices, Field, Muted, Screen } from "../../ui";
 
 export default function Entry() {
   const { t } = useTranslation();
@@ -25,6 +26,16 @@ export default function Entry() {
   const [photo, setPhoto] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [visitId] = useState(randomUUID);
+
+  // The phone's own Back does what the Back on screen does: one step, keeping what was entered.
+  useEffect(() => {
+    if (!details) return;
+    const sub = BackHandler.addEventListener("hardwareBackPress", () => {
+      setDetails(false);
+      return true;
+    });
+    return () => sub.remove();
+  }, [details]);
 
   const flats = state.data?.flats ?? [];
   const plain = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{M}\p{N}]/gu, "");
@@ -83,16 +94,13 @@ export default function Entry() {
 
   return (
     <Screen bottom={next}>
-      <Row>
-        <Button kind="secondary" label={t("common.back")} onPress={() => (details ? setDetails(false) : router.back())} />
-        <Title>{t(`kind.${kind}`)}</Title>
-      </Row>
+      <Header title={t(`kind.${kind}`)} onBack={() => (details ? setDetails(false) : router.back())} />
       {chosen.length ? (
         <Choices big options={chosen.map((f) => ({ value: f.id, label: `${f.label} ✕` }))} value={null} onChange={toggle} />
       ) : null}
       {!details ? (
         <>
-          <Field label={t("gate.search")} value={search} onChangeText={setSearch} autoCorrect={false} />
+          <Field label={t("gate.search")} value={search} onChangeText={setSearch} autoCorrect={false} autoFocus />
           {found.map((flat) => (
             <Button
               key={flat.id}
@@ -102,6 +110,8 @@ export default function Entry() {
               onPress={() => {
                 toggle(flat.id);
                 setSearch("");
+                // One flat is the usual case; a delivery often has several.
+                if (kind !== "delivery" && !flatIds.length) setDetails(true);
               }}
             />
           ))}

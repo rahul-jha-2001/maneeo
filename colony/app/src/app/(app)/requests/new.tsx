@@ -8,7 +8,7 @@ import { useGet, useSend } from "../../../features/api";
 import { PhotoPicker, uploadPhotos, type Picked } from "../../../features/PhotoPicker";
 import { Header } from "../../../features/TopBar";
 import { api, useProfiles } from "../../../session";
-import { Body, Button, Choices, ErrorText, Field, Loadable, Screen } from "../../../ui";
+import { Body, Button, Choices, ErrorText, Field, Loadable, Missing, Screen } from "../../../ui";
 
 const COMMON = "common";
 
@@ -62,7 +62,18 @@ export default function NewRequest() {
     router.replace({ pathname: "/requests/[id]", params: { id, societyId } });
   });
 
-  const complete = category && title.trim() && (place !== COMMON || location.trim());
+  // Said only after Send was pressed, and gone as soon as the thing is filled in.
+  const [tried, setTried] = useState(false);
+  const missing = {
+    location: place === COMMON && !location.trim() ? t("request.needLocation") : null,
+    category: category ? null : t("request.needCategory"),
+    title: title.trim() ? null : t("request.needTitle"),
+  };
+  const first = missing.location ?? missing.category ?? missing.title;
+  const submit = () => {
+    setTried(true);
+    return first ? undefined : send.mutateAsync().catch(() => undefined);
+  };
 
   return (
     <Screen>
@@ -77,7 +88,7 @@ export default function NewRequest() {
         onChange={setPlace}
       />
       {place === COMMON ? (
-        <Field label={t("request.location")} value={location} onChangeText={setLocation} maxLength={200} />
+        <Field label={t("request.location")} error={tried ? missing.location : null} value={location} onChangeText={setLocation} maxLength={200} />
       ) : null}
       <Body>{t("request.category")}</Body>
       <Loadable query={categories}>
@@ -87,7 +98,8 @@ export default function NewRequest() {
           onChange={setCategory}
         />
       </Loadable>
-      <Field label={t("request.title")} value={title} onChangeText={setTitle} maxLength={200} />
+      <Missing text={tried ? missing.category : null} />
+      <Field label={t("request.title")} error={tried ? missing.title : null} value={title} onChangeText={setTitle} maxLength={200} />
       <Field label={t("request.description")} value={description} onChangeText={setDescription} multiline maxLength={4000} />
       <Body>{t("request.priority")}</Body>
       <Choices
@@ -100,7 +112,9 @@ export default function NewRequest() {
       />
       <PhotoPicker value={photos} onChange={setPhotos} />
       <ErrorText error={send.error} />
-      <Button big label={t("request.send")} disabled={!complete} onPress={() => send.mutateAsync().catch(() => undefined)} />
+      {/* The thing itself may be scrolled out of sight. */}
+      <Missing text={tried ? first : null} />
+      <Button big label={t("request.send")} onPress={submit} />
     </Screen>
   );
 }

@@ -1,12 +1,13 @@
 import { useQuery } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { useTranslation } from "react-i18next";
-import { View } from "react-native";
+import { Alert, View } from "react-native";
 
 import { formatTime } from "../../features/format";
+import { Header } from "../../features/TopBar";
 import { useGate } from "../../gate/context";
 import type { LocalVisit } from "../../gate/visitState";
-import { Body, Button, Card, Muted, Screen, Strong, Title } from "../../ui";
+import { Body, Button, Card, Muted, Screen, Strong } from "../../ui";
 
 function Entry({ visit }: { visit: LocalVisit }) {
   const { t } = useTranslation();
@@ -39,24 +40,26 @@ export default function ShiftEntries() {
     networkMode: "always", // without internet it answers from the phone
     gcTime: 0,
   });
+  const confirmEnd = () =>
+    Alert.alert(t("gate.endShift"), t("common.confirm"), [
+      { text: t("common.no"), style: "cancel" },
+      {
+        text: t("common.yes"),
+        onPress: async () => {
+          await engine.endShift();
+          router.back();
+        },
+      },
+    ]);
   return (
     <Screen
+      top={<Header title={t("gate.shiftEntries")} />}
       bottom={
         <View style={{ paddingHorizontal: 16, paddingVertical: 10 }}>
-          <Button
-            big
-            kind="danger"
-            label={t("gate.endShift")}
-            onPress={async () => {
-              await engine.endShift();
-              router.back();
-            }}
-          />
+          <Button big kind="danger" label={t("gate.endShift")} onPress={confirmEnd} />
         </View>
       }
     >
-      <Button kind="secondary" label={t("common.back")} onPress={() => router.back()} />
-      <Title>{t("gate.shiftEntries")}</Title>
       {shift ? (
         <Muted>
           {shift.guardName} · {formatTime(shift.startedAt)}

@@ -5,6 +5,7 @@ import { View } from "react-native";
 
 import type { VisitKind } from "../../api/types";
 import { GateBanner, useGateName } from "../../features/GateBits";
+import { useGateTheme, type GateTheme } from "../../features/gateTheme";
 import { useGate } from "../../gate/context";
 import { formatCountdown, secondsLeft } from "../../gate/countdown";
 import { gateLists, type LocalVisit } from "../../gate/visitState";
@@ -35,7 +36,7 @@ function StartShift() {
   }
 
   return (
-    <Screen top={<View style={{ paddingHorizontal: 16, gap: 8 }}><GateBanner /></View>}>
+    <Screen top={<GateBanner />}>
       <Title>{gateName}</Title>
       <LanguageChoice />
       <Strong>{t("gate.whoAreYou")}</Strong>
@@ -81,6 +82,7 @@ function Home() {
   const lists = gateLists(state.visits, now);
   const responseSeconds = state.data?.visitor_response_seconds ?? 60;
   const [error, setError] = useState<unknown>(null);
+  const theme = useGateTheme();
 
   const step = (visitId: string, kind: "entered" | "left") => async () => {
     setError(null);
@@ -94,19 +96,19 @@ function Home() {
   return (
     <Screen
       top={
-        <View style={{ paddingHorizontal: 16, gap: 8 }}>
+        <>
           <Row>
             <Title style={{ flex: 1 }}>{gateName}</Title>
             <Strong>{state.shift?.guardName}</Strong>
           </Row>
           <GateBanner />
           {state.shift && !state.shift.pinVerified ? <Muted>{t("gate.pinNotChecked")}</Muted> : null}
-        </View>
+        </>
       }
     >
       <Row>
         {KINDS.map((kind) => (
-          <View key={kind} style={{ width: "47%" }}>
+          <View key={kind} style={{ flexBasis: "45%", flexGrow: 1 }}>
             <Button big label={t(`kind.${kind}`)} onPress={() => router.push({ pathname: "/gate/entry", params: { kind } })} />
           </View>
         ))}
@@ -142,6 +144,11 @@ function Home() {
         <VisitRow key={visit.id} visit={visit} action={<Button big kind="secondary" label={t("gate.left")} onPress={step(visit.id, "left")} />} />
       ))}
 
+      <Choices<GateTheme>
+        options={(["auto", "day", "night"] as const).map((value) => ({ value, label: t(`gate.theme.${value}`) }))}
+        value={theme.choice}
+        onChange={theme.choose}
+      />
     </Screen>
   );
 }

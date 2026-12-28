@@ -3,6 +3,7 @@ import {
   ActivityIndicator,
   Image,
   KeyboardAvoidingView,
+  Modal,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -18,7 +19,7 @@ import { useTranslation } from "react-i18next";
 
 import { API_URL } from "../config";
 import { useErrorText } from "./errors";
-import { radius, type, usePalette } from "./theme";
+import { dark, radius, type, usePalette } from "./theme";
 
 type ScreenProps = {
   children: ReactNode;
@@ -34,7 +35,7 @@ export function Screen({ children, refreshing, onRefresh, top, bottom }: ScreenP
     <SafeAreaView style={[styles.fill, { backgroundColor: p.bg }]}>
       {/* Without this the keyboard covers the field being typed in. */}
       <KeyboardAvoidingView behavior="padding" style={styles.fill}>
-        {top}
+        {top ? <View style={styles.top}>{top}</View> : null}
         <ScrollView
           contentContainerStyle={styles.content}
           keyboardShouldPersistTaps="handled"
@@ -75,7 +76,8 @@ export function Strong({ style, ...props }: TextProps) {
 type ButtonProps = {
   label: string;
   onPress: () => unknown;
-  kind?: "primary" | "secondary" | "danger";
+  /** "destructive" is a plain button with red text, for what should not stand out. */
+  kind?: "primary" | "secondary" | "danger" | "destructive";
   big?: boolean;
   disabled?: boolean;
   grow?: boolean;
@@ -86,8 +88,14 @@ export function Button({ label, onPress, kind = "primary", big, disabled, grow }
   const p = usePalette();
   const running = useRef(false);
   const [busy, setBusy] = useState(false);
-  const background = kind === "primary" ? p.accent : kind === "danger" ? p.danger : p.raised;
-  const color = kind === "primary" ? p.onAccent : kind === "danger" ? p.onDanger : p.text;
+  const background = disabled
+    ? p.raised
+    : kind === "primary" ? p.accent : kind === "danger" ? p.danger : p.raised;
+  const color = disabled
+    ? p.muted
+    : kind === "primary" ? p.onAccent : kind === "danger" ? p.onDanger : kind === "destructive" ? p.onDangerSoft : p.text;
+  // The plain fill is too close to the page to be seen as a button without an edge.
+  const edge = disabled ? p.line : kind === "secondary" || kind === "destructive" ? p.muted : background;
 
   async function press() {
     if (running.current) return;
@@ -111,7 +119,7 @@ export function Button({ label, onPress, kind = "primary", big, disabled, grow }
         styles.button,
         big && styles.bigButton,
         grow && styles.fill,
-        { backgroundColor: background, opacity: disabled || busy ? 0.5 : pressed ? 0.8 : 1 },
+        { backgroundColor: background, borderColor: edge, opacity: busy ? 0.6 : pressed ? 0.8 : 1 },
       ]}
     >
       <Text style={[styles.buttonText, big && styles.bigText, { color }]}>{label}</Text>
@@ -123,21 +131,36 @@ export function Card({
   children,
   onPress,
   tone,
+  footer,
 }: {
   children: ReactNode;
   onPress?: () => void;
   tone?: "soft" | "warn" | "danger";
+  /** Buttons of a card that can itself be pressed: kept outside, so a screen reader reaches them. */
+  footer?: ReactNode;
 }) {
   const p = usePalette();
   const background =
     tone === "soft" ? p.soft : tone === "warn" ? p.warn : tone === "danger" ? p.dangerSoft : p.card;
   const style = [styles.card, { backgroundColor: background, borderColor: p.line }];
+  if (onPress && footer)
+    return (
+      <View style={style}>
+        <Pressable accessibilityRole="button" onPress={onPress} style={styles.press}>
+          {children}
+        </Pressable>
+        {footer}
+      </View>
+    );
   return onPress ? (
     <Pressable accessibilityRole="button" onPress={onPress} style={style}>
       {children}
     </Pressable>
   ) : (
-    <View style={style}>{children}</View>
+    <View style={style}>
+      {children}
+      {footer}
+    </View>
   );
 }
 
@@ -200,43 +223,105 @@ export function Choices<T extends string | number>({
   );
 }
 
-export function Field({ label, style, ...props }: TextInputProps & { label: string }) {
+export function Field({
+  label,
+  error,
+  style,
+  onFocus,
+  onBlur,
+  ...props
+}: TextInputProps & { label: string; error?: string | null }) {
   const p = usePalette();
+  const [focused, setFocused] = useState(false);
   return (
     <View style={styles.field}>
       <Muted>{label}</Muted>
       <TextInput
         accessibilityLabel={label}
         placeholderTextColor={p.muted}
+        onFocus={(e) => {
+          setFocused(true);
+          onFocus?.(e);
+        }}
+        onBlur={(e) => {
+          setFocused(false);
+          onBlur?.(e);
+        }}
         style={[
           styles.input,
-          { color: p.text, backgroundColor: p.card, borderColor: p.line },
+          { color: p.text, backgroundColor: p.card, borderColor: p.muted },
+          focused && { borderColor: p.accent, borderWidth: 2, paddingHorizontal: 11 },
           props.multiline && styles.multiline,
           style,
         ]}
         {...props}
       />
+      <Missing text={error} />
     </View>
+  );
+}
+
+/** What still has to be filled in, said beside the thing itself. */
+export function Missing({ text }: { text?: string | null }) {
+  const p = usePalette();
+  if (!text) return null;
+  return (
+    <Text accessibilityLiveRegion="polite" style={[styles.body, { color: p.onDangerSoft }]}>
+      {text}
+    </Text>
   );
 }
 
 const fileOf = (link: string) => link.split("?")[0];
 
 /**
- * Every refresh brings a new signed link to the same file. The first link stays in use,
- * so the photo is not downloaded again; the newest one takes over once it has expired.
+ * A tap shows the photo on the whole screen. Every refresh brings a new signed link to the same
+ * file. The first link stays in use, so the photo is not downloaded again; the newest one takes
+ * over once it has expired.
  */
-export function Photo({ uri: latest, size = 96 }: { uri: string; size?: number }) {
+export function Photo({
+  uri: latest,
+  label,
+  size = 96,
+}: {
+  uri: string;
+  label: string;
+  size?: number | "full";
+}) {
+  const { t } = useTranslation();
   const [uri, setUri] = useState(latest);
+  const [open, setOpen] = useState(false);
   if (fileOf(uri) !== fileOf(latest)) setUri(latest);
+  // The development server hands out links without a host.
+  const source = { uri: uri.startsWith("/") ? `${API_URL}${uri}` : uri };
   return (
-    <Image
-      onError={() => setUri(latest)}
-      accessibilityIgnoresInvertColors
-      // The development server hands out links without a host.
-      source={{ uri: uri.startsWith("/") ? `${API_URL}${uri}` : uri }}
-      style={{ width: size, height: size, borderRadius: radius.small }}
-    />
+    <>
+      <Pressable
+        accessibilityRole="imagebutton"
+        accessibilityLabel={label}
+        onPress={() => setOpen(true)}
+        style={size === "full" ? styles.wide : undefined}
+      >
+        <Image
+          onError={() => setUri(latest)}
+          accessibilityIgnoresInvertColors
+          source={source}
+          resizeMode={size === "full" ? "contain" : "cover"}
+          style={[
+            size === "full" ? styles.fullPhoto : { width: size, height: size },
+            { borderRadius: radius.small },
+          ]}
+        />
+      </Pressable>
+      {open ? (
+        <Modal visible onRequestClose={() => setOpen(false)}>
+          <SafeAreaView style={[styles.fill, styles.viewer, { backgroundColor: dark.bg }]}>
+            <Image accessibilityLabel={label} source={source} resizeMode="contain" style={styles.fill} />
+            <Button label={t("common.close")} onPress={() => setOpen(false)} />
+          </SafeAreaView>
+        </Modal>
+      ) : null}
+    </>
   );
 }
 
@@ -280,6 +365,11 @@ export function Loadable({
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   content: { padding: 16, gap: 12 },
+  top: { paddingHorizontal: 16, paddingTop: 8, gap: 8 },
+  press: { gap: 8 },
+  wide: { alignSelf: "stretch" },
+  fullPhoto: { width: "100%", aspectRatio: 1 },
+  viewer: { padding: 16, gap: 12 },
   title: { fontFamily: type.heading, fontSize: 22 },
   body: { fontFamily: type.body, fontSize: 17 },
   muted: { fontFamily: type.body, fontSize: 15 },
@@ -289,6 +379,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 18,
     paddingVertical: 10,
     borderRadius: radius.full,
+    borderWidth: 1,
     alignItems: "center",
     justifyContent: "center",
   },

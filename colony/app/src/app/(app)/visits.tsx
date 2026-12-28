@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 
 import type { VisitOut } from "../../api/types";
 import { usePages } from "../../features/api";
-import { Header, ResidentBar } from "../../features/TopBar";
+import { Header, NavBar } from "../../features/TopBar";
 import { VisitCard } from "../../features/VisitCard";
 import { useProfiles } from "../../session";
 import { Button, Loadable, Screen } from "../../ui";
@@ -15,8 +15,7 @@ export default function Visits() {
   const flats = me?.societies.find((s) => s.id === societyId)?.flats ?? [];
   const list = usePages<VisitOut>(`/api/societies/${societyId}/visits`);
   return (
-    <Screen onRefresh={() => void list.refetch()} bottom={<ResidentBar />}>
-      <Header title={t("home.visitors")} />
+    <Screen onRefresh={() => void list.refetch()} top={<Header tab title={t("home.visitors")} />} bottom={<NavBar />}>
       <Loadable query={list} empty={!list.items.length}>
         {list.items.map((visit) => (
           <VisitCard

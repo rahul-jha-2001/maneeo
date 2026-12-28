@@ -5,6 +5,7 @@ import { Linking } from "react-native";
 
 import type { CallNumber } from "../../../api/types";
 import { GateBanner } from "../../../features/GateBits";
+import { Header } from "../../../features/TopBar";
 import { useGate } from "../../../gate/context";
 import { formatCountdown, secondsLeft } from "../../../gate/countdown";
 import type { LocalFlat, LocalVisit } from "../../../gate/visitState";
@@ -30,7 +31,8 @@ function FlatAnswer({ visit, flat, left }: { visit: LocalVisit; flat: LocalFlat;
     try {
       const found = await engine.callNumber(visit.id, flat.flatId);
       setNumber(found);
-      await Linking.openURL(`tel:${found.phone}`);
+      // A phone with no SIM cannot dial; the number stays on screen for another one.
+      await Linking.openURL(`tel:${found.phone}`).catch(() => undefined);
     } catch {
       setNoNumber(true);
     }
@@ -66,6 +68,11 @@ function FlatAnswer({ visit, flat, left }: { visit: LocalVisit; flat: LocalFlat;
       {open && !state.online ? <Body>{t("gate.offlineAsk")}</Body> : null}
       {open && mayCall ? (
         <>
+          {number ? (
+            <Title selectable style={{ fontSize: 34, textAlign: "center" }}>
+              {number.phone}
+            </Title>
+          ) : null}
           <Button big label={number ? t("gate.dial", { name: number.name }) : t("gate.call")} onPress={call} />
           {noNumber ? <Body>{t("gate.cannotGetNumber")}</Body> : null}
           {calling || !state.online ? (
@@ -107,12 +114,10 @@ export default function GateVisit() {
   };
 
   return (
-    <Screen>
-      <Button kind="secondary" label={t("common.back")} onPress={() => router.back()} />
+    <Screen top={<Header title={visit ? (visit.visitorName ?? visit.company ?? t(`kind.${visit.kind}`)) : ""} />}>
       <GateBanner />
       {visit ? (
         <>
-          <Title>{visit.visitorName ?? visit.company ?? t(`kind.${visit.kind}`)}</Title>
           <Row>
             <Chip label={t(`kind.${visit.kind}`)} />
             <Chip label={t(`visitStatus.${visit.status}`)} tone="soft" />

@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import type { RequestDetail } from "../../../api/types";
 import { useGet } from "../../../features/api";
 import { formatDate, formatTime } from "../../../features/format";
-import { PersonName } from "../../../features/PersonName";
+import { PersonName, PersonRow } from "../../../features/PersonName";
 import { RequestActions } from "../../../features/RequestActions";
 import { RequestChips } from "../../../features/RequestCard";
 import { Header } from "../../../features/TopBar";
@@ -12,7 +12,7 @@ import { Body, Card, Loadable, Muted, Photo, Row, Screen, Strong, Title } from "
 
 function Timeline({ societyId, request }: { societyId: string; request: RequestDetail }) {
   const { t } = useTranslation();
-  return request.timeline.map((item) => {
+  return [...request.timeline].reverse().map((item) => {
     const by = item.by === "System" ? t("request.system") : item.by;
     const what =
       item.kind === "assigned"
@@ -40,7 +40,7 @@ function Timeline({ societyId, request }: { societyId: string; request: RequestD
         {item.photos.length ? (
           <Row>
             {item.photos.map((p) => (
-              <Photo key={p.id} uri={p.url} />
+              <Photo key={p.id} uri={p.url} label={t("photo.request")} />
             ))}
           </Row>
         ) : null}
@@ -68,27 +68,24 @@ export default function RequestScreen() {
         {data ? (
           <>
             <Title>{data.title}</Title>
+            <RequestChips request={data} />
             <Body>
               {data.place} · {data.category}
             </Body>
-            <RequestChips request={data} />
-            {data.description ? <Body>{data.description}</Body> : null}
-            <Muted>
-              <PersonName societyId={societyId} id={data.raised_by_user_id}>
-                {t("request.raisedBy", { name: data.raised_by })}
-              </PersonName>
-            </Muted>
+            {data.worker_name ? (
+              <PersonRow societyId={societyId} id={data.worker_user_id}>
+                <Body>{t("request.worker", { name: data.worker_name })}</Body>
+              </PersonRow>
+            ) : null}
             <Muted>{t("request.due", { date: formatDate(data.due_at) })}</Muted>
             {data.expected_on ? <Muted>{t("request.expected", { date: formatDate(data.expected_on) })}</Muted> : null}
-            {data.worker_name ? (
-              <Body>
-                <PersonName societyId={societyId} id={data.worker_user_id}>
-                  {t("request.worker", { name: data.worker_name })}
-                </PersonName>
-              </Body>
-            ) : null}
-            <RequestActions societyId={societyId} request={data} />
-            <Timeline societyId={societyId} request={data} />
+            {data.description ? <Body>{data.description}</Body> : null}
+            <PersonRow societyId={societyId} id={data.raised_by_user_id}>
+              <Muted>{t("request.raisedBy", { name: data.raised_by })}</Muted>
+            </PersonRow>
+            <RequestActions societyId={societyId} request={data}>
+              <Timeline societyId={societyId} request={data} />
+            </RequestActions>
           </>
         ) : null}
       </Loadable>

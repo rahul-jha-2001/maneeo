@@ -6,7 +6,7 @@ import type { ChannelOut } from "../../../api/types";
 import { useGet } from "../../../features/api";
 import { channelName } from "../../../features/chat";
 import { formatTime } from "../../../features/format";
-import { Header, ResidentBar } from "../../../features/TopBar";
+import { Header, NavBar } from "../../../features/TopBar";
 import { Card, Chip, Loadable, Muted, Row, Screen, Strong } from "../../../ui";
 
 export default function Groups() {
@@ -14,8 +14,7 @@ export default function Groups() {
   const { societyId } = useLocalSearchParams<{ societyId: string }>();
   const list = useGet<ChannelOut[]>(`/api/societies/${societyId}/chat/channels`, undefined, 15_000);
   return (
-    <Screen onRefresh={() => void list.refetch()} bottom={<ResidentBar />}>
-      <Header title={t("chat.title")} />
+    <Screen onRefresh={() => void list.refetch()} top={<Header tab title={t("chat.title")} />} bottom={<NavBar />}>
       <Loadable query={list} empty={!list.data?.length}>
         {list.data?.map((channel) => (
           <Card

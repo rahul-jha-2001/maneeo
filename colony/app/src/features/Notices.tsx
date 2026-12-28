@@ -8,13 +8,14 @@ import { formatTime } from "./format";
 
 export function NoticeCard({ societyId, notice }: { societyId: string; notice: NoticeOut }) {
   const { t } = useTranslation();
+  const warn = notice.is_urgent && !notice.is_read;
   return (
     <Card
-      tone={notice.is_urgent && !notice.is_read ? "warn" : undefined}
+      tone={warn ? "warn" : undefined}
       onPress={() => router.push({ pathname: "/notices/[id]", params: { id: notice.id, societyId } })}
     >
       <Row>
-        {notice.is_read ? null : <Chip tone="warn" label={t("notifications.new")} />}
+        {notice.is_read ? null : <Chip tone={warn ? undefined : "warn"} label={t("notifications.new")} />}
         {notice.is_urgent ? <Chip tone="danger" label={t("notice.urgent")} /> : null}
         {notice.withdrawn_at ? <Chip label={t("notice.withdrawn")} /> : null}
       </Row>

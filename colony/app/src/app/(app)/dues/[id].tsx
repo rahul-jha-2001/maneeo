@@ -13,23 +13,29 @@ export default function Dues() {
   const { id, societyId } = useLocalSearchParams<{ id: string; societyId: string }>();
   const query = useGet<FlatDues>(`/api/societies/${societyId}/billing/flats/${id}`);
   const dues = query.data;
+  // The oldest bill still open says by when to pay.
+  const next = dues?.bills
+    .filter((b) => !b.cancelled_at && b.paid_paise < b.total_paise)
+    .sort((a, b) => a.due_on.localeCompare(b.due_on))[0];
+  const tone = !dues?.due_paise ? "soft" : dues.bills.some((b) => b.is_overdue) ? "danger" : "warn";
   return (
     <Screen onRefresh={() => void query.refetch()}>
       <Header title={t("dues.title")} />
       <Loadable query={query}>
         {dues ? (
           <>
-            <Card tone="soft">
+            <Card tone={tone}>
               <Muted>{dues.flat}</Muted>
               <Title>{dues.due_paise ? rupees(dues.due_paise) : t("dues.nothing")}</Title>
+              {dues.due_paise && next ? <Body>{t("dues.payBy", { on: formatDate(next.due_on) })}</Body> : null}
               {dues.credit_paise ? (
                 <Body>{t("dues.credit", { amount: rupees(dues.credit_paise) })}</Body>
               ) : null}
             </Card>
-            {dues.due_paise && dues.how_to_pay ? (
+            {dues.due_paise ? (
               <Card>
                 <Strong>{t("dues.howToPay")}</Strong>
-                <Body selectable>{dues.how_to_pay}</Body>
+                <Body selectable>{dues.how_to_pay || t("dues.askOffice")}</Body>
                 <Muted>{t("dues.officeRecords")}</Muted>
               </Card>
             ) : null}

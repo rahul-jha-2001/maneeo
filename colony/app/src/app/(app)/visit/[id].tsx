@@ -21,7 +21,7 @@ export default function VisitAlert() {
       <Loadable query={visit}>
         {visit.data
           ? (mine.length ? mine : [null]).map((flat) => (
-              <VisitCard key={flat?.id ?? "none"} societyId={societyId} visit={visit.data} flat={flat} />
+              <VisitCard key={flat?.id ?? "none"} societyId={societyId} visit={visit.data} flat={flat} full />
             ))
           : null}
       </Loadable>

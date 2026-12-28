@@ -138,6 +138,20 @@ export function shiftList(saved: LocalVisit[], onPhone: LocalVisit[], since: str
   return [...all.values()].sort((a, b) => Date.parse(b.arrivedAt) - Date.parse(a.arrivedAt));
 }
 
+/**
+ * True when a resident answered in the app since the statuses in ``before`` were taken. What the
+ * guard records from a phone call has no name until the server has it, and by then the visit is
+ * no longer waiting.
+ */
+export function answered(before: Map<string, VisitStatus>, visits: LocalVisit[]): boolean {
+  return visits.some(
+    (v) =>
+      before.get(v.id) === "waiting" &&
+      (v.status === "approved" || v.status === "refused") &&
+      v.flats.some((f) => f.decidedBy !== null),
+  );
+}
+
 export function pollDelay(visits: LocalVisit[], now: number): number {
   const waiting = visits.some(
     (v) => hasPendingAnswer(v) && now - Date.parse(v.arrivedAt) < HOUR,

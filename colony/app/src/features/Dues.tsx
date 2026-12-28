@@ -16,7 +16,7 @@ export function DuesCard({ societyId, flatId }: { societyId: string; flatId: str
   if (!data || (!data.bills.length && !data.payments.length)) return null;
   const late = data.bills.some((b) => b.is_overdue);
   return (
-    <Card tone={late ? "danger" : undefined} onPress={() => open(societyId, flatId)}>
+    <Card tone={late ? "danger" : data.due_paise ? "warn" : undefined} onPress={() => open(societyId, flatId)}>
       <Row>
         <Body style={{ flex: 1 }}>{t(late ? "dues.overdue" : "dues.title")}</Body>
         <Strong>{data.due_paise ? rupees(data.due_paise) : t("dues.nothing")}</Strong>

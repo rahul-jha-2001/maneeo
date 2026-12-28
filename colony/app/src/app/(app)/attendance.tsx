@@ -6,7 +6,7 @@ import type { AttendanceRow } from "../../api/types";
 import { useGet, useSend } from "../../features/api";
 import { attendanceBody, indiaDay, type Tap } from "../../features/attendance";
 import { formatDate, formatTime } from "../../features/format";
-import { PersonName } from "../../features/PersonName";
+import { PersonRow } from "../../features/PersonName";
 import { Header } from "../../features/TopBar";
 import { can } from "../../home/access";
 import { api, useProfiles } from "../../session";
@@ -51,11 +51,9 @@ function Staff({ societyId, day, row }: { societyId: string; day: string; row: A
 
   return (
     <Card>
-      <Strong>
-        <PersonName societyId={societyId} id={row.user_id}>
-          {row.name}
-        </PersonName>
-      </Strong>
+      <PersonRow societyId={societyId} id={row.user_id}>
+        <Strong>{row.name}</Strong>
+      </PersonRow>
       <Muted>{t(`person.role.${row.role}`)}</Muted>
       {row.came_at ? <Body>{t("attendance.cameAt", { time: formatTime(row.came_at) })}</Body> : null}
       {row.left_at ? <Body>{t("attendance.leftAt", { time: formatTime(row.left_at) })}</Body> : null}

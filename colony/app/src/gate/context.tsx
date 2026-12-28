@@ -1,9 +1,9 @@
-import { createContext, useContext, useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
-import { ActivityIndicator, AppState } from "react-native";
+import { createContext, useContext, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { ActivityIndicator, AppState, Vibration } from "react-native";
 
 import type { GateEngine, GateState } from "./engine";
 import { openGate } from "./runtime";
-import { pollDelay } from "./visitState";
+import { answered, pollDelay, type VisitStatus } from "./visitState";
 
 type Gate = { engine: GateEngine; state: GateState };
 
@@ -17,6 +17,13 @@ export function useGate(): Gate {
 
 function Running({ engine, children }: { engine: GateEngine; children: ReactNode }) {
   const state = useSyncExternalStore(engine.subscribe, engine.getState);
+
+  // Felt in the pocket, so the guard need not keep looking for the answer.
+  const statuses = useRef(new Map<string, VisitStatus>());
+  useEffect(() => {
+    if (answered(statuses.current, state.visits)) Vibration.vibrate(400);
+    statuses.current = new Map(state.visits.map((v) => [v.id, v.status]));
+  }, [state.visits]);
 
   // Upload and poll for as long as the app is open: often while someone waits.
   useEffect(() => {

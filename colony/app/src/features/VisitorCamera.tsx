@@ -35,7 +35,7 @@ export function VisitorPhoto({ photo, onChange }: { photo: string | null; onChan
   if (!photo) return <Camera onTaken={onChange} />;
   return (
     <Row>
-      <Photo uri={photo} size={140} />
+      <Photo uri={photo} label={t("photo.visitor")} size={140} />
       <Button kind="secondary" label={t("gate.retake")} onPress={() => onChange(null)} />
     </Row>
   );

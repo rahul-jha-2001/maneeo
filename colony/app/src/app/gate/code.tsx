@@ -84,7 +84,7 @@ export default function Code() {
       <Button big label={t("gate.check")} onPress={check} disabled={code.length !== 4 && code.length !== 6} />
       {match ? (
         <Card tone="soft">
-          {match.type === "help" && match.help.photo ? <Photo uri={match.help.photo.url} size={120} /> : null}
+          {match.type === "help" && match.help.photo ? <Photo uri={match.help.photo.url} label={t("photo.of", { name: match.help.name })} size={120} /> : null}
           <Title>
             {match.type === "pass" ? (match.pass.visitor_name ?? t("kind.guest")) : match.help.name}
           </Title>

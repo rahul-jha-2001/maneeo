@@ -3,38 +3,60 @@ import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
+import { can } from "../home/access";
 import { useProfiles } from "../session";
 import { Button, Row, Title } from "../ui";
 import { radius, type, usePalette } from "../ui/theme";
 
-export function Header({ title, action }: { title: string; action?: ReactNode }) {
+/** Pages of the bar at the bottom have no Back: the bar is the way around. */
+export function Header({
+  title,
+  action,
+  tab,
+  onBack,
+}: {
+  title: string;
+  action?: ReactNode;
+  tab?: boolean;
+  onBack?: () => void;
+}) {
   const { t } = useTranslation();
+  const back = onBack ?? (() => (router.canGoBack() ? router.back() : router.replace("/")));
   return (
     <Row>
-      <Button kind="secondary" label={t("common.back")} onPress={() => (router.canGoBack() ? router.back() : router.replace("/"))} />
+      {tab ? null : <Button kind="secondary" label={t("common.back")} onPress={back} />}
       <Title style={{ flex: 1 }}>{title}</Title>
       {action}
     </Row>
   );
 }
 
-type Place = "/" | "/visits" | "/requests" | "/chat" | "/profile";
+type Place = "/" | "/visits" | "/requests" | "/register" | "/chat" | "/profile";
 
-/** Home, Gate, Help, Chat, Me: the resident's five places. Nothing for anyone else. */
-export function ResidentBar() {
+/** The places always in reach: five for a resident, Home, Chat and Me for staff. */
+export function NavBar() {
   const { t } = useTranslation();
   const p = usePalette();
   const here = usePathname();
-  const { profile } = useProfiles();
-  if (profile?.kind !== "resident") return null;
+  const { me, profile } = useProfiles();
+  if (!profile) return null;
   const { societyId } = profile;
-  const items: { label: string; path: Place }[] = [
-    { label: t("home.home"), path: "/" },
-    { label: t("home.gate"), path: "/visits" },
-    { label: t("home.help"), path: "/requests" },
-    { label: t("home.chat"), path: "/chat" },
-    { label: t("home.profile"), path: "/profile" },
-  ];
+  const items: { label: string; path: Place }[] =
+    profile.kind === "resident"
+      ? [
+          { label: t("home.home"), path: "/" },
+          { label: t("home.gate"), path: "/visits" },
+          { label: t("home.help"), path: "/requests" },
+          { label: t("home.chat"), path: "/chat" },
+          { label: t("home.profile"), path: "/profile" },
+        ]
+      : [
+          { label: t("home.home"), path: "/" },
+          // By what the person may do in this society, whichever of their jobs is on screen.
+          ...(can(me, societyId, "gate") ? [{ label: t("home.entries"), path: "/register" as const }] : []),
+          { label: t("home.chat"), path: "/chat" },
+          { label: t("home.profile"), path: "/profile" },
+        ];
   return (
     <View style={[styles.bar, { borderColor: p.line, backgroundColor: p.card }]}>
       {items.map(({ label, path }) => {

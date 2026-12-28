@@ -3,6 +3,7 @@ import { File } from "expo-file-system";
 import * as ImagePicker from "expo-image-picker";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { View } from "react-native";
 
 import { ApiError } from "../api/client";
 import type { PhotoLink } from "../api/types";
@@ -48,7 +49,14 @@ export function PhotoPicker({
     <>
       <Row>
         {value.map((photo) => (
-          <Photo key={photo.key} uri={photo.uri} size={72} />
+          <View key={photo.key} style={{ gap: 4 }}>
+            <Photo uri={photo.uri} label={t("photo.picked")} size={96} />
+            <Button
+              kind="secondary"
+              label={t("common.remove")}
+              onPress={() => onChange(value.filter((p) => p.key !== photo.key))}
+            />
+          </View>
         ))}
       </Row>
       {value.length < max ? (

@@ -1,7 +1,8 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useLocalSearchParams } from "expo-router";
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
+import { Alert } from "react-native";
 
 import type { NoticeOut } from "../../../api/types";
 import { useGet, useSend } from "../../../features/api";
@@ -17,8 +18,12 @@ export default function Notice() {
   const path = `/api/societies/${societyId}/notices/${id}`;
   const query = useGet<NoticeOut>(path);
   const notice = query.data;
-  const [sure, setSure] = useState(false);
   const withdraw = useSend(() => api(`${path}/withdraw`, { method: "POST" }));
+  const confirmWithdraw = () =>
+    Alert.alert(t("notice.withdraw"), t("common.confirm"), [
+      { text: t("common.no"), style: "cancel" },
+      { text: t("common.yes"), style: "destructive", onPress: () => void withdraw.mutateAsync().catch(() => undefined) },
+    ]);
 
   // Opening a notice is reading it. A failure only means it stays marked as new.
   const unread = notice ? !notice.is_read : false;
@@ -46,7 +51,7 @@ export default function Notice() {
             <Title>{notice.title}</Title>
             <Body selectable>{notice.body}</Body>
             {notice.photos.map((photo) => (
-              <Photo key={photo.id} uri={photo.url} size={240} />
+              <Photo key={photo.id} uri={photo.url} label={t("photo.notice")} size={240} />
             ))}
             <Muted>
               {notice.posted_by} · {formatTime(notice.published_at)}
@@ -55,11 +60,7 @@ export default function Notice() {
         ) : null}
       </Loadable>
       {notice?.can_manage && !notice.withdrawn_at ? (
-        <Button
-          kind={sure ? "danger" : "secondary"}
-          label={sure ? t("common.confirm") : t("notice.withdraw")}
-          onPress={() => (sure ? withdraw.mutateAsync().catch(() => undefined) : setSure(true))}
-        />
+        <Button kind="secondary" label={t("notice.withdraw")} onPress={confirmWithdraw} />
       ) : null}
       <ErrorText error={withdraw.error} />
     </Screen>

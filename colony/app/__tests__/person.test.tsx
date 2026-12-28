@@ -14,6 +14,12 @@ jest.mock("expo-router", () => ({
 jest.mock("../src/features/api", () => ({
   useGet: () => ({ data: mockPerson, isPending: false, error: null, refetch: () => undefined }),
 }));
+jest.mock("../src/session", () => ({
+  useProfiles: () => ({
+    me: { user: { id: "me" }, societies: [{ id: "s1", roles: [{ role_id: "r", permissions: ["see_people"] }] }] },
+  }),
+}));
+jest.mock("../src/features/RequestCard", () => ({ statusTone: () => undefined }));
 jest.mock("../src/features/TopBar", () => ({ Header: ({ title }: { title: string }) => title }));
 jest.mock("../src/ui", () => {
   const show = ({ children, label }: { children?: React.ReactNode; label?: string }) => [label, " ", children];

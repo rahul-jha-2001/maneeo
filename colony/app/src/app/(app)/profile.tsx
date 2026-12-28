@@ -1,13 +1,13 @@
 import { router } from "expo-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Alert } from "react-native";
+import { Alert, View } from "react-native";
 
 import type { BlockedUser } from "../../api/types";
 import { auth } from "../../auth";
 import type { Language } from "../../i18n";
 import { useGet, useSend } from "../../features/api";
-import { Header, ResidentBar } from "../../features/TopBar";
+import { Header, NavBar } from "../../features/TopBar";
 import { stopPush } from "../../push";
 import { api, useProfiles, useSession } from "../../session";
 import { Body, Button, Choices, ErrorText, Field, Muted, Row, Screen } from "../../ui";
@@ -31,8 +31,7 @@ export default function Profile() {
   });
 
   return (
-    <Screen bottom={<ResidentBar />}>
-      <Header title={t("profile.title")} />
+    <Screen top={<Header tab title={t("profile.title")} />} bottom={<NavBar />}>
       <Muted>{me?.user.phone}</Muted>
       {me && profile ? (
         <Button
@@ -66,8 +65,10 @@ export default function Profile() {
         </Row>
       ))}
       <Button kind="secondary" label={t("profile.logout")} onPress={logout} />
+      {/* Kept away from Log out, so one is not pressed for the other. */}
+      <View style={{ height: 24 }} />
       <Button
-        kind="danger"
+        kind="destructive"
         label={t("profile.delete")}
         onPress={() =>
           Alert.alert(t("profile.delete"), t("profile.deleteWarn"), [

@@ -1,3 +1,4 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { useTranslation } from "react-i18next";
 
@@ -15,7 +16,20 @@ export default function Notifications() {
   const list = usePages<NotificationOut>("/api/me/notifications");
   const readAll = useSend(() => api("/api/me/notifications/read-all", { method: "POST" }));
 
+  const client = useQueryClient();
+
   function open(item: NotificationOut) {
+    // Not waited for: the page opens whether or not the server hears that it was read.
+    if (!item.read_at)
+      api(`/api/me/notifications/${item.id}/read`, { method: "POST" }).then(
+        () =>
+          Promise.all(
+            ["/api/me/notifications", "/api/me/notifications/unread"].map((path) =>
+              client.invalidateQueries({ queryKey: [path] }),
+            ),
+          ),
+        () => undefined,
+      );
     const link = parseLink({ society_id: item.society_id, ...item.link });
     if (link) router.push(hrefFor(link));
   }

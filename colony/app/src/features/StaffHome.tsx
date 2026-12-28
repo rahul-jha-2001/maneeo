@@ -1,11 +1,12 @@
 import { router } from "expo-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { Pressable, StyleSheet } from "react-native";
 
 import type { GateToday, RequestCounts, RequestSummary } from "../api/types";
 import { can } from "../home/access";
 import { useProfiles } from "../session";
-import { Body, Button, Card, Choices, Loadable, Row, Strong, Title } from "../ui";
+import { Body, Button, Card, Choices, Loadable, Strong, Title } from "../ui";
 import { useGet, usePages } from "./api";
 import { RequestCard } from "./RequestCard";
 
@@ -34,13 +35,13 @@ const OPEN = ["queued", "assigned", "visited", "waiting"];
 
 export function WorkerHome({ societyId }: { societyId: string }) {
   const { t } = useTranslation();
-  const query = { view: "jobs", status: ["assigned", "visited", "waiting"] };
+  const query = { view: "jobs", status: ["assigned", "visited", "waiting"], sort: "due" };
   const jobs = usePages<RequestSummary>(`/api/societies/${societyId}/requests`, query);
   return (
     <>
       <Title>{t("home.jobs", { count: jobs.items.length })}</Title>
+      <Button label={t("home.raise")} onPress={() => router.push({ pathname: "/requests/new", params: { societyId } })} />
       <RequestList societyId={societyId} query={query} />
-      <Button kind="secondary" label={t("home.raise")} onPress={() => router.push({ pathname: "/requests/new", params: { societyId } })} />
     </>
   );
 }
@@ -50,9 +51,24 @@ export function SecretaryHome({ societyId }: { societyId: string }) {
   return (
     <>
       <Title>{t("home.blockRequests")}</Title>
-      <RequestList societyId={societyId} query={{ view: "block", status: [...OPEN, "done"] }} />
-      <Button kind="secondary" label={t("home.raise")} onPress={() => router.push({ pathname: "/requests/new", params: { societyId } })} />
+      <Button label={t("home.raise")} onPress={() => router.push({ pathname: "/requests/new", params: { societyId } })} />
+      <RequestList societyId={societyId} query={{ view: "block", status: [...OPEN, "done"], sort: "due" }} />
     </>
+  );
+}
+
+type Line = [label: string, value: number | undefined, open: () => void];
+
+function Numbers({ lines }: { lines: Line[] }) {
+  return (
+    <Card>
+      {lines.map(([label, value, open]) => (
+        <Pressable key={label} accessibilityRole="button" onPress={open} style={styles.line}>
+          <Body style={{ flex: 1 }}>{label}</Body>
+          <Strong>{value ?? "–"}</Strong>
+        </Pressable>
+      ))}
+    </Card>
   );
 }
 
@@ -65,36 +81,34 @@ export function OfficeHome({ societyId }: { societyId: string }) {
   const [filter, setFilter] = useState<"queued" | "open" | "overdue">("queued");
   const query: Record<string, string | boolean | string[]> =
     filter === "queued"
-      ? { view: "office", status: ["queued"] }
+      ? { view: "office", status: ["queued"], sort: "due" }
       : filter === "open"
-        ? { view: "office", status: OPEN }
-        : { view: "office", overdue: true };
-  const numbers: [string, number | undefined][] = [
-    [t("home.entriesToday"), today.data?.entries_today],
-    [t("home.insideNow"), today.data?.inside_now],
-    [t("home.waitingNow"), today.data?.waiting_now],
-    [t("home.flaggedToday"), today.data?.flagged_today],
-    [t("home.queued"), counts.data?.queued],
-    [t("home.inProgress"), counts.data?.in_progress],
-    [t("home.overdue"), counts.data?.overdue],
+        ? { view: "office", status: OPEN, sort: "due" }
+        : { view: "office", overdue: true, sort: "due" };
+  const register = (flagged?: "1") => () =>
+    router.push({ pathname: "/register", params: { societyId, ...(flagged ? { flagged } : {}) } });
+  const gate: Line[] = [
+    [t("home.entriesToday"), today.data?.entries_today, register()],
+    [t("home.insideNow"), today.data?.inside_now, register()],
+    [t("home.waitingNow"), today.data?.waiting_now, register()],
+    [t("home.flaggedToday"), today.data?.flagged_today, register("1")],
+  ];
+  const requests: Line[] = [
+    [t("home.queued"), counts.data?.queued, () => setFilter("queued")],
+    [t("home.inProgress"), counts.data?.in_progress, () => setFilter("open")],
+    [t("home.overdue"), counts.data?.overdue, () => setFilter("overdue")],
   ];
   return (
     <>
       <Title>{t("home.today")}</Title>
       <Loadable query={today}>
-        <Card>
-          {numbers.map(([label, value]) => (
-            <Row key={label}>
-              <Body style={{ flex: 1 }}>{label}</Body>
-              <Strong>{value ?? "–"}</Strong>
-            </Row>
-          ))}
-        </Card>
+        <Numbers lines={gate} />
+        <Numbers lines={requests} />
       </Loadable>
-      <Button label={t("home.register")} onPress={() => router.push({ pathname: "/register", params: { societyId } })} />
       {can(me, societyId, "staff") ? (
         <Button label={t("attendance.title")} onPress={() => router.push({ pathname: "/attendance", params: { societyId } })} />
       ) : null}
+      <Button label={t("home.raise")} onPress={() => router.push({ pathname: "/requests/new", params: { societyId } })} />
       <Choices
         options={[
           { value: "queued", label: t("home.toAssign") },
@@ -105,7 +119,10 @@ export function OfficeHome({ societyId }: { societyId: string }) {
         onChange={setFilter}
       />
       <RequestList societyId={societyId} query={query} />
-      <Button kind="secondary" label={t("home.raise")} onPress={() => router.push({ pathname: "/requests/new", params: { societyId } })} />
     </>
   );
 }
+
+const styles = StyleSheet.create({
+  line: { minHeight: 48, flexDirection: "row", alignItems: "center", gap: 10 },
+});

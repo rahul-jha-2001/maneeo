@@ -1,9 +1,10 @@
 import { router } from "expo-router";
 import { useTranslation } from "react-i18next";
+import { StyleSheet, View } from "react-native";
 
 import type { MeFlat, RequestSummary, VisitOut } from "../api/types";
 import { needsAnswer, needsCheck } from "../home/visits";
-import { Button, Loadable, Muted, Title } from "../ui";
+import { Button, Loadable, Row, Title } from "../ui";
 import { useNow } from "../ui/useNow";
 import { useGet } from "./api";
 import { DuesCard } from "./Dues";
@@ -31,6 +32,28 @@ export function WaitingVisitors({ societyId, flat }: { societyId: string; flat: 
   );
 }
 
+/** The frequent jobs, in reach without scrolling. */
+export function HomeActions({ societyId, flat }: { societyId: string; flat: MeFlat }) {
+  const { t } = useTranslation();
+  const go = (pathname: "/passes" | "/daily-help" | "/family" | "/requests/new") => () =>
+    router.push({ pathname, params: { societyId, flatId: flat.id } });
+  const actions = [
+    { label: t("home.raise"), path: "/requests/new" as const },
+    ...(flat.approves_visitors ? [{ label: t("home.passes"), path: "/passes" as const }] : []),
+    { label: t("home.dailyHelp"), path: "/daily-help" as const },
+    { label: t("home.family"), path: "/family" as const },
+  ];
+  return (
+    <Row>
+      {actions.map((a) => (
+        <View key={a.path} style={styles.action}>
+          <Button big kind={a.path === "/requests/new" ? "primary" : "secondary"} label={a.label} onPress={go(a.path)} />
+        </View>
+      ))}
+    </Row>
+  );
+}
+
 export function ResidentHome({ societyId, flat }: { societyId: string; flat: MeFlat }) {
   const { t } = useTranslation();
   const visits = useVisits(societyId);
@@ -40,8 +63,6 @@ export function ResidentHome({ societyId, flat }: { societyId: string; flat: MeF
     limit: 5,
   });
   const toCheck = (visits.data?.items ?? []).filter((v) => needsCheck(v, flat));
-  const go = (pathname: "/passes" | "/daily-help" | "/family" | "/requests/new") => () =>
-    router.push({ pathname, params: { societyId, flatId: flat.id } });
 
   return (
     <>
@@ -53,11 +74,8 @@ export function ResidentHome({ societyId, flat }: { societyId: string; flat: MeF
       <Loadable query={requests} empty={!requests.data?.items.length}>
         {requests.data?.items.map((r) => <RequestCard key={r.id} societyId={societyId} request={r} />)}
       </Loadable>
-      <Button big label={t("home.raise")} onPress={go("/requests/new")} />
-      {flat.approves_visitors ? <Button kind="secondary" label={t("home.passes")} onPress={go("/passes")} /> : null}
-      <Button kind="secondary" label={t("home.dailyHelp")} onPress={go("/daily-help")} />
-      <Button kind="secondary" label={t("home.family")} onPress={go("/family")} />
-      <Muted>{flat.label}</Muted>
     </>
   );
 }
+
+const styles = StyleSheet.create({ action: { flexBasis: "45%", flexGrow: 1 } });

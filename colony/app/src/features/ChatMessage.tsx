@@ -53,7 +53,7 @@ export function ChatMessage({ societyId, channel, message, open, onToggle, onRep
           </View>
         ) : null}
         {quiet ? <Muted>{t(message.is_removed ? "chat.removed" : "chat.hidden")}</Muted> : null}
-        {message.photo ? <Photo uri={steadyUrl(message.photo)} size={200} /> : null}
+        {message.photo ? <Photo uri={steadyUrl(message.photo)} label={t("photo.chat")} size={200} /> : null}
         {message.body ? <Body>{message.body}</Body> : null}
         {message.request_number ? (
           <Strong>{t("chat.requestMade", { number: message.request_number })}</Strong>

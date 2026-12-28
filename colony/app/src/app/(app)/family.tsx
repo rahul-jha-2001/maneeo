@@ -7,8 +7,9 @@ import { ApiError } from "../../api/client";
 import type { FlatDetail } from "../../api/types";
 import { toIndianPhone } from "../../auth/AuthProvider";
 import { useGet, useSend } from "../../features/api";
-import { PersonName } from "../../features/PersonName";
+import { openPerson } from "../../features/PersonName";
 import { Header } from "../../features/TopBar";
+import { canAnywhere } from "../../home/access";
 import { api, useProfiles } from "../../session";
 import { Body, Button, Card, Chip, ErrorText, Field, Loadable, Muted, Row, Screen, Strong } from "../../ui";
 
@@ -18,6 +19,7 @@ export default function Family() {
   const { t } = useTranslation();
   const { societyId, flatId } = useLocalSearchParams<{ societyId: string; flatId: string }>();
   const { me } = useProfiles();
+  const seesPeople = canAnywhere(me, societyId, "see_people");
   const mine = me?.societies.find((s) => s.id === societyId)?.flats.find((f) => f.id === flatId);
   const canAdd = mine !== undefined && mine.relation !== "family" && mine.lives_here;
   const flat = useGet<FlatDetail>(`/api/societies/${societyId}/flats/${flatId}`);
@@ -43,29 +45,30 @@ export default function Family() {
       <Loadable query={flat}>
         {/* Household help is listed under daily help. */}
         {flat.data?.people.filter((p) => HOME.includes(p.relation)).map((person) => (
-          <Card key={person.id}>
+          <Card
+            key={person.id}
+            onPress={() => openPerson(societyId, person.user_id)}
+            footer={
+              canAdd && person.relation === "family" && person.status === "active" ? (
+                <Button
+                  kind="secondary"
+                  label={t("family.end")}
+                  onPress={() =>
+                    Alert.alert(t("family.end"), t("common.confirm"), [
+                      { text: t("common.no"), style: "cancel" },
+                      { text: t("common.yes"), onPress: () => end.mutate(person.id) },
+                    ])
+                  }
+                />
+              ) : null
+            }
+          >
             <Row>
-              <Strong>
-                <PersonName societyId={societyId} id={person.user_id}>
-                  {person.name}
-                </PersonName>
-              </Strong>
+              <Strong>{person.name}</Strong>
               <Chip label={t(`relation.${person.relation}`)} />
-              {person.has_joined ? null : <Chip tone="warn" label={t("person.notJoined")} />}
+              {person.has_joined || !seesPeople ? null : <Chip tone="warn" label={t("person.notJoined")} />}
             </Row>
             {person.phone ? <Body>{person.phone}</Body> : null}
-            {canAdd && person.relation === "family" && person.status === "active" ? (
-              <Button
-                kind="secondary"
-                label={t("family.end")}
-                onPress={() =>
-                  Alert.alert(t("family.end"), t("common.confirm"), [
-                    { text: t("common.no"), style: "cancel" },
-                    { text: t("common.yes"), onPress: () => end.mutate(person.id) },
-                  ])
-                }
-              />
-            ) : null}
           </Card>
         ))}
       </Loadable>

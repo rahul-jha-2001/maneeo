@@ -8,7 +8,8 @@ import { toIndianPhone } from "../auth/AuthProvider";
 import i18n, { type Language } from "../i18n";
 import { useSession } from "../session";
 import { storage } from "../storage";
-import { Button, Choices, ErrorText, Field, Screen, Title } from "../ui";
+import { Body, Button, Choices, ErrorText, Field, Screen, Title } from "../ui";
+import { useNow } from "../ui/useNow";
 
 export function LanguageChoice() {
   const { i18n: current } = useTranslation();
@@ -28,6 +29,9 @@ export function LanguageChoice() {
   );
 }
 
+/** "+919999999999" as "99999 99999". */
+const shown = (phone: string) => phone.replace(/^\+91(\d{5})(\d{5})$/, "$1 $2");
+
 export default function Login() {
   const { t } = useTranslation();
   const { signedIn } = useSession();
@@ -35,6 +39,8 @@ export default function Login() {
   const [code, setCode] = useState("");
   const [sent, setSent] = useState(false);
   const [error, setError] = useState<unknown>(null);
+  const [sentAt, setSentAt] = useState(0);
+  const now = useNow();
 
   async function run(action: () => Promise<void>) {
     setError(null);
@@ -50,8 +56,10 @@ export default function Login() {
       const number = toIndianPhone(phone);
       if (!number) throw new ApiError(0, "invalid_phone", "");
       await auth.sendCode(number);
-      if (auth.needsCode) setSent(true);
-      else signedIn();
+      if (auth.needsCode) {
+        setSent(true);
+        setSentAt(Date.now());
+      } else signedIn();
     });
 
   const confirm = () =>
@@ -66,8 +74,10 @@ export default function Login() {
       <LanguageChoice />
       {sent ? (
         <>
+          <Body>{t("login.sentTo", { phone: shown(toIndianPhone(phone) ?? phone) })}</Body>
           <Field label={t("login.code")} value={code} onChangeText={setCode} keyboardType="number-pad" autoComplete="sms-otp" maxLength={6} />
           <Button big label={t("login.enter")} onPress={confirm} disabled={code.trim().length < 6} />
+          <Button kind="secondary" label={t("login.again")} onPress={send} disabled={now - sentAt < 30_000} />
           <Button kind="secondary" label={t("login.change")} onPress={() => setSent(false)} />
         </>
       ) : (

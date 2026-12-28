@@ -29,6 +29,7 @@ export type RequestDetail = S["RequestDetail"];
 export type RequestStatus = RequestSummary["status"];
 export type CategoryOut = S["CategoryOut"];
 export type WorkerOut = S["WorkerOut"];
+export type FlatOut = S["FlatOut"];
 export type FlatDetail = S["FlatDetail"];
 export type PersonOut = S["PersonOut"];
 export type AttendanceRow = S["AttendanceRow"];

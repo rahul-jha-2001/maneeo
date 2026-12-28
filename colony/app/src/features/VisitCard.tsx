@@ -11,10 +11,17 @@ import { useSend } from "./api";
 import { formatTime } from "./format";
 import { PersonName } from "./PersonName";
 
-type Props = { societyId: string; visit: VisitOut; flat: MeFlat | null; link?: boolean };
+type Props = {
+  societyId: string;
+  visit: VisitOut;
+  flat: MeFlat | null;
+  link?: boolean;
+  /** The visit's own page: the photo takes the width of the card. */
+  full?: boolean;
+};
 
 /** A visitor, with whatever this resident can still do about them. */
-export function VisitCard({ societyId, visit, flat, link }: Props) {
+export function VisitCard({ societyId, visit, flat, link, full }: Props) {
   const { t } = useTranslation();
   const now = useNow(30_000);
   const base = `/api/societies/${societyId}/visits/${visit.id}`;
@@ -38,12 +45,13 @@ export function VisitCard({ societyId, visit, flat, link }: Props) {
     >
       {asking ? <Strong>{t("home.visitorWaiting")}</Strong> : null}
       {checking ? <Strong>{t("home.yourVisitor")}</Strong> : null}
+      {visit.photo && full ? <Photo uri={visit.photo.url} label={t("photo.visitor")} size="full" /> : null}
       <Row>
-        {visit.photo ? <Photo uri={visit.photo.url} /> : null}
+        {visit.photo && !full ? <Photo uri={visit.photo.url} label={t("photo.visitor")} /> : null}
         <View style={styles.who}>
           <Strong>{who}</Strong>
           <Row>
-            <Chip label={t(`kind.${visit.kind}`)} />
+            {who === t(`kind.${visit.kind}`) ? null : <Chip label={t(`kind.${visit.kind}`)} />}
             <Chip label={t(`visitStatus.${visit.status}`)} tone="soft" />
           </Row>
         </View>
@@ -55,7 +63,8 @@ export function VisitCard({ societyId, visit, flat, link }: Props) {
         {visit.gate_name} · {t("visit.arrived", { time: formatTime(visit.arrived_at) })}
       </Muted>
       {visit.left_at ? <Muted>{t("visit.left", { time: formatTime(visit.left_at) })}</Muted> : null}
-      {visit.flats.map((f) => (
+      {/* One flat still waiting is already said by the card itself. */}
+      {(visit.flats.length === 1 && visit.flats[0]!.decision === "pending" ? [] : visit.flats).map((f) => (
         <Muted key={f.flat_id}>
           {f.label}:{" "}
           {f.decided_by ? (
