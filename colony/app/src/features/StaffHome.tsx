@@ -6,7 +6,8 @@ import { Pressable, StyleSheet } from "react-native";
 import type { GateToday, RequestCounts, RequestSummary } from "../api/types";
 import { can } from "../home/access";
 import { useProfiles } from "../session";
-import { Body, Button, Card, Choices, Loadable, Strong, Title } from "../ui";
+import { Body, Button, Choices, Group, Icon, Loadable, Section, Strong } from "../ui";
+import { usePalette } from "../ui/theme";
 import { useGet, usePages } from "./api";
 import { RequestCard } from "./RequestCard";
 
@@ -21,9 +22,11 @@ export function RequestList({
   const list = usePages<RequestSummary>(`/api/societies/${societyId}/requests`, query);
   return (
     <Loadable query={list} empty={!list.items.length}>
-      {list.items.map((r) => (
-        <RequestCard key={r.id} societyId={societyId} request={r} />
-      ))}
+      <Group>
+        {list.items.map((r) => (
+          <RequestCard key={r.id} societyId={societyId} request={r} />
+        ))}
+      </Group>
       {list.hasNextPage ? (
         <Button kind="secondary" label={t("common.more")} onPress={() => list.fetchNextPage()} />
       ) : null}
@@ -39,8 +42,7 @@ export function WorkerHome({ societyId }: { societyId: string }) {
   const jobs = usePages<RequestSummary>(`/api/societies/${societyId}/requests`, query);
   return (
     <>
-      <Title>{t("home.jobs", { count: jobs.items.length })}</Title>
-      <Button label={t("home.raise")} onPress={() => router.push({ pathname: "/requests/new", params: { societyId } })} />
+      <Section title={t("home.jobs", { count: jobs.items.length })} />
       <RequestList societyId={societyId} query={query} />
     </>
   );
@@ -50,8 +52,7 @@ export function SecretaryHome({ societyId }: { societyId: string }) {
   const { t } = useTranslation();
   return (
     <>
-      <Title>{t("home.blockRequests")}</Title>
-      <Button label={t("home.raise")} onPress={() => router.push({ pathname: "/requests/new", params: { societyId } })} />
+      <Section title={t("home.blockRequests")} />
       <RequestList societyId={societyId} query={{ view: "block", status: [...OPEN, "done"], sort: "due" }} />
     </>
   );
@@ -60,15 +61,17 @@ export function SecretaryHome({ societyId }: { societyId: string }) {
 type Line = [label: string, value: number | undefined, open: () => void];
 
 function Numbers({ lines }: { lines: Line[] }) {
+  const p = usePalette();
   return (
-    <Card>
+    <Group>
       {lines.map(([label, value, open]) => (
-        <Pressable key={label} accessibilityRole="button" onPress={open} style={styles.line}>
+        <Pressable key={label} accessibilityRole="button" onPress={open} style={({ pressed }) => [styles.line, pressed && { backgroundColor: p.raised }]}>
           <Body style={{ flex: 1 }}>{label}</Body>
           <Strong>{value ?? "–"}</Strong>
+          <Icon name="chevron-right" />
         </Pressable>
       ))}
-    </Card>
+    </Group>
   );
 }
 
@@ -100,15 +103,14 @@ export function OfficeHome({ societyId }: { societyId: string }) {
   ];
   return (
     <>
-      <Title>{t("home.today")}</Title>
+      <Section title={t("home.today")} />
       <Loadable query={today}>
         <Numbers lines={gate} />
         <Numbers lines={requests} />
       </Loadable>
       {can(me, societyId, "staff") ? (
-        <Button label={t("attendance.title")} onPress={() => router.push({ pathname: "/attendance", params: { societyId } })} />
+        <Button kind="secondary" icon="calendar-check-outline" label={t("attendance.title")} onPress={() => router.push({ pathname: "/attendance", params: { societyId } })} />
       ) : null}
-      <Button label={t("home.raise")} onPress={() => router.push({ pathname: "/requests/new", params: { societyId } })} />
       <Choices
         options={[
           { value: "queued", label: t("home.toAssign") },
@@ -124,5 +126,5 @@ export function OfficeHome({ societyId }: { societyId: string }) {
 }
 
 const styles = StyleSheet.create({
-  line: { minHeight: 48, flexDirection: "row", alignItems: "center", gap: 10 },
+  line: { minHeight: 48, flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 14 },
 });

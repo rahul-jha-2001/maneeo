@@ -5,7 +5,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { can } from "../home/access";
 import { useProfiles } from "../session";
-import { Button, Row, Title } from "../ui";
+import { Icon, IconButton, Title, type IconName } from "../ui";
 import { radius, type, usePalette } from "../ui/theme";
 
 /** Pages of the bar at the bottom have no Back: the bar is the way around. */
@@ -23,15 +23,25 @@ export function Header({
   const { t } = useTranslation();
   const back = onBack ?? (() => (router.canGoBack() ? router.back() : router.replace("/")));
   return (
-    <Row>
-      {tab ? null : <Button kind="secondary" label={t("common.back")} onPress={back} />}
+    <View style={[styles.header, !tab && styles.withBack]}>
+      {tab ? null : <IconButton icon="arrow-left" label={t("common.back")} onPress={back} />}
       <Title style={{ flex: 1 }}>{title}</Title>
       {action}
-    </Row>
+    </View>
   );
 }
 
 type Place = "/" | "/visits" | "/requests" | "/register" | "/chat" | "/profile";
+
+/** Outlined, and filled for the page that is open. */
+const ICONS: Record<Place, [IconName, IconName]> = {
+  "/": ["home-variant-outline", "home-variant"],
+  "/visits": ["boom-gate-outline", "boom-gate"],
+  "/requests": ["wrench-outline", "wrench"],
+  "/register": ["boom-gate-outline", "boom-gate"],
+  "/chat": ["message-text-outline", "message-text"],
+  "/profile": ["account-circle-outline", "account-circle"],
+};
 
 /** The places always in reach: five for a resident, Home, Chat and Me for staff. */
 export function NavBar() {
@@ -74,12 +84,15 @@ export function NavBar() {
               else if (here === "/") router.push(href);
               else router.replace(href);
             }}
-            style={[styles.tab, on && { backgroundColor: p.soft }]}
+            style={styles.tab}
           >
+            <View style={[styles.pill, on && { backgroundColor: p.soft }]}>
+              <Icon name={ICONS[path][on ? 1 : 0]} size={24} color={on ? p.onSoft : p.muted} />
+            </View>
             <Text
               numberOfLines={1}
               adjustsFontSizeToFit
-              style={[styles.label, { color: on ? p.onSoft : p.text }]}
+              style={[styles.label, { color: on ? p.onSoft : p.muted }]}
             >
               {label}
             </Text>
@@ -91,14 +104,11 @@ export function NavBar() {
 }
 
 const styles = StyleSheet.create({
-  bar: { flexDirection: "row", gap: 4, padding: 6, borderTopWidth: 1 },
-  tab: {
-    flex: 1,
-    minHeight: 48,
-    paddingHorizontal: 4,
-    borderRadius: radius.full,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  label: { fontFamily: type.bold, fontSize: 16 },
+  header: { flexDirection: "row", alignItems: "center", gap: 4, minHeight: 48 },
+  // The arrow's own room lines it up with the edge of the page.
+  withBack: { marginLeft: -12 },
+  bar: { flexDirection: "row", paddingHorizontal: 4, paddingVertical: 6, borderTopWidth: 1 },
+  tab: { flex: 1, minHeight: 52, alignItems: "center", justifyContent: "center", gap: 2 },
+  pill: { width: 56, height: 30, borderRadius: radius.full, alignItems: "center", justifyContent: "center" },
+  label: { fontFamily: type.bold, fontSize: 13, lineHeight: 19 },
 });

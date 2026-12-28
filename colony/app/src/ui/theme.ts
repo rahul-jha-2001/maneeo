@@ -51,5 +51,7 @@ export const type = {
   bold: "Mukta_700Bold",
 } as const;
 
+/** The guard presses in a hurry, often in gloves or rain: the gate keeps its extra large buttons. */
+export const RoomyContext = createContext(false);
 export const ThemeContext = createContext<Palette>(light);
 export const usePalette = () => useContext(ThemeContext);

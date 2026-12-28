@@ -2,7 +2,7 @@ import { router } from "expo-router";
 import { useTranslation } from "react-i18next";
 
 import type { DuesList, FlatDues } from "../api/types";
-import { Body, Card, Loadable, Muted, Row, Strong, Title } from "../ui";
+import { Body, Card, Chip, Group, Line, Loadable, Muted, Row, Strong, Title } from "../ui";
 import { useGet } from "./api";
 import { formatDate, rupees } from "./format";
 
@@ -16,12 +16,15 @@ export function DuesCard({ societyId, flatId }: { societyId: string; flatId: str
   if (!data || (!data.bills.length && !data.payments.length)) return null;
   const late = data.bills.some((b) => b.is_overdue);
   return (
-    <Card tone={late ? "danger" : data.due_paise ? "warn" : undefined} onPress={() => open(societyId, flatId)}>
-      <Row>
-        <Body style={{ flex: 1 }}>{t(late ? "dues.overdue" : "dues.title")}</Body>
-        <Strong>{data.due_paise ? rupees(data.due_paise) : t("dues.nothing")}</Strong>
-      </Row>
-    </Card>
+    <Group>
+      <Line icon="currency-inr" onPress={() => open(societyId, flatId)}>
+        <Row>
+          <Body style={{ flex: 1 }}>{t("dues.title")}</Body>
+          {late ? <Chip tone="danger" label={t("dues.overdue")} /> : null}
+          <Strong>{data.due_paise ? rupees(data.due_paise) : t("dues.nothing")}</Strong>
+        </Row>
+      </Line>
+    </Group>
   );
 }
 

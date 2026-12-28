@@ -1,4 +1,5 @@
-import { useRef, useState, type ReactNode } from "react";
+import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
+import { Children, useContext, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import {
   ActivityIndicator,
   Image,
@@ -19,7 +20,23 @@ import { useTranslation } from "react-i18next";
 
 import { API_URL } from "../config";
 import { useErrorText } from "./errors";
-import { dark, radius, type, usePalette } from "./theme";
+import { dark, radius, RoomyContext, type, usePalette } from "./theme";
+
+export type IconName = ComponentProps<typeof MaterialCommunityIcons>["name"];
+
+/** Always beside words, or on a button with a label of its own, so a screen reader skips it. */
+export function Icon({ name, size = 22, color }: { name: IconName; size?: number; color?: string }) {
+  const p = usePalette();
+  return (
+    <MaterialCommunityIcons
+      name={name}
+      size={size}
+      color={color ?? p.muted}
+      accessible={false}
+      importantForAccessibility="no"
+    />
+  );
+}
 
 type ScreenProps = {
   children: ReactNode;
@@ -27,26 +44,45 @@ type ScreenProps = {
   onRefresh?: () => void;
   top?: ReactNode;
   bottom?: ReactNode;
+  /** The one thing to start from this page, floating over the list. */
+  fab?: { label: string; icon: IconName; onPress: () => void };
+  /** Stays in sight below a form. */
+  footer?: ReactNode;
 };
 
-export function Screen({ children, refreshing, onRefresh, top, bottom }: ScreenProps) {
+export function Screen({ children, refreshing, onRefresh, top, bottom, fab, footer }: ScreenProps) {
   const p = usePalette();
   return (
     <SafeAreaView style={[styles.fill, { backgroundColor: p.bg }]}>
       {/* Without this the keyboard covers the field being typed in. */}
       <KeyboardAvoidingView behavior="padding" style={styles.fill}>
         {top ? <View style={styles.top}>{top}</View> : null}
-        <ScrollView
-          contentContainerStyle={styles.content}
-          keyboardShouldPersistTaps="handled"
-          refreshControl={
-            onRefresh ? (
-              <RefreshControl refreshing={refreshing ?? false} onRefresh={onRefresh} />
-            ) : undefined
-          }
-        >
-          {children}
-        </ScrollView>
+        <View style={styles.fill}>
+          <ScrollView
+            contentContainerStyle={[styles.content, fab && styles.underFab]}
+            keyboardShouldPersistTaps="handled"
+            refreshControl={
+              onRefresh ? (
+                <RefreshControl refreshing={refreshing ?? false} onRefresh={onRefresh} />
+              ) : undefined
+            }
+          >
+            {children}
+          </ScrollView>
+          {fab ? (
+            <Pressable
+              accessibilityRole="button"
+              onPress={fab.onPress}
+              style={({ pressed }) => [styles.fab, { backgroundColor: pressed ? p.onSoft : p.accent }]}
+            >
+              <Icon name={fab.icon} color={p.onAccent} />
+              <Text style={[styles.buttonText, { color: p.onAccent }]}>{fab.label}</Text>
+            </Pressable>
+          ) : null}
+        </View>
+        {footer ? (
+          <View style={[styles.footer, { backgroundColor: p.card, borderColor: p.line }]}>{footer}</View>
+        ) : null}
         {bottom}
       </KeyboardAvoidingView>
     </SafeAreaView>
@@ -73,6 +109,95 @@ export function Strong({ style, ...props }: TextProps) {
   return <Text style={[styles.strong, { color: p.text }, style]} {...props} />;
 }
 
+/** Names a field or a group of choices. */
+export function Label({ style, ...props }: TextProps) {
+  const p = usePalette();
+  return <Text style={[styles.label, { color: p.text }, style]} {...props} />;
+}
+
+/** A heading inside a page, with the way to the rest of it on the right. */
+export function Section({ title, link }: { title: string; link?: { label: string; onPress: () => void } }) {
+  const p = usePalette();
+  return (
+    <View style={styles.section}>
+      <Title style={styles.sectionTitle}>{title}</Title>
+      {link ? (
+        <Pressable accessibilityRole="link" onPress={link.onPress} style={styles.link}>
+          <Text style={[styles.label, { color: p.accent }]}>{link.label}</Text>
+        </Pressable>
+      ) : null}
+    </View>
+  );
+}
+
+export function IconButton({
+  icon,
+  label,
+  onPress,
+  count,
+}: {
+  icon: IconName;
+  label: string;
+  onPress: () => void;
+  count?: number;
+}) {
+  const p = usePalette();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={onPress}
+      style={({ pressed }) => [styles.iconButton, pressed && { backgroundColor: p.raised }]}
+    >
+      <Icon name={icon} size={24} color={p.text} />
+      {count ? (
+        <View style={[styles.badge, { backgroundColor: p.danger, borderColor: p.bg }]}>
+          <Text maxFontSizeMultiplier={1.2} style={[styles.badgeText, { color: p.onDanger }]}>
+            {count > 99 ? "99+" : count}
+          </Text>
+        </View>
+      ) : null}
+    </Pressable>
+  );
+}
+
+/** Rows that belong together, on one surface with a line between them. */
+export function Group({ children }: { children: ReactNode }) {
+  const p = usePalette();
+  return (
+    <View style={[styles.group, { backgroundColor: p.card, borderColor: p.line }]}>
+      {Children.toArray(children).map((child, i) => (
+        <View key={i} style={i > 0 && { borderTopWidth: 1, borderColor: p.line }}>
+          {child}
+        </View>
+      ))}
+    </View>
+  );
+}
+
+/** One line of a Group: an icon, what it says, and where it leads. */
+export function Line({ icon, children, onPress }: { icon: IconName; children: ReactNode; onPress?: () => void }) {
+  const p = usePalette();
+  const inside = (
+    <>
+      <Icon name={icon} />
+      <View style={styles.fill}>{children}</View>
+      {onPress ? <Icon name="chevron-right" /> : null}
+    </>
+  );
+  return onPress ? (
+    <Pressable
+      accessibilityRole="button"
+      onPress={onPress}
+      style={({ pressed }) => [styles.line, pressed && { backgroundColor: p.raised }]}
+    >
+      {inside}
+    </Pressable>
+  ) : (
+    <View style={styles.line}>{inside}</View>
+  );
+}
+
 type ButtonProps = {
   label: string;
   onPress: () => unknown;
@@ -81,20 +206,21 @@ type ButtonProps = {
   big?: boolean;
   disabled?: boolean;
   grow?: boolean;
+  icon?: IconName;
 };
 
 /** Stays disabled while its action runs, so a double tap does it once. */
-export function Button({ label, onPress, kind = "primary", big, disabled, grow }: ButtonProps) {
+export function Button({ label, onPress, kind = "primary", big, disabled, grow, icon }: ButtonProps) {
   const p = usePalette();
+  const roomy = useContext(RoomyContext);
   const running = useRef(false);
   const [busy, setBusy] = useState(false);
   const background = disabled
     ? p.raised
-    : kind === "primary" ? p.accent : kind === "danger" ? p.danger : p.raised;
+    : kind === "primary" ? p.accent : kind === "danger" ? p.danger : p.card;
   const color = disabled
     ? p.muted
     : kind === "primary" ? p.onAccent : kind === "danger" ? p.onDanger : kind === "destructive" ? p.onDangerSoft : p.text;
-  // The plain fill is too close to the page to be seen as a button without an edge.
   const edge = disabled ? p.line : kind === "secondary" || kind === "destructive" ? p.muted : background;
 
   async function press() {
@@ -117,12 +243,13 @@ export function Button({ label, onPress, kind = "primary", big, disabled, grow }
       onPress={press}
       style={({ pressed }) => [
         styles.button,
-        big && styles.bigButton,
+        big && (roomy ? styles.roomyButton : styles.bigButton),
         grow && styles.fill,
         { backgroundColor: background, borderColor: edge, opacity: busy ? 0.6 : pressed ? 0.8 : 1 },
       ]}
     >
-      <Text style={[styles.buttonText, big && styles.bigText, { color }]}>{label}</Text>
+      {icon ? <Icon name={icon} size={20} color={color} /> : null}
+      <Text style={[styles.buttonText, big && (roomy ? styles.roomyText : styles.bigText), { color }]}>{label}</Text>
     </Pressable>
   );
 }
@@ -197,6 +324,7 @@ export function Choices<T extends string | number>({
   big?: boolean;
 }) {
   const p = usePalette();
+  const roomy = useContext(RoomyContext);
   return (
     <View style={styles.wrap}>
       {options.map((option) => {
@@ -209,11 +337,11 @@ export function Choices<T extends string | number>({
             onPress={() => onChange(option.value)}
             style={[
               styles.choice,
-              big && styles.bigButton,
-              { backgroundColor: on ? p.accent : p.raised, borderColor: p.line },
+              big && (roomy ? styles.roomyButton : styles.bigButton),
+              { backgroundColor: on ? p.accent : p.card, borderColor: on ? p.accent : p.muted },
             ]}
           >
-            <Text style={[styles.buttonText, big && styles.bigText, { color: on ? p.onAccent : p.text }]}>
+            <Text style={[styles.buttonText, big && (roomy ? styles.roomyText : styles.bigText), { color: on ? p.onAccent : p.text }]}>
               {option.label}
             </Text>
           </Pressable>
@@ -235,7 +363,7 @@ export function Field({
   const [focused, setFocused] = useState(false);
   return (
     <View style={styles.field}>
-      <Muted>{label}</Muted>
+      <Label>{label}</Label>
       <TextInput
         accessibilityLabel={label}
         placeholderTextColor={p.muted}
@@ -357,45 +485,91 @@ export function Loadable({
           <Button kind="secondary" label={t("common.retry")} onPress={() => query.refetch()} />
         </Card>
       ) : null}
-      {empty && !query.error ? <Muted>{t("common.empty")}</Muted> : children}
+      {empty && !query.error ? (
+        <View style={styles.empty}>
+          <Icon name="tray" size={32} />
+          <Muted>{t("common.empty")}</Muted>
+        </View>
+      ) : (
+        children
+      )}
     </>
   );
 }
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  content: { padding: 16, gap: 12 },
-  top: { paddingHorizontal: 16, paddingTop: 8, gap: 8 },
-  press: { gap: 8 },
+  content: { padding: 16, paddingTop: 8, gap: 12 },
+  top: { paddingHorizontal: 16, paddingVertical: 8, gap: 8 },
+  press: { gap: 6 },
   wide: { alignSelf: "stretch" },
   fullPhoto: { width: "100%", aspectRatio: 1 },
   viewer: { padding: 16, gap: 12 },
-  title: { fontFamily: type.heading, fontSize: 22 },
-  body: { fontFamily: type.body, fontSize: 17 },
-  muted: { fontFamily: type.body, fontSize: 15 },
-  strong: { fontFamily: type.bold, fontSize: 17 },
+  title: { fontFamily: type.heading, fontSize: 21, lineHeight: 30 },
+  body: { fontFamily: type.body, fontSize: 16, lineHeight: 24 },
+  muted: { fontFamily: type.body, fontSize: 14, lineHeight: 21 },
+  strong: { fontFamily: type.bold, fontSize: 16, lineHeight: 24 },
+  label: { fontFamily: type.bold, fontSize: 15, lineHeight: 22 },
+  section: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 48, marginTop: 4, marginBottom: -8 },
+  sectionTitle: { flex: 1, fontSize: 18, lineHeight: 26 },
+  link: { minHeight: 48, justifyContent: "center", paddingLeft: 12 },
+  iconButton: { width: 48, height: 48, borderRadius: radius.full, alignItems: "center", justifyContent: "center" },
+  badge: {
+    position: "absolute",
+    top: 3,
+    right: 1,
+    minWidth: 21,
+    height: 21,
+    paddingHorizontal: 4,
+    borderRadius: radius.full,
+    borderWidth: 2,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  badgeText: { fontFamily: type.bold, fontSize: 11, lineHeight: 15 },
+  group: { borderRadius: radius.medium, borderWidth: 1, overflow: "hidden" },
+  line: { minHeight: 48, flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 14, paddingVertical: 8 },
+  empty: { alignItems: "center", gap: 8, paddingVertical: 32 },
+  underFab: { paddingBottom: 88 },
+  fab: {
+    position: "absolute",
+    right: 16,
+    bottom: 16,
+    minHeight: 56,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    paddingHorizontal: 20,
+    borderRadius: radius.medium,
+    elevation: 4,
+  },
+  footer: { paddingVertical: 12, paddingHorizontal: 16, gap: 8, borderTopWidth: 1 },
   button: {
     minHeight: 48,
-    paddingHorizontal: 18,
-    paddingVertical: 10,
-    borderRadius: radius.full,
+    flexDirection: "row",
+    gap: 8,
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: radius.small,
     borderWidth: 1,
     alignItems: "center",
     justifyContent: "center",
   },
-  bigButton: { minHeight: 72, borderRadius: radius.medium },
-  buttonText: { fontFamily: type.bold, fontSize: 17, textAlign: "center" },
-  bigText: { fontSize: 24 },
-  card: { borderRadius: radius.card, borderWidth: 1, padding: 16, gap: 8 },
-  row: { flexDirection: "row", gap: 10, alignItems: "center", flexWrap: "wrap" },
-  wrap: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
-  chip: { borderRadius: radius.full, paddingHorizontal: 12, paddingVertical: 3, alignSelf: "flex-start" },
-  chipText: { fontFamily: type.bold, fontSize: 14 },
+  bigButton: { minHeight: 54 },
+  roomyButton: { minHeight: 72, borderRadius: radius.medium },
+  buttonText: { fontFamily: type.bold, fontSize: 16, lineHeight: 24, textAlign: "center", flexShrink: 1 },
+  bigText: { fontSize: 17, lineHeight: 25 },
+  roomyText: { fontSize: 24, lineHeight: 36 },
+  card: { borderRadius: radius.medium, borderWidth: 1, padding: 14, gap: 6 },
+  row: { flexDirection: "row", gap: 8, alignItems: "center", flexWrap: "wrap" },
+  wrap: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  chip: { borderRadius: 8, paddingHorizontal: 8, paddingVertical: 2, alignSelf: "flex-start" },
+  chipText: { fontFamily: type.bold, fontSize: 13, lineHeight: 20 },
   choice: {
     minHeight: 48,
     minWidth: 48,
     paddingHorizontal: 16,
-    borderRadius: radius.full,
+    borderRadius: radius.small,
     borderWidth: 1,
     alignItems: "center",
     justifyContent: "center",
@@ -403,7 +577,7 @@ const styles = StyleSheet.create({
   field: { gap: 4 },
   input: {
     fontFamily: type.body,
-    fontSize: 18,
+    fontSize: 16,
     borderWidth: 1,
     borderRadius: radius.small,
     paddingHorizontal: 12,

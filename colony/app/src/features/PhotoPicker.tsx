@@ -61,8 +61,8 @@ export function PhotoPicker({
       </Row>
       {value.length < max ? (
         <Row>
-          <Button grow kind="secondary" label={t("request.camera")} onPress={() => add(true)} />
-          <Button grow kind="secondary" label={t("request.gallery")} onPress={() => add(false)} />
+          <Button grow kind="secondary" icon="camera-outline" label={t("request.camera")} onPress={() => add(true)} />
+          <Button grow kind="secondary" icon="image-outline" label={t("request.gallery")} onPress={() => add(false)} />
         </Row>
       ) : null}
       <ErrorText error={error} />

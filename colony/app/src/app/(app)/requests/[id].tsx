@@ -1,18 +1,23 @@
 import { useLocalSearchParams } from "expo-router";
 import { useTranslation } from "react-i18next";
+import { StyleSheet, View } from "react-native";
 
 import type { RequestDetail } from "../../../api/types";
 import { useGet } from "../../../features/api";
 import { formatDate, formatTime } from "../../../features/format";
-import { PersonName, PersonRow } from "../../../features/PersonName";
+import { openPerson, PersonName } from "../../../features/PersonName";
 import { RequestActions } from "../../../features/RequestActions";
 import { RequestChips } from "../../../features/RequestCard";
 import { Header } from "../../../features/TopBar";
-import { Body, Card, Loadable, Muted, Photo, Row, Screen, Strong, Title } from "../../../ui";
+import { useProfiles } from "../../../session";
+import { Body, Group, Line, Loadable, Muted, Photo, Row, Screen, Section, Strong, Title } from "../../../ui";
+import { radius, usePalette } from "../../../ui/theme";
 
 function Timeline({ societyId, request }: { societyId: string; request: RequestDetail }) {
   const { t } = useTranslation();
-  return [...request.timeline].reverse().map((item) => {
+  const p = usePalette();
+  const items = [...request.timeline].reverse();
+  return items.map((item, i) => {
     const by = item.by === "System" ? t("request.system") : item.by;
     const what =
       item.kind === "assigned"
@@ -27,7 +32,12 @@ function Timeline({ societyId, request }: { societyId: string; request: RequestD
                 ? t("request.rated")
                 : null;
     return (
-      <Card key={item.id} tone={item.is_internal ? "warn" : undefined}>
+      <View key={item.id} style={styles.event}>
+        <View style={styles.rail}>
+          <View style={[styles.dot, { backgroundColor: i === 0 ? p.accent : p.muted }]} />
+          {i < items.length - 1 ? <View style={[styles.thread, { backgroundColor: p.line }]} /> : null}
+        </View>
+        <View style={[styles.said, item.is_internal && [styles.internal, { backgroundColor: p.warn }]]}>
         {what ? (
           <Strong>
             <PersonName societyId={societyId} id={item.kind === "assigned" ? item.worker_user_id : null}>
@@ -51,7 +61,8 @@ function Timeline({ societyId, request }: { societyId: string; request: RequestD
           {" · "}
           {formatTime(item.at)}
         </Muted>
-      </Card>
+        </View>
+      </View>
     );
   });
 }
@@ -60,7 +71,9 @@ export default function RequestScreen() {
   const { t } = useTranslation();
   const { id, societyId } = useLocalSearchParams<{ id: string; societyId: string }>();
   const request = useGet<RequestDetail>(`/api/societies/${societyId}/requests/${id}`, undefined, 20000);
+  const { me } = useProfiles();
   const data = request.data;
+  const person = (who: string | null) => (who ? () => openPerson(societyId, who) : undefined);
   return (
     <Screen onRefresh={() => void request.refetch()}>
       <Header title={data ? `#${data.number}` : ""} />
@@ -68,22 +81,31 @@ export default function RequestScreen() {
         {data ? (
           <>
             <Title>{data.title}</Title>
-            <RequestChips request={data} />
-            <Body>
-              {data.place} · {data.category}
-            </Body>
-            {data.worker_name ? (
-              <PersonRow societyId={societyId} id={data.worker_user_id}>
-                <Body>{t("request.worker", { name: data.worker_name })}</Body>
-              </PersonRow>
-            ) : null}
-            <Muted>{t("request.due", { date: formatDate(data.due_at) })}</Muted>
-            {data.expected_on ? <Muted>{t("request.expected", { date: formatDate(data.expected_on) })}</Muted> : null}
+            <Row>
+              <RequestChips request={data} />
+            </Row>
             {data.description ? <Body>{data.description}</Body> : null}
-            <PersonRow societyId={societyId} id={data.raised_by_user_id}>
-              <Muted>{t("request.raisedBy", { name: data.raised_by })}</Muted>
-            </PersonRow>
+            <Group>
+              <Line icon="map-marker-outline">
+                <Body>
+                  {data.place} · {data.category}
+                </Body>
+              </Line>
+              {data.worker_name && data.worker_user_id !== me?.user.id ? (
+                <Line icon="account-hard-hat-outline" onPress={person(data.worker_user_id)}>
+                  <Body>{t("request.worker", { name: data.worker_name })}</Body>
+                </Line>
+              ) : null}
+              <Line icon="account-outline" onPress={person(data.raised_by_user_id)}>
+                <Body>{t("request.raisedBy", { name: data.raised_by })}</Body>
+              </Line>
+              <Line icon="calendar-clock-outline">
+                <Body>{t("request.due", { date: formatDate(data.due_at) })}</Body>
+                {data.expected_on ? <Muted>{t("request.expected", { date: formatDate(data.expected_on) })}</Muted> : null}
+              </Line>
+            </Group>
             <RequestActions societyId={societyId} request={data}>
+              <Section title={t("request.history")} />
               <Timeline societyId={societyId} request={data} />
             </RequestActions>
           </>
@@ -92,3 +114,13 @@ export default function RequestScreen() {
     </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  // The page's gap would break the thread between two events.
+  event: { flexDirection: "row", gap: 12, marginTop: -12 },
+  rail: { width: 12, alignItems: "center" },
+  dot: { width: 10, height: 10, borderRadius: radius.full, marginTop: 7 },
+  thread: { width: 2, flex: 1, marginTop: 4, marginBottom: -3 },
+  said: { flex: 1, gap: 2, paddingBottom: 20 },
+  internal: { padding: 10, marginBottom: 12, borderRadius: radius.small },
+});

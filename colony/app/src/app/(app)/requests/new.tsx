@@ -8,7 +8,7 @@ import { useGet, useSend } from "../../../features/api";
 import { PhotoPicker, uploadPhotos, type Picked } from "../../../features/PhotoPicker";
 import { Header } from "../../../features/TopBar";
 import { api, useProfiles } from "../../../session";
-import { Body, Button, Choices, ErrorText, Field, Loadable, Missing, Screen } from "../../../ui";
+import { Button, Choices, ErrorText, Field, Label, Loadable, Missing, Screen } from "../../../ui";
 
 const COMMON = "common";
 
@@ -76,9 +76,18 @@ export default function NewRequest() {
   };
 
   return (
-    <Screen>
-      <Header title={t("request.new")} />
-      <Body>{t("request.place")}</Body>
+    <Screen
+      top={<Header title={t("request.new")} />}
+      footer={
+        <>
+          <ErrorText error={send.error} />
+          {/* The thing itself may be scrolled out of sight. */}
+          <Missing text={tried ? first : null} />
+          <Button big label={t("request.send")} onPress={submit} />
+        </>
+      }
+    >
+      <Label>{t("request.place")}</Label>
       <Choices
         options={[
           ...flats.map((f) => ({ value: f.id, label: f.label })),
@@ -90,7 +99,7 @@ export default function NewRequest() {
       {place === COMMON ? (
         <Field label={t("request.location")} error={tried ? missing.location : null} value={location} onChangeText={setLocation} maxLength={200} />
       ) : null}
-      <Body>{t("request.category")}</Body>
+      <Label>{t("request.category")}</Label>
       <Loadable query={categories}>
         <Choices
           options={(categories.data ?? []).filter((c) => c.is_active).map((c) => ({ value: c.id, label: c.name }))}
@@ -101,7 +110,7 @@ export default function NewRequest() {
       <Missing text={tried ? missing.category : null} />
       <Field label={t("request.title")} error={tried ? missing.title : null} value={title} onChangeText={setTitle} maxLength={200} />
       <Field label={t("request.description")} value={description} onChangeText={setDescription} multiline maxLength={4000} />
-      <Body>{t("request.priority")}</Body>
+      <Label>{t("request.priority")}</Label>
       <Choices
         options={[
           { value: "normal", label: t("request.normal") },
@@ -111,10 +120,6 @@ export default function NewRequest() {
         onChange={setPriority}
       />
       <PhotoPicker value={photos} onChange={setPhotos} />
-      <ErrorText error={send.error} />
-      {/* The thing itself may be scrolled out of sight. */}
-      <Missing text={tried ? first : null} />
-      <Button big label={t("request.send")} onPress={submit} />
     </Screen>
   );
 }

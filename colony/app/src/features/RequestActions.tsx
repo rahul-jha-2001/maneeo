@@ -1,10 +1,11 @@
 import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { Alert } from "react-native";
+import { Alert, Pressable, View } from "react-native";
 
 import type { RequestDetail, RequestStatus, WorkerOut } from "../api/types";
 import { api, useProfiles } from "../session";
-import { Body, Button, Card, Choices, ErrorText, Field, Loadable, Muted, Strong } from "../ui";
+import { Body, Button, Card, Choices, ErrorText, Field, Icon, Loadable, Muted, Strong } from "../ui";
+import { usePalette } from "../ui/theme";
 import { useGet, useSend } from "./api";
 import { dayFromNow, formatDate } from "./format";
 import { PhotoPicker, uploadPhotos, type Picked } from "./PhotoPicker";
@@ -24,6 +25,27 @@ function useNote() {
     setPhotos([]);
   };
   return { note, setNote, photos, setPhotos, clear };
+}
+
+function Stars({ value, onChange }: { value: number | null; onChange: (n: number) => void }) {
+  const { t } = useTranslation();
+  const p = usePalette();
+  return (
+    <View style={{ flexDirection: "row" }}>
+      {[1, 2, 3, 4, 5].map((n) => (
+        <Pressable
+          key={n}
+          accessibilityRole="button"
+          accessibilityLabel={t("request.stars", { n })}
+          accessibilityState={{ selected: n === value }}
+          onPress={() => onChange(n)}
+          style={{ width: 52, height: 52, alignItems: "center", justifyContent: "center" }}
+        >
+          <Icon name={n <= (value ?? 0) ? "star" : "star-outline"} size={36} color={p.accent} />
+        </Pressable>
+      ))}
+    </View>
+  );
 }
 
 /**
@@ -103,6 +125,8 @@ export function RequestActions({
     ]);
 
   const steps = allowed.statuses.filter(isStep).filter((s) => s !== "cancelled");
+  // Only the likely next step is solid green.
+  const next = steps.find((s) => s !== "waiting");
   const canCancel = allowed.statuses.includes("cancelled");
   const cancelFailed = status.variables === "cancelled";
   const hasNext = allowed.rate || allowed.assign || allowed.reopen || steps.length > 0;
@@ -191,7 +215,7 @@ export function RequestActions({
                 <Button
                   key={s}
                   big
-                  kind={s === "waiting" ? "secondary" : "primary"}
+                  kind={s === next ? "primary" : "secondary"}
                   label={label(s)}
                   onPress={() => (s === "waiting" || s === "done" ? open(s) : take(s))}
                 />
@@ -202,11 +226,7 @@ export function RequestActions({
               {allowed.rate ? (
                 <>
                   <Strong>{t("request.rate")}</Strong>
-                  <Choices
-                    options={[1, 2, 3, 4, 5].map((n) => ({ value: n, label: String(n) }))}
-                    value={request.rating}
-                    onChange={(n) => rate.mutate(n)}
-                  />
+                  <Stars value={request.rating} onChange={(n) => rate.mutate(n)} />
                   <ErrorText error={rate.error} />
                 </>
               ) : null}
@@ -237,7 +257,7 @@ export function RequestActions({
           <ErrorText error={comment.error} />
         </Card>
       ) : (
-        <Button kind="secondary" label={t("request.addComment")} onPress={() => setCommenting(true)} />
+        <Button kind="secondary" icon="message-text-outline" label={t("request.addComment")} onPress={() => setCommenting(true)} />
       )}
 
       {canCancel ? <Button kind="destructive" label={t("request.to.cancelled")} onPress={confirmCancel} /> : null}

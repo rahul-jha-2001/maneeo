@@ -2,6 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { StyleSheet, View } from "react-native";
 
 import type { Profile } from "../../home/profiles";
 import { useGet } from "../../features/api";
@@ -11,7 +12,7 @@ import { HomeActions, ResidentHome, WaitingVisitors } from "../../features/Resid
 import { OfficeHome, SecretaryHome, WorkerHome } from "../../features/StaffHome";
 import { NavBar } from "../../features/TopBar";
 import { useProfiles, useSession } from "../../session";
-import { Body, Button, Choices, Row, Screen, Title } from "../../ui";
+import { Body, Button, Choices, IconButton, Muted, Screen, Title } from "../../ui";
 
 export default function Home() {
   const { t } = useTranslation();
@@ -21,32 +22,31 @@ export default function Home() {
   const [switching, setSwitching] = useState(false);
   const unread = useGet<{ unread: number }>("/api/me/notifications/unread", undefined, 30000);
 
-  const name = (p: Profile) =>
-    `${p.societyName} · ${
-      p.kind === "resident"
-        ? p.flat.label
-        : p.kind === "guard"
-          ? t("gate.setupTitle")
-          : t(`home.${p.kind}`)
-    }`;
+  const place = (p: Profile) =>
+    p.kind === "resident" ? p.flat.label : p.kind === "guard" ? t("gate.setupTitle") : t(`home.${p.kind}`);
+  const name = (p: Profile) => `${p.societyName} · ${place(p)}`;
+  const raises = profile?.kind === "office" || profile?.kind === "worker" || profile?.kind === "secretary";
 
   return (
     <Screen
       onRefresh={() => void client.invalidateQueries()}
       top={
         <>
-          <Row>
-            {/* The minimum width sends the buttons to a second line before the name is squeezed. */}
-            <Title style={{ flex: 1, minWidth: 180 }}>{profile ? name(profile) : t("login.title")}</Title>
-            <Button
-              kind="secondary"
+          <View style={styles.head}>
+            <View style={styles.name}>
+              <Title numberOfLines={1}>{profile ? place(profile) : t("login.title")}</Title>
+              {profile ? <Muted numberOfLines={1}>{profile.societyName}</Muted> : null}
+            </View>
+            {profiles.length > 1 ? (
+              <IconButton icon="swap-horizontal" label={t("home.switch")} onPress={() => setSwitching(!switching)} />
+            ) : null}
+            <IconButton
+              icon="bell-outline"
+              count={unread.data?.unread}
               label={unread.data?.unread ? t("home.unread", { count: unread.data.unread }) : t("home.notifications")}
               onPress={() => router.push("/notifications")}
             />
-            {profiles.length > 1 ? (
-              <Button kind="secondary" label={t("home.switch")} onPress={() => setSwitching(!switching)} />
-            ) : null}
-          </Row>
+          </View>
           {switching ? (
             <Choices
               options={profiles.map((p) => ({ value: p.key, label: name(p) }))}
@@ -60,6 +60,15 @@ export default function Home() {
         </>
       }
       bottom={<NavBar />}
+      fab={
+        raises
+          ? {
+              icon: "plus",
+              label: t("home.raise"),
+              onPress: () => router.push({ pathname: "/requests/new", params: { societyId: profile.societyId } }),
+            }
+          : undefined
+      }
     >
       {profile?.kind === "resident" ? (
         <>
@@ -86,3 +95,8 @@ export default function Home() {
     </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  head: { flexDirection: "row", alignItems: "center", marginRight: -8 },
+  name: { flex: 1 },
+});

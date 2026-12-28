@@ -1,6 +1,7 @@
 import { Baloo2_700Bold } from "@expo-google-fonts/baloo-2/700Bold";
 import { Mukta_400Regular } from "@expo-google-fonts/mukta/400Regular";
 import { Mukta_700Bold } from "@expo-google-fonts/mukta/700Bold";
+import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import { QueryClient, QueryClientProvider, focusManager } from "@tanstack/react-query";
 import { StatusBar } from "expo-status-bar";
 import { useFonts } from "expo-font";
@@ -42,7 +43,12 @@ function Routes() {
 }
 
 export default function RootLayout() {
-  const [fontsLoaded, fontError] = useFonts({ Baloo2_700Bold, Mukta_400Regular, Mukta_700Bold });
+  const [fontsLoaded, fontError] = useFonts({
+    Baloo2_700Bold,
+    Mukta_400Regular,
+    Mukta_700Bold,
+    ...MaterialCommunityIcons.font,
+  });
   const [client] = useState(
     () =>
       new QueryClient({

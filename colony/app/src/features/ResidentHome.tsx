@@ -1,10 +1,11 @@
 import { router } from "expo-router";
 import { useTranslation } from "react-i18next";
-import { StyleSheet, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 
 import type { MeFlat, RequestSummary, VisitOut } from "../api/types";
 import { needsAnswer, needsCheck } from "../home/visits";
-import { Button, Loadable, Row, Title } from "../ui";
+import { Button, Group, Icon, Label, Loadable, Section, type IconName } from "../ui";
+import { radius, usePalette } from "../ui/theme";
 import { useNow } from "../ui/useNow";
 import { useGet } from "./api";
 import { DuesCard } from "./Dues";
@@ -32,24 +33,40 @@ export function WaitingVisitors({ societyId, flat }: { societyId: string; flat: 
   );
 }
 
+type Action = { label: string; icon: IconName; path: "/requests/new" | "/passes" | "/family" };
+
 /** The frequent jobs, in reach without scrolling. */
 export function HomeActions({ societyId, flat }: { societyId: string; flat: MeFlat }) {
   const { t } = useTranslation();
-  const go = (pathname: "/passes" | "/family" | "/requests/new") => () =>
-    router.push({ pathname, params: { societyId, flatId: flat.id } });
-  const actions = [
-    { label: t("home.raise"), path: "/requests/new" as const },
-    ...(flat.approves_visitors ? [{ label: t("home.passes"), path: "/passes" as const }] : []),
-    { label: t("home.family"), path: "/family" as const },
+  const p = usePalette();
+  const actions: Action[] = [
+    { label: t("home.raise"), icon: "wrench-outline", path: "/requests/new" },
+    ...(flat.approves_visitors
+      ? [{ label: t("home.passes"), icon: "ticket-confirmation-outline", path: "/passes" } as const]
+      : []),
+    { label: t("home.family"), icon: "home-account", path: "/family" },
   ];
   return (
-    <Row>
-      {actions.map((a) => (
-        <View key={a.path} style={styles.action}>
-          <Button big kind={a.path === "/requests/new" ? "primary" : "secondary"} label={a.label} onPress={go(a.path)} />
-        </View>
-      ))}
-    </Row>
+    <View style={styles.actions}>
+      {actions.map(({ label, icon, path }, i) => {
+        const main = i === 0;
+        return (
+          <Pressable
+            key={path}
+            accessibilityRole="button"
+            onPress={() => router.push({ pathname: path, params: { societyId, flatId: flat.id } })}
+            style={({ pressed }) => [
+              styles.action,
+              { backgroundColor: main ? p.accent : p.card, borderColor: main ? p.accent : p.line },
+              pressed && { opacity: 0.8 },
+            ]}
+          >
+            <Icon name={icon} size={26} color={main ? p.onAccent : p.accent} />
+            <Label style={[styles.actionText, main && { color: p.onAccent }]}>{label}</Label>
+          </Pressable>
+        );
+      })}
+    </View>
   );
 }
 
@@ -65,16 +82,40 @@ export function ResidentHome({ societyId, flat }: { societyId: string; flat: MeF
 
   return (
     <>
-      {toCheck.map((visit) => (
-        <VisitCard key={visit.id} societyId={societyId} visit={visit} flat={flat} />
-      ))}
       {flat.sees_bills ? <DuesCard societyId={societyId} flatId={flat.id} /> : null}
-      <Title>{t("home.requests")}</Title>
+      {/* One at a time, so old questions do not push the rest of the page away. */}
+      {toCheck[0] ? <VisitCard key={toCheck[0].id} societyId={societyId} visit={toCheck[0]} flat={flat} /> : null}
+      {toCheck.length > 1 ? (
+        <Button
+          kind="secondary"
+          label={t("home.moreToCheck", { count: toCheck.length - 1 })}
+          onPress={() => router.push({ pathname: "/visits", params: { societyId } })}
+        />
+      ) : null}
+      <Section
+        title={t("home.requests")}
+        link={{ label: t("home.seeAll"), onPress: () => router.push({ pathname: "/requests", params: { societyId } }) }}
+      />
       <Loadable query={requests} empty={!requests.data?.items.length}>
-        {requests.data?.items.map((r) => <RequestCard key={r.id} societyId={societyId} request={r} />)}
+        <Group>
+          {requests.data?.items.map((r) => <RequestCard key={r.id} societyId={societyId} request={r} />)}
+        </Group>
       </Loadable>
     </>
   );
 }
 
-const styles = StyleSheet.create({ action: { flexBasis: "45%", flexGrow: 1 } });
+const styles = StyleSheet.create({
+  actions: { flexDirection: "row", gap: 8 },
+  action: {
+    flex: 1,
+    minHeight: 88,
+    padding: 8,
+    gap: 4,
+    borderWidth: 1,
+    borderRadius: radius.medium,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  actionText: { textAlign: "center", fontSize: 14, lineHeight: 20 },
+});

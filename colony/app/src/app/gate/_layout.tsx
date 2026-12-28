@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import { gatePalette, GateThemeContext, type GateTheme } from "../../features/gateTheme";
 import { GateProvider } from "../../gate/context";
 import { storage } from "../../storage";
-import { light, ThemeContext } from "../../ui/theme";
+import { light, RoomyContext, ThemeContext } from "../../ui/theme";
 import { useNow } from "../../ui/useNow";
 
 export default function GateLayout() {
@@ -28,9 +28,11 @@ export default function GateLayout() {
     <GateThemeContext.Provider value={{ choice, choose }}>
       <ThemeContext.Provider value={palette}>
         <StatusBar style={palette === light ? "dark" : "light"} />
-        <GateProvider>
-          <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: palette.bg } }} />
-        </GateProvider>
+        <RoomyContext.Provider value>
+          <GateProvider>
+            <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: palette.bg } }} />
+          </GateProvider>
+        </RoomyContext.Provider>
       </ThemeContext.Provider>
     </GateThemeContext.Provider>
   );

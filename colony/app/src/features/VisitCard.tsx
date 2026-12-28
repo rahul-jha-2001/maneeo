@@ -34,6 +34,11 @@ export function VisitCard({ societyId, visit, flat, link, full }: Props) {
   const asking = flat ? needsAnswer(visit, flat, now) : false;
   const checking = flat ? needsCheck(visit, flat) : false;
   const who = visit.visitor_name ?? visit.company ?? t(`kind.${visit.kind}`);
+  const more = [
+    visit.company === who ? null : visit.company,
+    visit.vehicle_number,
+    visit.party_size > 1 ? t("visit.people", { count: visit.party_size }) : null,
+  ].filter(Boolean);
   const row = visit.flats.find((f) => f.flat_id === flat?.id);
   // The card itself already says this; only which flat it is still has to be named.
   const onlyWaiting = visit.flats.length === 1 && visit.flats[0]?.decision === "pending";
@@ -49,7 +54,7 @@ export function VisitCard({ societyId, visit, flat, link, full }: Props) {
       {checking ? <Strong>{t("home.yourVisitor")}</Strong> : null}
       {visit.photo && full ? <Photo uri={visit.photo.url} label={t("photo.visitor")} size="full" /> : null}
       <Row>
-        {visit.photo && !full ? <Photo uri={visit.photo.url} label={t("photo.visitor")} /> : null}
+        {visit.photo && !full ? <Photo uri={visit.photo.url} label={t("photo.visitor")} size={72} /> : null}
         <View style={styles.who}>
           <Strong>{who}</Strong>
           <Row>
@@ -58,9 +63,7 @@ export function VisitCard({ societyId, visit, flat, link, full }: Props) {
           </Row>
         </View>
       </Row>
-      {visit.company && visit.company !== who ? <Body>{visit.company}</Body> : null}
-      {visit.vehicle_number ? <Body>{visit.vehicle_number}</Body> : null}
-      {visit.party_size > 1 ? <Body>{t("visit.people", { count: visit.party_size })}</Body> : null}
+      {more.length ? <Body>{more.join(" · ")}</Body> : null}
       <Muted>
         {visit.gate_name} · {t("visit.arrived", { time: formatTime(visit.arrived_at) })}
       </Muted>
@@ -81,8 +84,8 @@ export function VisitCard({ societyId, visit, flat, link, full }: Props) {
       ))}
       {asking ? (
         <Row>
-          <Button big grow label={t("visit.approve")} onPress={() => decide.mutateAsync("approved").catch(() => undefined)} />
-          <Button big grow kind="danger" label={t("visit.refuse")} onPress={() => decide.mutateAsync("refused").catch(() => undefined)} />
+          <Button big grow icon="check" label={t("visit.approve")} onPress={() => decide.mutateAsync("approved").catch(() => undefined)} />
+          <Button big grow icon="close" kind="danger" label={t("visit.refuse")} onPress={() => decide.mutateAsync("refused").catch(() => undefined)} />
         </Row>
       ) : null}
       {checking && row ? (
@@ -95,7 +98,7 @@ export function VisitCard({ societyId, visit, flat, link, full }: Props) {
           </Body>
           <Row>
             <Button grow label={t("home.mine")} onPress={() => check.mutateAsync("confirmed").catch(() => undefined)} />
-            <Button grow kind="danger" label={t("home.notMine")} onPress={() => check.mutateAsync("disputed").catch(() => undefined)} />
+            <Button grow kind="destructive" label={t("home.notMine")} onPress={() => check.mutateAsync("disputed").catch(() => undefined)} />
           </Row>
         </>
       ) : null}
@@ -104,4 +107,4 @@ export function VisitCard({ societyId, visit, flat, link, full }: Props) {
   );
 }
 
-const styles = StyleSheet.create({ who: { flex: 1, gap: 8 } });
+const styles = StyleSheet.create({ who: { flex: 1, gap: 4 } });
