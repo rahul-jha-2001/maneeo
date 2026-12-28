@@ -82,15 +82,19 @@ export function Settings() {
   );
 }
 
+/** What the server takes, for the check and for the words beside the box. */
+const RESPONSE = { min: 20, max: 300 };
+const AUTO_CLOSE = { min: 1, max: 30 };
+
 const societySchema = z.object({
   name: required.max(120),
   address: z.string(),
   city: z.string(),
   state: z.string(),
   pincode: z.string().regex(/^(\d{6})?$/, "errors.badPincode"),
-  visitor_response_seconds: wholeNumber(15, 600),
+  visitor_response_seconds: wholeNumber(RESPONSE.min, RESPONSE.max),
   gate_retention_days: wholeNumber(7, 365),
-  request_auto_close_days: wholeNumber(1, 60),
+  request_auto_close_days: wholeNumber(AUTO_CLOSE.min, AUTO_CLOSE.max),
 });
 
 function SocietyForm({ society }: { society: Schemas["SocietyOut"] }) {
@@ -147,7 +151,7 @@ function SocietyForm({ society }: { society: Schemas["SocietyOut"] }) {
       </Field>
       <Field
         label={t("settings.response")}
-        hint={t("common.range", { min: 15, max: 600 })}
+        hint={t("common.range", RESPONSE)}
         error={errors.visitor_response_seconds?.message}
       >
         <input inputMode="numeric" {...form.register("visitor_response_seconds")} />
@@ -157,7 +161,7 @@ function SocietyForm({ society }: { society: Schemas["SocietyOut"] }) {
       </Field>
       <Field
         label={t("settings.autoClose")}
-        hint={t("common.range", { min: 1, max: 60 })}
+        hint={t("common.range", AUTO_CLOSE)}
         error={errors.request_auto_close_days?.message}
       >
         <input inputMode="numeric" {...form.register("request_auto_close_days")} />

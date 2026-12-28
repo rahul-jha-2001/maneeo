@@ -4,6 +4,7 @@ import { useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
 
+import { pickLanguage } from "../i18n";
 import { Field, FormError, SubmitButton } from "../ui/form";
 import { normalizePhone } from "./phone";
 import type { AuthProvider } from "./types";
@@ -54,7 +55,7 @@ export function Login({ auth }: { auth: AuthProvider }) {
               lang={code}
               className="toggle"
               aria-pressed={i18n.language === code}
-              onClick={() => void i18n.changeLanguage(code)}
+              onClick={() => pickLanguage(code)}
             >
               {name}
             </button>

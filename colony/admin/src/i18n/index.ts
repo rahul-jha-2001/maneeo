@@ -32,4 +32,19 @@ i18n.on("languageChanged", (language) => {
 
 document.documentElement.lang = i18n.language;
 
+let picked: "en" | "hi" | null = null;
+
+/** Chosen on the login page, before we know whose account it is for. */
+export function pickLanguage(language: "en" | "hi") {
+  picked = language;
+  void i18n.changeLanguage(language);
+}
+
+/** What was chosen there, once. */
+export function takePicked() {
+  const language = picked;
+  picked = null;
+  return language;
+}
+
 export default i18n;

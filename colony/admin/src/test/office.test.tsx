@@ -1,10 +1,11 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, it } from "vitest";
 
 import type { Schemas } from "../api/types";
-import { openAt } from "./render";
-import { base, S, serve, SOCIETY } from "./server";
+import { App } from "../App";
+import { fakeAuth, openAt } from "./render";
+import { apiError, base, me, S, serve, SOCIETY, society } from "./server";
 
 const open: Schemas["RequestSummary"] = {
   id: "r1",
@@ -214,4 +215,78 @@ it("offers a way back, not another try, for a person who is not there", async ()
   openAt(`/p/${SOCIETY}/people/gone`);
   expect(await screen.findByRole("link", { name: "Go to the start page" })).toBeVisible();
   expect(screen.queryByRole("button", { name: "Try again" })).not.toBeInTheDocument();
+});
+
+it("puts the keyboard on the heading of the page a link opened", async () => {
+  serve({
+    ...base(["accountant"]),
+    [`GET ${S}/billing/dues`]: dues,
+    [`GET ${S}/billing/payments`]: { items: [] },
+    [`GET ${S}/billing/flats/f1`]: {
+      flat_id: "f1",
+      flat: "A-101",
+      due_paise: 150000,
+      credit_paise: 0,
+      bills: [],
+      payments: [],
+    },
+  });
+  const user = userEvent.setup();
+  openAt(`/p/${SOCIETY}/dues`);
+  await user.click(await screen.findByRole("link", { name: "A-101" }));
+  await waitFor(() => expect(screen.getByRole("heading", { name: "Flat A-101" })).toHaveFocus());
+  await user.click(screen.getByRole("link", { name: "Payments" }));
+  await waitFor(() => expect(screen.getByRole("heading", { level: 1, name: "Payments" })).toHaveFocus());
+});
+
+it("offers and takes only the limits the server has", async () => {
+  const sent = serve({
+    ...base(["admin"]),
+    [`GET ${S}/categories`]: [],
+    [`PATCH ${S}`]: society,
+  });
+  const user = userEvent.setup();
+  openAt(`/p/${SOCIETY}/settings`);
+  const seconds = await screen.findByLabelText("Seconds a resident has to answer a visitor");
+  expect(seconds).toHaveAccessibleDescription("20 to 300.");
+  const save = () => user.click(screen.getByRole("button", { name: "Save" }));
+  await user.clear(seconds);
+  await user.type(seconds, "301");
+  await save();
+  expect(await screen.findByText("Enter a number from 20 to 300.")).toBeVisible();
+  expect(sent.some((s) => s.method === "PATCH")).toBe(false);
+  await user.clear(seconds);
+  await user.type(seconds, "300");
+  await save();
+  await waitFor(() => expect(sent.some((s) => s.method === "PATCH")).toBe(true));
+});
+
+/** Picks Hindi on the login page, then logs in. */
+async function loginInHindi(patched: unknown) {
+  const sent = serve({ ...base(["manager"]), "PATCH /api/me": patched });
+  let change: (loggedIn: boolean) => void = () => {};
+  const auth = {
+    ...fakeAuth,
+    watch: (onChange: (loggedIn: boolean) => void) => {
+      change = onChange;
+      onChange(false);
+      return () => {};
+    },
+  };
+  render(<App auth={auth} />);
+  await userEvent.click(await screen.findByRole("button", { name: "हिन्दी" }));
+  act(() => change(true));
+  await screen.findByRole("navigation");
+  return sent.filter((s) => s.method === "PATCH");
+}
+
+it("keeps the language chosen on the login page", async () => {
+  const found = me(["manager"]);
+  const patches = await loginInHindi({ ...found, user: { ...found.user, language: "hi" } });
+  expect(patches.map((s) => s.body)).toEqual([{ language: "hi" }]);
+  expect(document.documentElement.lang).toBe("hi");
+});
+
+it("lets people in when their language cannot be saved", async () => {
+  expect(await loginInHindi(apiError(500, "internal"))).toHaveLength(1);
 });

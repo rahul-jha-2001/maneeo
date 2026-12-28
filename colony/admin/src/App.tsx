@@ -6,7 +6,7 @@ import { useTranslation } from "react-i18next";
 import { api, ApiError, call, configureApi } from "./api/client";
 import { Login } from "./auth/Login";
 import type { AuthProvider } from "./auth/types";
-import i18n from "./i18n";
+import i18n, { takePicked } from "./i18n";
 import { makeRouter } from "./router";
 import { LogoutContext, MeContext } from "./shell/me";
 import { Failed, Loading } from "./ui/components";
@@ -61,10 +61,15 @@ function Session({ router, logout }: { router: ReturnType<typeof makeRouter>; lo
   const me = useQuery({
     queryKey: ["me"],
     // The first call creates the account and accepts invites; later ones only read.
-    queryFn: ({ client }) =>
-      client.getQueryData(["me"])
-        ? call(api.GET("/api/me"))
-        : call(api.POST("/api/auth/session")),
+    queryFn: async ({ client }) => {
+      if (client.getQueryData(["me"])) return call(api.GET("/api/me"));
+      const found = await call(api.POST("/api/auth/session"));
+      // A language chosen on the login page wins over the account's old one.
+      const language = takePicked();
+      if (!language || language === found.user.language) return found;
+      // Failing to change it is no reason to keep anyone out.
+      return call(api.PATCH("/api/me", { body: { language } })).catch(() => found);
+    },
   });
   const language = me.data?.user.language;
   useEffect(() => {

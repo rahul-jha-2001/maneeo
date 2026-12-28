@@ -13,10 +13,12 @@ let shownAt: string | undefined;
 
 /** Names the browser tab, and after a link is followed puts the keyboard on the new heading. */
 function usePageTitle(title: string) {
-  const path = useRouterState({ select: (s) => s.location.pathname });
+  // The address of the page on screen. ``location`` changes while the old heading is still here.
+  const path = useRouterState({ select: (s) => s.resolvedLocation?.pathname });
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     document.title = `${title} – Maneeo Colony`;
+    if (path === undefined) return;
     if (shownAt !== undefined && shownAt !== path) heading.current?.focus();
     shownAt = path;
   }, [title, path]);

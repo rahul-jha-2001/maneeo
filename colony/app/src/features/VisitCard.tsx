@@ -35,6 +35,8 @@ export function VisitCard({ societyId, visit, flat, link, full }: Props) {
   const checking = flat ? needsCheck(visit, flat) : false;
   const who = visit.visitor_name ?? visit.company ?? t(`kind.${visit.kind}`);
   const row = visit.flats.find((f) => f.flat_id === flat?.id);
+  // The card itself already says this; only which flat it is still has to be named.
+  const onlyWaiting = visit.flats.length === 1 && visit.flats[0]?.decision === "pending";
 
   return (
     <Card
@@ -63,11 +65,11 @@ export function VisitCard({ societyId, visit, flat, link, full }: Props) {
         {visit.gate_name} · {t("visit.arrived", { time: formatTime(visit.arrived_at) })}
       </Muted>
       {visit.left_at ? <Muted>{t("visit.left", { time: formatTime(visit.left_at) })}</Muted> : null}
-      {/* One flat still waiting is already said by the card itself. */}
-      {(visit.flats.length === 1 && visit.flats[0]!.decision === "pending" ? [] : visit.flats).map((f) => (
+      {visit.flats.map((f) => (
         <Muted key={f.flat_id}>
-          {f.label}:{" "}
-          {f.decided_by ? (
+          {f.label}
+          {onlyWaiting ? null : ": "}
+          {onlyWaiting ? null : f.decided_by ? (
             // Only the office view: no flat of one's own, and the card itself cannot be pressed.
             <PersonName societyId={societyId} id={flat || link ? null : f.decided_by_user_id}>
               {t("visit.answeredBy", { what: t(`decision.${f.decision}`), who: f.decided_by })}
