@@ -1,7 +1,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useQuery } from "@tanstack/react-query";
 import { useParams } from "@tanstack/react-router";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
@@ -51,6 +51,22 @@ export function GateDetail() {
   );
 }
 
+function VisitorPhoto({ url }: { url?: string }) {
+  const { t } = useTranslation();
+  const [failed, setFailed] = useState(false);
+  if (!url || failed) {
+    return <p className="hint">{t(url ? "gate.photoFailed" : "gate.noPhoto")}</p>;
+  }
+  return (
+    <img
+      className="visitor-photo"
+      src={url}
+      alt={t("gate.photoOf")}
+      onError={() => setFailed(true)}
+    />
+  );
+}
+
 function View({ entry, societyId }: { entry: Entry; societyId: string }) {
   const { t } = useTranslation();
   const time = (value: string | null) => (value ? formatDateTime(value) : null);
@@ -80,9 +96,7 @@ function View({ entry, societyId }: { entry: Entry; societyId: string }) {
       <div className="columns wide-left">
         <div>
           <section className="panel">
-            {entry.photo && (
-              <img className="visitor-photo" src={entry.photo.url} alt={t("common.photo")} />
-            )}
+            {!entry.details_removed && <VisitorPhoto url={entry.photo?.url} />}
             <dl>
               {facts.map(([label, value]) =>
                 value != null && value !== "" ? (

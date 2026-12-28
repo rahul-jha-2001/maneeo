@@ -1,4 +1,4 @@
-import { screen } from "@testing-library/react";
+import { fireEvent, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 
@@ -61,6 +61,43 @@ describe("register flags", () => {
     expect(screen.getByText("PIN not checked")).toBeVisible();
     expect(screen.getByText(/started without a PIN check/)).toBeVisible();
     expect(lists(sent)[0]?.search.get("flagged")).toBe("true");
+  });
+
+  it("shows the vehicle in its own column, and a dash without one", async () => {
+    serve({
+      ...base(["manager"]),
+      [`GET ${S}/flats`]: [],
+      [`GET ${S}/register`]: { items: [row, { ...row, id: "v2", vehicle_number: "MP09AB1234" }] },
+      [`GET ${S}/register/gaps`]: [],
+    });
+    openAt(`/p/${SOCIETY}/gate`);
+    expect(await screen.findByRole("columnheader", { name: "Vehicle" })).toBeVisible();
+    expect(screen.getByRole("cell", { name: "MP09AB1234" })).toBeVisible();
+    expect(screen.getByRole("cell", { name: "–" })).toBeVisible();
+  });
+
+  it("sends the To day as the end, not as a page mark", async () => {
+    const sent = serve({
+      ...base(["manager"]),
+      [`GET ${S}/flats`]: [],
+      [`GET ${S}/register`]: { items: [row] },
+      [`GET ${S}/register/gaps`]: [],
+    });
+    openAt(`/p/${SOCIETY}/gate?to=2026-12-27`);
+    await screen.findByText("Amit");
+    expect(lists(sent)[0]?.search.get("end")).toBe("2026-12-27T23:59:59.999+05:30");
+    expect(lists(sent)[0]?.search.has("before")).toBe(false);
+  });
+
+  it("shows the photo in the entry, or says why there is none", async () => {
+    const entry = { ...row, visitor_phone: null, events: [], corrections: [] };
+    const url = "http://localhost/photo.jpg";
+    serve({ ...base(["manager"]), [`GET ${S}/register/v1`]: { ...entry, photo: { id: "p1", url } } });
+    openAt(`/p/${SOCIETY}/gate/v1`);
+    const photo = await screen.findByRole("img", { name: "Photo of the visitor" });
+    expect(photo).toHaveAttribute("src", url);
+    fireEvent.error(photo);
+    expect(screen.getByText(/photo could not be opened/)).toBeVisible();
   });
 
   it("never puts a phone number in the address", async () => {

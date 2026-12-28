@@ -29,12 +29,11 @@ export function useAction<V, R>(
 export function usePaged<T>(
   key: unknown[],
   fetchPage: (before: string | undefined) => Promise<{ items: T[]; next_before?: string | null }>,
-  first?: string,
 ) {
   return useInfiniteQuery({
     queryKey: key,
     queryFn: ({ pageParam }) => fetchPage(pageParam),
-    initialPageParam: first,
+    initialPageParam: undefined as string | undefined,
     getNextPageParam: (page) => page.next_before ?? undefined,
   });
 }

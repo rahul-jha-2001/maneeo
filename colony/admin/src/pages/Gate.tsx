@@ -59,6 +59,7 @@ export function Gate() {
             path,
             query: {
               start: search.from ? startOfDay(search.from) : undefined,
+              end: search.to ? endOfDay(search.to) : undefined,
               before,
               flat_id: search.flat,
               kind: search.kind,
@@ -68,7 +69,6 @@ export function Gate() {
           },
         }),
       ),
-    search.to ? endOfDay(search.to) : undefined,
   );
 
   return (
@@ -147,6 +147,7 @@ export function Register({ rows, societyId }: { rows: Schemas["RegisterRow"][]; 
         <tr role="row">
           <th role="columnheader">{t("gate.arrived")}</th>
           <th role="columnheader">{t("gate.visitor")}</th>
+          <th role="columnheader">{t("gate.vehicle")}</th>
           <th role="columnheader">{t("common.flat")}</th>
           <th role="columnheader">{t("common.status")}</th>
           <th role="columnheader">{t("gate.left")}</th>
@@ -156,7 +157,7 @@ export function Register({ rows, societyId }: { rows: Schemas["RegisterRow"][]; 
       {days.map(([day, entries]) => (
         <tbody key={day}>
           <tr role="row" className="day">
-            <th colSpan={6} scope="rowgroup">
+            <th colSpan={7} scope="rowgroup">
               {day}
             </th>
           </tr>
@@ -174,12 +175,14 @@ export function Register({ rows, societyId }: { rows: Schemas["RegisterRow"][]; 
                     {[
                       t(`kind.${row.kind}`),
                       row.company,
-                      row.vehicle_number,
                       row.party_size > 1 ? t("gate.people", { count: row.party_size }) : null,
                     ]
                       .filter(Boolean)
                       .join(", ")}
                   </span>
+                </td>
+                <td role="cell" data-label={t("gate.vehicle")} className="nowrap">
+                  {row.vehicle_number ?? "–"}
                 </td>
                 <td role="cell" data-label={t("common.flat")}>
                   {row.flats.map((flat) => (
@@ -196,7 +199,7 @@ export function Register({ rows, societyId }: { rows: Schemas["RegisterRow"][]; 
               </tr>
               {row.flags.length > 0 && (
                 <tr role="row" className="margin-note">
-                  <td role="cell" colSpan={6}>
+                  <td role="cell" colSpan={7}>
                     <Flags flags={row.flags} explain />
                   </td>
                 </tr>

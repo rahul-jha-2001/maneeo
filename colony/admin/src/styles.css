@@ -185,7 +185,7 @@ dd { margin: 0; overflow-wrap: anywhere; }
 .photos { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .photos img { width: 6rem; height: 6rem; object-fit: cover; border-radius: var(--radius-small); }
 .face { width: 2.5rem; height: 2.5rem; object-fit: cover; border-radius: var(--radius-small); vertical-align: middle; margin-inline-end: 0.5rem; }
-.visitor-photo { max-width: 16rem; width: 100%; border-radius: var(--radius-medium); margin-bottom: 0.75rem; }
+.visitor-photo { display: block; max-width: 22rem; width: 100%; border-radius: var(--radius-medium); margin-bottom: 0.75rem; }
 
 dialog { width: min(30rem, calc(100vw - 1rem)); max-height: calc(100vh - 2rem); border: 0; border-radius: var(--radius-card); padding: 1.25rem; background: var(--surface-low); color: var(--ink); }
 dialog::backdrop { background: rgb(20 61 40 / 0.55); }
